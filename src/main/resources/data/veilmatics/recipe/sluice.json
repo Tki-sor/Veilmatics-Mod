@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "B": "minecraft:barrel",
+    "M": "veilmatics:moon_steel"
+  },
+  "pattern": [
+    "CBC",
+    "M M"
+  ],
+  "result": {
+    "id": "veilmatics:sluice",
+    "count": 1
+  }
+}

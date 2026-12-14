@@ -5,6 +5,8 @@
     "veilmatics:mechanical_press",
     "veilmatics:belt",
     "veilmatics:splitter",
-    "veilmatics:chute"
+    "veilmatics:chute",
+    "veilmatics:moon_infuser",
+    "veilmatics:sluice"
   ]
 }

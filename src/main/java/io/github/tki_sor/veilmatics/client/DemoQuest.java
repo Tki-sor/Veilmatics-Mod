@@ -38,11 +38,11 @@ public final class DemoQuest {
     private static WorkshopDock.Button panel;
 
     static int left(int width) {
-        return panel != null && visible() ? panel.x() : width;
+        return panel != null && visible() ? panel.x() : Fieldbook.left(width);
     }
 
     static boolean contains(double x, double y) {
-        return panel != null && visible() && panel.hit(x,y);
+        return (panel != null && visible() && panel.hit(x,y)) || Fieldbook.contains(x,y);
     }
 
     private static boolean loaded(Level level, BlockPos pos) {

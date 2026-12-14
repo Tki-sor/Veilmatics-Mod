@@ -106,9 +106,9 @@ public final class WorkshopOverlay {
             Gizmos.line(from, to, 0x65ff9200, 7).setAlwaysOnTop();
             Gizmos.line(from, to, 0xffffbf33, 3.2f).setAlwaysOnTop();
         });
-        if (transport(state)) {
+        if (transport(state) || state.is(ContentRegistry.SLUICE.get())) {
             outputArrow(Vec3.atCenterOf(pos), state, 0xffffbf33);
-        } else if (state.is(ContentRegistry.MECHANICAL_PRESS.get())) {
+        } else if (state.is(ContentRegistry.MECHANICAL_PRESS.get()) || state.is(ContentRegistry.MOON_INFUSER.get())) {
             facingArrow(Vec3.atCenterOf(pos), state.getValue(BlockStateProperties.HORIZONTAL_FACING), 0xffffbf33);
         }
     }
@@ -162,6 +162,24 @@ public final class WorkshopOverlay {
             if (!WorkshopPlan.invalidBelt()) outputArrow(center, state, style.stroke());
         } else if (state.is(ContentRegistry.MECHANICAL_PRESS.get())) {
             press(center, state.getValue(BlockStateProperties.HORIZONTAL_FACING), style);
+        } else if (state.is(ContentRegistry.MOON_INFUSER.get()) || state.is(ContentRegistry.SLUICE.get())) {
+            boolean sluice = state.is(ContentRegistry.SLUICE.get());
+            Gizmos.cuboid(new AABB(center.add(-0.43, -0.5, -0.43), center.add(0.43, 0.05, 0.43)), style)
+                    .setAlwaysOnTop();
+            Gizmos.cuboid(new AABB(center.add(-0.5, 0.05, -0.5), center.add(0.5, 0.19, 0.5)), style)
+                    .setAlwaysOnTop();
+            if (sluice) {
+                outputArrow(center, state, style.stroke());
+            } else {
+                for (int x : new int[]{-1, 1}) {
+                    for (int z : new int[]{-1, 1}) {
+                        Vec3 corner = center.add(x * 0.405, 0.19, z * 0.405);
+                        Gizmos.cuboid(new AABB(corner.add(-0.09, 0, -0.09), corner.add(0.09, 0.25, 0.09)), style)
+                                .setAlwaysOnTop();
+                    }
+                }
+                facingArrow(center, state.getValue(BlockStateProperties.HORIZONTAL_FACING), style.stroke());
+            }
         } else if (state.is(ContentRegistry.SHAFT.get()) || state.is(ContentRegistry.WATER_WHEEL.get())) {
             var axis = state.getValue(BlockStateProperties.AXIS);
             var direction = axis.getPositive();

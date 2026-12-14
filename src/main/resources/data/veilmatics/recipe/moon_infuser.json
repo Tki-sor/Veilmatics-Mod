@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "A": "minecraft:amethyst_shard",
+    "P": "veilmatics:iron_plate",
+    "B": "minecraft:barrel",
+    "S": "minecraft:cobblestone"
+  },
+  "pattern": [
+    " A ",
+    "PBP",
+    "SSS"
+  ],
+  "result": {
+    "id": "veilmatics:moon_infuser",
+    "count": 1
+  }
+}

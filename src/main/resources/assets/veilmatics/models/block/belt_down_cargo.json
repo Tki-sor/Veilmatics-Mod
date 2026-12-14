@@ -6,76 +6,142 @@
   },
   "elements": [
     {
-      "from": [0.5, 16, 1],
-      "to": [1.5, 16.125, 3],
-      "rotation": {
-        "origin": [8, 16, 8],
-        "axis": "x",
-        "angle": -45,
-        "rescale": true
-      },
+      "from": [
+        0.5,
+        15,
+        1
+      ],
+      "to": [
+        1.5,
+        15.125,
+        3
+      ],
       "faces": {
         "up": {
           "texture": "#lamp",
-          "uv": [2, 2, 4, 4]
-        },
-        "down": {
-          "texture": "#lamp",
-          "uv": [2, 2, 4, 4]
+          "uv": [
+            2,
+            2,
+            4,
+            4
+          ]
         },
         "north": {
           "texture": "#lamp",
-          "uv": [2, 2, 4, 4]
+          "uv": [
+            2,
+            2,
+            4,
+            4
+          ]
         },
         "south": {
           "texture": "#lamp",
-          "uv": [2, 2, 4, 4]
-        },
-        "east": {
-          "texture": "#lamp",
-          "uv": [2, 2, 4, 4]
+          "uv": [
+            2,
+            2,
+            4,
+            4
+          ]
         },
         "west": {
           "texture": "#lamp",
-          "uv": [2, 2, 4, 4]
+          "uv": [
+            2,
+            2,
+            4,
+            4
+          ]
+        },
+        "east": {
+          "texture": "#lamp",
+          "uv": [
+            2,
+            2,
+            4,
+            4
+          ]
         }
+      },
+      "rotation": {
+        "origin": [
+          8,
+          15,
+          8
+        ],
+        "axis": "x",
+        "angle": -45,
+        "rescale": true
       },
       "light_emission": 7
     },
     {
-      "from": [14.5, 16, 1],
-      "to": [15.5, 16.125, 3],
-      "rotation": {
-        "origin": [8, 16, 8],
-        "axis": "x",
-        "angle": -45,
-        "rescale": true
-      },
+      "from": [
+        14.5,
+        15,
+        1
+      ],
+      "to": [
+        15.5,
+        15.125,
+        3
+      ],
       "faces": {
         "up": {
           "texture": "#lamp",
-          "uv": [2, 2, 4, 4]
-        },
-        "down": {
-          "texture": "#lamp",
-          "uv": [2, 2, 4, 4]
+          "uv": [
+            2,
+            2,
+            4,
+            4
+          ]
         },
         "north": {
           "texture": "#lamp",
-          "uv": [2, 2, 4, 4]
+          "uv": [
+            2,
+            2,
+            4,
+            4
+          ]
         },
         "south": {
           "texture": "#lamp",
-          "uv": [2, 2, 4, 4]
-        },
-        "east": {
-          "texture": "#lamp",
-          "uv": [2, 2, 4, 4]
+          "uv": [
+            2,
+            2,
+            4,
+            4
+          ]
         },
         "west": {
           "texture": "#lamp",
-          "uv": [2, 2, 4, 4]
+          "uv": [
+            2,
+            2,
+            4,
+            4
+          ]
+        },
+        "east": {
+          "texture": "#lamp",
+          "uv": [
+            2,
+            2,
+            4,
+            4
+          ]
         }
+      },
+      "rotation": {
+        "origin": [
+          8,
+          15,
+          8
+        ],
+        "axis": "x",
+        "angle": -45,
+        "rescale": true
       },
       "light_emission": 7
     }

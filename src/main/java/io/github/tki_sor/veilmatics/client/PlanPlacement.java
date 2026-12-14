@@ -45,7 +45,7 @@ public final class PlanPlacement {
         var player = Minecraft.getInstance().player;
         if (player == null || !(player.getMainHandItem().getItem() instanceof BlockItem item)) return null;
         var state = item.getBlock().defaultBlockState();
-        if (state.is(ContentRegistry.MECHANICAL_PRESS.get())) {
+        if (state.is(ContentRegistry.MECHANICAL_PRESS.get()) || state.is(ContentRegistry.MOON_INFUSER.get())) {
             state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, player.getDirection().getOpposite());
         }
         if (state.is(ContentRegistry.BELT.get()) || state.is(ContentRegistry.SPLITTER.get())) {
@@ -113,7 +113,8 @@ public final class PlanPlacement {
         if (!actual.is(planned.getBlock())) return false;
         if (planned.hasProperty(TransportBlock.SLOPE)
                 && actual.getValue(TransportBlock.SLOPE) != planned.getValue(TransportBlock.SLOPE)) return false;
-        if (planned.is(ContentRegistry.MECHANICAL_PRESS.get()) || planned.is(ContentRegistry.BELT.get())
+        if (planned.is(ContentRegistry.MECHANICAL_PRESS.get()) || planned.is(ContentRegistry.MOON_INFUSER.get())
+                || planned.is(ContentRegistry.BELT.get())
                 || planned.is(ContentRegistry.SPLITTER.get())) {
             return actual.getValue(BlockStateProperties.HORIZONTAL_FACING)
                     == planned.getValue(BlockStateProperties.HORIZONTAL_FACING);
@@ -142,6 +143,7 @@ public final class PlanPlacement {
             return Status.MISSING;
         if ((item.getClass() != BlockItem.class && item.getClass() != TransportBlock.BeltItem.class) || (!passive(item.getBlock())
                 && !state.is(ContentRegistry.MECHANICAL_PRESS.get()) && !state.is(ContentRegistry.BELT.get())
+                && !state.is(ContentRegistry.MOON_INFUSER.get()) && !state.is(ContentRegistry.SLUICE.get())
                 && !state.is(ContentRegistry.SPLITTER.get()) && !state.is(ContentRegistry.CHUTE.get()))
                 || stack.has(DataComponents.CONSUMABLE) || stack.has(DataComponents.BLOCK_ENTITY_DATA)
                 || stack.has(DataComponents.BLOCK_STATE) || !stack.isItemEnabled(level.enabledFeatures())

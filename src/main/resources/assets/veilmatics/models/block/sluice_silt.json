@@ -1,0 +1,17 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "frame": "veilmatics:block/workshop_steel",
+    "rim": "veilmatics:block/workshop_copper",
+    "mark": "veilmatics:block/workshop_teal",
+    "moon": "minecraft:block/amethyst_block",
+    "star": "minecraft:block/sea_lantern",
+    "particle": "veilmatics:block/workshop_steel",
+    "plate": "veilmatics:block/iron_plate"
+  },
+  "elements": [
+    {"from": [4, 12, 4], "to": [6, 13, 7], "faces": {"up": {"texture": "#plate"}, "down": {"texture": "#plate"}, "north": {"texture": "#plate"}, "south": {"texture": "#plate"}, "west": {"texture": "#plate"}, "east": {"texture": "#plate"}}},
+    {"from": [10, 12, 8], "to": [12, 13, 10], "faces": {"up": {"texture": "#plate"}, "down": {"texture": "#plate"}, "north": {"texture": "#plate"}, "south": {"texture": "#plate"}, "west": {"texture": "#plate"}, "east": {"texture": "#plate"}}},
+    {"from": [7, 12, 10], "to": [9, 13, 12], "faces": {"up": {"texture": "#rim"}, "down": {"texture": "#rim"}, "north": {"texture": "#rim"}, "south": {"texture": "#rim"}, "west": {"texture": "#rim"}, "east": {"texture": "#rim"}}}
+  ]
+}

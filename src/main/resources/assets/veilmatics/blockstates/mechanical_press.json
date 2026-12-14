@@ -82,6 +82,14 @@
       "apply": {
         "model": "veilmatics:block/press_head_finished"
       }
+    },
+    {
+      "when": {
+        "upgraded": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/moon_crown"
+      }
     }
   ]
 }

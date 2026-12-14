@@ -17,6 +17,9 @@ import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -26,6 +29,8 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 public final class TransportRenderer implements BlockEntityRenderer<TransportBlockEntity, TransportRenderer.State> {
+    private static final float SCALE = .4F;
+    private static final float DECK = 7F / 16F;
     private final ItemModelResolver models;
 
     @SubscribeEvent
@@ -40,7 +45,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
 
     public static final class State extends BlockEntityRenderState {
         final ItemStackRenderState item = new ItemStackRenderState();
-        float x, y, z;
+        float x, y, z, tiltX, tiltZ, thicknessOffset;
     }
 
     @Override
@@ -65,21 +70,68 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         float progress = Math.clamp(age / TransportBlock.INTERVAL, 0F, 1F);
         Direction side = progress < 0.5F ? entity.entrySide() : exit;
         float offset = Math.abs(progress - 0.5F);
-        float beltHeight = 0.71F;
+        state.tiltX = state.tiltZ = 0F;
+        // With FIXED rotated 90 degrees around X the lowest point is the largest local Z.
+        var bounds = state.item.getModelBoundingBox();
+        state.thicknessOffset = (float) bounds.maxZ * SCALE + .004F;
+        float beltHeight = DECK;
         float center = exit == Direction.DOWN ? 0.5F : beltHeight;
         state.x = 0.5F + side.getStepX() * offset;
         state.z = 0.5F + side.getStepZ() * offset;
+        Direction entry = entity.entrySide();
+        if (exit.getAxis().isHorizontal() && entry.getAxis().isHorizontal() && entry.getAxis() != exit.getAxis()) {
+            // Quarter circle tangent to both belt centres at the shared block boundaries.
+            double angle = progress * Math.PI / 2;
+            float a = (float) (1 - Math.sin(angle)) * .5F;
+            float b = (float) (1 - Math.cos(angle)) * .5F;
+            state.x = .5F + entry.getStepX() * a + exit.getStepX() * b;
+            state.z = .5F + entry.getStepZ() * a + exit.getStepZ() * b;
+        }
         float edge = switch (side) {
             case UP -> 1F;
             case DOWN -> 0F;
             default -> beltHeight;
         };
         state.y = center + (edge - center) * offset * 2F;
-        // 斜面两端分别与上下层平带共享交接高度。
-        var slope = entity.getBlockState().getValueOrElse(TransportBlock.SLOPE, TransportBlock.Slope.FLAT);
-        if (slope != TransportBlock.Slope.FLAT && side.getAxis().isHorizontal()) {
-            state.y = beltHeight + (slope == TransportBlock.Slope.UP ? progress : 1F - progress);
+        if (side.getAxis().isHorizontal() && exit.getAxis().isHorizontal()) {
+            var block = entity.getBlockState();
+            int grade = grade(block, side);
+            if (grade != 0) state.y += .5F + grade * offset;
+            float radius = SCALE * (float) (side.getAxis() == Direction.Axis.X
+                    ? Math.max(-bounds.minX, bounds.maxX) : Math.max(-bounds.minY, bounds.maxY));
+            float distance = .5F - offset;
+            float tangent = grade;
+            if (distance < radius) {
+                var seam = entity.getBlockPos().relative(side);
+                int next = nextGrade(level, grade > 0 ? seam.above() : seam, side);
+                if (next != grade) {
+                    // The item bridges a valley on both edges or pivots on the crest.
+                    tangent += (next - grade) * .5F * (1F - distance / radius);
+                    float span = radius / (float) Math.sqrt(1 + tangent*tangent);
+                    float inner = (tangent - grade) * span;
+                    float outer = (next - tangent) * span + (grade - next) * distance;
+                    float crest = (grade - tangent) * Math.min(distance, span);
+                    state.y += Math.max(crest, Math.max(inner, outer));
+                }
+            }
+            float angle = (float) Math.toDegrees(Math.atan(tangent));
+            state.tiltX = -angle * side.getStepZ();
+            state.tiltZ = angle * side.getStepX();
         }
+    }
+
+    private static int grade(BlockState block, Direction side) {
+        var slope = block.getValueOrElse(TransportBlock.SLOPE, TransportBlock.Slope.FLAT);
+        if (slope == TransportBlock.Slope.FLAT) return 0;
+        Direction exit = block.getValue(TransportBlock.FACING);
+        if (exit.getAxis() != side.getAxis()) return 0;
+        return (exit == side) == (slope == TransportBlock.Slope.UP) ? 1 : -1;
+    }
+
+    private static int nextGrade(BlockGetter world, BlockPos seam, Direction side) {
+        var adjacent = world.getBlockState(seam);
+        if (adjacent.isAir()) return Math.min(0, grade(world.getBlockState(seam.below()), side));
+        return Math.max(0, grade(adjacent, side));
     }
 
     @Override
@@ -87,8 +139,11 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         if (state.item.isEmpty()) return;
         poses.pushPose();
         poses.translate(state.x, state.y, state.z);
+        if (state.tiltX != 0F) poses.rotateDegrees(Axis.XP, state.tiltX);
+        if (state.tiltZ != 0F) poses.rotateDegrees(Axis.ZP, state.tiltZ);
+        poses.translate(0, state.thicknessOffset, 0);
         poses.rotateDegrees(Axis.XP, 90F);
-        poses.scale(0.4F, 0.4F, 0.4F);
+        poses.scale(SCALE, SCALE, SCALE);
         state.item.submit(poses, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
         poses.popPose();
     }

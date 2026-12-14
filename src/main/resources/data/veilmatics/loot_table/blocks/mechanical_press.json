@@ -47,6 +47,22 @@
           "name": "veilmatics:iron_plate"
         }
       ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:mechanical_press",
+        "state": {
+          "upgraded": "true"
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:moon_steel"
+        }
+      ]
     }
   ]
 }

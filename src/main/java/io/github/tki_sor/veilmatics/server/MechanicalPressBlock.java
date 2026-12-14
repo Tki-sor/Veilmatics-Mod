@@ -8,6 +8,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Container;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -38,18 +40,19 @@ public final class MechanicalPressBlock extends Block {
     public static final IntegerProperty PROGRESS =
             IntegerProperty.create("progress", PressRule.EMPTY, PressRule.READY);
 
+    public static final BooleanProperty UPGRADED = BooleanProperty.create("upgraded");
     private static final int INTERVAL = 5;
     private static final String STATUS = "status.veilmatics.press.";
 
     public MechanicalPressBlock(BlockBehaviour.Properties properties) {
         super(properties);
         registerDefaultState(defaultBlockState()
-                .setValue(FACING, Direction.NORTH).setValue(PROGRESS, PressRule.EMPTY));
+                .setValue(FACING, Direction.NORTH).setValue(PROGRESS, PressRule.EMPTY).setValue(UPGRADED, false));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, PROGRESS);
+        builder.add(FACING, PROGRESS, UPGRADED);
     }
 
     @Override
@@ -77,7 +80,7 @@ public final class MechanicalPressBlock extends Block {
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         // 原版计划刻随区块暂停和恢复。即使缺料、停机或出口堵塞也保留下一次检查。
-        level.scheduleTick(pos, this, INTERVAL);
+        boolean upgraded = state.getValue(UPGRADED);
         Direction front = state.getValue(FACING);
         int progress = state.getValue(PROGRESS);
         boolean powered = progress != PressRule.READY && powered(level, pos, front);
@@ -87,9 +90,10 @@ public final class MechanicalPressBlock extends Block {
         SlotChange output = progress == PressRule.READY
                 ? findOutput(level, pos.relative(front)) : null;
         int next = PressRule.next(progress, powered, input != null, output != null);
-        if (next == progress) {
-            return;
-        }
+        // 停机时每半秒复查。正常运行时魔钢交替间隔 2、3 刻，十步共 25 刻。
+        int interval = upgraded ? 2 + progress % 2 : INTERVAL;
+        level.scheduleTick(pos, this, next == progress ? 10 : interval);
+        if (next == progress) return;
 
         // 在服务端同一计划刻内提交。槽位先只做预览，机器写入失败时不改变箱子。
         // 进度变化不影响形状，避免在两次写入之间触发相邻方块的形状更新。
@@ -98,15 +102,34 @@ public final class MechanicalPressBlock extends Block {
                 input.apply();
             } else if (output != null) {
                 output.apply();
+                FrontierOrders.plate(level, upgraded);
             }
         }
+    }
+
+    @Override
+    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+                                           Player player, InteractionHand hand, BlockHitResult hit) {
+        if (stack.getItem() instanceof net.minecraft.world.item.BlockItem) return InteractionResult.PASS;
+        if (!stack.is(ContentRegistry.MOON_STEEL.get()) || state.getValue(UPGRADED) || !player.mayBuild()) {
+            return InteractionResult.TRY_WITH_EMPTY_HAND;
+        }
+        if (level instanceof ServerLevel server && server.mayInteract(player, pos)
+                && server.setBlock(pos, state.setValue(UPGRADED, true), UPDATE_CLIENTS)) {
+            stack.consume(1, player);
+            FrontierOrders.upgrade(server);
+            player.sendOverlayMessage(Component.translatable(STATUS + "upgrade"));
+        }
+        return InteractionResult.SUCCESS;
     }
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                Player player, BlockHitResult hit) {
         if (level instanceof ServerLevel server) {
-            player.sendOverlayMessage(status(server, pos, state));
+            Component message = status(server, pos, state);
+            String rate = state.getValue(UPGRADED) ? "fast" : "normal";
+            player.sendOverlayMessage(Component.translatable(STATUS + rate, message));
         }
         return InteractionResult.SUCCESS;
     }
@@ -115,11 +138,13 @@ public final class MechanicalPressBlock extends Block {
         Direction front = state.getValue(FACING);
         int progress = state.getValue(PROGRESS);
         if (progress == PressRule.READY) {
+            if (inventory(level, pos.relative(front)) == null) return Component.translatable(STATUS + "outlet");
             boolean blocked = findOutput(level, pos.relative(front)) == null;
             return Component.translatable(STATUS + (blocked ? "output_full" : "output_ready"));
         }
-        if (!powered(level, pos, front)) {
-            return Component.translatable(STATUS + "no_power");
+        Drive drive = drive(level, pos, front);
+        if (drive != Drive.RUNNING) {
+            return Component.translatable(STATUS + drive.message);
         }
         if (progress == PressRule.EMPTY) {
             boolean missing = findInput(level, pos.relative(front.getOpposite())) == null;
@@ -133,27 +158,39 @@ public final class MechanicalPressBlock extends Block {
     }
 
     private static boolean powered(ServerLevel level, BlockPos pos, Direction front) {
-        return connected(level, pos, front.getClockWise())
-                || connected(level, pos, front.getCounterClockWise());
+        return drive(level, pos, front) == Drive.RUNNING;
     }
 
-    private static boolean connected(ServerLevel level, BlockPos pos, Direction side) {
+    private enum Drive {
+        NO_SHAFT("shaft"), MISALIGNED("axis"), NO_WATER("water"), RUNNING("ready");
+
+        final String message;
+        Drive(String message) { this.message = message; }
+    }
+
+    private static Drive drive(ServerLevel level, BlockPos pos, Direction front) {
+        Drive right = connected(level, pos, front.getClockWise());
+        if (right == Drive.RUNNING) return right;
+        Drive left = connected(level, pos, front.getCounterClockWise());
+        if (left == Drive.RUNNING) return left;
+        if (left == Drive.NO_WATER || right == Drive.NO_WATER) return Drive.NO_WATER;
+        return left == Drive.MISALIGNED ? left : right;
+    }
+
+    private static Drive connected(ServerLevel level, BlockPos pos, Direction side) {
         for (int distance = 1; distance <= PressRule.MAX_SHAFTS + 1; distance++) {
             BlockPos cursor = pos.relative(side, distance);
-            if (!active(level, cursor)) {
-                return false;
-            }
+            if (!active(level, cursor)) return Drive.NO_SHAFT;
             BlockState state = level.getBlockState(cursor);
-            if (state.getBlock() == ContentRegistry.WATER_WHEEL.get()) {
-                return distance > 1 && state.getValue(BlockStateProperties.AXIS) == side.getAxis()
-                        && hasFlow(level, cursor, side.getAxis());
+            if (state.is(ContentRegistry.WATER_WHEEL.get())) {
+                if (distance == 1) return Drive.NO_SHAFT;
+                if (state.getValue(BlockStateProperties.AXIS) != side.getAxis()) return Drive.MISALIGNED;
+                return hasFlow(level, cursor, side.getAxis()) ? Drive.RUNNING : Drive.NO_WATER;
             }
-            if (state.getBlock() != ContentRegistry.SHAFT.get()
-                    || state.getValue(BlockStateProperties.AXIS) != side.getAxis()) {
-                return false;
-            }
+            if (!state.is(ContentRegistry.SHAFT.get())) return Drive.NO_SHAFT;
+            if (state.getValue(BlockStateProperties.AXIS) != side.getAxis()) return Drive.MISALIGNED;
         }
-        return false;
+        return Drive.NO_SHAFT;
     }
 
     private static boolean hasFlow(ServerLevel level, BlockPos wheel, Direction.Axis axis) {
@@ -198,11 +235,14 @@ public final class MechanicalPressBlock extends Block {
     }
 
     private static SlotChange findInput(ServerLevel level, BlockPos pos) {
+        return findInput(level, pos, Items.IRON_INGOT.getDefaultInstance());
+    }
+
+    static SlotChange findInput(ServerLevel level, BlockPos pos, ItemStack plain) {
         Container box = inventory(level, pos);
         if (box == null) {
             return null;
         }
-        ItemStack plain = Items.IRON_INGOT.getDefaultInstance();
         for (int i = 0; i < box.getContainerSize(); i++) {
             ItemStack stack = box.getItem(i);
             if (ItemStack.isSameItemSameComponents(stack, plain)) {
@@ -213,11 +253,14 @@ public final class MechanicalPressBlock extends Block {
     }
 
     private static SlotChange findOutput(ServerLevel level, BlockPos pos) {
+        return findOutput(level, pos, ContentRegistry.IRON_PLATE.get().getDefaultInstance());
+    }
+
+    static SlotChange findOutput(ServerLevel level, BlockPos pos, ItemStack plate) {
         Container box = inventory(level, pos);
         if (box == null) {
             return null;
         }
-        ItemStack plate = ContentRegistry.IRON_PLATE.get().getDefaultInstance();
         int empty = -1;
         for (int i = 0; i < box.getContainerSize(); i++) {
             ItemStack stack = box.getItem(i);
@@ -233,7 +276,7 @@ public final class MechanicalPressBlock extends Block {
         return empty == -1 ? null : new SlotChange(box, empty, plate);
     }
 
-    private record SlotChange(Container box, int slot, ItemStack replacement) {
+    record SlotChange(Container box, int slot, ItemStack replacement) {
         void apply() {
             // 原版箱子和木桶的 setItem 已负责标脏和更新比较器。
             box.setItem(slot, replacement);

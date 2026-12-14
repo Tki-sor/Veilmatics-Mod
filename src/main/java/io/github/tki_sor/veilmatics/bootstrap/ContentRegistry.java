@@ -1,6 +1,12 @@
 package io.github.tki_sor.veilmatics.bootstrap;
 
+import com.mojang.serialization.MapCodec;
+import io.github.tki_sor.veilmatics.server.IndustrialGenerator;
+import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.biome.BiomeSource;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock;
+import io.github.tki_sor.veilmatics.server.MoonInfuserBlock;
+import io.github.tki_sor.veilmatics.server.SluiceBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -59,9 +65,30 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> MECHANICAL_PRESS_ITEM = ITEMS.registerSimpleBlockItem(MECHANICAL_PRESS);
     public static final DeferredItem<Item> IRON_PLATE = ITEMS.registerSimpleItem("iron_plate");
 
+    public static final DeferredBlock<MoonInfuserBlock> MOON_INFUSER = BLOCKS.registerBlock(
+            "moon_infuser", MoonInfuserBlock::new, p -> p.mapColor(MapColor.METAL).sound(BlockSoundSets.METAL)
+                    .strength(3.5F, 6.0F).requiresCorrectToolForDrops().pushReaction(PushReaction.IMMOVEABLE).noOcclusion()
+                    .lightLevel(state -> state.getValue(MoonInfuserBlock.CHARGE)));
+    public static final DeferredItem<BlockItem> MOON_INFUSER_ITEM = ITEMS.registerSimpleBlockItem(MOON_INFUSER);
+    public static final DeferredItem<Item> MOON_STEEL = ITEMS.registerSimpleItem("moon_steel");
+
+    public static final DeferredBlock<SluiceBlock> SLUICE = BLOCKS.registerBlock(
+            "sluice", SluiceBlock::new, p -> p.mapColor(MapColor.METAL).sound(BlockSoundSets.METAL)
+                    .strength(2, 5).requiresCorrectToolForDrops().pushReaction(PushReaction.IMMOVEABLE).noOcclusion());
+    public static final DeferredItem<BlockItem> SLUICE_ITEM = ITEMS.registerSimpleBlockItem(SLUICE);
+
     private ContentRegistry() {}
 
     public static void register(IEventBus modBus) {
+        DeferredRegister<MapCodec<? extends ChunkGenerator>> generators =
+                DeferredRegister.create(Registries.CHUNK_GENERATOR, Veilmatics.MOD_ID);
+        generators.register("industrial", () -> IndustrialGenerator.CODEC);
+        generators.register(modBus);
+        DeferredRegister<MapCodec<? extends BiomeSource>> sources =
+                DeferredRegister.create(Registries.BIOME_SOURCE, Veilmatics.MOD_ID);
+        sources.register("industrial", () -> IndustrialGenerator.Regions.CODEC);
+        sources.register(modBus);
+
         TABS.register("main", () -> CreativeModeTab.builder()
                 .title(Component.translatable("itemGroup.veilmatics"))
                 .icon(() -> MECHANICAL_PRESS_ITEM.get().getDefaultInstance())
@@ -70,6 +97,9 @@ public final class ContentRegistry {
                     output.accept(SHAFT_ITEM.get());
                     output.accept(MECHANICAL_PRESS_ITEM.get());
                     output.accept(IRON_PLATE.get());
+                    output.accept(MOON_INFUSER_ITEM.get());
+                    output.accept(MOON_STEEL.get());
+                    output.accept(SLUICE_ITEM.get());
                     output.accept(BELT_ITEM.get());
                     output.accept(SPLITTER_ITEM.get());
                     output.accept(CHUTE_ITEM.get());

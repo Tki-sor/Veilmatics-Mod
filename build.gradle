@@ -97,3 +97,5 @@ registerMainTest('workshopDockTest', 'client.WorkshopDockTest', sourceSets.test.
 registerMainTest('cameraControllerTest', 'client.CameraControllerTest', sourceSets.test.runtimeClasspath)
 registerMainTest('buildRouteTest', 'client.BuildRouteTest', sourceSets.test.runtimeClasspath)
 registerMainTest('placementAckTest', 'client.PlacementAckTest', sourceSets.test.runtimeClasspath)
+registerMainTest('frontierOrdersTest', 'server.FrontierOrdersTest', sourceSets.test.runtimeClasspath)
+registerMainTest('industrialTerrainTest', 'server.IndustrialTerrainTest', sourceSets.test.runtimeClasspath)

@@ -128,9 +128,9 @@ public final class WorkshopHud {
         var block = state.getBlock();
         Component facing = null;
         if (block == ContentRegistry.BELT.get() || block == ContentRegistry.MECHANICAL_PRESS.get()
-                || block == ContentRegistry.SPLITTER.get()) {
+                || block == ContentRegistry.MOON_INFUSER.get() || block == ContentRegistry.SPLITTER.get()) {
             facing = hud(state.getValue(BlockStateProperties.HORIZONTAL_FACING).getSerializedName());
-        } else if (block == ContentRegistry.CHUTE.get()) {
+        } else if (block == ContentRegistry.CHUTE.get() || block == ContentRegistry.SLUICE.get()) {
             facing = label("downward");
         } else if (block == ContentRegistry.SHAFT.get() || block == ContentRegistry.WATER_WHEEL.get()) {
             facing = Component.literal(state.getValue(BlockStateProperties.AXIS).name());

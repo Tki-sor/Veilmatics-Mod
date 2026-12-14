@@ -1,0 +1,17 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "veilmatics:block/sluice"
+      }
+    },
+    {
+      "when": {
+        "seconds": "10|11|12|13|14|15|16|17|18|19"
+      },
+      "apply": {
+        "model": "veilmatics:block/sluice_silt"
+      }
+    }
+  ]
+}

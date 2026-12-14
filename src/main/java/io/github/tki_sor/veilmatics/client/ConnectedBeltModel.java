@@ -1,0 +1,144 @@
+package io.github.tki_sor.veilmatics.client;
+
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.TransportBlock;
+import io.github.tki_sor.veilmatics.server.TransportBlock.Slope;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.client.model.geom.builders.UVPair;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
+import net.minecraft.client.resources.model.sprite.Material;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ModelEvent;
+import org.joml.Vector3f;
+import org.joml.Vector3fc;
+
+/** Bake once per resource reload. Only the chunk mesh builder reads neighbours. */
+@EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
+@SuppressWarnings("deprecation")
+public final class ConnectedBeltModel implements BlockStateModel {
+    private final BlockStateModel source;
+    private final List<Part> variants = new ArrayList<>(8);
+
+    @SubscribeEvent
+    public static void bake(ModelEvent.ModifyBakingResult event) {
+        var models = event.getBakingResult().blockStateModels();
+        var states = ContentRegistry.BELT.get().getStateDefinition().getPossibleStates();
+        // Read all original flat models before installing any replacements.
+        var replacements = new java.util.IdentityHashMap<BlockState, BlockStateModel>();
+        for (var state : states) {
+            var flat = models.get(state.setValue(TransportBlock.SLOPE, Slope.FLAT));
+            if (flat != null) replacements.put(state, new ConnectedBeltModel(event, state, flat));
+        }
+        models.putAll(replacements);
+    }
+
+    private ConnectedBeltModel(ModelEvent.ModifyBakingResult event, BlockState state, BlockStateModel flat) {
+        source = flat;
+        var parts = new ArrayList<BlockStateModelPart>();
+        flat.collectParts(RandomSource.create(0), parts);
+        var quads = parts.stream().flatMap(part -> part.getQuads(null).stream()).toList();
+        var facing = state.getValue(TransportBlock.FACING);
+        Direction high = switch (state.getValue(TransportBlock.SLOPE)) {
+            case UP -> facing;
+            case DOWN -> facing.getOpposite();
+            case FLAT -> null;
+        };
+        var atlas = event.getBlockAtlasPreparations();
+        var top = atlas.getSprite(Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "block/belt_top"));
+        for (int mask = 0; mask < (high == null ? 8 : 1); mask++) {
+            if (mask == 4) {
+                variants.add(variants.getFirst());
+                continue;
+            }
+            var sprite = mask == 0 ? top : atlas.getSprite(
+                    Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "block/belt_in_" + mask));
+            var faces = quads.stream().map(q -> transform(q, high,
+                    q.materialInfo().sprite() == top ? sprite : null)).toList();
+            variants.add(new Part(faces, flat.particleMaterial(), flat.materialFlags()));
+        }
+    }
+
+    // A shear leaves BOTH ends vertical. A rotated thick cuboid projects through its neighbour.
+    private static Vector3fc lift(Vector3fc p, Direction high) {
+        return new Vector3f(p).add(0, .5F + high.getStepX() * (p.x() - .5F)
+                + high.getStepZ() * (p.z() - .5F), 0);
+    }
+
+    private static BakedQuad transform(BakedQuad q, Direction high, TextureAtlasSprite sprite) {
+        var m = q.materialInfo();
+        if (high != null) {
+            return new BakedQuad(lift(q.position0(), high), lift(q.position1(), high),
+                    lift(q.position2(), high), lift(q.position3(), high),
+                    q.packedUV0(), q.packedUV1(), q.packedUV2(), q.packedUV3(), q.direction(), m);
+        }
+        if (sprite == null || sprite == m.sprite()) return q;
+        var replacement = new BakedQuad.MaterialInfo(sprite, m.layer(), m.itemRenderType(), m.itemGlintRenderType(),
+                m.itemGlintSpecialRenderType(), m.tintIndex(), m.shadeDirectionOverride(), m.lightEmission(), m.ambientOcclusion());
+        return new BakedQuad(q.position0(), q.position1(), q.position2(), q.position3(),
+                uv(q.packedUV0(), m.sprite(), sprite), uv(q.packedUV1(), m.sprite(), sprite),
+                uv(q.packedUV2(), m.sprite(), sprite), uv(q.packedUV3(), m.sprite(), sprite),
+                q.direction(), replacement);
+    }
+
+    private static long uv(long packed, TextureAtlasSprite old, TextureAtlasSprite sprite) {
+        float u = (UVPair.unpackU(packed) - old.getU0()) / (old.getU1() - old.getU0());
+        float v = (UVPair.unpackV(packed) - old.getV0()) / (old.getV1() - old.getV0());
+        return UVPair.pack(sprite.getU(u), sprite.getV(v));
+    }
+
+    private static boolean feeds(BlockAndTintGetter world, BlockPos pos, Direction side) {
+        var adjacent = pos.relative(side);
+        var same = world.getBlockState(adjacent);
+        if (same.getBlock() instanceof TransportBlock.Splitter) {
+            return same.getValue(TransportBlock.FACING) != side;
+        }
+        if (same.getBlock() instanceof TransportBlock.Belt) {
+            return same.getValue(TransportBlock.FACING) == side.getOpposite()
+                    && same.getValue(TransportBlock.SLOPE) != Slope.UP;
+        }
+        if (!same.isAir()) return false;
+        var below = world.getBlockState(adjacent.below());
+        return below.getBlock() instanceof TransportBlock.Belt
+                && below.getValue(TransportBlock.SLOPE) == Slope.UP
+                && below.getValue(TransportBlock.FACING) == side.getOpposite();
+    }
+
+    @Override
+    public void collectParts(BlockAndTintGetter world, BlockPos pos, BlockState state, RandomSource random,
+                             List<BlockStateModelPart> output) {
+        int mask = 0;
+        if (variants.size() > 1 && world != null && pos != null) {
+            Direction exit = state.getValue(TransportBlock.FACING);
+            if (feeds(world, pos, exit.getCounterClockWise())) mask |= 1;
+            if (feeds(world, pos, exit.getClockWise())) mask |= 2;
+            if (mask != 0 && feeds(world, pos, exit.getOpposite())) mask |= 4;
+        }
+        output.add(variants.get(mask));
+    }
+
+    @Override public void collectParts(RandomSource random, List<BlockStateModelPart> output) {
+        output.add(variants.getFirst());
+    }
+
+    @Override public Material.Baked particleMaterial() { return source.particleMaterial(); }
+    @Override public int materialFlags() { return source.materialFlags(); }
+
+    private record Part(List<BakedQuad> faces, Material.Baked particleMaterial, int materialFlags)
+            implements BlockStateModelPart {
+        @Override public boolean useAmbientOcclusion() { return false; }
+        @Override public List<BakedQuad> getQuads(Direction side) { return side == null ? faces : List.of(); }
+    }
+}

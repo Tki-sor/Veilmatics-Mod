@@ -1,4 +1,5 @@
 """Check the assets and recipes. Optionally pass a vanilla 26.4 client JAR."""
+from itertools import product
 import argparse
 import json
 import struct
@@ -8,7 +9,7 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[1] / "src/main/resources"
 ASSETS = ROOT / "assets/veilmatics"
 DATA = ROOT / "data/veilmatics"
-BLOCKS = ("mechanical_press", "shaft", "water_wheel", "belt", "chute", "splitter")
+BLOCKS = ("sluice", "moon_infuser", "mechanical_press", "shaft", "water_wheel", "belt", "chute", "splitter")
 
 
 def require(condition, detail):
@@ -86,7 +87,7 @@ def check_models(client_files):
             reference(texture, "textures", "png")
     for sprite in sorted(sprites):
         check_sprite(sprite)
-    for name in (*BLOCKS, "iron_plate"):
+    for name in (*BLOCKS, "iron_plate", "moon_steel"):
         require("model" in load(ASSETS / f"items/{name}.json"), f"Missing item model: {name}")
     for name in ("shaft", "water_wheel"):
         variants = load(ASSETS / f"blockstates/{name}.json")["variants"]
@@ -123,11 +124,29 @@ def check_models(client_files):
 
     parts = load(ASSETS / "blockstates/mechanical_press.json")["multipart"]
     for facing in ("north", "east", "south", "west"):
-        for progress in range(10):
-            state = {"facing": facing, "progress": str(progress)}
+        for progress, upgraded in product(range(10), ("true", "false")):
+            state = {"facing": facing, "progress": str(progress), "upgraded": upgraded}
             active = [part["apply"]["model"] for part in parts
                       if all(state[k] in v.split("|") for k, v in part["when"].items())]
-            require(len(set(active)) == len(active) == 2, f"Expected frame and ram at {state}")
+            require(len(set(active)) == len(active) == 2 + (upgraded == "true"), f"Expected frame and ram at {state}")
+
+    for machine, states in [
+        ("moon_infuser", (dict(facing=f, charge=str(c), progress=str(p))
+                          for f, c, p in product(("north", "east", "south", "west"), range(9), range(5)))),
+        ("sluice", (dict(seconds=str(t)) for t in range(20))),
+    ]:
+        parts = load(ASSETS / f"blockstates/{machine}.json")["multipart"]
+        for state in states:
+            active = [part["apply"]["model"] for part in parts
+                      if all(state[k] in v.split("|") for k, v in part.get("when", {}).items())]
+            if machine == "moon_infuser":
+                frame, = (part["apply"] for part in parts if part.get("when", {}).get("facing") == state["facing"])
+                angle = ("north", "east", "south", "west").index(state["facing"]) * 90
+                require(frame["model"] == "veilmatics:block/moon_infuser" and frame.get("y", 0) == angle,
+                        f"Wrong infusion outlet at {state}")
+            extras = (int(state["charge"]) + (state["progress"] != "0")
+                      if machine == "moon_infuser" else int(state["seconds"]) >= 10)
+            require(len(set(active)) == len(active) == 1 + extras, f"Invalid {machine} display: {state}")
 
     return len(sprites)
 
@@ -142,29 +161,31 @@ def check_data():
         require(recipe["result"]["id"] == f"veilmatics:{output}", f"Recipe output: {name}")
         require(set("".join(recipe["pattern"])) - {" "} == set(recipe["key"]), f"Recipe keys: {name}")
         uses_plates = "veilmatics:iron_plate" in recipe["key"].values()
-        require(uses_plates == (name == "shaft_from_plates"), f"Wrong plate dependency: {name}")
+        require(uses_plates == (name in ("shaft_from_plates", "moon_infuser")), f"Wrong plate dependency: {name}")
         unlock = load(DATA / f"advancement/recipes/{name}.json")
         require(f"veilmatics:{name}" in unlock["rewards"]["recipes"], f"Wrong recipe unlock: {name}")
     pickaxe = load(ROOT / "data/minecraft/tags/block/mineable/pickaxe.json")
     stone = load(ROOT / "data/minecraft/tags/block/needs_stone_tool.json")
-    for name in ("mechanical_press", "shaft", "belt", "chute", "splitter"):
+    for name in ("sluice", "moon_infuser", "mechanical_press", "shaft", "belt", "chute", "splitter"):
         require(f"veilmatics:{name}" in stone["values"], f"Missing stone tool tag: {name}")
         require(f"veilmatics:{name}" in pickaxe["values"], f"Missing pickaxe tag: {name}")
-    for name in ("belt", "chute", "splitter"):
+    for name in ("sluice", "belt", "chute", "splitter"):
         pool, = load(DATA / f"loot_table/blocks/{name}.json")["pools"]
         require(pool["rolls"] == 1 and pool["entries"] == [{"type": "minecraft:item", "name": f"veilmatics:{name}"}],
                 f"Expected a single machine drop: {name}")
 
     # Evaluate the press's match_block progress conditions under normal mining.
     pools = load(DATA / "loot_table/blocks/mechanical_press.json")["pools"]
-    for progress in range(10):
+    for progress, upgraded in product(range(10), ("true", "false")):
         actual = []
         for pool in pools:
             require("conditions" not in pool and pool["rolls"] == 1, "Invalid press loot pool")
             condition = pool.get("condition", {})
             if condition.get("type") == "minecraft:match_block":
                 require(condition["blocks"] == "veilmatics:mechanical_press", "Wrong match_block target")
-                value = condition["state"]["progress"]
+                if condition["state"].get("upgraded", upgraded) != upgraded:
+                    continue
+                value = condition["state"].get("progress", str(progress))
                 if isinstance(value, dict):
                     if not int(value["min"]) <= progress <= int(value["max"]):
                         continue
@@ -177,6 +198,8 @@ def check_data():
                     "Expected one unmodified item per press drop")
             actual.append(entry["name"])
         expected = ["veilmatics:mechanical_press"]
+        if upgraded == "true":
+            expected.append("veilmatics:moon_steel")
         if progress:
             expected.append("minecraft:iron_ingot" if progress < 9 else "veilmatics:iron_plate")
         require(sorted(actual) == sorted(expected), f"Wrong drops for progress {progress}: {actual}")
@@ -194,7 +217,7 @@ def main():
     check_data()
     en, zh = (load(ASSETS / f"lang/{lang}.json") for lang in ("en_us", "zh_cn"))
     statuses = ("no_power", "no_input", "ready", "working", "output_full", "output_ready")
-    required = {"itemGroup.veilmatics", "item.veilmatics.iron_plate",
+    required = {"itemGroup.veilmatics", "item.veilmatics.iron_plate", "item.veilmatics.moon_steel",
                 *(f"block.veilmatics.{b}" for b in BLOCKS),
                 *(f"status.veilmatics.press.{s}" for s in statuses)}
     required.add("key.category.veilmatics.camera")
@@ -210,7 +233,7 @@ def main():
         require(en[key] and zh[key] and en[key].count("%s") == zh[key].count("%s"),
                 f"Check translation: {key}")
     print(f"Resources OK: {len(en)} bilingual keys, {sprites} local 16x16 sprites, "
-          "40 press states, 34 transport states, 10 press loot outcomes.")
+          "80 press states, 34 transport states, 20 press loot outcomes.")
 
 
 if __name__ == "__main__":

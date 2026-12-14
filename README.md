@@ -2,22 +2,36 @@
 
 **Veilmatics 是一款开发中的 Minecraft Java 版魔导工业 Mod。** 你可以在斜俯视镜头下架设跨层传送带，用水流驱动冲压机，再把原料分到几条加工线。
 
+![虚境主界面](docs/screenshots/frontier-main.png)
+
 | 运行环境 | 版本 |
 | --- | --- |
 | Minecraft Java 版 | 26.4 |
 | NeoForge | 26.4.0.31-beta |
 | JDK | 25 |
-| Veilmatics · `veilmatics` | 0.1.0-alpha.5 |
+| Veilmatics · `veilmatics` | 0.1.0-alpha.6 |
 
-下载源码后在仓库根目录运行 `./gradlew build`，Windows 使用 `gradlew.bat build`。把 `build/libs/Veilmatics-0.1.0-alpha.5.jar` 放入对应 NeoForge 测试实例的 `mods` 目录。开发环境可用 `./gradlew runClient` 启动。
+下载源码后在仓库根目录运行 `./gradlew build`，Windows 使用 `gradlew.bat build`。把 `build/libs/Veilmatics-0.1.0-alpha.6.jar` 放入对应 NeoForge 测试实例的 `mods` 目录。开发环境可用 `./gradlew runClient` 启动。
 
-## 先试玩一间作坊
+## 从一处营地建起工厂
+
+从主菜单选择「创建新的世界」，进入[虚境生存世界](docs/Expedition.md)。按 `K` 查看开拓手册和矿点坐标。先在营地周围寻找矿源，冶炼铁锭和铜锭，再用水力冲压出铁板。将铁板用于月光灌注，试着用产出的魔钢改造产线。
+
+![开拓营地](docs/screenshots/frontier-camp.png)
+
+[新建世界](docs/screenshots/frontier-create.png) · [开拓手册](docs/screenshots/frontier-guide.png) · [物流连接](docs/screenshots/frontier-belt.png)
+
+按 `Esc` 进入[暂停菜单](docs/screenshots/frontier-pause.png)，打开[设置](docs/screenshots/frontier-settings.png)。用顶部标签在游戏、[显示](docs/screenshots/frontier-video.png)、[声音](docs/screenshots/frontier-audio.png)、[按键](docs/screenshots/frontier-controls.png)和辅助选项之间切换。
+
+运行 `python3 tools/export_frontier.py` 可生成手机离线导览 `build/Veilmatics-Frontier.html`。
+
+## 短教学 · 试玩作坊
 
 从主菜单进入[试玩作坊](docs/Demo.md)。场地、材料和水力设备都已备好。补上一段传送带，观察铁锭如何变成 8 张铁板，再按 `H` 切换到攻击模式，试着选中训练目标。
 
 ![试玩作坊中的水力冲压线、传送带缺口和建造快捷栏](docs/screenshots/demo-build.png)
 
-每次点击「虚境 · 试玩作坊」都会新建独立的创造存档。想接着玩，从「单人游戏」打开之前的世界。用 `J` 收起任务卡，通关后还可以留在院子里扩建。手机离线导览可用 `python3 tools/export_demo.py` 生成，打开 `build/Veilmatics-Demo.html` 即可查看。
+每次进入试玩作坊都会新建独立的创造存档。想接着玩，从存档列表打开之前的世界。用 `J` 收起任务卡，通关后还可以留在院子里扩建。教学关的 alpha.5 手机离线导览可用 `python3 tools/export_demo.py` 生成，打开 `build/Veilmatics-Demo.html` 即可查看。
 
 ## 自由建造和探索
 

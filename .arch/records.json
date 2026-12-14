@@ -310,6 +310,86 @@
       "date": "2026-12-15",
       "supersedes": [],
       "detail": ""
+    },
+    {
+      "id": "GT-24",
+      "scope": [
+        "entry_input"
+      ],
+      "text": "主菜单、设置和新建世界采用统一的虚境交互风格，新建表单要在校验数据包之前打开。",
+      "constraint": "保留设置、存档、原版高级选项和错误反馈，仅在确认创建后加载世界数据，旧存档不强制套用试玩规则。",
+      "source": "docs/Expedition.md",
+      "date": "2026-12-15",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-25",
+      "scope": [
+        "feed",
+        "press",
+        "final_output",
+        "entry_input"
+      ],
+      "text": "在独立新世界中推进轻生存的机械生产、材料加工和扩产，修复转角及坡段接缝。",
+      "constraint": "保留自然地形和野外生物，死亡保留物品，关闭怪物破坏和无限水源。提供适合建厂的起点及资源线索，订单依据真实生产，保留原试玩入口。",
+      "source": "魔导工业整合包规划.md#3",
+      "date": "2026-12-15",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-26",
+      "scope": [
+        "entry_input"
+      ],
+      "text": "新建世界从确认创建到能操作角色以不超过 5 秒为目标，争取缩短到 3 秒。",
+      "constraint": "区分默认快速开局与自定义种子的结果。默认方案可使用明示的固定种子及匹配的出生区块，只能写入新档，不共享玩家数据和存档状态。计时包含首次地形显示及输入恢复，后台准备时间另列。",
+      "source": "docs/Expedition.md#timing",
+      "date": "2026-12-15",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-27",
+      "scope": [
+        "entry_input"
+      ],
+      "text": "新建世界保留随机性，从确认创建到能操作角色以不超过 5 秒为目标，争取 3 秒。服务器可以选用同一种子生成器。",
+      "constraint": "留空生成随机种子，不使用固定出生地图。地形、资源与出生选址由世界种子驱动，存档重启与区块生成顺序不改变结果。区分预热与即点结果，计时包括恢复输入，标明首帧验证、硬件与样本。",
+      "source": "docs/Expedition.md#timing",
+      "date": "2026-12-15",
+      "supersedes": [
+        "GT-26"
+      ],
+      "detail": ""
+    },
+    {
+      "id": "GT-28",
+      "scope": [
+        "entry_input"
+      ],
+      "text": "游戏内 Esc 与主菜单共用带顶部标签的设置。显示、声音、按键等分类可以直接切换，当前分类有选中态。",
+      "constraint": "从不同分类返回时回到原入口。保留原版设置、重新绑定、选择资源包和需要确认的选项。按窗口宽度控制标签，保留鼠标、键盘与辅助功能。",
+      "source": "docs/Expedition.md#settings",
+      "date": "2026-12-15",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-29",
+      "scope": [
+        "entry_input",
+        "feed",
+        "press",
+        "final_output"
+      ],
+      "text": "alpha.6 在 26.4 通过 8 组 Java 回归与 13 项 GameTest。离屏客户端验证设置切换与保存、随机工业原野建档及 12 项订单，独立服务端测试验证预设、种子复现与区域重载。",
+      "constraint": "订单测试直接配给设备和加速冶炼。专服预设只选择生成器，未验证公网多人。创建计时需区分首建、预热及同进程重建，不把快建目标写作所有机器的保证。",
+      "source": "docs/Expedition.md#checks",
+      "date": "2026-12-15",
+      "supersedes": [],
+      "detail": ""
     }
   ],
   "graveyard": [],
