@@ -6,7 +6,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.toasts.SystemToast;
@@ -34,36 +33,11 @@ public final class DemoLaunch {
     public static void menu(ScreenEvent.Init.Post event) {
         if (!(event.getScreen() instanceof TitleScreen title) || Minecraft.getInstance().isDemo()) return;
         DemoSession.cancel();
-        int x = FrontierSkin.left(title.width);
-        int y = FrontierSkin.top(title.height);
-        int step = FrontierSkin.spacing(title.height);
-        int icons = title.height / 4 + 120;
-        int center = title.width / 2;
-        for (var child : event.getListenersList()) {
-            if (!(child instanceof AbstractWidget widget)) continue;
-            int origin = widget.getX() - center;
-            if (widget.getY() == icons && widget.getWidth() == 20 && origin >= -46 && origin <= 26) {
-                widget.setPosition(x + origin + 90, y + step * 5);
-            } else if (widget.getY() == icons - 72 && origin == 102 && widget.getWidth() == 20) {
-                widget.setPosition(x + 150, y + step * 5);
-            } else if (widget.getWidth() == 200 && origin == -100 && widget.getY() == icons - 72) {
-                widget.setMessage(Component.translatable("menu.veilmatics.saves"));
-                widget.setRectangle(180, 20, x, y + step);
-            } else if (widget.getWidth() == 200 && origin == -100
-                    && (widget.getY() == icons - 48 || widget.getY() == icons - 24)) {
-                if (widget.getY() == icons - 24) widget.setMessage(Component.literal("Realms"));
-                widget.setRectangle(88, 20, x + (widget.getY() == icons - 48 ? 0 : 92), y + step * 3);
-            } else if (widget.getY() == icons + 24 && widget.getWidth() == 98 && (origin == -100 || origin == 2)) {
-                if (origin == -100) widget.setMessage(Component.translatable("tabs.veilmatics.settings"));
-                widget.setRectangle(88, 20, x + (origin == -100 ? 0 : 92), y + step * 4);
-            }
-        }
-        event.addListener(Button.builder(Component.translatable("selectWorld.create"),
-                        button -> Minecraft.getInstance().gui.setScreen(new FrontierCreateScreen(title)))
-                .bounds(x, y, 180, 20).build());
-        event.addListener(Button.builder(Component.translatable(TITLE).withColor(0x91ffe0), b -> launch(title))
-                .bounds(x, y + step * 2, 180, 20)
-                .tooltip(Tooltip.create(Component.translatable("demo.veilmatics.new"))).build());
+        Button create = Button.builder(Component.translatable("selectWorld.create"),
+                button -> Minecraft.getInstance().gui.setScreen(new FrontierCreateScreen(title))).build();
+        Button workshop = Button.builder(Component.translatable(TITLE), b -> launch(title))
+                .tooltip(Tooltip.create(Component.translatable("demo.veilmatics.new"))).build();
+        FrontierTitle.layout(title).arrange(event, create, workshop);
     }
 
     private static void launch(TitleScreen title) {

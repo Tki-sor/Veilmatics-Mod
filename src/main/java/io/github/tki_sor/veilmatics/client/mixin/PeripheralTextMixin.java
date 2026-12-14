@@ -14,9 +14,8 @@ abstract class PeripheralTextMixin {
     @Inject(method="extractBackground",at=@At("HEAD"),cancellable=true)
     private void veilmatics$telemetry(GuiGraphicsExtractor g,CallbackInfo ci) {
         if (!((Object)this instanceof TelemetryEventWidget widget) || !FrontierSkin.controls()) return;
-        g.fill(widget.getX(),widget.getY(),widget.getRight(),widget.getBottom(),
-                widget.isFocused() ? 0xffd7a363 : 0xff44777c);
-        g.fill(widget.getX()+1,widget.getY()+1,widget.getRight()-1,widget.getBottom()-1,0xff0b1e29);
+        g.fill(widget.getX(), widget.getY(), widget.getRight(), widget.getBottom(), 0xf01c181b);
+        if (widget.isFocused()) g.outline(widget.getX(), widget.getY(), widget.getWidth(), widget.getHeight(), 0xffffd297);
         ci.cancel();
     }
 }

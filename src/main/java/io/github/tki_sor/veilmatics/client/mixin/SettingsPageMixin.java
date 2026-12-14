@@ -1,6 +1,10 @@
 package io.github.tki_sor.veilmatics.client.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import io.github.tki_sor.veilmatics.client.SettingsList;
 import io.github.tki_sor.veilmatics.client.SettingsTabs;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.OptionsList;
 import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
 import net.minecraft.client.gui.screens.Screen;
@@ -16,12 +20,17 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(OptionsSubScreen.class)
-abstract class SettingsPageMixin implements SettingsTabs.Host {
+abstract class SettingsPageMixin implements SettingsTabs.Page {
     @Shadow @Final public HeaderAndFooterLayout layout;
+    @Shadow @Final protected Screen lastScreen;
     @Shadow protected OptionsList list;
     @Unique private OptionsScreen veilmatics$root;
     @Unique private int veilmatics$section;
     @Unique private Screen veilmatics$destination;
+    @Unique private SettingsTabs veilmatics$tabs;
+
+    @Override
+    public SettingsTabs veilmatics$tabs() { return veilmatics$tabs; }
 
     @Override
     public void veilmatics$attach(OptionsScreen root, int index) {
@@ -30,31 +39,39 @@ abstract class SettingsPageMixin implements SettingsTabs.Host {
     }
 
     @Inject(method = "init", at = @At("HEAD"))
-    private void veilmatics$tabs(CallbackInfo ci) {
-        if (veilmatics$root == null) return;
-        SettingsTabs.main(layout, veilmatics$root, veilmatics$section, next -> {
-            veilmatics$destination = next;
-            try {
-                ((Screen) (Object) this).onClose();
-            } finally {
-                veilmatics$destination = null;
-            }
-        });
+    private void veilmatics$initTabs(CallbackInfo ci) {
+        Screen screen = (Screen) (Object) this;
+        veilmatics$tabs = veilmatics$root == null
+                ? SettingsTabs.child(layout, screen, lastScreen, this::veilmatics$leave)
+                : new SettingsTabs(layout, veilmatics$root, veilmatics$section, this::veilmatics$leave);
+    }
+
+    @Unique
+    private void veilmatics$leave(Screen next) {
+        veilmatics$destination = next;
+        try {
+            ((Screen) (Object) this).onClose();
+        } finally {
+            veilmatics$destination = null;
+        }
+    }
+
+    @WrapOperation(method = "addContents", at = @At(value = "NEW", target = "net/minecraft/client/gui/components/OptionsList"))
+    private OptionsList veilmatics$list(Minecraft mc, int width, OptionsSubScreen screen, Operation<OptionsList> original) {
+        return veilmatics$tabs != null ? new SettingsList(mc, width, screen) : original.call(mc, width, screen);
     }
 
     @Inject(method = "init", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/gui/screens/options/OptionsSubScreen;addFooter()V"))
-    private void veilmatics$video(CallbackInfo ci) {
-        if (veilmatics$section == 1 && list != null) SettingsTabs.video(layout, list);
+    private void veilmatics$anchors(CallbackInfo ci) {
+        if (list instanceof SettingsList settings) veilmatics$tabs.video(layout, settings);
     }
 
     @Inject(method = "repositionElements", at = @At("RETURN"))
-    private void veilmatics$title(CallbackInfo ci) {
-        if (veilmatics$section < 2) return;
-        layout.visitWidgets(widget -> {
-            if (widget instanceof net.minecraft.client.gui.components.StringWidget && widget.getY() < 40)
-                widget.setY(36);
-        });
+    private void veilmatics$position(CallbackInfo ci) {
+        if (list instanceof SettingsList settings) {
+            veilmatics$tabs.arrange((Screen) (Object) this, layout, null, settings);
+        }
     }
 
     // Preserve onClose (including fullscreen changes and pending slider values).

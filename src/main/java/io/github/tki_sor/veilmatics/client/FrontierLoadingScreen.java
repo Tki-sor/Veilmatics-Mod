@@ -46,7 +46,7 @@ final class FrontierLoadingScreen extends Screen {
     @Override
     protected void init() {
         addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, b -> onClose())
-                .bounds(width / 2 - 60, height / 2 + 22, 120, 20).build());
+                .bounds(width / 2 - 48, height - 33, 96, 20).build());
     }
 
     @Override
@@ -105,13 +105,38 @@ final class FrontierLoadingScreen extends Screen {
     @Override
     public void extractBackground(GuiGraphicsExtractor g) {
         painted = true;
-        FrontierSkin.background(g, width, height);
-        int x = width / 2, y = height / 2;
+        FrontierSkin.skyline(g, width, height);
+        int rail = height - 68;
+        g.fillGradient(0, rail - 44, width, rail, 0x001e1a1f, 0xad1e1a1f);
+        g.fill(0, rail, width, height, 0xff1e1a1f);
+        g.fill(0, rail, width, rail + 1, 0xffc88c55);
+        g.fill(0, rail + 3, width, rail + 4, 0xff503b35);
+
+        // Loop while the loader is busy. Panorama speed zero keeps the wagons parked.
+        double speed = minecraft.options.panoramaSpeed().get();
+        int progress = failed ? 0 : (int) ((Util.getMillis() - clicked) * speed / 10);
+        int front = (width / 2 + 40 + progress) % (width + 100);
+        for (int i = 0; i < 3; i++) trolley(g, front - 32 * i, rail, i == 0);
+
         g.centeredText(font, failed ? Component.translatable("frontier.veilmatics.failed") :
                 preparation != null && preparation.ready() ? Component.translatable("frontier.veilmatics.starting") : title,
-                x, y - 18, failed ? 0xffffac89 : 0xffcbffea);
-        g.fill(x - 80, y, x + 80, y + 2, 0xff365653);
-        int offset = (int) (66 * Math.sin(Util.getMillis() / 350.0));
-        if (!failed) g.fill(x + offset - 14, y, x + offset + 14, y + 2, 0xff75e5c3);
+                width / 2, rail + 14, failed ? 0xffffa471 : 0xfff7ebd1);
+    }
+
+    private static void trolley(GuiGraphicsExtractor g, int x, int y, boolean first) {
+        g.fill(x - 16, y - 6, x + 16, y - 4, 0xff161216);
+        for (int wheel = x - 8; wheel <= x + 8; wheel += 16) {
+            g.fill(wheel - 3, y - 5, wheel + 3, y - 1, 0xff151319);
+            g.fill(wheel - 2, y - 6, wheel + 2, y, 0xff151319);
+            g.fill(wheel - 1, y - 4, wheel + 1, y - 2, 0xff987558);
+        }
+        g.fill(x - 12, y - 16, x + 12, y - 6, 0xff211d22);
+        g.fill(x - 14, y - 17, x + 14, y - 13, 0xff151217);
+        g.fill(x - 9, y - 19, x + 10, y - 16, 0xffc06433);
+        g.fill(x - 4, y - 21, x + 7, y - 17, 0xffffae57);
+        g.fill(x - 8, y - 19, x + 3, y - 17, 0xffffe5a3);
+        g.fill(x - 10, y - 13, x + 10, y - 8, 0xff714031);
+        g.fill(x - 2, y - 14, x + 1, y - 6, 0xff211d22);
+        if (first) g.fill(x + 11, y - 12, x + 14, y - 9, 0xffffe6a1);
     }
 }

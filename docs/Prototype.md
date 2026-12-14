@@ -1,6 +1,6 @@
 # 斜俯视作坊试玩指南
 
-Veilmatics 0.1.0-alpha.6 · Minecraft Java 版 26.4 · NeoForge 26.4.0.31-beta · Java 25
+Veilmatics 0.1.0-alpha.7 · Minecraft Java 版 26.4 · NeoForge 26.4.0.31-beta · Java 25
 
 把模组 JAR 放进测试实例的 `mods` 目录。想体验从采集到扩产的流程，进入[虚境生存世界](Expedition.md)。想快速熟悉操作，可从主菜单进入[试玩作坊](Demo.md)。当前使用固定俯角的透视相机，世界、碰撞和重力都保持三维。
 
@@ -204,7 +204,7 @@ Veilmatics 0.1.0-alpha.6 · Minecraft Java 版 26.4 · NeoForge 26.4.0.31-beta �
 
 | 命令 | 用途 |
 | --- | --- |
-| `./gradlew build` | 编译、运行单元测试，生成 `build/libs/Veilmatics-0.1.0-alpha.6.jar` |
+| `./gradlew build` | 编译、运行单元测试，生成 `build/libs/Veilmatics-0.1.0-alpha.7.jar` |
 | `./gradlew runClient` | 启动开发客户端 |
 | `./gradlew runGameTestServer` | 在 `build/gametest` 下运行独立游戏测试，检查断轴、积压、复工、传送和物料总量 |
 | `python3 tools/check_resources.py` | 核对模型、贴图引用、方块状态、配方、掉落和中英文翻译 |

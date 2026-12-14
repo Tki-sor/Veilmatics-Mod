@@ -390,6 +390,18 @@
       "date": "2026-12-15",
       "supersedes": [],
       "detail": ""
+    },
+    {
+      "id": "GT-30",
+      "scope": [
+        "entry_input"
+      ],
+      "text": "界面应当体现月夜工厂的像素美术。主菜单、暂停和设置页保持清晰易读的交互层次，避免通用面板式布局。",
+      "constraint": "保留五类设置直接切换、视频分区、原版控件行为和无障碍回退。使用实际游戏画面校验鼠标、键盘和紧凑窗口。",
+      "source": "docs/Expedition.md#settings",
+      "date": "2026-12-15",
+      "supersedes": [],
+      "detail": ""
     }
   ],
   "graveyard": [],

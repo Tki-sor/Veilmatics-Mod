@@ -9,9 +9,9 @@
 | Minecraft Java 版 | 26.4 |
 | NeoForge | 26.4.0.31-beta |
 | JDK | 25 |
-| Veilmatics · `veilmatics` | 0.1.0-alpha.6 |
+| Veilmatics · `veilmatics` | 0.1.0-alpha.7 |
 
-下载源码后在仓库根目录运行 `./gradlew build`，Windows 使用 `gradlew.bat build`。把 `build/libs/Veilmatics-0.1.0-alpha.6.jar` 放入对应 NeoForge 测试实例的 `mods` 目录。开发环境可用 `./gradlew runClient` 启动。
+下载源码后在仓库根目录运行 `./gradlew build`，Windows 使用 `gradlew.bat build`。把 `build/libs/Veilmatics-0.1.0-alpha.7.jar` 放入对应 NeoForge 测试实例的 `mods` 目录。开发环境可用 `./gradlew runClient` 启动。
 
 ## 从一处营地建起工厂
 
@@ -21,9 +21,13 @@
 
 [新建世界](docs/screenshots/frontier-create.png) · [开拓手册](docs/screenshots/frontier-guide.png) · [物流连接](docs/screenshots/frontier-belt.png)
 
-按 `Esc` 进入[暂停菜单](docs/screenshots/frontier-pause.png)，打开[设置](docs/screenshots/frontier-settings.png)。用顶部标签在游戏、[显示](docs/screenshots/frontier-video.png)、[声音](docs/screenshots/frontier-audio.png)、[按键](docs/screenshots/frontier-controls.png)和辅助选项之间切换。
+## 在游戏里调整设置
 
-运行 `python3 tools/export_frontier.py` 可生成手机离线导览 `build/Veilmatics-Frontier.html`。
+按 `Esc` 进入[暂停菜单](docs/screenshots/frontier-pause.png)，打开「设置」。点顶部标签就能在[游戏](docs/screenshots/frontier-settings.png)、[显示](docs/screenshots/frontier-video.png)、[声音](docs/screenshots/frontier-audio.png)、[按键](docs/screenshots/frontier-controls.png)和[辅助](docs/screenshots/frontier-access.png)之间切换。调完按一次 `Esc` 回到暂停菜单。
+
+![声音设置](docs/screenshots/frontier-audio.png)
+
+在仓库根目录运行 `python3 tools/export_frontier.py`，可生成手机离线导览 `build/Veilmatics-Frontier.html`。
 
 ## 短教学 · 试玩作坊
 

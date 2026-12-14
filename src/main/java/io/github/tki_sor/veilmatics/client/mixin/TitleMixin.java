@@ -1,7 +1,7 @@
 package io.github.tki_sor.veilmatics.client.mixin;
 
 import com.mojang.realmsclient.gui.screens.RealmsNotificationsScreen;
-import io.github.tki_sor.veilmatics.client.FrontierSkin;
+import io.github.tki_sor.veilmatics.client.FrontierTitle;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -22,10 +22,12 @@ abstract class TitleMixin extends Screen {
     @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
     private void veilmatics$cover(GuiGraphicsExtractor g, CallbackInfo ci) {
         if (minecraft.isDemo()) return;
-        FrontierSkin.cover(g, width, height);
+        TitleScreen title = (TitleScreen) (Object) this;
+        FrontierTitle menu = FrontierTitle.layout(title);
+        menu.draw(g, width, height);
         super.extractRenderState(g);
-        ClientHooks.renderMainMenu((TitleScreen) (Object) this, g, font, width, height, 255);
-        if (realmsNotificationsScreen != null) realmsNotificationsScreen.extractRenderState(g);
+        ClientHooks.renderMainMenu(title, g, font, width, height, 255);
+        if (realmsNotificationsScreen != null) menu.notifications(g, realmsNotificationsScreen);
         ci.cancel();
     }
 }

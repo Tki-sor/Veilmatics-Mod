@@ -1,9 +1,17 @@
 package io.github.tki_sor.veilmatics.client.mixin;
 
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import io.github.tki_sor.veilmatics.client.FrontierSkin;
+import io.github.tki_sor.veilmatics.client.SettingsTabs;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.options.OptionsScreen;
+import net.minecraft.client.gui.screens.options.OptionsSubScreen;
+import net.minecraft.client.gui.screens.packs.PackSelectionScreen;
+import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
+import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -16,17 +24,37 @@ abstract class MenuMixin {
         if (FrontierSkin.themed((Screen) (Object) this)) ci.cancel();
     }
 
+    // These pages cover the entire frame with the opaque foundry art or desk.
+    // Leave blur alone on overlay parents, confirmations and the in-game pause menu.
+    @WrapWithCondition(method = "extractBackground", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/gui/screens/Screen;extractBlurredBackground(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V"))
+    private boolean veilmatics$needsBlur(Screen screen, GuiGraphicsExtractor g) {
+        if (screen != Minecraft.getInstance().gui.screen() || !FrontierSkin.controls()) return true;
+        return !(screen instanceof OptionsScreen || screen instanceof OptionsSubScreen
+                || screen.getClass() == PackSelectionScreen.class || screen.getClass() == SelectWorldScreen.class);
+    }
+
     @Inject(method = "extractMenuBackground(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
             at = @At("HEAD"), cancellable = true)
     private void veilmatics$background(GuiGraphicsExtractor g, CallbackInfo ci) {
         Screen screen = (Screen) (Object) this;
         if (!FrontierSkin.themed(screen)) return;
         if (screen instanceof PauseScreen) {
-            g.fill(0, 0, screen.width, screen.height, 0x9904121c);
-        } else {
+            g.fill(0, 0, screen.width, screen.height, 0x941b1414);
+        } else if (!SettingsTabs.background(screen, g)) {
             FrontierSkin.background(g, screen.width, screen.height);
         }
-        g.fill(0, 0, screen.width, 1, 0xffbf955f);
+        ci.cancel();
+    }
+
+    // CreateWorldScreen draws its tab strip and then calls the region overload.
+    @Inject(method = "extractMenuBackground(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIII)V",
+            at = @At("HEAD"), cancellable = true)
+    private void veilmatics$worldTabs(GuiGraphicsExtractor g, int x, int y, int width, int height, CallbackInfo ci) {
+        if (!((Object) this instanceof CreateWorldScreen screen) || !FrontierSkin.themed(screen)) return;
+        g.enableScissor(x, y, x + width, y + height);
+        FrontierSkin.background(g, screen.width, screen.height);
+        g.disableScissor();
         ci.cancel();
     }
 }

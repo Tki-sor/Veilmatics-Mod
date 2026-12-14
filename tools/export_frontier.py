@@ -1,20 +1,26 @@
-"""Build the self-contained alpha.6 field guide from client captures and game data."""
+"""Build the offline field guide. Use compact WebP images when Pillow supports them."""
 from base64 import b64encode
 from html import escape
+from io import BytesIO
 import json
 from pathlib import Path
+
+try:
+    from PIL import Image, features
+except ImportError:
+    Image = None
 
 ROOT = Path(__file__).resolve().parents[1]
 RES = ROOT / "src/main/resources"
 SHOTS = {
-    "main": ("主菜单", "从「创建新的世界」进入开拓流程。「试玩作坊」会单独创建一个短教程存档。"),
-    "create": ("新建世界", "默认「工业原野」支持任意种子。留空随机生成，输入种子则按种子生成地貌与出生点。"),
-    "pause": ("暂停", "游戏内按 Esc 打开暂停菜单，点「设置」进入同一套选项。"),
-    "settings": ("设置", "顶部横栏可直接切换游戏、显示、声音、按键与辅助。点「完成」或按 Esc 返回。"),
-    "video": ("显示", "在屏幕、画质与偏好之间快速定位，调整界面比例、视距和画质。"),
-    "audio": ("声音", "顶部调整主音量，下面可分别调节各类音量、输出设备和字幕。"),
-    "controls": ("按键", "进入按键绑定，核对开拓手册与作坊快捷键。"),
-    "access": ("辅助", "切换高对比度、文本背景或视角摇晃，按需调整视觉效果。"),
+    "main": ("主菜单", "选「创建新的世界」开始开拓。想先学铺带，进「试玩作坊」另开教学存档。"),
+    "create": ("新建世界", "默认世界为「工业原野」。种子留空时随机生成，填入相同种子可重现地貌与出生点。"),
+    "pause": ("暂停", "游戏内按 Esc 打开暂停菜单，点「设置」。从任一主分类按一次 Esc 回到暂停菜单，再按一次继续游戏。"),
+    "settings": ("设置", "顶部可直接切换游戏、显示、声音、按键和辅助。点「完成」或按 Esc 回到原来的菜单。"),
+    "video": ("显示", "点「屏幕」调整界面尺寸和亮度，点「画质」调整视距。还可点「偏好」跳到列表末段。"),
+    "audio": ("声音", "先调主音量，再逐项调整音效。听不到声音时，检查输出设备。"),
+    "controls": ("按键", "进入「按键绑定」查看快捷键。正在录入新按键时，Esc 会清除当前绑定，点「重置」可恢复。"),
+    "access": ("辅助", "在这里调整高对比度、文本背景和视角摇晃。高对比度模式使用原版控件外观。"),
     "camp": ("出生据点", "先找青白棚。棚下的工作台和双炉是第一条产线的起点。"),
     "guide": ("开拓手册", "按 K 查看当前目标、矿点与营地坐标。向东走 X 增大，向南走 Z 增大。"),
     "industry": ("月钢产线", "先接通水力，再检查压机的进出料桶。灌注机上方留空，夜间收集月能。"),
@@ -37,30 +43,42 @@ ITEMS = dict(iron_ingot="铁锭", copper_ingot="铜锭", planks="木板", shaft=
              cobblestone="圆石", amethyst_shard="碎片", barrel="木桶", moon_steel="魔钢", belt="带")
 
 
+def encode_shot(key):
+    path = ROOT / "docs/screenshots" / f"frontier-{key}.png"
+    if Image is None or not features.check("webp"):
+        return "data:image/png;base64," + b64encode(path.read_bytes()).decode("ascii")
+    # Retain crisp, full-size menu lettering. Reduce the three detailed landscape views.
+    landscape = key in {"camp", "industry", "belt"}
+    with Image.open(path) as capture:
+        if landscape:
+            capture.thumbnail((1280, 800), Image.Resampling.LANCZOS)
+        output = BytesIO()
+        capture.save(output, "WEBP", quality=84, lossless=not landscape and key not in {"guide", "pause"})
+    return "data:image/webp;base64," + b64encode(output.getvalue()).decode("ascii")
+
+
 def gallery():
     buttons, images = [], []
     for key, (name, tip) in SHOTS.items():
-        path = ROOT / "docs/screenshots" / f"frontier-{key}.png"
-        if not path.is_file():
-            continue
-        first = not buttons
-        buttons.append(f'<button aria-pressed="{str(first).lower()}">{name}</button>')
-        data = b64encode(path.read_bytes()).decode("ascii")
-        hidden = "" if first else "hidden"
-        images.append(f'<figure {hidden}><button class="shot" aria-label="放大{name}">'
-                      f'<img alt="{name}实拍" src="data:image/png;base64,{data}"></button>'
-                      f'<figcaption>{tip}</figcaption></figure>')
-    if not images:
-        return ""
-    return ('<section id="gallery" aria-label="客户端实拍"><div class="tabs">' + "".join(buttons)
-            + '</div><div aria-live="polite">' + "".join(images)
-            + '</div><small>点击画面查看原图 · 左右方向键切图</small></section>')
+        buttons.append(f'<button aria-controls="shot-{key}">{name}</button>')
+        images.append(f'<figure id="shot-{key}"><img alt="{name}实拍" src="{encode_shot(key)}">'
+                      f'<figcaption><b>{name}</b>{tip}</figcaption></figure>')
+    return ('<section id="gallery" aria-label="游戏实拍"><div class="tabs" hidden>' + "".join(buttons)
+            + '</div><div class="photos" aria-live="polite">' + "".join(images)
+            + '</div><small hidden>点图放大局部，拖动画面查看细节。</small></section>')
 
 
 def tasks(lang):
+    # The in-game Fieldbook substitutes the player's key bindings here.
+    def label(i, j):
+        text = lang[f"frontier.veilmatics.{i}.{j}"]
+        for index, key in enumerate(("V", "H", "鼠标右键"), start=1):
+            text = text.replace(f"%{index}$s", key)
+        return escape(text)
+
     for i, goal in enumerate(GOALS):
-        name, _, action, tip = [escape(lang[f"frontier.veilmatics.{i}.{j}"]) for j in range(4)]
-        yield (f'<details><summary><span>{i+1:02}</span>{name}<b>{goal}</b></summary>'
+        name, action, tip = (label(i, j) for j in (0, 2, 3))
+        yield (f'<details open><summary><span>{i+1:02}</span>{name}<b>{goal}</b></summary>'
                f'<p>{action}</p><p>{tip}</p></details>')
 
 
@@ -70,104 +88,144 @@ def recipes(lang):
         product = recipe["result"]
         title = escape(lang["block." + product["id"].replace(":", ".")])
         ingredients = {k: ITEMS[v.split(":")[1]] for k, v in recipe["key"].items()}
-        cells = "".join(f'<span>{ingredients.get(c, "")}</span>' for row in recipe["pattern"] for c in row)
+        rows = ["".join(f'<td>{ingredients[c] if c != " " else "空"}</td>' for c in row)
+                for row in recipe["pattern"]]
+        cells = "".join(f'<tr>{row}</tr>' for row in rows)
         yield (f'<article><h3>{title} <b>× {product["count"]}</b></h3>'
-               f'<div class="craft">{cells}</div><p>{tip}</p></article>')
+               f'<table class="craft" aria-label="{title}配方">{cells}</table><p>{tip}</p></article>')
 
 
 PAGE = """<!doctype html>
 <html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>虚境 · 从营地到月钢 | 开拓手册</title>
 <style>
-:root{color-scheme:dark;--gold:#ffca86;--mint:#8ee7ce;--line:#30555e;--panel:#0c2330}
-*{box-sizing:border-box}body{margin:auto;padding:0 clamp(14px,4vw,58px) 48px;max-width:1290px;background:radial-gradient(ellipse at 82% 0,#173d47 0,transparent 620px),#06121d;color:#e9f5ef;font:16px/1.7 system-ui,sans-serif}
-a,button{color:inherit;font:inherit}button,summary{cursor:pointer}a{text-decoration:none}button{border:1px solid var(--line);background:#0c2430;padding:5px 13px}
-a:hover,summary:hover,button:hover{color:var(--gold)}:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
-header,nav,.tabs,summary,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-header,footer{justify-content:space-between;border-bottom:1px solid var(--line);padding:17px 0;font-size:14px}
-strong,b,kbd{color:var(--gold)}strong{letter-spacing:.13em}nav{gap:18px}
-main{display:grid;grid-template-columns:1fr 2.1fr;gap:4%;align-items:center;margin:42px 0}
-h1,h2,h3,p,figure{margin:0}h1{font-size:clamp(34px,4.25vw,58px);line-height:1.22;letter-spacing:.025em;margin:15px 0 20px}
-h1 em{font-style:normal;color:var(--mint)}h2{font-size:24px;padding:25px 0 14px;border-top:1px solid var(--line);margin-top:34px}
-h2 span,summary span,small{font:13px/1.6 ui-monospace,monospace;color:var(--mint);letter-spacing:.06em}
-h2 span{margin-right:14px}p,figcaption{color:#bed3d6;margin-top:8px}p{overflow-wrap:anywhere}
-.lead a{display:inline-block;background:#ffc589;color:#231a16;padding:9px 20px;margin-top:22px;font-weight:700}
-.tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin-bottom:9px;font-size:14px}.tabs button{flex:auto;padding:5px 8px}
-[aria-pressed=true]{border-color:#7fe1ca;background:#174846;color:#dffbef}
-.shot{display:block;width:100%;padding:0;cursor:zoom-in}img{display:block;width:100%}figcaption{font-size:15px}
-#gallery small{color:#90aeb7}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-article,details{background:var(--panel);border:1px solid #234550;padding:18px}h3{font-size:18px}
-article p,details p{font-size:15px}.tasks{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;margin-top:15px}
-summary{list-style:none;gap:9px;font-weight:600}summary::-webkit-details-marker{display:none}summary b,h3 b{margin-left:auto;font-size:14px;font-weight:500}
-summary:after{content:'+';color:var(--mint)}details[open] summary:after{content:'−'}details{padding:12px 16px}
-details[open]{border-color:#59948d}details p+p{color:var(--mint)}
-kbd{border:1px solid #537784;border-bottom-width:2px;padding:1px 5px;background:#081924;font-size:14px}
-.craft{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin:13px 0 8px}
-.craft span{background:#153844;color:#def2eb;text-align:center;font-size:14px;line-height:31px;min-height:31px}
-.craft span:empty{background:#071924}footer{margin-top:34px;color:var(--mint)}
-dialog{width:96vw;max-width:none;height:94vh;max-height:none;background:#06121d;padding:8px;border:1px solid var(--line)}
-dialog::backdrop{background:#000c}dialog div{height:calc(100% - 48px);overflow:auto;margin-top:8px}dialog img{width:auto;max-width:none}
-@media(max-width:930px){main{grid-template-columns:1fr;gap:21px;margin:24px 0}.grid:not(.tasks){grid-template-columns:repeat(2,minmax(0,1fr))}h1 br{display:none}.lead a{display:none}}
-@media(max-width:680px){.grid,.grid:not(.tasks){grid-template-columns:1fr;gap:8px}h2{font-size:21px}summary{font-size:15px;gap:6px}details{padding:12px 9px}nav{gap:13px}h1{font-size:30px;margin:7px 0}.tabs{grid-template-columns:repeat(4,minmax(0,1fr))}.tabs button{padding:5px 1px}header{gap:7px}p{font-size:15px}}
+:root{color-scheme:light;--paper:#f7ebd1;--ink:#242124;--rule:#ac9674;--oxide:#913718;--green:#26594c}
+*{box-sizing:border-box}body{margin:auto;padding:0 clamp(14px,4vw,54px) 40px;max-width:1230px;background:var(--paper);color:var(--ink);font:16px/1.7 system-ui,sans-serif}
+h1,h2,h3,p,figure{margin:0}h1,h2,h3,header strong{font-family:"Songti SC","Noto Serif CJK SC",serif}
+a,button{color:inherit;font:inherit}button,summary{cursor:pointer}a{text-underline-offset:.25em}a:hover,summary:hover{color:var(--oxide)}
+:focus-visible{outline:3px solid var(--oxide);outline-offset:3px}button{border:0;background:none;padding:6px 8px}
+header,nav,summary,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,footer{justify-content:space-between;border-bottom:4px double var(--ink);padding:12px 0;font-size:15px}
+header strong{font-size:18px}strong,b{color:var(--oxide)}nav{gap:20px}nav a{padding:5px 0}
+.lead{margin:24px 0}.lead small,footer,h2 span,summary span{font:14px/1.6 ui-monospace,monospace;color:var(--oxide)}
+h1{font-size:clamp(32px,5vw,58px);line-height:1.24;margin:8px 0 13px}
+h2{font-size:24px;line-height:1.4;border-top:2px solid var(--ink);margin:34px 0 14px;padding-top:12px;scroll-margin-top:12px}
+h2 span{margin-right:14px}h3{font-size:18px}p,figcaption{margin-top:8px;overflow-wrap:anywhere}
+main{margin:28px 0}main>*{min-width:0}figure{margin-bottom:18px}figcaption b{margin-right:10px}
+img,.shot{display:block;width:100%}.shot{padding:0;cursor:zoom-in}
+#gallery img{border:3px solid var(--ink)}#gallery small{color:var(--green)}
+.tabs{display:grid;grid-template-columns:repeat(6,1fr);border-block:1px solid var(--ink);margin-bottom:10px}
+.tabs button{font-size:15px;padding:6px 1px;min-height:42px}
+.tabs button:hover{background:#e3ceac}.tabs [aria-pressed=true],.tabs [aria-pressed=true]:hover{background:var(--ink);color:#ffa552;font-weight:700}
+[hidden],dialog:not([open]){display:none}.live figure{margin:0}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 30px}
+.tasks{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:0;align-items:start;margin-top:15px}
+article,details{break-inside:avoid}details{border-top:1px solid var(--rule)}details[open]{padding-bottom:12px}
+summary{list-style:none;gap:9px;font-weight:600;padding:10px 0}summary::-webkit-details-marker{display:none}
+summary b,h3 b{margin-left:auto;font:15px/1.5 ui-monospace,monospace}
+summary:after{content:'+';color:var(--green)}details[open] summary:after{content:'−'}
+details p{margin-top:0}details p+p{color:var(--green);margin-top:4px}
+kbd{font:15px ui-monospace,monospace;border:1px solid var(--rule);border-bottom-width:2px;padding:1px 5px}
+.craft{width:100%;table-layout:fixed;border-collapse:collapse;margin:8px 0}
+.craft td{background:#ebdab8;border:1px solid var(--rule);text-align:center;font-size:15px;height:34px}
+footer{margin-top:34px;border-top:4px double var(--ink);border-bottom:0}
+dialog{width:96vw;max-width:none;height:94vh;height:94dvh;max-height:none;background:var(--ink);color:var(--paper);padding:8px;border:0}
+dialog::backdrop{background:#000c}dialog div{height:calc(100% - 50px);overflow:auto;margin-top:8px}
+dialog img{width:auto;max-width:none;margin:auto}dialog button:focus-visible{outline-color:#ffa552}
+@media(min-width:931px){
+ .live main,.photos{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+ .live main{grid-template-columns:1fr 2fr;align-items:center;gap:4%}.live .photos{display:block}
+ .live h1{max-width:3.25em}
+}
+@media(max-width:930px){.grid:not(.tasks){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:680px){
+ .grid,.grid:not(.tasks){grid-template-columns:1fr}h2{font-size:22px}summary{font-size:15px;gap:6px}
+ nav{justify-content:space-between;gap:6px;width:100%}nav a{padding:6px 2px}
+ header{gap:3px;padding-bottom:6px}.lead,main{margin:14px 0}h1{margin:5px 0}
+ .tabs{grid-template-columns:repeat(4,minmax(0,1fr))}.tabs button{min-height:40px}
+}
 @media(max-width:345px){.tabs{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
-<header id="top"><strong>VEILMATICS　虚境</strong><nav><a href="#start">安装建档</a><a href="#goals">12 项目标</a><a href="#line">生产线</a><a href="#keys">操作</a></nav></header>
-<main><div class="lead"><small>开拓手册　 /　 ALPHA.6</small><h1>从营地<br><em>到月钢</em></h1>
-<p>砍下棚里的第一根原木，借水力把铁锭冲成板。等到夜幕降临，让月光灌注机炼出第一块魔钢。</p>
-<a href="#goals">查找当前目标 ↓</a></div>@GALLERY@</main>
+<header id="top"><strong>虚境　VEILMATICS</strong><nav aria-label="目录"><a href="#start">建档</a><a href="#goals">目标</a><a href="#line">产线</a><a href="#recipes">配方</a><a href="#keys">操作</a></nav></header>
+<main><div class="lead"><small>开拓手册　@VERSION@</small><h1>从营地到月钢</h1>
+<p>在青白棚下备好木料，用水力把铁锭冲成板。入夜后，借月光炼出第一块魔钢。</p>
+</div>@GALLERY@</main>
 <h2 id="start"><span>01</span>安装与建档</h2><div class="grid">
-<article><h3>准备独立实例</h3><p>用 Java 25 启动 Minecraft Java 版 26.4，安装 NeoForge 26.4.0.31-beta。将 Veilmatics-0.1.0-alpha.6.jar 放入实例的 mods 目录，启动游戏。</p></article>
+<article><h3>准备独立实例</h3><p>用 Java 25 启动 Minecraft Java 版 26.4，安装 NeoForge 26.4.0.31-beta。将 Veilmatics-@VERSION@.jar 放入实例的 mods 目录，启动游戏。</p></article>
 <article><h3>选择「工业原野」</h3><p>点「创建新的世界」，保留默认工业原野和生存模式。后台准备数据时可以改名称和种子，留空随机生成。点「创建世界」后等待加载。</p></article>
 <article><h3>其他世界类型</h3><p>点世界类型可切换到「虚境自然」，保留原版地形生成与开拓任务。「原版标准」沿用原版出生点和规则。数据包等选项在「原版高级设置」。</p></article>
 </div>
 <p><strong>工业原野</strong> 按种子生成平原、森林、河谷和山丘，不生成原版主世界建筑与地牢。单人开拓世界有据点、矿点和订单，死亡保留物品，关闭生物破坏与无限水源。</p>
 <p><strong>新建专服</strong> 在首次生成世界前，将 server.properties 的 <code>level-type</code> 设为 <code>veilmatics:industrial</code>，用 <code>level-seed</code> 指定种子或留空。请使用新的世界目录。专服使用工业地形，单人营地和手册任务不随预设启用。</p>
 <h2 id="goals"><span>02</span>12 项开拓目标</h2>
-<p>单人进入工业原野或虚境自然后按 <kbd>K</kbd> 看进度。矿点方位随世界变化，按手册目标坐标寻找。点下方任一目标展开做法。前期建议多采些铁，整条线至少准备 39 份粗铁。</p>
+<p>单人进入工业原野或虚境自然后按 <kbd>K</kbd> 看进度。矿点方位随世界变化，按手册目标坐标寻找。这里列出默认按键，改过键位时以游戏内的设置为准。前期建议多采些铁，整条线至少准备 39 份粗铁。</p>
 <div class="grid tasks">@TASKS@</div>
 <h2 id="line"><span>03</span>从南向北铺线</h2>
 <div class="grid"><article><h3>南端 · 送料</h3><p>灰格放木桶。最南桶只放铁锭，青色混凝土两格各铺一段朝北的传送带，将铁锭送进压机南邻的桶。</p></article>
 <article><h3>中段 · 水力冲板</h3><p>黄格放压机，压机出口朝北。东侧接轴和水车。先收 8 张板，拿出 2 张做灌注机，余下放回共用桶。</p></article>
-<article><h3>北端 · 露天灌注</h3><p>共用桶北边的紫格放灌注机，再往北放木桶收钢。每板炼一钢。用一块钢右击压机，每板用时从 2.5 秒缩短至 1.25 秒。</p></article></div>
-<h2><span>04</span>工作台配方</h2>
-<p>按图摆放，深色空格留空。轴是传动轴，带是基础传送带，碎片取自成熟紫水晶簇。木桶左右两列放木板，中列上下放木台阶。</p>
+<article><h3>北端 · 露天灌注</h3><p>共用桶北边的紫格放灌注机，再往北放木桶收钢。每板炼一钢。用一块钢右击压机，连续出板间隔从 2.5 秒缩短至 1.25 秒。</p></article></div>
+<h2 id="recipes"><span>04</span>工作台配方</h2>
+<p>按图摆放，标「空」的格子和多余的行留空。轴是传动轴，带是基础传送带，碎片取自成熟紫水晶簇。木桶左右两列放木板，中列上下放木台阶。</p>
 <div class="grid" style="margin-top:15px">@RECIPES@</div>
 <h2 id="keys"><span>05</span>默认操作</h2><div class="grid">
 <article><h3>跟随与采矿</h3><p><kbd>V</kbd> 切换原版与作坊视角。作坊中用 <kbd>H</kbd> 切换攻击与建造，建造时左键拆、右键放。采矿或安装侧轴时可切到原版。</p></article>
 <article><h3>镜头与选取</h3><p><kbd>Z</kbd> / <kbd>X</kbd> 旋转镜头。滚轮缩放，Ctrl 加滚轮换快捷栏。跟随时 Ctrl 加左键锁定设备，空手右击查状态。</p></article>
 <article><h3>批量施工</h3><p><kbd>B</kbd> 进入规划，WASD 移镜头。<kbd>G</kbd> 固定折点，<kbd>R</kbd> 换走向，Shift 加滚轮升降层。检查材料、距离和支撑后按 Enter 提交。</p></article></div>
-<footer>VEILMATICS　 /　 0.1.0-alpha.6<a href="#top">回到顶部 ↑</a></footer>
-<dialog aria-label="实拍原图"><button>关闭原图　Esc</button><div><img alt=""></div></dialog>
+<footer>VEILMATICS　@VERSION@<a href="#top">回到顶部 ↑</a></footer>
+<dialog aria-label="放大实拍"><button>关闭　Esc</button><button data-step="-1">上一张</button><button data-step="1">下一张</button><div tabindex="0"><img alt=""></div></dialog>
 <script>
-const tabs=[...document.querySelectorAll('.tabs button')], shots=[...document.querySelectorAll('figure')];
-const modal=document.querySelector('dialog'), original=modal.querySelector('img');
-let current=0;
-function zoom(){
- const img=shots[current].querySelector('img');
- original.src=img.src; original.alt=img.alt;
- if(!modal.open)modal.showModal();
- const box=modal.querySelector('div');
- box.scrollLeft=(img.naturalWidth-box.clientWidth)/2;
- box.scrollTop=(img.naturalHeight-box.clientHeight)/2;
+const gallery=document.querySelector('#gallery'), modal=document.querySelector('dialog');
+if(typeof modal.showModal==='function'){
+ const tabs=gallery.querySelectorAll('.tabs button'), shots=gallery.querySelectorAll('figure');
+ const original=modal.querySelector('img'), box=modal.querySelector('div');
+ let current=0;
+ function zoom(event){
+  const img=shots[current].querySelector('img');
+  const bounds=img.getBoundingClientRect();
+  const x=event?.detail ? (event.clientX-bounds.left)/bounds.width : .5;
+  const y=event?.detail ? (event.clientY-bounds.top)/bounds.height : .5;
+  original.src=img.src; original.alt=img.alt;
+  if(!modal.open)modal.showModal();
+  box.scrollLeft=x*img.naturalWidth-box.clientWidth/2;
+  box.scrollTop=y*img.naturalHeight-box.clientHeight/2;
+ }
+ function select(i){
+  current=(i+tabs.length)%tabs.length;
+  tabs.forEach((t,k)=>{t.setAttribute('aria-pressed',k===current);shots[k].hidden=k!==current});
+  if(modal.open)zoom();
+ }
+ tabs.forEach((tab,i)=>{
+  tab.onclick=()=>select(i);
+  const img=shots[i].querySelector('img'), button=document.createElement('button');
+  button.className='shot'; button.setAttribute('aria-label','放大'+img.alt);
+  button.onclick=zoom; img.replaceWith(button); button.append(img);
+ });
+ modal.querySelector('button').onclick=()=>modal.close();
+ modal.querySelectorAll('[data-step]').forEach(button=>{
+  button.onclick=()=>select(current+Number(button.dataset.step));
+ });
+ modal.onclose=()=>shots[current].querySelector('button').focus({preventScroll:true});
+ document.addEventListener('keydown',e=>{
+  if(e.altKey||e.metaKey||e.ctrlKey||!['ArrowLeft','ArrowRight'].includes(e.key))return;
+  if(!modal.open&&!gallery.contains(e.target))return;
+  e.preventDefault(); select(current+(e.key==='ArrowRight'?1:-1));
+  if(!modal.open)tabs[current].focus();
+ });
+ select(0);
+ gallery.querySelector('.tabs').hidden=false;
+ gallery.querySelector('small').hidden=false;
+ document.querySelectorAll('details').forEach(item=>item.open=false);
+ document.documentElement.classList.add('live');
 }
-function select(i){
- current=(i+tabs.length)%tabs.length;
- tabs.forEach((t,k)=>{t.setAttribute('aria-pressed',k===current);shots[k].hidden=k!==current});
- if(modal.open)zoom();
-}
-tabs.forEach((t,k)=>{t.onclick=()=>select(k);shots[k].querySelector('button').onclick=zoom});
-modal.querySelector('button').onclick=()=>modal.close();
-document.addEventListener('keydown',e=>{
- if(!tabs.length||e.altKey||e.metaKey||e.ctrlKey||!['ArrowLeft','ArrowRight'].includes(e.key))return;
- if(!modal.open&&document.querySelector('#gallery').getBoundingClientRect().bottom<0)return;
- e.preventDefault(); select(current+(e.key==='ArrowRight'?1:-1));
-});
 </script></html>"""
 
 
 def main():
     lang = json.loads((RES / "assets/veilmatics/lang/zh_cn.json").read_text(encoding="utf-8"))
-    page = PAGE.replace("@TASKS@", "".join(tasks(lang))).replace("@RECIPES@", "".join(recipes(lang)))
+    properties = (ROOT / "gradle.properties").read_text(encoding="utf-8").splitlines()
+    version = next(line.split("=", 1)[1].strip() for line in properties if line.startswith("mod_version="))
+    page = PAGE.replace("@VERSION@", escape(version))
+    page = page.replace("@TASKS@", "".join(tasks(lang))).replace("@RECIPES@", "".join(recipes(lang)))
     output = ROOT / "build/Veilmatics-Frontier.html"
     output.parent.mkdir(exist_ok=True)
     output.write_text(page.replace("@GALLERY@", gallery()), encoding="utf-8")

@@ -4,20 +4,19 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.SpriteIconButton;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.reporting.DraftIconButton;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 
-/** Rearrange existing controls only. All callbacks, permission checks and report state stay with Minecraft. */
-public record FrontierPause(int x, int y, int height, int header, int titleWidth, int iconsY, int iconSpan) {
-    private static final Identifier MARK = Identifier.fromNamespaceAndPath("veilmatics", "textures/gui/wordmark.png");
-    private static final int WIDTH = 228;
-    private static final int INNER = WIDTH - 24;
+/** Keep Minecraft's actions, narration, permissions and draft report state. */
+public record FrontierPause(int center, int header, int height, int scale, Component title) {
+    private static final int WIDTH = 204;
+    private static final int PAPER = 0xfff7ebd1;
+    private static final int AMBER = 0xffffaa54;
 
     public static FrontierPause arrange(PauseScreen screen) {
         Minecraft mc = Minecraft.getInstance();
@@ -27,49 +26,58 @@ public record FrontierPause(int x, int y, int height, int header, int titleWidth
         StringWidget title = null;
         DraftIconButton leave = null;
         for (var child : screen.children()) {
-            if (child instanceof StringWidget text) title = text;
+            if (child instanceof StringWidget text && text.getMessage().equals(screen.getTitle())) title = text;
             else if (child instanceof DraftIconButton exit) leave = exit;
             else if (child instanceof SpriteIconButton icon) icons.add(icon);
-            else if (child instanceof AbstractWidget action) actions.add(action);
+            else if (child instanceof Button.Plain action) actions.add(action);
+            else return null;
         }
-        // Vanilla adds the optional server dialog before Options and World Options.
-        // Fall back to the original layout if another mod replaced the menu.
+        // A server dialog may precede Options. Don't rearrange an unfamiliar menu.
         int n = actions.size();
         if (title == null || leave == null || n < 5 || n > 6 || icons.isEmpty()
                 || !actions.get(0).getMessage().equals(Component.translatable("menu.returnToGame"))
+                || !actions.get(1).getMessage().equals(Component.translatable("gui.advancements"))
+                || !actions.get(2).getMessage().equals(Component.translatable("gui.stats"))
                 || !actions.get(n - 2).getMessage().equals(Component.translatable("menu.options"))
                 || !actions.get(n - 1).getMessage().equals(Component.translatable("options.worldOptions.button"))) return null;
         int span = icons.stream().mapToInt(AbstractWidget::getWidth).sum() + (icons.size() - 1) * 8;
-        if (span > INNER) return null;
-        int rows = n + 1;
-        boolean tall = screen.height >= 300;
-        int step = tall ? 27 : 23;
-        int header = tall ? 62 : 29;
-        int height = header + (rows - 1) * step + 30;
-        if (screen.height < height + 32 || screen.width < WIDTH + 8) return null;
-        int x = screen.width >= 480 ? screen.width / 10 : (screen.width - WIDTH) / 2;
-        int y = Math.max(31, (screen.height - height) / 2);
-        int left = x + 12;
-        int row = y + header;
-        title.setPosition(x + (WIDTH - title.getWidth()) / 2, row - 19);
-        title.setMessage(screen.getTitle().copy().withColor(0xffd092));
-        place(actions.get(0), left, row, INNER, 0);
+        if (span > WIDTH || screen.width < WIDTH + 24) return null;
+
+        int scale = screen.height >= 324 ? 2 : 1;
+        int step = Math.clamp((screen.height - 95) / (n + 2), 21, scale == 2 ? 33 : 25);
+        int gap = scale == 2 ? 34 : 17;
+        int total = gap + n * step + step + 23;
+        // The top 30 pixels belong to Minecraft's now-playing overlay.
+        int header = Math.max(52, (screen.height - total) / 2 + (scale == 2 ? 20 : 16));
+        if (header + total > screen.height) return null;
+        int center = Math.min(screen.width / 2, Math.max(124, screen.width / 5));
+        title.setVisible(false);
         var settings = actions.get(n - 2);
         settings.setMessage(Component.translatable("tabs.veilmatics.settings"));
-        place(settings, left, row += step, INNER, 1);
-        place(actions.get(n - 1), left, row += step, INNER, 2);
-        place(actions.get(1), left, row += step, 99, 3);
-        place(actions.get(2), left + 105, row, 99, 4);
-        if (n == 6) place(actions.get(3), left, row += step, INNER, 5);
-        int iconLeft = x + (WIDTH - span) / 2;
-        int iconsY = row + step;
-        int tab = 6;
+        var choices = List.of(actions.getFirst(), settings, actions.getLast(), actions.get(1), actions.get(2));
+        int widest = choices.stream().mapToInt(w -> mc.font.width(w.getMessage())).max().orElse(0);
+        int size = widest * scale <= WIDTH - 32 ? scale : 1;
+        int indent = Math.min(WIDTH / 2 - 26, widest * size / 2);
+        int y = header + gap;
+        for (int i = 0; i < n; i++, y += step) {
+            boolean server = i == choices.size();
+            AbstractWidget action = server ? actions.get(3) : choices.get(i);
+            place(action, center - WIDTH / 2, y, WIDTH, i);
+            action.setHeight(Math.min(26, step - 1));
+            // Preserve the native clipping path for server titles and long translations.
+            if (!server && widest <= WIDTH - 32) {
+                FrontierSkin.paint(action, (g, w) -> choice(g, w, center - indent, size));
+            }
+        }
+        int iconLeft = center - span / 2;
+        int tab = n;
         for (var icon : icons) {
-            place(icon, iconLeft, iconsY, icon.getWidth(), tab++);
+            place(icon, iconLeft, y, icon.getWidth(), tab++);
+            FrontierSkin.back(icon, FrontierTitle::tool);
             iconLeft += icon.getWidth() + 8;
         }
-        place(leave, left, iconsY + step, INNER, tab);
-        return new FrontierPause(x, y, height, header, title.getWidth(), iconsY, span);
+        place(leave, center - WIDTH / 2, y + step, WIDTH, tab);
+        return new FrontierPause(center, header, screen.height, scale, screen.getTitle());
     }
 
     private static void place(AbstractWidget widget, int x, int y, int width, int tab) {
@@ -79,25 +87,66 @@ public record FrontierPause(int x, int y, int height, int header, int titleWidth
     }
 
     public void draw(GuiGraphicsExtractor g) {
-        int right = x + WIDTH, bottom = y + height, center = x + WIDTH / 2;
-        g.fill(x + 3, y + 4, right + 3, bottom + 4, 0x50020b10);
-        g.fill(x, y, right, bottom, 0xff38636a);
-        g.fillGradient(x + 1, y + 1, right - 1, bottom - 1, 0xff102a35, 0xff07151f);
-        g.fill(x, y, right, y + 1, 0xffc39057);
-        for (int side : new int[]{x, right - 3}) {
-            g.fill(side, y, side + 3, y + 3, 0xffffd28a);
-            g.fill(side, bottom - 3, side + 3, bottom, 0xff579688);
+        var font = Minecraft.getInstance().font;
+        int edge = center + WIDTH / 2;
+        g.fill(0, 0, edge, height, 0xa41c171a);
+        for (int i = 0; i < 24; i++) {
+            g.fill(edge + 4 * i, 0, edge + 4 * (i + 1), height, (157 - 6 * i) << 24 | 0x1c171a);
         }
-        if (header >= 60) {
-            g.blit(GuiPipeline.TEXTURED, MARK, center - 89, y + 11, 0, 0, 178, 24, 178, 24);
-        }
-        rules(g, y + header - 15, titleWidth / 2 + 10, 0xff976f48);
-        rules(g, iconsY + 10, iconSpan / 2 + 10, 0xff356163);
+        int unit = scale == 2 && header >= 68 ? 2 : 1;
+        lamp(g, center, header - (unit == 2 ? 17 : 12), unit);
+        int s = scale * font.width(title) <= WIDTH ? scale : 1;
+        g.pose().pushMatrix();
+        g.pose().translate(center - s * font.width(title) / 2, header);
+        g.pose().scale(s, s);
+        g.text(font, title, 0, 0, AMBER);
+        g.pose().popMatrix();
     }
 
-    private void rules(GuiGraphicsExtractor g, int line, int gap, int color) {
-        if (gap >= INNER / 2) return;
-        g.fill(x + 12, line, x + WIDTH / 2 - gap, line + 1, color);
-        g.fill(x + WIDTH / 2 + gap, line, x + WIDTH - 12, line + 1, color);
+    private static void choice(GuiGraphicsExtractor g, AbstractWidget widget, int text, int scale) {
+        int x = text - 17;
+        int y = widget.getY() + widget.getHeight() / 2;
+        boolean lit = widget.active && widget.isHighlighted();
+        // A brass stop extends into a handle when selected.
+        g.fill(x - 3, y - 2, x + 3, y + 2, 0xff21191b);
+        g.fill(x - 2, y - 3, x + 2, y + 3, 0xff21191b);
+        g.fill(x - 2, y - 2, x + 2, y + 2, lit ? 0xffbb7546 : 0xff755844);
+        g.fill(x - 2, y - 2, x + 1, y - 1, lit ? PAPER : 0xffb18b64);
+        if (lit) {
+            g.fill(x - 1, y - 2, x + 7, y + 1, 0xffe2b77d);
+            g.fill(x + 4, y - 4, x + 10, y + 3, 0xff7a3c22);
+            g.fill(x + 4, y - 4, x + 9, y + 1, AMBER);
+            g.fill(x + 5, y - 4, x + 8, y - 3, PAPER);
+        }
+        g.pose().pushMatrix();
+        g.pose().translate(text + (lit ? 3 : 0), y - 4 * scale);
+        g.pose().scale(scale, scale);
+        g.text(Minecraft.getInstance().font, widget.getMessage(), 0, 0, !widget.active ? 0xffa29686 : lit ? AMBER : PAPER);
+        g.pose().popMatrix();
+    }
+
+    private static void lamp(GuiGraphicsExtractor g, int x, int y, int unit) {
+        // The cord reaches the ceiling. The flared hood casts a pool of light on the lettering.
+        for (int i = 0; i < 16; i++) {
+            int radius = unit == 2 ? 23 + i * 5 : 12 + i * 2;
+            int line = y + i * (unit + 1);
+            g.fill(x - radius, line, x + radius, line + unit + 1, (48 - i * 3) << 24 | 0xff9b44);
+        }
+        g.fill(x - unit, 0, x + unit, y - 7 * unit, 0xff120f12);
+        g.fill(x, 0, x + 1, y - 7 * unit, 0xff473939);
+        g.fill(x - 4 * unit, y - 10 * unit, x + 4 * unit, y - 4 * unit, 0xff181519);
+        g.fill(x - 3 * unit, y - 10 * unit + 1, x + 3 * unit - 1, y - 5 * unit, 0xff654637);
+        g.fill(x - 2 * unit, y - 10 * unit + 1, x - unit, y - 5 * unit, 0xffba8052);
+        for (int i = 0; i < 5; i++) {
+            int radius = (10 + 3 * i) * unit / 2, row = y - (6 - i) * unit - 1;
+            g.fill(x - radius, row, x + radius, row + unit, 0xff211c20);
+            g.fill(x - radius + unit, row, x + radius / 2, row + unit, 0xff584239);
+            g.fill(x - radius + 2 * unit, row, x - radius / 2, row + 1, 0xff966446);
+        }
+        g.fill(x - 12 * unit, y - unit - 1, x + 12 * unit, y + 1, 0xff21191b);
+        g.fill(x - 11 * unit, y, x + 11 * unit, y + unit, 0xffd16a34);
+        g.fill(x - 9 * unit, y, x + 9 * unit, y + unit, AMBER);
+        g.fill(x - 4 * unit, y, x + 4 * unit, y + 2 * unit + 1, 0xffffda83);
+        g.fill(x - 3 * unit, y + 1, x + 3 * unit, y + unit + 1, 0xfffff2ca);
     }
 }
