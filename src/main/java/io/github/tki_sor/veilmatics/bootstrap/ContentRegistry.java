@@ -1,0 +1,58 @@
+package io.github.tki_sor.veilmatics.bootstrap;
+
+import io.github.tki_sor.veilmatics.server.MechanicalPressBlock;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
+import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.material.PushReaction;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.registries.DeferredBlock;
+import net.neoforged.neoforge.registries.DeferredItem;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+/** 作坊的方块、物品和独立创造模式标签页。 */
+public final class ContentRegistry {
+    private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(Veilmatics.MOD_ID);
+    private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(Veilmatics.MOD_ID);
+    private static final DeferredRegister<CreativeModeTab> TABS =
+            DeferredRegister.create(Registries.CREATIVE_MODE_TAB, Veilmatics.MOD_ID);
+
+    public static final DeferredBlock<RotatedPillarBlock> SHAFT = BLOCKS.registerBlock(
+            "shaft", DriveBlock::shaft, p -> p.mapColor(MapColor.METAL).sound(BlockSoundSets.METAL)
+                    .strength(2.0F, 5.0F).requiresCorrectToolForDrops().noOcclusion());
+    public static final DeferredBlock<RotatedPillarBlock> WATER_WHEEL = BLOCKS.registerBlock(
+            "water_wheel", DriveBlock::waterWheel, p -> p.mapColor(MapColor.WOOD).sound(BlockSoundSets.WOOD)
+                    .strength(2.0F, 3.0F).noOcclusion());
+    public static final DeferredBlock<MechanicalPressBlock> MECHANICAL_PRESS = BLOCKS.registerBlock(
+            "mechanical_press", MechanicalPressBlock::new, p -> p.mapColor(MapColor.METAL).sound(BlockSoundSets.METAL)
+                    .strength(3.5F, 6.0F).requiresCorrectToolForDrops().pushReaction(PushReaction.IMMOVEABLE).noOcclusion());
+
+    public static final DeferredItem<BlockItem> SHAFT_ITEM = ITEMS.registerSimpleBlockItem(SHAFT);
+    public static final DeferredItem<BlockItem> WATER_WHEEL_ITEM = ITEMS.registerSimpleBlockItem(WATER_WHEEL);
+    public static final DeferredItem<BlockItem> MECHANICAL_PRESS_ITEM = ITEMS.registerSimpleBlockItem(MECHANICAL_PRESS);
+    public static final DeferredItem<Item> IRON_PLATE = ITEMS.registerSimpleItem("iron_plate");
+
+    private ContentRegistry() {}
+
+    public static void register(IEventBus modBus) {
+        TABS.register("main", () -> CreativeModeTab.builder()
+                .title(Component.translatable("itemGroup.veilmatics"))
+                .icon(() -> MECHANICAL_PRESS_ITEM.get().getDefaultInstance())
+                .displayItems((parameters, output) -> {
+                    output.accept(WATER_WHEEL_ITEM.get());
+                    output.accept(SHAFT_ITEM.get());
+                    output.accept(MECHANICAL_PRESS_ITEM.get());
+                    output.accept(IRON_PLATE.get());
+                })
+                .build());
+
+        BLOCKS.register(modBus);
+        ITEMS.register(modBus);
+        TABS.register(modBus);
+    }
+}

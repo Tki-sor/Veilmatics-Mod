@@ -1,0 +1,87 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/mechanical_press"
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/mechanical_press",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/mechanical_press",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/mechanical_press",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "progress": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/press_head_idle"
+      }
+    },
+    {
+      "when": {
+        "progress": "1|8"
+      },
+      "apply": {
+        "model": "veilmatics:block/press_head_loaded"
+      }
+    },
+    {
+      "when": {
+        "progress": "2|7"
+      },
+      "apply": {
+        "model": "veilmatics:block/press_head_lower"
+      }
+    },
+    {
+      "when": {
+        "progress": "3|6"
+      },
+      "apply": {
+        "model": "veilmatics:block/press_head_strike"
+      }
+    },
+    {
+      "when": {
+        "progress": "4|5"
+      },
+      "apply": {
+        "model": "veilmatics:block/press_head_closed"
+      }
+    },
+    {
+      "when": {
+        "progress": "9"
+      },
+      "apply": {
+        "model": "veilmatics:block/press_head_finished"
+      }
+    }
+  ]
+}

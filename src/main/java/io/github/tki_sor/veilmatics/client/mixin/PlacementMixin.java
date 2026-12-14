@@ -1,0 +1,57 @@
+package io.github.tki_sor.veilmatics.client.mixin;
+
+import io.github.tki_sor.veilmatics.client.CameraController;
+import net.minecraft.client.multiplayer.MultiPlayerGameMode;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.BoatItem;
+import net.minecraft.world.item.BottleItem;
+import net.minecraft.world.item.BucketItem;
+import net.minecraft.world.item.PlaceOnFluidBlockItem;
+import net.minecraft.world.item.SpawnEggItem;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.phys.BlockHitResult;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+@Mixin(MultiPlayerGameMode.class)
+abstract class PlacementMixin {
+    // Cancelling inside performUseItemOn would still send the use packet to the server.
+    @Inject(method = "useItemOn", at = @At("HEAD"), cancellable = true)
+    private void veilmatics$guardLayer(LocalPlayer player, InteractionHand hand, BlockHitResult hit,
+                                       CallbackInfoReturnable<InteractionResult> cir) {
+        if (!CameraController.controlsActive() || !CameraController.planning() || player.isSpectator()) return;
+        var stack = player.getItemInHand(hand);
+        if (!(stack.getItem() instanceof BlockItem item)) return;
+
+        var context = new BlockPlaceContext(player, hand, stack, hit);
+        if (!context.canPlace()) return;
+        var placement = item.updatePlacementContext(context);
+        if (placement == null || placement.getClickedPos().getY() == CameraController.layer()) return;
+
+        player.sendOverlayMessage(Component.translatable("hud.veilmatics.outside_layer"));
+        cir.setReturnValue(InteractionResult.FAIL);
+    }
+
+    // MISS and PASS fall through to a separate packet with player rotation, not the cursor hit.
+    @Inject(method = "useItem", at = @At("HEAD"), cancellable = true)
+    private void veilmatics$guardFallback(Player player, InteractionHand hand,
+                                          CallbackInfoReturnable<InteractionResult> cir) {
+        if (!CameraController.controlsActive() || !CameraController.planning() || player.isSpectator()) return;
+        var stack = player.getItemInHand(hand);
+        var item = stack.getItem();
+        if (item instanceof BucketItem || item instanceof BoatItem || item instanceof SpawnEggItem
+                || item instanceof BottleItem || item instanceof PlaceOnFluidBlockItem
+                || (item instanceof BlockItem && !stack.has(DataComponents.CONSUMABLE))) {
+            player.sendOverlayMessage(Component.translatable("hud.veilmatics.cursor_use"));
+            cir.setReturnValue(InteractionResult.FAIL);
+        }
+    }
+}

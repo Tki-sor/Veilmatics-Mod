@@ -1,0 +1,76 @@
+package io.github.tki_sor.veilmatics;
+
+import io.github.tki_sor.veilmatics.simulation.press.PressRule;
+
+/** M1 纯规则测试。只模拟物料计数和进度，不依赖游戏进程或 JVM 的 -ea 参数。 */
+public final class PressRuleTest {
+    private PressRuleTest() {}
+
+    public static void main(String[] args) {
+        check(PressRule.EMPTY == 0 && PressRule.READY == 9, "方块状态和掉落表依赖进度 0 至 9");
+        for (int flags = 0; flags < 8; flags++) {
+            checkTransitions((flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0);
+        }
+        for (int invalid : new int[]{Integer.MIN_VALUE, -1, 10, Integer.MAX_VALUE}) {
+            try {
+                PressRule.next(invalid, true, true, true);
+                throw new AssertionError("未拒绝非法进度 " + invalid);
+            } catch (IllegalArgumentException expected) {
+                // 不能让损坏的进度被当成空闲或已完成。
+            }
+        }
+        runEightIngots();
+        System.out.println("PressRuleTest OK: 80 transitions, 4 invalid states, 8 ingots -> 8 plates.");
+    }
+
+    private static void checkTransitions(boolean powered, boolean input, boolean space) {
+        for (int step = 0; step <= 9; step++) {
+            int expected = switch (step) {
+                case 0 -> powered && input ? 1 : 0;
+                case 9 -> space ? 0 : 9;
+                default -> powered ? step + 1 : step;
+            };
+            int actual = PressRule.next(step, powered, input, space);
+            check(actual == expected, "进度 %d，动力 %b，进料 %b，出口空间 %b，期望 %d 实得 %d"
+                    .formatted(step, powered, input, space, expected, actual));
+        }
+    }
+
+    /** 进度是机器占用一件物料的唯一凭据。 */
+    private record Line(int ingots, int progress, int plates) {
+        Line run(int steps, boolean powered, boolean space) {
+            Line line = this;
+            for (int i = 0; i < steps; i++) {
+                int next = PressRule.next(line.progress, powered, line.ingots > 0, space);
+                int taken = line.progress == 0 && next == 1 ? 1 : 0;
+                int delivered = line.progress == 9 && next == 0 ? 1 : 0;
+                line = new Line(line.ingots - taken, next, line.plates + delivered);
+                int inPress = next == 0 ? 0 : 1;
+                check(line.ingots >= 0 && line.ingots + inPress + line.plates == 8, "物料不守恒 " + line);
+            }
+            return line;
+        }
+    }
+
+    private static void runEightIngots() {
+        Line paused = new Line(8, 0, 0).run(24, true, true);
+        check(paused.equals(new Line(5, 4, 2)), "中途断轴前进度错误");
+        check(paused.run(50, false, true).equals(paused), "断轴时仍在加工");
+
+        // 仅从记录的两个库存计数和方块进度重建，不补算离线时长。
+        Line restored = new Line(paused.ingots, paused.progress, paused.plates);
+        Line blocked = restored.run(50, true, false);
+        check(blocked.equals(new Line(5, 9, 2)), "出口满时应保留一张成品并停止进料");
+        Line cleared = blocked.run(1, false, true);
+        check(cleared.equals(new Line(5, 0, 3)), "清空出口后应只交付已有的一张成品");
+        Line finished = cleared.run(50, true, true);
+        check(finished.equals(new Line(0, 0, 8)), "八锭未能产出八板");
+        check(finished.run(50, true, true).equals(finished), "空料后出现重复产出");
+    }
+
+    private static void check(boolean condition, String message) {
+        if (!condition) {
+            throw new AssertionError(message);
+        }
+    }
+}

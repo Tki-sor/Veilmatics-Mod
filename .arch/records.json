@@ -39,6 +39,56 @@
       "date": "2026-12-14",
       "supersedes": [],
       "detail": ""
+    },
+    {
+      "id": "GT-04",
+      "scope": [
+        "global"
+      ],
+      "text": "目标项目 Veilmatics 使用 Minecraft Java 版 26.4、NeoForge 与 Java 25，Mod ID 为 veilmatics。",
+      "constraint": "按 26.4 专用接口接入。先完成可放置的机械设备和 M1 临时冷压，热加工在 M3 接替冷压。",
+      "source": "docs/Veilmatics-Mod.md#8",
+      "date": "2026-12-15",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-05",
+      "scope": [
+        "entry_input"
+      ],
+      "text": "当前开发先完成 2.5D 俯视建造，保留水力冲压作为操作测试场景。",
+      "constraint": "跟随与规划共享朝向和缩放。施工层只影响客户端显示与选点，交互仍受角色距离和原版服务端校验约束。",
+      "source": "docs/Prototype.md#controls",
+      "date": "2026-12-15",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-06",
+      "scope": [
+        "feed",
+        "press",
+        "final_output"
+      ],
+      "text": "GameTest 在 26.4 世界内验证水车与直轴驱动冷压，木桶进出料，断轴和出口堵塞均暂停，恢复后 8 锭产出 8 板。",
+      "constraint": "本次验证只覆盖同层直连木桶和冷压，跨层输送、热坯和余热回收仍待实现。",
+      "source": "src/gametest/java/io/github/tki_sor/veilmatics/gametest/PressGameTests.java",
+      "date": "2026-12-15",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-07",
+      "scope": [
+        "entry_input"
+      ],
+      "text": "离屏启动 26.4 客户端并进入本地世界，验证规划切层、镜头平移、旋转和恢复跟随。在 Y=4 放置再拆除金块，集成服务器确认 Y=3 支撑板保持不变。",
+      "constraint": "单格施工按角色距离和视线判定。多格方块只校验主放置格，独立渲染的实体和粒子暂不随楼层剖切。",
+      "source": "docs/Prototype.md#checks",
+      "date": "2026-12-15",
+      "supersedes": [],
+      "detail": ""
     }
   ],
   "graveyard": [],
@@ -52,9 +102,37 @@
       "kind": "research",
       "owner": "agent",
       "blocking": true,
+      "status": "resolved",
+      "resolution": "26.4、NeoForge 26.4.0.31-beta 和 Java 25 已完整构建。客户端进入本地世界，GameTestServer 装载模组并运行冷压用例。普通专用服与联网存读档的剩余验证拆到 OI-03。",
+      "created": "2026-12-14",
+      "resolved_at": "2026-12-15"
+    },
+    {
+      "id": "OI-02",
+      "scope": [
+        "entry_input"
+      ],
+      "question": "在两层厂房实机验证四个朝向的按屏幕移动、光标落点、切层遮挡及退出规划后的复原。",
+      "kind": "device_test",
+      "owner": "agent",
+      "blocking": false,
       "status": "open",
       "resolution": "",
-      "created": "2026-12-14",
+      "created": "2026-12-15",
+      "resolved_at": ""
+    },
+    {
+      "id": "OI-03",
+      "scope": [
+        "press"
+      ],
+      "question": "在完整专用服务器环境中检验客户端联机、存档重进、进度恢复与重复入库。",
+      "kind": "device_test",
+      "owner": "agent",
+      "blocking": false,
+      "status": "open",
+      "resolution": "",
+      "created": "2026-12-15",
       "resolved_at": ""
     }
   ],

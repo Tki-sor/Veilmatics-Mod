@@ -2,7 +2,7 @@
 
 [类依赖图](mod-architecture.svg) · [手机长图](mod-architecture.png) · [类型索引](../.arch/dashboard.html#code-index) · [运行时图](mod-runtime.svg) · [功能规格](Veilmatics-Mod.md)
 
-**第一版建议只交付一个 `veilmatics` Mod。** 用 Java 包隔开易随版本变化的世界读写、网络、画面和工艺计算。先让一台冲压机跑通，不预先拆多个工程或自建通用框架。下文的包名和类型名都是设计提案，游戏版本和加载器仍待验证。
+**当前交付一个 `veilmatics` Mod。** 工程使用 Minecraft 26.4、NeoForge 26.4.0.31-beta 和 Java 25。优先完善斜俯视建造和施工层交互，用水力冲压验证摆放与接线。下文的六个包和 26 个类型描述后续设计，当前代码范围与验证情况见[原型说明](Prototype.md)。
 
 在[交互看板](../.arch/dashboard.html#code)点一个类，查看包名、职责、字段、方法、调用约束以及正反向依赖。图中只画关键边。[核心接口手册](Mod-API.md)和看板共用 [mod-types.json](mod-types.json)，共 26 个命名类型、60 条直接依赖。统计包含消息和状态值，省略 JDK、游戏库、加载器与内部辅助类型。
 
@@ -111,4 +111,4 @@ M1 以 8 个铁锭试验断轴、存档重进、两人竞争取料和堵塞恢�
 | 分级工业计算机 | 本地温控和分流先用原有机器状态。后续控制器读取授权视图，发出受校验的控制请求 |
 | 可选 NekoJS 集成 | 通过独立接入层复用读数和控制权限，脚本无法直接取得库存写权限，基础线无脚本也能运行 |
 
-当前没有 Java 实现或可加载 JAR。先验证目标版本、加载器及 JDK 的可用组合，再将这些边界落到具体事件与存档接口。
+实际包名以 [Java 源码](../src/main/java/io/github/tki_sor/veilmatics) 为准。客户端镜头与鼠标拾取集中在 `client`，设备注册在 `bootstrap`，冲压机与世界交互在 `server`，单步冲压规则在 `simulation.press`。

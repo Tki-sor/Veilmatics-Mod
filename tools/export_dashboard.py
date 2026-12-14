@@ -74,12 +74,13 @@ def mobile(data):
         return f'<a href="#{escape(key)}">{escape(nodes[key]["label"])} {icon("arrow")}</a>'
 
     cards = []
-    built = 0
+    built = building = 0
     for i, key in enumerate(order):
         n = nodes[key]
         state = data["node_state"].get(key, n)
         impl = state.get("impl", "planned")
         built += impl == "built"
+        building += impl == "building"
         verification = state.get("verify", {})
         status = designs.get(n["status"], n["status"])
         mark = checks.get(verification.get("level"), "未验证")
@@ -127,7 +128,7 @@ def mobile(data):
         <input type="search" placeholder="搜索节点、物料或规格" aria-label="搜索节点、物料或规格" enterkeyhint="search">
         <button>取消</button>
       </div>
-      <div class="vm-heading"><h1>热冲压产线</h1><span>已实现 <b>{built} / {len(nodes)}</b></span></div>
+      <div class="vm-heading"><h1>热冲压产线</h1><span>实现中 <b>{building}</b> · 完成 <b>{built}/{len(nodes)}</b></span></div>
       <nav aria-label="看板视图">
         <button aria-controls="vm-flow" aria-pressed="true">产线</button>
         <button aria-controls="vm-tests" aria-pressed="false">验收</button>

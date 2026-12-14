@@ -1,0 +1,96 @@
+// Based on the NeoForge MDK. See gradle/TEMPLATE_LICENSE.txt.
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.150'
+}
+
+version = mod_version
+group = mod_group_id
+base.archivesName = mod_name
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+sourceSets {
+    gametest {
+        compileClasspath += sourceSets.main.output
+    }
+}
+
+neoForge {
+    version = project.neo_version
+    addModdingDependenciesTo(sourceSets.test)
+    addModdingDependenciesTo(sourceSets.gametest)
+
+    // Only the GameTest run combines test classes with Veilmatics.
+    def mainMod = mods.create(mod_id) {
+        sourceSet(sourceSets.main)
+    }
+    def testMod = mods.create("${mod_id}_gametest") {
+        sourceSet(sourceSets.main)
+        sourceSet(sourceSets.gametest)
+    }
+    runs {
+        client {
+            client()
+            loadedMods = [mainMod]
+        }
+        server {
+            server()
+            programArgument '--nogui'
+            loadedMods = [mainMod]
+        }
+        gameTestServer {
+            type = 'gameTestServer'
+            loadedMods = [testMod]
+            gameDirectory = project.layout.buildDirectory.dir('gametest')
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            taskBefore tasks.named('gametestClasses')
+        }
+    }
+}
+
+def metadata = [
+    mod_id           : mod_id,
+    mod_name         : mod_name,
+    mod_version      : mod_version,
+    mod_license      : mod_license,
+    minecraft_version: minecraft_version,
+    neo_version      : neo_version
+]
+def generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
+    inputs.properties(metadata)
+    filteringCharset = 'UTF-8'
+    from('src/main/templates') { expand(metadata) }
+    into(layout.buildDirectory.dir('generated/sources/modMetadata'))
+}
+sourceSets.main.resources.srcDir(generateModMetadata)
+neoForge.ideSyncTask(generateModMetadata)
+
+tasks.named('jar', Jar) {
+    from(['LICENSE', 'gradle/TEMPLATE_LICENSE.txt']) { into 'META-INF' }
+}
+
+// These checks have main methods and do not need a test framework.
+def registerMainTest = { String taskName, String className, FileCollection testClasspath ->
+    def verification = tasks.register(taskName, JavaExec) {
+        group = 'verification'
+        description = "Run ${className} without launching the game."
+        javaLauncher = javaToolchains.launcherFor(java.toolchain)
+        workingDir = layout.buildDirectory.get().asFile
+        classpath = testClasspath
+        mainClass = "${mod_group_id}.${className}"
+        enableAssertions = true
+    }
+    tasks.named('test', Test) {
+        exclude "**/${className.replace('.', '/')}*.class"
+        dependsOn(verification)
+    }
+}
+
+// Keep the simulation independent of Minecraft. Client tests need Minecraft math classes.
+registerMainTest('pressRuleTest', 'PressRuleTest', files(sourceSets.main.output, sourceSets.test.output))
+registerMainTest('workshopPickingTest', 'client.WorkshopPickingTest', sourceSets.test.runtimeClasspath)
+registerMainTest('cameraControllerTest', 'client.CameraControllerTest', sourceSets.test.runtimeClasspath)

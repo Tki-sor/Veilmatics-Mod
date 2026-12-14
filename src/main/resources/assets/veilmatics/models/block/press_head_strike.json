@@ -1,0 +1,51 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "steel": "minecraft:block/anvil",
+    "iron": "minecraft:block/iron_block",
+    "copper": "minecraft:block/copper_block",
+    "particle": "minecraft:block/iron_block"
+  },
+  "elements": [
+    {"from": [6, 7.5, 6], "to": [10, 11, 10],
+      "faces": {
+        "down": {"texture": "#iron"},
+        "up": {"texture": "#iron"},
+        "north": {"texture": "#iron"},
+        "south": {"texture": "#iron"},
+        "west": {"texture": "#iron"},
+        "east": {"texture": "#iron"}
+      }
+    },
+    {"from": [4, 6.5, 4], "to": [12, 7.5, 12],
+      "faces": {
+        "down": {"texture": "#copper"},
+        "up": {"texture": "#copper"},
+        "north": {"texture": "#copper"},
+        "south": {"texture": "#copper"},
+        "west": {"texture": "#copper"},
+        "east": {"texture": "#copper"}
+      }
+    },
+    {"from": [4.5, 6, 4.5], "to": [11.5, 6.5, 11.5],
+      "faces": {
+        "down": {"texture": "#steel"},
+        "up": {"texture": "#steel"},
+        "north": {"texture": "#steel"},
+        "south": {"texture": "#steel"},
+        "west": {"texture": "#steel"},
+        "east": {"texture": "#steel"}
+      }
+    },
+    {"from": [5, 4, 5], "to": [11, 5, 11],
+      "faces": {
+        "down": {"texture": "#iron"},
+        "up": {"texture": "#iron"},
+        "north": {"texture": "#iron"},
+        "south": {"texture": "#iron"},
+        "west": {"texture": "#iron"},
+        "east": {"texture": "#iron"}
+      }
+    }
+  ]
+}

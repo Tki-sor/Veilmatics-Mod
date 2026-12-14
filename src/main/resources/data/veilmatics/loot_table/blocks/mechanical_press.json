@@ -1,0 +1,52 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:mechanical_press"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:mechanical_press",
+        "state": {
+          "progress": {
+            "min": "1",
+            "max": "8"
+          }
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:iron_ingot"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:mechanical_press",
+        "state": {
+          "progress": "9"
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:iron_plate"
+        }
+      ]
+    }
+  ]
+}

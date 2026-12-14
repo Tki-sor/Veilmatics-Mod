@@ -1,0 +1,29 @@
+# Build output
+/.gradle/
+/build/
+/out/
+/bin/
+*.class
+
+# Local IDE configuration
+/.idea/
+/.vscode/
+/.settings/
+/.run/
+/.classpath
+/.project
+*.iml
+*.iws
+*.ipr
+
+# Development runs
+/logs/
+/run/
+/run-data/
+/src/generated/resources/.cache/
+*.hprof
+hs_err_pid*.log
+
+# Local tooling
+__pycache__/
+.DS_Store

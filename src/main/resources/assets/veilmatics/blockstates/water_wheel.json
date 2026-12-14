@@ -1,0 +1,15 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "veilmatics:block/water_wheel",
+      "y": 90
+    },
+    "axis=y": {
+      "model": "veilmatics:block/water_wheel",
+      "x": 90
+    },
+    "axis=z": {
+      "model": "veilmatics:block/water_wheel"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "veilmatics:block/shaft",
+      "y": 90
+    },
+    "axis=y": {
+      "model": "veilmatics:block/shaft",
+      "x": 90
+    },
+    "axis=z": {
+      "model": "veilmatics:block/shaft"
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "C": "minecraft:copper_ingot",
+    "S": "veilmatics:shaft",
+    "B": "minecraft:cobblestone"
+  },
+  "pattern": [
+    "III",
+    "CSC",
+    "BBB"
+  ],
+  "result": {
+    "id": "veilmatics:mechanical_press",
+    "count": 1
+  }
+}

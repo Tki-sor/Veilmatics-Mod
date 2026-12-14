@@ -1,0 +1,98 @@
+package io.github.tki_sor.veilmatics.client;
+
+import net.minecraft.client.Camera;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.Shapes;
+
+/** 使用游戏的近裁剪面和方块坐标，无需启动客户端。 */
+public final class WorkshopPickingTest {
+    private WorkshopPickingTest() {}
+
+    public static void main(String[] args) throws ReflectiveOperationException {
+        // 距离焦点 10 格，相机高 8 格，水平退后 6 格。按南、西、北、东依次旋转。
+        for (int width : new int[]{180, 320, 135}) {
+            double half = 5.0 * width / 180;
+            view(width, new Vec3(0, 8, -6), new Vec3(half, 0, 0), new Vec3(0, 3, 4));
+            view(width, new Vec3(6, 8, 0), new Vec3(0, 0, half), new Vec3(-4, 3, 0));
+            view(width, new Vec3(0, 8, 6), new Vec3(-half, 0, 0), new Vec3(0, 3, -4));
+            view(width, new Vec3(-6, 8, 0), new Vec3(0, 0, -half), new Vec3(4, 3, 0));
+        }
+
+        checkLayerRay();
+        Vec3 down = new Vec3(0, -1, 0);
+        Vec3 point = WorkshopPicking.layerPoint(new Vec3(-0.01, 5, -2), down, -3);
+        close(point, new Vec3(-0.01, -3, -2));
+        check(WorkshopPicking.layerCell(point, -3).equals(new BlockPos(-1, -3, -2)), "负坐标向下取整");
+        check(WorkshopPicking.layerCell(new Vec3(-1, Math.nextDown(-3.0), -2.01), -3)
+                .equals(new BlockPos(-1, -3, -3)), "浮点误差不应改变锁定层");
+        for (double y : new double[]{0, -1e-6, -1e-8, 1}) {
+            check(WorkshopPicking.layerPoint(Vec3.ZERO, new Vec3(1, y, 0), -1) == null, "平行或向上");
+        }
+        check(WorkshopPicking.layerPoint(Vec3.ZERO, down, 1) == null, "背后");
+        check(WorkshopPicking.layerPoint(Vec3.ZERO, down, 0) == null, "位于层面");
+
+        Vec3 eye = new Vec3(8, 9, -2);
+        check(WorkshopPicking.inReach(eye, new Vec3(11, 5, -2), 5.01), "范围内");
+        check(!WorkshopPicking.inReach(eye, new Vec3(11, 5, -2), 5), "严格距离边界");
+        check(!WorkshopPicking.inReach(eye, new Vec3(8, 9, 3.01), 5), "范围外");
+        BlockPos support = new BlockPos(8, 6, -2);
+        Vec3 face = new Vec3(8.5, 7, -1.5);
+        var first = new BlockHitResult(face, Direction.UP, support, false);
+        check(WorkshopPicking.unobstructed(first, support), "可见支撑面");
+        check(WorkshopPicking.unobstructed(BlockHitResult.miss(face, Direction.UP, support.above()), support),
+                "端点恰好在表面外");
+        check(!WorkshopPicking.unobstructed(first, support.below()), "不可穿过支撑块");
+        System.out.println("WorkshopPickingTest OK");
+    }
+
+    private static void checkLayerRay() {
+        Vec3 ray = new Vec3(0, -Math.tan(Math.toRadians(55)), 1).normalize();
+        Vec3 top = new Vec3(0.5, 1, 0.5);
+        Vec3 origin = top.subtract(ray.scale(10));
+        Vec3 bottom = WorkshopPicking.layerPoint(origin, ray, 0);
+        BlockPos rear = new BlockPos(0, 0, 1);
+        check(WorkshopPicking.layerCell(bottom, 0).equals(rear), "底面应落在后格");
+        var first = WorkshopPicking.layerHit(origin, ray, 0, bottom, pos -> Shapes.block());
+        check(first != null && first.getBlockPos().equals(BlockPos.ZERO)
+                && first.getDirection() == Direction.UP && !first.isInside(), "先命中前格顶面");
+        close(first.getLocation(), top);
+        var side = WorkshopPicking.layerHit(origin, ray, 0, bottom,
+                pos -> pos.equals(rear) ? Shapes.block() : Shapes.empty());
+        check(side != null && side.getBlockPos().equals(rear)
+                && side.getDirection() == Direction.NORTH, "前格为空时应命中后格侧面");
+        check(WorkshopPicking.layerHit(origin, ray, 0, bottom,
+                pos -> pos.getY() == 0 ? Shapes.empty() : Shapes.block()) == null, "忽略上下邻层");
+    }
+
+    private static void view(int width, Vec3 origin, Vec3 left, Vec3 up) throws ReflectiveOperationException {
+        // NearPlane 的构造器是私有的。只替代依赖渲染窗口的相机构造，保留游戏投影实现。
+        var constructor = Camera.NearPlane.class.getDeclaredConstructor(Vec3.class, Vec3.class, Vec3.class);
+        constructor.setAccessible(true);
+        var plane = constructor.newInstance(origin.scale(-1), left, up);
+        double center = width / 2.0;
+        close(project(plane, origin, width, center, 90), Vec3.ZERO);
+        close(project(plane, origin, width, 0, 90), left);
+        close(project(plane, origin, width, width, 90), left.scale(-1));
+        // 上下边缘分别下降 5 和 11 格才到裁剪面，按相似三角形外推到地面。
+        Vec3 horizontal = new Vec3(up.x, 0, up.z);
+        close(project(plane, origin, width, center, 0), horizontal.scale(2.5));
+        close(project(plane, origin, width, center, 180), horizontal.scale(-12.5 / 11));
+    }
+
+    private static Vec3 project(Camera.NearPlane plane, Vec3 origin, int width, double x, double y) {
+        Vec3 ray = WorkshopPicking.cursorRay(plane, x, y, width, 180);
+        check(Math.abs(ray.length() - 1) < 1e-9, "射线必须归一化");
+        return WorkshopPicking.layerPoint(origin, ray, 0);
+    }
+
+    private static void close(Vec3 actual, Vec3 expected) {
+        check(actual != null && actual.distanceTo(expected) < 1e-8, "期望 " + expected + " 实得 " + actual);
+    }
+
+    private static void check(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
+    }
+}

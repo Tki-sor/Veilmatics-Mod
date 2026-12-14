@@ -1,0 +1,115 @@
+package io.github.tki_sor.veilmatics.client;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import java.util.HashSet;
+import java.util.Set;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.phys.Vec2;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.InputEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.settings.KeyConflictContext;
+
+/** 仅在物理客户端注册相机快捷键和滚轮处理。 */
+@EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
+public final class ClientEntry {
+    private static final KeyMapping.Category CATEGORY =
+            new KeyMapping.Category(Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "camera"));
+    public static final KeyMapping TOGGLE = key("toggle", InputConstants.KEY_V);
+    public static final KeyMapping PLAN = key("plan", InputConstants.KEY_B);
+    public static final KeyMapping LEFT = key("left", InputConstants.KEY_Z);
+    public static final KeyMapping RIGHT = key("right", InputConstants.KEY_X);
+    private static final Set<KeyMapping> HELD = new HashSet<>();
+
+    private ClientEntry() {}
+
+    private static KeyMapping key(String name, int code) {
+        return new KeyMapping("key.veilmatics." + name, KeyConflictContext.IN_GAME,
+                InputConstants.Type.KEYBOARD, code, CATEGORY);
+    }
+
+    @SubscribeEvent
+    public static void register(RegisterKeyMappingsEvent event) {
+        event.registerCategory(CATEGORY);
+        event.register(TOGGLE);
+        event.register(PLAN);
+        event.register(LEFT);
+        event.register(RIGHT);
+    }
+
+    private static boolean pressed(KeyMapping key) {
+        boolean clicked = key.consumeClick();
+        while (key.consumeClick()) {
+            // 长按时忽略系统自动重复事件。
+        }
+        boolean wasHeld = HELD.remove(key);
+        if (key.isDown()) HELD.add(key);
+        return clicked && !wasHeld;
+    }
+
+    @SubscribeEvent
+    public static void tick(ClientTickEvent.Pre event) {
+        boolean toggle = pressed(TOGGLE);
+        boolean plan = pressed(PLAN);
+        boolean left = pressed(LEFT);
+        boolean right = pressed(RIGHT);
+        if (!CameraController.inGame()) {
+            CameraController.stopPan();
+            return;
+        }
+        if (toggle) CameraController.toggle();
+        if (!CameraController.active()) return;
+        var mc = Minecraft.getInstance();
+        if (plan) CameraController.togglePlan(mc.player.position(), mc.level);
+        if (left) CameraController.rotate(-1);
+        if (right) CameraController.rotate(1);
+        // 水平放置方向由原版玩家朝向决定。不要把俯视镜头的俯角写入玩家。
+        if (mc.player.getYRot() != CameraController.yaw() && !mc.player.isPassenger()) {
+            mc.player.setYRot(CameraController.yaw());
+            mc.player.setYHeadRot(CameraController.yaw());
+        }
+        if (CameraController.planning()) {
+            var keys = mc.options;
+            int x = (keys.keyLeft.isDown() ? 1 : 0) - (keys.keyRight.isDown() ? 1 : 0);
+            int y = (keys.keyUp.isDown() ? 1 : 0) - (keys.keyDown.isDown() ? 1 : 0);
+            CameraController.pan(new Vec2(x, y));
+        }
+    }
+
+    @SubscribeEvent
+    public static void scroll(InputEvent.MouseScrollingEvent event) {
+        if (!CameraController.controlsActive() || event.getAccumulatedScrollY() == 0) return;
+        if (InputConstants.isKeyDown(InputConstants.KEY_LCONTROL) || InputConstants.isKeyDown(InputConstants.KEY_RCONTROL)) return;
+        CameraController.scroll(event.getAccumulatedScrollY(),
+                InputConstants.isKeyDown(InputConstants.KEY_LSHIFT) || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT),
+                Minecraft.getInstance().level);
+        event.setCanceled(true);
+    }
+
+    // handleKeybinds 先于本帧 Camera.update，避免在切换时用上一帧的射线交互。
+    @SubscribeEvent
+    public static void guardProjection(InputEvent.InteractionKeyMappingTriggered event) {
+        if (!CameraController.projectionReady() && CameraController.inGame()) {
+            event.setSwingHand(false);
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void respawn(ClientPlayerNetworkEvent.Clone event) {
+        CameraController.recenter();
+    }
+
+    @SubscribeEvent
+    public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
+        HELD.clear();
+        CameraController.reset();
+    }
+}

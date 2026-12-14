@@ -1,10 +1,23 @@
 # 虚境 · Veilmatics
 
-**Veilmatics 是一款开发中的 Minecraft Java 版魔导工业 Mod。** 玩家可以从斜上方规划立体厂房，在世界里搭出能运转的机械，用符文改变加工过程，再把手工仪式变成可以复制的生产线。
+**Veilmatics 是一款开发中的 Minecraft Java 版魔导工业 Mod。** 当前原型优先验证 2.5D 建造。用斜俯视镜头跟随角色，切到规划模式查看不同楼层，再用水车、传动轴和冲压机试搭一条产线。
 
-例如，冲压机一直在等热料。你可以拆开炉墙扩建炉膛，复制一座小炉并联供料，也可以把取热符文贴在冲压机的出口，用成品的余热预热下一批铁坯。把符文移到入口，铁坯可能反而冷到压不动。设备的位置、连接和加工顺序都会改变结果。
+| 运行环境 | 版本 |
+| --- | --- |
+| Minecraft Java 版 | 26.4 |
+| NeoForge | 26.4.0.31-beta |
+| JDK | 25 |
+| Veilmatics · `veilmatics` | 0.1.0-alpha.1 |
 
-**当前状态**　模组设计与原型规划阶段。Mod ID 为 `veilmatics`，目标为 Minecraft 26.4 附近版本。具体版本和加载器尚未定案，仓库还没有可运行的模组 JAR。
+下载源码后在仓库根目录运行 `./gradlew build`，Windows 使用 `gradlew.bat build`。把 `build/libs/Veilmatics-0.1.0-alpha.1.jar` 放入对应 NeoForge 测试实例的 `mods` 目录。开发环境可用 `./gradlew runClient` 启动。
+
+**[操作与试玩指南](docs/Prototype.md)**　进世界先试 `B` 切换跟随和规划，`Z` / `X` 旋转，滚轮缩放，规划时按住 Shift 滚动切层。`V` 可回到原版视角。建议先在空白创造世界试用。
+
+![跟随视角中的水车、传动轴和冲压机](docs/screenshots/follow.png)
+
+同一间作坊的实机截图可对照查看 [Y=4 施工层](docs/screenshots/planning.png) 和 [Y=8 上层](docs/screenshots/upper-layer.png)。
+
+目前用普通铁锭冷压出铁板。蓝图复制、跨层输送、可扩建炉体和引热符文仍在规划中。
 
 ## 从这里开始
 
