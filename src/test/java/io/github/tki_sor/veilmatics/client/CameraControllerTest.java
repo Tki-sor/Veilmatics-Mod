@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.client;
 
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.LevelHeightAccessor;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 
@@ -29,7 +30,25 @@ public final class CameraControllerTest {
         }
         check(CameraController.yaw() == 0, "整圈归零");
         planning();
+        modes();
         System.out.println("CameraControllerTest OK");
+    }
+
+    private static void modes() {
+        WorkshopMode.startBuilding();
+        check(!WorkshopMode.combat() && CameraController.yaw() == 180 && CameraController.distance() == 19,
+                "试玩朝北，建造视角覆盖厂区");
+        CameraController.reset();
+        check(CameraController.yaw() == 0 && CameraController.distance() == 15, "正常世界保留默认视角");
+        for (var type : HitResult.Type.values()) {
+            check(WorkshopMode.allowsAttack(false, type, false) == (type == HitResult.Type.BLOCK),
+                    "建造只能拆除方块");
+            check(!WorkshopMode.allowsAttack(false, type, true), "建造不触发穿刺");
+            for (boolean piercing : new boolean[]{false, true}) {
+                check(WorkshopMode.allowsAttack(true, type, piercing) == (type != HitResult.Type.BLOCK),
+                        "攻击不拆除方块");
+            }
+        }
     }
 
     private static void movement(int turn, int facing, Vec2 keys) {

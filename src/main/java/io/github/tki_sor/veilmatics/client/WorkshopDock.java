@@ -10,10 +10,11 @@ import static io.github.tki_sor.veilmatics.client.ClientEntry.*;
 /** Render and pointer dispatch share the same scaled GUI geometry. */
 public final class WorkshopDock {
     enum Tool {
-        MODE, CCW, CW, OUT, IN, DOWN, UP, EXIT, PIN, BEND, LESS, MORE, BUILD, BACK, CANCEL, SLOT, PANEL;
+        MODE, CCW, CW, OUT, IN, DOWN, UP, EXIT, PIN, BEND, LESS, MORE, BUILD, BACK, CANCEL, SLOT, STANCE, PANEL;
 
         KeyMapping binding() {
             return switch (this) {
+                case STANCE -> ClientEntry.MODE;
                 case MODE -> PLAN;
                 case CCW -> LEFT;
                 case CW -> RIGHT;
@@ -54,6 +55,7 @@ public final class WorkshopDock {
         void execute(int slot) {
             var mc = Minecraft.getInstance();
             switch (this) {
+                case STANCE -> WorkshopMode.toggle(mc);
                 case MODE -> CameraController.togglePlan(mc.player.position(), mc.level);
                 case CCW, CW -> CameraController.rotate(this == CCW ? -1 : 1);
                 case IN, OUT, DOWN, UP -> CameraController.scroll(this == IN || this == UP ? 1 : -1,
@@ -72,6 +74,7 @@ public final class WorkshopDock {
 
         Component caption() {
             return switch (this) {
+                case STANCE -> label(WorkshopMode.combat() ? "stance_attack" : "stance_build");
                 case MODE -> label(CameraController.planning() ? "track" : "plan");
                 case BEND -> Component.literal(WorkshopPlan.xFirst() ? "X>Z" : "Z>X");
                 case BUILD -> label(WorkshopPlan.confirmed() ? "again" : "build");
@@ -94,11 +97,21 @@ public final class WorkshopDock {
         }
     }
 
-    record Layout(int width, int height, boolean plan) {
-        int base() { return height-81; }
+    static Layout current(int width, int height) {
+        var hud = Minecraft.getInstance().gui.hud;
+        return new Layout(width,height,CameraController.planning(),Math.max(hud.leftHeight,hud.rightHeight));
+    }
+
+    record Layout(int width, int height, boolean plan, int statusHeight) {
+        Layout(int width, int height, boolean plan) {
+            this(width,height,plan,39);
+        }
+
+        // Leave the vanilla selected-item name (height - 59), armor and mount hearts clear.
+        int base() { return Math.max(53,height-29-Math.max(59,statusHeight)); }
         int start() { return width/2-91; }
         int cameraX() { return width-35; }
-        int cameraY() { return height-(width < 380 ? 93 : 40); }
+        int cameraY() { return height-(width < 380 ? 65 : 40); }
 
         Button view(int i) {
             int cx = cameraX(), cy = cameraY();
@@ -144,12 +157,30 @@ public final class WorkshopDock {
             if (equals(drawn)) {
                 for (var b : panels) if (b.hit(x,y)) return b;
             }
-            int left = width/2-90;
-            if (y >= height-22 && y < height && x >= left && x < left+180
-                    && !Minecraft.getInstance().player.isSpectator()) {
-                int slot = (int)(x-left)/20;
-                return new Button(Tool.SLOT, left+20*slot, height-22, 20, 22, slot);
-            }
+            if (y >= height-22 && y < height && Minecraft.getInstance().player != null
+                    && !Minecraft.getInstance().player.isSpectator())
+                return hotbar(x,y,!Minecraft.getInstance().player.getOffhandItem().isEmpty());
+            return null;
+        }
+
+        Button stance() {
+            return new Button(Tool.STANCE,start()-65,height-22,61,22,-1);
+        }
+
+        Button slot(int i) {
+            return new Button(Tool.SLOT,start()+1+i*20,height-22,20,22,i);
+        }
+
+        Button offhand() {
+            return panel(start()+186,height-22,22,22);
+        }
+
+        Button hotbar(double x, double y, boolean hasOffhand) {
+            if (stance().hit(x,y)) return stance();
+            if (hasOffhand && offhand().hit(x,y)) return offhand();
+            double offset = x-start()-1;
+            if (offset >= -1 && offset < 181 && y >= height-22 && y < height)
+                return slot(Math.clamp((int)offset/20,0,8));
             return null;
         }
     }
@@ -181,7 +212,9 @@ public final class WorkshopDock {
     private static Button hit(double x, double y) {
         if (!visible()) return null;
         var window = Minecraft.getInstance().getWindow();
-        return new Layout(window.getGuiScaledWidth(), window.getGuiScaledHeight(), CameraController.planning()).pick(x,y);
+        var layout = current(window.getGuiScaledWidth(),window.getGuiScaledHeight());
+        if (DemoQuest.contains(x,y)) return layout.panel((int)x,(int)y,1,1);
+        return layout.pick(x,y);
     }
 
     public static boolean contains(double x, double y) { return hit(x,y) != null; }

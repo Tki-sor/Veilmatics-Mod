@@ -1,25 +1,33 @@
 # 虚境 · Veilmatics
 
-**Veilmatics 是一款开发中的 Minecraft Java 版魔导工业 Mod。** 在斜俯视镜头下用鼠标锁定目标、架设跨层传送带，或用一台分流器把原料送到几条加工线。
+**Veilmatics 是一款开发中的 Minecraft Java 版魔导工业 Mod。** 你可以在斜俯视镜头下架设跨层传送带，用水流驱动冲压机，再把原料分到几条加工线。
 
 | 运行环境 | 版本 |
 | --- | --- |
 | Minecraft Java 版 | 26.4 |
 | NeoForge | 26.4.0.31-beta |
 | JDK | 25 |
-| Veilmatics · `veilmatics` | 0.1.0-alpha.4 |
+| Veilmatics · `veilmatics` | 0.1.0-alpha.5 |
 
-下载源码后在仓库根目录运行 `./gradlew build`，Windows 使用 `gradlew.bat build`。把 `build/libs/Veilmatics-0.1.0-alpha.4.jar` 放入对应 NeoForge 测试实例的 `mods` 目录。开发环境可用 `./gradlew runClient` 启动。
+下载源码后在仓库根目录运行 `./gradlew build`，Windows 使用 `gradlew.bat build`。把 `build/libs/Veilmatics-0.1.0-alpha.5.jar` 放入对应 NeoForge 测试实例的 `mods` 目录。开发环境可用 `./gradlew runClient` 启动。
 
-**[选中目标](docs/Prototype.md#target)**　在跟随视角按住 Ctrl 并左键点击生物或方块，移开鼠标后仍能看到目标轮廓。用攻击键手动出手。作坊视角下方块和生物的触及距离各增加 1 格，按 `V` 回到原版。
+## 先试玩一间作坊
+
+从主菜单进入[试玩作坊](docs/Demo.md)。场地、材料和水力设备都已备好。补上一段传送带，观察铁锭如何变成 8 张铁板，再按 `H` 切换到攻击模式，试着选中训练目标。
+
+![试玩作坊中的水力冲压线、传送带缺口和建造快捷栏](docs/screenshots/demo-build.png)
+
+每次点击「虚境 · 试玩作坊」都会新建独立的创造存档。想接着玩，从「单人游戏」打开之前的世界。用 `J` 收起任务卡，通关后还可以留在院子里扩建。手机离线导览可用 `python3 tools/export_demo.py` 生成，打开 `build/Veilmatics-Demo.html` 即可查看。
+
+## 自由建造和探索
+
+**[选中目标](docs/Prototype.md#target)**　在跟随视角按住 Ctrl 并左键点击生物或方块，移开鼠标后仍能看到目标轮廓。按 `H` 或点物品栏旁的模式按钮切换攻击与建造。作坊视角下方块和生物的触及距离各增加 1 格，按 `V` 回到原版。
 
 **[跨层建造](docs/Prototype.md#ramps)**　从快捷栏选中基础传送带，按 `B` 进入规划。点底部「设点」，在地面点出起点。沿直线移开几格，按住 Shift 滚动切层，再点一下固定终点。看到合适的坡度后点「确认」。按住中键拖动画面，滚轮缩放。
 
-![上下坡带和三向分流器](docs/screenshots/workshop-line.png)
+[上下坡带和三向分流器](docs/screenshots/workshop-line.png) · [施工虚影](docs/screenshots/workshop-plan.png) · [目标轮廓](docs/screenshots/demo-combat.png) · [工具提示](docs/screenshots/workshop-menu.png) · [完整试玩指南](docs/Prototype.md)
 
-[施工虚影](docs/screenshots/workshop-plan.png) · [目标轮廓](docs/screenshots/workshop-target.png) · [工具提示](docs/screenshots/workshop-menu.png) · [完整试玩指南](docs/Prototype.md)
-
-运行 `python3 tools/export_workshop4.py` 生成 `build/Veilmatics-Workshop.html`，可以在手机上离线切换实拍场景并放大细节。
+运行 `python3 tools/export_workshop4.py` 生成 `build/Veilmatics-Workshop.html`，可以在手机上离线查看 alpha.4 的实拍场景。
 
 **[试着铺一排设备](docs/Prototype.md#batch)**　主手拿机械冲压机，按 `B` 进入规划，`G` 定起点。移开鼠标，按 `]` 把间距调到 2，检查每两台之间留出的空格。按 Enter 开工，Delete 取消剩余计划。
 

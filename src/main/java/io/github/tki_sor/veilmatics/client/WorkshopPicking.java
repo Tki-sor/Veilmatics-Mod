@@ -94,6 +94,8 @@ public final class WorkshopPicking {
                 return;
             }
             surface = hit;
+            // 保留落点供锁定容差使用，原版交互只收到 MISS，不能挖掘或对地放置。
+            if (WorkshopMode.combat()) return;
             if (hit.getType() != HitResult.Type.BLOCK) return;
             target = hit.getBlockPos();
         }

@@ -1,5 +1,5 @@
 {
-  "step": 43,
+  "step": 55,
   "topology": "pipeline",
   "nodes": [
     {
@@ -14,12 +14,16 @@
         "src/main/java/io/github/tki_sor/veilmatics/client/BuildRoute.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/CameraController.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/ClientEntry.java",
+        "src/main/java/io/github/tki_sor/veilmatics/client/DemoLaunch.java",
+        "src/main/java/io/github/tki_sor/veilmatics/client/DemoQuest.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/PlacementAck.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/PlanPlacement.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/WorkshopCutaway.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/WorkshopDock.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/WorkshopGlyph.java",
+        "src/main/java/io/github/tki_sor/veilmatics/client/WorkshopHotbar.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/WorkshopHud.java",
+        "src/main/java/io/github/tki_sor/veilmatics/client/WorkshopMode.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/WorkshopOverlay.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/WorkshopPicking.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/WorkshopPlan.java",
@@ -29,12 +33,14 @@
         "src/main/java/io/github/tki_sor/veilmatics/client/mixin/CutawayLevelMixin.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/mixin/CutawayRegionMixin.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/mixin/CutawayTaskMixin.java",
+        "src/main/java/io/github/tki_sor/veilmatics/client/mixin/HudMixin.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/mixin/MinecraftMouseMixin.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/mixin/MouseMixin.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/mixin/MovementMixin.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/mixin/PickMixin.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/mixin/PlacementAckMixin.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/mixin/PlacementMixin.java",
+        "src/main/java/io/github/tki_sor/veilmatics/server/DemoSession.java",
         "src/main/java/io/github/tki_sor/veilmatics/server/WorkshopReach.java",
         "src/main/resources/assets/veilmatics/lang/en_us.json",
         "src/main/resources/assets/veilmatics/lang/zh_cn.json",
@@ -45,7 +51,7 @@
         "src/test/java/io/github/tki_sor/veilmatics/client/WorkshopDockTest.java",
         "src/test/java/io/github/tki_sor/veilmatics/client/WorkshopPickingTest.java"
       ],
-      "last_tag": "node-entry_input-s41",
+      "last_tag": "node-entry_input-s50",
       "stage": "建造",
       "impl": "building",
       "verify": {
@@ -58,11 +64,13 @@
         "docs/Mod-Architecture.md#2",
         "docs/Mod-API.md#BuildHandler",
         "docs/Mod-API.md#BuildController",
-        "docs/Prototype.md#controls",
-        "docs/Prototype.md#batch",
-        "docs/Prototype.md#pointer",
-        "docs/Prototype.md#ramps",
-        "docs/Prototype.md#target"
+        "docs/Prototype.md#视角和操作",
+        "docs/Prototype.md#连续铺设与批量建造",
+        "docs/Prototype.md#只用鼠标铺第一条传送带",
+        "docs/Prototype.md#一条传送带连续上坡、下坡",
+        "docs/Prototype.md#持续选中与攻击",
+        "docs/Demo.md",
+        "docs/Prototype.md#动手前先看物品栏"
       ]
     },
     {
@@ -94,11 +102,15 @@
       "type": "output",
       "spec": "原版箱子接收铁板。试验用引热纹将出料余热转给下一批，比较燃耗和等料时间。",
       "file_path": [
-        "src/main/java/io/github/tki_sor/veilmatics/server/MechanicalPressBlock.java",
+        "src/gametest/java/io/github/tki_sor/veilmatics/gametest/PressGameTests.java",
+        "src/gametest/java/io/github/tki_sor/veilmatics/gametest/WorkshopGameTests.java",
+        "src/gametest/resources/data/veilmatics/structure/workshop_test.nbt",
         "src/main/java/io/github/tki_sor/veilmatics/bootstrap/ContentRegistry.java",
-        "src/gametest/java/io/github/tki_sor/veilmatics/gametest/PressGameTests.java"
+        "src/main/java/io/github/tki_sor/veilmatics/client/DemoQuest.java",
+        "src/main/java/io/github/tki_sor/veilmatics/server/DemoWorkshop.java",
+        "src/main/java/io/github/tki_sor/veilmatics/server/MechanicalPressBlock.java"
       ],
-      "last_tag": "",
+      "last_tag": "node-final_output-s48",
       "stage": "收料",
       "impl": "building",
       "verify": {
@@ -112,7 +124,8 @@
         "docs/Mod-API.md#GlyphRule",
         "docs/Mod-API.md#MachineState",
         "docs/Mod-API.md#StateCodec",
-        "docs/Prototype.md#press"
+        "docs/Prototype.md#用冲压线检查朝向",
+        "docs/Demo.md"
       ]
     },
     {
@@ -125,9 +138,12 @@
       "file_path": [
         "src/gametest/java/io/github/tki_sor/veilmatics/gametest/ConveyorGameTests.java",
         "src/gametest/java/io/github/tki_sor/veilmatics/gametest/PressGameTests.java",
+        "src/gametest/java/io/github/tki_sor/veilmatics/gametest/WorkshopGameTests.java",
+        "src/gametest/resources/data/veilmatics/structure/workshop_test.nbt",
         "src/main/java/io/github/tki_sor/veilmatics/bootstrap/ContentRegistry.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/BeltRoute.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/TransportRenderer.java",
+        "src/main/java/io/github/tki_sor/veilmatics/server/DemoWorkshop.java",
         "src/main/java/io/github/tki_sor/veilmatics/server/MechanicalPressBlock.java",
         "src/main/java/io/github/tki_sor/veilmatics/server/TransportBlock.java",
         "src/main/java/io/github/tki_sor/veilmatics/server/TransportBlockEntity.java",
@@ -162,7 +178,7 @@
         "src/main/resources/data/veilmatics/recipe/chute.json",
         "src/main/resources/data/veilmatics/recipe/splitter.json"
       ],
-      "last_tag": "node-feed-s43",
+      "last_tag": "node-feed-s44",
       "impl": "built",
       "verify": {
         "level": "api",
@@ -174,9 +190,10 @@
         "docs/Mod-Architecture.md#3",
         "docs/Mod-API.md#TransferRule",
         "docs/Mod-API.md#StepPlan",
-        "docs/Prototype.md#press",
-        "docs/Prototype.md#logistics",
-        "docs/Prototype.md#ramps"
+        "docs/Prototype.md#用冲压线检查朝向",
+        "docs/Prototype.md#传送带、重力滑道与分流器",
+        "docs/Prototype.md#一条传送带连续上坡、下坡",
+        "docs/Demo.md"
       ]
     },
     {
@@ -188,7 +205,10 @@
       "spec": "水车经传动轴驱动机械冲压机，检查温度与动力，保留加工进度。",
       "file_path": [
         "src/gametest/java/io/github/tki_sor/veilmatics/gametest/PressGameTests.java",
+        "src/gametest/java/io/github/tki_sor/veilmatics/gametest/WorkshopGameTests.java",
+        "src/gametest/resources/data/veilmatics/structure/workshop_test.nbt",
         "src/main/java/io/github/tki_sor/veilmatics/bootstrap/DriveBlock.java",
+        "src/main/java/io/github/tki_sor/veilmatics/server/DemoWorkshop.java",
         "src/main/java/io/github/tki_sor/veilmatics/server/MechanicalPressBlock.java",
         "src/main/java/io/github/tki_sor/veilmatics/simulation/press/PressRule.java",
         "src/main/resources/assets/veilmatics/models/block/mechanical_press.json",
@@ -210,7 +230,7 @@
         "src/main/resources/assets/veilmatics/textures/block/workshop_teal.png",
         "src/test/java/io/github/tki_sor/veilmatics/PressRuleTest.java"
       ],
-      "last_tag": "",
+      "last_tag": "node-press-s46",
       "impl": "building",
       "verify": {
         "level": "api",
@@ -223,7 +243,8 @@
         "docs/Mod-API.md#PressRule",
         "docs/Mod-API.md#WorldAdapter",
         "docs/Mod-API.md#WorkshopTick",
-        "docs/Prototype.md#press"
+        "docs/Prototype.md#用冲压线检查朝向",
+        "docs/Demo.md"
       ]
     }
   ],

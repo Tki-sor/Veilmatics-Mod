@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>虚境 · 试玩作坊｜实拍导览</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f5ee;color:#143936;font:16px/1.65 system-ui,sans-serif;overflow-wrap:anywhere}
+main{width:min(1080px,92%);margin:auto;padding:22px 0 48px}
+header,footer,nav,.controls{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{border-bottom:1px solid #a9bbb2;padding-bottom:14px}
+small,output,nav span{font:bold 13px monospace;color:#9b4825;letter-spacing:.06em}
+header b{letter-spacing:.09em}
+h1,h2,p{margin:0}
+h1{font-size:clamp(28px,4vw,44px);margin-top:18px}
+h2{font-size:23px;line-height:1.4;margin:8px 0}
+p{color:#405852}
+details{border-top:1px solid #c6d1c7;padding:12px 0}
+summary{font-weight:bold;cursor:pointer}
+details p{padding:8px 0 0}
+button{color:inherit;background:none;border:0;font:inherit;font-weight:bold;cursor:pointer;min-height:44px;border-radius:8px}
+button:focus-visible,summary:focus-visible{outline:3px solid #cf6734;outline-offset:2px}
+nav{margin:10px 0 12px}
+nav button{flex:1;background:#e1e9df;padding:8px 0}
+nav span{margin-right:10px}
+nav [aria-pressed=true],footer button,.controls button{background:#13594e;color:white}
+nav [aria-pressed=true] span{color:#ffc19b}
+section{background:white;border-radius:14px;overflow:hidden;display:grid;grid-template-columns:2fr 1fr;margin-bottom:24px}
+#stage{padding:0;display:grid;place-items:center;background:#102a29;cursor:zoom-in;position:relative;border-radius:0}
+#stage span{position:absolute;bottom:8px;right:8px;font-size:13px;background:#071a1ae6;padding:3px 9px;border-radius:6px;color:white}
+#stage img:not([hidden]){width:100%;display:block}
+aside{padding:24px;display:flex;flex-direction:column;justify-content:center}
+article p:first-of-type{font-weight:bold;color:#13594e;margin-bottom:10px}
+footer{margin-top:20px}
+footer button,.controls button{padding:6px 16px}
+footer button:first-child{background:#e1e9df;color:#143936}
+kbd{display:inline-block;min-width:26px;text-align:center;border:1px solid #adbbb3;border-bottom-width:2px;border-radius:5px;background:white;font:600 14px/1.55 monospace;padding:0 4px}
+dialog{border:0;max-width:none;max-height:none;width:100%;height:100%;padding:0;background:#0d1f1f;color:white}
+dialog[open]{display:flex;flex-direction:column}
+.controls{padding:10px;justify-content:center}
+#view{overflow:auto;flex:1;display:flex}
+#view img{margin:auto;flex:none}
+body:has(dialog[open]){overflow:hidden}
+@media(max-width:840px){
+section{display:block}
+aside{padding:18px}
+nav span{display:block;margin:0}
+nav{gap:5px}
+nav button{font-size:15px}
+header{font-size:14px}
+}
+</style>
+<main>
+<header><b>虚境 · VEILMATICS</b><small>α.5 / 实拍导览</small></header>
+<h1>试玩作坊</h1>
+<p>从主菜单点「虚境 · 试玩作坊」，在独立的创造世界里压出 8 张铁板。</p>
+<details style="border:0"><summary>安装与存档</summary>
+<p>在电脑上准备 Minecraft Java 版 26.4、Java 25 和 NeoForge 26.4.0.31-beta。把 Veilmatics-0.1.0-alpha.5.jar 放入该实例的 mods 目录，再启动游戏。英文入口叫 Veilmatics Demo。</p>
+<p>每次点击入口都会新建一个和平难度的平坦世界。想接着玩，请从「单人游戏」打开原存档。重进保留改造，不会重新布置场地或补发材料。</p></details>
+<nav aria-label="选择步骤">
+<button aria-pressed="true"><span>01</span>补带</button>
+<button aria-pressed="false"><span>02</span>冲压</button>
+<button aria-pressed="false"><span>03</span>攻击</button>
+<button aria-pressed="false"><span>04</span>通关</button>
+</nav>
+<section>
+<button id="stage" aria-label="放大当前实拍">
+<img src="../../docs/screenshots/demo-build.png" alt="传送带缺口和金块维修位">
+<img hidden src="../../docs/screenshots/demo-production.png" alt="水力冲压线生产铁板">
+<img hidden src="../../docs/screenshots/demo-combat.png" alt="攻击模式下的训练目标">
+<img hidden src="../../docs/screenshots/demo-complete.png" alt="试玩通关提示">
+<span>＋ 查看原图</span>
+</button>
+<aside aria-live="polite">
+<output>01 / 04</output>
+<article><h2>补上缺失的一格</h2><p>选第 1 格基础传送带，右键点金块顶面。</p><p>开局已在建造模式。只有试玩场地这处金块上方的维修位会自动把带面调平、朝北。放错设备时，先左键拆掉错件，保留金块。</p></article>
+<article hidden><h2>等出口桶收齐铁板</h2><p>看铁锭沿斜坡下行，等任务计数达到 8。</p><p>高处的桶预装了 8 个铁锭。水流带动水车，转轴驱动冲压机。想查看成品，走近压机北侧的出口桶，空手右键打开。</p></article>
+<article hidden><h2>击中训练目标</h2><p>按 <kbd>H</kbd> 切到攻击，靠近东侧铁傀儡，左键点它。</p><p>可以先选第 2 格铁剑。收齐铁板后，对训练目标造成一次伤害就能完成任务。若点不到，先走近几步。</p></article>
+<article hidden><h2>把作坊留给自己</h2><p>看到通关提示后，按 <kbd>H</kbd> 切回建造，按 <kbd>J</kbd> 收起引导。</p><p>试试把传送带延长几格，或者按 <kbd>B</kbd> 规划下一条线。退出时保存世界，下次从「单人游戏」继续。</p></article>
+<footer><button id="prev">上一张</button><button id="next">下一步 →</button></footer>
+</aside>
+</section>
+<h2>操作速查</h2>
+<details open><summary><kbd>H</kbd>　建造与攻击</summary>
+<p>也能点九格物品栏旁的模式按钮。规划时按 H 会暂停施工，切到跟随视角下的攻击模式。建造时左键拆方块、右键放置，左键不会攻击生物。攻击时左键打生物，不会挖掉设备。两种模式共用原来的物品栏。</p></details>
+<details><summary><kbd>B</kbd>　跟随与规划</summary>
+<p>从攻击模式按 B 也能直接进入建造规划。按住中键拖动画面，滚轮缩放，按住 Shift 滚动切层。用 G 设点，Enter 确认，Backspace 撤点，Delete 清空。再按 B 回到跟随。</p></details>
+<details><summary><kbd>V</kbd>　切换作坊与原版视角</summary>
+<p>按 V 返回原版会清空施工计划，隐藏作坊工具栏与任务提示。再按 V 回到跟随视角下的建造模式。作坊内用 Z、X 旋转镜头。</p></details>
+<details><summary><kbd>J</kbd>　收起或展开试玩引导</summary>
+<p>在试玩世界的作坊视角使用。这里列的是默认键位，改键后以游戏「控制」设置为准。</p></details>
+</main>
+<dialog aria-label="查看原图">
+<div class="controls"><button id="minus" aria-label="缩小">−</button><button id="scale" aria-label="恢复原图大小">100%</button><button id="plus" aria-label="放大">＋</button><button id="close">关闭</button></div>
+<div id="view"><img alt=""></div>
+</dialog>
+<script>
+const $ = s => document.querySelector(s);
+const buttons = [...document.querySelectorAll("nav button")];
+const photos = [...document.querySelectorAll("#stage img")];
+const stories = [...document.querySelectorAll("article")];
+const dialog = $("dialog"), view = $("#view"), photo = $("#view img");
+let current = 0;
+function select(index) {
+  current = (index + buttons.length) % buttons.length;
+  buttons.forEach((button, i) => {
+    button.setAttribute("aria-pressed", i === current);
+    photos[i].hidden = stories[i].hidden = i !== current;
+  });
+  $("output").textContent = "0" + (current + 1) + " / 04";
+  $("#next").textContent = current === 3 ? "回到开头" : "下一步 →";
+  $("#prev").textContent = current === 0 ? "看通关" : "上一步";
+}
+buttons.forEach((button, i) => button.onclick = () => select(i));
+$("#prev").onclick = () => select(current - 1);
+$("#next").onclick = () => select(current + 1);
+document.addEventListener("keydown", event => {
+  if (dialog.open) return;
+  if (event.key === "ArrowRight") select(current + 1);
+  if (event.key === "ArrowLeft") select(current - 1);
+});
+let zoom;
+function resize(value, reset = false) {
+  const x = reset ? .5 : (view.scrollLeft + view.clientWidth / 2) / view.scrollWidth;
+  const y = reset ? .5 : (view.scrollTop + view.clientHeight / 2) / view.scrollHeight;
+  zoom = Math.max(.25, Math.min(3, value));
+  $("#scale").textContent = Math.round(zoom * 100) + "%";
+  photo.style.width = photo.naturalWidth * zoom + "px";
+  view.scrollTo(view.scrollWidth * x - view.clientWidth / 2, view.scrollHeight * y - view.clientHeight / 2);
+}
+$("#stage").onclick = () => {
+  photo.alt = photos[current].alt;
+  photo.onload = () => resize(1, true);
+  photo.src = photos[current].src;
+  dialog.showModal();
+};
+$("#close").onclick = () => dialog.close();
+$("#minus").onclick = () => resize(zoom - .25);
+$("#plus").onclick = () => resize(zoom + .25);
+$("#scale").onclick = () => resize(1, true);
+select(0);
+</script>
+</html>

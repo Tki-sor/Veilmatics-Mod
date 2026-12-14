@@ -268,6 +268,48 @@
       "date": "2026-12-15",
       "supersedes": [],
       "detail": ""
+    },
+    {
+      "id": "GT-21",
+      "scope": [
+        "entry_input"
+      ],
+      "text": "作坊视角可一键切换攻击和建造，底部九格物品栏与切换按钮统一显示。",
+      "constraint": "两种模式隔离普通攻击和方块施工。保留 B 规划、V 返回原版、物品栏原数据、按键重绑定与生存状态条。",
+      "source": "docs/Prototype.md#modes",
+      "date": "2026-12-15",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-22",
+      "scope": [
+        "entry_input",
+        "feed",
+        "press",
+        "final_output"
+      ],
+      "text": "主菜单提供独立作坊试玩，让玩家修好输送线、产出铁板和试用战斗切换。",
+      "constraint": "仅在由试玩入口明确新建的本地世界装配场景。使用真实机械与物流规则，重进保留世界，不修改其他存档，也不干预正常专服。",
+      "source": "docs/Demo.md",
+      "date": "2026-12-15",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-23",
+      "scope": [
+        "entry_input",
+        "feed",
+        "press",
+        "final_output"
+      ],
+      "text": "在 Minecraft 26.4 本地世界中从主菜单进入独立作坊，建造点击目标不扣血，修复一格传送带后输出桶收到 8 张铁板。切换攻击并命中后任务完成，重进保留进度。11 项 GameTest 全部通过。",
+      "constraint": "只有试玩维修位会自动校正传送带。任务统计真实出料，重新打开存档不重复建造。离屏客户端使用游戏输入回调，多人联机和实际鼠标手感仍待实测。",
+      "source": "docs/Demo.md#checks",
+      "date": "2026-12-15",
+      "supersedes": [],
+      "detail": ""
     }
   ],
   "graveyard": [],

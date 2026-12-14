@@ -39,7 +39,7 @@ public final class WorkshopHud {
     public static void render(RenderHudEvent.Post event) {
         if (!visible()) return;
         var g = event.getGuiGraphics();
-        var layout = new Layout(g.guiWidth(), g.guiHeight(), CameraController.planning());
+        var layout = current(g.guiWidth(),g.guiHeight());
         var hover = layout.pick(CameraController.cursorX(), CameraController.cursorY());
         g.nextStratum();
         beginFrame(layout);
@@ -67,13 +67,15 @@ public final class WorkshopHud {
             if (i == 0 || i >= 5) plate(g,b,PANEL);
             button(g,b,hover);
         }
+        var stats = stats(layout);
+        int ceiling = stats == null ? layout.base() : stats.panel().y();
         int next = layout.plan() ? 53 : 30;
         Component locked = WorkshopTarget.name();
-        if (locked != null) {
+        if (locked != null && (!layout.plan() || next+18 < ceiling)) {
             selection(g,layout,next,label("selected",locked));
             next += 19;
         }
-        target(g,layout,next);
+        if (!layout.plan() || next+18 < ceiling) target(g,layout,next,ceiling);
         if (layout.plan()) {
             int y = layout.base();
             var stack = Minecraft.getInstance().player.getMainHandItem();
@@ -87,7 +89,6 @@ public final class WorkshopHud {
                     plate(g, layout.panel(b.x(),y,i == 4 ? 72 : 48,24),PANEL);
                 button(g,b,hover);
             }
-            var stats = stats(layout);
             if (stats != null) {
                 var panel = stats.panel();
                 protect(panel);
@@ -108,8 +109,14 @@ public final class WorkshopHud {
         g.fill(l+2,bottom-1,r-2,bottom,0x95253D58);
     }
 
+    private static int headerRight(Layout layout, int y) {
+        int right = layout.width()-34;
+        if (y >= 29 && y < 77) right = Math.min(right,DemoQuest.left(layout.width())-3);
+        return right;
+    }
+
     private static void chip(GuiGraphicsExtractor g, Layout layout, int x, int y, Component c, int color) {
-        int w = Math.min(layout.width()-x-34, Minecraft.getInstance().font.width(c)+14);
+        int w = Math.min(headerRight(layout,y)-x, Minecraft.getInstance().font.width(c)+14);
         var box = layout.panel(x,y,w,18);
         protect(box);
         plate(g,box,PANEL);
@@ -148,7 +155,7 @@ public final class WorkshopHud {
         }
         float max = mob.getMaxHealth(), hp = Math.clamp(mob.getHealth(),0f,max);
         String value = health(hp)+"/"+health(max);
-        int room = layout.width()-38;
+        int room = headerRight(layout,y)-4;
         int number = mc.font.width(value)+5;
         if (number+128 > room) number = 0;
         int title = Math.min(mc.font.width(name),room-52-number);
@@ -163,7 +170,7 @@ public final class WorkshopHud {
         if (number > 0) g.text(mc.font,value,x+37,y+5,TEXT,false);
     }
 
-    private static void target(GuiGraphicsExtractor g, Layout layout, int y) {
+    private static void target(GuiGraphicsExtractor g, Layout layout, int y, int ceiling) {
         var mc = Minecraft.getInstance();
         if (mc.crosshairPickEntity != null) {
             chip(g,layout,4,y,mc.crosshairPickEntity.getDisplayName(),TEXT);
@@ -188,12 +195,15 @@ public final class WorkshopHud {
             if (facing != null) {
                 var item = block.asItem().getDefaultInstance();
                 var name = item.getHoverName().copy().append("  ").append(facing);
-                var box = layout.panel(4,y,Math.min(layout.width()-40,mc.font.width(name)+27),18);
+                var box = layout.panel(4,y,Math.min(headerRight(layout,y)-6,mc.font.width(name)+27),18);
                 protect(box);
                 plate(g,box,PANEL);
                 g.item(item,6,y+1);
                 text(g,name,25,y+5,box.w()-26,TEXT);
-                if (box.w()+mc.font.width(target)+54 > layout.width()) y+=19;
+                if (box.w()+mc.font.width(target)+20 > headerRight(layout,y)) {
+                    if (layout.plan() && y+37 >= ceiling) return;
+                    y+=19;
+                }
                 else x+=box.w()+1;
             }
         }
@@ -229,7 +239,13 @@ public final class WorkshopHud {
         else if (WorkshopPlan.waiting() || WorkshopPlan.running()) detail = hud(WorkshopPlan.waiting() ? "waiting" : "running");
         int w = Math.min(layout.width()-80, Math.max(mc.font.width(total), mc.font.width(detail))+10);
         int h = detail.getString().isEmpty() ? 15 : 27;
-        return new Stats(new Button(Tool.PANEL, layout.width()/2-w/2, layout.base()-h-2, w, h, -1), total, detail);
+        int y = layout.base()-h-2;
+        if (y < 53) return null;
+        if (y < 90) {
+            w = Math.min(w,headerRight(layout,y)-4);
+            return new Stats(layout.panel(4,y,w,h),total,detail);
+        }
+        return new Stats(layout.panel(layout.width()/2-w/2,y,w,h),total,detail);
     }
 
     private static void button(GuiGraphicsExtractor g, Button b, Button hover) {
@@ -276,16 +292,21 @@ public final class WorkshopHud {
             help = label("choose");
         }
         if (key != null) name = name.copy().append("   [").append(key).append("]");
-        int width = Math.min(g.guiWidth()-16, Math.min(212,Math.max(mc.font.width(name),mc.font.width(help))+12));
+        int right = g.guiWidth()-6;
+        if (g.guiHeight() < 240 || b.y() < 52) right = Math.min(right,DemoQuest.left(g.guiWidth())-3);
+        int width = Math.min(right-10, Math.min(212,Math.max(mc.font.width(name),mc.font.width(help))+12));
         var lines = mc.font.split(help,width-12);
         int height = 20+lines.size()*11;
-        int x = Math.clamp(b.x()+b.w()/2-width/2, 6, g.guiWidth()-width-6);
+        int x = Math.clamp(b.x()+b.w()/2-width/2, 6, right-width);
         int y = b.y() < 52 ? b.y()+b.h()+4 : Math.max(4,g.guiHeight()-115-height);
+        int accent = t == Tool.STANCE && WorkshopMode.combat() ? AMBER : MINT;
+        if (t == Tool.STANCE && !CameraController.planning())
+            y = Math.max(4,current(g.guiWidth(),g.guiHeight()).base()+20-height);
         g.nextStratum();
         protect(new Button(Tool.PANEL,x,y,width,height,-1));
         g.fill(x,y,x+width,y+height,0xF00C1B31);
-        g.fill(x,y,x+2,y+height,MINT);
-        text(g,name,x+6,y+5,width-12,MINT);
+        g.fill(x,y,x+2,y+height,accent);
+        text(g,name,x+6,y+5,width-12,accent);
         for (var line : lines) {
             g.text(mc.font,line,x+6,y+17,TEXT,false);
             y += 11;

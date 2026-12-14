@@ -26,6 +26,7 @@ public final class ClientEntry {
     private static final KeyMapping.Category CATEGORY =
             new KeyMapping.Category(Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "camera"));
     public static final KeyMapping TOGGLE = key("toggle", InputConstants.KEY_V);
+    public static final KeyMapping MODE = key("mode", InputConstants.KEY_H);
     public static final KeyMapping PLAN = key("plan", InputConstants.KEY_B);
     public static final KeyMapping LEFT = key("left", InputConstants.KEY_Z);
     public static final KeyMapping RIGHT = key("right", InputConstants.KEY_X);
@@ -39,6 +40,7 @@ public final class ClientEntry {
     private static final Set<KeyMapping> HELD = new HashSet<>();
 
     private static boolean quickPinHeld;
+    private static boolean hadControls;
 
     private ClientEntry() {}
 
@@ -65,6 +67,7 @@ public final class ClientEntry {
         event.registerCategory(CATEGORY);
         event.register(TOGGLE);
         event.register(PLAN);
+        event.register(MODE);
         event.register(LEFT);
         event.register(RIGHT);
         event.register(ANCHOR);
@@ -89,9 +92,13 @@ public final class ClientEntry {
     @SubscribeEvent
     public static void tick(ClientTickEvent.Pre event) {
         CameraController.syncMouse();
+        boolean controls = CameraController.controlsActive();
+        if (hadControls && !controls && CameraController.active()) WorkshopMode.interrupt(Minecraft.getInstance());
+        hadControls = controls;
         if (!Minecraft.getInstance().options.keyUse.isDown()) quickPinHeld = false;
         boolean toggle = pressed(TOGGLE);
         boolean plan = pressed(PLAN);
+        boolean mode = pressed(MODE);
         boolean left = pressed(LEFT);
         boolean right = pressed(RIGHT);
         boolean anchor = pressed(ANCHOR);
@@ -110,6 +117,7 @@ public final class ClientEntry {
         if (!CameraController.active()) return;
         var mc = Minecraft.getInstance();
         if (plan) CameraController.togglePlan(mc.player.position(), mc.level);
+        else if (mode && !toggle) WorkshopMode.toggle(mc);
         if (left) CameraController.rotate(-1);
         if (right) CameraController.rotate(1);
         // 水平放置方向由原版玩家朝向决定。不要把俯视镜头的俯角写入玩家。
@@ -173,6 +181,8 @@ public final class ClientEntry {
     @SubscribeEvent
     public static void respawn(ClientPlayerNetworkEvent.Clone event) {
         sentMode = null;
+        hadControls = quickPinHeld = false;
+        WorkshopMode.reset();
         WorkshopTarget.clear();
         WorkshopDock.stopPinning();
         WorkshopPlan.reset();
@@ -182,6 +192,8 @@ public final class ClientEntry {
     @SubscribeEvent
     public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
         sentMode = null;
+        hadControls = quickPinHeld = false;
+        WorkshopMode.reset();
         WorkshopTarget.clear();
         WorkshopDock.stopPinning();
         WorkshopPlan.reset();

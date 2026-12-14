@@ -94,6 +94,13 @@ public final class WorkshopPlan {
         return count;
     }
 
+    static void pause() {
+        running = false;
+        shown = false;
+        snapshotFacing = null;
+        cells = List.of();
+    }
+
     public static void clear() {
         anchors.clear();
         axes.clear();
@@ -133,6 +140,7 @@ public final class WorkshopPlan {
             reset();
             world = mc.level;
         }
+        if (WorkshopMode.combat()) return false;
         var held = mc.player.getMainHandItem();
         int selected = mc.player.getInventory().getSelectedSlot();
         // 生存模式放完最后一块时允许在同一槽补货。

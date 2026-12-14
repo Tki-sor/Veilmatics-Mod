@@ -19,8 +19,40 @@ final class WorkshopGlyph {
     private static final int[] CHECK = {0,0,3,7,14,28,6200,7280,3808,1984,896,256,0};
     private static final int[] BIN = {496,496,4094,4094,0,1756,1756,1756,1756,1756,1548,2044,1016};
 
+    private static final int[] HAMMER = {
+        0b0000110000000,
+        0b0001111000000,
+        0b0011111100110,
+        0b0001111111110,
+        0b0000111111100,
+        0b0000011111000,
+        0b0000111111100,
+        0b0001110011110,
+        0b0011100001100,
+        0b0111000000000,
+        0b1110000000000,
+        0b1100000000000,
+        0
+    };
+    private static final int[] SWORD = {
+        0b0000000000111,
+        0b0000000001111,
+        0b0000000011111,
+        0b0000000111110,
+        0b0000001111100,
+        0b0000011111000,
+        0b0110111110000,
+        0b0011111100000,
+        0b0001111000000,
+        0b0011110000000,
+        0b0110011000000,
+        0b1110000000000,
+        0b1100000000000
+    };
+
     static void draw(GuiGraphicsExtractor g, Tool tool, int x, int y, int ink) {
         int[] rows = switch (tool) {
+            case STANCE -> WorkshopMode.combat() ? SWORD : HAMMER;
             case MODE -> MODE;
             case CCW, CW, BACK -> TURN;
             case OUT, IN -> ZOOM;

@@ -86,6 +86,8 @@ public final class CameraController {
     }
 
     static void toggle() {
+        WorkshopMode.interrupt(Minecraft.getInstance());
+        WorkshopMode.reset();
         enabled = !enabled;
         syncMouse();
         recenter();
@@ -102,6 +104,8 @@ public final class CameraController {
     static void togglePlan(Vec3 position, LevelHeightAccessor level) {
         projectionReady = false;
         dragging = false;
+        WorkshopMode.interrupt(Minecraft.getInstance());
+        WorkshopMode.reset();
         planning = !planning;
         if (planning) {
             lockedLayer = Math.clamp(Mth.floor(position.y), level.getMinY(), level.getMaxY());
@@ -210,7 +214,14 @@ public final class CameraController {
                 && !WorkshopDock.contains(x, y);
     }
 
+    static void startDemo() {
+        reset();
+        quarterTurns = 2;
+        distance = 19.0F;
+    }
+
     static void reset() {
+        WorkshopMode.reset();
         pointerOwned = false;
         enabled = true;
         quarterTurns = 0;

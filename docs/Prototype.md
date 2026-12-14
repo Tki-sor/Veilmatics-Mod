@@ -1,8 +1,21 @@
 # 斜俯视作坊试玩指南
 
-Veilmatics 0.1.0-alpha.4 · Minecraft Java 版 26.4 · NeoForge 26.4.0.31-beta · Java 25
+Veilmatics 0.1.0-alpha.5 · Minecraft Java 版 26.4 · NeoForge 26.4.0.31-beta · Java 25
 
-把模组 JAR 放进测试实例的 `mods` 目录，开一个平坦的创造世界。建议先试镜头，再搭一条带转弯的送料线。当前使用固定俯角的透视相机，世界、碰撞和重力都保持三维。
+把模组 JAR 放进测试实例的 `mods` 目录。第一次玩可以从主菜单进入[试玩作坊](Demo.md)。想自己搭工厂，也可以开一个普通的平坦创造世界。当前使用固定俯角的透视相机，世界、碰撞和重力都保持三维。
+
+<a id="modes"></a>
+
+## 动手前先看物品栏
+
+作坊视角下，底部九格对应玩家原有的快捷栏。按数字键或用鼠标点选格子，按 `H` 或点击模式按钮切换操作。按键可在控制设置里更改。
+
+| 模式 | 适合做什么 |
+| --- | --- |
+| 建造 | 放置、拆除方块，检查机器或按 `B` 进入批量规划。点击生物时避免误伤 |
+| 攻击 | 在跟随视角选中并攻击生物。点击地板不会挖掉脚下的生产线 |
+
+从规划按 `H` 会暂停施工，保留已固定的路线。保持同一栏位和材料，按 `B` 回到规划，再次确认后继续。按 `V` 会清空计划，返回原版视角和原版物品栏。再次按 `V` 从跟随建造开始。当前版本的界面见[试玩实拍](Demo.md)。下文的分层、铺带和选中示例沿用早期版本截图。
 
 <a id="pointer"></a>
 
@@ -11,7 +24,7 @@ Veilmatics 0.1.0-alpha.4 · Minecraft Java 版 26.4 · NeoForge 26.4.0.31-beta �
 在跟随和规划模式中，移动系统指针可以直接选中世界或按钮，镜头不会跟着指针转。把鼠标停在按钮上查看功能和快捷键。打开背包、菜单时照常操作，关闭后回到作坊视角。
 
 1. 在创造物品栏搜索「基础传送带」，把它放进快捷栏。关闭背包，左键点对应槽位。换槽会清空当前计划，建议先选好物品。
-2. 点左上角的模式按钮进入「规划」。用右下角的相机盘旋转、缩放镜头，也可以用滚轮缩放，按住中键在场地上拖动平移。点左上角的升降按钮选到脚下这一层。
+2. 确认底部显示「建造」，点左上角的视角按钮进入「规划」。用右下角的相机盘旋转、缩放镜头，也可以用滚轮缩放，按住中键在场地上拖动平移。点左上角的升降按钮选到脚下这一层。
 3. 点下方「设点」，再左键点一下地面。斜向移开指针，查看虚影和流向。点工具栏上的转向按钮切换先沿 X 轴或 Z 轴走，再在场地上点一下，固定终点。可以继续加折点。
 4. 点「确认」建到最后一个固定点。需要修改时点「撤销」，点「取消」清空路线。已建好的方块会保留。再点「设点」可关闭连续设点。
 
@@ -25,7 +38,8 @@ Veilmatics 0.1.0-alpha.4 · Minecraft Java 版 26.4 · NeoForge 26.4.0.31-beta �
 
 | 操作 | 跟随 | 规划 |
 | --- | --- | --- |
-| `B` | 锁定角色脚下所在的 Y 层，转入规划 | 回到角色身边，保留朝向与缩放 |
+| `H` | 切换建造和攻击 | 退出规划，切换到攻击 |
+| `B` | 转入建造规划，锁定角色脚下所在的 Y 层 | 回到跟随建造，保留朝向与缩放 |
 | `W A S D` | 按屏幕方向移动角色 | 平移镜头，角色不跟着走 |
 | `Z` / `X` | 左转 / 右转 90° | 左转 / 右转 90° |
 | 滚轮 | 拉近 / 拉远 | 拉近 / 拉远 |
@@ -51,7 +65,7 @@ Veilmatics 0.1.0-alpha.4 · Minecraft Java 版 26.4 · NeoForge 26.4.0.31-beta �
 
 跟随模式下，按住 Ctrl 左键点击一个生物或方块，松开后把鼠标移走，观察金色轮廓。左上角显示生物名称、当前生命值和上限，锁定设备时显示设备名和朝向。[查看锁定分流器的画面](screenshots/workshop-split.png)。选择本身不会挥击或挖掘。按住 Ctrl 左键点击空白处即可取消。
 
-普通攻击仍由玩家按键触发。指向生物时可以直接攻击，选中后点到身体边缘旁的空处或脚下地面也有 0.4 格的容差，不必先转动角色。直接指向另一只生物会优先操作新目标。目标走远或躲到墙后时无法命中。切到规划、打开菜单、换世界或目标消失时会清除选择。
+先按 `H` 切到攻击模式。指向生物时左键可以直接攻击，选中后点到身体边缘旁的空处或脚下地面也有 0.4 格的容差，不必先转动角色。直接指向另一只生物会优先操作新目标。目标走远或躲到墙后时无法命中。切到规划、打开菜单、换世界或目标消失时会清除选择。
 
 跟随与规划模式都在当前方块和实体触及距离的基础上各加 1 格。按 `V` 退出后恢复原有距离。拉远镜头或平移到另一层不会继续增加触及范围。
 
@@ -190,17 +204,20 @@ Veilmatics 0.1.0-alpha.4 · Minecraft Java 版 26.4 · NeoForge 26.4.0.31-beta �
 
 | 命令 | 用途 |
 | --- | --- |
-| `./gradlew build` | 编译、运行单元测试，生成 `build/libs/Veilmatics-0.1.0-alpha.4.jar` |
+| `./gradlew build` | 编译、运行单元测试，生成 `build/libs/Veilmatics-0.1.0-alpha.5.jar` |
 | `./gradlew runClient` | 启动开发客户端 |
 | `./gradlew runGameTestServer` | 在 `build/gametest` 下运行独立游戏测试，检查断轴、积压、复工、传送和物料总量 |
 | `python3 tools/check_resources.py` | 核对模型、贴图引用、方块状态、配方、掉落和中英文翻译 |
-| `python3 tools/export_workshop4.py` | 导出当前版本的目标选择、上下坡和物流实拍导览 |
+| `python3 tools/export_demo.py` | 导出 alpha.5 的试玩作坊离线导览 |
+| `python3 tools/export_workshop4.py` | 导出 alpha.4 的目标选择、上下坡和物流实拍导览 |
 | `python3 tools/export_controls.py` | 导出 alpha.3 的工具栏与平带示例 |
 | `python3 tools/export_workshop.py` | 导出 alpha.2 的六张批量施工截图和说明 |
 
 <a id="checks"></a>
 
-## 本次验证范围
+## 原有建造与物流验证（alpha.4）
+
+本轮快捷栏、模式切换和作坊产线的验证见[试玩记录](Demo.md#checks)。
 
 - 在 Minecraft 26.4 开发客户端的独立本地世界中，通过测试代码切换视角、平移、旋转和升降施工层。当前实拍采用离屏渲染、官方简体中文与原版字体，分辨率 1280×720，界面缩放为 2。测试用的自动化代码、存档和游戏资源不随模组分发。
 - 在本地创造世界中，方块与实体触及距离均从 5 格变为 6 格，返回原版后均恢复到 5 格。选中生物或分流器后移开光标，轮廓仍在。锁定生物后，光标直射命中地面、与目标碰撞箱相差约 0.2 格，触发普通攻击后目标生命值由 7 变为 6。
@@ -215,6 +232,8 @@ Veilmatics 0.1.0-alpha.4 · Minecraft Java 版 26.4 · NeoForge 26.4.0.31-beta �
 | 关注点 | 入口 |
 | --- | --- |
 | 相机、按键和角色移动 | [CameraController](../src/main/java/io/github/tki_sor/veilmatics/client/CameraController.java) · [ClientEntry](../src/main/java/io/github/tki_sor/veilmatics/client/ClientEntry.java) · [方向测试](../src/test/java/io/github/tki_sor/veilmatics/client/CameraControllerTest.java) |
+| 模式和底部物品栏 | [WorkshopMode](../src/main/java/io/github/tki_sor/veilmatics/client/WorkshopMode.java) · [HudMixin](../src/main/java/io/github/tki_sor/veilmatics/client/mixin/HudMixin.java) · [WorkshopHotbar](../src/main/java/io/github/tki_sor/veilmatics/client/WorkshopHotbar.java) |
+| 试玩入口和任务 | [DemoLaunch](../src/main/java/io/github/tki_sor/veilmatics/client/DemoLaunch.java) · [DemoSession](../src/main/java/io/github/tki_sor/veilmatics/server/DemoSession.java) · [DemoWorkshop](../src/main/java/io/github/tki_sor/veilmatics/server/DemoWorkshop.java) · [DemoQuest](../src/main/java/io/github/tki_sor/veilmatics/client/DemoQuest.java) · [作坊测试](../src/gametest/java/io/github/tki_sor/veilmatics/gametest/WorkshopGameTests.java) |
 | 光标投影、施工层与距离 | [WorkshopPicking](../src/main/java/io/github/tki_sor/veilmatics/client/WorkshopPicking.java) · [WorkshopPickingTest](../src/test/java/io/github/tki_sor/veilmatics/client/WorkshopPickingTest.java) |
 | 系统指针和工具栏 | [MouseMixin](../src/main/java/io/github/tki_sor/veilmatics/client/mixin/MouseMixin.java) · [MinecraftMouseMixin](../src/main/java/io/github/tki_sor/veilmatics/client/mixin/MinecraftMouseMixin.java) · [WorkshopDock](../src/main/java/io/github/tki_sor/veilmatics/client/WorkshopDock.java) |
 | 路径、折点和设备间距 | [BuildRoute](../src/main/java/io/github/tki_sor/veilmatics/client/BuildRoute.java) · [路径测试](../src/test/java/io/github/tki_sor/veilmatics/client/BuildRouteTest.java) |

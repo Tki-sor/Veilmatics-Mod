@@ -12,6 +12,17 @@ public final class WorkshopDockTest {
         check(WorkshopHud.health(.01f).equals("<0.1"));
         for (int w : new int[]{320, 321, 379, 380, 427, 640, 1280}) {
             for (boolean plan : new boolean[]{true, false}) {
+                checkHotbar(new Layout(w,180,plan));
+                if (plan) {
+                    for (int status : new int[]{39,49,59,69,79,89}) {
+                        Layout small = new Layout(w,180,true,status);
+                        for (int i=0; i<BUILDERS.length; i++) {
+                            var button = small.build(i);
+                            checkButton(small,button);
+                            check(button.y()+button.h() <= small.height()-Math.max(59,status)-5);
+                        }
+                    }
+                }
                 Layout layout = new Layout(w, 240, plan);
                 for (int i = 0; i < VIEW.length; i++) {
                     var b = layout.view(i);
@@ -38,13 +49,34 @@ public final class WorkshopDockTest {
         }
     }
 
+    private static void checkHotbar(Layout layout) {
+        var mode = layout.stance();
+        check(mode.x() >= 0);
+        check(layout.offhand().x()+layout.offhand().w() <= layout.width());
+        for (int x=0; x<layout.width(); x++) {
+            for (int y=layout.height()-22; y<layout.height(); y++) {
+                var hit = layout.hotbar(x+.5,y+.5,true);
+                int start = layout.width()/2-90;
+                if (x >= start-1 && x < start+181) check(layout.slot(Math.clamp((x-start)/20,0,8)).equals(hit));
+                else if (mode.hit(x,y)) check(mode.equals(hit));
+                else if (layout.offhand().hit(x,y)) {
+                    check(layout.offhand().equals(hit));
+                    check(layout.hotbar(x,y,false) == null);
+                } else check(hit == null);
+                if (hit != null) check(layout.controls(x+.5,y+.5) == null);
+            }
+        }
+        check(layout.hotbar(mode.x(),mode.y()-0.01,true) == null);
+        check(layout.hotbar(mode.x(),layout.height(),true) == null);
+    }
+
     private static void checkButton(Layout layout, Button button) {
         check(button.x() >= 0 && button.y() >= 0);
         check(button.x()+button.w() <= layout.width() && button.y()+button.h() <= layout.height());
         for (int x=button.x(); x<button.x()+button.w(); x++) {
             for (int y=button.y(); y<button.y()+button.h(); y++) {
                 check(button.equals(layout.controls(x+.5,y+.5)));
-                check(Math.abs(x-layout.width()/2) > 120 || y < layout.height()-55);
+                check(Math.abs(x-layout.width()/2) > 91 || y < layout.height()-55);
             }
         }
     }
