@@ -9,9 +9,9 @@
 | Minecraft Java 版 | 26.4 |
 | NeoForge | 26.4.0.31-beta |
 | JDK | 25 |
-| Veilmatics · `veilmatics` | 0.1.0-alpha.7 |
+| Veilmatics · `veilmatics` | 0.1.0-alpha.8 |
 
-下载源码后在仓库根目录运行 `./gradlew build`，Windows 使用 `gradlew.bat build`。把 `build/libs/Veilmatics-0.1.0-alpha.7.jar` 放入对应 NeoForge 测试实例的 `mods` 目录。开发环境可用 `./gradlew runClient` 启动。
+下载源码后在仓库根目录运行 `./gradlew build`，Windows 使用 `gradlew.bat build`。把 `build/libs/Veilmatics-0.1.0-alpha.8.jar` 放入对应 NeoForge 测试实例的 `mods` 目录。开发环境可用 `./gradlew runClient` 启动。
 
 ## 从一处营地建起工厂
 
@@ -25,7 +25,11 @@
 
 按 `Esc` 进入[暂停菜单](docs/screenshots/frontier-pause.png)，打开「设置」。点顶部标签就能在[游戏](docs/screenshots/frontier-settings.png)、[显示](docs/screenshots/frontier-video.png)、[声音](docs/screenshots/frontier-audio.png)、[按键](docs/screenshots/frontier-controls.png)和[辅助](docs/screenshots/frontier-access.png)之间切换。调完按一次 `Esc` 回到暂停菜单。
 
-![声音设置](docs/screenshots/frontier-audio.png)
+在「游戏」页点地球图标，可以直接[搜索和切换语言](docs/screenshots/frontier-language.png)。高对比度在「显示 → 偏好」，字幕和复述功能在「声音」，相关快捷键在「按键」。需要同时调整多项时，可以直接打开「辅助」。
+
+单人时选「保存并退出」返回主菜单。下次在「游戏存档」中打开同一个世界，即可继续建设。联机时菜单末项为「断开连接」。
+
+![暂停菜单](docs/screenshots/frontier-pause.png)
 
 在仓库根目录运行 `python3 tools/export_frontier.py`，可生成手机离线导览 `build/Veilmatics-Frontier.html`。
 

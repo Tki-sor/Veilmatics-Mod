@@ -402,6 +402,30 @@
       "date": "2026-12-15",
       "supersedes": [],
       "detail": ""
+    },
+    {
+      "id": "GT-31",
+      "scope": [
+        "entry_input"
+      ],
+      "text": "主菜单不显示 Realms。暂停时隐藏提交漏洞和外部反馈入口，把退出操作放在文字菜单末尾。设置首页去掉其他分类已有的开关。",
+      "constraint": "保留保存退出、联机断开、社交管理和无障碍功能。隐藏的控件不响应点击和键盘导航。",
+      "source": "docs/Expedition.md#settings",
+      "date": "2026-12-15",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-32",
+      "scope": [
+        "entry_input"
+      ],
+      "text": "在游戏设置内查看和切换语言。将常用辅助选项分到显示、声音、按键等对应页面，同时保留集中访问方式。",
+      "constraint": "选择语言后再应用更改。各页使用同一份选项值，保留键盘和无障碍操作。",
+      "source": "docs/Expedition.md#settings",
+      "date": "2026-12-15",
+      "supersedes": [],
+      "detail": ""
     }
   ],
   "graveyard": [],

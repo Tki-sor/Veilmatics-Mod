@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.client;
 
 import java.util.ArrayList;
+import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
@@ -29,6 +30,11 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 public final class SettingsTabs {
     private static final String[] MAIN = {"game", "display", "audio", "controls", "access"};
     private static final String[] VIDEO = {"monitor", "quality", "preferences"};
+    private static final List<String> GAME_LINKS = List.of(
+            "options.online", "options.chat",
+            "options.language", "options.resourcepack",
+            "options.skinCustomisation", "options.credits_and_attribution");
+    private static final Component FOV = Component.translatable("options.fov");
 
     public interface Host {
         SettingsTabs veilmatics$tabs();
@@ -44,6 +50,7 @@ public final class SettingsTabs {
     private final Tab[] main = new Tab[MAIN.length];
     private final Tab[] video = new Tab[VIDEO.length];
     private SettingsDesk desk;
+    private SettingsLanguage language;
 
     public SettingsTabs(HeaderAndFooterLayout layout, OptionsScreen root, int active, Consumer<Screen> go) {
         this(layout, root, active, null, go);
@@ -56,6 +63,7 @@ public final class SettingsTabs {
         for (int i = 0; i < MAIN.length; i++) {
             int index = i;
             main[i] = layout.addToHeader(new Tab(MAIN[i], false, () -> active == index, button -> {
+                cancelLanguage();
                 if (active == index && index != back) return;
                 Screen next = index == back ? parent : open(root, index);
                 go.accept(next);
@@ -66,6 +74,17 @@ public final class SettingsTabs {
                 }
             }));
         }
+    }
+
+    public Button language(HeaderAndFooterLayout layout) {
+        language = new SettingsLanguage(root, layout, () -> arrange(root, layout, null));
+        return language;
+    }
+
+    public boolean cancelLanguage() {
+        if (language == null || !language.expanded()) return false;
+        language.close();
+        return true;
     }
 
     /** Only the stock, two-column drill-downs opened from a tabbed page share this desk. */
@@ -83,7 +102,6 @@ public final class SettingsTabs {
     }
 
     private static Screen open(OptionsScreen root, int index) {
-        // Recreate the quick switches from the values just changed on a sibling page.
         Minecraft mc = Minecraft.getInstance();
         Screen back = root.getLastScreen();
         if (index == 0) return new OptionsScreen(back, mc.options);
@@ -116,11 +134,12 @@ public final class SettingsTabs {
     }
 
     private Component title(Screen screen) {
+        if (language != null && language.expanded()) return SettingsLanguage.TITLE;
         return screen instanceof OptionsScreen ? Component.translatable("tabs.veilmatics.game_title") : screen.getTitle();
     }
 
     /** Recalculate on resize, GUI scale changes and video restart warnings. */
-    public void arrange(Screen screen, HeaderAndFooterLayout layout, AbstractWidget[] grid, SettingsList list) {
+    public void arrange(Screen screen, HeaderAndFooterLayout layout, SettingsList list) {
         int w = screen.width, h = screen.height;
         boolean compact = h < 315;
         boolean full = w < 456 || Minecraft.getInstance().options.highContrast().get();
@@ -166,22 +185,16 @@ public final class SettingsTabs {
             }
         }
 
-        int done = foot;
-        if (grid != null) {
-            int space = compact ? 9 : 18;
-            done = Math.min(foot, body + step * 6 + space + (compact ? 4 : 24));
-            for (var widget : widgets) {
-                if (widget instanceof AbstractSliderButton) place(widget, left, body, column, 1);
-                if (key(widget).equals("options.online")) place(widget, left + stride, body, column, 1);
+        if (language != null) {
+            if (language.expanded()) {
+                language.arrange(left, width, body, foot);
+                return;
             }
-            for (int i = 0; i < grid.length; i++) {
-                if (grid[i] == null) continue;
-                int y = body + step * (1 + i / 2) + (i >= 4 ? space : 0);
-                place(grid[i], left + (i % 2) * stride, y, column, i / 2 + 2);
-            }
-        } else if (list != null) {
-            done = list.arrange(left, width, rim, body, foot, step, stride, active);
+            language.refreshLabel();
         }
+        int done = list == null
+                ? game(widgets, left, width, body, foot, step + 3, stride, compact ? 10 : 18)
+                : list.arrange(left, width, rim, body, foot, step, stride, active);
         for (var widget : widgets) {
             if (widget.getMessage().equals(CommonComponents.GUI_DONE)) {
                 int size = active == 4 ? column : Math.min(column, 112);
@@ -192,11 +205,39 @@ public final class SettingsTabs {
         }
     }
 
+    /** Keep the vanilla actions and give each link its visual position in the Tab order. */
+    private static int game(List<AbstractWidget> widgets, int left, int width, int body, int foot,
+                            int step, int stride, int gap) {
+        int links = body + step + gap;
+        int done = Math.min(foot, links + GAME_LINKS.size() / 2 * step + gap);
+        for (var widget : widgets) {
+            if (widget instanceof AbstractSliderButton && widget.getMessage().getContents() instanceof TranslatableContents t
+                    && t.getArgs().length > 0 && FOV.equals(t.getArgs()[0])) {
+                place(widget, left, body, width, 1);
+                continue;
+            }
+            String key = key(widget);
+            switch (key) {
+                case "options.controls", "options.accessibility", "options.video", "options.sounds" ->
+                        widget.setVisible(false); // Already in the tab bar.
+                case "options.telemetry" -> {
+                    if (widget.active) place(widget, left, done, width - stride, 9);
+                    else widget.setVisible(false);
+                }
+                default -> {
+                    int i = GAME_LINKS.indexOf(key);
+                    if (i >= 0) place(widget, left + (i % 2) * stride, links + i / 2 * step, width - stride, 2 + i);
+                }
+            }
+        }
+        return done;
+    }
+
     private static String key(AbstractWidget widget) {
         return widget.getMessage().getContents() instanceof TranslatableContents t ? t.getKey() : "";
     }
 
-    private static void place(AbstractWidget widget, int x, int y, int width, int group) {
+    static void place(AbstractWidget widget, int x, int y, int width, int group) {
         widget.setPosition(x, y);
         widget.setWidth(width);
         widget.setTabOrderGroup(group);

@@ -1,6 +1,5 @@
 package io.github.tki_sor.veilmatics.client;
 
-import com.mojang.realmsclient.gui.screens.RealmsNotificationsScreen;
 import java.util.ArrayList;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -17,6 +16,7 @@ import net.neoforged.neoforge.client.event.ScreenEvent;
 
 /** The title is still Minecraft's own screen. Only the two world creation paths are new buttons. */
 public record FrontierTitle(int center, int top, int span, int header, int step, int gap) {
+    private static final int MAIN_ROWS = 4;
     private static final Identifier SKY = Identifier.fromNamespaceAndPath("veilmatics", "textures/gui/foundry.png");
     private static final Identifier MARK = Identifier.fromNamespaceAndPath("veilmatics", "textures/gui/wordmark.png");
     private static final long START = Util.getMillis();
@@ -28,7 +28,7 @@ public record FrontierTitle(int center, int top, int span, int header, int step,
         int step = large ? 34 : h >= 290 ? 26 : 21;
         int gap = large ? 12 : h >= 290 ? 8 : 4;
         int header = large ? 88 : h >= 290 ? 64 : 51;
-        int height = header + 5 * step + 2 * gap + 20;
+        int height = header + (MAIN_ROWS + 1) * step + 2 * gap + 20;
         int center = Math.clamp(w / 4, span / 2 + 16, span / 2 + Math.max(16, w / 10));
         return new FrontierTitle(center, Math.max(25, (h - height) / 2 + 5), span, header, step, gap);
     }
@@ -37,43 +37,34 @@ public record FrontierTitle(int center, int top, int span, int header, int step,
         var title = event.getScreen();
         int iconsY = title.height / 4 + 120;
         var icons = new ArrayList<AbstractWidget>();
-        AbstractWidget test = null;
         for (var child : event.getListenersList()) {
-            if (!(child instanceof Button button)) continue;
+            if (!(child instanceof Button button)
+                    || !(button.getMessage().getContents() instanceof TranslatableContents text)) continue;
             int dx = button.getX() - title.width / 2;
-            if (button instanceof SpriteIconButton && button.getY() == iconsY
-                    && button.getWidth() == 20 && dx >= -46 && dx <= 26) {
-                icons.add(button);
-            } else if (button.getY() == iconsY - 72 && dx == 102 && button.getWidth() == 20
-                    && button.getMessage().getString().equals("TW")) {
-                test = button;
-            } else if (button.getMessage().getContents() instanceof TranslatableContents text) {
-                switch (text.getKey()) {
-                    case "menu.singleplayer" -> {
-                        button.setMessage(Component.translatable("menu.veilmatics.saves"));
-                        place(button, 1);
-                        if (title.getFocused() == button) title.setFocused(create);
-                    }
-                    case "menu.multiplayer" -> place(button, 3);
-                    case "menu.online" -> {
-                        button.setMessage(Component.literal("Realms"));
-                        place(button, 4);
-                    }
-                    case "menu.options" -> {
-                        button.setMessage(Component.translatable("tabs.veilmatics.settings"));
-                        place(button, 5);
-                    }
-                    case "menu.quit" -> place(button, 6);
-                    case "title.credits" -> button.setTabOrderGroup(20);
+            switch (text.getKey()) {
+                case "fml.menu.mods", "gui.friends.open", "options.accessibility" -> {
+                    if (button instanceof SpriteIconButton && button.getY() == iconsY
+                            && button.getWidth() == 20 && dx >= -46 && dx <= 26) icons.add(button);
                 }
+                case "menu.singleplayer" -> {
+                    button.setMessage(Component.translatable("menu.veilmatics.saves"));
+                    place(button, 1);
+                    if (title.getFocused() == button) title.setFocused(create);
+                }
+                case "menu.multiplayer" -> place(button, 3);
+                case "menu.options" -> {
+                    button.setMessage(Component.translatable("tabs.veilmatics.settings"));
+                    place(button, MAIN_ROWS);
+                }
+                case "menu.quit" -> place(button, MAIN_ROWS + 1);
+                case "title.credits" -> button.setTabOrderGroup(20);
             }
         }
-        if (test != null) icons.add(test);
         int stride = step >= 26 ? 32 : 27;
         int x = center - (icons.size() - 1) * stride / 2 - 10;
-        int order = 7;
+        int order = MAIN_ROWS + 2;
         for (var icon : icons) {
-            icon.setPosition(x, top + header + 5 * step + 2 * gap);
+            icon.setPosition(x, top + header + (MAIN_ROWS + 1) * step + 2 * gap);
             icon.setTabOrderGroup(order++);
             FrontierSkin.back(icon, FrontierTitle::tool);
             x += stride;
@@ -84,28 +75,14 @@ public record FrontierTitle(int center, int top, int span, int header, int step,
         event.addListener(workshop);
     }
 
-    private int pairWidth() {
-        return step == 34 ? 106 : 78;
-    }
-
     private void place(AbstractWidget button, int order) {
-        int row = order < 3 ? order : (order - 3) / 2 + 3;
-        int width = order < 3 ? span : pairWidth();
-        int x = order < 3 ? center - span / 2 : order % 2 == 1 ? center - width - 2 : center + 2;
-        int y = top + header + row * step + (row < 3 ? 0 : gap);
+        boolean main = order < MAIN_ROWS;
+        int width = main ? span : step == 34 ? 106 : 78;
+        int x = main ? center - span / 2 : order == MAIN_ROWS ? center - width - 2 : center + 2;
+        int y = top + header + (main ? order * step : MAIN_ROWS * step + gap);
         button.setRectangle(width, step - 1, x, y);
         button.setTabOrderGroup(order);
         FrontierSkin.paint(button, this::choice);
-    }
-
-    // Vanilla anchors the four optional Realms status sprites to the stock 200-pixel button.
-    public void notifications(GuiGraphicsExtractor g, RealmsNotificationsScreen screen) {
-        int right = center + 2 + pairWidth() + 62;
-        int y = top + header + step * 3 + gap + (step - 1) / 2 - 8;
-        g.pose().pushMatrix();
-        g.pose().translate(right - (screen.width / 2 + 97), y - (screen.height / 4 + 98));
-        screen.extractRenderState(g);
-        g.pose().popMatrix();
     }
 
     static void tool(GuiGraphicsExtractor g, AbstractWidget icon) {
@@ -124,7 +101,7 @@ public record FrontierTitle(int center, int top, int span, int header, int step,
                 : mc.gui.screen().getFocused() == null);
         boolean selected = button.isActive() && (button.isHighlighted() || idle);
         int color = !button.isActive() ? 0xff938f89 : selected ? 0xffffaf57
-                : primary ? 0xffffd69d : order < 3 ? 0xfff7ebd1 : 0xffede2ce;
+                : primary ? 0xffffd69d : order < MAIN_ROWS ? 0xfff7ebd1 : 0xffede2ce;
         var message = button.getMessage();
         int available = button.getWidth() - 22;
         int width = font.width(message);

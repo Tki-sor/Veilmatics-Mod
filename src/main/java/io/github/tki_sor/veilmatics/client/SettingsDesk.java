@@ -45,7 +45,7 @@ record SettingsDesk(int edge, int x, int width, int top, int y, int scale) {
             case SkinCustomizationScreen ignored -> JACKET;
             case MouseSettingsScreen ignored -> MOUSE;
             case OnlineOptionsScreen ignored -> GLOBE;
-            default -> PICTURES[page];
+            default -> title.equals(SettingsLanguage.TITLE) ? GLOBE : PICTURES[page];
         });
         g.text(screen.getFont(), title, 21, 4, contrast ? 0xffffffff : IVORY, true);
         g.pose().popMatrix();

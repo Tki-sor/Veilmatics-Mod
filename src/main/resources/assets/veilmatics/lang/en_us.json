@@ -254,5 +254,8 @@
   "tabs.veilmatics.preferences": "Preferences",
   "frontier.veilmatics.type": "World type",
   "frontier.veilmatics.game": "Game mode",
-  "frontier.veilmatics.level": "Difficulty"
+  "frontier.veilmatics.level": "Difficulty",
+  "pause.veilmatics.save": "Save and Quit",
+  "tabs.veilmatics.language.apply": "Apply",
+  "tabs.veilmatics.language.empty": "No matching languages"
 }

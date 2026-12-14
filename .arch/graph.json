@@ -1,5 +1,5 @@
 {
-  "step": 67,
+  "step": 71,
   "topology": "pipeline",
   "nodes": [
     {
@@ -31,6 +31,7 @@
         "src/main/java/io/github/tki_sor/veilmatics/client/PlacementAck.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/PlanPlacement.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/SettingsDesk.java",
+        "src/main/java/io/github/tki_sor/veilmatics/client/SettingsLanguage.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/SettingsList.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/SettingsTabs.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/WorkshopCutaway.java",
@@ -100,7 +101,7 @@
         "src/test/java/io/github/tki_sor/veilmatics/server/FrontierOrdersTest.java",
         "src/test/java/io/github/tki_sor/veilmatics/server/IndustrialTerrainTest.java"
       ],
-      "last_tag": "node-entry_input-s66",
+      "last_tag": "node-entry_input-s70",
       "stage": "建造",
       "impl": "building",
       "verify": {

@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.client;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -10,74 +11,99 @@ import net.minecraft.client.gui.components.SpriteIconButton;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.reporting.DraftIconButton;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 
 /** Keep Minecraft's actions, narration, permissions and draft report state. */
 public record FrontierPause(int center, int header, int height, int scale, Component title) {
     private static final int WIDTH = 204;
+    private static final int ICON_GAP = 12;
     private static final int PAPER = 0xfff7ebd1;
     private static final int AMBER = 0xffffaa54;
 
-    public static FrontierPause arrange(PauseScreen screen) {
+    public static FrontierPause arrange(PauseScreen screen, Consumer<AbstractWidget> remove) {
         Minecraft mc = Minecraft.getInstance();
         if (!screen.showsPauseMenu() || mc.isDemo()) return null;
         List<AbstractWidget> actions = new ArrayList<>();
         List<AbstractWidget> icons = new ArrayList<>();
+        List<AbstractWidget> omitted = new ArrayList<>();
         StringWidget title = null;
         DraftIconButton leave = null;
         for (var child : screen.children()) {
             if (child instanceof StringWidget text && text.getMessage().equals(screen.getTitle())) title = text;
             else if (child instanceof DraftIconButton exit) leave = exit;
-            else if (child instanceof SpriteIconButton icon) icons.add(icon);
-            else if (child instanceof Button.Plain action) actions.add(action);
+            else if (child instanceof SpriteIconButton icon) {
+                if (omit(icon)) omitted.add(icon);
+                else icons.add(icon);
+            } else if (child instanceof Button.Plain action) actions.add(action);
             else return null;
         }
         // A server dialog may precede Options. Don't rearrange an unfamiliar menu.
         int n = actions.size();
         if (title == null || leave == null || n < 5 || n > 6 || icons.isEmpty()
+                || !leave.getMessage().equals(CommonComponents.disconnectButtonLabel(mc.isLocalServer()))
                 || !actions.get(0).getMessage().equals(Component.translatable("menu.returnToGame"))
                 || !actions.get(1).getMessage().equals(Component.translatable("gui.advancements"))
                 || !actions.get(2).getMessage().equals(Component.translatable("gui.stats"))
                 || !actions.get(n - 2).getMessage().equals(Component.translatable("menu.options"))
                 || !actions.get(n - 1).getMessage().equals(Component.translatable("options.worldOptions.button"))) return null;
-        int span = icons.stream().mapToInt(AbstractWidget::getWidth).sum() + (icons.size() - 1) * 8;
+        int span = icons.stream().mapToInt(AbstractWidget::getWidth).sum() + (icons.size() - 1) * ICON_GAP;
         if (span > WIDTH || screen.width < WIDTH + 24) return null;
 
         int scale = screen.height >= 324 ? 2 : 1;
         int step = Math.clamp((screen.height - 95) / (n + 2), 21, scale == 2 ? 33 : 25);
         int gap = scale == 2 ? 34 : 17;
-        int total = gap + n * step + step + 23;
+        int rows = gap + (n + 1) * step + 20;
+        int separation = Math.clamp(screen.height - rows - 54, 0, scale == 2 ? 10 : 5);
+        int total = rows + separation;
         // The top 30 pixels belong to Minecraft's now-playing overlay.
         int header = Math.max(52, (screen.height - total) / 2 + (scale == 2 ? 20 : 16));
         if (header + total > screen.height) return null;
         int center = Math.min(screen.width / 2, Math.max(124, screen.width / 5));
+        // Remove listeners as well as renderables before Minecraft picks the initial focus.
+        omitted.forEach(remove);
         title.setVisible(false);
         var settings = actions.get(n - 2);
         settings.setMessage(Component.translatable("tabs.veilmatics.settings"));
-        var choices = List.of(actions.getFirst(), settings, actions.getLast(), actions.get(1), actions.get(2));
+        actions.getLast().setMessage(Component.translatable("options.worldOptions.title"));
+        if (mc.isLocalServer()) leave.setMessage(Component.translatable("pause.veilmatics.save"));
+        var choices = new ArrayList<>(List.of(actions.getFirst(), settings, actions.getLast(), actions.get(1), actions.get(2), leave));
         int widest = choices.stream().mapToInt(w -> mc.font.width(w.getMessage())).max().orElse(0);
         int size = widest * scale <= WIDTH - 32 ? scale : 1;
         int indent = Math.min(WIDTH / 2 - 26, widest * size / 2);
+        // A custom server title must not dictate the font size of the local actions.
+        if (n == 6) choices.add(5, actions.get(3));
         int y = header + gap;
-        for (int i = 0; i < n; i++, y += step) {
-            boolean server = i == choices.size();
-            AbstractWidget action = server ? actions.get(3) : choices.get(i);
+        for (int i = 0; i < choices.size(); i++, y += step) {
+            AbstractWidget action = choices.get(i);
+            if (action == leave) y += separation;
             place(action, center - WIDTH / 2, y, WIDTH, i);
             action.setHeight(Math.min(26, step - 1));
-            // Preserve the native clipping path for server titles and long translations.
-            if (!server && widest <= WIDTH - 32) {
+            // Very long server titles keep the original scrolling label.
+            if (mc.font.width(action.getMessage()) * size <= WIDTH / 2 + indent - 6) {
                 FrontierSkin.paint(action, (g, w) -> choice(g, w, center - indent, size));
             }
         }
         int iconLeft = center - span / 2;
-        int tab = n;
+        int tab = choices.size();
         for (var icon : icons) {
             place(icon, iconLeft, y, icon.getWidth(), tab++);
             FrontierSkin.back(icon, FrontierTitle::tool);
-            iconLeft += icon.getWidth() + 8;
+            iconLeft += icon.getWidth() + ICON_GAP;
         }
-        place(leave, center - WIDTH / 2, y + step, WIDTH, tab);
         return new FrontierPause(center, header, screen.height, scale, screen.getTitle());
+    }
+
+    private static boolean omit(SpriteIconButton icon) {
+        // Inactive buttons use a styled copy. Match the translation key, preserving vanilla's LAN and server checks.
+        if (icon.getClass() != SpriteIconButton.class
+                || !(icon.getMessage().getContents() instanceof TranslatableContents label)) return false;
+        return switch (label.getKey()) {
+            case "menu.reportBugs", "menu.sendFeedback" -> true;
+            case "menu.other_players" -> !icon.active;
+            default -> false;
+        };
     }
 
     private static void place(AbstractWidget widget, int x, int y, int width, int tab) {

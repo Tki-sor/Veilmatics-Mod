@@ -52,7 +52,7 @@ public final class SettingsList extends OptionsList {
         int count = children().size();
         // Keep every video stop, including the clamped last one, on a whole row.
         // Leave a gap after the mixer or mouse/key links when the full list fits.
-        int split = page == 2 ? count - 4 : page == 3 && count > 3 ? 0 : -1;
+        int split = page == 2 ? count - 5 : page == 3 && count > 3 ? 0 : -1;
         if (count > 6) step = Math.min(step, 28);
         if (split >= 0) step = Math.clamp((room + 19) / (count + 1), 24, step);
         int gap = count * step + step - 19 <= room ? step - 19 : 0;

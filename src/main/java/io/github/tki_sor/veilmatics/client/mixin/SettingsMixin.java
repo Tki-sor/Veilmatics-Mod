@@ -1,27 +1,24 @@
 package io.github.tki_sor.veilmatics.client.mixin;
 
 import io.github.tki_sor.veilmatics.client.SettingsTabs;
-import net.minecraft.client.gui.components.AbstractWidget;
+import java.util.function.Supplier;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
-import net.minecraft.client.gui.layouts.LayoutElement;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.contents.TranslatableContents;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(OptionsScreen.class)
 abstract class SettingsMixin extends Screen implements SettingsTabs.Host {
     @Shadow @Final private HeaderAndFooterLayout layout;
-    @Unique private final AbstractWidget[] veilmatics$grid = new AbstractWidget[10];
     @Unique private SettingsTabs veilmatics$tabs;
 
     protected SettingsMixin(Component title) { super(title); }
@@ -36,41 +33,21 @@ abstract class SettingsMixin extends Screen implements SettingsTabs.Host {
         }
     }
 
-    // Four category links moved to the tab bar. Use those slots for live game switches.
-    @ModifyArg(method = "init", index = 0, at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/layouts/GridLayout$RowHelper;addChild(Lnet/minecraft/client/gui/layouts/LayoutElement;)Lnet/minecraft/client/gui/layouts/LayoutElement;"))
-    private LayoutElement veilmatics$quick(LayoutElement original) {
-        if (minecraft.isDemo() || !(original instanceof Button button)
-                || !(button.getMessage().getContents() instanceof TranslatableContents label)) return original;
-        var o = minecraft.options;
-        int slot = switch (label.getKey()) {
-            case "options.controls" -> 0;
-            case "options.accessibility" -> 1;
-            case "options.video" -> 2;
-            case "options.sounds" -> 3;
-            case "options.skinCustomisation" -> 4;
-            case "options.language" -> 5;
-            case "options.chat" -> 6;
-            case "options.resourcepack" -> 7;
-            case "options.telemetry" -> 8;
-            case "options.credits_and_attribution" -> 9;
-            default -> -1;
-        };
-        if (slot < 0) return original;
-        AbstractWidget widget = switch (label.getKey()) {
-            case "options.sounds" -> o.showSubtitles().createButton(o);
-            case "options.video" -> o.showAutosaveIndicator().createButton(o);
-            case "options.controls" -> o.autoJump().createButton(o);
-            case "options.accessibility" -> o.toggleSprint().createButton(o);
-            default -> button;
-        };
-        veilmatics$grid[slot] = widget;
-        return widget;
+    @Inject(method = "openScreenButton", at = @At("HEAD"), cancellable = true)
+    private void veilmatics$language(Component label, Supplier<Screen> target, CallbackInfoReturnable<Button> ci) {
+        if (veilmatics$tabs != null && label.equals(Component.translatable("options.language"))) {
+            ci.setReturnValue(veilmatics$tabs.language(layout));
+        }
+    }
+
+    @Inject(method = "onClose", at = @At("HEAD"), cancellable = true)
+    private void veilmatics$cancelLanguage(CallbackInfo ci) {
+        if (veilmatics$tabs != null && veilmatics$tabs.cancelLanguage()) ci.cancel();
     }
 
     @Inject(method = "repositionElements", at = @At("RETURN"))
     private void veilmatics$group(CallbackInfo ci) {
         if (veilmatics$tabs == null) return;
-        veilmatics$tabs.arrange(this, layout, veilmatics$grid, null);
+        veilmatics$tabs.arrange(this, layout, null);
     }
 }

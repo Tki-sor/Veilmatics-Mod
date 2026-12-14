@@ -15,12 +15,13 @@ RES = ROOT / "src/main/resources"
 SHOTS = {
     "main": ("主菜单", "选「创建新的世界」开始开拓。想先学铺带，进「试玩作坊」另开教学存档。"),
     "create": ("新建世界", "默认世界为「工业原野」。种子留空时随机生成，填入相同种子可重现地貌与出生点。"),
-    "pause": ("暂停", "游戏内按 Esc 打开暂停菜单，点「设置」。从任一主分类按一次 Esc 回到暂停菜单，再按一次继续游戏。"),
-    "settings": ("设置", "顶部可直接切换游戏、显示、声音、按键和辅助。点「完成」或按 Esc 回到原来的菜单。"),
-    "video": ("显示", "点「屏幕」调整界面尺寸和亮度，点「画质」调整视距。还可点「偏好」跳到列表末段。"),
-    "audio": ("声音", "先调主音量，再逐项调整音效。听不到声音时，检查输出设备。"),
-    "controls": ("按键", "进入「按键绑定」查看快捷键。正在录入新按键时，Esc 会清除当前绑定，点「重置」可恢复。"),
-    "access": ("辅助", "在这里调整高对比度、文本背景和视角摇晃。高对比度模式使用原版控件外观。"),
+    "pause": ("暂停", "按 Esc 打开菜单。单人选「保存并退出」，下次从「游戏存档」继续。联机时选「断开连接」。"),
+    "settings": ("设置", "主菜单和暂停菜单都能进入「设置」。在「游戏」页调视场角、换语言或打开资源包。顶部可直接切换分类，按 Esc 回到原来的菜单。"),
+    "language": ("语言", "在「设置 → 游戏」点地球图标，输入语言名称、地区或代码筛选。选中后点「应用」切换语言。点「取消」或按 Esc 保留原设置。"),
+    "video": ("显示", "在「屏幕」调界面尺寸和亮度，在「画质」调视距。「偏好」里可以开关高对比度、视角摇晃和自动保存指示器。"),
+    "audio": ("声音", "先调主音量，再逐项调整音效。这里也能开关隐藏式字幕和复述功能。听不到声音时，检查输出设备。"),
+    "controls": ("按键", "在这里调整自动跳跃、疾跑和复述功能快捷键。点「按键绑定」改键，录入时按 Esc 清除当前绑定，点「重置」可恢复。"),
+    "access": ("辅助", "想集中调整字幕、复述功能、高对比度和文本背景，可直接进「设置 → 辅助」。高对比度模式使用原版控件外观。"),
     "camp": ("出生据点", "先找青白棚。棚下的工作台和双炉是第一条产线的起点。"),
     "guide": ("开拓手册", "按 K 查看当前目标、矿点与营地坐标。向东走 X 增大，向南走 Z 增大。"),
     "industry": ("月钢产线", "先接通水力，再检查压机的进出料桶。灌注机上方留空，夜间收集月能。"),
@@ -114,8 +115,8 @@ h2 span{margin-right:14px}h3{font-size:18px}p,figcaption{margin-top:8px;overflow
 main{margin:28px 0}main>*{min-width:0}figure{margin-bottom:18px}figcaption b{margin-right:10px}
 img,.shot{display:block;width:100%}.shot{padding:0;cursor:zoom-in}
 #gallery img{border:3px solid var(--ink)}#gallery small{color:var(--green)}
-.tabs{display:grid;grid-template-columns:repeat(6,1fr);border-block:1px solid var(--ink);margin-bottom:10px}
-.tabs button{font-size:15px;padding:6px 1px;min-height:42px}
+.tabs{display:flex;flex-wrap:wrap;border-block:1px solid var(--ink);margin-bottom:10px}
+.tabs button{flex:1 0 14%;font-size:15px;padding:6px 1px;min-height:42px}
 .tabs button:hover{background:#e3ceac}.tabs [aria-pressed=true],.tabs [aria-pressed=true]:hover{background:var(--ink);color:#ffa552;font-weight:700}
 [hidden],dialog:not([open]){display:none}.live figure{margin:0}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 30px}
@@ -142,9 +143,9 @@ dialog img{width:auto;max-width:none;margin:auto}dialog button:focus-visible{out
  .grid,.grid:not(.tasks){grid-template-columns:1fr}h2{font-size:22px}summary{font-size:15px;gap:6px}
  nav{justify-content:space-between;gap:6px;width:100%}nav a{padding:6px 2px}
  header{gap:3px;padding-bottom:6px}.lead,main{margin:14px 0}h1{margin:5px 0}
- .tabs{grid-template-columns:repeat(4,minmax(0,1fr))}.tabs button{min-height:40px}
+ .tabs button{flex-basis:25%;min-height:40px}
+ .tabs button:nth-child(n+5):nth-child(-n+9){flex-basis:20%}
 }
-@media(max-width:345px){.tabs{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
 <header id="top"><strong>虚境　VEILMATICS</strong><nav aria-label="目录"><a href="#start">建档</a><a href="#goals">目标</a><a href="#line">产线</a><a href="#recipes">配方</a><a href="#keys">操作</a></nav></header>
 <main><div class="lead"><small>开拓手册　@VERSION@</small><h1>从营地到月钢</h1>

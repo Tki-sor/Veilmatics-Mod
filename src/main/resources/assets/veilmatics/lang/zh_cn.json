@@ -254,5 +254,8 @@
   "tabs.veilmatics.preferences": "偏好",
   "frontier.veilmatics.type": "世界类型",
   "frontier.veilmatics.game": "游戏模式",
-  "frontier.veilmatics.level": "难度"
+  "frontier.veilmatics.level": "难度",
+  "pause.veilmatics.save": "保存并退出",
+  "tabs.veilmatics.language.apply": "应用",
+  "tabs.veilmatics.language.empty": "没有匹配的语言"
 }

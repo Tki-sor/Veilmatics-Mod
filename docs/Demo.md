@@ -4,7 +4,7 @@
 
 ## 进入作坊
 
-在 Minecraft Java 版 26.4、NeoForge 26.4.0.31-beta、Java 25 的实例中，将 `Veilmatics-0.1.0-alpha.7.jar` 放入 `mods` 目录。同一实例只保留一个版本的 Veilmatics。
+在 Minecraft Java 版 26.4、NeoForge 26.4.0.31-beta、Java 25 的实例中，将 `Veilmatics-0.1.0-alpha.8.jar` 放入 `mods` 目录。同一实例只保留一个版本的 Veilmatics。
 
 在主菜单进入 **试玩作坊**。每次点击都会新建一个独立的本地创造世界。要继续上次的进度，请从存档列表打开保存的世界。想从营地起步，自己采集材料并扩产，请选择[虚境生存世界](Expedition.md)。
 
