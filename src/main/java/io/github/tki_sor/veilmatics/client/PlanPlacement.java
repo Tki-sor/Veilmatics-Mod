@@ -39,16 +39,15 @@ public final class PlanPlacement {
         return hand == InteractionHand.MAIN_HAND && active != null && active.hit == hit && active.pos.equals(target);
     }
 
-    static @Nullable BlockState preview(BlockPos pos) {
-        return preview(pos, null);
-    }
-
-    static @Nullable BlockState preview(BlockPos pos, Direction.@Nullable Axis preferred) {
+    static @Nullable BlockState preview(BlockPos pos, Direction.@Nullable Axis preferred, @Nullable Direction output) {
         var player = Minecraft.getInstance().player;
         if (player == null || !(player.getMainHandItem().getItem() instanceof BlockItem item)) return null;
         var state = item.getBlock().defaultBlockState();
         if (state.is(ContentRegistry.MECHANICAL_PRESS.get())) {
             state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, player.getDirection().getOpposite());
+        }
+        if (state.is(ContentRegistry.BELT.get())) {
+            return state.setValue(BlockStateProperties.HORIZONTAL_FACING, output == null ? player.getDirection() : output);
         }
         if (preferred != null && state.hasProperty(BlockStateProperties.AXIS)) {
             state = state.setValue(BlockStateProperties.AXIS, preferred);
@@ -66,7 +65,7 @@ public final class PlanPlacement {
         for (Direction face : FACES) {
             var base = supports.get(pos.relative(face.getOpposite()));
             if (base == null) continue;
-            var predicted = against(pos, face, base);
+            var predicted = against(pos, face, base, state);
             if (predicted != null && matches(predicted.state, state)) return Status.SUPPORT_NEEDED;
         }
         return Status.BLOCKED;
@@ -107,7 +106,7 @@ public final class PlanPlacement {
     // Machine progress is live state. Only the outlet and drive axis define the design.
     private static boolean matches(BlockState actual, BlockState planned) {
         if (!actual.is(planned.getBlock())) return false;
-        if (planned.is(ContentRegistry.MECHANICAL_PRESS.get())) {
+        if (planned.is(ContentRegistry.MECHANICAL_PRESS.get()) || planned.is(ContentRegistry.BELT.get())) {
             return actual.getValue(BlockStateProperties.HORIZONTAL_FACING)
                     == planned.getValue(BlockStateProperties.HORIZONTAL_FACING);
         }
@@ -129,7 +128,9 @@ public final class PlanPlacement {
         var stack = player.getMainHandItem();
         if (stack.isEmpty() || !(stack.getItem() instanceof BlockItem item) || item.getBlock() != state.getBlock())
             return Status.MISSING;
-        if (item.getClass() != BlockItem.class || (!passive(item.getBlock()) && !state.is(ContentRegistry.MECHANICAL_PRESS.get()))
+        if (item.getClass() != BlockItem.class || (!passive(item.getBlock())
+                && !state.is(ContentRegistry.MECHANICAL_PRESS.get()) && !state.is(ContentRegistry.BELT.get())
+                && !state.is(ContentRegistry.CHUTE.get()))
                 || stack.has(DataComponents.CONSUMABLE) || stack.has(DataComponents.BLOCK_ENTITY_DATA)
                 || stack.has(DataComponents.BLOCK_STATE) || !stack.isItemEnabled(level.enabledFeatures())
                 || !player.isAlive() || player.isSpectator() || !player.mayBuild() || !level.mayInteract(player, pos)
@@ -145,14 +146,14 @@ public final class PlanPlacement {
         for (int pass = 0; pass < 2; pass++) {
             for (Direction face : FACES) {
                 if ((face.getAxis() == preferred) != (pass == 0)) continue;
-                var attempt = against(pos, face, null);
+                var attempt = against(pos, face, null, state);
                 if (attempt != null && (state == null || matches(attempt.state, state))) return attempt;
             }
         }
         return null;
     }
 
-    private static @Nullable Attempt against(BlockPos pos, Direction face, @Nullable BlockState projected) {
+    private static @Nullable Attempt against(BlockPos pos, Direction face, @Nullable BlockState projected, @Nullable BlockState desired) {
         var mc = Minecraft.getInstance();
         var level = mc.level;
         var player = mc.player;
@@ -160,13 +161,19 @@ public final class PlanPlacement {
         if (!loaded(level, support) || !level.mayInteract(player, support)) return null;
         if (projected == null && support.equals(PlacementAck.position())) return null;
         var base = projected == null ? level.getBlockState(support) : projected;
-        if (!passive(base.getBlock()) || base.hasBlockEntity() || base.canBeReplaced()) return null;
+        // These two block entities only transfer items and have no right-click interaction.
+        boolean transport = base.is(ContentRegistry.BELT.get()) || base.is(ContentRegistry.CHUTE.get());
+        if (base.canBeReplaced() || !transport && (!passive(base.getBlock()) || base.hasBlockEntity())) return null;
         var shape = base.getShape(level, support, CollisionContext.of(player));
         if (shape.isEmpty()) return null;
         var bounds = shape.bounds().move(support);
         var eye = player.getEyePosition();
         var point = bounds.getCenter().with(face.getAxis(), face.getAxisDirection() == Direction.AxisDirection.POSITIVE
                 ? bounds.max(face.getAxis()) : bounds.min(face.getAxis()));
+        // Aim at the output side of the support. The actual clipped hit must reproduce the preview.
+        if (face == Direction.UP && desired != null && desired.is(ContentRegistry.BELT.get())) {
+            point = point.relative(desired.getValue(BlockStateProperties.HORIZONTAL_FACING), 0.33);
+        }
         if (!WorkshopPicking.inReach(eye, point, player.blockInteractionRange())) return null;
         var end = point.relative(face, -0.001);
         var hit = level.clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));

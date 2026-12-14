@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.client;
 
+import net.minecraft.client.InputType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.LevelHeightAccessor;
@@ -17,8 +18,9 @@ public final class CameraController {
     private static int lockedLayer;
     private static Vec3 previous = Vec3.ZERO;
     private static Vec3 center = Vec3.ZERO;
-    private static double cursorU = 0.5;
-    private static double cursorV = 0.5;
+    private static boolean pointerOwned;
+    private static boolean dragging;
+    private static double dragX, dragY;
 
     private CameraController() {}
 
@@ -30,7 +32,7 @@ public final class CameraController {
     static boolean inGame() {
         var mc = Minecraft.getInstance();
         return playerCamera(mc) && mc.gui.screen() == null && mc.gui.overlay() == null
-                && mc.isWindowActive() && mc.mouseHandler.isMouseGrabbed();
+                && mc.isWindowActive() && (enabled || mc.mouseHandler.isMouseGrabbed());
     }
 
     /** 背包和菜单保留视角，但将所有输入交还原版。 */
@@ -85,19 +87,21 @@ public final class CameraController {
 
     static void toggle() {
         enabled = !enabled;
+        syncMouse();
         recenter();
     }
 
     static void recenter() {
         projectionReady = false;
+        dragging = false;
         planning = false;
         previous = center = Vec3.ZERO;
         lockedLayer = 0;
-        cursorU = cursorV = 0.5;
     }
 
     static void togglePlan(Vec3 position, LevelHeightAccessor level) {
         projectionReady = false;
+        dragging = false;
         planning = !planning;
         if (planning) {
             lockedLayer = Math.clamp(Mth.floor(position.y), level.getMinY(), level.getMaxY());
@@ -136,24 +140,78 @@ public final class CameraController {
         center = center.add(movement.x, 0, movement.y);
     }
 
-    /** 使用归一化坐标保存光标，切换窗口大小或 GUI 缩放时保持相对位置。 */
-    public static void moveCursor(double dx, double dy) {
-        var window = Minecraft.getInstance().getWindow();
-        cursorU = Math.clamp(cursorU + dx / Math.max(1, window.getScreenWidth()), 0.0, 1.0);
-        cursorV = Math.clamp(cursorV + dy / Math.max(1, window.getScreenHeight()), 0.0, 1.0);
+    public static void setDragging(boolean pressed) {
+        dragging = pressed;
+        if (pressed) {
+            dragX = cursorX();
+            dragY = cursorY();
+        }
+    }
+
+    public static void drag() {
+        if (!dragging) return;
+        if (!planning() || !worldPointer()) {
+            dragging = false;
+            return;
+        }
+        var mc = Minecraft.getInstance();
+        var camera = mc.gameRenderer.mainCamera();
+        var window = mc.getWindow();
+        int w = window.getGuiScaledWidth(), h = window.getGuiScaledHeight();
+        double x = cursorX(), y = cursorY();
+        if (projectionReady && camera.isInitialized()) {
+            var plane = camera.getNearPlane(camera.getFov());
+            var origin = camera.position();
+            var from = WorkshopPicking.layerPoint(origin, WorkshopPicking.cursorRay(plane, dragX, dragY, w, h), lockedLayer);
+            var to = WorkshopPicking.layerPoint(origin, WorkshopPicking.cursorRay(plane, x, y, w, h), lockedLayer);
+            if (from != null && to != null) {
+                // 拖动前后的地面交点之差同时修正透视、旋转和缩放。
+                var offset = from.subtract(to);
+                previous = previous.add(offset.x, 0, offset.z);
+                center = center.add(offset.x, 0, offset.z);
+            }
+        }
+        dragX = x;
+        dragY = y;
+    }
+
+    // 仅在模式改变时切换 SDL 相对模式。菜单自行管理指针位置与按键状态。
+    static void syncMouse() {
+        var mc = Minecraft.getInstance();
+        if (!controlsActive()) dragging = false;
+        if (mc == null || mc.level == null || mc.player == null || !mc.isWindowActive()
+                || mc.gui.screen() != null || mc.gui.overlay() != null) return;
+        var mouse = mc.mouseHandler;
+        if (active()) {
+            if (mouse.isMouseGrabbed()) mouse.releaseMouse();
+            mouse.onInputTypeChanged(InputType.MOUSE);
+            pointerOwned = true;
+        } else if (pointerOwned) {
+            pointerOwned = false;
+            mouse.grabMouse();
+        }
     }
 
     public static double cursorX() {
-        int width = Minecraft.getInstance().getWindow().getGuiScaledWidth();
-        return Math.min(width - 1, cursorU * width);
+        var mc = Minecraft.getInstance();
+        return mc.mouseHandler.getScaledXPos(mc.getWindow());
     }
 
     public static double cursorY() {
-        int height = Minecraft.getInstance().getWindow().getGuiScaledHeight();
-        return Math.min(height - 1, cursorV * height);
+        var mc = Minecraft.getInstance();
+        return mc.mouseHandler.getScaledYPos(mc.getWindow());
+    }
+
+    public static boolean worldPointer() {
+        if (!controlsActive()) return false;
+        var window = Minecraft.getInstance().getWindow();
+        double x = cursorX(), y = cursorY();
+        return x >= 0 && y >= 0 && x < window.getGuiScaledWidth() && y < window.getGuiScaledHeight()
+                && !WorkshopDock.contains(x, y);
     }
 
     static void reset() {
+        pointerOwned = false;
         enabled = true;
         quarterTurns = 0;
         distance = DEFAULT_DISTANCE;

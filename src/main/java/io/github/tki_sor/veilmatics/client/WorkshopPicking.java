@@ -41,7 +41,7 @@ public final class WorkshopPicking {
         var window = minecraft.getWindow();
         minecraft.crosshairPickEntity = null;
         minecraft.hitResult = BlockHitResult.miss(player.getEyePosition(), Direction.UP, player.blockPosition());
-        if (!CameraController.projectionReady() || !camera.isInitialized() || window.getGuiScaledWidth() <= 0 || window.getGuiScaledHeight() <= 0) return;
+        if (!CameraController.worldPointer() || !CameraController.projectionReady() || !camera.isInitialized() || window.getGuiScaledWidth() <= 0 || window.getGuiScaledHeight() <= 0) return;
 
         Vec3 origin = camera.position();
         Vec3 ray = cursorRay(camera.getNearPlane(camera.getFov()), CameraController.cursorX(),

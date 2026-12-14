@@ -1,11 +1,11 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "steel": "minecraft:block/anvil",
-    "iron": "minecraft:block/iron_block",
-    "white": "minecraft:block/quartz_block_side",
-    "light": "minecraft:block/smooth_stone",
-    "particle": "minecraft:block/iron_block"
+    "steel": "veilmatics:block/workshop_steel",
+    "iron": "veilmatics:block/iron_plate",
+    "white": "veilmatics:block/iron_plate",
+    "light": "veilmatics:block/iron_plate",
+    "particle": "veilmatics:block/iron_plate"
   },
   "display": {
     "gui": {
@@ -61,22 +61,22 @@
     },
     {"from": [3, 9, 4], "to": [4, 9.125, 12],
       "faces": {
-        "down": {"texture": "#light"},
-        "up": {"texture": "#light"},
-        "north": {"texture": "#light"},
-        "south": {"texture": "#light"},
-        "west": {"texture": "#light"},
-        "east": {"texture": "#light"}
+        "down": {"texture": "#light", "uv": [1, 3, 2, 12]},
+        "up": {"texture": "#light", "uv": [1, 3, 2, 12]},
+        "north": {"texture": "#light", "uv": [1, 3, 2, 12]},
+        "south": {"texture": "#light", "uv": [1, 3, 2, 12]},
+        "west": {"texture": "#light", "uv": [1, 3, 2, 12]},
+        "east": {"texture": "#light", "uv": [1, 3, 2, 12]}
       }
     },
     {"from": [12, 9, 4], "to": [13, 9.125, 12],
       "faces": {
-        "down": {"texture": "#light"},
-        "up": {"texture": "#light"},
-        "north": {"texture": "#light"},
-        "south": {"texture": "#light"},
-        "west": {"texture": "#light"},
-        "east": {"texture": "#light"}
+        "down": {"texture": "#light", "uv": [1, 3, 2, 12]},
+        "up": {"texture": "#light", "uv": [1, 3, 2, 12]},
+        "north": {"texture": "#light", "uv": [1, 3, 2, 12]},
+        "south": {"texture": "#light", "uv": [1, 3, 2, 12]},
+        "west": {"texture": "#light", "uv": [1, 3, 2, 12]},
+        "east": {"texture": "#light", "uv": [1, 3, 2, 12]}
       }
     }
   ]

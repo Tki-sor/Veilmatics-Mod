@@ -1,11 +1,11 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "steel": "minecraft:block/anvil",
-    "iron": "minecraft:block/iron_block",
-    "white": "minecraft:block/quartz_block_side",
-    "copper": "minecraft:block/copper_block",
-    "particle": "minecraft:block/iron_block"
+    "steel": "veilmatics:block/workshop_steel",
+    "iron": "veilmatics:block/iron_plate",
+    "white": "veilmatics:block/iron_plate",
+    "copper": "veilmatics:block/workshop_copper",
+    "particle": "veilmatics:block/workshop_steel"
   },
   "elements": [
     {"from": [6, 10.25, 6], "to": [10, 11, 10],
@@ -22,10 +22,10 @@
       "faces": {
         "down": {"texture": "#copper"},
         "up": {"texture": "#copper"},
-        "north": {"texture": "#copper"},
-        "south": {"texture": "#copper"},
-        "west": {"texture": "#copper"},
-        "east": {"texture": "#copper"}
+        "north": {"texture": "#copper", "uv": [0, 0, 16, 3]},
+        "south": {"texture": "#copper", "uv": [0, 0, 16, 3]},
+        "west": {"texture": "#copper", "uv": [0, 0, 16, 3]},
+        "east": {"texture": "#copper", "uv": [0, 0, 16, 3]}
       }
     },
     {"from": [4.5, 8.75, 4.5], "to": [11.5, 9.25, 11.5],

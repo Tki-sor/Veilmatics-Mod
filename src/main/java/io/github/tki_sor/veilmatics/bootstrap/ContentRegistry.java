@@ -1,6 +1,10 @@
 package io.github.tki_sor.veilmatics.bootstrap;
 
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock;
+import io.github.tki_sor.veilmatics.server.TransportBlock;
+import io.github.tki_sor.veilmatics.server.TransportBlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.neoforged.neoforge.registries.DeferredHolder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
@@ -32,6 +36,19 @@ public final class ContentRegistry {
             "mechanical_press", MechanicalPressBlock::new, p -> p.mapColor(MapColor.METAL).sound(BlockSoundSets.METAL)
                     .strength(3.5F, 6.0F).requiresCorrectToolForDrops().pushReaction(PushReaction.IMMOVEABLE).noOcclusion());
 
+    public static final DeferredBlock<TransportBlock.Belt> BELT = BLOCKS.registerBlock(
+            "belt", TransportBlock.Belt::new, p -> p.mapColor(MapColor.METAL).sound(BlockSoundSets.METAL)
+                    .strength(2, 5).requiresCorrectToolForDrops().pushReaction(PushReaction.IMMOVEABLE).noOcclusion());
+    public static final DeferredBlock<TransportBlock> CHUTE = BLOCKS.registerBlock(
+            "chute", TransportBlock::new, p -> p.mapColor(MapColor.METAL).sound(BlockSoundSets.METAL)
+                    .strength(2, 5).requiresCorrectToolForDrops().pushReaction(PushReaction.IMMOVEABLE).noOcclusion());
+    private static final DeferredRegister<BlockEntityType<?>> ENTITIES =
+            DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, Veilmatics.MOD_ID);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<TransportBlockEntity>> TRANSPORT =
+            ENTITIES.register("transport", () -> new BlockEntityType<>(TransportBlockEntity::new, BELT.get(), CHUTE.get()));
+
+    public static final DeferredItem<BlockItem> BELT_ITEM = ITEMS.registerSimpleBlockItem(BELT);
+    public static final DeferredItem<BlockItem> CHUTE_ITEM = ITEMS.registerSimpleBlockItem(CHUTE);
     public static final DeferredItem<BlockItem> SHAFT_ITEM = ITEMS.registerSimpleBlockItem(SHAFT);
     public static final DeferredItem<BlockItem> WATER_WHEEL_ITEM = ITEMS.registerSimpleBlockItem(WATER_WHEEL);
     public static final DeferredItem<BlockItem> MECHANICAL_PRESS_ITEM = ITEMS.registerSimpleBlockItem(MECHANICAL_PRESS);
@@ -48,11 +65,14 @@ public final class ContentRegistry {
                     output.accept(SHAFT_ITEM.get());
                     output.accept(MECHANICAL_PRESS_ITEM.get());
                     output.accept(IRON_PLATE.get());
+                    output.accept(BELT_ITEM.get());
+                    output.accept(CHUTE_ITEM.get());
                 })
                 .build());
 
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
+        ENTITIES.register(modBus);
         TABS.register(modBus);
     }
 }

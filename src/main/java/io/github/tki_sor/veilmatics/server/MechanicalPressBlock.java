@@ -13,6 +13,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -127,8 +128,8 @@ public final class MechanicalPressBlock extends Block {
         return Component.translatable(STATUS + "working", progress);
     }
 
-    private static boolean active(ServerLevel level, BlockPos pos) {
-        return level.isLoaded(pos) && level.shouldTickBlocksAt(pos);
+    static boolean active(ServerLevel level, BlockPos pos) {
+        return level.isLoaded(pos) && level.isPositionTickingWithEntitiesLoaded(ChunkPos.pack(pos));
     }
 
     private static boolean powered(ServerLevel level, BlockPos pos, Direction front) {
@@ -178,7 +179,7 @@ public final class MechanicalPressBlock extends Block {
                 && !box.isRemoved() && box.getLootTable() == null;
     }
 
-    private static Container inventory(ServerLevel level, BlockPos pos) {
+    static Container inventory(ServerLevel level, BlockPos pos) {
         if (!available(level, pos)) {
             return null;
         }

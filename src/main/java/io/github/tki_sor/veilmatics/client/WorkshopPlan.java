@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.client;
 
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -17,11 +18,19 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 /** 只在客户端 tick 更新。渲染和 HUD 共用最近一次的不可变快照。 */
 public final class WorkshopPlan {
     public enum Status { READY, SUPPORT_NEEDED, BLOCKED, FAR, MISSING, PENDING, BUILT }
-    public record Cell(BlockPos pos, BlockState state, Status status) {}
+    public record Cell(BlockPos pos, BlockState state, Status status) {
+        static Cell choose(Cell next, Cell candidate, Vec3 eye, boolean belt) {
+            if (candidate.status != Status.READY) return next;
+            if (next == null || belt && eye.distanceToSqr(Vec3.atCenterOf(candidate.pos))
+                    > eye.distanceToSqr(Vec3.atCenterOf(next.pos))) return candidate;
+            return next;
+        }
+    }
 
     private static final List<BlockPos> anchors = new ArrayList<>();
     private static final List<Boolean> axes = new ArrayList<>();
@@ -39,6 +48,10 @@ public final class WorkshopPlan {
     private static boolean xFirst = true;
     private static int spacing = 1;
     private static boolean overflow;
+    private static boolean invalidBelt;
+    private static BlockPos lastTarget;
+    private static Direction cursorOutput;
+    private static Direction pinnedOutput;
     private static boolean running;
     private static int cooldown;
 
@@ -46,7 +59,16 @@ public final class WorkshopPlan {
 
     public static List<Cell> preview() { return cells; }
     public static int anchorCount() { return anchors.size(); }
-    public static int spacing() { return spacing; }
+    private static boolean belt() {
+        return material.getItem() instanceof BlockItem item && item.getBlock() == ContentRegistry.BELT.get();
+    }
+
+    public static boolean fixedSpacing() {
+        return belt() || material.getItem() instanceof BlockItem item && item.getBlock() == ContentRegistry.CHUTE.get();
+    }
+
+    public static boolean invalidBelt() { return invalidBelt; }
+    public static int spacing() { return fixedSpacing() ? 1 : spacing; }
     public static boolean xFirst() { return xFirst; }
     public static boolean overflow() { return overflow; }
     public static boolean running() { return running; }
@@ -77,6 +99,9 @@ public final class WorkshopPlan {
         unlock();
         cells = List.of();
         overflow = false;
+        invalidBelt = false;
+        lastTarget = null;
+        cursorOutput = pinnedOutput = null;
     }
 
     private static void unlock() {
@@ -126,16 +151,35 @@ public final class WorkshopPlan {
 
     private static BlockPos cursor() {
         if (!CameraController.projectionReady()) return null;
-        var target = WorkshopPicking.target();
-        return target != null && target.getY() == CameraController.layer() ? target : null;
+        if (CameraController.worldPointer()) {
+            var target = WorkshopPicking.target();
+            cursorOutput = null;
+            var mc = Minecraft.getInstance();
+            if (belt() && target != null && mc.hitResult instanceof BlockHitResult hit
+                    && hit.getType() == HitResult.Type.BLOCK) {
+                var context = new BlockPlaceContext(mc.player, InteractionHand.MAIN_HAND, mc.player.getMainHandItem(), hit);
+                if (target.equals(context.getClickedPos())) {
+                    cursorOutput = ContentRegistry.BELT.get().getStateForPlacement(context)
+                            .getValue(BlockStateProperties.HORIZONTAL_FACING);
+                }
+            }
+            lastTarget = target != null && target.getY() == CameraController.layer() ? target.immutable() : null;
+        }
+        return lastTarget == null ? null : lastTarget.atY(CameraController.layer());
+    }
+
+    // Moving to Confirm crosses unrelated world cells. Only pinned points belong to the dock design.
+    private static BlockPos endpoint() {
+        return !CameraController.worldPointer() && !anchors.isEmpty() ? anchors.getLast() : cursor();
     }
 
     public static void addAnchor() {
         if (!editing() || anchors.size() >= BuildRoute.MAX_CELLS) return;
-        WorkshopPicking.update(Minecraft.getInstance());
+        if (CameraController.worldPointer()) WorkshopPicking.update(Minecraft.getInstance());
         var pos = cursor();
         if (pos == null || !anchors.isEmpty() && anchors.getLast().equals(pos)) return;
         if (!anchors.isEmpty()) axes.add(xFirst);
+        else pinnedOutput = cursorOutput;
         anchors.add(pos.immutable());
         shown = false;
     }
@@ -147,7 +191,7 @@ public final class WorkshopPlan {
     }
 
     public static void adjustSpacing(int delta) {
-        if (!editing()) return;
+        if (!editing() || fixedSpacing()) return;
         shown = false;
         spacing = Math.clamp(spacing + delta, 1, BuildRoute.MAX_SPACING);
     }
@@ -165,7 +209,8 @@ public final class WorkshopPlan {
     private static List<BlockPos> trace(BlockPos end) {
         var points = new ArrayList<>(anchors);
         if (end != null) points.add(end);
-        var route = BuildRoute.trace(points, axes, xFirst, spacing);
+        var route = BuildRoute.trace(points, axes, xFirst, spacing());
+        invalidBelt = belt() && !route.overflow() && !BeltRoute.valid(points, route.cells().size());
         overflow = route.overflow();
         return route.cells();
     }
@@ -176,14 +221,14 @@ public final class WorkshopPlan {
                 || !shown || mc.gui.hud.isHidden() || mc.isPaused() || !CameraController.projectionReady() || snapshotLayer != CameraController.layer()
                 || snapshotFacing != mc.player.getDirection() || turned() || PlacementAck.pending()) return;
         if (!confirmed()) {
-            WorkshopPicking.update(mc);
-            var end = cursor();
+            if (CameraController.worldPointer()) WorkshopPicking.update(mc);
+            var end = endpoint();
             if (end == null) return;
             var path = trace(end);
-            if (overflow || path.isEmpty() || !path.equals(cells.stream().map(Cell::pos).toList())) return;
+            if (overflow || invalidBelt || path.isEmpty() || !path.equals(cells.stream().map(Cell::pos).toList())) return;
             locked = path;
             blueprint = cells;
-            if (cells.getFirst().state().hasProperty(BlockStateProperties.HORIZONTAL_FACING)) {
+            if (!belt() && cells.getFirst().state().hasProperty(BlockStateProperties.HORIZONTAL_FACING)) {
                 lockedFacing = snapshotFacing;
             }
         }
@@ -206,6 +251,10 @@ public final class WorkshopPlan {
         if (!CameraController.planning()) {
             shown = false;
             snapshotFacing = null;
+            lastTarget = null;
+            cursorOutput = null;
+            invalidBelt = false;
+            overflow = false;
             cells = follow(mc);
             return;
         }
@@ -214,17 +263,21 @@ public final class WorkshopPlan {
         if (snapshotFacing != facing || snapshotLayer != CameraController.layer()) shown = false;
         snapshotFacing = facing;
         snapshotLayer = CameraController.layer();
-        var path = confirmed() ? locked : trace(cursor());
+        var path = confirmed() ? locked : trace(endpoint());
         int available = mc.player.hasInfiniteMaterials() ? Integer.MAX_VALUE : mc.player.getMainHandItem().getCount();
         var snapshot = new ArrayList<Cell>(path.size());
         var supports = new HashMap<BlockPos, BlockState>();
+        var eye = mc.player.getEyePosition();
+        boolean beltPlan = belt();
         Cell next = null;
         boolean complete = true;
         for (int i = 0; i < path.size(); i++) {
             var pos = path.get(i);
-            var state = confirmed() ? blueprint.get(i).state() : path.size() == 1 ? PlanPlacement.preview(pos)
-                    : PlanPlacement.preview(pos, axis(pos, path.get(i == 0 ? 1 : i - 1)));
-            var status = PlanPlacement.status(pos, state, supports);
+            var state = confirmed() ? blueprint.get(i).state() : path.size() == 1
+                    ? PlanPlacement.preview(pos, null, anchors.isEmpty() ? cursorOutput : pinnedOutput)
+                    : PlanPlacement.preview(pos, axis(pos, path.get(i == 0 ? 1 : i - 1)),
+                            belt() && !invalidBelt && !overflow ? BeltRoute.output(path, i) : null);
+            var status = invalidBelt ? Status.BLOCKED : PlanPlacement.status(pos, state, supports);
             if (pos.equals(PlacementAck.position())) status = Status.PENDING;
             else if (status != Status.BUILT && attempted.contains(pos)) status = Status.BLOCKED;
             else if ((status == Status.READY || status == Status.SUPPORT_NEEDED) && available-- <= 0) {
@@ -236,7 +289,8 @@ public final class WorkshopPlan {
             var cell = new Cell(pos, state, status);
             snapshot.add(cell);
             if (status != Status.BUILT) complete = false;
-            if (next == null && status == Status.READY) next = cell;
+            // 物料仍按路径分配。传送带优先铺远格，避免近格挡住后续交互射线。
+            next = Cell.choose(next, cell, eye, beltPlan);
         }
         // Several ticks can run between frames. ACK and inventory changes do not move the displayed design.
         if (!confirmed() && shown && !sameDesign(snapshot)) shown = false;

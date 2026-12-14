@@ -1,8 +1,25 @@
 # 斜俯视作坊试玩指南
 
-Veilmatics 0.1.0-alpha.2 · Minecraft Java 版 26.4 · NeoForge 26.4.0.31-beta · Java 25
+Veilmatics 0.1.0-alpha.3 · Minecraft Java 版 26.4 · NeoForge 26.4.0.31-beta · Java 25
 
-把模组 JAR 放进测试实例的 `mods` 目录，开一个平坦的创造世界。建议先试镜头，再搭一条水力冷压线。当前使用固定俯角的透视相机，世界、碰撞和重力都保持三维。
+把模组 JAR 放进测试实例的 `mods` 目录，开一个平坦的创造世界。建议先试镜头，再搭一条带转弯的送料线。当前使用固定俯角的透视相机，世界、碰撞和重力都保持三维。
+
+<a id="pointer"></a>
+
+## 只用鼠标铺第一条传送带
+
+在跟随和规划模式中，移动系统指针可以直接选中世界或按钮，镜头不会跟着指针转。把鼠标停在按钮上查看功能和快捷键。打开背包、菜单时照常操作，关闭后回到作坊视角。
+
+1. 在创造物品栏搜索「基础传送带」，把它放进快捷栏。关闭背包，左键点对应槽位。换槽会清空当前计划，建议先选好物品。
+2. 点左上角「规划」。用左右转按钮调整朝向，滚轮缩放，按住中键在场地上拖动可平移镜头。按「上层」或「下层」选到脚下这一层。
+3. 点下方「设点」，再左键点一下地面。斜向移开指针，查看虚影和流向。点工具栏上的转向按钮切换先沿 X 轴或 Z 轴走，再在场地上点一下，固定终点。可以继续加折点。
+4. 点「确认」建到最后一个固定点。需要修改时点「撤销」，点「取消」清空路线。已建好的方块会保留。再点「设点」可关闭连续设点。
+
+![鼠标停在确认按钮时弹出操作提示](screenshots/controls-toolbar.png)
+
+**鼠标确认和快捷键的区别**　把鼠标移向工具栏时，未固定的预览段会收起。按钮只提交到最后一次点过的位置。想连同指针下的临时终点一起提交，直接按 Enter。也可以用 `G` 或 Ctrl + 右键单独固定一点。
+
+![同层转向和连续虚影](screenshots/controls-route.png)
 
 <a id="controls"></a>
 
@@ -20,7 +37,9 @@ Veilmatics 0.1.0-alpha.2 · Minecraft Java 版 26.4 · NeoForge 26.4.0.31-beta �
 
 按 `V` 可以再开启作坊视角。可在「选项 → 控制 → 按键绑定 → 作坊视角」修改按键。原版创造模式用 `X` 加数字载入快捷栏，常用这个组合时建议把右转改到空闲键。
 
-进入世界或切换模式后，左上角会显示 8 秒按键提示，随后保留模式、高度、朝向和目标信息。准星跟随鼠标。俯角固定为 55°，镜头距离可在 6 至 32 格之间调节。
+左上角显示视角模式、高度、朝向、镜距和目标信息。把指针移到设备上，可以查看图标和名称，传送带与冲压机显示出口朝向，水车与传动轴显示轴线。俯角固定为 55°，镜头距离可在 6 至 32 格之间调节。左上角「退出」和 `V` 都能切回原版视角，由游戏重新抓取鼠标。
+
+![作坊视角和工具栏](screenshots/controls-overview.png)
 
 规划时，射线先找当前层的方块轮廓。若这格是空气，则尝试命中下面的支撑面。角色够不到、视线被墙挡住时，镜头移近目标也无法隔墙或远程施工。
 
@@ -50,13 +69,13 @@ Veilmatics 0.1.0-alpha.2 · Minecraft Java 版 26.4 · NeoForge 26.4.0.31-beta �
 
 **连续跨层**　换普通建筑方块，把间距调回 1。先在下层按 `G` 标出起点，在转角再按一次 `G`，按住 Shift 滚轮升高两层，继续向前移动光标。高差会分摊到路径里，转折处以共用面的方格连接。可以先规划悬空路线，实际施工要有可用的支撑和可触及的放置面。
 
-每条路径最多经过 128 个格子，含起点。折返会计入长度，同一施工位置只放一次。超限时请缩短路线或分段施工。当前可铺设的是方块和设备，输送带的流向、坡道模型和物料运输仍在后续计划中。
+每条路径最多经过 128 个格子，含起点。折返会计入长度，普通方块的同一施工位置只放一次。超限时请缩短路线或分段施工。基础传送带需要同层连续铺设，普通方块的阶梯不会自动变成输送坡道。
 
 ### 如何读虚影
 
 | 画面 | 含义 |
 | --- | --- |
-| 金色设备高亮 | 准星指向的现有设备 |
+| 金色设备高亮 | 指针选中的现有设备 |
 | 青绿色虚影 | 有材料、可触及，当前有可用的放置面 |
 | 淡紫色虚影 | 等待前面的方块成为支撑，开工时还会再次检查 |
 | 天蓝色虚影 | 已发起这一次放置，正在等待服务器确认 |
@@ -66,9 +85,9 @@ Veilmatics 0.1.0-alpha.2 · Minecraft Java 版 26.4 · NeoForge 26.4.0.31-beta �
 
 **确认后怎样补建**　按 Enter 后施工目标固定。每次只向游戏提交一格，收到服务器确认后再判断下一格。被拒的格子会保留，其他能放的格子可以继续。缺料时补回同一手持栏位，距离不足时按 `B` 回到人物身边走近，再按 `B` 查看原计划，核对后按 Enter 重试。施工暂停时不会自动补建。改拿其他方块、按 Delete 或退出作坊视角会结束计划。
 
-**设备方向**　冲压机虚影上的箭头表示出口，线上箭头表示路线走向。旋转镜头导致已确认的冲压机朝向改变时，先转回再按 Enter，或按 Backspace 回到编辑。水平传动轴和水车需要能看见的同轴支撑面，不能用地面顶面代替。批量施工只支持本模组三种设备及一部分常用建筑方块，复杂交互方块仍需手动放置。
+**设备方向**　冲压机虚影上的箭头表示出口，线上箭头表示路线走向。旋转镜头导致已确认的冲压机朝向改变时，先转回再按 Enter，或按 Backspace 回到编辑。水平传动轴和水车需要能看见的同轴支撑面，不能用地面顶面代替。批量施工支持作坊设备及一部分常用建筑方块，复杂交互方块仍需手动放置。
 
-### 测试世界里的两条路线
+### 批量放置实拍（alpha.2 界面）
 
 第一条路线用四台朝北的冲压机测试批量摆放。服务器拒绝其中一格后，其他三台留在原位。再次确认时，服务器只收到了缺口处的一次放置。
 
@@ -86,12 +105,12 @@ Veilmatics 0.1.0-alpha.2 · Minecraft Java 版 26.4 · NeoForge 26.4.0.31-beta �
 
 1. 在空地围出一间小屋，站在屋外留有视线的一侧。挑两块不同颜色的方块，分别标出地面和屋顶。
 2. 按 `B`，观察左上角的施工层高度。按住 Shift 滚动，直到屋顶消失。切层需要重新生成部分区段的网格，可能短暂显示上一层。
-3. 指向底层的方块顶面，再移到它的侧面。切换四个朝向，核对准星与坐标。向外平移镜头，确认距离过远时无法施工。
+3. 指向底层的方块顶面，再移到它的侧面。切换四个朝向，核对指针与坐标。向外平移镜头，确认距离过远时无法施工。
 4. 按 `B` 回到角色，观察屋顶是否恢复。再按 `V` 检查原版转头、快捷栏和交互。
 
 剖切仅改变客户端对地形、流体和方块实体的显示，不拆除楼板，不改光照计算。生物、掉落物、粒子以及独立绘制的自定义几何可能仍然可见。规划不会暂停世界。
 
-### 测试世界实拍
+### 切层实拍（alpha.1 界面）
 
 **Y=4**　上方横梁和高柱被隐藏，金块放在准星指向的施工格。
 
@@ -116,7 +135,26 @@ Veilmatics 0.1.0-alpha.2 · Minecraft Java 版 26.4 · NeoForge 26.4.0.31-beta �
 3. 在水车北侧或南侧做浅水槽，让流动水经过轮缘。直接贴水源方块不会提供动力。
 4. 将 8 个普通铁锭放入南侧桶，查看北侧桶的产出。加工时断轴，检查进度是否暂停。恢复后堵住输出，确认机器会等待空位。清空出口，最终应得到 8 张铁板。
 
-当前只实现上述冷压测试流程。热坯、输送带、蓝图和引热纹的设计见[完整玩法规格](Veilmatics-Mod.md)。
+当前冲压配方用普通铁锭。热坯、蓝图和引热纹的设计见[完整玩法规格](Veilmatics-Mod.md)。
+
+<a id="logistics"></a>
+
+## 从楼上往楼下送料
+
+先在创造模式准备两个木桶、一个重力滑道和几段基础传送带。把传送带铺在同一层，箭头指向送出的方向。让最后一段正对输出桶，第一段上方放滑道，再在滑道正上方放输入桶。往上面的桶放入几个铁锭，观察楼下收料。
+
+![木桶经滑道向下供料，带面显示正在运输的物品](screenshots/controls-logistics.png)
+
+要让楼上的传送带接到楼下，把上层带末端的箭头对准同层滑道，滑道正下方再接下层带。上下层分别规划。传送带也可以从正后方的箱子或木桶取料。琥珀色箭头表示出口方向，青绿色小灯表示这一段有货。每段最多暂存一件物品，出口满时先停在带上。腾出下游空位后再观察物料前进。
+
+**如何控制转弯**　同一条线上的每一格指向下一格，终点沿用最后一段的走向。单独手放时，点支撑面靠近目标方向的边缘来指定出口。基础传送带间距固定为一格，同一路线不能折返、交叉或跨层。要跨越其他线路，可以分层铺设，再用滑道向下连接。
+
+| 设备 | 工作台配方 | 产量 |
+| --- | --- | --- |
+| 基础传送带 | 上排三块木板，下排依次放传动轴、铜锭、传动轴 | 6 段 |
+| 重力滑道 | 左右两列各从上到下放铜锭、木板、铜锭，中间一列留空 | 4 个 |
+
+传送带和滑道可以独立运转，回收设备需用石镐或更好的镐。若要给冲压机送料，先将输出桶放在冲压机进料侧。滑道只能向下送，基础传送带只能水平送。
 
 ## 构建与自动检查
 
@@ -124,21 +162,25 @@ Veilmatics 0.1.0-alpha.2 · Minecraft Java 版 26.4 · NeoForge 26.4.0.31-beta �
 
 | 命令 | 用途 |
 | --- | --- |
-| `./gradlew build` | 编译、运行单元测试，生成 `build/libs/Veilmatics-0.1.0-alpha.2.jar` |
+| `./gradlew build` | 编译、运行单元测试，生成 `build/libs/Veilmatics-0.1.0-alpha.3.jar` |
 | `./gradlew runClient` | 启动开发客户端 |
-| `./gradlew runGameTestServer` | 在 `build/gametest` 下运行独立游戏测试，检查断轴、积压、复工和物料总量 |
-| `python3 tools/check_resources.py` | 核对模型、方块状态、配方、掉落和中英文翻译 |
-| `python3 tools/export_workshop.py` | 把六张实机截图和说明打包为手机可打开的离线对照页 |
+| `./gradlew runGameTestServer` | 在 `build/gametest` 下运行独立游戏测试，检查断轴、积压、复工、传送和物料总量 |
+| `python3 tools/check_resources.py` | 核对模型、贴图引用、方块状态、配方、掉落和中英文翻译 |
+| `python3 tools/export_controls.py` | 导出当前版本的操作和物流实拍导览 |
+| `python3 tools/export_workshop.py` | 导出 alpha.2 的六张批量施工截图和说明 |
 
 <a id="checks"></a>
 
 ## 本次验证范围
 
-- 在 Minecraft 26.4 开发客户端的独立本地世界中，通过测试代码切换视角、平移、旋转和升降施工层。使用离屏渲染和内置资源，截图均来自该客户端。测试用的自动化代码、存档和游戏资源不随模组分发。
+- 在 Minecraft 26.4 开发客户端的独立本地世界中，通过测试代码切换视角、平移、旋转和升降施工层。当前实拍采用离屏渲染、官方简体中文与原版字体，分辨率 1280×720，界面缩放为 2。测试用的自动化代码、存档和游戏资源不随模组分发。
 - 在创造模式下调用游戏交互接口，服务端确认 Y=3 的云杉木板不能从 Y=4 规划层被误拆。同一位置可以在 Y=4 放入金块，再拆掉金块，支撑面始终保留。
 - 另一次测试直接触发游戏的鼠标和按键回调。移动鼠标并在同一游戏刻点击时，金块放到了新位置 `(2, 4, 0)`，原位置 `(-2, 4, 0)` 保持为空气。左键能拆除新金块。B、V、X、Z 分别验证切换模式、退出与恢复、转向及回转。
 - 批量施工在本地集成服务器中验证了折点、切换拐角、调整间距、撤点、清空、距离及材料提示、服务器拒绝和重试。预览期间不会在世界里提前生成机器。
-- 五组 Java 测试覆盖方向与模式切换、光标射线和斜视选块、冲压规则、路径计算和放置确认。GameTestServer 通过原版用例和水力冲压用例。资源检查覆盖 61 个双语键、40 个冲压机状态和 10 种掉落结果。
+- 在本地客户端通过鼠标回调验证系统指针可见、菜单返回、视角切换、中键平移、快捷栏选物和按钮设点。系统指针由窗口绘制，游戏截图中通常看不到箭头。
+- 实测八格直角带逐格放置成功，六格朝东、两格朝南。另一条测试线将 12 个金锭从上层木桶经传送带、重力滑道和下层带送到出口木桶，收齐 12 个。用 Ctrl + 右键定点后先松开 Ctrl，确认目标格仍为空气。
+- Java 测试覆盖方向与模式切换、光标射线和斜视选块、冲压规则、路径计算和放置确认。GameTestServer 的六项测试包含原版用例、水力冲压、转弯送料、设备拆除、侧向进入滑道和相向堵塞恢复。
+- 本版新增 11 张 16×16 原创纹理。实拍检查了传送带的转弯、空载与有货指示、滑道、冲压机和铁板在快捷栏与世界中的显示。方块和物品共用的铁板纹理位于方块图集。
 - 普通专用服务器联机、多人建造、存档重载、长时间帧率和实际键鼠手感仍需实测。
 
 ## 实现入口
@@ -147,9 +189,11 @@ Veilmatics 0.1.0-alpha.2 · Minecraft Java 版 26.4 · NeoForge 26.4.0.31-beta �
 | --- | --- |
 | 相机、按键和角色移动 | [CameraController](../src/main/java/io/github/tki_sor/veilmatics/client/CameraController.java) · [ClientEntry](../src/main/java/io/github/tki_sor/veilmatics/client/ClientEntry.java) · [方向测试](../src/test/java/io/github/tki_sor/veilmatics/client/CameraControllerTest.java) |
 | 光标投影、施工层与距离 | [WorkshopPicking](../src/main/java/io/github/tki_sor/veilmatics/client/WorkshopPicking.java) · [WorkshopPickingTest](../src/test/java/io/github/tki_sor/veilmatics/client/WorkshopPickingTest.java) |
+| 系统指针和工具栏 | [MouseMixin](../src/main/java/io/github/tki_sor/veilmatics/client/mixin/MouseMixin.java) · [MinecraftMouseMixin](../src/main/java/io/github/tki_sor/veilmatics/client/mixin/MinecraftMouseMixin.java) · [WorkshopDock](../src/main/java/io/github/tki_sor/veilmatics/client/WorkshopDock.java) |
 | 路径、折点和设备间距 | [BuildRoute](../src/main/java/io/github/tki_sor/veilmatics/client/BuildRoute.java) · [路径测试](../src/test/java/io/github/tki_sor/veilmatics/client/BuildRouteTest.java) |
 | 预览、确认和施工 | [WorkshopPlan](../src/main/java/io/github/tki_sor/veilmatics/client/WorkshopPlan.java) · [PlanPlacement](../src/main/java/io/github/tki_sor/veilmatics/client/PlanPlacement.java) · [PlacementAck](../src/main/java/io/github/tki_sor/veilmatics/client/PlacementAck.java) |
 | 设备高亮和虚影 | [WorkshopOverlay](../src/main/java/io/github/tki_sor/veilmatics/client/WorkshopOverlay.java) |
 | 分层渲染和屏幕提示 | [WorkshopCutaway](../src/main/java/io/github/tki_sor/veilmatics/client/WorkshopCutaway.java) · [WorkshopHud](../src/main/java/io/github/tki_sor/veilmatics/client/WorkshopHud.java) |
 | 客户端注入范围 | [Mixin 清单](../src/main/resources/veilmatics.mixins.json) |
+| 传送带与滑道 | [BeltRoute](../src/main/java/io/github/tki_sor/veilmatics/client/BeltRoute.java) · [TransportBlock](../src/main/java/io/github/tki_sor/veilmatics/server/TransportBlock.java) · [TransportBlockEntity](../src/main/java/io/github/tki_sor/veilmatics/server/TransportBlockEntity.java) · [TransportRenderer](../src/main/java/io/github/tki_sor/veilmatics/client/TransportRenderer.java) · [物流测试](../src/gametest/java/io/github/tki_sor/veilmatics/gametest/ConveyorGameTests.java) |
 | 水力与冲压 | [服务端交接](../src/main/java/io/github/tki_sor/veilmatics/server/MechanicalPressBlock.java) · [冲压规则](../src/main/java/io/github/tki_sor/veilmatics/simulation/press/PressRule.java) · [游戏内测试](../src/gametest/java/io/github/tki_sor/veilmatics/gametest/PressGameTests.java) |

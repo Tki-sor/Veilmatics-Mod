@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "P": "#minecraft:planks",
+    "C": "minecraft:copper_ingot"
+  },
+  "pattern": [
+    "C C",
+    "P P",
+    "C C"
+  ],
+  "result": {
+    "id": "veilmatics:chute",
+    "count": 4
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "veilmatics:block/chute"
+      }
+    },
+    {
+      "when": {
+        "occupied": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/chute_cargo"
+      }
+    }
+  ]
+}

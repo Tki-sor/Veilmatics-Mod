@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>作坊操作指南 · Veilmatics</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#111718;color:#eff6f4;font:16px/1.65 system-ui,sans-serif;--mint:#79e1c6}
+main{width:min(94%,1280px);margin:3vh auto}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header,nav{margin-bottom:14px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(20px,3vw,30px)}
+strong{font-size:12px;color:var(--mint);letter-spacing:.17em}
+button{cursor:pointer;color:inherit;font:inherit;background:#1c2526;border:1px solid #344241;border-radius:9px;padding:0}
+button:hover,button:focus-visible{border-color:var(--mint)}
+img{display:block;width:100%;height:auto}
+#open{display:block;width:100%;overflow:hidden}
+footer{margin:18px 0 24px}
+h2{color:var(--mint);font-size:19px}
+p{color:#c1cecc;font-size:15px;margin-top:4px}
+#zoom,dialog button{flex:none;padding:9px 15px;font-size:14px}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+nav button{font-size:14px;min-height:46px}
+nav img{display:none;border-radius:5px;margin-bottom:6px;opacity:.68}
+[aria-pressed=true]{border-color:var(--mint);background:#203c37;color:var(--mint)}
+[aria-pressed=true] img,button:hover img{opacity:1}
+dialog{width:100%;height:100%;max-width:none;max-height:none;background:#0d1112;border:none;color:inherit;padding:0}
+dialog[open]{display:flex;flex-direction:column}
+dialog header{gap:5px;padding:8px;margin:0;justify-content:center}
+#pan{overflow:auto;flex:1;min-height:0;display:flex}
+#large{margin:auto;flex:none;object-fit:contain;height:100%}
+#large.detail{width:max(175%,1280px);height:auto}
+body:has(dialog[open]){overflow:hidden}
+@media(max-width:900px){
+nav{grid-template-columns:repeat(2,1fr);gap:8px}
+nav button{font-size:15px}
+footer{align-items:start;margin:14px 0;position:relative}
+footer div{min-height:126px}
+h2{line-height:42px}
+#zoom{position:absolute;right:0;top:0}
+}
+dialog button{padding:10px}
+aside{border-left:3px solid var(--mint);padding:10px 14px;background:#192928;font-size:15px}
+b{color:var(--mint)}
+</style>
+<main>
+<header><h1>作坊操作指南</h1><strong>α.3</strong></header>
+<nav aria-label="切换场景">
+<!--views-->
+</nav>
+<button id="open" aria-label="放大当前截图"><img id="mainImage" alt=""></button>
+<footer>
+<div aria-live="polite"><h2></h2><p></p></div>
+<button id="zoom">放大查看</button>
+</footer>
+<aside><b>点击「确认」</b> 只提交已固定的路线，施工到最后一个设点。<br><b>按 Enter</b> 还可以把随指针移动的预览段一起提交。</aside>
+</main>
+<dialog aria-label="截图详情">
+<header><button id="prev">上一张</button><button id="scale">放大</button><button id="next">下一张</button><button id="close">关闭</button></header>
+<div id="pan"><img id="large" alt=""></div>
+</dialog>
+<script>
+const get = s => document.querySelector(s)
+const views = [...document.querySelectorAll('nav button')]
+const modal = get('dialog'), large = get('#large'), pan = get('#pan')
+let current = 0
+function select(i){
+  current = (i + views.length) % views.length
+  const view = views[current]
+  views.forEach(b => b.setAttribute('aria-pressed',String(b===view)))
+  get('h2').textContent = view.textContent
+  get('p').textContent = view.dataset.note
+  for(const image of [get('#mainImage'),large]){
+    image.src = view.firstElementChild.src
+    image.alt = view.textContent
+  }
+}
+function resize(detail){
+  large.classList.toggle('detail',detail)
+  get('#scale').textContent = detail ? '适屏' : '放大'
+  pan.scrollTo((pan.scrollWidth-pan.clientWidth)/2,(pan.scrollHeight-pan.clientHeight)/2)
+}
+large.onload=()=>{if(modal.open) resize(large.classList.contains('detail'))}
+views.forEach((b,i)=>b.onclick=()=>select(i))
+get('#open').onclick=get('#zoom').onclick=()=>{modal.showModal();resize(true)}
+get('#close').onclick=()=>modal.close()
+get('#scale').onclick=()=>resize(!large.classList.contains('detail'))
+get('#prev').onclick=()=>select(current-1)
+get('#next').onclick=()=>select(current+1)
+document.onkeydown=e=>{
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+    select(current+(e.key==='ArrowRight'?1:-1))
+    if(!modal.open && document.activeElement.closest('nav')) views[current].focus()
+  }
+}
+select(0)
+</script>
+</html>

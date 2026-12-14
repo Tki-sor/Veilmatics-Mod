@@ -1,0 +1,78 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/belt"
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/belt",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/belt",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/belt",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "occupied": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/belt_cargo"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "occupied": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/belt_cargo",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "occupied": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/belt_cargo",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "occupied": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/belt_cargo",
+        "y": 270
+      }
+    }
+  ]
+}

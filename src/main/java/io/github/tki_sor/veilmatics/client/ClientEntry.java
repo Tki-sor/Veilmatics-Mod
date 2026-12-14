@@ -7,6 +7,7 @@ import java.util.Set;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.phys.Vec2;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -34,6 +35,8 @@ public final class ClientEntry {
     static final KeyMapping CLEAR = key("clear", InputConstants.KEY_DELETE);
     static final KeyMapping CONFIRM = key("confirm", InputConstants.KEY_RETURN);
     private static final Set<KeyMapping> HELD = new HashSet<>();
+
+    private static boolean quickPinHeld;
 
     private ClientEntry() {}
 
@@ -70,6 +73,8 @@ public final class ClientEntry {
 
     @SubscribeEvent
     public static void tick(ClientTickEvent.Pre event) {
+        CameraController.syncMouse();
+        if (!Minecraft.getInstance().options.keyUse.isDown()) quickPinHeld = false;
         boolean toggle = pressed(TOGGLE);
         boolean plan = pressed(PLAN);
         boolean left = pressed(LEFT);
@@ -81,6 +86,7 @@ public final class ClientEntry {
         boolean undo = pressed(UNDO);
         boolean clear = pressed(CLEAR);
         boolean confirm = pressed(CONFIRM);
+        if (toggle || plan || clear || confirm || !WorkshopDock.pinning()) WorkshopDock.stopPinning();
         if (!CameraController.inGame()) {
             CameraController.stopPan();
             return;
@@ -132,7 +138,18 @@ public final class ClientEntry {
     // handleKeybinds 先于本帧 Camera.update，避免在切换时用上一帧的射线交互。
     @SubscribeEvent
     public static void guardProjection(InputEvent.InteractionKeyMappingTriggered event) {
-        if (!CameraController.projectionReady() && CameraController.inGame()) {
+        if ((!CameraController.projectionReady() && CameraController.inGame())
+                || (CameraController.active() && !CameraController.worldPointer())) {
+            event.setSwingHand(false);
+            event.setCanceled(true);
+        } else if (event.isUseItem() && CameraController.controlsActive() && CameraController.planning()
+                && Minecraft.getInstance().options.keyUse.getKey().getType() != InputConstants.Type.MOUSE
+                && (quickPinHeld || InputConstants.isKeyDown(InputConstants.KEY_LCONTROL)
+                || InputConstants.isKeyDown(InputConstants.KEY_RCONTROL))
+                && Minecraft.getInstance().player.getMainHandItem().getItem() instanceof BlockItem) {
+            // Prevent vanilla held-use repeats from pinning every cell crossed.
+            if (!quickPinHeld) WorkshopPlan.addAnchor();
+            quickPinHeld = true;
             event.setSwingHand(false);
             event.setCanceled(true);
         }
@@ -140,12 +157,14 @@ public final class ClientEntry {
 
     @SubscribeEvent
     public static void respawn(ClientPlayerNetworkEvent.Clone event) {
+        WorkshopDock.stopPinning();
         WorkshopPlan.reset();
         CameraController.recenter();
     }
 
     @SubscribeEvent
     public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
+        WorkshopDock.stopPinning();
         WorkshopPlan.reset();
         HELD.clear();
         CameraController.reset();

@@ -1,14 +1,42 @@
 package io.github.tki_sor.veilmatics.client;
 
+import io.github.tki_sor.veilmatics.client.WorkshopPlan.Cell;
+import io.github.tki_sor.veilmatics.client.WorkshopPlan.Status;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.Vec3;
 
 public final class BuildRouteTest {
     private BuildRouteTest() {}
 
     public static void main(String[] args) {
         BlockPos o = BlockPos.ZERO;
+        var curve = BuildRoute.trace(List.of(o, o.east(4).north(3)), true, 1).cells();
+        var eye = Vec3.atCenterOf(o.north(2).above());
+        Cell next = null;
+        for (var pos : curve) next = Cell.choose(next, new Cell(pos, null, Status.READY), eye, true);
+        check(curve.size() == 8 && next.pos().equals(o.east(4)), "八格弯道优先铺最远的拐角");
+        var first = new Cell(o, null, Status.READY);
+        check(Cell.choose(first, next, eye, false) == first, "普通方块保持路径顺序");
+        check(Cell.choose(first, new Cell(o.north(4), null, Status.READY), eye, true) == first, "等距保留前格");
+        for (var status : Status.values()) {
+            if (status != Status.READY) {
+                check(Cell.choose(first, new Cell(next.pos(), null, status), eye, true) == first, "跳过 " + status);
+            }
+        }
+        var bend = List.of(o, o.east(2).north());
+        var track = BuildRoute.trace(bend, true, 1).cells();
+        check(BeltRoute.valid(bend, track.size()), "连续水平传送带");
+        check(BeltRoute.output(track, 0) == Direction.EAST && BeltRoute.output(track, 1) == Direction.EAST
+                && BeltRoute.output(track, 2) == Direction.NORTH && BeltRoute.output(track, 3) == Direction.NORTH,
+                "传送带拐点朝下一格，末端延续上一段");
+        var reverse = BuildRoute.trace(List.of(o, o.south().west()), false, 1).cells();
+        check(BeltRoute.output(reverse, 0) == Direction.SOUTH && BeltRoute.output(reverse, 2) == Direction.WEST,
+                "Z 优先反向绕角");
+        check(!BeltRoute.valid(List.of(o, o.above()), 2), "拒绝跨层传送带");
+        check(!BeltRoute.valid(List.of(o, o.west(), o), 2), "拒绝回折传送带");
         check(BuildRoute.trace(List.of(), true, 1).cells().isEmpty(), "空路径");
         var mutable = new BlockPos.MutableBlockPos(0, 0, 0);
         var single = BuildRoute.trace(List.of(mutable), true, 8);

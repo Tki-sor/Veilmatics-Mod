@@ -1,27 +1,29 @@
 # 虚境 · Veilmatics
 
-**Veilmatics 是一款开发中的 Minecraft Java 版魔导工业 Mod。** 这版可以在斜俯视镜头下给整排设备留出间距，也可以从一楼连续规划到二楼。实际施工前，先看虚影，检查方向、占位和材料。
+**Veilmatics 是一款开发中的 Minecraft Java 版魔导工业 Mod。** 在斜俯视镜头下用鼠标选择设备、规划线路和调整楼层。可以先用重力滑道把楼上的材料送到楼下，再接一条会转弯的水平传送带。
 
 | 运行环境 | 版本 |
 | --- | --- |
 | Minecraft Java 版 | 26.4 |
 | NeoForge | 26.4.0.31-beta |
 | JDK | 25 |
-| Veilmatics · `veilmatics` | 0.1.0-alpha.2 |
+| Veilmatics · `veilmatics` | 0.1.0-alpha.3 |
 
-下载源码后在仓库根目录运行 `./gradlew build`，Windows 使用 `gradlew.bat build`。把 `build/libs/Veilmatics-0.1.0-alpha.2.jar` 放入对应 NeoForge 测试实例的 `mods` 目录。开发环境可用 `./gradlew runClient` 启动。
+下载源码后在仓库根目录运行 `./gradlew build`，Windows 使用 `gradlew.bat build`。把 `build/libs/Veilmatics-0.1.0-alpha.3.jar` 放入对应 NeoForge 测试实例的 `mods` 目录。开发环境可用 `./gradlew runClient` 启动。
 
-**[操作与试玩指南](docs/Prototype.md)**　进世界先试 `B` 切换跟随和规划，`Z` / `X` 旋转，滚轮缩放，规划时按住 Shift 滚动切层。`V` 可回到原版视角。建议先在空白创造世界试用。
+**[用鼠标建造](docs/Prototype.md#pointer)**　进入作坊视角后，鼠标可以自由移动。点左上角「规划」，从快捷栏选中基础传送带，点「设点」，在地面左键点出起点和终点。看好转弯方向后，点「确认」。按住中键拖动画面，滚轮缩放，按 `V` 回到原版。
+
+![在作坊内预览一条转弯传送带](docs/screenshots/controls-route.png)
+
+[查看功能提示](docs/screenshots/controls-toolbar.png) · [查看跨层运料](docs/screenshots/controls-logistics.png) · [完整试玩指南](docs/Prototype.md)
+
+运行 `python3 tools/export_controls.py` 生成 `build/Veilmatics-Controls.html`，可以在手机上离线查看四个游戏场景并放大细节。
 
 **[试着铺一排设备](docs/Prototype.md#batch)**　主手拿机械冲压机，按 `B` 进入规划，`G` 定起点。移开鼠标，按 `]` 把间距调到 2，检查每两台之间留出的空格。按 Enter 开工，Delete 取消剩余计划。
 
-![间距为两格的四台冲压机预览](docs/screenshots/batch-row.png)
+早期批量施工实拍可通过 `python3 tools/export_workshop.py` 导出到 `build/Veilmatics-2.5D.html`。[间距预览](docs/screenshots/batch-row.png) · [一格受阻](docs/screenshots/batch-denied.png) · [补建完成](docs/screenshots/batch-built.png) · [跨层完成](docs/screenshots/batch-bridge.png)
 
-[设备高亮](docs/screenshots/batch-hover.png) · [一格受阻](docs/screenshots/batch-denied.png) · [补建完成](docs/screenshots/batch-built.png) · [上坡预览](docs/screenshots/batch-rise.png) · [跨层完成](docs/screenshots/batch-bridge.png)
-
-运行 `python3 tools/export_workshop.py` 生成 `build/Veilmatics-2.5D.html`。这个单文件实拍对照页可在手机上离线打开，切换六个施工阶段并放大局部。
-
-目前用普通铁锭冷压出铁板。蓝图复制、跨层输送、可扩建炉体和引热符文仍在规划中。
+目前用普通铁锭冷压出铁板。基础传送带沿箭头水平运料，重力滑道负责向下送料。见[物流搭建和配方](docs/Prototype.md#logistics)。向上运输、蓝图复制、可扩建炉体和引热符文仍在规划中。
 
 ## 从这里开始
 

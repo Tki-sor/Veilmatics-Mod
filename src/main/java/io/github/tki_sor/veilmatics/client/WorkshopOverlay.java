@@ -64,7 +64,8 @@ public final class WorkshopOverlay {
                 visible = true;
             }
             Vec3 node = Vec3.atCenterOf(cell.pos()).add(0, 0.78, 0);
-            if (previous != null && !previous.equals(node)) {
+            if (previous != null && !previous.equals(node) && !cell.state().is(ContentRegistry.CHUTE.get())
+                    && !WorkshopPlan.invalidBelt()) {
                 Gizmos.line(previous, node, 0xbb102432, 5).setAlwaysOnTop();
                 Gizmos.arrow(previous, node, 0xff000000 | rgb, 2.5f).setAlwaysOnTop();
             }
@@ -101,8 +102,25 @@ public final class WorkshopOverlay {
             Gizmos.line(from, to, 0x65ff9200, 7).setAlwaysOnTop();
             Gizmos.line(from, to, 0xffffbf33, 3.2f).setAlwaysOnTop();
         });
-        if (state.is(ContentRegistry.MECHANICAL_PRESS.get())) {
+        if (transport(state)) {
+            outputArrow(Vec3.atCenterOf(pos), state, 0xffffbf33);
+        } else if (state.is(ContentRegistry.MECHANICAL_PRESS.get())) {
             facingArrow(Vec3.atCenterOf(pos), state.getValue(BlockStateProperties.HORIZONTAL_FACING), 0xffffbf33);
+        }
+    }
+
+    private static boolean transport(BlockState state) {
+        return state.is(ContentRegistry.BELT.get()) || state.is(ContentRegistry.CHUTE.get());
+    }
+
+    private static void outputArrow(Vec3 center, BlockState state, int color) {
+        if (state.is(ContentRegistry.BELT.get())) {
+            facingArrow(center.add(0, -0.5, 0), state.getValue(BlockStateProperties.HORIZONTAL_FACING), color);
+        } else {
+            var start = center.add(0, 0.41, 0);
+            var tip = center.add(0, -0.41, 0);
+            Gizmos.line(start, tip, 0xb0102432, 5).setAlwaysOnTop();
+            Gizmos.arrow(start, tip, color, 3).setAlwaysOnTop();
         }
     }
 
@@ -111,7 +129,11 @@ public final class WorkshopOverlay {
         var style = GizmoStyle.strokeAndFill((endpoint || supportNeeded ? 0xff000000 : 0xd8000000) | rgb,
                 (endpoint ? 2.7f : 1.45f) + (supportNeeded ? 0.7f : 0), (endpoint ? 0x4c000000 : 0x35000000) | rgb);
         Vec3 center = Vec3.atCenterOf(pos);
-        if (state.is(ContentRegistry.MECHANICAL_PRESS.get())) {
+        if (transport(state)) {
+            var bounds = state.getShape(EmptyBlockGetter.INSTANCE, pos).bounds().move(pos);
+            Gizmos.cuboid(bounds, style).setAlwaysOnTop();
+            if (!WorkshopPlan.invalidBelt()) outputArrow(center, state, style.stroke());
+        } else if (state.is(ContentRegistry.MECHANICAL_PRESS.get())) {
             press(center, state.getValue(BlockStateProperties.HORIZONTAL_FACING), style);
         } else if (state.is(ContentRegistry.SHAFT.get()) || state.is(ContentRegistry.WATER_WHEEL.get())) {
             var axis = state.getValue(BlockStateProperties.AXIS);

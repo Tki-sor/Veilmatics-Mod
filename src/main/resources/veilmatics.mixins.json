@@ -11,6 +11,7 @@
     "PlacementAckMixin",
     "BreakingMixin",
     "MouseMixin",
+    "MinecraftMouseMixin",
     "CutawayLevelMixin",
     "CutawayRegionMixin",
     "CutawayTaskMixin",

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "P": "#minecraft:planks",
+    "C": "minecraft:copper_ingot",
+    "S": "veilmatics:shaft"
+  },
+  "pattern": [
+    "PPP",
+    "SCS"
+  ],
+  "result": {
+    "id": "veilmatics:belt",
+    "count": 6
+  }
+}

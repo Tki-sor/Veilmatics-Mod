@@ -1,5 +1,5 @@
 {
-  "step": 33,
+  "step": 38,
   "topology": "pipeline",
   "nodes": [
     {
@@ -9,12 +9,14 @@
       "type": "input",
       "spec": "在两层厂房中放置设备、配置接口和旋转蓝图，服务端验证施工与材料。",
       "file_path": [
+        "src/main/java/io/github/tki_sor/veilmatics/client/BeltRoute.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/BuildRoute.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/CameraController.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/ClientEntry.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/PlacementAck.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/PlanPlacement.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/WorkshopCutaway.java",
+        "src/main/java/io/github/tki_sor/veilmatics/client/WorkshopDock.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/WorkshopHud.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/WorkshopOverlay.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/WorkshopPicking.java",
@@ -24,18 +26,19 @@
         "src/main/java/io/github/tki_sor/veilmatics/client/mixin/CutawayLevelMixin.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/mixin/CutawayRegionMixin.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/mixin/CutawayTaskMixin.java",
+        "src/main/java/io/github/tki_sor/veilmatics/client/mixin/MinecraftMouseMixin.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/mixin/MouseMixin.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/mixin/MovementMixin.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/mixin/PickMixin.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/mixin/PlacementAckMixin.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/mixin/PlacementMixin.java",
+        "src/main/resources/assets/veilmatics/lang/en_us.json",
+        "src/main/resources/assets/veilmatics/lang/zh_cn.json",
+        "src/main/resources/veilmatics.mixins.json",
         "src/test/java/io/github/tki_sor/veilmatics/client/BuildRouteTest.java",
         "src/test/java/io/github/tki_sor/veilmatics/client/CameraControllerTest.java",
         "src/test/java/io/github/tki_sor/veilmatics/client/PlacementAckTest.java",
-        "src/test/java/io/github/tki_sor/veilmatics/client/WorkshopPickingTest.java",
-        "src/main/resources/veilmatics.mixins.json",
-        "src/main/resources/assets/veilmatics/lang/zh_cn.json",
-        "src/main/resources/assets/veilmatics/lang/en_us.json"
+        "src/test/java/io/github/tki_sor/veilmatics/client/WorkshopPickingTest.java"
       ],
       "last_tag": "",
       "stage": "建造",
@@ -51,7 +54,8 @@
         "docs/Mod-API.md#BuildHandler",
         "docs/Mod-API.md#BuildController",
         "docs/Prototype.md#controls",
-        "docs/Prototype.md#batch"
+        "docs/Prototype.md#batch",
+        "docs/Prototype.md#pointer"
       ]
     },
     {
@@ -112,8 +116,32 @@
       "stage": "物流",
       "spec": "从上层箱子经滑道和输送带供料，接收端满时保留在途物料。",
       "file_path": [
+        "src/gametest/java/io/github/tki_sor/veilmatics/gametest/ConveyorGameTests.java",
+        "src/gametest/java/io/github/tki_sor/veilmatics/gametest/PressGameTests.java",
+        "src/main/java/io/github/tki_sor/veilmatics/bootstrap/ContentRegistry.java",
+        "src/main/java/io/github/tki_sor/veilmatics/client/BeltRoute.java",
+        "src/main/java/io/github/tki_sor/veilmatics/client/TransportRenderer.java",
         "src/main/java/io/github/tki_sor/veilmatics/server/MechanicalPressBlock.java",
-        "src/gametest/java/io/github/tki_sor/veilmatics/gametest/PressGameTests.java"
+        "src/main/java/io/github/tki_sor/veilmatics/server/TransportBlock.java",
+        "src/main/java/io/github/tki_sor/veilmatics/server/TransportBlockEntity.java",
+        "src/main/resources/assets/veilmatics/blockstates/belt.json",
+        "src/main/resources/assets/veilmatics/blockstates/chute.json",
+        "src/main/resources/assets/veilmatics/items/belt.json",
+        "src/main/resources/assets/veilmatics/items/chute.json",
+        "src/main/resources/assets/veilmatics/models/block/belt.json",
+        "src/main/resources/assets/veilmatics/models/block/belt_cargo.json",
+        "src/main/resources/assets/veilmatics/models/block/chute.json",
+        "src/main/resources/assets/veilmatics/models/block/chute_cargo.json",
+        "src/main/resources/assets/veilmatics/textures/block/belt_side.png",
+        "src/main/resources/assets/veilmatics/textures/block/belt_top.png",
+        "src/main/resources/assets/veilmatics/textures/block/chute_rim.png",
+        "src/main/resources/assets/veilmatics/textures/block/chute_side.png",
+        "src/main/resources/data/veilmatics/advancement/recipes/belt.json",
+        "src/main/resources/data/veilmatics/advancement/recipes/chute.json",
+        "src/main/resources/data/veilmatics/loot_table/blocks/belt.json",
+        "src/main/resources/data/veilmatics/loot_table/blocks/chute.json",
+        "src/main/resources/data/veilmatics/recipe/belt.json",
+        "src/main/resources/data/veilmatics/recipe/chute.json"
       ],
       "last_tag": "",
       "impl": "building",
@@ -127,7 +155,8 @@
         "docs/Mod-Architecture.md#3",
         "docs/Mod-API.md#TransferRule",
         "docs/Mod-API.md#StepPlan",
-        "docs/Prototype.md#press"
+        "docs/Prototype.md#press",
+        "docs/Prototype.md#logistics"
       ]
     },
     {
@@ -138,11 +167,28 @@
       "stage": "加工",
       "spec": "水车经传动轴驱动机械冲压机，检查温度与动力，保留加工进度。",
       "file_path": [
+        "src/gametest/java/io/github/tki_sor/veilmatics/gametest/PressGameTests.java",
+        "src/main/java/io/github/tki_sor/veilmatics/bootstrap/DriveBlock.java",
         "src/main/java/io/github/tki_sor/veilmatics/server/MechanicalPressBlock.java",
         "src/main/java/io/github/tki_sor/veilmatics/simulation/press/PressRule.java",
-        "src/main/java/io/github/tki_sor/veilmatics/bootstrap/DriveBlock.java",
-        "src/test/java/io/github/tki_sor/veilmatics/PressRuleTest.java",
-        "src/gametest/java/io/github/tki_sor/veilmatics/gametest/PressGameTests.java"
+        "src/main/resources/assets/veilmatics/models/block/mechanical_press.json",
+        "src/main/resources/assets/veilmatics/models/block/press_head_closed.json",
+        "src/main/resources/assets/veilmatics/models/block/press_head_finished.json",
+        "src/main/resources/assets/veilmatics/models/block/press_head_idle.json",
+        "src/main/resources/assets/veilmatics/models/block/press_head_loaded.json",
+        "src/main/resources/assets/veilmatics/models/block/press_head_lower.json",
+        "src/main/resources/assets/veilmatics/models/block/press_head_strike.json",
+        "src/main/resources/assets/veilmatics/models/block/shaft.json",
+        "src/main/resources/assets/veilmatics/models/block/water_wheel.json",
+        "src/main/resources/assets/veilmatics/models/item/iron_plate.json",
+        "src/main/resources/assets/veilmatics/textures/block/iron_plate.png",
+        "src/main/resources/assets/veilmatics/textures/block/press_lid.png",
+        "src/main/resources/assets/veilmatics/textures/block/shaft_core.png",
+        "src/main/resources/assets/veilmatics/textures/block/wheel_hub.png",
+        "src/main/resources/assets/veilmatics/textures/block/workshop_copper.png",
+        "src/main/resources/assets/veilmatics/textures/block/workshop_steel.png",
+        "src/main/resources/assets/veilmatics/textures/block/workshop_teal.png",
+        "src/test/java/io/github/tki_sor/veilmatics/PressRuleTest.java"
       ],
       "last_tag": "",
       "impl": "building",

@@ -114,6 +114,87 @@
       "date": "2026-12-15",
       "supersedes": [],
       "detail": ""
+    },
+    {
+      "id": "GT-10",
+      "scope": [
+        "entry_input"
+      ],
+      "text": "2.5D 使用系统绝对指针，常用建造操作提供可点击按钮和悬停说明，同时保留键盘操作。",
+      "constraint": "跟随与规划都释放鼠标，控件不穿透世界，世界选点与点工具条分开，退出作坊视角恢复原版抓取。",
+      "source": "docs/Prototype.md#pointer",
+      "date": "2026-12-15",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-11",
+      "scope": [
+        "feed"
+      ],
+      "text": "首版物流设备包括水平传送带与向下的重力滑道。",
+      "constraint": "传送带以箭头确定出口方向，滑道连通楼层。堵塞时保留在途物品，客户端只显示服务端确认的结果。",
+      "source": "docs/Prototype.md#logistics",
+      "date": "2026-12-15",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-12",
+      "scope": [
+        "entry_input",
+        "feed"
+      ],
+      "text": "26.4 离屏客户端中，作坊视角释放指针，切换背包和暂停菜单后指针状态恢复。通过按钮设点和确认，八格转弯带按六格朝东、两格朝南落地。",
+      "constraint": "按钮确认只建到最后一个固定点。传送带按完整路径决定方向，优先施工最远可用格，仍须满足视线、距离和材料检查。桌面系统的实际鼠标手感与高延迟多人仍需验证。",
+      "source": "docs/Prototype.md#checks",
+      "date": "2026-12-15",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-13",
+      "scope": [
+        "feed",
+        "press",
+        "final_output"
+      ],
+      "text": "26.4 服务端测试覆盖水车直轴冷压、断轴、堵塞、侧向入滑道、转弯、拆除与相向输送。本地实测 12 个金锭经过上层带、滑道和下层带后全部到达出口桶。",
+      "constraint": "冲压线通过原版容器连接物流设备。基础带限水平，滑道只向下。复杂端口、向上运输、热坯和余热回收尚待实现。",
+      "source": "docs/Prototype.md#checks",
+      "date": "2026-12-15",
+      "supersedes": [
+        "GT-06"
+      ],
+      "detail": ""
+    },
+    {
+      "id": "GT-14",
+      "scope": [
+        "global"
+      ],
+      "text": "制作 Minecraft 材质时使用项目指定的像素贴图工作流。",
+      "constraint": "按模型实际 UV 画原尺寸像素，在快捷栏和 2.5D 场景核对方向、连接面和设备状态。",
+      "source": "AGENTS.md",
+      "date": "2026-12-15",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-15",
+      "scope": [
+        "entry_input",
+        "feed",
+        "press"
+      ],
+      "text": "作坊设备的可见功能面采用 16×16 像素纹理，俯视时需要辨认传送带流向、设备出口和运行状态。",
+      "constraint": "配合实际模型 UV 和朝向，在快捷栏、连续铺设和切换载货状态时维持设备轮廓与标志的可读性。",
+      "source": "AGENTS.md",
+      "date": "2026-12-15",
+      "supersedes": [
+        "GT-14"
+      ],
+      "detail": ""
     }
   ],
   "graveyard": [],
