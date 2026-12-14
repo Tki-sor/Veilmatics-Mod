@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.client.mixin;
 
 import io.github.tki_sor.veilmatics.client.CameraController;
+import io.github.tki_sor.veilmatics.client.PlanPlacement;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
@@ -35,6 +36,7 @@ abstract class PlacementMixin {
         if (!context.canPlace()) return;
         var placement = item.updatePlacementContext(context);
         if (placement == null || placement.getClickedPos().getY() == CameraController.layer()) return;
+        if (PlanPlacement.authorized(hand, hit, placement.getClickedPos())) return;
 
         player.sendOverlayMessage(Component.translatable("hud.veilmatics.outside_layer"));
         cir.setReturnValue(InteractionResult.FAIL);

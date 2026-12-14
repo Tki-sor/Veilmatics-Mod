@@ -94,3 +94,5 @@ def registerMainTest = { String taskName, String className, FileCollection testC
 registerMainTest('pressRuleTest', 'PressRuleTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('workshopPickingTest', 'client.WorkshopPickingTest', sourceSets.test.runtimeClasspath)
 registerMainTest('cameraControllerTest', 'client.CameraControllerTest', sourceSets.test.runtimeClasspath)
+registerMainTest('buildRouteTest', 'client.BuildRouteTest', sourceSets.test.runtimeClasspath)
+registerMainTest('placementAckTest', 'client.PlacementAckTest', sourceSets.test.runtimeClasspath)

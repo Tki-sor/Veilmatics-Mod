@@ -89,6 +89,31 @@
       "date": "2026-12-15",
       "supersedes": [],
       "detail": ""
+    },
+    {
+      "id": "GT-08",
+      "scope": [
+        "entry_input",
+        "feed"
+      ],
+      "text": "2.5D 建造需要跨层连续预览、成排设备可调间距、选中设备高亮和确认前的放置虚影。",
+      "constraint": "保留路径折点和高度变化。格点须区分可施工、冲突、超距、缺料和已放置；只有明确确认后才逐格调用游戏交互，未完成的格子允许重试。",
+      "source": "docs/Prototype.md#batch",
+      "date": "2026-12-15",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-09",
+      "scope": [
+        "entry_input"
+      ],
+      "text": "本地集成服实测了按间距 2 排四台冲压机、拒绝一格后只补建该格，以及从 Y=4 到 Y=5 连续放置六个金块。",
+      "constraint": "固定点保留已选转向。需要前置方块的格子标记待支撑，实际施工时逐格等待游戏服务端确认。真实传送带端口与坡道规则单独验收。",
+      "source": "docs/Prototype.md#batch",
+      "date": "2026-12-15",
+      "supersedes": [],
+      "detail": ""
     }
   ],
   "graveyard": [],
@@ -127,6 +152,20 @@
         "press"
       ],
       "question": "在完整专用服务器环境中检验客户端联机、存档重进、进度恢复与重复入库。",
+      "kind": "device_test",
+      "owner": "agent",
+      "blocking": false,
+      "status": "open",
+      "resolution": "",
+      "created": "2026-12-15",
+      "resolved_at": ""
+    },
+    {
+      "id": "OI-04",
+      "scope": [
+        "entry_input"
+      ],
+      "question": "在高延迟多人专服中复核施工超时、换维度和多玩家同时改同一格，检查落点、消耗与中断。",
       "kind": "device_test",
       "owner": "agent",
       "blocking": false,

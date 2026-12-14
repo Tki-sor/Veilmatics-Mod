@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>批量施工实拍 · Veilmatics</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#111718;color:#eff6f4;font:16px/1.65 system-ui,sans-serif;--mint:#79e1c6}
+main{width:min(94%,1280px);margin:3vh auto}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{margin-bottom:18px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(20px,3vw,30px)}
+strong{font-size:12px;color:var(--mint);letter-spacing:.17em}
+button{cursor:pointer;color:inherit;font:inherit;background:#1c2526;border:1px solid #344241;border-radius:9px;padding:0}
+button:hover,button:focus-visible{border-color:var(--mint)}
+img{display:block;width:100%;height:auto}
+#open{display:block;width:100%;overflow:hidden}
+footer{margin:18px 0 24px}
+h2{color:var(--mint);font-size:19px}
+p{color:#c1cecc;font-size:15px;margin-top:4px}
+#zoom,dialog button{flex:none;padding:9px 15px;font-size:14px}
+nav{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+nav button{font-size:14px;padding:5px 5px 9px}
+nav img{border-radius:5px;margin-bottom:6px;opacity:.68}
+[aria-pressed=true]{border-color:var(--mint);background:#203c37;color:var(--mint)}
+[aria-pressed=true] img,button:hover img{opacity:1}
+dialog{width:100%;height:100%;max-width:none;max-height:none;background:#0d1112;border:none;color:inherit;padding:0}
+dialog[open]{display:flex;flex-direction:column}
+dialog header{padding:10px;margin:0;justify-content:center}
+#pan{overflow:auto;flex:1;min-height:0;display:flex}
+#large{margin:auto;flex:none;object-fit:contain;height:100%}
+#large.detail{width:max(175%,1280px);height:auto}
+body:has(dialog[open]){overflow:hidden}
+@media(max-width:900px){
+nav{grid-template-columns:repeat(3,1fr);gap:8px}
+nav button{font-size:clamp(11px,3.35vw,14px);padding:3px 3px 6px}
+footer{align-items:start;margin:14px 0;position:relative}
+footer div{min-height:118px}
+h2{line-height:42px}
+#zoom{position:absolute;right:0;top:0}
+}
+</style>
+<main>
+<header><h1>批量施工实拍</h1><strong>VEILMATICS</strong></header>
+<button id="open" aria-label="放大当前截图"><img id="mainImage" alt=""></button>
+<footer>
+<div aria-live="polite"><h2></h2><p></p></div>
+<button id="zoom">放大查看</button>
+</footer>
+<nav aria-label="切换施工状态">
+<!--views-->
+</nav>
+</main>
+<dialog aria-label="截图详情">
+<header><button id="prev">上一张</button><button id="scale">放大</button><button id="next">下一张</button><button id="close">关闭</button></header>
+<div id="pan"><img id="large" alt=""></div>
+</dialog>
+<script>
+const get = s => document.querySelector(s)
+const views = [...document.querySelectorAll('nav button')]
+const modal = get('dialog'), large = get('#large'), pan = get('#pan')
+let current = 0
+function select(i){
+  current = (i + views.length) % views.length
+  const view = views[current]
+  views.forEach(b => b.setAttribute('aria-pressed',String(b===view)))
+  get('h2').textContent = view.textContent
+  get('p').textContent = view.dataset.note
+  for(const image of [get('#mainImage'),large]){
+    image.src = view.firstElementChild.src
+    image.alt = view.textContent
+  }
+}
+function resize(detail){
+  large.classList.toggle('detail',detail)
+  get('#scale').textContent = detail ? '适屏' : '放大'
+  pan.scrollTo((pan.scrollWidth-pan.clientWidth)/2,(pan.scrollHeight-pan.clientHeight)/2)
+}
+views.forEach((b,i)=>b.onclick=()=>select(i))
+get('#open').onclick=get('#zoom').onclick=()=>{modal.showModal();resize(true)}
+get('#close').onclick=()=>modal.close()
+get('#scale').onclick=()=>resize(!large.classList.contains('detail'))
+get('#prev').onclick=()=>select(current-1)
+get('#next').onclick=()=>select(current+1)
+document.onkeydown=e=>{
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+    select(current+(e.key==='ArrowRight'?1:-1))
+    if(!modal.open && document.activeElement.closest('nav')) views[current].focus()
+  }
+}
+select(0)
+</script>
+</html>

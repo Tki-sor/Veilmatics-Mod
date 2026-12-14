@@ -1,21 +1,25 @@
 # 虚境 · Veilmatics
 
-**Veilmatics 是一款开发中的 Minecraft Java 版魔导工业 Mod。** 当前原型优先验证 2.5D 建造。用斜俯视镜头跟随角色，切到规划模式查看不同楼层，再用水车、传动轴和冲压机试搭一条产线。
+**Veilmatics 是一款开发中的 Minecraft Java 版魔导工业 Mod。** 这版可以在斜俯视镜头下给整排设备留出间距，也可以从一楼连续规划到二楼。实际施工前，先看虚影，检查方向、占位和材料。
 
 | 运行环境 | 版本 |
 | --- | --- |
 | Minecraft Java 版 | 26.4 |
 | NeoForge | 26.4.0.31-beta |
 | JDK | 25 |
-| Veilmatics · `veilmatics` | 0.1.0-alpha.1 |
+| Veilmatics · `veilmatics` | 0.1.0-alpha.2 |
 
-下载源码后在仓库根目录运行 `./gradlew build`，Windows 使用 `gradlew.bat build`。把 `build/libs/Veilmatics-0.1.0-alpha.1.jar` 放入对应 NeoForge 测试实例的 `mods` 目录。开发环境可用 `./gradlew runClient` 启动。
+下载源码后在仓库根目录运行 `./gradlew build`，Windows 使用 `gradlew.bat build`。把 `build/libs/Veilmatics-0.1.0-alpha.2.jar` 放入对应 NeoForge 测试实例的 `mods` 目录。开发环境可用 `./gradlew runClient` 启动。
 
 **[操作与试玩指南](docs/Prototype.md)**　进世界先试 `B` 切换跟随和规划，`Z` / `X` 旋转，滚轮缩放，规划时按住 Shift 滚动切层。`V` 可回到原版视角。建议先在空白创造世界试用。
 
-![跟随视角中的水车、传动轴和冲压机](docs/screenshots/follow.png)
+**[试着铺一排设备](docs/Prototype.md#batch)**　主手拿机械冲压机，按 `B` 进入规划，`G` 定起点。移开鼠标，按 `]` 把间距调到 2，检查每两台之间留出的空格。按 Enter 开工，Delete 取消剩余计划。
 
-同一间作坊的实机截图可对照查看 [Y=4 施工层](docs/screenshots/planning.png) 和 [Y=8 上层](docs/screenshots/upper-layer.png)。
+![间距为两格的四台冲压机预览](docs/screenshots/batch-row.png)
+
+[设备高亮](docs/screenshots/batch-hover.png) · [一格受阻](docs/screenshots/batch-denied.png) · [补建完成](docs/screenshots/batch-built.png) · [上坡预览](docs/screenshots/batch-rise.png) · [跨层完成](docs/screenshots/batch-bridge.png)
+
+运行 `python3 tools/export_workshop.py` 生成 `build/Veilmatics-2.5D.html`。这个单文件实拍对照页可在手机上离线打开，切换六个施工阶段并放大局部。
 
 目前用普通铁锭冷压出铁板。蓝图复制、跨层输送、可扩建炉体和引热符文仍在规划中。
 

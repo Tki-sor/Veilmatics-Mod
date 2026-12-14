@@ -26,6 +26,13 @@ public final class ClientEntry {
     public static final KeyMapping PLAN = key("plan", InputConstants.KEY_B);
     public static final KeyMapping LEFT = key("left", InputConstants.KEY_Z);
     public static final KeyMapping RIGHT = key("right", InputConstants.KEY_X);
+    static final KeyMapping ANCHOR = key("anchor", InputConstants.KEY_G);
+    static final KeyMapping AXIS = key("axis", InputConstants.KEY_R);
+    static final KeyMapping DECREASE = key("decrease", InputConstants.KEY_LBRACKET);
+    static final KeyMapping INCREASE = key("increase", InputConstants.KEY_RBRACKET);
+    static final KeyMapping UNDO = key("undo", InputConstants.KEY_BACKSPACE);
+    static final KeyMapping CLEAR = key("clear", InputConstants.KEY_DELETE);
+    static final KeyMapping CONFIRM = key("confirm", InputConstants.KEY_RETURN);
     private static final Set<KeyMapping> HELD = new HashSet<>();
 
     private ClientEntry() {}
@@ -42,6 +49,13 @@ public final class ClientEntry {
         event.register(PLAN);
         event.register(LEFT);
         event.register(RIGHT);
+        event.register(ANCHOR);
+        event.register(AXIS);
+        event.register(DECREASE);
+        event.register(INCREASE);
+        event.register(UNDO);
+        event.register(CLEAR);
+        event.register(CONFIRM);
     }
 
     private static boolean pressed(KeyMapping key) {
@@ -60,6 +74,13 @@ public final class ClientEntry {
         boolean plan = pressed(PLAN);
         boolean left = pressed(LEFT);
         boolean right = pressed(RIGHT);
+        boolean anchor = pressed(ANCHOR);
+        boolean axis = pressed(AXIS);
+        boolean decrease = pressed(DECREASE);
+        boolean increase = pressed(INCREASE);
+        boolean undo = pressed(UNDO);
+        boolean clear = pressed(CLEAR);
+        boolean confirm = pressed(CONFIRM);
         if (!CameraController.inGame()) {
             CameraController.stopPan();
             return;
@@ -76,11 +97,26 @@ public final class ClientEntry {
             mc.player.setYHeadRot(CameraController.yaw());
         }
         if (CameraController.planning()) {
+            if (clear) WorkshopPlan.clear();
+            else if (undo) WorkshopPlan.undo();
+            else {
+                if (axis) WorkshopPlan.toggleAxis();
+                if (decrease != increase) WorkshopPlan.adjustSpacing(increase ? 1 : -1);
+                if (CameraController.projectionReady()) {
+                    if (anchor) WorkshopPlan.addAnchor();
+                    if (confirm) WorkshopPlan.confirm();
+                }
+            }
             var keys = mc.options;
             int x = (keys.keyLeft.isDown() ? 1 : 0) - (keys.keyRight.isDown() ? 1 : 0);
             int y = (keys.keyUp.isDown() ? 1 : 0) - (keys.keyDown.isDown() ? 1 : 0);
             CameraController.pan(new Vec2(x, y));
         }
+    }
+
+    @SubscribeEvent
+    public static void updatePlan(ClientTickEvent.Post event) {
+        WorkshopPlan.tick();
     }
 
     @SubscribeEvent
@@ -104,11 +140,13 @@ public final class ClientEntry {
 
     @SubscribeEvent
     public static void respawn(ClientPlayerNetworkEvent.Clone event) {
+        WorkshopPlan.reset();
         CameraController.recenter();
     }
 
     @SubscribeEvent
     public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
+        WorkshopPlan.reset();
         HELD.clear();
         CameraController.reset();
     }

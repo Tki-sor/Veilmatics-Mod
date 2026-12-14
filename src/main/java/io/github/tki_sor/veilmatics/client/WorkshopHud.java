@@ -2,8 +2,12 @@ package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.world.item.BlockItem;
+import io.github.tki_sor.veilmatics.client.WorkshopPlan.Status;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.phys.BlockHitResult;
 import java.util.ArrayList;
@@ -20,6 +24,7 @@ import net.neoforged.neoforge.client.gui.VanillaHudLayers;
 public final class WorkshopHud {
     private static final int MINT = 0xFF84EBCB;
     private static final int AMBER = 0xFFFFCA76;
+    private static final int LILAC = 0xFFD6B6FF;
     private static final int MUTED = 0xFFCDD9E3;
 
     private static boolean showing;
@@ -58,7 +63,10 @@ public final class WorkshopHud {
         boolean reachable = WorkshopPicking.reachable();
         boolean support = planning && reachable && mc.hitResult instanceof BlockHitResult hit
                 && hit.getBlockPos().equals(pos.below());
-        int color = pos == null ? MUTED : reachable ? MINT : AMBER;
+        boolean drawing = planning && (WorkshopPlan.anchorCount() > 0 || WorkshopPlan.confirmed());
+        boolean needsSupport = drawing && pos != null && WorkshopPlan.preview().stream()
+                .anyMatch(cell -> cell.status() == Status.SUPPORT_NEEDED && pos.equals(cell.pos()));
+        int color = needsSupport ? LILAC : pos == null ? MUTED : reachable ? MINT : AMBER;
         var title = label(planning ? "planning" : "follow", CameraController.layer())
                 .copy().append("  ·  ").append(label(switch ((int) CameraController.yaw()) {
                     case 90 -> "west";
@@ -66,16 +74,21 @@ public final class WorkshopHud {
                     case 270 -> "east";
                     default -> "south";
                 }));
-        String status = support ? "support" : reachable ? "reachable" : "blocked";
+        String status = needsSupport ? "target_needs_support" : support ? "support" : reachable ? "reachable" : "blocked";
         var target = pos == null ? label("empty") : label(status, pos.getX(), pos.getY(), pos.getZ());
         var lines = new ArrayList<>(List.of(title, target));
+        if (drawing) {
+            addPlan(lines);
+        } else if (planning && mc.player.getMainHandItem().getItem() instanceof BlockItem) {
+            lines.add(label("start", key(ClientEntry.ANCHOR)));
+        }
         long now = System.nanoTime();
         if (!showing || lastPlanning != planning) {
             showing = true;
             lastPlanning = planning;
             hintsStarted = now;
         }
-        if (now - hintsStarted < 8_000_000_000L) {
+        if (!drawing && now - hintsStarted < 8_000_000_000L) {
             var modes = label("modes", ClientEntry.TOGGLE.getTranslatedKeyMessage(),
                     ClientEntry.PLAN.getTranslatedKeyMessage());
             var view = label("view", ClientEntry.LEFT.getTranslatedKeyMessage(),
@@ -110,6 +123,65 @@ public final class WorkshopHud {
             graphics.text(mc.font, row.text(), 13, 11 + i * step, row.color());
         }
         drawCursor(graphics, (int) CameraController.cursorX(), (int) CameraController.cursorY(), color);
+    }
+
+    private static Component key(KeyMapping mapping) {
+        return mapping.getTranslatedKeyMessage().copy().withColor(MINT & 0xFFFFFF);
+    }
+
+    private static void addPlan(List<Component> lines) {
+        var total = label("total", WorkshopPlan.preview().size(), WorkshopPlan.count(Status.READY)).copy();
+        int built = WorkshopPlan.count(Status.BUILT);
+        if (built > 0) total.append("   ").append(label("built", built));
+        lines.add(total);
+        var warnings = Component.empty();
+        addWarning(warnings, Status.BLOCKED, "obstructed");
+        addWarning(warnings, Status.MISSING, "missing");
+        addWarning(warnings, Status.FAR, "far");
+        if (!warnings.getSiblings().isEmpty()) lines.add(warnings.withColor(AMBER & 0xFFFFFF));
+        int needsSupport = WorkshopPlan.count(Status.SUPPORT_NEEDED);
+        if (needsSupport > 0) {
+            lines.add(label("needs_support", needsSupport).copy().withColor(LILAC & 0xFFFFFF));
+        }
+        if (WorkshopPlan.overflow()) {
+            lines.add(label("limit", BuildRoute.MAX_CELLS).copy().withColor(AMBER & 0xFFFFFF));
+        }
+        if (WorkshopPlan.confirmed()) {
+            lines.add(label("locked", WorkshopPlan.xFirst() ? "X→Z" : "Z→X", WorkshopPlan.spacing()));
+        }
+        if (WorkshopPlan.timedOut()) {
+            lines.add(label("timeout", key(ClientEntry.CONFIRM)).copy().withColor(AMBER & 0xFFFFFF));
+            lines.add(label("cancel", key(ClientEntry.CLEAR)));
+            return;
+        }
+        if (WorkshopPlan.waiting() || WorkshopPlan.running()) {
+            var progress = label(WorkshopPlan.waiting() ? "waiting" : "running");
+            lines.add(progress.copy().append("   ").append(label("cancel", key(ClientEntry.CLEAR))));
+            return;
+        }
+        if (WorkshopPlan.confirmed()) {
+            if (WorkshopPlan.turned()) {
+                lines.add(label("turned", key(ClientEntry.CONFIRM)).copy().withColor(AMBER & 0xFFFFFF));
+            } else {
+                lines.add(label("retry", key(ClientEntry.CONFIRM)));
+            }
+            lines.add(label("unlock", key(ClientEntry.UNDO)).copy().append("   ")
+                    .append(label("clear", key(ClientEntry.CLEAR))));
+            return;
+        }
+        lines.add(label("route", key(ClientEntry.AXIS), WorkshopPlan.xFirst() ? "X→Z" : "Z→X",
+                key(ClientEntry.DECREASE), key(ClientEntry.INCREASE), WorkshopPlan.spacing()));
+        var action = label("add", key(ClientEntry.ANCHOR)).copy();
+        if (!WorkshopPlan.overflow()) action.append("   ").append(label("build", key(ClientEntry.CONFIRM)));
+        lines.add(action);
+        lines.add(label("edit", key(ClientEntry.UNDO), key(ClientEntry.CLEAR)));
+    }
+
+    private static void addWarning(MutableComponent warnings, Status status, String name) {
+        int count = WorkshopPlan.count(status);
+        if (count == 0) return;
+        if (!warnings.getSiblings().isEmpty()) warnings.append("   ");
+        warnings.append(label(name, count));
     }
 
     private static Component label(String key, Object... args) {

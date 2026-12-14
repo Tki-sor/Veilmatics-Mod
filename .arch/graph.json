@@ -1,5 +1,5 @@
 {
-  "step": 32,
+  "step": 33,
   "topology": "pipeline",
   "nodes": [
     {
@@ -9,11 +9,16 @@
       "type": "input",
       "spec": "在两层厂房中放置设备、配置接口和旋转蓝图，服务端验证施工与材料。",
       "file_path": [
+        "src/main/java/io/github/tki_sor/veilmatics/client/BuildRoute.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/CameraController.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/ClientEntry.java",
+        "src/main/java/io/github/tki_sor/veilmatics/client/PlacementAck.java",
+        "src/main/java/io/github/tki_sor/veilmatics/client/PlanPlacement.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/WorkshopCutaway.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/WorkshopHud.java",
+        "src/main/java/io/github/tki_sor/veilmatics/client/WorkshopOverlay.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/WorkshopPicking.java",
+        "src/main/java/io/github/tki_sor/veilmatics/client/WorkshopPlan.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/mixin/BreakingMixin.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/mixin/CameraMixin.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/mixin/CutawayLevelMixin.java",
@@ -22,8 +27,11 @@
         "src/main/java/io/github/tki_sor/veilmatics/client/mixin/MouseMixin.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/mixin/MovementMixin.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/mixin/PickMixin.java",
+        "src/main/java/io/github/tki_sor/veilmatics/client/mixin/PlacementAckMixin.java",
         "src/main/java/io/github/tki_sor/veilmatics/client/mixin/PlacementMixin.java",
+        "src/test/java/io/github/tki_sor/veilmatics/client/BuildRouteTest.java",
         "src/test/java/io/github/tki_sor/veilmatics/client/CameraControllerTest.java",
+        "src/test/java/io/github/tki_sor/veilmatics/client/PlacementAckTest.java",
         "src/test/java/io/github/tki_sor/veilmatics/client/WorkshopPickingTest.java",
         "src/main/resources/veilmatics.mixins.json",
         "src/main/resources/assets/veilmatics/lang/zh_cn.json",
@@ -42,7 +50,8 @@
         "docs/Mod-Architecture.md#2",
         "docs/Mod-API.md#BuildHandler",
         "docs/Mod-API.md#BuildController",
-        "docs/Prototype.md#controls"
+        "docs/Prototype.md#controls",
+        "docs/Prototype.md#batch"
       ]
     },
     {
