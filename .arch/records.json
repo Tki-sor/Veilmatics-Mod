@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "settings": {
+    "global_fact_char_limit": 3000
+  },
+  "facts": [
+    {
+      "id": "GT-01",
+      "scope": [
+        "global"
+      ],
+      "text": "第一件交付物是 Minecraft 核心模组 Veilmatics，Mod ID 为 veilmatics。",
+      "constraint": "基础产线由模组实现，编程可选，整合包负责引导与平衡。",
+      "source": "docs/Veilmatics-Mod.md#1",
+      "date": "2026-12-14",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-02",
+      "scope": [
+        "global"
+      ],
+      "text": "暂缓离线模拟。",
+      "constraint": "区块停止运行时暂停，恢复时不补产、不丢料。",
+      "source": "魔导工业整合包规划.md#6",
+      "date": "2026-12-14",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-03",
+      "scope": [
+        "global"
+      ],
+      "text": "机器库存、温度和进度由服务端持有，客户端发送操作意图。",
+      "constraint": "服务端校验并提交变更，客户端只渲染结果，专用服务器不加载客户端渲染类。",
+      "source": "docs/Veilmatics-Mod.md#7",
+      "date": "2026-12-14",
+      "supersedes": [],
+      "detail": ""
+    }
+  ],
+  "graveyard": [],
+  "open_items": [
+    {
+      "id": "OI-01",
+      "scope": [
+        "entry_input"
+      ],
+      "question": "验证目标 Minecraft 版本、加载器和 JDK 的可用组合，完成客户端及专用服务器的首次装载。",
+      "kind": "research",
+      "owner": "agent",
+      "blocking": true,
+      "status": "open",
+      "resolution": "",
+      "created": "2026-12-14",
+      "resolved_at": ""
+    }
+  ],
+  "legacy": []
+}

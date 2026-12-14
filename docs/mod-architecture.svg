@@ -1,0 +1,295 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="mod-architecture" viewBox="0 0 420 2174" width="420" height="2174" role="group" aria-labelledby="vc-title vc-desc" font-family="Noto Sans CJK SC, PingFang SC, Microsoft YaHei, sans-serif" fill="#192e4c">
+<title id="vc-title">Veilmatics · 模块与核心类依赖图</title>
+<desc id="vc-desc">从使用方指向被依赖的包或类型。六个包，下分装载和施工、服务端调度、工艺规则、存档和值对象。仅展示设计中的主要直接依赖。</desc>
+<defs>
+  <pattern id="vc-dot" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".75" fill="#d4dfef"/></pattern>
+  <linearGradient id="vc-top" x2="1" y2=".35"><stop stop-color="#132643"/><stop offset="1" stop-color="#30487d"/></linearGradient>
+  <marker id="vc-ref" markerWidth="7" markerHeight="7" refX="6.7" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 7 3.5 0 7Z" fill="#345da9"/></marker>
+  <marker id="vc-value" markerWidth="7" markerHeight="7" refX="6.7" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 7 3.5 0 7Z" fill="#7b51b0"/></marker>
+  <style>
+    #mod-architecture .vc-id{font-family:Consolas,DejaVu Sans Mono,monospace;font-weight:700;font-size:13.5px}
+    #mod-architecture .vc-note{font-size:13px;fill:#435b79}
+    #mod-architecture .vc-label{font-weight:bold;font-size:17px}
+    #mod-architecture .vc-link{stroke:#345da9;stroke-width:2;fill:none;marker-end:url(#vc-ref)}
+    #mod-architecture .vc-data{stroke:#7b51b0;stroke-width:2;fill:none;stroke-dasharray:5 3;marker-end:url(#vc-value)}
+  </style>
+</defs>
+<rect width="420" height="2174" fill="#f5f8fd"/>
+<rect width="420" height="2174" fill="url(#vc-dot)"/>
+<rect width="420" height="108" fill="url(#vc-top)"/>
+<text x="19" y="26" fill="#b8d5ff" font-size="12" font-weight="700" letter-spacing="1.6">VEILMATICS　/　虚境</text>
+<text x="17" y="61" fill="white" font-size="25" font-weight="700">模块与核心类依赖图</text>
+<text x="19" y="88" fill="#e1edff" font-size="13">设计提案   /   1 个 Mod   ·   6 个包   ·   26 个类型</text>
+<g transform="translate(351 53)">
+  <path d="M0 -17V-3L-29 10V23M0 -3 29 10V23" stroke="#91c2f6" stroke-width="2" fill="none"/>
+  <path d="M-18 -25 0 -35 18 -25 0 -15Z" fill="#efefff"/><path d="M-18 -25V-12L0 -2V-15Z" fill="#8caff1"/><path d="M18 -25V-12L0 -2V-15Z" fill="#6483d8"/>
+  <path d="M-45 15 -29 6 -13 15 -29 24Z" fill="#94ece3"/><path d="M-45 15V28L-29 37V24Z" fill="#48b8ae"/><path d="M-13 15V28L-29 37V24Z" fill="#23847f"/>
+  <path d="M13 15 29 6 45 15 29 24Z" fill="#ffe4a9"/><path d="M13 15V28L29 37V24Z" fill="#f1b163"/><path d="M45 15V28L29 37V24Z" fill="#d67b46"/>
+</g>
+<path class="vc-link" d="M18 134H49"/><text x="56" y="139" class="vc-note">调用或注册</text>
+<path class="vc-data" d="M151 134H182"/><text x="189" y="139" class="vc-note">引用值类型</text>
+<text x="401" y="139" text-anchor="end" font-size="12" fill="#425a79">箭头指向依赖项</text>
+<rect x="16" y="160" width="31" height="25" rx="7" fill="#223958"/><text x="31.5" y="178" fill="#fff" text-anchor="middle" class="vc-id">01</text>
+<text x="56" y="179" class="vc-label">模块总览</text><text x="402" y="179" class="vc-note" text-anchor="end">颜色代表所属包</text>
+<g data-module="bootstrap" transform="translate(110 234)" text-anchor="middle" aria-label="bootstrap · 装载与注册">
+  <rect x="-86" y="-29" width="172" height="60" rx="11" fill="#1b3255" opacity=".07"/>
+  <rect x="-86" y="-30" width="172" height="60" rx="11" fill="#e7eefa" stroke="#b3c6e0" stroke-width="1.2"/>
+  <text y="-4" fill="#234163" class="vc-id" style="font-size:16px">bootstrap</text>
+  <text y="17" fill="#234163" font-size="13">装载与注册</text>
+</g>
+<g data-module="client" transform="translate(310 234)" text-anchor="middle" aria-label="client · 操作与显示">
+  <rect x="-86" y="-29" width="172" height="60" rx="11" fill="#1b3255" opacity=".07"/>
+  <rect x="-86" y="-30" width="172" height="60" rx="11" fill="#dff4ff" stroke="#92cbe9" stroke-width="1.2"/>
+  <text y="-4" fill="#115580" class="vc-id" style="font-size:16px">client</text>
+  <text y="17" fill="#115580" font-size="13">操作与显示</text>
+</g>
+<g data-module="server" transform="translate(110 324)" text-anchor="middle" aria-label="server · 世界读写与调度">
+  <rect x="-86" y="-29" width="172" height="60" rx="11" fill="#1b3255" opacity=".07"/>
+  <rect x="-86" y="-30" width="172" height="60" rx="11" fill="#e4ebff" stroke="#97b2f2" stroke-width="1.2"/>
+  <text y="-4" fill="#28499f" class="vc-id" style="font-size:16px">server</text>
+  <text y="17" fill="#28499f" font-size="13">世界读写与调度</text>
+</g>
+<g data-module="network" transform="translate(310 324)" text-anchor="middle" aria-label="network · 消息契约">
+  <rect x="-86" y="-29" width="172" height="60" rx="11" fill="#1b3255" opacity=".07"/>
+  <rect x="-86" y="-30" width="172" height="60" rx="11" fill="#dff7ef" stroke="#82cdbd" stroke-width="1.2"/>
+  <text y="-4" fill="#076554" class="vc-id" style="font-size:16px">network</text>
+  <text y="17" fill="#076554" font-size="13">消息契约</text>
+</g>
+<g data-module="simulation" transform="translate(110 414)" text-anchor="middle" aria-label="simulation · 工艺规则与值类型">
+  <rect x="-86" y="-29" width="172" height="60" rx="11" fill="#1b3255" opacity=".07"/>
+  <rect x="-86" y="-30" width="172" height="60" rx="11" fill="#fff0d9" stroke="#ebbb7e" stroke-width="1.2"/>
+  <text y="-4" fill="#854207" class="vc-id" style="font-size:16px">simulation</text>
+  <text y="17" fill="#854207" font-size="13">工艺规则与值类型</text>
+</g>
+<g data-module="storage" transform="translate(310 414)" text-anchor="middle" aria-label="storage · 存档编解码">
+  <rect x="-86" y="-29" width="172" height="60" rx="11" fill="#1b3255" opacity=".07"/>
+  <rect x="-86" y="-30" width="172" height="60" rx="11" fill="#eee9ff" stroke="#b9a2ea" stroke-width="1.2"/>
+  <text y="-4" fill="#5b38a0" class="vc-id" style="font-size:16px">storage</text>
+  <text y="17" fill="#5b38a0" font-size="13">存档编解码</text>
+</g>
+<path data-source="bootstrap" data-target="server" d="M110 264V292" class="vc-link"/>
+<path data-source="bootstrap" data-target="network" d="M169 264V272Q169 279 176 279H246Q253 279 253 286V292" class="vc-data"/>
+<path data-source="client" data-target="network" d="M310 264V292" class="vc-data"/>
+<path data-source="server" data-target="network" d="M196 324H222" class="vc-data"/>
+<path data-source="server" data-target="simulation" d="M110 354V382" class="vc-link"/>
+<path data-source="server" data-target="storage" d="M169 354V362Q169 369 176 369H303Q310 369 310 376V382" class="vc-link"/>
+<path data-source="storage" data-target="simulation" d="M224 414H198" class="vc-data"/>
+<text x="210" y="469" class="vc-note" text-anchor="middle">客户端独立装载，公共入口和专服都不引用渲染类。</text>
+<rect x="16" y="492" width="31" height="25" rx="7" fill="#223958"/><text x="31.5" y="510" fill="#fff" text-anchor="middle" class="vc-id">02</text>
+<text x="56" y="511" class="vc-label">装载与施工</text><text x="402" y="511" class="vc-note" text-anchor="end">两端共享消息类型</text>
+<g data-type="Veilmatics" transform="translate(110 568)" text-anchor="middle" aria-label="Veilmatics · 公共入口 · 注册回调">
+  <rect x="-86" y="-29" width="172" height="60" rx="11" fill="#1b3255" opacity=".07"/>
+  <rect x="-86" y="-30" width="172" height="60" rx="11" fill="#e7eefa" stroke="#b3c6e0" stroke-width="1.2"/>
+  <text y="-4" fill="#234163" class="vc-id" >Veilmatics</text>
+  <text y="17" fill="#234163" font-size="13">公共入口 · 注册回调</text>
+</g>
+<g data-type="ClientEntry" transform="translate(310 568)" text-anchor="middle" aria-label="ClientEntry · 仅客户端装载">
+  <rect x="-86" y="-29" width="172" height="60" rx="11" fill="#1b3255" opacity=".07"/>
+  <rect x="-86" y="-30" width="172" height="60" rx="11" fill="#dff4ff" stroke="#92cbe9" stroke-width="1.2"/>
+  <text y="-4" fill="#115580" class="vc-id" >ClientEntry</text>
+  <text y="17" fill="#115580" font-size="13">仅客户端装载</text>
+</g>
+<g data-type="ContentRegistry" transform="translate(110 660)" text-anchor="middle" aria-label="ContentRegistry · 注册方块与实体">
+  <rect x="-86" y="-29" width="172" height="60" rx="11" fill="#1b3255" opacity=".07"/>
+  <rect x="-86" y="-30" width="172" height="60" rx="11" fill="#e7eefa" stroke="#b3c6e0" stroke-width="1.2"/>
+  <text y="-4" fill="#234163" class="vc-id" >ContentRegistry</text>
+  <text y="17" fill="#234163" font-size="13">注册方块与实体</text>
+</g>
+<g data-type="BuildController" transform="translate(310 660)" text-anchor="middle" aria-label="BuildController · 选区与施工预览">
+  <rect x="-86" y="-29" width="172" height="60" rx="11" fill="#1b3255" opacity=".07"/>
+  <rect x="-86" y="-30" width="172" height="60" rx="11" fill="#dff4ff" stroke="#92cbe9" stroke-width="1.2"/>
+  <text y="-4" fill="#115580" class="vc-id" >BuildController</text>
+  <text y="17" fill="#115580" font-size="13">选区与施工预览</text>
+</g>
+<g data-type="MachineBlockEntity" transform="translate(110 752)" text-anchor="middle" aria-label="MachineBlockEntity · 持有已提交状态">
+  <rect x="-86" y="-29" width="172" height="60" rx="11" fill="#1b3255" opacity=".07"/>
+  <rect x="-86" y="-30" width="172" height="60" rx="11" fill="#e4ebff" stroke="#97b2f2" stroke-width="1.2"/>
+  <text y="-4" fill="#28499f" class="vc-id" >MachineBlockEntity</text>
+  <text y="17" fill="#28499f" font-size="13">持有已提交状态</text>
+</g>
+<g data-type="BuildRequest" transform="translate(310 752)" text-anchor="middle" aria-label="BuildRequest · 施工请求">
+  <rect x="-86" y="-29" width="172" height="60" rx="11" fill="#1b3255" opacity=".07"/>
+  <rect x="-86" y="-30" width="172" height="60" rx="11" fill="#dff7ef" stroke="#82cdbd" stroke-width="1.2"/>
+  <text y="-4" fill="#076554" class="vc-id" >BuildRequest</text>
+  <text y="17" fill="#076554" font-size="13">施工请求</text>
+</g>
+<g data-type="BuildHandler" transform="translate(110 844)" text-anchor="middle" aria-label="BuildHandler · 服务端校验与施工">
+  <rect x="-86" y="-29" width="172" height="60" rx="11" fill="#1b3255" opacity=".07"/>
+  <rect x="-86" y="-30" width="172" height="60" rx="11" fill="#e4ebff" stroke="#97b2f2" stroke-width="1.2"/>
+  <text y="-4" fill="#28499f" class="vc-id" >BuildHandler</text>
+  <text y="17" fill="#28499f" font-size="13">服务端校验与施工</text>
+</g>
+<g data-type="BuildReply" transform="translate(310 844)" text-anchor="middle" aria-label="BuildReply · 结果与受阻位置">
+  <rect x="-86" y="-29" width="172" height="60" rx="11" fill="#1b3255" opacity=".07"/>
+  <rect x="-86" y="-30" width="172" height="60" rx="11" fill="#dff7ef" stroke="#82cdbd" stroke-width="1.2"/>
+  <text y="-4" fill="#076554" class="vc-id" >BuildReply</text>
+  <text y="17" fill="#076554" font-size="13">结果与受阻位置</text>
+</g>
+<path data-source="Veilmatics" data-target="ContentRegistry" d="M110 598V628" class="vc-link"/>
+<path data-source="ClientEntry" data-target="BuildController" d="M310 598V628" class="vc-link"/>
+<path data-source="ContentRegistry" data-target="MachineBlockEntity" d="M110 690V720" class="vc-link"/>
+<path data-source="BuildController" data-target="BuildRequest" d="M310 690V720" class="vc-data"/>
+<path data-source="BuildController" data-target="BuildReply" d="M396 660H401Q410 660 410 669V835Q410 844 401 844H398" class="vc-data"/>
+<path data-source="Veilmatics" data-target="BuildHandler" d="M24 568H19Q10 568 10 577V835Q10 844 19 844H22" class="vc-link"/>
+<path data-source="BuildHandler" data-target="BuildReply" d="M196 844H222" class="vc-data"/>
+<path data-source="BuildHandler" data-target="BuildRequest" d="M147 814V807Q147 798 156 798H256Q265 798 265 789V784" class="vc-data"/>
+<text x="210" y="899" class="vc-note" text-anchor="middle">施工只传位置、朝向和配置，服务端重新核算权限与材料。</text>
+<rect x="16" y="922" width="31" height="25" rx="7" fill="#223958"/><text x="31.5" y="940" fill="#fff" text-anchor="middle" class="vc-id">03</text>
+<text x="56" y="941" class="vc-label">每刻调度与同步</text><text x="402" y="941" class="vc-note" text-anchor="end">服务端负责提交</text>
+<g data-type="WorkshopTick" transform="translate(110 996)" text-anchor="middle" aria-label="WorkshopTick · 协调读取、计算和提交">
+  <rect x="-86" y="-29" width="172" height="60" rx="11" fill="#1b3255" opacity=".07"/>
+  <rect x="-86" y="-30" width="172" height="60" rx="11" fill="#e4ebff" stroke="#97b2f2" stroke-width="1.2"/>
+  <text y="-4" fill="#28499f" class="vc-id" >WorkshopTick</text>
+  <text y="17" fill="#28499f" font-size="13">协调读取、计算和提交</text>
+</g>
+<g data-type="ViewPublisher" transform="translate(310 996)" text-anchor="middle" aria-label="ViewPublisher · 发布已提交的状态">
+  <rect x="-86" y="-29" width="172" height="60" rx="11" fill="#1b3255" opacity=".07"/>
+  <rect x="-86" y="-30" width="172" height="60" rx="11" fill="#e4ebff" stroke="#97b2f2" stroke-width="1.2"/>
+  <text y="-4" fill="#28499f" class="vc-id" >ViewPublisher</text>
+  <text y="17" fill="#28499f" font-size="13">发布已提交的状态</text>
+</g>
+<g data-type="WorldAdapter" transform="translate(110 1088)" text-anchor="middle" aria-label="WorldAdapter · 采样与复核写入">
+  <rect x="-86" y="-29" width="172" height="60" rx="11" fill="#1b3255" opacity=".07"/>
+  <rect x="-86" y="-30" width="172" height="60" rx="11" fill="#e4ebff" stroke="#97b2f2" stroke-width="1.2"/>
+  <text y="-4" fill="#28499f" class="vc-id" >WorldAdapter</text>
+  <text y="17" fill="#28499f" font-size="13">采样与复核写入</text>
+</g>
+<g data-type="MachineView" transform="translate(310 1088)" text-anchor="middle" aria-label="MachineView · 只读显示数据">
+  <rect x="-86" y="-29" width="172" height="60" rx="11" fill="#1b3255" opacity=".07"/>
+  <rect x="-86" y="-30" width="172" height="60" rx="11" fill="#dff7ef" stroke="#82cdbd" stroke-width="1.2"/>
+  <text y="-4" fill="#076554" class="vc-id" >MachineView</text>
+  <text y="17" fill="#076554" font-size="13">只读显示数据</text>
+</g>
+<g data-type="FurnaceShape" transform="translate(110 1180)" text-anchor="middle" aria-label="FurnaceShape · 按需检查炉体结构">
+  <rect x="-86" y="-29" width="172" height="60" rx="11" fill="#1b3255" opacity=".07"/>
+  <rect x="-86" y="-30" width="172" height="60" rx="11" fill="#fff0d9" stroke="#ebbb7e" stroke-width="1.2"/>
+  <text y="-4" fill="#854207" class="vc-id" >FurnaceShape</text>
+  <text y="17" fill="#854207" font-size="13">按需检查炉体结构</text>
+</g>
+<g data-type="MachineRenderer" transform="translate(310 1180)" text-anchor="middle" aria-label="MachineRenderer · 面板与动画插值">
+  <rect x="-86" y="-29" width="172" height="60" rx="11" fill="#1b3255" opacity=".07"/>
+  <rect x="-86" y="-30" width="172" height="60" rx="11" fill="#dff4ff" stroke="#92cbe9" stroke-width="1.2"/>
+  <text y="-4" fill="#115580" class="vc-id" >MachineRenderer</text>
+  <text y="17" fill="#115580" font-size="13">面板与动画插值</text>
+</g>
+<path data-source="WorkshopTick" data-target="ViewPublisher" d="M196 996H222" class="vc-link"/>
+<path data-source="WorkshopTick" data-target="WorldAdapter" d="M110 1026V1056" class="vc-link"/>
+<path data-source="ViewPublisher" data-target="MachineView" d="M310 1026V1056" class="vc-data"/>
+<path data-source="MachineRenderer" data-target="MachineView" d="M310 1150V1120" class="vc-data"/>
+<path data-source="WorldAdapter" data-target="FurnaceShape" d="M110 1118V1148" class="vc-link"/>
+<text x="210" y="1235" class="vc-note" text-anchor="middle">状态通过网络发往客户端，服务端无需引用画面代码。</text>
+<rect x="16" y="1258" width="31" height="25" rx="7" fill="#223958"/><text x="31.5" y="1276" fill="#fff" text-anchor="middle" class="vc-id">04</text>
+<text x="56" y="1277" class="vc-label">工艺计算</text><text x="402" y="1277" class="vc-note" text-anchor="end">纯 Java · 不访问世界</text>
+<g data-type="WorkshopTick" transform="translate(110 1332)" text-anchor="middle" aria-label="WorkshopTick · 发起本刻计算">
+  <rect x="-86" y="-29" width="172" height="60" rx="11" fill="#1b3255" opacity=".07"/>
+  <rect x="-86" y="-30" width="172" height="60" rx="11" fill="#e4ebff" stroke="#97b2f2" stroke-width="1.2"/>
+  <text y="-4" fill="#28499f" class="vc-id" >WorkshopTick</text>
+  <text y="17" fill="#28499f" font-size="13">发起本刻计算</text>
+</g>
+<g data-type="WorkshopRules" transform="translate(310 1332)" text-anchor="middle" aria-label="WorkshopRules · 协调规则并生成计划">
+  <rect x="-86" y="-29" width="172" height="60" rx="11" fill="#1b3255" opacity=".07"/>
+  <rect x="-86" y="-30" width="172" height="60" rx="11" fill="#fff0d9" stroke="#ebbb7e" stroke-width="1.2"/>
+  <text y="-4" fill="#854207" class="vc-id" >WorkshopRules</text>
+  <text y="17" fill="#854207" font-size="13">协调规则并生成计划</text>
+</g>
+<g data-type="TransferRule" transform="translate(110 1424)" text-anchor="middle" aria-label="TransferRule · 预留物料和出口">
+  <rect x="-86" y="-29" width="172" height="60" rx="11" fill="#1b3255" opacity=".07"/>
+  <rect x="-86" y="-30" width="172" height="60" rx="11" fill="#fff0d9" stroke="#ebbb7e" stroke-width="1.2"/>
+  <text y="-4" fill="#854207" class="vc-id" >TransferRule</text>
+  <text y="17" fill="#854207" font-size="13">预留物料和出口</text>
+</g>
+<g data-type="ShaftRule" transform="translate(310 1424)" text-anchor="middle" aria-label="ShaftRule · 计算可用轴功率">
+  <rect x="-86" y="-29" width="172" height="60" rx="11" fill="#1b3255" opacity=".07"/>
+  <rect x="-86" y="-30" width="172" height="60" rx="11" fill="#fff0d9" stroke="#ebbb7e" stroke-width="1.2"/>
+  <text y="-4" fill="#854207" class="vc-id" >ShaftRule</text>
+  <text y="17" fill="#854207" font-size="13">计算可用轴功率</text>
+</g>
+<g data-type="HeatingRule" transform="translate(110 1516)" text-anchor="middle" aria-label="HeatingRule · 按批次加热">
+  <rect x="-86" y="-29" width="172" height="60" rx="11" fill="#1b3255" opacity=".07"/>
+  <rect x="-86" y="-30" width="172" height="60" rx="11" fill="#fff0d9" stroke="#ebbb7e" stroke-width="1.2"/>
+  <text y="-4" fill="#854207" class="vc-id" >HeatingRule</text>
+  <text y="17" fill="#854207" font-size="13">按批次加热</text>
+</g>
+<g data-type="PressRule" transform="translate(310 1516)" text-anchor="middle" aria-label="PressRule · 检查热坯并推进冲压">
+  <rect x="-86" y="-29" width="172" height="60" rx="11" fill="#1b3255" opacity=".07"/>
+  <rect x="-86" y="-30" width="172" height="60" rx="11" fill="#fff0d9" stroke="#ebbb7e" stroke-width="1.2"/>
+  <text y="-4" fill="#854207" class="vc-id" >PressRule</text>
+  <text y="17" fill="#854207" font-size="13">检查热坯并推进冲压</text>
+</g>
+<g data-type="GlyphRule" transform="translate(210 1608)" text-anchor="middle" aria-label="GlyphRule · 可选 · 成品余热回收">
+  <rect x="-86" y="-29" width="172" height="60" rx="11" fill="#1b3255" opacity=".07"/>
+  <rect x="-86" y="-30" width="172" height="60" rx="11" fill="#fff0d9" stroke="#ebbb7e" stroke-width="1.2"/>
+  <text y="-4" fill="#854207" class="vc-id" >GlyphRule</text>
+  <text y="17" fill="#854207" font-size="13">可选 · 成品余热回收</text>
+</g>
+<path data-source="WorkshopTick" data-target="WorkshopRules" d="M196 1332H222" class="vc-link"/>
+<path d="M262 1362V1368Q262 1378 252 1378H220Q210 1378 210 1388V1516" fill="none" stroke="#345da9" stroke-width="2"/>
+<path data-source="WorkshopRules" data-target="TransferRule" d="M210 1424H197" class="vc-link"/>
+<path data-source="WorkshopRules" data-target="ShaftRule" d="M210 1424H223" class="vc-link"/>
+<path data-source="WorkshopRules" data-target="HeatingRule" d="M210 1516H197" class="vc-link"/>
+<path data-source="WorkshopRules" data-target="PressRule" d="M210 1516H223" class="vc-link"/>
+<path data-source="WorkshopRules" data-target="GlyphRule" d="M210 1516V1576" class="vc-link"/>
+<text x="210" y="1663" class="vc-note" text-anchor="middle">规则通过输入值和本刻预留记录协作，不互相改写机器。</text>
+<rect x="16" y="1686" width="31" height="25" rx="7" fill="#223958"/><text x="31.5" y="1704" fill="#fff" text-anchor="middle" class="vc-id">05</text>
+<text x="56" y="1705" class="vc-label">状态与存档</text><text x="402" y="1705" class="vc-note" text-anchor="end">只保存已提交的状态</text>
+<g data-type="WorldAdapter" transform="translate(110 1760)" text-anchor="middle" aria-label="WorldAdapter · 采集快照 · 复核计划">
+  <rect x="-86" y="-29" width="172" height="60" rx="11" fill="#1b3255" opacity=".07"/>
+  <rect x="-86" y="-30" width="172" height="60" rx="11" fill="#e4ebff" stroke="#97b2f2" stroke-width="1.2"/>
+  <text y="-4" fill="#28499f" class="vc-id" >WorldAdapter</text>
+  <text y="17" fill="#28499f" font-size="13">采集快照 · 复核计划</text>
+</g>
+<g data-type="MachineBlockEntity" transform="translate(310 1760)" text-anchor="middle" aria-label="MachineBlockEntity · 绑定区块生命周期">
+  <rect x="-86" y="-29" width="172" height="60" rx="11" fill="#1b3255" opacity=".07"/>
+  <rect x="-86" y="-30" width="172" height="60" rx="11" fill="#e4ebff" stroke="#97b2f2" stroke-width="1.2"/>
+  <text y="-4" fill="#28499f" class="vc-id" >MachineBlockEntity</text>
+  <text y="17" fill="#28499f" font-size="13">绑定区块生命周期</text>
+</g>
+<g data-type="TickInput" transform="translate(110 1852)" text-anchor="middle" aria-label="TickInput · 本刻输入快照">
+  <rect x="-86" y="-29" width="172" height="60" rx="11" fill="#1b3255" opacity=".07"/>
+  <rect x="-86" y="-30" width="172" height="60" rx="11" fill="#fff0d9" stroke="#ebbb7e" stroke-width="1.2"/>
+  <text y="-4" fill="#854207" class="vc-id" >TickInput</text>
+  <text y="17" fill="#854207" font-size="13">本刻输入快照</text>
+</g>
+<g data-type="StateCodec" transform="translate(310 1852)" text-anchor="middle" aria-label="StateCodec · 版本化读写">
+  <rect x="-86" y="-29" width="172" height="60" rx="11" fill="#1b3255" opacity=".07"/>
+  <rect x="-86" y="-30" width="172" height="60" rx="11" fill="#eee9ff" stroke="#b9a2ea" stroke-width="1.2"/>
+  <text y="-4" fill="#5b38a0" class="vc-id" >StateCodec</text>
+  <text y="17" fill="#5b38a0" font-size="13">版本化读写</text>
+</g>
+<g data-type="ProcessSpec" transform="translate(110 1944)" text-anchor="middle" aria-label="ProcessSpec · 配方阈值与耗时">
+  <rect x="-86" y="-29" width="172" height="60" rx="11" fill="#1b3255" opacity=".07"/>
+  <rect x="-86" y="-30" width="172" height="60" rx="11" fill="#fff0d9" stroke="#ebbb7e" stroke-width="1.2"/>
+  <text y="-4" fill="#854207" class="vc-id" >ProcessSpec</text>
+  <text y="17" fill="#854207" font-size="13">配方阈值与耗时</text>
+</g>
+<g data-type="MachineState" transform="translate(310 1944)" text-anchor="middle" aria-label="MachineState · 机器不可变状态值">
+  <rect x="-86" y="-29" width="172" height="60" rx="11" fill="#1b3255" opacity=".07"/>
+  <rect x="-86" y="-30" width="172" height="60" rx="11" fill="#fff0d9" stroke="#ebbb7e" stroke-width="1.2"/>
+  <text y="-4" fill="#854207" class="vc-id" >MachineState</text>
+  <text y="17" fill="#854207" font-size="13">机器不可变状态值</text>
+</g>
+<g data-type="StepPlan" transform="translate(110 2036)" text-anchor="middle" aria-label="StepPlan · 预期条件与下一状态">
+  <rect x="-86" y="-29" width="172" height="60" rx="11" fill="#1b3255" opacity=".07"/>
+  <rect x="-86" y="-30" width="172" height="60" rx="11" fill="#fff0d9" stroke="#ebbb7e" stroke-width="1.2"/>
+  <text y="-4" fill="#854207" class="vc-id" >StepPlan</text>
+  <text y="17" fill="#854207" font-size="13">预期条件与下一状态</text>
+</g>
+<g data-type="Batch" transform="translate(310 2036)" text-anchor="middle" aria-label="Batch · 物料数量与热状态">
+  <rect x="-86" y="-29" width="172" height="60" rx="11" fill="#1b3255" opacity=".07"/>
+  <rect x="-86" y="-30" width="172" height="60" rx="11" fill="#fff0d9" stroke="#ebbb7e" stroke-width="1.2"/>
+  <text y="-4" fill="#854207" class="vc-id" >Batch</text>
+  <text y="17" fill="#854207" font-size="13">物料数量与热状态</text>
+</g>
+<path data-source="WorldAdapter" data-target="MachineBlockEntity" d="M196 1760H222" class="vc-link"/>
+<path data-source="WorldAdapter" data-target="TickInput" d="M110 1790V1820" class="vc-data"/>
+<path data-source="MachineBlockEntity" data-target="StateCodec" d="M310 1790V1820" class="vc-link"/>
+<path data-source="TickInput" data-target="ProcessSpec" d="M110 1882V1912" class="vc-data"/>
+<path data-source="StateCodec" data-target="MachineState" d="M310 1882V1912" class="vc-data"/>
+<path data-source="MachineState" data-target="Batch" d="M310 1974V2004" class="vc-data"/>
+<path data-source="WorldAdapter" data-target="StepPlan" d="M24 1760H19Q10 1760 10 1769V2027Q10 2036 19 2036H22" class="vc-data"/>
+<path data-source="TickInput" data-target="MachineState" d="M161 1882V1889Q161 1898 170 1898H252Q261 1898 261 1907V1912" class="vc-data"/>
+<path data-source="StepPlan" data-target="MachineState" d="M161 2006V1999Q161 1990 170 1990H252Q261 1990 261 1981V1976" class="vc-data"/>
+<path data-source="MachineBlockEntity" data-target="MachineState" d="M396 1760H400Q410 1760 410 1770V1934Q410 1944 400 1944H398" class="vc-data"/>
+<text x="210" y="2091" class="vc-note" text-anchor="middle">区块卸载时暂停，重载时重查连接，临时计划丢弃。</text>
+<rect x="16" y="2112" width="388" height="45" rx="11" fill="#e7eef9"/><text x="210" y="2139" text-anchor="middle" class="vc-note">各图只画主要直接依赖，同名节点代表同一个类型。</text>
+</svg>

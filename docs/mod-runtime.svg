@@ -1,0 +1,156 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="1436" viewBox="0 0 420 1436" role="img" aria-labelledby="vmc-title vmc-desc" font-family="Noto Sans CJK SC, PingFang SC, Microsoft YaHei, sans-serif" fill="#192e4c">
+  <title id="vmc-title">虚境 Veilmatics · Mod 代码架构设计草案</title>
+  <desc id="vmc-desc">客户端经网络发送施工请求。服务端校验请求并按游戏刻调度纯 Java 规则，汇合物料、热量与机械动力。服务端提交状态，向客户端同步只读视图，通过存档适配器保存和恢复。</desc>
+  <defs>
+    <pattern id="vmc-dots" width="14" height="14" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r=".7" fill="#d5e0ed"/>
+    </pattern>
+    <linearGradient id="vmc-top" x2="1" y2=".3">
+      <stop stop-color="#142743"/><stop offset="1" stop-color="#293c6c"/>
+    </linearGradient>
+    <marker id="vmc-b" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0L8 4 0 8Z" fill="#3867cf"/>
+    </marker>
+    <marker id="vmc-g" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0L8 4 0 8Z" fill="#008779"/>
+    </marker>
+    <marker id="vmc-o" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0L8 4 0 8Z" fill="#c76a21"/>
+    </marker>
+    <marker id="vmc-p" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0L8 4 0 8Z" fill="#8056c9"/>
+    </marker>
+    <style>
+      #vmc-map .vmc-t {font-size:16px;font-weight:700}
+      #vmc-map .vmc-body {font-size:13.5px}
+      #vmc-map .vmc-code {font-family:Consolas,DejaVu Sans Mono,monospace;font-size:12.5px;font-weight:600}
+      #vmc-map .vmc-tag {font-size:12.5px;font-weight:700;letter-spacing:.3px}
+      #vmc-map .vmc-blue {fill:none;stroke:#3867cf;stroke-width:2;marker-end:url(#vmc-b)}
+      #vmc-map .vmc-teal {fill:none;stroke:#008779;stroke-width:2;marker-end:url(#vmc-g)}
+      #vmc-map .vmc-orange {fill:none;stroke:#c76a21;stroke-width:2;marker-end:url(#vmc-o)}
+      #vmc-map .vmc-purple {fill:none;stroke:#8056c9;stroke-width:2;stroke-dasharray:5 3;marker-end:url(#vmc-p)}
+    </style>
+  </defs>
+  <g id="vmc-map">
+    <rect width="420" height="1436" fill="#f6f9fe"/>
+    <rect width="420" height="1436" fill="url(#vmc-dots)"/>
+    <rect width="420" height="110" fill="url(#vmc-top)"/>
+    <text x="19" y="26" fill="#b8d5ff" font-size="12" font-weight="700" letter-spacing="1.8">VEILMATICS　/　虚境</text>
+    <text x="18" y="62" fill="#fff" font-weight="700" font-size="27">Mod 代码架构</text>
+    <text x="19" y="90" class="vmc-body" fill="#dfebff">单一 Mod · 按包划分职责 · 原型设计稿</text>
+    <g transform="translate(345 55)" stroke-linejoin="round">
+      <path d="M-42 15 0 -5 42 15 0 35Z" fill="#57d2bd"/>
+      <path d="M-42 15v7L0 42v-7Z" fill="#2d9b96"/>
+      <path d="M42 15v7L0 42v-7Z" fill="#177b81"/>
+      <path d="M-42 -3 0 -23 42 -3 0 17Z" fill="#a6ceff"/>
+      <path d="M-42 -3v7L0 24v-7Z" fill="#609dea"/>
+      <path d="M42 -3v7L0 24v-7Z" fill="#396cbd"/>
+      <path d="M-42 -21 0 -41 42 -21 0 -1Z" fill="#ebf3ff"/>
+      <path d="M-42 -21v7L0 6v-7Z" fill="#96b9e5"/>
+      <path d="M42 -21v7L0 6v-7Z" fill="#648fc4"/>
+      <path d="m-10 -26 -10 5 10 5m20-10 10 5-10 5M5-29-5-13" fill="none" stroke-width="2.8" stroke="#3d65ad"/>
+    </g>
+    <g font-size="12.5" font-weight="500">
+      <path class="vmc-blue" d="M17 133h22"/><text x="44" y="138">请求与调用</text>
+      <path class="vmc-orange" d="M124 133h22"/><text x="151" y="138">工艺数据</text>
+      <path class="vmc-teal" d="M220 133h22"/><text x="247" y="138">状态回传</text>
+      <path class="vmc-purple" d="M316 133h22"/><text x="343" y="138">保存恢复</text>
+    </g>
+    <!-- Startup is separate from the tick path. -->
+    <rect x="15" y="158" width="390" height="87" rx="13" fill="#fff" stroke="#bdcde3"/>
+    <text class="vmc-t" x="29" y="184">装载与注册</text>
+    <text class="vmc-code" x="390" y="183" text-anchor="end" fill="#466187">bootstrap</text>
+    <text x="29" y="209" class="vmc-body">共同入口注册方块、物品、方块实体、配方类型和消息。</text>
+    <text x="29" y="231" class="vmc-body">镜头、按键和渲染器只在客户端入口注册。</text>
+    <!-- Client and two unidirectional network messages. -->
+    <text x="18" y="275" class="vmc-tag" fill="#365aa8">01　客户端　/　client</text>
+    <g text-anchor="middle">
+      <rect x="16" y="289" width="178" height="72" rx="12" fill="#e4efff" stroke="#90b4f0"/>
+      <text x="105" y="318" class="vmc-t" fill="#214888">操作与预览</text>
+      <text x="105" y="343" class="vmc-body">镜头 · 拾取 · 蓝图</text>
+      <rect x="219" y="289" width="178" height="72" rx="12" fill="#dcf7f0" stroke="#82cdbc"/>
+      <text x="308" y="318" class="vmc-t" fill="#076757">面板与动画</text>
+      <text x="308" y="343" class="vmc-body">堵塞提示 · 物料 · 压头</text>
+      <path class="vmc-blue" d="M105 361V392"/>
+      <path class="vmc-teal" d="M308 394V363"/>
+      <text x="207" y="382" class="vmc-code" fill="#536682">network</text>
+      <rect x="16" y="394" width="178" height="53" rx="9" fill="#fff" stroke="#89acea"/>
+      <text x="105" y="415" class="vmc-code" fill="#244e9c">BuildRequest</text>
+      <text x="105" y="436" class="vmc-body">位置 · 朝向 · 操作</text>
+      <rect x="219" y="394" width="178" height="53" rx="9" fill="#fff" stroke="#7ac3b5"/>
+      <text x="308" y="415" class="vmc-code" fill="#096954">MachineView</text>
+      <text x="308" y="436" class="vmc-body">进度 · 温度 · 停机原因</text>
+      <path class="vmc-blue" d="M105 447V484"/>
+      <path class="vmc-teal" d="M308 486V449"/>
+      <text x="207" y="472" class="vmc-tag" fill="#37588f">02　服务端</text>
+      <rect x="16" y="486" width="178" height="74" rx="12" fill="#e4efff" stroke="#90b4f0"/>
+      <text x="105" y="512" class="vmc-t" fill="#214888">校验并施工</text>
+      <text x="105" y="537" class="vmc-body">权限 · 占位 · 材料</text>
+      <rect x="219" y="486" width="178" height="74" rx="12" fill="#dcf7f0" stroke="#82cdbc"/>
+      <text x="308" y="512" class="vmc-t" fill="#076757">生成只读视图</text>
+      <text x="308" y="537" class="vmc-body">首次全量 · 后续增量</text>
+    </g>
+    <path class="vmc-blue" d="M105 560V592"/>
+    <text x="119" y="582" class="vmc-body" fill="#365aa8">更新局部连接</text>
+    <rect x="16" y="594" width="367" height="83" rx="12" fill="#223959"/>
+    <text x="31" y="620" class="vmc-t" fill="#fff">每刻调度</text>
+    <text x="369" y="620" text-anchor="end" class="vmc-code" fill="#c2dcff">server.WorkshopTick</text>
+    <text x="31" y="644" class="vmc-body" fill="#fff">读取已加载设备、相邻接口与生效配方。</text>
+    <text x="31" y="664" class="vmc-body" fill="#d6e6ff">区块运行时按游戏刻推进，无需玩家操作。</text>
+    <path class="vmc-blue" d="M200 677V711"/>
+    <text x="213" y="698" class="vmc-body" fill="#365aa8">本刻输入</text>
+    <!-- Shared rules. Thin orange edges show dependencies, not tick order. -->
+    <rect x="16" y="713" width="367" height="318" rx="16" fill="#fff8ec" stroke="#e9bd82"/>
+    <text x="30" y="739" class="vmc-t" fill="#87420a">工艺规则</text>
+    <text x="369" y="739" text-anchor="end" class="vmc-code" fill="#8f531b">simulation · Java</text>
+    <g text-anchor="middle" fill="#683407">
+      <rect x="36" y="756" width="143" height="63" rx="10" fill="#fff" stroke="#e7be88"/>
+      <text x="107" y="781" class="vmc-t">物流交接</text>
+      <text x="107" y="804" class="vmc-body">滑道 · 带段 · 库存</text>
+      <rect x="220" y="756" width="143" height="63" rx="10" fill="#fff" stroke="#e7be88"/>
+      <text x="291" y="781" class="vmc-t">机械动力</text>
+      <text x="291" y="804" class="vmc-body">水车 · 轴 · 功率</text>
+      <rect x="36" y="853" width="143" height="63" rx="10" fill="#fff" stroke="#e7be88"/>
+      <text x="107" y="878" class="vmc-t">炉体加热</text>
+      <text x="107" y="901" class="vmc-body">结构 · 燃料 · 批次温度</text>
+      <rect x="220" y="853" width="143" height="63" rx="10" fill="#ffe1ad" stroke="#d49a46"/>
+      <text x="291" y="878" class="vmc-t">冲压加工</text>
+      <text x="291" y="901" class="vmc-body">温度 · 进度 · 出口</text>
+      <path class="vmc-orange" d="M107 819V851"/>
+      <path class="vmc-orange" d="M291 819V851"/>
+      <path class="vmc-orange" d="M179 889H218"/>
+      <text x="199" y="878" font-size="12">热坯</text>
+      <text x="133" y="841" font-size="12">铁锭</text>
+      <text x="319" y="841" font-size="12">动力</text>
+      <rect x="36" y="952" width="327" height="61" rx="10" fill="#fff" stroke="#e7be88" stroke-dasharray="5 3"/>
+      <text x="199" y="976" class="vmc-t">引热纹 · 可选</text>
+      <text x="199" y="999" class="vmc-body">消耗晶体魔力，把热板余热送回下一批冷锭</text>
+      <path class="vmc-orange" d="M291 916V950"/>
+      <path class="vmc-orange" d="M107 952V918"/>
+      <text x="134" y="939" font-size="12">预热</text>
+      <text x="319" y="939" font-size="12">热板</text>
+    </g>
+    <path class="vmc-blue" d="M200 1031V1065"/>
+    <text x="213" y="1054" class="vmc-code" fill="#365aa8">StepPlan</text>
+    <rect x="16" y="1067" width="367" height="80" rx="12" fill="#223959"/>
+    <text x="31" y="1093" class="vmc-t" fill="white">复核与提交</text>
+    <text x="369" y="1093" text-anchor="end" class="vmc-code" fill="#c2dcff">server.WorldAdapter</text>
+    <text x="31" y="1117" class="vmc-body" fill="white">复核来源与出口，成功后统一更新库存和机器状态。</text>
+    <text x="31" y="1136" class="vmc-body" fill="#d6e6ff">出口堵塞时保留成品，恢复后只交付一次。</text>
+    <path class="vmc-teal" d="M383 1107H395Q405 1107 405 1097V590Q405 577 392 577H322Q308 577 308 563V562"/>
+    <path class="vmc-purple" d="M88 1147V1193"/>
+    <path class="vmc-purple" d="M307 1195V1149"/>
+    <text x="101" y="1177" fill="#7046ae" class="vmc-body">保存</text>
+    <text x="294" y="1177" text-anchor="end" fill="#7046ae" class="vmc-body">恢复并重查连接</text>
+    <rect x="16" y="1195" width="388" height="89" rx="12" fill="#f0ebff" stroke="#b89ce6"/>
+    <text x="31" y="1222" class="vmc-t" fill="#593c99">区块存档</text>
+    <text x="389" y="1222" text-anchor="end" class="vmc-code" fill="#654a9e">storage.StateCodec</text>
+    <text x="31" y="1248" class="vmc-body">保留在途物料、批次温度、加工进度与符文配对。</text>
+    <text x="31" y="1270" class="vmc-body">卸载后暂停，重载时不补产，也不补算冷却。</text>
+    <rect x="16" y="1302" width="388" height="113" rx="12" fill="#fff" stroke="#c3cfe1"/>
+    <text x="31" y="1330" class="vmc-t">代码依赖边界</text>
+    <text x="31" y="1355" class="vmc-body">客户端和服务端共享消息格式，专服不加载渲染类。</text>
+    <text x="31" y="1377" class="vmc-body">工艺规则只读输入值，可以脱离 Minecraft 测试。</text>
+    <text x="31" y="1399" class="vmc-body">后续脚本复用服务端校验，无法直接写入机器库存。</text>
+  </g>
+</svg>

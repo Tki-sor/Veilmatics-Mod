@@ -1,0 +1,116 @@
+#vm { display:none }
+@media (max-width:1024px) {
+  html, body {height:auto; min-height:100%; overflow:visible}
+  body > .hud, #viewport, #panel, #emptyState {display:none !important}
+  body {
+    --paper:#f4f5fb; --speck:#dce0ed; --tile:#fff; --edge:#dbe0ed;
+    --text:#20243b; --dim:#58647d; --violet:#5841cd; --soft:#edeafe;
+    --base:#eef1f7; --warn:#984508; --warm:#fff3e1; --ok:#08705c;
+    background:var(--paper) radial-gradient(var(--speck) .85px,transparent 1px) 0 0/16px 16px;
+    color:var(--text); -webkit-text-size-adjust:100%;
+  }
+  :root[data-theme=dark] body {
+    --paper:#141624; --speck:#292d44; --tile:#202337; --edge:#373c55;
+    --text:#f1f3ff; --dim:#b2bcd6; --violet:#bfb3ff; --soft:#353054;
+    --base:#2e334b; --warn:#ffbf81; --warm:#432f26; --ok:#68e9c6;
+  }
+  #vm {
+    display:block; max-width:640px; margin:auto; padding:8px 16px 24px;
+    padding-top:max(8px,env(safe-area-inset-top)); padding-bottom:max(24px,env(safe-area-inset-bottom));
+    font-size:15px; line-height:1.55; overflow-wrap:anywhere;
+  }
+  #vm [hidden], #vm:not(.ready) button, #vm:not(.ready) nav,
+  #vm.ready section > h2 {display:none}
+  #vm svg {display:block; flex:none}
+  #vm svg[viewBox] {width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2.3; stroke-linejoin:round; stroke-linecap:round}
+  #vm button, #vm a, #vm summary {
+    cursor:pointer; -webkit-tap-highlight-color:transparent; touch-action:manipulation;
+  }
+  #vm button, #vm a {
+    min-width:44px; min-height:44px; display:inline-flex; align-items:center; justify-content:center;
+    border:0; background:none; color:inherit; font:inherit; padding:0; text-decoration:none;
+  }
+  #vm :focus-visible {outline:3px solid var(--violet); outline-offset:2px}
+  #vm header, #vm-search, #vm .vm-heading, #vm nav, #vm summary, #vm .vm-link, #vm h2 {
+    display:flex; align-items:center;
+  }
+  #vm header {margin:0 -6px 8px 0}
+  #vm header > svg[viewBox] {width:29px; height:29px; stroke:none; margin-right:8px}
+  #vm header strong {font-size:19px; letter-spacing:-.65px; margin-right:auto}
+  #vm header button {border-radius:50%}
+  #vm button:active, #vm summary:active {background:var(--base)}
+  #vm-theme svg + svg, [data-theme=dark] #vm-theme svg:first-child {display:none}
+  [data-theme=dark] #vm-theme svg + svg {display:block}
+  #vm-search {gap:8px; margin-bottom:12px; color:var(--violet)}
+  #vm-search input {
+    flex:1; min-width:0; padding:0 12px; min-height:44px; border-radius:12px;
+    background:var(--tile); color:var(--text); border:1px solid var(--edge); font-size:16px;
+  }
+  #vm h1 {font-size:24px; margin:0; letter-spacing:.02em}
+  #vm .vm-heading {justify-content:space-between; flex-wrap:wrap; margin:0 0 12px}
+  #vm .vm-heading span {font-size:13px; color:var(--dim)}
+  #vm .vm-heading b {font-size:15px; margin-left:3px; color:var(--violet)}
+  #vm nav {
+    border:1px solid var(--edge); background:var(--base); border-radius:15px; padding:3px;
+    position:sticky; top:env(safe-area-inset-top,0px); z-index:2; margin:0 0 16px;
+  }
+  #vm nav button {flex:1; border-radius:11px; font-weight:600; color:var(--dim)}
+  #vm nav button[aria-pressed=true] {color:var(--violet); background:var(--tile); box-shadow:0 1px 5px #1719461a}
+  #vm nav b {font-size:12px; background:var(--soft); color:var(--violet); padding:0 6px; margin-left:6px; border-radius:9px}
+  #vm details, #vm article {
+    border-radius:17px; background:var(--tile); border:1px solid var(--edge); box-shadow:0 3px 8px #24336108;
+    scroll-margin-top:66px;
+  }
+  #vm summary {list-style:none; gap:11px; border-radius:16px; padding:14px 12px 14px 14px; min-height:76px}
+  #vm summary::-webkit-details-marker {display:none}
+  #vm .vm-icon {border-radius:13px; width:46px; height:46px; flex:none; display:grid; place-items:center}
+  #vm .vm-icon svg {width:33px; height:33px; stroke-width:1.6}
+  #vm .vm-build {background:#eeebff; color:#45338f}
+  #vm .vm-belt {background:#dcf8f0; color:#12685a}
+  #vm .vm-heat {background:#ffeddd; color:#903811}
+  #vm .vm-press {background:#e2eeff; color:#244e92}
+  #vm .vm-output {background:#fff4cf; color:#875410}
+  #vm .vm-name {flex:1; font-size:17px; font-weight:650; line-height:1.4}
+  #vm small {display:block; margin-bottom:2px; color:var(--dim); font-size:12px; font-weight:500}
+  #vm .vm-phase {font-size:12px; font-weight:500; color:var(--dim); padding:3px 7px; border-radius:8px; background:var(--base)}
+  #vm [data-phase=built] {color:var(--ok)}
+  #vm [data-phase=building] {color:var(--violet); background:var(--soft)}
+  #vm summary > svg[viewBox] {width:16px; height:16px; color:var(--dim)}
+  #vm details[open] {border-color:var(--violet)}
+  #vm details[open] summary > svg {transform:rotate(180deg); color:var(--violet)}
+  #vm .vm-link {gap:24px; margin-left:28px; color:var(--dim); min-height:37px; font-size:13px}
+  #vm .vm-link svg {width:20px; height:34px; stroke:var(--violet)}
+  #vm-flow.filtering .vm-step {margin-bottom:10px}
+  #vm-flow.filtering .vm-link {display:none}
+  #vm-results:not(:empty) {color:var(--dim); font-size:14px; margin:0 0 12px}
+  #vm .vm-info {margin:0 16px; border-top:1px solid var(--edge); padding:12px 0}
+  #vm .vm-info small {font-size:13px; color:var(--violet)}
+  #vm .vm-ref, #vm footer {font-size:12px; color:var(--dim); margin-top:12px}
+  #vm footer {text-align:center; margin-top:20px}
+  #vm article {padding:16px; margin:0 0 12px}
+  #vm h2 {margin:0 0 10px; font-size:17px; gap:10px}
+  #vm h2 b {color:var(--violet); background:var(--soft); padding:3px 8px; border-radius:8px; font-size:14px}
+  #vm p {margin:0 0 10px; line-height:1.7}
+  #vm p:last-child {margin:0}
+  #vm .vm-check, #vm .vm-task {padding:12px; border-radius:12px; background:var(--base); line-height:1.65}
+  #vm .vm-task {background:var(--warm)}
+  #vm .vm-info .vm-task {margin-top:12px}
+  #vm article .vm-task {margin:-6px -6px 4px}
+  #vm .vm-check strong, #vm .vm-task strong {display:block; font-size:13px; margin-bottom:4px; color:var(--violet)}
+  #vm .vm-task strong {color:var(--warn)}
+  #vm a {color:var(--violet); gap:5px; margin-right:8px; font-weight:600}
+  #vm a svg[viewBox] {width:16px}
+}
+@media (max-width:390px) {
+  #vm {padding-left:12px; padding-right:12px}
+  #vm summary {gap:8px; padding:12px 10px}
+  #vm .vm-name {font-size:16px}
+  #vm .vm-phase {padding:3px 5px}
+  #vm .vm-link {margin-left:24px; gap:22px}
+}
+@media (max-width:340px) {
+  #vm summary {gap:6px; padding-inline:8px}
+  #vm .vm-icon {width:40px; height:40px}
+  #vm .vm-name {font-size:15px}
+  #vm .vm-link {margin-left:19px}
+}

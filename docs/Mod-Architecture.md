@@ -1,0 +1,114 @@
+# 虚境 · Mod 代码架构
+
+[类依赖图](mod-architecture.svg) · [手机长图](mod-architecture.png) · [类型索引](../.arch/dashboard.html#code-index) · [运行时图](mod-runtime.svg) · [功能规格](Veilmatics-Mod.md)
+
+**第一版建议只交付一个 `veilmatics` Mod。** 用 Java 包隔开易随版本变化的世界读写、网络、画面和工艺计算。先让一台冲压机跑通，不预先拆多个工程或自建通用框架。下文的包名和类型名都是设计提案，游戏版本和加载器仍待验证。
+
+在[交互看板](../.arch/dashboard.html#code)点一个类，查看包名、职责、字段、方法、调用约束以及正反向依赖。图中只画关键边。[核心接口手册](Mod-API.md)和看板共用 [mod-types.json](mod-types.json)，共 26 个命名类型、60 条直接依赖。统计包含消息和状态值，省略 JDK、游戏库、加载器与内部辅助类型。
+
+| 要查的行为 | 关键类型 |
+| --- | --- |
+| 提交蓝图与防止重复扣料 | [BuildController](Mod-API.md#buildcontroller)、[BuildHandler](Mod-API.md#buildhandler)、[WorldAdapter](Mod-API.md#worldadapter) |
+| 合并物料、动力和工艺条件 | [WorkshopRules](Mod-API.md#workshoprules)、[PressRule](Mod-API.md#pressrule)、[StepPlan](Mod-API.md#stepplan) |
+| 提交成功后更新画面 | [ViewPublisher](Mod-API.md#viewpublisher)、[MachineView](Mod-API.md#machineview)、[MachineRenderer](Mod-API.md#machinerenderer) |
+| 卸载时保留待出成品 | [MachineBlockEntity](Mod-API.md#machineblockentity)、[MachineState](Mod-API.md#machinestate)、[StateCodec](Mod-API.md#statecodec) |
+
+![六个包与主要类型的静态依赖关系](mod-architecture.svg)
+
+## 1. 依赖方向与状态归属
+
+**类依赖图的箭头由使用方指向依赖项**。蓝色实线表示调用或注册，紫色虚线表示使用某个值类型。同名框在不同视图中代表同一个类。例如，`ViewPublisher` 和 `MachineRenderer` 都引用 `MachineView`，两端无需导入对方的实现。
+
+**[运行时图](mod-runtime.svg)的箭头表示实际数据流。** 例如机器状态从服务端发往客户端，施工请求反向传输。单人游戏沿用同一套服务端规则。
+
+### 包之间允许的直接依赖
+
+| 包 | 直接依赖的项目包 | 核心类型 |
+| --- | --- | --- |
+| `bootstrap` | `network`、`server` | `Veilmatics`、`ContentRegistry` |
+| `client` | `network` | `ClientEntry`、`BuildController`、`MachineRenderer` |
+| `network` | 无 | `BuildRequest`、`BuildReply`、`MachineView` |
+| `server` | `network`、`simulation`、`storage` | `BuildHandler`、`WorkshopTick`、`WorldAdapter`、`MachineBlockEntity`、`ViewPublisher` |
+| `simulation` | 无 | `WorkshopRules`、6 个规则与结构检查类、5 个模型值类型，见下表 |
+| `storage` | `simulation.model` | `StateCodec` |
+
+### 工艺内核
+
+| 相对 `simulation` 的位置 | 核心类型 | 协作方式 |
+| --- | --- | --- |
+| 包根 | `WorkshopRules` | 统一分配动力、物料与目标容量，返回一个不可变计划 |
+| `transport` | `TransferRule` | 预留来源数量和出口空间，防止两台设备取走同一件物料 |
+| `mechanical` | `ShaftRule` | 根据本刻有效连接计算可用功率，结果交给调度规则 |
+| `thermal` | `FurnaceShape`、`HeatingRule` | 结构变化时重新判定炉膛，生产时复用判定值计算温升 |
+| `press` | `PressRule` | 接收功率值和坯料状态，判断推进、暂停或等待交付 |
+| `glyph` | `GlyphRule` | 热量转移与魔力消耗同时成立或一起取消 |
+| `model` | `TickInput`、`StepPlan`、`ProcessSpec`、`MachineState`、`Batch` | 分别表示输入快照、变更计划、配方条件、机器状态和物料批次 |
+
+`simulation.model` 不引用任何具体规则。各规则只依赖值类型，由 `WorkshopRules` 负责组合。例如 `PressRule` 只接收已分配的功率值，将来换用其他动力来源时可继续沿用冲压逻辑。
+
+### 世界与状态边界
+
+| 建议包 | 边界与依赖 | 数据归属 |
+| --- | --- | --- |
+| `bootstrap` | 在公共入口注册内容、配方类型和消息，单独接入客户端入口 | 注册标识与资源，公共入口不能在类加载时引用客户端渲染类型 |
+| `client` | 从输入生成 `network.BuildRequest`，根据 `network.MachineView` 渲染 | 镜头、选区、施工虚影、动画插值都只在本地 |
+| `network` | 定义操作请求、失败反馈和显示数据格式，传输层按所选加载器接入 | 只带必要的值，不传世界、机器对象或可变库存引用 |
+| `server` | `WorkshopTick` 驱动工艺计算，`WorldAdapter` 负责读取和提交 | 服务端方块实体持有真实库存、进度、批次和配置。连接索引只作缓存 |
+| `simulation` | 用输入值、上一步状态和已解析的配方算出 `StepPlan` | 临时计算结果没有写世界的权限，规则测试可用普通 Java 值运行 |
+| `storage` | `StateCodec` 按版本保存和恢复状态值，由服务端接入区块生命周期 | 存档记录已提交的状态，不保存客户端缓存、未执行的计划或临时连接图 |
+
+资源按 `assets/veilmatics` 与 `data/veilmatics` 分开。前者放模型、贴图、语言资源，后者放配方、标签和掉落。整合包可改配方参数，机器交接和扣料规则留在 Mod 内。
+
+## 2. 俯视建造
+
+`entry_input` 由 `BuildController` 生成 `BuildRequest`，`BuildHandler` 取得真实玩家身份，校验后调用 `WorldAdapter.place`，通过 `BuildReply` 返回结果。蓝图传递方块、相对位置、朝向和允许复制的配置。服务端重新检查权限、施工距离、区块、占位和建材，再扣料放置。失败时回传受阻位置和原因。库存、温度、加工进度与外部符文绑定都不能从预览带入世界。
+
+施工成功后只让受影响的连接和多方块结构重新校验。专用服务器启动时不加载镜头与渲染类。M0 先验证方块装载、放置、朝向与重进世界，M2 再验证楼层遮挡和蓝图复制。
+
+## 3. 跨层供料
+
+`feed` 由 `TransferRule.reserve` 写入本刻共享的 `StepPlan.Builder`，`WorldAdapter.tryCommit` 负责复核与交接。箱子、滑道、带段、炉口和机器各自持有所在位置的物料。一件物料同一时刻只有一个归属。带段记录顺序和位置，客户端只画移动。
+
+服务端按确定顺序处理交接。接收端不可用时不取料。同一来源或同一出口出现竞争时，复核剩余物料和容量，只允许成功的数量变更归属。跨区块边界不强制加载。M2 验证下游满、边界卸载和重载，核对上游、在途和下游件数总和。
+
+## 4. 自由炉体与加热
+
+`core_transform` 由 `WorldAdapter` 采集炉墙和接口信息。`FurnaceShape.check` 在结构变化时区分完整、缺口和部分区块不可见。缺口提示维修位置，暂时不可见时暂停相关工序，重载后复核。正常生产时 `HeatingRule` 复用校验结果。
+
+规则以有效炉膛、燃料、批次温度和配方为输入。扩大炉膛只增加可容纳的批次，供热功率仍约束实际产出。M3 用同一批铁锭比较单炉扩建与双炉并联，记录燃料和等料时间。普通合堆不换热。
+
+## 5. 水力冲压
+
+`press` 对应 `simulation.mechanical`、`simulation.press` 和 `server.WorkshopTick`。每个游戏刻从已加载区块读取机器、可用轴功率和配方。冲压要同时满足坯料、温度、动力与出口条件。断轴时保留在制品和进度，复接后续做。临时冷压配方只用于早期验证，M3 接入热坯后撤除。
+
+`StepPlan` 描述预期的来源状态、目标容量、物料变化和新进度。世界适配层在服务端线程复核再写入，过期计划丢弃重算。一次完成只生成一件成品。出口被占用时，已制成的板留在机器输出位，后续只重试交付。
+
+M1 以 8 个铁锭试验断轴、存档重进、两人竞争取料和堵塞恢复。清空出口后应累计得到 8 张板，无重复扣料或产出。
+
+### 一次冲压如何执行
+
+| 顺序 | 调用与结果 | 冲突或异常 |
+| --- | --- | --- |
+| 1 | `WorkshopTick` 调用 `WorldAdapter.capture(workshopId, gameTime)`，快照可用时得到 `TickInput` | 邻接区块未加载时禁用相应交接 |
+| 2 | `WorkshopRules.plan(input)` 组织规则，用 `ShaftRule` 的功率值驱动 `PressRule` | 同一刻的各笔操作共享预留记录，新产物下刻才参与下一道加工 |
+| 3 | `WorldAdapter.tryCommit(plan)` 先复核涉及的状态版本和实际槽位，再替换方块实体的状态 | 若玩家已拿走原料，整笔相关变更作废，不扣能、不增加产量，下刻重新采样 |
+| 4 | `ViewPublisher` 把成功提交的状态转换为 `MachineView` | 画面丢帧或重连时重新同步，不能重放生产动作 |
+
+自动保存和区块卸载由世界生命周期触发。每刻只更新已提交的内存状态，不要求每刻写盘。
+
+## 6. 铁板入库与余热利用
+
+`final_output` 由 `TransferRule` 交接成品，`GlyphRule` 计算可选的余热回收。`MachineBlockEntity` 委托 `StateCodec` 读写已提交的 `MachineState`。普通冲压可独立完成。取热点和受热点都有物料、温差足够且魔力可用时，才一起提交热源降温、冷料升温与魔力消耗。冷端所得热量不能超过热端释放量。M4 比较无符文、压前取热和压后取热。
+
+提交后生成只读视图，首次观察给完整显示状态，后续只同步变化。存档保留库存、在途位置、批次温度、剩余燃料、加工进度、待出成品、晶体余量和符文配对。区块停止运行时暂停，恢复后重查连接，不按现实时间补产、补耗或补算冷却。
+
+## 7. 后续怎么扩展
+
+| 需要出现时 | 优先复用的边界 |
+| --- | --- |
+| 蒸汽、电力和化工 | 工艺规则增加新的供能或介质条件，服务器仍负责世界读写和状态提交 |
+| 实验与自动灌注 | 复用样品交接、配方、进度保存和停机原因，新增实验记录和晶体补给 |
+| 分级工业计算机 | 本地温控和分流先用原有机器状态。后续控制器读取授权视图，发出受校验的控制请求 |
+| 可选 NekoJS 集成 | 通过独立接入层复用读数和控制权限，脚本无法直接取得库存写权限，基础线无脚本也能运行 |
+
+当前没有 Java 实现或可加载 JAR。先验证目标版本、加载器及 JDK 的可用组合，再将这些边界落到具体事件与存档接口。

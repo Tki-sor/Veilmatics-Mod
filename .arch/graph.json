@@ -1,0 +1,140 @@
+{
+  "step": 23,
+  "topology": "pipeline",
+  "nodes": [
+    {
+      "id": "entry_input",
+      "label": "俯视建造",
+      "status": "solid",
+      "type": "input",
+      "spec": "在两层厂房中放置设备、配置接口和旋转蓝图，服务端验证施工与材料。",
+      "file_path": "",
+      "last_tag": "",
+      "stage": "建造",
+      "impl": "planned",
+      "verify": {
+        "level": "none",
+        "date": ""
+      },
+      "refs": [
+        "docs/Veilmatics-Mod.md#2",
+        "docs/Veilmatics-Mod.md#8",
+        "docs/Mod-Architecture.md#2",
+        "docs/Mod-API.md#BuildHandler",
+        "docs/Mod-API.md#BuildController"
+      ]
+    },
+    {
+      "id": "core_transform",
+      "label": "自由炉体与加热",
+      "status": "solid",
+      "type": "service",
+      "spec": "识别中空炉膛及进出料口，按可用空间、热源和下游状态加热坯料。",
+      "file_path": "",
+      "last_tag": "",
+      "stage": "加工",
+      "impl": "planned",
+      "verify": {
+        "level": "none",
+        "date": ""
+      },
+      "refs": [
+        "docs/Veilmatics-Mod.md#5",
+        "docs/Veilmatics-Mod.md#8",
+        "docs/Mod-Architecture.md#4",
+        "docs/Mod-API.md#FurnaceShape",
+        "docs/Mod-API.md#HeatingRule"
+      ]
+    },
+    {
+      "id": "final_output",
+      "label": "铁板入库与余热利用",
+      "status": "solid",
+      "type": "output",
+      "spec": "原版箱子接收铁板。试验用引热纹将出料余热转给下一批，比较燃耗和等料时间。",
+      "file_path": "",
+      "last_tag": "",
+      "stage": "收料",
+      "impl": "planned",
+      "verify": {
+        "level": "none",
+        "date": ""
+      },
+      "refs": [
+        "docs/Veilmatics-Mod.md#6",
+        "docs/Veilmatics-Mod.md#8",
+        "docs/Mod-Architecture.md#6",
+        "docs/Mod-API.md#GlyphRule",
+        "docs/Mod-API.md#MachineState",
+        "docs/Mod-API.md#StateCodec"
+      ]
+    },
+    {
+      "id": "feed",
+      "label": "跨层供料",
+      "status": "solid",
+      "type": "port",
+      "stage": "物流",
+      "spec": "从上层箱子经滑道和输送带供料，接收端满时保留在途物料。",
+      "file_path": "",
+      "last_tag": "",
+      "impl": "planned",
+      "verify": {
+        "level": "none",
+        "date": ""
+      },
+      "refs": [
+        "docs/Veilmatics-Mod.md#4",
+        "docs/Veilmatics-Mod.md#8",
+        "docs/Mod-Architecture.md#3",
+        "docs/Mod-API.md#TransferRule",
+        "docs/Mod-API.md#StepPlan"
+      ]
+    },
+    {
+      "id": "press",
+      "label": "水力冲压",
+      "status": "solid",
+      "type": "port",
+      "stage": "加工",
+      "spec": "水车经传动轴驱动机械冲压机，检查温度与动力，保留加工进度。",
+      "file_path": "",
+      "last_tag": "",
+      "impl": "planned",
+      "verify": {
+        "level": "none",
+        "date": ""
+      },
+      "refs": [
+        "docs/Veilmatics-Mod.md#4",
+        "docs/Veilmatics-Mod.md#8",
+        "docs/Mod-Architecture.md#5",
+        "docs/Mod-API.md#PressRule",
+        "docs/Mod-API.md#WorldAdapter",
+        "docs/Mod-API.md#WorkshopTick"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "entry_input",
+      "to": "feed",
+      "contract": "已放置设备与有效接口"
+    },
+    {
+      "from": "feed",
+      "to": "core_transform",
+      "contract": "铁锭批次与初温"
+    },
+    {
+      "from": "core_transform",
+      "to": "press",
+      "contract": "热坯与当前温度"
+    },
+    {
+      "from": "press",
+      "to": "final_output",
+      "contract": "成品铁板与可用余热"
+    }
+  ]
+}

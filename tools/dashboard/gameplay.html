@@ -1,0 +1,362 @@
+<style>
+  #rp {display:none}
+  html.rp-open, html.rp-open body {overflow:hidden}
+  html.rp-open body > :not(#rp) {display:none!important}
+  html.rp-open #rp {
+    --r-ink:#182946; --r-quiet:#596886; --r-accent:#5941b8; --r-sheet:white; --r-edge:#dae0ef;
+    --r-soft:#efedff; --r-floor:#e9eef8;
+    position:fixed; inset:0; display:block; overflow:auto; background:var(--r-floor);
+    color:var(--r-ink); font:15px/1.65 var(--font); overscroll-behavior:contain;
+    -webkit-text-size-adjust:100%; scroll-padding-top:60px;
+  }
+  #rp [hidden] {display:none!important}
+  #rp button, #rp-return {
+    font:inherit; border:0; border-radius:10px; color:var(--r-accent); background:var(--r-soft);
+    cursor:pointer; padding:6px 12px; min-height:44px; text-align:left; font-weight:600;
+    touch-action:manipulation;
+  }
+  #rp button:focus-visible {outline:2px solid var(--r-accent)}
+  #rp > nav {
+    position:sticky; top:0; z-index:2; background:var(--r-sheet); border-bottom:1px solid var(--r-edge);
+    padding-top:env(safe-area-inset-top); box-shadow:0 1px 10px #1c2e580b;
+  }
+  #rp nav > div {display:flex; align-items:center; margin:auto; max-width:960px; padding:4px 10px; gap:2px}
+  #rp nav button {font-size:14px; background:transparent; color:var(--r-quiet); text-align:center; flex:1; padding:5px 2px}
+  #rp nav button[aria-current=true] {color:var(--r-accent); background:var(--r-soft)}
+  #rp #rp-prototype {flex:none; color:var(--r-accent); margin-left:4px; padding:5px 6px}
+  #rp #rp-code {min-width:56px; color:var(--r-accent)}
+  html.rp-open #rp.is-code {scroll-padding-top:calc(110px + env(safe-area-inset-top,0px))}
+  #rp #rp-panes {max-width:600px; border-top:1px solid var(--r-edge)}
+  #rp .rp-pane {display:none; max-width:600px; margin:auto}
+  #rp .rp-pane > svg, #rp .rp-pane > img {display:block; width:100%; height:auto}
+  #rp .rp-pane:target, #rp .rp-pane.is-active {display:block}
+  #rp .rp-pane:target ~ main, #rp .rp-pane:target ~ #rp-tip,
+  #rp.is-code main, #rp.is-code #rp-tip {display:none}
+  #rp #code [data-type] {cursor:pointer; touch-action:manipulation}
+  #rp #code [data-type]:focus-visible {outline:2px solid #fc8125}
+  #rp #code-index {padding:12px 14px 30px; overflow-wrap:anywhere}
+  #rp #code-index input {background:var(--r-sheet); color:var(--r-ink); padding:10px 12px; width:100%; font:inherit;
+    border:1px solid var(--r-edge); border-radius:12px; min-height:44px; font-size:16px}
+  #rp #code-index h3 {font-size:16px; margin:16px 0 6px}
+  #rp #code-index small, #rp #rp-count {color:var(--r-quiet); font-size:13px; font-weight:400}
+  #rp #code-index details {margin-bottom:8px; padding:0 13px; background:var(--r-sheet); border:1px solid var(--r-edge); border-radius:14px}
+  #rp #code-index summary {padding:11px 0; cursor:pointer; min-height:44px}
+  #rp #code-index summary small {display:inline-block; margin-left:8px; font-family:var(--mono); font-size:12px}
+  #rp #code-index details[open] {border-color:var(--r-accent); padding-bottom:14px}
+  #rp #code-index details[open] summary {border-bottom:1px solid var(--r-edge)}
+  #rp #code-index b {display:block; font-size:14px; color:var(--r-quiet); margin:14px 0 5px}
+  #rp #code-index .rp-fullname {font:13px/1.5 var(--mono); color:var(--r-quiet)}
+  #rp #code-index blockquote {margin:12px 0; background:var(--r-soft); padding:10px 12px; border-left:3px solid var(--r-accent); border-radius:0 10px 10px 0}
+  #rp #code-index blockquote b {margin-top:0; color:var(--r-accent)}
+  #rp #code-index dl {margin:0}
+  #rp #code-index dd {margin:4px 2px 10px; font-size:14px}
+  #rp #code-index code {display:block; padding:9px 10px; background:var(--r-floor); color:var(--r-ink);
+    white-space:pre-wrap; overflow-wrap:anywhere; border-radius:8px; font:14px/1.55 var(--mono)}
+  #rp #code-index a {display:inline-block; padding:10px; margin:2px 4px 2px 0; background:var(--r-soft);
+    color:var(--r-accent); border-radius:9px; text-decoration:none; font-size:14px; min-height:44px; max-width:100%}
+  @media(min-width:761px) {
+    #rp .rp-pane {margin:18px auto}
+    #rp .rp-pane > img, #rp .rp-pane > svg {border-radius:15px; box-shadow:0 4px 20px #2634530a}
+  }
+  #rp main {display:grid; grid-template-columns:minmax(0,490px) minmax(290px,1fr); align-items:start; margin:18px auto; gap:20px; max-width:960px; padding:0 16px}
+  #route-map {display:block; width:100%; height:auto; border-radius:15px; box-shadow:0 4px 20px #2634530a}
+  #route-map [data-place] {cursor:pointer; outline:none; touch-action:manipulation}
+  #route-map [data-place][aria-pressed=true] rect:nth-child(2),
+  #route-map [data-place]:focus-visible rect:nth-child(2) {stroke:#ee6d28; stroke-width:3; stroke-dasharray:none}
+  #route-map .rp-trace {stroke-width:3.5}
+  #rp aside {
+    position:sticky; top:74px; border:1px solid var(--r-edge); padding:18px;
+    border-radius:16px; background:var(--r-sheet); box-shadow:0 3px 20px #21345c0a;
+    max-height:calc(100vh - 100px); overflow:auto; overscroll-behavior:contain;
+  }
+  #rp h2 {margin:0; font-size:19px}
+  #rp p {margin:9px 0}
+  #rp .rp-note {padding:12px; border-radius:10px; color:var(--r-ink); background:var(--r-soft)}
+  #rp .rp-line {display:flex; align-items:center; justify-content:space-between}
+  #rp #rp-close {font-size:22px; width:44px; padding:0; text-align:center; background:none; color:var(--r-quiet)}
+  #rp #rp-links h3 {font-size:13px; color:var(--r-quiet); margin:14px 0 5px}
+  #rp #rp-links button {display:inline-flex; gap:4px; flex-wrap:wrap; align-items:center; font-size:14px; margin:0 6px 6px 0}
+  #rp #rp-links small {font-weight:400; font-size:12px; color:var(--r-quiet)}
+  #rp #rp-links .rp-loop {background:#d8f7ee; color:#006050}
+  #rp #rp-links .rp-loop small {color:#11574e}
+  #rp #rp-links .rp-option {outline:1px dashed #9270df; outline-offset:-2px}
+  #vm #rp-return {background:var(--soft); color:var(--violet); font-size:13px; padding:0 8px; font-weight:bold}
+  @media(max-width:760px) {
+    #rp main {display:block; max-width:500px; margin:0 auto; padding:0}
+    #route-map {border-radius:0}
+    #rp aside {display:none}
+    #rp.is-detail aside {
+      display:block; position:fixed; inset:auto 0 0; max-height:48vh; max-height:48dvh; z-index:3;
+      border-radius:20px 20px 0 0; padding:0 16px max(18px,env(safe-area-inset-bottom));
+      box-shadow:0 -5px 32px #1b2d452d;
+    }
+    #rp.is-detail main {padding-bottom:49vh}
+    #rp .rp-line {position:sticky; top:0; padding:5px 0; background:var(--r-sheet); border-bottom:1px solid var(--r-edge)}
+    #rp #rp-tip {font-size:12.5px; text-align:center; padding:6px; color:var(--r-quiet); background:var(--r-sheet)}
+  }
+  @media(min-width:761px) {#rp #rp-tip {display:none}}
+  @media(max-width:340px) {#vm header strong {font-size:16px} #vm #rp-return {padding:0 4px}}
+  :root[data-theme=dark].rp-open #rp {
+    --r-ink:#f3f5ff; --r-quiet:#c5cce6; --r-accent:#cfbeff; --r-sheet:#20253b;
+    --r-edge:#3a4562; --r-soft:#343654; --r-floor:#121829;
+  }
+  :root[data-theme=dark] #route-map > rect:first-of-type {fill:#171d30}
+  :root[data-theme=dark] #rp-dots circle {fill:#313d59}
+  :root[data-theme=dark] #route-map > text {fill:#d6e0fa}
+  :root[data-theme=dark] #route-map [stroke="#51678e"] {stroke:#a3b8e3}
+  :root[data-theme=dark] #route-map [fill="#51678e"] {fill:#a3b8e3}
+  :root[data-theme=dark] #route-map [stroke="#8760cb"] {stroke:#bb9afa}
+  :root[data-theme=dark] #route-map [fill="#8760cb"] {fill:#bb9afa}
+  :root[data-theme=dark] #route-map [stroke="#008570"] {stroke:#4cdab5}
+  :root[data-theme=dark] #route-map [fill="#008570"] {fill:#4cdab5}
+  :root[data-theme=dark] #route-map rect[stroke="#233252"] {stroke:#687fa7}
+</style>
+<noscript>
+  <style>
+    html,body {height:auto;overflow:auto}
+    body > :not(#rp), #rp > nav, #rp-tip, #rp aside {display:none!important}
+    #rp {display:block;max-width:520px;margin:auto}
+    #rp .rp-static {display:flex;gap:24px;justify-content:center;padding:10px;background:#fff}
+    #rp .rp-static a {color:#5941b8}
+    #rp main {display:block;margin:0;padding:0}
+    #route-map [data-place] {cursor:default}
+  </style>
+</noscript>
+<section id="rp" aria-label="虚境玩法与代码架构">
+  <noscript><div class="rp-static"><a href="#map">玩法图</a><a href="#code">类依赖图</a><a href="#code-runtime">运行时</a></div></noscript>
+  <nav aria-label="看板导航"><div>
+    <button id="rp-map" hidden>← 玩法图</button>
+    <button data-jump="site">作坊</button><button data-jump="mine">工业</button>
+    <button data-jump="water">远期</button>
+    <button id="rp-code" aria-controls="code">代码图</button>
+    <button id="rp-prototype">原型看板 ↗</button>
+  </div><div id="rp-panes" hidden>
+    <button aria-controls="code">类依赖图</button>
+    <button aria-controls="code-index">类型索引</button>
+    <button aria-controls="code-runtime">运行时</button>
+  </div></nav>
+  <div class="rp-pane" id="code"><!--code-map--></div>
+  <div class="rp-pane" id="code-index">
+    <input type="search" aria-label="搜索模块、类型、字段或方法" placeholder="搜索模块、类型、字段或方法">
+    <p role="status" id="rp-count"></p>
+    <!--type-index-->
+  </div>
+  <div class="rp-pane" id="code-runtime"><img alt="Veilmatics Mod 运行时架构" src="data:image/svg+xml;base64,<!--runtime-map-->"></div>
+  <div id="rp-tip">点节点查看玩法与分支，点关联工序沿路线跳转</div>
+  <main>
+    <!--chart-->
+    <aside aria-live="polite">
+      <div class="rp-line"><h2></h2><button id="rp-close" aria-label="关闭详情">×</button></div>
+      <p id="rp-action"></p>
+      <p class="rp-note"></p>
+      <div id="rp-links"></div>
+    </aside>
+  </main>
+</section>
+<script type="application/json" id="rp-data"><!--data--></script>
+<script>
+(() => {
+  const [nodes, edges] = JSON.parse(document.getElementById('rp-data').textContent);
+  const page = document.documentElement;
+  const board = document.getElementById('rp');
+  const find = selector => board.querySelector(selector);
+  const details = find('aside');
+  const close = find('#rp-close');
+  const jumps = [...board.querySelectorAll('[data-jump]')];
+  const places = [...board.querySelectorAll('[data-place]')];
+  const byKey = key => places.find(el => el.dataset.place === key);
+  const isMap = () => page.classList.contains('rp-open');
+  let selected = null;
+  function updateTabs() {
+    const i = byKey('water').getBoundingClientRect().top < innerHeight * .62 ||
+        board.scrollHeight - board.scrollTop - board.clientHeight < 5 ? 2 :
+        byKey('mine').getBoundingClientRect().top < innerHeight * .45 ? 1 : 0;
+    jumps.forEach((button, j) => button.setAttribute('aria-current', String(j === i)));
+  }
+  function select(key) {
+    selected = key;
+    const target = byKey(key);
+    board.classList.toggle('is-detail', !!target);
+    places.forEach(el => el.setAttribute('aria-pressed', String(target === el)));
+    board.querySelectorAll('[data-from]').forEach(line => {
+      line.classList.toggle('rp-trace', line.dataset.from === key || line.dataset.to === key);
+    });
+    const [name, action, choice] = nodes[key] || ['怎么看这张图',
+      '点图中的节点查看具体操作，再沿着关联工序往前追原料、往后看用途。可以同时准备水力、热坯和月晶。选中热冲压作坊，比较扩炉、并联和引热三种方案。',
+      '首版目标是让魔法材料连续产出，再用成品改造旧厂。月光魔钢和引热纹是候选工艺。连线表示玩法联系，具体解锁条件待试玩确定。'];
+    close.hidden = !target;
+    find('h2').textContent = name;
+    find('#rp-action').textContent = action;
+    find('.rp-note').textContent = choice;
+    const links = find('#rp-links');
+    links.textContent = '';
+    for (const [direction, heading] of [[1, '关联来源'], [0, '用途与分支']]) {
+      const group = edges.filter(edge => edge[direction] === key);
+      if (!group.length) continue;
+      const h = document.createElement('h3');
+      h.textContent = heading;
+      links.append(h);
+      for (const edge of group) {
+        const id = edge[1-direction];
+        const button = document.createElement('button');
+        button.className = 'rp-' + edge[3];
+        button.textContent = nodes[id][0];
+        const caption = document.createElement('small');
+        caption.textContent = edge[2];
+        button.append(caption);
+        button.onclick = () => openNode(id);
+        links.append(button);
+      }
+    }
+    details.scrollTop = 0;
+    if (target) {
+      const top = find('nav').offsetHeight;
+      const bottom = Math.min(innerHeight, matchMedia('(max-width:760px)').matches ?
+        details.getBoundingClientRect().top : innerHeight);
+      const rect = target.getBoundingClientRect();
+      board.scrollTop += rect.top + rect.height / 2 - (top + bottom) / 2;
+      target.focus({preventScroll:true});
+    }
+    updateTabs();
+  }
+  function openNode(id) {
+    const hash = '#route-' + id;
+    if (location.hash === hash) select(id);
+    else location.hash = hash;
+  }
+  function clear() {
+    const prior = byKey(selected);
+    try {history.replaceState(null, '', '#map')} catch (_) {}
+    select(null);
+    if (prior) prior.focus({preventScroll:true});
+  }
+  const search = find('#code-index input');
+  const panes = [...board.querySelectorAll('#rp-panes button')];
+  const cards = new Map([...board.querySelectorAll('#code-index details')].map(el => [el.dataset.name, el]));
+  const searchable = new Map();
+  for (const card of cards.values()) {
+    const parts = [...card.querySelectorAll('strong,small,p,blockquote,dt,dd')].map(el => el.textContent);
+    parts.push(card.parentElement.querySelector('h3').textContent);
+    searchable.set(card, parts.join(' ').toLowerCase());
+  }
+  function filterTypes() {
+    const terms = search.value.trim().toLowerCase().split(/\s+/);
+    let visible = 0;
+    for (const [card, text] of searchable) {
+      card.hidden = !terms.every(term => text.includes(term));
+      if (!card.hidden) visible++;
+    }
+    board.querySelectorAll('#code-index section').forEach(group => {
+      group.hidden = !group.querySelector('details:not([hidden])');
+    });
+    find('#rp-count').textContent = visible ? visible + ' 个类型 · 展开查看约束、成员与依赖' : '没有匹配的类型';
+  }
+  search.oninput = filterTypes;
+  panes.forEach(button => button.onclick = () => {location.hash = button.getAttribute('aria-controls')});
+  for (const [name, card] of cards) {
+    card.querySelector('summary').onclick = e => {
+      e.preventDefault();
+      if (card.open) {
+        card.open = false;
+        try {history.replaceState(null, '', '#code-index')} catch (_) {}
+      } else location.hash = 'code-type-' + name;
+    };
+  }
+  find('#code svg').setAttribute('role', 'group');
+  board.querySelectorAll('#code [data-type]').forEach(el => {
+    if (!cards.has(el.dataset.type)) return;
+    el.setAttribute('tabindex', '0');
+    el.setAttribute('role', 'link');
+    el.setAttribute('aria-label', '查看 ' + el.dataset.type + ' 详情');
+    el.onclick = () => {location.hash = 'code-type-' + el.dataset.type};
+    el.onkeydown = e => {
+      if (e.key === 'Enter' || e.key === ' ') {e.preventDefault(); el.onclick()}
+    };
+  });
+  function showPane(id, card) {
+    panes.forEach(button => {
+      const pane = button.getAttribute('aria-controls');
+      button.setAttribute('aria-current', String(pane === id));
+      document.getElementById(pane).classList.toggle('is-active', pane === id);
+    });
+    board.scrollTop = 0;
+    if (id !== 'code-index') return;
+    if (!card || card.hidden) search.value = '';
+    filterTypes();
+    for (const item of cards.values()) item.open = item === card;
+    if (card) {
+      card.querySelector('summary').focus({preventScroll:true});
+      board.scrollTop = card.getBoundingClientRect().top - find('nav').offsetHeight - 10;
+    }
+  }
+  function route() {
+    const hash = location.hash;
+    const card = hash.startsWith('#code-type-') && cards.get(hash.slice(11));
+    const pane = card ? 'code-index' : hash.slice(1);
+    const code = panes.some(button => button.getAttribute('aria-controls') === pane);
+    const show = code || !hash || hash === '#map' || hash.startsWith('#route-');
+    const wasOpen = isMap();
+    document.title = code ? "Veilmatics · Mod 代码架构" :
+      show ? "虚境 · 整合包玩法路线" : "Veilmatics · 热冲压原型看板";
+    page.classList.toggle('rp-open', show);
+    board.classList.toggle('is-code', code);
+    find('#rp-panes').hidden = !code;
+    find('#rp-code').setAttribute('aria-current', String(code));
+    find('#rp-map').hidden = !code;
+    jumps.forEach(button => button.hidden = code);
+    if (code) {
+      showPane(pane, card);
+      return;
+    }
+    board.querySelectorAll('.rp-pane.is-active').forEach(el => el.classList.remove('is-active'));
+    if (show) {
+      if (!wasOpen) board.scrollTop = 0;
+      const key = hash.slice(7);
+      select(byKey(key) ? key : null);
+    } else if (wasOpen) {
+      window.dispatchEvent(new Event('resize'));
+    }
+  }
+  for (const el of places) {
+    el.setAttribute('tabindex', '0');
+    el.setAttribute('role', 'button');
+    el.onclick = () => openNode(el.dataset.place);
+    el.onkeydown = e => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        el.onclick();
+      }
+    };
+  }
+  jumps.forEach(button => button.onclick = () => {
+    clear();
+    const node = byKey(button.dataset.jump);
+    board.scrollTop += node.getBoundingClientRect().top - find('nav').offsetHeight - 62;
+    if (button === jumps[0]) board.scrollTop = 0;
+    updateTabs();
+  });
+  board.addEventListener('scroll', updateTabs, {passive:true});
+  board.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      if (e.target === search && search.value) return;
+      if (board.classList.contains('is-code')) location.hash = '#map';
+      else clear();
+    }
+    e.stopPropagation();
+  });
+  close.onclick = clear;
+  find('#rp-map').onclick = () => {location.hash = '#map'};
+  find('#rp-code').onclick = () => {location.hash = '#code'; board.scrollTop = 0};
+  find('#rp-prototype').onclick = () => {location.hash = '#prototype'};
+  for (const host of ['#vm-find', '#btnFog']) {
+    const back = document.createElement('button');
+    back.textContent = '玩法图';
+    if (host === '#btnFog') back.className = 'btn';
+    if (host === '#vm-find') back.id = 'rp-return';
+    back.onclick = () => {location.hash = '#map'};
+    document.querySelector(host).before(back);
+  }
+  window.addEventListener('hashchange', route);
+  route();
+})();
+</script>

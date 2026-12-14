@@ -1,0 +1,269 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="route-map" viewBox="0 0 390 1740"
+      width="390" height="1740" role="group" aria-label="虚境整合包玩法路线图"
+      font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" fill="#202e4a">
+    <defs>
+      <pattern id="rp-dots" width="13" height="13" patternUnits="userSpaceOnUse">
+        <circle cx="2" cy="2" r=".65" fill="#d5ddef"/>
+      </pattern>
+      <linearGradient id="rp-sky" x1="0" y1="0" x2="1" y2=".35">
+        <stop stop-color="#182741"/><stop offset="1" stop-color="#3b347b"/>
+      </linearGradient>
+    </defs>
+    <rect width="390" height="1740" fill="#f8faff"/>
+    <rect width="390" height="1740" fill="url(#rp-dots)"/>
+    <rect width="390" height="94" fill="url(#rp-sky)"/>
+    <g fill="white">
+      <text x="17" y="23" font-size="11.5" letter-spacing="1.5" font-weight="bold" fill="#b2caff">VEILMATICS   /   虚境</text>
+      <text x="16" y="55" font-size="24" font-weight="bold">整合包玩法路线</text>
+      <text x="17" y="78" font-size="12.5" fill="#dfe4ff">从水力作坊到魔导工业城  ·  v0.2 设计稿</text>
+    </g>
+    <!-- Small isometric factory at moonrise -->
+    <g transform="translate(309 53)">
+      <path d="M-51 9 0 -17 54 9 2 35Z" fill="#a3a4ff"/>
+      <path d="M-51 9v6L2 41v-6Z" fill="#6868c8"/>
+      <path d="M54 9v6L2 41v-6Z" fill="#514cb7"/>
+      <path d="M-42 8 -4 -11 44 10 3 30Z" fill="#6662bd"/>
+      <path d="M-34 11V-8L-8 5V24Z" fill="#778bf0"/>
+      <path d="M-8 5 15 -7V12L-8 24Z" fill="#444b9e"/>
+      <path d="M-34 -8 -11 -20 15 -7 -8 5Z" fill="#b1c8ff"/>
+      <path d="M-27 -7v-26l9 4v26Z" fill="#96a8ff"/>
+      <path d="M-18 -29 -10 -33v26l-8 4Z" fill="#565fc0"/>
+      <path d="M-27 -33 -19 -37 -10 -33 -18 -29Z" fill="#dfeaff"/>
+      <path d="M-29 0v6l5 2.5v-6Zm9 4.5v6l5 2.5V7Z" fill="#ffdc82"/>
+      <path d="M7 13v-37l15 8v37Z" fill="#8d8cea"/>
+      <path d="M22 -16 37 -24V13L22 21Z" fill="#5251a8"/>
+      <path d="M7 -24 22 -32 37 -24 22 -16Z" fill="#d9d9ff"/>
+      <path d="M11 -14l7 4M11 -6l7 4M11 2l7 4M26 -11l7 -4M26 -3l7 -4M26 5l7 -4" stroke="#90f4ed" stroke-width="3"/>
+      <path d="M54 -44a12 12 0 1 0 9 16 12 12 0 0 1-9-16" fill="#ffde99"/>
+      <path d="m-47 -30 1.6 5 5 1.5-5 1.5-1.6 5-1.6-5-5-1.5 5-1.5ZM13 -46l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z" fill="#fff"/>
+    </g>
+<defs><marker id="rp-path" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4 0 8Z" fill="#51678e"/></marker></defs>
+<defs><marker id="rp-option" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4 0 8Z" fill="#8760cb"/></marker></defs>
+<defs><marker id="rp-loop" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4 0 8Z" fill="#008570"/></marker></defs>
+<path d="M16 115h26" stroke="#51678e" stroke-width="2"  marker-end="url(#rp-path)"/><text x="50" y="119" font-size="12.5">工艺衔接</text>
+<path d="M144 115h26" stroke="#8760cb" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#rp-option)"/><text x="178" y="119" font-size="12.5">可选发展</text>
+<path d="M268 115h26" stroke="#008570" stroke-width="2"  marker-end="url(#rp-loop)"/><text x="302" y="119" font-size="12.5">回流改造</text>
+<text x="15" y="157" font-size="16" font-weight="bold">01   作坊与魔法</text><text x="375" y="157" font-size="12.5" fill="#546583" text-anchor="end">首版目标</text>
+<text x="15" y="904" font-size="16" font-weight="bold">02   工业协作</text><text x="375" y="904" font-size="12.5" fill="#546583" text-anchor="end">按瓶颈扩建</text>
+<text x="15" y="1504" font-size="16" font-weight="bold">03   长期候选</text><text x="375" y="1504" font-size="12.5" fill="#546583" text-anchor="end">未定解锁顺序</text>
+<path data-from="site" data-to="wheel" d="M119 239 V246 Q119 253 112 253 H76 Q69 253 69 260 V268" fill="none" stroke="#51678e" stroke-width="2"  marker-end="url(#rp-path)"/>
+<path data-from="site" data-to="heat" d="M195 239 V268" fill="none" stroke="#51678e" stroke-width="2"  marker-end="url(#rp-path)"/>
+<path data-from="site" data-to="moon" d="M271 239 V246 Q271 253 278 253 H314 Q321 253 321 260 V268" fill="none" stroke="#51678e" stroke-width="2"  marker-end="url(#rp-path)"/>
+<path data-from="wheel" data-to="press" d="M69 326 V358" fill="none" stroke="#51678e" stroke-width="2"  marker-end="url(#rp-path)"/>
+<path data-from="heat" data-to="press" d="M195 326 V358" fill="none" stroke="#51678e" stroke-width="2"  marker-end="url(#rp-path)"/>
+<path data-from="moon" data-to="glyph" d="M321 326 V358" fill="none" stroke="#8760cb" stroke-width="2" stroke-dasharray="4 4" marker-end="url(#rp-option)"/>
+<path data-from="glyph" data-to="press" d="M267 388 H251" fill="none" stroke="#008570" stroke-width="2"  marker-end="url(#rp-loop)"/>
+<path data-from="moon" data-to="charge" d="M375 298 Q383 298 383 307 V469 Q383 478 377 478" fill="none" stroke="#51678e" stroke-width="2"  marker-end="url(#rp-path)"/>
+<path data-from="press" data-to="steel" d="M132 416 V448" fill="none" stroke="#51678e" stroke-width="2"  marker-end="url(#rp-path)"/>
+<path data-from="steel" data-to="power" d="M69 506 V538" fill="none" stroke="#51678e" stroke-width="2"  marker-end="url(#rp-path)"/>
+<path data-from="steel" data-to="ritual" d="M195 506 V538" fill="none" stroke="#51678e" stroke-width="2"  marker-end="url(#rp-path)"/>
+<path data-from="charge" data-to="ritual" d="M321 506 V538" fill="none" stroke="#51678e" stroke-width="2"  marker-end="url(#rp-path)"/>
+<path data-from="power" data-to="local" d="M69 596 V628" fill="none" stroke="#8760cb" stroke-width="2" stroke-dasharray="4 4" marker-end="url(#rp-option)"/>
+<path data-from="ritual" data-to="lab" d="M258 596 V628" fill="none" stroke="#51678e" stroke-width="2"  marker-end="url(#rp-path)"/>
+<path data-from="local" data-to="auto" d="M69 686 V693 Q69 701 77 701 H109 Q117 701 117 709 V719" fill="none" stroke="#51678e" stroke-width="2"  marker-end="url(#rp-path)"/>
+<path data-from="lab" data-to="auto" d="M258 686 V719" fill="none" stroke="#51678e" stroke-width="2"  marker-end="url(#rp-path)"/>
+<path data-from="auto" data-to="retro" d="M195 777 V807" fill="none" stroke="#51678e" stroke-width="2"  marker-end="url(#rp-path)"/>
+<path data-from="retro" data-to="press" d="M39 837 H17 Q6 837 6 826 V440 Q6 431 15 431 H49 Q58 431 58 422 V418" fill="none" stroke="#008570" stroke-width="2"  marker-end="url(#rp-loop)"/>
+<path data-from="retro" data-to="mine" d="M153 865 V919 Q153 929 143 929 H79 Q69 929 69 939 V947" fill="none" stroke="#8760cb" stroke-width="2" stroke-dasharray="4 4" marker-end="url(#rp-option)"/>
+<path data-from="retro" data-to="rail" d="M195 865 V947" fill="none" stroke="#8760cb" stroke-width="2" stroke-dasharray="4 4" marker-end="url(#rp-option)"/>
+<path data-from="retro" data-to="plant" d="M237 865 V919 Q237 929 247 929 H311 Q321 929 321 939 V947" fill="none" stroke="#8760cb" stroke-width="2" stroke-dasharray="4 4" marker-end="url(#rp-option)"/>
+<path data-from="mine" data-to="chem" d="M69 1005 V1037" fill="none" stroke="#51678e" stroke-width="2"  marker-end="url(#rp-path)"/>
+<path data-from="rail" data-to="store" d="M195 1005 V1037" fill="none" stroke="#51678e" stroke-width="2"  marker-end="url(#rp-path)"/>
+<path data-from="plant" data-to="grid" d="M321 1005 V1037" fill="none" stroke="#51678e" stroke-width="2"  marker-end="url(#rp-path)"/>
+<path data-from="chem" data-to="mine" d="M15 1067 Q6 1067 6 1058 V1025 Q6 1016 15 1016 H32 Q41 1016 41 1007" fill="none" stroke="#008570" stroke-width="2"  marker-end="url(#rp-loop)"/>
+<path data-from="chem" data-to="city" d="M69 1095 V1129" fill="none" stroke="#51678e" stroke-width="2"  marker-end="url(#rp-path)"/>
+<path data-from="store" data-to="city" d="M195 1095 V1129" fill="none" stroke="#51678e" stroke-width="2"  marker-end="url(#rp-path)"/>
+<path data-from="grid" data-to="city" d="M321 1095 V1129" fill="none" stroke="#51678e" stroke-width="2"  marker-end="url(#rp-path)"/>
+<path data-from="city" data-to="plc" d="M102 1187 V1221" fill="none" stroke="#51678e" stroke-width="2"  marker-end="url(#rp-path)"/>
+<path data-from="city" data-to="measure" d="M288 1187 V1221" fill="none" stroke="#51678e" stroke-width="2"  marker-end="url(#rp-path)"/>
+<path data-from="plc" data-to="compute" d="M102 1279 V1311" fill="none" stroke="#51678e" stroke-width="2"  marker-end="url(#rp-path)"/>
+<path data-from="measure" data-to="mimic" d="M288 1279 V1311" fill="none" stroke="#51678e" stroke-width="2"  marker-end="url(#rp-path)"/>
+<path data-from="compute" data-to="mimic" d="M188 1341 H200" fill="none" stroke="#51678e" stroke-width="2"  marker-end="url(#rp-path)"/>
+<path data-from="compute" data-to="unity" d="M102 1369 V1404" fill="none" stroke="#51678e" stroke-width="2"  marker-end="url(#rp-path)"/>
+<path data-from="mimic" data-to="unity" d="M288 1369 V1404" fill="none" stroke="#51678e" stroke-width="2"  marker-end="url(#rp-path)"/>
+<path data-from="unity" data-to="grid" d="M351 1434 H372 Q384 1434 384 1422 V1118 Q384 1108 374 1108 H361 Q352 1108 352 1097" fill="none" stroke="#008570" stroke-width="2"  marker-end="url(#rp-loop)"/>
+<path data-from="unity" data-to="water" d="M153 1462 V1521 Q153 1529 145 1529 H77 Q69 1529 69 1537 V1546" fill="none" stroke="#8760cb" stroke-width="2" stroke-dasharray="4 4" marker-end="url(#rp-option)"/>
+<path data-from="unity" data-to="social" d="M195 1462 V1546" fill="none" stroke="#8760cb" stroke-width="2" stroke-dasharray="4 4" marker-end="url(#rp-option)"/>
+<path data-from="unity" data-to="space" d="M237 1462 V1521 Q237 1529 245 1529 H313 Q321 1529 321 1537 V1546" fill="none" stroke="#8760cb" stroke-width="2" stroke-dasharray="4 4" marker-end="url(#rp-option)"/>
+<path data-from="space" data-to="frontier" d="M321 1604 V1636" fill="none" stroke="#8760cb" stroke-width="2" stroke-dasharray="4 4" marker-end="url(#rp-option)"/>
+<g data-place="site" transform="translate(195 211)" text-anchor="middle" aria-label="选址与勘探">
+          <rect x="-160.0" y="-26" width="320" height="56" rx="11" fill="#243361" opacity=".07"/>
+          <rect x="-160.0" y="-28" width="320" height="56" rx="11" fill="#233252" stroke="#233252" stroke-width="1.2" />
+          <text y="-4" font-size="16" font-weight="bold" fill="#ffffff">选址与勘探</text>
+          <text y="15" font-size="12" fill="#dce5ff">找水流、矿源和建材，留出扩建空间</text>
+        </g>
+<g data-place="wheel" transform="translate(69 298)" text-anchor="middle" aria-label="水力传动">
+          <rect x="-54.0" y="-26" width="108" height="56" rx="11" fill="#243361" opacity=".07"/>
+          <rect x="-54.0" y="-28" width="108" height="56" rx="11" fill="#e4f0ff" stroke="#9ec3f6" stroke-width="1.2" />
+          <text y="-4" font-size="14.5" font-weight="bold" fill="#17498c">水力传动</text>
+          <text y="15" font-size="12" fill="#315f91">水车 · 传动轴</text>
+        </g>
+<g data-place="heat" transform="translate(195 298)" text-anchor="middle" aria-label="热坯供料">
+          <rect x="-54.0" y="-26" width="108" height="56" rx="11" fill="#243361" opacity=".07"/>
+          <rect x="-54.0" y="-28" width="108" height="56" rx="11" fill="#fff1d9" stroke="#efbe7a" stroke-width="1.2" />
+          <text y="-4" font-size="14.5" font-weight="bold" fill="#853c0d">热坯供料</text>
+          <text y="15" font-size="12" fill="#83481e">滑道 · 带 · 炉</text>
+        </g>
+<g data-place="moon" transform="translate(321 298)" text-anchor="middle" aria-label="月晶采能">
+          <rect x="-54.0" y="-26" width="108" height="56" rx="11" fill="#243361" opacity=".07"/>
+          <rect x="-54.0" y="-28" width="108" height="56" rx="11" fill="#efe9ff" stroke="#bca8f4" stroke-width="1.2" />
+          <text y="-4" font-size="14.5" font-weight="bold" fill="#5932a3">月晶采能</text>
+          <text y="15" font-size="12" fill="#604596">候选魔力来源</text>
+        </g>
+<g data-place="press" transform="translate(132 388)" text-anchor="middle" aria-label="热冲压作坊">
+          <rect x="-117.0" y="-26" width="234" height="56" rx="11" fill="#243361" opacity=".07"/>
+          <rect x="-117.0" y="-28" width="234" height="56" rx="11" fill="#fff1d9" stroke="#efbe7a" stroke-width="1.2" />
+          <text y="-4" font-size="16" font-weight="bold" fill="#853c0d">热冲压作坊</text>
+          <text y="15" font-size="12" fill="#83481e">热坯与轴动力汇合，压出铁板</text>
+        </g>
+<g data-place="glyph" transform="translate(321 388)" text-anchor="middle" aria-label="引热纹">
+          <rect x="-54.0" y="-26" width="108" height="56" rx="11" fill="#243361" opacity=".07"/>
+          <rect x="-54.0" y="-28" width="108" height="56" rx="11" fill="#efe9ff" stroke="#bca8f4" stroke-width="1.2" />
+          <text y="-4" font-size="14.5" font-weight="bold" fill="#5932a3">引热纹</text>
+          <text y="15" font-size="12" fill="#604596">可选 · 预热</text>
+        </g>
+<g data-place="steel" transform="translate(132 478)" text-anchor="middle" aria-label="蒸汽与初级冶金">
+          <rect x="-117.0" y="-26" width="234" height="56" rx="11" fill="#243361" opacity=".07"/>
+          <rect x="-117.0" y="-28" width="234" height="56" rx="11" fill="#fff1d9" stroke="#efbe7a" stroke-width="1.2" />
+          <text y="-4" font-size="16" font-weight="bold" fill="#853c0d">蒸汽与初级冶金</text>
+          <text y="15" font-size="12" fill="#83481e">锅炉驱动加工，批量生产钢坯</text>
+        </g>
+<g data-place="charge" transform="translate(321 478)" text-anchor="middle" aria-label="月晶储能">
+          <rect x="-54.0" y="-26" width="108" height="56" rx="11" fill="#243361" opacity=".07"/>
+          <rect x="-54.0" y="-28" width="108" height="56" rx="11" fill="#efe9ff" stroke="#bca8f4" stroke-width="1.2" />
+          <text y="-4" font-size="14.5" font-weight="bold" fill="#5932a3">月晶储能</text>
+          <text y="15" font-size="12" fill="#604596">采集与使用分开</text>
+        </g>
+<g data-place="power" transform="translate(69 568)" text-anchor="middle" aria-label="基础电力">
+          <rect x="-54.0" y="-26" width="108" height="56" rx="11" fill="#243361" opacity=".07"/>
+          <rect x="-54.0" y="-28" width="108" height="56" rx="11" fill="#e4f0ff" stroke="#9ec3f6" stroke-width="1.2" />
+          <text y="-4" font-size="14.5" font-weight="bold" fill="#17498c">基础电力</text>
+          <text y="15" font-size="12" fill="#315f91">发电机 · 线缆</text>
+        </g>
+<g data-place="ritual" transform="translate(258 568)" text-anchor="middle" aria-label="手工灌注">
+          <rect x="-117.0" y="-26" width="234" height="56" rx="11" fill="#243361" opacity=".07"/>
+          <rect x="-117.0" y="-28" width="234" height="56" rx="11" fill="#efe9ff" stroke="#bca8f4" stroke-width="1.2" />
+          <text y="-4" font-size="16" font-weight="bold" fill="#5932a3">手工灌注</text>
+          <text y="15" font-size="12" fill="#604596">钢坯与充能月晶制成首份样品</text>
+        </g>
+<g data-place="local" transform="translate(69 658)" text-anchor="middle" aria-label="本地控制 Ⅰ">
+          <rect x="-54.0" y="-26" width="108" height="56" rx="11" fill="#243361" opacity=".07"/>
+          <rect x="-54.0" y="-28" width="108" height="56" rx="11" fill="#e4f0ff" stroke="#9ec3f6" stroke-width="1.2" />
+          <text y="-4" font-size="14.5" font-weight="bold" fill="#17498c">本地控制 Ⅰ</text>
+          <text y="15" font-size="12" fill="#315f91">温控 · 分流</text>
+        </g>
+<g data-place="lab" transform="translate(258 658)" text-anchor="middle" aria-label="对照实验">
+          <rect x="-117.0" y="-26" width="234" height="56" rx="11" fill="#243361" opacity=".07"/>
+          <rect x="-117.0" y="-28" width="234" height="56" rx="11" fill="#efe9ff" stroke="#bca8f4" stroke-width="1.2" />
+          <text y="-4" font-size="16" font-weight="bold" fill="#5932a3">对照实验</text>
+          <text y="15" font-size="12" fill="#604596">充能月晶入室，验证白天能否灌注</text>
+        </g>
+<g data-place="auto" transform="translate(195 749)" text-anchor="middle" aria-label="自动灌注线">
+          <rect x="-156.0" y="-26" width="312" height="56" rx="11" fill="#243361" opacity=".07"/>
+          <rect x="-156.0" y="-28" width="312" height="56" rx="11" fill="#233252" stroke="#233252" stroke-width="1.2" />
+          <text y="-4" font-size="16" font-weight="bold" fill="#ffffff">自动灌注线</text>
+          <text y="15" font-size="12" fill="#dce5ff">连续送入钢坯与晶体，自动收取魔法材料</text>
+        </g>
+<g data-place="retro" transform="translate(195 837)" text-anchor="middle" aria-label="用新材料改造旧厂">
+          <rect x="-156.0" y="-26" width="312" height="56" rx="11" fill="#243361" opacity=".07"/>
+          <rect x="-156.0" y="-28" width="312" height="56" rx="11" fill="#daf6ee" stroke="#85cfbb" stroke-width="1.2" />
+          <text y="-4" font-size="16" font-weight="bold" fill="#006353">用新材料改造旧厂</text>
+          <text y="15" font-size="12" fill="#226958">首版目标  ·  测出产量、能耗或占地的改善</text>
+        </g>
+<g data-place="mine" transform="translate(69 977)" text-anchor="middle" aria-label="矿区扩建">
+          <rect x="-54.0" y="-26" width="108" height="56" rx="11" fill="#243361" opacity=".07"/>
+          <rect x="-54.0" y="-28" width="108" height="56" rx="11" fill="#fff1d9" stroke="#efbe7a" stroke-width="1.2" />
+          <text y="-4" font-size="14.5" font-weight="bold" fill="#853c0d">矿区扩建</text>
+          <text y="15" font-size="12" fill="#83481e">采矿 · 分选</text>
+        </g>
+<g data-place="rail" transform="translate(195 977)" text-anchor="middle" aria-label="运输网络">
+          <rect x="-54.0" y="-26" width="108" height="56" rx="11" fill="#243361" opacity=".07"/>
+          <rect x="-54.0" y="-28" width="108" height="56" rx="11" fill="#daf6ee" stroke="#85cfbb" stroke-width="1.2" />
+          <text y="-4" font-size="14.5" font-weight="bold" fill="#006353">运输网络</text>
+          <text y="15" font-size="12" fill="#226958">铁路 · 机器人</text>
+        </g>
+<g data-place="plant" transform="translate(321 977)" text-anchor="middle" aria-label="模块化电厂">
+          <rect x="-54.0" y="-26" width="108" height="56" rx="11" fill="#243361" opacity=".07"/>
+          <rect x="-54.0" y="-28" width="108" height="56" rx="11" fill="#e4f0ff" stroke="#9ec3f6" stroke-width="1.2" />
+          <text y="-4" font-size="14.5" font-weight="bold" fill="#17498c">模块化电厂</text>
+          <text y="15" font-size="12" fill="#315f91">锅炉 · 汽轮机</text>
+        </g>
+<g data-place="chem" transform="translate(69 1067)" text-anchor="middle" aria-label="冶金与化工">
+          <rect x="-54.0" y="-26" width="108" height="56" rx="11" fill="#243361" opacity=".07"/>
+          <rect x="-54.0" y="-28" width="108" height="56" rx="11" fill="#fff1d9" stroke="#efbe7a" stroke-width="1.2" />
+          <text y="-4" font-size="14.5" font-weight="bold" fill="#853c0d">冶金与化工</text>
+          <text y="15" font-size="12" fill="#83481e">反应 · 分离</text>
+        </g>
+<g data-place="store" transform="translate(195 1067)" text-anchor="middle" aria-label="立体仓库">
+          <rect x="-54.0" y="-26" width="108" height="56" rx="11" fill="#243361" opacity=".07"/>
+          <rect x="-54.0" y="-28" width="108" height="56" rx="11" fill="#daf6ee" stroke="#85cfbb" stroke-width="1.2" />
+          <text y="-4" font-size="14.5" font-weight="bold" fill="#006353">立体仓库</text>
+          <text y="15" font-size="12" fill="#226958">货架 · 堆垛机</text>
+        </g>
+<g data-place="grid" transform="translate(321 1067)" text-anchor="middle" aria-label="电网与储能">
+          <rect x="-54.0" y="-26" width="108" height="56" rx="11" fill="#243361" opacity=".07"/>
+          <rect x="-54.0" y="-28" width="108" height="56" rx="11" fill="#e4f0ff" stroke="#9ec3f6" stroke-width="1.2" />
+          <text y="-4" font-size="14.5" font-weight="bold" fill="#17498c">电网与储能</text>
+          <text y="15" font-size="12" fill="#315f91">调峰 · 优先级</text>
+        </g>
+<g data-place="city" transform="translate(195 1159)" text-anchor="middle" aria-label="多厂区互供">
+          <rect x="-156.0" y="-26" width="312" height="56" rx="11" fill="#243361" opacity=".07"/>
+          <rect x="-156.0" y="-28" width="312" height="56" rx="11" fill="#233252" stroke="#233252" stroke-width="1.2" />
+          <text y="-4" font-size="16" font-weight="bold" fill="#ffffff">多厂区互供</text>
+          <text y="15" font-size="12" fill="#dce5ff">矿区、加工厂和魔导车间共享供给</text>
+        </g>
+<g data-place="plc" transform="translate(102 1251)" text-anchor="middle" aria-label="产线联控 Ⅱ">
+          <rect x="-86.0" y="-26" width="172" height="56" rx="11" fill="#243361" opacity=".07"/>
+          <rect x="-86.0" y="-28" width="172" height="56" rx="11" fill="#e4f0ff" stroke="#9ec3f6" stroke-width="1.2" />
+          <text y="-4" font-size="14.5" font-weight="bold" fill="#17498c">产线联控 Ⅱ</text>
+          <text y="15" font-size="12" fill="#315f91">库存联动 · 故障定位</text>
+        </g>
+<g data-place="measure" transform="translate(288 1251)" text-anchor="middle" aria-label="法阵测量">
+          <rect x="-86.0" y="-26" width="172" height="56" rx="11" fill="#243361" opacity=".07"/>
+          <rect x="-86.0" y="-28" width="172" height="56" rx="11" fill="#efe9ff" stroke="#bca8f4" stroke-width="1.2" />
+          <text y="-4" font-size="14.5" font-weight="bold" fill="#5932a3">法阵测量</text>
+          <text y="15" font-size="12" fill="#604596">测放能节律 · 缩小符文</text>
+        </g>
+<g data-place="compute" transform="translate(102 1341)" text-anchor="middle" aria-label="魔导计算 Ⅲ">
+          <rect x="-86.0" y="-26" width="172" height="56" rx="11" fill="#243361" opacity=".07"/>
+          <rect x="-86.0" y="-28" width="172" height="56" rx="11" fill="#e4f0ff" stroke="#9ec3f6" stroke-width="1.2" />
+          <text y="-4" font-size="14.5" font-weight="bold" fill="#17498c">魔导计算 Ⅲ</text>
+          <text y="15" font-size="12" fill="#315f91">分析工艺与法阵数据</text>
+        </g>
+<g data-place="mimic" transform="translate(288 1341)" text-anchor="middle" aria-label="工业复现">
+          <rect x="-86.0" y="-26" width="172" height="56" rx="11" fill="#243361" opacity=".07"/>
+          <rect x="-86.0" y="-28" width="172" height="56" rx="11" fill="#efe9ff" stroke="#bca8f4" stroke-width="1.2" />
+          <text y="-4" font-size="14.5" font-weight="bold" fill="#5932a3">工业复现</text>
+          <text y="15" font-size="12" fill="#604596">可控电源 · 魔力转换</text>
+        </g>
+<g data-place="unity" transform="translate(195 1434)" text-anchor="middle" aria-label="大统一 · 魔导工业城">
+          <rect x="-156.0" y="-26" width="312" height="56" rx="11" fill="#243361" opacity=".07"/>
+          <rect x="-156.0" y="-28" width="312" height="56" rx="11" fill="#233252" stroke="#233252" stroke-width="1.2" />
+          <text y="-4" font-size="16" font-weight="bold" fill="#ffffff">大统一 · 魔导工业城</text>
+          <text y="15" font-size="12" fill="#dce5ff">统一调度能源，旧设备经接入点继续运行</text>
+        </g>
+<g data-place="water" transform="translate(69 1576)" text-anchor="middle" aria-label="水利与环境">
+          <rect x="-54.0" y="-26" width="108" height="56" rx="11" fill="#243361" opacity=".07"/>
+          <rect x="-54.0" y="-28" width="108" height="56" rx="11" fill="#f2f3f8" stroke="#abb4c8" stroke-width="1.2" stroke-dasharray="4 3"/>
+          <text y="-4" font-size="14.5" font-weight="bold" fill="#424d68">水利与环境</text>
+          <text y="15" font-size="12" fill="#58647d">水坝 · 水库</text>
+        </g>
+<g data-place="social" transform="translate(195 1576)" text-anchor="middle" aria-label="多人经济">
+          <rect x="-54.0" y="-26" width="108" height="56" rx="11" fill="#243361" opacity=".07"/>
+          <rect x="-54.0" y="-28" width="108" height="56" rx="11" fill="#f2f3f8" stroke="#abb4c8" stroke-width="1.2" stroke-dasharray="4 3"/>
+          <text y="-4" font-size="14.5" font-weight="bold" fill="#424d68">多人经济</text>
+          <text y="15" font-size="12" fill="#58647d">订单 · 技术交易</text>
+        </g>
+<g data-place="space" transform="translate(321 1576)" text-anchor="middle" aria-label="星际工业">
+          <rect x="-54.0" y="-26" width="108" height="56" rx="11" fill="#243361" opacity=".07"/>
+          <rect x="-54.0" y="-28" width="108" height="56" rx="11" fill="#f2f3f8" stroke="#abb4c8" stroke-width="1.2" stroke-dasharray="4 3"/>
+          <text y="-4" font-size="14.5" font-weight="bold" fill="#424d68">星际工业</text>
+          <text y="15" font-size="12" fill="#58647d">跨星球供给</text>
+        </g>
+<g data-place="frontier" transform="translate(195 1666)" text-anchor="middle" aria-label="前沿科研与行星工程">
+          <rect x="-178.0" y="-26" width="356" height="56" rx="11" fill="#243361" opacity=".07"/>
+          <rect x="-178.0" y="-28" width="356" height="56" rx="11" fill="#f2f3f8" stroke="#abb4c8" stroke-width="1.2" stroke-dasharray="4 3"/>
+          <text y="-4" font-size="16" font-weight="bold" fill="#424d68">前沿科研与行星工程</text>
+          <text y="15" font-size="12" fill="#58647d">Ⅳ 量子与集群  ·  Ⅴ 行星级计算  ·  维度与创世</text>
+        </g>
+<text x="195" y="1723" text-anchor="middle" font-size="12" fill="#51617e">可并行推进  ·  连线表示工艺关系，具体配方待试玩确定</text></svg>

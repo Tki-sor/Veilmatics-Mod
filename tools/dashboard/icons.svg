@@ -1,0 +1,47 @@
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <g id="vm-logo" fill="#6854df">
+      <path d="m16 1 14 7.5L16 16 2 8.5Z" fill="#9786ff"/>
+      <path d="M2 11.5 15 18.5V31L2 24Z"/>
+      <path d="M30 11.5 17 18.5V31l13-7Z" fill="#4938bb"/>
+      <path d="m8 15 8 4.5 8-4.5-8 11Z" fill="white"/>
+    </g>
+    <g id="vm-lens"><circle cx="14" cy="14" r="9"/><path d="m21 21 7 7"/></g>
+    <path id="vm-moon" d="M27 20A12 12 0 0 1 12 5a12 12 0 1 0 15 15Z"/>
+    <g id="vm-sun"><circle cx="16" cy="16" r="6"/><path d="M16 2v4m0 20v4M2 16h4m20 0h4M6 6l3 3m14 14 3 3M6 26l3-3M23 9l3-3"/></g>
+    <path id="vm-expand" d="m7 12 9 9 9-9"/>
+    <path id="vm-arrow" d="M4 16h24m-10-9 10 9-10 9"/>
+    <path id="vm-down" d="M16 0v27m-6-7 6 7 6-7"/>
+    <g id="vm-build">
+      <path d="m2 21 14-7 14 7-14 8Z" fill="#c5b9ff"/>
+      <path d="M6 16V9l10-5 10 5v7l-10 5Z" fill="#f7f4ff"/>
+      <path d="M6 9v7l10 5v-7Z" fill="#a493ff"/>
+      <path d="M26 9v7l-10 5v-7Z" fill="#7b69df"/>
+      <path d="m11 6.5 10 5v3M21 6.5l-10 5v3"/>
+    </g>
+    <g id="vm-belt">
+      <rect x="2" y="16" width="28" height="10" rx="5" fill="#79d7bc"/>
+      <circle cx="7" cy="21" r="2.3" fill="#effffa"/><circle cx="16" cy="21" r="2.3" fill="#effffa"/><circle cx="25" cy="21" r="2.3" fill="#effffa"/>
+      <path d="M6 16V6h11v10m-6-10v4m9 6V9h7v7" fill="#a6efdd"/>
+      <path d="M7 26v2m18-2v2"/>
+    </g>
+    <g id="vm-heat">
+      <path d="M4 28V10h4V5h16v5h4v18Z" fill="#ffac67"/>
+      <path d="M4 10h24M13 5v5m6-5v5M4 16h5m14 0h5M4 22h4m16 0h4"/>
+      <path d="M9 28v-7a7 7 0 0 1 14 0v7Z" fill="#a64626"/>
+      <path d="M16 27c-4 0-4-4-3-6l2 1 1-5c1 3 5 4 3 8q-1 2-3 2" fill="#ffe47b" stroke="none"/>
+    </g>
+    <g id="vm-press">
+      <path d="M6 8h4v17H6zm16 0h4v17h-4z" fill="#7aabf9"/>
+      <path d="M13 8h6v6h-6zM4 4h24v5H4zm0 20h24v5H4z" fill="#9ec4ff"/>
+      <path d="m12 14-1 4h10l-1-4Z" fill="#578ce8"/>
+      <path d="M14 22h4"/>
+    </g>
+    <g id="vm-output">
+      <path d="m3 21 12-6 14 6v3l-12 6-14-6Z" fill="#df9d34"/>
+      <path d="m3 15 12-6 14 6v3l-12 6-14-6Z" fill="#ffc971"/>
+      <path d="m3 9 12-6 14 6v3l-12 6-14-6Z" fill="#ffe4a0"/>
+      <path d="m3 9 14 6 12-6m-12 6v3m0 4v2m0 4v2"/>
+    </g>
+  </defs>
+</svg>
