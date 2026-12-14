@@ -1,6 +1,8 @@
 package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.server.TransportBlock;
+import io.github.tki_sor.veilmatics.server.TransportBlock.Slope;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -58,18 +60,20 @@ public final class WorkshopOverlay {
                 case PENDING -> 0x369fff;
                 case BUILT -> 0xadc7dc;
             };
+            boolean belt = cell.state().is(ContentRegistry.BELT.get());
+            if (belt && cell.status() == WorkshopPlan.Status.READY) rgb = 0x68ffed;
             boolean endpoint = index == 0 || index == path.size() - 1;
-            if (frustum.isVisible(new AABB(cell.pos()))) {
+            if (frustum.isVisible(new AABB(cell.pos()).expandTowards(0, 0.5, 0))) {
                 ghost(cell.pos(), cell.state(), rgb, endpoint, cell.status() == WorkshopPlan.Status.SUPPORT_NEEDED);
                 visible = true;
             }
             Vec3 node = Vec3.atCenterOf(cell.pos()).add(0, 0.78, 0);
-            if (previous != null && !previous.equals(node) && !cell.state().is(ContentRegistry.CHUTE.get())
+            if (!belt && previous != null && !previous.equals(node) && !cell.state().is(ContentRegistry.CHUTE.get())
                     && !WorkshopPlan.invalidBelt()) {
                 Gizmos.line(previous, node, 0xbb102432, 5).setAlwaysOnTop();
                 Gizmos.arrow(previous, node, 0xff000000 | rgb, 2.5f).setAlwaysOnTop();
             }
-            if (endpoint && path.size() > 1) {
+            if (!belt && endpoint && path.size() > 1) {
                 Gizmos.point(node, 0xffffffff, 10).setAlwaysOnTop();
                 Gizmos.point(node, 0xff000000 | rgb, 7).setAlwaysOnTop();
             }
@@ -110,12 +114,20 @@ public final class WorkshopOverlay {
     }
 
     private static boolean transport(BlockState state) {
-        return state.is(ContentRegistry.BELT.get()) || state.is(ContentRegistry.CHUTE.get());
+        return state.is(ContentRegistry.SPLITTER.get()) || state.is(ContentRegistry.BELT.get()) || state.is(ContentRegistry.CHUTE.get());
     }
 
     private static void outputArrow(Vec3 center, BlockState state, int color) {
-        if (state.is(ContentRegistry.BELT.get())) {
-            facingArrow(center.add(0, -0.5, 0), state.getValue(BlockStateProperties.HORIZONTAL_FACING), color);
+        var slope = state.getValueOrElse(TransportBlock.SLOPE, Slope.FLAT);
+        if (slope != Slope.FLAT) {
+            var facing = state.getValue(TransportBlock.FACING);
+            double rise = slope == Slope.UP ? 0.4 : -0.4;
+            var start = center.relative(facing, -0.4).add(0, 0.53 - rise, 0);
+            var tip = center.relative(facing, 0.4).add(0, 0.53 + rise, 0);
+            Gizmos.line(start, tip, 0xb0102432, 5).setAlwaysOnTop();
+            Gizmos.arrow(start, tip, color, 3).setAlwaysOnTop();
+        } else if (state.hasProperty(TransportBlock.FACING)) {
+            facingArrow(center.add(0, -0.5, 0), state.getValue(TransportBlock.FACING), color);
         } else {
             var start = center.add(0, 0.41, 0);
             var tip = center.add(0, -0.41, 0);
@@ -124,14 +136,29 @@ public final class WorkshopOverlay {
         }
     }
 
+    // 碰撞阶梯只用于拾取。以两端实际交接高度连接成一张连续带面。
+    private static void beltSurface(Vec3 center, BlockState state, GizmoStyle style) {
+        var facing = state.getValue(TransportBlock.FACING);
+        var right = facing.getClockWise();
+        var slope = state.getValue(TransportBlock.SLOPE);
+        var entry = center.relative(facing, -0.5).add(0, slope == Slope.DOWN ? 1 : 0, 0);
+        var exit = center.relative(facing, 0.5).add(0, slope == Slope.UP ? 1 : 0, 0);
+        Gizmos.rect(entry.relative(right, -0.5), entry.relative(right, 0.5),
+                exit.relative(right, 0.5), exit.relative(right, -0.5), style).setAlwaysOnTop();
+    }
+
     // 只读预览状态。按模型的 1/16 格尺寸保留主要轮廓，避免每个虚影重建完整模型。
     private static void ghost(BlockPos pos, BlockState state, int rgb, boolean endpoint, boolean supportNeeded) {
         var style = GizmoStyle.strokeAndFill((endpoint || supportNeeded ? 0xff000000 : 0xd8000000) | rgb,
                 (endpoint ? 2.7f : 1.45f) + (supportNeeded ? 0.7f : 0), (endpoint ? 0x4c000000 : 0x35000000) | rgb);
         Vec3 center = Vec3.atCenterOf(pos);
-        if (transport(state)) {
-            var bounds = state.getShape(EmptyBlockGetter.INSTANCE, pos).bounds().move(pos);
-            Gizmos.cuboid(bounds, style).setAlwaysOnTop();
+        if (state.is(ContentRegistry.BELT.get())) {
+            beltSurface(center, state, GizmoStyle.strokeAndFill(style.stroke(),
+                    endpoint || supportNeeded ? 2.7f : 1.9f, (endpoint ? 0x71000000 : 0x55000000) | rgb));
+            if (!WorkshopPlan.invalidBelt()) outputArrow(center, state, 0xff000000 | rgb);
+        } else if (transport(state)) {
+            state.getShape(EmptyBlockGetter.INSTANCE, pos).forAllBoxes((x, y, z, u, v, w) ->
+                    Gizmos.cuboid(new AABB(x, y, z, u, v, w).move(pos), style).setAlwaysOnTop());
             if (!WorkshopPlan.invalidBelt()) outputArrow(center, state, style.stroke());
         } else if (state.is(ContentRegistry.MECHANICAL_PRESS.get())) {
             press(center, state.getValue(BlockStateProperties.HORIZONTAL_FACING), style);

@@ -2,15 +2,18 @@
   "multipart": [
     {
       "when": {
-        "facing": "north"
+        "facing": "north",
+        "slope": "flat"
       },
       "apply": {
-        "model": "veilmatics:block/belt"
+        "model": "veilmatics:block/belt",
+        "y": 0
       }
     },
     {
       "when": {
-        "facing": "east"
+        "facing": "east",
+        "slope": "flat"
       },
       "apply": {
         "model": "veilmatics:block/belt",
@@ -19,7 +22,8 @@
     },
     {
       "when": {
-        "facing": "south"
+        "facing": "south",
+        "slope": "flat"
       },
       "apply": {
         "model": "veilmatics:block/belt",
@@ -28,7 +32,8 @@
     },
     {
       "when": {
-        "facing": "west"
+        "facing": "west",
+        "slope": "flat"
       },
       "apply": {
         "model": "veilmatics:block/belt",
@@ -38,15 +43,18 @@
     {
       "when": {
         "facing": "north",
+        "slope": "flat",
         "occupied": "true"
       },
       "apply": {
-        "model": "veilmatics:block/belt_cargo"
+        "model": "veilmatics:block/belt_cargo",
+        "y": 0
       }
     },
     {
       "when": {
         "facing": "east",
+        "slope": "flat",
         "occupied": "true"
       },
       "apply": {
@@ -57,6 +65,7 @@
     {
       "when": {
         "facing": "south",
+        "slope": "flat",
         "occupied": "true"
       },
       "apply": {
@@ -67,10 +76,179 @@
     {
       "when": {
         "facing": "west",
+        "slope": "flat",
         "occupied": "true"
       },
       "apply": {
         "model": "veilmatics:block/belt_cargo",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "slope": "up"
+      },
+      "apply": {
+        "model": "veilmatics:block/belt_up",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "slope": "up"
+      },
+      "apply": {
+        "model": "veilmatics:block/belt_up",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "slope": "up"
+      },
+      "apply": {
+        "model": "veilmatics:block/belt_up",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "slope": "up"
+      },
+      "apply": {
+        "model": "veilmatics:block/belt_up",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "slope": "up",
+        "occupied": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/belt_up_cargo",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "slope": "up",
+        "occupied": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/belt_up_cargo",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "slope": "up",
+        "occupied": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/belt_up_cargo",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "slope": "up",
+        "occupied": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/belt_up_cargo",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "slope": "down"
+      },
+      "apply": {
+        "model": "veilmatics:block/belt_down",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "slope": "down"
+      },
+      "apply": {
+        "model": "veilmatics:block/belt_down",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "slope": "down"
+      },
+      "apply": {
+        "model": "veilmatics:block/belt_down",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "slope": "down"
+      },
+      "apply": {
+        "model": "veilmatics:block/belt_down",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "slope": "down",
+        "occupied": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/belt_down_cargo",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "slope": "down",
+        "occupied": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/belt_down_cargo",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "slope": "down",
+        "occupied": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/belt_down_cargo",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "slope": "down",
+        "occupied": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/belt_down_cargo",
         "y": 270
       }
     }

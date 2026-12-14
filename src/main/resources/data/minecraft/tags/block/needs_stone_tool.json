@@ -4,6 +4,7 @@
     "veilmatics:shaft",
     "veilmatics:mechanical_press",
     "veilmatics:belt",
+    "veilmatics:splitter",
     "veilmatics:chute"
   ]
 }

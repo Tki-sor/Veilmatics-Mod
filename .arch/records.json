@@ -195,6 +195,79 @@
         "GT-14"
       ],
       "detail": ""
+    },
+    {
+      "id": "GT-16",
+      "scope": [
+        "entry_input"
+      ],
+      "text": "2.5D 跟随和规划视角共享固定相机，方块和实体的触及距离在原有基础上各增加一格。正常游玩可持续选中方块或生物，手动点击攻击时放宽方向要求。",
+      "constraint": "由服务器应用模式加成，退出或重生后正确还原，保留距离、视线、攻击冷却与权限校验。镜头移动不改变交互起点。",
+      "source": "docs/Prototype.md#target",
+      "date": "2026-12-15",
+      "supersedes": [
+        "GT-05"
+      ],
+      "detail": ""
+    },
+    {
+      "id": "GT-17",
+      "scope": [
+        "entry_input",
+        "feed"
+      ],
+      "text": "连续传送带允许上坡、下坡、折点和跨层铺设，工作时由服务端逐件交接。平面沿用既有存档。",
+      "constraint": "按钮只提交到最后固定点，校验转角、坡度、上方净空、物料和角色视线。堵塞保持物料。用分流设备扩展单线产能，不能重复入库。",
+      "source": "docs/Prototype.md#logistics",
+      "date": "2026-12-15",
+      "supersedes": [
+        "GT-11",
+        "GT-12",
+        "GT-13"
+      ],
+      "detail": ""
+    },
+    {
+      "id": "GT-18",
+      "scope": [
+        "entry_input",
+        "feed"
+      ],
+      "text": "2.5D 工具栏采用紧凑图标、功能说明和分组，设备以 16×16 像素纹理显示。传送带弱化常驻箭头。",
+      "constraint": "俯视时用细纹识别日常带面，规划和选中时突出方向，界面按钮不能误触场地。",
+      "source": "AGENTS.md",
+      "date": "2026-12-15",
+      "supersedes": [
+        "GT-15"
+      ],
+      "detail": ""
+    },
+    {
+      "id": "GT-19",
+      "scope": [
+        "entry_input",
+        "feed"
+      ],
+      "text": "26.4 本地创造世界确认连续上升两层再下降两层的七格路线全部落地。方块和实体触及由 5 变 6，退出恢复 5。移开指针保持目标，偏离碰撞箱约 0.2 格的手动普通攻击命中。",
+      "constraint": "保持逐格确认与角色视线检查。普通攻击的容差只用于选中生物，直接目标优先。离屏客户端用游戏回调验证，桌面手感和高延迟多人需另测。",
+      "source": "docs/Prototype.md#checks",
+      "date": "2026-12-15",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-20",
+      "scope": [
+        "feed",
+        "press",
+        "final_output"
+      ],
+      "text": "服务端 GameTest 通过七个物流场景及触及距离、水力冲压场景，另有一个原版自检。",
+      "constraint": "高端支撑需校验视线和净空。分流器从后方接收单件，在可用的前、左、右出口间轮询，全部受阻时保持库存。",
+      "source": "docs/Prototype.md#checks",
+      "date": "2026-12-15",
+      "supersedes": [],
+      "detail": ""
     }
   ],
   "graveyard": [],

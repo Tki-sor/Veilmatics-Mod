@@ -19,6 +19,7 @@ import net.minecraft.world.level.storage.ValueOutput;
 public final class TransportBlockEntity extends BlockEntity {
     private ItemStack cargo = ItemStack.EMPTY;
     private long readyAt;
+    private int nextPort;
     private Direction entrySide = Direction.UP;
 
     public Direction entrySide() {
@@ -37,53 +38,109 @@ public final class TransportBlockEntity extends BlockEntity {
         return cargo.copy();
     }
 
+    private TransportBlock.Slope slope() {
+        return getBlockState().getOptionalValue(TransportBlock.SLOPE).orElse(TransportBlock.Slope.FLAT);
+    }
+
+    private boolean clear(ServerLevel server) {
+        return slope() == TransportBlock.Slope.FLAT || server.isEmptyBlock(worldPosition.above());
+    }
+
     void advance(ServerLevel server, Direction output) {
-        if (isRemoved()) {
+        if (isRemoved() || !clear(server)) {
             return;
         }
         if (cargo.isEmpty()) {
-            Container source = MechanicalPressBlock.inventory(server, worldPosition.relative(output.getOpposite()));
-            if (source != null) {
-                for (int i = 0; i < source.getContainerSize(); i++) {
-                    ItemStack stack = source.getItem(i);
-                    if (!stack.isEmpty()) {
-                        cargo = stack.copyWithCount(1);
-                        entrySide = output.getOpposite();
-                        source.setItem(i, stack.copyWithCount(stack.getCount() - 1));
-                        publish(server);
-                        break;
-                    }
+            BlockPos source = worldPosition.relative(output.getOpposite());
+            pull(server, slope() == TransportBlock.Slope.DOWN ? source.above() : source, output.getOpposite());
+            return;
+        }
+        if (server.getGameTime() < readyAt) {
+            return;
+        }
+        if (getBlockState().getBlock() instanceof TransportBlock.Splitter) {
+            for (int i = 0; i < 3; i++) {
+                int port = (nextPort + i) % 3;
+                Direction side = switch (port) {
+                    case 1 -> output.getCounterClockWise();
+                    case 2 -> output.getClockWise();
+                    default -> output;
+                };
+                if (push(server, side)) {
+                    nextPort = (port + 1) % 3;
+                    publish(server);
+                    return;
                 }
             }
+        } else if (push(server, output)) {
+            publish(server);
+        }
+    }
+
+    private void pull(ServerLevel server, BlockPos pos, Direction entry) {
+        Container source = MechanicalPressBlock.inventory(server, pos);
+        if (source == null) {
             return;
         }
+        for (int i = 0; i < source.getContainerSize(); i++) {
+            ItemStack stack = source.getItem(i);
+            if (!stack.isEmpty()) {
+                cargo = stack.copyWithCount(1);
+                entrySide = entry;
+                source.setItem(i, stack.copyWithCount(stack.getCount() - 1));
+                publish(server);
+                return;
+            }
+        }
+    }
+
+    private boolean accepts(ServerLevel server, Direction output, boolean descending) {
+        if (isRemoved() || !cargo.isEmpty() || !clear(server)
+                || descending != (slope() == TransportBlock.Slope.DOWN)) {
+            return false;
+        }
+        Direction exit = getBlockState().getOptionalValue(TransportBlock.FACING).orElse(Direction.DOWN);
+        if (slope() != TransportBlock.Slope.FLAT || getBlockState().getBlock() instanceof TransportBlock.Splitter) {
+            return exit == output;
+        }
+        return exit != output.getOpposite();
+    }
+
+    private boolean push(ServerLevel server, Direction output) {
         BlockPos target = worldPosition.relative(output);
-        if (server.getGameTime() < readyAt || !MechanicalPressBlock.active(server, target)) {
-            return;
+        if (slope() == TransportBlock.Slope.UP) {
+            target = target.above();
+        }
+        if (!MechanicalPressBlock.active(server, target)) {
+            return false;
+        }
+        // 低一格只找同向下坡，不能隔空向箱子、滑道或平带投料。
+        boolean descending = output != Direction.DOWN && server.isEmptyBlock(target);
+        if (descending) {
+            target = target.below();
         }
         if (server.getBlockEntity(target) instanceof TransportBlockEntity next) {
-            Direction exit = next.getBlockState().getOptionalValue(TransportBlock.FACING).orElse(Direction.DOWN);
-            // 只由上游主动推送，滑道可接侧向来料，但绝不从侧面抽取。
-            if (next.isRemoved() || !next.cargo.isEmpty() || exit == output.getOpposite()) {
-                return;
+            if (!next.accepts(server, output, descending)) {
+                return false;
             }
             next.cargo = cargo;
             next.entrySide = output.getOpposite();
             cargo = ItemStack.EMPTY;
             next.publish(server);
-            publish(server);
-            return;
+            return true;
         }
-        Container destination = MechanicalPressBlock.inventory(server, target);
-        if (destination != null) {
-            int slot = findSlot(destination);
-            if (slot >= 0) {
-                ItemStack replacement = cargo.copyWithCount(destination.getItem(slot).getCount() + 1);
-                cargo = ItemStack.EMPTY;
-                destination.setItem(slot, replacement);
-                publish(server);
-            }
+        Container destination = descending ? null : MechanicalPressBlock.inventory(server, target);
+        if (destination == null) {
+            return false;
         }
+        int slot = findSlot(destination);
+        if (slot < 0) {
+            return false;
+        }
+        ItemStack replacement = cargo.copyWithCount(destination.getItem(slot).getCount() + 1);
+        cargo = ItemStack.EMPTY;
+        destination.setItem(slot, replacement);
+        return true;
     }
 
     private int findSlot(Container box) {
@@ -125,6 +182,7 @@ public final class TransportBlockEntity extends BlockEntity {
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         cargo = input.read("cargo", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        nextPort = Math.floorMod(input.getIntOr("next_port", 0), 3);
         readyAt = input.getLongOr("ready_at", 0);
         entrySide = input.read("entry", Direction.CODEC).orElse(Direction.UP);
     }
@@ -133,6 +191,7 @@ public final class TransportBlockEntity extends BlockEntity {
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         output.store("cargo", ItemStack.OPTIONAL_CODEC, cargo);
+        output.putInt("next_port", nextPort);
         output.putLong("ready_at", readyAt);
         output.store("entry", Direction.CODEC, entrySide);
     }

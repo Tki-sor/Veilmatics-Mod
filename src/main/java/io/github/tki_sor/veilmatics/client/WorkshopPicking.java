@@ -8,6 +8,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -19,6 +21,7 @@ import java.util.function.Function;
 public final class WorkshopPicking {
     private static BlockPos target;
     private static boolean reachable;
+    private static BlockHitResult surface;
 
     private WorkshopPicking() {}
 
@@ -31,6 +34,7 @@ public final class WorkshopPicking {
     }
 
     public static void update(Minecraft minecraft) {
+        surface = null;
         target = null;
         reachable = false;
         var player = minecraft.player;
@@ -68,9 +72,28 @@ public final class WorkshopPicking {
                 hit = new BlockHitResult(point, Direction.UP, support, false);
             }
         } else {
-            double length = origin.distanceTo(player.getEyePosition()) + range;
+            double length = origin.distanceTo(player.getEyePosition()) + Math.max(range, player.entityInteractionRange()) + 2;
             hit = level.clip(new ClipContext(origin, origin.add(ray.scale(length)),
                     ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
+            // Clip the camera ray at the first block. A creature behind it cannot steal a click.
+            Vec3 end = hit.getLocation();
+            EntityHitResult nearest = null;
+            for (var entity : level.getEntities(player, new AABB(origin, end), WorkshopTarget::pickable)) {
+                var contact = entity.getBoundingBox().clip(origin, end);
+                if (contact.isPresent()) {
+                    end = contact.get();
+                    nearest = new EntityHitResult(entity, end);
+                }
+            }
+            if (nearest != null) {
+                var legal = WorkshopTarget.contact(minecraft, nearest.getEntity());
+                if (legal != null) {
+                    minecraft.hitResult = legal;
+                    minecraft.crosshairPickEntity = legal.getEntity();
+                }
+                return;
+            }
+            surface = hit;
             if (hit.getType() != HitResult.Type.BLOCK) return;
             target = hit.getBlockPos();
         }
@@ -89,7 +112,31 @@ public final class WorkshopPicking {
         }
     }
 
-    private static boolean loaded(ClientLevel level, BlockPos pos) {
+    static boolean assistSurface(AABB box, BlockHitResult hit) {
+        // A near miss in the overhead view normally lands on the ground behind the mob.
+        return hit.getType() == HitResult.Type.MISS
+                || (hit.getDirection() == Direction.UP && hit.getLocation().y <= box.minY + 0.01);
+    }
+
+    static boolean nearRay(AABB box, Vec3 origin, Vec3 end) {
+        return box.inflate(0.4).clip(origin, end).isPresent();
+    }
+
+    public static HitResult attackPick(Minecraft mc) {
+        update(mc);
+        var locked = WorkshopTarget.entity(mc);
+        if (locked == null || surface == null) return mc.hitResult;
+        Vec3 origin = mc.gameRenderer.mainCamera().position();
+        var box = locked.getBoundingBox();
+        if (!assistSurface(box, surface) || !nearRay(box, origin, surface.getLocation())) return mc.hitResult;
+        var cover = mc.level.clip(new ClipContext(origin, box.getCenter(),
+                ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, mc.player));
+        if (cover.getType() != HitResult.Type.MISS) return mc.hitResult;
+        var legal = WorkshopTarget.contact(mc, locked);
+        return legal != null ? legal : mc.hitResult;
+    }
+
+    static boolean loaded(ClientLevel level, BlockPos pos) {
         return level.isInWorldBounds(pos) && level.getChunkSource().hasChunk(
                 SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()));
     }

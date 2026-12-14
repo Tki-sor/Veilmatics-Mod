@@ -2,7 +2,8 @@ package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
-import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import io.github.tki_sor.veilmatics.client.WorkshopPlan.Status;
@@ -23,7 +24,7 @@ import static io.github.tki_sor.veilmatics.client.WorkshopDock.*;
 @EventBusSubscriber(value = Dist.CLIENT, modid = Veilmatics.MOD_ID)
 public final class WorkshopHud {
     private static final int MINT = 0xFF74F7CF, TEXT = 0xFFE1F0F5, AMBER = 0xFFFFCA76, LILAC = 0xFFD6B6FF;
-    private static final int PANEL = 0xEA0D1920, LINE = 0xFF3D5962, DIM = 0xFF82969D;
+    private static final int PANEL = 0xC3112239, LINE = 0x907BAABE, DIM = 0xFF82969D;
 
     private WorkshopHud() {}
 
@@ -41,86 +42,162 @@ public final class WorkshopHud {
         var layout = new Layout(g.guiWidth(), g.guiHeight(), CameraController.planning());
         var hover = layout.pick(CameraController.cursorX(), CameraController.cursorY());
         g.nextStratum();
-        int right = 6+layout.topWidth();
-        g.fill(6, 5, right, 64, PANEL);
-        g.fill(6, 5, 8, 21, MINT);
+        beginFrame(layout);
+        int cx = layout.cameraX(), cy = layout.cameraY();
+        for (int i = -30; i <= 30; i++) {
+            int span = (int)Math.sqrt(31*31-i*i);
+            g.fill(cx-span,cy+i,cx+span,cy+i+1,PANEL);
+            g.fill(cx-span,cy+i,cx-span+1,cy+i+1,LINE);
+            g.fill(cx+span-1,cy+i,cx+span,cy+i+1,LINE);
+        }
+        var font = Minecraft.getInstance().font;
+        String distance = String.valueOf((int)CameraController.distance());
+        g.text(font,distance,cx-font.width(distance)/2,cy-4,MINT,false);
         var title = hud(layout.plan() ? "planning" : "follow", CameraController.layer()).copy()
                 .append("   ").append(hud(switch ((int) CameraController.yaw()) {
                     case 90 -> "west";
                     case 180 -> "north";
                     case 270 -> "east";
                     default -> "south";
-                })).append("   ").append(label("distance", (int) CameraController.distance()));
-        text(g, title, 12, 9, right-16, MINT);
-        if (layout.plan()) {
-            var hint = label("pan");
-            int left = right-6-Minecraft.getInstance().font.width(hint);
-            if (left > 18+Minecraft.getInstance().font.width(title)) text(g, hint, left, 9, right-left, TEXT);
+                }));
+        chip(g,layout,28,7,title,MINT);
+        for (int i=0; i<VIEW.length; i++) {
+            if (!layout.plan() && (i==5 || i==6)) continue;
+            var b = layout.view(i);
+            if (i == 0 || i >= 5) plate(g,b,PANEL);
+            button(g,b,hover);
         }
-        for (int i = 0; i < (layout.plan() ? 8 : 6); i++) button(g, layout.view(i), hover);
-        target(g, layout);
+        int next = layout.plan() ? 53 : 30;
+        Component locked = WorkshopTarget.name();
+        if (locked != null) {
+            selection(g,layout,next,label("selected",locked));
+            next += 19;
+        }
+        target(g,layout,next);
         if (layout.plan()) {
-            int x = layout.start(), y = layout.base(), w = layout.step()*7;
-            g.fill(x, y-14, x+w, y, PANEL);
+            int y = layout.base();
             var stack = Minecraft.getInstance().player.getMainHandItem();
-            if (!stack.isEmpty()) g.item(stack, x+2, y-15);
-            text(g, stack.isEmpty() ? label("choose") : stack.getHoverName(), x+21, y-11, w/2-23, TEXT);
-            var stats = label("spacing", WorkshopPlan.spacing(), WorkshopPlan.anchorCount());
-            text(g, pinning() ? label("pinning", WorkshopPlan.anchorCount()) : stats, x+w/2, y-11, w/2-3, MINT);
-            for (int i = 0; i < BUILDERS.length; i++) button(g, layout.build(i), hover);
+            var info = pinning() ? label("pinning",WorkshopPlan.anchorCount())
+                    : label("spacing",WorkshopPlan.spacing(),WorkshopPlan.anchorCount());
+            var summary = stack.getItem() instanceof BlockItem ? info : label("choose");
+            chip(g,layout,53,31,summary,TEXT);
+            for (int i=0; i<BUILDERS.length; i++) {
+                var b = layout.build(i);
+                if (i == 0 || i == 2 || i == 4)
+                    plate(g, layout.panel(b.x(),y,i == 4 ? 72 : 48,24),PANEL);
+                button(g,b,hover);
+            }
+            var stats = stats(layout);
+            if (stats != null) {
+                var panel = stats.panel();
+                protect(panel);
+                plate(g,panel,PANEL);
+                text(g,stats.total(),panel.x()+5,panel.y()+4,panel.w()-10,TEXT);
+                if (panel.h()>15) text(g,stats.detail(),panel.x()+5,panel.y()+16,panel.w()-10,AMBER);
+            }
         }
-        if (hover != null && hover.tool() != Tool.PANEL) tooltip(g, hover);
+        if (hover != null && hover.tool() != Tool.PANEL) tooltip(g,hover);
     }
 
-    private static void target(GuiGraphicsExtractor g, Layout layout) {
-        var mc = Minecraft.getInstance();
-        var pos = WorkshopPicking.target();
-        boolean reachable = WorkshopPicking.reachable();
-        boolean support = layout.plan() && reachable && pos != null && mc.hitResult instanceof BlockHitResult hit
-                && hit.getBlockPos().equals(pos.below());
-        boolean needs = pos != null && WorkshopPlan.preview().stream()
-                .anyMatch(cell -> cell.status() == Status.SUPPORT_NEEDED && pos.equals(cell.pos()));
-        String status = needs ? "target_needs_support" : support ? "support" : reachable ? "reachable" : "blocked";
-        var target = pos == null ? hud("empty") : hud(status, pos.getX(), pos.getY(), pos.getZ());
-        int color = needs ? LILAC : pos == null ? DIM : reachable ? MINT : AMBER;
-        if (pos == null || !device(g, layout, pos, target, color)) {
-            text(g, target, 11, 52, layout.topWidth()-10, color);
-        }
-        var stats = stats(layout);
-        if (stats == null) return;
-        var panel = stats.panel();
-        g.fill(panel.x(), panel.y(), panel.x()+panel.w(), panel.y()+panel.h(), PANEL);
-        text(g, stats.total(), 11, 66, panel.w()-10, TEXT);
-        text(g, stats.detail(), 11, 78, panel.w()-10, AMBER);
+    private static void plate(GuiGraphicsExtractor g, Button b, int color) {
+        int l=b.x(), r=l+b.w(), top=b.y(), bottom=top+b.h();
+        g.fill(l+2,top,r-2,top+1,LINE);
+        g.fill(l+1,top+1,r-1,top+2,color);
+        g.fill(l,top+2,r,bottom-2,color);
+        g.fill(l+1,bottom-2,r-1,bottom-1,color);
+        g.fill(l+2,bottom-1,r-2,bottom,0x95253D58);
     }
 
-    // Use only the existing target row. Never label the supporting block as the selected cell.
-    private static boolean device(GuiGraphicsExtractor g, Layout layout, BlockPos pos, Component target, int color) {
-        var mc = Minecraft.getInstance();
-        if (!mc.level.getChunkSource().hasChunk(SectionPos.blockToSectionCoord(pos.getX()),
-                SectionPos.blockToSectionCoord(pos.getZ()))) return false;
-        var state = mc.level.getBlockState(pos);
+    private static void chip(GuiGraphicsExtractor g, Layout layout, int x, int y, Component c, int color) {
+        int w = Math.min(layout.width()-x-34, Minecraft.getInstance().font.width(c)+14);
+        var box = layout.panel(x,y,w,18);
+        protect(box);
+        plate(g,box,PANEL);
+        g.fill(x+2,y+5,x+3,y+13,color);
+        text(g,c,x+7,y+5,w-12,color);
+    }
+
+    private static Component direction(BlockState state) {
         var block = state.getBlock();
-        Component facing;
-        if (block == ContentRegistry.BELT.get() || block == ContentRegistry.MECHANICAL_PRESS.get()) {
+        Component facing = null;
+        if (block == ContentRegistry.BELT.get() || block == ContentRegistry.MECHANICAL_PRESS.get()
+                || block == ContentRegistry.SPLITTER.get()) {
             facing = hud(state.getValue(BlockStateProperties.HORIZONTAL_FACING).getSerializedName());
         } else if (block == ContentRegistry.CHUTE.get()) {
             facing = label("downward");
         } else if (block == ContentRegistry.SHAFT.get() || block == ContentRegistry.WATER_WHEEL.get()) {
             facing = Component.literal(state.getValue(BlockStateProperties.AXIS).name());
-        } else return false;
-
-        var item = block.asItem().getDefaultInstance();
-        g.item(item, 9, 48);
-        var name = item.getHoverName().copy().append("  ").append(facing);
-        int room = layout.topWidth()-32;
-        if (mc.font.width(name)+mc.font.width(target)+6 > room) {
-            target = Component.literal(pos.getX()+", "+pos.getY()+", "+pos.getZ());
         }
-        int coords = Math.min(mc.font.width(target), Math.max(room/2, room-mc.font.width(name)-6));
-        text(g, name, 28, 52, room-coords-6, TEXT);
-        text(g, target, 28+room-coords, 52, coords, color);
-        return true;
+        return facing;
+    }
+
+    // One health point equals half a heart. Preserve fractional damage to one decimal.
+    static String health(float value) {
+        int tenths = Math.round(value * 10);
+        if (value > 0 && tenths == 0) return "<0.1";
+        return tenths % 10 == 0 ? Integer.toString(tenths / 10) : Float.toString(tenths / 10f);
+    }
+
+    private static void selection(GuiGraphicsExtractor g, Layout layout, int y, Component name) {
+        var mc = Minecraft.getInstance();
+        if (!(WorkshopTarget.entity(mc) instanceof LivingEntity mob) || mob.getMaxHealth() <= 0) {
+            var state = WorkshopTarget.blockState(mc);
+            var facing = state == null ? null : direction(state);
+            chip(g,layout,4,y,facing == null ? name : name.copy().append("   ").append(facing),MINT);
+            return;
+        }
+        float max = mob.getMaxHealth(), hp = Math.clamp(mob.getHealth(),0f,max);
+        String value = health(hp)+"/"+health(max);
+        int room = layout.width()-38;
+        int number = mc.font.width(value)+5;
+        if (number+128 > room) number = 0;
+        int title = Math.min(mc.font.width(name),room-52-number);
+        var box = layout.panel(4,y,title+52+number,18);
+        protect(box);
+        plate(g,box,PANEL);
+        g.fill(6,y+5,7,y+13,MINT);
+        text(g,name,11,y+5,title,MINT);
+        int x = title+17;
+        g.fill(x,y+7,x+32,y+11,0xFF435369);
+        if (hp > 0) g.fill(x,y+7,x+Math.max(1,Math.round(32*hp/max)),y+11,hp < max/3 ? AMBER : MINT);
+        if (number > 0) g.text(mc.font,value,x+37,y+5,TEXT,false);
+    }
+
+    private static void target(GuiGraphicsExtractor g, Layout layout, int y) {
+        var mc = Minecraft.getInstance();
+        if (mc.crosshairPickEntity != null) {
+            chip(g,layout,4,y,mc.crosshairPickEntity.getDisplayName(),TEXT);
+            return;
+        }
+        var pos = WorkshopPicking.target();
+        if (pos == null) return;
+        boolean reachable = WorkshopPicking.reachable();
+        boolean support = layout.plan() && reachable && mc.hitResult instanceof BlockHitResult hit
+                && hit.getBlockPos().equals(pos.below());
+        boolean needs = WorkshopPlan.preview().stream()
+                .anyMatch(cell -> cell.status() == Status.SUPPORT_NEEDED && pos.equals(cell.pos()));
+        String status = needs ? "target_needs_support" : support ? "support" : reachable ? "reachable" : "blocked";
+        var target = hud(status,pos.getX(),pos.getY(),pos.getZ());
+        int color = needs ? LILAC : reachable ? MINT : AMBER;
+        int x = 4;
+        if (mc.level.getChunkSource().hasChunk(SectionPos.blockToSectionCoord(pos.getX()),
+                SectionPos.blockToSectionCoord(pos.getZ()))) {
+            var state = mc.level.getBlockState(pos);
+            var block = state.getBlock();
+            Component facing = direction(state);
+            if (facing != null) {
+                var item = block.asItem().getDefaultInstance();
+                var name = item.getHoverName().copy().append("  ").append(facing);
+                var box = layout.panel(4,y,Math.min(layout.width()-40,mc.font.width(name)+27),18);
+                protect(box);
+                plate(g,box,PANEL);
+                g.item(item,6,y+1);
+                text(g,name,25,y+5,box.w()-26,TEXT);
+                if (box.w()+mc.font.width(target)+54 > layout.width()) y+=19;
+                else x+=box.w()+1;
+            }
+        }
+        chip(g,layout,x,y,target,color);
     }
 
     record Stats(Button panel, Component total, Component detail) {}
@@ -150,9 +227,9 @@ public final class WorkshopHud {
         else if (WorkshopPlan.timedOut()) detail = hud("timeout", key);
         else if (WorkshopPlan.turned()) detail = hud("turned", key);
         else if (WorkshopPlan.waiting() || WorkshopPlan.running()) detail = hud(WorkshopPlan.waiting() ? "waiting" : "running");
-        int w = Math.min(layout.topWidth(), Math.max(mc.font.width(total), mc.font.width(detail))+10);
-        int h = detail.getString().isEmpty() ? 13 : 26;
-        return new Stats(new Button(Tool.PANEL, 6, 64, w, h, -1), total, detail);
+        int w = Math.min(layout.width()-80, Math.max(mc.font.width(total), mc.font.width(detail))+10);
+        int h = detail.getString().isEmpty() ? 15 : 27;
+        return new Stats(new Button(Tool.PANEL, layout.width()/2-w/2, layout.base()-h-2, w, h, -1), total, detail);
     }
 
     private static void button(GuiGraphicsExtractor g, Button b, Button hover) {
@@ -166,29 +243,24 @@ public final class WorkshopHud {
         };
         boolean hot = b.equals(hover), enabled = t.enabled();
         int ink = !enabled ? DIM : hot || selected || t == Tool.BUILD ? MINT : TEXT;
-        g.fill(x,y,x+w,y+h, hot ? MINT : LINE);
-        g.fill(x+1,y+1,x+w-(hot ? 1 : 0),y+h-1, pressed(b) ? 0xFF377E79
-                : selected ? 0xFF155048 : hot ? 0xFF25404A : enabled ? 0xFF192932 : 0xFF101C23);
-        if (selected) g.fill(x+1,y+h-2,x+w,y+h,MINT);
-        var font = Minecraft.getInstance().font;
-        var key = t.binding == null ? "" : t.binding.getTranslatedKeyMessage().getString();
-        boolean shortKey = !key.isEmpty() && font.width(key) <= 10;
-        int left = x+w/2-(shortKey ? 8 : 3);
-        for (int row=0; row<7; row++) {
-            int bits = (int)(t.icon >> (8*(6-row)));
-            for (int col=0; col<5; col++) {
-                if ((bits & (16 >> col)) != 0) g.fill(left+col,y+5+row,left+col+1,y+6+row,ink);
-            }
+        if (selected || hot || pressed(b)) {
+            plate(g,b,pressed(b) ? 0xDE287D89 : selected ? 0xB31D697A : 0xA438607C);
+            g.fill(x+4,y+h-2,x+w-4,y+h-1,MINT);
         }
-        if (shortKey) g.text(font,key,left+9,y+4,enabled ? TEXT : DIM,false);
-        var title = t.caption();
-        text(g,title,x+Math.max(2,(w-font.width(title))/2),y+h-12,w-4,ink);
+        var font = Minecraft.getInstance().font;
+        var key = t.binding() == null ? "" : t.binding().getTranslatedKeyMessage().getString();
+        boolean badge = !key.isEmpty() && font.width(key) <= 7 && w >= 24;
+        WorkshopGlyph.draw(g,t,x+(w-13)/2-(badge ? 2 : 0),y+(h-13)/2,ink);
+        if (badge) {
+            g.fill(x+w-9,y+1,x+w-1,y+11,0xAF091527);
+            g.text(font,key,x+w-5-font.width(key)/2,y+2,enabled ? 0xFFB1DCEB : DIM,false);
+        }
     }
 
     private static void tooltip(GuiGraphicsExtractor g, Button b) {
         var mc = Minecraft.getInstance();
         var t = b.tool();
-        var key = t.binding == null ? null : t.binding.getTranslatedKeyMessage();
+        var key = t.binding() == null ? null : t.binding().getTranslatedKeyMessage();
         Component name = t.caption();
         Component help = label("tip."+t.name().toLowerCase(java.util.Locale.ROOT));
         if (t == Tool.SLOT) {
@@ -200,7 +272,7 @@ public final class WorkshopHud {
         } else if ((t == Tool.LESS || t == Tool.MORE) && WorkshopPlan.fixedSpacing()) {
             help = label("fixed");
         }
-        if (b.h() == 30 && !t.enabled() && !(mc.player.getMainHandItem().getItem() instanceof BlockItem)) {
+        if (b.h() == 24 && b.y() > 51 && !t.enabled() && !(mc.player.getMainHandItem().getItem() instanceof BlockItem)) {
             help = label("choose");
         }
         if (key != null) name = name.copy().append("   [").append(key).append("]");
@@ -208,10 +280,10 @@ public final class WorkshopHud {
         var lines = mc.font.split(help,width-12);
         int height = 20+lines.size()*11;
         int x = Math.clamp(b.x()+b.w()/2-width/2, 6, g.guiWidth()-width-6);
-        int y = b.y() == 21 ? 66 : b.y()-height-(b.slot() >= 0 ? 5 : 18);
-        if (b.h() == 30 && mc.player.isCreative() && height <= 49) y = b.y()+b.h()+4;
+        int y = b.y() < 52 ? b.y()+b.h()+4 : Math.max(4,g.guiHeight()-115-height);
         g.nextStratum();
-        g.fill(x,y,x+width,y+height,0xFC08151B);
+        protect(new Button(Tool.PANEL,x,y,width,height,-1));
+        g.fill(x,y,x+width,y+height,0xF00C1B31);
         g.fill(x,y,x+2,y+height,MINT);
         text(g,name,x+6,y+5,width-12,MINT);
         for (var line : lines) {

@@ -8,7 +8,7 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[1] / "src/main/resources"
 ASSETS = ROOT / "assets/veilmatics"
 DATA = ROOT / "data/veilmatics"
-BLOCKS = ("mechanical_press", "shaft", "water_wheel", "belt", "chute")
+BLOCKS = ("mechanical_press", "shaft", "water_wheel", "belt", "chute", "splitter")
 
 
 def require(condition, detail):
@@ -92,18 +92,34 @@ def check_models(client_files):
         variants = load(ASSETS / f"blockstates/{name}.json")["variants"]
         require(set(variants) == {"axis=x", "axis=y", "axis=z"}, f"Incomplete axes: {name}")
 
-    for name in ("belt", "chute"):
+    for name in ("belt", "chute", "splitter"):
         parts = load(ASSETS / f"blockstates/{name}.json")["multipart"]
-        base = f"veilmatics:block/{name}"
-        for rotation, facing in enumerate(("north", "east", "south", "west") if name == "belt" else (None,)):
-            for occupied in ("true", "false"):
-                state = {"facing": facing, "occupied": occupied}
-                active = [(part["apply"]["model"], part["apply"].get("y", 0)) for part in parts
-                          if all(state[k] == v for k, v in part.get("when", {}).items())]
-                expected = [(base, 90 * rotation)]
-                if occupied == "true":
-                    expected.append((base + "_cargo", 90 * rotation))
-                require(sorted(active) == expected, f"Wrong {name} models at {state}")
+        facings = (None,) if name == "chute" else ("north", "east", "south", "west")
+        slopes = ("flat", "up", "down") if name == "belt" else (None,)
+        for slope in slopes:
+            suffix = f"_{slope}" if slope in ("up", "down") else ""
+            base = f"veilmatics:block/{name}{suffix}"
+            for rotation, facing in enumerate(facings):
+                for occupied in ("true", "false"):
+                    state = {"occupied": occupied}
+                    if facing:
+                        state["facing"] = facing
+                    if slope:
+                        state["slope"] = slope
+                    active = [(part["apply"]["model"], part["apply"].get("y", 0)) for part in parts
+                              if all(state[k] == v for k, v in part.get("when", {}).items())]
+                    expected = [(base, 90 * rotation)]
+                    if occupied == "true":
+                        expected.append((base + "_cargo", 90 * rotation))
+                    require(sorted(active) == expected, f"Wrong {name} models at {state}")
+
+    # The sloped deck spans the whole block, meeting the flat belt at each end.
+    for slope, angle in (("up", 45), ("down", -45)):
+        model = load(ASSETS / f"models/block/belt_{slope}.json")
+        deck, = [e for e in model["elements"] if "rotation" in e and e["from"][0] == 2]
+        require(deck["from"][2] == 0 and deck["to"] == [14, 15, 16]
+                and deck["rotation"] == {"origin": [8, 15, 8], "axis": "x", "angle": angle, "rescale": True},
+                f"Check belt_{slope} deck endpoints")
 
     parts = load(ASSETS / "blockstates/mechanical_press.json")["multipart"]
     for facing in ("north", "east", "south", "west"):
@@ -131,10 +147,10 @@ def check_data():
         require(f"veilmatics:{name}" in unlock["rewards"]["recipes"], f"Wrong recipe unlock: {name}")
     pickaxe = load(ROOT / "data/minecraft/tags/block/mineable/pickaxe.json")
     stone = load(ROOT / "data/minecraft/tags/block/needs_stone_tool.json")
-    for name in ("mechanical_press", "shaft", "belt", "chute"):
+    for name in ("mechanical_press", "shaft", "belt", "chute", "splitter"):
         require(f"veilmatics:{name}" in stone["values"], f"Missing stone tool tag: {name}")
         require(f"veilmatics:{name}" in pickaxe["values"], f"Missing pickaxe tag: {name}")
-    for name in ("belt", "chute"):
+    for name in ("belt", "chute", "splitter"):
         pool, = load(DATA / f"loot_table/blocks/{name}.json")["pools"]
         require(pool["rolls"] == 1 and pool["entries"] == [{"type": "minecraft:item", "name": f"veilmatics:{name}"}],
                 f"Expected a single machine drop: {name}")
@@ -188,12 +204,13 @@ def main():
     for name, count in hud_args.items():
         key = f"hud.veilmatics.{name}"
         require(key in en and en[key].count("%s") == count, f"Check HUD arguments: {key}")
+    require(en.get("dock.veilmatics.selected", "").count("%s") == 1, "Check selected device label")
     require(required <= en.keys() == zh.keys(), "Missing or mismatched translation keys")
     for key in en:
         require(en[key] and zh[key] and en[key].count("%s") == zh[key].count("%s"),
                 f"Check translation: {key}")
     print(f"Resources OK: {len(en)} bilingual keys, {sprites} local 16x16 sprites, "
-          "40 press states, 10 transport states, 10 press loot outcomes.")
+          "40 press states, 34 transport states, 10 press loot outcomes.")
 
 
 if __name__ == "__main__":

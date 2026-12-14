@@ -1,0 +1,83 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/belt_side",
+    "lamp": "veilmatics:block/workshop_teal"
+  },
+  "elements": [
+    {
+      "from": [0.5, 16, 1],
+      "to": [1.5, 16.125, 3],
+      "rotation": {
+        "origin": [8, 16, 8],
+        "axis": "x",
+        "angle": -45,
+        "rescale": true
+      },
+      "faces": {
+        "up": {
+          "texture": "#lamp",
+          "uv": [2, 2, 4, 4]
+        },
+        "down": {
+          "texture": "#lamp",
+          "uv": [2, 2, 4, 4]
+        },
+        "north": {
+          "texture": "#lamp",
+          "uv": [2, 2, 4, 4]
+        },
+        "south": {
+          "texture": "#lamp",
+          "uv": [2, 2, 4, 4]
+        },
+        "east": {
+          "texture": "#lamp",
+          "uv": [2, 2, 4, 4]
+        },
+        "west": {
+          "texture": "#lamp",
+          "uv": [2, 2, 4, 4]
+        }
+      },
+      "light_emission": 7
+    },
+    {
+      "from": [14.5, 16, 1],
+      "to": [15.5, 16.125, 3],
+      "rotation": {
+        "origin": [8, 16, 8],
+        "axis": "x",
+        "angle": -45,
+        "rescale": true
+      },
+      "faces": {
+        "up": {
+          "texture": "#lamp",
+          "uv": [2, 2, 4, 4]
+        },
+        "down": {
+          "texture": "#lamp",
+          "uv": [2, 2, 4, 4]
+        },
+        "north": {
+          "texture": "#lamp",
+          "uv": [2, 2, 4, 4]
+        },
+        "south": {
+          "texture": "#lamp",
+          "uv": [2, 2, 4, 4]
+        },
+        "east": {
+          "texture": "#lamp",
+          "uv": [2, 2, 4, 4]
+        },
+        "west": {
+          "texture": "#lamp",
+          "uv": [2, 2, 4, 4]
+        }
+      },
+      "light_emission": 7
+    }
+  ]
+}

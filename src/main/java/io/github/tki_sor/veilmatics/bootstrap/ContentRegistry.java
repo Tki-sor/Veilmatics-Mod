@@ -39,15 +39,20 @@ public final class ContentRegistry {
     public static final DeferredBlock<TransportBlock.Belt> BELT = BLOCKS.registerBlock(
             "belt", TransportBlock.Belt::new, p -> p.mapColor(MapColor.METAL).sound(BlockSoundSets.METAL)
                     .strength(2, 5).requiresCorrectToolForDrops().pushReaction(PushReaction.IMMOVEABLE).noOcclusion());
+    public static final DeferredBlock<TransportBlock.Splitter> SPLITTER = BLOCKS.registerBlock(
+            "splitter", TransportBlock.Splitter::new, p -> p.mapColor(MapColor.METAL).sound(BlockSoundSets.METAL)
+                    .strength(2, 5).requiresCorrectToolForDrops().pushReaction(PushReaction.IMMOVEABLE).noOcclusion());
     public static final DeferredBlock<TransportBlock> CHUTE = BLOCKS.registerBlock(
             "chute", TransportBlock::new, p -> p.mapColor(MapColor.METAL).sound(BlockSoundSets.METAL)
                     .strength(2, 5).requiresCorrectToolForDrops().pushReaction(PushReaction.IMMOVEABLE).noOcclusion());
     private static final DeferredRegister<BlockEntityType<?>> ENTITIES =
             DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, Veilmatics.MOD_ID);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<TransportBlockEntity>> TRANSPORT =
-            ENTITIES.register("transport", () -> new BlockEntityType<>(TransportBlockEntity::new, BELT.get(), CHUTE.get()));
+            ENTITIES.register("transport", () -> new BlockEntityType<>(TransportBlockEntity::new, BELT.get(), CHUTE.get(), SPLITTER.get()));
 
-    public static final DeferredItem<BlockItem> BELT_ITEM = ITEMS.registerSimpleBlockItem(BELT);
+    public static final DeferredItem<BlockItem> SPLITTER_ITEM = ITEMS.registerSimpleBlockItem(SPLITTER);
+    public static final DeferredItem<BlockItem> BELT_ITEM = ITEMS.registerItem(
+            "belt", p -> new TransportBlock.BeltItem(BELT.get(), p.useBlockDescriptionPrefix()));
     public static final DeferredItem<BlockItem> CHUTE_ITEM = ITEMS.registerSimpleBlockItem(CHUTE);
     public static final DeferredItem<BlockItem> SHAFT_ITEM = ITEMS.registerSimpleBlockItem(SHAFT);
     public static final DeferredItem<BlockItem> WATER_WHEEL_ITEM = ITEMS.registerSimpleBlockItem(WATER_WHEEL);
@@ -66,6 +71,7 @@ public final class ContentRegistry {
                     output.accept(MECHANICAL_PRESS_ITEM.get());
                     output.accept(IRON_PLATE.get());
                     output.accept(BELT_ITEM.get());
+                    output.accept(SPLITTER_ITEM.get());
                     output.accept(CHUTE_ITEM.get());
                 })
                 .build());

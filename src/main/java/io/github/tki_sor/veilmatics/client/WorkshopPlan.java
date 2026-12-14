@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.server.TransportBlock;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -50,8 +51,8 @@ public final class WorkshopPlan {
     private static boolean overflow;
     private static boolean invalidBelt;
     private static BlockPos lastTarget;
-    private static Direction cursorOutput;
-    private static Direction pinnedOutput;
+    private static BlockState cursorState;
+    private static BlockState pinnedState;
     private static boolean running;
     private static int cooldown;
 
@@ -101,7 +102,7 @@ public final class WorkshopPlan {
         overflow = false;
         invalidBelt = false;
         lastTarget = null;
-        cursorOutput = pinnedOutput = null;
+        cursorState = pinnedState = null;
     }
 
     private static void unlock() {
@@ -153,14 +154,15 @@ public final class WorkshopPlan {
         if (!CameraController.projectionReady()) return null;
         if (CameraController.worldPointer()) {
             var target = WorkshopPicking.target();
-            cursorOutput = null;
+            cursorState = null;
             var mc = Minecraft.getInstance();
-            if (belt() && target != null && mc.hitResult instanceof BlockHitResult hit
+            if (material.getItem() instanceof BlockItem item && item.getBlock() instanceof TransportBlock.Horizontal track
+                    && target != null && mc.hitResult instanceof BlockHitResult hit
                     && hit.getType() == HitResult.Type.BLOCK) {
                 var context = new BlockPlaceContext(mc.player, InteractionHand.MAIN_HAND, mc.player.getMainHandItem(), hit);
-                if (target.equals(context.getClickedPos())) {
-                    cursorOutput = ContentRegistry.BELT.get().getStateForPlacement(context)
-                            .getValue(BlockStateProperties.HORIZONTAL_FACING);
+                var adjusted = item.updatePlacementContext(context);
+                if (adjusted != null && target.equals(adjusted.getClickedPos())) {
+                    cursorState = track.previewPlacement(adjusted);
                 }
             }
             lastTarget = target != null && target.getY() == CameraController.layer() ? target.immutable() : null;
@@ -179,7 +181,7 @@ public final class WorkshopPlan {
         var pos = cursor();
         if (pos == null || !anchors.isEmpty() && anchors.getLast().equals(pos)) return;
         if (!anchors.isEmpty()) axes.add(xFirst);
-        else pinnedOutput = cursorOutput;
+        else pinnedState = cursorState;
         anchors.add(pos.immutable());
         shown = false;
     }
@@ -209,8 +211,14 @@ public final class WorkshopPlan {
     private static List<BlockPos> trace(BlockPos end) {
         var points = new ArrayList<>(anchors);
         if (end != null) points.add(end);
+        if (belt()) {
+            var route = BeltRoute.trace(points, axes, xFirst);
+            overflow = route.overflow();
+            invalidBelt = !overflow && !route.valid();
+            return route.cells();
+        }
         var route = BuildRoute.trace(points, axes, xFirst, spacing());
-        invalidBelt = belt() && !route.overflow() && !BeltRoute.valid(points, route.cells().size());
+        invalidBelt = false;
         overflow = route.overflow();
         return route.cells();
     }
@@ -252,7 +260,7 @@ public final class WorkshopPlan {
             shown = false;
             snapshotFacing = null;
             lastTarget = null;
-            cursorOutput = null;
+            cursorState = null;
             invalidBelt = false;
             overflow = false;
             cells = follow(mc);
@@ -269,14 +277,19 @@ public final class WorkshopPlan {
         var supports = new HashMap<BlockPos, BlockState>();
         var eye = mc.player.getEyePosition();
         boolean beltPlan = belt();
+        // 单点保留点击时的完整带型。第二个点开始，统一由整条路线决定朝向和坡度。
+        var singleState = anchors.isEmpty() ? cursorState : pinnedState;
         Cell next = null;
         boolean complete = true;
         for (int i = 0; i < path.size(); i++) {
             var pos = path.get(i);
             var state = confirmed() ? blueprint.get(i).state() : path.size() == 1
-                    ? PlanPlacement.preview(pos, null, anchors.isEmpty() ? cursorOutput : pinnedOutput)
+                    ? (singleState != null ? singleState : PlanPlacement.preview(pos, null, null))
                     : PlanPlacement.preview(pos, axis(pos, path.get(i == 0 ? 1 : i - 1)),
                             belt() && !invalidBelt && !overflow ? BeltRoute.output(path, i) : null);
+            if (!confirmed() && beltPlan && !invalidBelt && !overflow && path.size() > 1) {
+                state = state.setValue(TransportBlock.SLOPE, BeltRoute.slope(path, i));
+            }
             var status = invalidBelt ? Status.BLOCKED : PlanPlacement.status(pos, state, supports);
             if (pos.equals(PlacementAck.position())) status = Status.PENDING;
             else if (status != Status.BUILT && attempted.contains(pos)) status = Status.BLOCKED;
@@ -291,6 +304,17 @@ public final class WorkshopPlan {
             if (status != Status.BUILT) complete = false;
             // 物料仍按路径分配。传送带优先铺远格，避免近格挡住后续交互射线。
             next = Cell.choose(next, cell, eye, beltPlan);
+        }
+        // 下坡通常由低处反向搭建。只把已有预算的虚影作为预测支撑，实际施工仍逐格重新验射线。
+        if (beltPlan && !invalidBelt && !overflow && !supports.isEmpty()) {
+            for (int i = snapshot.size() - 1; i >= 0; i--) {
+                var cell = snapshot.get(i);
+                if (cell.status() != Status.BLOCKED || attempted.contains(cell.pos())) continue;
+                if (PlanPlacement.status(cell.pos(), cell.state(), supports) != Status.SUPPORT_NEEDED) continue;
+                var status = available-- > 0 ? Status.SUPPORT_NEEDED : Status.MISSING;
+                if (status == Status.SUPPORT_NEEDED) supports.put(cell.pos(), cell.state());
+                snapshot.set(i, new Cell(cell.pos(), cell.state(), status));
+            }
         }
         // Several ticks can run between frames. ACK and inventory changes do not move the displayed design.
         if (!confirmed() && shown && !sameDesign(snapshot)) shown = false;
@@ -334,7 +358,11 @@ public final class WorkshopPlan {
         if (adjusted == null) return List.of();
         var pos = adjusted.getClickedPos().immutable();
         var state = item.getBlock().getStateForPlacement(adjusted);
-        if (state == null) return List.of(new Cell(pos, item.getBlock().defaultBlockState(), Status.BLOCKED));
+        if (state == null) {
+            var blocked = item.getBlock() instanceof TransportBlock.Horizontal track
+                    ? track.previewPlacement(adjusted) : item.getBlock().defaultBlockState();
+            return List.of(new Cell(pos, blocked, Status.BLOCKED));
+        }
         boolean valid = mc.level.getWorldBorder().isWithinBounds(pos) && state.canSurvive(mc.level, pos)
                 && mc.level.isUnobstructed(state, pos, net.minecraft.world.phys.shapes.CollisionContext.of(mc.player));
         return List.of(new Cell(pos, state, valid ? Status.READY : Status.BLOCKED));

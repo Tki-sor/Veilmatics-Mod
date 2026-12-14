@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.client;
 import net.minecraft.client.Camera;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -22,6 +23,15 @@ public final class WorkshopPickingTest {
         }
 
         checkLayerRay();
+        var mob = new AABB(0, 0, 3, 1, 2, 4);
+        Vec3 start = new Vec3(-0.3, 1, 0);
+        check(WorkshopPicking.nearRay(mob, start, start.add(0, 0, 6)), "锁定生物附近允许小幅偏差");
+        check(!WorkshopPicking.nearRay(mob, start, start.add(0, 0, 2)), "相机射线在墙前截止");
+        check(!WorkshopPicking.nearRay(mob, start, start.add(-1, 0, 6)), "大幅移开不吸附");
+        Vec3 ground = new Vec3(0, 0, 5);
+        check(WorkshopPicking.assistSurface(mob, new BlockHitResult(ground, Direction.UP, BlockPos.ZERO, false)), "生物身后地面");
+        check(!WorkshopPicking.assistSurface(mob, new BlockHitResult(ground, Direction.WEST, BlockPos.ZERO, false)), "侧面优先挖掘");
+        check(!WorkshopPicking.assistSurface(mob, new BlockHitResult(ground.add(0, 1, 0), Direction.UP, BlockPos.ZERO, false)), "高于脚底的设备优先");
         Vec3 down = new Vec3(0, -1, 0);
         Vec3 point = WorkshopPicking.layerPoint(new Vec3(-0.01, 5, -2), down, -3);
         close(point, new Vec3(-0.01, -3, -2));

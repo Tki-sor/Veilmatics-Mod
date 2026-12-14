@@ -75,6 +75,11 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
             default -> beltHeight;
         };
         state.y = center + (edge - center) * offset * 2F;
+        // 斜面两端分别与上下层平带共享交接高度。
+        var slope = entity.getBlockState().getValueOrElse(TransportBlock.SLOPE, TransportBlock.Slope.FLAT);
+        if (slope != TransportBlock.Slope.FLAT && side.getAxis().isHorizontal()) {
+            state.y = beltHeight + (slope == TransportBlock.Slope.UP ? progress : 1F - progress);
+        }
     }
 
     @Override

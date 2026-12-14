@@ -1,0 +1,142 @@
+package io.github.tki_sor.veilmatics.client;
+
+import com.google.common.reflect.TypeToken;
+import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gizmos.CircleGizmo;
+import net.minecraft.gizmos.GizmoStyle;
+import net.minecraft.gizmos.Gizmos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEvent;
+
+@EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
+public final class WorkshopTarget {
+    private record Selection(LocalPlayer player, ClientLevel level, Entity entity, BlockPos pos, Block block) {}
+    private static Selection current;
+
+    private WorkshopTarget() {}
+
+    public static void clear() {
+        current = null;
+    }
+
+    public static void select(Minecraft mc, HitResult hit) {
+        clear();
+        if (hit instanceof EntityHitResult e && e.getEntity() instanceof LivingEntity) {
+            current = new Selection(mc.player, mc.level, e.getEntity(), null, null);
+        } else if (hit instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK) {
+            var pos = b.getBlockPos().immutable();
+            current = new Selection(mc.player, mc.level, null, pos, mc.level.getBlockState(pos).getBlock());
+        }
+    }
+
+    static boolean pickable(Entity entity) {
+        return entity.isAlive() && entity.isPickable() && !entity.isSpectator();
+    }
+
+    static EntityHitResult contact(Minecraft mc, Entity entity) {
+        var player = mc.player;
+        if (!pickable(entity) || (player.isPassengerOfSameVehicle(entity) && !entity.canRiderInteract())
+                || entity.level() != mc.level || !mc.level.getWorldBorder().isWithinBounds(entity.blockPosition())) return null;
+        var eye = player.getEyePosition();
+        var box = entity.getBoundingBox();
+        Vec3 point = box.contains(eye) ? eye : box.clip(eye, box.getCenter()).orElse(box.getCenter());
+        if (!WorkshopPicking.inReach(eye, point, player.entityInteractionRange())) return null;
+        var wall = mc.level.clip(new ClipContext(eye, point, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
+        return wall.getType() == HitResult.Type.MISS ? new EntityHitResult(entity, point) : null;
+    }
+
+    static BlockState blockState(Minecraft mc) {
+        validate(mc);
+        return current == null || current.pos == null ? null : mc.level.getBlockState(current.pos);
+    }
+
+    static Entity entity(Minecraft mc) {
+        validate(mc);
+        return current == null ? null : current.entity;
+    }
+
+    private static void validate(Minecraft mc) {
+        var s = current;
+        if (s == null) return;
+        if (!CameraController.controlsActive() || CameraController.planning() || mc.player != s.player || mc.level != s.level
+                || (s.entity != null ? !pickable(s.entity) || s.entity.level() != s.level
+                : !WorkshopPicking.loaded(s.level, s.pos) || !s.level.getBlockState(s.pos).is(s.block))) clear();
+    }
+
+    public static Component name() {
+        validate(Minecraft.getInstance());
+        if (current == null) return null;
+        return current.entity != null ? current.entity.getName() : current.block.getName();
+    }
+
+    @SubscribeEvent
+    public static void tick(ClientTickEvent.Post event) {
+        validate(Minecraft.getInstance());
+    }
+
+    @SubscribeEvent
+    public static void registerOutline(RegisterRenderStateModifiersEvent event) {
+        event.registerEntityModifier(new TypeToken<EntityRenderer<?, ?>>() {}, WorkshopTarget::outline);
+    }
+
+    private static void outline(Entity entity, EntityRenderState state) {
+        if (current == null || current.entity != entity || state.appearsGlowing() || state.isInvisible) return;
+        var mc = Minecraft.getInstance();
+        if (entity(mc) != entity || mc.gui.hud.isHidden() || entity.isInvisibleTo(mc.player)) return;
+        // Vanilla renders the outline without a depth attachment. Suppress the whole
+        // silhouette if the camera cannot see the center or the extremities.
+        var camera = mc.gameRenderer.mainCamera().position();
+        double radius = state.boundingBoxWidth * 0.65;
+        for (int i = -1; i <= 1; i++) {
+            for (int j = -1; j <= 1; j++) {
+                for (int k = 0; k <= 2; k++) {
+                    var point = new Vec3(state.x + i * radius, state.y + Math.max(0.04, state.boundingBoxHeight * k * 0.5),
+                            state.z + j * radius);
+                    var hit = mc.level.clip(new ClipContext(camera, point, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, mc.player));
+                    if (hit.getType() != HitResult.Type.MISS) return;
+                }
+            }
+        }
+        state.outlineColor = 0xffffb53c;
+    }
+
+    @SubscribeEvent
+    public static void draw(RenderFrameEvent.Pre event) {
+        var mc = Minecraft.getInstance();
+        validate(mc);
+        var s = current;
+        if (s == null || mc.gui.hud.isHidden() || !mc.gameRenderer.gameRenderState().shouldRenderLevel) return;
+        if (s.entity != null) {
+            if (s.entity.isInvisibleTo(s.player)) return;
+            var feet = s.entity.getPosition(event.getPartialTick().getGameTimeDeltaPartialTick(false));
+            Gizmos.circle(feet.add(0, 0.04, 0), s.entity.getBbWidth() * 0.7f,
+                    CircleGizmo.Plane.XZ, GizmoStyle.stroke(0xffffb53c, 2.5f));
+        } else {
+            var shape = s.level.getBlockState(s.pos).getShape(s.level, s.pos, CollisionContext.of(s.player));
+            shape.forAllEdges((x, y, z, u, v, w) -> Gizmos.line(
+                    Vec3.atLowerCornerOf(s.pos).add(x, y, z), Vec3.atLowerCornerOf(s.pos).add(u, v, w),
+                    0xffffb53c, 3));
+        }
+    }
+}

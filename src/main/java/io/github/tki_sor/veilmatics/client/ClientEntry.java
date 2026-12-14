@@ -2,6 +2,8 @@ package io.github.tki_sor.veilmatics.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.WorkshopReach;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import java.util.HashSet;
 import java.util.Set;
 import net.minecraft.client.KeyMapping;
@@ -39,6 +41,19 @@ public final class ClientEntry {
     private static boolean quickPinHeld;
 
     private ClientEntry() {}
+
+    private static Boolean sentMode;
+
+    @SubscribeEvent
+    public static void syncReach(ClientTickEvent.Post event) {
+        var mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null || mc.getConnection() == null) return;
+        boolean active = CameraController.active();
+        if (sentMode == null || sentMode != active) {
+            ClientPacketDistributor.sendToServer(new WorkshopReach.Mode(active));
+            sentMode = active;
+        }
+    }
 
     private static KeyMapping key(String name, int code) {
         return new KeyMapping("key.veilmatics." + name, KeyConflictContext.IN_GAME,
@@ -157,6 +172,8 @@ public final class ClientEntry {
 
     @SubscribeEvent
     public static void respawn(ClientPlayerNetworkEvent.Clone event) {
+        sentMode = null;
+        WorkshopTarget.clear();
         WorkshopDock.stopPinning();
         WorkshopPlan.reset();
         CameraController.recenter();
@@ -164,6 +181,8 @@ public final class ClientEntry {
 
     @SubscribeEvent
     public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
+        sentMode = null;
+        WorkshopTarget.clear();
         WorkshopDock.stopPinning();
         WorkshopPlan.reset();
         HELD.clear();

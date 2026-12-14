@@ -10,20 +10,23 @@ import static io.github.tki_sor.veilmatics.client.ClientEntry.*;
 /** Render and pointer dispatch share the same scaled GUI geometry. */
 public final class WorkshopDock {
     enum Tool {
-        MODE(PLAN, "0e111f111f110e"), CCW(LEFT, "04081f0905010e"), CW(RIGHT, "04021f1210100e"),
-        OUT(null, "0e111f110e0201"), IN(null, "0e151f150e0201"),
-        DOWN(null, "0404150e04001f"), UP(null, "040e150404001f"), EXIT(TOGGLE, "00110a040a1100"),
-        PIN(ANCHOR, "0e1115110e0404"), BEND(AXIS, "001c14071d0507"),
-        LESS(DECREASE, "0000001f000000"), MORE(INCREASE, "0004041f040400"),
-        BUILD(CONFIRM, "00010204140800"), BACK(UNDO, "00081e0901010e"), CANCEL(CLEAR, "0e11150a15110e"),
-        SLOT(null, "00000000000000"), PANEL(null, "00000000000000");
+        MODE, CCW, CW, OUT, IN, DOWN, UP, EXIT, PIN, BEND, LESS, MORE, BUILD, BACK, CANCEL, SLOT, PANEL;
 
-        final KeyMapping binding;
-        final long icon;
-
-        Tool(KeyMapping binding, String bitmap) {
-            this.binding = binding;
-            icon = Long.parseLong(bitmap, 16);
+        KeyMapping binding() {
+            return switch (this) {
+                case MODE -> PLAN;
+                case CCW -> LEFT;
+                case CW -> RIGHT;
+                case EXIT -> TOGGLE;
+                case PIN -> ANCHOR;
+                case BEND -> AXIS;
+                case LESS -> DECREASE;
+                case MORE -> INCREASE;
+                case BUILD -> CONFIRM;
+                case BACK -> UNDO;
+                case CANCEL -> CLEAR;
+                default -> null;
+            };
         }
 
         boolean enabled() {
@@ -92,34 +95,54 @@ public final class WorkshopDock {
     }
 
     record Layout(int width, int height, boolean plan) {
-        int topWidth() { return plan ? 272 : 208; }
-        int step() { return Math.min(54, (width-12)/7); }
-        int start() { return width/2 - step()*7/2; }
-        int base() { return height-110; }
+        int base() { return height-81; }
+        int start() { return width/2-91; }
+        int cameraX() { return width-35; }
+        int cameraY() { return height-(width < 380 ? 93 : 40); }
 
         Button view(int i) {
-            return new Button(!plan && i == 5 ? Tool.EXIT : VIEW[i], i == 0 ? 6 : 54+(i-1)*32, 21, i == 0 ? 48 : 32, 28, -1);
+            int cx = cameraX(), cy = cameraY();
+            return switch (i) {
+                case 0 -> new Button(Tool.MODE, 4, 4, 24, 24, -1);
+                case 1, 2 -> new Button(VIEW[i], cx+(i == 1 ? -29 : 9), cy-10, 20, 20, -1);
+                case 3, 4 -> new Button(VIEW[i], cx-10, cy+(i == 3 ? 10 : -30), 20, 20, -1);
+                case 5, 6 -> new Button(VIEW[i], 4+(i-5)*24, 29, 24, 22, -1);
+                default -> new Button(Tool.EXIT, width-28, 4, 24, 24, -1);
+            };
         }
 
         Button build(int i) {
-            return new Button(BUILDERS[i], start()+i*step(), base(), step(), 30, -1);
+            int offset = i < 2 ? 1 : i < 4 ? 4 : 8;
+            return new Button(BUILDERS[i], start()+offset+i*24, base(), 24, 24, -1);
+        }
+
+        Button panel(int x, int y, int w, int h) {
+            return new Button(Tool.PANEL, x, y, w, h, -1);
+        }
+
+        Button controls(double x, double y) {
+            for (int i = 0; i < VIEW.length; i++) {
+                if (!plan && (i == 5 || i == 6)) continue;
+                var b = view(i);
+                if (b.hit(x,y)) return b;
+            }
+            if (Math.hypot(x-cameraX(),y-cameraY()) <= 31)
+                return panel(cameraX()-31,cameraY()-31,62,62);
+            if (plan && x >= start() && x < start()+182 && y >= base() && y < base()+24) {
+                for (int i = 0; i < BUILDERS.length; i++) {
+                    var b = build(i);
+                    if (b.hit(x,y)) return b;
+                }
+                return panel(start(),base(),182,24);
+            }
+            return null;
         }
 
         Button pick(double x, double y) {
-            if (x >= 6 && x < 6+topWidth() && y >= 5 && y < 64) {
-                if (y >= 21 && y < 49) {
-                    int i = x < 54 ? 0 : 1+(int)(x-54)/32;
-                    return view(i);
-                }
-                return new Button(Tool.PANEL, 6, 5, topWidth(), 59, -1);
-            }
-            if (plan && y >= 64 && y < 90 && x >= 6 && x < 6+topWidth()) {
-                var stats = WorkshopHud.stats(this);
-                if (stats != null && stats.panel().hit(x,y)) return stats.panel();
-            }
-            if (plan && x >= start() && x < start()+7*step() && y >= base()-14 && y < base()+30) {
-                if (y >= base()) return build((int)(x-start())/step());
-                return new Button(Tool.PANEL, start(), base()-14, 7*step(), 14, -1);
+            var control = controls(x,y);
+            if (control != null) return control;
+            if (equals(drawn)) {
+                for (var b : panels) if (b.hit(x,y)) return b;
             }
             int left = width/2-90;
             if (y >= height-22 && y < height && x >= left && x < left+180
@@ -129,6 +152,19 @@ public final class WorkshopDock {
             }
             return null;
         }
+    }
+
+    // Hit-test the exact labels shown last frame, even while picking resets the world target.
+    private static Layout drawn;
+    private static final java.util.List<Button> panels = new java.util.ArrayList<>();
+
+    static void beginFrame(Layout layout) {
+        drawn = layout;
+        panels.clear();
+    }
+
+    static void protect(Button b) {
+        panels.add(b);
     }
 
     private static Button pressed;

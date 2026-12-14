@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.client.WorkshopPlan.Cell;
 import io.github.tki_sor.veilmatics.client.WorkshopPlan.Status;
+import io.github.tki_sor.veilmatics.server.TransportBlock.Slope;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -28,15 +29,28 @@ public final class BuildRouteTest {
         }
         var bend = List.of(o, o.east(2).north());
         var track = BuildRoute.trace(bend, true, 1).cells();
-        check(BeltRoute.valid(bend, track.size()), "连续水平传送带");
+        check(BeltRoute.trace(bend, List.of(), true).cells().equals(track), "连续水平传送带");
         check(BeltRoute.output(track, 0) == Direction.EAST && BeltRoute.output(track, 1) == Direction.EAST
                 && BeltRoute.output(track, 2) == Direction.NORTH && BeltRoute.output(track, 3) == Direction.NORTH,
                 "传送带拐点朝下一格，末端延续上一段");
         var reverse = BuildRoute.trace(List.of(o, o.south().west()), false, 1).cells();
         check(BeltRoute.output(reverse, 0) == Direction.SOUTH && BeltRoute.output(reverse, 2) == Direction.WEST,
                 "Z 优先反向绕角");
-        check(!BeltRoute.valid(List.of(o, o.above()), 2), "拒绝跨层传送带");
-        check(!BeltRoute.valid(List.of(o, o.west(), o), 2), "拒绝回折传送带");
+        check(!BeltRoute.trace(List.of(o, o.above()), List.of(), true).valid(), "拒绝原地升降");
+        check(!BeltRoute.trace(List.of(o, o.west(), o), List.of(), true).valid(), "拒绝回折传送带");
+        var hill = BeltRoute.trace(List.of(o, o.east(3).above(2)), List.of(), true);
+        check(hill.valid() && hill.cells().equals(List.of(o, o.east(), o.east(2).above(), o.east(3).above(2)))
+                && BeltRoute.slope(hill.cells(), 1) == Slope.UP && BeltRoute.slope(hill.cells(), 2) == Slope.UP
+                && BeltRoute.slope(hill.cells(), 3) == Slope.FLAT, "连续上坡");
+        var descent = BeltRoute.trace(List.of(o.east(3).above(2), o), List.of(), true);
+        check(descent.valid() && descent.cells().equals(hill.cells().reversed())
+                && BeltRoute.slope(descent.cells(), 1) == Slope.DOWN
+                && BeltRoute.slope(descent.cells(), 2) == Slope.DOWN, "连续下坡");
+        var rampCorner = BeltRoute.trace(List.of(o, o.east().north().above()), List.of(), true);
+        check(rampCorner.valid() && rampCorner.cells().get(1).equals(o.east().above()), "拐角留平带");
+        check(!BeltRoute.trace(List.of(o, o.east().north().above(2)), List.of(), true).valid(), "坡长不足");
+        check(!BeltRoute.trace(List.of(o.above(), o.east(), o.east(2).above()), List.of(), true).valid(), "谷底重叠");
+        check(BeltRoute.trace(List.of(o, o.east(128)), List.of(), true).overflow(), "传送带上限");
         check(BuildRoute.trace(List.of(), true, 1).cells().isEmpty(), "空路径");
         var mutable = new BlockPos.MutableBlockPos(0, 0, 0);
         var single = BuildRoute.trace(List.of(mutable), true, 8);

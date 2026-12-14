@@ -4,6 +4,8 @@ import com.mojang.blaze3d.platform.InputConstants;
 import io.github.tki_sor.veilmatics.client.CameraController;
 import io.github.tki_sor.veilmatics.client.WorkshopDock;
 import io.github.tki_sor.veilmatics.client.WorkshopPlan;
+import io.github.tki_sor.veilmatics.client.WorkshopPicking;
+import io.github.tki_sor.veilmatics.client.WorkshopTarget;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
@@ -44,11 +46,15 @@ abstract class MouseMixin {
         boolean quickPin = world && CameraController.planning() && info.hasControlDown()
                 && mc.options.keyUse.isActiveAndMatches(InputConstants.Type.MOUSE.getOrCreate(info.button()))
                 && mc.player.getMainHandItem().getItem() instanceof BlockItem;
-        if (world && !quickPin && !drag && !(info.isLeftMouse() && WorkshopDock.pinning())) return;
+        boolean select = world && !CameraController.planning() && info.hasControlDown() && info.isLeftMouse();
+        if (world && !select && !quickPin && !drag && !(info.isLeftMouse() && WorkshopDock.pinning())) return;
         veilmatics$consumed |= mask;
         callback.cancel();
         mc.getFramerateLimitTracker().onInputReceived();
-        if (quickPin) {
+        if (select) {
+            WorkshopPicking.update(mc);
+            WorkshopTarget.select(mc, mc.hitResult);
+        } else if (quickPin) {
             WorkshopPlan.addAnchor();
         } else if (drag) {
             CameraController.setDragging(true);

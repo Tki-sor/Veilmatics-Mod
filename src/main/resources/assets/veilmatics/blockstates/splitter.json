@@ -1,0 +1,80 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/splitter",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/splitter",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/splitter",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/splitter",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "occupied": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/splitter_cargo",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "occupied": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/splitter_cargo",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "occupied": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/splitter_cargo",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "occupied": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/splitter_cargo",
+        "y": 270
+      }
+    }
+  ]
+}
