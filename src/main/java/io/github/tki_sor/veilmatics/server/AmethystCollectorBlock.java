@@ -34,7 +34,7 @@ import net.minecraft.world.ticks.TickPriority;
 import org.jspecify.annotations.Nullable;
 
 /// 夹口只对准一个自然生长位。倒挂时从下方收片，采收后保留原位水源。
-public final class AmethystCollectorBlock extends Block implements PowerProbeItem.LocalReadout {
+public final class AmethystCollectorBlock extends Block implements PowerProbeItem.LocalReadout, EnergyBuffer.Host {
     public static final EnumProperty<Direction> INTAKE = EnumProperty.create("intake", Direction.class);
     private static final int INTERVAL = 100;
     private static final int SHARDS = 2;

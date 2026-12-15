@@ -35,7 +35,7 @@ import net.minecraft.world.ticks.TickPriority;
 import org.jspecify.annotations.Nullable;
 
 /// 只认脚下河面所在的群系、高度和水源状态。装桶不移除水源。
-public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalReadout {
+public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalReadout, EnergyBuffer.Host {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     private static final int INTERVAL = 80;
     private static final String STATUS = "status.veilmatics.river_pump.";
@@ -83,7 +83,7 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
     private enum Phase {
         WORLD, UNLOADED, PAUSED, HEIGHT, RIVER, SOURCE, INPUT, BUCKET, INPUT_WATER,
         OUTLET, FULL, OUTPUT_WATER, SHARED_BUCKET, SHARED_WATER, QUENCH_BUCKET, QUENCH_WATER,
-        TWIN_WAIT, TWIN_LOCAL, TWIN_MIXED, TWIN_FULL, CLUTCH, AXIS, POWER, READY, WATER_DRIVE, PLANNED;
+        TWIN_WAIT, TWIN_VIEW, TWIN_LOCAL, TWIN_MIXED, TWIN_FULL, CLUTCH, AXIS, POWER, READY, WATER_DRIVE, PLANNED;
 
         Component message(ServerLevel level) {
             String phase = name().toLowerCase(Locale.ROOT);
@@ -93,6 +93,13 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
             }
             String key = STATUS + phase;
             return this == HEIGHT ? Component.translatable(key, waterY(level)) : Component.translatable(key);
+        }
+
+        Component hint(ServerLevel level) {
+            return switch (this) {
+                case READY, WATER_DRIVE, CLUTCH, AXIS -> Component.translatable(STATUS + "action_" + name().toLowerCase(Locale.ROOT));
+                default -> message(level);
+            };
         }
     }
 
@@ -175,7 +182,7 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
         var tank = TwinTank.at(level, intake, outlet, front);
         if (tank == null) return Phase.TWIN_WAIT;
         if (intent == Intent.LOCAL) return Phase.TWIN_LOCAL;
-        if (intent == Intent.PREVIEW && !tank.visible(level, viewer)) return Phase.TWIN_WAIT;
+        if (intent == Intent.PREVIEW && !tank.visible(level, viewer)) return Phase.TWIN_VIEW;
         var take = MechanicalPressBlock.findInput(tank.rear, Items.BUCKET.getDefaultInstance());
         if (take == null) return intent == Intent.PREVIEW && waterBuckets(tank.rear) > 0 ? Phase.INPUT_WATER : Phase.BUCKET;
         int slot = tank.waterSlot();
@@ -339,8 +346,9 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                Player player, BlockHitResult hit) {
+        if (!MachineHints.handsEmpty(player)) return InteractionResult.PASS;
         if (level instanceof ServerLevel server) {
-            player.sendOverlayMessage(cycle(server, pos, state, Intent.PREVIEW, player).message(server));
+            player.sendOverlayMessage(cycle(server, pos, state, Intent.PREVIEW, player).hint(server));
         }
         return InteractionResult.SUCCESS;
     }

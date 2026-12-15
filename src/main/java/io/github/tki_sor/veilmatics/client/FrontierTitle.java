@@ -17,10 +17,12 @@ import net.neoforged.neoforge.client.event.ScreenEvent;
 /** The title is still Minecraft's own screen. Only the two world creation paths are new buttons. */
 public record FrontierTitle(int center, int top, int span, int header, int step, int gap) {
     private static final int MAIN_ROWS = 4;
-    private static final int MIN_MAIN_WIDTH = 180;
-    private static final int MIN_FOOTER_WIDTH = 78;
-    private static final int MARK_WIDTH = 178;
-    private static final int MARK_HEIGHT = 24;
+    private static final int MIN_MAIN_WIDTH = 164;
+    private static final int MIN_FOOTER_WIDTH = 74;
+    private static final int MARK_WIDTH = 140;
+    private static final int MARK_HEIGHT = 19;
+    private static final int MARK_SOURCE_WIDTH = 178;
+    private static final int MARK_SOURCE_HEIGHT = 24;
     private static final Identifier SKY = Identifier.fromNamespaceAndPath("veilmatics", "textures/gui/foundry.png");
     private static final Identifier MARK = Identifier.fromNamespaceAndPath("veilmatics", "textures/gui/wordmark.png");
     private static final long START = Util.getMillis();
@@ -28,10 +30,10 @@ public record FrontierTitle(int center, int top, int span, int header, int step,
     public static FrontierTitle layout(TitleScreen title) {
         int w = title.width, h = title.height;
         boolean large = w >= 620 && h >= 360;
-        int span = large ? 248 : MIN_MAIN_WIDTH;
-        int step = large ? 34 : h >= 290 ? 26 : 21;
-        int gap = large ? 12 : h >= 290 ? 8 : 4;
-        int header = large ? 88 : h >= 290 ? 64 : 51;
+        int span = large ? 192 : MIN_MAIN_WIDTH;
+        int step = large ? 26 : h >= 290 ? 23 : 20;
+        int gap = large ? 10 : h >= 290 ? 7 : 5;
+        int header = large ? 70 : h >= 290 ? 58 : 50;
         int height = header + (MAIN_ROWS + 1) * step + 2 * gap + 20;
         int center = Math.clamp(w / 4, span / 2 + 16, span / 2 + Math.max(16, w / 10));
         return new FrontierTitle(center, Math.max(25, (h - height) / 2 + 5), span, header, step, gap);
@@ -64,7 +66,7 @@ public record FrontierTitle(int center, int top, int span, int header, int step,
                 case "title.credits" -> button.setTabOrderGroup(20);
             }
         }
-        int stride = step >= 26 ? 32 : 27;
+        int stride = step >= 23 ? 30 : 27;
         int x = center - (icons.size() - 1) * stride / 2 - 10;
         int order = MAIN_ROWS + 2;
         for (var icon : icons) {
@@ -81,7 +83,7 @@ public record FrontierTitle(int center, int top, int span, int header, int step,
 
     private void place(AbstractWidget button, int order) {
         boolean main = order < MAIN_ROWS;
-        int width = main ? span : step == 34 ? 106 : MIN_FOOTER_WIDTH;
+        int width = main ? span : step == 26 ? 88 : MIN_FOOTER_WIDTH;
         int x = main ? center - span / 2 : order == MAIN_ROWS ? center - width - 2 : center + 2;
         int y = top + header + (main ? order * step : MAIN_ROWS * step + gap);
         button.setRectangle(width, step - 1, x, y);
@@ -110,12 +112,12 @@ public record FrontierTitle(int center, int top, int span, int header, int step,
         int width = font.width(message);
         int mid = button.getY() + button.getHeight() / 2 + (FrontierSkin.pressed(button) ? 1 : 0);
         boolean main = order < MAIN_ROWS;
-        float scale = primary ? 2 : main ? 1.5f : 1;
+        float scale = primary ? 1.3f : main ? 1.1f : 1;
         // A long translation uses the same native scrolling label in both layouts.
         boolean scroll = width * scale > (main ? MIN_MAIN_WIDTH : MIN_FOOTER_WIDTH) - 22;
         int left = button.getX() + 16;
         int x = scroll ? left : Math.max(left, button.getX() + (button.getWidth() - Math.round(width * scale)) / 2);
-        if (selected) lantern(g, x - 16, mid - 8);
+        if (selected) lantern(g, x - 13, mid - 6);
         if (scroll) {
             var output = g.textRendererForWidget(button, GuiGraphicsExtractor.HoveredTextEffects.NONE);
             output.acceptScrollingWithDefaultCenter(message, left, button.getX() + button.getWidth() - 6, button.getY(), button.getBottom());
@@ -130,21 +132,25 @@ public record FrontierTitle(int center, int top, int span, int header, int step,
 
     /** A brass pit lamp. The narrow dark bars belong to the cage, the bright wick stays inside the glass. */
     private static void lantern(GuiGraphicsExtractor g, int x, int y) {
+        g.pose().pushMatrix();
+        g.pose().translate(x, y);
+        g.pose().scale(0.75f);
         int copper = 0xffc67b42, edge = 0xffffd38a, shade = 0xff6d3829;
-        g.fill(x + 4, y, x + 7, y + 1, edge);
-        g.fill(x + 3, y + 1, x + 4, y + 4, copper);
-        g.fill(x + 7, y + 1, x + 8, y + 4, copper);
-        g.fill(x + 2, y + 4, x + 9, y + 15, shade);
-        g.fill(x + 3, y + 3, x + 8, y + 5, copper);
-        g.fill(x + 1, y + 5, x + 10, y + 6, edge);
-        g.fill(x + 1, y + 7, x + 2, y + 12, copper);
-        g.fill(x + 9, y + 7, x + 10, y + 12, copper);
-        g.fill(x + 3, y + 7, x + 8, y + 13, 0xffff802d);
-        g.fill(x + 4, y + 8, x + 7, y + 13, 0xffffcd56);
-        g.fill(x + 5, y + 9, x + 6, y + 12, 0xfffff8ce);
-        g.fill(x + 1, y + 14, x + 10, y + 15, copper);
-        g.fill(x + 2, y + 14, x + 5, y + 15, edge);
-        g.fill(x + 2, y + 15, x + 9, y + 16, shade);
+        g.fill(4, 0, 7, 1, edge);
+        g.fill(3, 1, 4, 4, copper);
+        g.fill(7, 1, 8, 4, copper);
+        g.fill(2, 4, 9, 15, shade);
+        g.fill(3, 3, 8, 5, copper);
+        g.fill(1, 5, 10, 6, edge);
+        g.fill(1, 7, 2, 12, copper);
+        g.fill(9, 7, 10, 12, copper);
+        g.fill(3, 7, 8, 13, 0xffff802d);
+        g.fill(4, 8, 7, 13, 0xffffcd56);
+        g.fill(5, 9, 6, 12, 0xfffff8ce);
+        g.fill(1, 14, 10, 15, copper);
+        g.fill(2, 14, 5, 15, edge);
+        g.fill(2, 15, 9, 16, shade);
+        g.pose().popMatrix();
     }
 
     public void draw(GuiGraphicsExtractor g, int w, int h) {
@@ -161,10 +167,10 @@ public record FrontierTitle(int center, int top, int span, int header, int step,
             g.pose().popMatrix();
         }
         g.blit(GuiPipeline.TEXTURED, MARK, center - MARK_WIDTH / 2, top, 0, 0,
-                MARK_WIDTH, MARK_HEIGHT, MARK_WIDTH, MARK_HEIGHT, MARK_WIDTH, MARK_HEIGHT);
+                MARK_WIDTH, MARK_HEIGHT, MARK_SOURCE_WIDTH, MARK_SOURCE_HEIGHT, MARK_SOURCE_WIDTH, MARK_SOURCE_HEIGHT);
         g.pose().pushMatrix();
         g.pose().translate(center, top + MARK_HEIGHT + gap + 2);
-        g.pose().scale(1.5f);
+        g.pose().scale(1.1f);
         g.centeredText(mc.font, "虚    境", 0, 0, 0xffffc387);
         g.pose().popMatrix();
         if (w >= 420) g.text(mc.font, FrontierSkin.VERSION, 5, h - 11, 0xffbbb7ae);

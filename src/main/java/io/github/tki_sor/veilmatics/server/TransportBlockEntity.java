@@ -410,7 +410,7 @@ public final class TransportBlockEntity extends BlockEntity {
         if (endpoint instanceof CrafterBlockEntity crafter && crafterPort(crafter, output))
             return crafterSlot(crafter) < 0 ? "crafter" : "crafter_ready";
         if (endpoint instanceof HopperBlockEntity hopper && hopperTurn(hopper, output))
-            return handoffToHopper(server, hopper, false).readout("hopper_turn");
+            return handoffToHopper(server, hopper, output.getOpposite(), false).readout("hopper_turn");
         var box = storage(server, endpoint);
         if (box == null) return paired(endpoint.getBlockState()) ? "double_chest" : "missing";
         return handoffToBox(server, target, box, false).readout("full");
@@ -516,6 +516,9 @@ public final class TransportBlockEntity extends BlockEntity {
         if (endpoint instanceof TransportBlockEntity next) {
             if (next.acceptance(server, this, Direction.UP, false) != Handoff.ACCEPTED) return false;
             intoLift = next.getBlockState().getBlock() instanceof TransportBlock.Lift;
+        } else if (endpoint instanceof HopperBlockEntity hopper) {
+            if (!hopperTurn(hopper, Direction.UP)
+                    || handoffToHopper(server, hopper, Direction.DOWN, false) != Handoff.ACCEPTED) return false;
         } else {
             destination = storage(server, endpoint);
             if (destination == null) return false;
@@ -762,7 +765,7 @@ public final class TransportBlockEntity extends BlockEntity {
         if (endpoint instanceof CrafterBlockEntity crafter)
             return Handoff.of(crafterPort(crafter, output) && placeOne(crafter, crafterSlot(crafter)));
         if (endpoint instanceof HopperBlockEntity hopper && hopperTurn(hopper, output))
-            return handoffToHopper(server, hopper, true);
+            return handoffToHopper(server, hopper, output.getOpposite(), true);
         Container destination = descending ? null : storage(server, endpoint);
         return destination == null ? Handoff.REJECTED : handoffToBox(server, endpoint.getBlockPos(), destination, true);
     }
@@ -790,18 +793,28 @@ public final class TransportBlockEntity extends BlockEntity {
         return -1;
     }
 
-    /// 只给筛料滑道下的原版横向漏斗落一件，转向和后续出料由漏斗负责。
+    /// 漏斗紧贴真实出口即可接一件，但不能把货送回正在交割的入口。
     private boolean hopperTurn(HopperBlockEntity hopper, Direction output) {
-        if (output != Direction.DOWN || !getBlockState().is(ContentRegistry.CHUTE.get())
-                || filter == null || cargo.getCount() != 1 || !matchesChuteFilter(filterItem(), cargo)) return false;
+        if (cargo.getCount() != 1 || !outlet(output).equals(hopper.getBlockPos())) return false;
+        var source = getBlockState();
+        boolean portMatches = switch (output) {
+            case UP -> source.is(ContentRegistry.MECHANICAL_LIFT.get());
+            case DOWN -> source.is(ContentRegistry.CHUTE.get()) && filter != null
+                    && matchesChuteFilter(filterItem(), cargo);
+            default -> source.is(ContentRegistry.BELT.get())
+                    && source.getValue(TransportBlock.SLOPE) == TransportBlock.Slope.UP
+                    && source.getValue(TransportBlock.FACING) == output;
+        };
+        if (!portMatches) return false;
         var port = hopper.getBlockState();
-        return worldPosition.below().equals(hopper.getBlockPos()) && port.is(Blocks.HOPPER)
-                && port.getValue(HopperBlock.FACING).getAxis().isHorizontal()
+        if (!port.is(Blocks.HOPPER)) return false;
+        var facing = port.getValue(HopperBlock.FACING);
+        return facing.getAxis().isHorizontal() && facing != output.getOpposite()
                 && hopper.getClass() == HopperBlockEntity.class && hopper.getType() == BlockEntityTypes.HOPPER
                 && hopper.getLootTable() == null && hopper.getContainerSize() == HopperBlockEntity.HOPPER_CONTAINER_SIZE;
     }
 
-    private Handoff handoffToHopper(ServerLevel server, HopperBlockEntity hopper, boolean commit) {
+    private Handoff handoffToHopper(ServerLevel server, HopperBlockEntity hopper, Direction entry, boolean commit) {
         var target = hopper.getBlockPos();
         var port = hopper.getBlockState();
         if (!available(server, worldPosition) || getLevel() != server || present(server, worldPosition) != this
@@ -814,7 +827,7 @@ public final class TransportBlockEntity extends BlockEntity {
         /// 原生入槽会通知邻居，先腾空本段，拒收才归还原件。
         var parcel = cargo;
         cargo = ItemStack.EMPTY;
-        var remainder = HopperBlockEntity.addItem(null, hopper, parcel, Direction.UP);
+        var remainder = HopperBlockEntity.addItem(null, hopper, parcel, entry);
         if (remainder.isEmpty()) return Handoff.ACCEPTED;
         cargo = remainder;
         return Handoff.REJECTED;

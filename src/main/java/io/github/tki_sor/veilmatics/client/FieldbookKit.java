@@ -146,7 +146,22 @@ enum FieldbookKit {
             }
         }
         inputs.forEach((item,n)->build.merge(item,n,Integer::sum));
-        return new Pack(hasMachine,needs(build,available),needs(inputs,plain));
+        var supply=this==MINE ? steamSupply(plain) : needs(inputs,plain);
+        return new Pack(hasMachine,needs(build,available),supply);
+    }
+
+    /// 给已有井试产的一段铜缆示例。矿井前桶已经在位，电源的两桶另算。
+    private static List<Need> steamSupply(Map<Item,Integer> plain) {
+        var kit=new LinkedHashMap<Item,Integer>();
+        kit.put(STEAM_GENERATOR_ITEM.get(),1);
+        kit.put(POWER_CABLE_ITEM.get(),1);
+        kit.put(Items.BARREL,2);
+        kit.put(Items.WATER_BUCKET,1);
+        kit.put(Items.COAL,1);
+
+        var fuelAlternatives=new HashMap<>(plain);
+        fuelAlternatives.merge(Items.COAL,plain.getOrDefault(Items.CHARCOAL,0),Integer::sum);
+        return needs(kit,fuelAlternatives);
     }
 
     private static List<Need> needs(Map<Item,Integer> parts,Map<Item,Integer> carried) {

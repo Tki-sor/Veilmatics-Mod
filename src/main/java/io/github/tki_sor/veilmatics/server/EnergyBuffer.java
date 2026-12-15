@@ -1,8 +1,10 @@
 package io.github.tki_sor.veilmatics.server;
 
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
@@ -13,15 +15,38 @@ import net.minecraft.world.level.storage.ValueOutput;
 public class EnergyBuffer extends BlockEntity {
     private int joules = -1;
 
+    public interface Host extends EntityBlock {
+        @Override
+        default EnergyBuffer newBlockEntity(BlockPos pos, BlockState state) {
+            return new EnergyBuffer(pos, state);
+        }
+    }
+
+    public EnergyBuffer(BlockPos pos, BlockState state) {
+        this(ContentRegistry.ENERGY_BUFFER.get(), pos, state);
+    }
+
     protected EnergyBuffer(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
     }
 
     public int joules() {
-        return joules < 0 ? legacy(getBlockState()) : joules;
+        var state = getBlockState();
+        if (isGenerator(state)) return legacy(state) + Math.clamp(joules, 0, Electrical.STORAGE_STEP_J - 1);
+        return joules < 0 ? legacy(state) : joules;
+    }
+
+    private static boolean isGenerator(BlockState state) {
+        return state.getBlock() instanceof SteamGeneratorBlock || state.getBlock() instanceof MoonCellGeneratorBlock;
+    }
+
+    static boolean storeRemainder(ServerLevel level, BlockPos pos, BlockState state, int remainderJ) {
+        return isGenerator(state) && remainderJ >= 0 && remainderJ < Electrical.STORAGE_STEP_J
+                && storeJ(level, pos, state, legacy(state) + remainderJ);
     }
 
     protected void store(int amountJ) {
+        if (isGenerator(getBlockState())) amountJ -= legacy(getBlockState());
         if (joules == amountJ) return;
         joules = amountJ;
         setChanged();
