@@ -41,6 +41,7 @@ public final class HydraulicGameTests {
     private static final Identifier RESERVE = id("hydraulic_valve_floor");
     private static final Identifier COMMIT = id("hydraulic_direct_steam");
     private static final Identifier TEMPER = id("hydraulic_temper_fallback");
+    private static final Identifier HEAD = id("hydraulic_reserve_head");
     private static final Identifier SEAM = id("hydraulic_span_refit");
     private static final Identifier SOCKETS = id("hydraulic_turned_ports");
     private static final BlockPos PIPE = new BlockPos(2, 1, 2);
@@ -55,6 +56,7 @@ public final class HydraulicGameTests {
             registry.register(RESERVE, HydraulicGameTests::reserve);
             registry.register(COMMIT, HydraulicGameTests::steam);
             registry.register(TEMPER, HydraulicGameTests::temper);
+            registry.register(HEAD, HydraulicGameTests::head);
             registry.register(SEAM, HydraulicGameTests::seam);
             registry.register(SOCKETS, HydraulicGameTests::sockets);
         });
@@ -62,7 +64,7 @@ public final class HydraulicGameTests {
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(ROLLBACK);
-        for (var test : List.of(ROLLBACK, PRIORITY, LAVA, RESERVE, COMMIT, TEMPER, SEAM, SOCKETS)) {
+        for (var test : List.of(ROLLBACK, PRIORITY, LAVA, RESERVE, COMMIT, TEMPER, HEAD, SEAM, SOCKETS)) {
             var data = new TestData<>(environment, id("press_test"), 200, 0, true);
             event.registerTest(test, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, test), data));
         }
@@ -211,6 +213,34 @@ public final class HydraulicGameTests {
             t.assertValueEqual(cold.countItem(Items.BUCKET), 1, "旧桶退回");
             t.assertValueEqual(cold.countItem(ARCANE_CHIP.get()), 1, "保留淬火模块");
         }).thenSucceed();
+    }
+
+    private static int headPort(GameTestHelper t) {
+        var vessel = t.getBlockEntity(CELL, ProcessBuffer.class);
+        return vessel.getUpdateTag(t.getLevel().registryAccess()).getIntOr("wet_face", -1);
+    }
+
+    private static void head(GameTestHelper t) {
+        t.setBlock(CELL, SURGE_TANK.get());
+        var world = t.getLevel();
+        var cell = t.absolutePos(CELL);
+        t.assertValueEqual(headPort(t), -1, "空罐无水柱");
+        insert(t, tap(t, CELL, DOWN), water(), 1000, 1000);
+        t.assertValueEqual(headPort(t), DOWN.ordinal(), "连通阀压头");
+        ProcessBuffer.adjustValve(world, cell, 1);
+        t.assertValueEqual(headPort(t), -1, "保留水位以下不抬高液面");
+        insert(t, tap(t, CELL, DOWN), water(), 1, 1);
+        t.assertValueEqual(headPort(t), DOWN.ordinal(), "跨过保留线一毫桶也要同步");
+        var state = world.getBlockState(cell);
+        var ports = MachinePorts.resolve(world, cell, state);
+        t.assertTrue(ports.with(MachinePorts.Role.WATER, SOUTH).write(world, cell, state), "侧面出水");
+        t.assertValueEqual(headPort(t), SOUTH.ordinal(), "改变接口后不能照旧底部出水");
+        t.setBlock(CELL.east(), Blocks.REDSTONE_BLOCK);
+        t.assertValueEqual(headPort(t), -1, "关阀即失去静压");
+        t.setBlock(CELL.east(), Blocks.AIR);
+        t.assertValueEqual(headPort(t), SOUTH.ordinal(), "解锁后静压恢复");
+        t.assertValueEqual(stored(t, CELL), 1001, "静止水柱不虚构容量也不耗水");
+        t.succeed();
     }
 
     private static void seam(GameTestHelper t) {

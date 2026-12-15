@@ -55,6 +55,31 @@ public final class ProcessBuffer extends EnergyBuffer {
     private int heat, openings;
     private long cooledAt;
     private boolean reserved;
+    private int wetFace = -1;
+
+    /// A reserve wettens only the side actually connected and only while the valve can release water.
+    /// Port changes and redstone transitions are infrequent; no pipe gets a ticker or block entity.
+    void updateDischarge(ServerLevel server, boolean publishChange) {
+        int face = !isRemoved() && valve.available(supply.amount) > 0 && !SurgeTankBlock.paused(server, worldPosition)
+                ? MachinePorts.resolved(server, worldPosition, Role.WATER, Direction.DOWN).ordinal() : -1;
+        if (wetFace == face) return;
+        wetFace = face;
+        if (publishChange) {
+            var state = getBlockState();
+            server.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
+        }
+    }
+
+    private void showDischarge() {
+        if (level != null && level.isClientSide() && getBlockState().getBlock() instanceof SurgeTankBlock)
+            GlassPulse.discharge(level, worldPosition, wetFace, waterMb());
+    }
+
+    @Override public void setRemoved() {
+        if (level != null && level.isClientSide() && getBlockState().getBlock() instanceof SurgeTankBlock)
+            GlassPulse.discharge(level, worldPosition, -1, 0);
+        super.setRemoved();
+    }
     // Display-only state. Never run work from these values or persist a running lease.
     private int lamp, program;
     private boolean boosted;
@@ -227,8 +252,10 @@ public final class ProcessBuffer extends EnergyBuffer {
 
     @Override public void onLoad() {
         super.onLoad();
+        showDischarge();
         if (level instanceof ServerLevel server && getBlockState().getBlock() instanceof SurgeTankBlock tank) {
             jacket(server);
+            updateDischarge(server, false);
             if (waterMb() > 0 || heat > 0) tank.wake(server, worldPosition);
         }
     }
@@ -237,7 +264,10 @@ public final class ProcessBuffer extends EnergyBuffer {
         setChanged();
         if (level instanceof ServerLevel server && !isRemoved()) {
             var state = getBlockState();
-            if (state.getBlock() instanceof SurgeTankBlock tank) tank.wake(server, worldPosition);
+            if (state.getBlock() instanceof SurgeTankBlock tank) {
+                updateDischarge(server, false);
+                tank.wake(server, worldPosition);
+            }
             server.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
         }
     }
@@ -260,6 +290,7 @@ public final class ProcessBuffer extends EnergyBuffer {
             if (getBlockState().getBlock() instanceof SurgeTankBlock tank) {
                 tank.wake(server, worldPosition);
                 tank.changed(server, worldPosition, before, amount);
+                if ((before > valve.floorMb()) != (amount > valve.floorMb())) updateDischarge(server, true);
             }
             if (capacity > 0 && (before * 16 / capacity != amount * 16 / capacity || (before == 0) != (amount == 0)))
                 publish();
@@ -338,6 +369,8 @@ public final class ProcessBuffer extends EnergyBuffer {
         program = input.getIntOr("program", 0);
         boosted = input.getBooleanOr("boost", false);
         sampleTick = input.getLongOr("sample_tick", 0L);
+        wetFace = input.getIntOr("wet_face", -1);
+        showDischarge();
     }
 
     @Override protected void saveAdditional(ValueOutput output) {
@@ -360,6 +393,7 @@ public final class ProcessBuffer extends EnergyBuffer {
     @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
         var tag = new CompoundTag();
         tag.putInt("process_water", waterMb());
+        if (wetFace >= 0) tag.putInt("wet_face", wetFace);
         if (lavaMb() > 0) tag.putInt("core_lava", lavaMb());
         if (floorBuckets() > 0) tag.putInt("valve_b", floorBuckets());
         int work = joules();

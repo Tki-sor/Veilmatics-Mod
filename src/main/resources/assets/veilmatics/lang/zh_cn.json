@@ -8,7 +8,7 @@
   "block.veilmatics.surge_tank": "调蓄罐",
   "tooltip.veilmatics.item.fluid_pipe.purpose": "接上河泵给机器供水，也可以直接往管里倒水。",
   "tooltip.veilmatics.item.surge_tank.purpose": "储水 16 B。管路断供时，自动给缺水的机器补水。",
-  "tooltip.veilmatics.fluid_pipe": "玻璃内有液柱时，表示有液体正送到机器。熔岩必须单接凝岩器热芯。潜行用测电笔调整接头。",
+  "tooltip.veilmatics.fluid_pipe": "淡蓝水线连着储水罐，亮纹随水流移动。熔岩单接凝岩器热芯。潜行用测电笔调接头。",
   "tooltip.veilmatics.surge_tank": "先供机器，多出的水入罐。低于 1 B 的机器能从罐中补水。红石信号锁住出水。",
   "status.veilmatics.line.water": "水路 · %s 节管 · %s 个水箱 · %s / %s",
   "status.veilmatics.line.lava": "熔岩专线 · %s 节管 · %s 个热芯 · %s / %s",
