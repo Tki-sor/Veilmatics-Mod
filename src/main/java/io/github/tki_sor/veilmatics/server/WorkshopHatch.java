@@ -387,8 +387,8 @@ final class WorkshopHatch {
             if (lower instanceof TransportBlockEntity ramp) endpoint = ramp;
         }
         if (endpoint instanceof TransportBlockEntity line) {
-            if (!line.drawsFrom(level, machine, item))
-                return refused(tank, role, target, beltWait(line, machine));
+            var status = line.intake(level, machine, item);
+            if (status != OutletWait.QUEUED) return refused(tank, role, target, status);
         } else if (endpoint instanceof ProcessBuffer receiver) {
             var face = MachinePorts.resolve(level, machine, tank.getBlockState()).side(role).getOpposite();
             var decision = admission(level, receiver, face, item.getDefaultInstance(), false);

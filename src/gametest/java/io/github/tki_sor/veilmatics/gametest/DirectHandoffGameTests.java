@@ -96,6 +96,10 @@ public final class DirectHandoffGameTests {
 
     private static final Identifier MIXED_MOON = id("direct_shared_moon_shift");
 
+    private static final Identifier BLOCKED_TRACK = id("direct_blocked_track");
+
+    private static final Identifier BLOCKED_CHUTE = id("direct_blocked_chute");
+
     private DirectHandoffGameTests() {}
 
     private static Identifier id(String name) {
@@ -132,12 +136,14 @@ public final class DirectHandoffGameTests {
             registry.register(MIXED_FIRE, DirectHandoffGameTests::sharedFirebox);
             registry.register(MIXED_CHUTE, DirectHandoffGameTests::sharedChute);
             registry.register(MIXED_MOON, DirectHandoffGameTests::sharedMoonShift);
+            registry.register(BLOCKED_TRACK, DirectHandoffGameTests::blockedTrack);
+            registry.register(BLOCKED_CHUTE, DirectHandoffGameTests::blockedChute);
         });
     }
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var group = event.registerEnvironment(JAM);
-        for (var id : List.of(JAM, PEER, SWAP, QUAD, SHARED, SALVAGE, RACE, CORNER, MERGE, REFIT, RETURN, FIREBOX, CONDENSE, POT, REFUEL, THERMAL, QUENCH, POCKETS, RISER, SIDE_RACE, PRESS_RACE, CONSOLIDATED, LATE_STOCK, SHARED_CELLS, MIXED_SMELT, MIXED_FIRE, MIXED_CHUTE, MIXED_MOON)) {
+        for (var id : List.of(JAM, PEER, SWAP, QUAD, SHARED, SALVAGE, RACE, CORNER, MERGE, REFIT, RETURN, FIREBOX, CONDENSE, POT, REFUEL, THERMAL, QUENCH, POCKETS, RISER, SIDE_RACE, PRESS_RACE, CONSOLIDATED, LATE_STOCK, SHARED_CELLS, MIXED_SMELT, MIXED_FIRE, MIXED_CHUTE, MIXED_MOON, BLOCKED_TRACK, BLOCKED_CHUTE)) {
             var data = new TestData<>(group, id("workshop_test"), 720, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
@@ -1057,6 +1063,89 @@ public final class DirectHandoffGameTests {
             t.assertValueEqual(moonsteel.countItem(MOON_STEEL.get()), 8, "黑暗室内，一满匣只得八张月光魔钢");
             t.assertValueEqual(empties.countItem(MOON_CELL.get()), 1, "重载后不多退空匣");
             t.assertTrue(t.getBlockEntity(p.south(), TransportBlockEntity.class).cargo().isEmpty(), "一格带无残留");
+        }).thenSucceed();
+    }
+
+    /// Simulates loading a filter saved by an earlier version or another pack.
+    private static void replaceSample(GameTestHelper t, BlockPos pos, String id) {
+        var level = t.getLevel();
+        var at = t.absolutePos(pos);
+        var nbt = level.getBlockEntity(at).saveWithFullMetadata(level.registryAccess());
+        nbt.putString("filter", id);
+        var restored = BlockEntity.loadStatic(at, level.getBlockState(at), nbt, level.registryAccess());
+        t.assertTrue(restored instanceof TransportBlockEntity, "读回带筛样的运输段");
+        level.setBlockEntity(restored);
+    }
+
+    private static void blockedTrack(GameTestHelper t) {
+        workshop(t);
+        var c = CELL_POS;
+        var raw = store(t, c.south());
+        raw.setItem(0, new ItemStack(Items.COPPER_INGOT, 2));
+        store(t, c.above()).setItem(0, new ItemStack(Items.AMETHYST_SHARD, 2));
+        var residue = store(t, c.east());
+        var output = store(t, c.north(2));
+        var first = c.north();
+        charge(t);
+        t.setBlock(first.above(), Blocks.IRON_BLOCK);
+        t.setBlock(first, BELT.get().defaultBlockState().setValue(TransportBlock.FACING, Direction.NORTH)
+                .setValue(TransportBlock.SLOPE, TransportBlock.Slope.UP));
+        t.startSequence().thenExecuteAfter(72, () -> {
+            var sheet = (MachinePortsMenu) fitter(t).containerMenu;
+            t.assertValueEqual(sheet.outletWait(PRODUCT), MachinePortsMenu.OutletWait.COVERED, "坡带上方被占，不是方向错误");
+            t.assertValueEqual(water(t), 1_000, "坡口未通不耗水");
+            t.setBlock(first.above(), Blocks.AIR);
+            t.setBlock(first, SPLITTER.get().defaultBlockState().setValue(TransportBlock.FACING, Direction.NORTH));
+            replaceSample(t, first, "veilmatics:missing_sample");
+        }).thenExecuteAfter(78, () -> {
+            var sheet = (MachinePortsMenu) fitter(t).containerMenu;
+            t.assertValueEqual(sheet.outletWait(PRODUCT), MachinePortsMenu.OutletWait.BAD_SPLITTER, "遗失样品，分流器尚不能接货");
+            t.assertTrue(residue.isEmpty() && output.isEmpty(), "不能先发出副产或多出成品");
+            t.assertValueEqual(raw.countItem(Items.COPPER_INGOT), 2, "整批原料仍在");
+            t.assertValueEqual(stored(t), 0, "锁定的分流器不透支电费");
+            t.assertValueEqual(water(t), 1_000, "锁定的分流器不先耗水");
+            belt(t, first, Direction.NORTH);
+        }).thenExecuteAfter(210, () -> {
+            t.assertValueEqual(output.countItem(ETCHED_CRYSTAL.get()), 2, "改为通畅首段后交付两片");
+            t.assertValueEqual(residue.countItem(Items.COPPER_NUGGET), 2, "副产物和首件同步恢复");
+            t.assertValueEqual(water(t), 500, "仅实际两批用水");
+            t.assertValueEqual(stored(t), 24_000, "仅实际两批用电");
+        }).thenSucceed();
+    }
+
+    private static void blockedChute(GameTestHelper t) {
+        workshop(t);
+        var c = CELL_POS;
+        route(t, c, REAGENT, Direction.SOUTH);
+        var raw = store(t, c.south());
+        raw.setItem(0, new ItemStack(Items.COPPER_INGOT));
+        raw.setItem(1, new ItemStack(Items.AMETHYST_SHARD));
+        var residue = store(t, c.east());
+        charge(t);
+        route(t, c, MEDIUM, Direction.NORTH);
+        route(t, c, PRODUCT, Direction.DOWN);
+        var gate = c.below();
+        t.setBlock(gate, CHUTE.get());
+        replaceSample(t, gate, "minecraft:coal");
+        var output = store(t, gate.below());
+        t.startSequence().thenExecuteAfter(80, () -> {
+            var sheet = (MachinePortsMenu) fitter(t).containerMenu;
+            t.assertValueEqual(sheet.outletWait(PRODUCT), MachinePortsMenu.OutletWait.FILTER, "煤筛不收晶片");
+            t.assertValueEqual(stored(t), 0, "筛样不符不预付");
+            replaceSample(t, gate, "veilmatics:etched_crystal");
+            t.setBlock(gate.north(), Blocks.REDSTONE_BLOCK);
+        }).thenExecuteAfter(80, () -> {
+            var sheet = (MachinePortsMenu) fitter(t).containerMenu;
+            t.assertValueEqual(sheet.outletWait(PRODUCT), MachinePortsMenu.OutletWait.LOCKED, "样品已纠正，滑道还被红石锁定");
+            t.assertTrue(output.isEmpty() && residue.isEmpty(), "受阻不提前交另一件");
+            t.assertValueEqual(water(t), 1_000, "锁道不欠水");
+            t.assertValueEqual(raw.countItem(Items.COPPER_INGOT), 1, "解锁前不丢原料");
+            t.setBlock(gate.north(), Blocks.AIR);
+        }).thenExecuteAfter(157, () -> {
+            t.assertValueEqual(output.countItem(ETCHED_CRYSTAL.get()), 1, "补对筛样再开门，晶片下落");
+            t.assertValueEqual(residue.countItem(Items.COPPER_NUGGET), 1, "副产恰好一件");
+            t.assertValueEqual(water(t), 750, "实耗一批水");
+            t.assertValueEqual(stored(t), 28_000, "实耗一批电");
         }).thenSucceed();
     }
 }

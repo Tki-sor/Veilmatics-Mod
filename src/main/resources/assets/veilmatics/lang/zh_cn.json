@@ -208,6 +208,8 @@
   "machine_ports.veilmatics.line_wrong": "带口反向",
   "machine_ports.veilmatics.no_receiver": "出料口未接带、机器或仓库",
   "machine_ports.veilmatics.paired_inlet": "箱桶接一格平带，先补空料口",
+  "machine_ports.veilmatics.chute_mismatch": "滑道筛样不收这件产物",
+  "machine_ports.veilmatics.lift_idle": "提升机未就绪，检查轴和节数",
   "machine_ports.veilmatics.in_reserve": "已送入机内",
   "machine_ports.veilmatics.in_tray": "机内待运",
   "status.veilmatics.transport.intake.machine": "等待下一批出料",
