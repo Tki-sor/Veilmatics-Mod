@@ -3,9 +3,12 @@ package io.github.tki_sor.veilmatics.gametest;
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.*;
 
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.EnergyBuffer;
 import io.github.tki_sor.veilmatics.server.MoonInfuserBlock;
 import io.github.tki_sor.veilmatics.server.MoonResonatorBlock;
 import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
+import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.MoonCycle;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -407,8 +410,10 @@ public final class ResonatorGameTests {
                     test.assertValueEqual(water.countItem(Items.BUCKET), 8, "八桶水均已投入");
                     test.assertBlockProperty(source, SteamGeneratorBlock.CHARGE, 0);
                 })
-                .thenExecute(() -> {
-                    int total = 0;
+                .thenExecuteAfter(20, () -> {
+                    int joules = 0;
+                    test.assertValueEqual(EnergyBuffer.storedJ(test.getLevel(), test.absolutePos(source),
+                            test.getBlockState(source)), 0, "发电机放完最后半拍");
                     for (var pos : machines) {
                         int full = test.getBlockEntity(pos.north(), BarrelBlockEntity.class)
                                 .countItem(CHARGED_MOON_CELL.get());
@@ -416,9 +421,12 @@ public final class ResonatorGameTests {
                                 .countItem(MOON_CELL.get());
                         test.assertTrue(full > 0, "过载时每台都应交付满匣：" + pos);
                         test.assertValueEqual(full + empty, 8, "每台的匣子总数不变");
-                        total += full * 40 + test.getBlockState(pos).getValue(MoonResonatorBlock.PROGRESS);
+                        int progress = test.getBlockState(pos).getValue(MoonResonatorBlock.PROGRESS);
+                        joules += full * MoonCycle.resonanceJ()
+                                + progress * MoonCycle.PULSE_J / MoonCycle.STEPS_PER_PULSE
+                                + EnergyBuffer.storedJ(test.getLevel(), test.absolutePos(pos), test.getBlockState(pos));
                     }
-                    test.assertValueEqual(total, 64 * 5, "全部电力都用于蓄振");
+                    test.assertValueEqual(joules, 8 * Electrical.STEAM_BATCH_J, "电量守恒：满匣、已蓄振幅与在途做功");
                     test.assertContainerEmpty(source.above());
                 }).thenSucceed();
     }

@@ -7,6 +7,9 @@ import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import java.util.List;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
+import io.github.tki_sor.veilmatics.client.Fieldbook;
+import mezz.jei.api.registration.IGuiHandlerRegistration;
+import mezz.jei.api.runtime.IJeiRuntime;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
@@ -23,6 +26,21 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
     @Override
     public Identifier getPluginUid() {
         return UID;
+    }
+
+    @Override
+    public void registerGuiHandlers(IGuiHandlerRegistration registration) {
+        registration.addGlobalGuiHandler(new FieldbookLookup());
+    }
+
+    @Override
+    public void onRuntimeAvailable(IJeiRuntime runtime) {
+        Fieldbook.ingredientKeys(() -> FieldbookLookup.keys(runtime.getKeyMappings()));
+    }
+
+    @Override
+    public void onRuntimeUnavailable() {
+        Fieldbook.ingredientKeys(null);
     }
 
     @Override

@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "veilmatics:block/surge_tank"
+    }
+  }
+}

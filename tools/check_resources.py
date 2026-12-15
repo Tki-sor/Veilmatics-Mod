@@ -17,7 +17,7 @@ EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "me
                 "water_wheel", "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
 BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "powered_mine", "power_accumulator", "stock_sensor", "moon_cell_generator",
           "metered_feeder", "electric_motor", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge",
-          "ridge_turbine", "shaft_clutch", "shaft_elbow")
+          "ridge_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "surge_tank")
 ITEMS = ("iron_plate", "moon_steel", "steel_plate", "moon_cell", "charged_moon_cell", "moon_drive", "etched_crystal",
          "arcane_chip", "resonant_flux", "geologic_sampler", "power_probe")
 DIRECTIONS = ("north", "east", "south", "west")
@@ -178,6 +178,15 @@ def check_models(client):
     require(item_models == expected, f"Missing or unexpected item definitions: {sorted(item_models ^ expected)}")
     for name in sorted(expected):
         require("model" in load(ASSETS / f"items/{name}.json"), f"Missing item model: {name}")
+    # In-world UVs move at the transport cadence. The inventory sample has no powered drive.
+    held = load(ASSETS / "items/belt.json")["model"]["model"]
+    require(held == "veilmatics:item/belt", "Belt inventory model may not borrow the live block")
+    static = set(load(ASSETS / "models/item/belt.json")["textures"].values())
+    require({"veilmatics:block/belt_side", "veilmatics:block/belt_top"} <= static,
+            "The belt sample must show its deck and drum")
+    for face in static:
+        require(not (ASSETS / ("textures/" + face.split(":")[1] + ".png.mcmeta")).exists(),
+                f"Idle conveyor sample uses an animated face: {face}")
     states = check_blockstates()
 
     # The sloped deck spans the whole block, meeting the flat belt at each end.
@@ -333,6 +342,15 @@ def check_blockstates():
         rotation("amethyst_collector", x=180 if intake == "up" else 0) if intake in ("up", "down")
         else rotation("amethyst_collector_wall", y=90 * DIRECTIONS.index(intake))
     ], intake=(*DIRECTIONS, "up", "down"))
+    branches = {"north": (0, 0), "east": (0, 90), "south": (0, 180), "west": (0, 270),
+                "up": (270, 0), "down": (90, 0)}
+    compare("fluid_pipe", lambda joint, **faces: [
+        rotation("fluid_pipe"),
+        *(rotation("fluid_pipe_arm" if faces[side] else "fluid_pipe_stop", *angles)
+          for side, angles in branches.items())
+    ], joint=("auto", "sealed", "along_x", "along_y", "along_z", *(f"skip_{side}" for side in branches)),
+            **{side: boolean for side in branches})
+    compare("surge_tank", lambda: [rotation("surge_tank")])
     check_cable()
     checked.add("power_cable")
     count += 64
@@ -409,6 +427,7 @@ def check_recipes(client_files):
     expected_output = {
         **{name: (f"veilmatics:{name}", 1) for name in (*BLOCKS, "geologic_sampler", "power_probe")},
         "belt": ("veilmatics:belt", 6), "power_cable": ("veilmatics:power_cable", 8),
+        "fluid_pipe": ("veilmatics:fluid_pipe", 8),
         "chute": ("veilmatics:chute", 4), "chute_from_steel": ("veilmatics:chute", 8),
         "shaft": ("veilmatics:shaft", 4), "shaft_from_plates": ("veilmatics:shaft", 8),
         "mechanical_lift": ("veilmatics:mechanical_lift", 2),
@@ -630,6 +649,8 @@ def check_language():
         format_keys[key] = arguments(en[key], key)
         require(format_keys[key] == arguments(zh[key], key), f"Check translation arguments: {key}")
     contracts = {
+        "jei.veilmatics.lookup": {1, 2},
+        "tooltip.veilmatics.item.belt.travel": {1, 2},
         **{f"status.veilmatics.moon.{phase}": {1, 2}
            for phase in ("cell_power", "cell_return", "wait", "world", "roof")},
         "status.veilmatics.alloy_furnace.summary": {1, 2, 3},
