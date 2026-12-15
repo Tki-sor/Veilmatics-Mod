@@ -54,6 +54,9 @@ public final class DirectHandoffGameTests {
     private static final Identifier MERGE = id("direct_direct_single_lane");
     private static final Identifier REFIT = id("direct_direct_inlet_retrofit");
     private static final Identifier RETURN = id("direct_direct_nugget_bank");
+    private static final Identifier FIREBOX = id("direct_direct_furnace_belt");
+    private static final Identifier CONDENSE = id("direct_direct_furnace_reclaim");
+    private static final Identifier POT = id("direct_direct_firebox_cauldron");
 
     private DirectHandoffGameTests() {}
 
@@ -74,12 +77,15 @@ public final class DirectHandoffGameTests {
             registry.register(MERGE, DirectHandoffGameTests::merge);
             registry.register(REFIT, DirectHandoffGameTests::refit);
             registry.register(RETURN, DirectHandoffGameTests::ingot);
+            registry.register(FIREBOX, DirectHandoffGameTests::firebox);
+            registry.register(CONDENSE, DirectHandoffGameTests::condense);
+            registry.register(POT, DirectHandoffGameTests::cauldron);
         });
     }
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var group = event.registerEnvironment(JAM);
-        for (var id : List.of(JAM, PEER, SWAP, QUAD, SHARED, SALVAGE, RACE, CORNER, MERGE, REFIT, RETURN)) {
+        for (var id : List.of(JAM, PEER, SWAP, QUAD, SHARED, SALVAGE, RACE, CORNER, MERGE, REFIT, RETURN, FIREBOX, CONDENSE, POT)) {
             var data = new TestData<>(group, id("workshop_test"), 720, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
@@ -503,6 +509,82 @@ public final class DirectHandoffGameTests {
             t.assertValueEqual(water(t), 750, "九批耗水 2250 mB");
             t.assertValueEqual(stored(t), 24_000, "十批耗电 40 kJ");
             t.assertItemEntityNotPresent(Items.COPPER_NUGGET);
+        }).thenSucceed();
+    }
+
+    private static void firebox(GameTestHelper t) {
+        var p = BOILER;
+        t.setBlock(p, STEAM_GENERATOR.get().defaultBlockState().setValue(SteamGeneratorBlock.FACING, Direction.EAST));
+        route(t, p, FUEL, Direction.SOUTH);
+        var fuel = store(t, p.south(2));
+        fuel.setItem(0, new ItemStack(Items.COAL, 2));
+        belt(t, p.south(), Direction.NORTH);
+        var water = store(t, p.west());
+        water.setItem(0, new ItemStack(Items.WATER_BUCKET));
+        t.startSequence().thenExecuteAfter(100, () -> {
+            var body = t.getBlockEntity(p, ProcessBuffer.class);
+            t.assertValueEqual(body.staged(FUEL, Items.COAL), 1, "炉膛只收一份煤");
+            t.assertValueEqual(cargo(t, p.south(), Items.COAL), 1, "第二份煤停在带上");
+            t.assertTrue(fuel.isEmpty(), "上游煤已离仓");
+            t.assertValueEqual(water.countItem(Items.WATER_BUCKET), 1, "空载不耗水");
+            reopen(t, p);
+            var server = t.getLevel();
+            var at = t.absolutePos(p);
+            t.assertTrue(!SteamGeneratorBlock.draw(server, at, Direction.NORTH), "错面不耗燃料");
+            t.assertTrue(SteamGeneratorBlock.canDraw(server, at, Direction.EAST), "应能预览皮带供煤");
+            t.assertValueEqual(t.getBlockEntity(p, ProcessBuffer.class).staged(FUEL, Items.COAL), 1, "预览不提前扣煤");
+            t.assertTrue(SteamGeneratorBlock.draw(server, at, Direction.EAST), "按需点火");
+            t.assertValueEqual(water.countItem(Items.BUCKET), 1, "退回一只水桶");
+            t.assertValueEqual(t.getBlockEntity(p, ProcessBuffer.class).staged(FUEL, Items.COAL), 0, "首份煤已用");
+        }).thenExecuteAfter(70, () -> {
+            t.assertValueEqual(cargo(t, p.south(), Items.COAL), 0, "带上煤已进膛");
+            t.assertValueEqual(t.getBlockEntity(p, ProcessBuffer.class).staged(FUEL, Items.COAL), 1, "炉内余料可回收");
+            t.assertValueEqual(stored(t), 28_000, "未偷偷烧掉第二份燃料");
+            t.getLevel().destroyBlock(t.absolutePos(p), true);
+            t.assertItemEntityCountIs(Items.COAL, p, 2, 1);
+        }).thenSucceed();
+    }
+
+    private static void condense(GameTestHelper t) {
+        var p = BOILER;
+        t.setBlock(p, STEAM_GENERATOR.get().defaultBlockState().setValue(SteamGeneratorBlock.FACING, Direction.EAST));
+        t.setBlock(p.above(), CHUTE.get());
+        var fuel = store(t, p.above(2));
+        fuel.setItem(0, new ItemStack(ETCHED_CRYSTAL.get()));
+        fuel.setItem(1, new ItemStack(Items.CHARCOAL));
+        var prime = store(t, p.west());
+        prime.setItem(0, new ItemStack(Items.WATER_BUCKET));
+        t.startSequence().thenExecuteAfter(130, () -> {
+            var server = t.getLevel();
+            var at = t.absolutePos(p);
+            var body = t.getBlockEntity(p, ProcessBuffer.class);
+            t.assertValueEqual(body.staged(FUEL, ETCHED_CRYSTAL.get()), 1, "晶片经滑道进入回水座");
+            t.assertValueEqual(body.staged(FUEL, Items.CHARCOAL), 1, "木炭进入炉膛");
+            t.assertTrue(!SteamGeneratorBlock.draw(server, at, Direction.EAST), "缺冷却不点火");
+            t.assertValueEqual(body.staged(FUEL, Items.CHARCOAL), 1, "缺冷却仍有木炭");
+            t.setBlock(p.below(), Blocks.WATER);
+            t.assertTrue(SteamGeneratorBlock.draw(server, at, Direction.EAST), "补冷却后回水点火");
+            t.assertValueEqual(body.staged(FUEL, Items.CHARCOAL), 0, "只用一份木炭");
+            t.assertValueEqual(body.staged(FUEL, ETCHED_CRYSTAL.get()), 1, "晶片持续保留");
+            t.assertValueEqual(prime.countItem(Items.WATER_BUCKET), 1, "引水保留");
+            t.assertValueEqual(stored(t), 28_000, "仅一次点火");
+        }).thenSucceed();
+    }
+
+    private static void cauldron(GameTestHelper t) {
+        var p = BOILER;
+        t.setBlock(p, STEAM_GENERATOR.get().defaultBlockState().setValue(SteamGeneratorBlock.FACING, Direction.EAST));
+        route(t, p, FUEL, Direction.NORTH);
+        belt(t, p.north(), Direction.SOUTH);
+        store(t, p.north(2)).setItem(0, new ItemStack(Items.COAL));
+        t.setBlock(p.west(), Blocks.WATER_CAULDRON.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.LayeredCauldronBlock.LEVEL, 3));
+        t.startSequence().thenExecuteAfter(80, () -> {
+            var at = t.absolutePos(p);
+            t.assertTrue(SteamGeneratorBlock.draw(t.getLevel(), at, Direction.EAST), "炉膛煤可配满锅水点火");
+            t.assertTrue(t.getBlockState(p.west()).is(Blocks.CAULDRON), "原位退空锅");
+            t.assertValueEqual(t.getBlockEntity(p, ProcessBuffer.class).staged(FUEL, Items.COAL), 0, "炉内煤已用");
+            t.assertValueEqual(stored(t), 28_000, "仅一次点火");
         }).thenSucceed();
     }
 }

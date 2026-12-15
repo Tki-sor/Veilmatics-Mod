@@ -138,7 +138,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         data.set(MAY_EDIT,MachinePorts.permitted(owner,level,site) ? 1 : 0);
         if (state.getBlock() instanceof ProcessBuffer.Host) {
             var buffer = ProcessBuffer.get(level, site, false);
-            if (state.getBlock() instanceof ElectricWorkshopBlock) {
+            if (state.getBlock() instanceof ElectricWorkshopBlock || state.getBlock() instanceof SteamGeneratorBlock) {
                 var hatch = buffer != null && data.get(MAY_EDIT) != 0 ? buffer.hatch : null;
                 for (int i = 0; i < WorkshopHatch.SLOT_COUNT; i++)
                     put(HATCH + i * 2, hatch == null ? 0 : hatch.packed(i));
@@ -194,9 +194,13 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         if (display.isEmpty() && model != null) display = new ItemStack(BuiltInRegistries.ITEM.getValue(model.id()));
         return display;
     }
+    public static int stagedSlots(Role role) {
+        return role == Role.REAGENT ? 4 : role == Role.FUEL ? 2 : 1;
+    }
+
     public ItemStack staged(Role role, int slot) {
         int base = WorkshopHatch.base(role);
-        if (base < 0 || slot < 0 || slot >= (role == Role.REAGENT ? 4 : 1)) return ItemStack.EMPTY;
+        if (base < 0 || slot < 0 || slot >= stagedSlots(role)) return ItemStack.EMPTY;
         int packed = read(HATCH + 2 * (base + slot));
         return packed == 0 ? ItemStack.EMPTY : new ItemStack(Item.byId(packed >>> 8), packed & 255);
     }
@@ -204,7 +208,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     public boolean occupied(Role role) {
         int base = WorkshopHatch.base(role);
         if (base < 0) return false;
-        int size = role == Role.REAGENT ? 4 : 1;
+        int size = stagedSlots(role);
         for (int i = 0; i < size; ++i) if (read(HATCH + 2 * (base + i)) != 0) return true;
         return false;
     }

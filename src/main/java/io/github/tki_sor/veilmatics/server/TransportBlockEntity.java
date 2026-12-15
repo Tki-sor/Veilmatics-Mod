@@ -446,7 +446,8 @@ public final class TransportBlockEntity extends BlockEntity {
             return hold == null ? "ready" : hold.key;
         }
         if (descending) return "missing";
-        if (endpoint instanceof ProcessBuffer tank && tank.getBlockState().getBlock() instanceof ElectricWorkshopBlock)
+        if (endpoint instanceof ProcessBuffer tank && (tank.getBlockState().getBlock() instanceof ElectricWorkshopBlock
+                || tank.getBlockState().getBlock() instanceof SteamGeneratorBlock))
             return WorkshopHatch.admission(server, tank, output.getOpposite(), cargo, false).phase;
         if (output != Direction.UP && endpoint instanceof AbstractFurnaceBlockEntity furnace && furnacePort(furnace))
             return handoffToFurnace(server, furnace, output.getOpposite(), false).readout("furnace");

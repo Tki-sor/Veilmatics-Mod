@@ -10,7 +10,7 @@ import io.github.tki_sor.veilmatics.server.HydraulicDrive;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.RiverPumpBlock;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
-import io.github.tki_sor.veilmatics.simulation.ProcessWater;
+import io.github.tki_sor.veilmatics.simulation.WheelMotion;
 import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -72,8 +72,9 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
             Direction.Axis axis = block.getValue(RotatedPillarBlock.AXIS);
             if (axis == Direction.Axis.X) state.yaw = 90;
             if (axis == Direction.Axis.Y) state.pitch = -90;
-            state.turns = ((now % ProcessWater.PUMP_TICKS) + partial) / ProcessWater.PUMP_TICKS
-                    * torque(world, pos, axis);
+            var rim = drive.rim();
+            if (rim.needsContact(now)) rim.sample(now, torque(world, pos, axis));
+            state.turns = rim.turns(now, partial);
         } else {
             state.yaw = switch (block.getValue(RiverPumpBlock.FACING)) {
                 case EAST -> -90;
@@ -97,11 +98,13 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
             if (!level.hasChunkAt(point)) continue;
             var flow = level.getFluidState(point);
             if (flow.getType() != Fluids.WATER || flow.isSource()) continue;
-            // A wheel driven below the axle turns opposite one driven above.
-            return switch (side) {
-                case NORTH, DOWN, EAST -> 1;
-                default -> -1;
-            };
+            // getFlow samples the adjacent horizontal cells. At the streamed edge
+            // use the wet contact alone rather than ask for an unloaded neighbour.
+            var velocity = level.hasChunkAt(point.north()) && level.hasChunkAt(point.south())
+                    && level.hasChunkAt(point.east()) && level.hasChunkAt(point.west())
+                    ? flow.getFlow(level, point) : Vec3.ZERO;
+            return WheelMotion.impulse(axis == Direction.Axis.X, side.getStepX(), side.getStepY(), side.getStepZ(),
+                    velocity.x, velocity.y, velocity.z);
         }
         return 0;
     }
@@ -143,10 +146,20 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
             }
             float half = s.far ? 2.65f : 1.8f;
             LiquidMesh.volume(rotation, sink, light, -half, 6.37f, -2.8f, half, s.far ? 7.48f : 7.76f, 2.8f,
-                    (i & 1) == 0 ? 0xffd7a36d : 0xffbe8657, 0xff8a5034, 0xff4b2f29);
+                    (i & 1) == 0 ? 0xffbc8458 : 0xffab6d45, 0xff82442d, 0xff482b22);
+            if (!s.far) {
+                // Keep one pale tally paddle: the rotation remains legible on a small screen.
+                LiquidMesh.cap(rotation, sink, light, .96f, 7.79f, -2.8f, half, 2.8f,
+                        i == 0 ? 0xffffde96 : 0xffd79e64);
+            }
             if (s.close) {
                 LiquidMesh.volume(rotation, sink, light, -1.72f, 6.67f, -3, -.72f, 7.78f, 3,
-                        0xff90c6c0, 0xff416e72, 0xff253f49);
+                        0xff5c9999, 0xff416e72, 0xff253f49);
+                LiquidMesh.cap(rotation, sink, light, -1.72f, 7.81f, -3, -1.43f, 3, 0xff97c7bb);
+                LiquidMesh.cap(rotation, sink, light, -1.46f, 7.84f, -2.45f, -.93f, -1.93f, 0xfff2ca87);
+                LiquidMesh.cap(rotation, sink, light, -1.46f, 7.84f, 1.93f, -.93f, 2.45f, 0xfff2ca87);
+                float grain = ((i * 5) % 7) * .12f - .47f;
+                LiquidMesh.cap(rotation, sink, light, grain, 7.79f, -1.5f, grain+.37f, 1.91f, 0xff8c5838);
                 LiquidMesh.volume(rotation, sink, light, -1.7f, 6.02f, -2.55f, 1.7f, 6.63f, 2.55f,
                         0xffcb824b, 0xff80452b, 0xff472919);
             }
@@ -169,6 +182,12 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
             float span = s.far ? 2.6f : 1.88f;
             LiquidMesh.volume(rotor, sink, light, -span, 3.68f, -1.78f, span, 4.87f, 1.78f,
                     i == 0 ? 0xffffda82 : 0xffdc8952, i == 0 ? 0xffffbb54 : 0xff9d512b, 0xff4a2e26);
+            if (s.close) {
+                LiquidMesh.cap(rotor, sink, light, -span, 4.88f, .98f, span, 1.78f, 0xff994b2a);
+                LiquidMesh.cap(rotor, sink, light, -span, 4.88f, -1.78f, span, -1.31f,
+                        i == 0 ? 0xfffff3c1 : 0xffffc074);
+                LiquidMesh.cap(rotor, sink, light, -1.55f, 4.9f, -.98f, -.98f, .81f, 0xff763821);
+            }
             rotor.rotateDegrees(Axis.ZP, 360f / count);
         }
         // The piston pin follows the vertical component of the eccentric, not a separate animation.
