@@ -69,6 +69,19 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
                         ? ContentRegistry.ARCANE_ASSEMBLER.get() : ContentRegistry.ELECTROLYSIS_CELL.get();
                 var family = workshop.recipeFamily(menu.recipe());
                 if (family != null && MachineBook.program(machine, family, menu.accelerated())) return;
+            } else if (machine == Machine.PRESS) {
+                int program = menu.programCode();
+                // The die only identifies the next billet, not a guessed input
+                // for an unfinished stroke. Unknown inputs open the whole book.
+                String billet = switch ((program >>> 5) & 7) {
+                    case 1 -> "iron_ingot";
+                    case 2 -> "hot_iron_ingot";
+                    case 3 -> "hot_raw_iron";
+                    case 4 -> "cold_nuggets";
+                    default -> null;
+                };
+                if (billet != null && MachineBook.open(machine.recipeId(billet),
+                        page -> page.selectUpgrade((program & 16) != 0))) return;
             } else if (machine == Machine.CONDENSING) {
                 int inside = menu.programCode() & (RockCondenserBlock.WATER_INSIDE | RockCondenserBlock.LAVA_INSIDE);
                 if (MachineBook.open(machine.recipeId("cobblestone"), page -> page.selectSupplies(inside))) return;

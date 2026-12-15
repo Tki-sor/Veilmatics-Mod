@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.server;
 import com.mojang.serialization.Codec;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.Drive;
+import io.github.tki_sor.veilmatics.simulation.DeliveryPulse;
 import java.util.Objects;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -58,6 +59,13 @@ public final class TransportBlockEntity extends BlockEntity {
     private Direction entrySide = Direction.UP;
     private boolean inletWaiting;
     private @Nullable DeliveryWindow observation;
+    private @Nullable DeliveryPulse telemetry;
+
+    DeliveryPulse inspectPulse(long now) {
+        if (telemetry == null) telemetry = new DeliveryPulse(now);
+        else telemetry.observe(now);
+        return telemetry;
+    }
 
     /// 只在玩家主动测量的输送段保留最近两次交货时刻，不写入存档。
     private static final class DeliveryWindow {
@@ -90,6 +98,7 @@ public final class TransportBlockEntity extends BlockEntity {
     }
 
     private void recordDelivery(ServerLevel server) {
+        if (telemetry != null && !telemetry.delivered(server.getGameTime())) telemetry = null;
         var sample = observation;
         if (sample == null) return;
         long now = server.getGameTime();
@@ -1023,6 +1032,8 @@ public final class TransportBlockEntity extends BlockEntity {
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
+        telemetry = null;
+        observation = null;
         observation = null;
         inletWaiting = false;
         wakeInput();

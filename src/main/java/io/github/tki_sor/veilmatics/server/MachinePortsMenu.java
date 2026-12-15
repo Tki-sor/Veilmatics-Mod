@@ -186,9 +186,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                 }
                 shown = hatch;
             }
-            // Lamp, recipe and drive arrive in one data word, never a new lamp on the previous recipe.
-            data.set(PROCESS, buffer == null ? 0 : (buffer.mode() & 7) | (buffer.accelerated() ? 8 : 0)
-                    | ((buffer.recipe() & 0xFF) << 4));
+            data.set(PROCESS, buffer == null ? 0 : processWord(current.type(), buffer));
             data.set(WATER, buffer == null ? 0 : buffer.waterMb());
             data.set(LAVA, buffer == null ? 0 : buffer.lavaMb());
             data.set(FLOOR, buffer == null ? 0 : buffer.floorBuckets());
@@ -288,6 +286,20 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         return false;
     }
 
+    /// Use the spare nibble of the existing word. Each machine has at most
+    /// six rows. An old snapshot has zero here and needs no version conversion.
+    static int processWord(@Nullable PortStencil type, ProcessBuffer machine) {
+        int row = type == null || machine.faultPort() == null ? 0 : type.roles().indexOf(machine.faultPort()) + 1;
+        return (machine.mode() & 7) | (machine.accelerated() ? 8 : 0)
+                | ((machine.recipe() & 0xFF) << 4) | row << 12;
+    }
+
+    static @Nullable Role faultPort(@Nullable PortStencil type, int value) {
+        int row = (value >>> 12 & 15) - 1;
+        return type == null || row < 0 || row >= type.roles().size() ? null : type.roles().get(row);
+    }
+
+    public @Nullable Role faultPort() { return faultPort(machine(), data.get(PROCESS)); }
     public int mode() { return data.get(PROCESS) & 7; }
     public boolean accelerated() { return (data.get(PROCESS) & 8) != 0; }
     public int recipe() { return (data.get(PROCESS) >>> 4) & 0xFF; }

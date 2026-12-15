@@ -101,6 +101,8 @@ public final class ProcessBuffer extends EnergyBuffer {
     }
     // Display-only state. Never run work from these values or persist a running lease.
     private int lamp, program;
+    private static final Role[] PORTS = Role.values();
+    private @Nullable Role faultPort;
     private int outlets = CellMotion.Port.DEFAULT;
     private int assemblyTicks;
     private boolean boosted;
@@ -112,20 +114,30 @@ public final class ProcessBuffer extends EnergyBuffer {
         signal(level, pos, mode, recipe, accelerated, CellMotion.Port.DEFAULT);
     }
 
+    static void signal(ServerLevel level, BlockPos pos, int mode, int recipe, boolean accelerated, @Nullable Role fault) {
+        signal(level, pos, mode, recipe, accelerated, CellMotion.Port.DEFAULT, 0, fault);
+    }
+
     static void signal(ServerLevel level, BlockPos pos, int mode, int recipe, boolean accelerated, int outlets) {
         signal(level, pos, mode, recipe, accelerated, outlets, 0);
     }
 
     static void signal(ServerLevel level, BlockPos pos, int mode, int recipe,
                        boolean accelerated, int outlets, int assemblyTicks) {
+        signal(level, pos, mode, recipe, accelerated, outlets, assemblyTicks, null);
+    }
+
+    static void signal(ServerLevel level, BlockPos pos, int mode, int recipe,
+                       boolean accelerated, int outlets, int assemblyTicks, @Nullable Role faultPort) {
         var unit = get(level, pos, false);
         if (unit == null || mode < 0 || mode > PAUSED) return;
         if (mode != RUNNING && mode == unit.lamp && unit.program == recipe && unit.boosted == accelerated
-                && unit.outlets == outlets) return;
+                && unit.outlets == outlets && unit.faultPort == faultPort) return;
         long now = level.getGameTime();
         if (unit.sampleTick == now && unit.lamp == RUNNING && mode != RUNNING) return;
         unit.sampleTick = now;
         unit.lamp = mode;
+        unit.faultPort = faultPort;
         unit.outlets = outlets;
         unit.assemblyTicks = assemblyTicks;
         unit.program = recipe;
@@ -139,6 +151,8 @@ public final class ProcessBuffer extends EnergyBuffer {
         return lamp == RUNNING && level != null && level.getGameTime() - sampleTick > 12 ? IDLE : lamp;
     }
 
+    /// Only the first blocked socket is exposed. No stack, filter or stock count.
+    public @Nullable Role faultPort() { return faultPort; }
     public int recipe() { return program; }
     public int outlets() { return outlets; }
     public int assemblyTicks() { return assemblyTicks; }
@@ -414,6 +428,8 @@ public final class ProcessBuffer extends EnergyBuffer {
         heat = Math.clamp(input.getIntOr("jacket_j", 0), 0, CondensingJacket.MAX_HEAT_J);
         cooledAt = 0;
         lamp = input.getIntOr("lamp", IDLE);
+        int fault = input.getByteOr("fault_port", (byte)-1);
+        faultPort = fault >= 0 && fault < PORTS.length ? PORTS[fault] : null;
         program = input.getIntOr("program", 0);
         outlets = input.getByteOr("outlets", (byte) CellMotion.Port.DEFAULT);
         assemblyTicks = input.getByteOr("assembly_t", (byte) 0);
@@ -455,6 +471,7 @@ public final class ProcessBuffer extends EnergyBuffer {
         if (work > 0) tag.putInt("joules", work);
         if (mode() != IDLE) tag.putInt("lamp", mode());
         if (program != 0) tag.putInt("program", program);
+        if (faultPort != null) tag.putByte("fault_port", (byte)faultPort.ordinal());
         if (outlets != CellMotion.Port.DEFAULT) tag.putByte("outlets", (byte) outlets);
         if (boosted) tag.putBoolean("boost", true);
         if (mode() == RUNNING) {
