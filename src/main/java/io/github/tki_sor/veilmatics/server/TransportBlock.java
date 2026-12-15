@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.server;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.Drive;
+import io.github.tki_sor.veilmatics.simulation.BeltTransfer;
 import java.util.Map;
 import net.minecraft.util.TriState;
 import net.minecraft.util.StringRepresentable;
@@ -86,11 +87,11 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
         };
     }
 
-    public static final int INTERVAL = 8;
+    public static final int INTERVAL = BeltTransfer.STANDARD_TICKS;
 
     static int interval(BlockState state) {
         if (state.getBlock() instanceof Lift) return Lift.TRAVEL_TICKS;
-        return state.getValueOrElse(UPGRADED, false) ? INTERVAL / 2 : INTERVAL;
+        return BeltTransfer.stepTicks(state.getValueOrElse(UPGRADED, false));
     }
 
     public static Direction output(BlockState state) {
