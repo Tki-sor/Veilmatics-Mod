@@ -34,6 +34,7 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
     private @Nullable PortPlan previous;
     private @Nullable Key recall;
     private @Nullable Role picked;
+    private final PressGauge pressGauge = new PressGauge();
     private int copied;
 
     public MachinePortsScreen(MachinePortsMenu menu, Inventory inventory, Component title) {
@@ -137,6 +138,8 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
         if (live == null) return;
         var status = !menu.editable() ? word("locked") : copied != 0 ? word(copied > 0 ? "copied" : "failed") : word("headline");
         g.text(font,status,x+235-font.width(status),y+8,copied < 0 ? 0xFFF48B66 : MARK,false);
+        if (live.type() == PortStencil.PRESS && menu.editable())
+            pressGauge.draw(g, font, menu.programCode(), x + 8, y + 66);
         if (live.type().roles().contains(Role.POWER) || live.type().roles().contains(Role.POWER_OUT)) {
             int demand = menu.demandW();
             var power = EngineeringUnits.power(menu.watts());

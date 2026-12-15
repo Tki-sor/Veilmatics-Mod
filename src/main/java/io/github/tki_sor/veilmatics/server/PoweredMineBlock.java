@@ -544,7 +544,9 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
         var press = PowerCableBlock.loaded(level, port.relative(front));
         var outlet = PowerCableBlock.loaded(level, port);
         if (press == null || !press.is(ContentRegistry.MECHANICAL_PRESS.get())
-                || !press.getValue(MechanicalPressBlock.UPGRADED) || press.getValue(MechanicalPressBlock.FACING) != front
+                || !press.getValue(MechanicalPressBlock.UPGRADED)
+                || MechanicalPressBlock.intake(level, port.relative(front), press.getValue(MechanicalPressBlock.FACING))
+                        != front.getOpposite()
                 || outlet == null || !outlet.is(Blocks.BARREL) || outlet.getValue(BarrelBlock.OPEN)
                 || !stoppedMainBore(level, pos, state)
                 || !(MechanicalPressBlock.inventoryAtActivePort(level, port, outlet) instanceof BarrelBlockEntity barrel)

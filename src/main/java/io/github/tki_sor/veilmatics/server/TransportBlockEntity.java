@@ -465,7 +465,8 @@ public final class TransportBlockEntity extends BlockEntity {
         if (!available(server, target)) return "unloaded";
         var targetState = server.getBlockState(target);
         if (targetState.getBlock() instanceof MechanicalPressBlock press) {
-            if (targetState.getValue(MechanicalPressBlock.FACING) != output) return "port_face";
+            if (MechanicalPressBlock.intake(server, target, targetState.getValue(MechanicalPressBlock.FACING))
+                    != output.getOpposite()) return "port_face";
             var billet = intakeReason(server, target);
             if (billet != Billet.READY) return billet.phase;
             return press.billetStatus(server, target, targetState);

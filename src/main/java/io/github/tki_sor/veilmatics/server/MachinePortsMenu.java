@@ -136,6 +136,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         put(DEMAND,PowerCircuit.requestedW(level,site));
         put(STOCK,EnergyBuffer.storedJ(level,site,state));
         data.set(MAY_EDIT,MachinePorts.permitted(owner,level,site) ? 1 : 0);
+        if (state.getBlock() instanceof MechanicalPressBlock)
+            data.set(PROGRAM, MechanicalPressBlock.program(level, site, state, data.get(MAY_EDIT) != 0));
         if (state.getBlock() instanceof ProcessBuffer.Host) {
             var buffer = ProcessBuffer.get(level, site, false);
             if (state.getBlock() instanceof ElectricWorkshopBlock) {

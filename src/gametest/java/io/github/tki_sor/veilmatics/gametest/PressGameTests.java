@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.gametest;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.MachinePorts;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlockEntity;
@@ -31,6 +32,7 @@ public final class PressGameTests {
     private static final Identifier TEST = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "water_driven_press");
     private static final Identifier BELTS = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "water_driven_press_belts");
     private static final Identifier THROUGH = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "water_driven_press_through");
+    private static final Identifier PORTS = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "water_driven_press_ports");
     private static final Identifier TEMPLATE = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "press_test");
 
     private PressGameTests() {}
@@ -41,6 +43,7 @@ public final class PressGameTests {
             registry.register(TEST, PressGameTests::waterDrivenPress);
             registry.register(BELTS, PressGameTests::sheetLine);
             registry.register(THROUGH, PressGameTests::throughLine);
+            registry.register(PORTS, PressGameTests::redirect);
         });
     }
 
@@ -51,6 +54,7 @@ public final class PressGameTests {
         event.registerTest(TEST, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, TEST), data));
         event.registerTest(BELTS, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, BELTS), data));
         event.registerTest(THROUGH, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, THROUGH), data));
+        event.registerTest(PORTS, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, PORTS), data));
     }
 
     private static void waterDrivenPress(GameTestHelper test) {
@@ -236,6 +240,58 @@ public final class PressGameTests {
                             "命名铁锭应留在带端");
                     test.assertBlockProperty(press, MechanicalPressBlock.PROGRESS, PressRule.EMPTY);
                     test.assertValueEqual(output.countItem(plate), 5, "不得吞掉命名件");
+                }).thenSucceed();
+    }
+
+    private static void direct(GameTestHelper test, BlockPos pos, MachinePorts.Role role, Direction face) {
+        var level = test.getLevel();
+        var site = test.absolutePos(pos);
+        var state = level.getBlockState(site);
+        var ports = MachinePorts.resolve(level, site, state).with(role, face);
+        test.assertTrue(ports.write(level, site, state), "设置压床接口 " + role + " → " + face);
+    }
+
+    /// 改接时不搬库存。在制品交给新出口，旧带上的锭只有恢复原入口时才会取走。
+    private static void redirect(GameTestHelper test) {
+        var press = new BlockPos(2, 2, 3);
+        var old = barrel(test, press.south(2));
+        var input = barrel(test, press.west(2));
+        var top = barrel(test, press.above());
+        var product = barrel(test, press.north(2));
+        var plate = ContentRegistry.IRON_PLATE.get();
+        old.setItem(0, new ItemStack(Items.IRON_INGOT, 1));
+        input.setItem(0, new ItemStack(Items.IRON_INGOT, 1));
+        test.setBlock(press.south(), belt(Direction.NORTH));
+        test.setBlock(press.west(), belt(Direction.EAST));
+        test.setBlock(press.north(), belt(Direction.NORTH));
+        var standard = ContentRegistry.MECHANICAL_PRESS.get().defaultBlockState()
+                .setValue(MechanicalPressBlock.FACING, Direction.NORTH);
+        test.setBlock(press, standard);
+        direct(test, press, MachinePorts.Role.FEED, Direction.WEST);
+        power(test, press);
+
+        test.startSequence()
+                .thenWaitUntil(() -> test.assertBlockProperty(press, MechanicalPressBlock.PROGRESS, 3))
+                .thenExecute(() -> {
+                    test.assertTrue(riding(test, press.south()).is(Items.IRON_INGOT), "另一条带子保留原料");
+                    test.assertTrue(riding(test, press.west()).isEmpty(), "西口投料");
+                    direct(test, press, MachinePorts.Role.PRODUCT, Direction.UP);
+                })
+                .thenWaitUntil(() -> test.assertValueEqual(top.countItem(plate), 1, "在制品改向顶部"))
+                .thenExecuteAfter(30, () -> {
+                    test.assertValueEqual(product.countItem(plate), 0, "旧出料口无副本");
+                    test.assertTrue(riding(test, press.south()).is(Items.IRON_INGOT), "仍未恢复旧入口");
+                    direct(test, press, MachinePorts.Role.FEED, Direction.SOUTH);
+                    direct(test, press, MachinePorts.Role.PRODUCT, Direction.NORTH);
+                })
+                .thenWaitUntil(() -> test.assertValueEqual(product.countItem(plate), 1, "重新接上进料和出料"))
+                .thenExecute(() -> {
+                    direct(test, press, MachinePorts.Role.FEED, Direction.DOWN);
+                    test.setBlock(press, Blocks.AIR);
+                    test.setBlock(press, standard);
+                    var ports = MachinePorts.resolve(test.getLevel(), test.absolutePos(press), standard);
+                    test.assertTrue(ports.overrides() == 0, "新机不得继承前一台接头");
+                    test.assertValueEqual(product.countItem(plate) + top.countItem(plate), 2, "两带进两件、两口出两板");
                 }).thenSucceed();
     }
 }
