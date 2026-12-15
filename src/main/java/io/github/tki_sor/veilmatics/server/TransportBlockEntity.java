@@ -705,6 +705,16 @@ public final class TransportBlockEntity extends BlockEntity {
             if (hold == ChuteHold.REDSTONE) idlePulls = CHECK_CHUTE_FIRST;
             if (hold != null) return;
         } else if (loadStatus(server) != Handoff.ACCEPTED) return;
+        // Only a store feeding the actual next machine through this one
+        // segment can choose a different source slot. In-flight cargo never
+        // changes, and there is no search along the rest of the route.
+        if (flatBelt() && !(endpoint instanceof ProcessBuffer)
+                && present(server, worldPosition.relative(entry.getOpposite())) instanceof ProcessBuffer machine) {
+            int chosen = WorkshopHatch.mixedSupply(server, machine, entry, source, slot);
+            if (chosen < 0) return;
+            slot = chosen;
+            selected = source.getItem(slot);
+        }
         if (!ComparatorOutput.canSetItem(server, pos, source, slot)) return;
         if (inletWaiting && rearCompetesWithChute()) {
             inletWaiting = false;
