@@ -59,6 +59,7 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
 
     public static final BooleanProperty UPGRADED = BooleanProperty.create("upgraded");
     private static final int INTERVAL = PressRule.STEP_TICKS;
+    static final int RETRY_TICKS = 10;
     private static final int HOT_FIRST_STROKE = PressRule.HOT_FIRST_STROKE;
     public static final int NUGGETS_PER_BILLET = 9;
     private static final String STATUS = "status.veilmatics.press.";
@@ -169,13 +170,20 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
             return;
         }
         boolean powered = false;
-        int retry = 10;
+        int retry = RETRY_TICKS;
         if (progress != PressRule.READY && (progress != PressRule.EMPTY || feed.hasBillet())) {
             Drive source = drive(level, pos, front, state, feed, DriveIntent.RUN);
             powered = source.running();
             if (source == Drive.MOTOR_POWER) retry++;
         }
         var output = progress == PressRule.READY ? plateOutlet(level, pos, state) : null;
+        if (output == PlateOutlet.BELT_WAIT) {
+            // Announce an actual stalled plate only here, never from a HUD or
+            // recipe dry run. The junction rechecks READY and the selected face.
+            Direction exit = discharge(level, pos, state);
+            if (TransportBlockEntity.present(level, pos.relative(exit)) instanceof TransportBlockEntity belt)
+                belt.waitingSide(exit);
+        }
         int next = PressRule.next(progress, powered, feed.hasBillet(), output != null && output.ready());
         int interval = upgraded ? 2 + progress % 2 : INTERVAL;
         level.scheduleTick(pos, this, next == progress ? retry : interval);
@@ -610,6 +618,12 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
     /// 机架方向只决定轴和热桥。原料、出板分别随六面设置，不改旧厂的默认方向。
     static Direction intake(ServerLevel level, BlockPos pos, Direction front) {
         return MachinePorts.resolved(level, pos, MachinePorts.Role.FEED, front.getOpposite());
+    }
+
+    static boolean waitingPlate(ServerLevel level, BlockPos pos, Direction exit) {
+        var state = PowerCableBlock.loaded(level, pos);
+        return state != null && state.getBlock() instanceof MechanicalPressBlock
+                && state.getValue(PROGRESS) == PressRule.READY && discharge(level, pos, state) == exit;
     }
 
     private static Direction discharge(ServerLevel level, BlockPos pos, BlockState press) {
