@@ -102,7 +102,7 @@ public final class WorkshopHud {
         // still gives its coordinates, which matter for aligning a fresh line.
         if (inspecting == null && (!layout.plan() || next+18 < ceiling)
                 && (lockedPos == null || !lockedPos.equals(WorkshopPicking.target()))) {
-            target(g,layout,next,ceiling);
+            target(g,layout,next,ceiling, FactoryPorts.targets(lockedPos));
         }
         if (layout.plan()) {
             int y = layout.base();
@@ -244,7 +244,14 @@ public final class WorkshopHud {
         if (number > 0) g.text(mc.font,value,x+37,y+5,TEXT,false);
     }
 
-    private static void target(GuiGraphicsExtractor g, Layout layout, int y, int ceiling) {
+    /// A distant floor behind a running machine used to add an amber
+    /// “Unavailable” directly under its status. Keep the second line for
+    /// actionable targets and for coordinates used to lay out a new run.
+    static boolean showTerrain(boolean planning, boolean inspecting, boolean reachable, boolean support) {
+        return planning || !inspecting || reachable || support;
+    }
+
+    private static void target(GuiGraphicsExtractor g, Layout layout, int y, int ceiling, boolean inspecting) {
         var mc = Minecraft.getInstance();
         if (mc.crosshairPickEntity != null) {
             chip(g,layout,4,y,mc.crosshairPickEntity.getDisplayName(),TEXT);
@@ -257,6 +264,7 @@ public final class WorkshopHud {
                 && hit.getBlockPos().equals(pos.below());
         boolean needs = WorkshopPlan.preview().stream()
                 .anyMatch(cell -> cell.status() == Status.SUPPORT_NEEDED && pos.equals(cell.pos()));
+        if (!showTerrain(layout.plan(), inspecting, reachable, needs)) return;
         String status = needs ? "target_needs_support" : support ? "support" : reachable ? "reachable" : "blocked";
         var target = hud(status,pos.getX(),pos.getY(),pos.getZ());
         int color = needs ? LILAC : reachable ? MINT : AMBER;
@@ -290,7 +298,7 @@ public final class WorkshopHud {
             }
             var condition = FactoryPorts.state(pos);
             if (condition != null && !layout.plan() && reachable && !needs) {
-                var statusLine = state.getBlock().getName().copy().append("  ·  ").append(condition);
+                var statusLine = stateLine(state.getBlock().getName(), condition, headerRight(layout, y)-18);
                 if (FactoryLabels.jade()) statusLine = condition.copy().append("  ·  ").append(pos.toShortString());
                 chip(g,layout,4,y,statusLine, FactoryPorts.hue(pos,MINT));
                 return;

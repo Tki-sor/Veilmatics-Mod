@@ -44,6 +44,32 @@ public final class CircuitTrace {
         return x*x + y*y + z*z;
     }
 
+    /// Eight observed half-second readings for one selected point, oldest at the low end.
+    /// Camera frames never count as samples. A gap is not evidence of zero consumption.
+    public static final class Trend {
+        private boolean active;
+        private long key, serial, time;
+        private int strip;
+
+        public void clear() {
+            active = false;
+            strip = 0;
+        }
+
+        public int read(long position, long sweep, long tick, int watts) {
+            if (active && key == position && serial == sweep) return strip;
+            if (!active || key != position || sweep != serial + 1 || tick < time || tick - time > PowerWindow.TICKS + 4)
+                strip = 0;
+            key = position;
+            serial = sweep;
+            time = tick;
+            active = true;
+            int height = watts <= 0 ? 0 : Math.clamp(Math.round(10F * watts / Electrical.CABLE_W), 1, 10);
+            strip = strip >>> 4 | height << 28;
+            return strip;
+        }
+    }
+
     /// Only allocate for a player inspecting a live circuit. Index by address to merge branches
     /// and keep the closest lines when a large factory exceeds the per-observer packet budget.
     public static final class Batch {
