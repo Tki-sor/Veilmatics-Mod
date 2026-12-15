@@ -1,0 +1,92 @@
+package io.github.tki_sor.veilmatics.server;
+
+import static io.github.tki_sor.veilmatics.server.WorkshopCircuit.Resource.*;
+import static io.github.tki_sor.veilmatics.simulation.Electrical.TICKS_PER_SECOND;
+
+import io.github.tki_sor.veilmatics.server.WorkshopCircuit.Resource;
+import io.github.tki_sor.veilmatics.simulation.BeltTransfer;
+import io.github.tki_sor.veilmatics.simulation.planning.ProductionLine;
+import io.github.tki_sor.veilmatics.simulation.planning.ProductionLine.Plan;
+import java.util.List;
+import java.util.OptionalLong;
+
+/// A section through the running line, not a bill of materials. A crystal
+/// consumed by the next station still has to cross the gap between them.
+/// These sections overlap; never add them up to price a production order.
+public enum WorkshopFreight {
+    ORDER("order"), INPUT("feed"), OUTPUT("out"), WASTE("copper"),
+    CHIPS("chips"), RETURN("return"), COAL("coal");
+
+    private final String key;
+
+    WorkshopFreight(String key) {
+        this.key = "haul." + key;
+    }
+
+    public String key() { return key; }
+
+    public static List<WorkshopFreight> sections(Plan<Resource> plan) {
+        if (plan.product() == GRID) return List.of(COAL);
+        if (plan.product() == CRYSTAL) return List.of(ORDER, INPUT, OUTPUT, WASTE, COAL);
+        return plan.banks().containsKey(FULL)
+                ? List.of(ORDER, INPUT, OUTPUT, WASTE, CHIPS, RETURN, COAL)
+                : List.of(ORDER, INPUT, OUTPUT, WASTE, CHIPS, COAL);
+    }
+
+    public record Cargo(Resource item, double perMinute) {}
+    public record Bank(long parallel, long dedicated, long firstTicks, long firstMinute,
+                       OptionalLong coldLanes) {}
+
+    /// Full stores at pickup, empty lanes, free receiver, no splitter, lift
+    /// or competing pickup. The pooled value assumes independently fed lanes
+    /// sharing space; the dedicated value reserves whole lanes per material.
+    public record Shipment(List<Cargo> cargo, double perMinute, Bank normal, Bank fast) {
+        private static Bank bank(List<Cargo> cargo, double rate, int length, boolean fast) {
+            long parallel = BeltTransfer.lanes(rate, fast);
+            long dedicated = 0;
+            long pieces = 0;
+            for (Cargo part : cargo) {
+                dedicated += BeltTransfer.lanes(part.perMinute(), fast);
+                pieces += ProductionLine.roundUp(part.perMinute());
+            }
+            long minute = 60L * TICKS_PER_SECOND;
+            return new Bank(parallel, dedicated, BeltTransfer.firstTicks(length, fast),
+                    parallel * BeltTransfer.delivered(minute, length, fast),
+                    BeltTransfer.lanesBy(pieces, minute, length, fast));
+        }
+    }
+
+    public Shipment quote(Plan<Resource> plan, int length) {
+        var cargo = manifest(plan);
+        double rate = 0;
+        for (Cargo c : cargo) rate += c.perMinute();
+        return new Shipment(cargo, rate, Shipment.bank(cargo, rate, length, false),
+                Shipment.bank(cargo, rate, length, true));
+    }
+
+    private List<Cargo> manifest(Plan<Resource> plan) {
+        return switch (this) {
+            case ORDER -> List.of(new Cargo(plan.product(), plan.delivered() * 60));
+            case INPUT -> List.of(in(plan, CRYSTAL, COPPER), in(plan, CRYSTAL, SHARD));
+            case OUTPUT -> {
+                int residue = plan.banks().get(CRYSTAL).process().byproducts().getOrDefault(NUGGET, 0);
+                yield List.of(new Cargo(CRYSTAL, plan.actual(plan.rate(CRYSTAL)) * 60),
+                        new Cargo(NUGGET, plan.cycles(CRYSTAL) * residue * 60));
+            }
+            case WASTE -> List.of(returned(plan, NUGGET));
+            case CHIPS -> plan.banks().containsKey(FULL)
+                    ? List.of(in(plan, MODULE, CRYSTAL), in(plan, MODULE, STEEL), in(plan, MODULE, FULL))
+                    : List.of(in(plan, MODULE, CRYSTAL), in(plan, MODULE, STEEL));
+            case RETURN -> List.of(returned(plan, EMPTY));
+            case COAL -> List.of(in(plan, GENERATION, FUEL));
+        };
+    }
+
+    private static Cargo in(Plan<Resource> plan, Resource bank, Resource item) {
+        return new Cargo(item, plan.intake(bank, item) * 60);
+    }
+
+    private static Cargo returned(Plan<Resource> plan, Resource item) {
+        return new Cargo(item, plan.actual(plan.byproducts().getOrDefault(item, 0.0)) * 60);
+    }
+}
