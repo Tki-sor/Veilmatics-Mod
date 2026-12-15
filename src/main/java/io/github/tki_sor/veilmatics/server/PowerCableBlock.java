@@ -126,7 +126,11 @@ public final class PowerCableBlock extends PipeBlock {
         return socket == null ? inputSide(state, face) : socket == face;
     }
 
-    private static boolean isSource(BlockState state) {
+    static boolean joined(BlockState state, Direction side) {
+        return state.getValue(PROPERTY_BY_DIRECTION.get(side));
+    }
+
+    static boolean isSource(BlockState state) {
         return state.getBlock() instanceof SteamGeneratorBlock || state.getBlock() instanceof MoonCellGeneratorBlock
                 || state.getBlock() instanceof PowerAccumulatorBlock || state.getBlock() instanceof RidgeTurbineBlock;
     }
@@ -443,6 +447,7 @@ public final class PowerCableBlock extends PipeBlock {
         boolean directAccumulatorCooling = false;
         boolean directCableCooling = false;
         boolean probingLoad = request == Request.PROBE && isConsumer(start.state);
+        boolean partial = request == Request.PROBE && !(start.state.getBlock() instanceof ElectricMotorBlock);
         boolean noContact = probingLoad;
         Reading fallback = NO_SOURCE;
         Link tail = start;
@@ -518,6 +523,14 @@ public final class PowerCableBlock extends PipeBlock {
                     continue;
                 }
                 if (request != Request.PROBE && !PowerCircuit.idle(level, pos)) continue;
+                /// The motor needs a whole stroke. A meter on a cable or incremental
+                /// load must still find the last joules when the comparator reads zero.
+                if (partial && (state.getBlock() instanceof SteamGeneratorBlock
+                        || steamInlet == null && state.getBlock() instanceof MoonCellGeneratorBlock)
+                        && supplyPort(level, pos, state, side)
+                        && PowerDispatch.terminalJ(level, pos, state) > 0 && PowerDispatch.terminalOpen(level, pos)) {
+                    return tail.supplied(level, pos, state, false);
+                }
                 boolean supplied;
                 if (state.getBlock() instanceof SteamGeneratorBlock) {
                     supplied = commit ? SteamGeneratorBlock.draw(level, pos, output)
@@ -528,8 +541,8 @@ public final class PowerCableBlock extends PipeBlock {
                         sawNonSteamPort = true;
                     continue;
                 } else if (state.getBlock() instanceof PowerAccumulatorBlock) {
-                    if (probingLoad && tail == start) {
-                        var finding = PowerAccumulatorBlock.inspectOutput(level, pos, state, output);
+                    if (partial || probingLoad && tail == start) {
+                        var finding = PowerAccumulatorBlock.inspectOutput(level, pos, state, output, partial);
                         if (finding == Finding.SOURCE_COOLING) directAccumulatorCooling = true;
                         supplied = finding == Finding.READY;
                     } else {

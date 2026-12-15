@@ -1,0 +1,88 @@
+package io.github.tki_sor.veilmatics.server;
+
+import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.ELECTROLYSIS_CELL;
+import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.POWER_CABLE;
+import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.STEAM_GENERATOR;
+import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.POWER;
+import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.POWER_DISCONNECT;
+
+import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.PowerLead.End;
+import java.util.Set;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.TestData;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.block.Blocks;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.registries.RegisterEvent;
+
+@EventBusSubscriber(modid = Veilmatics.MOD_ID)
+public final class PowerLeadTest {
+    private static final Identifier TEST = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "power_meter_continuity");
+    private static final Identifier TEMPLATE = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test");
+    private static final BlockPos SITE = new BlockPos(11, 3, 3);
+    private PowerLeadTest() {}
+
+    @SubscribeEvent
+    public static void registerFunctions(RegisterEvent event) {
+        event.register(Registries.TEST_FUNCTION, registry -> registry.register(TEST, PowerLeadTest::check));
+    }
+
+    @SubscribeEvent
+    public static void registerTests(RegisterGameTestsEvent event) {
+        var data = new TestData<>(event.registerEnvironment(TEST), TEMPLATE, 200, 0, true);
+        event.registerTest(TEST, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, TEST), data));
+    }
+
+    /// A continuity trace is allowed to see the mounted gate, but must neither
+    /// spend stored energy nor use an unverified direction at an idle junction.
+    private static void check(GameTestHelper test) {
+        var level = test.getLevel();
+        var load = test.absolutePos(SITE);
+        var source = load.west(4);
+        int ceiling = load.getY();
+        test.setBlock(SITE, ELECTROLYSIS_CELL.get());
+        var state = level.getBlockState(load);
+        var machine = MachinePorts.resolve(level, load, state).with(POWER, Direction.WEST);
+        test.assertTrue(machine.write(level, load, state), "Socket faces west");
+        var lead = new PowerLead();
+        test.assertValueEqual(lead.trace(level, load, Direction.WEST, ceiling), End.SOCKET, "No contact");
+        var gate = POWER_DISCONNECT.get().defaultBlockState().setValue(PowerDisconnectBlock.AXIS, Direction.Axis.X);
+        test.setBlock(SITE.west(2), gate);
+        test.setBlock(SITE.west(4), STEAM_GENERATOR.get().defaultBlockState()
+                .setValue(SteamGeneratorBlock.CHARGE, 5).setValue(SteamGeneratorBlock.FACING, Direction.EAST));
+        for (int i : new int[] {1, 3}) {
+            test.setBlock(SITE.west(i), PowerCableBlock.connections(level, load.west(i),
+                    POWER_CABLE.get().defaultBlockState(), Set.of()));
+        }
+        test.assertValueEqual(lead.trace(level, load, Direction.WEST, ceiling), End.SOURCE, "Closed gate");
+        test.assertValueEqual(lead.size(), 5, "Both terminals and three spans");
+        test.assertValueEqual(lead.point(4), source, "Ends at the boiler");
+        test.assertValueEqual(lead.trace(level, load, Direction.WEST, ceiling-1), End.UNKNOWN, "Cut above the camera");
+        test.setBlock(SITE.west(2), gate.setValue(PowerDisconnectBlock.OPEN, true));
+        test.assertValueEqual(lead.trace(level, load, Direction.WEST, ceiling), End.OPEN, "Open knife");
+        test.assertValueEqual(lead.point(lead.size()-1), load.west(2), "Halt before searching past a break");
+        var diode = POWER_DISCONNECT.get().getStateDefinition().getPossibleStates().stream()
+                .filter(s -> PowerDisconnectBlock.port(s, Direction.WEST) && !s.getValue(PowerDisconnectBlock.OPEN)
+                        && !s.getValue(PowerDisconnectBlock.AUTOMATIC) && !PowerDisconnectBlock.allowsSearch(s, Direction.WEST))
+                .findFirst().orElseThrow();
+        test.setBlock(SITE.west(2), diode);
+        test.assertValueEqual(lead.trace(level, load, Direction.WEST, ceiling), End.REVERSED, "Reversed gate");
+        test.setBlock(SITE.west().south(), POWER_CABLE.get());
+        test.assertValueEqual(lead.trace(level, load, Direction.WEST, ceiling), End.FORK, "Do not guess at a tee");
+        test.setBlock(SITE.west().south(), Blocks.AIR);
+        test.setBlock(SITE.west(2), Blocks.AIR);
+        test.assertValueEqual(lead.trace(level, load, Direction.WEST, ceiling), End.CABLE, "Broken lead");
+        test.assertValueEqual(lead.size(), 2, "Only confirmed wiring");
+        test.assertValueEqual(EnergyBuffer.storedJ(level, source, level.getBlockState(source)), 20_000, "Zero cost");
+        test.assertValueEqual(PowerCircuit.actualW(level, load), 0, "Not a paid edge");
+        test.succeed();
+    }
+}

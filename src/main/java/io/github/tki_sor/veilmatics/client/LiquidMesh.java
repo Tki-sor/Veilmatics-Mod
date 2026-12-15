@@ -29,7 +29,18 @@ final class LiquidMesh {
 
     static void volume(PoseStack.Pose pose, VertexConsumer out, int light,
                        float x0, float y0, float z0, float x1, float y1, float z1, int upper, int wall, int lower) {
+        write(63,pose,out,light,x0,y0,z0,x1,y1,z1,upper,wall,lower);
+    }
+
+    static void solid(SolidView eye, PoseStack.Pose pose, VertexConsumer out, int light,
+                      float x0, float y0, float z0, float x1, float y1, float z1, int upper, int wall, int lower) {
+        write(eye.faces(x0,y0,z0,x1,y1,z1),pose,out,light,x0,y0,z0,x1,y1,z1,upper,wall,lower);
+    }
+
+    private static void write(int mask, PoseStack.Pose pose, VertexConsumer out, int light,
+                              float x0, float y0, float z0, float x1, float y1, float z1, int upper, int wall, int lower) {
         for (int face = 0; face < FACES.length; face++) {
+            if ((mask & 1 << face) == 0) continue;
             int[] points = FACES[face];
             int colour = face == 1 ? upper : face == 0 ? lower : wall;
             for (int i = 0; i < 4; i++) {

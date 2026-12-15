@@ -52,6 +52,10 @@ public final class ProcessBuffer extends EnergyBuffer {
     }
 
     @Nullable WorkshopHatch hatch;
+    // This observation belongs to one real production pass, never a preview
+    // or a GUI query. No neighbouring inventories are retained or broadcast.
+    boolean checkingOutputs;
+    WorkshopHatch.@Nullable Refusal refused;
 
     /// Local work in progress. Do not expose buffer contents in the client update tag.
     public int staged(Role role, net.minecraft.world.item.Item item) {

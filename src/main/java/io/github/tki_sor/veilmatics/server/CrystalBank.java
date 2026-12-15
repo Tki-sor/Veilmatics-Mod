@@ -60,7 +60,9 @@ public final class CrystalBank {
                 / ProcessWater.PUMP_MB - 1e-9);
         for (int i = 0; i < intakes; i++) placePump(3 * i - (3 * (intakes - 1)) / 2);
         for (int i = 0; i < setup.count; i++) {
-            int z = setup.stacked ? (i / 2 == 0 ? -2 : 2) : 4 * i - 2 * (setup.count - 1);
+            // Reserve one clear square past every feed belt, including the
+            // lower bank whose rising water main already occupies z=0.
+            int z = setup.stacked ? (i / 2 == 0 ? -3 : 3) : 4 * i - 2 * (setup.count - 1);
             int y = setup.stacked && ((i & 1) == 1 || setup.count == 1) ? 3 : 0;
             placeCell(new BlockPos(3, y, z));
         }

@@ -36,6 +36,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 public final class PortReadoutTest {
     private static final Identifier TEST = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "live_port_readout");
     private static final Identifier CHARGE = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "live_port_cell_inlet");
+    private static final Identifier JACKET = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "live_port_jacket");
     private static final Identifier FAULT = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "live_port_faults");
     private static final Identifier TEMPLATE = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test");
     private static final BlockPos SITE = new BlockPos(7, 3, 6);
@@ -46,6 +47,7 @@ public final class PortReadoutTest {
         event.register(Registries.TEST_FUNCTION, registry -> {
             registry.register(TEST, PortReadoutTest::check);
             registry.register(CHARGE, PortReadoutTest::charge);
+            registry.register(JACKET, PortReadoutTest::jacket);
             registry.register(FAULT, PortReadoutTest::faults);
         });
     }
@@ -54,8 +56,37 @@ public final class PortReadoutTest {
     public static void registerTests(RegisterGameTestsEvent event) {
         var data = new TestData<>(event.registerEnvironment(TEST), TEMPLATE, 200, 0, true);
         event.registerTest(TEST, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, TEST), data));
+        event.registerTest(JACKET, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, JACKET), data));
         event.registerTest(FAULT, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, FAULT), data));
         event.registerTest(CHARGE, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, CHARGE), data));
+    }
+
+    private static void jacket(GameTestHelper test) {
+        var level = test.getLevel();
+        var tank = test.absolutePos(SITE);
+        test.setBlock(SITE, SURGE_TANK.get());
+        for (var face : Direction.values()) test.setBlock(SITE.relative(face), Blocks.AIR);
+        int free = MachinePortsMenu.readJacket(level, tank);
+        test.assertTrue(free == 63 && JacketFaces.diagram(free) == -1, "独立罐没接锅炉，保留六面通风");
+        var contact = MachinePorts.Role.COOLING;
+        for (var face : Direction.values()) {
+            var source = tank.relative(face);
+            test.setBlock(SITE.relative(face), STEAM_GENERATOR.get());
+            var state = level.getBlockState(source);
+            var ports = MachinePorts.resolve(level, source, state);
+            test.assertTrue(ports.with(contact, face).write(level, source, state), "改向背离储罐");
+            int wrong = MachinePortsMenu.readJacket(level, tank);
+            test.assertTrue(Integer.bitCount(wrong & 63) == 5 && JacketFaces.diagram(wrong) == -1,
+                    "侧面相邻不能冒充冷端连接");
+            test.assertTrue(ports.with(contact, face.getOpposite()).write(level, source, state), "改向对准储罐");
+            test.assertValueEqual(JacketFaces.diagram(MachinePortsMenu.readJacket(level, tank)), 31, "五面均通风");
+            test.setBlock(SITE.relative(face.getOpposite()), Blocks.STONE);
+            test.assertValueEqual(JacketFaces.diagram(MachinePortsMenu.readJacket(level, tank)), 27,
+                    "锅炉正对的远端挡住，其他四面通风");
+            test.setBlock(SITE.relative(face), Blocks.AIR);
+            test.setBlock(SITE.relative(face.getOpposite()), Blocks.AIR);
+        }
+        test.succeed();
     }
 
     private static BarrelBlockEntity box(GameTestHelper test, BlockPos relative) {

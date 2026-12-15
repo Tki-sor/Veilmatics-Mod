@@ -369,8 +369,15 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
                 WorkshopHud.text(g,mark,x+w-span-4,y+4,span,ports.side(role) != live.side(role) ? MARK : MUTED);
                 if (isHovered() && (stopped || font.width(getMessage()) > room || font.width(mark) > span)) {
                     var lines = new ArrayList<Component>();
-                    if (stopped) lines.add(MachineRoleLabels.status(ports.type(),menu.mode(),checked)
-                            .copy().withColor(0xFFB475));
+                    if (stopped) {
+                        var cause = menu.outletWait(role);
+                        // Preview arrows can differ from the last real handoff.
+                        // Never label a proposed face with the old blockage.
+                        if (cause != MachinePortsMenu.OutletWait.QUEUED && live.side(role) == ports.side(role))
+                            lines.add(Component.translatable(cause.label()).withColor(0xFFB475));
+                        else lines.add(MachineRoleLabels.status(ports.type(),menu.mode(),checked)
+                                .copy().withColor(0xFFB475));
+                    }
                     lines.add(getMessage().copy().append(" · ").append(mark));
                     g.setComponentTooltipForNextFrame(font,lines,g.mouseX(),g.mouseY());
                 }

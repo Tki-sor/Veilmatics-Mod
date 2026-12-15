@@ -11,6 +11,7 @@ public final class FlowReadingsTest {
 
     public static void main(String[] args) {
         glass();
+        branchMeter();
         int mapped = 0;
         for (int x = -31; x <= 31; x++) for (int y = -16; y < 16; y++)
             for (int z = -31; z <= 31; z++) for (int side = 0; side < 6; side++) {
@@ -60,6 +61,40 @@ public final class FlowReadingsTest {
         window.record(10_002, 999);
         expect(window.read(10_017) == 1000 && window.read(10_018) == 0);
         System.out.println(mapped + " directed addresses, 10,000 real-time windows and collector bounds passed");
+    }
+
+    private static void branchMeter() {
+        var trunk = new FlowReadings.Window();
+        var spur = new FlowReadings.Window();
+        var branch = new FlowReadings.Window();
+        var reverse = new FlowReadings.Window();
+        var meter = new FlowReadings.Section();
+        trunk.record(47, 1_000);
+        spur.record(47, 333);
+        branch.record(47, 667);
+        reverse.record(51, 250);
+        meter.begin(51);
+        meter.include(trunk, true);
+        meter.include(spur, false);
+        meter.include(branch, false);
+        meter.include(reverse, false);
+        expect(meter.volume() == 1_250 && meter.strip() == 0x3000A000);
+        meter.begin(55);
+        meter.include(trunk, true);
+        meter.include(reverse, false);
+        expect(meter.volume() == 250 && meter.strip() == 0x3000);
+        meter.begin(59);
+        meter.include(reverse, false);
+        expect(meter.volume() == 0 && meter.strip() == 0);
+        reverse.record(60, Integer.MAX_VALUE);
+        meter.include(reverse, true);
+        meter.include(reverse, true);
+        expect(meter.volume() == Integer.MAX_VALUE && meter.strip() == 0xA0000000);
+        // Meter strips run left to right. Tiny positive samples must never disappear.
+        for (int i = 0; i < 8; i++) trunk.record(60 + i, i == 0 ? 1 : 100 * (i + 1));
+        meter.begin(67);
+        meter.include(trunk, true);
+        expect(meter.volume() == 3_501 && meter.strip() == 0x87654321);
     }
 
     private static void glass() {

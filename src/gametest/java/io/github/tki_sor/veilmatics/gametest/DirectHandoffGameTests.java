@@ -792,6 +792,10 @@ public final class DirectHandoffGameTests {
             t.assertValueEqual(materials.countItem(Items.COPPER_INGOT), 4, "没对接前不投料");
             t.assertValueEqual(water(t), 1_000, "错面不扣水");
             t.assertValueEqual(stored(t), 0, "错面不烧煤");
+            var view = (MachinePortsMenu) fitter(t).containerMenu;
+            t.assertTrue(view.staged(PRODUCT, 0).isEmpty(), "尚未制成，不能退料");
+            t.assertValueEqual(view.outletWait(PRODUCT), MachinePortsMenu.OutletWait.FACE, "未投料也能看出下机接口接反");
+            t.assertValueEqual(view.outletWait(BYPRODUCT), MachinePortsMenu.OutletWait.QUEUED, "副产口不能冒领主产口故障");
             route(t, a, REAGENT, Direction.DOWN);
         }).thenExecuteAfter(402, () -> {
             t.assertValueEqual(nuggets.countItem(Items.COPPER_NUGGET), 4, "下层副产出口独立");
@@ -799,6 +803,8 @@ public final class DirectHandoffGameTests {
             t.assertTrue(materials.isEmpty() && steel.isEmpty(), "上下层用料精确");
             t.assertValueEqual(water(t), 0, "四批耗水");
             t.assertValueEqual(stored(t), 0, "八次取电");
+            var restored = (MachinePortsMenu) fitter(t).containerMenu;
+            t.assertValueEqual(restored.outletWait(PRODUCT), MachinePortsMenu.OutletWait.QUEUED, "改面恢复后旧警示清除");
             t.assertItemEntityNotPresent(ETCHED_CRYSTAL.get());
         }).thenSucceed();
     }
