@@ -1,4 +1,7 @@
 {
+  "factory.veilmatics.flow.short": "缺水 %1$s / %2$s",
+  "factory.veilmatics.flow.cap": "Y %s · 接头已关",
+  "factory.veilmatics.flow.gap": "Y %s · 水管断开一格",
   "status.veilmatics.steam_generator.live": "供电 %1$s · 余电 %2$s · 水箱 %3$s",
   "status.veilmatics.steam_generator.recycle_live": "回水发电 %1$s · 余电 %2$s",
   "status.veilmatics.steam_generator.reserve": "用余电供电 · 下次点火：%1$s",

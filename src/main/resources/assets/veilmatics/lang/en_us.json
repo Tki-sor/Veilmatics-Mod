@@ -1,4 +1,7 @@
 {
+  "factory.veilmatics.flow.short": "Dry · %1$s / %2$s",
+  "factory.veilmatics.flow.cap": "Y %s · Shut coupling",
+  "factory.veilmatics.flow.gap": "Y %s · 1-block gap",
   "status.veilmatics.steam_generator.live": "Supplying %1$s · %2$s stored · %3$s in tank",
   "status.veilmatics.steam_generator.recycle_live": "Closed loop · %1$s out · %2$s stored",
   "status.veilmatics.steam_generator.reserve": "On reserve · Next firing: %1$s",
