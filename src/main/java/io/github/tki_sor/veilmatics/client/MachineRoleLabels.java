@@ -31,7 +31,9 @@ public final class MachineRoleLabels {
 
     public static Component name(PortStencil machine, Role role) {
         String token = role.name().toLowerCase(Locale.ROOT);
-        if (role == Role.MEDIUM) {
+        if (machine == PortStencil.MOON && role == Role.FUEL) token = "return_cell";
+        else if (machine == PortStencil.MOON && role == Role.CELL) token = "full_cell";
+        else if (role == Role.MEDIUM) {
             if (machine == PortStencil.ELECTROLYSIS) token = "water";
             else if (machine == PortStencil.CONDENSER) token = "lava";
             else if (machine == PortStencil.PUMP) token = "intake";
@@ -45,6 +47,9 @@ public final class MachineRoleLabels {
     }
 
     static Role symbol(PortStencil machine, Role role) {
+        // The generator stores its empty-cell chute in the historical FUEL socket.
+        // Keep that save key; the player should see an outlet, never a fuel inlet.
+        if (machine == PortStencil.MOON && role == Role.FUEL) return Role.BYPRODUCT;
         return machine == PortStencil.ASSEMBLER && role == Role.MEDIUM ? Role.CELL : role;
     }
 

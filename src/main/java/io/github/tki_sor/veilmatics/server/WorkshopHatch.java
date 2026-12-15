@@ -47,10 +47,12 @@ final class WorkshopHatch {
 
     final class Tray extends SimpleContainer {
         private final String key;
+        private int revision;
 
         Tray(String key, int size) { super(size); this.key = "work_" + key + "_"; }
 
         @Override public void setChanged() {
+            revision++;
             if (owner.getLevel() instanceof ServerLevel level && !owner.isRemoved())
                 level.blockEntityChanged(owner.getBlockPos());
         }
@@ -82,11 +84,33 @@ final class WorkshopHatch {
         };
     }
 
+    private Tray pocket(int index) {
+        return index == 0 ? feed : index < 5 ? reagent : index == 5 ? cell : index == 6 ? main : side;
+    }
+
+    private static int local(int index) { return index > 0 && index < 5 ? index - 1 : 0; }
+
     int packed(int index) {
-        var stack = index == 0 ? feed.getItem(0)
-                : index < 5 ? index <= reagent.getContainerSize() ? reagent.getItem(index - 1) : ItemStack.EMPTY
-                : (index == 5 ? cell : index == 6 ? main : side).getItem(0);
+        var tray = pocket(index);
+        int slot = local(index);
+        if (slot >= tray.getContainerSize()) return 0;
+        var stack = tray.getItem(slot);
         return stack.isEmpty() ? 0 : Item.getId(stack.getItem()) << 8 | stack.getCount();
+    }
+
+    int revision(int index) { return pocket(index).revision; }
+
+    /// Only the offered pocket can be removed. Work in progress and power
+    /// credit live on the machine and are never part of a withdrawal.
+    boolean reclaim(Player viewer, int index) {
+        if (index < 0 || index >= SLOT_COUNT || packed(index) == 0) return false;
+        var tray = pocket(index);
+        int slot = local(index);
+        if (!MachinePortsMenu.hasRoom(viewer, tray.getItem(slot))) return false;
+        var goods = tray.removeItemNoUpdate(slot);
+        tray.setChanged();
+        viewer.getInventory().placeItemBackInInventory(goods, Prediction.SERVER_ONLY);
+        return true;
     }
 
     private Tray tray(Role role) {

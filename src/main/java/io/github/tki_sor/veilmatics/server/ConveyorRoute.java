@@ -42,14 +42,16 @@ public final class ConveyorRoute {
             line.add(selected, state, 0);
             return line.follow();
         }
-        boolean boiler = state.getBlock() instanceof SteamGeneratorBlock;
-        if ((state.getBlock() instanceof ElectricWorkshopBlock || boiler) && ports != null && ports.type() != null
-                && ports.type() == PortStencil.of(state)) {
+        var machine = PortStencil.of(state);
+        if (ports != null && ports.type() == machine && (machine == PortStencil.ELECTROLYSIS
+                || machine == PortStencil.ASSEMBLER || machine == PortStencil.STEAM || machine == PortStencil.FURNACE)) {
             var line = new ConveyorRoute(level, selected);
             for (var role : ports.type().roles()) {
                 line.lane = role;
                 switch (role) {
-                    case FUEL, FEED, REAGENT, POWER -> line.input(ports.side(role));
+                    case FUEL, FEED, REAGENT -> line.input(ports.side(role));
+                    case MEDIUM -> { if (machine == PortStencil.ASSEMBLER) line.input(ports.side(role)); }
+                    case COOLING -> { if (machine == PortStencil.FURNACE) line.input(ports.side(role)); }
                     case PRODUCT, BYPRODUCT -> line.product(ports.side(role));
                     default -> {}
                 }
