@@ -327,6 +327,18 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         return recipe(program).key;
     }
 
+    /// Only identify one material when the public recipe number determines it.
+    /// Mixed inlets and alternate salvage batches keep their general role.
+    public @Nullable Item requiredMaterial(int program, Role role) {
+        if (program < PRIMARY || program > (assemblesCells ? BELT : SPECIAL)) return null;
+        var selected = recipe(program);
+        return switch (role) {
+            case FEED -> selected == Recipe.SALVAGE ? null : selected.ingredient();
+            case REAGENT -> selected == Recipe.BELT || selected == Recipe.MOON_DRIVE ? null : selected.topIngredient();
+            default -> null;
+        };
+    }
+
     public List<RecipeDescription> recipeDescriptions() {
         var entries = new ArrayList<RecipeDescription>();
         int last = assemblesCells ? BELT : SPECIAL;

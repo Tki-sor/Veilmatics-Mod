@@ -60,13 +60,24 @@ final class FactoryPorts {
         int refreshed;
         int missed;
         int dwell;
+        int program = -1;
         final FactorySpace.Approach approach = new FactorySpace.Approach();
 
         Target(ClientLevel level, BlockPos pos, PortStencil type) {
             this.level = level;
             this.pos = pos.immutable();
             this.type = type;
-            this.labels = type.roles().stream().map(role -> MachineRoleLabels.name(type, role)).toArray(Component[]::new);
+            labels = new Component[type.roles().size()];
+            refreshLabels();
+        }
+
+        void refreshLabels() {
+            int next = (type == PortStencil.ELECTROLYSIS || type == PortStencil.ASSEMBLER)
+                    && level.getBlockEntity(pos) instanceof ProcessBuffer machine ? machine.recipe() : 0;
+            if (next == program) return;
+            program = next;
+            for (int i = 0; i < labels.length; i++)
+                labels[i] = MachineRoleLabels.name(type, type.roles().get(i), program);
         }
 
         int mode() {
@@ -150,6 +161,7 @@ final class FactoryPorts {
             ++ticket;
         }
         selected.missed = 0;
+        selected.refreshLabels();
         // A sweep over a factory full of adjacent machines is not an inspection.
         // Pinning with Ctrl+click is immediate, pointing waits a fifth of a second.
         if (!pinned && selected.dwell < 4 && ++selected.dwell < 4) return;
