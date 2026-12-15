@@ -36,6 +36,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 public final class PortReadoutTest {
     private static final Identifier TEST = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "live_port_readout");
     private static final Identifier CHARGE = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "live_port_cell_inlet");
+    private static final Identifier FAULT = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "live_port_faults");
     private static final Identifier TEMPLATE = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test");
     private static final BlockPos SITE = new BlockPos(7, 3, 6);
     private PortReadoutTest() {}
@@ -45,6 +46,7 @@ public final class PortReadoutTest {
         event.register(Registries.TEST_FUNCTION, registry -> {
             registry.register(TEST, PortReadoutTest::check);
             registry.register(CHARGE, PortReadoutTest::charge);
+            registry.register(FAULT, PortReadoutTest::faults);
         });
     }
 
@@ -52,12 +54,61 @@ public final class PortReadoutTest {
     public static void registerTests(RegisterGameTestsEvent event) {
         var data = new TestData<>(event.registerEnvironment(TEST), TEMPLATE, 200, 0, true);
         event.registerTest(TEST, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, TEST), data));
+        event.registerTest(FAULT, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, FAULT), data));
         event.registerTest(CHARGE, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, CHARGE), data));
     }
 
     private static BarrelBlockEntity box(GameTestHelper test, BlockPos relative) {
         test.setBlock(relative, Blocks.BARREL);
         return test.getBlockEntity(relative, BarrelBlockEntity.class);
+    }
+
+    /// Change the blocking socket twice without changing either the recipe
+    /// or lamp. A cached machine-wide "waiting" signal would miss both changes.
+    private static void faults(GameTestHelper test) {
+        var supply = box(test, SITE.west());
+        var stock = box(test, SITE.south());
+        var die = box(test, SITE.above());
+        stock.setItem(0, new ItemStack(MOON_STEEL.get(), 4));
+        die.setItem(0, MOON_DRIVE.get().getDefaultInstance());
+        test.setBlock(SITE, ARCANE_ASSEMBLER.get().defaultBlockState()
+                .setValue(ElectricWorkshopBlock.FACING, Direction.NORTH)
+                .setValue(ElectricWorkshopBlock.ASSEMBLY_RECIPE, 4));
+        var machine = test.getBlockEntity(SITE, ProcessBuffer.class);
+        test.startSequence()
+                .thenExecuteAfter(15, () -> {
+                    assertPort(test, machine, ProcessBuffer.NO_STOCK, MachinePorts.Role.REAGENT);
+                    die.setItem(1, new ItemStack(ETCHED_CRYSTAL.get(), 4));
+                })
+                .thenExecuteAfter(15, () -> {
+                    assertPort(test, machine, ProcessBuffer.NO_STOCK, MEDIUM);
+                    supply.setItem(0, CHARGED_MOON_CELL.get().getDefaultInstance());
+                })
+                .thenExecuteAfter(15, () -> {
+                    assertPort(test, machine, ProcessBuffer.JAMMED, PRODUCT);
+                    box(test, SITE.north());
+                })
+                .thenExecuteAfter(15, () -> {
+                    assertPort(test, machine, ProcessBuffer.JAMMED, MachinePorts.Role.BYPRODUCT);
+                    test.assertValueEqual(stock.countItem(MOON_STEEL.get()), 4, "堵料时不能提前扣料");
+                    box(test, SITE.east());
+                })
+                .thenExecuteAfter(15, () -> {
+                    test.assertTrue(machine.mode() == ProcessBuffer.RUNNING && machine.faultPort() == null,
+                            "恢复运行时抹除上一故障");
+                    test.assertFalse(machine.getUpdateTag(test.getLevel().registryAccess()).contains("fault_port"),
+                            "工作中不发旧告警");
+                })
+                .thenSucceed();
+    }
+
+    private static void assertPort(GameTestHelper test, ProcessBuffer machine, int mode, MachinePorts.Role role) {
+        test.assertTrue(machine.mode() == mode && machine.faultPort() == role, "当前故障口 " + role);
+        int word = (short) MachinePortsMenu.processWord(PortStencil.ASSEMBLER, machine);
+        test.assertTrue(MachinePortsMenu.faultPort(PortStencil.ASSEMBLER, word) == role
+                && (word & 7) == mode && (word >>> 4 & 255) == 4, "面板与现场同一故障口、同一工艺");
+        var tag = machine.getUpdateTag(test.getLevel().registryAccess());
+        test.assertTrue(tag.getByteOr("fault_port", (byte)-1) == role.ordinal(), "只传故障口编号");
     }
 
     private static void charge(GameTestHelper test) {
@@ -131,6 +182,9 @@ public final class PortReadoutTest {
         test.assertTrue(cell.requiredMaterial(3, feed) == Items.RAW_COPPER, "铜精炼使用粗铜");
         test.assertTrue(cell.requiredMaterial(4, feed) == null, "回收允许两类原料");
         test.assertTrue(cell.requiredMaterial(99, feed) == null, "未知工艺不显示假材料");
+        var assembler = ARCANE_ASSEMBLER.get();
+        test.assertTrue(assembler.requiredMaterial(5, feed) == null && assembler.requiredMaterial(5, reagent) == null,
+                "复用制轴线时不猜制缆口原料");
         var actual = MachinePorts.resolve(level, pos, state).with(POWER, Direction.DOWN).with(PRODUCT, Direction.DOWN);
         test.assertTrue(actual.write(level, pos, state), "两种用途能共用下方出口");
         var player = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "port-probe"));

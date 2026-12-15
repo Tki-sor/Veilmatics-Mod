@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "P": "veilmatics:steel_plate",
+    "S": "veilmatics:shaft",
+    "C": "minecraft:copper_ingot"
+  },
+  "pattern": [
+    "CSC",
+    "SPS"
+  ],
+  "result": {
+    "id": "veilmatics:guard_rail",
+    "count": 12
+  }
+}

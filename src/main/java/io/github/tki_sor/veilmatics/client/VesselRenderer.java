@@ -36,7 +36,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
     }
 
     public static final class State extends BlockEntityRenderState {
-        static final int HIDDEN = 0, TANK = 1, BOILER = 2, CELL = 3, FORGE = 4, ASSEMBLER = 5;
+        static final int HIDDEN = 0, TANK = 1, BOILER = 2, CELL = 3, ASSEMBLER = 4, FORGE = 5;
         int kind;
         public float level, mark, phase, time, shaftAngle;
         public int mode, recipe, outlets;

@@ -17,7 +17,8 @@ EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "me
                 "water_wheel", "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
 BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "powered_mine", "power_accumulator", "stock_sensor", "moon_cell_generator",
           "metered_feeder", "electric_motor", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge",
-          "ridge_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "surge_tank")
+          "ridge_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "surge_tank",
+          "service_deck", "guard_rail", "work_lamp")
 ITEMS = ("iron_plate", "moon_steel", "steel_plate", "moon_cell", "charged_moon_cell", "moon_drive", "etched_crystal",
          "arcane_chip", "resonant_flux", "geologic_sampler", "power_probe")
 DIRECTIONS = ("north", "east", "south", "west")
@@ -353,6 +354,14 @@ def check_blockstates():
     ], span=boolean, joint=("auto", "sealed", "along_x", "along_y", "along_z", *(f"skip_{side}" for side in branches)),
             **{side: boolean for side in branches})
     compare("surge_tank", lambda: [rotation("surge_tank")])
+    compare("service_deck", lambda axis, waterlogged: [rotation("service_deck", 0, 90 if axis == "x" else 0)],
+            axis=("z", "x"), waterlogged=boolean)
+    compare("guard_rail", lambda waterlogged, **sides: [
+        rotation("guard_rail_post"),
+        *(rotation("guard_rail_arm", 0, index * 90) for index, side in enumerate(DIRECTIONS) if sides[side]),
+    ], waterlogged=boolean, **{side: boolean for side in DIRECTIONS})
+    compare("work_lamp", lambda facing, lit: [rotation("work_lamp" if lit else "work_lamp_closed", *branches[facing])],
+            facing=branches, lit=boolean)
     check_cable()
     checked.add("power_cable")
     count += 64
@@ -430,6 +439,9 @@ def check_recipes(client_files):
         **{name: (f"veilmatics:{name}", 1) for name in (*BLOCKS, "geologic_sampler", "power_probe")},
         "belt": ("veilmatics:belt", 6), "power_cable": ("veilmatics:power_cable", 8),
         "fluid_pipe": ("veilmatics:fluid_pipe", 8),
+        "service_deck": ("veilmatics:service_deck", 16),
+        "guard_rail": ("veilmatics:guard_rail", 12),
+        "work_lamp": ("veilmatics:work_lamp", 4),
         "chute": ("veilmatics:chute", 4), "chute_from_steel": ("veilmatics:chute", 8),
         "shaft": ("veilmatics:shaft", 4), "shaft_from_plates": ("veilmatics:shaft", 8),
         "mechanical_lift": ("veilmatics:mechanical_lift", 2),
@@ -445,6 +457,10 @@ def check_recipes(client_files):
     require(expected_output.keys() <= recipes.keys(),
             f"Missing production recipes: {sorted(expected_output.keys() - recipes.keys())}")
     bills = {
+        "service_deck": Counter({"veilmatics:shaft": 3, "veilmatics:steel_plate": 2}),
+        "guard_rail": Counter({"veilmatics:shaft": 3, "veilmatics:steel_plate": 1, "minecraft:copper_ingot": 2}),
+        "work_lamp": Counter({"minecraft:copper_ingot": 1, "minecraft:glass": 2, "minecraft:redstone_torch": 1,
+                              "veilmatics:etched_crystal": 1}),
         "shaft_elbow": Counter({"veilmatics:shaft": 2, "veilmatics:steel_plate": 1, "veilmatics:moon_drive": 1}),
         "shaft_clutch": Counter({"veilmatics:shaft": 2, "veilmatics:steel_plate": 1, "veilmatics:moon_drive": 1,
                                 "minecraft:redstone": 1}),

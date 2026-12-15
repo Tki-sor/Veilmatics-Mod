@@ -133,7 +133,6 @@ public final class ConveyorLens {
                 // the first matching item type would turn a guess into a diagnosis.
                 Component name = switch (stoppedLane) {
                     case FEED, REAGENT -> Component.translatable("meter.veilmatics.belt_inlet");
-                    case MEDIUM -> MachineRoleLabels.name(ports.type(), MachinePorts.Role.CELL);
                     default -> MachineRoleLabels.name(ports.type(), stoppedLane);
                 };
                 reason = Component.translatable("meter.veilmatics.belt_port_wait",

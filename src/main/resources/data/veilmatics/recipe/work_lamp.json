@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "T": "minecraft:redstone_torch",
+    "E": "veilmatics:etched_crystal",
+    "G": "minecraft:glass"
+  },
+  "pattern": [
+    " C ",
+    "GEG",
+    " T "
+  ],
+  "result": {
+    "id": "veilmatics:work_lamp",
+    "count": 4
+  }
+}

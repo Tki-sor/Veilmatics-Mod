@@ -47,10 +47,12 @@ final class WorkshopHatch {
 
     final class Tray extends SimpleContainer {
         private final String key;
+        private int revision;
 
         Tray(String key, int size) { super(size); this.key = "work_" + key + "_"; }
 
         @Override public void setChanged() {
+            revision++;
             if (owner.getLevel() instanceof ServerLevel level && !owner.isRemoved())
                 level.blockEntityChanged(owner.getBlockPos());
         }
@@ -67,26 +69,57 @@ final class WorkshopHatch {
         }
     }
 
-    int staged(Role role, Item item) { return tray(role).countItem(item); }
+    int staged(Role role, Item item) {
+        var type = PortStencil.of(owner.getBlockState());
+        // CELL remains the internal name and save key. MEDIUM is the
+        // physical connector shown on the assembler's wiring sheet.
+        int slot = base(type, role == CELL && type == PortStencil.ASSEMBLER ? MEDIUM : role);
+        return slot < 0 ? 0 : pocket(slot).countItem(item);
+    }
 
     /// The menu carries only a public item identifier and its quantity, never
     /// inventory stacks, names, coordinates or serialized components.
-    static int base(Role role) {
+    static int base(@Nullable PortStencil type, Role role) {
+        if (type == null || !type.roles().contains(role)
+                || role == MEDIUM && type != PortStencil.ASSEMBLER
+                || role == COOLING && type != PortStencil.FURNACE) return -1;
         return switch (role) {
             case FEED -> 0;
             case REAGENT, FUEL -> 1;
-            case CELL, MEDIUM, COOLING -> 5;
+            case MEDIUM, COOLING -> 5;
             case PRODUCT -> 6;
             case BYPRODUCT -> 7;
             default -> -1;
         };
     }
 
+    private Tray pocket(int index) {
+        return index == 0 ? feed : index < 5 ? reagent : index == 5 ? cell : index == 6 ? main : side;
+    }
+
+    private static int local(int index) { return index > 0 && index < 5 ? index - 1 : 0; }
+
     int packed(int index) {
-        var stack = index == 0 ? feed.getItem(0)
-                : index < 5 ? index <= reagent.getContainerSize() ? reagent.getItem(index - 1) : ItemStack.EMPTY
-                : (index == 5 ? cell : index == 6 ? main : side).getItem(0);
+        var tray = pocket(index);
+        int slot = local(index);
+        if (slot >= tray.getContainerSize()) return 0;
+        var stack = tray.getItem(slot);
         return stack.isEmpty() ? 0 : Item.getId(stack.getItem()) << 8 | stack.getCount();
+    }
+
+    int revision(int index) { return pocket(index).revision; }
+
+    /// Only the offered pocket can be removed. Work in progress and power
+    /// credit live on the machine and are never part of a withdrawal.
+    boolean reclaim(Player viewer, int index) {
+        if (index < 0 || index >= SLOT_COUNT || packed(index) == 0) return false;
+        var tray = pocket(index);
+        int slot = local(index);
+        if (!MachinePortsMenu.hasRoom(viewer, tray.getItem(slot))) return false;
+        var goods = tray.removeItemNoUpdate(slot);
+        tray.setChanged();
+        viewer.getInventory().placeItemBackInInventory(goods, Prediction.SERVER_ONLY);
+        return true;
     }
 
     private Tray tray(Role role) {

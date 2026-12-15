@@ -387,6 +387,36 @@ public final class TransportBlockEntity extends BlockEntity {
         return true;
     }
 
+    /// 首冲前只看带端。运动中的件不能提前进机，名字、组件和多件异常货物不折成铁板。
+    enum Billet {
+        WAITING("moving"), READY("ready"), CUSTOM("port_tag"), MISMATCH("port_recipe"),
+        MISALIGNED("rejected"), UNLOADED("unloaded"), COVERED("overhead"), EMPTY("empty");
+
+        final String phase;
+        Billet(String phase) { this.phase = phase; }
+    }
+
+    Billet intakeReason(ServerLevel server, BlockPos press) {
+        if (!(getBlockState().getBlock() instanceof TransportBlock.Belt) || !available(server, worldPosition)
+                || getLevel() != server || isRemoved() || present(server, worldPosition) != this
+                || server.getBlockState(worldPosition) != getBlockState()) return Billet.UNLOADED;
+        if (!outlet(TransportBlock.output(getBlockState())).equals(press)) return Billet.MISALIGNED;
+        if (!clear(server)) return Billet.COVERED;
+        if (cargo.isEmpty()) return Billet.EMPTY;
+        if (!cargo.is(Items.IRON_INGOT)) return Billet.MISMATCH;
+        if (cargo.getCount() != 1 || !ItemStack.isSameItemSameComponents(cargo, Items.IRON_INGOT.getDefaultInstance()))
+            return Billet.CUSTOM;
+        if (!ComparatorOutput.canNotify(server, worldPosition)) return Billet.UNLOADED;
+        return waitingForOutput(server.getGameTime()) ? Billet.READY : Billet.WAITING;
+    }
+
+    boolean takeBillet(ServerLevel server, BlockPos press) {
+        if (intakeReason(server, press) != Billet.READY) return false;
+        cargo = ItemStack.EMPTY;
+        publish(server);
+        return true;
+    }
+
     private Component readIntake(ServerLevel server, Direction entry, @Nullable Item sample) {
         var source = inlet(entry);
         String location = entry == Direction.UP ? "above" : source.getY() > worldPosition.getY() ? "raised" : "rear";
@@ -442,6 +472,14 @@ public final class TransportBlockEntity extends BlockEntity {
     private String outletPhase(ServerLevel server, Direction output, boolean atLimit) {
         BlockPos target = outlet(output);
         if (!available(server, target)) return "unloaded";
+        var targetState = server.getBlockState(target);
+        if (targetState.getBlock() instanceof MechanicalPressBlock press) {
+            if (MechanicalPressBlock.intake(server, target, targetState.getValue(MechanicalPressBlock.FACING))
+                    != output.getOpposite()) return "port_face";
+            var billet = intakeReason(server, target);
+            if (billet != Billet.READY) return billet.phase;
+            return press.billetStatus(server, target, targetState);
+        }
         boolean descending = output.getAxis().isHorizontal() && server.isEmptyBlock(target);
         if (descending) {
             target = target.below();
