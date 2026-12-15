@@ -306,7 +306,7 @@ final class FactoryPorts {
             int x = legend.x(i), y = legend.y(i);
             var role = target.type.roles().get(i);
             var symbol = MachineRoleLabels.symbol(target.type, role);
-            int color = MachineRoleLabels.color(symbol);
+            int color = MachineRoleLabels.color(target.type, role);
             var side = SIDES.get(target.wiring.side(role));
             int compass = font.width(side);
             g.fill(x, y, x+w-1, y+h, i == hovered ? 0xFC315056 : PANEL);

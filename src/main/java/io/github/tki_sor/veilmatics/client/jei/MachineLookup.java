@@ -35,14 +35,14 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
             IClickableIngredientFactory factory, MachinePortsScreen screen, double x, double y) {
         if (screen.draggingFloat()) return Optional.empty();
         var menu = screen.getMenu();
-        if (screen.showingInstruments()) {
-            var glass = InstrumentArea.water(menu.machine());
-            if (glass != null && glass.hit(x - screen.getLeftPos(), y - screen.getTopPos())) {
-                int amount = glass.waterMb(menu.waterMb(), menu.storedJ());
-                if (amount <= 0) return Optional.empty();
-                return factory.createBuilder(NeoForgeTypes.FLUID_STACK, new FluidStack(Fluids.WATER, amount))
-                        .buildWithArea(glass.area(screen.getLeftPos(),screen.getTopPos()));
-            }
+        var glass = InstrumentArea.fluid(menu.machine(), screen.showingInstruments(),
+                x - screen.getLeftPos(), y - screen.getTopPos());
+        if (glass != null) {
+            boolean hot = glass == InstrumentArea.CORE;
+            int amount = hot ? menu.lavaMb() : glass.waterMb(menu.waterMb(), menu.storedJ());
+            if (amount <= 0) return Optional.empty();
+            return factory.createBuilder(NeoForgeTypes.FLUID_STACK, new FluidStack(hot ? Fluids.LAVA : Fluids.WATER, amount))
+                    .buildWithArea(glass.area(screen.getLeftPos(),screen.getTopPos()));
         }
         var item = menu.displayItem();
         int left = screen.getLeftPos() + X, top = screen.getTopPos() + Y;

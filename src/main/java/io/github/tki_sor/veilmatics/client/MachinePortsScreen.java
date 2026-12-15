@@ -233,6 +233,7 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
         var status = !menu.editable() ? word("locked") : copied != 0 ? word(copied > 0 ? "copied" : "failed") : word("headline");
         if (!HydraulicBench.supports(live.type()))
             g.text(font,status,x+235-font.width(status),y+8,copied < 0 ? 0xFFF48B66 : MARK,false);
+        if (live.type() == PortStencil.CONDENSER) QuenchGauge.draw(g, font, menu, x, y);
         if (live.type() == PortStencil.PRESS && menu.editable())
             pressGauge.draw(g, font, menu.programCode(), x + 8, y + 66);
         if (live.type().roles().contains(Role.POWER) || live.type().roles().contains(Role.POWER_OUT)) {
