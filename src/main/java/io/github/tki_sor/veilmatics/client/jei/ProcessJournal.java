@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.client.jei;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 import net.minecraft.resources.Identifier;
@@ -12,11 +13,24 @@ import org.jspecify.annotations.Nullable;
 public final class ProcessJournal {
     private static final Map<Object, Leaf> pages = new WeakHashMap<>();
     private static @Nullable Leaf current;
+    private static List<Identifier> opening = List.of();
 
     private ProcessJournal() {}
 
+    /// JEI accepts the lookup synchronously on the client thread, but can
+    /// construct its pages later. Do not leak a rejected request to the next U/R.
+    static void fromMachine(List<Identifier> boosted, Runnable show) {
+        var outer = opening;
+        opening = List.copyOf(boosted);
+        try {
+            show.run();
+        } finally {
+            opening = outer;
+        }
+    }
+
     public static void turn(Object lookup) {
-        current = pages.computeIfAbsent(lookup, ignored -> new Leaf());
+        current = pages.computeIfAbsent(lookup, ignored -> new Leaf(opening));
     }
 
     public static void close() {
@@ -28,11 +42,16 @@ public final class ProcessJournal {
     /// previews JEI also creates diagrams, but those must not change the live controls.
     static void revisit(ProcessPlate page) {
         if (current == null) return;
-        var previous = current.previews.putIfAbsent(page.recipe.id(), page.preview());
+        var id = page.recipe.id();
+        var previous = current.previews.putIfAbsent(id, page.preview());
         if (previous != null) page.restore(previous);
+        else if (current.boosted.contains(id)) page.selectUpgrade(true);
     }
 
     private static final class Leaf {
+        final List<Identifier> boosted;
         final Map<Identifier, ProcessPreview> previews = new HashMap<>();
+
+        Leaf(List<Identifier> boosted) { this.boosted = boosted; }
     }
 }

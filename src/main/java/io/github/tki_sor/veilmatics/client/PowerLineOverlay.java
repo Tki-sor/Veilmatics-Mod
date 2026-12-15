@@ -13,6 +13,7 @@ import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import java.lang.ref.WeakReference;
+import java.util.Arrays;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -25,6 +26,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderHudEvent;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 import org.jspecify.annotations.Nullable;
@@ -44,8 +46,7 @@ public final class PowerLineOverlay {
     private static final CircuitTrace.Trend history = new CircuitTrace.Trend();
     private static long serial;
     private static long last;
-    private static long checked;
-    private static Vec3 known = Vec3.ZERO;
+    private static final ProbeProjection nodes = new ProbeProjection(.62, PowerLineOverlay::sight);
     private static final BlockPos.MutableBlockPos check = new BlockPos.MutableBlockPos();
 
     private PowerLineOverlay() {}
@@ -54,7 +55,7 @@ public final class PowerLineOverlay {
         final BlockPos a, b;
         final int watts;
         final int link;
-        boolean visible;
+        boolean visible, inspected;
 
         Segment(BlockPos origin, int sample) {
             a = origin.offset(CircuitTrace.dx(sample), CircuitTrace.dy(sample), CircuitTrace.dz(sample));
@@ -67,16 +68,35 @@ public final class PowerLineOverlay {
     @SubscribeEvent
     public static void register(RegisterClientPayloadHandlersEvent event) {
         event.register(PowerSweep.TYPE, (sweep, context) -> {
-            if (!(context.player().level() instanceof ClientLevel level)) return;
+            if (!(context.player().level() instanceof ClientLevel level)
+                    || !context.player().isHolding(ContentRegistry.POWER_PROBE.get())) return;
             if (level != seen.get() || sweep.samples().length == 0) history.clear();
             seen = new WeakReference<>(level);
             serial++;
             last = level.getGameTime();
-            checked = last - PowerWindow.TICKS;
+            nodes.invalidate();
+            int previous = count;
             count = 0;
             route.clear();
             for (int sample : sweep.samples()) lines[count++] = new Segment(sweep.origin(), sample);
+            if (previous > count) Arrays.fill(lines, count, previous, null);
         });
+    }
+
+    /// Closing the HUD can suppress drawing for an arbitrary number of ticks.
+    /// Re-equipping the probe starts a new reading, not a flash of the last circuit.
+    @SubscribeEvent
+    public static void detach(ClientTickEvent.Post event) {
+        if (count == 0 && seen.get() == null) return;
+        var mc = Minecraft.getInstance();
+        if (mc.level != null && mc.level == seen.get() && mc.player != null
+                && mc.player.isHolding(ContentRegistry.POWER_PROBE.get())) return;
+        seen.clear();
+        history.clear();
+        Arrays.fill(lines, 0, count, null);
+        count = 0;
+        route.clear();
+        nodes.invalidate();
     }
 
     @SubscribeEvent
@@ -91,17 +111,13 @@ public final class PowerLineOverlay {
         var view = PlantProjection.current(g);
         if (view == null) return;
         var chosen = target(mc);
-        boolean refresh = now - checked >= 5 || known.distanceToSqr(view.eye()) > .12;
-        if (refresh) {
-            known = view.eye();
-            checked = now;
-        }
+        int ceiling = WorkshopCutaway.ceiling();
+        boolean refresh = nodes.begin(view, ceiling, now, route.vertices());
         int missing = 0;
         boolean focused = chosen != null && route.select(chosen.asLong());
         boolean selectedVisible = false;
         BlockPos saturated = null;
         int bottleneckDistance = Integer.MAX_VALUE;
-        int ceiling = WorkshopCutaway.ceiling();
         boolean isolated = false;
         if (chosen != null && !focused) {
             for (int i = 0; i < count; i++) {
@@ -116,14 +132,17 @@ public final class PowerLineOverlay {
         double beat = (now % 12 + mc.getDeltaTracker().getGameTimeDeltaPartialTick(false)) / 12;
         for (int i = 0; i < count; i++) {
             var edge = lines[i];
-            boolean inlet = edge.b.equals(chosen), outlet = edge.a.equals(chosen);
             if (edge.link < 0) {
+                boolean outlet = edge.a.equals(chosen);
                 if (outlet) missing += edge.watts;
                 else if (isolated) continue;
                 if (edge.a.getY() > ceiling) continue;
                 var point = point(view, edge.a);
                 if (point == null) continue;
-                if (refresh) edge.visible = sight(level, known, edge.a);
+                if (refresh || !edge.inspected) {
+                    edge.visible = sight(level, view.eye(), edge.a);
+                    edge.inspected = true;
+                }
                 if (edge.visible) {
                     if (outlet) selectedVisible = true;
                     broken(g, point, outlet || !distant);
@@ -131,14 +150,13 @@ public final class PowerLineOverlay {
                 continue;
             }
             if (isolated || Math.max(edge.a.getY(), edge.b.getY()) > ceiling) continue;
-            var a = point(view, edge.a);
-            var b = point(view, edge.b);
-            if (a == null || b == null) continue;
-            if (refresh) edge.visible = sight(level, known, edge.a) && sight(level, known, edge.b);
-            if (!edge.visible) continue;
             int step = focused ? route.step(edge.link) : 0;
-            if (inlet || outlet) selectedVisible = true;
             if (focused && step == 0) continue;
+            int source = route.source(edge.link), sink = route.sink(edge.link);
+            var a = nodes.screen(view, source, edge.a);
+            var b = nodes.screen(view, sink, edge.b);
+            if (a == null || b == null || !nodes.visible(level, source, edge.a)
+                    || !nodes.visible(level, sink, edge.b)) continue;
             if (step < 0 && -step < bottleneckDistance && route.sourceThroughput(edge.link) >= Electrical.CABLE_W
                     && ratedLine(level, edge.a)) {
                 saturated = edge.a;
@@ -146,12 +164,16 @@ public final class PowerLineOverlay {
             }
             drawLine(g, a, b, beat, edge.watts, step != 0, distant);
         }
-        if (chosen == null || !selectedVisible) return;
+        if (chosen == null || chosen.getY() > ceiling || !level.hasChunkAt(chosen)) return;
+        // Even with the next joint under a catwalk or just off-screen, the
+        // visible terminal's meter must still include the charge it received.
         long address = chosen.asLong();
+        int vertex = route.vertex(address);
+        if (vertex < 0 && !selectedVisible) return;
+        var target = vertex < 0 ? point(view, chosen) : nodes.screen(view, vertex, chosen);
+        if (target == null || vertex >= 0 && !nodes.visible(level, vertex, chosen)) return;
         int taken = route.received(address), sent = route.delivered(address);
         int watts = Math.max(taken, sent);
-        var target = point(view, chosen);
-        if (target == null) return;
         boolean rated = ratedLine(level, chosen);
         boolean warning = missing > 0 || rated && watts >= Electrical.CABLE_W;
         int samples = history.read(address, serial, last, watts);
@@ -160,7 +182,7 @@ public final class PowerLineOverlay {
         else FactoryLabels.submitMeter(g, target.x(), target.y(), warning ? RED : AMBER, text, 25, samples);
         if (isolated) cold.draw(g, level, view, target, refresh);
         if (missing > 0 && saturated != null) {
-            var limit = point(view, saturated);
+            var limit = nodes.screen(view, route.vertex(saturated.asLong()), saturated);
             if (limit != null) FactoryLabels.submit(g, limit.x(), limit.y(), RED,
                     Component.translatable("meter.veilmatics.loaded"), 22);
         }

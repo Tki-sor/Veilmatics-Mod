@@ -147,6 +147,7 @@ registerMainTest('cellMotionTest', 'CellMotionTest', files(sourceSets.main.outpu
 registerMainTest('assemblyMotionTest', 'AssemblyMotionTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('alloyStrokeTest', 'AlloyStrokeTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('alloyFurnaceRuleTest', 'AlloyFurnaceRuleTest', files(sourceSets.main.output, sourceSets.test.output))
+registerMainTest('probeProjectionTest', 'client.ProbeProjectionTest', sourceSets.test.runtimeClasspath)
 registerMainTest('workshopPickingTest', 'client.WorkshopPickingTest', sourceSets.test.runtimeClasspath)
 registerMainTest('workshopDockTest', 'client.WorkshopDockTest', sourceSets.test.runtimeClasspath)
 registerMainTest('instrumentAreaTest', 'client.InstrumentAreaTest', sourceSets.test.runtimeClasspath)

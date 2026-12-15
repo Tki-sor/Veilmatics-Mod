@@ -35,7 +35,11 @@ public final class MachineBook {
                 .filter(recipe -> ids.contains(recipe.id())).toList();
         if (pages.isEmpty()) return false;
         var gui = runtime.getGuiRuntime().getRecipesGui();
-        gui.showRecipes(manager.getRecipeCategory(machine.type), pages, List.of());
+        // On a small screen the flux alternative might not have a layout yet.
+        // Seed the lookup, not just the first screenful of recipes.
+        ProcessJournal.fromMachine(accelerated ? ids : List.of(),
+                () -> gui.showRecipes(manager.getRecipeCategory(machine.type), pages, List.of()));
+        // Keep the visible panel useful even without optional history integration.
         for (var layout : gui.getVisibleRecipeLayouts()) {
             var plate = MachineRecipeCategory.plate(layout);
             if (plate != null && ids.contains(plate.recipe.id())) plate.selectUpgrade(accelerated);
