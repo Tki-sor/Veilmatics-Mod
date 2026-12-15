@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
@@ -30,6 +31,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -51,6 +53,8 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.ticks.TickPriority;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -61,7 +65,7 @@ import net.neoforged.neoforge.transfer.item.VanillaContainerWrapper;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
-/// 机内不存料。先为整批原料和产物找好槽位，再以电网脉冲或一只满匣驱动。
+/// 工位直连保留一批进出料；仓储仍可接任意工作面。整批校验完成后才取用工艺水和电力。
 @EventBusSubscriber(modid = Veilmatics.MOD_ID)
 public class ElectricWorkshopBlock extends Block implements PowerProbeItem.LocalReadout, ProcessBuffer.Host {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
@@ -139,14 +143,38 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
     }
 
     @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return assemblesCells ? super.getShape(state, level, pos, context) : CellEnvelope.shape(state.getValue(FACING));
+    }
+
+    @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
         if (level instanceof ServerLevel server && !old.is(this)) server.scheduleTick(pos, this, PowerWindow.TICKS);
     }
 
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        var tank = ProcessBuffer.get(level, pos, false);
+        if (tank != null && tank.hatch != null) tank.hatch.flush(level);
         Cycle cycle = evaluate(level, pos, state, Intent.RUN);
         boolean produced = cycle.mode != AUTO && cycle.phase.equals(recipe(cycle.mode).key);
+        boolean blockedResidue = switch (cycle.phase) {
+            case "byproduct", "iron_byproduct", "plate_byproduct", "nugget_drop_wait", "flux_full" -> true;
+            default -> false;
+        };
+        int lamp = blockedResidue ? ProcessBuffer.JAMMED : switch (cycle.phase) {
+            case "paused", "unloaded" -> ProcessBuffer.PAUSED;
+            case "water" -> ProcessBuffer.DRY;
+            case "power" -> ProcessBuffer.UNPOWERED;
+            case "staged" -> ProcessBuffer.RUNNING;
+            case "full", "quad_output", "quad_return" -> ProcessBuffer.JAMMED;
+            default -> produced ? ProcessBuffer.RUNNING : ProcessBuffer.NO_STOCK;
+        };
+        // Snapshot the faces for this hand-off. A client never checks a surrounding
+        // container; a disconnected output may have no visible neighbour to infer it from.
+        int outlets = !assemblesCells && (produced || lamp == ProcessBuffer.JAMMED)
+                ? CellEnvelope.outlets(MachinePorts.resolve(level, pos, state), blockedResidue) : Port.DEFAULT;
+        ProcessBuffer.signal(level, pos, lamp, cycle.mode, cycle.accelerated, outlets);
         level.scheduleTick(pos, this, PowerWindow.TICKS, produced ? TickPriority.LOW : TickPriority.NORMAL);
     }
 
@@ -239,6 +267,30 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
             case BELT -> Recipe.BELT;
             default -> throw new IllegalArgumentException("Not a fixed recipe: " + mode);
         };
+    }
+
+    /// 输入只收当前工艺使用的原料、模具或升级件。各端口可共用一条混料带。
+    int inletLimit(BlockState state, Role role, Item item) {
+        int lock = state.getValue(recipeProperty());
+        if (role == Role.CELL)
+            return assemblesCells && mayUseSideCells(lock) && item == ContentRegistry.CHARGED_MOON_CELL.get() ? 1 : 0;
+        if (role == Role.REAGENT) {
+            if (lock != AUTO && item == ContentRegistry.ARCANE_CHIP.get()) return 1;
+            if (assemblesCells && mayUseSideCells(lock) && item == ContentRegistry.MOON_DRIVE.get()) return 1;
+            if (!assemblesCells && (lock == IRON || lock == COPPER) && item == ContentRegistry.RESONANT_FLUX.get()) return 1;
+            if ((lock == DRIVE || lock == BELT) && item == ContentRegistry.STEEL_PLATE.get()) return 1;
+        }
+        int first = lock == AUTO ? PRIMARY : lock;
+        int last = lock == AUTO ? (assemblesCells ? SPECIAL : COPPER) : lock;
+        for (int mode = first; mode <= last; ++mode) {
+            Recipe selected = recipe(mode);
+            boolean quad = assemblesCells && mayUseSideCells(lock);
+            if (role == Role.FEED && (selected.ingredient() == item
+                    || selected == Recipe.SALVAGE && item == ContentRegistry.SHAFT_ITEM.get()))
+                return quad ? CHIPS_PER_CELL : selected.amount;
+            if (role == Role.REAGENT && selected.topIngredient() == item) return quad ? CHIPS_PER_CELL : 1;
+        }
+        return 0;
     }
 
     /// Directions are relative to the front of the machine, not to the player or screen.
@@ -335,7 +387,7 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
     }
 
     /// 两张钢板优先装匣。等第二张时只穿插不耗晶片的整批回收。
-    private @Nullable Selection automaticMode(ServerLevel level, Container box, BlockPos top) {
+    private @Nullable Selection automaticMode(ServerLevel level, Container box, BlockPos machine, BlockPos top) {
         var primary = recipe(PRIMARY).ingredient().getDefaultInstance();
         var iron = recipe(IRON).ingredient().getDefaultInstance();
         var copper = recipe(COPPER).ingredient().getDefaultInstance();
@@ -355,7 +407,7 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         }
         if (irons + coppers == 0 && !hasAlloy) return primaryCount > 0 ? new Selection(PRIMARY) : null;
         if (!assemblesCells && primaryCount > 0) {
-            Container boxAbove = MechanicalPressBlock.inventory(level, top);
+            Container boxAbove = WorkshopHatch.input(level, machine, Role.REAGENT, top);
             if (MechanicalPressBlock.findInput(boxAbove, Items.AMETHYST_SHARD.getDefaultInstance()) != null
                     || !hasCrystal(boxAbove)) return new Selection(PRIMARY);
         }
@@ -387,7 +439,7 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         return level.isInWorldBounds(below) && level.getBlockState(below).is(Blocks.WATER);
     }
 
-    /// 只有显式锁定魔导芯片的装配机才可能用两侧木桶换匣。
+    /// 仅锁定魔导芯片时允许装配机借用供能口换匣，默认仍从左侧收匣。
     static boolean mayUseSideCells(int assemblyRecipe) {
         return assemblyRecipe == SPECIAL;
     }
@@ -400,9 +452,10 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         if (!assemblesCells && !waterBelow(level, pos)) return new Cycle(lock, "water");
         Direction front = state.getValue(FACING);
         BlockPos input = pos.relative(MachinePorts.resolved(level, pos, Role.FEED, front.getOpposite()));
-        Container rear = MechanicalPressBlock.inventory(level, input);
+        Container rear = WorkshopHatch.input(level, pos, Role.FEED, input);
         boolean chipLock = assemblesCells && mayUseSideCells(lock);
-        Container top = chipLock ? MechanicalPressBlock.inventory(level, pos.relative(MachinePorts.resolved(level, pos, Role.REAGENT, Direction.UP))) : null;
+        BlockPos upper = pos.relative(MachinePorts.resolved(level, pos, Role.REAGENT, Direction.UP));
+        Container top = chipLock ? WorkshopHatch.input(level, pos, Role.REAGENT, upper) : null;
         if (chipLock && top != null && MechanicalPressBlock.hasModule(top, ContentRegistry.MOON_DRIVE.get())) {
             return assembleWithCell(level, pos, state, rear, top, intent);
         }
@@ -410,7 +463,7 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
             if (lock == AUTO) return new Cycle(AUTO, "no_input_box");
             return new Cycle(lock, !assemblesCells && lock == SPECIAL ? "salvage_count" : "input_count");
         }
-        Selection selection = lock == AUTO ? automaticMode(level, rear, pos.relative(MachinePorts.resolved(level, pos, Role.REAGENT, Direction.UP))) : new Selection(lock);
+        Selection selection = lock == AUTO ? automaticMode(level, rear, pos, pos.relative(MachinePorts.resolved(level, pos, Role.REAGENT, Direction.UP))) : new Selection(lock);
         if (selection == null) {
             if (intent != Intent.RUN && rear.isEmpty()) return new Cycle(AUTO, "empty");
             return new Cycle(AUTO, assemblesCells ? "steel" : "copper");
@@ -431,7 +484,7 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
             batch = new Batch(level);
             if (!batch.reserve(rear, ContentRegistry.SHAFT_ITEM.get(), -recipe.amount)) return new Cycle(mode, "salvage_count");
         }
-        if (!chipLock) top = MechanicalPressBlock.inventory(level, pos.relative(MachinePorts.resolved(level, pos, Role.REAGENT, Direction.UP)));
+        if (!chipLock) top = WorkshopHatch.input(level, pos, Role.REAGENT, upper);
         if (top == null && lock == SHAFT && recipe == Recipe.SHAFT)
             return assembleShaftsFromFurnace(batch, pos, state, intent);
         if (top == null) return selection.blocked("no_top_box");
@@ -440,23 +493,25 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         NuggetDrop drop = null;
         if (selection.copperAlternative) {
             if (!hasCrystal(top)) return selection.blocked(assemblesCells ? "recovery_crystal" : "refining_crystal");
-            Container ingots = MechanicalPressBlock.inventory(level, output);
+            Container ingots = WorkshopHatch.output(level, pos, Role.PRODUCT, output, recipe.product());
             if (ingots == null) return selection.blocked("full");
-            Container nuggets = assemblesCells ? null : MechanicalPressBlock.inventory(level, side);
+            Container nuggets = assemblesCells ? null : WorkshopHatch.output(level, pos, Role.BYPRODUCT, side, Items.IRON_NUGGET);
             String reason = reserveMetalOutput(batch, recipe, ingots, nuggets);
             if (reason != null) {
                 if (!assemblesCells && nuggets == null) return new Cycle(mode, reason);
                 /// 铜批独立选槽，九粒回锭时不带走已预留的铁粒。
                 var alternate = new Batch(level);
                 Recipe copper = recipe(COPPER);
-                if (!alternate.reserve(rear, copper.ingredient(), -copper.amount)
+                ingots = WorkshopHatch.output(level, pos, Role.PRODUCT, output, copper.product());
+                nuggets = assemblesCells ? null : WorkshopHatch.output(level, pos, Role.BYPRODUCT, side, Items.COPPER_NUGGET);
+                if (ingots == null || !alternate.reserve(rear, copper.ingredient(), -copper.amount)
                         || reserveMetalOutput(alternate, copper, ingots, nuggets) != null) return selection.blocked(reason);
                 mode = COPPER;
                 recipe = copper;
                 batch = alternate;
             }
         } else {
-            String blocked = reserveProducts(batch, recipe, top, output, side, flux);
+            String blocked = reserveProducts(batch, recipe, top, pos, output, side, flux);
             if (blocked != null) {
                 if (!lockedOre || flux || !(blocked.equals("iron_byproduct") || blocked.equals("byproduct"))
                         || !TransportBlockEntity.available(level, side) || !level.getBlockState(side).is(Blocks.HOPPER))
@@ -471,6 +526,8 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         int cycleTicks = Electrical.workshopTicks(accelerated);
         int energy = assemblesCells ? Electrical.ASSEMBLY_J : Electrical.ELECTROLYSIS_J;
         if (intent == Intent.RUN) {
+            boolean docked = top instanceof WorkshopHatch.Tray || batch.direct();
+            List<ItemStack> before = docked ? batch.snapshot() : null;
             List<ItemStack> barrelSlots = null;
             if ((recipe == Recipe.ASSEMBLY || recipe == Recipe.ETCHING || recipe.recoversIngot())
                     && barrelAt(level, input, rear) && barrelAt(level, pos.relative(MachinePorts.resolved(level, pos, Role.REAGENT, Direction.UP)), top)
@@ -484,6 +541,13 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
                 if (work != GridWork.READY) return new Cycle(mode, work == GridWork.LIMITED ? "power" : "staged", accelerated);
                 if (drop != null) {
                     if (!drop.ready(pos, state) || !drop.deliver()) return new Cycle(mode, "nugget_drop_wait");
+                } else if (docked) {
+                    if (!batch.matches(before) || PowerCableBlock.loaded(level, pos) != state)
+                        return new Cycle(mode, "unloaded");
+                    var receipt = flux ? FrontierOrders.fluxReceipt(level, batch.changes) : null;
+                    batch.release();
+                    if (receipt != null) receipt.confirm(level);
+                    recordProduct(level, recipe);
                 } else if (recipe == Recipe.CABLE || recipe == Recipe.SHAFT
                         || recipe == Recipe.MOON_DRIVE || recipe == Recipe.BELT) {
                     top = MechanicalPressBlock.inventory(level, pos.relative(MachinePorts.resolved(level, pos, Role.REAGENT, Direction.UP)));
@@ -497,7 +561,7 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
                     var live = new Batch(level);
                     if (!live.reserve(input, recipe.ingredient(), -recipe.amount)) return new Cycle(mode, "input_count");
                     if (!live.reserve(top, ContentRegistry.RESONANT_FLUX.get(), -1)) return new Cycle(mode, "top_count");
-                    String blocked = reserveProducts(live, recipe, top, output, side, true);
+                    String blocked = reserveProducts(live, recipe, top, pos, output, side, true);
                     if (blocked != null) return new Cycle(mode, blocked);
                     if (!canPublish(live, pos, front, top, recipe)) return new Cycle(mode, "unloaded");
                     var receipt = FrontierOrders.fluxReceipt(level, live.changes);
@@ -507,10 +571,7 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
                     if (barrelSlots != null) {
                         if (!deliverBarrels(batch, pos, state, top, recipe, barrelSlots)) return new Cycle(mode, "unloaded");
                     } else batch.changes.forEach(SlotChange::apply);
-                    if (recipe == Recipe.ASSEMBLY) FrontierOrders.assembledCells(level);
-                    if (recipe == Recipe.ETCHING) FrontierOrders.etchedCrystal(level);
-                    if (recipe == Recipe.ARCANE_CHIP) FrontierOrders.arcaneChipDelivered(level);
-                    if (recipe.recoversIngot()) FrontierOrders.ingotRecovered(level);
+                    recordProduct(level, recipe);
                 }
                 if (debit != null) debit.commit();
                 GridWork.spend(level, pos, state, energy);
@@ -524,6 +585,13 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         if (flux && intent != Intent.RUN)
             return new Cycle(mode, intent == Intent.LOCAL ? "flux_staged" : "flux_ready", accelerated);
         return new Cycle(mode, intent == Intent.LOCAL ? "staged" : recipe.key, accelerated);
+    }
+
+    private static void recordProduct(ServerLevel level, Recipe recipe) {
+        if (recipe == Recipe.ASSEMBLY) FrontierOrders.assembledCells(level);
+        if (recipe == Recipe.ETCHING) FrontierOrders.etchedCrystal(level);
+        if (recipe == Recipe.ARCANE_CHIP) FrontierOrders.arcaneChipDelivered(level);
+        if (recipe.recoversIngot()) FrontierOrders.ingotRecovered(level);
     }
 
     /// 制轴线的后桶朝上，专收铁板；顶桶专收铜锭。切到制缆只调换取料口，不改变配方。
@@ -716,25 +784,23 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         Direction front = state.getValue(FACING);
         BlockPos back = pos.relative(MachinePorts.resolved(level, pos, Role.FEED, front.getOpposite()));
         BlockPos upper = pos.relative(MachinePorts.resolved(level, pos, Role.REAGENT, Direction.UP));
-        if (!barrelAt(level, back, rear) || !barrelAt(level, upper, top))
-            return new Cycle(SPECIAL, "quad_barrels");
+        if (rear == null) return new Cycle(SPECIAL, "quad_steel");
 
         Recipe chip = Recipe.ARCANE_CHIP;
         var batch = new Batch(level);
         if (!batch.reserve(rear, chip.ingredient(), -CHIPS_PER_CELL)) return new Cycle(SPECIAL, "quad_steel");
         if (!batch.reserve(top, chip.topIngredient(), -CHIPS_PER_CELL)) return new Cycle(SPECIAL, "quad_crystal");
 
-        BlockPos left = pos.relative(front.getCounterClockWise());
+        BlockPos left = pos.relative(MachinePorts.resolved(level, pos, Role.POWER, front.getCounterClockWise()));
         BlockPos right = pos.relative(MachinePorts.resolved(level, pos, Role.BYPRODUCT, front.getClockWise()));
         BlockPos out = pos.relative(MachinePorts.resolved(level, pos, Role.PRODUCT, front));
-        Container charged = MechanicalPressBlock.inventory(level, left);
-        Container returned = MechanicalPressBlock.inventory(level, right);
-        Container output = MechanicalPressBlock.inventory(level, out);
-        if (!barrelAt(level, left, charged) || !barrelAt(level, right, returned) || !barrelAt(level, out, output))
-            return new Cycle(SPECIAL, "quad_barrels");
-        if (!batch.reserve(charged, ContentRegistry.CHARGED_MOON_CELL.get(), -1)) return new Cycle(SPECIAL, "quad_cell");
-        if (!batch.reserve(output, chip.product(), CHIPS_PER_CELL)) return new Cycle(SPECIAL, "quad_output");
-        if (!batch.reserve(returned, ContentRegistry.MOON_CELL.get(), 1)) return new Cycle(SPECIAL, "quad_return");
+        Container charged = WorkshopHatch.input(level, pos, Role.CELL, left);
+        if (charged == null || !batch.reserve(charged, ContentRegistry.CHARGED_MOON_CELL.get(), -1))
+            return new Cycle(SPECIAL, "quad_cell");
+        if (!batch.publish(pos, Role.PRODUCT, out, chip.product(), CHIPS_PER_CELL))
+            return new Cycle(SPECIAL, "quad_output");
+        if (!batch.publish(pos, Role.BYPRODUCT, right, ContentRegistry.MOON_CELL.get(), 1))
+            return new Cycle(SPECIAL, "quad_return");
         if (!ComparatorOutput.canNotify(level, back) || !ComparatorOutput.canNotify(level, upper)
                 || !ComparatorOutput.canNotify(level, left) || !ComparatorOutput.canNotify(level, out)
                 || !ComparatorOutput.canNotify(level, right)) return new Cycle(SPECIAL, "unloaded");
@@ -742,8 +808,8 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         if (PowerCableBlock.loaded(level, pos) != state) return new Cycle(SPECIAL, "unloaded");
 
         if (!(level.getBlockEntity(pos) instanceof EnergyBuffer work)
-                || !work.cycleCell(PowerWindow.TICKS, INTERVAL)) return new Cycle(SPECIAL, "staged");
-        deliverNativeBatch(batch);
+                || !work.paced(PowerWindow.TICKS, INTERVAL)) return new Cycle(SPECIAL, "staged");
+        batch.release();
         FrontierOrders.arcaneChipDelivered(level);
         return new Cycle(SPECIAL, chip.key);
     }
@@ -822,35 +888,32 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         return null;
     }
 
-    private @Nullable String reserveProducts(Batch batch, Recipe recipe, Container top, BlockPos output, BlockPos side,
+    private @Nullable String reserveProducts(Batch batch, Recipe recipe, Container top, BlockPos machine, BlockPos output, BlockPos side,
                                              boolean flux) {
         switch (recipe) {
             case ASSEMBLY, ARCANE_CHIP, CABLE, SHAFT, MOON_DRIVE, BELT -> {
                 String missing = recipe.reserveTop(batch, top);
                 if (missing != null) return missing;
-                if (!batch.reserve(output, recipe.product(), recipe.outputAmount)) return "full";
+                if (!batch.publish(machine, Role.PRODUCT, output, recipe.product(), recipe.outputAmount)) return "full";
             }
             case ETCHING -> {
                 if (!batch.reserve(top, Items.AMETHYST_SHARD, -1)) return "amethyst";
-                if (!batch.reserve(output, recipe.product(), 1)) return "full";
-                if (!batch.reserve(side, Items.COPPER_NUGGET, 1)) return "byproduct";
+                if (!batch.publish(machine, Role.PRODUCT, output, recipe.product(), 1)) return "full";
+                if (!batch.publish(machine, Role.BYPRODUCT, side, Items.COPPER_NUGGET, 1)) return "byproduct";
             }
             case SALVAGE -> {
                 if (!hasCrystal(top)) return "top_count";
                 /// 后箱拆掉同类八件，前、右只收成品，不作为原料。
-                SlotChange copperOut = MechanicalPressBlock.findOutput(batch.level, output, Items.COPPER_INGOT.getDefaultInstance());
-                if (copperOut == null) return "full";
-                SlotChange plateOut = MechanicalPressBlock.findOutput(batch.level, side, ContentRegistry.IRON_PLATE.get().getDefaultInstance());
-                if (plateOut == null) return "plate_byproduct";
-                batch.changes().add(copperOut);
-                batch.changes().add(plateOut);
+                if (!batch.publish(machine, Role.PRODUCT, output, Items.COPPER_INGOT, 1)) return "full";
+                if (!batch.publish(machine, Role.BYPRODUCT, side, ContentRegistry.IRON_PLATE.get(), 1))
+                    return "plate_byproduct";
             }
             case RECOVER_IRON, RECOVER_COPPER, REFINING_IRON, REFINING_COPPER -> {
                 boolean iron = recipe == Recipe.RECOVER_IRON || recipe == Recipe.REFINING_IRON;
                 if (!hasCrystal(top)) return assemblesCells ? "recovery_crystal" : "refining_crystal";
-                if (!batch.reserve(output, recipe.product(), 1)) return "full";
+                if (!batch.publish(machine, Role.PRODUCT, output, recipe.product(), 1)) return "full";
                 int nuggets = flux ? FLUX_NUGGETS : 1;
-                if (!assemblesCells && !batch.reserve(side, iron ? Items.IRON_NUGGET : Items.COPPER_NUGGET, nuggets)) {
+                if (!assemblesCells && !batch.publish(machine, Role.BYPRODUCT, side, iron ? Items.IRON_NUGGET : Items.COPPER_NUGGET, nuggets)) {
                     if (flux) return "flux_full";
                     return iron ? "iron_byproduct" : "byproduct";
                 }
@@ -867,6 +930,7 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         Container firstChecked = null, secondChecked = null;
         for (var change : batch.changes) {
             var box = change.box();
+            if (box instanceof WorkshopHatch.Tray) continue;
             if (box instanceof CompoundContainer && change.slot() >= box.getContainerSize() / 2) {
                 if (box == secondChecked) continue;
                 secondChecked = box;
@@ -923,6 +987,37 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
             return true;
         }
 
+        boolean publish(BlockPos machine, Role role, BlockPos port, Item item, int count) {
+            var box = WorkshopHatch.output(level, machine, role, port, item);
+            if (box == null) return false;
+            // Reopening the same double chest creates a fresh wrapper. Canonicalize
+            // it so that two roles on a single fitting cannot book the same slot.
+            if (box instanceof CompoundContainer && TransportBlockEntity.present(level, port) instanceof Container half) {
+                for (var change : changes)
+                    if (change.box() instanceof CompoundContainer pair && pair.contains(half)) return reserve(pair, item, count);
+            }
+            return reserve(box, item, count);
+        }
+
+        boolean direct() {
+            for (var change : changes) if (change.box() instanceof WorkshopHatch.Tray) return true;
+            return false;
+        }
+
+        /// Publish both trays and the other plain slots before notifying comparators.
+        void release() {
+            var notify = new LinkedHashSet<Container>();
+            for (var change : changes) {
+                if (change.box() instanceof RandomizableContainerBlockEntity box) {
+                    box.setItem(change.slot(), change.replacement(), true);
+                    notify.add(box);
+                } else if (change.box() instanceof WorkshopHatch.Tray) change.apply();
+            }
+            for (var change : changes) if (!(change.box() instanceof RandomizableContainerBlockEntity)
+                    && !(change.box() instanceof WorkshopHatch.Tray)) change.apply();
+            notify.forEach(Container::setChanged);
+        }
+
         boolean reserve(BlockPos pos, Item item, int delta) {
             Container box = MechanicalPressBlock.inventory(level, pos);
             return box != null && reserve(box, item, delta);
@@ -932,7 +1027,9 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         boolean reserve(Container box, Item item, int delta) {
             var plain = item.getDefaultInstance();
             int empty = -1;
-            for (int i = 0; i < box.getContainerSize(); i++) {
+            slots: for (int i = 0; i < box.getContainerSize(); i++) {
+                for (var reserved : changes)
+                    if (reserved.box() == box && reserved.slot() == i) continue slots;
                 ItemStack stack = box.getItem(i);
                 if (stack.isEmpty()) {
                     if (empty < 0) empty = i;
@@ -1011,6 +1108,10 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
             if (!matches) return InteractionResult.FAIL;
             if (current.getValue(recipeProperty()) != mode && !server.setBlock(pos, current.setValue(recipeProperty(), mode),
                     UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE)) return InteractionResult.FAIL;
+            if (mode == AUTO || mode != current.getValue(recipeProperty())) {
+                var tank = ProcessBuffer.get(server, pos, false);
+                if (tank != null && tank.hatch != null) tank.hatch.collect(player);
+            }
             player.sendOverlayMessage(mode == AUTO ? Component.translatable(STATUS + "unlocked")
                     : Component.translatable(STATUS + "locked", Component.translatable(STATUS + "mode." + recipe(mode).key)));
         }

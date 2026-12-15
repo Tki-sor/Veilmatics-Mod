@@ -1,5 +1,7 @@
 package io.github.tki_sor.veilmatics.server;
 
+import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import java.util.Locale;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
@@ -81,7 +83,7 @@ public final class RidgeTurbineBlock extends Block implements PowerProbeItem.Loc
     }
 
     private static int interval(ServerLevel level) {
-        return level.isRaining() ? 120 : 160;
+        return Electrical.windCycleTicks(level.isRaining());
     }
 
     private enum Phase { WORLD, UNLOADED, PAUSED, HEIGHT, RIDGE, TOWER, SKY, CLEARANCE, COOLING, READY }
@@ -180,7 +182,7 @@ public final class RidgeTurbineBlock extends Block implements PowerProbeItem.Loc
         String key = STATUS + phase.name().toLowerCase(Locale.ROOT);
         return switch (phase) {
             case HEIGHT -> Component.translatable(key, level.getSeaLevel() + HEAD_HEIGHT);
-            case READY -> Component.translatable(key, interval(level));
+            case READY -> Component.translatable(key, EngineeringUnits.power(Electrical.windWatts(level.isRaining())));
             default -> Component.translatable(key);
         };
     }

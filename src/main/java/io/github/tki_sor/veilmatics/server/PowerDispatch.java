@@ -38,7 +38,10 @@ final class PowerDispatch {
     }
 
     int finish() {
-        if (commit && priority >= 0) grid.record(load, now, owner, rating, demand, received, priority);
+        if (commit && priority >= 0) {
+            grid.record(load, now, owner, rating, demand, received, priority);
+            if (received < demand) GridObservers.shortfall(level, load, demand - received);
+        }
         return received;
     }
 
@@ -73,6 +76,7 @@ final class PowerDispatch {
             }
         }
         if (supplied > 0 || available == 0) {
+            if (commit) GridObservers.paid(level, pos, link, supplied);
             book(pos, supplied);
             for (var step = link; step != null && step.length() > 0; step = step.previous())
                 book(step.pos(), supplied);
@@ -106,6 +110,14 @@ final class PowerDispatch {
         if (commit && delivered > 0) {
             var live = level.getBlockState(pos);
             if (!live.is(state.getBlock()) || !EnergyBuffer.storeRemainder(level, pos, live, reserve - delivered)) return 0;
+            // A 2 kW load takes four draws to spend one 4 kJ release. Keep the
+            // shaft live for each paid draw, not for probes or an idle reserve.
+            if (live.getBlock() instanceof SteamGeneratorBlock
+                    && level.getBlockEntity(pos) instanceof ProcessBuffer boiler) {
+                boiler.deliverSteam(now, delivered);
+                if (boiler.sampleTick() != now || boiler.mode() != ProcessBuffer.RUNNING)
+                    ProcessBuffer.signal(level, pos, ProcessBuffer.RUNNING, boiler.recipe(), false);
+            }
         }
         return delivered;
     }

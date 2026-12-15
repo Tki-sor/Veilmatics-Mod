@@ -53,7 +53,8 @@ public final class WorkshopCircuit {
             steps.add(new Process<>(MODULE, n, seconds(workshopTicks(!chips.quad && chips.upgraded)),
                     chips.quad ? Map.of(STEEL, n, CRYSTAL, n, FULL, 1)
                             : Map.of(STEEL, n, CRYSTAL, n, GRID, ASSEMBLY_J),
-                    chips.quad ? Map.of(EMPTY, 1) : Map.of(), chips.upgraded && !chips.quad ? Map.of(DRIVE, 1) : Map.of()));
+                    chips.quad ? Map.of(EMPTY, 1) : Map.of(), chips.quad ? Map.of(DRIVE, 1)
+                            : chips.upgraded ? Map.of(MODULE, 1) : Map.of()));
             if (chips.quad)
                 steps.add(new Process<>(FULL, 1, seconds(MoonCycle.resonanceTicks(true)),
                         Map.of(EMPTY, 1, GRID, MoonCycle.resonanceJ()), Map.of(), Map.of()));

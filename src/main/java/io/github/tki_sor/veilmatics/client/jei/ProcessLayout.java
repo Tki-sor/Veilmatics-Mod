@@ -1,0 +1,179 @@
+package io.github.tki_sor.veilmatics.client.jei;
+
+import static io.github.tki_sor.veilmatics.client.process.ProcessArt.texture;
+import static io.github.tki_sor.veilmatics.simulation.ProcessWater.BUCKET_MB;
+import static mezz.jei.api.neoforge.NeoForgeTypes.FLUID_STACK;
+import static mezz.jei.api.recipe.RecipeIngredientRole.CRAFTING_STATION;
+
+import io.github.tki_sor.veilmatics.client.jei.MachineRecipe.Liquid;
+import io.github.tki_sor.veilmatics.client.jei.MachineRecipe.Machine;
+import io.github.tki_sor.veilmatics.client.process.ProcessArt;
+import java.util.List;
+import java.util.function.Function;
+import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
+import mezz.jei.api.gui.builder.IRecipeSlotBuilder;
+import mezz.jei.api.gui.ingredient.IRecipeSlotDrawable;
+import mezz.jei.api.gui.ingredient.IRecipeSlotRichTooltipCallback;
+import mezz.jei.api.gui.widgets.IRecipeExtrasBuilder;
+import mezz.jei.api.recipe.IFocusGroup;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.material.Fluid;
+
+/// A category may contain more than one kind of diagram. The same choice is made
+/// at all three phases: JEI indexing, drawing the bed, and installing its controls.
+enum ProcessLayout {
+    BATH("electrolysis", ElectrolysisPlate::slots, ElectrolysisPlate::new),
+    ASSEMBLER(AssemblyPlate::background, AssemblyPlate::slots, AssemblyPlate::new),
+    STAMP(PressPlate::background, PressPlate::slots, PressPlate::new),
+    HEARTH(AlloyPlate::background, AlloyPlate::slots, AlloyPlate::new),
+    SLUICE(WashPlate::background, WashPlate::slots, WashPlate::new),
+    PUMP("pump", PumpPlate::slots, PumpPlate::new),
+    SURGE("surge", SurgePlate::slots, SurgePlate::new),
+    SKY("skylight", SkyPlate::slots, SkyPlate::new),
+    MOON("infusion", InfusionPlate::slots, InfusionPlate::new),
+    RESONATOR("resonance", ResonancePlate::slots, ResonancePlate::new),
+    DISCHARGE("discharge", CellPowerPlate::slots, CellPowerPlate::new),
+    TURBINE("steam", SteamPlate::slots, SteamPlate::new),
+    JACKET("cooling", CoolingPlate::slots, CoolingPlate::new),
+    MAGMA("magma", LavaPlate::slots, LavaPlate::new),
+    ROCK("condensing", CondensingPlate::slots, CondensingPlate::new),
+    ISOLATOR("primer", PrimerPlate::slots, PrimerPlate::new),
+    QUARRY("mining", MiningPlate::slots, MiningPlate::new),
+    BELT("line", ConveyorPlate::slots, ConveyorPlate::new);
+
+    static final String MODULE = "veilmatics.module";
+    static final String COOLANT = "veilmatics.coolant";
+    private final Function<MachineRecipe, Identifier> drawing;
+    private final Sockets sockets;
+    private final Function<MachineRecipe, ProcessPlate> widget;
+
+    interface Sockets {
+        void add(IRecipeLayoutBuilder builder, MachineRecipe recipe, long bucket);
+    }
+
+    ProcessLayout(String name, Sockets sockets, Function<MachineRecipe, ProcessPlate> widget) {
+        Identifier image = texture(name);
+        this.drawing = recipe -> image;
+        this.sockets = sockets;
+        this.widget = widget;
+    }
+
+    ProcessLayout(Function<MachineRecipe, Identifier> drawing, Sockets sockets,
+                  Function<MachineRecipe, ProcessPlate> widget) {
+        this.drawing = drawing;
+        this.sockets = sockets;
+        this.widget = widget;
+    }
+
+    static ProcessLayout of(Machine machine) {
+        return switch (machine) {
+            case ELECTROLYSIS -> BATH;
+            case ASSEMBLY -> ASSEMBLER;
+            case PRESS -> STAMP;
+            case ALLOYING -> HEARTH;
+            case WASHING -> SLUICE;
+            case PUMPING -> PUMP;
+            case INFUSION -> MOON;
+            case RESONANCE -> RESONATOR;
+            case CELL_POWER -> DISCHARGE;
+            case STEAM_POWER -> TURBINE;
+            case LAVA_BUCKETING -> MAGMA;
+            case CONDENSING -> ROCK;
+            case MINING -> QUARRY;
+            case CONVEYING -> BELT;
+        };
+    }
+
+    private ProcessLayout card(MachineRecipe recipe) {
+        String path = recipe.id().getPath();
+        return switch (path) {
+            case "steam_power/surge_cooling" -> JACKET;
+            case "pumping/surge_buffer" -> SURGE;
+            case "condensing/prime_lines" -> ISOLATOR;
+            case "moon_infusion/moonlight_cell" -> SKY;
+            default -> this;
+        };
+    }
+
+    void slots(IRecipeLayoutBuilder builder, MachineRecipe recipe) { slots(builder, recipe, BUCKET_MB); }
+    void slots(IRecipeLayoutBuilder builder, MachineRecipe recipe, long bucket) {
+        card(recipe).sockets.add(builder, recipe, bucket);
+    }
+    void draw(GuiGraphicsExtractor g, MachineRecipe recipe) {
+        ProcessArt.background(g, card(recipe).drawing.apply(recipe));
+    }
+    ProcessPlate install(IRecipeExtrasBuilder extras, MachineRecipe recipe, IFocusGroup focuses) {
+        var plate = card(recipe).widget.apply(recipe);
+        var slots = extras.getRecipeSlots().getSlots();
+        var optional = slots.stream().filter(ProcessLayout::isOptional).toList();
+        if (!optional.isEmpty()) {
+            plate.optional(optional);
+            if (upgradeFocused(slots, focuses)) plate.selectUpgrade(true);
+            extras.addSlottedWidget(plate, optional);
+        } else extras.addWidget(plate);
+        extras.addGuiEventListener(plate);
+        return plate;
+    }
+
+    private static boolean isOptional(IRecipeSlotDrawable slot) {
+        return slot.getSlotName().map(name -> MODULE.equals(name) || COOLANT.equals(name)).orElse(false);
+    }
+
+    /// Show the extra socket directly on a Uses query for the upgrade. When both modes
+    /// need the same medium (e.g. boiler feed water), keep the basic process selected.
+    private static boolean upgradeFocused(List<IRecipeSlotDrawable> slots, IFocusGroup focuses) {
+        for (var f : focuses.getAllFocuses()) {
+            var typed = f.getTypedValue();
+            var item = typed.getItemStack();
+            var fluid = typed.getIngredient(FLUID_STACK);
+            boolean option = false, core = false;
+            for (var slot : slots) {
+                boolean match = item.isPresent()
+                        && slot.getItemStacks().anyMatch(stack -> stack.is(item.get().getItem()))
+                        || fluid.isPresent() && slot.getIngredients(FLUID_STACK)
+                        .anyMatch(stack -> stack.getFluid() == fluid.get().getFluid());
+                if (match) {
+                    if (isOptional(slot)) option = true;
+                    else core = true;
+                }
+            }
+            if (option && !core) return true;
+        }
+        return false;
+    }
+
+    static IRecipeSlotBuilder liquid(IRecipeLayoutBuilder builder, Liquid liquid, long bucket,
+                                     String name, int x, int y, int width, int height) {
+        long needed = bucket * liquid.millibuckets() / BUCKET_MB;
+        return builder.addSlot(liquid.role(), x, y).setSlotName("veilmatics." + name)
+                .setFluidRenderer(Math.max(bucket, needed), false, width, height).add(liquid.fluid(), needed);
+    }
+
+    /// A retained bath, nearby stream or coolant jacket is not another bucket consumed.
+    static IRecipeSlotBuilder medium(IRecipeLayoutBuilder builder, Fluid fluid, long bucket, String name,
+                                     int x, int y, int width, int height, Component... hints) {
+        return builder.addSlot(CRAFTING_STATION, x, y).setSlotName("veilmatics." + name)
+                .setFluidRenderer(bucket, false, width, height).add(fluid, bucket)
+                .addRichTooltipCallback(hint(hints));
+    }
+
+    static IRecipeSlotRichTooltipCallback hint(Component... hints) { return hint(List.of(hints)); }
+
+    /// Keep the ingredient name and JEI identity. The relevant local use replaces the
+    /// generic stack description, which can otherwise describe an entirely different job.
+    static IRecipeSlotRichTooltipCallback hint(List<Component> hints) {
+        var notes = List.copyOf(hints);
+        return (slot, tip) -> {
+            var lines = tip.getLines();
+            if (!lines.isEmpty() && !notes.isEmpty()) {
+                var name = lines.getFirst();
+                tip.clear();
+                name.ifLeft(tip::add).ifRight(tip::add);
+                slot.getDisplayedIngredient().ifPresent(tip::setIngredient);
+            }
+            tip.addAll(notes);
+        };
+    }
+}

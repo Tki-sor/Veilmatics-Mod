@@ -136,7 +136,7 @@ public final class ContentRegistry {
             "power_cable", PowerCableBlock::new, p -> p.mapColor(MapColor.METAL).sound(BlockSoundSets.METAL)
                     .strength(1.5F, 4.0F).requiresCorrectToolForDrops().pushReaction(PushReaction.IMMOVEABLE).noOcclusion());
     public static final DeferredBlock<ElectricWorkshopBlock> ELECTROLYSIS_CELL = BLOCKS.registerBlock(
-            "electrolysis_cell", ElectricWorkshopBlock::electrolysis, ContentRegistry::machine);
+            "electrolysis_cell", ElectricWorkshopBlock::electrolysis, p -> machine(p).noOcclusion());
     public static final DeferredBlock<ElectricWorkshopBlock> ARCANE_ASSEMBLER = BLOCKS.registerBlock(
             "arcane_assembler", ElectricWorkshopBlock::assembly, ContentRegistry::machine);
 

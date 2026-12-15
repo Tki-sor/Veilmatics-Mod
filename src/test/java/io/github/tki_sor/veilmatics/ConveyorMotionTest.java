@@ -1,0 +1,48 @@
+package io.github.tki_sor.veilmatics;
+
+import io.github.tki_sor.veilmatics.simulation.ConveyorMotion;
+
+public final class ConveyorMotionTest {
+    private ConveyorMotionTest() {}
+
+    public static void main(String[] args) {
+        for (int ticks : new int[]{4, 8}) {
+            check(ConveyorMotion.rollerLift(ticks + 2, ticks) == 0);
+            check(ConveyorMotion.rollerLift(ticks + 4, ticks) == .5F);
+            check(ConveyorMotion.rollerLift(ticks + 6, ticks) == 1);
+        }
+        for (int mm = 25; mm <= 250; mm++) {
+            float r = mm / 1000F;
+            float stop = ConveyorMotion.terminal(1, r, false);
+            float bend = ConveyorMotion.terminal(1, r, true);
+            check(stop >= .5 && 1 - stop > r);
+            check(bend >= .5 && .5 * Math.cos(bend * Math.PI / 2) > r);
+            check(ConveyorMotion.terminal(.48F, r, true) == .48F);
+            for (int incoming = -1; incoming <= 1; incoming++) {
+                for (int outgoing = -1; outgoing <= 1; outgoing++) {
+                    float seam = ConveyorMotion.edge(r, 0, incoming, outgoing);
+                    check(seam == (incoming + outgoing) * .5F);
+                    float lifted = ConveyorMotion.rise(r, 0, incoming, outgoing, seam);
+                    check(Math.abs(lifted - ConveyorMotion.rise(r, 0, -outgoing, -incoming, -seam)) < 1e-5);
+                    check(ConveyorMotion.edge(r, r, incoming, outgoing) == incoming);
+                    check(ConveyorMotion.rise(r, r, incoming, outgoing, incoming) < 1e-5);
+                    for (int i = 0; i <= 20; i++) {
+                        float d = r * i / 20;
+                        float slope = ConveyorMotion.edge(r, d, incoming, outgoing);
+                        float h = ConveyorMotion.rise(r, d, incoming, outgoing, slope);
+                        float span = r / (float)Math.sqrt(1 + slope*slope);
+                        for (int j = -10; j <= 10; j++) {
+                            float x = span * j / 10;
+                            float road = Math.min(d, x) * incoming + Math.max(0, x - d) * outgoing;
+                            check(h + slope*x + 1e-5 >= road);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static void check(boolean ok) {
+        if (!ok) throw new AssertionError();
+    }
+}

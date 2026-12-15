@@ -14,7 +14,7 @@ import net.minecraft.world.level.storage.ValueOutput;
 /// Persistent work and fractional storage. Machines keep their own existing work cadence.
 public class EnergyBuffer extends BlockEntity {
     private int joules = -1;
-    private int cellTicks;
+    private int mechanicalTicks;
 
     public interface Host extends EntityBlock {
         @Override
@@ -78,11 +78,11 @@ public class EnergyBuffer extends BlockEntity {
         return true;
     }
 
-    /// The four-up cell jig has a mechanical cycle independent of grid work.
-    boolean cycleCell(int ticks, int cycleTicks) {
-        cellTicks += ticks;
-        boolean ready = cellTicks >= cycleTicks;
-        if (ready) cellTicks = 0;
+    /// Non-electric drives keep their original cadence even when the grid is sampled more often.
+    boolean paced(int ticks, int cycleTicks) {
+        mechanicalTicks += ticks;
+        boolean ready = mechanicalTicks >= cycleTicks;
+        if (ready) mechanicalTicks = 0;
         setChanged();
         return ready;
     }
@@ -90,14 +90,14 @@ public class EnergyBuffer extends BlockEntity {
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
-        cellTicks = Math.clamp(input.getIntOr("cell_ticks", 0), 0, Electrical.WORKSHOP_TICKS - 1);
+        mechanicalTicks = Math.clamp(input.getIntOr("mechanical_ticks", 0), 0, Electrical.WORKSHOP_TICKS - 1);
         joules = Math.clamp(input.getIntOr("joules", -1), -1, Electrical.STEAM_BATCH_J);
     }
 
     @Override
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
-        if (cellTicks > 0) output.putInt("cell_ticks", cellTicks);
+        if (mechanicalTicks > 0) output.putInt("mechanical_ticks", mechanicalTicks);
         if (joules >= 0) output.putInt("joules", joules);
     }
 }

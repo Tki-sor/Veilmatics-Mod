@@ -178,6 +178,15 @@ def check_models(client):
     require(item_models == expected, f"Missing or unexpected item definitions: {sorted(item_models ^ expected)}")
     for name in sorted(expected):
         require("model" in load(ASSETS / f"items/{name}.json"), f"Missing item model: {name}")
+    # In-world UVs move at the transport cadence. The inventory sample has no powered drive.
+    held = load(ASSETS / "items/belt.json")["model"]["model"]
+    require(held == "veilmatics:item/belt", "Belt inventory model may not borrow the live block")
+    static = set(load(ASSETS / "models/item/belt.json")["textures"].values())
+    require({"veilmatics:block/belt_side", "veilmatics:block/belt_top"} <= static,
+            "The belt sample must show its deck and drum")
+    for face in static:
+        require(not (ASSETS / ("textures/" + face.split(":")[1] + ".png.mcmeta")).exists(),
+                f"Idle conveyor sample uses an animated face: {face}")
     states = check_blockstates()
 
     # The sloped deck spans the whole block, meeting the flat belt at each end.
@@ -642,6 +651,8 @@ def check_language():
         format_keys[key] = arguments(en[key], key)
         require(format_keys[key] == arguments(zh[key], key), f"Check translation arguments: {key}")
     contracts = {
+        "jei.veilmatics.lookup": {1, 2},
+        "tooltip.veilmatics.item.belt.travel": {1, 2},
         **{f"status.veilmatics.moon.{phase}": {1, 2}
            for phase in ("cell_power", "cell_return", "wait", "world", "roof")},
         "status.veilmatics.alloy_furnace.summary": {1, 2, 3},

@@ -71,7 +71,7 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
         var type = ports.type();
         if (type == null) return;
         if (keys.isEmpty()) {
-            if (picked == null) picked = type.roles().getFirst();
+            if (picked == null) picked = FactoryPorts.start(type);
             int y = 29;
             for (var role : type.roles()) {
                 var key = key(8,y,109,16,MachineRoleLabels.name(type,role), () -> picked = role);

@@ -166,9 +166,11 @@ final class FieldbookLayout {
         Direction dir=direction(c);
         if (c=='^' || c=='<' || c=='v' || c=='>') {
             FieldbookDiagrams.arrow(g,x+8,y+8,dir.getStepX(),dir.getStepZ());
+            if (g.mouseX()>=x && g.mouseX()<x+18 && g.mouseY()>=y && g.mouseY()<y+18)
+                Fieldbook.mark(item(c).getDefaultInstance(),x,y);
             return;
         }
-        g.item(item(c).getDefaultInstance(),x+1,y+1);
+        Fieldbook.icon(g,item(c).getDefaultInstance(),x+1,y+1);
         if (barrel(c)) g.outline(x,y,18,18,BARREL);
         if (dir==Direction.NORTH) g.fill(x+2,y,x+16,y+2,OUTLET);
         if (dir==Direction.EAST) g.fill(x+16,y+2,x+18,y+16,OUTLET);
