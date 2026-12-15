@@ -193,6 +193,11 @@ public final class WorkshopDock {
         panels.add(b);
     }
 
+    static void protectForLabels(FactorySpace space, Layout layout) {
+        if (!layout.equals(drawn)) return;
+        for (var b : panels) space.reserve(b.x(),b.y(),b.w(),b.h());
+    }
+
     private static Button pressed;
     private static long pressedAt;
     static boolean pressed(Button button) {

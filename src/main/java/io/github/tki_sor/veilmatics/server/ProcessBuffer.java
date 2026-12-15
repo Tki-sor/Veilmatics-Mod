@@ -55,6 +55,34 @@ public final class ProcessBuffer extends EnergyBuffer {
     private int heat, openings;
     private long cooledAt;
     private boolean reserved;
+    // Display-only state. Never run work from these values or persist a running lease.
+    private int lamp, program;
+    private boolean boosted;
+    private long sampleTick;
+    public static final int IDLE = 0, RUNNING = 1, NO_STOCK = 2, DRY = 3, UNPOWERED = 4, JAMMED = 5, PAUSED = 6;
+
+    public static void signal(ServerLevel level, BlockPos pos, int mode, int recipe, boolean accelerated) {
+        var unit = get(level, pos, false);
+        if (unit == null || mode < 0 || mode > PAUSED) return;
+        if (mode != RUNNING && mode == unit.lamp && unit.program == recipe && unit.boosted == accelerated) return;
+        long now = level.getGameTime();
+        if (unit.sampleTick == now && unit.lamp == RUNNING && mode != RUNNING) return;
+        unit.sampleTick = now;
+        unit.lamp = mode;
+        unit.program = recipe;
+        unit.boosted = accelerated;
+        // Multiple draws and fluid insertions within a tick share one final state packet.
+        var state = unit.getBlockState();
+        level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
+    }
+
+    public int mode() {
+        return lamp == RUNNING && level != null && level.getGameTime() - sampleTick > 12 ? IDLE : lamp;
+    }
+
+    public int recipe() { return program; }
+    public boolean accelerated() { return boosted; }
+    public long sampleTick() { return sampleTick; }
     private @Nullable FlowLog flow;
     boolean thermal() { return heat > 0; }
     int recent(long now, boolean intake) { return flow == null ? 0 : flow.recent(now, intake); }
@@ -306,6 +334,10 @@ public final class ProcessBuffer extends EnergyBuffer {
         valve = new ReserveValve(input.getIntOr("valve_b", 0));
         heat = Math.clamp(input.getIntOr("jacket_j", 0), 0, CondensingJacket.MAX_HEAT_J);
         cooledAt = 0;
+        lamp = input.getIntOr("lamp", IDLE);
+        program = input.getIntOr("program", 0);
+        boosted = input.getBooleanOr("boost", false);
+        sampleTick = input.getLongOr("sample_tick", 0L);
     }
 
     @Override protected void saveAdditional(ValueOutput output) {
@@ -324,5 +356,20 @@ public final class ProcessBuffer extends EnergyBuffer {
         return ClientboundBlockEntityDataPacket.create(this);
     }
 
-    @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries) { return saveCustomOnly(registries); }
+    /// Do not send inventories, their components or private filters with a water-level update.
+    @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
+        var tag = new CompoundTag();
+        tag.putInt("process_water", waterMb());
+        if (lavaMb() > 0) tag.putInt("core_lava", lavaMb());
+        if (floorBuckets() > 0) tag.putInt("valve_b", floorBuckets());
+        int work = joules();
+        if (getBlockState().getBlock() instanceof SteamGeneratorBlock)
+            work %= io.github.tki_sor.veilmatics.simulation.Electrical.STORAGE_STEP_J;
+        if (work > 0) tag.putInt("joules", work);
+        if (mode() != IDLE) tag.putInt("lamp", mode());
+        if (program != 0) tag.putInt("program", program);
+        if (boosted) tag.putBoolean("boost", true);
+        if (mode() == RUNNING) tag.putLong("sample_tick", sampleTick);
+        return tag;
+    }
 }
