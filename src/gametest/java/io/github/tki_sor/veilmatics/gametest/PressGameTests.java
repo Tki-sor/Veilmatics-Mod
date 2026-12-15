@@ -30,6 +30,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 public final class PressGameTests {
     private static final Identifier TEST = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "water_driven_press");
     private static final Identifier BELTS = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "water_driven_press_belts");
+    private static final Identifier THROUGH = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "water_driven_press_through");
     private static final Identifier TEMPLATE = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "press_test");
 
     private PressGameTests() {}
@@ -39,6 +40,7 @@ public final class PressGameTests {
         event.register(Registries.TEST_FUNCTION, registry -> {
             registry.register(TEST, PressGameTests::waterDrivenPress);
             registry.register(BELTS, PressGameTests::sheetLine);
+            registry.register(THROUGH, PressGameTests::throughLine);
         });
     }
 
@@ -48,6 +50,7 @@ public final class PressGameTests {
         var data = new TestData<>(environment, TEMPLATE, 600, 0, true);
         event.registerTest(TEST, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, TEST), data));
         event.registerTest(BELTS, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, BELTS), data));
+        event.registerTest(THROUGH, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, THROUGH), data));
     }
 
     private static void waterDrivenPress(GameTestHelper test) {
@@ -174,6 +177,65 @@ public final class PressGameTests {
                     test.assertBlockProperty(press, MechanicalPressBlock.PROGRESS, PressRule.EMPTY);
                     test.assertValueEqual(output.countItem(plate) + turn.countItem(plate) + down.countItem(plate)
                             + up.countItem(plate), 5, "五锭只能交付五张");
+                }).thenSucceed();
+    }
+
+    private static ItemStack riding(GameTestHelper test, BlockPos pos) {
+        return test.getBlockEntity(pos, TransportBlockEntity.class).cargo();
+    }
+
+    /// 断轴、满仓、拆换带都发生在这一批上。压床本身不藏输入库存或额外输出格。
+    private static void throughLine(GameTestHelper test) {
+        var press = new BlockPos(2, 2, 3);
+        var landing = press.north();
+        var intake = press.south();
+        var axle = press.east();
+        var input = barrel(test, intake.south());
+        var output = barrel(test, landing.north());
+        var plate = ContentRegistry.IRON_PLATE.get();
+        input.setItem(0, new ItemStack(Items.IRON_INGOT, 4));
+        for (int i = 0; i < output.getContainerSize(); i++) output.setItem(i, new ItemStack(Items.STONE, 64));
+        test.setBlock(intake, belt(Direction.NORTH));
+        test.setBlock(landing, belt(Direction.NORTH));
+        test.setBlock(press, ContentRegistry.MECHANICAL_PRESS.get().defaultBlockState()
+                .setValue(MechanicalPressBlock.FACING, Direction.NORTH));
+        power(test, press);
+        test.setBlock(axle, Blocks.AIR);
+        test.startSequence()
+                .thenExecuteAfter(32, () -> {
+                    test.assertBlockProperty(press, MechanicalPressBlock.PROGRESS, PressRule.EMPTY);
+                    test.assertTrue(riding(test, intake).is(Items.IRON_INGOT), "断轴等料");
+                    test.assertValueEqual(input.countItem(Items.IRON_INGOT), 3, "不越过带端");
+                    test.setBlock(axle, ContentRegistry.SHAFT.get().defaultBlockState()
+                            .setValue(RotatedPillarBlock.AXIS, Direction.Axis.X));
+                })
+                .thenWaitUntil(() -> test.assertTrue(riding(test, landing).is(plate), "首板离机"))
+                .thenExecuteAfter(35, () -> {
+                    test.assertBlockProperty(press, MechanicalPressBlock.PROGRESS, PressRule.EMPTY);
+                    test.assertValueEqual(riding(test, landing).getCount(), 1, "堵板未重复");
+                    test.assertTrue(riding(test, intake).is(Items.IRON_INGOT), "入口留锭");
+                    test.assertValueEqual(input.countItem(Items.IRON_INGOT), 2, "未额外扣锭");
+                    output.clearContent();
+                })
+                .thenWaitUntil(() -> test.assertValueEqual(output.countItem(plate), 4, "四锭复工"))
+                .thenExecute(() -> {
+                    test.assertTrue(riding(test, intake).isEmpty(), "旧带无残料");
+                    test.setBlock(intake, Blocks.AIR);
+                    test.setBlock(intake.below(), belt(Direction.NORTH).setValue(TransportBlock.SLOPE, TransportBlock.Slope.UP));
+                    var foot = barrel(test, intake.south().below());
+                    foot.setItem(0, new ItemStack(Items.IRON_INGOT, 1));
+                    var sample = new ItemStack(Items.IRON_INGOT, 1);
+                    sample.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
+                            net.minecraft.network.chat.Component.literal("铭牌"));
+                    foot.setItem(1, sample);
+                })
+                .thenWaitUntil(() -> test.assertValueEqual(output.countItem(plate), 5, "上坡接料"))
+                .thenExecuteAfter(60, () -> {
+                    test.assertContainerEmpty(intake.south().below());
+                    test.assertTrue(riding(test, intake.below()).has(net.minecraft.core.component.DataComponents.CUSTOM_NAME),
+                            "命名铁锭应留在带端");
+                    test.assertBlockProperty(press, MechanicalPressBlock.PROGRESS, PressRule.EMPTY);
+                    test.assertValueEqual(output.countItem(plate), 5, "不得吞掉命名件");
                 }).thenSucceed();
     }
 }

@@ -168,13 +168,13 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
         }
         boolean powered = false;
         int retry = 10;
-        if (progress != PressRule.READY && (progress != PressRule.EMPTY || input != null)) {
+        if (progress != PressRule.READY && (progress != PressRule.EMPTY || feed.hasBillet())) {
             Drive source = drive(level, pos, front, state, feed, DriveIntent.RUN);
             powered = source.running();
             if (source == Drive.MOTOR_POWER) retry++;
         }
         var output = progress == PressRule.READY ? plateOutlet(level, pos, state) : null;
-        int next = PressRule.next(progress, powered, input != null, output != null && output.ready());
+        int next = PressRule.next(progress, powered, feed.hasBillet(), output != null && output.ready());
         int interval = upgraded ? 2 + progress % 2 : INTERVAL;
         level.scheduleTick(pos, this, next == progress ? retry : interval);
         if (next == progress) return;
@@ -190,6 +190,21 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
                     || (feed.nuggetBatch() && !canTakeBillet(level, pos, front, live.input))
                     || !plateOutlet(level, pos, state).ready()) return;
             input = live.input;
+        }
+
+        if (feed.belt != null) {
+            // 带端的锭仍归皮带所有。首冲落定才取件，停轴、换向或下游背压时均不借料。
+            var loaded = state.setValue(PROGRESS, next);
+            if (!level.setBlock(pos, loaded, UPDATE_KNOWN_SHAPE)) return;
+            if (PowerCableBlock.loaded(level, pos) != loaded || !feed.belt.takeBillet(level, pos)) {
+                if (PowerCableBlock.loaded(level, pos) == loaded) level.setBlock(pos, state, UPDATE_KNOWN_SHAPE);
+                return;
+            }
+            if (PowerCableBlock.loaded(level, pos) == loaded) {
+                level.sendBlockUpdated(pos, state, loaded, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE);
+                notifyTransition(level, pos, progress, next);
+            }
+            return;
         }
 
         /// 余热只还原粗铁或预热普通锭。九粒成坯和双料塔借锭均走完整冷轧。
@@ -324,6 +339,10 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
             return reason;
         }
         if (progress == PressRule.EMPTY) {
+            if (feed.belt != null) {
+                var outlet = plateOutlet(level, pos, state);
+                return Component.translatable(STATUS + (outlet.ready() ? "intake" : outlet.status));
+            }
             if (input == null) return missingIngot(level, pos, front, feed, intent);
             if (feed.nuggetBatch()) {
                 var outlet = plateOutlet(level, pos, state);
@@ -409,7 +428,7 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
                 if (level.hasNeighborSignal(pos)) return Drive.PRESS_PAUSED;
             }
             if (intent != DriveIntent.RUN && starting) {
-                if (feed.input == null || spentBucket(feed.input)) return Drive.NO_INPUT;
+                if (!feed.hasBillet() || spentBucket(feed.input)) return Drive.NO_INPUT;
                 if (rawIron(feed.input) && feed.heat == null) return Drive.ORE_HEAT;
             }
             BlockPos inventoryOwner = feed.needsOutlet() ? pos : null;
@@ -608,7 +627,14 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
 
     /// 选择与提交各读一次；双料塔补锭时只核对后桶和桥，不消耗它们。
     private record Feed(@Nullable SlotChange input, HeatBridgeBlock.@Nullable Link heat, @Nullable SlotChange queuedOre,
-                        List<Grain> grains, boolean mixedNuggets) {
+                        List<Grain> grains, boolean mixedNuggets, @Nullable TransportBlockEntity belt) {
+        Feed(@Nullable SlotChange input, HeatBridgeBlock.@Nullable Link heat, @Nullable SlotChange queuedOre,
+             List<Grain> grains, boolean mixedNuggets) {
+            this(input, heat, queuedOre, grains, mixedNuggets, null);
+        }
+
+        boolean hasBillet() { return input != null || belt != null; }
+
         private static final Feed NONE = new Feed(null, null, null, List.of(), false);
         private static final Feed MIXED_NUGGETS = new Feed(null, null, null, List.of(), true);
 
@@ -621,11 +647,11 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
         boolean nuggetBatch() { return !grains.isEmpty(); }
 
         boolean needsOutlet() {
-            return input != null && (nuggetBatch() || input.box() instanceof AbstractFurnaceBlockEntity || rawIron(input));
+            return belt != null || input != null && (nuggetBatch() || input.box() instanceof AbstractFurnaceBlockEntity || rawIron(input));
         }
 
         boolean matches(Feed live) {
-            return sameSlot(input, live.input) && sameSlot(queuedOre, live.queuedOre)
+            return belt == live.belt && sameSlot(input, live.input) && sameSlot(queuedOre, live.queuedOre)
                     && Objects.equals(heat, live.heat) && grains.equals(live.grains);
         }
 
@@ -704,7 +730,20 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
             var ore = rear.getItem(oreSlot);
             return Feed.single(new SlotChange(rear, oreSlot, ore.copyWithCount(ore.getCount() - 1)));
         }
+        var candidate = feedBelt(level, rearPos);
+        if (candidate != null && candidate.intakeReason(level, pos) == TransportBlockEntity.Billet.READY)
+            return new Feed(null, null, null, List.of(), false, candidate);
         return Feed.single(furnaceInput(furnaceAbove(level, pos, front), false));
+    }
+
+    private static @Nullable TransportBlockEntity feedBelt(ServerLevel level, BlockPos rear) {
+        if (!TransportBlockEntity.available(level, rear)) return null;
+        var segment = level.isEmptyBlock(rear) ? rear.below() : rear;
+        if (!TransportBlockEntity.available(level, segment)
+                || !(level.getBlockState(segment).getBlock() instanceof TransportBlock.Belt)
+                || !(TransportBlockEntity.present(level, segment) instanceof TransportBlockEntity line)) return null;
+        return (segment.equals(rear) || ConveyorGeometry.slope(line.getBlockState()) == TransportBlock.Slope.UP)
+                ? line : null;
     }
 
     private static @Nullable SlotChange furnaceInput(@Nullable AbstractFurnaceBlockEntity furnace, boolean tower) {
@@ -796,11 +835,27 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
         if (input.box() instanceof AbstractFurnaceBlockEntity furnace) furnace.setChanged();
     }
 
+    String billetStatus(ServerLevel level, BlockPos pos, BlockState state) {
+        if (state.getValue(PROGRESS) != PressRule.EMPTY) return "port_occupied";
+        if (!level.isAreaLoaded(pos, 2)) return "unloaded";
+        if (level.hasNeighborSignal(pos)) return "port_paused";
+        if (!plateOutlet(level, pos, state).ready()) return "press_outlet";
+        var feed = feed(level, pos, state);
+        return drive(level, pos, state.getValue(FACING), state, feed, DriveIntent.PREVIEW).running()
+                ? "ready" : "press_drive";
+    }
+
     private static Component missingIngot(ServerLevel level, BlockPos pos, Direction front, Feed feed,
                                           DriveIntent intent) {
         if (feed.mixedNuggets) return Component.translatable(STATUS + "nugget_mixed");
         if (feed.nuggetBatch())
             return Component.translatable(STATUS + "nugget_wait", feed.grains.stream().mapToInt(Grain::count).sum());
+        var line = feedBelt(level, pos.relative(front.getOpposite()));
+        if (line != null) {
+            var fault = line.intakeReason(level, pos);
+            return Component.translatable(fault == TransportBlockEntity.Billet.EMPTY
+                    ? STATUS + "intake_wait" : "status.veilmatics.transport." + fault.phase);
+        }
         if (furnaceAbove(level, pos, front) != null) return Component.translatable(STATUS + "furnace_wait");
         return Component.translatable(STATUS + (intent == DriveIntent.PREVIEW ? "action_input" : "no_input"));
     }
