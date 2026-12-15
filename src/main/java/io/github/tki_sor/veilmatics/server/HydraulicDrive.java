@@ -22,10 +22,6 @@ public final class HydraulicDrive extends EnergyBuffer {
         }
     }
 
-    public static EnergyBuffer mount(BlockPos pos, BlockState state) {
-        return state.getBlock() instanceof Host ? new HydraulicDrive(pos, state) : new EnergyBuffer(pos, state);
-    }
-
     // Allocated only when the physical client actually observes a wheel.
     private @Nullable WheelMotion rim;
 

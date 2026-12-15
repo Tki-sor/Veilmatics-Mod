@@ -1,40 +1,15 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "particle": "veilmatics:block/workshop_steel",
-    "shell": "veilmatics:block/workshop_steel",
-    "plate": "veilmatics:block/iron_plate"
+    "particle": "#apron",
+    "enamel": "veilmatics:block/cell_enamel",
+    "apron": "veilmatics:block/assembly_apron",
+    "ring": "veilmatics:block/lunarium_ring",
+    "plate": "veilmatics:block/lunarium_plate"
   },
   "elements": [
-    {
-      "from": [0.125, 9, 5], "to": [1.875, 9.375, 11],
-      "faces": {
-        "up": {"texture": "#shell", "uv": [3, 3, 5, 9]},
-        "north": {"texture": "#shell", "uv": [2, 3, 8, 4]},
-        "south": {"texture": "#shell", "uv": [2, 3, 8, 4]},
-        "west": {"texture": "#shell", "uv": [2, 3, 8, 4]},
-        "east": {"texture": "#shell", "uv": [2, 3, 8, 4]}
-      }
-    },
-    {
-      "from": [0.25, 9.375, 5.5], "to": [1.75, 9.925, 10.5],
-      "faces": {
-        "up": {"texture": "#plate", "uv": [4, 4, 6, 9]},
-        "east": {"texture": "#plate", "uv": [4, 3, 9, 4]},
-        "west": {"texture": "#plate", "uv": [4, 3, 9, 4]},
-        "north": {"texture": "#plate", "uv": [4, 3, 9, 4]},
-        "south": {"texture": "#plate", "uv": [4, 3, 9, 4]}
-      }
-    },
-    {
-      "from": [0.5, 9.925, 6], "to": [1.5, 10.375, 10],
-      "faces": {
-        "up": {"texture": "#plate", "uv": [4, 4, 6, 9]},
-        "east": {"texture": "#plate", "uv": [4, 3, 9, 4]},
-        "west": {"texture": "#plate", "uv": [4, 3, 9, 4]},
-        "north": {"texture": "#plate", "uv": [4, 3, 9, 4]},
-        "south": {"texture": "#plate", "uv": [4, 3, 9, 4]}
-      }
-    }
+    {"from":[1.5200000000000002,4.23,1.24],"to":[4.34,5.23,4.08],"faces":{"north":{"texture":"#ring","uv":[0,4,16,8]},"south":{"texture":"#ring","uv":[0,4,16,8]},"west":{"texture":"#ring","uv":[0,4,16,8]},"east":{"texture":"#ring","uv":[0,4,16,8]},"up":{"texture":"#enamel","uv":[0,8,16,12]}}},
+    {"from":[1.5200000000000002,5.23,1.77],"to":[4.34,5.7700000000000005,3.71],"faces":{"north":{"texture":"#plate","uv":[0,10,16,15]},"south":{"texture":"#plate","uv":[0,10,16,15]},"west":{"texture":"#plate","uv":[0,10,16,15]},"east":{"texture":"#plate","uv":[0,10,16,15]},"up":{"texture":"#plate","uv":[0,10,16,15]},"down":{"texture":"#plate","uv":[0,10,16,15]}}},
+    {"from":[1.5200000000000002,6.02,1.77],"to":[4.34,6.56,3.71],"faces":{"north":{"texture":"#plate","uv":[0,10,16,15]},"south":{"texture":"#plate","uv":[0,10,16,15]},"west":{"texture":"#plate","uv":[0,10,16,15]},"east":{"texture":"#plate","uv":[0,10,16,15]},"up":{"texture":"#plate","uv":[0,10,16,15]},"down":{"texture":"#plate","uv":[0,10,16,15]}}}
   ]
 }

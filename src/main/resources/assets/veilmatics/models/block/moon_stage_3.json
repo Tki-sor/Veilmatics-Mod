@@ -1,16 +1,16 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "frame": "veilmatics:block/workshop_steel",
-    "rim": "veilmatics:block/workshop_copper",
-    "mark": "veilmatics:block/workshop_teal",
-    "moon": "minecraft:block/amethyst_block",
-    "star": "minecraft:block/sea_lantern",
-    "particle": "veilmatics:block/workshop_steel",
-    "plate": "veilmatics:block/iron_plate"
+    "particle": "#apron",
+    "enamel": "veilmatics:block/cell_enamel",
+    "apron": "veilmatics:block/assembly_apron",
+    "plate": "veilmatics:block/lunarium_plate",
+    "focus": "veilmatics:block/lunarium_focus"
   },
   "elements": [
-    {"from": [4, 11, 5], "to": [12, 12, 11], "faces": {"up": {"texture": "#plate"}, "down": {"texture": "#plate"}, "north": {"texture": "#plate"}, "south": {"texture": "#plate"}, "west": {"texture": "#plate"}, "east": {"texture": "#plate"}}},
-    {"from": [4, 12, 7], "to": [10, 12.25, 9], "faces": {"up": {"texture": "#star"}, "down": {"texture": "#star"}, "north": {"texture": "#star"}, "south": {"texture": "#star"}, "west": {"texture": "#star"}, "east": {"texture": "#star"}}}
+    {"from":[4.97,6.08,3.55],"to":[11.03,6.69,7.71],"faces":{"north":{"texture":"#plate","uv":[0,5,16,10]},"south":{"texture":"#plate","uv":[0,5,16,10]},"west":{"texture":"#enamel","uv":[0,8,16,12]},"east":{"texture":"#enamel","uv":[0,8,16,12]},"up":{"texture":"#plate","uv":[0,5,16,10]},"down":{"texture":"#enamel","uv":[0,8,16,12]}},"light_emission":7},
+    {"from":[7.81,6.69,7.41],"to":[8.19,8.51,7.9],"faces":{"north":{"texture":"#focus","uv":[0,0,4,16]},"south":{"texture":"#focus","uv":[0,0,4,16]},"west":{"texture":"#focus","uv":[0,0,4,16]},"east":{"texture":"#focus","uv":[0,0,4,16]}},"light_emission":11},
+    {"from":[6.72,6.69,7.29],"to":[6.9799999999999995,9.73,7.59],"faces":{"north":{"texture":"#focus","uv":[0,0,4,16]},"south":{"texture":"#focus","uv":[0,0,4,16]},"west":{"texture":"#focus","uv":[0,0,4,16]},"east":{"texture":"#focus","uv":[0,0,4,16]}},"light_emission":8},
+    {"from":[9.02,6.69,7.29],"to":[9.280000000000001,9.73,7.59],"faces":{"north":{"texture":"#focus","uv":[0,0,4,16]},"south":{"texture":"#focus","uv":[0,0,4,16]},"west":{"texture":"#focus","uv":[0,0,4,16]},"east":{"texture":"#focus","uv":[0,0,4,16]}},"light_emission":8}
   ]
 }

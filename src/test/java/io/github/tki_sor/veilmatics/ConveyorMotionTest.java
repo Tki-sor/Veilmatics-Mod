@@ -6,6 +6,26 @@ public final class ConveyorMotionTest {
     private ConveyorMotionTest() {}
 
     public static void main(String[] args) {
+        for (boolean incoming : new boolean[]{false, true}) {
+            for (boolean outgoing : new boolean[]{false, true}) {
+                float prior = ConveyorMotion.position(0, incoming, outgoing);
+                check(prior == (incoming ? -.5F : 0F));
+                for (int i = 1; i <= 1024; i++) {
+                    float p = ConveyorMotion.position(i / 1024F, incoming, outgoing);
+                    check(p > prior && p - prior <= 2F / 1024F);
+                    prior = p;
+                }
+                check(prior == (outgoing ? .5F : 1F));
+                check(prior == 1 + ConveyorMotion.position(0, outgoing, false));
+            }
+        }
+        // A fast sorter can receive the following parcel while a plain belt is still
+        // moving this one. Even with both at their extremes the next item stays behind.
+        for (int tick = 0; tick <= 256; tick++) {
+            float t = tick / 256F;
+            float leading = 1 + ConveyorMotion.position(t * .5F, true, false);
+            check(leading - ConveyorMotion.position(t, false, true) >= .5F);
+        }
         for (int ticks : new int[]{4, 8}) {
             check(ConveyorMotion.rollerLift(ticks + 2, ticks) == 0);
             check(ConveyorMotion.rollerLift(ticks + 4, ticks) == .5F);

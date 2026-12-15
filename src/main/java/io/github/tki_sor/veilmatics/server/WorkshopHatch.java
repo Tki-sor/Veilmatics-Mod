@@ -4,6 +4,9 @@ import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.*;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.server.MachinePortsMenu.OutletWait;
+import io.github.tki_sor.veilmatics.simulation.PowerWindow;
+import io.github.tki_sor.veilmatics.simulation.thermal.AlloyFurnaceRule;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -48,13 +51,23 @@ final class WorkshopHatch {
     final class Tray extends SimpleContainer {
         private final String key;
         private int revision;
+        private OutletWait lastWait = OutletWait.QUEUED;
+        private @Nullable Direction exit;
+        private long observed;
 
         Tray(String key, int size) { super(size); this.key = "work_" + key + "_"; }
 
         @Override public void setChanged() {
             revision++;
+            lastWait = OutletWait.QUEUED;
             if (owner.getLevel() instanceof ServerLevel level && !owner.isRemoved())
                 level.blockEntityChanged(owner.getBlockPos());
+        }
+
+        void held(ServerLevel level, Direction face, OutletWait reason) {
+            lastWait = reason;
+            observed = level.getGameTime();
+            exit = face;
         }
 
         int inlet(ItemStack item, int cap) {
@@ -108,6 +121,23 @@ final class WorkshopHatch {
     }
 
     int revision(int index) { return pocket(index).revision; }
+
+    /// A menu reuses the last real dispatch. Reading the pockets does not
+    /// scan or simulate transfer into neighbouring machines, belts or stores.
+    int pocketInfo(int index, MachinePorts ports, long tick) {
+        var tray = pocket(index);
+        if (tray == main || tray == side) {
+            long age = tick - tray.observed;
+            var role = tray == main ? PRODUCT : BYPRODUCT;
+            return tray.lastWait != OutletWait.QUEUED && tray.exit == ports.side(role)
+                    && age >= 0 && age <= Math.max(PowerWindow.TICKS, AlloyFurnaceRule.STEP_TICKS)
+                    ? tray.lastWait.ordinal() : OutletWait.QUEUED.ordinal();
+        }
+        var state = owner.getBlockState();
+        if (!(state.getBlock() instanceof ElectricWorkshopBlock machine)) return 1;
+        var role = tray == feed ? FEED : tray == cell ? CELL : REAGENT;
+        return machine.inletLimit(state, role, tray.getItem(local(index)).getItem());
+    }
 
     /// Only the offered pocket can be removed. Work in progress and power
     /// credit live on the machine and are never part of a withdrawal.
@@ -291,14 +321,32 @@ final class WorkshopHatch {
             if (tray.isEmpty()) continue;
             var face = ports.side(role);
             var target = pos.relative(face);
-            if (!TransportBlockEntity.available(level, target)) continue;
+            if (!TransportBlockEntity.available(level, target)) {
+                tray.held(level, face, OutletWait.UNLOADED);
+                continue;
+            }
             var endpoint = TransportBlockEntity.present(level, target);
             var stock = tray.getItem(0);
             if (endpoint instanceof ProcessBuffer receiver) {
-                if (accepts(level, receiver, face.getOpposite(), stock, true)) tray.removeItem(0, 1);
+                switch (admission(level, receiver, face.getOpposite(), stock, true)) {
+                    case OPEN -> tray.removeItem(0, 1);
+                    case UNLOADED -> tray.held(level, face, OutletWait.UNLOADED);
+                    case WRONG_FACE -> tray.held(level, face, OutletWait.FACE);
+                    case PAUSED -> tray.held(level, face, OutletWait.PAUSED);
+                    case OCCUPIED -> tray.held(level, face, OutletWait.BUSY);
+                    case WRONG_RECIPE, CUSTOM -> tray.held(level, face, OutletWait.RECIPE);
+                }
             } else if (endpoint instanceof TransportBlockEntity line) {
                 line.sideLoad(level, face, tray);
+                if (!tray.isEmpty()) {
+                    var state = line.getBlockState();
+                    var rear = TransportBlock.output(state).getOpposite();
+                    tray.held(level, face, !ConveyorGeometry.takesFromMachine(state, target, pos, rear)
+                            ? OutletWait.REVERSED : state.getValue(TransportBlock.OCCUPIED)
+                            ? OutletWait.BELT : OutletWait.QUEUED);
+                }
             } else {
+                tray.held(level, face, OutletWait.QUEUED);
                 var slot = MechanicalPressBlock.findOutput(level, target, stock.copyWithCount(1));
                 if (slot != null && slot.canSetItem(level, target)) {
                     tray.removeItem(0, 1);

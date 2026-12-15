@@ -8,6 +8,8 @@ import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.EnergyBuffer;
 import io.github.tki_sor.veilmatics.server.HydraulicDrive;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
+import io.github.tki_sor.veilmatics.server.RidgeDrive;
+import io.github.tki_sor.veilmatics.server.RidgeTurbineBlock;
 import io.github.tki_sor.veilmatics.server.RiverPumpBlock;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.WheelMotion;
@@ -41,7 +43,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
     }
 
     public static final class State extends BlockEntityRenderState {
-        boolean wheel, show, close, far;
+        boolean wheel, wind, live, show, close, far;
         float yaw, pitch, turns, head, discharge;
         int lamp;
     }
@@ -49,7 +51,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
     @Override public State createRenderState() { return new State(); }
 
     @Override public boolean shouldRender(EnergyBuffer entity, Vec3 camera) {
-        return entity instanceof HydraulicDrive && entity.getBlockPos().getY() <= WorkshopCutaway.ceiling()
+        return (entity instanceof HydraulicDrive || entity instanceof RidgeDrive) && entity.getBlockPos().getY() <= WorkshopCutaway.ceiling()
                 && BlockEntityRenderer.super.shouldRender(entity, camera);
     }
 
@@ -58,7 +60,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         BlockEntityRenderer.super.extractRenderState(entity, state, partial, camera, overlay);
         state.show = false;
         var world = entity.getLevel();
-        if (!(entity instanceof HydraulicDrive drive) || world == null) return;
+        if (world == null) return;
         var pos = entity.getBlockPos();
         double distance = pos.distToCenterSqr(camera.x, camera.y, camera.z);
         state.close = distance < 24 * 24;
@@ -68,6 +70,17 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         var block = entity.getBlockState();
         state.wheel = block.is(ContentRegistry.WATER_WHEEL.get());
         long now = world.getGameTime();
+        state.wind = entity instanceof RidgeDrive;
+        if (entity instanceof RidgeDrive hub) {
+            state.yaw = yaw(block.getValue(RidgeTurbineBlock.FACING));
+            state.turns = hub.rotor().turns(now, partial);
+            state.live = hub.rotor().loaded(now);
+            return;
+        }
+        if (!(entity instanceof HydraulicDrive drive)) {
+            state.show = false;
+            return;
+        }
         if (state.wheel) {
             Direction.Axis axis = block.getValue(RotatedPillarBlock.AXIS);
             if (axis == Direction.Axis.X) state.yaw = 90;
@@ -76,17 +89,21 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
             if (rim.needsContact(now)) rim.sample(now, torque(world, pos, axis));
             state.turns = rim.turns(now, partial);
         } else {
-            state.yaw = switch (block.getValue(RiverPumpBlock.FACING)) {
-                case EAST -> -90;
-                case WEST -> 90;
-                case SOUTH -> 180;
-                default -> 0;
-            };
+            state.yaw = yaw(block.getValue(RiverPumpBlock.FACING));
             state.lamp = drive.mode();
             state.turns = drive.crank(now, partial);
             state.head = Math.clamp((float) drive.joules() / Electrical.PUMP_J, 0f, 1f);
             state.discharge = drive.discharge(now, partial);
         }
+    }
+
+    private static int yaw(Direction direction) {
+        return switch (direction) {
+            case EAST -> -90;
+            case WEST -> 90;
+            case SOUTH -> 180;
+            default -> 0;
+        };
     }
 
     /// Same contact test as MechanicalPressBlock.waterWheel. Do not cross an unloaded chunk border.
@@ -116,7 +133,11 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         if (state.yaw != 0) poses.last().rotateDegrees(Axis.YP, state.yaw);
         if (state.pitch != 0) poses.last().rotateDegrees(Axis.XP, state.pitch);
         poses.scale(1f/16, 1f/16, 1f/16);
-        if (state.wheel) {
+        if (state.wind) {
+            poses.last().rotateDegrees(Axis.ZP, 360 * state.turns);
+            out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE),
+                    (p, sink) -> RidgeRotor.draw(p, sink, state));
+        } else if (state.wheel) {
             poses.last().rotateDegrees(Axis.ZP, 360 * state.turns);
             out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE),
                     (p, sink) -> wheel(p, sink, state));

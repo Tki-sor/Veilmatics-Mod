@@ -14,6 +14,7 @@ public final class TransferPath {
     private final int[] lookup = new int[TABLE];
     private final int[] sources = new int[EDGES], sinks = new int[EDGES];
     private final int[] incoming = new int[NODES], outgoing = new int[NODES];
+    private final int[] received = new int[NODES], delivered = new int[NODES];
     private final int[] nextIn = new int[EDGES], nextOut = new int[EDGES];
     private final int[] depth = new int[NODES], queue = new int[NODES], steps = new int[EDGES];
     private int nodes, count;
@@ -31,8 +32,17 @@ public final class TransferPath {
 
     /// Returns the edge's index. Two readings of the same link may have separate metadata.
     public int add(long from, long to) {
+        return add(from, to, 0);
+    }
+
+    /// The flow is per observation interval, always positive in the supplied direction.
+    /// At a split, no one outbound edge needs to carry as much as the common feed.
+    public int add(long from, long to, int flow) {
+        if (flow < 0) throw new IllegalArgumentException("Negative transfer");
         if (count == EDGES || from == to) return -1;
         int a = node(from, true), b = node(to, true);
+        delivered[a] = sum(delivered[a], flow);
+        received[b] = sum(received[b], flow);
         sources[count] = a;
         sinks[count] = b;
         nextOut[count] = outgoing[a];
@@ -41,6 +51,31 @@ public final class TransferPath {
         steps[count] = 0;
         selected = -2;
         return count++;
+    }
+
+    private static int sum(int previous, int amount) {
+        return (int) Math.min(Integer.MAX_VALUE, (long) previous + amount);
+    }
+
+    public int received(long key) {
+        int index = node(key, false);
+        return index < 0 ? 0 : received[index];
+    }
+
+    public int delivered(long key) {
+        int index = node(key, false);
+        return index < 0 ? 0 : delivered[index];
+    }
+
+    /// Do not count the same material or charge both entering and leaving a junction.
+    public int throughput(long key) {
+        int index = node(key, false);
+        return index < 0 ? 0 : Math.max(received[index], delivered[index]);
+    }
+
+    public int sourceThroughput(int link) {
+        int index = sources[link];
+        return Math.max(received[index], delivered[index]);
     }
 
     private int node(long key, boolean insert) {
@@ -54,6 +89,7 @@ public final class TransferPath {
         if (!insert) return -1;
         keys[nodes] = key;
         incoming[nodes] = outgoing[nodes] = -1;
+        received[nodes] = delivered[nodes] = 0;
         lookup[slot] = nodes + 1;
         return nodes++;
     }

@@ -206,7 +206,7 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
         g.fill(x+1,y+1,x+243,y+23,RAISED);
         g.fill(x+2,y+23,x+242,y+24,DARK);
         g.item(menu.displayItem(),x+7,y+4);
-        g.text(font,font.plainSubstrByWidth(title.getString(),96),x+26,y+8,PAPER,false);
+        WorkshopHud.text(g,title,x+26,y+8,95,PAPER);
         if (live == null) return;
         if (instruments) {
             bench.draw(g,menu,x,y,mark);
@@ -240,7 +240,7 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
             if (menu.occupied(watch)) showHatch(g,watch,x+181,y+31);
             var side = live.side(picked);
             var cardinal = word("world."+side.getName());
-            g.text(font,cardinal,x+231-font.width(cardinal),y+119,MachineRoleLabels.color(picked),false);
+            g.text(font,cardinal,x+231-font.width(cardinal),y+119,MachineRoleLabels.color(live.type(), picked),false);
         }
     }
 
@@ -261,10 +261,10 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
                 int color = fits ? MARK : 0xFFF2AB59;
                 g.fill(u,v,u+26,v+16,RAISED);
                 g.fill(u,v+15,u+26,v+16,color);
-                var label = word(role == Role.PRODUCT || role == Role.BYPRODUCT ? "in_tray" : "in_reserve");
+                var label = pocketLabel(role,slot,stack.getCount());
                 var lines = List.<Component>of(
                         stack.getHoverName().copy().append(" × " + stack.getCount()),
-                        label.copy().withColor(MUTED & 0xFFFFFF),
+                        label,
                         word(fits ? "take_slot" : "bag_full").copy().withColor(color & 0xFFFFFF));
                 g.setComponentTooltipForNextFrame(font,lines,g.mouseX(),g.mouseY());
             }
@@ -272,6 +272,25 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
             g.text(font,Integer.toString(stack.getCount()),u+16,v+4,PAPER,false);
             displayed[slot] = menu.pickup(role,slot);
         }
+    }
+
+    private Component pocketLabel(Role role, int slot, int count) {
+        if (live == null) return Component.empty();
+        var side = word("world."+live.side(role).getName());
+        var label = side.copy().append(" · ");
+        boolean alert;
+        if (role == Role.PRODUCT || role == Role.BYPRODUCT) {
+            var state = menu.outletWait(role);
+            alert = state != MachinePortsMenu.OutletWait.QUEUED;
+            label.append(Component.translatable(state.label()));
+        } else {
+            int limit = menu.inputLimit(role,slot);
+            alert = limit == 0;
+            if (alert) label.append(word("old_stock"));
+            else if (limit == 1) label.append(word("in_reserve"));
+            else label.append(Component.translatable("machine_ports.veilmatics.staged", count,limit));
+        }
+        return label.withColor(alert ? 0xF2AB59 : MUTED & 0xFFFFFF);
     }
 
     private boolean clickPocket(MouseButtonEvent event) {
@@ -332,16 +351,29 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
             boolean selected = role != null ? picked == role
                     : side != null && picked != null && PortPlan.local(ports.front(),ports.side(picked)) == side;
             int ink = !active ? MUTED : selected ? MARK : PAPER;
-            int color = role == null ? MARK : MachineRoleLabels.color(role);
+            int color = role == null ? MARK : MachineRoleLabels.color(ports.type(), role);
             boolean pointed = isHovered() || isFocused();
             g.fill(x,y,x+w,y+h,pointed && active ? 0xFF37555D : selected ? 0xFF224344 : role == null ? RAISED : DARK);
             if (selected || pointed && active) g.outline(x,y,w,h,selected ? color : RIM);
             if (role != null) {
-                g.fill(x+3,y+4,x+5,y+h-4,color);
+                var checked = menu.faultPort();
+                boolean stopped = MachineRoleLabels.fault(ports.type(),menu.mode(),role,checked);
+                if (stopped) {
+                    g.fill(x+3,y+3,x+5,y+9,0xFFFFB475);
+                    g.fill(x+3,y+11,x+5,y+13,0xFFFFB475);
+                } else g.fill(x+3,y+4,x+5,y+h-4,color);
                 if (menu.occupied(role)) g.fill(x+5,y+6,x+7,y+10,color);
-                g.text(font,font.plainSubstrByWidth(getMessage().getString(),63),x+9,y+4,ink,false);
                 var mark = MachineRoleLabels.relative(PortPlan.local(ports.front(),ports.side(role)));
-                g.text(font,mark,x+w-font.width(mark)-4,y+4,ports.side(role) != live.side(role) ? MARK : MUTED,false);
+                int span = Math.min(39, font.width(mark)), room = w-17-span;
+                WorkshopHud.text(g,getMessage(),x+9,y+4,room,ink);
+                WorkshopHud.text(g,mark,x+w-span-4,y+4,span,ports.side(role) != live.side(role) ? MARK : MUTED);
+                if (isHovered() && (stopped || font.width(getMessage()) > room || font.width(mark) > span)) {
+                    var lines = new ArrayList<Component>();
+                    if (stopped) lines.add(MachineRoleLabels.status(ports.type(),menu.mode(),checked)
+                            .copy().withColor(0xFFB475));
+                    lines.add(getMessage().copy().append(" · ").append(mark));
+                    g.setComponentTooltipForNextFrame(font,lines,g.mouseX(),g.mouseY());
+                }
             } else {
                 var label = getMessage();
                 g.text(font,label,x+(w-font.width(label))/2,y+(h-8)/2-(side == null ? 0 : 2),ink,false);
@@ -349,7 +381,7 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
                 int pos=x+3;
                 for (var r : ports.type().roles()) {
                     if (PortPlan.local(ports.front(),ports.side(r)) != side) continue;
-                    g.fill(pos,y+19,pos+3,y+22,MachineRoleLabels.color(r));
+                    g.fill(pos,y+19,pos+3,y+22,MachineRoleLabels.color(ports.type(), r));
                     pos += 3;
                 }
             }

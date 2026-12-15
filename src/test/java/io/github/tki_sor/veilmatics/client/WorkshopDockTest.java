@@ -2,12 +2,43 @@ package io.github.tki_sor.veilmatics.client;
 
 import static io.github.tki_sor.veilmatics.client.WorkshopDock.*;
 
+import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.server.PortStencil;
+import io.github.tki_sor.veilmatics.server.ProcessBuffer;
+import net.minecraft.network.chat.Component;
+
 /** GUI coordinates, independent of the physical framebuffer scale. */
 public final class WorkshopDockTest {
     private WorkshopDockTest() {}
 
+    private static void checkPortWarnings() {
+        for (var machine : PortStencil.values()) {
+            for (var checked : machine.roles()) {
+                for (var shown : machine.roles()) {
+                    for (int mode : new int[]{ProcessBuffer.JAMMED, ProcessBuffer.DRY, ProcessBuffer.NO_STOCK})
+                        check(MachineRoleLabels.fault(machine, mode, shown, checked) == (shown == checked));
+                    check(!MachineRoleLabels.fault(machine,ProcessBuffer.RUNNING,shown,null));
+                }
+            }
+        }
+        check(MachineRoleLabels.status(PortStencil.STEAM, ProcessBuffer.DRY, Role.COOLING)
+                .equals(Component.translatable("factory.veilmatics.cold_end")));
+        check(MachineRoleLabels.status(PortStencil.STEAM, ProcessBuffer.DRY, Role.WATER)
+                .equals(Component.translatable("factory.veilmatics.water")));
+        check(MachineRoleLabels.fault(PortStencil.PUMP, ProcessBuffer.UNPOWERED, Role.SHAFT, null));
+        check(MachineRoleLabels.fault(PortStencil.PUMP, ProcessBuffer.UNPOWERED, Role.POWER, null));
+        check(MachineRoleLabels.symbol(PortStencil.MOON, Role.FUEL) == Role.BYPRODUCT);
+        check(MachineRoleLabels.symbol(PortStencil.ASSEMBLER, Role.MEDIUM) == Role.CELL);
+    }
+
     public static void main(String[] args) {
         FactorySpaceTest.main(args);
+        checkPortWarnings();
+        check(!WorkshopHud.showTerrain(false, true, false, false));
+        check(WorkshopHud.showTerrain(false, false, false, false));
+        check(WorkshopHud.showTerrain(false, true, true, false));
+        check(WorkshopHud.showTerrain(true, true, false, false));
+        check(WorkshopHud.showTerrain(false, true, false, true));
         check(WorkshopHud.health(1f).equals("1"));
         check(WorkshopHud.health(9.5f).equals("9.5"));
         check(WorkshopHud.health(.01f).equals("<0.1"));

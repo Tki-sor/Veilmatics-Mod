@@ -30,7 +30,6 @@ final class HydraulicBench {
     private static final int STEEL = 0xFF466570, COPPER = 0xFFBE7142, BLUE = 0xFF267888, SHADOW = 0xFF0B141A;
     private static final int GLASS_TOP = 42, GLASS_BOTTOM = 138;
     private static final int X = 20, Y = 34;
-    private static final String[] LAMPS = {"hold","active","feed","water","power","full","pause"};
     private final StrokeDial cell = new StrokeDial(Electrical.ELECTROLYSIS_J, 8);
     private final StrokeDial pump = new StrokeDial(Electrical.PUMP_J, 8);
     private final StrokeDial flywheel = new StrokeDial(Electrical.STEAM_BATCH_J, 10);
@@ -89,12 +88,9 @@ final class HydraulicBench {
     }
 
     private static void lamp(GuiGraphicsExtractor g, MachinePortsMenu m, PortStencil machine) {
-        int mode = Math.clamp(m.mode(),0,LAMPS.length-1);
+        int mode = m.mode();
         int color = mode == ProcessBuffer.RUNNING ? MINT : mode == ProcessBuffer.IDLE ? SILVER : RED;
-        Component status = Component.translatable("factory.veilmatics." + LAMPS[mode]);
-        if (machine == PortStencil.STEAM && mode == ProcessBuffer.DRY) status = line("steam_missing");
-        if (machine == PortStencil.PUMP && mode == ProcessBuffer.JAMMED) status = line("pump_full");
-        if (machine == PortStencil.PUMP && mode == ProcessBuffer.UNPOWERED) status = line("no_drive");
+        Component status = MachineRoleLabels.status(machine, mode, m.faultPort());
         g.fill(5,6,9,12,color);
         text(g,status,52,5,78,color);
     }
