@@ -6,6 +6,7 @@ import io.github.tki_sor.veilmatics.server.AmethystCollectorBlock;
 import io.github.tki_sor.veilmatics.server.ElectricMotorBlock;
 import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock;
 import io.github.tki_sor.veilmatics.server.EnergyBuffer;
+import io.github.tki_sor.veilmatics.server.HydraulicDrive;
 import io.github.tki_sor.veilmatics.server.GeologicSamplerItem;
 import io.github.tki_sor.veilmatics.server.HeatBridgeBlock;
 import io.github.tki_sor.veilmatics.server.PowerAccumulatorBlock;
@@ -135,7 +136,7 @@ public final class ContentRegistry {
             "power_cable", PowerCableBlock::new, p -> p.mapColor(MapColor.METAL).sound(BlockSoundSets.METAL)
                     .strength(1.5F, 4.0F).requiresCorrectToolForDrops().pushReaction(PushReaction.IMMOVEABLE).noOcclusion());
     public static final DeferredBlock<ElectricWorkshopBlock> ELECTROLYSIS_CELL = BLOCKS.registerBlock(
-            "electrolysis_cell", ElectricWorkshopBlock::electrolysis, ContentRegistry::machine);
+            "electrolysis_cell", ElectricWorkshopBlock::electrolysis, p -> machine(p).noOcclusion());
     public static final DeferredBlock<ElectricWorkshopBlock> ARCANE_ASSEMBLER = BLOCKS.registerBlock(
             "arcane_assembler", ElectricWorkshopBlock::assembly, ContentRegistry::machine);
 
@@ -204,8 +205,8 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> RIDGE_TURBINE_ITEM = ITEMS.registerSimpleBlockItem(RIDGE_TURBINE);
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<EnergyBuffer>> ENERGY_BUFFER =
-            ENTITIES.register("energy_buffer", () -> new BlockEntityType<>(EnergyBuffer::new,
-                    RIVER_PUMP.get(), POWERED_MINE.get(), AMETHYST_COLLECTOR.get(), MOON_CELL_GENERATOR.get(),
+            ENTITIES.register("energy_buffer", () -> new BlockEntityType<>(HydraulicDrive::mount,
+                    RIVER_PUMP.get(), WATER_WHEEL.get(), POWERED_MINE.get(), AMETHYST_COLLECTOR.get(), MOON_CELL_GENERATOR.get(),
                     MOON_RESONATOR.get()));
 
     public static final DeferredBlock<FluidPipeBlock> FLUID_PIPE = BLOCKS.registerBlock(

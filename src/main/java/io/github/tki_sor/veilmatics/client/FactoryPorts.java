@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.client.FactorySpace.Legend;
+import io.github.tki_sor.veilmatics.server.HydraulicDrive;
 import io.github.tki_sor.veilmatics.server.MachinePorts;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.server.PortReadout;
@@ -68,6 +69,7 @@ final class FactoryPorts {
         }
 
         int mode() {
+            if (type == PortStencil.PUMP && level.getBlockEntity(pos) instanceof HydraulicDrive pump) return pump.mode();
             if (type != PortStencil.ELECTROLYSIS && type != PortStencil.ASSEMBLER && type != PortStencil.STEAM) return -1;
             if (!(level.getBlockEntity(pos) instanceof ProcessBuffer machine)) return -1;
             return machine.mode();
@@ -192,6 +194,14 @@ final class FactoryPorts {
 
     static boolean targets(@Nullable BlockPos pos) {
         return selected != null && selected.wiring != null && selected.pos.equals(pos);
+    }
+
+    static @Nullable MachinePorts wiring(BlockPos pos) {
+        var target = selected;
+        var mc = Minecraft.getInstance();
+        if (target == null || !target.pos.equals(pos) || !target.present(mc)
+                || pos.getY() > WorkshopCutaway.ceiling() || mc.player.tickCount-target.refreshed > MAX_AGE) return null;
+        return target.wiring;
     }
 
     static @Nullable Component state(@Nullable BlockPos pos) {
