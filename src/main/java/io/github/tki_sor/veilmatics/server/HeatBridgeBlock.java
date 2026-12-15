@@ -226,27 +226,36 @@ public final class HeatBridgeBlock extends Block implements PowerProbeItem.Local
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                Player player, BlockHitResult hit) {
-        boolean turn = player.isSecondaryUseActive() && player.getMainHandItem().isEmpty()
-                && player.getOffhandItem().isEmpty();
+        if (!MachineHints.handsEmpty(player)) return InteractionResult.PASS;
+        boolean turn = player.isSecondaryUseActive();
         if (turn && (player.level() != level || player.isSpectator() || !player.mayBuild()
                 || !player.isWithinBlockInteractionRange(pos, 0.0) || !level.mayInteract(player, pos)))
             return InteractionResult.FAIL;
         if (level instanceof ServerLevel server) {
+            Phase phase;
             if (turn) {
                 if (!state.is(this) || !PowerCableBlock.activePosition(server, pos)
                         || PowerCableBlock.loaded(server, pos) != state) return InteractionResult.FAIL;
                 Direction flow = state.getValue(FACING);
                 Direction reverse = flow.getOpposite();
-                if (phase(server, pos, state) == Phase.PAUSED
+                phase = phase(server, pos, state);
+                if (phase == Phase.PAUSED
                         && registeredFurnaceSide(server.getBlockState(pos.relative(flow)), flow)
                         && registeredFurnaceSide(server.getBlockState(pos.relative(reverse)), reverse)) {
                     if (!server.setBlock(pos, state.setValue(FACING, reverse), UPDATE)) return InteractionResult.FAIL;
                     player.sendOverlayMessage(Component.translatable(STATUS + "reversed",
-                            Component.translatable("hud.veilmatics." + reverse.getSerializedName()), state.getValue(HEAT)));
+                            Component.translatable("hud.veilmatics." + reverse.getSerializedName())));
                     return InteractionResult.SUCCESS;
                 }
-            }
-            player.sendOverlayMessage(readStatus(server, pos, state));
+            } else phase = active(server, pos) ? phase(server, pos, state) : Phase.UNLOADED;
+            String status = statusKey(server, pos, state, phase);
+            String key = switch (status) {
+                case "steam_charging" -> "action_steam_charging";
+                case "charging" -> "action_charging";
+                case "mixed" -> "action_mixed";
+                default -> status;
+            };
+            player.sendOverlayMessage(Component.translatable(STATUS + key));
         }
         return InteractionResult.SUCCESS;
     }
@@ -254,8 +263,13 @@ public final class HeatBridgeBlock extends Block implements PowerProbeItem.Local
     @Override
     public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
         Phase phase = active(level, pos) ? phase(level, pos, state) : Phase.UNLOADED;
+        return Component.translatable(STATUS + "summary", state.getValue(HEAT),
+                Component.translatable(STATUS + statusKey(level, pos, state, phase)));
+    }
+
+    private static String statusKey(ServerLevel level, BlockPos pos, BlockState state, Phase phase) {
         Direction flow = state.getValue(FACING);
-        String key = switch (phase) {
+        return switch (phase) {
             case WARM, HOT -> {
                 BlockState receiver = level.getBlockState(pos.relative(flow));
                 if (receiver.is(ContentRegistry.MOON_RESONATOR.get())) yield "resonator_ready";
@@ -264,6 +278,5 @@ public final class HeatBridgeBlock extends Block implements PowerProbeItem.Local
             case CHARGING -> state.getValue(STEAM_HEAT) ? "mixed" : "charging";
             default -> phase.name().toLowerCase(Locale.ROOT);
         };
-        return Component.translatable(STATUS + "summary", state.getValue(HEAT), Component.translatable(STATUS + key));
     }
 }

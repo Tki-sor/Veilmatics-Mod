@@ -272,7 +272,8 @@ public final class PowerAccumulatorBlock extends BaseEntityBlock implements Powe
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                Player player, BlockHitResult hit) {
-        if (player.isSecondaryUseActive() && player.getMainHandItem().isEmpty() && player.getOffhandItem().isEmpty()) {
+        if (!MachineHints.handsEmpty(player)) return InteractionResult.PASS;
+        if (player.isSecondaryUseActive()) {
             if (player.level() != level || player.isSpectator() || !player.mayBuild()
                     || !player.isWithinBlockInteractionRange(pos, 0.0) || !level.mayInteract(player, pos))
                 return InteractionResult.FAIL;
@@ -284,12 +285,18 @@ public final class PowerAccumulatorBlock extends BaseEntityBlock implements Powe
                 var next = current.cycle(TARGET);
                 if (!server.setBlock(pos, next, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE)) return InteractionResult.FAIL;
                 if (target(next) > target(current)) requestCharge(server, pos, next);
-                player.sendOverlayMessage(readStatus(server, pos, next));
+                player.sendOverlayMessage(Component.translatable(STATUS + "action_target_set", target(next)));
             }
             return InteractionResult.SUCCESS;
         }
         if (level instanceof ServerLevel server) {
-            player.sendOverlayMessage(summary(state, phase(server, pos, state, true)));
+            String phase = phase(server, pos, state, true);
+            String key = switch (phase) {
+                case "paused" -> "action_paused";
+                case "empty" -> "action_empty";
+                default -> phase;
+            };
+            player.sendOverlayMessage(Component.translatable(STATUS + key));
         }
         return InteractionResult.SUCCESS;
     }

@@ -241,6 +241,91 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         };
     }
 
+    /// Directions are relative to the front of the machine, not to the player or screen.
+    public enum RecipePort { REAR, TOP, LEFT, FRONT, RIGHT }
+
+    public enum RecipeVariant { STANDARD, SALVAGE, FLUX, CELL }
+
+    /// Alternatives in one slot must supply the entire quantity of the same item.
+    public record RecipeStack(RecipePort port, List<Item> alternatives, int count) {
+        public RecipeStack {
+            alternatives = List.copyOf(alternatives);
+        }
+
+        private RecipeStack(RecipePort port, Item item, int count) {
+            this(port, List.of(item), count);
+        }
+    }
+
+    /// Read-only process descriptions. No client types, block state, inventory access or recipe execution.
+    public record RecipeDescription(String id, String titleKey, RecipeVariant variant, int baseInterval,
+                                    boolean needsWater, @Nullable Item lockSample, boolean offhandSample,
+                                    List<RecipeStack> consumed, List<RecipeStack> retained, List<RecipeStack> produced) {
+        public RecipeDescription {
+            consumed = List.copyOf(consumed);
+            retained = List.copyOf(retained);
+            produced = List.copyOf(produced);
+        }
+    }
+
+    public List<RecipeDescription> recipeDescriptions() {
+        var entries = new ArrayList<RecipeDescription>();
+        int last = assemblesCells ? BELT : SPECIAL;
+        for (int mode = PRIMARY; mode <= last; ++mode) {
+            Recipe selected = recipe(mode);
+            entries.add(describeRecipe(selected, selected == Recipe.SALVAGE ? RecipeVariant.SALVAGE : RecipeVariant.STANDARD));
+            if (selected == Recipe.REFINING_IRON || selected == Recipe.REFINING_COPPER)
+                entries.add(describeRecipe(selected, RecipeVariant.FLUX));
+        }
+        if (assemblesCells) entries.add(describeRecipe(Recipe.ARCANE_CHIP, RecipeVariant.CELL));
+        return List.copyOf(entries);
+    }
+
+    private RecipeDescription describeRecipe(Recipe selected, RecipeVariant variant) {
+        boolean cell = variant == RecipeVariant.CELL;
+        boolean flux = variant == RecipeVariant.FLUX;
+        boolean salvage = variant == RecipeVariant.SALVAGE;
+        int copies = cell ? CHIPS_PER_CELL : 1;
+        var consumed = new ArrayList<RecipeStack>();
+        var retained = new ArrayList<RecipeStack>();
+        var produced = new ArrayList<RecipeStack>();
+
+        if (salvage) {
+            consumed.add(new RecipeStack(RecipePort.REAR, List.of(selected.ingredient(), ContentRegistry.SHAFT_ITEM.get()),
+                    selected.amount));
+        } else {
+            consumed.add(new RecipeStack(RecipePort.REAR, selected.ingredient(), selected.amount * copies));
+        }
+        if (salvage || selected.recoversIngot() || selected == Recipe.REFINING_IRON || selected == Recipe.REFINING_COPPER) {
+            retained.add(new RecipeStack(RecipePort.TOP, selected.topIngredient(), 1));
+        } else {
+            consumed.add(new RecipeStack(RecipePort.TOP, selected.topIngredient(), copies));
+        }
+        if (selected == Recipe.MOON_DRIVE || selected == Recipe.BELT)
+            consumed.add(new RecipeStack(RecipePort.TOP, ContentRegistry.STEEL_PLATE.get(), 1));
+        if (flux) consumed.add(new RecipeStack(RecipePort.TOP, ContentRegistry.RESONANT_FLUX.get(), 1));
+        if (cell) {
+            consumed.add(new RecipeStack(RecipePort.LEFT, ContentRegistry.CHARGED_MOON_CELL.get(), 1));
+            retained.add(new RecipeStack(RecipePort.TOP, ContentRegistry.MOON_DRIVE.get(), 1));
+        }
+
+        produced.add(new RecipeStack(RecipePort.FRONT, selected.product(), selected.outputAmount * copies));
+        if (selected == Recipe.ETCHING || selected == Recipe.REFINING_COPPER)
+            produced.add(new RecipeStack(RecipePort.RIGHT, Items.COPPER_NUGGET, flux ? FLUX_NUGGETS : 1));
+        else if (selected == Recipe.REFINING_IRON)
+            produced.add(new RecipeStack(RecipePort.RIGHT, Items.IRON_NUGGET, flux ? FLUX_NUGGETS : 1));
+        else if (salvage)
+            produced.add(new RecipeStack(RecipePort.RIGHT, ContentRegistry.IRON_PLATE.get(), 1));
+        else if (cell)
+            produced.add(new RecipeStack(RecipePort.RIGHT, ContentRegistry.MOON_CELL.get(), 1));
+
+        boolean manual = flux || cell || salvage || selected == Recipe.CABLE || selected == Recipe.SHAFT
+                || selected == Recipe.MOON_DRIVE || selected == Recipe.BELT;
+        String id = selected.key + (flux ? "_flux" : cell ? "_cell" : "");
+        return new RecipeDescription(id, STATUS + "mode." + selected.key, variant, INTERVAL, !assemblesCells,
+                manual ? selected.sample() : null, selected == Recipe.BELT, consumed, retained, produced);
+    }
+
     private record Selection(int mode, boolean copperAlternative, boolean singlePlate) {
         Selection(int mode) { this(mode, false, false); }
 
@@ -920,7 +1005,7 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
             int mode = sampleMode(stack, player);
             if (mode != AUTO) return setMode(level, pos, player, mode);
         }
-        return InteractionResult.TRY_WITH_EMPTY_HAND;
+        return stack.isEmpty() ? InteractionResult.TRY_WITH_EMPTY_HAND : InteractionResult.PASS;
     }
 
     /// 只在玩家查看时统计缺口，普通计划刻仍只预留本批需要的物品。
@@ -994,12 +1079,49 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         return line;
     }
 
+    /// 普通查看只提示这一批的首个实际缺口，不再数第二遍库存。
+    private Component actionHint(Cycle cycle) {
+        String phase = cycle.phase;
+        boolean ready = switch (phase) {
+            case "quad_ready", "flux_ready", "nugget_drop", "cable_reverse" -> true;
+            default -> cycle.mode != AUTO && phase.equals(recipe(cycle.mode).key);
+        };
+        if (ready) return Component.translatable(STATUS + "action_ready");
+        return switch (phase) {
+            case "power" -> Component.translatable(STATUS + (assemblesCells ? "power" : "action_power_left"));
+            case "empty", "nuggets", "salvage_count" -> Component.translatable(STATUS + "action_" + phase);
+            case "input_count" -> {
+                var selected = recipe(cycle.mode);
+                yield materialHint("action_rear", selected.ingredient(), selected.amount);
+            }
+            case "quad_steel" -> materialHint("action_rear", recipe(cycle.mode).ingredient(), CHIPS_PER_CELL);
+            case "quad_crystal" -> materialHint("action_top", recipe(cycle.mode).topIngredient(), CHIPS_PER_CELL);
+            case "cable_top_count" -> {
+                var wire = Recipe.CABLE;
+                yield materialHint("action_top", wire.ingredient(), wire.amount);
+            }
+            case "top_count" -> materialHint("action_top", recipe(cycle.mode).topIngredient(), 1);
+            case "top_steel" -> materialHint("action_top", ContentRegistry.STEEL_PLATE.get(), 1);
+            case "iron_byproduct" -> materialHint("action_side", Items.IRON_NUGGET, 1);
+            case "byproduct" -> materialHint("action_side", Items.COPPER_NUGGET, 1);
+            case "flux_full" -> materialHint("action_side",
+                    cycle.mode == IRON ? Items.IRON_NUGGET : Items.COPPER_NUGGET, FLUX_NUGGETS);
+            case "plate_byproduct" -> materialHint("action_side", ContentRegistry.IRON_PLATE.get(), 1);
+            default -> Component.translatable(STATUS + phase);
+        };
+    }
+
+    private static Component materialHint(String key, Item item, int amount) {
+        return Component.translatable(STATUS + key, amount, item.getDefaultInstance().getHoverName());
+    }
+
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                Player player, BlockHitResult hit) {
-        if (player.isSecondaryUseActive() && player.getMainHandItem().isEmpty() && player.getOffhandItem().isEmpty())
-            return setMode(level, pos, player, AUTO);
-        if (level instanceof ServerLevel server) player.sendOverlayMessage(inspection(server, pos, state, Intent.PREVIEW));
+        if (!MachineHints.handsEmpty(player)) return InteractionResult.PASS;
+        if (player.isSecondaryUseActive()) return setMode(level, pos, player, AUTO);
+        if (level instanceof ServerLevel server)
+            player.sendOverlayMessage(actionHint(evaluate(server, pos, state, Intent.PREVIEW)));
         return InteractionResult.SUCCESS;
     }
 }

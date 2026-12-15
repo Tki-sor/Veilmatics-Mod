@@ -1,0 +1,81 @@
+package io.github.tki_sor.veilmatics.client.jei;
+
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.Supplier;
+import mezz.jei.api.recipe.types.IRecipeType;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ItemLike;
+
+/// A JEI description, not a crafting recipe. Keep conditions separate from item slots.
+record MachineRecipe(Identifier id, Component title, List<Stack> inputs, List<Stack> kept,
+                     List<Stack> outputs, List<Component> conditions) {
+    MachineRecipe {
+        inputs = List.copyOf(inputs);
+        kept = List.copyOf(kept);
+        outputs = List.copyOf(outputs);
+        conditions = List.copyOf(conditions);
+    }
+
+    enum Machine {
+        ELECTROLYSIS("electrolysis", ContentRegistry.ELECTROLYSIS_CELL_ITEM::get),
+        ASSEMBLY("assembly", ContentRegistry.ARCANE_ASSEMBLER_ITEM::get),
+        PRESS("press", ContentRegistry.MECHANICAL_PRESS_ITEM::get),
+        ALLOYING("alloying", ContentRegistry.ALLOY_FURNACE_ITEM::get),
+        WASHING("washing", ContentRegistry.SLUICE_ITEM::get),
+        PUMPING("pumping", ContentRegistry.RIVER_PUMP_ITEM::get),
+        INFUSION("moon_infusion", ContentRegistry.MOON_INFUSER_ITEM::get),
+        RESONANCE("resonance", ContentRegistry.MOON_RESONATOR_ITEM::get),
+        CELL_POWER("cell_power", ContentRegistry.MOON_CELL_GENERATOR_ITEM::get),
+        STEAM_POWER("steam_power", ContentRegistry.STEAM_GENERATOR_ITEM::get),
+        LAVA_BUCKETING("lava_bucketing", ContentRegistry.METERED_FEEDER_ITEM::get);
+
+        private final String path;
+        private final Supplier<? extends ItemLike> blockItem;
+        final IRecipeType<MachineRecipe> type;
+
+        Machine(String path, Supplier<? extends ItemLike> blockItem) {
+            this.path = path;
+            this.blockItem = blockItem;
+            this.type = IRecipeType.create(Veilmatics.MOD_ID, path, MachineRecipe.class);
+        }
+
+        ItemLike blockItem() {
+            return blockItem.get();
+        }
+
+        Identifier recipeId(String recipe) {
+            return Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, path + "/" + recipe);
+        }
+    }
+
+    enum Port {
+        REAR, TOP, LEFT, FRONT, RIGHT, BOTTOM;
+
+        Component label() {
+            return text("port." + name().toLowerCase(Locale.ROOT));
+        }
+    }
+
+    record Stack(Port port, List<? extends ItemLike> alternatives, int count) {
+        Stack {
+            alternatives = List.copyOf(alternatives);
+        }
+
+        Stack(Port port, ItemLike item, int count) {
+            this(port, List.of(item), count);
+        }
+
+        List<ItemStack> displayStacks() {
+            return alternatives.stream().map(item -> new ItemStack(item, count)).toList();
+        }
+    }
+
+    static Component text(String key, Object... args) {
+        return Component.translatable("jei.veilmatics." + key, args);
+    }
+}

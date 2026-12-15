@@ -27,11 +27,14 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -54,6 +57,7 @@ public final class Fieldbook {
     private static final int MINT=0xff71efce,GOLD=0xffffbd7e,WHITE=0xffecf5ff,PALE=0xffaccbd9;
     private static final int END=FrontierOrders.GOALS.size();
     private static final int INDUSTRY=END+2;
+    private static final int ETCHING_ORDER=2;
     private static final int COMPLETE=INDUSTRY+FrontierOrders.INDUSTRY_GOALS.size();
     private static final int LINE_KIT=COMPLETE+1;
     private static final int LOWER_PLAN=LINE_KIT+1;
@@ -79,6 +83,7 @@ public final class Fieldbook {
         }
     }
     private static volatile Reading snapshot;
+    private static final FirstEtchingFeedback FIRST_ETCHING=new FirstEtchingFeedback();
     private record ProbeHelp(int guide,String note,int tick,ItemStack probe) {
         boolean current(Minecraft mc) {
             int age=mc.gui.hud.getGuiTicks()-tick;
@@ -122,6 +127,7 @@ public final class Fieldbook {
     private static void clearReading() {
         snapshot=null;
         recentProbe=null;
+        FIRST_ETCHING.reset();
     }
 
     static boolean active(Minecraft mc) {
@@ -193,6 +199,14 @@ public final class Fieldbook {
             WorkshopMode.startBuilding();
         }
         if (recentProbe!=null && !recentProbe.current(mc)) recentProbe=null;
+        var reading=snapshot;
+        if (reading!=null && active(mc)) {
+            var progress=reading.orders();
+            if (FIRST_ETCHING.observe(progress.industry().get(ETCHING_ORDER),mc.gui.hud.getGuiTicks())
+                    && current(progress)>=INDUSTRY && mc.gui.screen()==null && !mc.gui.hud.isHidden()) {
+                mc.getSoundManager().play(SimpleSoundInstance.forUI(Holder.direct(SoundEvents.AMETHYST_BLOCK_CHIME),1.13f,0.38f));
+            }
+        } else FIRST_ETCHING.reset();
         while (KEY.consumeClick()) {
             var p=snapshot;
             if (p!=null && active(mc) && mc.gui.screen()==null) {
@@ -294,19 +308,24 @@ public final class Fieldbook {
         int i=current(p), w=cardWidth(g.guiWidth()),x=g.guiWidth()-w-5,y=30;
         g.nextStratum();
         boolean compact=g.guiWidth()<490;
+        boolean firstCrystal=i>=INDUSTRY && i<=INDUSTRY+ETCHING_ORDER+1
+                && FIRST_ETCHING.visible(mc.gui.hud.getGuiTicks());
         int bottom=y+(compact ? 38 : 51);
         g.fill(x,y,x+w,bottom,0xe10e2030);
-        g.fill(x,y,x+2,bottom,GOLD);
+        g.fill(x,y,x+2,bottom,firstCrystal ? MINT : GOLD);
         String key="["+f.plainSubstrByWidth(KEY.getTranslatedKeyMessage().getString(),32)+"]";
         if (recentProbe!=null && recentProbe.current(mc)) key+=" "+msg("probe.help").getString();
         else if (!compact) key+=" "+msg(i>=INDUSTRY ? "industry" : "book").getString();
         int room=w-f.width(key)-15;
-        String title=name(i), numbered=number(i)+"  "+title;
+        String title=firstCrystal ? ContentRegistry.ETCHED_CRYSTAL.get().getDefaultInstance().getHoverName().getString() : name(i);
+        String numbered=firstCrystal ? title : number(i)+"  "+title;
         g.text(f,f.width(numbered)<=room ? numbered : f.plainSubstrByWidth(title,room),x+6,y+5,MINT,false);
         g.text(f,key,x+w-6-f.width(key),y+5,PALE,false);
         boolean projects=i==COMPLETE && (!compact || reading.completed()<3);
         boolean trail=SurveyTrailHint.draw(mc,g,x+6,y+(compact ? 19 : 32),w-12,PALE);
-        if (!compact || !projects && !trail) {
+        if (firstCrystal && (!compact || !trail)) {
+            g.text(f,f.plainSubstrByWidth(msg("first_etching.pickup").getString(),w-12),x+6,y+19,WHITE,false);
+        } else if (!compact || !projects && !trail) {
             String amount=count(p,i);
             g.text(f,f.plainSubstrByWidth(hint(p,i,compact),w-16-f.width(amount)),x+6,y+19,WHITE,false);
             g.text(f,amount,x+w-6-f.width(amount),y+19,GOLD,false);
@@ -327,7 +346,7 @@ public final class Fieldbook {
         private static final int SMELT=3;
         private static final int LIFT=END+1;
         private static final int STEAM=INDUSTRY+1;
-        private static final int ETCHING=INDUSTRY+2;
+        private static final int ETCHING=INDUSTRY+ETCHING_ORDER;
         private static final int SURVEY=27, MINE=28, REFINE=29, RECOVER=30, LOCK=31, STOCK=32, POWER=33, CELLS=34;
         private static final int HEAT=35,FEED=36,MOTOR=37;
         private static final int GUIDE_COUNT=MOTOR-SURVEY+1;
@@ -366,7 +385,7 @@ public final class Fieldbook {
         private final List<Button> cards=new ArrayList<>();
         private final Map<Integer,Button> routes=new HashMap<>();
         private final Map<Item,GuideButton> sources=new HashMap<>();
-        private Button referenceButton,harvestButton,surveyButton,loopButton,catalystButton,partsButton;
+        private Button referenceButton,harvestButton,minePowerButton,surveyButton,loopButton,catalystButton,partsButton;
         private Button kitButton,buildButton,inputsButton,liftButton,supplyButton,layoutButton,unpackButton,billetButton;
         private boolean motorLift;
         private boolean sharedLoop;
@@ -577,7 +596,8 @@ public final class Fieldbook {
             loopButton.setMessage(msg(sharedLoop ? "lift.back" : "lift.loop"));
             liftButton.setVisible(loopButton.isVisible() && !sharedLoop);
             liftButton.setMessage(msg(motorLift ? "lift.water" : "lift.motor"));
-            boolean early=page>=ETCHING && page<COMPLETE && amount(p,ETCHING)>0 && !history.mineDelivered();
+            /// 不抢装匣所需的前两片；手册入口与直接查看取样器仍可提前走。
+            boolean early=page>=ETCHING && page<COMPLETE && done(p,ETCHING+1) && !history.mineDelivered();
             surveyButton.setVisible(guide==0 && (early || page==COMPLETE && current(p)==COMPLETE));
             surveyButton.setMessage(msg(page==COMPLETE ? suggestion : "survey.early"));
             supplyButton.setVisible(guide==0 && (page==SMELT || page==END || page==STEAM || page==LINE_KIT));
@@ -613,8 +633,10 @@ public final class Fieldbook {
                 referenceButton.setMessage(Component.translatable("frontier.veilmatics.advance.open",msg(reference()+".0")));
             }
             harvestButton.setVisible(detail==chip && panel==Panel.FLOW);
+            minePowerButton.setVisible(mineProject() && panel==Panel.FLOW);
             buildButton.setVisible(pack!=null);
             inputsButton.setVisible(pack!=null);
+            inputsButton.setMessage(msg(mineProject() ? "advance.mine_power" : "advance.feed"));
             layoutSources();
             boolean oreLine=guide==FEED && !alternateLayout;
             catalystButton.setVisible(oreLine);
@@ -703,7 +725,7 @@ public final class Fieldbook {
                 return;
             }
             trail.push(origin(source));
-            if (target==ETCHING || target==LINE_KIT || source!=null && target!=PROJECTS) {
+            if (target==STEAM || target==ETCHING || target==LINE_KIT || source!=null && target!=PROJECTS) {
                 visit(new Visit(target,false,0,null,Panel.FLOW));
             } else {
                 var view=panel==Panel.FACTORY && target==FEED ? Panel.CATALYST : Panel.FLOW;
@@ -847,8 +869,19 @@ public final class Fieldbook {
             }
         }
 
+        private boolean mineProject() {
+            return detail!=null && detail.kit()==FieldbookKit.MINE;
+        }
+
         private int reference() {
-            return panel==Panel.HARVEST ? ETCHING : detail.reference();
+            if (panel==Panel.HARVEST) return ETCHING;
+            return mineProject() && panel==Panel.INPUTS ? STEAM : detail.reference();
+        }
+
+        private void openMinePower() {
+            pack=detail.kit().read(minecraft.player.getInventory());
+            showList(Panel.INPUTS);
+            if (minecraft.getLastInputType().isKeyboard()) setFocused(referenceButton);
         }
 
         private void openHarvest() {
@@ -916,6 +949,8 @@ public final class Fieldbook {
                     }
                 }
             });
+            minePowerButton=addRenderableWidget(new GuideButton(x+w-111,y+38,101,15,
+                    msg("advance.mine_power"),this::openMinePower));
             buildButton=addRenderableWidget(new GuideButton(x+10,y+55,w/2-11,16,
                     msg("advance.build"),()->showList(Panel.BUILD)));
             inputsButton=addRenderableWidget(new GuideButton(x+w/2+1,y+55,w-w/2-11,16,
@@ -939,6 +974,7 @@ public final class Fieldbook {
             source(ContentRegistry.MOON_RESONATOR_ITEM.get(),LINE_KIT);
             source(ContentRegistry.MOON_DRIVE.get(),13);
             source(Items.FURNACE,SMELT);
+            source(Items.WATER_BUCKET,STEAM);
             liftButton=addRenderableWidget(new GuideButton(x+w-112,y+37,102,15,msg("lift.motor"),()->{
                 motorLift=!motorLift;
                 syncControls();
@@ -1348,7 +1384,13 @@ public final class Fieldbook {
                 paragraph(g,msg("advance.collector.note"),y+156,PALE,2);
                 return;
             }
-            g.text(font,card.title(),left,top,card.done() ? MINT : GOLD,false);
+            var title=card.title();
+            if (minePowerButton.isVisible()) {
+                var label=font.plainSubstrByWidth(title.getString(),minePowerButton.getX()-left-5);
+                g.text(font,label,left,top,card.done() ? MINT : GOLD,false);
+                if (font.width(title)>font.width(label) && g.mouseX()>=left && g.mouseX()<minePowerButton.getX()
+                        && g.mouseY()>=top && g.mouseY()<top+10) FieldbookDiagrams.diagramTip(g,title);
+            } else g.text(font,title,left,top,card.done() ? MINT : GOLD,false);
             if (pack!=null) {
                 materials(g);
                 return;
@@ -1382,7 +1424,7 @@ public final class Fieldbook {
                 FieldbookDiagrams.mineOutput(g,mid-73,y+107);
                 return;
             }
-            String mode=feedOnly ? "inputs" : pack.hasMachine() ? "ready" : "craft";
+            String mode=feedOnly ? (mineProject() ? "mine_power_note" : "inputs") : pack.hasMachine() ? "ready" : "craft";
             paragraph(g,msg("advance."+mode),y+76,PALE,2);
             materialRows(g,needs);
         }
@@ -1395,8 +1437,9 @@ public final class Fieldbook {
 
         private void material(GuiGraphicsExtractor g,FieldbookKit.Need need,int left,int top,int width) {
             var stack=need.item().getDefaultInstance();
-            var label=panel==Panel.INGREDIENTS && need.item()==Items.OAK_PLANKS
-                    ? msg("layout.planks") : stack.getHoverName();
+            var label=panel==Panel.INGREDIENTS && need.item()==Items.OAK_PLANKS ? msg("layout.planks")
+                    : panel==Panel.INPUTS && mineProject() && need.item()==Items.COAL ? msg("advance.mine_fuel")
+                    : stack.getHoverName();
             String amount=need.have()+" / "+need.required();
             var button=sources.get(need.item());
             boolean linked=button!=null && button.isVisible();

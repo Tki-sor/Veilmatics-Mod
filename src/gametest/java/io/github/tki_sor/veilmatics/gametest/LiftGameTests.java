@@ -2,16 +2,19 @@ package io.github.tki_sor.veilmatics.gametest;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.ElectricMotorBlock;
 import io.github.tki_sor.veilmatics.server.MoonInfuserBlock;
 import io.github.tki_sor.veilmatics.server.MoonResonatorBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestData;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.InteractionHand;
@@ -19,9 +22,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -36,6 +41,7 @@ public final class LiftGameTests {
     private static final Identifier COLUMN = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "lift_column");
     private static final Identifier OPPOSED = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "lift_opposed");
     private static final Identifier CELL_LOOP = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "lift_cell_loop");
+    private static final Identifier HOPPER = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "lift_hopper_turn");
     private static final Identifier TEMPLATE = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test");
 
     private LiftGameTests() {}
@@ -47,13 +53,14 @@ public final class LiftGameTests {
             registry.register(COLUMN, LiftGameTests::column);
             registry.register(OPPOSED, LiftGameTests::opposed);
             registry.register(CELL_LOOP, LiftGameTests::cellLoop);
+            registry.register(HOPPER, LiftGameTests::hopperTurn);
         });
     }
 
     @SubscribeEvent
     public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(POWER);
-        for (Identifier id : new Identifier[]{POWER, COLUMN, OPPOSED, CELL_LOOP}) {
+        for (Identifier id : new Identifier[]{POWER, COLUMN, OPPOSED, CELL_LOOP, HOPPER}) {
             var data = new TestData<>(environment, TEMPLATE, id.equals(CELL_LOOP) ? 4000 : 600, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
@@ -174,6 +181,67 @@ public final class LiftGameTests {
                 .thenWaitUntil(() -> {
                     var output = test.getBlockEntity(foot.above(4), BarrelBlockEntity.class);
                     test.assertValueEqual(output.countItem(Items.COPPER_INGOT), 8, "四节提升机向同一列顶桶交货");
+                })
+                .thenSucceed();
+    }
+
+    private static void hopperTurn(GameTestHelper test) {
+        var lift = new BlockPos(3, 1, 4);
+        var target = lift.above();
+        var motor = lift.east(2);
+        var lock = target.north();
+        var input = barrel(test, lift.below());
+        var output = barrel(test, target.west());
+        var parcel = new ItemStack(Items.COPPER_INGOT, 3);
+        parcel.set(DataComponents.CUSTOM_NAME, Component.literal("Lift test parcel"));
+        input.setItem(0, parcel);
+        test.setBlock(lift, ContentRegistry.MECHANICAL_LIFT.get());
+        test.setBlock(lift.east(), shaft(Direction.Axis.X));
+        test.setBlock(motor, ContentRegistry.ELECTRIC_MOTOR.get().defaultBlockState()
+                .setValue(ElectricMotorBlock.FACING, Direction.WEST).setValue(ElectricMotorBlock.WORK, 7));
+        var hopperState = Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.WEST);
+        test.setBlock(target, hopperState.setValue(HopperBlock.FACING, Direction.DOWN));
+
+        test.startSequence()
+                .thenWaitUntil(() -> test.assertBlockProperty(lift, TransportBlock.OCCUPIED, true))
+                .thenExecuteAfter(24, () -> {
+                    test.assertBlockProperty(motor, ElectricMotorBlock.WORK, 7);
+                    test.assertValueEqual(input.countItem(Items.COPPER_INGOT), 2, "朝下漏斗不接，仍只暂存一件");
+                    test.assertContainerEmpty(target);
+                    test.assertContainerEmpty(target.west());
+                    test.setBlock(target, hopperState);
+                    test.setBlock(lock, Blocks.REDSTONE_BLOCK);
+                })
+                .thenExecuteAfter(24, () -> {
+                    test.assertBlockProperty(target, HopperBlock.ENABLED, false);
+                    test.assertBlockProperty(lift, TransportBlock.OCCUPIED, true);
+                    test.assertBlockProperty(motor, ElectricMotorBlock.WORK, 7);
+                    test.assertContainerEmpty(target);
+                    for (int i = 0; i < output.getContainerSize(); i++)
+                        output.setItem(i, new ItemStack(Items.STONE, 64));
+                    var hopper = test.getBlockEntity(target, HopperBlockEntity.class);
+                    for (int i = 0; i < hopper.getContainerSize(); i++)
+                        hopper.setItem(i, new ItemStack(Items.COBBLESTONE, 64));
+                    test.setBlock(lock, Blocks.AIR);
+                })
+                .thenExecuteAfter(24, () -> {
+                    test.assertBlockProperty(target, HopperBlock.ENABLED, true);
+                    test.assertBlockProperty(lift, TransportBlock.OCCUPIED, true);
+                    test.assertBlockProperty(motor, ElectricMotorBlock.WORK, 7);
+                    test.assertValueEqual(input.countItem(Items.COPPER_INGOT), 2, "满漏斗不抽下一件");
+                    var hopper = test.getBlockEntity(target, HopperBlockEntity.class);
+                    test.assertValueEqual(hopper.countItem(Items.COPPER_INGOT), 0, "满漏斗不得覆盖");
+                    hopper.clearContent();
+                    output.clearContent();
+                })
+                .thenWaitUntil(() -> test.assertValueEqual(output.countItem(Items.COPPER_INGOT), 3, "原生横向漏斗转交上层库"))
+                .thenExecuteAfter(48, () -> {
+                    test.assertBlockProperty(lift, TransportBlock.OCCUPIED, false);
+                    test.assertBlockProperty(motor, ElectricMotorBlock.WORK, 4);
+                    test.assertContainerEmpty(lift.below());
+                    test.assertContainerEmpty(target);
+                    test.assertTrue(ItemStack.matches(output.getItem(0), parcel), "组件和数量守恒");
+                    test.assertValueEqual(output.countItem(Items.COPPER_INGOT), 3, "无重复出料");
                 })
                 .thenSucceed();
     }

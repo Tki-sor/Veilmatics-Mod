@@ -16,11 +16,15 @@ import net.minecraft.gametest.framework.TestData;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
@@ -29,6 +33,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 @EventBusSubscriber(modid = Veilmatics.MOD_ID)
 public final class ElectricWorkshopGameTests {
     private static final Identifier ETCH = id("electrolysis_outputs");
+    private static final Identifier SALVAGE = id("electrolysis_salvage");
     private static final Identifier ASSEMBLE = id("assembly_batch");
     private static final Identifier CHAIN = id("electric_workshop_chain");
     private static final Identifier SHARING = id("saturated_workshop_line");
@@ -46,6 +51,7 @@ public final class ElectricWorkshopGameTests {
     public static void registerFunctions(RegisterEvent event) {
         event.register(Registries.TEST_FUNCTION, registry -> {
             registry.register(ETCH, ElectricWorkshopGameTests::electrolysis);
+            registry.register(SALVAGE, ElectricWorkshopGameTests::salvage);
             registry.register(ASSEMBLE, ElectricWorkshopGameTests::assembly);
             registry.register(CHAIN, ElectricWorkshopGameTests::chain);
             registry.register(SHARING, ElectricWorkshopGameTests::sharing);
@@ -58,7 +64,7 @@ public final class ElectricWorkshopGameTests {
     @SubscribeEvent
     public static void registerTests(RegisterGameTestsEvent event) {
         var env = event.registerEnvironment(ETCH);
-        for (var id : List.of(ETCH, ASSEMBLE, CHAIN, SHARING, CHIP_CELL_BATCH, FLUX_IRON, FLUX_COPPER)) {
+        for (var id : List.of(ETCH, SALVAGE, ASSEMBLE, CHAIN, SHARING, CHIP_CELL_BATCH, FLUX_IRON, FLUX_COPPER)) {
             var data = new TestData<>(env, id("workshop_test"), 500, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
@@ -137,6 +143,77 @@ public final class ElectricWorkshopGameTests {
                     test.assertValueEqual(residue.countItem(Items.COPPER_NUGGET), 2, "每批一个铜粒");
                     test.assertBlockPresent(Blocks.WATER, MACHINE.below());
                     test.assertItemEntityNotPresent(Items.COPPER_NUGGET);
+                })
+                .thenSucceed();
+    }
+
+
+    private static void salvage(GameTestHelper test) {
+        var cable = POWER_CABLE_ITEM.get();
+        var shaft = SHAFT_ITEM.get();
+        var crystal = ETCHED_CRYSTAL.get();
+        var plate = IRON_PLATE.get();
+        supply(test);
+        bath(test);
+        var parts = barrel(test, MACHINE.south());
+        var tool = barrel(test, MACHINE.above());
+        var copper = barrel(test, MACHINE.north());
+        var residue = barrel(test, MACHINE.east());
+        parts.setItem(0, new ItemStack(cable, 4));
+        parts.setItem(1, new ItemStack(shaft, 4));
+        tool.setItem(0, new ItemStack(crystal));
+        test.setBlock(MACHINE, ELECTROLYSIS_CELL.get());
+
+        var sample = new ItemStack(crystal);
+        var position = test.absolutePos(MACHINE);
+        var player = test.makeMockPlayer(GameType.SURVIVAL);
+        player.setPos(position.getX() + .5, position.getY(), position.getZ() - 1.5);
+        player.setShiftKeyDown(true);
+        player.setItemInHand(InteractionHand.MAIN_HAND, sample);
+        var clicked = new BlockHitResult(Vec3.atCenterOf(position), Direction.NORTH, position, false);
+        var result = test.getBlockState(MACHINE).useItemOn(
+                sample, test.getLevel(), player, InteractionHand.MAIN_HAND, clicked);
+        test.assertTrue(result.consumesAction(), "蚀刻晶片锁定拆件");
+        test.assertValueEqual(sample.getCount(), 1, "锁定不扣样品");
+
+        test.startSequence()
+                .thenExecuteAfter(45, () -> {
+                    test.assertValueEqual(parts.countItem(cable), 4, "四条铜缆与四根轴不能拼成一批");
+                    test.assertValueEqual(parts.countItem(shaft), 4, "混料不足不扣传动轴");
+                    test.assertContainerEmpty(MACHINE.north());
+                    test.assertContainerEmpty(MACHINE.east());
+                    test.assertContainerContainsSingle(GENERATOR.above(), Items.COAL);
+
+                    parts.setItem(4, new ItemStack(cable, 4));
+                    fill(residue);
+                })
+                .thenExecuteAfter(45, () -> {
+                    test.assertValueEqual(parts.countItem(cable), 8, "铁板出口满时保留整批铜缆");
+                    test.assertValueEqual(parts.countItem(shaft), 4, "铁板出口满时不动另一种料");
+                    test.assertContainerEmpty(MACHINE.north());
+                    test.assertContainerContainsSingle(GENERATOR.above(), Items.COAL);
+                    test.assertContainerContainsSingle(GENERATOR.west(), Items.WATER_BUCKET);
+                    test.assertContainerContainsSingle(MACHINE.above(), crystal);
+                    residue.setItem(0, ItemStack.EMPTY);
+                })
+                .thenWaitUntil(() -> test.assertValueEqual(copper.countItem(Items.COPPER_INGOT), 1, "拆铜缆前出一锭"))
+                .thenExecute(() -> {
+                    test.assertValueEqual(residue.countItem(plate), 1, "拆铜缆右出一片铁板");
+                    test.assertValueEqual(residue.countItem(Items.STONE), 26 * 64, "铁板不覆盖旁箱原料");
+                    test.assertValueEqual(parts.countItem(cable), 0, "跨槽扣八条铜缆");
+                    test.assertValueEqual(parts.countItem(shaft), 4, "铜缆配方不用传动轴");
+                    test.assertBlockProperty(GENERATOR, SteamGeneratorBlock.CHARGE, 7);
+                    parts.setItem(5, new ItemStack(shaft, 4));
+                })
+                .thenWaitUntil(() -> test.assertValueEqual(copper.countItem(Items.COPPER_INGOT), 2, "拆传动轴前出一锭"))
+                .thenExecuteAfter(45, () -> {
+                    test.assertContainerEmpty(MACHINE.south());
+                    test.assertValueEqual(residue.countItem(plate), 2, "两批各出一片铁板");
+                    test.assertContainerContainsSingle(MACHINE.above(), crystal);
+                    test.assertBlockProperty(GENERATOR, SteamGeneratorBlock.CHARGE, 6);
+                    test.assertContainerContainsSingle(GENERATOR.west(), Items.BUCKET);
+                    test.assertTrue(test.getBlockState(MACHINE.below()).getFluidState().isSource(), "旁箱拆件不耗底部水源");
+                    test.assertItemEntityNotPresent(plate);
                 })
                 .thenSucceed();
     }

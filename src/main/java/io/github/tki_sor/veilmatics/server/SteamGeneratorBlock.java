@@ -13,7 +13,6 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractFurnaceMenu;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -389,7 +388,7 @@ public final class SteamGeneratorBlock extends Block implements PowerProbeItem.L
             return level instanceof ServerLevel server ? turn(server, pos, state, player, stack, hit.getDirection())
                     : InteractionResult.SUCCESS;
         if (hand != InteractionHand.MAIN_HAND || player.isSecondaryUseActive() || !FurnaceFuelPort.ordinary(stack))
-            return stack.getItem() instanceof BlockItem ? InteractionResult.PASS : InteractionResult.TRY_WITH_EMPTY_HAND;
+            return stack.isEmpty() ? InteractionResult.TRY_WITH_EMPTY_HAND : InteractionResult.PASS;
         if (!mayConfigure(level, pos, player)) return InteractionResult.FAIL;
         if (level instanceof ServerLevel server) {
             BlockState current = PowerCableBlock.loaded(server, pos);
@@ -413,8 +412,8 @@ public final class SteamGeneratorBlock extends Block implements PowerProbeItem.L
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                Player player, BlockHitResult hit) {
-        boolean toggle = player.isSecondaryUseActive() && player.getMainHandItem().isEmpty()
-                && player.getOffhandItem().isEmpty();
+        if (!MachineHints.handsEmpty(player)) return InteractionResult.PASS;
+        boolean toggle = player.isSecondaryUseActive();
         if (toggle && !mayConfigure(level, pos, player)) return InteractionResult.FAIL;
         if (level instanceof ServerLevel server) {
             if (toggle) {
@@ -422,16 +421,30 @@ public final class SteamGeneratorBlock extends Block implements PowerProbeItem.L
                 state = state.cycle(DRAIN_ONLY);
                 if (!server.setBlock(pos, state, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE)) return InteractionResult.FAIL;
             }
-            Component status = readStatus(server, pos, state);
-            if (toggle && !state.getValue(DRAIN_ONLY)) status = Component.translatable(STATUS + "resume", status);
+            String phase = inspectionPhase(server, pos, state);
+            String key = switch (phase) {
+                case "ready", "cauldron_ready", "furnace_ready" -> "action_ready";
+                case "recycling" -> "action_recycling";
+                case "cooling" -> "action_cooling";
+                default -> phase;
+            };
+            Component status = Component.translatable(STATUS + key);
+            if (state.getValue(DRAIN_ONLY) && !phase.equals("drained"))
+                status = Component.translatable(STATUS + "drain_only", status);
+            else if (toggle && !state.getValue(DRAIN_ONLY))
+                status = Component.translatable(STATUS + "resume", status);
             player.sendOverlayMessage(status);
         }
         return InteractionResult.SUCCESS;
     }
 
+    private static String inspectionPhase(ServerLevel level, BlockPos pos, BlockState state) {
+        return PowerCableBlock.activePosition(level, pos) ? preview(level, pos, state, true).phase : "unloaded";
+    }
+
     @Override
     public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
-        String phase = PowerCableBlock.activePosition(level, pos) ? preview(level, pos, state, true).phase : "unloaded";
+        String phase = inspectionPhase(level, pos, state);
         Component status = Component.translatable(STATUS + "summary", Component.translatable(STATUS + phase),
                 state.getValue(CHARGE), preferredFuel(state).getDefaultInstance().getHoverName());
         return state.getValue(DRAIN_ONLY) ? Component.translatable(STATUS + "drain_only", status) : status;
