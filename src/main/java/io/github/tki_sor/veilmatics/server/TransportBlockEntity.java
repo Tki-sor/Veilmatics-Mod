@@ -226,7 +226,7 @@ public final class TransportBlockEntity extends BlockEntity {
         return hold == ChuteHold.UNLOADED ? Handoff.DEFERRED : Handoff.of(hold == null);
     }
 
-    boolean waitingForOutput(long now) {
+    public boolean waitingForOutput(long now) {
         return !cargo.isEmpty() && now >= readyAt;
     }
 
@@ -332,8 +332,7 @@ public final class TransportBlockEntity extends BlockEntity {
     }
 
     private boolean attached(BlockPos source, Direction rear) {
-        return inlet(rear).equals(source) || flatBelt() && (worldPosition.relative(rear.getClockWise()).equals(source)
-                || worldPosition.relative(rear.getCounterClockWise()).equals(source));
+        return ConveyorGeometry.takesFromMachine(getBlockState(), worldPosition, source, rear);
     }
 
     /// A flush-mounted corner takes the actual first item from the sending tray.
@@ -342,20 +341,41 @@ public final class TransportBlockEntity extends BlockEntity {
         if (!flatBelt() || !output.getAxis().isHorizontal()
                 || output.getAxis() == getBlockState().getValue(TransportBlock.FACING).getAxis()
                 || !cargo.isEmpty() || isRemoved() || tray.isEmpty()) return;
+        if (yieldsToOpposite(level, output)) return;
+        cargo = tray.removeItem(0, 1);
+        entrySide = output.getOpposite();
+        publish(level);
+    }
+
+    private boolean yieldsToOpposite(ServerLevel level, Direction output) {
         if (entrySide == output.getOpposite()) {
             var peer = worldPosition.relative(output);
             if (available(level, peer)) {
                 var source = present(level, peer);
                 if (source instanceof ProcessBuffer tank && WorkshopHatch.source(level, tank, entrySide, null) != null)
-                    return;
+                    return true;
                 if (source instanceof TransportBlockEntity other && other.flatBelt()
                         && other.getBlockState().getValue(TransportBlock.FACING) == entrySide
-                        && other.waitingForOutput(level.getGameTime())) return;
+                        && other.waitingForOutput(level.getGameTime())) return true;
             }
         }
-        cargo = tray.removeItem(0, 1);
-        entrySide = output.getOpposite();
-        publish(level);
+        return false;
+    }
+
+    /// 压机的成品只存放在 READY 状态，不增设中间箱或按刻轮询的方块实体。
+    /// 和常规送料一样从实际入口出发，侧接弯道沿用同一套对侧让行规则。
+    boolean receivePlate(ServerLevel level, BlockPos press, Direction output, boolean commit) {
+        if (!(getBlockState().getBlock() instanceof TransportBlock.Belt)
+                || getLevel() != level || level.getBlockState(worldPosition) != getBlockState()
+                || !drawsFrom(level, press, ContentRegistry.IRON_PLATE.get())
+                || !ComparatorOutput.canNotify(level, worldPosition)) return false;
+        if (getBlockState().getValue(TransportBlock.FACING) != output && yieldsToOpposite(level, output)) return false;
+        if (commit) {
+            cargo = ContentRegistry.IRON_PLATE.get().getDefaultInstance();
+            entrySide = output.getOpposite();
+            publish(level);
+        }
+        return true;
     }
 
     private Component readIntake(ServerLevel server, Direction entry, @Nullable Item sample) {
@@ -386,6 +406,13 @@ public final class TransportBlockEntity extends BlockEntity {
         }
         if (box != null) return box.isEmpty() ? "empty" : "stock";
         var state = endpoint.getBlockState();
+        if (endpoint instanceof ProcessBuffer tank && state.getBlock() instanceof ElectricWorkshopBlock) {
+            var faces = MachinePorts.resolve(server, source, state);
+            if (faces.side(MachinePorts.Role.PRODUCT) != entry.getOpposite()
+                    && faces.side(MachinePorts.Role.BYPRODUCT) != entry.getOpposite()) return "port";
+            return sample != null && WorkshopHatch.source(server, tank, entry.getOpposite(), null) != null
+                    ? "filtered" : "machine";
+        }
         return state.is(Blocks.BARREL) || state.is(Blocks.CHEST) ? "unavailable" : "push";
     }
 
@@ -441,7 +468,7 @@ public final class TransportBlockEntity extends BlockEntity {
         }
         if (descending) return "missing";
         if (endpoint instanceof ProcessBuffer tank && tank.getBlockState().getBlock() instanceof ElectricWorkshopBlock)
-            return WorkshopHatch.accepts(server, tank, output.getOpposite(), cargo, false) ? "ready" : "rejected";
+            return WorkshopHatch.admission(server, tank, output.getOpposite(), cargo, false).phase;
         if (output != Direction.UP && endpoint instanceof AbstractFurnaceBlockEntity furnace && furnacePort(furnace))
             return handoffToFurnace(server, furnace, output.getOpposite(), false).readout("furnace");
         if (endpoint instanceof CrafterBlockEntity crafter && crafterPort(crafter, output))
@@ -669,30 +696,21 @@ public final class TransportBlockEntity extends BlockEntity {
 
     /// 背面接带，顶部接滑道，底部只接紧贴的提升机。两侧仍只出货。
     private boolean splitterInlet(TransportBlockEntity sender, Direction output) {
-        return output == Direction.DOWN || output == TransportBlock.output(getBlockState())
-                || output == Direction.UP && directlyAboveLift(sender);
+        return ConveyorGeometry.splitterInlet(TransportBlock.output(getBlockState()), output,
+                output == Direction.UP && directlyAboveLift(sender));
     }
 
     private boolean fits(ServerLevel server, TransportBlockEntity sender, Direction output, boolean descending) {
-        if (isRemoved() || !cargo.isEmpty() || !clear(server)
-                || descending != (slope() == TransportBlock.Slope.DOWN)) {
+        if (isRemoved() || !cargo.isEmpty() || !clear(server)) return false;
+        var state = getBlockState();
+        if (!ConveyorGeometry.admits(state, output, descending, output == Direction.UP && directlyAboveLift(sender)))
             return false;
-        }
-        if (getBlockState().getBlock() instanceof TransportBlock.Splitter) {
-            return splitterInlet(sender, output) && filterItem() != Items.AIR;
-        }
-        Direction exit = TransportBlock.output(getBlockState());
-        if (exit == Direction.DOWN && filter != null && !matchesChuteFilter(filterItem(), sender.cargo)) return false;
-        if (output == Direction.UP && slope() == TransportBlock.Slope.UP) {
-            return getBlockState().is(ContentRegistry.BELT.get()) && directlyAboveLift(sender);
-        }
-        if (slope() != TransportBlock.Slope.FLAT) return exit == output;
-        return exit != output.getOpposite();
+        if (state.getBlock() instanceof TransportBlock.Splitter) return filterItem() != Items.AIR;
+        return TransportBlock.output(state) != Direction.DOWN || filter == null || matchesChuteFilter(filterItem(), sender.cargo);
     }
 
     private BlockPos outlet(Direction output) {
-        BlockPos target = worldPosition.relative(output);
-        return slope() == TransportBlock.Slope.UP ? target.above() : target;
+        return ConveyorGeometry.outlet(worldPosition, output, slope());
     }
 
     private boolean push(ServerLevel server, Direction output) {

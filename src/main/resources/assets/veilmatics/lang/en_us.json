@@ -120,6 +120,13 @@
   "machine_ports.veilmatics.in_reserve": "Staged in machine",
   "machine_ports.veilmatics.in_tray": "Waiting in machine",
   "machine_ports.veilmatics.recover_tray": "Sneak-use the machine with empty hands to return staged goods and unlock",
+  "status.veilmatics.transport.intake.machine": "Waiting for the next batch",
+  "status.veilmatics.transport.intake.port": "No outlet on this machine face",
+  "status.veilmatics.transport.port_face": "Material accepted on a different face",
+  "status.veilmatics.transport.port_occupied": "Waiting for the current batch to clear",
+  "status.veilmatics.transport.port_paused": "Next machine paused by redstone",
+  "status.veilmatics.transport.port_recipe": "Wrong material for the selected recipe",
+  "status.veilmatics.transport.port_tag": "Named or modified items stay on the belt",
   "machine_ports.veilmatics.headline": "Connections",
   "machine_ports.veilmatics.copied": "Drawing saved",
   "machine_ports.veilmatics.failed": "Save failed",
@@ -1632,7 +1639,9 @@
   "status.veilmatics.sluice.running": "Washing · 3 iron, then 1 copper",
   "status.veilmatics.press.normal": "Continuous cold press: 2.5 s/plate · %s",
   "status.veilmatics.press.fast": "Moonsteel cold press: 1.25 s/plate · %s",
-  "status.veilmatics.press.outlet": "Place a chest or barrel in front",
+  "status.veilmatics.press.belt_ready": "Plate ready to roll",
+  "status.veilmatics.press.belt_wait": "Clear the first belt or turn it away from the press",
+  "status.veilmatics.press.outlet": "Connect an outgoing belt, chest or barrel in front",
   "status.veilmatics.press.shaft": "Connect a wheel or motor with 1–8 straight side shafts",
   "status.veilmatics.press.axis": "Align the wheel and shafts",
   "status.veilmatics.press.water": "Rim needs flowing water, not a source",
@@ -1974,5 +1983,7 @@
   "jei.veilmatics.alloy.per_plate": "%s per plate",
   "jei.veilmatics.alloy.draw": "%1$s per plate, %2$s on average.",
   "meter.veilmatics.deficit": "%1$s of %2$s",
-  "meter.veilmatics.loaded": "At capacity"
+  "meter.veilmatics.loaded": "At capacity",
+  "meter.veilmatics.belt_load": "%s on line",
+  "meter.veilmatics.belt_wait": "%s held up"
 }

@@ -7,6 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Prediction;
+import net.minecraft.world.CompoundContainer;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Player;
@@ -88,37 +89,74 @@ final class WorkshopHatch {
         };
     }
 
-    static @Nullable Container input(ServerLevel level, BlockPos machine, Role role, BlockPos source) {
-        if (TransportBlockEntity.present(level, machine) instanceof ProcessBuffer tank && tank.hatch != null) {
-            var tray = tank.hatch.tray(role);
-            if (!tray.isEmpty()) return tray;
+    /// A temporary view, never an inventory. A player can replace the inlet
+    /// belt with a chest mid-batch without losing the already staged parts.
+    /// All writes are reserved against the owning tray or the actual chest.
+    static final class Joined extends CompoundContainer {
+        final Tray tray;
+        final Container crate;
+
+        Joined(Tray tray, Container crate) {
+            super(tray, crate);
+            this.tray = tray;
+            this.crate = crate;
         }
-        return MechanicalPressBlock.inventory(level, source);
     }
 
-    /// Called at the end of the belt's travel. Reject non-standard stacks on
-    /// intake instead of allowing a renamed recipe sample to get stuck inside.
+    static @Nullable Container input(ServerLevel level, BlockPos machine, Role role, BlockPos source) {
+        var crate = MechanicalPressBlock.inventory(level, source);
+        if (TransportBlockEntity.present(level, machine) instanceof ProcessBuffer tank && tank.hatch != null) {
+            var tray = tank.hatch.tray(role);
+            if (!tray.isEmpty()) return crate == null ? tray : new Joined(tray, crate);
+        }
+        return crate;
+    }
+
+    static boolean owns(Container source, Container slot) {
+        return slot == source || source instanceof Joined pair && (slot == pair.tray || slot == pair.crate);
+    }
+
+    /// The obstruction visible from the belt must be the same decision that
+    /// actually controlled handoff. No second recipe table or inventory scan.
+    enum Admission {
+        OPEN("ready"), UNLOADED("unloaded"), PAUSED("port_paused"), CUSTOM("port_tag"),
+        WRONG_FACE("port_face"), WRONG_RECIPE("port_recipe"), OCCUPIED("port_occupied");
+
+        final String phase;
+        Admission(String phase) { this.phase = phase; }
+    }
+
     static boolean accepts(ServerLevel level, ProcessBuffer target, Direction face, ItemStack stack, boolean commit) {
+        return admission(level, target, face, stack, commit) == Admission.OPEN;
+    }
+
+    static Admission admission(ServerLevel level, ProcessBuffer target, Direction face, ItemStack stack, boolean commit) {
         var state = target.getBlockState();
         var pos = target.getBlockPos();
         if (!(state.getBlock() instanceof ElectricWorkshopBlock block) || target.isRemoved()
                 || !TransportBlockEntity.available(level, pos) || target.getLevel() != level
-                || level.getBlockState(pos) != state || level.hasNeighborSignal(pos) || stack.isEmpty()
-                || !ItemStack.isSameItemSameComponents(stack, stack.getItem().getDefaultInstance())) return false;
+                || level.getBlockState(pos) != state || !level.isAreaLoaded(pos, 1)) return Admission.UNLOADED;
+        if (level.hasNeighborSignal(pos)) return Admission.PAUSED;
+        if (stack.isEmpty()) return Admission.WRONG_RECIPE;
+        if (!ItemStack.isSameItemSameComponents(stack, stack.getItem().getDefaultInstance())) return Admission.CUSTOM;
         var ports = MachinePorts.resolve(level, pos, state);
+        boolean registered = false;
+        boolean matches = false;
         for (Role role : INPUTS) {
             Role connector = role == CELL ? POWER : role;
-            if (ports.side(connector) != face) continue;
             int limit = block.inletLimit(state, role, stack.getItem());
             if (limit <= 0) continue;
-            if (!commit && target.hatch == null) return true;
+            registered = true;
+            if (ports.side(connector) != face) continue;
+            matches = true;
+            if (!commit && target.hatch == null) return Admission.OPEN;
             var tray = target.workshop().tray(role);
             int slot = tray.inlet(stack, limit);
             if (slot < 0) continue;
             if (commit) tray.setItem(slot, stack.copyWithCount(1 + tray.getItem(slot).getCount()));
-            return true;
+            return Admission.OPEN;
         }
-        return false;
+        return matches ? Admission.OCCUPIED : registered ? Admission.WRONG_FACE : Admission.WRONG_RECIPE;
     }
 
     /// A free batch cradle and a working route are both required. A blocked

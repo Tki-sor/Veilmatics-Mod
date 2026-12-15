@@ -120,6 +120,13 @@
   "machine_ports.veilmatics.in_reserve": "已送入机内",
   "machine_ports.veilmatics.in_tray": "机内待运",
   "machine_ports.veilmatics.recover_tray": "双手空着潜行右击机器：取回存料并解锁",
+  "status.veilmatics.transport.intake.machine": "等待下一批出料",
+  "status.veilmatics.transport.intake.port": "机侧没有对应出料口",
+  "status.veilmatics.transport.port_face": "物料匹配，请改接入口方向",
+  "status.veilmatics.transport.port_occupied": "等机内这批用完",
+  "status.veilmatics.transport.port_paused": "下游机器被红石暂停",
+  "status.veilmatics.transport.port_recipe": "当前配方不收这种材料",
+  "status.veilmatics.transport.port_tag": "带名称或组件的物品不会进机",
   "machine_ports.veilmatics.headline": "接口布置",
   "machine_ports.veilmatics.copied": "已抄入蓝图",
   "machine_ports.veilmatics.failed": "未能保存",
@@ -1632,7 +1639,9 @@
   "status.veilmatics.sluice.running": "淘洗中 · 三铁一铜",
   "status.veilmatics.press.normal": "连续冷压 2.5 秒/板 · %s",
   "status.veilmatics.press.fast": "魔钢连续冷压 1.25 秒/板 · %s",
-  "status.veilmatics.press.outlet": "前方缺少可用箱子或木桶",
+  "status.veilmatics.press.belt_ready": "铁板就绪，等上带",
+  "status.veilmatics.press.belt_wait": "腾空首段，别让带子指回压床",
+  "status.veilmatics.press.outlet": "在前方接出料带、箱子或木桶",
   "status.veilmatics.press.shaft": "侧面用 1–8 根直轴连接水车或电动机",
   "status.veilmatics.press.axis": "轴向不符，水车与传动轴需同轴",
   "status.veilmatics.press.water": "轮缘缺流水，水源本身不提供动力",
@@ -1974,5 +1983,7 @@
   "jei.veilmatics.alloy.per_plate": "每张 %s",
   "jei.veilmatics.alloy.draw": "每张 %1$s，平均 %2$s。",
   "meter.veilmatics.deficit": "供 %1$s / 需 %2$s",
-  "meter.veilmatics.loaded": "满载"
+  "meter.veilmatics.loaded": "满载",
+  "meter.veilmatics.belt_load": "在途 %s 件",
+  "meter.veilmatics.belt_wait": "滞留 %s 件"
 }
