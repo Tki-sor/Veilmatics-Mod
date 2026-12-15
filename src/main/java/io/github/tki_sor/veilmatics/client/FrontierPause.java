@@ -18,8 +18,8 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 /** Keep Minecraft's actions, narration, permissions and draft report state. */
 public record FrontierPause(int center, int header, int height, Component title) {
     private static final int WIDTH = FrontierPauseLayout.WIDTH;
-    private static final int TEXT_SCALE = FrontierPauseLayout.TEXT_SCALE;
-    private static final int ICON_GAP = 12;
+    private static final float TEXT_SCALE = FrontierPauseLayout.TEXT_SCALE;
+    private static final int ICON_GAP = 10;
     private static final int PAPER = 0xfff7ebd1;
     private static final int AMBER = 0xffffaa54;
 
@@ -63,7 +63,7 @@ public record FrontierPause(int center, int header, int height, Component title)
         if (mc.isLocalServer()) leave.setMessage(Component.translatable("pause.veilmatics.save"));
         var choices = new ArrayList<>(List.of(actions.getFirst(), settings, actions.getLast(), actions.get(1), actions.get(2), leave));
         int widest = choices.stream().mapToInt(w -> mc.font.width(w.getMessage())).max().orElse(0);
-        int indent = Math.min(WIDTH / 2 - 26, widest * TEXT_SCALE / 2);
+        int indent = Math.min(WIDTH / 2 - 20, Math.round(widest * TEXT_SCALE / 2));
         // A custom server title must not dictate the font size of the local actions.
         if (n == 6) choices.add(5, actions.get(3));
         for (int i = 0; i < choices.size(); i++) {
@@ -71,7 +71,7 @@ public record FrontierPause(int center, int header, int height, Component title)
             place(action, layout.left(), layout.rowY(i), WIDTH, i);
             action.setHeight(layout.rowHeight());
             // Very long server titles keep the original scrolling label.
-            if (mc.font.width(action.getMessage()) * TEXT_SCALE <= WIDTH / 2 + indent - 6) {
+            if (mc.font.width(action.getMessage()) * TEXT_SCALE <= WIDTH / 2 + indent - 8) {
                 FrontierSkin.paint(action, (g, w) -> choice(g, w, center - indent));
             }
         }
@@ -107,11 +107,11 @@ public record FrontierPause(int center, int header, int height, Component title)
         int edge = center + WIDTH / 2;
         g.fill(0, 0, edge, height, 0xa41c171a);
         for (int i = 0; i < 24; i++) {
-            g.fill(edge + 4 * i, 0, edge + 4 * (i + 1), height, (157 - 6 * i) << 24 | 0x1c171a);
+            g.fill(edge + 3 * i, 0, edge + 3 * (i + 1), height, (157 - 6 * i) << 24 | 0x1c171a);
         }
-        lamp(g, center, header - 17);
+        lamp(g, center, header - 12);
         // Crop only an unusually long translation; do not change its logical font size.
-        String label = font.plainSubstrByWidth(title.getString(), (WIDTH - 12) / TEXT_SCALE);
+        String label = font.plainSubstrByWidth(title.getString(), (int) ((WIDTH - 12) / TEXT_SCALE));
         g.pose().pushMatrix();
         g.pose().translate(center - TEXT_SCALE * font.width(label) / 2, header);
         g.pose().scale(TEXT_SCALE, TEXT_SCALE);
@@ -120,20 +120,9 @@ public record FrontierPause(int center, int header, int height, Component title)
     }
 
     private static void choice(GuiGraphicsExtractor g, AbstractWidget widget, int text) {
-        int x = text - 17;
         int y = widget.getY() + widget.getHeight() / 2;
         boolean lit = widget.active && widget.isHighlighted();
-        // A brass stop extends into a handle when selected.
-        g.fill(x - 3, y - 2, x + 3, y + 2, 0xff21191b);
-        g.fill(x - 2, y - 3, x + 2, y + 3, 0xff21191b);
-        g.fill(x - 2, y - 2, x + 2, y + 2, lit ? 0xffbb7546 : 0xff755844);
-        g.fill(x - 2, y - 2, x + 1, y - 1, lit ? PAPER : 0xffb18b64);
-        if (lit) {
-            g.fill(x - 1, y - 2, x + 7, y + 1, 0xffe2b77d);
-            g.fill(x + 4, y - 4, x + 10, y + 3, 0xff7a3c22);
-            g.fill(x + 4, y - 4, x + 9, y + 1, AMBER);
-            g.fill(x + 5, y - 4, x + 8, y - 3, PAPER);
-        }
+        stop(g, text - 14, y, lit);
         g.pose().pushMatrix();
         g.pose().translate(text + (lit ? 3 : 0), y - 4 * TEXT_SCALE);
         g.pose().scale(TEXT_SCALE, TEXT_SCALE);
@@ -141,29 +130,53 @@ public record FrontierPause(int center, int header, int height, Component title)
         g.pose().popMatrix();
     }
 
+    private static void stop(GuiGraphicsExtractor g, int x, int y, boolean lit) {
+        // A brass stop extends into a handle when selected.
+        g.pose().pushMatrix();
+        g.pose().translate(x, y);
+        g.pose().scale(0.75f);
+        g.fill(-3, -2, 3, 2, 0xff21191b);
+        g.fill(-2, -3, 2, 3, 0xff21191b);
+        g.fill(-2, -2, 2, 2, lit ? 0xffbb7546 : 0xff755844);
+        g.fill(-2, -2, 1, -1, lit ? PAPER : 0xffb18b64);
+        if (lit) {
+            g.fill(-1, -2, 7, 1, 0xffe2b77d);
+            g.fill(4, -4, 10, 3, 0xff7a3c22);
+            g.fill(4, -4, 9, 1, AMBER);
+            g.fill(5, -4, 8, -3, PAPER);
+        }
+        g.pose().popMatrix();
+    }
+
     private static void lamp(GuiGraphicsExtractor g, int x, int y) {
-        // The cord reaches the ceiling. The flared hood casts a pool of light on the lettering.
-        int unit = FrontierPauseLayout.LAMP_UNIT;
+        // The cord reaches the ceiling; the hood and cone use the same fixed artwork scale.
+        float scale = FrontierPauseLayout.LAMP_SCALE;
+        int unit = 2;
+        int cord = Math.round(unit * scale), cordEnd = y - Math.round(7 * unit * scale);
+        g.fill(x - cord, 0, x + cord, cordEnd, 0xff120f12);
+        g.fill(x, 0, x + 1, cordEnd, 0xff473939);
+        g.pose().pushMatrix();
+        g.pose().translate(x, y);
+        g.pose().scale(scale);
         for (int i = 0; i < 16; i++) {
             int radius = 23 + i * 5;
-            int line = y + i * (unit + 1);
-            g.fill(x - radius, line, x + radius, line + unit + 1, (48 - i * 3) << 24 | 0xff9b44);
+            int line = i * (unit + 1);
+            g.fill(-radius, line, radius, line + unit + 1, (48 - i * 3) << 24 | 0xff9b44);
         }
-        g.fill(x - unit, 0, x + unit, y - 7 * unit, 0xff120f12);
-        g.fill(x, 0, x + 1, y - 7 * unit, 0xff473939);
-        g.fill(x - 4 * unit, y - 10 * unit, x + 4 * unit, y - 4 * unit, 0xff181519);
-        g.fill(x - 3 * unit, y - 10 * unit + 1, x + 3 * unit - 1, y - 5 * unit, 0xff654637);
-        g.fill(x - 2 * unit, y - 10 * unit + 1, x - unit, y - 5 * unit, 0xffba8052);
+        g.fill(-4 * unit, -10 * unit, 4 * unit, -4 * unit, 0xff181519);
+        g.fill(-3 * unit, -10 * unit + 1, 3 * unit - 1, -5 * unit, 0xff654637);
+        g.fill(-2 * unit, -10 * unit + 1, -unit, -5 * unit, 0xffba8052);
         for (int i = 0; i < 5; i++) {
-            int radius = (10 + 3 * i) * unit / 2, row = y - (6 - i) * unit - 1;
-            g.fill(x - radius, row, x + radius, row + unit, 0xff211c20);
-            g.fill(x - radius + unit, row, x + radius / 2, row + unit, 0xff584239);
-            g.fill(x - radius + 2 * unit, row, x - radius / 2, row + 1, 0xff966446);
+            int radius = (10 + 3 * i) * unit / 2, row = -(6 - i) * unit - 1;
+            g.fill(-radius, row, radius, row + unit, 0xff211c20);
+            g.fill(-radius + unit, row, radius / 2, row + unit, 0xff584239);
+            g.fill(-radius + 2 * unit, row, -radius / 2, row + 1, 0xff966446);
         }
-        g.fill(x - 12 * unit, y - unit - 1, x + 12 * unit, y + 1, 0xff21191b);
-        g.fill(x - 11 * unit, y, x + 11 * unit, y + unit, 0xffd16a34);
-        g.fill(x - 9 * unit, y, x + 9 * unit, y + unit, AMBER);
-        g.fill(x - 4 * unit, y, x + 4 * unit, y + 2 * unit + 1, 0xffffda83);
-        g.fill(x - 3 * unit, y + 1, x + 3 * unit, y + unit + 1, 0xfffff2ca);
+        g.fill(-12 * unit, -unit - 1, 12 * unit, 1, 0xff21191b);
+        g.fill(-11 * unit, 0, 11 * unit, unit, 0xffd16a34);
+        g.fill(-9 * unit, 0, 9 * unit, unit, AMBER);
+        g.fill(-4 * unit, 0, 4 * unit, 2 * unit + 1, 0xffffda83);
+        g.fill(-3 * unit, 1, 3 * unit, unit + 1, 0xfffff2ca);
+        g.pose().popMatrix();
     }
 }

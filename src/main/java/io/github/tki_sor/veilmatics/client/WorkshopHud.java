@@ -28,7 +28,6 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderHudEvent;
 import net.neoforged.neoforge.client.event.RenderHudLayerEvent;
 import net.neoforged.neoforge.client.gui.VanillaHudLayers;
-import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 
 import static io.github.tki_sor.veilmatics.client.WorkshopDock.*;
 
@@ -137,122 +136,6 @@ public final class WorkshopHud {
         if (!drive && !stack.is(ContentRegistry.MOON_STEEL.get())) return fallback;
         var use = Minecraft.getInstance().options.keyUse.getTranslatedKeyMessage();
         return label(drive ? "drive" : "retrofit_press", use);
-    }
-
-    @SubscribeEvent
-    public static void inventoryHint(ItemTooltipEvent event) {
-        if (!(event.getEntity() instanceof LocalPlayer)) return;
-        var stack = event.getItemStack();
-        boolean recoverableTransport = stack.is(ContentRegistry.BELT_ITEM.get()) || stack.is(ContentRegistry.CHUTE_ITEM.get())
-                || stack.is(ContentRegistry.MECHANICAL_LIFT_ITEM.get());
-        Component hint;
-        if (stack.is(ContentRegistry.MECHANICAL_PRESS_ITEM.get())) {
-            event.getToolTip().add(Component.translatable("tooltip.veilmatics.mechanical_press")
-                    .withStyle(ChatFormatting.GRAY));
-            hint = Component.translatable("tooltip.veilmatics.mechanical_press.signal");
-        } else if (stack.is(ContentRegistry.SHAFT_CLUTCH_ITEM.get())) {
-            hint = Component.translatable("tooltip.veilmatics.shaft_clutch");
-        } else if (stack.is(ContentRegistry.SHAFT_ELBOW_ITEM.get())) {
-            hint = Component.translatable("tooltip.veilmatics.shaft_elbow");
-        } else if (stack.is(ContentRegistry.SLUICE_ITEM.get())) {
-            hint = Component.translatable("tooltip.veilmatics.sluice");
-        } else if (stack.is(ContentRegistry.IRON_PLATE.get())) {
-            hint = Component.translatable("tooltip.veilmatics.iron_plate");
-        } else if (recoverableTransport) {
-            var keys = Minecraft.getInstance().options;
-            hint = Component.translatable("tooltip.veilmatics.transport_recover",
-                    keys.keyShift.getTranslatedKeyMessage(), keys.keyUse.getTranslatedKeyMessage());
-        } else if (stack.is(ContentRegistry.SPLITTER_ITEM.get())) {
-            hint = Component.translatable("tooltip.veilmatics.splitter",
-                    Minecraft.getInstance().options.keyUse.getTranslatedKeyMessage());
-        } else if (stack.is(ContentRegistry.MOON_INFUSER_ITEM.get())) {
-            hint = Component.translatable("tooltip.veilmatics.moon_infuser.pause");
-        } else if (stack.is(ContentRegistry.ALLOY_FURNACE_ITEM.get())) {
-            event.getToolTip().add(Component.translatable("tooltip.veilmatics.alloy_furnace.electric")
-                    .withStyle(ChatFormatting.GRAY));
-            event.getToolTip().add(Component.translatable("tooltip.veilmatics.alloy_furnace.backup")
-                    .withStyle(ChatFormatting.GRAY));
-            hint = Component.translatable("tooltip.veilmatics.alloy_furnace.quench");
-        } else if (stack.is(ContentRegistry.HEAT_BRIDGE_ITEM.get())) {
-            hint = Component.translatable("tooltip.veilmatics.heat_bridge");
-        } else if (stack.is(ContentRegistry.STEAM_GENERATOR_ITEM.get())) {
-            hint = Component.translatable("tooltip.veilmatics.steam_generator");
-        } else if (stack.is(ContentRegistry.RIVER_PUMP_ITEM.get())) {
-            hint = Component.translatable("tooltip.veilmatics.river_pump");
-        } else if (stack.is(ContentRegistry.ROCK_CONDENSER_ITEM.get())) {
-            hint = Component.translatable("tooltip.veilmatics.rock_condenser");
-        } else if (stack.is(ContentRegistry.POWER_CABLE_ITEM.get())) {
-            hint = Component.translatable("tooltip.veilmatics.power_cable");
-        } else if (stack.is(ContentRegistry.POWER_DISCONNECT_ITEM.get())) {
-            hint = Component.translatable("tooltip.veilmatics.power_disconnect");
-        } else if (stack.is(ContentRegistry.ELECTROLYSIS_CELL_ITEM.get())) {
-            event.getToolTip().add(Component.translatable("tooltip.veilmatics.electrolysis_cell")
-                    .withStyle(ChatFormatting.GRAY));
-            hint = Component.translatable("tooltip.veilmatics.electrolysis_cell.refining");
-        } else if (stack.is(ContentRegistry.ETCHED_CRYSTAL.get())) {
-            hint = Component.translatable("tooltip.veilmatics.etched_crystal");
-        } else if (stack.is(ContentRegistry.ARCANE_CHIP.get())) {
-            hint = Component.translatable("tooltip.veilmatics.arcane_chip");
-        } else if (stack.is(ContentRegistry.RESONANT_FLUX.get())) {
-            hint = Component.translatable("tooltip.veilmatics.resonant_flux");
-        } else if (stack.is(ContentRegistry.ARCANE_ASSEMBLER_ITEM.get())) {
-            event.getToolTip().add(Component.translatable("tooltip.veilmatics.arcane_assembler")
-                    .withStyle(ChatFormatting.GRAY));
-            event.getToolTip().add(Component.translatable("tooltip.veilmatics.arcane_assembler.recovery")
-                    .withStyle(ChatFormatting.GRAY));
-            event.getToolTip().add(Component.translatable("tooltip.veilmatics.arcane_assembler.chip")
-                    .withStyle(ChatFormatting.GRAY));
-            hint = Component.translatable("tooltip.veilmatics.arcane_assembler.parts");
-        } else if (stack.is(ContentRegistry.GEOLOGIC_SAMPLER.get())) {
-            hint = Component.translatable("tooltip.veilmatics.geologic_sampler");
-        } else if (stack.is(ContentRegistry.POWERED_MINE_ITEM.get())) {
-            hint = Component.translatable("tooltip.veilmatics.powered_mine");
-        } else if (stack.is(ContentRegistry.MOON_RESONATOR_ITEM.get())) {
-            hint = Component.translatable("tooltip.veilmatics.moon_resonator");
-        } else if (stack.is(ContentRegistry.POWER_ACCUMULATOR_ITEM.get())) {
-            hint = Component.translatable("tooltip.veilmatics.power_accumulator");
-        } else if (stack.is(ContentRegistry.STOCK_SENSOR_ITEM.get())) {
-            hint = Component.translatable("tooltip.veilmatics.stock_sensor");
-        } else if (stack.is(ContentRegistry.MOON_CELL_GENERATOR_ITEM.get())) {
-            hint = Component.translatable("tooltip.veilmatics.moon_cell_generator");
-        } else if (stack.is(ContentRegistry.METERED_FEEDER_ITEM.get())) {
-            event.getToolTip().add(Component.translatable("tooltip.veilmatics.metered_feeder")
-                    .withStyle(ChatFormatting.GRAY));
-            hint = Component.translatable("tooltip.veilmatics.metered_feeder.restock");
-        } else if (stack.is(ContentRegistry.ELECTRIC_MOTOR_ITEM.get())) {
-            hint = Component.translatable("tooltip.veilmatics.electric_motor");
-        } else if (stack.is(ContentRegistry.AMETHYST_COLLECTOR_ITEM.get())) {
-            hint = Component.translatable("tooltip.veilmatics.amethyst_collector");
-        } else if (stack.is(ContentRegistry.RIDGE_TURBINE_ITEM.get())) {
-            hint = Component.translatable("tooltip.veilmatics.ridge_turbine");
-        } else if (stack.is(ContentRegistry.POWER_PROBE.get())) {
-            hint = Component.translatable("tooltip.veilmatics.power_probe");
-        } else {
-            hint = itemHint(stack, null);
-        }
-        if (hint != null) event.getToolTip().add(hint.copy().withStyle(ChatFormatting.GRAY));
-        if (stack.is(ContentRegistry.CHUTE_ITEM.get())) {
-            event.getToolTip().add(Component.translatable("tooltip.veilmatics.chute_hold")
-                    .withStyle(ChatFormatting.GRAY));
-        }
-        if (stack.is(ContentRegistry.MOON_DRIVE.get())) {
-            event.getToolTip().add(Component.translatable("tooltip.veilmatics.moon_drive.assembly")
-                    .withStyle(ChatFormatting.GRAY));
-            event.getToolTip().add(Component.translatable("tooltip.veilmatics.moon_drive.quad")
-                    .withStyle(ChatFormatting.GRAY));
-        }
-        if (recoverableTransport || stack.is(ContentRegistry.SPLITTER_ITEM.get())) {
-            event.getToolTip().add(Component.translatable("tooltip.veilmatics.transport_signal")
-                    .withStyle(ChatFormatting.GRAY));
-        }
-        if (stack.is(ContentRegistry.BELT_ITEM.get())) {
-            event.getToolTip().add(Component.translatable("tooltip.veilmatics.belt.reverse")
-                    .withStyle(ChatFormatting.GRAY));
-        }
-        if (stack.is(ContentRegistry.ELECTROLYSIS_CELL_ITEM.get()) || stack.is(ContentRegistry.ARCANE_ASSEMBLER_ITEM.get())) {
-            event.getToolTip().add(Component.translatable("tooltip.veilmatics.electric.lock")
-                    .withStyle(ChatFormatting.GRAY));
-        }
     }
 
     private static Component direction(BlockState state, boolean reachable) {

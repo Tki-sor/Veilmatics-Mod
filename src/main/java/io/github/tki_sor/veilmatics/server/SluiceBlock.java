@@ -42,6 +42,8 @@ import org.jspecify.annotations.Nullable;
 /// 侧接流动水。沉积和解团每秒一步，碎石筛洗每三秒一步。
 public final class SluiceBlock extends Block implements PowerProbeItem.LocalReadout {
     private static final int STEPS = 20;
+    public static final int ORE_PER_BLOCK = 9;
+    public static final int STONE_PER_SIFT = 64;
     public static final IntegerProperty SECONDS = IntegerProperty.create("seconds", 0, STEPS);
     public static final IntegerProperty CYCLE = IntegerProperty.create("cycle", 0, 3);
     public static final BooleanProperty UNPACK = BooleanProperty.create("unpack");
@@ -215,11 +217,11 @@ public final class SluiceBlock extends Block implements PowerProbeItem.LocalRead
         var outlet = pos.below();
         var bottom = MechanicalPressBlock.inventory(level, outlet);
         if (!nativeBarrel(level, outlet, bottom) || bottom == top.first) return new Parcel("unpack_bottom");
-        if (batch.reserve(bottom, ore, 9)) return Parcel.ready(level, ore, batch, top);
+        if (batch.reserve(bottom, ore, ORE_PER_BLOCK)) return Parcel.ready(level, ore, batch, top);
         if (ore == Items.RAW_IRON) {
             /// 铁批可能已选中部分空余槽。铜批从同一对出入库重新选槽。
             var copper = new Batch(level);
-            if (top.reserve(copper, Items.RAW_COPPER_BLOCK) && copper.reserve(bottom, Items.RAW_COPPER, 9))
+            if (top.reserve(copper, Items.RAW_COPPER_BLOCK) && copper.reserve(bottom, Items.RAW_COPPER, ORE_PER_BLOCK))
                 return Parcel.ready(level, Items.RAW_COPPER, copper, top);
         }
         return new Parcel("unpack_full", ore, null, null);
@@ -299,7 +301,7 @@ public final class SluiceBlock extends Block implements PowerProbeItem.LocalRead
         /// 同一遍选料。即使先遇到木炭，扣料序列仍从圆石开始，便于退桶复用首槽。
         var stone = Items.COBBLESTONE.getDefaultInstance();
         var fuelSample = Items.CHARCOAL.getDefaultInstance();
-        int needed = 64;
+        int needed = STONE_PER_SIFT;
         SlotChange charcoal = null;
         for (int slot = 0; slot < top.getContainerSize(); slot++) {
             var stack = top.getItem(slot);
