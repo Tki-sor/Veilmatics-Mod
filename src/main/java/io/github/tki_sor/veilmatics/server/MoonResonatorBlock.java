@@ -1,6 +1,8 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.simulation.MoonCycle;
+import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.Drive;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.DriveIntent;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.SlotChange;
@@ -34,12 +36,16 @@ import net.minecraft.world.ticks.TickPriority;
 import org.jspecify.annotations.Nullable;
 
 /// 顶箱里的晶片是可取回的调制板。最后一步才交换空匣和满匣。
-public final class MoonResonatorBlock extends Block implements PowerProbeItem.LocalReadout {
-    private static final int STEPS = 40;
-    private static final int INTERVAL = 20;
-    private static final int STEPS_PER_PULSE = 5;
+public final class MoonResonatorBlock extends Block implements PowerProbeItem.LocalReadout, EnergyBuffer.Host {
+    private static final int STEPS = MoonCycle.RESONANCE_STEPS;
+    private static final int INTERVAL = MoonCycle.RESONANCE_TICKS;
+    private static final int STEPS_PER_PULSE = MoonCycle.STEPS_PER_PULSE;
     private static final String STATUS = "status.veilmatics.moon_resonator.";
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
+    public static int requiredSteps() { return STEPS; }
+    public static int stepIntervalTicks() { return INTERVAL; }
+    public static int stepsPerPulse() { return STEPS_PER_PULSE; }
+
     public static final IntegerProperty PROGRESS = IntegerProperty.create("progress", 0, STEPS - 1);
 
     public MoonResonatorBlock(BlockBehaviour.Properties properties) {
@@ -88,16 +94,20 @@ public final class MoonResonatorBlock extends Block implements PowerProbeItem.Lo
 
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
-        if (level instanceof ServerLevel server && !old.is(this)) server.scheduleTick(pos, this, INTERVAL);
+        if (level instanceof ServerLevel server && !old.is(this)) server.scheduleTick(pos, this, PowerWindow.TICKS);
     }
 
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         Cycle cycle = evaluate(level, pos, state, DriveIntent.RUN);
-        int delay = cycle.phase.equals("power") ? SteamGeneratorBlock.INTERVAL + 1 : INTERVAL;
+        int delay = cycle.reservation != null || cycle.phase.equals("power") || cycle.phase.equals("staged")
+                ? PowerWindow.TICKS : INTERVAL;
         var priority = cycle.steps == STEPS_PER_PULSE ? TickPriority.LOW : TickPriority.NORMAL;
         level.scheduleTick(pos, this, delay, priority);
         if (cycle.reservation == null) return;
+        boolean electric = cycle.steps == STEPS_PER_PULSE && cycle.bridge == null;
+        if (!electric && (!(level.getBlockEntity(pos) instanceof EnergyBuffer work)
+                || !work.paced(PowerWindow.TICKS, INTERVAL))) return;
 
         int current = state.getValue(PROGRESS);
         int total = current + cycle.steps;
@@ -111,6 +121,7 @@ public final class MoonResonatorBlock extends Block implements PowerProbeItem.Lo
         if (cycle.bridge != null) {
             if (!cycle.bridge.begin(level, pos, updated)) return;
         } else if (!level.setBlock(pos, updated, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE)) return;
+        if (electric) GridWork.spend(level, pos, updated, MoonCycle.PULSE_J);
         if (exchange != null) {
             exchange.run();
             FrontierOrders.chargeCell(level);
@@ -204,7 +215,9 @@ public final class MoonResonatorBlock extends Block implements PowerProbeItem.Lo
         if (intent == DriveIntent.LOCAL) return new Cycle(waterFirst ? "water_local" : "staged");
         /// 余下 2–5 步时，电力能完成本匣，备用水力只能推进一步。出口未就绪时只查电，不扣电。
         boolean draw = intent == DriveIntent.RUN && canFinish;
-        if (draw ? PowerCableBlock.draw(level, pos) : PowerCableBlock.canDraw(level, pos)) {
+        GridWork work = draw ? GridWork.advance(level, pos, state, MoonCycle.PULSE_J, INTERVAL) : null;
+        if (work == GridWork.RUNNING) return new Cycle("staged");
+        if (draw ? work == GridWork.READY : GridWork.available(level, pos, state, MoonCycle.PULSE_J, INTERVAL)) {
             if (!canFinish) return new Cycle("unloaded");
             return new Cycle(waterFirst ? "electric_backup" : "electric", STEPS_PER_PULSE, reservation);
         }

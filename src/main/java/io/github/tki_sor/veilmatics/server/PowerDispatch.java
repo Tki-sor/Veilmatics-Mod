@@ -38,7 +38,10 @@ final class PowerDispatch {
     }
 
     int finish() {
-        if (commit && priority >= 0) grid.record(load, now, owner, rating, demand, received, priority);
+        if (commit && priority >= 0) {
+            grid.record(load, now, owner, rating, demand, received, priority);
+            if (received < demand) GridObservers.shortfall(level, load, demand - received);
+        }
         return received;
     }
 

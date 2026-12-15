@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.server;
 
+import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock.Reading;
 import net.minecraft.ChatFormatting;
@@ -62,6 +63,10 @@ public final class PowerProbeItem extends Item {
         boolean circuit = PowerCableBlock.isProbeTarget(target);
         var local = target.getBlock() instanceof LocalReadout reader ? reader : null;
         boolean secondary = context.isSecondaryUseActive();
+        if (secondary && target.getBlock() instanceof FluidPipeBlock pipe)
+            return pipe.useItemOn(context.getItemInHand(), target, level, pos, player, context.getHand(),
+                    new net.minecraft.world.phys.BlockHitResult(context.getClickLocation(),
+                            context.getClickedFace(), pos, context.isInside()));
         boolean windSite = secondary && context.getClickedFace() == Direction.UP
                 && target.is(ContentRegistry.SHAFT.get()) && target.getValue(BlockStateProperties.AXIS) == Direction.Axis.Y;
         boolean wheel = secondary && target.is(ContentRegistry.WATER_WHEEL.get());
@@ -102,7 +107,18 @@ public final class PowerProbeItem extends Item {
                 var reading = PowerCableBlock.inspect(server, pos);
                 Component line = message(reading, locate ? pos : null);
                 if (reading != null && target.getBlock() instanceof PowerAccumulatorBlock)
-                    line = PowerAccumulatorBlock.inletStatus(target, line);
+                    line = PowerAccumulatorBlock.inletStatus(server, pos, target, line);
+                if (!locate) {
+                    int delivered = PowerCircuit.actualW(server, pos);
+                    int demand = PowerCircuit.requestedW(server, pos);
+                    if (demand > delivered && local != null && !(local instanceof PowerAccumulatorBlock)
+                            && !(local instanceof SteamGeneratorBlock) && !(local instanceof MoonCellGeneratorBlock)
+                            && !(local instanceof RidgeTurbineBlock))
+                        line = Component.translatable(STATUS + "unmet", EngineeringUnits.power(delivered),
+                                EngineeringUnits.power(demand), line);
+                    else if (delivered > 0)
+                        line = Component.translatable(STATUS + "meter", EngineeringUnits.power(delivered), line);
+                }
                 player.sendOverlayMessage(line);
             }
         }

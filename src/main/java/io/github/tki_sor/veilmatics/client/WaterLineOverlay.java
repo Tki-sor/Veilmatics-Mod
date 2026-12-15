@@ -1,0 +1,224 @@
+package io.github.tki_sor.veilmatics.client;
+
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
+import io.github.tki_sor.veilmatics.server.ProcessBuffer;
+import io.github.tki_sor.veilmatics.server.RiverPumpBlock;
+import io.github.tki_sor.veilmatics.server.WaterSweep;
+import io.github.tki_sor.veilmatics.simulation.CircuitTrace;
+import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
+import io.github.tki_sor.veilmatics.simulation.FlowReadings;
+import io.github.tki_sor.veilmatics.simulation.PowerWindow;
+import io.github.tki_sor.veilmatics.simulation.ProcessWater;
+import io.github.tki_sor.veilmatics.simulation.TransferPath;
+import java.lang.ref.WeakReference;
+import java.util.LinkedHashMap;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.block.PipeBlock;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RenderHudEvent;
+import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
+
+/// A held probe reveals deliveries that actually crossed the glass. The dim ticks are a history;
+/// the bright meniscus crosses a segment exactly once per received delivery, never while idle.
+@EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
+public final class WaterLineOverlay {
+    private static final int WATER = 0xff80e7fd, HOT = 0xffffae65;
+    private static final Direction[] SIDES = Direction.values();
+    private static final LinkedHashMap<Joint, Reading> history = new LinkedHashMap<>(64, .75f, true);
+    private static final Reading[] visible = new Reading[CircuitTrace.LIMIT];
+    private static final TransferPath path = new TransferPath();
+    private static WeakReference<ClientLevel> seen = new WeakReference<>(null);
+    private static long since, slot, checked;
+    private static Vec3 previous = Vec3.ZERO;
+    private static int count;
+    private static boolean dirty;
+    private WaterLineOverlay() {}
+
+    private record Joint(BlockPos from, Direction direction, boolean hot) {}
+
+    private static final class Reading {
+        final Joint joint;
+        final BlockPos to;
+        final FlowReadings.Window window = new FlowReadings.Window();
+        int volume, route;
+        boolean clear;
+        long at;
+        Reading(Joint joint) {
+            this.joint = joint;
+            to = joint.from.relative(joint.direction);
+        }
+
+        boolean installed(ClientLevel level) {
+            return connects(level, joint.from, joint.direction)
+                    && connects(level, to, joint.direction.getOpposite());
+        }
+    }
+
+    private static boolean connects(ClientLevel level, BlockPos pos, Direction face) {
+        if (!level.hasChunkAt(pos)) return false;
+        var state = level.getBlockState(pos);
+        if (state.getBlock() instanceof FluidPipeBlock)
+            return state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(face));
+        return state.getBlock() instanceof ProcessBuffer.Host || state.getBlock() instanceof RiverPumpBlock;
+    }
+
+    private static void clear(ClientLevel level) {
+        history.clear();
+        for (int i = 0; i < count; i++) visible[i] = null;
+        count = 0;
+        path.clear();
+        seen = new WeakReference<>(level);
+        since = level == null ? 0 : level.getGameTime();
+        slot = checked = -1;
+    }
+
+    @SubscribeEvent public static void register(RegisterClientPayloadHandlersEvent event) {
+        event.register(WaterSweep.TYPE, (sweep, context) -> {
+            if (!(context.player().level() instanceof ClientLevel level)
+                    || !context.player().isHolding(ContentRegistry.POWER_PROBE.get())) return;
+            if (seen.get() != level) clear(level);
+            long now = level.getGameTime();
+            if (sweep.tick() < now - ProcessWater.PUMP_TICKS || sweep.tick() > now + ProcessWater.PUMP_TICKS) return;
+            for (long sample : sweep.samples()) {
+                int address = FlowReadings.route(sample);
+                BlockPos start = sweep.centre().offset(CircuitTrace.dx(address), CircuitTrace.dy(address),
+                        CircuitTrace.dz(address));
+                var joint = new Joint(start, SIDES[CircuitTrace.direction(address)], FlowReadings.hot(address));
+                var reading = history.computeIfAbsent(joint, Reading::new);
+                if (history.size() > CircuitTrace.LIMIT) history.pollFirstEntry();
+                reading.window.record(sweep.tick() / PowerWindow.TICKS, FlowReadings.amount(sample));
+                reading.at = now;
+            }
+            dirty = true;
+        });
+    }
+
+    private static void rebuild(ClientLevel level, long current) {
+        int old = count;
+        count = 0;
+        path.clear();
+        for (var it = history.values().iterator(); it.hasNext();) {
+            var reading = it.next();
+            reading.volume = reading.window.read(current);
+            if (reading.volume == 0 || !reading.installed(level)) {
+                it.remove();
+                continue;
+            }
+            reading.route = path.add(reading.joint.from.asLong(), reading.to.asLong());
+            visible[count++] = reading;
+        }
+        for (int i = count; i < old; i++) visible[i] = null;
+        dirty = false;
+        slot = current;
+        checked = -1;
+    }
+
+    @SubscribeEvent public static void draw(RenderHudEvent.Post event) {
+        var mc = Minecraft.getInstance();
+        var world = mc.level;
+        if (world == null || mc.player == null || !mc.player.isHolding(ContentRegistry.POWER_PROBE.get())) {
+            if (seen.get() != null || !history.isEmpty()) clear(null);
+            return;
+        }
+        if (seen.get() != world || world.getGameTime() < since) clear(world);
+        var g = event.getGuiGraphics();
+        var view = PlantProjection.current(g);
+        if (view == null) return;
+        long now = world.getGameTime();
+        long current = now / PowerWindow.TICKS;
+        if (dirty || slot != current) rebuild(world, current);
+        var target = PowerLineOverlay.target(mc);
+        boolean focused = target != null && path.select(target.asLong());
+        boolean refresh = checked < 0 || now - checked >= 5 || view.eye().distanceToSqr(previous) > .12;
+        if (refresh) {
+            checked = now;
+            previous = view.eye();
+        }
+
+        int height = WorkshopCutaway.ceiling();
+        boolean far = CameraController.distance() > 21;
+        float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        long waterIn = 0, waterOut = 0, lavaIn = 0, lavaOut = 0;
+        for (int i = 0; i < count; i++) {
+            var edge = visible[i];
+            var joint = edge.joint;
+            int step = focused ? path.step(edge.route) : 0;
+            if (focused && step == 0) continue;
+            // Count committed flow before view clipping: a buried supply or an off-screen
+            // neighbour still delivered to the selected machine. Only their lines are hidden.
+            if (edge.to.equals(target)) {
+                if (joint.hot) lavaIn += edge.volume; else waterIn += edge.volume;
+            }
+            if (joint.from.equals(target)) {
+                if (joint.hot) lavaOut += edge.volume; else waterOut += edge.volume;
+            }
+            if (Math.max(joint.from.getY(), edge.to.getY()) > height) continue;
+            var a = project(view, joint.from);
+            var b = project(view, edge.to);
+            if (a == null || b == null) continue;
+            if (refresh) edge.clear = PowerLineOverlay.sight(world, previous, joint.from)
+                    && PowerLineOverlay.sight(world, previous, edge.to);
+            if (!edge.clear) continue;
+            float elapsed = (now - edge.at + partial) / PowerWindow.TICKS;
+            mark(g, a, b, step, elapsed, joint.hot, far);
+        }
+        if (target == null || target.getY() > height || !world.hasChunkAt(target)) return;
+        var point = project(view, target);
+        if (point == null || !PowerLineOverlay.sight(world, view.eye(), target)) return;
+        boolean full = now - since >= ProcessWater.PUMP_TICKS + PowerWindow.TICKS;
+        int water = (int) Math.min(Integer.MAX_VALUE, Math.max(waterIn, waterOut));
+        int lava = (int) Math.min(Integer.MAX_VALUE, Math.max(lavaIn, lavaOut));
+        if (water != 0) label(g, point, water, false, full);
+        if (lava != 0) label(g, point, lava, true, full);
+        if (water == 0 && lava == 0 && world.getBlockState(target).getBlock() instanceof FluidPipeBlock) {
+            boolean wet = StandingColumn.charged(world, now, target);
+            String key = wet ? "head" : full ? "quiet" : "listen";
+            FactoryLabels.submit(g, point.x(), point.y(), wet ? WATER : 0xffadc5ca,
+                    Component.translatable("factory.veilmatics.flow." + key), 23);
+        }
+    }
+
+    private static PlantProjection.Point project(PlantProjection view, BlockPos pos) {
+        return view.project(pos.getX() + .5, pos.getY() + .64, pos.getZ() + .5);
+    }
+
+    private static void label(GuiGraphicsExtractor g, PlantProjection.Point p, int amount, boolean hot, boolean full) {
+        String medium = hot ? "block.minecraft.lava" : "block.minecraft.water";
+        String unit = full ? EngineeringUnits.flow(amount * 20.0 / ProcessWater.PUMP_TICKS)
+                : EngineeringUnits.volume(amount);
+        FactoryLabels.submit(g, p.x(), p.y(), hot ? HOT : WATER,
+                Component.translatable("factory.veilmatics.flow." + (full ? "rate" : "sample"),
+                        Component.translatable(medium), unit), 24);
+    }
+
+    private static void mark(GuiGraphicsExtractor g, PlantProjection.Point a, PlantProjection.Point b,
+                             int step, float progress, boolean hot, boolean far) {
+        int dx = b.x() - a.x(), dy = b.y() - a.y();
+        int length = Math.max(Math.abs(dx), Math.abs(dy));
+        if (length == 0) return;
+        // Sparse dashes remain visible when the current pulse is over, without simulating motion.
+        int ink = hot ? 0xfffc9863 : step > 0 ? 0xff6be4be : WATER;
+        int width = step != 0 && !far ? 2 : 1;
+        int tint = (ink & 0xffffff) | (step == 0 ? 0x80000000 : 0xd0000000);
+        int dashes = Math.min(7, Math.ceilDiv(length, far ? 5 : 4));
+        for (int i = 0; i < dashes; i++) {
+            int x = a.x() + i * dx / dashes, y = a.y() + i * dy / dashes;
+            FactoryLabels.trace(g, x, y, x + width, y + width, tint);
+        }
+        if (progress < 0 || progress >= 1) return;
+        int x = a.x() + Math.round(dx * progress), y = a.y() + Math.round(dy * progress);
+        int radius = far ? 1 : 2;
+        FactoryLabels.trace(g, x-radius, y-radius, x+radius+1, y+radius+1, hot ? 0xff9f4b1a : 0xff185669);
+        FactoryLabels.trace(g, x-1, y-1, x+1, y+1, hot ? 0xffffeda5 : 0xffd2fffc);
+    }
+}

@@ -1,7 +1,11 @@
 package io.github.tki_sor.veilmatics.server;
 
+import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import java.util.Locale;
+import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -72,14 +76,14 @@ public final class RidgeTurbineBlock extends Block implements PowerProbeItem.Loc
     private static boolean supply(ServerLevel level, BlockPos pos, Direction output, boolean commit) {
         if (!PowerCableBlock.activePosition(level, pos)) return false;
         BlockState state = level.getBlockState(pos);
-        if (!(state.getBlock() instanceof RidgeTurbineBlock) || state.getValue(FACING) != output) return false;
+        if (!(state.getBlock() instanceof RidgeTurbineBlock) || MachinePorts.resolved(level, pos, Role.POWER_OUT, state.getValue(FACING)) != output) return false;
         if (phase(level, pos, state) != Phase.READY) return false;
         if (commit) level.scheduleTick(pos, state.getBlock(), interval(level));
         return true;
     }
 
     private static int interval(ServerLevel level) {
-        return level.isRaining() ? 120 : 160;
+        return Electrical.windCycleTicks(level.isRaining());
     }
 
     private enum Phase { WORLD, UNLOADED, PAUSED, HEIGHT, RIDGE, TOWER, SKY, CLEARANCE, COOLING, READY }
@@ -88,7 +92,7 @@ public final class RidgeTurbineBlock extends Block implements PowerProbeItem.Loc
         if (level.getBlockTicks().hasScheduledTick(pos, state.getBlock())) return Phase.COOLING;
         if (!level.isAreaLoaded(pos, 2)) return Phase.UNLOADED;
         if (level.hasNeighborSignal(pos)) return Phase.PAUSED;
-        return site(level, pos, state.getValue(FACING));
+        return site(level, pos, MachinePorts.resolved(level, pos, Role.POWER_OUT, state.getValue(FACING)));
     }
 
     /// 在两根实轴上预看拟建机头，不检查尚不存在的电源或线路。
@@ -151,6 +155,11 @@ public final class RidgeTurbineBlock extends Block implements PowerProbeItem.Loc
     }
 
     @Override
+    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean moved) {
+        MachinePorts.removed(level, pos);
+    }
+
+    @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                            Player player, InteractionHand hand, BlockHitResult hit) {
         return stack.isEmpty() ? InteractionResult.TRY_WITH_EMPTY_HAND : InteractionResult.PASS;
@@ -159,6 +168,7 @@ public final class RidgeTurbineBlock extends Block implements PowerProbeItem.Loc
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                Player player, BlockHitResult hit) {
+        if (player instanceof ServerPlayer viewer && MachinePortsMenu.open(viewer, pos)) return InteractionResult.SUCCESS;
         if (level instanceof ServerLevel server) player.sendOverlayMessage(readStatus(server, pos, state));
         return InteractionResult.SUCCESS;
     }
@@ -172,7 +182,7 @@ public final class RidgeTurbineBlock extends Block implements PowerProbeItem.Loc
         String key = STATUS + phase.name().toLowerCase(Locale.ROOT);
         return switch (phase) {
             case HEIGHT -> Component.translatable(key, level.getSeaLevel() + HEAD_HEIGHT);
-            case READY -> Component.translatable(key, interval(level));
+            case READY -> Component.translatable(key, EngineeringUnits.power(Electrical.windWatts(level.isRaining())));
             default -> Component.translatable(key);
         };
     }

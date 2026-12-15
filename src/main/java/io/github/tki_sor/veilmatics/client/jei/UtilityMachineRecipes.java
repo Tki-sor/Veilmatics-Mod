@@ -1,0 +1,160 @@
+package io.github.tki_sor.veilmatics.client.jei;
+
+import static io.github.tki_sor.veilmatics.client.jei.MachineRecipe.Port.*;
+import static io.github.tki_sor.veilmatics.client.jei.MachineRecipe.text;
+import static io.github.tki_sor.veilmatics.client.jei.MachineRecipes.card;
+import static io.github.tki_sor.veilmatics.client.jei.MachineRecipes.stack;
+import static io.github.tki_sor.veilmatics.client.jei.MachineRecipes.waterInput;
+
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.client.jei.MachineRecipe.Liquid;
+import io.github.tki_sor.veilmatics.client.jei.MachineRecipe.Machine;
+import io.github.tki_sor.veilmatics.client.jei.MachineRecipe.Stack;
+import io.github.tki_sor.veilmatics.client.jei.ProcessStats.Power;
+import io.github.tki_sor.veilmatics.simulation.BeltTrial;
+import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.MineCycle;
+import io.github.tki_sor.veilmatics.simulation.MoonCycle;
+import io.github.tki_sor.veilmatics.simulation.ProcessWater;
+import java.util.List;
+import mezz.jei.api.recipe.RecipeIngredientRole;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.material.Fluids;
+
+/// Derived from the same timing tables as live equipment and the planning desk.
+/// The sample volumes, fixtures and retained tools are not consumable item recipes.
+final class UtilityMachineRecipes {
+    private UtilityMachineRecipes() {}
+
+    private static ProcessStats generator(int joules, int watts) {
+        return new ProcessStats(Power.GRID_OUT, joules, joules * Electrical.TICKS_PER_SECOND / watts, 0);
+    }
+
+    private static Stack pipe() { return stack(FRONT, ContentRegistry.FLUID_PIPE_ITEM.get(), 1); }
+    private static Stack tank() { return stack(RIGHT, ContentRegistry.SURGE_TANK_ITEM.get(), 1); }
+
+    static List<MachineRecipe> pumping() {
+        var drivers = List.of(stack(LEFT, ContentRegistry.WATER_WHEEL_ITEM.get(), 1),
+                stack(RIGHT, ContentRegistry.POWER_CABLE_ITEM.get(), 1));
+        var drive = new ProcessStats(Power.FLOW, ProcessWater.PUMP_MB, ProcessWater.PUMP_TICKS, 0);
+        var outlet = new Liquid(RecipeIngredientRole.OUTPUT, Fluids.WATER, ProcessWater.PUMP_MB);
+        return List.of(
+                card(Machine.PUMPING, "pipe_water", "pump.pipe", List.of(),
+                        List.of(drivers.getFirst(), drivers.getLast(), pipe()), List.of(), drive,
+                        List.of(outlet), text("pump.source"), text("pump.drive")),
+                card(Machine.PUMPING, "fill_bucket", "pump.fill", List.of(stack(REAR, Items.BUCKET, 1)),
+                        drivers, List.of(stack(FRONT, Items.WATER_BUCKET, 1)), drive,
+                        text("pump.source"), text("pump.bins")),
+                card(Machine.PUMPING, "surge_buffer", "surge.title", List.of(), List.of(tank(), pipe()),
+                        List.of(), ProcessStats.unpowered(12 * ProcessWater.EMERGENCY_TICKS),
+                        text("surge.rule"), text("surge.lock")));
+    }
+
+    static List<MachineRecipe> infusion() {
+        var plate = ContentRegistry.IRON_PLATE.get();
+        var steel = ContentRegistry.MOON_STEEL.get();
+        var cell = ContentRegistry.MOON_CELL.get();
+        var fullCell = ContentRegistry.CHARGED_MOON_CELL.get();
+        var drive = stack(TOP, ContentRegistry.MOON_DRIVE.get(), 1);
+        int capacity = MoonCycle.CAPACITY;
+        return List.of(
+                card(Machine.INFUSION, "moonlight_steel", "infusion.moonlight_steel",
+                        List.of(stack(REAR, plate, 1)), List.of(drive), List.of(stack(FRONT, steel, 1)),
+                        new ProcessStats(Power.MOON, 1, MoonCycle.steelTicks(false), MoonCycle.steelTicks(true)),
+                        text("infusion.night"), text("infusion.steel_charge")),
+                card(Machine.INFUSION, "cell_steel", "infusion.cell_steel",
+                        List.of(stack(REAR, plate, capacity), stack(LEFT, fullCell, 1)), List.of(drive),
+                        List.of(stack(FRONT, steel, capacity), stack(RIGHT, cell, 1)),
+                        new ProcessStats(Power.MOON, capacity, MoonCycle.steelPerCellTicks(false),
+                                MoonCycle.steelPerCellTicks(true)),
+                        text("infusion.cell_yield", capacity), text("infusion.cell_ports")),
+                card(Machine.INFUSION, "moonlight_cell", "infusion.moonlight_cell",
+                        List.of(stack(REAR, cell, 1)), List.of(), List.of(stack(FRONT, fullCell, 1)),
+                        new ProcessStats(Power.MOON, capacity, MoonCycle.cellChargeTicks(), 0),
+                        text("infusion.night"), text("infusion.charge_cell", capacity))
+        );
+    }
+
+    static List<MachineRecipe> resonance() {
+        var cell = ContentRegistry.MOON_CELL.get();
+        var fullCell = ContentRegistry.CHARGED_MOON_CELL.get();
+        var etched = ContentRegistry.ETCHED_CRYSTAL.get();
+        return List.of(
+                card(Machine.RESONANCE, "water_cell", "resonance.water",
+                        List.of(stack(REAR, cell, 1)), List.of(stack(LEFT, ContentRegistry.WATER_WHEEL_ITEM.get(), 1)),
+                        List.of(stack(FRONT, fullCell, 1)),
+                        new ProcessStats(Power.WHEEL, MoonCycle.RESONANCE_STEPS, MoonCycle.resonanceTicks(false), 0),
+                        text("resonance.water_drive", MoonCycle.RESONANCE_STEPS)),
+                card(Machine.RESONANCE, "tuned_cell", "resonance.tuned",
+                        List.of(stack(REAR, cell, 1)), List.of(stack(TOP, etched, 1)),
+                        List.of(stack(FRONT, fullCell, 1)),
+                        new ProcessStats(Power.GRID_IN, MoonCycle.resonanceJ(), MoonCycle.resonanceTicks(true), 0),
+                        text("resonance.tuned_drive", MoonCycle.RESONANCE_STEPS))
+        );
+    }
+
+    static List<MachineRecipe> cellPower() {
+        var empty = ContentRegistry.MOON_CELL.get();
+        var charged = ContentRegistry.CHARGED_MOON_CELL.get();
+        return List.of(card(Machine.CELL_POWER, "discharge_cell", "cell_power.discharge",
+                List.of(stack(REAR, charged, 1)), List.of(), List.of(stack(TOP, empty, 1)),
+                generator(Electrical.CELL_BATCH_J, Electrical.CELL_W), text("cell_power.return")));
+    }
+
+    static List<MachineRecipe> steamPower() {
+        var crystal = stack(TOP, ContentRegistry.ETCHED_CRYSTAL.get(), 1);
+        var duty = generator(Electrical.STEAM_BATCH_J, Electrical.STEAM_W);
+        return List.of(
+                card(Machine.STEAM_POWER, "boil_bucket", "steam.boil",
+                        List.of(new Stack(TOP, List.of(Items.COAL, Items.CHARCOAL), 1)),
+                        List.of(crystal), List.of(), duty, List.of(waterInput(ProcessWater.STEAM_MB)),
+                        text("steam.on_demand"), text("steam.loop")),
+                card(Machine.STEAM_POWER, "surge_cooling", "cooling.title",
+                        List.of(), List.of(tank(), crystal), List.of(),
+                        ProcessStats.unpowered(duty.ticks() * 4), text("cooling.direct"), text("cooling.air")));
+    }
+
+    static List<MachineRecipe> condensing() {
+        return List.of(
+                card(Machine.CONDENSING, "cobblestone", "condense.form", List.of(), List.of(),
+                        List.of(stack(FRONT, Items.COBBLESTONE, 4)),
+                        new ProcessStats(Power.GRID_IN, Electrical.STORAGE_STEP_J,
+                                Electrical.STORAGE_STEP_J * Electrical.TICKS_PER_SECOND / Electrical.ROCK_W, 0),
+                        List.of(waterInput(ProcessWater.QUENCH_MB)), text("condense.options"), text("condense.hot")),
+                card(Machine.CONDENSING, "prime_lines", "primer.title", List.of(), List.of(pipe()), List.of(),
+                        ProcessStats.unpowered(PrimerPlate.PREVIEW_TICKS), text("primer.rule"), text("primer.timing")));
+    }
+
+    static List<MachineRecipe> mining() {
+        return List.of(mine(true, false), mine(false, false), mine(true, true), mine(false, true));
+    }
+
+    private static MachineRecipe mine(boolean iron, boolean sorted) {
+        String id = (sorted ? "sort_" : "raw_") + (iron ? "iron" : "copper");
+        var fixture = stack(BOTTOM, ContentRegistry.SHAFT_ITEM.get(), MineCycle.SHAFT_COUNT);
+        var kept = sorted ? List.of(fixture, stack(TOP, ContentRegistry.ARCANE_CHIP.get(), 1)) : List.of(fixture);
+        var out = sorted ? List.of(
+                stack(FRONT, iron ? Items.IRON_NUGGET : Items.COPPER_NUGGET, MineCycle.MAIN_NUGGETS),
+                stack(TOP, iron ? Items.COPPER_NUGGET : Items.IRON_NUGGET, MineCycle.SECONDARY_NUGGETS))
+                : List.of(stack(FRONT, iron ? Items.RAW_IRON : Items.RAW_COPPER, 1));
+        return card(Machine.MINING, id, "mine." + id, List.of(), kept, out,
+                new ProcessStats(Power.GRID_IN, MineCycle.ENERGY_J, MineCycle.TICKS, 0),
+                text("mine.floor"), text(sorted ? "mine.separate" : "mine.depth"));
+    }
+
+    static List<MachineRecipe> conveying() {
+        return List.of(card(Machine.CONVEYING, "belt_line", "belt.title", List.of(),
+                List.of(stack(BOTTOM, ContentRegistry.BELT_ITEM.get(), BeltTrial.LENGTH),
+                        stack(TOP, ContentRegistry.MOON_DRIVE.get(), BeltTrial.LENGTH)),
+                List.of(), new ProcessStats(Power.NONE, 0, BeltTrial.ticks(false), BeltTrial.ticks(true)),
+                text("belt.scenario")));
+    }
+
+    static List<MachineRecipe> lavaBucketing() {
+        return List.of(card(Machine.LAVA_BUCKETING, "fill_bucket", "lava.fill",
+                List.of(stack(REAR, Items.BUCKET, 1)), List.of(), List.of(stack(FRONT, Items.LAVA_BUCKET, 1)),
+                ProcessStats.unpowered(Electrical.TICKS_PER_SECOND),
+                List.of(new Liquid(RecipeIngredientRole.INPUT, Fluids.LAVA, ProcessWater.BUCKET_MB)),
+                text("lava.select"), text("lava.cauldron"), text("lava.barrels")));
+    }
+}

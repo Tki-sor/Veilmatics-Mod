@@ -15,7 +15,9 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.SimpleContainerData;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
@@ -30,9 +32,9 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     private static final Direction[] FACES = Direction.values();
     private static final int MODEL = 0, FRONT = 1, DRAWING = 2, SERIAL = 4, MAY_EDIT = 5,
             WATER = 6, LAVA = 7, PROGRAM = 8, LOAD = 9, DEMAND = 11, STOCK = 13, FLOOR = 15, HEAT = 16,
-            AIR = 18, INTAKE = 19, DELIVERY = 21, SIGNAL = 23;
+            AIR = 18, INTAKE = 19, DELIVERY = 21, SIGNAL = 23, HATCH = 24;
     private static final int FLOOR_REQUEST = 0xF000;
-    private final SimpleContainerData data = new SimpleContainerData(24);
+    private final SimpleContainerData data = new SimpleContainerData(HATCH + 2 * WorkshopHatch.SLOT_COUNT);
     private final @Nullable ServerPlayer owner;
     private final BlockPos site;
     private final @Nullable ServerLevel origin;
@@ -130,6 +132,11 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         data.set(MAY_EDIT,MachinePorts.permitted(owner,level,site) ? 1 : 0);
         if (state.getBlock() instanceof ProcessBuffer.Host) {
             var buffer = ProcessBuffer.get(level, site, false);
+            if (state.getBlock() instanceof ElectricWorkshopBlock) {
+                var hatch = buffer != null && data.get(MAY_EDIT) != 0 ? buffer.hatch : null;
+                for (int i = 0; i < WorkshopHatch.SLOT_COUNT; i++)
+                    put(HATCH + i * 2, hatch == null ? 0 : hatch.packed(i));
+            }
             data.set(WATER, buffer == null ? 0 : buffer.waterMb());
             data.set(LAVA, buffer == null ? 0 : buffer.lavaMb());
             data.set(FLOOR, buffer == null ? 0 : buffer.floorBuckets());
@@ -145,6 +152,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                 }
                 data.set(AIR, mask);
             }
+            if (state.getBlock() instanceof AlloyFurnaceBlock)
+                data.set(PROGRAM, AlloyFurnaceBlock.pipedQuench(level, site) ? 0x20 : 0);
             if (state.getBlock() instanceof RockCondenserBlock) data.set(PROGRAM,
                     RockCondenserBlock.sources(level, site, state));
         }
@@ -177,6 +186,21 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         if (display.isEmpty() && model != null) display = new ItemStack(BuiltInRegistries.ITEM.getValue(model.id()));
         return display;
     }
+    public ItemStack staged(Role role, int slot) {
+        int base = WorkshopHatch.base(role);
+        if (base < 0 || slot < 0 || slot >= (role == Role.REAGENT ? 4 : 1)) return ItemStack.EMPTY;
+        int packed = read(HATCH + 2 * (base + slot));
+        return packed == 0 ? ItemStack.EMPTY : new ItemStack(Item.byId(packed >>> 8), packed & 255);
+    }
+
+    public boolean occupied(Role role) {
+        int base = WorkshopHatch.base(role);
+        if (base < 0) return false;
+        int size = role == Role.REAGENT ? 4 : 1;
+        for (int i = 0; i < size; ++i) if (read(HATCH + 2 * (base + i)) != 0) return true;
+        return false;
+    }
+
     public boolean editable() { return data.get(MAY_EDIT) == 1; }
     public int floorBuckets() { return data.get(FLOOR); }
     public int jacketHeatJ() { return read(HEAT); }
@@ -188,6 +212,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         if (machine() != PortStencil.TANK || buckets < 0 || buckets > 16) return -1;
         return data.get(SERIAL) << 16 | (FLOOR_REQUEST + buckets);
     }
+    public boolean pipedQuench() { return machine() == PortStencil.FURNACE && (programCode() & 0x20) != 0; }
     public int programCode() { return data.get(PROGRAM); }
     public int waterMb() { return data.get(WATER); }
     public int lavaMb() { return data.get(LAVA); }

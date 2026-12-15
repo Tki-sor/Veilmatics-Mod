@@ -1,0 +1,220 @@
+package io.github.tki_sor.veilmatics.server;
+
+import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.*;
+
+import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Prediction;
+import net.minecraft.world.Container;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import org.jspecify.annotations.Nullable;
+
+/// A recipe-sized reserve per input, one completed lot per output. The role owns the
+/// material, not the currently assigned face or the transport attached there.
+final class WorkshopHatch {
+    private static final Role[] INPUTS = {FEED, REAGENT, CELL};
+    private static final Role[] OUTPUTS = {PRODUCT, BYPRODUCT};
+    static final int SLOT_COUNT = 8;
+    private final ProcessBuffer owner;
+    private final Tray feed = new Tray("feed", 1);
+    private final Tray reagent = new Tray("aux", 4);
+    private final Tray cell = new Tray("cell", 1);
+    private final Tray main = new Tray("out", 1);
+    private final Tray side = new Tray("side", 1);
+    private final Tray[] trays = {feed, reagent, cell, main, side};
+
+    WorkshopHatch(ProcessBuffer owner) { this.owner = owner; }
+
+    final class Tray extends SimpleContainer {
+        private final String key;
+
+        Tray(String key, int size) { super(size); this.key = "work_" + key + "_"; }
+
+        @Override public void setChanged() {
+            if (owner.getLevel() instanceof ServerLevel level && !owner.isRemoved())
+                level.blockEntityChanged(owner.getBlockPos());
+        }
+
+        int inlet(ItemStack item, int cap) {
+            int empty = -1;
+            for (int i = 0; i < getContainerSize(); ++i) {
+                var stack = getItem(i);
+                if (stack.isEmpty() && empty < 0) empty = i;
+                if (!stack.isEmpty() && ItemStack.isSameItemSameComponents(item, stack))
+                    return stack.getCount() < cap ? i : -1;
+            }
+            return empty;
+        }
+    }
+
+    int staged(Role role, Item item) { return tray(role).countItem(item); }
+
+    /// The menu carries only a public item identifier and its quantity, never
+    /// inventory stacks, names, coordinates or serialized components.
+    static int base(Role role) {
+        return switch (role) {
+            case FEED -> 0;
+            case REAGENT -> 1;
+            case CELL, POWER -> 5;
+            case PRODUCT -> 6;
+            case BYPRODUCT -> 7;
+            default -> -1;
+        };
+    }
+
+    int packed(int index) {
+        var stack = index == 0 ? feed.getItem(0)
+                : index < 5 ? reagent.getItem(index - 1)
+                : (index == 5 ? cell : index == 6 ? main : side).getItem(0);
+        return stack.isEmpty() ? 0 : Item.getId(stack.getItem()) << 8 | stack.getCount();
+    }
+
+    private Tray tray(Role role) {
+        return switch (role) {
+            case FEED -> feed;
+            case REAGENT -> reagent;
+            case CELL -> cell;
+            case PRODUCT -> main;
+            case BYPRODUCT -> side;
+            default -> throw new IllegalArgumentException("Not a workshop hatch: " + role);
+        };
+    }
+
+    static @Nullable Container input(ServerLevel level, BlockPos machine, Role role, BlockPos source) {
+        if (TransportBlockEntity.present(level, machine) instanceof ProcessBuffer tank && tank.hatch != null) {
+            var tray = tank.hatch.tray(role);
+            if (!tray.isEmpty()) return tray;
+        }
+        return MechanicalPressBlock.inventory(level, source);
+    }
+
+    /// Called at the end of the belt's travel. Reject non-standard stacks on
+    /// intake instead of allowing a renamed recipe sample to get stuck inside.
+    static boolean accepts(ServerLevel level, ProcessBuffer target, Direction face, ItemStack stack, boolean commit) {
+        var state = target.getBlockState();
+        var pos = target.getBlockPos();
+        if (!(state.getBlock() instanceof ElectricWorkshopBlock block) || target.isRemoved()
+                || !TransportBlockEntity.available(level, pos) || target.getLevel() != level
+                || level.getBlockState(pos) != state || level.hasNeighborSignal(pos) || stack.isEmpty()
+                || !ItemStack.isSameItemSameComponents(stack, stack.getItem().getDefaultInstance())) return false;
+        var ports = MachinePorts.resolve(level, pos, state);
+        for (Role role : INPUTS) {
+            Role connector = role == CELL ? POWER : role;
+            if (ports.side(connector) != face) continue;
+            int limit = block.inletLimit(state, role, stack.getItem());
+            if (limit <= 0) continue;
+            if (!commit && target.hatch == null) return true;
+            var tray = target.workshop().tray(role);
+            int slot = tray.inlet(stack, limit);
+            if (slot < 0) continue;
+            if (commit) tray.setItem(slot, stack.copyWithCount(1 + tray.getItem(slot).getCount()));
+            return true;
+        }
+        return false;
+    }
+
+    /// A free batch cradle and a working route are both required. A blocked
+    /// branch cannot claim another round of ingredients, pump water or power.
+    static @Nullable Container output(ServerLevel level, BlockPos machine, Role role, BlockPos target, Item item) {
+        if (!TransportBlockEntity.available(level, target)) return null;
+        var tank = ProcessBuffer.get(level, machine, false);
+        if (tank != null && tank.hatch != null && !tank.hatch.tray(role).isEmpty()) return null;
+        var box = MechanicalPressBlock.inventory(level, target);
+        if (box != null || tank == null) return box;
+        var endpoint = TransportBlockEntity.present(level, target);
+        if (endpoint == null && machine.getY() == target.getY() && level.isEmptyBlock(target)
+                && TransportBlockEntity.available(level, target.below())) {
+            // Only a down-ramp with its inlet exactly on this machine can match.
+            var lower = TransportBlockEntity.present(level, target.below());
+            if (lower instanceof TransportBlockEntity ramp) endpoint = ramp;
+        }
+        if (endpoint instanceof TransportBlockEntity line) {
+            if (!line.drawsFrom(level, machine, item)) return null;
+        } else if (endpoint instanceof ProcessBuffer receiver) {
+            var face = MachinePorts.resolve(level, machine, tank.getBlockState()).side(role).getOpposite();
+            if (!accepts(level, receiver, face, item.getDefaultInstance(), false)) return null;
+        } else return null;
+        return tank.workshop().tray(role);
+    }
+
+    /// A belt pulls a single part on its own schedule, just as it would from a chest.
+    static @Nullable Container source(ServerLevel level, ProcessBuffer tank, Direction face, @Nullable Item filter) {
+        if (tank.hatch == null || !(tank.getBlockState().getBlock() instanceof ElectricWorkshopBlock)) return null;
+        var ports = MachinePorts.resolve(level, tank.getBlockPos(), tank.getBlockState());
+        for (Role role : OUTPUTS) {
+            if (ports.side(role) != face) continue;
+            var tray = tank.hatch.tray(role);
+            if (!tray.isEmpty() && (filter == null || tray.getItem(0).is(filter))) return tray;
+        }
+        return null;
+    }
+
+    /// Adjacent machines take parts directly. A newly attached crate can
+    /// collect any remainder left in the hatch after a belt is removed.
+    void flush(ServerLevel level) {
+        if (main.isEmpty() && side.isEmpty()) return;
+        BlockPos pos = owner.getBlockPos();
+        var ports = MachinePorts.resolve(level, pos, owner.getBlockState());
+        for (Role role : OUTPUTS) {
+            var tray = tray(role);
+            if (tray.isEmpty()) continue;
+            var face = ports.side(role);
+            var target = pos.relative(face);
+            if (!TransportBlockEntity.available(level, target)) continue;
+            var endpoint = TransportBlockEntity.present(level, target);
+            var stock = tray.getItem(0);
+            if (endpoint instanceof ProcessBuffer receiver) {
+                if (accepts(level, receiver, face.getOpposite(), stock, true)) tray.removeItem(0, 1);
+            } else if (endpoint instanceof TransportBlockEntity line) {
+                line.sideLoad(level, face, tray);
+            } else {
+                var slot = MechanicalPressBlock.findOutput(level, target, stock.copyWithCount(1));
+                if (slot != null && slot.canSetItem(level, target)) {
+                    tray.removeItem(0, 1);
+                    slot.apply();
+                }
+            }
+        }
+    }
+
+    void collect(@Nullable Player player) {
+        for (var tray : trays) {
+            for (int index = 0; index < tray.getContainerSize(); ++index) {
+                var stack = tray.removeItemNoUpdate(index);
+                if (stack.isEmpty()) continue;
+                if (player != null) player.getInventory().placeItemBackInInventory(stack, Prediction.SERVER_ONLY);
+                else if (owner.getLevel() instanceof ServerLevel level) Block.popResource(level, owner.getBlockPos(), stack);
+            }
+            tray.setChanged();
+        }
+    }
+
+    void store(ValueOutput out) {
+        for (var tray : trays) for (int i = 0; i < tray.getContainerSize(); ++i) {
+            var slot = tray.getItem(i);
+            if (!slot.isEmpty()) out.store(tray.key + i, ItemStack.CODEC, slot);
+        }
+    }
+
+    static @Nullable WorkshopHatch restore(ProcessBuffer owner, ValueInput input) {
+        if (!(owner.getBlockState().getBlock() instanceof ElectricWorkshopBlock)) return null;
+        var hatch = new WorkshopHatch(owner);
+        boolean loaded = false;
+        for (var tray : hatch.trays) for (int i = 0; i < tray.getContainerSize(); ++i) {
+            var stack = input.read(tray.key + i, ItemStack.CODEC);
+            if (stack.isPresent()) {
+                tray.setItem(i, stack.get());
+                loaded = true;
+            }
+        }
+        return loaded ? hatch : null;
+    }
+}

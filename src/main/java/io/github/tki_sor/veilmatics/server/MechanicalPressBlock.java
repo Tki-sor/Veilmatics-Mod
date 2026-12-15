@@ -52,9 +52,9 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
             IntegerProperty.create("progress", PressRule.EMPTY, PressRule.READY);
 
     public static final BooleanProperty UPGRADED = BooleanProperty.create("upgraded");
-    private static final int INTERVAL = 5;
-    private static final int HOT_FIRST_STROKE = 5;
-    private static final int NUGGETS_PER_BILLET = 9;
+    private static final int INTERVAL = PressRule.STEP_TICKS;
+    private static final int HOT_FIRST_STROKE = PressRule.HOT_FIRST_STROKE;
+    public static final int NUGGETS_PER_BILLET = 9;
     private static final String STATUS = "status.veilmatics.press.";
 
     public MechanicalPressBlock(BlockBehaviour.Properties properties) {
@@ -205,18 +205,16 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                            Player player, InteractionHand hand, BlockHitResult hit) {
-        if (stack.getItem() instanceof net.minecraft.world.item.BlockItem) return InteractionResult.PASS;
-        if (!stack.is(ContentRegistry.MOON_STEEL.get()) || !player.mayBuild()) {
-            return InteractionResult.TRY_WITH_EMPTY_HAND;
-        }
+        if (stack.isEmpty()) return InteractionResult.TRY_WITH_EMPTY_HAND;
+        if (!stack.is(ContentRegistry.MOON_STEEL.get()) || !player.mayBuild()) return InteractionResult.PASS;
         if (!(level instanceof ServerLevel server))
-            return state.getValue(UPGRADED) ? InteractionResult.TRY_WITH_EMPTY_HAND : InteractionResult.SUCCESS;
+            return state.getValue(UPGRADED) ? InteractionResult.PASS : InteractionResult.SUCCESS;
         if (player.level() != server || player.isSpectator() || !player.isWithinBlockInteractionRange(pos, 0.0)
                 || !PowerCableBlock.activePosition(server, pos) || !server.mayInteract(player, pos))
             return InteractionResult.FAIL;
         BlockState current = PowerCableBlock.loaded(server, pos);
         if (current == null || !current.is(this)) return InteractionResult.FAIL;
-        if (current.getValue(UPGRADED)) return InteractionResult.TRY_WITH_EMPTY_HAND;
+        if (current.getValue(UPGRADED)) return InteractionResult.PASS;
         ItemStack held = player.getItemInHand(hand);
         if (!ItemStack.isSameItemSameComponents(held, ContentRegistry.MOON_STEEL.get().getDefaultInstance()))
             return InteractionResult.FAIL;
@@ -234,9 +232,10 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                Player player, BlockHitResult hit) {
+        if (!MachineHints.handsEmpty(player)) return InteractionResult.PASS;
         if (level instanceof ServerLevel server) {
             if (state.getValue(UPGRADED) && removeGesture(player)) return removeUpgrade(server, pos, player);
-            player.sendOverlayMessage(summary(server, pos, state, DriveIntent.PREVIEW));
+            player.sendOverlayMessage(status(server, pos, state, DriveIntent.PREVIEW));
         }
         return InteractionResult.SUCCESS;
     }
@@ -277,12 +276,8 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
 
     @Override
     public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
-        return summary(level, pos, state, DriveIntent.LOCAL);
-    }
-
-    private static Component summary(ServerLevel level, BlockPos pos, BlockState state, DriveIntent intent) {
         String rate = state.getValue(UPGRADED) ? "fast" : "normal";
-        return Component.translatable(STATUS + rate, status(level, pos, state, intent));
+        return Component.translatable(STATUS + rate, status(level, pos, state, DriveIntent.LOCAL));
     }
 
     private static Component status(ServerLevel level, BlockPos pos, BlockState state, DriveIntent intent) {
@@ -298,15 +293,16 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
         if (!canTakeBillet(level, pos, front, input)) return Component.translatable(STATUS + "unloaded");
         Drive drive = drive(level, pos, front, state, feed, intent);
         if (!drive.running()) {
-            if (drive == Drive.NO_INPUT) return missingIngot(level, pos, front, feed);
+            if (drive == Drive.NO_INPUT) return missingIngot(level, pos, front, feed, intent);
             var reason = Component.translatable(STATUS + drive.message);
+            if (intent == DriveIntent.PREVIEW) return reason;
             if (progress != PressRule.EMPTY)
                 return Component.translatable(STATUS + "working", progress).append(" · ").append(reason);
             if (drive == Drive.INTAKE_PAUSED) StockSensorBlock.appendDirectSignal(level, pos, front, reason);
             return reason;
         }
         if (progress == PressRule.EMPTY) {
-            if (input == null) return missingIngot(level, pos, front, feed);
+            if (input == null) return missingIngot(level, pos, front, feed, intent);
             if (feed.nuggetBatch()) {
                 var outlet = plateOutlet(level, pos, state);
                 return Component.translatable(STATUS + (outlet.ready() ? "nugget_ready" : outlet.blockage("nugget_outlet")));
@@ -327,7 +323,8 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
             if (feed.tower()) return Component.translatable(STATUS + "tower_ready");
             return Component.translatable(STATUS + (hot ? "hot_ready" : direct ? "furnace_ready" : drive.message));
         }
-        return Component.translatable(STATUS + "working", progress);
+        return intent == DriveIntent.PREVIEW ? Component.translatable(STATUS + "action_working")
+                : Component.translatable(STATUS + "working", progress);
     }
 
     static boolean active(ServerLevel level, BlockPos pos) {
@@ -346,6 +343,10 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
         final String message;
         Drive(String message) { this.message = message; }
         boolean running() { return this == RUNNING || this == MOTOR_READY; }
+    }
+
+    static Drive waterShaft(ServerLevel level, BlockPos pos, Direction side) {
+        return trace(level, pos, side, false).water;
     }
 
     static Drive drive(ServerLevel level, BlockPos pos, Direction front) {
@@ -771,11 +772,13 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
         if (input.box() instanceof AbstractFurnaceBlockEntity furnace) furnace.setChanged();
     }
 
-    private static Component missingIngot(ServerLevel level, BlockPos pos, Direction front, Feed feed) {
+    private static Component missingIngot(ServerLevel level, BlockPos pos, Direction front, Feed feed,
+                                          DriveIntent intent) {
         if (feed.mixedNuggets) return Component.translatable(STATUS + "nugget_mixed");
         if (feed.nuggetBatch())
             return Component.translatable(STATUS + "nugget_wait", feed.grains.stream().mapToInt(Grain::count).sum());
-        return Component.translatable(STATUS + (furnaceAbove(level, pos, front) == null ? "no_input" : "furnace_wait"));
+        if (furnaceAbove(level, pos, front) != null) return Component.translatable(STATUS + "furnace_wait");
+        return Component.translatable(STATUS + (intent == DriveIntent.PREVIEW ? "action_input" : "no_input"));
     }
 
     /// 留在箱内的模具和控制件只查是否存在，不创建扣料计划。

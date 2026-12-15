@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.server;
 /// 主世界的深矿底图。每格共用一份初始储量，单位是一份粗矿，与地表方块无关。
 public record DeepLodes(int cellX, int cellZ, Material material, int grade, int initialUnits) {
     public static final int CELL_SIZE = 64;
+    public static final int UNITS_PER_GRADE = 256;
 
     public enum Material {
         NONE("none"), IRON("iron"), COPPER("copper");
@@ -39,7 +40,7 @@ public record DeepLodes(int cellX, int cellZ, Material material, int grade, int 
             case 4, 5, 6 -> 2;
             default -> 1;
         };
-        int units = 256 * grade + ((int) (sample >>> 6) & 255);
+        int units = UNITS_PER_GRADE * grade + ((int) (sample >>> 6) & 255);
         return new DeepLodes(x, z, material, grade, units);
     }
 

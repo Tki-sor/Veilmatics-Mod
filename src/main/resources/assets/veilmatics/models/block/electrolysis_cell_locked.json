@@ -1,30 +1,6 @@
 {
   "parent": "veilmatics:block/electrolysis_cell",
   "textures": {
-    "latch": "veilmatics:block/workshop_lock"
-  },
-  "elements": [
-    {
-      "from": [0, 0, 0], "to": [16, 16, 16],
-      "faces": {
-        "up": {"texture": "#up", "cullface": "up"},
-        "down": {"texture": "#down", "cullface": "down"},
-        "north": {"texture": "#north", "cullface": "north"},
-        "south": {"texture": "#south", "cullface": "south"},
-        "east": {"texture": "#east", "cullface": "east"}
-      }
-    },
-    {
-      "from": [0, 0, 0], "to": [16, 10, 16],
-      "faces": {
-        "west": {"texture": "#west", "cullface": "west"}
-      }
-    },
-    {
-      "from": [0, 10, 0], "to": [16, 16, 16],
-      "faces": {
-        "west": {"texture": "#latch", "cullface": "west"}
-      }
-    }
-  ]
+    "latch": "veilmatics:block/cell_catch_locked"
+  }
 }

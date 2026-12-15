@@ -1,0 +1,191 @@
+package io.github.tki_sor.veilmatics.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+import io.github.tki_sor.veilmatics.server.ProcessBuffer;
+import io.github.tki_sor.veilmatics.simulation.CellMotion;
+import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.util.LightCoordsUtil;
+
+/// The fixed frame, insulators, glazing and copper terminals bake into the chunk. The
+/// movable pair takes its stroke from work already paid for, not a looping client timer.
+final class ElectrolysisWorks {
+    private static final int BRASS = 0xFFF6BA6C, COPPER = 0xFFC9743E, DARK = 0xFF233545;
+    private static final int NICKEL = 0xFF92BBC4, SILVER = 0xFFCAEBE9, LIVE = 0xFF85FFE8;
+    private static final int VIOLET = 0xFFAE8BEA, WAFER = 0xFF72529E;
+
+    private ElectrolysisWorks() {}
+
+    static void submit(VesselRenderer.State state, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
+        double range = state.blockPos.distToCenterSqr(camera.pos);
+        if (range > 56 * 56) return;
+        boolean close = range < 20 * 20, mid = range < 36 * 36;
+        poses.pushPose();
+        poses.translate(.5f, 0, .5f);
+        poses.rotateDegrees(Axis.YP, switch (state.facing) {
+            case EAST -> -90f;
+            case WEST -> 90f;
+            case SOUTH -> 180f;
+            default -> 0f;
+        });
+        poses.scale(.0625f, .0625f, .0625f);
+        poses.translate(-8, 0, -8);
+        out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, sink) -> {
+            var bath = new Bath(pose, sink, state.lightCoords);
+            bath.signal(state.mode, state.boosted);
+            if (mid) {
+                bath.rakes(state.phase, state.level, close);
+                if (state.active) bath.work(state, close);
+                if (state.mode == ProcessBuffer.JAMMED) bath.backup(Port.blocked(state.outlets), close);
+            }
+            if (state.level > 0 && !close) bath.water(state.level, false);
+        });
+        if (close && state.level > 0) {
+            out.submitCustomGeometry(poses, RenderTypes.entityTranslucentCull(LiquidMesh.SPRITE), (pose, sink) ->
+                    new Bath(pose, sink, state.lightCoords).water(state.level, true));
+        }
+        poses.popPose();
+    }
+
+    private record Bath(PoseStack.Pose pose, VertexConsumer sink, int light) {
+        private void solid(float x, float y, float z, float w, float h, float d, int top, int side) {
+            LiquidMesh.volume(pose,sink,light,x,y,z,x+w,y+h,z+d,top,side,DARK);
+        }
+        private void lamp(float x, float y, float z, float w, float h, float d, int color, int emission) {
+            int lit = LightCoordsUtil.lightCoordsWithEmission(light, emission);
+            LiquidMesh.volume(pose,sink,lit,x,y,z,x+w,y+h,z+d,color,color,DARK);
+        }
+
+        private void water(float level, boolean translucent) {
+            float surface = CellMotion.surface(level);
+            LiquidMesh.volume(pose,sink,light,1.55f,3.58f,1.45f,14.45f,surface,10.62f,
+                    translucent ? 0xA051D9E9 : 0xFF3EBFDF, translucent ? 0xCD218AC3 : 0xFF216F9A, 0xFF163E65);
+            if (translucent) {
+                solid(2.15f,surface-.08f,1.36f,11.7f,.11f,.13f,0xFFA3F4FF,0xFF69DEED);
+                solid(1.46f,surface-.08f,2.1f,.13f,.11f,7.6f,0xFFA3F4FF,0xFF69DEED);
+                solid(14.41f,surface-.08f,2.1f,.13f,.11f,7.6f,0xFFA3F4FF,0xFF69DEED);
+            }
+        }
+
+        private void rakes(float p, float level, boolean close) {
+            float depth = CellMotion.electrodeY(level, p);
+            boolean underLoad = level > 0 && CellMotion.current(p) > .35f;
+            for (int pole = 0; pole < 2; pole++) {
+                float x = 4 + 8 * pole;
+                int plate = pole == 0 ? COPPER : NICKEL;
+                int tip = pole == 0 ? BRASS : SILVER;
+                if (close) {
+                    solid(x-1.42f,depth+.77f,4.35f,2.84f,.8f,5.25f,tip,plate);
+                    for (int tooth = 0; tooth < 3; tooth++) {
+                        float z = 4.5f + tooth * 1.85f;
+                        solid(x-.48f,depth,z,.96f,12.6f-depth,1.23f,tip,plate);
+                        if (underLoad) lamp(x-.55f,depth-.07f,z-.06f,1.1f,.42f,1.35f,LIVE,9);
+                    }
+                } else {
+                    solid(x-.67f,depth,4.4f,1.34f,12.6f-depth,5.1f,tip,plate);
+                }
+                if (underLoad) lamp(x-.5f,15.26f,6.65f,1,.24f,1.3f,LIVE,8);
+            }
+        }
+
+        private void work(VesselRenderer.State state, boolean close) {
+            float p = state.phase, level = state.level;
+            int recipe = state.recipe;
+            float release = state.ejecting ? CellMotion.eject(p) : 0;
+            float current = CellMotion.current(p);
+            float surface = CellMotion.surface(level);
+            Port main = Port.product(state.outlets);
+            float x = main.x * 5.93f * release;
+            float y = CellMotion.trayY(level, p) + release * (main.y > 0 ? 4.3f : main.y < 0 ? -9.9f : 0f);
+            float z = 7.4f + (main.z * 5.98f - 1.1f) * release;
+            // A complete discharge window still shows its wafer after the tank has been debited.
+            if (p > .03f && p < .985f) {
+                int product = switch (recipe) {
+                    case 2 -> SILVER;
+                    case 3 -> BRASS;
+                    case 4 -> NICKEL;
+                    default -> VIOLET;
+                };
+                float amount = CellMotion.eased(p,.22f,.72f);
+                solid(x+6.02f,y-.52f,z-.05f,3.96f,.42f,3.22f,NICKEL,DARK);
+                solid(x+6.41f,y,z+.23f,3.18f,.38f,2.67f,amount < .2f ? BRASS : product,
+                        amount < .2f ? COPPER : WAFER);
+                if (close && amount >= .2f) {
+                    solid(x+7.52f,y+.38f,z+.55f,.94f,.22f,1.98f,SILVER,product);
+                    solid(x+6.9f,y+.39f,z+1.1f,2.2f,.2f,.73f,SILVER,product);
+                }
+                if (release > .08f && release < .98f) {
+                    // Present the smaller stream on the actual side, not a permanently
+                    // right-handed chute. The physical belt owns all motion past the rim.
+                    Port by = Port.residue(state.outlets);
+                    float part = CellMotion.eased(release, .08f, .98f);
+                    boolean iron = recipe == 2 || recipe == 4;
+                    solid(7.46f + by.x * 7f * part, 10.43f + by.y * part * (by.y > 0 ? 4.6f : 10f),
+                            4.26f + (by.z * 7f + 3.22f) * part, 1,.79f,1,
+                            iron ? SILVER : BRASS, iron ? NICKEL : COPPER);
+                }
+            }
+            if (!close || level <= 0) return;
+            if (p < .13f && surface < 8.8f) {
+                float t = CellMotion.eased(p,0,.13f);
+                lamp(2.85f,surface,2.66f,.50f,(9.16f-surface)*(1-t),.56f,0xFF7EEBFA,2);
+            }
+            if (current > .05f) for (int i = 0; i < 7; i++) {
+                float f = (p * 5 + i / 7f) % 1;
+                float px = (i % 2 == 0 ? 5.2f : 10.65f) + (i % 3) * .2f;
+                float radius = (.18f + .24f * f) * current;
+                lamp(px, surface - .23f + f * .78f, 2.2f + i,
+                        radius, radius, radius, 0xFFB9F8F1, 7);
+            }
+        }
+
+        private void backup(Port port, boolean close) {
+            // A raised stop-gate at the jam, not counterfeit stacks on every face.
+            // Bottom outlet repeats its warning at the front skirt for top-down viewing.
+            int red = 0xFFFF6942;
+            for (int i = 0; i < 3; i++) {
+                float edge = 5.69f + 1.75f * i;
+                if (port.x != 0) {
+                    lamp(port.x < 0 ? .26f : 14.91f, 9.53f, edge, .83f, 1.68f, 1.1f, red, 8);
+                } else if (port == Port.UP) {
+                    lamp(edge, 15.09f, 12.89f, 1.1f, .77f, 1.16f, red, 8);
+                } else if (port == Port.DOWN) {
+                    lamp(edge, 2.65f, .15f, 1.06f, 1.2f, .64f, red, 8);
+                } else if (port == Port.REAR) {
+                    lamp(edge, 13.02f, 14.24f, 1.1f, 1.65f, .67f, red, 8);
+                } else if (close) {
+                    lamp(edge, 7.16f, .42f, 1.1f, 2, .45f, red, 8);
+                }
+            }
+        }
+
+        private void signal(int mode, boolean boosted) {
+            // The fault has a location and a shape, not just a colour. These marks are
+            // visible from above and remain honest on a stationary or unloaded line.
+            switch (mode) {
+                case ProcessBuffer.RUNNING -> {
+                    lamp(6.7f,14.8f,12.8f,2.6f,.55f,.68f,LIVE,7);
+                    if (boosted) lamp(6.7f,14.8f,13.63f,2.6f,.55f,.36f,LIVE,7);
+                }
+                case ProcessBuffer.DRY -> {
+                    lamp(2.6f,10.31f,1.33f,2.4f,.34f,.62f,0xFF69C8FF,7);
+                    lamp(11f,10.31f,1.33f,2.4f,.34f,.62f,0xFF69C8FF,7);
+                }
+                case ProcessBuffer.UNPOWERED -> {
+                    lamp(2.88f,15.3f,7.22f,2.24f,.54f,.87f,BRASS,8);
+                    lamp(10.88f,15.3f,7.22f,2.24f,.54f,.87f,BRASS,8);
+                }
+                case ProcessBuffer.JAMMED -> lamp(6.37f,15.81f,10.29f,3.26f,.18f,1.2f,0xFFFF5234,9);
+                case ProcessBuffer.NO_STOCK -> lamp(7.2f,14.8f,13f,1.6f,.42f,.67f,NICKEL,3);
+                case ProcessBuffer.PAUSED -> {
+                    lamp(6.92f,14.8f,12.74f,.62f,.46f,1.25f,SILVER,3);
+                    lamp(8.43f,14.8f,12.74f,.62f,.46f,1.25f,SILVER,3);
+                }
+            }
+        }
+    }
+}

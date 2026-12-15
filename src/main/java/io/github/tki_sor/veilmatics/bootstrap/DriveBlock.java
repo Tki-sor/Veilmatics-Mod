@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.bootstrap;
 
 import java.util.Map;
+import io.github.tki_sor.veilmatics.server.HydraulicDrive;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -12,7 +13,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /** 水车和轴沿点击面的法线放置，轮毂、轴承始终同轴。 */
-final class DriveBlock extends RotatedPillarBlock {
+class DriveBlock extends RotatedPillarBlock {
     private static final VoxelShape AXLE = box(5, 5, 0, 11, 11, 16);
     private final Map<Direction.Axis, VoxelShape> shapes;
 
@@ -26,7 +27,13 @@ final class DriveBlock extends RotatedPillarBlock {
     }
 
     static DriveBlock waterWheel(Properties properties) {
-        return new DriveBlock(properties, Shapes.or(AXLE, box(0, 0, 5, 16, 16, 11)));
+        return new Wheel(properties);
+    }
+
+    private static final class Wheel extends DriveBlock implements HydraulicDrive.Host {
+        private Wheel(Properties properties) {
+            super(properties, Shapes.or(AXLE, box(0, 0, 5, 16, 16, 11)));
+        }
     }
 
     @Override

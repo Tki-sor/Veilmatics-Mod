@@ -1,0 +1,257 @@
+package io.github.tki_sor.veilmatics.server;
+
+import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.simulation.ProcessWater;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import java.util.ArrayList;
+import java.util.Comparator;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import org.jspecify.annotations.Nullable;
+
+/// A single, bounded stroke of an actual pump or valve, not a background network.
+/// The route is a rooted breadth-first tree. Shared pipes pulse once for the sum of all downstream sinks.
+final class FluidLine {
+    static final int MAX_PIPES = 64;
+    private final ServerLevel level;
+    private final ArrayList<Tube> tubes = new ArrayList<>();
+    private final ArrayList<Sink> sinks = new ArrayList<>();
+    private boolean hot, waterRoot, exhausted;
+    private int room, capacity, available;
+    private record Tube(BlockPos pos, FluidPipeBlock.Joint joint, int parent, @Nullable Direction from, int depth) {}
+    private record Sink(BlockPos pos, Direction face, int pipe, boolean core, boolean reserve,
+                        int room, int available, int volume, int capacity) {}
+
+    private FluidLine(ServerLevel level) { this.level = level; }
+
+    static FluidLine fromPipe(ServerLevel level, BlockPos root) { return build(level, root, null); }
+
+    static FluidLine fromPump(ServerLevel level, BlockPos outlet, Direction supplySide) {
+        return build(level, outlet, supplySide);
+    }
+
+    private static FluidLine build(ServerLevel level, BlockPos root, @Nullable Direction from) {
+        var line = new FluidLine(level);
+        if (!PowerCableBlock.activePosition(level, root)) return line;
+        var first = PowerCableBlock.loaded(level, root);
+        if (first == null || from != null && !FluidPipeBlock.inlet(level, root, first, from)) return line;
+        line.waterRoot = from != null;
+        if (first.getBlock() instanceof FluidPipeBlock) {
+            line.tubes.add(new Tube(root.immutable(), first.getValue(FluidPipeBlock.JOINT), -1, from, 0));
+            line.scan();
+        } else if (from != null) line.offer(root.immutable(), first, from, -1);
+        line.finish();
+        return line;
+    }
+
+    private void scan() {
+        var seen = new LongOpenHashSet(12);
+        var cursor = new BlockPos.MutableBlockPos();
+        seen.add(tubes.getFirst().pos.asLong());
+        for (int index = 0; index < tubes.size(); index++) {
+            var tube = tubes.get(index);
+            for (Direction side : FluidPipeBlock.SIDES) {
+                if (side == tube.from || !tube.joint.passes(side)) continue;
+                cursor.setWithOffset(tube.pos, side);
+                if (seen.contains(cursor.asLong())) continue;
+                var next = PowerCableBlock.loaded(level, cursor);
+                if (next == null || next.isAir()) continue;
+                Direction back = side.getOpposite();
+                if (next.getBlock() instanceof FluidPipeBlock) {
+                    var joint = next.getValue(FluidPipeBlock.JOINT);
+                    if (!joint.passes(back) || !PowerCableBlock.activePosition(level, cursor)) continue;
+                    if (tubes.size() >= MAX_PIPES) {
+                        exhausted = true;
+                        sinks.clear();
+                        return;
+                    }
+                    seen.add(cursor.asLong());
+                    tubes.add(new Tube(cursor.immutable(), joint, index, back, tube.depth + 1));
+                } else if ((next.getBlock() instanceof ProcessBuffer.Host || next.getBlock() instanceof RiverPumpBlock)
+                        && PowerCableBlock.activePosition(level, cursor)) {
+                    offer(cursor.immutable(), next, back, index);
+                }
+            }
+        }
+    }
+
+    private void offer(BlockPos pos, BlockState state, Direction side, int tube) {
+        var ports = MachinePorts.resolve(level, pos, state);
+        if (state.getBlock() instanceof RiverPumpBlock && ports.side(Role.PRODUCT) == side) waterRoot = true;
+        if (!(state.getBlock() instanceof ProcessBuffer.Host host) || host.tankCapacity() <= 0) return;
+        boolean core = ports.side(host.tankPort()) != side;
+        if (core && (!host.hasCore() || ports.side(Role.MEDIUM) != side)) return;
+        waterRoot |= !core;
+        int max = core ? ProcessWater.QUENCH_LAVA_MB : host.tankCapacity();
+        var buffer = ProcessBuffer.get(level, pos, false);
+        int amount = buffer == null ? 0 : core ? buffer.lavaMb() : buffer.waterMb();
+        boolean reserve = host instanceof SurgeTankBlock;
+        int canDraw = !reserve || SurgeTankBlock.paused(level, pos) ? 0
+                : ProcessBuffer.valve(level, pos).available(amount);
+        sinks.add(new Sink(pos, side, tube, core, reserve, max - amount, canDraw, amount, max));
+    }
+
+    private void finish() {
+        hot = !waterRoot && !sinks.isEmpty();
+        sinks.removeIf(s -> s.core != hot);
+        for (var sink : sinks) {
+            room += sink.room;
+            capacity += sink.capacity;
+            available += sink.available;
+        }
+        sinks.sort(Comparator.comparing(Sink::reserve).thenComparingInt(Sink::room));
+    }
+    int length() { return tubes.size(); }
+    boolean hot() { return hot; }
+    int machines() { return sinks.size(); }
+    boolean exhausted() { return exhausted; }
+    int room() { return room; }
+    int capacity() { return capacity; }
+    int available() { return available; }
+    FluidResource medium() { return FluidResource.of(hot ? Fluids.LAVA : Fluids.WATER); }
+
+    int supply(int amount, @Nullable TransactionContext parent) {
+        return push(amount, parent, false);
+    }
+
+    private int need(Sink sink, boolean backup) {
+        if (!backup) return sink.room;
+        return sink.reserve ? 0 : Math.max(0, ProcessWater.LOW_MARK_MB - sink.volume);
+    }
+
+    private int push(int amount, @Nullable TransactionContext parent, boolean backup) {
+        if (amount <= 0 || room == 0) return 0;
+        var medium = medium();
+        int remaining = Math.min(amount, room);
+        int offered = remaining;
+        try (var tx = Transaction.open(parent)) {
+            var stroke = new Stroke(false);
+            for (int group = 0; group < 2 && remaining > 0; group++) {
+                int count = 0;
+                for (var sink : sinks)
+                    if (sink.reserve == (group == 1) && need(sink, backup) > 0) count++;
+                for (int i = 0; i < sinks.size(); i++) {
+                    var sink = sinks.get(i);
+                    int deficit = need(sink, backup);
+                    if (sink.reserve != (group == 1) || deficit <= 0) continue;
+                    int requested = Math.min(deficit, hot ? remaining : Math.ceilDiv(remaining, count));
+                    count--;
+                    if (requested <= 0) break;
+                    var handler = endpoint(sink);
+                    if (handler == null) continue;
+                    int accepted = handler.insert(0, medium, requested, tx);
+                    if (accepted <= 0) continue;
+                    stroke.book(i, accepted);
+                    remaining -= accepted;
+                    if (remaining == 0) break;
+                }
+            }
+            if (offered == remaining) return 0;
+            stroke.finish(tx);
+            tx.commit();
+        }
+        return offered - remaining;
+    }
+
+    int draw(int amount, TransactionContext parent) {
+        if (amount <= 0 || available == 0 || hot) return 0;
+        var medium = medium();
+        int remaining = Math.min(amount, available);
+        int requested = remaining;
+        try (var tx = Transaction.open(parent)) {
+            var stroke = new Stroke(true);
+            for (int i = 0; i < sinks.size(); i++) {
+                var sink = sinks.get(i);
+                if (sink.available <= 0) continue;
+                var handler = endpoint(sink);
+                if (handler == null) continue;
+                int moved = handler.extract(0, medium, Math.min(remaining, sink.available), tx);
+                if (moved <= 0) continue;
+                stroke.book(i, moved);
+                remaining -= moved;
+                if (remaining == 0) break;
+            }
+            if (requested == remaining) return 0;
+            stroke.finish(tx);
+            tx.commit();
+        }
+        return requested - remaining;
+    }
+
+    private @Nullable ResourceHandler<FluidResource> endpoint(Sink sink) {
+        var buffer = ProcessBuffer.get(level, sink.pos, true);
+        return buffer == null ? null : buffer.handler(sink.face, false);
+    }
+
+    /// One source releases at most 1 B/s, and only into the working band. Never fill another reserve.
+    int relieve(ProcessBuffer source, Direction face, int budget) {
+        if (hot || budget <= 0 || room == 0 || Transaction.getLifecycle() != Transaction.Lifecycle.NONE) return 0;
+        var port = source.handler(face, false);
+        if (port == null) return 0;
+        try (var tx = Transaction.openRoot()) {
+            int amount = push(Math.min(ProcessWater.EMERGENCY_MB, budget), tx, true);
+            if (amount <= 0 || port.extract(0, medium(), amount, tx) != amount) return 0;
+            tx.commit();
+            return amount;
+        }
+    }
+
+    /// Keep route changes private until the root transaction succeeds, including bucket simulations.
+    private final class Stroke extends SnapshotJournal<Boolean> {
+        private final boolean reverse;
+        private final int[] load = new int[tubes.size()];
+        private final int[] exits = new int[tubes.size()];
+        // Only an active handheld inspector needs the exact split across terminal faces.
+        private final int @Nullable [] sent = GridObservers.enabled(level) ? new int[sinks.size()] : null;
+        Stroke(boolean reverse) { this.reverse = reverse; }
+        void book(int index, int amount) {
+            if (sent != null) sent[index] += amount;
+            var sink = sinks.get(index);
+            if (sink.pipe < 0) return;
+            load[sink.pipe] += amount;
+            exits[sink.pipe] |= 1 << sink.face.getOpposite().ordinal();
+        }
+        void finish(TransactionContext tx) {
+            if (load.length == 0 && sent == null) return;
+            for (int i = load.length - 1; i > 0; i--) {
+                if (load[i] <= 0) continue;
+                var tube = tubes.get(i);
+                load[tube.parent] += load[i];
+                exits[tube.parent] |= 1 << tube.from.getOpposite().ordinal();
+            }
+            updateSnapshots(tx);
+        }
+        @Override protected Boolean createSnapshot() { return Boolean.TRUE; }
+        @Override protected void revertToSnapshot(Boolean previous) {}
+        private void edge(BlockPos from, BlockPos to, int amount) {
+            GridObservers.wetEdge(level, reverse ? to : from, reverse ? from : to, amount, hot);
+        }
+        @Override protected void onRootCommit(Boolean before) {
+            if (sent != null) {
+                for (int i = 0; i < sent.length; i++) {
+                    if (sent[i] == 0) continue;
+                    var terminal = sinks.get(i);
+                    var inlet = terminal.pipe < 0 ? terminal.pos.relative(terminal.face) : tubes.get(terminal.pipe).pos;
+                    edge(inlet, terminal.pos, sent[i]);
+                }
+            }
+            for (int i = 0; i < load.length; i++) {
+                if (load[i] <= 0) continue;
+                var tube = tubes.get(i);
+                if (sent != null && tube.from != null) {
+                    var inlet = tube.parent < 0 ? tube.pos.relative(tube.from) : tubes.get(tube.parent).pos;
+                    edge(inlet, tube.pos, load[i]);
+                }
+                GlassPulse.commit(level, tube.pos, tube.from, exits[i], load[i], tube.depth, reverse, hot);
+            }
+        }
+    }
+}
