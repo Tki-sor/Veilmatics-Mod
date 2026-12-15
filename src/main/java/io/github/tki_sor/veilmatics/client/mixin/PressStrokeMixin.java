@@ -1,6 +1,8 @@
 package io.github.tki_sor.veilmatics.client.mixin;
 
 import io.github.tki_sor.veilmatics.client.PressWorks;
+import io.github.tki_sor.veilmatics.client.MotorWorks;
+import io.github.tki_sor.veilmatics.server.ElectricMotorBlock;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -18,6 +20,8 @@ abstract class PressStrokeMixin {
         if (after.getBlock() instanceof MechanicalPressBlock && before.is(after.getBlock())
                 && !before.getValue(MechanicalPressBlock.PROGRESS).equals(after.getValue(MechanicalPressBlock.PROGRESS))) {
             PressWorks.step((ClientLevel) (Object) this, pos, after);
+        } else if (after.getBlock() instanceof ElectricMotorBlock && before.is(after.getBlock()) && before != after) {
+            MotorWorks.step((ClientLevel) (Object) this, pos, before, after);
         }
     }
 }

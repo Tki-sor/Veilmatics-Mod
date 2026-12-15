@@ -53,9 +53,10 @@ public final class ConveyorLens {
         if (view == null) return;
         var chosen = PowerLineOverlay.target(mc);
         if (chosen == null || chosen.getY() > WorkshopCutaway.ceiling() || !level.hasChunkAt(chosen)) return;
-        boolean onBelt = level.getBlockState(chosen).getBlock() instanceof TransportBlock;
-        var ports = onBelt ? null : FactoryPorts.wiring(chosen);
-        if (!onBelt && ports == null) return;
+        var selected = level.getBlockState(chosen);
+        boolean physical = selected.getBlock() instanceof TransportBlock || ConveyorRoute.dock(selected);
+        var ports = physical ? null : FactoryPorts.wiring(chosen);
+        if (!physical && ports == null) return;
         long now = level.getGameTime();
         boolean refresh = owner.get() != level || !chosen.equals(anchor) || !Objects.equals(wiring, ports)
                 || now - scanned >= 4 || now < scanned;

@@ -17,6 +17,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.PipeBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import org.jspecify.annotations.Nullable;
 
 /// Relative construction drawing for one cable circuit. Its coordinates are blocks, not
 /// view-space pixels. Loading bays and the river cut are deliberately outside the bill.
@@ -60,7 +61,9 @@ public final class CrystalBank {
                 / ProcessWater.PUMP_MB - 1e-9);
         for (int i = 0; i < intakes; i++) placePump(3 * i - (3 * (intakes - 1)) / 2);
         for (int i = 0; i < setup.count; i++) {
-            int z = setup.stacked ? (i / 2 == 0 ? -2 : 2) : 4 * i - 2 * (setup.count - 1);
+            // Reserve one clear square past every feed belt, including the
+            // lower bank whose rising water main already occupies z=0.
+            int z = setup.stacked ? (i / 2 == 0 ? -3 : 3) : 4 * i - 2 * (setup.count - 1);
             int y = setup.stacked && ((i & 1) == 1 || setup.count == 1) ? 3 : 0;
             placeCell(new BlockPos(3, y, z));
         }
@@ -79,6 +82,19 @@ public final class CrystalBank {
     public Set<BlockPos> pipes() { return Collections.unmodifiableSet(water.keySet()); }
     public Set<BlockPos> cables() { return Collections.unmodifiableSet(power.keySet()); }
     public Direction inlet(BlockPos at) { return inlets.get(at); }
+
+    /// A single-click fitting is safe only when every machine of this kind in
+    /// the drawing has the same layout relative to its own front.
+    public @Nullable PortPlan profile(PortStencil kind) {
+        PortPlan example = null;
+        for (var machine : ports.values()) {
+            if (machine.type() != kind) continue;
+            var fitting = PortPlan.of(machine);
+            if (example != null && !example.equals(fitting)) return null;
+            example = fitting;
+        }
+        return example;
+    }
 
     private void put(BlockPos at, BlockState state, Circuit circuit) {
         var part = new Part(at, state, circuit);

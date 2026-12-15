@@ -109,8 +109,8 @@ public final class ProcessSceneScreen extends BenchScreen {
         if (loadPercent>0) super.step(at);
     }
 
-    @Override void tapped(BenchProjection lens,double px,double py,int button) {
-        if (button==1) { layer=(layer+1)%3;return; }
+    @Override void tapped(BenchProjection lens,double px,double py,boolean alternate) {
+        if (alternate) { layer=(layer+1)%3;return; }
         int at=-1;
         double closest=Double.POSITIVE_INFINITY;
         for (int i=0;i<4;i++) {

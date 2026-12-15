@@ -4,6 +4,9 @@ import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.*;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.server.MachinePortsMenu.OutletWait;
+import io.github.tki_sor.veilmatics.simulation.PowerWindow;
+import io.github.tki_sor.veilmatics.simulation.thermal.AlloyFurnaceRule;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -48,13 +51,23 @@ final class WorkshopHatch {
     final class Tray extends SimpleContainer {
         private final String key;
         private int revision;
+        private OutletWait lastWait = OutletWait.QUEUED;
+        private @Nullable Direction exit;
+        private long observed;
 
         Tray(String key, int size) { super(size); this.key = "work_" + key + "_"; }
 
         @Override public void setChanged() {
             revision++;
+            lastWait = OutletWait.QUEUED;
             if (owner.getLevel() instanceof ServerLevel level && !owner.isRemoved())
                 level.blockEntityChanged(owner.getBlockPos());
+        }
+
+        void held(ServerLevel level, Direction face, OutletWait reason) {
+            lastWait = reason;
+            observed = level.getGameTime();
+            exit = face;
         }
 
         int inlet(ItemStack item, int cap) {
@@ -87,6 +100,7 @@ final class WorkshopHatch {
             case FEED -> 0;
             case REAGENT, FUEL -> 1;
             case MEDIUM, COOLING -> 5;
+            case CELL -> type == PortStencil.INFUSER ? 5 : -1;
             case PRODUCT -> 6;
             case BYPRODUCT -> 7;
             default -> -1;
@@ -108,6 +122,23 @@ final class WorkshopHatch {
     }
 
     int revision(int index) { return pocket(index).revision; }
+
+    /// A menu reuses the last real dispatch. Reading the pockets does not
+    /// scan or simulate transfer into neighbouring machines, belts or stores.
+    int pocketInfo(int index, MachinePorts ports, long tick) {
+        var tray = pocket(index);
+        if (tray == main || tray == side) {
+            long age = tick - tray.observed;
+            var role = tray == main ? PRODUCT : BYPRODUCT;
+            return tray.lastWait != OutletWait.QUEUED && tray.exit == ports.side(role)
+                    && age >= 0 && age <= Math.max(PowerWindow.TICKS, AlloyFurnaceRule.STEP_TICKS)
+                    ? tray.lastWait.ordinal() : OutletWait.QUEUED.ordinal();
+        }
+        var state = owner.getBlockState();
+        if (!(state.getBlock() instanceof ElectricWorkshopBlock machine)) return 1;
+        var role = tray == feed ? FEED : tray == cell ? CELL : REAGENT;
+        return machine.inletLimit(state, role, tray.getItem(local(index)).getItem());
+    }
 
     /// Only the offered pocket can be removed. Work in progress and power
     /// credit live on the machine and are never part of a withdrawal.
@@ -183,7 +214,14 @@ final class WorkshopHatch {
         if (level.hasNeighborSignal(pos)) return Admission.PAUSED;
         if (stack.isEmpty()) return Admission.WRONG_RECIPE;
         if (!ItemStack.isSameItemSameComponents(stack, stack.getItem().getDefaultInstance())) return Admission.CUSTOM;
-        var ports = MachinePorts.resolve(level, pos, state);
+        return routed(target, MachinePorts.resolve(level, pos, state), face, stack, commit);
+    }
+
+    /// Reuse the validated destination, not its inventory. The later item
+    /// still travels the normal way and is admitted again on delivery.
+    private static Admission routed(ProcessBuffer target, MachinePorts ports, Direction face,
+                                    ItemStack stack, boolean commit) {
+        var state = target.getBlockState();
         if (state.getBlock() instanceof SteamGeneratorBlock) {
             if (SteamGeneratorBlock.maintenance(state)) return Admission.PAUSED;
             if (ports.side(FUEL) != face) return Admission.WRONG_FACE;
@@ -204,7 +242,13 @@ final class WorkshopHatch {
             return ports.side(COOLING) == face
                     ? receive(target, COOLING, 0, stack, commit) : Admission.WRONG_FACE;
         }
+        if (state.getBlock() instanceof MoonInfuserBlock) {
+            Role inlet = MoonInfuserBlock.inlet(state, stack);
+            if (inlet == null) return Admission.WRONG_RECIPE;
+            return ports.side(inlet) == face ? receive(target, inlet, 0, stack, commit) : Admission.WRONG_FACE;
+        }
         if (!(state.getBlock() instanceof ElectricWorkshopBlock block)) return Admission.WRONG_RECIPE;
+
         boolean registered = false;
         boolean matches = false;
         for (Role role : INPUTS) {
@@ -222,6 +266,54 @@ final class WorkshopHatch {
             return Admission.OPEN;
         }
         return matches ? Admission.OCCUPIED : registered ? Admission.WRONG_FACE : Admission.WRONG_RECIPE;
+    }
+
+    /// A single visible belt or unfiltered chute links one store to several inlets on the same
+    /// face. Do not strand a second set of copper on that last tile while the
+    /// crystal needed for the first is still in the very same chest.
+    /// No reservations: the actual machine admission still runs on arrival.
+    static int mixedSupply(ServerLevel level, ProcessBuffer receiver, Direction face, Container store, int first) {
+        if (receiver.hatch == null) return first;
+        var state = receiver.getBlockState();
+        var block = state.getBlock();
+        if (!(block instanceof ElectricWorkshopBlock || block instanceof SteamGeneratorBlock
+                || block instanceof AlloyFurnaceBlock || block instanceof MoonInfuserBlock)) return first;
+        var pos = receiver.getBlockPos();
+        if (!TransportBlockEntity.available(level, pos)) return first;
+        var ports = MachinePorts.resolve(level, pos, state);
+        boolean justFirebox = false;
+        if (block instanceof MoonInfuserBlock) {
+            if (ports.side(FEED) != face || ports.side(CELL) != face) return first;
+        } else if (block instanceof ElectricWorkshopBlock) {
+            boolean rear = ports.side(FEED) == face;
+            boolean top = ports.side(REAGENT) == face;
+            boolean cell = ports.type() == PortStencil.ASSEMBLER && ports.side(MEDIUM) == face
+                    && ElectricWorkshopBlock.mayUseSideCells(state.getValue(ElectricWorkshopBlock.ASSEMBLY_RECIPE));
+            if (!(rear && top || cell && (rear || top))) return first;
+        } else {
+            boolean fuel = ports.side(FUEL) == face;
+            boolean sheet = block instanceof AlloyFurnaceBlock && ports.side(FEED) == face;
+            boolean quench = block instanceof AlloyFurnaceBlock && ports.side(COOLING) == face;
+            if (!fuel && !(sheet && quench)) return first;
+            justFirebox = fuel && !sheet && !quench;
+        }
+
+        var head = store.getItem(first);
+        var status = admission(level, receiver, face, head, false);
+        // Wrong materials, mismatched faces and tagged samples still follow
+        // the normal path. This is not an unrequested sorting filter.
+        if (status == Admission.PAUSED || status == Admission.UNLOADED) return -1;
+        if (status != Admission.OCCUPIED) return first;
+        for (int i = first + 1; i < store.getContainerSize(); ++i) {
+            var next = store.getItem(i);
+            if (next.isEmpty() || next.is(head.getItem())
+                    || !ItemStack.isSameItemSameComponents(next, next.getItem().getDefaultInstance())) continue;
+            if (routed(receiver, ports, face, next, false) == Admission.OPEN) return i;
+        }
+        // A plain firebox can still queue a second coal on the belt.
+        // Never queue a duplicate permanent module ahead of later fuel,
+        // or a second plate ahead of coal when both share one inlet.
+        return justFirebox && FurnaceFuelPort.ordinary(head) ? first : -1;
     }
 
     private static Admission receive(ProcessBuffer target, Role role, int slot, ItemStack stack, boolean commit) {
@@ -243,6 +335,42 @@ final class WorkshopHatch {
         return reserve(level, machine, FUEL);
     }
 
+    /// A receiver may refuse the very first item, before the source has
+    /// a tray to show. Keep only the first real refusal, not the receiver.
+    record Refusal(Role role, BlockPos port, OutletWait reason) {
+        int matching(MachinePorts ports, ProcessBuffer buffer, int slot) {
+            if (buffer.mode() != ProcessBuffer.JAMMED || buffer.faultPort() != role
+                    || base(ports.type(), role) != slot || !buffer.getBlockPos().relative(ports.side(role)).equals(port))
+                return 0;
+            return reason.ordinal();
+        }
+    }
+
+    private static @Nullable Container refused(ProcessBuffer tank, Role role, BlockPos port, OutletWait reason) {
+        if (tank.checkingOutputs && tank.refused == null && reason != OutletWait.QUEUED)
+            tank.refused = new Refusal(role, port.immutable(), reason);
+        return null;
+    }
+
+    private static OutletWait why(Admission decision) {
+        return switch (decision) {
+            case OPEN -> OutletWait.QUEUED;
+            case UNLOADED -> OutletWait.UNLOADED;
+            case WRONG_FACE -> OutletWait.FACE;
+            case PAUSED -> OutletWait.PAUSED;
+            case OCCUPIED -> OutletWait.BUSY;
+            case WRONG_RECIPE, CUSTOM -> OutletWait.RECIPE;
+        };
+    }
+
+    private static OutletWait beltWait(TransportBlockEntity line, BlockPos source) {
+        var state = line.getBlockState();
+        var rear = TransportBlock.output(state).getOpposite();
+        return !ConveyorGeometry.takesFromMachine(state, line.getBlockPos(), source, rear)
+                ? OutletWait.REVERSED : state.getValue(TransportBlock.OCCUPIED)
+                ? OutletWait.BELT : OutletWait.QUEUED;
+    }
+
     /// A free batch cradle and a working route are both required. A blocked
     /// branch cannot claim another round of ingredients, pump water or power.
     static @Nullable Container output(ServerLevel level, BlockPos machine, Role role, BlockPos target, Item item) {
@@ -259,17 +387,24 @@ final class WorkshopHatch {
             if (lower instanceof TransportBlockEntity ramp) endpoint = ramp;
         }
         if (endpoint instanceof TransportBlockEntity line) {
-            if (!line.drawsFrom(level, machine, item)) return null;
+            if (!line.drawsFrom(level, machine, item))
+                return refused(tank, role, target, beltWait(line, machine));
         } else if (endpoint instanceof ProcessBuffer receiver) {
             var face = MachinePorts.resolve(level, machine, tank.getBlockState()).side(role).getOpposite();
-            if (!accepts(level, receiver, face, item.getDefaultInstance(), false)) return null;
-        } else return null;
+            var decision = admission(level, receiver, face, item.getDefaultInstance(), false);
+            if (decision != Admission.OPEN) return refused(tank, role, target, why(decision));
+        } else {
+            if (tank.checkingOutputs && level.isEmptyBlock(target))
+                return refused(tank, role, target, OutletWait.MISSING);
+            return null;
+        }
         return tank.workshop().tray(role);
     }
 
     /// A belt pulls a single part on its own schedule, just as it would from a chest.
     static @Nullable Container source(ServerLevel level, ProcessBuffer tank, Direction face, @Nullable Item filter) {
-        if (tank.hatch == null || !(tank.getBlockState().getBlock() instanceof ElectricWorkshopBlock
+        if (tank.hatch == null || !(tank.getBlockState().getBlock() instanceof MoonInfuserBlock
+                || tank.getBlockState().getBlock() instanceof ElectricWorkshopBlock
                 || tank.getBlockState().getBlock() instanceof AlloyFurnaceBlock)) return null;
         var ports = MachinePorts.resolve(level, tank.getBlockPos(), tank.getBlockState());
         for (Role role : OUTPUTS) {
@@ -291,14 +426,21 @@ final class WorkshopHatch {
             if (tray.isEmpty()) continue;
             var face = ports.side(role);
             var target = pos.relative(face);
-            if (!TransportBlockEntity.available(level, target)) continue;
+            if (!TransportBlockEntity.available(level, target)) {
+                tray.held(level, face, OutletWait.UNLOADED);
+                continue;
+            }
             var endpoint = TransportBlockEntity.present(level, target);
             var stock = tray.getItem(0);
             if (endpoint instanceof ProcessBuffer receiver) {
-                if (accepts(level, receiver, face.getOpposite(), stock, true)) tray.removeItem(0, 1);
+                var result = admission(level, receiver, face.getOpposite(), stock, true);
+                if (result == Admission.OPEN) tray.removeItem(0, 1);
+                else tray.held(level, face, why(result));
             } else if (endpoint instanceof TransportBlockEntity line) {
                 line.sideLoad(level, face, tray);
+                if (!tray.isEmpty()) tray.held(level, face, beltWait(line, pos));
             } else {
+                tray.held(level, face, OutletWait.QUEUED);
                 var slot = MechanicalPressBlock.findOutput(level, target, stock.copyWithCount(1));
                 if (slot != null && slot.canSetItem(level, target)) {
                     tray.removeItem(0, 1);
@@ -328,7 +470,8 @@ final class WorkshopHatch {
     }
 
     static @Nullable WorkshopHatch restore(ProcessBuffer owner, ValueInput input) {
-        if (!(owner.getBlockState().getBlock() instanceof ElectricWorkshopBlock)
+        if (!(owner.getBlockState().getBlock() instanceof MoonInfuserBlock)
+                && !(owner.getBlockState().getBlock() instanceof ElectricWorkshopBlock)
                 && !(owner.getBlockState().getBlock() instanceof SteamGeneratorBlock)
                 && !(owner.getBlockState().getBlock() instanceof AlloyFurnaceBlock)) return null;
         var hatch = new WorkshopHatch(owner);
