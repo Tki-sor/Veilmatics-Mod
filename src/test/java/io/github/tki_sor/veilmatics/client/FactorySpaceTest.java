@@ -36,6 +36,12 @@ public final class FactorySpaceTest {
                                 check(legend.at(r.x(), r.y() - .01) == -1);
                                 s.reserve(r);
                                 check(!s.visible(r.x(), r.y()) && !s.free(r));
+                                var detail = s.detail(r.x()+4, r.y()+6, 86, 28, x, y, 18);
+                                if (detail != null) {
+                                    check(s.free(detail));
+                                    check(!detail.touches(x-18, y-18, 37, 37, 1));
+                                    s.reserve(detail);
+                                }
                                 // Nearby operating and fault labels may be culled, never stacked.
                                 for (int n = 0; n < 4; n++) {
                                     var label = s.place(x, y, 50 + n * 19, 14, 8);
@@ -50,6 +56,56 @@ public final class FactorySpaceTest {
                 }
             }
         }
+        // On a real 1152x648 window the upper quadrants place the cell under
+        // the objective (x=450) or the selected-name rail (x=126). Move only
+        // the text. Preserve controls and reserve the shifted text for labels.
+        for (int width : new int[]{320, 576, 942}) {
+            for (boolean jade : new boolean[]{false, true}) {
+                for (boolean planning : new boolean[]{false, true}) {
+                    int height = width == 320 ? 240 : 324;
+                    int guide = width - (width < 490 ? 135 : 181);
+                    int radius = width < 490 ? 26 : 42;
+                    for (int x : new int[]{74, width - 69}) {
+                        var focus = new FactorySpace.Focus(x, 34, radius, height);
+                        var header = new FactorySpace.Header(width, jade, focus);
+                        int left = header.first(planning), right = header.guideY(guide);
+                        check(!focus.meets(4,left,115,18));
+                        check(!focus.meets(guide,right,width-5,18));
+                        check(left + 18 < height-90 && right + 18 < height-90);
+                        check(header.limit(left,guide) >= 107);
+                        check((x > width/2) == header.clearCaption(28,7,128));
+                    }
+                }
+            }
+        }
+        // A neighbour can sit directly between the cell and its menu. Follow
+        // the intended destination through the gap, but keep panning and
+        // inspecting adjacent units responsive when the pointer changes course.
+        var panel = new FactorySpace.Legend(new Rect(100, 90, 60, 84), 6, 60, 14, 6);
+        for (int[] start : new int[][]{{20, 130}, {225, 130}, {130, 20}, {130, 215},
+                {20, 20}, {225, 20}, {20, 215}, {225, 215}}) {
+            for (int i = 0; i < 6; ++i) {
+                var approach = new FactorySpace.Approach();
+                int x = start[0], y = start[1], goalX = panel.x(i) + 30, goalY = panel.y(i) + 7;
+                check(!approach.heading(null, x, y));
+                double midX = x + (goalX - x) * .15, midY = y + (goalY - y) * .15;
+                check(approach.heading(panel, midX, midY));
+                check(approach.heading(panel, midX, midY));
+                check(approach.heading(panel, midX, midY));
+                check(!approach.heading(panel, midX, midY));
+                check(!approach.heading(panel, x, y));
+                check(approach.heading(panel, midX, midY));
+                check(!approach.heading(panel, goalX, goalY));
+                check(!approach.heading(panel, x, y));
+            }
+        }
+        var aim = new FactorySpace.Approach();
+        check(!aim.heading(panel, 22, 130));
+        check(!aim.heading(panel, 23, 160));
+        check(!aim.heading(panel, 23, 161));
+        check(aim.heading(panel, 35, 161));
+        check(!aim.heading(null, 45, 161));
+        check(!aim.heading(panel, 45, 161));
         var lane = new FactorySpace(320,180);
         lane.reserve(8,8,14,18);
         check(lane.clear(5,5,8,8));

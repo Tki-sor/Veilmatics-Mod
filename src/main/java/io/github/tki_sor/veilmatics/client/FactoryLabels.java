@@ -20,7 +20,10 @@ import net.neoforged.neoforge.client.event.RenderHudEvent;
 public final class FactoryLabels {
     private static final int MAX_CANDIDATES = 24;
     private static final List<Note> notes = new ArrayList<>(MAX_CANDIDATES);
-    private record Note(int x, int y, int color, Component label, int priority) {}
+    private static final int STRIP = 36;
+    private record Note(int x, int y, int color, Component label, int priority, boolean meter, int samples) {}
+
+    private static FactorySpace.Focus focus;
 
     private FactoryLabels() {}
 
@@ -28,6 +31,7 @@ public final class FactoryLabels {
     public static void clear(RenderHudEvent.Pre event) {
         notes.clear();
         used = 0;
+        focus = FactoryPorts.focus(event.getGuiGraphics());
     }
 
     // Moving electricity or fluid marks are batched without per-pixel allocations.
@@ -54,18 +58,30 @@ public final class FactoryLabels {
     }
 
     public static void submit(GuiGraphicsExtractor g, int x, int y, int color, Component label, int priority) {
+        queue(g, x, y, color, label, priority, false, 0);
+    }
+
+    /// Eight completed half-second intervals, oldest in the low nibble. The graph
+    /// shares its caption's bounds: an extra sample never covers a second label.
+    public static void submitMeter(GuiGraphicsExtractor g, int x, int y, int color, Component label,
+                                   int priority, int samples) {
+        queue(g, x, y, color, label, priority, true, samples);
+    }
+
+    private static void queue(GuiGraphicsExtractor g, int x, int y, int color, Component label,
+                              int priority, boolean meter, int samples) {
         if (x < -8 || y < -8 || x >= g.guiWidth()+8 || y >= g.guiHeight()+8) return;
         int at = notes.size();
         while (at > 0 && priority > notes.get(at-1).priority) --at;
         if (at >= MAX_CANDIDATES) return;
         if (notes.size() == MAX_CANDIDATES) notes.removeLast();
-        notes.add(at, new Note(x, y, color, label, priority));
+        notes.add(at, new Note(x, y, color, label, priority, meter, samples));
     }
 
     static boolean jade() { return ModList.get().isLoaded("jade"); }
 
     static FactorySpace.Header header(int width) {
-        return new FactorySpace.Header(width, jade());
+        return new FactorySpace.Header(width, jade(), focus);
     }
 
     static FactorySpace space(WorkshopDock.Layout layout, boolean jade) {
@@ -83,7 +99,7 @@ public final class FactoryLabels {
         }
         WorkshopDock.protectForLabels(space, layout);
         int guide = DemoQuest.left(w);
-        var header = new FactorySpace.Header(w, jade);
+        var header = new FactorySpace.Header(w, jade, focus);
         if (guide < w) {
             int height = DemoQuest.height(w);
             space.reserve(guide, header.guideY(guide), w - guide, height);
@@ -107,13 +123,30 @@ public final class FactoryLabels {
         int shown = 0, limit = Math.clamp(w/120, 2, 6);
         for (var note : notes) {
             int width = Math.min(Math.min(w-12, 180), font.width(note.label)+12);
-            var panel = space.place(note.x, note.y, width, 14, 8);
-            if (panel == null || tooFar(panel, note.x, note.y, note.priority > 10 ? 118 : 72)) continue;
+            boolean meter = note.meter && width + STRIP <= w - 12;
+            int reach = note.priority > 10 ? 118 : 72;
+            var panel = space.place(note.x, note.y, meter ? width + STRIP : width, 14, 8);
+            if (meter && (panel == null || tooFar(panel, note.x, note.y, reach))) {
+                // Keep the reading even if the trace itself cannot fit.
+                panel = space.place(note.x, note.y, width, 14, 8);
+                meter = false;
+            }
+            if (panel == null || tooFar(panel, note.x, note.y, reach)) continue;
             leader(g,space,panel,note.x,note.y,note.color);
             int x = panel.x(), y = panel.y();
-            g.fill(x, y, x + width, y + 14, 0xE50A1821);
+            g.fill(x, y, x + panel.w(), y + 14, 0xE50A1821);
             g.fill(x, y + 2, x + 2, y + 12, note.color);
             WorkshopHud.text(g, note.label, x + 6, y + 3, width-10, note.color);
+            if (meter) {
+                // One GUI unit per hand-off above a shared baseline. Never
+                // rescale the y-axis when a line empties or a new peak arrives.
+                for (int i = 0; i < 8; i++) {
+                    int left = x + width + 4 * i;
+                    int value = Math.min(10, (note.samples >>> (4 * i)) & 15);
+                    g.fill(left, y+11, left+3, y+12, 0xFF45616A);
+                    if (value != 0) g.fill(left, y+11-value, left+3, y+11, note.color);
+                }
+            }
             space.reserve(panel);
             if (++shown >= limit) break;
         }

@@ -25,6 +25,24 @@ public final class MachineBook {
         return layout.getRecipeCategory() instanceof MachineRecipeCategory;
     }
 
+    /// Keep every visible variant of the server's active program. For example,
+    /// knowing it is a copper line does not tell us it is consuming flux right now.
+    static boolean program(MachineRecipe.Machine machine, String family, boolean accelerated) {
+        if (runtime == null || Minecraft.getInstance().level == null) return false;
+        var manager = runtime.getRecipeManager();
+        var ids = List.of(machine.recipeId(family), machine.recipeId(family + "_flux"), machine.recipeId(family + "_cell"));
+        var pages = manager.createRecipeLookup(machine.type).get()
+                .filter(recipe -> ids.contains(recipe.id())).toList();
+        if (pages.isEmpty()) return false;
+        var gui = runtime.getGuiRuntime().getRecipesGui();
+        gui.showRecipes(manager.getRecipeCategory(machine.type), pages, List.of());
+        for (var layout : gui.getVisibleRecipeLayouts()) {
+            var plate = MachineRecipeCategory.plate(layout);
+            if (plate != null && ids.contains(plate.recipe.id())) plate.selectUpgrade(accelerated);
+        }
+        return true;
+    }
+
     static boolean open(Identifier id) {
         return open(id, page -> {});
     }

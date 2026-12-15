@@ -22,15 +22,40 @@ final class FactorySpace {
         }
     }
 
+    /// The equipment itself is not text. Give its projected shell a small
+    /// breathing space when the user pans it under the normal guide or rail.
+    /// Never displace a button, which would move its hit target under the cursor.
+    record Focus(int x, int y, int radius, int height) {
+        boolean meets(int left, int top, int right, int h) {
+            return x + radius >= left && x - radius < right
+                    && y + radius >= top && y - radius < top + h;
+        }
+
+        int below(int original, int h) {
+            int next = y + radius + 3;
+            // Below the equipment only if the build tray and hotbar remain clear.
+            return next >= original && next + h <= height - 91 ? next : original;
+        }
+    }
+
     /// Top-centre identification is already owned by Jade when installed.
     /// Keep default tooltips, the optional quest and the left inspection rail
     /// in distinct columns, or stack below them on a small laptop viewport.
-    record Header(int width, boolean jade) {
+    record Header(int width, boolean jade, Focus focus) {
+        Header(int width, boolean jade) { this(width, jade, null); }
         int span() { return Math.max(0, Math.min(220, width - 112)); }
         int left() { return (width - span()) / 2; }
         int right() { return left() + span(); }
         int shelf() { return jade ? 60 : 30; }
-        int guideY(int guideX) { return jade && guideX < right() + 2 ? shelf() : 30; }
+        int guideY(int guideX) {
+            int y = jade && guideX < right() + 2 ? shelf() : 30;
+            return guideX < width && focus != null && focus.meets(guideX, y, width, 18)
+                    ? focus.below(y, 18) : y;
+        }
+
+        boolean clearCaption(int x, int y, int w) {
+            return focus == null || !focus.meets(x, y, x + w, 18);
+        }
         int limit(int y, int guideX) {
             int limit = width - 34;
             if (jade && y < 60) limit = Math.min(limit, left()-2);
@@ -39,7 +64,12 @@ final class FactorySpace {
             return limit;
         }
         boolean narrow() { return jade && left() < 140; }
-        int first(boolean planning) { return narrow() ? shelf() : planning ? 53 : 30; }
+        int first(boolean planning) {
+            int y = narrow() ? shelf() : planning ? 53 : 30;
+            int h = narrow() && planning ? 37 : 18;
+            return focus != null && focus.meets(4, y, Math.min(190, width/2 + 24), h)
+                    ? focus.below(y, h) : y;
+        }
     }
 
     private static final int MARGIN = 3, PAD = 2;
@@ -116,6 +146,55 @@ final class FactorySpace {
             }
         }
         return bx < 0 ? null : new Rect(bx, by, w, h);
+    }
+
+    /// A temporary exclusion keeps an expanded name off the machine. Network
+    /// flow marks must still be able to cross it once the text has been placed.
+    Rect detail(int mouseX, int mouseY, int w, int h, int x, int y, int clearance) {
+        blocked.add(new Rect(x-clearance, y-clearance, 2*clearance+1, 2*clearance+1));
+        try {
+            return place(mouseX, mouseY, w, h, 4);
+        } finally {
+            blocked.removeLast();
+        }
+    }
+
+    /// A displaced legend may lie beyond another machine. Crossing that machine
+    /// on the way to one of the rows must not replace the destination mid-gesture.
+    /// This only defers a hover change; no world click is intercepted here.
+    static final class Approach {
+        private double lastX = Double.NaN, lastY = Double.NaN;
+        private int hold;
+
+        boolean heading(Legend panel, double x, double y) {
+            double fromX = lastX, fromY = lastY;
+            lastX = x;
+            lastY = y;
+            if (panel == null || !Double.isFinite(fromX) || panel.rect.hits(x, y)
+                    || panel.rect.hits(fromX, fromY)) {
+                hold = 0;
+                return false;
+            }
+            double dx = x - fromX, dy = y - fromY;
+            if (dx * dx + dy * dy < .04) {
+                if (hold == 0) return false;
+                --hold;
+                return true;
+            }
+            hold = 0;
+            Rect r = panel.rect;
+            if (x < r.x && dx <= 0 || x >= r.right() && dx >= 0
+                    || y < r.y && dy <= 0 || y >= r.bottom() && dy >= 0) return false;
+            // Intersect the direction ray with the near edges, allowing a few GUI
+            // units of hand jitter. A turn away or two idle ticks releases it.
+            double tx = x < r.x ? (r.x - x) / dx : x >= r.right() ? (r.right() - x) / dx : 0;
+            double ty = y < r.y ? (r.y - y) / dy : y >= r.bottom() ? (r.bottom() - y) / dy : 0;
+            double at = Math.max(tx, ty);
+            double aimX = x + dx * at, aimY = y + dy * at;
+            if (aimX < r.x-4 || aimX > r.right()+4 || aimY < r.y-4 || aimY > r.bottom()+4) return false;
+            hold = 2;
+            return true;
+        }
     }
 
     /// Try a narrow single post before folding the same six rows side-by-side

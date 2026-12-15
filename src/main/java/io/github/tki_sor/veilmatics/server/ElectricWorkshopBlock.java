@@ -157,7 +157,16 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         var tank = ProcessBuffer.get(level, pos, false);
         if (tank != null && tank.hatch != null) tank.hatch.flush(level);
-        Cycle cycle = evaluate(level, pos, state, Intent.RUN);
+        if (tank != null) {
+            tank.checkingOutputs = true;
+            tank.refused = null;
+        }
+        Cycle cycle;
+        try {
+            cycle = evaluate(level, pos, state, Intent.RUN);
+        } finally {
+            if (tank != null) tank.checkingOutputs = false;
+        }
         boolean produced = cycle.mode != AUTO && cycle.phase.equals(recipe(cycle.mode).key);
         boolean blockedResidue = switch (cycle.phase) {
             case "byproduct", "iron_byproduct", "plate_byproduct", "nugget_drop_wait", "flux_full", "quad_return" -> true;
@@ -175,7 +184,21 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         // container; a disconnected output may have no visible neighbour to infer it from.
         int outlets = produced || lamp == ProcessBuffer.JAMMED
                 ? CellEnvelope.outlets(MachinePorts.resolve(level, pos, state), blockedResidue) : Port.DEFAULT;
-        ProcessBuffer.signal(level, pos, lamp, cycle.mode, cycle.accelerated, outlets, cycle.assemblyTicks);
+        // Keep the fault on the physical socket that refused this batch, even
+        // when two sockets share a face or the player has moved the cell inlet.
+        Role fault = switch (lamp) {
+            case ProcessBuffer.JAMMED -> blockedResidue ? Role.BYPRODUCT : Role.PRODUCT;
+            case ProcessBuffer.NO_STOCK -> switch (cycle.phase) {
+                case "quad_cell" -> Role.MEDIUM;
+                case "top_count", "top_steel", "no_top_box", "amethyst", "refining_crystal",
+                        "recovery_crystal", "cable_top", "cable_top_count", "quad_crystal" -> Role.REAGENT;
+                case "no_input_box", "steel", "copper", "input_count", "salvage_count", "nuggets",
+                        "quad_steel" -> Role.FEED;
+                default -> null;
+            };
+            default -> null;
+        };
+        ProcessBuffer.signal(level, pos, lamp, cycle.mode, cycle.accelerated, outlets, cycle.assemblyTicks, fault);
         level.scheduleTick(pos, this, PowerWindow.TICKS, produced ? TickPriority.LOW : TickPriority.NORMAL);
     }
 
@@ -321,6 +344,28 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         }
     }
 
+    /// An active program identifies a family, not whether flux or a stored charge
+    /// was used. Never infer that detail from other players' adjacent containers.
+    public @Nullable String recipeFamily(int program) {
+        if (program < PRIMARY || program > (assemblesCells ? BELT : SPECIAL)) return null;
+        return recipe(program).key;
+    }
+
+    /// Only identify one material when the public recipe number determines it.
+    /// Mixed inlets and alternate salvage batches keep their general role.
+    public @Nullable Item requiredMaterial(int program, Role role) {
+        if (program < PRIMARY || program > (assemblesCells ? BELT : SPECIAL)) return null;
+        var selected = recipe(program);
+        // A turned plate barrel allows a shaft line to make cable without
+        // rewiring its feed and reagent. A programme ID cannot distinguish it.
+        if (selected == Recipe.CABLE) return null;
+        return switch (role) {
+            case FEED -> selected == Recipe.SALVAGE ? null : selected.ingredient();
+            case REAGENT -> selected == Recipe.BELT || selected == Recipe.MOON_DRIVE ? null : selected.topIngredient();
+            default -> null;
+        };
+    }
+
     public List<RecipeDescription> recipeDescriptions() {
         var entries = new ArrayList<RecipeDescription>();
         int last = assemblesCells ? BELT : SPECIAL;
@@ -441,7 +486,7 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         return level.isInWorldBounds(below) && level.getBlockState(below).is(Blocks.WATER);
     }
 
-    /// 仅锁定魔导芯片时允许装配机借用供能口换匣，默认仍从左侧收匣。
+    /// 满匣口默认与供电同面，可独立调整。仅锁定魔导芯片时允许装配机换匣。
     static boolean mayUseSideCells(int assemblyRecipe) {
         return assemblyRecipe == SPECIAL;
     }
@@ -794,10 +839,10 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         if (!batch.reserve(rear, chip.ingredient(), -CHIPS_PER_CELL)) return new Cycle(SPECIAL, "quad_steel");
         if (!batch.reserve(top, chip.topIngredient(), -CHIPS_PER_CELL)) return new Cycle(SPECIAL, "quad_crystal");
 
-        BlockPos left = pos.relative(MachinePorts.resolved(level, pos, Role.POWER, front.getCounterClockWise()));
+        BlockPos cellInlet = pos.relative(MachinePorts.resolved(level, pos, Role.MEDIUM, front.getCounterClockWise()));
         BlockPos right = pos.relative(MachinePorts.resolved(level, pos, Role.BYPRODUCT, front.getClockWise()));
         BlockPos out = pos.relative(MachinePorts.resolved(level, pos, Role.PRODUCT, front));
-        Container charged = WorkshopHatch.input(level, pos, Role.CELL, left);
+        Container charged = WorkshopHatch.input(level, pos, Role.CELL, cellInlet);
         if (charged == null || !batch.reserve(charged, ContentRegistry.CHARGED_MOON_CELL.get(), -1))
             return new Cycle(SPECIAL, "quad_cell");
         if (!batch.publish(pos, Role.PRODUCT, out, chip.product(), CHIPS_PER_CELL))
@@ -805,7 +850,7 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         if (!batch.publish(pos, Role.BYPRODUCT, right, ContentRegistry.MOON_CELL.get(), 1))
             return new Cycle(SPECIAL, "quad_return");
         if (!ComparatorOutput.canNotify(level, back) || !ComparatorOutput.canNotify(level, upper)
-                || !ComparatorOutput.canNotify(level, left) || !ComparatorOutput.canNotify(level, out)
+                || !ComparatorOutput.canNotify(level, cellInlet) || !ComparatorOutput.canNotify(level, out)
                 || !ComparatorOutput.canNotify(level, right)) return new Cycle(SPECIAL, "unloaded");
         if (intent != Intent.RUN) return new Cycle(SPECIAL, "quad_ready");
         if (PowerCableBlock.loaded(level, pos) != state) return new Cycle(SPECIAL, "unloaded");

@@ -1,0 +1,364 @@
+package io.github.tki_sor.veilmatics.client;
+
+import static io.github.tki_sor.veilmatics.client.process.ProcessArt.*;
+import static io.github.tki_sor.veilmatics.simulation.EngineeringUnits.*;
+import static io.github.tki_sor.veilmatics.simulation.ProcessWater.*;
+
+import io.github.tki_sor.veilmatics.client.process.ElectrolysisChamber;
+import io.github.tki_sor.veilmatics.client.process.SteamTurbine;
+import io.github.tki_sor.veilmatics.client.process.Transmission;
+import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.server.MachinePortsMenu;
+import io.github.tki_sor.veilmatics.server.PortStencil;
+import io.github.tki_sor.veilmatics.server.ProcessBuffer;
+import io.github.tki_sor.veilmatics.simulation.CondensingJacket;
+import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.ReserveValve;
+import io.github.tki_sor.veilmatics.simulation.StrokeDial;
+import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.Nullable;
+
+/// Shop-floor instruments share their drawings with the recipe book, not its clock.
+/// All quantities and tray contents come from the open menu. No world reads, JEI
+/// classes, placeholder items, extrapolated production or screen-wide GUI scaling.
+final class HydraulicBench {
+    private static final Identifier PUMP = texture("pump"), CELL = texture("electrolysis"), STEAM = texture("steam");
+    private static final int STEEL = 0xFF466570, COPPER = 0xFFBE7142, BLUE = 0xFF267888, SHADOW = 0xFF0B141A;
+    private static final int GLASS_TOP = 42, GLASS_BOTTOM = 138;
+    private static final int X = 20, Y = 34;
+    private final StrokeDial cell = new StrokeDial(Electrical.ELECTROLYSIS_J, 8);
+    private final StrokeDial pump = new StrokeDial(Electrical.PUMP_J, 8);
+    private final StrokeDial flywheel = new StrokeDial(Electrical.STEAM_BATCH_J, 10);
+    private int mouseX, mouseY, previousRelease = -1;
+    private double releasedAt = Double.NEGATIVE_INFINITY;
+    private @Nullable List<Component> tip;
+
+    static boolean supports(@Nullable PortStencil machine) {
+        return machine == PortStencil.TANK || machine == PortStencil.PUMP
+                || machine == PortStencil.ELECTROLYSIS || machine == PortStencil.STEAM;
+    }
+
+    static boolean overGauge(double x, double y) {
+        return x >= 10 && x < 93 && y >= GLASS_TOP - 3 && y < GLASS_BOTTOM + 4;
+    }
+
+    static int markAt(double y) { return StrokeDial.setting(y,GLASS_TOP,GLASS_BOTTOM); }
+
+    private static Component line(String token, Object... params) {
+        return Component.translatable("machine_ports.veilmatics.gauge." + token,params);
+    }
+
+    private static Component lit(String text) { return Component.literal(text); }
+
+    private boolean over(int x, int y, int w, int h) {
+        return mouseX >= x && mouseY >= y && mouseX < x + w && mouseY < y + h;
+    }
+
+    void draw(GuiGraphicsExtractor g, MachinePortsMenu m, int left, int top, int preview) {
+        var mc = Minecraft.getInstance();
+        var level = mc.level;
+        var machine = m.machine();
+        if (level == null || !supports(machine)) return;
+        boolean reservoir = machine == PortStencil.TANK;
+        int x = left + (reservoir ? 0 : X), y = top + (reservoir ? 0 : Y);
+        mouseX = g.mouseX() - x;
+        mouseY = g.mouseY() - y;
+        tip = null;
+        g.pose().pushMatrix();
+        try {
+            g.pose().translate(x, y);
+            if (reservoir) {
+                tank(g,m,preview);
+            } else {
+                double now = level.getGameTime() + (double)mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+                boolean running = m.mode() == ProcessBuffer.RUNNING;
+                if (machine == PortStencil.PUMP) river(g,m,running,now);
+                else if (machine == PortStencil.STEAM) boiler(g,m,running,now);
+                else bath(g,m,running,now);
+                lamp(g,m,machine);
+            }
+        } finally {
+            g.pose().popMatrix();
+        }
+        if (tip != null) g.setComponentTooltipForNextFrame(mc.font,tip,g.mouseX(),g.mouseY());
+    }
+
+    private static void lamp(GuiGraphicsExtractor g, MachinePortsMenu m, PortStencil machine) {
+        int mode = m.mode();
+        int color = mode == ProcessBuffer.RUNNING ? MINT : mode == ProcessBuffer.IDLE ? SILVER : RED;
+        Component status = MachineRoleLabels.status(machine, mode, m.faultPort());
+        g.fill(5,6,9,12,color);
+        text(g,status,52,5,78,color);
+    }
+
+    private static void readout(GuiGraphicsExtractor g, String name, String data, int row, int ink) {
+        text(g,line(name),133,row,59,SILVER);
+        text(g,lit(data),199,row,68,ink);
+    }
+
+    private void tank(GuiGraphicsExtractor g, MachinePortsMenu m, int preview) {
+        var water = m.waterMb();
+        var valve = new ReserveValve(preview < 0 ? m.floorBuckets() : preview);
+        var room = m.paused() ? 0 : valve.available(water);
+        var hot = new CondensingJacket(water,m.jacketHeatJ(),Integer.bitCount(m.jacketVentMask() & 63));
+        int cursor = GLASS_BOTTOM - valve.floorBuckets() * 6;
+        int top = GLASS_BOTTOM - Math.ceilDiv(water * (GLASS_BOTTOM - GLASS_TOP), RESERVE_MB);
+        int u = 18, v = 78, h = GLASS_BOTTOM;
+        int amber = m.editable() ? GOLD : SILVER;
+        int surfaceColor = m.paused() || room == 0 ? 0xFF6D97AA : WATER;
+        // A cut glass tube with a brass float. The darker column is water that
+        // cannot be drawn automatically, not empty space below the intake.
+        text(g, m.editable() ? line("limit") : line("read_only"),51,28,80,amber);
+        g.fill(u-3,GLASS_TOP-3,v+3,h+3,SHADOW);
+        g.fill(u-2,GLASS_TOP-2,v+2,h+2,STEEL);
+        g.fill(u,GLASS_TOP,v,h,INK);
+        g.fill(u-1,GLASS_TOP-2,v+1,GLASS_TOP-1,SILVER);
+        g.fill(u+3,GLASS_TOP,u+6,h,0xFF16313A);
+        g.fill(v-6,GLASS_TOP,v-3,h,0xFF16313A);
+        if (water > 0) {
+            g.fill(u,top,v,h,0xFF224559);
+            if (room > 0) g.fill(u,top,v,cursor,BLUE);
+            if (top+2 < h) g.fill(u,top+1,v,top+3,0xFF498A9E);
+            g.fill(u,top,v,top+1,surfaceColor);
+            g.fill(u+3,top,u+5,h,0x555EC9D5);
+            g.fill(v-5,top,v-2,h,0x67152533);
+        }
+        for (int i = 0; i <= ReserveValve.STEPS; ++i) {
+            int y = h - 6 * i;
+            boolean major = i % 4 == 0;
+            g.fill(v - (major ? 11 : 5),y,v,y+1,major ? SILVER : STEEL);
+            if (major && Math.abs(cursor - y) > 5) text(g,lit(Integer.toString(i)),87,y-4,12,SILVER);
+        }
+        if (overGauge(mouseX,mouseY) && m.editable() && preview < 0) {
+            int proposal = h - 6 * markAt(mouseY);
+            for (int x = u; x < v; x += 6) g.fill(x,proposal,x+3,proposal+1,0xCCFFD29B);
+        }
+        g.fill(11,cursor-1,82,cursor+2,SHADOW);
+        g.fill(12,cursor,82,cursor+1,amber);
+        g.fill(9,cursor-3,17,cursor+4,SHADOW);
+        g.fill(10,cursor-2,15,cursor+3,COPPER);
+        g.fill(10,cursor-2,15,cursor,amber);
+        g.fill(15,cursor-1,17,cursor+2,amber);
+        text(g,lit(volume(valve.floorMb())),51,146,40,amber);
+        if (overGauge(mouseX,mouseY)) {
+            tip = List.of(line("fill",volume(water),volume(RESERVE_MB)),line("protect"),
+                    m.editable() ? line("drag") : line("read_only"),line("manual"));
+        }
+
+        int in = m.intakeMb(), out = m.deliveryMb();
+        String mode = m.paused() ? "closed" : out == 0 && in == 0 ? "standby"
+                : in == out ? "topup" : in > out ? "filling" : "support";
+        g.fill(102,29,236,46,SHADOW);
+        text(g,line(mode),133,33,59,m.paused() ? RED : MINT);
+        text(g,lit(volume(water)),199,33,68,WATER);
+        readout(g,"available",volume(room),51,room > 0 ? MINT : amber);
+        readout(g,"intake",flow(in / 4.0),68,WATER);
+        readout(g,"outflow",flow(out / 4.0),82,MINT);
+        if (over(101,64,135,31)) tip = List.of(line("admit"),line("flow4",volume(out)));
+
+        // Heat remains in the jacket after drawdown. Never clamp the numeric
+        // reading to the new capacity: opening the shutters is still useful.
+        g.fill(102,99,236,100,STEEL);
+        readout(g,"heat",energy(hot.heatJ()),106,hot.heatJ() > hot.capacityJ() ? RED : GOLD);
+        g.fill(107,119,232,124,SHADOW);
+        int heat = Math.clamp(Math.round(123F * hot.heatJ() / Math.max(1,hot.capacityJ())), 0, 123);
+        if (heat != 0) g.fill(108,120,108 + heat,123,hot.heatJ() > hot.capacityJ() ? RED : COPPER);
+        for (int i = 0; i < 6; i++) {
+            int q = 107 + i*11;
+            boolean open = (m.jacketVentMask() & (1 << i)) != 0;
+            g.fill(q,132,q+9,144,SHADOW);
+            for (int row = 0; row < 3; ++row)
+                g.fill(q+1,133+row*4,q+8,135+row*4,open ? MINT : STEEL);
+        }
+        text(g,lit(power(hot.rejectionW())),203,134,57,SILVER);
+        var note = !hot.primed() ? line("heat_low") : hot.openFaces() == 0 ? line("heat_novent")
+                : hot.waitTicks() > 0 ? line("hot",duration(hot.waitTicks()/20d))
+                : line("heat_hold",hot.batchesReady());
+        text(g, note,169,148,135,hot.waitTicks() > 0 ? GOLD : SILVER);
+        if (over(102,100,134,62)) tip = List.of(line("heat_rack",energy(hot.heatJ()),energy(hot.capacityJ())),
+                line("cooling",power(hot.rejectionW())),line("jacket",power(hot.continuousW())));
+    }
+
+    private void gauge(GuiGraphicsExtractor g, MachinePortsMenu m, int top, int height, int dose) {
+        int mb = m.waterMb();
+        int y = top + height - Math.ceilDiv(height * mb, CAPACITY_MB);
+        if (mb > 0) {
+            g.fill(13,y,27,top+height,BLUE);
+            g.fill(13,y,27,y+1,WATER);
+        }
+        meterGlass(g,13,top,height);
+        text(g,lit(volume(mb)),23,top+height+6,43,mb < dose ? RED : WATER);
+        if (over(6,top-4,30,height+18)) {
+            tip = List.of(line("fill",volume(mb),volume(CAPACITY_MB)),
+                    dose == ELECTROLYSIS_MB ? line("water_cost",volume(dose))
+                            : line(m.recipe() == 1 ? "loop_water" : "cycle_water",volume(dose)),line("filling_help"));
+        }
+    }
+
+    private static void lineBar(GuiGraphicsExtractor g, int x, int y, int w, float part, int color) {
+        g.fill(x,y,x+w,y+4,SHADOW);
+        int end = Math.round((w - 2) * Math.clamp(part,0,1));
+        if (end != 0) g.fill(x+1,y+1,x+1+end,y+3,color);
+    }
+
+    private void drive(GuiGraphicsExtractor g, MachinePortsMenu m, int x, int y, int width, boolean generator) {
+        int color = !generator && m.watts() < m.demandW() ? RED : GOLD;
+        g.fill(x,y,x+width,y+11,INK);
+        text(g,lit(power(m.watts())),x+width/2,y+1,width-2,color);
+        if (over(x-1,y-2,width+2,15)) {
+            tip = List.of(Component.translatable("machine_ports.veilmatics.actual",power(m.watts())),
+                    generator ? line("steam_cycle",energy(Electrical.STEAM_BATCH_J),power(Electrical.STEAM_W))
+                            : Component.translatable("machine_ports.veilmatics.demand",power(m.demandW())));
+        }
+    }
+
+    /// A socket is not a second inventory. Empty silhouettes stay empty; a visible piece
+    /// is one the factory can actually return to its owner from the ports tab.
+    private void tray(GuiGraphicsExtractor g, MachinePortsMenu m, Role role, int x, int y, int slots) {
+        var label = MachineRoleLabels.name(m.machine(),role,m.recipe());
+        int shown = 0;
+        for (int slot = 0; slot < MachinePortsMenu.stagedSlots(role); slot++) {
+            var stack = m.staged(role,slot);
+            if (stack.isEmpty()) continue;
+            int sx = x + 18 * (shown % slots), sy = y + 17 * (shown / slots);
+            g.item(stack,sx,sy);
+            if (stack.getCount() > 1) g.text(Minecraft.getInstance().font,Integer.toString(stack.getCount()),
+                    sx+10,sy+10,PAPER,true);
+            if (over(sx,sy,17,17)) tip = List.of(line("staged",label),stack.getHoverName().copy().append(" × " + stack.getCount()));
+            shown++;
+        }
+        if (shown == 0) {
+            int color = role == Role.BYPRODUCT ? COPPER : STEEL;
+            g.fill(x+4,y+8,x+12,y+9,color);
+            if (over(x-1,y-1,18,18)) tip = List.of(label,line("none"));
+        }
+    }
+
+    private void bath(GuiGraphicsExtractor g, MachinePortsMenu m, boolean running, double now) {
+        background(g,CELL);
+        var product = switch (m.recipe()) {
+            case 2 -> ElectrolysisChamber.Product.IRON;
+            case 3,4 -> ElectrolysisChamber.Product.COPPER;
+            default -> ElectrolysisChamber.Product.CRYSTAL;
+        };
+        float cycle = cell.sample(m.storedJ(),running,now);
+        boolean wet = m.waterMb() >= ELECTROLYSIS_MB;
+        Transmission.belt(g,10,48,52,Math.round(cycle * Electrical.WORKSHOP_TICKS),m.accelerated());
+        // Water is debited at handoff. Do not invent fresh intake when a charged batch pauses.
+        var dose = running && wet ? Transmission.Charge.through(Math.min(1, cycle * 2.5F),39,18) : Transmission.Charge.EMPTY;
+        dose.across(g,27,81,39,0);
+        Transmission.collar(g,31,81);
+        Transmission.collar(g,62,81);
+        ElectrolysisChamber.draw(g,cycle,running,product,wet);
+        gauge(g,m,67,28,ELECTROLYSIS_MB);
+        drive(g,m,76,28,48,false);
+
+        tray(g,m,Role.FEED,12,28,1);
+        tray(g,m,Role.REAGENT,30,28,2);
+        tray(g,m,Role.PRODUCT,174,40,1);
+        tray(g,m,Role.BYPRODUCT,174,86,1);
+        lineBar(g,137,47,32,cycle,running ? MINT : SILVER);
+        g.fill(163,45,166,53,INK);
+        g.fill(164,46,166,52,cycle > .87F ? MINT : STEEL);
+        g.fill(166,47,168,51,cycle > .93F ? MINT : STEEL);
+        g.fill(168,48,170,50,cycle > .97F ? MINT : STEEL);
+        g.fill(140,52,142,95,STEEL);
+        g.fill(142,93,170,95,STEEL);
+        text(g,line("fit",m.waterMb() / ELECTROLYSIS_MB),158,5,85,WATER);
+        int max = Electrical.ELECTROLYSIS_J;
+        text(g,lit(energy(m.storedJ()) + " / " + energy(max)),101,106,74,PAPER);
+        text(g,line("main"),182,63,41,MINT);
+        text(g,line("residue"),181,107,43,SILVER);
+        if (over(70,101,63,19)) tip = List.of(line("spent",energy(m.storedJ()),energy(max)),
+                line("water_cost",volume(ELECTROLYSIS_MB)));
+    }
+
+    private void boiler(GuiGraphicsExtractor g, MachinePortsMenu m, boolean running, double now) {
+        background(g,STEAM);
+        int capacity = Electrical.STEAM_BATCH_J;
+        // One revolution of the rotor per 4 kJ, driven by the real fall of the energy reserve.
+        float paid = flywheel.sample(capacity - m.storedJ(),running,now);
+        boolean loop = m.recipe() == 1;
+        boolean wet = m.waterMb() >= STEAM_MB;
+        var inlet = running && wet ? Transmission.Charge.through(Math.min(1,paid * 4),24,12)
+                : Transmission.Charge.EMPTY;
+        inlet.across(g,27,53,24,0);
+        Transmission.collar(g,32,53);
+        Transmission.collar(g,45,53);
+        gauge(g,m,42,21,STEAM_MB);
+        if (running || m.storedJ() > 0) {
+            int depth = 7 + Math.round(16F * m.storedJ() / capacity);
+            int row = Math.floorMod(Math.round(paid * 40),8);
+            if (running) sprite(g,51,76-depth,64*(row%2),104+(row/2)*36,35,depth);
+            else g.fill(51,76-depth,86,76,BLUE);
+            g.fill(51,76-depth,86,77-depth,WATER);
+            g.fill(52,50,53,74,0x6ADFFFFF);
+        }
+        if (running) SteamTurbine.fire(g,paid * 4);
+        SteamTurbine.draw(g,paid * (capacity / (float)Electrical.STORAGE_STEP_J));
+        drive(g,m,144,26,51,true);
+        tray(g,m,Role.FUEL,12,86,1);
+        if (loop) {
+            var returnWater = running ? Transmission.Charge.through(paid,90,26) : Transmission.Charge.EMPTY;
+            returnWater.vertical(g,118,80,111,0);
+            // The lower leg runs right to left: turn this single charge around both bends.
+            new Transmission.Charge(26 - returnWater.end(31,26),26 - returnWater.start(31,26))
+                    .across(g,92,111,26,0);
+            returnWater.vertical(g,92,111,78,57);
+            Transmission.joint(g,92,111);
+            Transmission.joint(g,118,111);
+        }
+        text(g,line(loop ? "cold" : "steam"),158,5,85,loop ? MINT : SILVER);
+        text(g,lit(energy(m.storedJ())),169,73,52,MINT);
+        lineBar(g,141,85,55,m.storedJ() / (float)capacity,MINT);
+        text(g,lit("/ " + energy(capacity)),169,94,52,SILVER);
+        if (over(139,72,59,32)) tip = List.of(line("charge",energy(m.storedJ())),
+                line("steam_cycle",energy(capacity),power(Electrical.STEAM_W)));
+    }
+
+    private void river(GuiGraphicsExtractor g, MachinePortsMenu m, boolean running, double now) {
+        background(g,PUMP);
+        float phase = pump.sample(m.crankJ(),running,now);
+        if (running && previousRelease >= 0 && previousRelease != m.releaseMark()) releasedAt = now;
+        previousRelease = m.releaseMark();
+        int lifted = m.storedJ() / Electrical.PUMP_J_PER_MB;
+        boolean powered = m.watts() > 0;
+        text(g,line("through"),128,5,45,SILVER);
+        text(g,lit(volume(m.deliveryMb())),177,5,45,WATER);
+        SteamTurbine.drawAt(g,66,44,phase);
+        int pos = 69 - Math.round((float)(6.5 * (1 - Math.cos(2 * Math.PI * phase))));
+        g.fill(35,52,40,pos+10,INK);
+        g.fill(36,53,38,pos+10,SILVER);
+        g.fill(30,pos+10,46,pos+15,COPPER);
+        g.fill(31,pos+10,45,pos+12,GOLD);
+        if (m.mode() != ProcessBuffer.DRY) {
+            for (int i = 0; i < 3; ++i) {
+                int x = 12 + Math.floorMod(5*i + Math.round(15*phase),16);
+                g.fill(x,79+i*6,x+3,80+i*6,WATER);
+            }
+        }
+        double age = now - releasedAt;
+        var column = running && age >= 0 && age < 8
+                ? Transmission.Charge.through(age / 8,63,28)
+                : new Transmission.Charge(0, Math.round(63 * lifted / (float)PUMP_MB));
+        column.across(g,109,55,63,0);
+        Transmission.collar(g,112,55);
+        Transmission.collar(g,170,55);
+        text(g,line("lift"),136,28,53,SILVER);
+        text(g,lit(volume(lifted)),136,39,64,WATER);
+        text(g,line("outflow"),137,76,51,SILVER);
+        text(g,lit(flow(m.deliveryMb() / 4.0)),139,88,64,MINT);
+        text(g,lit(energy(m.storedJ())),84,99,47,GOLD);
+        text(g,lit("/ " + energy(Electrical.PUMP_J)),84,110,47,SILVER);
+        if (running && !powered) text(g,line("shaft"),33,33,48,GOLD);
+        else drive(g,m,12,33,42,false);
+        lineBar(g,112,108,59,lifted / (float)PUMP_MB,WATER);
+        if (over(110,67,79,47)) tip = List.of(line("admit"),line("flow4",volume(m.deliveryMb())));
+        if (over(107,23,69,40)) tip = List.of(line("step_water",volume(lifted),volume(PUMP_MB)),
+                line("spent",energy(m.storedJ()),energy(Electrical.PUMP_J)));
+    }
+}

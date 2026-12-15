@@ -65,7 +65,8 @@ public final class WorkshopHud {
                     default -> "south";
                 }));
         var rail = FactoryLabels.header(g.guiWidth());
-        if (!rail.narrow()) chip(g,layout,28,7,title,MINT);
+        if (!rail.narrow() && rail.clearCaption(28, 7, Minecraft.getInstance().font.width(title)+14))
+            chip(g,layout,28,7,title,MINT);
         for (var tool : VIEW) {
             var b = layout.view(tool);
             if (b == null) continue;
@@ -86,8 +87,11 @@ public final class WorkshopHud {
         } else if (locked != null && (!layout.plan() || next+18 < ceiling)) {
             var state = FactoryPorts.state(lockedPos);
             if (state != null) {
-                chip(g, layout, 4, next, locked.copy().append("  ·  ").append(state),
-                        FactoryPorts.hue(lockedPos, MINT));
+                boolean identified = FactoryLabels.jade() && !layout.plan() && lockedPos != null
+                        && lockedPos.equals(WorkshopPicking.target());
+                var line = identified ? state.copy().append("  ·  ").append(lockedPos.toShortString())
+                        : stateLine(locked, state, headerRight(layout, next)-18);
+                chip(g, layout, 4, next, line, FactoryPorts.hue(lockedPos, MINT));
             } else selection(g,layout,next,label("selected",locked));
             next += 19;
         } else if (rail.narrow() && !layout.plan() && !FactoryPorts.active()) {
@@ -98,7 +102,7 @@ public final class WorkshopHud {
         // still gives its coordinates, which matter for aligning a fresh line.
         if (inspecting == null && (!layout.plan() || next+18 < ceiling)
                 && (lockedPos == null || !lockedPos.equals(WorkshopPicking.target()))) {
-            target(g,layout,next,ceiling);
+            target(g,layout,next,ceiling, FactoryPorts.targets(lockedPos));
         }
         if (layout.plan()) {
             int y = layout.base();
@@ -109,7 +113,10 @@ public final class WorkshopHud {
             var summary = stack.getItem() instanceof BlockItem ? info : itemHint(stack, label("choose"));
             if (summaryY+18 < ceiling) {
                 if (rail.narrow()) summary = Component.literal("Y" + CameraController.layer() + "  ·  ").append(summary);
-                chip(g,layout,rail.narrow() ? 4 : 53,summaryY,summary,TEXT);
+                int left = rail.narrow() ? 4 : 53;
+                if (rail.clearCaption(left, summaryY, mc.font.width(summary)+14)) {
+                    chip(g,layout,left,summaryY,summary,TEXT);
+                }
             }
             for (int i=0; i<BUILDERS.length; i++) {
                 var b = layout.build(i);
@@ -237,7 +244,14 @@ public final class WorkshopHud {
         if (number > 0) g.text(mc.font,value,x+37,y+5,TEXT,false);
     }
 
-    private static void target(GuiGraphicsExtractor g, Layout layout, int y, int ceiling) {
+    /// A distant floor behind a running machine used to add an amber
+    /// “Unavailable” directly under its status. Keep the second line for
+    /// actionable targets and for coordinates used to lay out a new run.
+    static boolean showTerrain(boolean planning, boolean inspecting, boolean reachable, boolean support) {
+        return planning || !inspecting || reachable || support;
+    }
+
+    private static void target(GuiGraphicsExtractor g, Layout layout, int y, int ceiling, boolean inspecting) {
         var mc = Minecraft.getInstance();
         if (mc.crosshairPickEntity != null) {
             chip(g,layout,4,y,mc.crosshairPickEntity.getDisplayName(),TEXT);
@@ -250,6 +264,7 @@ public final class WorkshopHud {
                 && hit.getBlockPos().equals(pos.below());
         boolean needs = WorkshopPlan.preview().stream()
                 .anyMatch(cell -> cell.status() == Status.SUPPORT_NEEDED && pos.equals(cell.pos()));
+        if (!showTerrain(layout.plan(), inspecting, reachable, needs)) return;
         String status = needs ? "target_needs_support" : support ? "support" : reachable ? "reachable" : "blocked";
         var target = hud(status,pos.getX(),pos.getY(),pos.getZ());
         int color = needs ? LILAC : reachable ? MINT : AMBER;
@@ -283,7 +298,7 @@ public final class WorkshopHud {
             }
             var condition = FactoryPorts.state(pos);
             if (condition != null && !layout.plan() && reachable && !needs) {
-                var statusLine = state.getBlock().getName().copy().append("  ·  ").append(condition);
+                var statusLine = stateLine(state.getBlock().getName(), condition, headerRight(layout, y)-18);
                 if (FactoryLabels.jade()) statusLine = condition.copy().append("  ·  ").append(pos.toShortString());
                 chip(g,layout,4,y,statusLine, FactoryPorts.hue(pos,MINT));
                 return;
@@ -446,10 +461,28 @@ public final class WorkshopHud {
         }
     }
 
+    /// A localised machine name can exceed the entire inspection rail. A
+    /// warning is more useful than the last few words of an equipment name.
+    private static Component stateLine(Component name, Component status, int available) {
+        var font = Minecraft.getInstance().font;
+        var suffix = Component.literal("  ·  ").append(status);
+        int room = available - font.width(suffix);
+        if (font.width(name) <= room) return name.copy().append(suffix);
+        if (room < 20) return status;
+        return Component.literal(clipped(name, room)).append(suffix);
+    }
+
+    private static String clipped(Component label, int width) {
+        var font = Minecraft.getInstance().font;
+        int left = width - font.width("…");
+        return left < 0 ? "" : font.plainSubstrByWidth(label.getString(), left) + "…";
+    }
+
     static void text(GuiGraphicsExtractor g, Component c, int x, int y, int w, int color) {
+        if (w <= 0) return;
         var font = Minecraft.getInstance().font;
         if (font.width(c) <= w) g.text(font,c,x,y,color,false);
-        else g.text(font,font.plainSubstrByWidth(c.getString(),w-8)+"…",x,y,color,false);
+        else g.text(font,clipped(c,w),x,y,color,false);
     }
 
     private static Component hud(String id, Object... args) {

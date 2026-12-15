@@ -1,0 +1,160 @@
+package io.github.tki_sor.veilmatics.gametest;
+
+import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.*;
+import static net.minecraft.core.Direction.*;
+
+import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.BankSite;
+import io.github.tki_sor.veilmatics.server.BankSite.Fit;
+import io.github.tki_sor.veilmatics.server.CrystalBank;
+import io.github.tki_sor.veilmatics.server.CrystalBank.Circuit;
+import io.github.tki_sor.veilmatics.server.CrystalBank.Setup;
+import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
+import io.github.tki_sor.veilmatics.server.PortPlan;
+import io.github.tki_sor.veilmatics.server.PortStencil;
+import io.github.tki_sor.veilmatics.server.ServiceDeckBlock;
+import io.github.tki_sor.veilmatics.server.TransportBlock;
+import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.ProcessWater;
+import java.util.ArrayDeque;
+import java.util.HashSet;
+import java.util.Set;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.TestData;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.PipeBlock;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.registries.RegisterEvent;
+
+@EventBusSubscriber(modid = Veilmatics.MOD_ID)
+public final class CrystalBankGameTests {
+    private static final Identifier TEST = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "crystal_bank");
+    private CrystalBankGameTests() {}
+
+    @SubscribeEvent public static void functions(RegisterEvent event) {
+        event.register(Registries.TEST_FUNCTION, r -> r.register(TEST,CrystalBankGameTests::drawings));
+    }
+
+    @SubscribeEvent public static void tests(RegisterGameTestsEvent event) {
+        var data = new TestData<>(event.registerEnvironment(TEST),
+                Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "press_test"), 70, 0, true);
+        event.registerTest(TEST,new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION,TEST),data));
+    }
+
+    private static void drawings(GameTestHelper test) {
+        test.assertTrue(!Setup.fits(0,false) && !Setup.fits(5,false) && !Setup.fits(3,true), "单线不接受空单和超载");
+        int count = 0;
+        for (boolean boosted : new boolean[]{false,true})
+            for (boolean condense : new boolean[]{false,true})
+                for (boolean stacked : new boolean[]{false,true})
+                    for (int i=1; i<=Setup.capacity(boosted); i++) {
+                        var bank = new CrystalBank(new Setup(i,boosted,condense,stacked));
+                        verify(test,bank);
+                        for (var facing : Direction.Plane.HORIZONTAL) {
+                            rotate(test,bank,facing);
+                            count++;
+                        }
+                    }
+        test.assertValueEqual(count,96,"24 种布置各转四面");
+        test.succeed();
+    }
+
+    private static void verify(GameTestHelper test, CrystalBank bank) {
+        var unit = bank.setup();
+        var meters = bank.meters();
+        test.assertValueEqual(bank.cells().size(),unit.count(),"工作位数");
+        test.assertTrue(Math.abs(meters.generatedW() - Electrical.workshopWatts(unit.boosted())*unit.count()) < .001,
+                "工单额定值和机台负载相同");
+        test.assertTrue(meters.generatedW() <= Electrical.CABLE_W, "供电不越过线限");
+        double flow = ProcessWater.PUMP_MB/Electrical.seconds(ProcessWater.PUMP_TICKS);
+        test.assertTrue(meters.freshMb() <= bank.pumps().size()*flow && meters.freshMb() > (bank.pumps().size()-1)*flow,
+                "最少水轮泵覆盖供水量");
+        for (var entry : bank.ports().entrySet()) {
+            var sockets = entry.getValue();
+            var state = bank.parts().get(entry.getKey()).state();
+            test.assertTrue(PortStencil.of(state)==sockets.type() && sockets.valid(),"每组接头只对应实际存在的机型");
+            var roundTrip = PortPlan.of(sockets).facing(sockets.front());
+            for (var role : sockets.type().roles()) {
+                test.assertValueEqual(roundTrip.side(role),sockets.side(role),"接头图纸相对转向");
+            }
+        }
+        for (var pos : bank.cells()) {
+            var machine = bank.ports().get(pos);
+            test.assertTrue(bank.cables().contains(pos.relative(machine.side(POWER))),"动力接入");
+            test.assertTrue(bank.pipes().contains(pos.relative(machine.side(MEDIUM))),"供水接入");
+            test.assertTrue(machine.side(FEED)==machine.side(REAGENT) && bank.inlet(pos.south())==SOUTH,
+                    "铜锭与紫晶共用入口");
+            test.assertTrue(machine.side(PRODUCT)==EAST && machine.side(BYPRODUCT)==NORTH
+                    && bank.inlet(pos.east())==WEST && bank.inlet(pos.north())==SOUTH,"主副产品分带直连");
+            for (var bay : Set.of(pos.south(2),pos.east(3),pos.east(3).north())) {
+                test.assertTrue(!bank.parts().containsKey(bay),"端头交接位被占用：" + bay);
+            }
+        }
+        connected(test,bank,bank.pipes(),BlockPos.ZERO.below());
+        connected(test,bank,bank.cables(),BlockPos.ZERO.east());
+    }
+
+    private static void connected(GameTestHelper test, CrystalBank bank, Set<BlockPos> net, BlockPos start) {
+        var visited = new HashSet<BlockPos>();
+        var queue = new ArrayDeque<BlockPos>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            var at = queue.removeFirst();
+            if (!visited.add(at)) continue;
+            var state = bank.parts().get(at).state();
+            for (var side : Direction.values()) {
+                if (!state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(side))) continue;
+                var next = at.relative(side);
+                if (net.contains(next)) {
+                    test.assertTrue(bank.parts().get(next).state().getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(side.getOpposite())),
+                            "干线接头双向连续");
+                    queue.add(next);
+                } else test.assertTrue(bank.ports().containsKey(next),"悬空的管线接头");
+            }
+        }
+        test.assertValueEqual(visited,net,"没有脱离主干的支路");
+    }
+
+    private static void rotate(GameTestHelper test, CrystalBank bank, Direction front) {
+        var origin = new BlockPos(15, 63, -16);
+        var site = new BankSite(bank,Circuit.CORE,origin,front);
+        test.assertTrue(site.at(origin,front),"锅炉定位");
+        var seen = new HashSet<BlockPos>();
+        for (var slot : site.slots()) {
+            test.assertTrue(seen.add(slot.pos()),"旋转不得重叠");
+            var state = slot.part().state();
+            var face = BlockStateProperties.HORIZONTAL_FACING;
+            if (state.hasProperty(face)) {
+                var out = slot.side(state.getValue(face));
+                state = state.setValue(face,out);
+                test.assertValueEqual(slot.inspect(state.setValue(face,out.getOpposite())),Fit.TURN,"反向输送");
+            }
+            if (state.hasProperty(BlockStateProperties.AXIS)) {
+                var axis = BlockStateProperties.AXIS;
+                var along = Direction.fromAxisAndDirection(state.getValue(axis),AxisDirection.POSITIVE);
+                state = state.setValue(axis,slot.side(along).getAxis());
+            }
+            if (state.hasProperty(ServiceDeckBlock.AXIS))
+                state = state.setValue(ServiceDeckBlock.AXIS,slot.side(EAST).getAxis());
+            if (state.hasProperty(FluidPipeBlock.JOINT)) {
+                var shut = state.setValue(FluidPipeBlock.JOINT,FluidPipeBlock.Joint.SEALED);
+                test.assertValueEqual(slot.inspect(shut),Fit.CLOSED,"封口未连接");
+            }
+            if (state.hasProperty(TransportBlock.UPGRADED) && state.getValue(TransportBlock.UPGRADED))
+                test.assertValueEqual(slot.inspect(state.setValue(TransportBlock.UPGRADED,false)),Fit.UPGRADE,"慢带识别");
+            test.assertValueEqual(slot.inspect(state),Fit.PRESENT,"图纸匹配");
+            test.assertValueEqual(slot.inspect(Blocks.AIR.defaultBlockState()),Fit.ABSENT,"空格");
+            test.assertValueEqual(slot.inspect(Blocks.STONE.defaultBlockState()),Fit.OBSTRUCTION,"障碍物");
+        }
+        test.assertValueEqual(seen.size(),bank.parts().size(),"旋转到区块边缘不丢件");
+    }
+}
