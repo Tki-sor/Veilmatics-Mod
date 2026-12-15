@@ -231,9 +231,10 @@ final class FactoryPorts {
         };
     }
 
-    /// Mark the affected family, not an inferred slot count. A status packet is
-    /// intentionally not a copy of the machine inventory.
-    private static boolean fault(int mode, Role key) {
+    /// Prefer a socket confirmed by the attempted batch. Older or unmetered
+    /// devices only identify the affected family; never guess a stock count.
+    private static boolean fault(int mode, Role key, @Nullable Role checked) {
+        if (checked != null) return checked == key;
         return switch (mode) {
             case ProcessBuffer.NO_STOCK -> key == Role.FEED || key == Role.FUEL || key == Role.REAGENT;
             case ProcessBuffer.DRY -> key == Role.WATER || key == Role.MEDIUM;
@@ -307,6 +308,8 @@ final class FactoryPorts {
         FactoryLabels.leader(g, space, legend.rect(), anchor.x(), anchor.y(), ink);
         int w = legend.columnWidth(), h = legend.rowHeight();
         int mode = target.mode();
+        Role checked = (mode == ProcessBuffer.NO_STOCK || mode == ProcessBuffer.JAMMED)
+                && target.level.getBlockEntity(target.pos) instanceof ProcessBuffer unit ? unit.faultPort() : null;
         Component detail = null;
         for (int i = 0; i < target.labels.length; i++) {
             int x = legend.x(i), y = legend.y(i);
@@ -316,9 +319,10 @@ final class FactoryPorts {
             var side = SIDES.get(target.wiring.side(role));
             int compass = font.width(side);
             g.fill(x, y, x+w-1, y+h, i == hovered ? 0xFC315056 : PANEL);
-            boolean slim = w < 50 && !fault(mode,role);
+            boolean stopped = fault(mode, role, checked);
+            boolean slim = w < 50 && !stopped;
             if (i == hovered) g.fill(x, y, x+2, y+h, color);
-            if (fault(mode, role)) {
+            if (stopped) {
                 int top = y + (h - 8) / 2;
                 g.fill(x+6, top, x+8, top+5, 0xFFFFBC70);
                 g.fill(x+6, top+6, x+8, top+8, PAPER);
