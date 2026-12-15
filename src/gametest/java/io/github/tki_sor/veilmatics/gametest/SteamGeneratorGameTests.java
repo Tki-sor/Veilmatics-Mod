@@ -7,6 +7,8 @@ import static io.github.tki_sor.veilmatics.server.SteamGeneratorBlock.CHARGE;
 import static io.github.tki_sor.veilmatics.server.SteamGeneratorBlock.FACING;
 
 import com.mojang.authlib.GameProfile;
+import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
@@ -227,7 +229,8 @@ public final class SteamGeneratorGameTests {
         var readout = STEAM_GENERATOR.get().readStatus(test.getLevel(), test.absolutePos(COOLED),
                 test.getBlockState(COOLED));
         test.assertValueEqual(readout, Component.translatable(prefix + "summary",
-                Component.translatable(prefix + phase), charge, Items.COAL.getDefaultInstance().getHoverName()),
+                Component.translatable(prefix + phase), EngineeringUnits.energy(charge * Electrical.STORAGE_STEP_J),
+                Items.COAL.getDefaultInstance().getHoverName()),
                 "测电笔本机读数保留发电状态、余电与默认用煤：" + phase);
     }
 

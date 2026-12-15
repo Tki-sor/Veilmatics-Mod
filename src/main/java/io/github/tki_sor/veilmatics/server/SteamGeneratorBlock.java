@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.SlotChange;
 import java.util.Map;
@@ -502,9 +503,28 @@ public final class SteamGeneratorBlock extends Block implements PowerProbeItem.L
 
     @Override
     public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
-        String phase = inspectionPhase(level, pos, state);
-        Component status = Component.translatable(STATUS + "summary", Component.translatable(STATUS + phase),
-                state.getValue(CHARGE), preferredFuel(state).getDefaultInstance().getHoverName());
+        if (!level.isAreaLoaded(pos, 2)) return Component.translatable(STATUS + "unloaded");
+        int joules = EnergyBuffer.storedJ(level, pos, state);
+        String stored = EngineeringUnits.energy(joules);
+        int output = PowerCircuit.actualW(level, pos);
+        Component status;
+        if (output > 0 && !level.hasNeighborSignal(pos)
+                && TransportBlockEntity.present(level, pos) instanceof ProcessBuffer boiler
+                && boiler.mode() == ProcessBuffer.RUNNING) {
+            String watts = EngineeringUnits.power(output);
+            status = boiler.recipe() == 1 ? Component.translatable(STATUS + "recycle_live", watts, stored)
+                    : Component.translatable(STATUS + "live", watts, stored,
+                            EngineeringUnits.volume(ProcessBuffer.water(level, pos)));
+        } else {
+            String phase = inspectionPhase(level, pos, state);
+            // A fractional charge can still be delivered after the last comparator step.
+            if (joules > 0 && phase.equals("drained")) phase = "stored";
+            Component reason = Component.translatable(STATUS + phase);
+            if (joules > 0 && state.getValue(CHARGE) == 0 && (phase.equals("no_water") || phase.equals("no_fuel")))
+                reason = Component.translatable(STATUS + "reserve", reason);
+            status = Component.translatable(STATUS + "summary", reason, stored,
+                    preferredFuel(state).getDefaultInstance().getHoverName());
+        }
         return state.getValue(DRAIN_ONLY) ? Component.translatable(STATUS + "drain_only", status) : status;
     }
 }
