@@ -6,6 +6,7 @@ import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.server.MachinePortsMenu;
 import io.github.tki_sor.veilmatics.server.PortPlan;
 import io.github.tki_sor.veilmatics.server.PortStencil;
+import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
@@ -25,7 +26,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 import org.jspecify.annotations.Nullable;
 
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
-public final class MachinePortsScreen extends AbstractContainerScreen<MachinePortsMenu> {
+public final class MachinePortsScreen extends AbstractContainerScreen<MachinePortsMenu> implements WorkshopSurface {
     private static final int PAPER=0xFFF5E5BE, MARK=0xFF74DFC3, MUTED=0xFF92A8AD,
             DARK=0xFF0B141A, BODY=0xFF121D22, RIM=0xFF476069, RAISED=0xFF233941;
     private final List<Key> keys = new ArrayList<>();
@@ -133,6 +134,18 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
         if (live == null) return;
         var status = !menu.editable() ? word("locked") : copied != 0 ? word(copied > 0 ? "copied" : "failed") : word("headline");
         g.text(font,status,x+235-font.width(status),y+8,copied < 0 ? 0xFFF48B66 : MARK,false);
+        if (live.type().roles().contains(Role.POWER) || live.type().roles().contains(Role.POWER_OUT)) {
+            int demand = menu.demandW();
+            var power = EngineeringUnits.power(menu.watts());
+            g.text(font,power,x+127,y+119,demand > menu.watts() ? 0xFFF2AB59 : MUTED,false);
+            if (g.mouseX() >= x+124 && g.mouseX() < x+173 && g.mouseY() >= y+117 && g.mouseY() < y+130) {
+                var readout = new ArrayList<Component>();
+                readout.add(Component.translatable("machine_ports.veilmatics.actual",power));
+                if (demand > 0) readout.add(Component.translatable("machine_ports.veilmatics.demand",EngineeringUnits.power(demand)));
+                if (menu.storedJ() > 0) readout.add(Component.translatable("machine_ports.veilmatics.buffer",EngineeringUnits.energy(menu.storedJ())));
+                g.setComponentTooltipForNextFrame(font,readout,g.mouseX(),g.mouseY());
+            }
+        }
         if (picked != null) {
             var side = live.side(picked);
             var cardinal = word("world."+side.getName());
