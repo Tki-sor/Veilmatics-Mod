@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.gametest;
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.*;
 import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.*;
 
+import io.github.tki_sor.veilmatics.server.AlloyFurnaceBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlockEntity;
 import io.github.tki_sor.veilmatics.server.EnergyBuffer;
@@ -50,10 +51,19 @@ public final class DirectHandoffGameTests {
     private static final Identifier SHARED = id("direct_shared_container");
     private static final Identifier SALVAGE = id("direct_strip_and_return");
     private static final Identifier RACE = id("direct_contested_intake");
-    private static final Identifier CORNER = id("direct_direct_corner_slope");
-    private static final Identifier MERGE = id("direct_direct_single_lane");
-    private static final Identifier REFIT = id("direct_direct_inlet_retrofit");
-    private static final Identifier RETURN = id("direct_direct_nugget_bank");
+    private static final Identifier CORNER = id("direct_corner_slope");
+    private static final Identifier MERGE = id("direct_single_lane");
+    private static final Identifier REFIT = id("direct_inlet_retrofit");
+    private static final Identifier RETURN = id("direct_nugget_bank");
+    private static final Identifier FIREBOX = id("direct_furnace_belt");
+    private static final Identifier CONDENSE = id("direct_furnace_reclaim");
+    private static final Identifier POT = id("direct_firebox_cauldron");
+
+    private static final Identifier REFUEL = id("direct_refit_charcoal");
+
+    private static final Identifier THERMAL = id("direct_alloy_relay");
+
+    private static final Identifier QUENCH = id("direct_alloy_temper");
 
     private DirectHandoffGameTests() {}
 
@@ -74,12 +84,18 @@ public final class DirectHandoffGameTests {
             registry.register(MERGE, DirectHandoffGameTests::merge);
             registry.register(REFIT, DirectHandoffGameTests::refit);
             registry.register(RETURN, DirectHandoffGameTests::ingot);
+            registry.register(FIREBOX, DirectHandoffGameTests::firebox);
+            registry.register(CONDENSE, DirectHandoffGameTests::condense);
+            registry.register(POT, DirectHandoffGameTests::cauldron);
+            registry.register(REFUEL, DirectHandoffGameTests::refuel);
+            registry.register(THERMAL, DirectHandoffGameTests::alloyRelay);
+            registry.register(QUENCH, DirectHandoffGameTests::alloyTemper);
         });
     }
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var group = event.registerEnvironment(JAM);
-        for (var id : List.of(JAM, PEER, SWAP, QUAD, SHARED, SALVAGE, RACE, CORNER, MERGE, REFIT, RETURN)) {
+        for (var id : List.of(JAM, PEER, SWAP, QUAD, SHARED, SALVAGE, RACE, CORNER, MERGE, REFIT, RETURN, FIREBOX, CONDENSE, POT, REFUEL, THERMAL, QUENCH)) {
             var data = new TestData<>(group, id("workshop_test"), 720, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
@@ -503,6 +519,161 @@ public final class DirectHandoffGameTests {
             t.assertValueEqual(water(t), 750, "九批耗水 2250 mB");
             t.assertValueEqual(stored(t), 24_000, "十批耗电 40 kJ");
             t.assertItemEntityNotPresent(Items.COPPER_NUGGET);
+        }).thenSucceed();
+    }
+
+    private static void firebox(GameTestHelper t) {
+        var p = BOILER;
+        t.setBlock(p, STEAM_GENERATOR.get().defaultBlockState().setValue(SteamGeneratorBlock.FACING, Direction.EAST));
+        route(t, p, FUEL, Direction.SOUTH);
+        var fuel = store(t, p.south(2));
+        fuel.setItem(0, new ItemStack(Items.COAL, 2));
+        belt(t, p.south(), Direction.NORTH);
+        var water = store(t, p.west());
+        water.setItem(0, new ItemStack(Items.WATER_BUCKET));
+        t.startSequence().thenExecuteAfter(100, () -> {
+            var body = t.getBlockEntity(p, ProcessBuffer.class);
+            t.assertValueEqual(body.staged(FUEL, Items.COAL), 1, "炉膛只收一份煤");
+            t.assertValueEqual(cargo(t, p.south(), Items.COAL), 1, "第二份煤停在带上");
+            t.assertTrue(fuel.isEmpty(), "上游煤已离仓");
+            t.assertValueEqual(water.countItem(Items.WATER_BUCKET), 1, "空载不耗水");
+            reopen(t, p);
+            var server = t.getLevel();
+            var at = t.absolutePos(p);
+            t.assertTrue(!SteamGeneratorBlock.draw(server, at, Direction.NORTH), "错面不耗燃料");
+            t.assertTrue(SteamGeneratorBlock.canDraw(server, at, Direction.EAST), "应能预览皮带供煤");
+            t.assertValueEqual(t.getBlockEntity(p, ProcessBuffer.class).staged(FUEL, Items.COAL), 1, "预览不提前扣煤");
+            t.assertTrue(SteamGeneratorBlock.draw(server, at, Direction.EAST), "按需点火");
+            t.assertValueEqual(water.countItem(Items.BUCKET), 1, "退回一只水桶");
+            t.assertValueEqual(t.getBlockEntity(p, ProcessBuffer.class).staged(FUEL, Items.COAL), 0, "首份煤已用");
+        }).thenExecuteAfter(70, () -> {
+            t.assertValueEqual(cargo(t, p.south(), Items.COAL), 0, "带上煤已进膛");
+            t.assertValueEqual(t.getBlockEntity(p, ProcessBuffer.class).staged(FUEL, Items.COAL), 1, "炉内余料可回收");
+            t.assertValueEqual(stored(t), 28_000, "未偷偷烧掉第二份燃料");
+            t.getLevel().destroyBlock(t.absolutePos(p), true);
+            t.assertItemEntityCountIs(Items.COAL, p, 2, 1);
+        }).thenSucceed();
+    }
+
+    private static void condense(GameTestHelper t) {
+        var p = BOILER;
+        t.setBlock(p, STEAM_GENERATOR.get().defaultBlockState().setValue(SteamGeneratorBlock.FACING, Direction.EAST));
+        t.setBlock(p.above(), CHUTE.get());
+        var fuel = store(t, p.above(2));
+        fuel.setItem(0, new ItemStack(ETCHED_CRYSTAL.get()));
+        fuel.setItem(1, new ItemStack(Items.CHARCOAL));
+        var prime = store(t, p.west());
+        prime.setItem(0, new ItemStack(Items.WATER_BUCKET));
+        t.startSequence().thenExecuteAfter(130, () -> {
+            var server = t.getLevel();
+            var at = t.absolutePos(p);
+            var body = t.getBlockEntity(p, ProcessBuffer.class);
+            t.assertValueEqual(body.staged(FUEL, ETCHED_CRYSTAL.get()), 1, "晶片经滑道进入回水座");
+            t.assertValueEqual(body.staged(FUEL, Items.CHARCOAL), 1, "木炭进入炉膛");
+            t.assertTrue(!SteamGeneratorBlock.draw(server, at, Direction.EAST), "缺冷却不点火");
+            t.assertValueEqual(body.staged(FUEL, Items.CHARCOAL), 1, "缺冷却仍有木炭");
+            t.setBlock(p.below(), Blocks.WATER);
+            t.assertTrue(SteamGeneratorBlock.draw(server, at, Direction.EAST), "补冷却后回水点火");
+            t.assertValueEqual(body.staged(FUEL, Items.CHARCOAL), 0, "只用一份木炭");
+            t.assertValueEqual(body.staged(FUEL, ETCHED_CRYSTAL.get()), 1, "晶片持续保留");
+            t.assertValueEqual(prime.countItem(Items.WATER_BUCKET), 1, "引水保留");
+            t.assertValueEqual(stored(t), 28_000, "仅一次点火");
+        }).thenSucceed();
+    }
+
+    private static void cauldron(GameTestHelper t) {
+        var p = BOILER;
+        t.setBlock(p, STEAM_GENERATOR.get().defaultBlockState().setValue(SteamGeneratorBlock.FACING, Direction.EAST));
+        route(t, p, FUEL, Direction.NORTH);
+        belt(t, p.north(), Direction.SOUTH);
+        store(t, p.north(2)).setItem(0, new ItemStack(Items.COAL));
+        t.setBlock(p.west(), Blocks.WATER_CAULDRON.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.LayeredCauldronBlock.LEVEL, 3));
+        t.startSequence().thenExecuteAfter(80, () -> {
+            var at = t.absolutePos(p);
+            t.assertTrue(SteamGeneratorBlock.draw(t.getLevel(), at, Direction.EAST), "炉膛煤可配满锅水点火");
+            t.assertTrue(t.getBlockState(p.west()).is(Blocks.CAULDRON), "原位退空锅");
+            t.assertValueEqual(t.getBlockEntity(p, ProcessBuffer.class).staged(FUEL, Items.COAL), 0, "炉内煤已用");
+            t.assertValueEqual(stored(t), 28_000, "仅一次点火");
+        }).thenSucceed();
+    }
+
+    private static void refuel(GameTestHelper t) {
+        var p = BOILER;
+        t.setBlock(p, STEAM_GENERATOR.get().defaultBlockState().setValue(SteamGeneratorBlock.FACING, Direction.EAST));
+        t.setBlock(p.above(), CHUTE.get());
+        store(t, p.above(2)).setItem(0, new ItemStack(ETCHED_CRYSTAL.get()));
+        var prime = store(t, p.west());
+        prime.setItem(0, new ItemStack(Items.WATER_BUCKET));
+        t.setBlock(p.below(), Blocks.WATER);
+        t.startSequence().thenExecuteAfter(100, () -> {
+            var body = t.getBlockEntity(p, ProcessBuffer.class);
+            t.assertValueEqual(body.staged(FUEL, ETCHED_CRYSTAL.get()), 1, "先装回水晶片");
+            t.setBlock(p.above(), Blocks.FURNACE);
+            var furnace = t.getBlockEntity(p.above(), net.minecraft.world.level.block.entity.FurnaceBlockEntity.class);
+            int result = net.minecraft.world.inventory.AbstractFurnaceMenu.RESULT_SLOT;
+            furnace.setItem(result, new ItemStack(Items.CHARCOAL, 2));
+            var server = t.getLevel();
+            var at = t.absolutePos(p);
+            t.assertTrue(SteamGeneratorBlock.draw(server, at, Direction.EAST), "拆除滑道后旧式炉底供料仍可用");
+            t.assertValueEqual(furnace.getItem(result).getCount(), 1, "只取炉底木炭一块");
+            t.assertValueEqual(body.staged(FUEL, ETCHED_CRYSTAL.get()), 1, "换炉不丢晶片");
+            t.assertValueEqual(prime.countItem(Items.WATER_BUCKET), 1, "换炉不破坏回水");
+            t.assertValueEqual(stored(t), 28_000, "只送出 4 kJ");
+        }).thenSucceed();
+    }
+
+    private static void alloyRelay(GameTestHelper t) {
+        var p = CELL_POS;
+        t.setBlock(p, ALLOY_FURNACE.get());
+        route(t, p, FUEL, Direction.EAST);
+        var metal = store(t, p.south(2));
+        metal.setItem(0, new ItemStack(IRON_PLATE.get(), 4));
+        belt(t, p.south(), Direction.NORTH);
+        var heat = store(t, p.east(2));
+        heat.setItem(0, new ItemStack(Items.CHARCOAL));
+        belt(t, p.east(), Direction.WEST);
+        t.setBlock(p.north(2), Blocks.IRON_BLOCK);
+        belt(t, p.north(), Direction.NORTH);
+        t.startSequence().thenExecuteAfter(200, () -> {
+            t.assertValueEqual(cargo(t, p.north(), STEEL_PLATE.get()), 1, "首张钢板确实上带");
+            t.assertValueEqual(t.getBlockState(p).getValue(AlloyFurnaceBlock.PROGRESS), 0, "不吞下一块坯料");
+            t.assertValueEqual(t.getBlockState(p).getValue(AlloyFurnaceBlock.HEAT), 3, "堵带不耗炉热");
+            reopen(t, p);
+            t.assertValueEqual(t.getBlockEntity(p, ProcessBuffer.class).staged(FEED, IRON_PLATE.get()), 1, "待热坯料随炉保存");
+            store(t, p.north(2));
+        }).thenExecuteAfter(350, () -> {
+            var out = t.getBlockEntity(p.north(2), BarrelBlockEntity.class);
+            t.assertValueEqual(out.countItem(STEEL_PLATE.get()), 4, "一份木炭四块钢板");
+            t.assertValueEqual(t.getBlockState(p).getValue(AlloyFurnaceBlock.HEAT), 0, "单份炉热耗尽");
+            t.assertTrue(metal.isEmpty() && heat.isEmpty(), "原料正好用完");
+            t.assertValueEqual(cargo(t, p.north(), STEEL_PLATE.get()), 0, "清堵后不多出钢板");
+        }).thenSucceed();
+    }
+
+    private static void alloyTemper(GameTestHelper t) {
+        workshop(t);
+        var p = CELL_POS;
+        t.setBlock(p, ALLOY_FURNACE.get());
+        route(t, p, WATER, Direction.DOWN);
+        route(t, p, COOLING, Direction.EAST);
+        charge(t);
+        store(t, p.south(2)).setItem(0, new ItemStack(IRON_PLATE.get(), 2));
+        belt(t, p.south(), Direction.NORTH);
+        store(t, p.above(2)).setItem(0, new ItemStack(ARCANE_CHIP.get()));
+        t.setBlock(p.above(), CHUTE.get());
+        store(t, p.east(2)).setItem(0, new ItemStack(ARCANE_CHIP.get()));
+        belt(t, p.east(), Direction.WEST);
+        var steel = store(t, p.north(2));
+        belt(t, p.north(), Direction.NORTH);
+        t.startSequence().thenExecuteAfter(260, () -> {
+            t.assertValueEqual(steel.countItem(STEEL_PLATE.get()), 2, "一件水淬，一件自然冷却");
+            t.assertValueEqual(stored(t), 24_000, "两块钢板都付满 4 kJ");
+            t.assertValueEqual(water(t), 0, "只扣一次水");
+            reopen(t, p);
+            var body = t.getBlockEntity(p, ProcessBuffer.class);
+            t.assertValueEqual(body.staged(FUEL, ARCANE_CHIP.get()), 1, "保留加热芯片");
+            t.assertValueEqual(body.staged(COOLING, ARCANE_CHIP.get()), 1, "独立保留冷却芯片");
         }).thenSucceed();
     }
 }

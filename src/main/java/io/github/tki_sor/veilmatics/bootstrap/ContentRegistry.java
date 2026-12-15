@@ -138,7 +138,7 @@ public final class ContentRegistry {
     public static final DeferredBlock<ElectricWorkshopBlock> ELECTROLYSIS_CELL = BLOCKS.registerBlock(
             "electrolysis_cell", ElectricWorkshopBlock::electrolysis, p -> machine(p).noOcclusion());
     public static final DeferredBlock<ElectricWorkshopBlock> ARCANE_ASSEMBLER = BLOCKS.registerBlock(
-            "arcane_assembler", ElectricWorkshopBlock::assembly, ContentRegistry::machine);
+            "arcane_assembler", ElectricWorkshopBlock::assembly, p -> machine(p).noOcclusion());
 
     public static final DeferredItem<BlockItem> STEAM_GENERATOR_ITEM = ITEMS.registerSimpleBlockItem(STEAM_GENERATOR);
     public static final DeferredItem<BlockItem> POWER_CABLE_ITEM = ITEMS.registerSimpleBlockItem(POWER_CABLE);

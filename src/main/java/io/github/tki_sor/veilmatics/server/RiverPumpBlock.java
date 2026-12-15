@@ -4,6 +4,7 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.PumpStroke;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.SlotChange;
@@ -425,6 +426,23 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
 
     @Override
     public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
+        if (level.isAreaLoaded(pos, 2) && TransportBlockEntity.present(level, pos) instanceof HydraulicDrive drive
+                && !level.hasNeighborSignal(pos)) {
+            int lifted = drive.joules() / Electrical.PUMP_J_PER_MB;
+            if (drive.mode() == ProcessBuffer.RUNNING) {
+                int moved = drive.deliveredMb(level.getGameTime());
+                if (moved > 0) return Component.translatable(STATUS + "delivered", EngineeringUnits.volume(moved));
+                if (lifted > 0) {
+                    int watts = PowerCircuit.actualW(level, pos);
+                    String head = EngineeringUnits.volume(lifted);
+                    return watts > 0 ? Component.translatable(STATUS + "active_power", head, EngineeringUnits.power(watts))
+                            : Component.translatable(STATUS + "active", head);
+                }
+            } else if (drive.mode() == ProcessBuffer.UNPOWERED) {
+                if (lifted == 0) return Phase.POWER.message(level);
+                return Component.translatable(STATUS + "stopped", EngineeringUnits.volume(lifted));
+            }
+        }
         return cycle(level, pos, state, Intent.LOCAL, null).message(level);
     }
 

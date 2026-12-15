@@ -1,0 +1,45 @@
+package io.github.tki_sor.veilmatics.simulation;
+
+/// Timing of the two articulated handlers on the arcane assembly table. A mill using
+/// a charged cell advances a separate clutch; never reinterpret a suspended electric
+/// balance as that clutch or show another delivery while the receiver is blocked.
+public final class AssemblyMotion {
+    public static final float SHOULDER_X = 3, SHOULDER_Z = 12.5f, LINK = 4.25f;
+
+    private AssemblyMotion() {}
+
+    public static float phase(boolean active, boolean boosted, int storedJ, int cellTicks, long age, float partial) {
+        if (cellTicks > 0) return CellMotion.phase(active, Electrical.WORKSHOP_TICKS,
+                (float) cellTicks / Electrical.WORKSHOP_TICKS, age, partial);
+        float paid = storedJ == 0 ? 1 : (float) storedJ / Electrical.ASSEMBLY_J;
+        return CellMotion.phase(active, Electrical.workshopTicks(boosted), paid, age, partial);
+    }
+
+    public static boolean ejecting(boolean active, int storedJ, int cellTicks) {
+        return active && (cellTicks > 0 ? cellTicks >= Electrical.WORKSHOP_TICKS : storedJ == 0);
+    }
+
+    public static float joint(float t) {
+        return CellMotion.eased(t, .36f, .49f) - CellMotion.eased(t, .56f, .72f);
+    }
+
+    public static float discharge(float t) { return CellMotion.eased(t, .75f, .975f); }
+
+    public record Arm(float anchorX, float elbowX, float elbowZ, float jawX, float jawY, float jawZ) {}
+
+    /// Equal-length links. Solve for the outward elbow so the table remains open
+    /// from above. The right head lags the tray clamp by one small placement beat.
+    public static Arm arm(boolean right, float t) {
+        float phase = t - (right ? .055f : 0);
+        float approach = CellMotion.eased(phase, .07f, .35f) - CellMotion.eased(phase, .55f, .77f);
+        float pinch = CellMotion.eased(phase, .29f, .41f) - CellMotion.eased(phase, .52f, .65f);
+        float x = 3.63f + 3.39f * approach;
+        float z = 4.73f + 1.53f * approach;
+        float dx = x - SHOULDER_X, dz = z - SHOULDER_Z;
+        float k = (float) Math.sqrt(Math.max(0, LINK * LINK / (dx * dx + dz * dz) - .25f));
+        float ex = SHOULDER_X + dx * .5f + k * dz;
+        float ez = SHOULDER_Z + dz * .5f - k * dx;
+        return new Arm(right ? 16 - SHOULDER_X : SHOULDER_X, right ? 16 - ex : ex, ez,
+                right ? 16 - x : x, 8.32f - 1.68f * pinch, z);
+    }
+}
