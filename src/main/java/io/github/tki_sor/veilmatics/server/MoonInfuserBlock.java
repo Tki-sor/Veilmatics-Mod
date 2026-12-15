@@ -61,6 +61,9 @@ public final class MoonInfuserBlock extends Block implements PowerProbeItem.Loca
     public static final IntegerProperty PROGRESS =
             IntegerProperty.create("progress", 0, READY);
 
+    /// Values shared by the lamp, menu and recipe lookup. A steel workpiece
+    /// does not retain the source of the machine's stored moonlight.
+    public static final int MAKE_STEEL = 1, FILL_CELL = 2, DRAW_CELL = 3;
     private static final int CAPACITY = MoonCycle.CAPACITY;
     public static final IntegerProperty CHARGE = IntegerProperty.create("charge", 0, CAPACITY);
     public static final BooleanProperty UPGRADED = BooleanProperty.create("upgraded");
@@ -173,18 +176,23 @@ public final class MoonInfuserBlock extends Block implements PowerProbeItem.Loca
             case "cell_wait" -> state.getValue(CHARGE) != step.charge ? ProcessBuffer.RUNNING : ProcessBuffer.IDLE;
             default -> state.getValue(CHARGE) != step.charge ? ProcessBuffer.RUNNING : ProcessBuffer.NO_STOCK;
         };
+        // Shared exchange on a charger belongs to the empty-cell input.
+        // Only a foundry draws a charged cell through its separate cell socket.
+        boolean charging = state.getValue(ROLE) == Role.CHARGE;
         var port = switch (step.phase) {
             case "full", "cell_full" -> PRODUCT;
             case "cell_return" -> BYPRODUCT;
-            case "wait", "cell_barrel", "cell_barrel_wait", "cell_barrel_full" -> CELL;
+            case "wait" -> CELL;
+            case "cell_barrel", "cell_barrel_wait", "cell_barrel_full" -> charging ? FEED : CELL;
             case "missing", "need_cell", "feed" -> FEED;
             default -> null;
         };
         int recipe = switch (step.phase) {
-            case "cell_full", "cell_wait", "cell_ready", "need_cell" -> 2;
-            case "cell_power", "cell_return", "cell_barrel_wait", "cell_barrel_ready", "wait" -> 3;
-            case "cell_barrel", "cell_barrel_full" -> state.getValue(ROLE) == Role.CHARGE ? 2 : 3;
-            case "queued", "working", "ready", "full", "feed" -> 1;
+            case "cell_full", "cell_wait", "cell_ready", "need_cell" -> FILL_CELL;
+            case "cell_power", "cell_return", "wait" -> DRAW_CELL;
+            case "cell_barrel", "cell_barrel_wait", "cell_barrel_full", "cell_barrel_ready" ->
+                    charging ? FILL_CELL : DRAW_CELL;
+            case "queued", "working", "ready", "full", "feed" -> MAKE_STEEL;
             default -> 0;
         };
         ProcessBuffer.signal(level, pos, lamp, recipe, state.getValue(UPGRADED),
