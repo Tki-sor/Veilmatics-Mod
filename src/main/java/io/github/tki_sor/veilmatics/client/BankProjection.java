@@ -11,6 +11,7 @@ import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
 import io.github.tki_sor.veilmatics.server.PortPlan;
 import io.github.tki_sor.veilmatics.server.PortStencil;
 import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
+import java.lang.ref.WeakReference;
 import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -74,6 +75,7 @@ public final class BankProjection {
     }
 
     private static final class Visit {
+        final WeakReference<ClientLevel> world;
         final BankSite site;
         final Fit[] fits;
         long sampled;
@@ -83,15 +85,33 @@ public final class BankProjection {
         Component summary = Component.empty();
 
         Visit(ClientLevel level, BankSite site) {
+            world = new WeakReference<>(level);
             this.site = site;
             fits = new Fit[site.slots().size()];
             read(level);
         }
 
+        /// Count only the gaps actually surveyed, not materials in unvisited chunks.
+        /// The player's own inventory is sufficient; do not inspect neighboring storage.
+        private Hint stock(Slot slot, Fit missing) {
+            var block = slot.part().state().getBlock();
+            var item = missing == Fit.UPGRADE ? ContentRegistry.MOON_DRIVE.get() : block.asItem();
+            int count = 0;
+            for (int i = 0; i < fits.length; i++)
+                if (fits[i] == missing && site.slots().get(i).part().state().is(block)) count++;
+            var player = Minecraft.getInstance().player;
+            var name = missing == Fit.UPGRADE ? item.getDefaultInstance().getHoverName() : block.getName();
+            var label = player == null || player.hasInfiniteMaterials()
+                    ? words("absent",name,count)
+                    : words("stock",name,count,player.getInventory().countItem(item));
+            return new Hint(slot.pos(),label,missing == Fit.UPGRADE ? WARN : TEAL);
+        }
+
         void read(ClientLevel level) {
             sampled = level.getGameTime();
             hint = null;
-            Hint next = null, intake = null;
+            Hint intake = null;
+            Slot next = null, upgrade = null;
             placed = unseen = 0;
             int i = 0;
             for (var slot : site.slots()) {
@@ -105,7 +125,9 @@ public final class BankProjection {
                 fits[i++] = fit;
                 if (fit == Fit.PRESENT) placed++;
                 else if (fit == Fit.ABSENT) {
-                    if (next == null) next = new Hint(at, words("absent",slot.part().state().getBlock().getName()),TEAL);
+                    if (next == null) next = slot;
+                } else if (fit == Fit.UPGRADE) {
+                    if (upgrade == null) upgrade = slot;
                 } else if (hint == null) {
                     hint = new Hint(at, words(fit.name().toLowerCase(Locale.ROOT),slot.part().state().getBlock().getName()),WARN);
                 }
@@ -124,7 +146,16 @@ public final class BankProjection {
                     }
                 }
             }
-            if (hint == null) hint = intake != null ? intake : next;
+            if (hint == null) {
+                var fitting = site.mismatch(FactoryPorts.wiring(site.origin()));
+                if (fitting != null) {
+                    var role = MachineRoleLabels.name(PortStencil.STEAM,fitting.role());
+                    var side = MachineRoleLabels.relative(fitting.relative());
+                    hint = new Hint(site.origin(),words("nozzle",role,side),WARN);
+                } else if (intake != null) hint = intake;
+                else if (upgrade != null) hint = stock(upgrade,Fit.UPGRADE);
+                else if (next != null) hint = stock(next,Fit.ABSENT);
+            }
             summary = words(unseen == 0 ? "parts" : "partial",placed,fits.length);
         }
     }
@@ -144,7 +175,7 @@ public final class BankProjection {
         var state = level.getBlockState(at);
         if (!state.is(ContentRegistry.STEAM_GENERATOR.get())) return;
         var front = state.getValue(SteamGeneratorBlock.FACING);
-        if (visit == null || !visit.site.at(at,front))
+        if (visit == null || visit.world.get() != level || !visit.site.at(at,front))
             visit = new Visit(level,new BankSite(armed.bank,armed.layer,at,front));
         else if (level.getGameTime() < visit.sampled || level.getGameTime()-visit.sampled >= 4)
             visit.read(level);

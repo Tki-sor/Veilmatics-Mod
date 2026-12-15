@@ -6,6 +6,7 @@ import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock;
 import io.github.tki_sor.veilmatics.simulation.press.PressRule;
 import io.github.tki_sor.veilmatics.simulation.press.PressStroke;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -32,14 +33,16 @@ public final class PressWorks {
     private static final ContextKey<Frame> KEY = new ContextKey<>(
             Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "press_works"));
     private static final LinkedHashMap<BlockPos, Stroke> MOVING = new LinkedHashMap<>();
-    private static @Nullable Level current;
+    // A powered stroke can be the last update before a portal. With no moving
+    // presses in the destination we never enter extract's normal cleanup path.
+    private static WeakReference<Level> current = new WeakReference<>(null);
 
     private PressWorks() {}
 
     private static void select(@Nullable Level level) {
-        if (current != level) {
+        if (level == null || current.get() != level) {
             MOVING.clear();
-            current = level;
+            current = new WeakReference<>(level);
         }
     }
 

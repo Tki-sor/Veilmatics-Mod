@@ -190,6 +190,19 @@ public final class CrystalBankGameTests {
         var origin = new BlockPos(15, 63, -16);
         var site = new BankSite(bank,Circuit.CORE,origin,front);
         test.assertTrue(site.at(origin,front),"锅炉定位");
+        var boiler = bank.profile(PortStencil.STEAM).facing(front);
+        test.assertTrue(site.mismatch(boiler) == null && site.mismatch(null) == null,"未实测的接头不能判错");
+        test.assertTrue(site.mismatch(boiler.with(WATER,UP)).relative() == DOWN,"补水按图从机底接");
+        test.assertTrue(site.mismatch(boiler.with(FUEL,UP)).relative() == SOUTH,"燃料按图从后侧接");
+        test.assertTrue(site.mismatch(boiler.with(POWER_OUT,UP)).relative() == NORTH,"电缆接机头");
+        var coolant = site.mismatch(boiler.with(COOLING,UP));
+        test.assertTrue(bank.setup().condense() ? coolant != null && coolant.relative() == WEST : coolant == null,
+                "只有回水图才校验左侧冷端");
+        var water = new BankSite(bank,Circuit.WATER,origin,front);
+        test.assertTrue(water.mismatch(boiler.with(FUEL,UP)) == null,"水路图不诊断输送");
+        test.assertTrue(water.mismatch(boiler.with(WATER,UP)) != null,"水路图校对补水口");
+        test.assertTrue(site.mismatch(new MachinePorts(PortStencil.STEAM,front.getOpposite(),0)) == null,
+                "已转向的机台不采用上次读数");
         var seen = new HashSet<BlockPos>();
         for (var slot : site.slots()) {
             test.assertTrue(seen.add(slot.pos()),"旋转不得重叠");
