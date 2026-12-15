@@ -160,7 +160,7 @@ public final class FactorySpaceTest {
                 dx*dx + dy*dy + Math.abs(x - r.x() - r.w()/2) + Math.abs(y - r.y() - r.h()/2);
     }
 
-    private static FactorySpace obstacles(int w, int h, boolean plan, boolean jade) {
+    static FactorySpace obstacles(int w, int h, boolean plan, boolean jade) {
         var s = new FactorySpace(w,h);
         int band = 61;
         s.reserve(0,h-23,w,23);
