@@ -28,8 +28,6 @@ public final class ClientEntry {
     public static final KeyMapping TOGGLE = key("toggle", InputConstants.KEY_V);
     public static final KeyMapping MODE = key("mode", InputConstants.KEY_H);
     public static final KeyMapping PLAN = key("plan", InputConstants.KEY_B);
-    public static final KeyMapping LEFT = key("left", InputConstants.KEY_Z);
-    public static final KeyMapping RIGHT = key("right", InputConstants.KEY_X);
     static final KeyMapping ANCHOR = key("anchor", InputConstants.KEY_G);
     static final KeyMapping AXIS = key("axis", InputConstants.KEY_R);
     static final KeyMapping DECREASE = key("decrease", InputConstants.KEY_LBRACKET);
@@ -68,8 +66,6 @@ public final class ClientEntry {
         event.register(TOGGLE);
         event.register(PLAN);
         event.register(MODE);
-        event.register(LEFT);
-        event.register(RIGHT);
         event.register(ANCHOR);
         event.register(AXIS);
         event.register(DECREASE);
@@ -99,8 +95,6 @@ public final class ClientEntry {
         boolean toggle = pressed(TOGGLE);
         boolean plan = pressed(PLAN);
         boolean mode = pressed(MODE);
-        boolean left = pressed(LEFT);
-        boolean right = pressed(RIGHT);
         boolean anchor = pressed(ANCHOR);
         boolean axis = pressed(AXIS);
         boolean decrease = pressed(DECREASE);
@@ -118,8 +112,6 @@ public final class ClientEntry {
         var mc = Minecraft.getInstance();
         if (plan) CameraController.togglePlan(mc.player.position(), mc.level);
         else if (mode && !toggle) WorkshopMode.toggle(mc);
-        if (left) CameraController.rotate(-1);
-        if (right) CameraController.rotate(1);
         // 水平放置方向由原版玩家朝向决定。不要把俯视镜头的俯角写入玩家。
         if (mc.player.getYRot() != CameraController.yaw() && !mc.player.isPassenger()) {
             mc.player.setYRot(CameraController.yaw());

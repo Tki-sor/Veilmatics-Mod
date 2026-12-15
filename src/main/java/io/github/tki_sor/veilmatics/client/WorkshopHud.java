@@ -54,16 +54,6 @@ public final class WorkshopHud {
         var hover = layout.pick(CameraController.cursorX(), CameraController.cursorY());
         g.nextStratum();
         beginFrame(layout);
-        int cx = layout.cameraX(), cy = layout.cameraY();
-        for (int i = -30; i <= 30; i++) {
-            int span = (int)Math.sqrt(31*31-i*i);
-            g.fill(cx-span,cy+i,cx+span,cy+i+1,PANEL);
-            g.fill(cx-span,cy+i,cx-span+1,cy+i+1,LINE);
-            g.fill(cx+span-1,cy+i,cx+span,cy+i+1,LINE);
-        }
-        var font = Minecraft.getInstance().font;
-        String distance = String.valueOf((int)CameraController.distance());
-        g.text(font,distance,cx-font.width(distance)/2,cy-4,MINT,false);
         var title = hud(layout.plan() ? "planning" : "follow", CameraController.layer()).copy()
                 .append("   ").append(hud(switch (Math.floorMod(Math.round(CameraController.yaw() / 45.0F), 8)) {
                     case 1 -> "southwest";
@@ -76,10 +66,10 @@ public final class WorkshopHud {
                     default -> "south";
                 }));
         chip(g,layout,28,7,title,MINT);
-        for (int i=0; i<VIEW.length; i++) {
-            if (!layout.plan() && (i==5 || i==6)) continue;
-            var b = layout.view(i);
-            if (i == 0 || i >= 5) plate(g,b,PANEL);
+        for (var tool : VIEW) {
+            var b = layout.view(tool);
+            if (b == null) continue;
+            plate(g,b,PANEL);
             button(g,b,hover);
         }
         var stats = stats(layout);

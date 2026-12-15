@@ -17,6 +17,10 @@ import net.neoforged.neoforge.client.event.ScreenEvent;
 /** The title is still Minecraft's own screen. Only the two world creation paths are new buttons. */
 public record FrontierTitle(int center, int top, int span, int header, int step, int gap) {
     private static final int MAIN_ROWS = 4;
+    private static final int MIN_MAIN_WIDTH = 180;
+    private static final int MIN_FOOTER_WIDTH = 78;
+    private static final int MARK_WIDTH = 178;
+    private static final int MARK_HEIGHT = 24;
     private static final Identifier SKY = Identifier.fromNamespaceAndPath("veilmatics", "textures/gui/foundry.png");
     private static final Identifier MARK = Identifier.fromNamespaceAndPath("veilmatics", "textures/gui/wordmark.png");
     private static final long START = Util.getMillis();
@@ -24,7 +28,7 @@ public record FrontierTitle(int center, int top, int span, int header, int step,
     public static FrontierTitle layout(TitleScreen title) {
         int w = title.width, h = title.height;
         boolean large = w >= 620 && h >= 360;
-        int span = large ? 248 : 180;
+        int span = large ? 248 : MIN_MAIN_WIDTH;
         int step = large ? 34 : h >= 290 ? 26 : 21;
         int gap = large ? 12 : h >= 290 ? 8 : 4;
         int header = large ? 88 : h >= 290 ? 64 : 51;
@@ -77,7 +81,7 @@ public record FrontierTitle(int center, int top, int span, int header, int step,
 
     private void place(AbstractWidget button, int order) {
         boolean main = order < MAIN_ROWS;
-        int width = main ? span : step == 34 ? 106 : 78;
+        int width = main ? span : step == 34 ? 106 : MIN_FOOTER_WIDTH;
         int x = main ? center - span / 2 : order == MAIN_ROWS ? center - width - 2 : center + 2;
         int y = top + header + (main ? order * step : MAIN_ROWS * step + gap);
         button.setRectangle(width, step - 1, x, y);
@@ -103,16 +107,18 @@ public record FrontierTitle(int center, int top, int span, int header, int step,
         int color = !button.isActive() ? 0xff938f89 : selected ? 0xffffaf57
                 : primary ? 0xffffd69d : order < MAIN_ROWS ? 0xfff7ebd1 : 0xffede2ce;
         var message = button.getMessage();
-        int available = button.getWidth() - 22;
         int width = font.width(message);
         int mid = button.getY() + button.getHeight() / 2 + (FrontierSkin.pressed(button) ? 1 : 0);
-        float scale = step == 34 ? (primary ? 2 : 1.5f) : 1;
-        if (width * scale > available) scale = 1;
-        int x = button.getX() + Math.max(16, (button.getWidth() - Math.round(width * scale)) / 2);
+        boolean main = order < MAIN_ROWS;
+        float scale = primary ? 2 : main ? 1.5f : 1;
+        // A long translation uses the same native scrolling label in both layouts.
+        boolean scroll = width * scale > (main ? MIN_MAIN_WIDTH : MIN_FOOTER_WIDTH) - 22;
+        int left = button.getX() + 16;
+        int x = scroll ? left : Math.max(left, button.getX() + (button.getWidth() - Math.round(width * scale)) / 2);
         if (selected) lantern(g, x - 16, mid - 8);
-        if (width > available) {
+        if (scroll) {
             var output = g.textRendererForWidget(button, GuiGraphicsExtractor.HoveredTextEffects.NONE);
-            output.acceptScrollingWithDefaultCenter(message, x, x + available, button.getY(), button.getBottom());
+            output.acceptScrollingWithDefaultCenter(message, left, button.getX() + button.getWidth() - 6, button.getY(), button.getBottom());
             return;
         }
         g.pose().pushMatrix();
@@ -154,12 +160,11 @@ public record FrontierTitle(int center, int top, int span, int header, int step,
             g.fillGradient(0, center, h, center + span * 2 / 3, 0x94050d17, 0x00050d17);
             g.pose().popMatrix();
         }
-        int width = step == 34 ? 267 : 178;
-        int height = step == 34 ? 36 : 24;
-        g.blit(GuiPipeline.TEXTURED, MARK, center - width / 2, top, 0, 0, width, height, 178, 24, 178, 24);
+        g.blit(GuiPipeline.TEXTURED, MARK, center - MARK_WIDTH / 2, top, 0, 0,
+                MARK_WIDTH, MARK_HEIGHT, MARK_WIDTH, MARK_HEIGHT, MARK_WIDTH, MARK_HEIGHT);
         g.pose().pushMatrix();
-        g.pose().translate(center, top + height + gap + 2);
-        if (step == 34) g.pose().scale(1.5f);
+        g.pose().translate(center, top + MARK_HEIGHT + gap + 2);
+        g.pose().scale(1.5f);
         g.centeredText(mc.font, "虚    境", 0, 0, 0xffffc387);
         g.pose().popMatrix();
         if (w >= 420) g.text(mc.font, FrontierSkin.VERSION, 5, h - 11, 0xffbbb7ae);

@@ -51,7 +51,7 @@
 
 **[选中目标](docs/Prototype.md#target)**　在跟随视角按住 Ctrl 并左键点击生物或方块，移开鼠标后仍能看到目标轮廓。按 `H` 或点物品栏旁的模式按钮切换攻击与建造。作坊视角下方块和生物的触及距离各增加 1 格，按 `V` 回到原版。
 
-**[跨层建造](docs/Prototype.md#ramps)**　从快捷栏选中基础传送带，按 `B` 进入规划。点底部「设点」，在地面点出起点。沿直线移开几格，按住 Shift 滚动切层，再点一下固定终点。看到合适的坡度后点「确认」。按住中键拖动画面，滚轮缩放。
+**[跨层建造](docs/Prototype.md#ramps)**　从快捷栏选中基础传送带，按 `B` 进入规划。点底部「设点」，在地面点出起点。沿直线移开几格，按住 Shift 滚动切层，再点一下固定终点。看到合适的坡度后点「确认」。按住中键拖动旋转视角，Shift 加中键拖动平移，滚轮平滑缩放。
 
 [上下坡带和三向分流器](docs/screenshots/workshop-line.png) · [施工虚影](docs/screenshots/workshop-plan.png) · [目标轮廓](docs/screenshots/demo-combat.png) · [工具提示](docs/screenshots/workshop-menu.png) · [完整试玩指南](docs/Prototype.md)
 

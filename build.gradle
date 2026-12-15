@@ -50,6 +50,11 @@ dependencies {
     implementation 'curse.maven:ferritecore-429235:7806039'
     implementation 'curse.maven:modernui-unofficial-port-1698418:10279480'
     implementation "curse.maven:sodium-394468:10150780"
+    implementation "curse.maven:jei-238222:10304018"
+    implementation "curse.maven:mezzconfig-1689768:10160450"
+    implementation "curse.maven:mezzconfiggui-1700987:10161909"
+    implementation "curse.maven:erbium-ukm-1860729:10273449"
+    implementation "curse.maven:jade-324717:10322690"
 }
 
 neoForge {
@@ -128,6 +133,7 @@ registerMainTest('pressRuleTest', 'PressRuleTest', files(sourceSets.main.output,
 registerMainTest('alloyFurnaceRuleTest', 'AlloyFurnaceRuleTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('workshopPickingTest', 'client.WorkshopPickingTest', sourceSets.test.runtimeClasspath)
 registerMainTest('workshopDockTest', 'client.WorkshopDockTest', sourceSets.test.runtimeClasspath)
+registerMainTest('frontierPauseLayoutTest', 'client.FrontierPauseLayoutTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('cameraControllerTest', 'client.CameraControllerTest', sourceSets.test.runtimeClasspath)
 registerMainTest('buildRouteTest', 'client.BuildRouteTest', sourceSets.test.runtimeClasspath)
 registerMainTest('placementAckTest', 'client.PlacementAckTest', sourceSets.test.runtimeClasspath)

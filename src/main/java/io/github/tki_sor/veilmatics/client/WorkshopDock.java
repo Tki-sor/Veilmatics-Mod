@@ -10,14 +10,12 @@ import static io.github.tki_sor.veilmatics.client.ClientEntry.*;
 /** Render and pointer dispatch share the same scaled GUI geometry. */
 public final class WorkshopDock {
     enum Tool {
-        MODE, CCW, CW, OUT, IN, DOWN, UP, EXIT, PIN, BEND, LESS, MORE, BUILD, BACK, CANCEL, SLOT, STANCE, PANEL;
+        MODE, DOWN, UP, EXIT, PIN, BEND, LESS, MORE, BUILD, BACK, CANCEL, SLOT, STANCE, PANEL;
 
         KeyMapping binding() {
             return switch (this) {
                 case STANCE -> ClientEntry.MODE;
                 case MODE -> PLAN;
-                case CCW -> LEFT;
-                case CW -> RIGHT;
                 case EXIT -> TOGGLE;
                 case PIN -> ANCHOR;
                 case BEND -> AXIS;
@@ -48,8 +46,6 @@ public final class WorkshopDock {
                 case CANCEL -> started || WorkshopPlan.confirmed() || placing;
                 case DOWN -> CameraController.layer() > mc.level.getMinY();
                 case UP -> CameraController.layer() < mc.level.getMaxY();
-                case OUT -> CameraController.canZoom(false);
-                case IN -> CameraController.canZoom(true);
                 case PANEL -> false;
                 default -> true;
             };
@@ -60,8 +56,6 @@ public final class WorkshopDock {
             switch (this) {
                 case STANCE -> WorkshopMode.toggle(mc);
                 case MODE -> CameraController.togglePlan(mc.player.position(), mc.level);
-                case CCW, CW -> CameraController.rotate(this == CCW ? -1 : 1);
-                case IN, OUT -> CameraController.zoom(this == IN ? 1 : -1);
                 case DOWN, UP -> CameraController.scrollLayer(this == UP ? 1 : -1, mc.level);
                 case EXIT -> CameraController.toggle();
                 case PIN -> placing = !placing;
@@ -96,7 +90,7 @@ public final class WorkshopDock {
         return Component.translatable("dock.veilmatics." + id, args);
     }
 
-    static final Tool[] VIEW = {Tool.MODE, Tool.CCW, Tool.CW, Tool.OUT, Tool.IN, Tool.DOWN, Tool.UP, Tool.EXIT};
+    static final Tool[] VIEW = {Tool.MODE, Tool.DOWN, Tool.UP, Tool.EXIT};
     static final Tool[] BUILDERS = {Tool.PIN, Tool.BEND, Tool.LESS, Tool.MORE, Tool.BUILD, Tool.BACK, Tool.CANCEL};
 
     record Button(Tool tool, int x, int y, int w, int h, int slot) {
@@ -118,21 +112,13 @@ public final class WorkshopDock {
         // Leave the vanilla selected-item name (height - 59), armor and mount hearts clear.
         int base() { return Math.max(53,height-29-Math.max(59,statusHeight)); }
         int start() { return width/2-91; }
-        int cameraX() { return width-35; }
-        /// On narrow screens, fit the follow controls between the quest card and the action bar.
-        int cameraY() {
-            if (width >= 380) return height - 40;
-            return height - (!plan && height >= 216 ? 106 : 65);
-        }
 
-        Button view(int i) {
-            int cx = cameraX(), cy = cameraY();
-            return switch (i) {
-                case 0 -> new Button(Tool.MODE, 4, 4, 24, 24, -1);
-                case 1, 2 -> new Button(VIEW[i], cx+(i == 1 ? -29 : 9), cy-10, 20, 20, -1);
-                case 3, 4 -> new Button(VIEW[i], cx-10, cy+(i == 3 ? 10 : -30), 20, 20, -1);
-                case 5, 6 -> new Button(VIEW[i], 4+(i-5)*24, 29, 24, 22, -1);
-                default -> new Button(Tool.EXIT, width-28, 4, 24, 24, -1);
+        Button view(Tool tool) {
+            return switch (tool) {
+                case MODE -> new Button(tool, 4, 4, 24, 24, -1);
+                case DOWN, UP -> plan ? new Button(tool, tool == Tool.DOWN ? 4 : 28, 29, 24, 22, -1) : null;
+                case EXIT -> new Button(tool, width-28, 4, 24, 24, -1);
+                default -> throw new IllegalArgumentException(tool.name());
             };
         }
 
@@ -146,13 +132,10 @@ public final class WorkshopDock {
         }
 
         Button controls(double x, double y) {
-            for (int i = 0; i < VIEW.length; i++) {
-                if (!plan && (i == 5 || i == 6)) continue;
-                var b = view(i);
-                if (b.hit(x,y)) return b;
+            for (var tool : VIEW) {
+                var b = view(tool);
+                if (b != null && b.hit(x,y)) return b;
             }
-            if (Math.hypot(x-cameraX(),y-cameraY()) <= 31)
-                return panel(cameraX()-31,cameraY()-31,62,62);
             if (plan && x >= start() && x < start()+182 && y >= base() && y < base()+24) {
                 for (int i = 0; i < BUILDERS.length; i++) {
                     var b = build(i);

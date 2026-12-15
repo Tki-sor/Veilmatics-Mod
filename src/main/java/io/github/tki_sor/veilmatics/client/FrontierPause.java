@@ -16,8 +16,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 
 /** Keep Minecraft's actions, narration, permissions and draft report state. */
-public record FrontierPause(int center, int header, int height, int scale, Component title) {
-    private static final int WIDTH = 204;
+public record FrontierPause(int center, int header, int height, Component title) {
+    private static final int WIDTH = FrontierPauseLayout.WIDTH;
+    private static final int TEXT_SCALE = FrontierPauseLayout.TEXT_SCALE;
     private static final int ICON_GAP = 12;
     private static final int PAPER = 0xfff7ebd1;
     private static final int AMBER = 0xffffaa54;
@@ -49,18 +50,10 @@ public record FrontierPause(int center, int header, int height, int scale, Compo
                 || !actions.get(n - 2).getMessage().equals(Component.translatable("menu.options"))
                 || !actions.get(n - 1).getMessage().equals(Component.translatable("options.worldOptions.button"))) return null;
         int span = icons.stream().mapToInt(AbstractWidget::getWidth).sum() + (icons.size() - 1) * ICON_GAP;
-        if (span > WIDTH || screen.width < WIDTH + 24) return null;
-
-        int scale = screen.height >= 324 ? 2 : 1;
-        int step = Math.clamp((screen.height - 95) / (n + 2), 21, scale == 2 ? 33 : 25);
-        int gap = scale == 2 ? 34 : 17;
-        int rows = gap + (n + 1) * step + 20;
-        int separation = Math.clamp(screen.height - rows - 54, 0, scale == 2 ? 10 : 5);
-        int total = rows + separation;
-        // The top 30 pixels belong to Minecraft's now-playing overlay.
-        int header = Math.max(52, (screen.height - total) / 2 + (scale == 2 ? 20 : 16));
-        if (header + total > screen.height) return null;
-        int center = Math.min(screen.width / 2, Math.max(124, screen.width / 5));
+        int iconHeight = icons.stream().mapToInt(AbstractWidget::getHeight).max().orElse(0);
+        var layout = FrontierPauseLayout.fit(screen.width, screen.height, n + 1, span, iconHeight);
+        if (layout == null) return null;
+        int center = layout.center();
         // Remove listeners as well as renderables before Minecraft picks the initial focus.
         omitted.forEach(remove);
         title.setVisible(false);
@@ -70,29 +63,26 @@ public record FrontierPause(int center, int header, int height, int scale, Compo
         if (mc.isLocalServer()) leave.setMessage(Component.translatable("pause.veilmatics.save"));
         var choices = new ArrayList<>(List.of(actions.getFirst(), settings, actions.getLast(), actions.get(1), actions.get(2), leave));
         int widest = choices.stream().mapToInt(w -> mc.font.width(w.getMessage())).max().orElse(0);
-        int size = widest * scale <= WIDTH - 32 ? scale : 1;
-        int indent = Math.min(WIDTH / 2 - 26, widest * size / 2);
+        int indent = Math.min(WIDTH / 2 - 26, widest * TEXT_SCALE / 2);
         // A custom server title must not dictate the font size of the local actions.
         if (n == 6) choices.add(5, actions.get(3));
-        int y = header + gap;
-        for (int i = 0; i < choices.size(); i++, y += step) {
+        for (int i = 0; i < choices.size(); i++) {
             AbstractWidget action = choices.get(i);
-            if (action == leave) y += separation;
-            place(action, center - WIDTH / 2, y, WIDTH, i);
-            action.setHeight(Math.min(26, step - 1));
+            place(action, layout.left(), layout.rowY(i), WIDTH, i);
+            action.setHeight(layout.rowHeight());
             // Very long server titles keep the original scrolling label.
-            if (mc.font.width(action.getMessage()) * size <= WIDTH / 2 + indent - 6) {
-                FrontierSkin.paint(action, (g, w) -> choice(g, w, center - indent, size));
+            if (mc.font.width(action.getMessage()) * TEXT_SCALE <= WIDTH / 2 + indent - 6) {
+                FrontierSkin.paint(action, (g, w) -> choice(g, w, center - indent));
             }
         }
         int iconLeft = center - span / 2;
         int tab = choices.size();
         for (var icon : icons) {
-            place(icon, iconLeft, y, icon.getWidth(), tab++);
+            place(icon, iconLeft, layout.iconY(), icon.getWidth(), tab++);
             FrontierSkin.back(icon, FrontierTitle::tool);
             iconLeft += icon.getWidth() + ICON_GAP;
         }
-        return new FrontierPause(center, header, screen.height, scale, screen.getTitle());
+        return new FrontierPause(center, layout.header(), screen.height, screen.getTitle());
     }
 
     private static boolean omit(SpriteIconButton icon) {
@@ -119,17 +109,17 @@ public record FrontierPause(int center, int header, int height, int scale, Compo
         for (int i = 0; i < 24; i++) {
             g.fill(edge + 4 * i, 0, edge + 4 * (i + 1), height, (157 - 6 * i) << 24 | 0x1c171a);
         }
-        int unit = scale == 2 && header >= 68 ? 2 : 1;
-        lamp(g, center, header - (unit == 2 ? 17 : 12), unit);
-        int s = scale * font.width(title) <= WIDTH ? scale : 1;
+        lamp(g, center, header - 17);
+        // Crop only an unusually long translation; do not change its logical font size.
+        String label = font.plainSubstrByWidth(title.getString(), (WIDTH - 12) / TEXT_SCALE);
         g.pose().pushMatrix();
-        g.pose().translate(center - s * font.width(title) / 2, header);
-        g.pose().scale(s, s);
-        g.text(font, title, 0, 0, AMBER);
+        g.pose().translate(center - TEXT_SCALE * font.width(label) / 2, header);
+        g.pose().scale(TEXT_SCALE, TEXT_SCALE);
+        g.text(font, label, 0, 0, AMBER, false);
         g.pose().popMatrix();
     }
 
-    private static void choice(GuiGraphicsExtractor g, AbstractWidget widget, int text, int scale) {
+    private static void choice(GuiGraphicsExtractor g, AbstractWidget widget, int text) {
         int x = text - 17;
         int y = widget.getY() + widget.getHeight() / 2;
         boolean lit = widget.active && widget.isHighlighted();
@@ -145,16 +135,17 @@ public record FrontierPause(int center, int header, int height, int scale, Compo
             g.fill(x + 5, y - 4, x + 8, y - 3, PAPER);
         }
         g.pose().pushMatrix();
-        g.pose().translate(text + (lit ? 3 : 0), y - 4 * scale);
-        g.pose().scale(scale, scale);
+        g.pose().translate(text + (lit ? 3 : 0), y - 4 * TEXT_SCALE);
+        g.pose().scale(TEXT_SCALE, TEXT_SCALE);
         g.text(Minecraft.getInstance().font, widget.getMessage(), 0, 0, !widget.active ? 0xffa29686 : lit ? AMBER : PAPER);
         g.pose().popMatrix();
     }
 
-    private static void lamp(GuiGraphicsExtractor g, int x, int y, int unit) {
+    private static void lamp(GuiGraphicsExtractor g, int x, int y) {
         // The cord reaches the ceiling. The flared hood casts a pool of light on the lettering.
+        int unit = FrontierPauseLayout.LAMP_UNIT;
         for (int i = 0; i < 16; i++) {
-            int radius = unit == 2 ? 23 + i * 5 : 12 + i * 2;
+            int radius = 23 + i * 5;
             int line = y + i * (unit + 1);
             g.fill(x - radius, line, x + radius, line + unit + 1, (48 - i * 3) << 24 | 0xff9b44);
         }

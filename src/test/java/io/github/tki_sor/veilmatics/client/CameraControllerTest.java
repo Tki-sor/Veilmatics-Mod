@@ -15,7 +15,7 @@ public final class CameraControllerTest {
         check(!CameraController.controlsActive(), "没有客户端时不应处理输入");
         check(!CameraController.projectionReady(), "进入前未完成投影");
         for (int turn = 0; turn < 4; turn++) {
-            check(CameraController.yaw() == turn * 90, "每步旋转 90 度");
+            check(CameraController.yaw() == turn * 90, "拖动后到达预期朝向");
             for (int facing : new int[]{-180, -137, -90, -36, 0, 38, 90, 162, 180}) {
                 for (int x = -1; x <= 1; x++) {
                     for (int z = -1; z <= 1; z++) {
@@ -25,10 +25,11 @@ public final class CameraControllerTest {
             }
             CameraController.projectionUpdated();
             check(CameraController.projectionReady(), "新帧刷新投影");
-            CameraController.rotate(1);
+            CameraController.rotateBy(90, 0);
             check(!CameraController.projectionReady(), "旋转后等待新投影");
         }
         check(CameraController.yaw() == 0, "整圈归零");
+        orbitAngles();
         planning();
         zoom();
         modes();
@@ -68,10 +69,20 @@ public final class CameraControllerTest {
                 "移动方向错误，镜头 " + turn + " 人物 " + facing + " 输入 " + keys);
     }
 
+    private static void orbitAngles() {
+        CameraController.rotateBy(22.5, -10);
+        check(CameraController.yaw() == 22.5F && CameraController.pitch() == 45, "拖动同时改变航向和俯角");
+        CameraController.rotateBy(-45, -100);
+        check(CameraController.yaw() == 337.5F && CameraController.pitch() == 25, "越过零度和俯角下界");
+        CameraController.rotateBy(45, 100);
+        check(CameraController.yaw() == 22.5F && CameraController.pitch() == 80, "俯角上界");
+        CameraController.reset();
+    }
+
     private static void planning() {
         var level = LevelHeightAccessor.create(-64, 384);
         var start = new Vec3(5, -0.2, -3);
-        CameraController.rotate(-1);
+        CameraController.rotateBy(-90, 0);
         CameraController.zoom(Math.log(1.5) / Math.log(1.10), 0);
         CameraController.updateDistance(1_000_000_000L);
         CameraController.projectionUpdated();
@@ -116,13 +127,11 @@ public final class CameraControllerTest {
         check(CameraController.updateDistance(32_000_000L) > fraction, "快速反向应马上转向");
         check(CameraController.updateDistance(1_000_000_000L) == 15, "反向同样位移抵消目标");
         CameraController.zoom(200, 1_000_000_000L);
-        check(!CameraController.canZoom(true), "目标达到近边界即可停用按钮");
         check(CameraController.updateDistance(2_000_000_000L) == 6, "最近距离");
         CameraController.zoom(200, 2_000_000_000L);
         CameraController.zoom(-1, 2_000_000_001L);
         check(CameraController.updateDistance(3_000_000_000L) == 6.6F, "边界过量不得积压");
         CameraController.zoom(-200, 3_000_000_000L);
-        check(!CameraController.canZoom(false), "目标达到远边界即可停用按钮");
         check(CameraController.updateDistance(4_000_000_000L) == 32, "最远距离");
 
         CameraController.reset();

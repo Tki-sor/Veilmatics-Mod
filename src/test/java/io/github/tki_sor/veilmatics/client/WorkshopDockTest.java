@@ -15,13 +15,8 @@ public final class WorkshopDockTest {
                 checkHotbar(new Layout(w,180,plan));
                 for (int h : new int[]{180, 216, 240, 480}) {
                     var dock = new Layout(w,h,plan);
-                    if (w >= 380) check(dock.cameraY() == h-40);
-                    else if (plan || h < 216) check(dock.cameraY() == h-65);
-                    else {
-                        check(dock.cameraY()-31 >= 77);
-                        check(dock.cameraY()+31 < h-72);
-                        check(dock.controls(dock.cameraX(),h-65) == null);
-                    }
+                    beginFrame(dock);
+                    checkFormerDial(dock);
                 }
                 if (plan) {
                     for (int status : new int[]{39,49,59,69,79,89}) {
@@ -34,10 +29,12 @@ public final class WorkshopDockTest {
                     }
                 }
                 Layout layout = new Layout(w, 240, plan);
-                for (int i = 0; i < VIEW.length; i++) {
-                    var b = layout.view(i);
-                    if (!plan && (i == 5 || i == 6)) {
-                        check(layout.controls(b.x()+10,b.y()+10) == null);
+                for (var tool : VIEW) {
+                    var b = layout.view(tool);
+                    if (!plan && (tool == Tool.DOWN || tool == Tool.UP)) {
+                        check(b == null);
+                        var planButton = new Layout(w, 240, true).view(tool);
+                        check(layout.controls(planButton.x()+10,planButton.y()+10) == null);
                     } else checkButton(layout,b);
                 }
                 for (int i = 0; i < BUILDERS.length; i++) {
@@ -46,7 +43,6 @@ public final class WorkshopDockTest {
                     else check(layout.controls(b.x()+12,b.y()+12) == null);
                 }
                 check(layout.controls(w/2,120) == null);
-                check(layout.controls(layout.cameraX(),layout.cameraY()).tool() == Tool.PANEL);
                 if (plan) check(layout.controls(layout.start()+50,layout.base()+10).tool() == Tool.PANEL);
                 beginFrame(layout);
                 var status = layout.panel(4,53,100,18);
@@ -57,6 +53,15 @@ public final class WorkshopDockTest {
                 check(layout.pick(103,70) == null);
             }
         }
+    }
+
+    private static void checkFormerDial(Layout layout) {
+        int x = layout.width() - 35;
+        int y = layout.height() - (layout.width() >= 380 ? 40
+                : !layout.plan() && layout.height() >= 216 ? 106 : 65);
+        // The former panel center, four buttons, and empty corner must not intercept the pointer.
+        for (int[] offset : new int[][]{{0, 0}, {-19, 0}, {19, 0}, {0, -20}, {0, 14}, {18, 12}})
+            check(layout.pick(x+offset[0],y+offset[1]) == null);
     }
 
     private static void checkHotbar(Layout layout) {

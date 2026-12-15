@@ -89,10 +89,6 @@ public final class CameraController {
         return (float) distance;
     }
 
-    static boolean canZoom(boolean closer) {
-        return closer ? zoomTarget > MIN_DISTANCE : zoomTarget < MAX_DISTANCE;
-    }
-
     public static void zoom(double steps) {
         zoom(steps, System.nanoTime());
     }
@@ -159,10 +155,6 @@ public final class CameraController {
             lockedLayer = Math.clamp(Mth.floor(position.y), level.getMinY(), level.getMaxY());
             previous = center = new Vec3(position.x, lockedLayer, position.z);
         }
-    }
-
-    static void rotate(int turns) {
-        rotateBy(90.0 * turns, 0.0);
     }
 
     static void rotateBy(double horizontal, double vertical) {

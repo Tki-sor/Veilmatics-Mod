@@ -10,7 +10,6 @@ final class WorkshopGlyph {
 
     private static final int[] MODE = {64,224,496,952,1820,3598,7175,3598,1820,952,496,224,64};
     private static final int[] TURN = {0,256,768,2032,4088,1548,774,262,6,12,56,240,0};
-    private static final int[] ZOOM = {2016,4080,7224,6360,6648,6648,6360,7224,4092,2030,7,3,1};
     private static final int[] LAYER = {64,224,496,952,796,64,224,952,3598,6147,3598,952,224};
     private static final int[] EXIT = {0,4064,4064,3072,3080,3084,3582,3582,3084,3080,3072,4064,4064};
     private static final int[] PIN = {496,1016,1820,1548,1644,1548,1820,1016,496,224,224,64,64};
@@ -54,8 +53,7 @@ final class WorkshopGlyph {
         int[] rows = switch (tool) {
             case STANCE -> WorkshopMode.combat() ? SWORD : HAMMER;
             case MODE -> MODE;
-            case CCW, CW, BACK -> TURN;
-            case OUT, IN -> ZOOM;
+            case BACK -> TURN;
             case UP, DOWN -> LAYER;
             case EXIT -> EXIT;
             case PIN -> PIN;
@@ -67,9 +65,8 @@ final class WorkshopGlyph {
         };
         for (int i = 0; i < 13; i++) {
             int bits = rows[tool == Tool.DOWN ? 12-i : i];
-            if (tool == Tool.OUT && (i == 3 || i == 6)) bits &= ~192;
             if (tool == Tool.LESS && i != 6 && i != 7) bits &= ~96;
-            if (tool == Tool.CW || tool == Tool.BEND && !WorkshopPlan.xFirst())
+            if (tool == Tool.BEND && !WorkshopPlan.xFirst())
                 bits = Integer.reverse(bits) >>> 19;
             while (bits != 0) {
                 int end = 13-Integer.numberOfTrailingZeros(bits);
