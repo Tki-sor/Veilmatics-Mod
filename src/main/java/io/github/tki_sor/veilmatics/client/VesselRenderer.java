@@ -6,6 +6,10 @@ import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.SurgeTankBlock;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
+import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
+import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock;
+import io.github.tki_sor.veilmatics.simulation.Electrical;
+import net.minecraft.core.Direction;
 import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -28,7 +32,12 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
     }
 
     public static final class State extends BlockEntityRenderState {
-        float level, mark;
+        static final int HIDDEN = 0, TANK = 1, BOILER = 2, CELL = 3;
+        int kind;
+        public float level, mark, phase, time;
+        public int mode, recipe;
+        public boolean active, cooling, boosted;
+        public Direction facing = Direction.NORTH;
     }
 
     @Override public State createRenderState() { return new State(); }
@@ -36,16 +45,36 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
     @Override public void extractRenderState(ProcessBuffer entity, State state, float partial, Vec3 camera,
                                              ModelFeatureRenderer.CrumblingOverlay overlay) {
         BlockEntityRenderer.super.extractRenderState(entity, state, partial, camera, overlay);
-        state.level = state.mark = 0;
+        state.kind = State.HIDDEN;
+        state.level = state.mark = state.phase = 0;
+        state.active = state.cooling = state.boosted = false;
         if (entity.getBlockPos().getY() > WorkshopCutaway.ceiling()) return;
         if (entity.getBlockState().getBlock() instanceof SurgeTankBlock) {
+            state.kind = State.TANK;
             state.level = (float) entity.waterMb() / ProcessWater.RESERVE_MB;
             state.mark = entity.floorBuckets() / 16f;
+            return;
         }
+        var world = entity.getLevel();
+        if (world == null) return;
+        var block = entity.getBlockState();
+        boolean boiler = block.getBlock() instanceof SteamGeneratorBlock;
+        if (!boiler && !block.is(ContentRegistry.ELECTROLYSIS_CELL.get())) return;
+        state.kind = boiler ? State.BOILER : State.CELL;
+        state.facing = block.getValue(boiler ? SteamGeneratorBlock.FACING : ElectricWorkshopBlock.FACING);
+        state.level = (float) entity.waterMb() / ProcessWater.CAPACITY_MB;
+        state.mode = entity.mode();
+        state.recipe = entity.recipe();
+        state.cooling = boiler && state.recipe == 1;
+        state.boosted = entity.accelerated();
+        state.active = state.mode == ProcessBuffer.RUNNING;
+        state.time = (float) (world.getGameTime() % 24_000) + partial;
+        state.phase = Math.clamp((float) entity.joules()
+                / (boiler ? Electrical.STEAM_BATCH_J : Electrical.ELECTROLYSIS_J), 0f, 1f);
     }
 
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
-        if (state.level <= 0 && state.mark <= 0) return;
+        if (state.kind != State.TANK || state.level <= 0 && state.mark <= 0) return;
         int light = state.lightCoords;
         float fill = state.level, mark = state.mark;
         out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, sink) -> {
