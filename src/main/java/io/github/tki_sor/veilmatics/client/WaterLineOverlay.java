@@ -25,6 +25,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderHudEvent;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 
@@ -121,6 +122,14 @@ public final class WaterLineOverlay {
         dirty = false;
         slot = current;
         checked = -1;
+    }
+
+    /// F1 suppresses HUD events. Clear the probe immediately on release even while filming.
+    @SubscribeEvent public static void detach(ClientTickEvent.Post event) {
+        if (seen.get() == null && history.isEmpty()) return;
+        var mc = Minecraft.getInstance();
+        if (mc.level == null || seen.get() != mc.level || mc.player == null
+                || !mc.player.isHolding(ContentRegistry.POWER_PROBE.get())) clear(null);
     }
 
     @SubscribeEvent public static void draw(RenderHudEvent.Post event) {

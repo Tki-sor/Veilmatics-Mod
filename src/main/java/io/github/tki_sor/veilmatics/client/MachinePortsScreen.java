@@ -71,7 +71,10 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
         var type = ports.type();
         if (type == null) return;
         if (keys.isEmpty()) {
-            if (picked == null) picked = FactoryPorts.start(type);
+            if (picked == null) {
+                int row = menu.initialRow();
+                picked = type.roles().get(row < type.roles().size() ? row : 0);
+            }
             int y = 29;
             for (var role : type.roles()) {
                 var key = key(8,y,109,16,MachineRoleLabels.name(type,role), () -> picked = role);
@@ -162,7 +165,7 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
         var lines = new ArrayList<Component>();
         lines.add(word(role == Role.PRODUCT || role == Role.BYPRODUCT ? "in_tray" : "in_reserve"));
         int count = 0;
-        for (int slot = 0; slot < (role == Role.REAGENT ? 4 : 1); ++slot) {
+        for (int slot = 0; slot < MachinePortsMenu.stagedSlots(role); ++slot) {
             var stack = menu.staged(role,slot);
             if (stack.isEmpty()) continue;
             int u = x + 27 * (count % 2);
@@ -173,7 +176,7 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
             count++;
         }
         if (g.mouseX() >= x && g.mouseX() < x+54 && g.mouseY() >= y && g.mouseY() < y+32) {
-            lines.add(word("recover_tray").copy().withColor(MUTED & 0xFFFFFF));
+            lines.add(word(role == Role.FUEL ? "recover_fuel" : "recover_tray").copy().withColor(MUTED & 0xFFFFFF));
             g.setComponentTooltipForNextFrame(font,lines,g.mouseX(),g.mouseY());
         }
     }

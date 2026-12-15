@@ -385,6 +385,13 @@ public final class TransportBlockEntity extends BlockEntity {
         }
         if (box != null) return box.isEmpty() ? "empty" : "stock";
         var state = endpoint.getBlockState();
+        if (endpoint instanceof ProcessBuffer tank && state.getBlock() instanceof ElectricWorkshopBlock) {
+            var faces = MachinePorts.resolve(server, source, state);
+            if (faces.side(MachinePorts.Role.PRODUCT) != entry.getOpposite()
+                    && faces.side(MachinePorts.Role.BYPRODUCT) != entry.getOpposite()) return "port";
+            return sample != null && WorkshopHatch.source(server, tank, entry.getOpposite(), null) != null
+                    ? "filtered" : "machine";
+        }
         return state.is(Blocks.BARREL) || state.is(Blocks.CHEST) ? "unavailable" : "push";
     }
 
@@ -439,8 +446,9 @@ public final class TransportBlockEntity extends BlockEntity {
             return hold == null ? "ready" : hold.key;
         }
         if (descending) return "missing";
-        if (endpoint instanceof ProcessBuffer tank && tank.getBlockState().getBlock() instanceof ElectricWorkshopBlock)
-            return WorkshopHatch.accepts(server, tank, output.getOpposite(), cargo, false) ? "ready" : "rejected";
+        if (endpoint instanceof ProcessBuffer tank && (tank.getBlockState().getBlock() instanceof ElectricWorkshopBlock
+                || tank.getBlockState().getBlock() instanceof SteamGeneratorBlock))
+            return WorkshopHatch.admission(server, tank, output.getOpposite(), cargo, false).phase;
         if (output != Direction.UP && endpoint instanceof AbstractFurnaceBlockEntity furnace && furnacePort(furnace))
             return handoffToFurnace(server, furnace, output.getOpposite(), false).readout("furnace");
         if (endpoint instanceof CrafterBlockEntity crafter && crafterPort(crafter, output))

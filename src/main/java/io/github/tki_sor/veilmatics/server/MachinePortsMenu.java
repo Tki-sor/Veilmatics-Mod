@@ -27,7 +27,7 @@ import org.jspecify.annotations.Nullable;
 @EventBusSubscriber(modid = Veilmatics.MOD_ID)
 public final class MachinePortsMenu extends AbstractContainerMenu {
     public static final MenuType<MachinePortsMenu> TYPE = IMenuTypeExtension.create(
-            (id,inventory,buffer) -> new MachinePortsMenu(id,null,BlockPos.ZERO,null));
+            (id,inventory,buffer) -> new MachinePortsMenu(id,null,BlockPos.ZERO,null,0));
     private static final PortStencil[] MACHINES = PortStencil.values();
     private static final Direction[] FACES = Direction.values();
     private static final int MODEL = 0, FRONT = 1, DRAWING = 2, SERIAL = 4, MAY_EDIT = 5,
@@ -52,23 +52,29 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     }
 
     public static boolean open(ServerPlayer player, BlockPos pos) {
+        return openAt(player, pos, 0);
+    }
+
+    static boolean openAt(ServerPlayer player, BlockPos pos, int row) {
         var level = player.level();
         if (!level.hasChunkAt(pos) || !player.isWithinBlockInteractionRange(pos,0)) return false;
         var state = level.getBlockState(pos);
         var ports = MachinePorts.resolve(level,pos,state);
-        if (ports.type() == null) return false;
+        if (ports.type() == null || row < 0 || row >= ports.type().roles().size()) return false;
         return player.openMenu(new SimpleMenuProvider((id,inv,who) ->
-                new MachinePortsMenu(id, player, pos, ports),state.getBlock().getName())).isPresent();
+                new MachinePortsMenu(id, player, pos, ports, row),state.getBlock().getName())).isPresent();
     }
 
-    private MachinePortsMenu(int id, @Nullable ServerPlayer owner, BlockPos pos, @Nullable MachinePorts ports) {
+    private MachinePortsMenu(int id, @Nullable ServerPlayer owner, BlockPos pos, @Nullable MachinePorts ports, int row) {
         super(TYPE,id);
         this.owner = owner;
         this.origin = owner == null ? null : owner.level();
         this.site = pos.immutable();
         this.starting = ports;
         if (ports != null) {
-            data.set(MODEL,ports.type().ordinal()+1);
+            // One initial data word: the requested row is delivered only with
+            // the actual opened menu, never held over for the next machine.
+            data.set(MODEL, (row << 8) | (ports.type().ordinal() + 1));
             data.set(FRONT,ports.front().ordinal());
             collect();
         }
@@ -132,7 +138,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         data.set(MAY_EDIT,MachinePorts.permitted(owner,level,site) ? 1 : 0);
         if (state.getBlock() instanceof ProcessBuffer.Host) {
             var buffer = ProcessBuffer.get(level, site, false);
-            if (state.getBlock() instanceof ElectricWorkshopBlock) {
+            if (state.getBlock() instanceof ElectricWorkshopBlock || state.getBlock() instanceof SteamGeneratorBlock) {
                 var hatch = buffer != null && data.get(MAY_EDIT) != 0 ? buffer.hatch : null;
                 for (int i = 0; i < WorkshopHatch.SLOT_COUNT; i++)
                     put(HATCH + i * 2, hatch == null ? 0 : hatch.packed(i));
@@ -168,8 +174,10 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         return (data.get(index) & 0xFFFF) | (data.get(index+1) << 16);
     }
 
+    public int initialRow() { return (data.get(MODEL) >>> 8) & 0xFF; }
+
     public @Nullable PortStencil machine() {
-        int index = data.get(MODEL)-1;
+        int index = (data.get(MODEL) & 0xFF) - 1;
         return index < 0 || index >= MACHINES.length ? null : MACHINES[index];
     }
     public @Nullable MachinePorts ports() {
@@ -186,9 +194,13 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         if (display.isEmpty() && model != null) display = new ItemStack(BuiltInRegistries.ITEM.getValue(model.id()));
         return display;
     }
+    public static int stagedSlots(Role role) {
+        return role == Role.REAGENT ? 4 : role == Role.FUEL ? 2 : 1;
+    }
+
     public ItemStack staged(Role role, int slot) {
         int base = WorkshopHatch.base(role);
-        if (base < 0 || slot < 0 || slot >= (role == Role.REAGENT ? 4 : 1)) return ItemStack.EMPTY;
+        if (base < 0 || slot < 0 || slot >= stagedSlots(role)) return ItemStack.EMPTY;
         int packed = read(HATCH + 2 * (base + slot));
         return packed == 0 ? ItemStack.EMPTY : new ItemStack(Item.byId(packed >>> 8), packed & 255);
     }
@@ -196,7 +208,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     public boolean occupied(Role role) {
         int base = WorkshopHatch.base(role);
         if (base < 0) return false;
-        int size = role == Role.REAGENT ? 4 : 1;
+        int size = stagedSlots(role);
         for (int i = 0; i < size; ++i) if (read(HATCH + 2 * (base + i)) != 0) return true;
         return false;
     }

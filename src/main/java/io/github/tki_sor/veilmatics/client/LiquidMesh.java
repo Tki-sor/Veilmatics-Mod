@@ -17,6 +17,16 @@ final class LiquidMesh {
     };
     private LiquidMesh() {}
 
+    /// A single coloured face on a moving part, rather than six coincident boxes per accent.
+    static void cap(PoseStack.Pose pose, VertexConsumer out, int light,
+                    float x0, float y, float z0, float x1, float z1, int colour) {
+        for (int i = 0; i < 4; i++) {
+            out.addVertex(pose, i < 2 ? x0 : x1, y, i == 1 || i == 2 ? z1 : z0)
+                    .setColor(colour).setUv(WHITE, WHITE).setOverlay(OverlayTexture.NO_OVERLAY)
+                    .setLight(light).setNormal(pose, 0, 1, 0);
+        }
+    }
+
     static void volume(PoseStack.Pose pose, VertexConsumer out, int light,
                        float x0, float y0, float z0, float x1, float y1, float z1, int upper, int wall, int lower) {
         for (int face = 0; face < FACES.length; face++) {
