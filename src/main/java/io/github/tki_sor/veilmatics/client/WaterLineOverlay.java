@@ -23,7 +23,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.PipeBlock;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -45,8 +44,8 @@ public final class WaterLineOverlay {
     private static final FlowReadings.Section hotMeter = new FlowReadings.Section();
     private static final String NOMINAL = EngineeringUnits.flow(ProcessWater.PUMP_MB * 20.0 / ProcessWater.PUMP_TICKS);
     private static WeakReference<ClientLevel> seen = new WeakReference<>(null);
-    private static long since, slot, checked;
-    private static Vec3 previous = Vec3.ZERO;
+    private static long since, slot;
+    private static final ProbeProjection nodes = new ProbeProjection(.64, PowerLineOverlay::sight);
     private static int count;
     private static boolean dirty;
     private WaterLineOverlay() {}
@@ -58,7 +57,6 @@ public final class WaterLineOverlay {
         final BlockPos to;
         final FlowReadings.Window window = new FlowReadings.Window();
         int route;
-        boolean clear;
         long at;
         Reading(Joint joint) {
             this.joint = joint;
@@ -92,7 +90,8 @@ public final class WaterLineOverlay {
         path.clear();
         seen = new WeakReference<>(level);
         since = level == null ? 0 : level.getGameTime();
-        slot = checked = -1;
+        slot = -1;
+        nodes.invalidate();
     }
 
     @SubscribeEvent public static void register(RegisterClientPayloadHandlersEvent event) {
@@ -132,7 +131,7 @@ public final class WaterLineOverlay {
         for (int i = count; i < old; i++) visible[i] = null;
         dirty = false;
         slot = current;
-        checked = -1;
+        nodes.invalidate();
     }
 
     /// F1 suppresses HUD events. Clear the probe immediately on release even while filming.
@@ -159,13 +158,8 @@ public final class WaterLineOverlay {
         if (dirty || slot != current) rebuild(world, current);
         var target = PowerLineOverlay.target(mc);
         boolean focused = target != null && path.select(target.asLong());
-        boolean refresh = checked < 0 || now - checked >= 5 || view.eye().distanceToSqr(previous) > .12;
-        if (refresh) {
-            checked = now;
-            previous = view.eye();
-        }
-
         int height = WorkshopCutaway.ceiling();
+        nodes.begin(view, height, now, path.vertices());
         boolean far = CameraController.distance() > 21;
         float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         waterMeter.begin(current);
@@ -183,18 +177,21 @@ public final class WaterLineOverlay {
                 else if (joint.from.equals(target)) meter.include(edge.window, false);
             }
             if (Math.max(joint.from.getY(), edge.to.getY()) > height) continue;
-            var a = project(view, joint.from);
-            var b = project(view, edge.to);
-            if (a == null || b == null) continue;
-            if (refresh) edge.clear = PowerLineOverlay.sight(world, previous, joint.from)
-                    && PowerLineOverlay.sight(world, previous, edge.to);
-            if (!edge.clear) continue;
+            int source = path.source(edge.route), sink = path.sink(edge.route);
+            var a = nodes.screen(view, source, joint.from);
+            var b = nodes.screen(view, sink, edge.to);
+            if (a == null || b == null || !nodes.visible(world, source, joint.from)
+                    || !nodes.visible(world, sink, edge.to)) continue;
             float elapsed = (now - edge.at + partial) / PowerWindow.TICKS;
             mark(g, a, b, step, elapsed, joint.hot, far);
         }
         if (target == null || target.getY() > height || !world.hasChunkAt(target)) return;
-        var point = project(view, target);
-        if (point == null || !PowerLineOverlay.sight(world, view.eye(), target)) return;
+        int vertex = path.vertex(target.asLong());
+        var point = vertex < 0 ? project(view, target) : nodes.screen(view, vertex, target);
+        if (point == null) return;
+        boolean inSight = vertex < 0 ? PowerLineOverlay.sight(world, view.eye(), target)
+                : nodes.visible(world, vertex, target);
+        if (!inSight) return;
         boolean full = now - since >= ProcessWater.PUMP_TICKS + PowerWindow.TICKS;
         int water = waterMeter.volume();
         int lava = hotMeter.volume();
