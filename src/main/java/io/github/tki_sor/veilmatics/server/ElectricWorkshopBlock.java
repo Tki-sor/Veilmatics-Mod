@@ -320,6 +320,13 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         }
     }
 
+    /// An active program identifies a family, not whether flux or a stored charge
+    /// was used. Never infer that detail from other players' adjacent containers.
+    public @Nullable String recipeFamily(int program) {
+        if (program < PRIMARY || program > (assemblesCells ? BELT : SPECIAL)) return null;
+        return recipe(program).key;
+    }
+
     public List<RecipeDescription> recipeDescriptions() {
         var entries = new ArrayList<RecipeDescription>();
         int last = assemblesCells ? BELT : SPECIAL;
@@ -520,13 +527,14 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
                 if (drop == null || !drop.ready(pos, state)) return new Cycle(mode, "nugget_drop_wait");
             }
         }
-        if (drop == null && !canPublish(batch, pos, front, top, recipe)) return new Cycle(mode, "unloaded");
+        if (drop == null && !canPublish(batch, pos, front, rear, top, recipe)) return new Cycle(mode, "unloaded");
         boolean accelerated = lock != AUTO && (!assemblesCells || waterBelow(level, pos))
                 && MechanicalPressBlock.hasModule(top, ContentRegistry.ARCANE_CHIP.get());
         int cycleTicks = Electrical.workshopTicks(accelerated);
         int energy = assemblesCells ? Electrical.ASSEMBLY_J : Electrical.ELECTROLYSIS_J;
         if (intent == Intent.RUN) {
-            boolean docked = top instanceof WorkshopHatch.Tray || batch.direct();
+            boolean docked = top instanceof WorkshopHatch.Tray || top instanceof WorkshopHatch.Joined
+                    || rear instanceof WorkshopHatch.Joined || batch.direct();
             List<ItemStack> before = docked ? batch.snapshot() : null;
             List<ItemStack> barrelSlots = null;
             if ((recipe == Recipe.ASSEMBLY || recipe == Recipe.ETCHING || recipe.recoversIngot())
@@ -925,8 +933,11 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
     /// 电驱批次先预留后料。顶箱只留模具时没有写槽，主产物在前，副产物在右。
     /// 双箱走逐槽写入；只有单箱和木桶才整箱通知。
     private static boolean canPublish(Batch batch, BlockPos pos, Direction front, Container top, Recipe recipe) {
+        return canPublish(batch, pos, front, batch.changes.getFirst().box(), top, recipe);
+    }
+
+    private static boolean canPublish(Batch batch, BlockPos pos, Direction front, Container rear, Container top, Recipe recipe) {
         var level = batch.level;
-        Container rear = batch.changes.getFirst().box();
         Container firstChecked = null, secondChecked = null;
         for (var change : batch.changes) {
             var box = change.box();
@@ -939,8 +950,8 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
                 firstChecked = box;
             }
             BlockPos port;
-            if (box == rear) port = pos.relative(MachinePorts.resolved(level, pos, Role.FEED, front.getOpposite()));
-            else if (box == top) port = pos.relative(MachinePorts.resolved(level, pos, Role.REAGENT, Direction.UP));
+            if (WorkshopHatch.owns(rear, box)) port = pos.relative(MachinePorts.resolved(level, pos, Role.FEED, front.getOpposite()));
+            else if (WorkshopHatch.owns(top, box)) port = pos.relative(MachinePorts.resolved(level, pos, Role.REAGENT, Direction.UP));
             else port = pos.relative(change.replacement().is(recipe.product()) ? MachinePorts.resolved(level, pos, Role.PRODUCT, front)
                     : MachinePorts.resolved(level, pos, Role.BYPRODUCT, front.getClockWise()));
             if (!change.canSetItem(batch.level, port)) return false;
@@ -1025,6 +1036,12 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
 
         /// 复用本次预查已确认的库存。正负数量和槽位顺序与坐标入口相同。
         boolean reserve(Container box, Item item, int delta) {
+            if (box instanceof WorkshopHatch.Joined pair) {
+                if (delta >= 0) throw new IllegalArgumentException("Cannot dispatch to an inlet");
+                int staged = Math.min(pair.tray.countItem(item), -delta);
+                if (staged > 0 && !reserve(pair.tray, item, -staged)) return false;
+                return delta + staged == 0 || reserve(pair.crate, item, delta + staged);
+            }
             var plain = item.getDefaultInstance();
             int empty = -1;
             slots: for (int i = 0; i < box.getContainerSize(); i++) {

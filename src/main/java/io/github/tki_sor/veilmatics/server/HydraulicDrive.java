@@ -35,6 +35,8 @@ public final class HydraulicDrive extends EnergyBuffer {
     }
 
     private int paid, released;
+    private @Nullable FlowLog log;
+    int recent(long now) { return log == null ? 0 : log.recent(now, false); }
     private int endPhase, lastStep, mode, discharged;
     private long sampleTime;
 
@@ -61,6 +63,10 @@ public final class HydraulicDrive extends EnergyBuffer {
         drive.discharged = out;
         drive.mode = status;
         drive.sampleTime = level.getGameTime();
+        if (out > 0) {
+            if (drive.log == null) drive.log = new FlowLog();
+            drive.log.note(drive.sampleTime, -(out / Electrical.PUMP_J_PER_MB));
+        }
         level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
     }
 
