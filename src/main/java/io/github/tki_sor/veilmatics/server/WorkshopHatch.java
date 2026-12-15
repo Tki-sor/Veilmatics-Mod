@@ -283,15 +283,16 @@ final class WorkshopHatch {
         var pos = receiver.getBlockPos();
         if (!TransportBlockEntity.available(level, pos)) return first;
         var ports = MachinePorts.resolve(level, pos, state);
+        var head = store.getItem(first);
         boolean justFirebox = false;
         if (block instanceof MoonInfuserBlock) {
             if (ports.side(FEED) != face || ports.side(CELL) != face) return first;
-        } else if (block instanceof ElectricWorkshopBlock) {
+        } else if (block instanceof ElectricWorkshopBlock machine) {
             boolean rear = ports.side(FEED) == face;
             boolean top = ports.side(REAGENT) == face;
             boolean cell = ports.type() == PortStencil.ASSEMBLER && ports.side(MEDIUM) == face
                     && ElectricWorkshopBlock.mayUseSideCells(state.getValue(ElectricWorkshopBlock.ASSEMBLY_RECIPE));
-            if (!(rear && top || cell && (rear || top))) return first;
+            if (!(rear && top || cell && (rear || top) || top && machine.mixedReagent(state, head.getItem()))) return first;
         } else {
             boolean fuel = ports.side(FUEL) == face;
             boolean sheet = block instanceof AlloyFurnaceBlock && ports.side(FEED) == face;
@@ -300,7 +301,6 @@ final class WorkshopHatch {
             justFirebox = fuel && !sheet && !quench;
         }
 
-        var head = store.getItem(first);
         var status = admission(level, receiver, face, head, false);
         // Wrong materials, mismatched faces and tagged samples still follow
         // the normal path. This is not an unrequested sorting filter.

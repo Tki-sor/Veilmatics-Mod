@@ -293,6 +293,19 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         };
     }
 
+    /// A single auxiliary port may service two consumables, or keep one
+    /// component fitted while the other is replaced each batch. Ordinary
+    /// single-material intakes retain their one-piece queue on the belt.
+    boolean mixedReagent(BlockState state, Item head) {
+        int mode = state.getValue(recipeProperty());
+        if (mode == AUTO) return false;
+        if (head == ContentRegistry.ARCANE_CHIP.get()) return true;
+        return switch (recipe(mode)) {
+            case ARCANE_CHIP, MOON_DRIVE, BELT, REFINING_IRON, REFINING_COPPER -> true;
+            default -> false;
+        };
+    }
+
     /// 输入只收当前工艺使用的原料、模具或升级件。各端口可共用一条混料带。
     int inletLimit(BlockState state, Role role, Item item) {
         int lock = state.getValue(recipeProperty());

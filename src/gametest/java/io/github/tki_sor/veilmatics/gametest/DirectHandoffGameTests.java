@@ -104,6 +104,10 @@ public final class DirectHandoffGameTests {
 
     private static final Identifier FULL_BOX = id("direct_stock_capacity");
 
+    private static final Identifier AUX_TABLE = id("direct_parts_feed");
+
+    private static final Identifier AUX_TOOL = id("direct_parts_spare");
+
     private DirectHandoffGameTests() {}
 
     private static Identifier id(String name) {
@@ -144,12 +148,14 @@ public final class DirectHandoffGameTests {
             registry.register(BLOCKED_CHUTE, DirectHandoffGameTests::blockedChute);
             registry.register(CARGO_SPLIT, DirectHandoffGameTests::partialRewire);
             registry.register(FULL_BOX, DirectHandoffGameTests::stockCapacity);
+            registry.register(AUX_TABLE, DirectHandoffGameTests::partsFeed);
+            registry.register(AUX_TOOL, DirectHandoffGameTests::partsSpare);
         });
     }
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var group = event.registerEnvironment(JAM);
-        for (var id : List.of(JAM, PEER, SWAP, QUAD, SHARED, SALVAGE, RACE, CORNER, MERGE, REFIT, RETURN, FIREBOX, CONDENSE, POT, REFUEL, THERMAL, QUENCH, POCKETS, RISER, SIDE_RACE, PRESS_RACE, CONSOLIDATED, LATE_STOCK, SHARED_CELLS, MIXED_SMELT, MIXED_FIRE, MIXED_CHUTE, MIXED_MOON, BLOCKED_TRACK, BLOCKED_CHUTE, CARGO_SPLIT, FULL_BOX)) {
+        for (var id : List.of(JAM, PEER, SWAP, QUAD, SHARED, SALVAGE, RACE, CORNER, MERGE, REFIT, RETURN, FIREBOX, CONDENSE, POT, REFUEL, THERMAL, QUENCH, POCKETS, RISER, SIDE_RACE, PRESS_RACE, CONSOLIDATED, LATE_STOCK, SHARED_CELLS, MIXED_SMELT, MIXED_FIRE, MIXED_CHUTE, MIXED_MOON, BLOCKED_TRACK, BLOCKED_CHUTE, CARGO_SPLIT, FULL_BOX, AUX_TABLE, AUX_TOOL)) {
             var data = new TestData<>(group, id("workshop_test"), 720, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
@@ -1226,6 +1232,48 @@ public final class DirectHandoffGameTests {
             t.assertValueEqual(residue.countItem(Items.COPPER_NUGGET), 1, "腾空后交铜粒");
             t.assertValueEqual(stored(t), 28_000, "只计一次用电");
             t.assertValueEqual(water(t), 750, "只扣一次水");
+        }).thenSucceed();
+    }
+
+    private static void partsFeed(GameTestHelper t) {
+        // A batch of conveyor sections needs copper and steel in one
+        // auxiliary socket even with every role on a different face.
+        workshop(t);
+        var c = CELL_POS;
+        t.setBlock(c, ARCANE_ASSEMBLER.get().defaultBlockState().setValue(ElectricWorkshopBlock.ASSEMBLY_RECIPE, 8));
+        var shafts = store(t, c.south());
+        shafts.setItem(0, new ItemStack(SHAFT_ITEM.get(), 6));
+        var bins = store(t, c.above(2));
+        bins.setItem(0, new ItemStack(Items.COPPER_INGOT, 3));
+        bins.setItem(12, new ItemStack(STEEL_PLATE.get(), 3));
+        t.setBlock(c.above(), CHUTE.get());
+        var goods = store(t, c.north());
+        t.startSequence().thenExecuteAfter(370, () -> {
+            t.assertValueEqual(goods.countItem(BELT_ITEM.get()), 24, "同一辅料口从两组料中交替取件");
+            t.assertTrue(bins.isEmpty() && shafts.isEmpty(), "三副铜钢与六根轴全部投入");
+            t.assertTrue(t.getBlockEntity(c.above(), TransportBlockEntity.class).cargo().isEmpty(), "料斗未留货");
+            t.assertValueEqual(stored(t), 20_000, "三次装配");
+        }).thenSucceed();
+    }
+
+    private static void partsSpare(GameTestHelper t) {
+        var a = CELL_POS;
+        t.setBlock(a, ARCANE_ASSEMBLER.get().defaultBlockState().setValue(ElectricWorkshopBlock.ASSEMBLY_RECIPE, 4));
+        var cells = store(t, a.west());
+        cells.setItem(0, new ItemStack(CHARGED_MOON_CELL.get(), 2));
+        store(t, a.south()).setItem(0, new ItemStack(MOON_STEEL.get(), 8));
+        var bins = store(t, a.above(2));
+        bins.setItem(0, new ItemStack(MOON_DRIVE.get(), 2));
+        bins.setItem(12, new ItemStack(ETCHED_CRYSTAL.get(), 8));
+        t.setBlock(a.above(), CHUTE.get());
+        var chips = store(t, a.north());
+        var spent = store(t, a.east());
+        t.startSequence().thenExecuteAfter(380, () -> {
+            t.assertValueEqual(chips.countItem(ARCANE_CHIP.get()), 8, "备用驱动器没有卡住两批晶片");
+            t.assertValueEqual(spent.countItem(MOON_CELL.get()), 2, "原位退空匣");
+            t.assertValueEqual(bins.countItem(MOON_DRIVE.get()), 1, "备用驱动器仍在仓里");
+            t.assertValueEqual(t.getBlockEntity(a, ProcessBuffer.class).staged(REAGENT, MOON_DRIVE.get()), 1, "一只继续服役");
+            t.assertTrue(t.getBlockEntity(a.above(), TransportBlockEntity.class).cargo().isEmpty(), "没有重复模具等待交付");
         }).thenSucceed();
     }
 }
