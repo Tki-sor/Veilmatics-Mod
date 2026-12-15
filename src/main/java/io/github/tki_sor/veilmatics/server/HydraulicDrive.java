@@ -2,6 +2,8 @@ package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
+import io.github.tki_sor.veilmatics.simulation.WheelMotion;
+import org.jspecify.annotations.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.nbt.CompoundTag;
@@ -22,6 +24,14 @@ public final class HydraulicDrive extends EnergyBuffer {
 
     public static EnergyBuffer mount(BlockPos pos, BlockState state) {
         return state.getBlock() instanceof Host ? new HydraulicDrive(pos, state) : new EnergyBuffer(pos, state);
+    }
+
+    // Allocated only when the physical client actually observes a wheel.
+    private @Nullable WheelMotion rim;
+
+    public WheelMotion rim() {
+        if (rim == null) rim = new WheelMotion();
+        return rim;
     }
 
     private int paid, released;
