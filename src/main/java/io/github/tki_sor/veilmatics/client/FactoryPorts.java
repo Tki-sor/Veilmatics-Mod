@@ -49,7 +49,6 @@ final class FactoryPorts {
 
     private static @Nullable Target selected;
     private static @Nullable Legend previous;
-    private static @Nullable Choice choice;
     private static int ticket, requestAt = -100, previousWidth, previousHeight;
     private static final class Target {
         final ClientLevel level;
@@ -81,7 +80,6 @@ final class FactoryPorts {
                     && mc.player.isWithinBlockInteractionRange(pos, 0);
         }
     }
-    private record Choice(PortStencil type, Role role, int until) {}
 
     private FactoryPorts() {}
 
@@ -106,7 +104,6 @@ final class FactoryPorts {
     static void clear(ClientPlayerNetworkEvent.LoggingOut event) {
         selected = null;
         previous = null;
-        choice = null;
         requestAt = -100;
         ++ticket;
     }
@@ -154,7 +151,7 @@ final class FactoryPorts {
         }
         if (now - requestAt < (selected.wiring == null ? 4 : POLL) && now >= requestAt) return;
         requestAt = now;
-        ClientPacketDistributor.sendToServer(new PortReadout.Probe(pos, ticket, type.ordinal(), false));
+        ClientPacketDistributor.sendToServer(new PortReadout.Probe(pos, ticket, type.ordinal(), 0));
     }
 
     private static int row(double x, double y) {
@@ -178,16 +175,8 @@ final class FactoryPorts {
         int index = row(x, y);
         if (index < 0 || selected == null) return false;
         var target = selected;
-        choice = new Choice(target.type, target.type.roles().get(index), Minecraft.getInstance().player.tickCount + 40);
-        ClientPacketDistributor.sendToServer(new PortReadout.Probe(target.pos, ++ticket, target.type.ordinal(), true));
+        ClientPacketDistributor.sendToServer(new PortReadout.Probe(target.pos, ++ticket, target.type.ordinal(), index + 1));
         return true;
-    }
-
-    static Role start(PortStencil type) {
-        var picked = choice;
-        choice = null;
-        return picked != null && type == picked.type && Minecraft.getInstance().player.tickCount <= picked.until
-                ? picked.role : type.roles().getFirst();
     }
 
     static boolean active() { return selected != null && selected.wiring != null; }
