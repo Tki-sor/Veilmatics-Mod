@@ -103,8 +103,12 @@ abstract class BenchScreen extends Screen implements WorkshopSurface {
     }
 
     final void head(int dx,int w,String label,Runnable action,BooleanSupplier selected) {
+        head(dx, w, () -> word(label), action, selected);
+    }
+
+    final void head(int dx,int w,Supplier<Component> label,Runnable action,BooleanSupplier selected) {
         headerLeft=Math.min(headerLeft,edge-dx-w);
-        key(edge-dx-w,y+5,w,16,() -> word(label),action,selected);
+        key(edge-dx-w,y+5,w,16,label,action,selected);
     }
 
     final void keyRow(int rowY,String[] names,java.util.function.IntConsumer action,

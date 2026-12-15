@@ -103,7 +103,7 @@ record BankModel(CrystalBank bank, Circuit layer, BlockPos selected, double phas
             double p = phase-.5;
             if (state.getValue(PipeBlock.EAST)) m.block(GLINT,x-p,y,z,.15,.195,.195);
             else if (state.getValue(PipeBlock.UP)) m.block(GLINT,x,y+p,z,.195,.15,.195);
-            else m.block(GLINT,x,y,z+Math.copySign(1,z)*p,.195,.195,.15);
+            else m.block(GLINT,x,y,z+Math.copySign(1,z)*(x>0?-p:p),.195,.195,.15);
         }
     }
 

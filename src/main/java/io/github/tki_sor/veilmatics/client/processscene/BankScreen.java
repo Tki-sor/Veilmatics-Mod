@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.client.processscene;
 
 import static io.github.tki_sor.veilmatics.simulation.EngineeringUnits.*;
 
+import io.github.tki_sor.veilmatics.client.BankProjection;
 import io.github.tki_sor.veilmatics.client.planner.ProductionPlanner;
 import io.github.tki_sor.veilmatics.server.CrystalBank;
 import io.github.tki_sor.veilmatics.server.CrystalBank.Circuit;
@@ -99,6 +100,8 @@ final class BankScreen extends BenchScreen {
         head(44, 36, "net", () -> layer(Circuit.POWER), () -> layer == Circuit.POWER);
         head(83, 36, "wet", () -> layer(Circuit.WATER), () -> layer == Circuit.WATER);
         head(122, 36, "all", () -> layer(Circuit.CORE), () -> layer == Circuit.CORE);
+        head(161, 37, () -> word(BankProjection.showing(bank,layer) ? "site.disarm" : "site.project"),
+                () -> BankProjection.toggle(bank,layer), () -> BankProjection.showing(bank,layer));
         int top = toolY();
         key(split, top, 19, 16, () -> Component.literal("−"), () -> recount(layout().count()-1, layout().boosted()), () -> false);
         key(split+dock-21, top, 19, 16, () -> Component.literal("+"), () -> recount(layout().count()+1, layout().boosted()), () -> false);
@@ -188,9 +191,9 @@ final class BankScreen extends BenchScreen {
             var info = bank.parts().get(at).state().getBlock().getName();
             chip(g, frame.left()+5, frame.top()+5, info, hover == null ? accent : INK);
         }
-        if (frame.height() >= 196) {
+        if (frame.height() >= 196 || BankProjection.showing(bank,layer)) {
             label(g, frame.left()+8, frame.bottom()-15, frame.width()-43,
-                    word("bank_hint"), STEEL);
+                    word(BankProjection.showing(bank,layer) ? "site.pinned" : "bank_hint"), STEEL);
         }
     }
 }
