@@ -4,6 +4,7 @@ import static io.github.tki_sor.veilmatics.server.MechanicalPressBlock.findInput
 import static io.github.tki_sor.veilmatics.server.MechanicalPressBlock.findOutput;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.simulation.MoonCycle;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.SlotChange;
 import java.util.Locale;
@@ -47,14 +48,14 @@ import org.jspecify.annotations.Nullable;
 @EventBusSubscriber(modid = Veilmatics.MOD_ID)
 public final class MoonInfuserBlock extends Block implements PowerProbeItem.LocalReadout {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
-    private static final int READY = 4;
+    private static final int READY = MoonCycle.READY;
     public static final IntegerProperty PROGRESS =
             IntegerProperty.create("progress", 0, READY);
 
-    private static final int CAPACITY = 8;
+    private static final int CAPACITY = MoonCycle.CAPACITY;
     public static final IntegerProperty CHARGE = IntegerProperty.create("charge", 0, CAPACITY);
     public static final BooleanProperty UPGRADED = BooleanProperty.create("upgraded");
-    private static final int INTERVAL = 10;
+    private static final int INTERVAL = MoonCycle.STEP;
     private static final String STATUS = "status.veilmatics.moon.";
     private static final EnumProperty<Role> ROLE = EnumProperty.create("role", Role.class);
 
@@ -270,10 +271,13 @@ public final class MoonInfuserBlock extends Block implements PowerProbeItem.Loca
         });
     }
 
+    public static int moonChargeCapacity() { return CAPACITY; }
+    public static int cellChargeTicks() { return MoonCycle.cellChargeTicks(); }
+    public static int steelPerCellTicks(boolean upgraded) { return MoonCycle.steelPerCellTicks(upgraded); }
+
     private static boolean moonlight(ServerLevel level, BlockPos pos) {
         if (level.dimension() != Level.OVERWORLD) return false;
-        long time = Math.floorMod(level.getOverworldClockTime(), 24000L);
-        return time >= 13000 && time < 23000 && SkyExposure.above(level, pos);
+        return MoonCycle.open(level.getOverworldClockTime()) && SkyExposure.above(level, pos);
     }
 
     private static boolean removingDrive(Player player) {
