@@ -121,6 +121,8 @@ public final class SteamGeneratorBlock extends Block implements PowerProbeItem.L
         return supply(level, generator, output, true);
     }
 
+    static boolean maintenance(BlockState state) { return state.getValue(DRAIN_ONLY); }
+
     private static boolean supply(ServerLevel level, BlockPos pos, Direction output, boolean commit) {
         if (!PowerCableBlock.activePosition(level, pos)) return false;
         BlockState state = level.getBlockState(pos);
@@ -141,7 +143,7 @@ public final class SteamGeneratorBlock extends Block implements PowerProbeItem.L
 
         if (!level.setBlock(pos, pulse.next, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE)) return false;
         if (pulse.cauldron != null && (PowerCableBlock.loaded(level, pos) != pulse.next
-                || !pulse.cauldron.drain(level, pos.relative(MachinePorts.resolved(level, pos, Role.FUEL, Direction.UP)), pulse.fuel))) {
+                || !pulse.cauldron.drain(level, pos, pos.relative(MachinePorts.resolved(level, pos, Role.FUEL, Direction.UP)), pulse.fuel))) {
             restore(level, pos, pulse.next, state);
             return false;
         }
@@ -180,7 +182,12 @@ public final class SteamGeneratorBlock extends Block implements PowerProbeItem.L
             pulse.fuel.exchangeOne(tank);
         } else {
             level.scheduleTick(pos, source, INTERVAL);
-            FurnaceFuelPort.applyInputs(pulse.fuel, pulse.water);
+            if (pulse.fuel != null && pulse.fuel.box() instanceof WorkshopHatch.Tray) {
+                // A water-container comparator can synchronously dismantle the burner.
+                // Commit the fuel before notifying it, so it cannot drop a spent item.
+                pulse.fuel.apply();
+                if (pulse.water != null) pulse.water.apply();
+            } else FurnaceFuelPort.applyInputs(pulse.fuel, pulse.water);
         }
         if (pulse.cauldron != null) pulse.cauldron.publish(level);
         if (pulse.fuel != null && !"recycling".equals(pulse.phase))
@@ -197,9 +204,10 @@ public final class SteamGeneratorBlock extends Block implements PowerProbeItem.L
 
     /// 满锅只抵一桶。先静默换成空锅，顶箱扣料后再通知邻块。
     private record Cauldron(BlockPos pos, BlockState full, ItemStack fuel) {
-        boolean drain(ServerLevel level, BlockPos above, @Nullable SlotChange selected) {
+        boolean drain(ServerLevel level, BlockPos machine, BlockPos above, @Nullable SlotChange selected) {
             if (selected == null || PowerCableBlock.loaded(level, pos) != full) return false;
-            var top = MechanicalPressBlock.inventory(level, above);
+            var top = selected.box() instanceof WorkshopHatch.Tray ? WorkshopHatch.firebox(level, machine)
+                    : MechanicalPressBlock.inventory(level, above);
             if (top == null || selected.slot() >= top.getContainerSize() || top.getItem(selected.slot()) != fuel
                     || fuel.getCount() != selected.replacement().getCount() + 1 || !FurnaceFuelPort.ordinary(fuel))
                 return false;
@@ -253,7 +261,10 @@ public final class SteamGeneratorBlock extends Block implements PowerProbeItem.L
         BlockPos above = pos.relative(MachinePorts.resolved(level, pos, Role.FUEL, Direction.UP));
         Container top = MechanicalPressBlock.inventory(level, above);
         if (top == null && hasBox(level, above)) return Pulse.blocked("unavailable");
-        boolean recycle = MechanicalPressBlock.hasModule(top, ContentRegistry.ETCHED_CRYSTAL.get());
+        var pocket = WorkshopHatch.firebox(level, pos);
+        boolean supplied = top != null || pocket != null;
+        boolean recycle = MechanicalPressBlock.hasModule(top, ContentRegistry.ETCHED_CRYSTAL.get())
+                || MechanicalPressBlock.hasModule(pocket, ContentRegistry.ETCHED_CRYSTAL.get());
         if (recycle) {
             BlockPos base = pos.relative(MachinePorts.resolved(level, pos, Role.COOLING, Direction.DOWN));
             if (!PowerCableBlock.activePosition(level, base)) return Pulse.blocked("unloaded");
@@ -276,13 +287,13 @@ public final class SteamGeneratorBlock extends Block implements PowerProbeItem.L
             if (tank == null) {
                 var rear = level.getBlockState(inlet);
                 if (rear.is(Blocks.CHEST) || rear.is(Blocks.BARREL)) return Pulse.blocked("unavailable");
-                if (!recycle && top != null && (rear.is(Blocks.WATER_CAULDRON) || rear.is(Blocks.CAULDRON))) {
+                if (!recycle && supplied && (rear.is(Blocks.WATER_CAULDRON) || rear.is(Blocks.CAULDRON))) {
                     vessel = rear;
                 } else if (inspect && !recycle) {
-                    if (top == null && rear.is(Blocks.WATER_CAULDRON)
+                    if (!supplied && rear.is(Blocks.WATER_CAULDRON)
                             && rear.getValue(LayeredCauldronBlock.LEVEL) == LayeredCauldronBlock.MAX_FILL_LEVEL)
                         vesselHint = "cauldron_top";
-                    else if (top != null && (rear.is(Blocks.LAVA_CAULDRON) || rear.is(Blocks.POWDER_SNOW_CAULDRON)))
+                    else if (supplied && (rear.is(Blocks.LAVA_CAULDRON) || rear.is(Blocks.POWDER_SNOW_CAULDRON)))
                         vesselHint = "cauldron_wait";
                 }
             }
@@ -299,14 +310,17 @@ public final class SteamGeneratorBlock extends Block implements PowerProbeItem.L
                     || vessel.getValue(LayeredCauldronBlock.LEVEL) != LayeredCauldronBlock.MAX_FILL_LEVEL)
                 return Pulse.blocked("cauldron_wait");
         } else if (!onboard && water == null) return missingWater(tank, inspect);
-        if (top == null && above.equals(pos.above()) && PowerCableBlock.activePosition(level, above) && level.getBlockState(above).is(Blocks.FURNACE)) {
+        if (!supplied && above.equals(pos.above()) && PowerCableBlock.activePosition(level, above) && level.getBlockState(above).is(Blocks.FURNACE)) {
             var furnace = FurnaceFuelPort.above(level, pos);
             if (furnace == null) return Pulse.blocked("unavailable");
             var take = FurnaceFuelPort.reserve(furnace);
             if (take == null) return Pulse.blocked("furnace_wait");
             return Pulse.start(level, pos, state, "furnace_ready", water, take, null);
         }
-        SlotChange fuel = FurnaceFuelPort.fromBox(top, preferredFuel(state));
+        // A belt has already handed this piece over. Consume it before starting
+        // to pull fuel from storage newly placed against a reassigned socket.
+        SlotChange fuel = FurnaceFuelPort.fromBox(pocket, preferredFuel(state));
+        if (fuel == null) fuel = FurnaceFuelPort.fromBox(top, preferredFuel(state));
         if (fuel == null) return Pulse.blocked("no_fuel");
         String phase = vessel != null ? "cauldron_ready" : recycle ? "recycling" : "ready";
         return Pulse.start(level, pos, state, phase, recycle ? null : water, fuel, vessel);
@@ -479,6 +493,9 @@ public final class SteamGeneratorBlock extends Block implements PowerProbeItem.L
                 if (!state.is(this) || PowerCableBlock.loaded(server, pos) != state) return InteractionResult.FAIL;
                 state = state.cycle(DRAIN_ONLY);
                 if (!server.setBlock(pos, state, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE)) return InteractionResult.FAIL;
+                if (maintenance(state) && PowerCableBlock.loaded(server, pos) == state
+                        && TransportBlockEntity.present(server, pos) instanceof ProcessBuffer buffer
+                        && buffer.hatch != null) buffer.hatch.collect(player);
             }
             String phase = inspectionPhase(server, pos, state);
             String key = switch (phase) {

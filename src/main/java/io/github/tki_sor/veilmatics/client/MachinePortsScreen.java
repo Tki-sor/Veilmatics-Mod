@@ -71,7 +71,10 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
         var type = ports.type();
         if (type == null) return;
         if (keys.isEmpty()) {
-            if (picked == null) picked = FactoryPorts.start(type);
+            if (picked == null) {
+                int row = menu.initialRow();
+                picked = type.roles().get(row < type.roles().size() ? row : 0);
+            }
             int y = 29;
             for (var role : type.roles()) {
                 var key = key(8,y,109,16,MachineRoleLabels.name(type,role), () -> picked = role);
@@ -147,9 +150,34 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
             }
         }
         if (picked != null) {
+            var watch = picked;
+            for (var key : keys) if (key.role != null && key.isHovered()) watch = key.role;
+            if (menu.occupied(watch)) showHatch(g,watch,x+181,y+31);
             var side = live.side(picked);
             var cardinal = word("world."+side.getName());
             g.text(font,cardinal,x+231-font.width(cardinal),y+119,MachineRoleLabels.color(picked),false);
+        }
+    }
+
+    /// Tapping a role already controls the socket map. Use the gap above
+    /// its east/south tiles for the *actual* goods waiting at that socket.
+    private void showHatch(GuiGraphicsExtractor g, Role role, int x, int y) {
+        var lines = new ArrayList<Component>();
+        lines.add(word(role == Role.PRODUCT || role == Role.BYPRODUCT ? "in_tray" : "in_reserve"));
+        int count = 0;
+        for (int slot = 0; slot < MachinePortsMenu.stagedSlots(role); ++slot) {
+            var stack = menu.staged(role,slot);
+            if (stack.isEmpty()) continue;
+            int u = x + 27 * (count % 2);
+            int v = y + 16 * (count / 2);
+            g.item(stack,u,v);
+            g.text(font,Integer.toString(stack.getCount()),u+16,v+4,PAPER,false);
+            lines.add(stack.getHoverName().copy().append(" × " + stack.getCount()));
+            count++;
+        }
+        if (g.mouseX() >= x && g.mouseX() < x+54 && g.mouseY() >= y && g.mouseY() < y+32) {
+            lines.add(word(role == Role.FUEL ? "recover_fuel" : "recover_tray").copy().withColor(MUTED & 0xFFFFFF));
+            g.setComponentTooltipForNextFrame(font,lines,g.mouseX(),g.mouseY());
         }
     }
 
@@ -185,6 +213,7 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
             if (selected || pointed && active) g.outline(x,y,w,h,selected ? color : RIM);
             if (role != null) {
                 g.fill(x+3,y+4,x+5,y+h-4,color);
+                if (menu.occupied(role)) g.fill(x+5,y+6,x+7,y+10,color);
                 g.text(font,font.plainSubstrByWidth(getMessage().getString(),63),x+9,y+4,ink,false);
                 var mark = MachineRoleLabels.relative(PortPlan.local(ports.front(),ports.side(role)));
                 g.text(font,mark,x+w-font.width(mark)-4,y+4,ports.side(role) != live.side(role) ? MARK : MUTED,false);
