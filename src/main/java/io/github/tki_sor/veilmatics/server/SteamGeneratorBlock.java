@@ -107,7 +107,17 @@ public final class SteamGeneratorBlock extends Block implements PowerProbeItem.L
         BlockState state = level.getBlockState(pos);
         if (!(state.getBlock() instanceof SteamGeneratorBlock source) || MachinePorts.resolved(level, pos, Role.POWER_OUT, state.getValue(FACING)) != output) return false;
         Pulse pulse = preview(level, pos, state, false);
-        if (pulse.next == null) return false;
+        if (pulse.next == null) {
+            if (commit && !"cooling".equals(pulse.phase)) {
+                int mode = switch (pulse.phase) {
+                    case "paused", "drained" -> ProcessBuffer.PAUSED;
+                    case "no_cooling", "water", "no_water", "no_tank", "no_prime" -> ProcessBuffer.DRY;
+                    default -> pulse.phase.contains("water") ? ProcessBuffer.DRY : ProcessBuffer.NO_STOCK;
+                };
+                ProcessBuffer.signal(level, pos, mode, 0, false);
+            }
+            return false;
+        }
         if (!commit) return true;
 
         if (!level.setBlock(pos, pulse.next, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE)) return false;
@@ -156,6 +166,7 @@ public final class SteamGeneratorBlock extends Block implements PowerProbeItem.L
         if (pulse.cauldron != null) pulse.cauldron.publish(level);
         if (pulse.fuel != null && !"recycling".equals(pulse.phase))
             HeatBridgeBlock.recoverSteam(level, pos, output);
+        ProcessBuffer.signal(level, pos, ProcessBuffer.RUNNING, "recycling".equals(pulse.phase) ? 1 : 0, false);
         level.updateNeighbourForOutputSignal(pos, source);
         return true;
     }

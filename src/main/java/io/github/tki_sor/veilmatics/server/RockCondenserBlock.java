@@ -1,6 +1,8 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock.Batch;
@@ -66,15 +68,18 @@ public final class RockCondenserBlock extends Block implements PowerProbeItem.Lo
 
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
-        if (level instanceof ServerLevel server && !old.is(this)) server.scheduleTick(pos, this, INTERVAL);
+        if (level instanceof ServerLevel server && !old.is(this)) server.scheduleTick(pos, this, PowerWindow.TICKS);
     }
 
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         Phase phase = cycle(level, pos, state, Intent.RUN);
         if (phase == Phase.WORLD) return;
-        /// 取电失败才错开一刻，避免反复撞上同线 40 刻工位留下的电源冷却。
-        level.scheduleTick(pos, this, phase == Phase.POWER ? INTERVAL + 1 : INTERVAL,
+        int delay = switch (phase) {
+            case PLANNED, READY, POWER -> PowerWindow.TICKS;
+            default -> INTERVAL;
+        };
+        level.scheduleTick(pos, this, delay,
                 phase == Phase.READY ? TickPriority.LOW : TickPriority.NORMAL);
     }
 
@@ -142,11 +147,12 @@ public final class RockCondenserBlock extends Block implements PowerProbeItem.Lo
         if (!batch.reserve(box, Items.COBBLESTONE, STONES)) return Phase.FULL;
         if (!ComparatorOutput.canNotify(level, outlet)) return Phase.UNLOADED;
         if (intent == Intent.LOCAL) return Phase.PLANNED;
-        if (intent == Intent.PREVIEW) return PowerCableBlock.canDraw(level, pos) ? Phase.READY : Phase.POWER;
+        if (intent == Intent.PREVIEW) return GridWork.available(level, pos, state, Electrical.STORAGE_STEP_J, INTERVAL) ? Phase.READY : Phase.POWER;
 
         /// 取电可能同步触发相邻设备，只复核本批预留的至多四槽。
         var before = batch.snapshot();
-        if (!PowerCableBlock.draw(level, pos)) return Phase.POWER;
+        var work = GridWork.advance(level, pos, state, Electrical.STORAGE_STEP_J, INTERVAL);
+        if (work != GridWork.READY) return work == GridWork.LIMITED ? Phase.POWER : Phase.PLANNED;
         fault = obstruction(level, pos, state);
         if (fault != null) return fault;
         if (barrel(level, outlet) != box) return Phase.BARREL;
@@ -157,6 +163,7 @@ public final class RockCondenserBlock extends Block implements PowerProbeItem.Lo
             if (draw && debit == null) return Phase.MEDIA;
             batch.deliverSingleOutput();
             if (debit != null) debit.commit();
+            GridWork.spend(level, pos, state, Electrical.STORAGE_STEP_J);
         }
         return Phase.READY;
     }

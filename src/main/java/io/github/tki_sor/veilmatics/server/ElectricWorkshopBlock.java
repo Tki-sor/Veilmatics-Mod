@@ -742,7 +742,7 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         if (PowerCableBlock.loaded(level, pos) != state) return new Cycle(SPECIAL, "unloaded");
 
         if (!(level.getBlockEntity(pos) instanceof EnergyBuffer work)
-                || !work.cycleCell(PowerWindow.TICKS, INTERVAL)) return new Cycle(SPECIAL, "staged");
+                || !work.paced(PowerWindow.TICKS, INTERVAL)) return new Cycle(SPECIAL, "staged");
         deliverNativeBatch(batch);
         FrontierOrders.arcaneChipDelivered(level);
         return new Cycle(SPECIAL, chip.key);

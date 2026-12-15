@@ -1,6 +1,8 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock.Batch;
 import java.util.Locale;
 import net.minecraft.core.BlockPos;
@@ -141,13 +143,17 @@ public final class AmethystCollectorBlock extends Block implements PowerProbeIte
 
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
-        if (level instanceof ServerLevel server && !old.is(this)) server.scheduleTick(pos, this, INTERVAL);
+        if (level instanceof ServerLevel server && !old.is(this)) server.scheduleTick(pos, this, PowerWindow.TICKS);
     }
 
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         Phase phase = cycle(level, pos, state, Intent.HARVEST, null);
-        level.scheduleTick(pos, this, phase == Phase.POWER ? INTERVAL + 1 : INTERVAL,
+        int delay = switch (phase) {
+            case PLANNED, READY, POWER -> PowerWindow.TICKS;
+            default -> INTERVAL;
+        };
+        level.scheduleTick(pos, this, delay,
                 phase == Phase.READY ? TickPriority.LOW : TickPriority.NORMAL);
     }
 
@@ -295,8 +301,9 @@ public final class AmethystCollectorBlock extends Block implements PowerProbeIte
         if (batch == null) return Phase.FULL;
         if (chest != null && (!SharedChest.canRelease(level, tip) || !chest.ready(level, batch))) return Phase.UNLOADED;
         if (intent == Intent.LOCAL) return Phase.PLANNED;
-        if (intent == Intent.PREVIEW) return PowerCableBlock.canDraw(level, pos) ? Phase.READY : Phase.POWER;
-        if (!PowerCableBlock.draw(level, pos)) return Phase.POWER;
+        if (intent == Intent.PREVIEW) return GridWork.available(level, pos, state, Electrical.STORAGE_STEP_J, INTERVAL) ? Phase.READY : Phase.POWER;
+        var work = GridWork.advance(level, pos, state, Electrical.STORAGE_STEP_J, INTERVAL);
+        if (work != GridWork.READY) return work == GridWork.LIMITED ? Phase.POWER : Phase.PLANNED;
 
         if (chest == null) {
             if (TransportBlockEntity.present(level, outlet) != box) return Phase.OUTLET;
@@ -305,6 +312,7 @@ public final class AmethystCollectorBlock extends Block implements PowerProbeIte
                     || !level.removeBlock(tip, false)) return Phase.BLOCKED;
             batch.deliverSingleOutput();
         } else if (!chest.harvest(batch, pos, state, tip, cluster, bed)) return Phase.SHARED_UNKNOWN;
+        GridWork.spend(level, pos, state, Electrical.STORAGE_STEP_J);
         FrontierOrders.shardsDelivered(level);
         return Phase.READY;
     }

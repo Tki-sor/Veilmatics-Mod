@@ -345,6 +345,10 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
         boolean running() { return this == RUNNING || this == MOTOR_READY; }
     }
 
+    static Drive waterShaft(ServerLevel level, BlockPos pos, Direction side) {
+        return trace(level, pos, side, false).water;
+    }
+
     static Drive drive(ServerLevel level, BlockPos pos, Direction front) {
         return drive(level, pos, front, null, Feed.NONE, DriveIntent.LOCAL);
     }

@@ -1,0 +1,195 @@
+package io.github.tki_sor.veilmatics.gametest;
+
+import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.*;
+import static net.minecraft.core.Direction.*;
+
+import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
+import io.github.tki_sor.veilmatics.server.MachinePorts;
+import io.github.tki_sor.veilmatics.server.ProcessBuffer;
+import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
+import io.github.tki_sor.veilmatics.simulation.ProcessWater;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.TestData;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.registries.RegisterEvent;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
+
+@EventBusSubscriber(modid = Veilmatics.MOD_ID)
+public final class HydraulicGameTests {
+    private static Identifier id(String name) { return Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, name); }
+    private static final Identifier ROLLBACK = id("hydraulic_nested_transfer");
+    private static final Identifier PRIORITY = id("hydraulic_working_priority");
+    private static final Identifier LAVA = id("hydraulic_lava_isolation");
+    private static final Identifier RESERVE = id("hydraulic_valve_floor");
+    private static final Identifier COMMIT = id("hydraulic_direct_steam");
+    private static final Identifier SOCKETS = id("hydraulic_turned_ports");
+    private static final BlockPos PIPE = new BlockPos(2, 1, 2);
+    private static final BlockPos CELL = PIPE.above();
+    private static final BlockPos RESERVOIR = CELL.east();
+
+    @SubscribeEvent public static void registerFunctions(RegisterEvent event) {
+        event.register(Registries.TEST_FUNCTION, registry -> {
+            registry.register(ROLLBACK, HydraulicGameTests::rollback);
+            registry.register(PRIORITY, HydraulicGameTests::priority);
+            registry.register(LAVA, HydraulicGameTests::lava);
+            registry.register(RESERVE, HydraulicGameTests::reserve);
+            registry.register(COMMIT, HydraulicGameTests::steam);
+            registry.register(SOCKETS, HydraulicGameTests::sockets);
+        });
+    }
+
+    @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
+        var environment = event.registerEnvironment(ROLLBACK);
+        for (var test : List.of(ROLLBACK, PRIORITY, LAVA, RESERVE, COMMIT, SOCKETS)) {
+            var data = new TestData<>(environment, id("press_test"), 200, 0, true);
+            event.registerTest(test, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, test), data));
+        }
+    }
+
+    private static ResourceHandler<FluidResource> tap(GameTestHelper t, BlockPos where, Direction side) {
+        var handler = t.getLevel().getCapability(Capabilities.Fluid.BLOCK, t.absolutePos(where), side);
+        t.assertTrue(handler != null, "接口应该存在 " + where + " / " + side);
+        return handler;
+    }
+    private static int stored(GameTestHelper t, BlockPos pos) {
+        return ProcessBuffer.water(t.getLevel(), t.absolutePos(pos));
+    }
+    private static FluidResource water() { return FluidResource.of(Fluids.WATER); }
+    private static void insert(GameTestHelper t, ResourceHandler<FluidResource> port, FluidResource medium,
+                               int offer, int accepted) {
+        try (var tx = Transaction.openRoot()) {
+            t.assertValueEqual(port.insert(0, medium, offer, tx), accepted, "实际送达量");
+            tx.commit();
+        }
+    }
+    private static void setup(GameTestHelper t) {
+        t.setBlock(PIPE, FLUID_PIPE.get());
+        t.setBlock(CELL, ELECTROLYSIS_CELL.get());
+        t.setBlock(PIPE.east(), FLUID_PIPE.get());
+        t.setBlock(RESERVOIR, SURGE_TANK.get());
+    }
+    private static void rollback(GameTestHelper t) {
+        setup(t);
+        var port = tap(t, PIPE, SOUTH);
+        try (var parent = Transaction.openRoot()) {
+            t.assertValueEqual(port.insert(0, water(), 3800, parent), 3800, "第一笔");
+            try (var child = Transaction.open(parent)) {
+                t.assertValueEqual(port.insert(0, water(), 700, child), 700, "第二笔跨箱");
+                t.assertValueEqual(stored(t, RESERVOIR), 500, "只向备用罐放余量");
+            }
+            t.assertValueEqual(stored(t, RESERVOIR), 0, "回滚第二笔");
+            t.assertValueEqual(stored(t, CELL), 3800, "保留父事务");
+        }
+        t.assertValueEqual(stored(t, CELL), 0, "根回滚还原工作液");
+        t.assertValueEqual(stored(t, RESERVOIR), 0, "根回滚还原备用罐");
+        t.succeed();
+    }
+
+    private static void priority(GameTestHelper t) {
+        setup(t);
+        t.setBlock(PIPE.west(), FLUID_PIPE.get());
+        t.setBlock(CELL.west(), ELECTROLYSIS_CELL.get());
+        var port = tap(t, PIPE, SOUTH);
+        insert(t, port, water(), 1000, 1000);
+        t.assertValueEqual(stored(t, CELL), 500, "等压分流");
+        t.assertValueEqual(stored(t, CELL.west()), 500, "远端不挨饿");
+        t.assertValueEqual(stored(t, RESERVOIR), 0, "工艺优先");
+        insert(t, port, water(), 8_000, 8_000);
+        t.assertValueEqual(stored(t, CELL), ProcessWater.CAPACITY_MB, "工艺箱满");
+        t.assertValueEqual(stored(t, RESERVOIR), 1000, "余水入罐");
+        insert(t, port, water(), 99_000, 15_000);
+        t.assertValueEqual(stored(t, RESERVOIR), ProcessWater.RESERVE_MB, "不超量");
+        t.succeed();
+    }
+
+    private static void lava(GameTestHelper t) {
+        t.setBlock(PIPE.west(), ROCK_CONDENSER.get());
+        t.setBlock(PIPE, FLUID_PIPE.get());
+        var port = tap(t, PIPE, SOUTH);
+        var lava = FluidResource.of(Fluids.LAVA);
+        insert(t, port, water(), 1000, 0);
+        t.setBlock(CELL, ELECTROLYSIS_CELL.get());
+        insert(t, port, lava, 1000, 0);
+        insert(t, port, water(), 1000, 1000);
+        t.assertValueEqual(stored(t, CELL), 1000, "混接时仍可供水");
+        t.setBlock(PIPE, FLUID_PIPE.get().defaultBlockState().setValue(FluidPipeBlock.JOINT, FluidPipeBlock.Joint.SKIP_UP));
+        insert(t, port, lava, 1000, 1000);
+        t.assertValueEqual(ProcessBuffer.lava(t.getLevel(), t.absolutePos(PIPE.west())), 1000, "热芯独立注满");
+        insert(t, port, water(), 1000, 0);
+        t.assertValueEqual(stored(t, CELL), 1000, "封口后缓存能力不能绕行");
+        t.succeed();
+    }
+
+    private static void reserve(GameTestHelper t) {
+        setup(t);
+        t.assertTrue(ProcessBuffer.adjustValve(t.getLevel(), t.absolutePos(RESERVOIR), 2), "保留两桶");
+        insert(t, tap(t, RESERVOIR, DOWN), water(), 3500, 3500);
+        t.startSequence().thenExecuteAfter(24, () -> {
+            t.assertValueEqual(stored(t, CELL), 1000, "只补第一桶");
+            t.assertValueEqual(stored(t, RESERVOIR), 2500, "扣实际补量");
+            var port = tap(t, PIPE, SOUTH);
+            try (var tx = Transaction.openRoot()) {
+                t.assertValueEqual(port.extract(0, water(), 1000, tx), 500, "不动罐底留水");
+                tx.commit();
+            }
+            t.assertValueEqual(stored(t, RESERVOIR), 2000, "两桶保留");
+            ProcessBuffer.adjustValve(t.getLevel(), t.absolutePos(RESERVOIR), 0);
+            t.setBlock(RESERVOIR.east(), Blocks.REDSTONE_BLOCK);
+            try (var tx = Transaction.openRoot()) {
+                t.assertValueEqual(port.extract(0, water(), 1000, tx), 0, "红石封出口");
+            }
+        }).thenSucceed();
+    }
+
+    private static void steam(GameTestHelper t) {
+        t.setBlock(PIPE, STEAM_GENERATOR.get());
+        t.setBlock(CELL, Blocks.BARREL);
+        var box = t.getBlockEntity(CELL, BarrelBlockEntity.class);
+        box.setItem(0, new ItemStack(Items.COAL, 2));
+        var inlet = tap(t, PIPE, SOUTH);
+        insert(t, inlet, water(), 999, 999);
+        var level = t.getLevel();
+        var pos = t.absolutePos(PIPE);
+        t.assertTrue(!SteamGeneratorBlock.draw(level, pos, NORTH), "差一毫桶也不扣煤");
+        t.assertValueEqual(box.countItem(Items.COAL), 2, "燃料未扣");
+        insert(t, inlet, water(), 1, 1);
+        t.assertTrue(SteamGeneratorBlock.canDraw(level, pos, NORTH), "预览可开炉");
+        t.assertValueEqual(stored(t, PIPE), 1000, "预览不耗水");
+        t.assertTrue(SteamGeneratorBlock.draw(level, pos, NORTH), "供电后取水");
+        t.assertValueEqual(stored(t, PIPE), 0, "只扣整桶");
+        t.assertValueEqual(box.countItem(Items.COAL), 1, "只扣一次煤");
+        t.succeed();
+    }
+
+    private static void sockets(GameTestHelper t) {
+        setup(t);
+        var level = t.getLevel();
+        var pos = t.absolutePos(CELL);
+        var old = tap(t, CELL, DOWN);
+        var state = level.getBlockState(pos);
+        var changed = MachinePorts.resolve(level, pos, state).with(MachinePorts.Role.MEDIUM, EAST);
+        t.assertTrue(changed.write(level, pos, state), "把入水口拨向东面");
+        insert(t, old, water(), 500, 0);
+        insert(t, tap(t, CELL, EAST), water(), 500, 500);
+        t.assertValueEqual(stored(t, CELL), 500, "旧的流体能力不得绕过新面向");
+        t.succeed();
+    }
+}
