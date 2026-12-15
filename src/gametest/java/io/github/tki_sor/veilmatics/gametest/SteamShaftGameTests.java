@@ -7,6 +7,7 @@ import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.SteamMotion;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -67,6 +68,11 @@ public final class SteamShaftGameTests {
                 test.assertValueEqual(EnergyBuffer.storedJ(level, generator, level.getBlockState(generator)),
                         expected, "all unused energy stays at the boiler");
                 test.assertValueEqual(boiler.mode(), ProcessBuffer.RUNNING, "active shaft");
+                test.assertValueEqual(boiler.shaftJ(), debit, "shaft only advances by work already paid");
+                float start = SteamMotion.radians(expected, boiler.shaftJ(), 0);
+                float end = SteamMotion.radians(expected, boiler.shaftJ(), 10);
+                test.assertTrue(Math.abs((end - start) - Math.PI / 4) < 0.001,
+                        "2 kW turns the rotor by one eighth per delivery");
                 test.assertValueEqual(boiler.sampleTick(), level.getGameTime(), "time of the actual delivery");
             });
         }

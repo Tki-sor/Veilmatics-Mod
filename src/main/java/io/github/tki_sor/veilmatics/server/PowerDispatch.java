@@ -110,9 +110,10 @@ final class PowerDispatch {
             // A 2 kW load takes four draws to spend one 4 kJ release. Keep the
             // shaft live for each paid draw, not for probes or an idle reserve.
             if (live.getBlock() instanceof SteamGeneratorBlock
-                    && level.getBlockEntity(pos) instanceof ProcessBuffer boiler
-                    && (boiler.sampleTick() != now || boiler.mode() != ProcessBuffer.RUNNING)) {
-                ProcessBuffer.signal(level, pos, ProcessBuffer.RUNNING, boiler.recipe(), false);
+                    && level.getBlockEntity(pos) instanceof ProcessBuffer boiler) {
+                boiler.deliverSteam(now, delivered);
+                if (boiler.sampleTick() != now || boiler.mode() != ProcessBuffer.RUNNING)
+                    ProcessBuffer.signal(level, pos, ProcessBuffer.RUNNING, boiler.recipe(), false);
             }
         }
         return delivered;
