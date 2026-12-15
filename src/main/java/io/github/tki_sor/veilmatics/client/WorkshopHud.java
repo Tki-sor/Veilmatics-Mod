@@ -90,7 +90,7 @@ public final class WorkshopHud {
                 boolean identified = FactoryLabels.jade() && !layout.plan() && lockedPos != null
                         && lockedPos.equals(WorkshopPicking.target());
                 var line = identified ? state.copy().append("  ·  ").append(lockedPos.toShortString())
-                        : locked.copy().append("  ·  ").append(state);
+                        : stateLine(locked, state, headerRight(layout, next)-18);
                 chip(g, layout, 4, next, line, FactoryPorts.hue(lockedPos, MINT));
             } else selection(g,layout,next,label("selected",locked));
             next += 19;
@@ -453,10 +453,28 @@ public final class WorkshopHud {
         }
     }
 
+    /// A localised machine name can exceed the entire inspection rail. A
+    /// warning is more useful than the last few words of an equipment name.
+    private static Component stateLine(Component name, Component status, int available) {
+        var font = Minecraft.getInstance().font;
+        var suffix = Component.literal("  ·  ").append(status);
+        int room = available - font.width(suffix);
+        if (font.width(name) <= room) return name.copy().append(suffix);
+        if (room < 20) return status;
+        return Component.literal(clipped(name, room)).append(suffix);
+    }
+
+    private static String clipped(Component label, int width) {
+        var font = Minecraft.getInstance().font;
+        int left = width - font.width("…");
+        return left < 0 ? "" : font.plainSubstrByWidth(label.getString(), left) + "…";
+    }
+
     static void text(GuiGraphicsExtractor g, Component c, int x, int y, int w, int color) {
+        if (w <= 0) return;
         var font = Minecraft.getInstance().font;
         if (font.width(c) <= w) g.text(font,c,x,y,color,false);
-        else g.text(font,font.plainSubstrByWidth(c.getString(),w-8)+"…",x,y,color,false);
+        else g.text(font,clipped(c,w),x,y,color,false);
     }
 
     private static Component hud(String id, Object... args) {

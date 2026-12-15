@@ -53,17 +53,21 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     }
 
     public static boolean open(ServerPlayer player, BlockPos pos) {
-        return openAt(player, pos, 0);
+        return openAt(player, pos, 0, false);
     }
 
     static boolean openAt(ServerPlayer player, BlockPos pos, int row) {
+        return openAt(player, pos, row, true);
+    }
+
+    private static boolean openAt(ServerPlayer player, BlockPos pos, int row, boolean direct) {
         var level = player.level();
         if (!level.hasChunkAt(pos) || !player.isWithinBlockInteractionRange(pos,0)) return false;
         var state = level.getBlockState(pos);
         var ports = MachinePorts.resolve(level,pos,state);
         if (ports.type() == null || row < 0 || row >= ports.type().roles().size()) return false;
         return player.openMenu(new SimpleMenuProvider((id,inv,who) ->
-                new MachinePortsMenu(id, player, pos, ports, row),state.getBlock().getName())).isPresent();
+                new MachinePortsMenu(id, player, pos, ports, direct ? row | 0x40 : row),state.getBlock().getName())).isPresent();
     }
 
     private MachinePortsMenu(int id, @Nullable ServerPlayer owner, BlockPos pos, @Nullable MachinePorts ports, int row) {
@@ -190,7 +194,10 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         return (data.get(index) & 0xFFFF) | (data.get(index+1) << 16);
     }
 
-    public int initialRow() { return (data.get(MODEL) >>> 8) & 0xFF; }
+    public int initialRow() { return (data.get(MODEL) >>> 8) & 0x3F; }
+
+    /// An explicit port pick, even row zero, opens the wiring sheet rather than the instruments.
+    public boolean directPort() { return (data.get(MODEL) & 0x4000) != 0; }
 
     public @Nullable PortStencil machine() {
         int index = (data.get(MODEL) & 0xFF) - 1;

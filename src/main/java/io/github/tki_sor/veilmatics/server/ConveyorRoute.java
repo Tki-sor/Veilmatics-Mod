@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.server;
 
+import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.server.TransportBlock.Slope;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -19,8 +20,10 @@ public final class ConveyorRoute {
     private static final int RANGE = 24;
     private static final Direction[] FACES = Direction.values();
 
-    public record Step(BlockPos pos, Direction exit, Slope rise, boolean splitter, int distance) {}
+    public record Step(BlockPos pos, Direction exit, Slope rise, boolean splitter, int distance,
+                       @Nullable Role lane) {}
 
+    private @Nullable Role lane;
     private final Level level;
     private final BlockPos origin;
     private final ArrayList<Step> order = new ArrayList<>();
@@ -39,12 +42,14 @@ public final class ConveyorRoute {
             line.add(selected, state, 0);
             return line.follow();
         }
-        if (state.getBlock() instanceof ElectricWorkshopBlock && ports != null && ports.type() != null
+        boolean boiler = state.getBlock() instanceof SteamGeneratorBlock;
+        if ((state.getBlock() instanceof ElectricWorkshopBlock || boiler) && ports != null && ports.type() != null
                 && ports.type() == PortStencil.of(state)) {
             var line = new ConveyorRoute(level, selected);
             for (var role : ports.type().roles()) {
+                line.lane = role;
                 switch (role) {
-                    case FEED, REAGENT, POWER -> line.input(ports.side(role));
+                    case FUEL, FEED, REAGENT, POWER -> line.input(ports.side(role));
                     case PRODUCT, BYPRODUCT -> line.product(ports.side(role));
                     default -> {}
                 }
@@ -59,6 +64,7 @@ public final class ConveyorRoute {
         // outputs cannot reach the selected belt; in forward, its other sources don't belong.
         for (int i = 0; i < order.size() && order.size() < LIMIT; ++i) {
             Step step = order.get(i);
+            lane = step.lane;
             if (step.distance >= 0) {
                 forward(step, step.exit);
                 if (step.splitter) {
@@ -88,7 +94,7 @@ public final class ConveyorRoute {
     private void add(BlockPos pos, BlockState state, int distance) {
         if (order.size() < LIMIT && reached.add(pos))
             order.add(new Step(pos, TransportBlock.output(state), ConveyorGeometry.slope(state),
-                    state.getBlock() instanceof TransportBlock.Splitter, distance));
+                    state.getBlock() instanceof TransportBlock.Splitter, distance, lane));
     }
 
     private @Nullable BlockState segment(BlockPos pos) {

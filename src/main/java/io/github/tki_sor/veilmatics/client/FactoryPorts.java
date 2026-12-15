@@ -189,7 +189,9 @@ final class FactoryPorts {
     static @Nullable Component pointHint() {
         int i = row(CameraController.cursorX(), CameraController.cursorY());
         if (i < 0 || selected == null) return null;
-        return Component.translatable("factory.veilmatics.inspect",selected.labels[i]);
+        // The legend already names the material; here explain what the row does.
+        var role = selected.type.roles().get(i);
+        return Component.translatable("factory.veilmatics.inspect", MachineRoleLabels.name(selected.type, role));
     }
 
     static boolean click(double x, double y) {
@@ -279,6 +281,7 @@ final class FactoryPorts {
         // Keep a hovered key still while the camera eases, but never when another
         // HUD element needs its space or when the GUI scale has changed.
         int clearance = clearance(g.guiHeight(), anchor.distance());
+        int midX = anchor.x(), midY = anchor.y();
         var legend = old != null && old.at(mx, my) >= 0 && g.guiWidth() == previousWidth
                 && g.guiHeight() == previousHeight && space.free(old.rect())
                 ? old : space.legend(anchor.x(), anchor.y(), width, target.labels.length, clearance);
@@ -304,6 +307,7 @@ final class FactoryPorts {
         FactoryLabels.leader(g, space, legend.rect(), anchor.x(), anchor.y(), ink);
         int w = legend.columnWidth(), h = legend.rowHeight();
         int mode = target.mode();
+        Component detail = null;
         for (int i = 0; i < target.labels.length; i++) {
             int x = legend.x(i), y = legend.y(i);
             var role = target.type.roles().get(i);
@@ -322,13 +326,41 @@ final class FactoryPorts {
                 g.fill(x+2,y+2,x+3,y+h-2,color);
             } else glyph(g, x+4, y+(h-7)/2, symbol, color);
             int line = y + (h-8)/2, inset = slim ? 5 : 14;
-            WorkshopHud.text(g, target.labels[i], x+inset, line, w-inset-6-compass, i == hovered ? color : PAPER);
+            int room = w - inset - 6 - compass;
+            if (i == hovered && font.width(target.labels[i]) > room) detail = target.labels[i];
+            WorkshopHud.text(g, target.labels[i], x+inset, line, room, i == hovered ? color : PAPER);
             g.text(font, side, x+w-compass-4, line, color, false);
         }
         previousWidth = g.guiWidth();
         previousHeight = g.guiHeight();
         previous = legend;
         space.reserve(legend.rect());
+        if (detail != null) expanded(g, space, detail, ink, (int)mx, (int)my, midX, midY, clearance);
+    }
+
+    /// Hover, never a new permanent strip. This note has no hitbox and only
+    /// appears in a vacant pocket next to the original, unchanged row.
+    private static void expanded(GuiGraphicsExtractor g, FactorySpace space, Component detail,
+                                 int ink, int mx, int my, int x, int y, int gap) {
+        var font = Minecraft.getInstance().font;
+        int pixels = font.width(detail);
+        for (int measure = Math.min(160, pixels); measure >= Math.min(64, pixels); measure -= 24) {
+            var lines = font.split(detail, measure);
+            if (lines.size() > 5) return;
+            int width = 0;
+            for (var line : lines) width = Math.max(width, font.width(line));
+            var box = space.detail(mx, my, width+11, 6 + 11*lines.size(), x, y, gap);
+            if (box == null || !box.touches(mx, my, 1, 1, 78)) continue;
+            g.fill(box.x(),box.y(),box.right(),box.bottom(),0xFA101E26);
+            g.fill(box.x(),box.y()+2,box.x()+2,box.bottom()-2,ink);
+            int top = box.y()+4;
+            for (var line : lines) {
+                g.text(font,line,box.x()+6,top,PAPER,false);
+                top += 11;
+            }
+            space.reserve(box);
+            return;
+        }
     }
 
     /// Shape carries the same information as colour, even without a hue cue.

@@ -7,6 +7,7 @@ import io.github.tki_sor.veilmatics.server.MachinePorts;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlockEntity;
 import java.lang.ref.WeakReference;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import net.minecraft.client.Minecraft;
@@ -30,6 +31,7 @@ public final class ConveyorLens {
     private static final int LOADED = 0xFFFFF1D7;
     private static final int STOP = 0xFFFF896A;
     private static final int SHELL = 0xEB211B32;
+    private static final int[] delayed = new int[MachinePorts.Role.values().length];
     private static final boolean[] visible = new boolean[ConveyorRoute.LIMIT];
     private static List<ConveyorRoute.Step> route = List.of();
     private static WeakReference<ClientLevel> owner = new WeakReference<>(null);
@@ -74,6 +76,8 @@ public final class ConveyorLens {
             }
         }
         int queued = 0, carried = 0, farthest = Integer.MIN_VALUE;
+        Arrays.fill(delayed, 0);
+        MachinePorts.Role stoppedLane = null;
         PlantProjection.Point marker = null, firstWait = null;
         float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         for (int i = 0; i < route.size(); ++i) {
@@ -100,11 +104,14 @@ public final class ConveyorLens {
             if (loaded) ++carried;
             if (wait) {
                 ++queued;
+                if (step.lane() != null) ++delayed[step.lane().ordinal()];
                 if (step.distance() > farthest) {
+                    stoppedLane = step.lane();
                     firstWait = dot;
                     farthest = step.distance();
                 }
-                stop(g, dot);
+                tile(g, dot.x(), dot.y(), 1, SHELL);
+                tile(g, dot.x(), dot.y(), 0, STOP);
             } else if (step.splitter()) {
                 // A filter/round-robin exit isn't committed until the handover succeeds.
                 tile(g, dot.x(), dot.y(), 2, SHELL);
@@ -117,9 +124,24 @@ public final class ConveyorLens {
             }
         }
         if (firstWait != null) {
-            FactoryLabels.submit(g, firstWait.x(), firstWait.y(), STOP,
-                    Component.translatable("meter.veilmatics.belt_wait", queued), 27);
-        } else if (marker != null) {
+            stop(g, firstWait);
+            Component reason;
+            if (stoppedLane == null || ports == null) {
+                reason = Component.translatable("meter.veilmatics.belt_wait", queued);
+            } else {
+                // Shared inputs can carry more than one recipe ingredient; reporting
+                // the first matching item type would turn a guess into a diagnosis.
+                Component name = switch (stoppedLane) {
+                    case FEED, REAGENT -> Component.translatable("meter.veilmatics.belt_inlet");
+                    case POWER -> MachineRoleLabels.name(ports.type(), MachinePorts.Role.CELL);
+                    default -> MachineRoleLabels.name(ports.type(), stoppedLane);
+                };
+                reason = Component.translatable("meter.veilmatics.belt_port_wait",
+                        name, delayed[stoppedLane.ordinal()]);
+            }
+            FactoryLabels.submit(g, firstWait.x(), firstWait.y(), STOP, reason, 27);
+        }
+        if (marker != null && !BeltDial.submit(g, chosen, marker, VIOLET) && firstWait == null) {
             FactoryLabels.submit(g, marker.x(), marker.y(), VIOLET,
                     Component.translatable("meter.veilmatics.belt_load", carried), 20);
         }

@@ -75,6 +75,12 @@ public final class PortReadout {
         var state = level.getBlockState(pos);
         var type = PortStencil.of(state);
         if (type == null || probe.machine != type.ordinal() || probe.row < 0 || probe.row > type.roles().size()) return false;
+        return allowedSight(player, pos);
+    }
+
+    /// Call only after checking world bounds, reach and build permission.
+    static boolean allowedSight(ServerPlayer player, BlockPos pos) {
+        var level = player.level();
         Vec3 eye = player.getEyePosition(), center = Vec3.atCenterOf(pos);
         // Check that even the short visibility test stays entirely in loaded terrain.
         BlockPos here = BlockPos.containing(eye);
