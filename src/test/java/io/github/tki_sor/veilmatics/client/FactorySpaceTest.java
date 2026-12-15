@@ -2,12 +2,15 @@ package io.github.tki_sor.veilmatics.client;
 
 import static io.github.tki_sor.veilmatics.client.FactorySpace.Rect;
 
+import java.util.Random;
+
 /// Sizes are logical GUI units, not pixels. Obstructions deliberately include a
 /// wide independent top-centre overlay, the open quest lane and a raised toolbar.
 public final class FactorySpaceTest {
     private FactorySpaceTest() {}
 
     public static void main(String[] args) {
+        compareWithPixelScan();
         int placements = 0;
         for (int[] frame : new int[][]{{320,180}, {320,240}, {384,216}, {427,240}, {480,270},
                 {512,288}, {640,360}, {854,480}, {1280,720}}) {
@@ -122,6 +125,39 @@ public final class FactorySpaceTest {
         check(covered.place(9200, -5, 0, 0, 4) == null);
         check(covered.legend(2, 1, 88, 0) == null);
         System.out.println("Factory HUD: " + placements + " placements and hit regions verified");
+    }
+
+    /// An independent, deliberately slow oracle. It includes narrow gaps where
+    /// opposite obstacles squeeze the same row and zero-clearance, odd-sized text.
+    private static void compareWithPixelScan() {
+        var random = new Random(20261215);
+        for (int trial = 0; trial < 2048; trial++) {
+            int width = random.nextInt(18, 68), height = random.nextInt(18, 50);
+            var space = new FactorySpace(width, height);
+            int blocks = random.nextInt(9);
+            for (int i = 0; i < blocks; i++)
+                space.reserve(random.nextInt(width) - 3, random.nextInt(height) - 3,
+                        random.nextInt(2, width/2), random.nextInt(2, height/2));
+            int x = random.nextInt(width), y = random.nextInt(height);
+            int w = random.nextInt(1, width/2), h = random.nextInt(1, height/2), gap = random.nextInt(10);
+            var chosen = space.place(x, y, w, h, gap);
+            int best = Integer.MAX_VALUE;
+            for (int top = 3; top + h <= height - 3; top++) {
+                for (int left = 3; left + w <= width - 3; left++) {
+                    var candidate = new Rect(left, top, w, h);
+                    if (space.free(candidate)) best = Math.min(best, score(candidate, x, y, gap));
+                }
+            }
+            if (chosen == null) check(best == Integer.MAX_VALUE);
+            else check(best < Integer.MAX_VALUE && space.free(chosen) && score(chosen, x, y, gap) == best);
+        }
+    }
+
+    private static int score(Rect r, int x, int y, int gap) {
+        int dx = x - Math.clamp(x, r.x(), r.right());
+        int dy = y - Math.clamp(y, r.y(), r.bottom());
+        return Math.max(Math.abs(dx), Math.abs(dy)) < gap ? Integer.MAX_VALUE :
+                dx*dx + dy*dy + Math.abs(x - r.x() - r.w()/2) + Math.abs(y - r.y() - r.h()/2);
     }
 
     private static FactorySpace obstacles(int w, int h, boolean plan, boolean jade) {
