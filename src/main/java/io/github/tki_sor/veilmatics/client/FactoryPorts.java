@@ -33,13 +33,6 @@ import org.jspecify.annotations.Nullable;
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 final class FactoryPorts {
     private static final int POLL = 12, MAX_AGE = 30;
-    private static final Component[] MODES = {
-            lamp("hold"), lamp("active"), lamp("feed"), lamp("water"),
-            lamp("power"), lamp("full"), lamp("pause")
-    };
-    private static Component lamp(String key) {
-        return Component.translatable("factory.veilmatics." + key);
-    }
     private static final int PANEL = 0xE00A171F, PAPER = 0xFFE3ECE7;
     private static final EnumMap<Direction, Component> SIDES = new EnumMap<>(Direction.class);
     static {
@@ -82,9 +75,16 @@ final class FactoryPorts {
 
         int mode() {
             if (type == PortStencil.PUMP && level.getBlockEntity(pos) instanceof HydraulicDrive pump) return pump.mode();
-            if (type != PortStencil.ELECTROLYSIS && type != PortStencil.ASSEMBLER && type != PortStencil.STEAM) return -1;
+            if (type != PortStencil.ELECTROLYSIS && type != PortStencil.ASSEMBLER
+                    && type != PortStencil.FURNACE && type != PortStencil.STEAM) return -1;
             if (!(level.getBlockEntity(pos) instanceof ProcessBuffer machine)) return -1;
             return machine.mode();
+        }
+
+        @Nullable Role faultPort(int mode) {
+            if (mode != ProcessBuffer.NO_STOCK && mode != ProcessBuffer.JAMMED && mode != ProcessBuffer.DRY)
+                return null;
+            return level.getBlockEntity(pos) instanceof ProcessBuffer unit ? unit.faultPort() : null;
         }
 
         boolean present(Minecraft mc) {
@@ -219,7 +219,7 @@ final class FactoryPorts {
     static @Nullable Component state(@Nullable BlockPos pos) {
         if (!targets(pos) || selected == null || !selected.present(Minecraft.getInstance())) return null;
         int mode = selected.mode();
-        return mode < 0 || mode >= MODES.length ? null : MODES[mode];
+        return mode < 0 ? null : MachineRoleLabels.status(selected.type, mode, selected.faultPort(mode));
     }
 
     static int hue(@Nullable BlockPos pos, int fallback) {
@@ -228,19 +228,6 @@ final class FactoryPorts {
             case ProcessBuffer.IDLE, ProcessBuffer.PAUSED -> 0xFFC1CDD0;
             case ProcessBuffer.NO_STOCK, ProcessBuffer.DRY, ProcessBuffer.UNPOWERED, ProcessBuffer.JAMMED -> 0xFFFFB475;
             default -> fallback;
-        };
-    }
-
-    /// Prefer a socket confirmed by the attempted batch. Older or unmetered
-    /// devices only identify the affected family; never guess a stock count.
-    private static boolean fault(int mode, Role key, @Nullable Role checked) {
-        if (checked != null) return checked == key;
-        return switch (mode) {
-            case ProcessBuffer.NO_STOCK -> key == Role.FEED || key == Role.FUEL || key == Role.REAGENT;
-            case ProcessBuffer.DRY -> key == Role.WATER || key == Role.MEDIUM;
-            case ProcessBuffer.UNPOWERED -> key == Role.POWER;
-            case ProcessBuffer.JAMMED -> key == Role.PRODUCT || key == Role.BYPRODUCT;
-            default -> false;
         };
     }
 
@@ -308,8 +295,7 @@ final class FactoryPorts {
         FactoryLabels.leader(g, space, legend.rect(), anchor.x(), anchor.y(), ink);
         int w = legend.columnWidth(), h = legend.rowHeight();
         int mode = target.mode();
-        Role checked = (mode == ProcessBuffer.NO_STOCK || mode == ProcessBuffer.JAMMED)
-                && target.level.getBlockEntity(target.pos) instanceof ProcessBuffer unit ? unit.faultPort() : null;
+        Role checked = target.faultPort(mode);
         Component detail = null;
         for (int i = 0; i < target.labels.length; i++) {
             int x = legend.x(i), y = legend.y(i);
@@ -319,7 +305,7 @@ final class FactoryPorts {
             var side = SIDES.get(target.wiring.side(role));
             int compass = font.width(side);
             g.fill(x, y, x+w-1, y+h, i == hovered ? 0xFC315056 : PANEL);
-            boolean stopped = fault(mode, role, checked);
+            boolean stopped = MachineRoleLabels.fault(target.type, mode, role, checked);
             boolean slim = w < 50 && !stopped;
             if (i == hovered) g.fill(x, y, x+2, y+h, color);
             if (stopped) {
@@ -331,7 +317,11 @@ final class FactoryPorts {
             } else glyph(g, x+4, y+(h-7)/2, symbol, color);
             int line = y + (h-8)/2, inset = slim ? 5 : 14;
             int room = w - inset - 6 - compass;
-            if (i == hovered && font.width(target.labels[i]) > room) detail = target.labels[i];
+            if (i == hovered) {
+                if (stopped) detail = MachineRoleLabels.status(target.type, mode, checked)
+                        .copy().append(" · ").append(target.labels[i]);
+                else if (font.width(target.labels[i]) > room) detail = target.labels[i];
+            }
             WorkshopHud.text(g, target.labels[i], x+inset, line, room, i == hovered ? color : PAPER);
             g.text(font, side, x+w-compass-4, line, color, false);
         }

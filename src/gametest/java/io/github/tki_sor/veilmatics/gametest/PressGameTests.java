@@ -2,6 +2,8 @@ package io.github.tki_sor.veilmatics.gametest;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.AlloyFurnaceBlock;
+import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.MachinePorts;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
@@ -33,6 +35,7 @@ public final class PressGameTests {
     private static final Identifier BELTS = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "water_driven_press_belts");
     private static final Identifier THROUGH = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "water_driven_press_through");
     private static final Identifier PORTS = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "water_driven_press_ports");
+    private static final Identifier BRIDGE = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "water_driven_press_bridge");
     private static final Identifier TEMPLATE = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "press_test");
 
     private PressGameTests() {}
@@ -44,6 +47,7 @@ public final class PressGameTests {
             registry.register(BELTS, PressGameTests::sheetLine);
             registry.register(THROUGH, PressGameTests::throughLine);
             registry.register(PORTS, PressGameTests::redirect);
+            registry.register(BRIDGE, PressGameTests::bridge);
         });
     }
 
@@ -54,6 +58,7 @@ public final class PressGameTests {
         event.registerTest(TEST, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, TEST), data));
         event.registerTest(BELTS, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, BELTS), data));
         event.registerTest(THROUGH, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, THROUGH), data));
+        event.registerTest(BRIDGE, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, BRIDGE), data));
         event.registerTest(PORTS, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, PORTS), data));
     }
 
@@ -292,6 +297,59 @@ public final class PressGameTests {
                     var ports = MachinePorts.resolve(test.getLevel(), test.absolutePos(press), standard);
                     test.assertTrue(ports.overrides() == 0, "新机不得继承前一台接头");
                     test.assertValueEqual(product.countItem(plate) + top.countItem(plate), 2, "两带进两件、两口出两板");
+                }).thenSucceed();
+    }
+
+    /// 两机之间没有箱桶。先反接，再制造接头换向、缺煤和红石背压；料型与在制品始终只有一份。
+    private static void bridge(GameTestHelper test) {
+        var press = new BlockPos(2, 2, 3);
+        var forge = press.north();
+        var input = barrel(test, press.south());
+        var fuel = barrel(test, forge.above());
+        var output = barrel(test, forge.north());
+        var plate = ContentRegistry.IRON_PLATE.get();
+        var steel = ContentRegistry.STEEL_PLATE.get();
+        input.setItem(0, new ItemStack(Items.IRON_INGOT, 4));
+        test.setBlock(forge, ContentRegistry.ALLOY_FURNACE.get().defaultBlockState()
+                .setValue(AlloyFurnaceBlock.FACING, Direction.NORTH));
+        var receiver = test.getBlockEntity(forge, ProcessBuffer.class);
+        test.setBlock(press, ContentRegistry.MECHANICAL_PRESS.get().defaultBlockState()
+                .setValue(MechanicalPressBlock.FACING, Direction.NORTH));
+        direct(test, forge, MachinePorts.Role.FEED, Direction.WEST);
+        power(test, press);
+        test.startSequence()
+                .thenExecuteAfter(42, () -> {
+                    test.assertValueEqual(input.countItem(Items.IRON_INGOT), 4, "错面不可投料");
+                    direct(test, forge, MachinePorts.Role.FEED, Direction.SOUTH);
+                })
+                .thenWaitUntil(() -> test.assertBlockProperty(press, MechanicalPressBlock.PROGRESS, 3))
+                .thenExecute(() -> direct(test, forge, MachinePorts.Role.FEED, Direction.WEST))
+                .thenWaitUntil(() -> test.assertBlockProperty(press, MechanicalPressBlock.PROGRESS, PressRule.READY))
+                .thenExecuteAfter(20, () -> {
+                    test.assertValueEqual(receiver.staged(MachinePorts.Role.FEED, plate), 0, "换向不窃取成板");
+                    direct(test, forge, MachinePorts.Role.FEED, Direction.SOUTH);
+                })
+                .thenWaitUntil(() -> test.assertValueEqual(receiver.staged(MachinePorts.Role.FEED, plate), 1, "首板入炉"))
+                .thenExecuteAfter(42, () -> {
+                    test.assertValueEqual(input.countItem(Items.IRON_INGOT), 3, "炉口只收一件，满时不可加压");
+                    test.assertBlockProperty(press, MechanicalPressBlock.PROGRESS, PressRule.EMPTY);
+                    test.setBlock(forge.west(), Blocks.REDSTONE_BLOCK);
+                    fuel.setItem(0, new ItemStack(Items.COAL));
+                })
+                .thenExecuteAfter(30, () -> {
+                    test.assertValueEqual(input.countItem(Items.IRON_INGOT), 3, "停炉时压床不再取料");
+                    test.assertValueEqual(fuel.countItem(Items.COAL), 1, "停炉不耗煤");
+                    test.setBlock(forge.west(), Blocks.AIR);
+                })
+                .thenWaitUntil(() -> test.assertValueEqual(output.countItem(steel), 4, "4 锭直压，4 板炼钢"))
+                .thenExecuteAfter(25, () -> {
+                    test.assertValueEqual(receiver.staged(MachinePorts.Role.FEED, plate), 0, "入口没有余板");
+                    test.assertContainerEmpty(press.south());
+                    test.assertContainerEmpty(forge.above());
+                    test.assertBlockProperty(forge, AlloyFurnaceBlock.HEAT, 0);
+                    test.assertBlockProperty(press, MechanicalPressBlock.PROGRESS, PressRule.EMPTY);
+                    test.assertItemEntityNotPresent(plate);
+                    test.assertItemEntityNotPresent(steel);
                 }).thenSucceed();
     }
 }

@@ -186,7 +186,9 @@ public final class AlloyFurnaceBlock extends Block implements PowerProbeItem.Loc
         if (next == heated) {
             int mode = output == null ? ProcessBuffer.JAMMED
                     : useElectric ? ProcessBuffer.UNPOWERED : ProcessBuffer.NO_STOCK;
-            ProcessBuffer.signal(level, pos, mode, useElectric ? 1 : 0, false);
+            Role fault = mode != ProcessBuffer.NO_STOCK ? null
+                    : batch.needsPlate() && plate == null ? Role.FEED : Role.FUEL;
+            ProcessBuffer.signal(level, pos, mode, useElectric ? 1 : 0, false, fault);
             return;
         }
 

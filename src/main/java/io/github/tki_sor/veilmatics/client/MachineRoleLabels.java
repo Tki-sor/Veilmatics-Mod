@@ -3,7 +3,9 @@ package io.github.tki_sor.veilmatics.client;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.server.PortStencil;
+import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import java.util.Locale;
+import org.jspecify.annotations.Nullable;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -11,6 +13,42 @@ import net.minecraft.world.item.Item;
 
 public final class MachineRoleLabels {
     private MachineRoleLabels() {}
+
+    private static final Component[] MODES = {
+            lamp("hold"), lamp("active"), lamp("feed"), lamp("water"),
+            lamp("power"), lamp("full"), lamp("pause")
+    };
+    private static Component lamp(String key) {
+        return Component.translatable("factory.veilmatics." + key);
+    }
+
+    private static final Component NO_DRIVE = Component.translatable("machine_ports.veilmatics.gauge.no_drive");
+    private static final Component PUMP_FULL = Component.translatable("machine_ports.veilmatics.gauge.pump_full");
+    private static final Component COLD = Component.translatable("factory.veilmatics.cold_end");
+
+    static Component status(PortStencil type, int mode, @Nullable Role checked) {
+        if (type == PortStencil.PUMP) {
+            // A disconnected shaft and an unpowered cable can coincide. The
+            // pump uses either source. It does not know which one was intended.
+            if (mode == ProcessBuffer.UNPOWERED) return NO_DRIVE;
+            if (mode == ProcessBuffer.JAMMED) return PUMP_FULL;
+        }
+        if (checked == Role.COOLING && mode == ProcessBuffer.DRY) return COLD;
+        return mode < 0 || mode >= MODES.length ? MODES[0] : MODES[mode];
+    }
+
+    /// Prefer a socket confirmed by the attempted batch. Older or unmetered
+    /// devices only identify the affected family; never guess a stock count.
+    static boolean fault(PortStencil machine, int mode, Role key, @Nullable Role checked) {
+        if (checked != null) return checked == key;
+        return switch (mode) {
+            case ProcessBuffer.NO_STOCK -> key == Role.FEED || key == Role.FUEL || key == Role.REAGENT;
+            case ProcessBuffer.DRY -> key == Role.WATER || key == Role.MEDIUM;
+            case ProcessBuffer.UNPOWERED -> key == Role.POWER || machine == PortStencil.PUMP && key == Role.SHAFT;
+            case ProcessBuffer.JAMMED -> key == Role.PRODUCT || key == Role.BYPRODUCT;
+            default -> false;
+        };
+    }
 
     public static Component name(Item machine, Role role) {
         var id = BuiltInRegistries.ITEM.getKey(machine);

@@ -104,6 +104,9 @@ public final class PortReadoutTest {
 
     private static void assertPort(GameTestHelper test, ProcessBuffer machine, int mode, MachinePorts.Role role) {
         test.assertTrue(machine.mode() == mode && machine.faultPort() == role, "当前故障口 " + role);
+        int word = (short) MachinePortsMenu.processWord(PortStencil.ASSEMBLER, machine);
+        test.assertTrue(MachinePortsMenu.faultPort(PortStencil.ASSEMBLER, word) == role
+                && (word & 7) == mode && (word >>> 4 & 255) == 4, "面板与现场同一故障口、同一工艺");
         var tag = machine.getUpdateTag(test.getLevel().registryAccess());
         test.assertTrue(tag.getByteOr("fault_port", (byte)-1) == role.ordinal(), "只传故障口编号");
     }

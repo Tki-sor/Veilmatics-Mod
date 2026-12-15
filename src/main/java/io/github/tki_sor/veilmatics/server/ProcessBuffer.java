@@ -114,6 +114,10 @@ public final class ProcessBuffer extends EnergyBuffer {
         signal(level, pos, mode, recipe, accelerated, CellMotion.Port.DEFAULT);
     }
 
+    static void signal(ServerLevel level, BlockPos pos, int mode, int recipe, boolean accelerated, @Nullable Role fault) {
+        signal(level, pos, mode, recipe, accelerated, CellMotion.Port.DEFAULT, 0, fault);
+    }
+
     static void signal(ServerLevel level, BlockPos pos, int mode, int recipe, boolean accelerated, int outlets) {
         signal(level, pos, mode, recipe, accelerated, outlets, 0);
     }

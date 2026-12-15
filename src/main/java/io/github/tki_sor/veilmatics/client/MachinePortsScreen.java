@@ -150,7 +150,7 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
 
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
         if (!instruments && clickPocket(event)) return true;
-        if (instruments && menu.machine() == PortStencil.TANK && menu.editable() && event.button() == 0
+        if (instruments && menu.machine() == PortStencil.TANK && menu.editable() && event.isLeftMouse()
                 && HydraulicBench.overGauge(event.x() - leftPos,event.y() - topPos)) {
             grabToken = menu.requestFloor(0);
             mark = HydraulicBench.markAt(event.y() - topPos);
@@ -160,13 +160,13 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
     }
 
     @Override public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-        if (mark < 0 || event.button() != 0) return super.mouseDragged(event,dx,dy);
+        if (mark < 0 || !event.isLeftMouse()) return super.mouseDragged(event,dx,dy);
         mark = HydraulicBench.markAt(event.y() - topPos);
         return true;
     }
 
     @Override public boolean mouseReleased(MouseButtonEvent event) {
-        if (mark < 0 || event.button() != 0) return super.mouseReleased(event);
+        if (mark < 0 || !event.isLeftMouse()) return super.mouseReleased(event);
         mark = -1;
         // Dragging paints a local preview. Releasing over the glass issues one checked command.
         if (instruments && menu.requestFloor(0) == grabToken
@@ -206,7 +206,7 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
         g.fill(x+1,y+1,x+243,y+23,RAISED);
         g.fill(x+2,y+23,x+242,y+24,DARK);
         g.item(menu.displayItem(),x+7,y+4);
-        g.text(font,font.plainSubstrByWidth(title.getString(),96),x+26,y+8,PAPER,false);
+        WorkshopHud.text(g,title,x+26,y+8,95,PAPER);
         if (live == null) return;
         if (instruments) {
             bench.draw(g,menu,x,y,mark);
@@ -277,7 +277,7 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
     private boolean clickPocket(MouseButtonEvent event) {
         int x = (int) Math.floor(event.x()) - leftPos - 181;
         int y = (int) Math.floor(event.y()) - topPos - 31;
-        if (event.button() == 0 && offered != null && offered == picked && x >= 0 && x < 54 && y >= 0 && y < 32) {
+        if (event.isLeftMouse() && offered != null && offered == picked && x >= 0 && x < 54 && y >= 0 && y < 32) {
             int i = x / 27 + 2 * (y / 16);
             int receipt = displayed[i];
             if (receipt >= 0 && receipt == menu.pickup(offered, i) && minecraft.gameMode != null) {
@@ -337,11 +337,24 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
             g.fill(x,y,x+w,y+h,pointed && active ? 0xFF37555D : selected ? 0xFF224344 : role == null ? RAISED : DARK);
             if (selected || pointed && active) g.outline(x,y,w,h,selected ? color : RIM);
             if (role != null) {
-                g.fill(x+3,y+4,x+5,y+h-4,color);
+                var checked = menu.faultPort();
+                boolean stopped = MachineRoleLabels.fault(ports.type(),menu.mode(),role,checked);
+                if (stopped) {
+                    g.fill(x+3,y+3,x+5,y+9,0xFFFFB475);
+                    g.fill(x+3,y+11,x+5,y+13,0xFFFFB475);
+                } else g.fill(x+3,y+4,x+5,y+h-4,color);
                 if (menu.occupied(role)) g.fill(x+5,y+6,x+7,y+10,color);
-                g.text(font,font.plainSubstrByWidth(getMessage().getString(),63),x+9,y+4,ink,false);
                 var mark = MachineRoleLabels.relative(PortPlan.local(ports.front(),ports.side(role)));
-                g.text(font,mark,x+w-font.width(mark)-4,y+4,ports.side(role) != live.side(role) ? MARK : MUTED,false);
+                int span = Math.min(39, font.width(mark)), room = w-17-span;
+                WorkshopHud.text(g,getMessage(),x+9,y+4,room,ink);
+                WorkshopHud.text(g,mark,x+w-span-4,y+4,span,ports.side(role) != live.side(role) ? MARK : MUTED);
+                if (isHovered() && (stopped || font.width(getMessage()) > room || font.width(mark) > span)) {
+                    var lines = new ArrayList<Component>();
+                    if (stopped) lines.add(MachineRoleLabels.status(ports.type(),menu.mode(),checked)
+                            .copy().withColor(0xFFB475));
+                    lines.add(getMessage().copy().append(" · ").append(mark));
+                    g.setComponentTooltipForNextFrame(font,lines,g.mouseX(),g.mouseY());
+                }
             } else {
                 var label = getMessage();
                 g.text(font,label,x+(w-font.width(label))/2,y+(h-8)/2-(side == null ? 0 : 2),ink,false);
