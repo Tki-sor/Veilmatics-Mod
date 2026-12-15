@@ -334,8 +334,15 @@ public final class ResonatorGameTests {
                     board.setItem(0, new ItemStack(ETCHED_CRYSTAL.get()));
                 })
                 .thenWaitUntil(() -> test.assertBlockProperty(TUNED, MoonResonatorBlock.PROGRESS, 39))
+                .thenExecute(() -> {
+                    test.assertBlockProperty(SOURCE, SteamGeneratorBlock.CHARGE, 1);
+                    test.assertContainerContainsSingle(TUNED.south(), MOON_CELL.get());
+                    test.assertContainerEmpty(TUNED.north());
+                })
                 .thenExecuteAfter(20, () -> {
-                    test.assertBlockProperty(TUNED, MoonResonatorBlock.PROGRESS, 0);
+                    /// 39 + 5 步完成一匣，已支付的 4 步留给下一匣。
+                    test.assertBlockProperty(TUNED, MoonResonatorBlock.PROGRESS, 4);
+                    test.assertContainerEmpty(TUNED.south());
                     test.assertBlockProperty(SOURCE, SteamGeneratorBlock.CHARGE, 0);
                     test.assertContainerContainsSingle(TUNED.north(), CHARGED_MOON_CELL.get());
                     test.assertContainerContainsSingle(TUNED.above(), ETCHED_CRYSTAL.get());

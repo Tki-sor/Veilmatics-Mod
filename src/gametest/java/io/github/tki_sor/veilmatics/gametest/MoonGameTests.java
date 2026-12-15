@@ -233,6 +233,13 @@ public final class MoonGameTests {
                 .thenSucceed();
     }
 
+    private static Component idleAutoStatus(String phase, Object... args) {
+        String prefix = "status.veilmatics.moon.";
+        return Component.translatable(prefix + "status", 0, 0,
+                Component.translatable(prefix + "role.auto").append(" · ")
+                        .append(Component.translatable(prefix + phase, args)));
+    }
+
     private static void moonCellPorts(GameTestHelper test) {
         BlockPos pos = new BlockPos(2, 1, 2);
         var input = barrel(test, pos.north());
@@ -259,26 +266,22 @@ public final class MoonGameTests {
             test.setTime(6000);
             test.tickBlock(pos);
             test.useBlock(pos, reader);
-            test.assertValueEqual(reader.overlay, Component.translatable("status.veilmatics.moon.status", 0, 0,
-                    Component.translatable("status.veilmatics.moon.missing")), "后箱满匣和改名铁板不是原料");
+            test.assertValueEqual(reader.overlay, idleAutoStatus("missing"), "后箱满匣和改名铁板不是原料");
             input.setItem(2, new ItemStack(plate));
             test.tickBlock(pos);
             test.useBlock(pos, reader);
             var east = Component.translatable("hud.veilmatics.east");
             var west = Component.translatable("hud.veilmatics.west");
-            test.assertValueEqual(reader.overlay, Component.translatable("status.veilmatics.moon.status", 0, 0,
-                    Component.translatable("status.veilmatics.moon.cell_return", east, west)), "朝南机器从东供能、西返空");
+            test.assertValueEqual(reader.overlay, idleAutoStatus("cell_return", east, west), "朝南机器从东供能、西返空");
             test.assertValueEqual(returns.getLootTable(), BuiltInLootTables.SPAWN_BONUS_CHEST, "预览不展开战利品");
             returns.setLootTable(null);
             test.tickBlock(pos);
             test.useBlock(pos, reader);
-            test.assertValueEqual(reader.overlay, Component.translatable("status.veilmatics.moon.status", 0, 0,
-                    Component.translatable("status.veilmatics.moon.outlet")), "缺成品箱暂停放电");
+            test.assertValueEqual(reader.overlay, idleAutoStatus("outlet"), "缺成品箱暂停放电");
             var output = barrel(test, pos.south());
             reader.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(charged));
             test.useBlock(pos, reader);
-            test.assertValueEqual(reader.overlay, Component.translatable("status.veilmatics.moon.status", 0, 0,
-                    Component.translatable("status.veilmatics.moon.cell_power", east, west)), "持匣检查接线");
+            test.assertValueEqual(reader.overlay, idleAutoStatus("cell_power", east, west), "持匣检查接线");
             test.assertValueEqual(reader.getMainHandItem().getCount(), 1, "查看状态不抽取手持匣");
             test.assertValueEqual(supply.countItem(charged), 2, "阻塞和查看不消耗满匣");
             test.assertValueEqual(returns.countItem(cell), 0, "阻塞和查看不产生空匣");

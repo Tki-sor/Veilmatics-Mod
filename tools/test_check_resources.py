@@ -1,0 +1,82 @@
+"""Focused regression fixtures for python3 -m unittest discover -s tools."""
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+import check_resources as check
+
+
+class ResourceValidationTests(unittest.TestCase):
+    def setUp(self):
+        temporary = TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.assets = self.root / "assets/veilmatics"
+        self.data = self.root / "data/veilmatics"
+        roots = patch.multiple(check, ROOT=self.root, ASSETS=self.assets, DATA=self.data)
+        roots.start()
+        self.addCleanup(roots.stop)
+
+    def write_json(self, path, payload):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(payload), encoding="utf-8")
+
+    def fixture_models(self, parent):
+        parent_path = self.assets / "models/block/parent.json"
+        self.write_json(parent_path, parent)
+        self.write_json(self.assets / "models/block/child.json", {
+            "parent": "veilmatics:block/parent",
+            "elements": [{"faces": {"east": {"texture": "#east"}}}],
+        })
+        return parent_path
+
+    def test_child_resolves_parent_texture(self):
+        sprite = self.assets / "textures/block/port.png"
+        sprite.parent.mkdir(parents=True)
+        sprite.touch()
+        self.fixture_models({"textures": {"east": "veilmatics:block/port"}})
+        self.assertEqual(check.check_model_assets(), (2, {sprite}))
+
+    def test_child_rejects_missing_parent_slot(self):
+        self.fixture_models({"textures": {}})
+        with self.assertRaisesRegex(ValueError, "Unknown texture #east"):
+            check.check_model_assets()
+
+    def test_child_rejects_missing_inherited_sprite(self):
+        self.fixture_models({"textures": {"east": "veilmatics:block/missing"}})
+        with self.assertRaisesRegex(ValueError, "Missing resource: .*missing.png"):
+            check.check_model_assets()
+
+    def test_rejects_model_parent_cycle(self):
+        self.fixture_models({"parent": "veilmatics:block/child"})
+        with self.assertRaisesRegex(ValueError, "Circular model parent"):
+            check.check_model_assets()
+
+    def test_rejects_drive_drop_on_unupgraded_splitter(self):
+        path = self.data / "loot_table/blocks/splitter.json"
+        drive_gate = {
+            "type": "minecraft:match_block", "blocks": "veilmatics:splitter",
+            "state": {"upgraded": "true"},
+        }
+        data = {"type": "minecraft:block", "pools": [
+            {"rolls": 1, "entries": [{"type": "minecraft:item", "name": "veilmatics:splitter"}]},
+            {"rolls": 1, "entries": [{"type": "minecraft:item", "name": "veilmatics:moon_drive",
+                                     "condition": drive_gate}]},
+        ]}
+        self.write_json(path, data)
+        check.check_drops("splitter", {"upgraded": "false"})
+        check.check_drops("splitter", {"upgraded": "true"}, "veilmatics:moon_drive")
+        drive_gate["state"]["upgraded"] = "false"
+        self.write_json(path, data)
+        with self.assertRaisesRegex(ValueError, "Wrong splitter drops"):
+            check.check_drops("splitter", {"upgraded": "false"})
+        with self.assertRaisesRegex(ValueError, "Wrong splitter drops"):
+            check.check_drops("splitter", {"upgraded": "true"}, "veilmatics:moon_drive")
+
+    def test_argument_positions_not_word_order_or_repetition(self):
+        self.assertEqual(check.arguments("[%3$s] / [%3$s]", "guide"), {3})
+        self.assertEqual(check.arguments("%s %s %%", "guide"), {1, 2})
+        with self.assertRaisesRegex(ValueError, "Invalid translation argument"):
+            check.arguments("%d", "guide")

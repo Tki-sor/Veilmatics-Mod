@@ -1,4 +1,6 @@
 """Check the assets and recipes. Optionally pass a vanilla 26.4 client JAR."""
+from collections import Counter
+from functools import cache
 from itertools import product
 import argparse
 import json
@@ -11,9 +13,13 @@ ROOT = Path(__file__).resolve().parents[1] / "src/main/resources"
 ASSETS = ROOT / "assets/veilmatics"
 DATA = ROOT / "data/veilmatics"
 ELECTRIC = ("steam_generator", "power_cable", "electrolysis_cell", "arcane_assembler")
-BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "mechanical_press", "shaft", "water_wheel",
-          "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
-ITEMS = ("iron_plate", "moon_steel", "steel_plate", "moon_cell", "charged_moon_cell", "moon_drive", "etched_crystal")
+EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "mechanical_press", "shaft",
+                "water_wheel", "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
+BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "powered_mine", "power_accumulator", "stock_sensor", "moon_cell_generator",
+          "metered_feeder", "electric_motor", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge",
+          "ridge_turbine", "shaft_clutch", "shaft_elbow")
+ITEMS = ("iron_plate", "moon_steel", "steel_plate", "moon_cell", "charged_moon_cell", "moon_drive", "etched_crystal",
+         "arcane_chip", "resonant_flux", "geologic_sampler", "power_probe")
 DIRECTIONS = ("north", "east", "south", "west")
 
 
@@ -22,13 +28,17 @@ def require(condition, detail):
         raise ValueError(detail)
 
 
-def load(path):
+def parse(text, source):
     def unique(pairs):
         result = dict(pairs)
-        require(len(result) == len(pairs), f"Duplicate JSON key in {path}")
+        require(len(result) == len(pairs), f"Duplicate JSON key in {source}")
         return result
 
-    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique)
+    return json.loads(text, object_pairs_hook=unique)
+
+
+def load(path):
+    return parse(path.read_text(encoding="utf-8"), path)
 
 
 def check_sprite(path):
@@ -42,6 +52,7 @@ def check_sprite(path):
 
 def applies(part, state):
     for key, terms in part.get("when", {}).items():
+        require(key in state, f"Unknown property {key} in {part}")
         if not any(state[key] != term[1:] if term.startswith("!") else state[key] == term
                    for term in terms.split("|")):
             return False
@@ -68,19 +79,23 @@ def check_cable():
             "Held cable should show a connected span, not just the joint")
 
 
-def check_models(client_files):
+def check_model_assets(client=None):
+    """Resolve model references and inherited material slots before checking atlases and sprites."""
     sprites = set()
+    client_files = set(client.namelist()) if client is not None else set()
 
     def reference(name, folder, suffix):
         namespace, location = name.split(":", 1) if ":" in name else ("minecraft", name)
-        path = f"assets/{namespace}/{folder}/{location}.{suffix}"
+        relative = f"assets/{namespace}/{folder}/{location}.{suffix}"
         if namespace == "minecraft":
-            if client_files:
-                require(path in client_files, f"Missing vanilla resource: {path}")
+            builtin = folder == "models" and location in ("builtin/generated", "builtin/entity")
+            if client is not None and not builtin:
+                require(relative in client_files, f"Missing vanilla resource: {relative}")
         else:
-            require((ROOT / path).is_file(), f"Missing resource: {path}")
+            require((ROOT / relative).is_file(), f"Missing resource: {relative}")
             if namespace == "veilmatics" and folder == "textures" and location.startswith(("block/", "item/")):
-                sprites.add(ROOT / path)
+                sprites.add(ROOT / relative)
+        return relative
 
     def visit(node):
         if isinstance(node, list):
@@ -92,14 +107,32 @@ def check_models(client_files):
                     reference(value, "models", "json")
                 visit(value)
 
+    @cache
+    def model(relative):
+        if relative.startswith("assets/minecraft/"):
+            return parse(client.read(relative), relative) if relative in client_files else {}
+        return load(ROOT / relative)
+
+    def materials(relative, ancestors=()):
+        require(relative not in ancestors, f"Circular model parent: {' -> '.join((*ancestors, relative))}")
+        obj = model(relative)
+        if parent := obj.get("parent"):
+            textures, elements = materials(reference(parent, "models", "json"), (*ancestors, relative))
+        else:
+            textures, elements = {}, []
+        # Each child overrides named slots, but replaces the geometry only when it defines elements.
+        return textures | obj.get("textures", {}), obj.get("elements", elements)
+
+    models = 0
     for path in ASSETS.rglob("*.json"):
         obj = load(path)
         visit(obj)
         if ASSETS / "models" not in path.parents:
             continue
-        textures = obj.get("textures", {})
+        models += 1
+        textures, elements = materials(path.relative_to(ROOT).as_posix())
         references = set(textures.values())
-        for element in obj.get("elements", []):
+        for element in elements:
             references.update(face["texture"] for face in element["faces"].values())
         # 26.4 bakes each model from a single atlas, including its particle sprite.
         atlases = set()
@@ -117,57 +150,25 @@ def check_models(client_files):
                 require("item" not in atlases, f"Item atlas texture {texture} in block model: {path}")
             require(len(atlases) <= 1, f"Mixed block and item atlases in model: {path}")
             reference(texture, "textures", "png")
-    # ConnectedBeltModel selects these at mesh-build time, outside the model JSON.
+    return models, sprites
+
+
+def check_models(client):
+    models, sprites = check_model_assets(client)
+    # Include unreferenced local sprites and the belt variants selected at mesh-build time.
+    for group in ("block", "item"):
+        sprites.update((ASSETS / "textures" / group).glob("*.png"))
     for mask in (1, 2, 3, 5, 6, 7):
-        reference(f"veilmatics:block/belt_in_{mask}", "textures", "png")
+        sprite = ASSETS / f"textures/block/belt_in_{mask}.png"
+        require(sprite in sprites, f"Missing connected belt sprite: {sprite}")
     for sprite in sorted(sprites):
         check_sprite(sprite)
-    for name in (*BLOCKS, *ITEMS):
+    expected = {*BLOCKS, *ITEMS}
+    item_models = {path.stem for path in (ASSETS / "items").glob("*.json")}
+    require(item_models == expected, f"Missing or unexpected item definitions: {sorted(item_models ^ expected)}")
+    for name in sorted(expected):
         require("model" in load(ASSETS / f"items/{name}.json"), f"Missing item model: {name}")
-    for name in ("shaft", "water_wheel"):
-        variants = load(ASSETS / f"blockstates/{name}.json")["variants"]
-        model = f"veilmatics:block/{name}"
-        require(variants == {"axis=x": {"model": model, "y": 90}, "axis=y": {"model": model, "x": 90},
-                             "axis=z": {"model": model}}, f"Wrong axis models: {name}")
-
-    parts = load(ASSETS / "blockstates/steam_generator.json")["multipart"]
-    for facing, charge in product(DIRECTIONS, range(8)):
-        state = {"facing": facing, "charge": str(charge)}
-        active = [p["apply"] for p in parts if applies(p, state)]
-        model = "veilmatics:block/steam_generator" + ("_charged" if charge else "")
-        require(len(active) == 1 and active[0]["model"] == model
-                and active[0].get("y", 0) == 90 * DIRECTIONS.index(facing), f"Wrong generator at {state}")
-    for name in ("electrolysis_cell", "arcane_assembler"):
-        variants = load(ASSETS / f"blockstates/{name}.json")["variants"]
-        for rotation, facing in enumerate(DIRECTIONS):
-            variant = variants[f"facing={facing}"]
-            require(variant["model"] == f"veilmatics:block/{name}" and variant.get("y", 0) == rotation * 90,
-                    f"Wrong {name} outlet: {facing}")
-    check_cable()
-
-    for name in ("belt", "chute", "mechanical_lift", "splitter"):
-        parts = load(ASSETS / f"blockstates/{name}.json")["multipart"]
-        facings = (None,) if name in ("chute", "mechanical_lift") else DIRECTIONS
-        slopes = ("flat", "up", "down") if name == "belt" else (None,)
-        upgrades = ("true", "false") if name == "belt" else (None,)
-        for slope in slopes:
-            suffix = f"_{slope}" if slope in ("up", "down") else ""
-            base = f"veilmatics:block/{name}{suffix}"
-            for rotation, facing in enumerate(facings):
-                for occupied, upgraded in product(("true", "false"), upgrades):
-                    state = {"occupied": occupied}
-                    if facing:
-                        state["facing"] = facing
-                    if slope:
-                        state.update(slope=slope, upgraded=upgraded)
-                    active = [(part["apply"]["model"], part["apply"].get("y", 0)) for part in parts
-                              if applies(part, state)]
-                    expected = [(base, 90 * rotation)]
-                    if occupied == "true":
-                        expected.append((base + "_cargo", 90 * rotation))
-                    if upgraded == "true":
-                        expected.append((base + "_drive", 90 * rotation))
-                    require(sorted(active) == sorted(expected), f"Wrong {name} models at {state}")
+    states = check_blockstates()
 
     # The sloped deck spans the whole block, meeting the flat belt at each end.
     for slope, angle in (("up", 45), ("down", -45)):
@@ -186,47 +187,149 @@ def check_models(client_files):
         require(drive == load(ASSETS / f"models/block/belt_{slope}_drive.json"),
                 f"Drive must follow the belt_{slope} deck")
 
-    parts = load(ASSETS / "blockstates/mechanical_press.json")["multipart"]
-    for facing in DIRECTIONS:
-        for progress, upgraded in product(range(10), ("true", "false")):
-            state = {"facing": facing, "progress": str(progress), "upgraded": upgraded}
-            active = [part["apply"]["model"] for part in parts if applies(part, state)]
-            require(len(set(active)) == len(active) == 2 + (upgraded == "true"), f"Expected frame and ram at {state}")
+    return models, len(sprites), states
 
-    parts = load(ASSETS / "blockstates/alloy_furnace.json")["multipart"]
-    for facing, heat, progress in product(DIRECTIONS, range(5), range(8)):
-        state = {"facing": facing, "heat": str(heat), "progress": str(progress)}
-        active = [p["apply"] for p in parts if applies(p, state)]
-        model = "veilmatics:block/alloy_furnace" + ("_hot" if heat else "")
-        require(len(active) == 1 and active[0]["model"] == model
-                and active[0].get("y", 0) == 90 * DIRECTIONS.index(facing), f"Wrong furnace at {state}")
 
-    parts = load(ASSETS / "blockstates/moon_resonator.json")["multipart"]
-    for facing, progress in product(DIRECTIONS, range(40)):
-        state = {"facing": facing, "progress": str(progress)}
-        active = [p["apply"] for p in parts if applies(p, state)]
-        model = "veilmatics:block/moon_resonator" + ("_stored" if progress else "")
-        require(len(active) == 1 and active[0]["model"] == model
-                and active[0].get("y", 0) == 90 * DIRECTIONS.index(facing), f"Wrong resonator at {state}")
+def check_blockstates():
+    checked = set()
+    count = 0
+    boolean = (False, True)
 
-    for machine, states in [
-        ("moon_infuser", (dict(facing=f, charge=str(c), progress=str(p))
-                          for f, c, p in product(DIRECTIONS, range(9), range(5)))),
-        ("sluice", (dict(seconds=str(t), cycle=str(c)) for t, c in product(range(20), range(4)))),
-    ]:
-        parts = load(ASSETS / f"blockstates/{machine}.json")["multipart"]
-        for state in states:
-            active = [part["apply"]["model"] for part in parts if applies(part, state)]
-            if machine == "moon_infuser":
-                frame, = (part["apply"] for part in parts if part.get("when", {}).get("facing") == state["facing"])
-                angle = DIRECTIONS.index(state["facing"]) * 90
-                require(frame["model"] == "veilmatics:block/moon_infuser" and frame.get("y", 0) == angle,
-                        f"Wrong infusion outlet at {state}")
-            extras = (int(state["charge"]) + (state["progress"] != "0")
-                      if machine == "moon_infuser" else int(state["seconds"]) >= 10)
-            require(len(set(active)) == len(active) == 1 + extras, f"Invalid {machine} display: {state}")
+    def rotation(model, x=0, y=0):
+        return f"veilmatics:block/{model}", x, y
 
-    return len(sprites)
+    def compare(name, expected, **domains):
+        nonlocal count
+        path = ASSETS / f"blockstates/{name}.json"
+        definition = load(path)
+        require(("variants" in definition) != ("multipart" in definition), f"Invalid blockstates: {path}")
+        if "variants" in definition:
+            parts = [
+                {"when": dict(term.split("=", 1) for term in selector.split(",") if term), "apply": model}
+                for selector, model in definition["variants"].items()
+            ]
+        else:
+            parts = definition["multipart"]
+        matched = set()
+        for values in product(*domains.values()):
+            concrete = dict(zip(domains, values))
+            state = {key: str(value).lower() for key, value in concrete.items()}
+            active = []
+            for index, part in enumerate(parts):
+                if applies(part, state):
+                    matched.add(index)
+                    model = part["apply"]
+                    active.append((model["model"], model.get("x", 0), model.get("y", 0)))
+            require(sorted(active) == sorted(expected(**concrete)), f"Wrong {name} models at {state}: {active}")
+            count += 1
+        require(len(matched) == len(parts), f"{name} has unreachable model selectors")
+        checked.add(name)
+
+    def horizontal(name, expected, **domains):
+        def facing_models(facing, **state):
+            return [
+                rotation(model, y=90 * DIRECTIONS.index(facing)) if isinstance(model, str) else model
+                for model in expected(**state)
+            ]
+        compare(name, facing_models, facing=DIRECTIONS, **domains)
+
+    for name in ("shaft", "shaft_clutch", "water_wheel"):
+        angles = {"x": (0, 90), "y": (90, 0), "z": (0, 0)}
+        compare(name, lambda axis: [rotation(name, *angles[axis])], axis=angles)
+
+    for name in ("ridge_turbine", "river_pump", "rock_condenser", "shaft_elbow"):
+        horizontal(name, lambda: [name])
+    for name, recipes in (("electrolysis_cell", 5), ("arcane_assembler", 9)):
+        horizontal(name, lambda recipe: [name + ("_locked" if recipe else "")], recipe=range(recipes))
+    for name, capacity in (("steam_generator", 8), ("moon_cell_generator", 5)):
+        horizontal(name, lambda charge: [
+            name if not charge else name + "_charged" + (f"_{charge}" if charge > 1 else "")
+        ], charge=range(capacity))
+    horizontal("power_accumulator", lambda charge: [
+        "power_accumulator" + (f"_{charge}" if charge else "")
+    ], charge=range(9))
+    horizontal("electric_motor", lambda work: ["electric_motor" + ("_reserve" if work else "")], work=range(18))
+
+    horizontal("alloy_furnace", lambda heat, progress: ["alloy_furnace" + ("_hot" if heat else "")],
+               heat=range(5), progress=range(8))
+    resonance = ("stored", "quarter", "half", "three_quarters")
+    horizontal("moon_resonator", lambda progress: [
+        "moon_resonator" + ("_" + resonance[progress // 10] if progress else "")
+    ], progress=range(40))
+    horizontal("heat_bridge", lambda heat, steam_heat: [
+        "heat_bridge" + (f"_{heat}" if heat else ""),
+        *(["heat_bridge_steam_stamp"] if heat and steam_heat else []),
+    ], heat=range(5), steam_heat=boolean)
+
+    ram = ("idle", "loaded", "lower", "strike", "closed", "closed", "strike", "lower", "loaded", "finished")
+    horizontal("mechanical_press", lambda progress, upgraded: [
+        "mechanical_press", rotation("press_head_" + ram[progress]), *([rotation("moon_crown")] if upgraded else []),
+    ], progress=range(10), upgraded=boolean)
+
+    horizontal("moon_infuser", lambda charge, progress, role, upgraded: [
+        "moon_infuser", *(rotation(f"moon_light_{i}") for i in range(1, charge + 1)),
+        *([rotation(f"moon_stage_{progress}")] if progress else []),
+        *(["moon_infuser_" + role + "_role"] if role != "auto" else []),
+        *(["moon_infuser_drive"] if upgraded else []),
+    ], charge=range(9), progress=range(5), role=("auto", "steel", "charge"), upgraded=boolean)
+
+    compare("sluice", lambda seconds, cycle, unpack, sift: [
+        rotation("sluice"), *([rotation("sluice_silt")] if 10 <= seconds < 20 else []),
+        *([rotation("sluice_unpack")] if unpack else [rotation("sluice_sift_" + sift)] if sift != "none" else []),
+    ], seconds=range(21), cycle=range(4), unpack=boolean, sift=("none", "iron", "copper"))
+
+    def cargo(name, occupied, upgraded=False):
+        return [name, *([name + "_cargo"] if occupied else []), *([name + "_drive"] if upgraded else [])]
+
+    for name in ("chute", "mechanical_lift"):
+        compare(name, lambda occupied: [rotation(model) for model in cargo(name, occupied)], occupied=boolean)
+    horizontal("splitter", lambda occupied, upgraded: cargo("splitter", occupied, upgraded),
+               occupied=boolean, upgraded=boolean)
+    horizontal("belt", lambda slope, occupied, upgraded: cargo(
+        "belt" + ("_" + slope if slope != "flat" else ""), occupied, upgraded
+    ), slope=("flat", "up", "down"), occupied=boolean, upgraded=boolean)
+
+    horizontal("powered_mine", lambda spent, rear_bore, sorting: [
+        "powered_mine" + ("_spent" if spent else ""),
+        *(["powered_mine_rear_yoke"] if rear_bore else []),
+        *(["powered_mine_sort_junction"] if sorting else []),
+    ], spent=boolean, rear_bore=boolean, sorting=boolean)
+    horizontal("stock_sensor", lambda powered, smart: [
+        "stock_sensor" + ("_smart" if smart else "") + ("_on" if powered else "")
+    ], powered=boolean, smart=boolean)
+
+    # Every concrete sample uses the same locked graphic, independently of top-up.
+    feeder_filters = (
+        "any", "raw_iron", "raw_copper", "copper_ingot", "iron_nugget", "copper_nugget", "steel_plate",
+        "moon_steel", "amethyst_shard", "etched_crystal", "charcoal", "iron_plate", "bucket", "moon_cell",
+        "charged_moon_cell", "iron_ingot", "coal", "moon_drive", "water_bucket", "power_cable", "shaft",
+        "raw_iron_block", "raw_copper_block", "cobblestone", "resonant_flux", "arcane_chip", "lava_bucket",
+    )
+    horizontal("metered_feeder", lambda batch, filter, restock: [
+        "metered_feeder" + ("_filtered" if filter != "any" else "") + (f"_{batch}" if batch != 1 else ""),
+        *(["metered_feeder_limit" if restock else "metered_feeder_latch"] if filter != "any" else []),
+    ], batch=(1, 4, 8, 9), filter=feeder_filters, restock=boolean)
+
+    outlet = {("x", "positive"): (0, 90), ("x", "negative"): (0, 270),
+              ("y", "positive"): (270, 0), ("y", "negative"): (90, 0),
+              ("z", "positive"): (0, 180), ("z", "negative"): (0, 0)}
+    switch = {"x": (90, 90), "y": (0, 0), "z": (90, 0)}
+    compare("power_disconnect", lambda axis, open, automatic, flow: [
+        rotation("power_disconnect" + ("_automatic" if automatic else "") + ("_open" if open else ""), *switch[axis]),
+        *([rotation("power_disconnect_outlet", *outlet[axis, flow])] if flow != "both" else []),
+    ], axis=switch, open=boolean, automatic=boolean, flow=("both", "positive", "negative"))
+
+    compare("amethyst_collector", lambda intake: [
+        rotation("amethyst_collector", x=180 if intake == "up" else 0) if intake in ("up", "down")
+        else rotation("amethyst_collector_wall", y=90 * DIRECTIONS.index(intake))
+    ], intake=(*DIRECTIONS, "up", "down"))
+    check_cable()
+    checked.add("power_cable")
+    count += 64
+
+    states = {path.stem for path in (ASSETS / "blockstates").glob("*.json")}
+    require(states == checked == set(BLOCKS), f"Missing or unchecked blockstates: {sorted(states ^ checked)}")
+    return count
 
 
 def check_drops(name, state, *extras):
@@ -239,6 +342,7 @@ def check_drops(name, state, *extras):
         require(condition["type"] == "minecraft:match_block" and condition["blocks"] == block,
                 f"Invalid {name} loot condition: {condition}")
         for prop, value in condition["state"].items():
+            require(prop in state, f"Uncovered {name} loot condition: {prop}")
             if isinstance(value, dict):
                 if not int(value["min"]) <= state[prop] <= int(value["max"]):
                     return False
@@ -247,7 +351,9 @@ def check_drops(name, state, *extras):
         return True
 
     actual = []
-    for pool in load(DATA / f"loot_table/blocks/{name}.json")["pools"]:
+    table = load(DATA / f"loot_table/blocks/{name}.json")
+    require(table["type"] == "minecraft:block", f"Expected a block loot table: {name}")
+    for pool in table["pools"]:
         entry, = pool["entries"]
         require(pool["rolls"] == 1 and entry["type"] == "minecraft:item"
                 and not ({"conditions", "modifier"} & (pool.keys() | entry.keys())), f"Invalid {name} drop")
@@ -256,93 +362,214 @@ def check_drops(name, state, *extras):
     require(sorted(actual) == sorted([block, *extras]), f"Wrong {name} drops at {state}: {actual}")
 
 
-def check_data():
-    for path in DATA.rglob("*.json"):
-        load(path)
+def item_ref(item, client_files, where):
+    namespace, location = item.removeprefix("#").split(":", 1)
+    if item.startswith("#"):
+        path = f"data/{namespace}/tags/item/{location}.json"
+    else:
+        path = f"assets/{namespace}/items/{location}.json"
+    if namespace == "minecraft":
+        if client_files is not None:
+            require(path in client_files, f"Missing vanilla ingredient or output {item} in {where}")
+    else:
+        require((ROOT / path).is_file(), f"Missing ingredient or output {item} in {where}")
+
+
+def check_recipes(client_files):
     # Machine products cannot be crafted around their production steps.
     routes = [
-        ("iron_plate", {"shaft", "water_wheel", "mechanical_press"}),
-        ("moon_steel", {"moon_infuser", "iron_plate"}),
-        ("steel_plate", {"alloy_furnace", "iron_plate"}),
-        ("charged_moon_cell", {"moon_infuser", "moon_cell"}),
-        ("charged_moon_cell", {"moon_resonator", "moon_cell", "water_wheel", "shaft"}),
-        ("etched_crystal", {"steam_generator", "electrolysis_cell", "minecraft:copper_ingot",
-                            "minecraft:amethyst_shard"}),
+        ("veilmatics:iron_plate", {"veilmatics:shaft", "veilmatics:water_wheel", "veilmatics:mechanical_press"}),
+        ("veilmatics:moon_steel", {"veilmatics:moon_infuser", "veilmatics:iron_plate"}),
+        ("veilmatics:steel_plate", {"veilmatics:alloy_furnace", "veilmatics:iron_plate"}),
+        ("veilmatics:charged_moon_cell", {"veilmatics:moon_infuser", "veilmatics:moon_cell"}),
+        ("veilmatics:charged_moon_cell", {"veilmatics:moon_resonator", "veilmatics:moon_cell",
+                                         "veilmatics:water_wheel", "veilmatics:shaft"}),
+        ("veilmatics:etched_crystal", {"veilmatics:steam_generator", "veilmatics:electrolysis_cell",
+                                     "minecraft:copper_ingot", "minecraft:amethyst_shard"}),
+        ("veilmatics:arcane_chip", {"veilmatics:arcane_assembler", "veilmatics:etched_crystal",
+                                   "veilmatics:moon_steel", "veilmatics:power_cable", "veilmatics:steam_generator"}),
     ]
     products = {name for name, _ in routes}
-    for path in (DATA / "recipe").glob("*.json"):
-        result = load(path)["result"]["id"]
-        require(result.removeprefix("veilmatics:") not in products, f"Machine bypass: {path}")
+    recipes = {path.stem: load(path) for path in (DATA / "recipe").glob("*.json")}
+    unlocks = {path.stem: load(path) for path in (DATA / "advancement/recipes").glob("*.json")}
+    require(recipes.keys() == unlocks.keys(), f"Recipes and unlocks must match: {sorted(recipes.keys() ^ unlocks.keys())}")
+    shaped = {*BLOCKS, "shaft_from_plates", "moon_cell", "moon_drive", "geologic_sampler", "power_probe",
+              "scaffolding_from_shafts", "chute_from_steel", "comparator_from_arcane_chip", "daylight_detector_from_crystals"}
+    require(shaped <= recipes.keys(), f"Missing shaped recipes: {sorted(shaped - recipes.keys())}")
+    expected_output = {
+        **{name: (f"veilmatics:{name}", 1) for name in (*BLOCKS, "geologic_sampler", "power_probe")},
+        "belt": ("veilmatics:belt", 6), "power_cable": ("veilmatics:power_cable", 8),
+        "chute": ("veilmatics:chute", 4), "chute_from_steel": ("veilmatics:chute", 8),
+        "shaft": ("veilmatics:shaft", 4), "shaft_from_plates": ("veilmatics:shaft", 8),
+        "mechanical_lift": ("veilmatics:mechanical_lift", 2),
+        "moon_cell": ("veilmatics:moon_cell", 2), "moon_drive": ("veilmatics:moon_drive", 4),
+        "resonant_flux": ("veilmatics:resonant_flux", 24),
+        "pointed_dripstone_from_calcite": ("minecraft:pointed_dripstone", 1),
+        "scaffolding_from_shafts": ("minecraft:scaffolding", 12),
+        "comparator_from_arcane_chip": ("minecraft:comparator", 1),
+        "daylight_detector_from_crystals": ("minecraft:daylight_detector", 1),
+        **{f"{metal}_ingot_from_blasting_raw_{metal}_block": (f"minecraft:{metal}_ingot", 9)
+           for metal in ("iron", "copper")},
+    }
+    require(expected_output.keys() <= recipes.keys(),
+            f"Missing production recipes: {sorted(expected_output.keys() - recipes.keys())}")
+    bills = {
+        "shaft_elbow": Counter({"veilmatics:shaft": 2, "veilmatics:steel_plate": 1, "veilmatics:moon_drive": 1}),
+        "shaft_clutch": Counter({"veilmatics:shaft": 2, "veilmatics:steel_plate": 1, "veilmatics:moon_drive": 1,
+                                "minecraft:redstone": 1}),
+        "rock_condenser": Counter({"veilmatics:steel_plate": 2, "veilmatics:etched_crystal": 1,
+                                  "minecraft:copper_ingot": 2, "minecraft:cauldron": 1,
+                                  "minecraft:cobblestone": 2, "veilmatics:moon_drive": 1}),
+        "resonant_flux": Counter(("veilmatics:arcane_chip", "veilmatics:steel_plate")),
+        "pointed_dripstone_from_calcite": Counter(("veilmatics:resonant_flux", "minecraft:calcite", "minecraft:flint")),
+        "scaffolding_from_shafts": Counter({"veilmatics:shaft": 6, "veilmatics:steel_plate": 1}),
+        **{f"{metal}_ingot_from_blasting_raw_{metal}_block": Counter({f"minecraft:raw_{metal}_block": 1})
+           for metal in ("iron", "copper")},
+    }
+    signatures = set()
+    for name, recipe in sorted(recipes.items()):
+        kind = recipe["type"]
+        if name in shaped:
+            require(kind == "minecraft:crafting_shaped", f"Recipe type: {name}")
+        elif name in ("resonant_flux", "pointed_dripstone_from_calcite"):
+            require(kind == "minecraft:crafting_shapeless", f"Recipe type: {name}")
+        elif name in bills:
+            require(kind == "minecraft:blasting", f"Recipe type: {name}")
+        if kind == "minecraft:crafting_shaped":
+            pattern = recipe["pattern"]
+            require(1 <= len(pattern) <= 3 and 1 <= len(pattern[0]) <= 3
+                    and all(len(row) == len(pattern[0]) for row in pattern), f"Recipe dimensions: {name}")
+            require(set("".join(pattern)) - {" "} == set(recipe["key"]), f"Recipe keys: {name}")
+            symbols = recipe["key"]
+            ingredients = [symbols[symbol] for row in pattern for symbol in row if symbol != " "]
+            grid = tuple(tuple(symbols.get(symbol, "") for symbol in row) for row in pattern)
+            signature = min(grid, tuple(row[::-1] for row in grid))
+        elif kind == "minecraft:crafting_shapeless":
+            ingredients = recipe["ingredients"]
+            require(1 <= len(ingredients) <= 9, f"Recipe dimensions: {name}")
+            signature = tuple(sorted(ingredients))
+        else:
+            require(kind == "minecraft:blasting", f"Unexpected recipe type: {name}: {kind}")
+            require(recipe["cookingtime"] > 0 and recipe["experience"] >= 0, f"Invalid blasting recipe: {name}")
+            ingredients = [recipe["ingredient"]]
+            signature = tuple(ingredients)
+        require((kind, signature) not in signatures, f"Duplicate recipe layout: {name}")
+        signatures.add((kind, signature))
 
-    for name in (*BLOCKS, "shaft_from_plates", "moon_cell", "moon_drive"):
-        recipe = load(DATA / f"recipe/{name}.json")
-        require(recipe["type"] == "minecraft:crafting_shaped", f"Recipe type: {name}")
-        output = "shaft" if name == "shaft_from_plates" else name
-        require(recipe["result"]["id"] == f"veilmatics:{output}", f"Recipe output: {name}")
-        pattern = recipe["pattern"]
-        require(1 <= len(pattern) <= 3 and 1 <= len(pattern[0]) <= 3
-                and all(len(row) == len(pattern[0]) for row in pattern), f"Recipe dimensions: {name}")
-        require(set("".join(pattern)) - {" "} == set(recipe["key"]), f"Recipe keys: {name}")
-        inputs = set(recipe["key"].values())
-        uses_plates = "veilmatics:iron_plate" in inputs
-        require(uses_plates == (name in ("shaft_from_plates", "moon_infuser", "alloy_furnace", "power_cable")),
-                f"Wrong plate dependency: {name}")
+        inputs = set(ingredients)
+        output = recipe["result"]["id"]
+        count = recipe["result"]["count"]
+        require(1 <= count <= 64 and output not in products, f"Invalid result or machine bypass: {name}")
+        if name in expected_output:
+            require((output, count) == expected_output[name], f"Recipe output: {name}")
+        if name in bills:
+            require(Counter(ingredients) == bills[name], f"Recipe inputs: {name}")
+        for ingredient in (*inputs, output):
+            item_ref(ingredient, client_files, name)
+
+        if name in (*EARLY_BLOCKS, "shaft_from_plates", "moon_cell", "moon_drive"):
+            require(("veilmatics:iron_plate" in inputs) == (
+                name in ("shaft_from_plates", "moon_infuser", "alloy_furnace", "power_cable")
+            ), f"Wrong plate dependency: {name}")
         if name in ELECTRIC:
-            require(recipe["result"]["count"] == (8 if name == "power_cable" else 1), f"Wrong batch: {name}")
             require(("veilmatics:etched_crystal" in inputs) == (name == "arcane_assembler"),
                     f"Check first etched crystal dependency: {name}")
-        unlock = load(DATA / f"advancement/recipes/{name}.json")
+        unlock = unlocks[name]
         recipe_id = f"veilmatics:{name}"
         crafted = unlock["criteria"]["crafted"]
-        require(unlock["rewards"]["recipes"] == [recipe_id]
+        require(unlock["parent"] == "minecraft:recipes/root"
+                and unlock["rewards"]["recipes"] == [recipe_id]
                 and crafted["trigger"] == "minecraft:recipe_unlocked"
                 and crafted["conditions"]["recipes"] == recipe_id, f"Wrong recipe unlock: {name}")
         part = unlock["criteria"]["has_part"]
         require(part["trigger"] == "minecraft:inventory_changed"
+                and len(part["conditions"]["items"]) == 1
                 and part["conditions"]["items"][0]["items"] in inputs
                 and unlock["requirements"] == [["has_part", "crafted"]], f"Unreachable unlock: {name}")
-        routes.append((output, {i.removeprefix("veilmatics:") for i in inputs}))
+        routes.append((output, inputs))
 
-    available = {"#minecraft:planks", "minecraft:iron_ingot", "minecraft:copper_ingot", "minecraft:barrel",
-                 "minecraft:amethyst_shard", "minecraft:cobblestone", "minecraft:furnace"}
+    available = {
+        "#minecraft:planks", "#minecraft:wooden_slabs",
+        *(f"minecraft:{name}" for name in (
+            "iron_ingot", "copper_ingot", "barrel", "amethyst_shard", "cobblestone", "furnace",
+            "calcite", "cauldron", "flint", "glass", "iron_pickaxe", "lever", "piston", "raw_copper_block",
+            "raw_iron_block", "redstone", "redstone_torch", "shears", "stone",
+        )),
+    }
     while more := {item for item, needs in routes if needs <= available} - available:
         available.update(more)
     for item, needs in routes:
         require(needs <= available, f"Unreachable recipe for {item}: {needs - available}")
+    return len(recipes)
 
+
+def check_loot(client_files):
     pickaxe = load(ROOT / "data/minecraft/tags/block/mineable/pickaxe.json")
     stone = load(ROOT / "data/minecraft/tags/block/needs_stone_tool.json")
-    for name in BLOCKS:
-        if name != "water_wheel":
-            require(f"veilmatics:{name}" in stone["values"], f"Missing stone tool tag: {name}")
-            require(f"veilmatics:{name}" in pickaxe["values"], f"Missing pickaxe tag: {name}")
-        if name not in ("belt", "mechanical_press", "moon_infuser", "alloy_furnace"):
-            check_drops(name, {})
+    axe = load(ROOT / "data/minecraft/tags/block/mineable/axe.json")
+    metal = {f"veilmatics:{name}" for name in BLOCKS if name != "water_wheel"}
+    require(set(pickaxe["values"]) == set(stone["values"]) == metal, "Missing or incorrect mining/tool tier")
+    require(set(axe["values"]) == {"veilmatics:water_wheel"}, "Water wheel should use an axe")
 
+    paths = {path.stem: path for path in (DATA / "loot_table/blocks").glob("*.json")}
+    require(paths.keys() == set(BLOCKS), f"Missing or unexpected block loot: {sorted(paths.keys() ^ set(BLOCKS))}")
+    for name, path in paths.items():
+        for pool in load(path)["pools"]:
+            for entry in pool["entries"]:
+                item_ref(entry["name"], client_files, f"{name} drop")
+    checked = 0
+
+    def verify(name, state, *extra):
+        nonlocal checked
+        check_drops(name, state, *extra)
+        checked += 1
+
+    for name in BLOCKS:
+        if name not in ("belt", "splitter", "mechanical_press", "moon_infuser", "alloy_furnace"):
+            verify(name, {})
     for progress, upgraded in product(range(10), ("true", "false")):
         extras = ["veilmatics:moon_steel"] if upgraded == "true" else []
         if progress:
             extras.append("minecraft:iron_ingot" if progress < 9 else "veilmatics:iron_plate")
-        check_drops("mechanical_press", {"progress": progress, "upgraded": upgraded}, *extras)
-    for progress in range(5):
+        verify("mechanical_press", {"progress": progress, "upgraded": upgraded}, *extras)
+    for progress, upgraded in product(range(5), ("true", "false")):
         drop = "veilmatics:moon_steel" if progress == 4 else "veilmatics:iron_plate"
-        check_drops("moon_infuser", {"progress": progress}, *([drop] if progress else []))
+        extras = [drop] if progress else []
+        if upgraded == "true":
+            extras.append("veilmatics:moon_drive")
+        verify("moon_infuser", {"progress": progress, "upgraded": upgraded}, *extras)
     for progress in range(8):
-        check_drops("alloy_furnace", {"progress": progress}, *(["veilmatics:iron_plate"] if progress else []))
-    check_drops("belt", {"upgraded": "false"})
-    check_drops("belt", {"upgraded": "true"}, "veilmatics:moon_drive")
+        verify("alloy_furnace", {"progress": progress}, *(["veilmatics:iron_plate"] if progress else []))
+    for name in ("belt", "splitter"):
+        verify(name, {"upgraded": "false"})
+        verify(name, {"upgraded": "true"}, "veilmatics:moon_drive")
+    return checked
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--client", type=Path, help="Path to vanilla client.jar")
-    args = parser.parse_args()
-    files = set()
-    if args.client:
-        with ZipFile(args.client) as jar:
-            files.update(jar.namelist())
-    sprites = check_models(files)
-    check_data()
+def check_data(client_files):
+    for path in DATA.rglob("*.json"):
+        load(path)
+    return check_recipes(client_files), check_loot(client_files)
+
+
+def arguments(value, key):
+    placeholders = re.compile(r"%(?:(\d+)\$)?s|%%")
+    require("%" not in placeholders.sub("", value), f"Invalid translation argument: {key}")
+    indices, next_index = set(), 1
+    for match in placeholders.finditer(value):
+        if match[0] == "%%":
+            continue
+        if match[1] is None:
+            indices.add(next_index)
+            next_index += 1
+        else:
+            index = int(match[1])
+            require(index > 0, f"Invalid translation argument index: {key}")
+            indices.add(index)
+    return indices
+
+
+def check_language():
     en, zh = (load(ASSETS / f"lang/{lang}.json") for lang in ("en_us", "zh_cn"))
     statuses = ("no_power", "no_input", "ready", "working", "output_full", "output_ready",
                 "normal", "fast", "upgrade", "outlet", "shaft", "axis", "water")
@@ -374,7 +601,7 @@ def main():
                 "frontier.veilmatics.workshop", "frontier.veilmatics.industry",
                 *(f"frontier.veilmatics.layout.{key}" for key in ("next", "compass", "belt", "front")),
                 *(f"frontier.veilmatics.trial.{step}" for step in range(3)),
-                *(f"frontier.veilmatics.{page}.{row}" for page, row in product(range(27), range(4)))}
+                *(f"frontier.veilmatics.{page}.{row}" for page, row in product(range(38), range(4)))}
     required.add("key.category.veilmatics.camera")
     required.update(f"frontier.veilmatics.ahead.{page}" for page in range(13, 17))
     required.update(f"key.veilmatics.{key}" for key in ("toggle", "plan", "left", "right"))
@@ -386,28 +613,63 @@ def main():
     require(en.get("dock.veilmatics.selected", "").count("%s") == 1, "Check selected device label")
     missing = (required | en.keys() | zh.keys()) - (en.keys() & zh.keys())
     require(not missing, f"Missing or mismatched translation keys: {sorted(missing)}")
-    def arguments(text):
-        return sorted(re.findall(r"%(?:\d+\$)?s", text))
-
+    format_keys = {}
     for key in en:
-        require(en[key] and zh[key] and arguments(en[key]) == arguments(zh[key]), f"Check translation: {key}")
-    for phase in ("cell_power", "cell_return", "wait", "world", "roof"):
-        require(arguments(en[f"status.veilmatics.moon.{phase}"]) == ["%1$s", "%2$s"], f"Cell ports: {phase}")
-    require(arguments(en["status.veilmatics.alloy_furnace.summary"]) == ["%1$s", "%2$s", "%3$s"],
-            "Check furnace status, heat and progress")
-    require(arguments(en["status.veilmatics.moon_resonator.status"]) == ["%1$s", "%2$s"],
-            "Check resonator progress and status")
-    require(arguments(en["status.veilmatics.steam_generator.summary"]) == ["%1$s", "%2$s"],
-            "Check generator status and remaining pulses")
-    for tool in ("drive", "retrofit_press"):
-        require(arguments(en[f"dock.veilmatics.{tool}"]) == ["%s"], f"Missing {tool} key binding")
-    for key in ("tooltip.veilmatics.splitter", "status.veilmatics.splitter.filtered",
-                "status.veilmatics.splitter.wait_front", "status.veilmatics.splitter.wait_side"):
-        require(arguments(en[key]) == ["%s"], f"Check splitter argument: {key}")
-    require(arguments(en["dock.veilmatics.splitter_sample"]) == ["%s"] * 3, "Check splitter keys and sample")
-    print(f"Resources OK: {len(en)} bilingual keys, {sprites} local 16x16 sprites, "
-          "80 press, 160 furnace, 180 infuser, 160 resonator, 80 sluice, 60 transport and 6 axis states; "
-          "104 electric states (64 cable layouts), progression and drops.")
+        require(en[key] and zh[key], f"Empty translation: {key}")
+        # Repeated use of the same key binding is grammatical in one locale but not required in the other.
+        format_keys[key] = arguments(en[key], key)
+        require(format_keys[key] == arguments(zh[key], key), f"Check translation arguments: {key}")
+    contracts = {
+        **{f"status.veilmatics.moon.{phase}": {1, 2}
+           for phase in ("cell_power", "cell_return", "wait", "world", "roof")},
+        "status.veilmatics.alloy_furnace.summary": {1, 2, 3},
+        "status.veilmatics.moon_resonator.status": {1, 2},
+        "status.veilmatics.steam_generator.summary": {1, 2, 3},
+        "status.veilmatics.power_accumulator.summary": {1, 2, 3, 4, 5},
+        "status.veilmatics.powered_mine.sorting_fixed": {1, 2},
+        "status.veilmatics.powered_mine.sort_front_batch": {1, 2},
+        "status.veilmatics.powered_mine.sort_top_batch": {1, 2},
+        "status.veilmatics.powered_mine.sort_plain_sample": set(),
+        "status.veilmatics.amethyst_collector.side": {1, 2},
+        "status.veilmatics.sluice.sift_status": {1, 2, 3},
+        "status.veilmatics.electric.quad_ready": set(),
+        "status.veilmatics.rock_condenser.ready": set(),
+        "status.veilmatics.metered_feeder.charcoal_bucket": set(),
+        "status.veilmatics.metered_feeder.charcoal_busy": set(),
+        "status.veilmatics.metered_feeder.charcoal_wait": set(),
+        "status.veilmatics.metered_feeder.charcoal_missing": set(),
+        "frontier.veilmatics.charcoal.steps": {1},
+        "frontier.veilmatics.33.2": {3},
+        "frontier.veilmatics.lift.elbow": {1, 2},
+        "frontier.veilmatics.survey.sort_fixed": {1, 2},
+        "hud.veilmatics.hopper_state": {1, 2},
+        "hud.veilmatics.shaft_turn": set(),
+        "dock.veilmatics.tip.refill": set(),
+        **{f"dock.veilmatics.{tool}": {1} for tool in ("drive", "retrofit_press")},
+        **{key: {1} for key in ("tooltip.veilmatics.splitter", "status.veilmatics.splitter.filtered",
+                               "status.veilmatics.splitter.wait_front", "status.veilmatics.splitter.wait_side")},
+        "dock.veilmatics.splitter_sample": {1, 2, 3},
+    }
+    for key, expected in contracts.items():
+        require(format_keys.get(key) == expected, f"Incorrect translation argument contract: {key}")
+    return len(en), sum(bool(value) for value in format_keys.values())
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--client", type=Path, help="Path to vanilla client.jar")
+    args = parser.parse_args()
+    if args.client:
+        with ZipFile(args.client) as jar:
+            models, sprites, states = check_models(jar)
+            recipes, drops = check_data(set(jar.namelist()))
+    else:
+        models, sprites, states = check_models(None)
+        recipes, drops = check_data(None)
+    keys, formatted = check_language()
+    print(f"Resources OK: {keys} bilingual keys ({formatted} formatted), {models} models, {sprites} local 16x16 sprites, "
+          f"{len(BLOCKS)} blockstate files ({states} model-state checks), {recipes} recipes with unlocks, "
+          f"{len(BLOCKS)} block loot tables ({drops} normal-harvest checks).")
 
 
 if __name__ == "__main__":

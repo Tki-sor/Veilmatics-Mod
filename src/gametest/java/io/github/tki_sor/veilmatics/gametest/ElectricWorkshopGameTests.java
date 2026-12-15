@@ -16,6 +16,7 @@ import net.minecraft.gametest.framework.TestData;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -31,6 +32,9 @@ public final class ElectricWorkshopGameTests {
     private static final Identifier ASSEMBLE = id("assembly_batch");
     private static final Identifier CHAIN = id("electric_workshop_chain");
     private static final Identifier SHARING = id("saturated_workshop_line");
+    private static final Identifier CHIP_CELL_BATCH = id("charged_cell_chip_batch");
+    private static final Identifier FLUX_IRON = id("locked_flux_iron");
+    private static final Identifier FLUX_COPPER = id("locked_flux_copper");
     private static final BlockPos MACHINE = new BlockPos(6, 2, 6);
     private static final BlockPos GENERATOR = MACHINE.west(3);
 
@@ -45,13 +49,16 @@ public final class ElectricWorkshopGameTests {
             registry.register(ASSEMBLE, ElectricWorkshopGameTests::assembly);
             registry.register(CHAIN, ElectricWorkshopGameTests::chain);
             registry.register(SHARING, ElectricWorkshopGameTests::sharing);
+            registry.register(CHIP_CELL_BATCH, ElectricWorkshopGameTests::chargedChipBatch);
+            registry.register(FLUX_IRON, test -> lockedFlux(test, true));
+            registry.register(FLUX_COPPER, test -> lockedFlux(test, false));
         });
     }
 
     @SubscribeEvent
     public static void registerTests(RegisterGameTestsEvent event) {
         var env = event.registerEnvironment(ETCH);
-        for (var id : List.of(ETCH, ASSEMBLE, CHAIN, SHARING)) {
+        for (var id : List.of(ETCH, ASSEMBLE, CHAIN, SHARING, CHIP_CELL_BATCH, FLUX_IRON, FLUX_COPPER)) {
             var data = new TestData<>(env, id("workshop_test"), 500, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
@@ -264,6 +271,114 @@ public final class ElectricWorkshopGameTests {
                     test.assertValueEqual(byproduct.countItem(Items.COPPER_NUGGET), 4, "四份副产物");
                     test.assertItemEntityNotPresent(ETCHED_CRYSTAL.get());
                     test.assertItemEntityNotPresent(MOON_CELL.get());
+                })
+                .thenSucceed();
+    }
+
+    private static void chargedChipBatch(GameTestHelper test) {
+        var steel = barrel(test, MACHINE.south());
+        var crystal = barrel(test, MACHINE.above());
+        var supply = barrel(test, MACHINE.west());
+        var returns = barrel(test, MACHINE.east());
+        var output = barrel(test, MACHINE.north());
+        var moonSteel = MOON_STEEL.get();
+        var etched = ETCHED_CRYSTAL.get();
+        var die = MOON_DRIVE.get();
+        var charged = CHARGED_MOON_CELL.get();
+        var spent = MOON_CELL.get();
+        var chip = ARCANE_CHIP.get();
+        steel.setItem(0, new ItemStack(moonSteel));
+        steel.setItem(4, new ItemStack(moonSteel, 3));
+        crystal.setItem(0, new ItemStack(die));
+        crystal.setItem(1, new ItemStack(etched, 2));
+        crystal.setItem(4, new ItemStack(etched, 2));
+        supply.setItem(0, new ItemStack(charged, 2));
+        fill(returns);
+        test.setBlock(MACHINE, ARCANE_ASSEMBLER.get().defaultBlockState()
+                .setValue(ElectricWorkshopBlock.FACING, Direction.NORTH)
+                .setValue(ElectricWorkshopBlock.ASSEMBLY_RECIPE, 4));
+        Runnable assertInputsUntouched = () -> {
+            test.assertValueEqual(steel.countItem(moonSteel), 4, "堵口不扣月钢");
+            test.assertValueEqual(crystal.countItem(etched), 4, "堵口不扣蚀刻晶片");
+            test.assertValueEqual(supply.countItem(charged), 2, "堵口不耗满匣");
+            test.assertValueEqual(returns.countItem(spent), 0, "堵口也不返空匣");
+        };
+        test.startSequence()
+                .thenExecuteAfter(60, () -> {
+                    assertInputsUntouched.run();
+                    test.assertContainerEmpty(MACHINE.north());
+                    test.assertValueEqual(returns.countItem(Items.STONE), 27 * 64, "返匣口不覆盖无关库存");
+                    returns.clearContent();
+                    fill(output);
+                    output.setItem(0, new ItemStack(chip, 61));
+                })
+                .thenExecuteAfter(60, () -> {
+                    assertInputsUntouched.run();
+                    test.assertValueEqual(output.countItem(chip), 61, "三件空间不能交割四件");
+                    output.setItem(0, new ItemStack(chip, 60));
+                })
+                .thenExecuteAfter(60, () -> {
+                    test.assertContainerEmpty(MACHINE.south());
+                    test.assertContainerContainsSingle(MACHINE.above(), die);
+                    test.assertValueEqual(crystal.countItem(etched), 0, "四片蚀刻晶片均随整批扣除");
+                    test.assertContainerContainsSingle(MACHINE.west(), charged);
+                    test.assertContainerContainsSingle(MACHINE.east(), spent);
+                    test.assertValueEqual(output.countItem(chip), 64, "整批实交四芯片且保留模具");
+                    test.assertValueEqual(output.countItem(Items.STONE), 26 * 64, "成品口不覆盖无关库存");
+                })
+                .thenSucceed();
+    }
+
+    private static void lockedFlux(GameTestHelper test, boolean iron) {
+        Item raw = iron ? Items.RAW_IRON : Items.RAW_COPPER;
+        Item ingot = iron ? Items.IRON_INGOT : Items.COPPER_INGOT;
+        Item nugget = iron ? Items.IRON_NUGGET : Items.COPPER_NUGGET;
+        var mold = ETCHED_CRYSTAL.get();
+        var flux = RESONANT_FLUX.get();
+        supply(test);
+        bath(test);
+        var input = barrel(test, MACHINE.south());
+        var top = barrel(test, MACHINE.above());
+        var output = barrel(test, MACHINE.north());
+        var residue = barrel(test, MACHINE.east());
+        input.setItem(0, new ItemStack(raw));
+        top.setItem(0, new ItemStack(mold));
+        top.setItem(2, new ItemStack(flux));
+        fill(residue);
+        residue.setItem(0, new ItemStack(nugget, 62));
+        test.setBlock(MACHINE, ELECTROLYSIS_CELL.get().defaultBlockState()
+                .setValue(ElectricWorkshopBlock.FACING, Direction.NORTH)
+                .setValue(ElectricWorkshopBlock.RECIPE, iron ? 2 : 3));
+        test.startSequence()
+                .thenExecuteAfter(60, () -> {
+                    test.assertContainerContainsSingle(MACHINE.south(), raw);
+                    test.assertValueEqual(top.countItem(flux), 1, "副产空间只够两粒时不扣助剂");
+                    test.assertValueEqual(residue.countItem(nugget), 62, "不交割部分副产");
+                    test.assertContainerEmpty(MACHINE.north());
+                    test.assertContainerContainsSingle(GENERATOR.above(), Items.COAL);
+                    test.assertContainerContainsSingle(GENERATOR.west(), Items.WATER_BUCKET);
+                    test.assertBlockProperty(GENERATOR, SteamGeneratorBlock.CHARGE, 0);
+                    residue.setItem(0, new ItemStack(nugget, 61));
+                })
+                .thenExecuteAfter(60, () -> {
+                    test.assertContainerEmpty(MACHINE.south());
+                    test.assertContainerContainsSingle(MACHINE.above(), mold);
+                    test.assertContainerContainsSingle(MACHINE.north(), ingot);
+                    test.assertValueEqual(top.countItem(flux), 0, "实交时确实扣一份助剂");
+                    test.assertValueEqual(residue.countItem(nugget), 64, "一剂增加产量至三粒");
+                    test.assertValueEqual(residue.countItem(Items.STONE), 26 * 64, "副产口不覆盖无关库存");
+                    test.assertContainerEmpty(GENERATOR.above());
+                    test.assertContainerContainsSingle(GENERATOR.west(), Items.BUCKET);
+                    test.assertBlockProperty(GENERATOR, SteamGeneratorBlock.CHARGE, 7);
+                    input.setItem(0, new ItemStack(raw));
+                    residue.clearContent();
+                })
+                .thenExecuteAfter(60, () -> {
+                    test.assertContainerEmpty(MACHINE.south());
+                    test.assertContainerContainsSingle(MACHINE.above(), mold);
+                    test.assertContainerContainsSingle(MACHINE.east(), nugget);
+                    test.assertValueEqual(output.countItem(ingot), 2, "助剂用尽时下一批仍出一锭");
+                    test.assertBlockProperty(GENERATOR, SteamGeneratorBlock.CHARGE, 6);
                 })
                 .thenSucceed();
     }

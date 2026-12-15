@@ -219,7 +219,8 @@ public final class SteamGeneratorGameTests {
         test.useBlock(COOLED, reader);
         String prefix = "status.veilmatics.steam_generator.";
         test.assertValueEqual(reader.overlay, Component.translatable(prefix + "summary",
-                Component.translatable(prefix + phase), charge), "发电状态与余电：" + phase);
+                Component.translatable(prefix + phase), charge, Items.COAL.getDefaultInstance().getHoverName()),
+                "发电状态、余电与默认用煤：" + phase);
     }
 
     private static void pool(GameTestHelper test) {

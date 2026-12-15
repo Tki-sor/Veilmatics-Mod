@@ -85,6 +85,8 @@ public final class ConveyorGameTests {
         }
         var player = test.makeMockPlayer(GameType.CREATIVE);
         GameType.CREATIVE.updatePlayerAbilities(player.getAbilities());
+        player.setPos(Vec3.atBottomCenterOf(test.absolutePos(fast.north())));
+        test.assertTrue(player.isWithinBlockInteractionRange(test.absolutePos(fast), 0), "创造玩家能触及测试皮带");
         player.setItemInHand(InteractionHand.MAIN_HAND, ContentRegistry.MOON_DRIVE.get().getDefaultInstance());
         test.useBlock(fast, player);
         test.assertValueEqual(player.getMainHandItem().getCount(), 1, "创造安装不扣料");
@@ -139,6 +141,8 @@ public final class ConveyorGameTests {
                 .setValue(TransportBlock.FACING, Direction.EAST).setValue(TransportBlock.SLOPE, TransportBlock.Slope.UP));
         belt(test, turn, Direction.SOUTH);
         var player = test.makeMockPlayer(GameType.SURVIVAL);
+        player.setPos(Vec3.atBottomCenterOf(test.absolutePos(ramp.north())));
+        test.assertTrue(player.isWithinBlockInteractionRange(test.absolutePos(ramp), 0), "生存玩家能触及测试坡带");
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ContentRegistry.MOON_DRIVE.get(), 2));
         test.startSequence()
                 .thenWaitUntil(() -> test.assertBlockProperty(ramp, TransportBlock.OCCUPIED, true))
