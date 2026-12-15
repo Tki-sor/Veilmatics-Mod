@@ -29,7 +29,7 @@ final class HydraulicBench {
     private static final Identifier PUMP = texture("pump"), CELL = texture("electrolysis"), STEAM = texture("steam");
     private static final int STEEL = 0xFF466570, COPPER = 0xFFBE7142, BLUE = 0xFF267888, SHADOW = 0xFF0B141A;
     private static final int GLASS_TOP = 42, GLASS_BOTTOM = 138;
-    private static final int X = 20, Y = 34;
+    private static final int X = InstrumentArea.INSET_X, Y = InstrumentArea.INSET_Y;
     private final StrokeDial cell = new StrokeDial(Electrical.ELECTROLYSIS_J, 8);
     private final StrokeDial pump = new StrokeDial(Electrical.PUMP_J, 8);
     private final StrokeDial flywheel = new StrokeDial(Electrical.STEAM_BATCH_J, 10);
@@ -192,7 +192,8 @@ final class HydraulicBench {
         }
         meterGlass(g,13,top,height);
         text(g,lit(volume(mb)),23,top+height+6,43,mb < dose ? RED : WATER);
-        if (over(6,top-4,30,height+18)) {
+        var site = InstrumentArea.water(m.machine());
+        if (site != null && site.contains(mouseX,mouseY)) {
             tip = List.of(line("fill",volume(mb),volume(CAPACITY_MB)),
                     dose == ELECTROLYSIS_MB ? line("water_cost",volume(dose))
                             : line(m.recipe() == 1 ? "loop_water" : "cycle_water",volume(dose)),line("filling_help"));
@@ -325,7 +326,7 @@ final class HydraulicBench {
         float phase = pump.sample(m.crankJ(),running,now);
         if (running && previousRelease >= 0 && previousRelease != m.releaseMark()) releasedAt = now;
         previousRelease = m.releaseMark();
-        int lifted = m.storedJ() / Electrical.PUMP_J_PER_MB;
+        int lifted = InstrumentArea.PUMP.waterMb(0,m.storedJ());
         boolean powered = m.watts() > 0;
         text(g,line("through"),128,5,45,SILVER);
         text(g,lit(volume(m.deliveryMb())),177,5,45,WATER);
@@ -358,7 +359,7 @@ final class HydraulicBench {
         else drive(g,m,12,33,42,false);
         lineBar(g,112,108,59,lifted / (float)PUMP_MB,WATER);
         if (over(110,67,79,47)) tip = List.of(line("admit"),line("flow4",volume(m.deliveryMb())));
-        if (over(107,23,69,40)) tip = List.of(line("step_water",volume(lifted),volume(PUMP_MB)),
+        if (InstrumentArea.PUMP.contains(mouseX,mouseY)) tip = List.of(line("step_water",volume(lifted),volume(PUMP_MB)),
                 line("spent",energy(m.storedJ()),energy(Electrical.PUMP_J)));
     }
 }

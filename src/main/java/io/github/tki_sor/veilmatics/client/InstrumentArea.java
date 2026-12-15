@@ -1,0 +1,55 @@
+package io.github.tki_sor.veilmatics.client;
+
+import io.github.tki_sor.veilmatics.server.PortStencil;
+import io.github.tki_sor.veilmatics.simulation.Electrical;
+import net.minecraft.client.renderer.Rect2i;
+import org.jspecify.annotations.Nullable;
+
+/// Field instruments use a 204 x 122 drawing inset into the bench. The reservoir
+/// alone fills the whole menu: its left glass belongs to the float handle.
+public enum InstrumentArea {
+    CELL(6, 63, 30, 46),
+    BOILER(6, 38, 30, 39),
+    PUMP(107, 23, 69, 40),
+    RESERVOIR(165, 29, 69, 17),
+    JACKET(107, 119, 125, 26);
+
+    static final int INSET_X = 20, INSET_Y = 34;
+    private final int x, y, w, h;
+
+    InstrumentArea(int x, int y, int w, int h) {
+        this.x = x;
+        this.y = y;
+        this.w = w;
+        this.h = h;
+    }
+
+    boolean contains(double mx, double my) {
+        return mx >= x && my >= y && mx < x + w && my < y + h;
+    }
+
+    private boolean inset() { return this != RESERVOIR && this != JACKET; }
+
+    public boolean hit(double mx, double my) {
+        return inset() ? contains(mx - INSET_X, my - INSET_Y) : contains(mx,my);
+    }
+
+    public Rect2i area(int left, int top) {
+        return new Rect2i(left + x + (inset() ? INSET_X : 0), top + y + (inset() ? INSET_Y : 0), w, h);
+    }
+
+    public static @Nullable InstrumentArea water(@Nullable PortStencil type) {
+        return switch (type) {
+            case ELECTROLYSIS -> CELL;
+            case STEAM -> BOILER;
+            case PUMP -> PUMP;
+            case TANK -> RESERVOIR;
+            case null, default -> null;
+        };
+    }
+
+    /// The pump shows a partial lifting stroke, not the contents of a tank.
+    public int waterMb(int storedMb, int driveJ) {
+        return this == PUMP ? driveJ / Electrical.PUMP_J_PER_MB : storedMb;
+    }
+}
