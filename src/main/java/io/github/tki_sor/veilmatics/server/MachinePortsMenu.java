@@ -35,7 +35,10 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             AIR = 18, INTAKE = 19, DELIVERY = 21, SIGNAL = 23, HATCH = 24;
     private static final int FLOOR_REQUEST = 0xF000;
     private static final int PROCESS = HATCH + 2 * WorkshopHatch.SLOT_COUNT;
-    private final SimpleContainerData data = new SimpleContainerData(PROCESS + 1);
+    private static final int TAKE = 0xF100, RECEIPT = PROCESS + 1;
+    private final SimpleContainerData data = new SimpleContainerData(RECEIPT + WorkshopHatch.SLOT_COUNT);
+    private final int[] revisions = new int[WorkshopHatch.SLOT_COUNT];
+    private @Nullable WorkshopHatch shown;
     private final @Nullable ServerPlayer owner;
     private final BlockPos site;
     private final @Nullable ServerLevel origin;
@@ -53,17 +56,21 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     }
 
     public static boolean open(ServerPlayer player, BlockPos pos) {
-        return openAt(player, pos, 0);
+        return openAt(player, pos, 0, false);
     }
 
     static boolean openAt(ServerPlayer player, BlockPos pos, int row) {
+        return openAt(player, pos, row, true);
+    }
+
+    private static boolean openAt(ServerPlayer player, BlockPos pos, int row, boolean direct) {
         var level = player.level();
         if (!level.hasChunkAt(pos) || !player.isWithinBlockInteractionRange(pos,0)) return false;
         var state = level.getBlockState(pos);
         var ports = MachinePorts.resolve(level,pos,state);
         if (ports.type() == null || row < 0 || row >= ports.type().roles().size()) return false;
         return player.openMenu(new SimpleMenuProvider((id,inv,who) ->
-                new MachinePortsMenu(id, player, pos, ports, row),state.getBlock().getName())).isPresent();
+                new MachinePortsMenu(id, player, pos, ports, direct ? row | 0x40 : row),state.getBlock().getName())).isPresent();
     }
 
     private MachinePortsMenu(int id, @Nullable ServerPlayer owner, BlockPos pos, @Nullable MachinePorts ports, int row) {
@@ -100,12 +107,24 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         if (!MachinePorts.permitted(owner,level,site)) return false;
         var state = level.getBlockState(site);
         var now = MachinePorts.resolve(level,site,state);
-        if (request >>> 16 != data.get(SERIAL) || !now.equals(seen) || now.type() == null
+        int code = request & 0xFFFF;
+        boolean take = code >= TAKE && code < TAKE + WorkshopHatch.SLOT_COUNT;
+        if (request >>> 16 != data.get(take ? RECEIPT + code - TAKE : SERIAL) || !now.equals(seen) || now.type() == null
                 || now.type() == PortStencil.TANK && ProcessBuffer.valve(level, site).floorBuckets() != floorBuckets()) {
             broadcastChanges();
             return false;
         }
-        int code = request & 0xFFFF;
+        if (take) {
+            var buffer = ProcessBuffer.get(level, site, false);
+            int slot = code - TAKE;
+            // Recheck the identity and the item. Even replacing a machine or
+            // refilling an identical stack in the same tick voids the receipt.
+            boolean moved = shown != null && buffer != null && shown == buffer.hatch
+                    && !buffer.isRemoved() && shown.revision(slot) == revisions[slot]
+                    && shown.packed(slot) == read(HATCH + slot * 2) && shown.reclaim(viewer, slot);
+            broadcastChanges();
+            return moved;
+        }
         if (now.type() == PortStencil.TANK && code >= FLOOR_REQUEST && code <= FLOOR_REQUEST + 16) {
             if (!ProcessBuffer.adjustValve(level, site, code - FLOOR_REQUEST)) return false;
             broadcastChanges();
@@ -130,7 +149,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         var current = MachinePorts.resolve(level,site,state);
         // Another operator may adjust the cold reserve without moving a connection.
         // Give both controls the same optimistic lock, but never invalidate an edit because the water level moved.
-        if (!current.equals(seen) || current.type() == PortStencil.TANK
+        boolean rewired = !current.equals(seen);
+        if (rewired || current.type() == PortStencil.TANK
                 && ProcessBuffer.valve(level, site).floorBuckets() != floorBuckets()) {
             data.set(FRONT,current.front().ordinal());
             put(DRAWING,PortPlan.of(current).code());
@@ -141,6 +161,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         put(DEMAND,PowerCircuit.requestedW(level,site));
         put(STOCK,EnergyBuffer.storedJ(level,site,state));
         data.set(MAY_EDIT,MachinePorts.permitted(owner,level,site) ? 1 : 0);
+        if (state.getBlock() instanceof MechanicalPressBlock)
+            data.set(PROGRAM, MechanicalPressBlock.program(level, site, state, data.get(MAY_EDIT) != 0));
         if (state.getBlock() instanceof RiverPumpBlock) {
             var drive = TransportBlockEntity.present(level, site) instanceof HydraulicDrive unit ? unit : null;
             data.set(PROCESS, drive == null ? 0 : drive.mode());
@@ -151,8 +173,16 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             if (state.getBlock() instanceof ElectricWorkshopBlock || state.getBlock() instanceof SteamGeneratorBlock
                     || state.getBlock() instanceof AlloyFurnaceBlock) {
                 var hatch = buffer != null && data.get(MAY_EDIT) != 0 ? buffer.hatch : null;
-                for (int i = 0; i < WorkshopHatch.SLOT_COUNT; i++)
-                    put(HATCH + i * 2, hatch == null ? 0 : hatch.packed(i));
+                for (int i = 0; i < WorkshopHatch.SLOT_COUNT; i++) {
+                    int item = hatch == null ? 0 : hatch.packed(i);
+                    int revision = hatch == null ? 0 : hatch.revision(i);
+                    if (item != read(HATCH + i * 2) || item != 0 && (hatch != shown || rewired || revisions[i] != revision)) {
+                        put(HATCH + i * 2, item);
+                        data.set(RECEIPT + i, data.get(RECEIPT + i) % 0x7FFF + 1);
+                    }
+                    revisions[i] = revision;
+                }
+                shown = hatch;
             }
             // Lamp, recipe and drive arrive in one data word, never a new lamp on the previous recipe.
             data.set(PROCESS, buffer == null ? 0 : (buffer.mode() & 7) | (buffer.accelerated() ? 8 : 0)
@@ -188,7 +218,10 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         return (data.get(index) & 0xFFFF) | (data.get(index+1) << 16);
     }
 
-    public int initialRow() { return (data.get(MODEL) >>> 8) & 0xFF; }
+    public int initialRow() { return (data.get(MODEL) >>> 8) & 0x3F; }
+
+    /// An explicit port pick, even row zero, opens the wiring sheet rather than the instruments.
+    public boolean directPort() { return (data.get(MODEL) & 0x4000) != 0; }
 
     public @Nullable PortStencil machine() {
         int index = (data.get(MODEL) & 0xFF) - 1;
@@ -216,6 +249,28 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         if (role == Role.MEDIUM && machine() != PortStencil.ASSEMBLER
                 || role == Role.COOLING && machine() != PortStencil.FURNACE) return -1;
         return WorkshopHatch.base(role);
+    }
+
+    /// Do not dump a part at the player's feet if the bag filled in the
+    /// meantime. Count ordinary storage only; never rely on a spare hand.
+    public static boolean hasRoom(Player viewer, ItemStack goods) {
+        var bag = viewer.getInventory();
+        int remaining = goods.getCount();
+        for (int i = 0; i < net.minecraft.world.entity.player.Inventory.INVENTORY_SIZE; ++i) {
+            var current = bag.getItem(i);
+            if (!current.isEmpty() && !ItemStack.isSameItemSameComponents(current, goods)) continue;
+            if (bag.canPlaceItem(i, goods)) remaining -= Math.max(0, bag.getMaxStackSize(goods) - current.getCount());
+            if (remaining <= 0) return true;
+        }
+        return false;
+    }
+
+    public int pickup(Role role, int position) {
+        int base = hatchSlot(role);
+        if (base < 0 || position < 0 || position >= stagedSlots(role) || !editable()
+                || read(HATCH + 2 * (base + position)) == 0) return -1;
+        int slot = base + position;
+        return (data.get(RECEIPT + slot) << 16) | (TAKE + slot);
     }
 
     public ItemStack staged(Role role, int slot) {

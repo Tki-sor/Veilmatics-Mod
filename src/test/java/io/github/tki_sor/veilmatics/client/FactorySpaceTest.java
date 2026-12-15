@@ -72,6 +72,34 @@ public final class FactorySpaceTest {
                 }
             }
         }
+        // A neighbour can sit directly between the cell and its menu. Follow
+        // the intended destination through the gap, but keep panning and
+        // inspecting adjacent units responsive when the pointer changes course.
+        var panel = new FactorySpace.Legend(new Rect(100, 90, 60, 84), 6, 60, 14, 6);
+        for (int[] start : new int[][]{{20, 130}, {225, 130}, {130, 20}, {130, 215},
+                {20, 20}, {225, 20}, {20, 215}, {225, 215}}) {
+            for (int i = 0; i < 6; ++i) {
+                var approach = new FactorySpace.Approach();
+                int x = start[0], y = start[1], goalX = panel.x(i) + 30, goalY = panel.y(i) + 7;
+                check(!approach.heading(null, x, y));
+                double midX = x + (goalX - x) * .15, midY = y + (goalY - y) * .15;
+                check(approach.heading(panel, midX, midY));
+                check(approach.heading(panel, midX, midY));
+                check(approach.heading(panel, midX, midY));
+                check(!approach.heading(panel, midX, midY));
+                check(!approach.heading(panel, x, y));
+                check(approach.heading(panel, midX, midY));
+                check(!approach.heading(panel, goalX, goalY));
+                check(!approach.heading(panel, x, y));
+            }
+        }
+        var aim = new FactorySpace.Approach();
+        check(!aim.heading(panel, 22, 130));
+        check(!aim.heading(panel, 23, 160));
+        check(!aim.heading(panel, 23, 161));
+        check(aim.heading(panel, 35, 161));
+        check(!aim.heading(null, 45, 161));
+        check(!aim.heading(panel, 45, 161));
         var lane = new FactorySpace(320,180);
         lane.reserve(8,8,14,18);
         check(lane.clear(5,5,8,8));

@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.server;
 
-import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.ELECTROLYSIS_CELL;
+import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.*;
+import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.MEDIUM;
 import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.POWER;
 import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.PRODUCT;
 import static io.github.tki_sor.veilmatics.server.PortStencil.ELECTROLYSIS;
@@ -18,7 +19,10 @@ import net.minecraft.gametest.framework.TestData;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -31,19 +35,85 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 @EventBusSubscriber(modid = Veilmatics.MOD_ID)
 public final class PortReadoutTest {
     private static final Identifier TEST = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "live_port_readout");
+    private static final Identifier CHARGE = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "live_port_cell_inlet");
     private static final Identifier TEMPLATE = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test");
     private static final BlockPos SITE = new BlockPos(7, 3, 6);
     private PortReadoutTest() {}
 
     @SubscribeEvent
     public static void registerFunctions(RegisterEvent event) {
-        event.register(Registries.TEST_FUNCTION, registry -> registry.register(TEST, PortReadoutTest::check));
+        event.register(Registries.TEST_FUNCTION, registry -> {
+            registry.register(TEST, PortReadoutTest::check);
+            registry.register(CHARGE, PortReadoutTest::charge);
+        });
     }
 
     @SubscribeEvent
     public static void registerTests(RegisterGameTestsEvent event) {
         var data = new TestData<>(event.registerEnvironment(TEST), TEMPLATE, 200, 0, true);
         event.registerTest(TEST, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, TEST), data));
+        event.registerTest(CHARGE, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, CHARGE), data));
+    }
+
+    private static BarrelBlockEntity box(GameTestHelper test, BlockPos relative) {
+        test.setBlock(relative, Blocks.BARREL);
+        return test.getBlockEntity(relative, BarrelBlockEntity.class);
+    }
+
+    private static void charge(GameTestHelper test) {
+        var level = test.getLevel();
+        var pos = test.absolutePos(SITE);
+        var supply = box(test, SITE.below());
+        var legacy = box(test, SITE.west());
+        var stock = box(test, SITE.south());
+        var die = box(test, SITE.above());
+        var product = box(test, SITE.north());
+        var returns = box(test, SITE.east());
+        var charged = CHARGED_MOON_CELL.get().getDefaultInstance();
+        legacy.setItem(0, charged.copy());
+        supply.setItem(0, charged.copy());
+        stock.setItem(0, new ItemStack(MOON_STEEL.get(), 8));
+        die.setItem(0, MOON_DRIVE.get().getDefaultInstance());
+        die.setItem(1, new ItemStack(ETCHED_CRYSTAL.get(), 8));
+        test.setBlock(SITE, ARCANE_ASSEMBLER.get().defaultBlockState()
+                .setValue(ElectricWorkshopBlock.FACING, Direction.NORTH)
+                .setValue(ElectricWorkshopBlock.ASSEMBLY_RECIPE, 4));
+        var state = level.getBlockState(pos);
+        var buffer = test.getBlockEntity(SITE, ProcessBuffer.class);
+        var plain = MachinePorts.resolve(level, pos, state);
+        test.assertTrue(plain.side(MEDIUM) == Direction.WEST && plain.side(POWER) == Direction.WEST, "原厂同侧");
+        for (var side : Direction.values()) {
+            var old = plain.with(POWER, side).with(MEDIUM, side.getOpposite()).with(PRODUCT, Direction.UP);
+            var restored = new MachinePorts(plain.type(), plain.front(), MachinePorts.legacyAssemblerSides(old.overrides()));
+            test.assertTrue(restored.side(MEDIUM) == side && restored.side(POWER) == side
+                    && restored.side(PRODUCT) == Direction.UP, "老厂按旧供能口承接供匣方向");
+        }
+        var split = plain.with(MEDIUM, Direction.DOWN);
+        test.assertTrue(split.write(level, pos, state) && split.holds(level, pos, state), "改满匣口不动电路");
+        test.assertTrue(PortPlan.of(split).facing(Direction.NORTH).equals(split), "装配图分别保留充匣口和电力口");
+        test.assertTrue(WorkshopHatch.admission(level, buffer, Direction.WEST, charged, false)
+                == WorkshopHatch.Admission.WRONG_FACE, "电缆面不再收满匣");
+        test.assertTrue(WorkshopHatch.accepts(level, buffer, Direction.DOWN, charged, false), "新口可接送料");
+        test.startSequence()
+                .thenExecuteAfter(60, () -> {
+                    test.assertTrue(supply.isEmpty() && legacy.countItem(charged.getItem()) == 1, "仅从重设的仓储面取匣");
+                    test.assertValueEqual(product.countItem(ARCANE_CHIP.get()), 4, "首批四联完工");
+                    test.assertValueEqual(returns.countItem(MOON_CELL.get()), 1, "首批退空匣");
+                    test.setBlock(SITE.below(), Blocks.AIR);
+                    test.assertTrue(WorkshopHatch.accepts(level, buffer, Direction.DOWN, charged, true), "带送一匣");
+                    test.assertFalse(WorkshopHatch.accepts(level, buffer, Direction.DOWN, charged, true), "暂存满拒收");
+                    test.assertTrue(split.with(POWER, Direction.SOUTH).write(level, pos, state), "收货后独立改电路");
+                    test.assertTrue(MachinePorts.resolve(level, pos, state).side(MEDIUM) == Direction.DOWN, "满匣口保持朝下");
+                })
+                .thenExecuteAfter(60, () -> {
+                    test.assertValueEqual(product.countItem(ARCANE_CHIP.get()), 8, "带送再装四件");
+                    test.assertValueEqual(returns.countItem(MOON_CELL.get()), 2, "两批各退一匣");
+                    test.assertTrue(stock.isEmpty() && die.countItem(ETCHED_CRYSTAL.get()) == 0, "投入八组材料");
+                    test.assertValueEqual(die.countItem(MOON_DRIVE.get()), 1, "模具保留");
+                    test.assertValueEqual(legacy.countItem(charged.getItem()), 1, "旧供能面不取匣");
+                    test.assertValueEqual(buffer.staged(MachinePorts.Role.CELL, charged.getItem()), 0, "满匣已实际消耗");
+                })
+                .thenSucceed();
     }
 
     private static void check(GameTestHelper test) {
@@ -51,6 +121,16 @@ public final class PortReadoutTest {
         var pos = test.absolutePos(SITE);
         test.setBlock(SITE, ELECTROLYSIS_CELL.get());
         var state = level.getBlockState(pos);
+        var cell = ELECTROLYSIS_CELL.get();
+        var feed = MachinePorts.Role.FEED;
+        var reagent = MachinePorts.Role.REAGENT;
+        test.assertTrue(cell.requiredMaterial(0, feed) == null, "自动待料不能先猜铜锭");
+        test.assertTrue(cell.requiredMaterial(1, feed) == Items.COPPER_INGOT, "蚀刻进料");
+        test.assertTrue(cell.requiredMaterial(1, reagent) == Items.AMETHYST_SHARD, "蚀刻副料");
+        test.assertTrue(cell.requiredMaterial(2, feed) == Items.RAW_IRON, "铁精炼不是铜料");
+        test.assertTrue(cell.requiredMaterial(3, feed) == Items.RAW_COPPER, "铜精炼使用粗铜");
+        test.assertTrue(cell.requiredMaterial(4, feed) == null, "回收允许两类原料");
+        test.assertTrue(cell.requiredMaterial(99, feed) == null, "未知工艺不显示假材料");
         var actual = MachinePorts.resolve(level, pos, state).with(POWER, Direction.DOWN).with(PRODUCT, Direction.DOWN);
         test.assertTrue(actual.write(level, pos, state), "两种用途能共用下方出口");
         var player = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "port-probe"));

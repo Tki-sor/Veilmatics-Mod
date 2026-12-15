@@ -60,12 +60,24 @@ final class FactoryPorts {
         int refreshed;
         int missed;
         int dwell;
+        int program = -1;
+        final FactorySpace.Approach approach = new FactorySpace.Approach();
 
         Target(ClientLevel level, BlockPos pos, PortStencil type) {
             this.level = level;
             this.pos = pos.immutable();
             this.type = type;
-            this.labels = type.roles().stream().map(role -> MachineRoleLabels.name(type, role)).toArray(Component[]::new);
+            labels = new Component[type.roles().size()];
+            refreshLabels();
+        }
+
+        void refreshLabels() {
+            int next = (type == PortStencil.ELECTROLYSIS || type == PortStencil.ASSEMBLER)
+                    && level.getBlockEntity(pos) instanceof ProcessBuffer machine ? machine.recipe() : 0;
+            if (next == program) return;
+            program = next;
+            for (int i = 0; i < labels.length; i++)
+                labels[i] = MachineRoleLabels.name(type, type.roles().get(i), program);
         }
 
         int mode() {
@@ -120,7 +132,14 @@ final class FactoryPorts {
         var player = mc.player;
         var pos = WorkshopTarget.blockPosition(mc);
         boolean pinned = pos != null;
-        if (pos == null && selected != null && contains(CameraController.cursorX(), CameraController.cursorY())) pos = selected.pos;
+        if (selected != null) {
+            double x = CameraController.cursorX(), y = CameraController.cursorY();
+            var window = mc.getWindow();
+            boolean live = !pinned && previous != null && selected.wiring != null && selected.present(mc)
+                    && window.getGuiScaledWidth() == previousWidth && window.getGuiScaledHeight() == previousHeight;
+            boolean approaching = selected.approach.heading(live ? previous : null, x, y);
+            if (live && (approaching || previous.at(x, y) >= 0)) pos = selected.pos;
+        }
         if (pos == null) pos = WorkshopPicking.target();
         if (pos != null && pos.getY() > WorkshopCutaway.ceiling()) {
             selected = null;
@@ -142,6 +161,7 @@ final class FactoryPorts {
             ++ticket;
         }
         selected.missed = 0;
+        selected.refreshLabels();
         // A sweep over a factory full of adjacent machines is not an inspection.
         // Pinning with Ctrl+click is immediate, pointing waits a fifth of a second.
         if (!pinned && selected.dwell < 4 && ++selected.dwell < 4) return;
@@ -280,14 +300,15 @@ final class FactoryPorts {
                 if (distance < best) { best = distance; anchor = top; }
             }
         }
-        int ink = hovered < 0 ? 0xFF96EDDF : MachineRoleLabels.color(target.type.roles().get(hovered));
+        int ink = hovered < 0 ? 0xFF96EDDF : MachineRoleLabels.color(target.type, target.type.roles().get(hovered));
         FactoryLabels.leader(g, space, legend.rect(), anchor.x(), anchor.y(), ink);
         int w = legend.columnWidth(), h = legend.rowHeight();
         int mode = target.mode();
         for (int i = 0; i < target.labels.length; i++) {
             int x = legend.x(i), y = legend.y(i);
             var role = target.type.roles().get(i);
-            int color = MachineRoleLabels.color(role);
+            var symbol = MachineRoleLabels.symbol(target.type, role);
+            int color = MachineRoleLabels.color(symbol);
             var side = SIDES.get(target.wiring.side(role));
             int compass = font.width(side);
             g.fill(x, y, x+w-1, y+h, i == hovered ? 0xFC315056 : PANEL);
@@ -299,7 +320,7 @@ final class FactoryPorts {
                 g.fill(x+6, top+6, x+8, top+8, PAPER);
             } else if (slim) {
                 g.fill(x+2,y+2,x+3,y+h-2,color);
-            } else glyph(g, x+4, y+(h-7)/2, role, color);
+            } else glyph(g, x+4, y+(h-7)/2, symbol, color);
             int line = y + (h-8)/2, inset = slim ? 5 : 14;
             WorkshopHud.text(g, target.labels[i], x+inset, line, w-inset-6-compass, i == hovered ? color : PAPER);
             g.text(font, side, x+w-compass-4, line, color, false);
@@ -313,6 +334,12 @@ final class FactoryPorts {
     /// Shape carries the same information as colour, even without a hue cue.
     private static void glyph(GuiGraphicsExtractor g, int x, int y, Role role, int color) {
         switch (role) {
+            case CELL -> {
+                g.fill(x+2, y, x+5, y+1, color);
+                g.fill(x+1, y+1, x+6, y+7, color);
+                g.fill(x+2, y+2, x+5, y+6, PANEL);
+                g.fill(x+2, y+3, x+5, y+6, color);
+            }
             case WATER, COOLING, MEDIUM -> {
                 g.fill(x+3, y, x+4, y+7, color);
                 g.fill(x+2, y+2, x+5, y+7, color);
