@@ -5,6 +5,7 @@ import io.github.tki_sor.veilmatics.client.InstrumentArea;
 import io.github.tki_sor.veilmatics.client.MachinePortsScreen;
 import io.github.tki_sor.veilmatics.client.jei.MachineRecipe.Machine;
 import io.github.tki_sor.veilmatics.server.MachinePortsMenu;
+import io.github.tki_sor.veilmatics.server.MoonInfuserBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.RockCondenserBlock;
 import io.github.tki_sor.veilmatics.server.PortStencil;
@@ -100,6 +101,17 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
         }
     }
 
+    /// The machine knows what it is doing, not how it acquired stored light.
+    /// Preserve both steel paths until it actually attempts a cell exchange.
+    static List<String> infusionVariants(int recipe) {
+        return switch (recipe) {
+            case MoonInfuserBlock.FILL_CELL -> List.of("moonlight_cell");
+            case MoonInfuserBlock.DRAW_CELL -> List.of("cell_steel");
+            case MoonInfuserBlock.MAKE_STEEL -> List.of("moonlight_steel", "cell_steel");
+            default -> List.of();
+        };
+    }
+
     private record Sheet(Machine machine, MachinePortsMenu menu) implements Heading {
         @Override public void onClick(IFocusFactory ignored, IRecipesGui gui) {
             if (machine == Machine.ASSEMBLY || machine == Machine.ELECTROLYSIS) {
@@ -107,6 +119,10 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
                         ? ContentRegistry.ARCANE_ASSEMBLER.get() : ContentRegistry.ELECTROLYSIS_CELL.get();
                 var family = workshop.recipeFamily(menu.recipe());
                 if (family != null && MachineBook.program(machine, family, menu.accelerated())) return;
+            } else if (machine == Machine.INFUSION) {
+                int recipe = menu.recipe();
+                boolean fast = menu.accelerated() && recipe != MoonInfuserBlock.FILL_CELL;
+                if (MachineBook.program(machine, infusionVariants(recipe), fast)) return;
             } else if (machine == Machine.PRESS) {
                 int program = menu.programCode();
                 // The die only identifies the next billet, not a guessed input

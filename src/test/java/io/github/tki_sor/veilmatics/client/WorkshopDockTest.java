@@ -47,6 +47,18 @@ public final class WorkshopDockTest {
         check(MachineRoleLabels.fault(PortStencil.PUMP, ProcessBuffer.UNPOWERED, Role.POWER, null));
         check(MachineRoleLabels.symbol(PortStencil.MOON, Role.FUEL) == Role.BYPRODUCT);
         check(MachineRoleLabels.symbol(PortStencil.ASSEMBLER, Role.MEDIUM) == Role.CELL);
+        for (var machine : new PortStencil[]{PortStencil.ASSEMBLER, PortStencil.INFUSER}) {
+            check(MachineRoleLabels.name(machine, Role.BYPRODUCT)
+                    .equals(Component.translatable("machine_ports.veilmatics.role.return_cell")));
+            check(MachineRoleLabels.status(machine, ProcessBuffer.JAMMED, Role.BYPRODUCT)
+                    .equals(Component.translatable("factory.veilmatics.return_jam")));
+        }
+        check(MachineRoleLabels.status(PortStencil.INFUSER, ProcessBuffer.JAMMED, Role.CELL)
+                .equals(Component.translatable("factory.veilmatics.return_jam")));
+        check(MachineRoleLabels.status(PortStencil.INFUSER, ProcessBuffer.JAMMED, Role.FEED)
+                .equals(Component.translatable("factory.veilmatics.full")));
+        check(MachineRoleLabels.name(PortStencil.ELECTROLYSIS, Role.BYPRODUCT)
+                .equals(Component.translatable("machine_ports.veilmatics.role.byproduct")));
     }
 
     public static void main(String[] args) {

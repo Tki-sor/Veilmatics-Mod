@@ -43,8 +43,12 @@ public final class MachineRoleLabels {
         // fitting blocks the batch. A refused hand-off is not proof of a full chest.
         if (mode == ProcessBuffer.JAMMED && checked == Role.BYPRODUCT) {
             if (type == PortStencil.ELECTROLYSIS) return RESIDUE;
-            if (type == PortStencil.ASSEMBLER) return RETURN;
+            if (type == PortStencil.ASSEMBLER || type == PortStencil.INFUSER) return RETURN;
         }
+        // Shared barrels return empties through CELL when making steel,
+        // but a full charged cell through FEED while capturing moonlight.
+        if (type == PortStencil.INFUSER && mode == ProcessBuffer.JAMMED && checked == Role.CELL)
+            return RETURN;
         if (mode == ProcessBuffer.NO_STOCK) {
             if (checked == Role.MEDIUM && type == PortStencil.ASSEMBLER) return CHARGE;
             if (checked == Role.FUEL) return FUEL;
@@ -86,7 +90,8 @@ public final class MachineRoleLabels {
     public static Component name(PortStencil machine, Role role) {
         String token = role.name().toLowerCase(Locale.ROOT);
         if (machine == PortStencil.MOON && role == Role.FUEL
-                || machine == PortStencil.INFUSER && role == Role.BYPRODUCT) token = "return_cell";
+                || (machine == PortStencil.INFUSER || machine == PortStencil.ASSEMBLER)
+                && role == Role.BYPRODUCT) token = "return_cell";
         else if ((machine == PortStencil.MOON || machine == PortStencil.INFUSER) && role == Role.CELL)
             token = "full_cell";
         else if (role == Role.MEDIUM) {
