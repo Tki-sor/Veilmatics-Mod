@@ -5,6 +5,9 @@ final class FlowLog {
     private static final int BINS = 16, STEP = 5;
     private final long[] times = new long[BINS];
     private final int[] incoming = new int[BINS], outgoing = new int[BINS];
+    // Only the live display uses this, never a source of work or persistent state.
+    long boilerFeedAt = -1;
+
     void note(long gameTime, int delta) {
         long bin = gameTime / STEP;
         int index = (int) bin & (BINS - 1);

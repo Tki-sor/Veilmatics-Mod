@@ -171,6 +171,12 @@ public final class ProcessBuffer extends EnergyBuffer {
     }
 
     private @Nullable FlowLog flow;
+    private FlowLog flowLog() {
+        if (flow == null) flow = new FlowLog();
+        return flow;
+    }
+
+    int boilerFeed(long now) { return flow == null ? 0 : SteamMotion.feedStamp(now, flow.boilerFeedAt); }
     boolean thermal() { return heat > 0; }
     int recent(long now, boolean intake) { return flow == null ? 0 : flow.recent(now, intake); }
 
@@ -272,6 +278,9 @@ public final class ProcessBuffer extends EnergyBuffer {
             if (closed) throw new IllegalStateException("Cooling reservation is already closed");
             int before = supply.amount;
             supply.amount -= amount;
+            if (amount == ProcessWater.STEAM_MB && getBlockState().getBlock() instanceof SteamGeneratorBlock
+                    && level instanceof ServerLevel server)
+                flowLog().boilerFeedAt = server.getGameTime();
             close();
             supply.onRootCommit(before);
         }
@@ -345,10 +354,7 @@ public final class ProcessBuffer extends EnergyBuffer {
         @Override protected void onRootCommit(Integer before) {
             if (before == amount || !(level instanceof ServerLevel server) || isRemoved()) return;
             setChanged();
-            if (!hot) {
-                if (flow == null) flow = new FlowLog();
-                flow.note(server.getGameTime(), amount - before);
-            }
+            if (!hot) flowLog().note(server.getGameTime(), amount - before);
             if (getBlockState().getBlock() instanceof SurgeTankBlock tank) {
                 tank.changed(server, worldPosition, before, amount);
                 if (ReserveGlass.changed(before, amount) || (before > valve.floorMb()) != (amount > valve.floorMb()))

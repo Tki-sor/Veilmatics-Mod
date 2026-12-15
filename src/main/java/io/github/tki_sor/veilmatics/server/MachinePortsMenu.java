@@ -197,6 +197,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                 put(HEAT, buffer.jacket(level).heatJ());
                 data.set(AIR, readJacket(level, site));
             }
+            if (state.getBlock() instanceof SteamGeneratorBlock)
+                data.set(PROGRAM, buffer == null ? 0 : buffer.boilerFeed(level.getGameTime()));
             if (state.getBlock() instanceof AlloyFurnaceBlock)
                 data.set(PROGRAM, AlloyFurnaceBlock.pipedQuench(level, site) ? 0x20 : 0);
             if (state.getBlock() instanceof RockCondenserBlock) data.set(PROGRAM,
