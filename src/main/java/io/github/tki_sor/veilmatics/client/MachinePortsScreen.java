@@ -25,7 +25,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 import org.jspecify.annotations.Nullable;
 
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
-public final class MachinePortsScreen extends AbstractContainerScreen<MachinePortsMenu> {
+public final class MachinePortsScreen extends AbstractContainerScreen<MachinePortsMenu> implements WorkshopSurface {
     private static final int PAPER=0xFFF5E5BE, MARK=0xFF74DFC3, MUTED=0xFF92A8AD,
             DARK=0xFF0B141A, BODY=0xFF121D22, RIM=0xFF476069, RAISED=0xFF233941;
     private final List<Key> keys = new ArrayList<>();

@@ -14,6 +14,7 @@ import net.minecraft.world.level.storage.ValueOutput;
 /// Persistent work and fractional storage. Machines keep their own existing work cadence.
 public class EnergyBuffer extends BlockEntity {
     private int joules = -1;
+    private int cellTicks;
 
     public interface Host extends EntityBlock {
         @Override
@@ -31,10 +32,22 @@ public class EnergyBuffer extends BlockEntity {
     }
 
     public int joules() {
-        return joules < 0 ? legacy(getBlockState()) : joules;
+        var state = getBlockState();
+        if (isGenerator(state)) return legacy(state) + Math.clamp(joules, 0, Electrical.STORAGE_STEP_J - 1);
+        return joules < 0 ? legacy(state) : joules;
+    }
+
+    private static boolean isGenerator(BlockState state) {
+        return state.getBlock() instanceof SteamGeneratorBlock || state.getBlock() instanceof MoonCellGeneratorBlock;
+    }
+
+    static boolean storeRemainder(ServerLevel level, BlockPos pos, BlockState state, int remainderJ) {
+        return isGenerator(state) && remainderJ >= 0 && remainderJ < Electrical.STORAGE_STEP_J
+                && storeJ(level, pos, state, legacy(state) + remainderJ);
     }
 
     protected void store(int amountJ) {
+        if (isGenerator(getBlockState())) amountJ -= legacy(getBlockState());
         if (joules == amountJ) return;
         joules = amountJ;
         setChanged();
@@ -65,15 +78,26 @@ public class EnergyBuffer extends BlockEntity {
         return true;
     }
 
+    /// The four-up cell jig has a mechanical cycle independent of grid work.
+    boolean cycleCell(int ticks, int cycleTicks) {
+        cellTicks += ticks;
+        boolean ready = cellTicks >= cycleTicks;
+        if (ready) cellTicks = 0;
+        setChanged();
+        return ready;
+    }
+
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
+        cellTicks = Math.clamp(input.getIntOr("cell_ticks", 0), 0, Electrical.WORKSHOP_TICKS - 1);
         joules = Math.clamp(input.getIntOr("joules", -1), -1, Electrical.STEAM_BATCH_J);
     }
 
     @Override
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
+        if (cellTicks > 0) output.putInt("cell_ticks", cellTicks);
         if (joules >= 0) output.putInt("joules", joules);
     }
 }
