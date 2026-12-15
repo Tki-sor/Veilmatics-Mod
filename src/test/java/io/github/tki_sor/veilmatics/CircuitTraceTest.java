@@ -12,6 +12,7 @@ public final class CircuitTraceTest {
 
     public static void main(String[] args) {
         branches();
+        loopedNetworks();
         loadsAndHistory();
         var batch = new CircuitTrace.Batch();
         for (int x = -30; x <= 30; x++) for (int y = -16; y < 16; y++) for (int z = -30; z <= 30; z++) {
@@ -120,6 +121,52 @@ public final class CircuitTraceTest {
         check(route.select(1) && route.step(0) == -1 && route.step(1) == 0 && route.add(0, 0) == -1);
         route.clear();
         check(route.size() == 0 && !route.select(a));
+    }
+
+    /// Compare the renderer's two directed walks with an independent all-pairs
+    /// calculation. Both water and power can have parallel paths and return loops.
+    private static void loopedNetworks() {
+        var route = new TransferPath();
+        var rng = new Random(0x1EAFL);
+        final int n = 16, unreachable = n * 2;
+        for (int trial = 0; trial < 96; trial++) {
+            route.clear();
+            long[] address = new long[n];
+            int[][] distance = new int[n][n];
+            int[] incoming = new int[n], outgoing = new int[n];
+            for (int i = 0; i < n; i++) {
+                address[i] = (rng.nextLong() & ~15L) | i;
+                java.util.Arrays.fill(distance[i], unreachable);
+                distance[i][i] = 0;
+            }
+            int links = trial + 1;
+            int[] from = new int[links], to = new int[links];
+            for (int i = 0; i < links; i++) {
+                int a = from[i] = rng.nextInt(n);
+                int b = to[i] = (a + rng.nextInt(1, n)) % n;
+                int flow = rng.nextInt(1, 4_001);
+                check(route.add(address[a], address[b], flow) == i);
+                outgoing[a] += flow;
+                incoming[b] += flow;
+                distance[a][b] = 1;
+            }
+            for (int k = 0; k < n; k++) for (int a = 0; a < n; a++) for (int b = 0; b < n; b++)
+                distance[a][b] = Math.min(distance[a][b], distance[a][k] + distance[k][b]);
+            for (int focus = 0; focus < n; focus++) {
+                int load = Math.max(incoming[focus], outgoing[focus]);
+                check(route.select(address[focus]) == (load != 0));
+                check(route.throughput(address[focus]) == load);
+                for (int i = 0; i < links; i++) {
+                    int upstream = distance[to[i]][focus], downstream = distance[focus][from[i]];
+                    // A loop segment equally far around both ways is marked as supply.
+                    int expected = Math.min(upstream, downstream) == unreachable ? 0
+                            : upstream <= downstream ? -(upstream + 1) : downstream + 1;
+                    check(route.step(i) == expected);
+                    check(route.source(i) == route.vertex(address[from[i]]));
+                    check(route.sink(i) == route.vertex(address[to[i]]));
+                }
+            }
+        }
     }
 
     private static void check(boolean ok) {

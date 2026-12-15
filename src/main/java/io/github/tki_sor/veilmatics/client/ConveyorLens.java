@@ -43,6 +43,17 @@ public final class ConveyorLens {
 
     private ConveyorLens() {}
 
+    /// The HUD event can stop before the next survey (F1, inventory, logout).
+    /// A short interruption must not revive the previous branch for up to four ticks.
+    static void release() {
+        if (anchor == null) return;
+        owner.clear();
+        anchor = null;
+        wiring = null;
+        route = List.of();
+        eye = Vec3.ZERO;
+    }
+
     @SubscribeEvent
     public static void draw(RenderHudEvent.Post event) {
         var mc = Minecraft.getInstance();
@@ -52,11 +63,17 @@ public final class ConveyorLens {
         var view = PlantProjection.current(g);
         if (view == null) return;
         var chosen = PowerLineOverlay.target(mc);
-        if (chosen == null || chosen.getY() > WorkshopCutaway.ceiling() || !level.hasChunkAt(chosen)) return;
+        if (chosen == null || chosen.getY() > WorkshopCutaway.ceiling() || !level.hasChunkAt(chosen)) {
+            release();
+            return;
+        }
         var selected = level.getBlockState(chosen);
         boolean physical = selected.getBlock() instanceof TransportBlock || ConveyorRoute.dock(selected);
         var ports = physical ? null : FactoryPorts.wiring(chosen);
-        if (!physical && ports == null) return;
+        if (!physical && ports == null) {
+            release();
+            return;
+        }
         long now = level.getGameTime();
         boolean refresh = owner.get() != level || !chosen.equals(anchor) || !Objects.equals(wiring, ports)
                 || now - scanned >= 4 || now < scanned;

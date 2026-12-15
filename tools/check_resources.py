@@ -688,9 +688,14 @@ def check_language():
         require(format_keys[key] == arguments(zh[key], key), f"Check translation arguments: {key}")
     contracts = {
         "jei.veilmatics.lookup": {1, 2},
+        "machine_ports.veilmatics.quench.stored": {1, 2, 3},
+        **{f"machine_ports.veilmatics.quench.{name}": {1}
+           for name in ("need_lava", "need_water", "batches")},
         "tooltip.veilmatics.item.belt.travel": {1, 2},
         **{f"status.veilmatics.moon.{phase}": {1, 2}
            for phase in ("cell_power", "cell_return", "wait", "world", "roof")},
+        **{f"status.veilmatics.moon.{mode}cell_barrel{step}": {1} for mode in ("", "fill_")
+           for step in ("", "_wait", "_full", "_ready")},
         "status.veilmatics.alloy_furnace.summary": {1, 2, 3},
         "status.veilmatics.moon_resonator.status": {1, 2},
         "status.veilmatics.steam_generator.summary": {1, 2, 3},

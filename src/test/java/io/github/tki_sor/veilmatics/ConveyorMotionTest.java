@@ -6,6 +6,11 @@ public final class ConveyorMotionTest {
     private ConveyorMotionTest() {}
 
     public static void main(String[] args) {
+        check(ConveyorMotion.laidFlat(14, 2.1, 12)); // iron and steel plates
+        check(ConveyorMotion.laidFlat(.875, .13125, .75));
+        check(!ConveyorMotion.laidFlat(12, 12, 1)); // generated ingot sprite
+        check(!ConveyorMotion.laidFlat(16, 16, 16));
+        check(!ConveyorMotion.laidFlat(0, 0, 0));
         for (boolean incoming : new boolean[]{false, true}) {
             for (boolean outgoing : new boolean[]{false, true}) {
                 float prior = ConveyorMotion.position(0, incoming, outgoing);
@@ -33,6 +38,7 @@ public final class ConveyorMotionTest {
         }
         for (int mm = 25; mm <= 250; mm++) {
             float r = mm / 1000F;
+            checkRampAtCorner(r);
             float stop = ConveyorMotion.terminal(1, r, false);
             float bend = ConveyorMotion.terminal(1, r, true);
             check(stop >= .5 && 1 - stop > r);
@@ -58,6 +64,31 @@ public final class ConveyorMotionTest {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    private static void checkRampAtCorner(float radius) {
+        for (int i = 0; i <= 128; i++) {
+            float phase = i / 256F;
+            float d = .5F - ConveyorMotion.cornerOffset(phase);
+            float cross = .5F - ConveyorMotion.cornerOffset(1F - phase);
+            check(Math.abs(d * d + cross * cross - .25F) < 1e-6F);
+            check(Math.abs(d - .5 * Math.sin(phase * Math.PI / 2)) < 1e-6);
+            if (d >= radius) continue;
+            // The underside must touch the deck at least once, never pass through
+            // it. Check the bend both as the receiver and as the sending track.
+            for (int grade = -1; grade <= 1; grade += 2) {
+                float tilt = ConveyorMotion.edge(radius, d, 0, grade);
+                float lift = ConveyorMotion.rise(radius, d, 0, grade, tilt);
+                float extent = radius / (float) Math.sqrt(1 + tilt * tilt);
+                float inner = lift - tilt * extent;
+                float lip = lift + tilt * Math.min(d, extent);
+                float outer = lift + tilt * extent - Math.max(0, extent - d) * grade;
+                check(Math.abs(Math.min(inner, Math.min(lip, outer))) < 1e-6F);
+                check(ConveyorMotion.edge(radius, d, 0, -grade) == -tilt);
+                // The previous linear proxy would already have levelled the part.
+                if (phase >= radius && d < radius - 1e-4F) check(Math.abs(tilt) > 0);
             }
         }
     }
