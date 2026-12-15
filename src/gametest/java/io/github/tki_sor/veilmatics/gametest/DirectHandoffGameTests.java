@@ -50,13 +50,15 @@ public final class DirectHandoffGameTests {
     private static final Identifier SHARED = id("direct_shared_container");
     private static final Identifier SALVAGE = id("direct_strip_and_return");
     private static final Identifier RACE = id("direct_contested_intake");
-    private static final Identifier CORNER = id("direct_direct_corner_slope");
-    private static final Identifier MERGE = id("direct_direct_single_lane");
-    private static final Identifier REFIT = id("direct_direct_inlet_retrofit");
-    private static final Identifier RETURN = id("direct_direct_nugget_bank");
-    private static final Identifier FIREBOX = id("direct_direct_furnace_belt");
-    private static final Identifier CONDENSE = id("direct_direct_furnace_reclaim");
-    private static final Identifier POT = id("direct_direct_firebox_cauldron");
+    private static final Identifier CORNER = id("direct_corner_slope");
+    private static final Identifier MERGE = id("direct_single_lane");
+    private static final Identifier REFIT = id("direct_inlet_retrofit");
+    private static final Identifier RETURN = id("direct_nugget_bank");
+    private static final Identifier FIREBOX = id("direct_furnace_belt");
+    private static final Identifier CONDENSE = id("direct_furnace_reclaim");
+    private static final Identifier POT = id("direct_firebox_cauldron");
+
+    private static final Identifier REFUEL = id("direct_refit_charcoal");
 
     private DirectHandoffGameTests() {}
 
@@ -80,12 +82,13 @@ public final class DirectHandoffGameTests {
             registry.register(FIREBOX, DirectHandoffGameTests::firebox);
             registry.register(CONDENSE, DirectHandoffGameTests::condense);
             registry.register(POT, DirectHandoffGameTests::cauldron);
+            registry.register(REFUEL, DirectHandoffGameTests::refuel);
         });
     }
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var group = event.registerEnvironment(JAM);
-        for (var id : List.of(JAM, PEER, SWAP, QUAD, SHARED, SALVAGE, RACE, CORNER, MERGE, REFIT, RETURN, FIREBOX, CONDENSE, POT)) {
+        for (var id : List.of(JAM, PEER, SWAP, QUAD, SHARED, SALVAGE, RACE, CORNER, MERGE, REFIT, RETURN, FIREBOX, CONDENSE, POT, REFUEL)) {
             var data = new TestData<>(group, id("workshop_test"), 720, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
@@ -585,6 +588,31 @@ public final class DirectHandoffGameTests {
             t.assertTrue(t.getBlockState(p.west()).is(Blocks.CAULDRON), "原位退空锅");
             t.assertValueEqual(t.getBlockEntity(p, ProcessBuffer.class).staged(FUEL, Items.COAL), 0, "炉内煤已用");
             t.assertValueEqual(stored(t), 28_000, "仅一次点火");
+        }).thenSucceed();
+    }
+
+    private static void refuel(GameTestHelper t) {
+        var p = BOILER;
+        t.setBlock(p, STEAM_GENERATOR.get().defaultBlockState().setValue(SteamGeneratorBlock.FACING, Direction.EAST));
+        t.setBlock(p.above(), CHUTE.get());
+        store(t, p.above(2)).setItem(0, new ItemStack(ETCHED_CRYSTAL.get()));
+        var prime = store(t, p.west());
+        prime.setItem(0, new ItemStack(Items.WATER_BUCKET));
+        t.setBlock(p.below(), Blocks.WATER);
+        t.startSequence().thenExecuteAfter(100, () -> {
+            var body = t.getBlockEntity(p, ProcessBuffer.class);
+            t.assertValueEqual(body.staged(FUEL, ETCHED_CRYSTAL.get()), 1, "先装回水晶片");
+            t.setBlock(p.above(), Blocks.FURNACE);
+            var furnace = t.getBlockEntity(p.above(), net.minecraft.world.level.block.entity.FurnaceBlockEntity.class);
+            int result = net.minecraft.world.inventory.AbstractFurnaceMenu.RESULT_SLOT;
+            furnace.setItem(result, new ItemStack(Items.CHARCOAL, 2));
+            var server = t.getLevel();
+            var at = t.absolutePos(p);
+            t.assertTrue(SteamGeneratorBlock.draw(server, at, Direction.EAST), "拆除滑道后旧式炉底供料仍可用");
+            t.assertValueEqual(furnace.getItem(result).getCount(), 1, "只取炉底木炭一块");
+            t.assertValueEqual(body.staged(FUEL, ETCHED_CRYSTAL.get()), 1, "换炉不丢晶片");
+            t.assertValueEqual(prime.countItem(Items.WATER_BUCKET), 1, "换炉不破坏回水");
+            t.assertValueEqual(stored(t), 28_000, "只送出 4 kJ");
         }).thenSucceed();
     }
 }
