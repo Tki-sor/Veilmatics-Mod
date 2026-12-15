@@ -1,7 +1,12 @@
 package io.github.tki_sor.veilmatics.client;
 
 import com.google.common.reflect.TypeToken;
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.ElectricMotorBlock;
+import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
+import io.github.tki_sor.veilmatics.server.PowerCableBlock;
+import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.PortStencil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -52,30 +57,41 @@ public final class WorkshopTarget {
     }
 
     /// Ctrl+click on a ported unit doubles as a pin. In the plan view this
-    /// gesture only takes over an actual machine or releases an existing pin;
+    /// gesture can also follow a logistics run while the probe is held;
     /// pinned construction paths and Ctrl+use keep their original controls.
     public static boolean canPin(Minecraft mc) {
         if (!CameraController.planning()) return true;
         if (WorkshopDock.pinning()) return false;
         validate(mc);
-        return current != null || machine(mc, mc.hitResult);
+        return current != null || canInspect(mc, mc.hitResult);
     }
 
     public static void pin(Minecraft mc, HitResult hit) {
         validate(mc);
-        boolean machine = machine(mc, hit);
-        if (machine && current != null && ((BlockHitResult)hit).getBlockPos().equals(current.pos)) {
+        boolean inspect = canInspect(mc, hit);
+        if (inspect && current != null && ((BlockHitResult)hit).getBlockPos().equals(current.pos)) {
             clear();
-        } else if (machine || !CameraController.planning()) {
+        } else if (inspect || !CameraController.planning()) {
             select(mc,hit);
         } else clear();
     }
 
-    private static boolean machine(Minecraft mc, HitResult hit) {
+    private static boolean canInspect(Minecraft mc, HitResult hit) {
         if (!(hit instanceof BlockHitResult block) || hit.getType() != HitResult.Type.BLOCK || mc.level == null) return false;
         var pos = block.getBlockPos();
         return pos.getY() <= WorkshopCutaway.ceiling() && WorkshopPicking.loaded(mc.level,pos)
-                && PortStencil.of(mc.level.getBlockState(pos)) != null;
+                && inspectable(mc, mc.level.getBlockState(pos));
+    }
+
+    /// A logistics line is a survey target, not a machine with a port editor.
+    /// Apply the same rule on acquisition and validation. Do not forget the
+    /// selection while the layer slider only temporarily hides its height.
+    private static boolean inspectable(Minecraft mc, BlockState state) {
+        if (PortStencil.of(state) != null) return true;
+        var block = state.getBlock();
+        return (block instanceof TransportBlock || block instanceof PowerCableBlock
+                || block instanceof FluidPipeBlock || block instanceof ElectricMotorBlock)
+                && mc.player != null && mc.player.isHolding(ContentRegistry.POWER_PROBE.get());
     }
 
     private static boolean cut(Selection selection) {
@@ -120,7 +136,7 @@ public final class WorkshopTarget {
         if (!CameraController.controlsActive() || mc.player != s.player || mc.level != s.level
                 || (s.entity != null ? !pickable(s.entity) || s.entity.level() != s.level
                 : !WorkshopPicking.loaded(s.level, s.pos) || !s.level.getBlockState(s.pos).is(s.block))
-                || CameraController.planning() && (s.pos == null || PortStencil.of(s.level.getBlockState(s.pos)) == null)) clear();
+                || CameraController.planning() && (s.pos == null || !inspectable(mc, s.level.getBlockState(s.pos)))) clear();
     }
 
     public static Component name() {
