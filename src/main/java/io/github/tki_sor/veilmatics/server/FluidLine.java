@@ -163,9 +163,11 @@ final class FluidLine {
                     var sink = sinks.get(i);
                     int deficit = need(sink, backup);
                     if (sink.reserve != (group == 1) || deficit <= 0) continue;
-                    int requested = Math.min(deficit, hot ? remaining : Math.ceilDiv(remaining, count));
+                    // Smaller deficits go first. Round down so the final mB reaches
+                    // the emptiest inlet, not the same already-fuller inlet on every stroke.
+                    int requested = Math.min(deficit, hot ? remaining : remaining / count);
                     count--;
-                    if (requested <= 0) break;
+                    if (requested == 0) continue;
                     var handler = endpoint(sink);
                     if (handler == null) continue;
                     int accepted = handler.insert(0, medium, requested, tx);

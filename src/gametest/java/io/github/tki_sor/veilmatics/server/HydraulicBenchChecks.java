@@ -84,6 +84,25 @@ public final class HydraulicBenchChecks {
         test.assertValueEqual(restored.supply(900,null),900,"repair resumes transfer");
         for (int i=0; i<9; i++)
             test.assertValueEqual(ProcessBuffer.water(world,test.absolutePos(machine(i))),300,"equal deliveries");
+        // No permanent inlet wins the rounding remainder. Nine one-mB pulses must
+        // reach all nine tanks, even if their breadth-first ordering never changes.
+        int expected = 300;
+        for (int dose : new int[] { 1, 125, 97 }) {
+            for (int burst = 1; burst <= 9; burst++) {
+                var fresh = FluidLine.fromPump(world,start,WEST);
+                test.assertValueEqual(fresh.supply(dose,null),dose,"small stroke accounted");
+                int low = expected + burst * dose / 9;
+                int high = expected + Math.ceilDiv(burst * dose,9);
+                int total = 0;
+                for (int i = 0; i < 9; i++) {
+                    int amount = ProcessBuffer.water(world,test.absolutePos(machine(i)));
+                    test.assertTrue(amount >= low && amount <= high, "split drift at receiver " + i);
+                    total += amount;
+                }
+                test.assertValueEqual(total, expected * 9 + burst * dose,"water conserved");
+            }
+            expected += dose;
+        }
         test.succeed();
     }
 
