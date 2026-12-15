@@ -30,6 +30,7 @@ public final class CameraControllerTest {
         }
         check(CameraController.yaw() == 0, "整圈归零");
         planning();
+        zoom();
         modes();
         System.out.println("CameraControllerTest OK");
     }
@@ -71,7 +72,8 @@ public final class CameraControllerTest {
         var level = LevelHeightAccessor.create(-64, 384);
         var start = new Vec3(5, -0.2, -3);
         CameraController.rotate(-1);
-        CameraController.scroll(5, false, level);
+        CameraController.zoom(Math.log(1.5) / Math.log(1.10), 0);
+        CameraController.updateDistance(1_000_000_000L);
         CameraController.projectionUpdated();
         CameraController.togglePlan(start, level);
         check(!CameraController.projectionReady(), "规划模式等待新投影");
@@ -82,18 +84,17 @@ public final class CameraControllerTest {
         CameraController.stopPan();
         check(CameraController.focus(0).equals(CameraController.focus(1)), "打开菜单后焦点保持静止");
         CameraController.projectionUpdated();
-        CameraController.scroll(1, true, level);
+        CameraController.scrollLayer(1, level);
         check(!CameraController.projectionReady(), "调层等待新投影");
         check(CameraController.focus(0).y == 0 && CameraController.focus(1).y == 0, "调层无滞后");
-        CameraController.scroll(Integer.MAX_VALUE, true, level);
+        CameraController.scrollLayer(Integer.MAX_VALUE, level);
         check(CameraController.layer() == level.getMaxY(), "施工层上限");
-        CameraController.scroll(Integer.MIN_VALUE, true, level);
+        CameraController.scrollLayer(Integer.MIN_VALUE, level);
         check(CameraController.layer() == level.getMinY(), "施工层下限");
         CameraController.togglePlan(start, level);
         check(CameraController.distance() == 10 && CameraController.yaw() == 270, "切换跟随时保留视角");
-        CameraController.scroll(100, false, level);
-        check(CameraController.distance() == 6, "最近距离");
-        CameraController.scroll(-100, false, level);
+        CameraController.zoom(-100, 1_000_000_000L);
+        CameraController.updateDistance(2_000_000_000L);
         check(CameraController.distance() == 32, "最远距离");
         CameraController.projectionUpdated();
         CameraController.toggle();
@@ -102,6 +103,47 @@ public final class CameraControllerTest {
         check(CameraController.distance() == 32 && CameraController.yaw() == 270, "切回作坊时保留视角");
         CameraController.reset();
         check(CameraController.distance() == 15 && CameraController.yaw() == 0, "退出世界后复位");
+    }
+
+    private static void zoom() {
+        CameraController.reset();
+        // A quarter-detent takes effect before a whole notch accumulates, without a position jump.
+        CameraController.zoom(0.25, 0);
+        check(CameraController.distance() == 15, "输入不会跳过正在显示的画面");
+        float fraction = CameraController.updateDistance(16_000_000L);
+        check(fraction < 15 && fraction > 15 * Math.pow(1.10, -0.25), "不足一格滚轮也有连续缩放");
+        CameraController.zoom(-0.25, 16_000_000L);
+        check(CameraController.updateDistance(32_000_000L) > fraction, "快速反向应马上转向");
+        check(CameraController.updateDistance(1_000_000_000L) == 15, "反向同样位移抵消目标");
+        CameraController.zoom(200, 1_000_000_000L);
+        check(!CameraController.canZoom(true), "目标达到近边界即可停用按钮");
+        check(CameraController.updateDistance(2_000_000_000L) == 6, "最近距离");
+        CameraController.zoom(200, 2_000_000_000L);
+        CameraController.zoom(-1, 2_000_000_001L);
+        check(CameraController.updateDistance(3_000_000_000L) == 6.6F, "边界过量不得积压");
+        CameraController.zoom(-200, 3_000_000_000L);
+        check(!CameraController.canZoom(false), "目标达到远边界即可停用按钮");
+        check(CameraController.updateDistance(4_000_000_000L) == 32, "最远距离");
+
+        CameraController.reset();
+        CameraController.zoom(2, 0);
+        float visibleBeforeReverse = CameraController.updateDistance(16_000_000L);
+        CameraController.zoom(-2, 90_000_000L);
+        check(CameraController.distance() == visibleBeforeReverse, "未渲染的旧轨迹不能改写画面");
+        check(CameraController.updateDistance(100_000_000L) > visibleBeforeReverse,
+                "卡顿后首个可见帧也必须按反向后的目标移动");
+
+        float lowFps = zoomAt125ms(4);
+        float highFps = zoomAt125ms(15);
+        check(lowFps == highFps, "同一墙钟时间的缩放与渲染帧率无关");
+        CameraController.reset();
+    }
+
+    private static float zoomAt125ms(int frames) {
+        CameraController.reset();
+        CameraController.zoom(3, 0);
+        for (int i = 1; i <= frames; i++) CameraController.updateDistance(i * 125_000_000L / frames);
+        return CameraController.distance();
     }
 
     private static void check(boolean value, String message) {

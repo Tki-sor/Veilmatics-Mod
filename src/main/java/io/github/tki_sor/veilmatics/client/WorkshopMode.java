@@ -30,6 +30,11 @@ public final class WorkshopMode {
         WorkshopDock.stopPinning();
         WorkshopPlan.pause();
         CameraController.setDragging(false);
+        CameraController.stopOrbit();
+        releaseWorldInput(mc);
+    }
+
+    static void releaseWorldInput(Minecraft mc) {
         release(mc.options.keyAttack);
         release(mc.options.keyUse);
         if (mc.gameMode != null) mc.gameMode.stopDestroyBlock();

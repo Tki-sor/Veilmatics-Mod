@@ -10,11 +10,22 @@ import net.minecraft.world.phys.Vec3;
 /** 客户端视角状态。规划移动只改变焦点，不修改玩家位置或交互距离。 */
 public final class CameraController {
     private static final float DEFAULT_DISTANCE = 15.0F;
+    private static final float DEFAULT_PITCH = 55.0F;
+    private static final double ORBIT_SENSITIVITY = 0.25;
+    private static final float MIN_DISTANCE = 6.0F;
+    private static final float MAX_DISTANCE = 32.0F;
+    private static final double ZOOM_PER_STEP = Math.log(1.10);
+    private static final double ZOOM_RATE_PER_NANOSECOND = 18.0e-9;
+    private static final double ZOOM_SETTLED = 0.002;
     private static boolean enabled = true;
     private static boolean planning;
     private static boolean projectionReady;
-    private static int quarterTurns;
-    private static float distance = DEFAULT_DISTANCE;
+    private static float yaw;
+    private static float pitch = DEFAULT_PITCH;
+    private static boolean orbiting;
+    private static double distance = DEFAULT_DISTANCE;
+    private static double zoomTarget = DEFAULT_DISTANCE;
+    private static long zoomSampledAt;
     private static int lockedLayer;
     private static Vec3 previous = Vec3.ZERO;
     private static Vec3 center = Vec3.ZERO;
@@ -63,11 +74,11 @@ public final class CameraController {
     }
 
     public static float yaw() {
-        return quarterTurns * 90.0F;
+        return yaw;
     }
 
     public static float pitch() {
-        return 55.0F;
+        return pitch;
     }
 
     public static float fov() {
@@ -75,7 +86,43 @@ public final class CameraController {
     }
 
     public static float distance() {
-        return distance;
+        return (float) distance;
+    }
+
+    static boolean canZoom(boolean closer) {
+        return closer ? zoomTarget > MIN_DISTANCE : zoomTarget < MAX_DISTANCE;
+    }
+
+    public static void zoom(double steps) {
+        zoom(steps, System.nanoTime());
+    }
+
+    static void zoom(double steps, long now) {
+        if (!Double.isFinite(steps) || steps == 0) return;
+        double next = Math.clamp(zoomTarget * Math.exp(-steps * ZOOM_PER_STEP), MIN_DISTANCE, MAX_DISTANCE);
+        if (next == zoomTarget) return;
+        // Retarget the distance actually displayed, not an unrendered extrapolation of the old goal.
+        // While moving, coalesce inputs until the next frame without resetting its elapsed time.
+        if (distance == zoomTarget) zoomSampledAt = now;
+        zoomTarget = next;
+    }
+
+    public static float updateDistance() {
+        return updateDistance(System.nanoTime());
+    }
+
+    static float updateDistance(long now) {
+        if (distance != zoomTarget) {
+            double remaining = (distance - zoomTarget)
+                    * Math.exp(-Math.max(0L, now - zoomSampledAt) * ZOOM_RATE_PER_NANOSECOND);
+            distance = Math.abs(remaining) <= ZOOM_SETTLED ? zoomTarget : zoomTarget + remaining;
+        }
+        zoomSampledAt = now;
+        return (float) distance;
+    }
+
+    private static void setDistance(float value) {
+        distance = zoomTarget = value;
     }
 
     public static Vec3 focus(float partialTicks) {
@@ -94,6 +141,7 @@ public final class CameraController {
     }
 
     static void recenter() {
+        stopOrbit();
         projectionReady = false;
         dragging = false;
         planning = false;
@@ -114,19 +162,49 @@ public final class CameraController {
     }
 
     static void rotate(int turns) {
-        projectionReady = false;
-        quarterTurns = Math.floorMod(quarterTurns + turns, 4);
+        rotateBy(90.0 * turns, 0.0);
     }
 
-    static void scroll(int steps, boolean shift, LevelHeightAccessor level) {
+    static void rotateBy(double horizontal, double vertical) {
+        if (!Double.isFinite(horizontal) || !Double.isFinite(vertical)) return;
+        float nextYaw = (float) Mth.positiveModulo(yaw + horizontal, 360.0);
+        if (nextYaw == 360.0F) nextYaw = 0.0F;
+        float nextPitch = (float) Math.clamp(pitch + vertical, 25.0, 80.0);
+        if (nextYaw == yaw && nextPitch == pitch) return;
+        yaw = nextYaw;
+        pitch = nextPitch;
         projectionReady = false;
-        if (planning && shift) {
-            lockedLayer = Math.clamp((long) lockedLayer + steps, level.getMinY(), level.getMaxY());
-            previous = new Vec3(previous.x, lockedLayer, previous.z);
-            center = new Vec3(center.x, lockedLayer, center.z);
-        } else {
-            distance = Math.clamp(distance - steps, 6.0F, 32.0F);
-        }
+    }
+
+    public static boolean orbiting() { return orbiting; }
+
+    public static void startOrbit() {
+        if (!worldPointer()) return;
+        var mc = Minecraft.getInstance();
+        WorkshopDock.stopPinning();
+        WorkshopMode.releaseWorldInput(mc);
+        orbiting = true;
+        mc.mouseHandler.grabMouse();
+    }
+
+    public static void orbit(double dx, double dy) {
+        if (orbiting && controlsActive()) rotateBy(dx * ORBIT_SENSITIVITY, dy * ORBIT_SENSITIVITY);
+    }
+
+    public static void mouseReleased() { orbiting = false; }
+
+    public static void stopOrbit() {
+        if (!orbiting) return;
+        Minecraft.getInstance().mouseHandler.releaseMouse();
+        mouseReleased();
+    }
+
+    public static void scrollLayer(int steps, LevelHeightAccessor level) {
+        if (!planning || steps == 0) return;
+        projectionReady = false;
+        lockedLayer = Math.clamp((long) lockedLayer + steps, level.getMinY(), level.getMaxY());
+        previous = new Vec3(previous.x, lockedLayer, previous.z);
+        center = new Vec3(center.x, lockedLayer, center.z);
     }
 
     /** 屏幕左、前两个分量先转为世界坐标，再转为目标朝向的局部坐标。 */
@@ -139,7 +217,7 @@ public final class CameraController {
     }
 
     static void pan(Vec2 input) {
-        var movement = screenMovement(input.normalized(), 0).scale(distance / 40.0F);
+        var movement = screenMovement(input.normalized(), 0).scale(distance() / 40.0F);
         previous = center;
         center = center.add(movement.x, 0, movement.y);
     }
@@ -182,13 +260,18 @@ public final class CameraController {
     // 仅在模式改变时切换 SDL 相对模式。菜单自行管理指针位置与按键状态。
     static void syncMouse() {
         var mc = Minecraft.getInstance();
-        if (!controlsActive()) dragging = false;
+        if (!controlsActive()) {
+            dragging = false;
+            stopOrbit();
+        }
         if (mc == null || mc.level == null || mc.player == null || !mc.isWindowActive()
                 || mc.gui.screen() != null || mc.gui.overlay() != null) return;
         var mouse = mc.mouseHandler;
         if (active()) {
-            if (mouse.isMouseGrabbed()) mouse.releaseMouse();
-            mouse.onInputTypeChanged(InputType.MOUSE);
+            if (!orbiting) {
+                if (mouse.isMouseGrabbed()) mouse.releaseMouse();
+                mouse.onInputTypeChanged(InputType.MOUSE);
+            }
             pointerOwned = true;
         } else if (pointerOwned) {
             pointerOwned = false;
@@ -207,7 +290,7 @@ public final class CameraController {
     }
 
     public static boolean worldPointer() {
-        if (!controlsActive()) return false;
+        if (orbiting || !controlsActive()) return false;
         var window = Minecraft.getInstance().getWindow();
         double x = cursorX(), y = cursorY();
         return x >= 0 && y >= 0 && x < window.getGuiScaledWidth() && y < window.getGuiScaledHeight()
@@ -216,16 +299,17 @@ public final class CameraController {
 
     static void startDemo() {
         reset();
-        quarterTurns = 2;
-        distance = 19.0F;
+        yaw = 180.0F;
+        setDistance(19.0F);
     }
 
     static void reset() {
         WorkshopMode.reset();
         pointerOwned = false;
         enabled = true;
-        quarterTurns = 0;
-        distance = DEFAULT_DISTANCE;
+        yaw = 0.0F;
+        pitch = DEFAULT_PITCH;
+        setDistance(DEFAULT_DISTANCE);
         recenter();
     }
 }

@@ -1,24 +1,52 @@
 package io.github.tki_sor.veilmatics.client;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.OptionInstance;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.OptionsList;
+import net.minecraft.client.gui.screens.options.AccessibilityOptionsScreen;
+import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.gui.screens.options.OptionsSubScreen;
+import org.jspecify.annotations.Nullable;
 import net.minecraft.network.chat.Component;
 
 /** Position the original option widgets relative to the workbench instead of screen.width / 2. */
 public final class SettingsList extends OptionsList {
     private final List<Integer> sections = new ArrayList<>();
+    private final boolean accessibility;
     private int left, rowWidth = super.getRowWidth(), stride;
     private int lastSection;
     private double lastScroll = -1;
 
     public SettingsList(Minecraft minecraft, int width, OptionsSubScreen screen) {
         super(minecraft, width, screen);
+        accessibility = screen instanceof AccessibilityOptionsScreen;
         setTabOrderGroup(2);
+    }
+
+    @Override
+    public void addSmall(OptionInstance<?>... entries) {
+        if (accessibility) {
+            var options = minecraft.options;
+            entries = Arrays.stream(entries)
+                    .filter(option -> option != options.bobView() && option != options.darkMojangStudiosBackground()
+                            && option != options.hideSplashTexts() && option != options.narratorHotkey())
+                    .toArray(OptionInstance<?>[]::new);
+        }
+        super.addSmall(entries);
+    }
+
+    @Override
+    public void addSmall(AbstractWidget first, OptionInstance<?> option, @Nullable AbstractWidget second) {
+        if (accessibility && option == minecraft.options.narrator() && second != null
+                && second.getMessage().equals(OptionsScreen.CONTROLS)) {
+            second = null;
+        }
+        super.addSmall(first, option, second);
     }
 
     @Override

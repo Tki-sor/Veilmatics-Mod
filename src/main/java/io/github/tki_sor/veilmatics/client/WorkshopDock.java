@@ -48,8 +48,8 @@ public final class WorkshopDock {
                 case CANCEL -> started || WorkshopPlan.confirmed() || placing;
                 case DOWN -> CameraController.layer() > mc.level.getMinY();
                 case UP -> CameraController.layer() < mc.level.getMaxY();
-                case OUT -> CameraController.distance() < 32;
-                case IN -> CameraController.distance() > 6;
+                case OUT -> CameraController.canZoom(false);
+                case IN -> CameraController.canZoom(true);
                 case PANEL -> false;
                 default -> true;
             };
@@ -61,8 +61,8 @@ public final class WorkshopDock {
                 case STANCE -> WorkshopMode.toggle(mc);
                 case MODE -> CameraController.togglePlan(mc.player.position(), mc.level);
                 case CCW, CW -> CameraController.rotate(this == CCW ? -1 : 1);
-                case IN, OUT, DOWN, UP -> CameraController.scroll(this == IN || this == UP ? 1 : -1,
-                        this == DOWN || this == UP, mc.level);
+                case IN, OUT -> CameraController.zoom(this == IN ? 1 : -1);
+                case DOWN, UP -> CameraController.scrollLayer(this == UP ? 1 : -1, mc.level);
                 case EXIT -> CameraController.toggle();
                 case PIN -> placing = !placing;
                 case BEND -> WorkshopPlan.toggleAxis();

@@ -17,7 +17,6 @@ import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.gui.screens.options.OptionsSubScreen;
 import net.minecraft.client.gui.screens.options.SoundOptionsScreen;
 import net.minecraft.client.gui.screens.options.VideoSettingsScreen;
-import net.minecraft.client.gui.screens.options.controls.ControlsScreen;
 import net.minecraft.network.chat.Component;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -80,8 +79,7 @@ abstract class SettingsPageMixin implements SettingsTabs.Page {
             // Extend Preferences without adding another stop to the video section bar.
             settings.addSmall(Stream.of(
                     options.highContrast(), options.highContrastBlockOutline(),
-                    options.hideLightningFlash(), options.panoramaSpeed(),
-                    options.bobView(), options.screenEffectScale(),
+                    options.hideLightningFlash(), options.bobView(), options.screenEffectScale(),
                     options.fovEffectScale(), options.damageTiltStrength())
                     .filter(option -> settings.findOption(option) == null)
                     .toArray(OptionInstance<?>[]::new));
@@ -92,8 +90,6 @@ abstract class SettingsPageMixin implements SettingsTabs.Page {
             }
         } else if ((Object) this instanceof SoundOptionsScreen && settings.findOption(options.narrator()) == null) {
             settings.addBig(options.narrator());
-        } else if ((Object) this instanceof ControlsScreen && settings.findOption(options.narratorHotkey()) == null) {
-            settings.addBig(options.narratorHotkey());
         }
     }
 
@@ -106,9 +102,7 @@ abstract class SettingsPageMixin implements SettingsTabs.Page {
     @Inject(method = "repositionElements", at = @At("RETURN"))
     private void veilmatics$position(CallbackInfo ci) {
         if (list instanceof SettingsList settings) {
-            // The Controls link returns to the same Accessibility screen, reusing its widgets.
             if ((Object) this instanceof AccessibilityOptionsScreen) {
-                settings.resetOption(options.narratorHotkey());
                 settings.resetOption(options.narrator());
             }
             veilmatics$tabs.arrange((Screen) (Object) this, layout, settings);

@@ -148,16 +148,6 @@ public final class ClientEntry {
         WorkshopPlan.tick();
     }
 
-    @SubscribeEvent
-    public static void scroll(InputEvent.MouseScrollingEvent event) {
-        if (!CameraController.controlsActive() || event.getAccumulatedScrollY() == 0) return;
-        if (InputConstants.isKeyDown(InputConstants.KEY_LCONTROL) || InputConstants.isKeyDown(InputConstants.KEY_RCONTROL)) return;
-        CameraController.scroll(event.getAccumulatedScrollY(),
-                InputConstants.isKeyDown(InputConstants.KEY_LSHIFT) || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT),
-                Minecraft.getInstance().level);
-        event.setCanceled(true);
-    }
-
     // handleKeybinds 先于本帧 Camera.update，避免在切换时用上一帧的射线交互。
     @SubscribeEvent
     public static void guardProjection(InputEvent.InteractionKeyMappingTriggered event) {

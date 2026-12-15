@@ -65,10 +65,14 @@ public final class WorkshopHud {
         String distance = String.valueOf((int)CameraController.distance());
         g.text(font,distance,cx-font.width(distance)/2,cy-4,MINT,false);
         var title = hud(layout.plan() ? "planning" : "follow", CameraController.layer()).copy()
-                .append("   ").append(hud(switch ((int) CameraController.yaw()) {
-                    case 90 -> "west";
-                    case 180 -> "north";
-                    case 270 -> "east";
+                .append("   ").append(hud(switch (Math.floorMod(Math.round(CameraController.yaw() / 45.0F), 8)) {
+                    case 1 -> "southwest";
+                    case 2 -> "west";
+                    case 3 -> "northwest";
+                    case 4 -> "north";
+                    case 5 -> "northeast";
+                    case 6 -> "east";
+                    case 7 -> "southeast";
                     default -> "south";
                 }));
         chip(g,layout,28,7,title,MINT);

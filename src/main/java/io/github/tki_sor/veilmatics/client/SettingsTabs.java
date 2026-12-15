@@ -199,8 +199,8 @@ public final class SettingsTabs {
             if (widget.getMessage().equals(CommonComponents.GUI_DONE)) {
                 int size = active == 4 ? column : Math.min(column, 112);
                 place(widget, left + width - size, done, size, 10);
-            } else if (key(widget).equals("options.accessibility.link")) {
-                place(widget, left, done, column, 10);
+            } else if (screen instanceof AccessibilityOptionsScreen && key(widget).equals("options.accessibility.link")) {
+                widget.setVisible(false);
             }
         }
     }

@@ -38,7 +38,7 @@ abstract class CameraMixin {
         detached = true;
         setRotation(CameraController.yaw(), CameraController.pitch(), 0.0F);
         setPosition(CameraController.focus(partialTicks));
-        move(-CameraController.distance(), 0.0F, 0.0F);
+        move(-CameraController.updateDistance(), 0.0F, 0.0F);
         callback.cancel();
     }
 
