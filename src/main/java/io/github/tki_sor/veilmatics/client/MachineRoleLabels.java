@@ -124,7 +124,10 @@ public final class MachineRoleLabels {
         return machine == PortStencil.ASSEMBLER && role == Role.MEDIUM ? Role.CELL : role;
     }
 
-    public static int color(PortStencil machine, Role role) { return color(symbol(machine, role)); }
+    public static int color(PortStencil machine, Role role) {
+        if (machine == PortStencil.CONDENSER && role == Role.MEDIUM) return 0xFFFF9052;
+        return color(symbol(machine, role));
+    }
 
     public static int color(Role role) {
         return switch (role) {
