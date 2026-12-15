@@ -23,6 +23,11 @@ public class EnergyBuffer extends BlockEntity {
         }
     }
 
+    /// The same factory is used at placement and when reading an existing chunk.
+    public static EnergyBuffer mount(BlockPos pos, BlockState state) {
+        return state.getBlock() instanceof Host host ? host.newBlockEntity(pos, state) : new EnergyBuffer(pos, state);
+    }
+
     public EnergyBuffer(BlockPos pos, BlockState state) {
         this(ContentRegistry.ENERGY_BUFFER.get(), pos, state);
     }

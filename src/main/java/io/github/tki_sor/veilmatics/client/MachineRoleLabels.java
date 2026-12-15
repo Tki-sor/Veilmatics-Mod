@@ -85,8 +85,10 @@ public final class MachineRoleLabels {
 
     public static Component name(PortStencil machine, Role role) {
         String token = role.name().toLowerCase(Locale.ROOT);
-        if (machine == PortStencil.MOON && role == Role.FUEL) token = "return_cell";
-        else if (machine == PortStencil.MOON && role == Role.CELL) token = "full_cell";
+        if (machine == PortStencil.MOON && role == Role.FUEL
+                || machine == PortStencil.INFUSER && role == Role.BYPRODUCT) token = "return_cell";
+        else if ((machine == PortStencil.MOON || machine == PortStencil.INFUSER) && role == Role.CELL)
+            token = "full_cell";
         else if (role == Role.MEDIUM) {
             if (machine == PortStencil.ELECTROLYSIS) token = "water";
             else if (machine == PortStencil.CONDENSER) token = "lava";

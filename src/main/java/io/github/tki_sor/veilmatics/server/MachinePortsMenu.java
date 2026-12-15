@@ -37,7 +37,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     private static final int FLOOR_REQUEST = 0xF000;
     private static final int PROCESS = HATCH + 2 * WorkshopHatch.SLOT_COUNT;
     private static final int TAKE = 0xF100, RECEIPT = PROCESS + 1;
-    private final SimpleContainerData data = new SimpleContainerData(RECEIPT + WorkshopHatch.SLOT_COUNT);
+    private static final int POCKET_NOTE = RECEIPT + WorkshopHatch.SLOT_COUNT;
+    private final SimpleContainerData data = new SimpleContainerData(POCKET_NOTE + WorkshopHatch.SLOT_COUNT);
     private final int[] revisions = new int[WorkshopHatch.SLOT_COUNT];
     private @Nullable WorkshopHatch shown;
     private final @Nullable ServerPlayer owner;
@@ -172,12 +173,17 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         }
         if (state.getBlock() instanceof ProcessBuffer.Host) {
             var buffer = ProcessBuffer.get(level, site, false);
-            if (state.getBlock() instanceof ElectricWorkshopBlock || state.getBlock() instanceof SteamGeneratorBlock
+            if (state.getBlock() instanceof MoonInfuserBlock || state.getBlock() instanceof ElectricWorkshopBlock
+                    || state.getBlock() instanceof SteamGeneratorBlock
                     || state.getBlock() instanceof AlloyFurnaceBlock) {
                 var hatch = buffer != null && data.get(MAY_EDIT) != 0 ? buffer.hatch : null;
                 for (int i = 0; i < WorkshopHatch.SLOT_COUNT; i++) {
                     int item = hatch == null ? 0 : hatch.packed(i);
                     int revision = hatch == null ? 0 : hatch.revision(i);
+                    int note = item == 0 ? 0 : hatch.pocketInfo(i, current, level.getGameTime());
+                    if (i >= 6 && item == 0 && buffer != null && buffer.refused != null && data.get(MAY_EDIT) != 0)
+                        note = buffer.refused.matching(current, buffer, i);
+                    data.set(POCKET_NOTE + i, note);
                     if (item != read(HATCH + i * 2) || item != 0 && (hatch != shown || rewired || revisions[i] != revision)) {
                         put(HATCH + i * 2, item);
                         data.set(RECEIPT + i, data.get(RECEIPT + i) % 0x7FFF + 1);
@@ -197,6 +203,9 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                 put(HEAT, buffer.jacket(level).heatJ());
                 data.set(AIR, readJacket(level, site));
             }
+            if (state.getBlock() instanceof SteamGeneratorBlock)
+                data.set(PROGRAM, buffer == null ? 0 : buffer.boilerFeed(level.getGameTime()));
+            if (state.getBlock() instanceof MoonInfuserBlock) data.set(PROGRAM, MoonInfuserBlock.dial(state));
             if (state.getBlock() instanceof AlloyFurnaceBlock)
                 data.set(PROGRAM, AlloyFurnaceBlock.pipedQuench(level, site) ? 0x20 : 0);
             if (state.getBlock() instanceof RockCondenserBlock) data.set(PROGRAM,
@@ -256,6 +265,40 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             if (remaining <= 0) return true;
         }
         return false;
+    }
+
+    /// A reason from the last real outlet check or dispatch, never a prediction.
+    /// Normal waits (including travel time) deliberately carry no warning.
+    public enum OutletWait {
+        QUEUED("machine_ports.veilmatics.in_tray"),
+        BELT("machine_ports.veilmatics.line_busy"),
+        REVERSED("machine_ports.veilmatics.line_wrong"),
+        UNLOADED("status.veilmatics.transport.unloaded"),
+        BUSY("status.veilmatics.transport.port_occupied"),
+        PAUSED("status.veilmatics.transport.port_paused"),
+        FACE("status.veilmatics.transport.port_face"),
+        RECIPE("status.veilmatics.transport.port_recipe"),
+        MISSING("machine_ports.veilmatics.no_receiver");
+
+        private final String label;
+        OutletWait(String label) { this.label = label; }
+        public String label() { return label; }
+    }
+    private static final OutletWait[] WAITS = OutletWait.values();
+
+    public OutletWait outletWait(Role role) {
+        int offset = hatchSlot(role);
+        if (offset < 6) return OutletWait.QUEUED;
+        int code = data.get(POCKET_NOTE + offset);
+        return code >= 0 && code < WAITS.length ? WAITS[code] : OutletWait.QUEUED;
+    }
+
+    /// Current direct-feed capacity for the *actual* item already inside this
+    /// inlet. Zero means a recipe change left the pocket out of circuit.
+    public int inputLimit(Role role, int slot) {
+        int base = hatchSlot(role);
+        if (base < 0 || base >= 6 || slot < 0 || slot >= stagedSlots(role)) return 0;
+        return data.get(POCKET_NOTE + base + slot);
     }
 
     public int pickup(Role role, int position) {

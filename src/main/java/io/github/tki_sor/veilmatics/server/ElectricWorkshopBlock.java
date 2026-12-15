@@ -157,7 +157,16 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         var tank = ProcessBuffer.get(level, pos, false);
         if (tank != null && tank.hatch != null) tank.hatch.flush(level);
-        Cycle cycle = evaluate(level, pos, state, Intent.RUN);
+        if (tank != null) {
+            tank.checkingOutputs = true;
+            tank.refused = null;
+        }
+        Cycle cycle;
+        try {
+            cycle = evaluate(level, pos, state, Intent.RUN);
+        } finally {
+            if (tank != null) tank.checkingOutputs = false;
+        }
         boolean produced = cycle.mode != AUTO && cycle.phase.equals(recipe(cycle.mode).key);
         boolean blockedResidue = switch (cycle.phase) {
             case "byproduct", "iron_byproduct", "plate_byproduct", "nugget_drop_wait", "flux_full", "quad_return" -> true;

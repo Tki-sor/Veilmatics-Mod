@@ -1,6 +1,8 @@
 package io.github.tki_sor.veilmatics;
 
+import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.ReserveValve;
+import io.github.tki_sor.veilmatics.simulation.SteamMotion;
 import io.github.tki_sor.veilmatics.simulation.StrokeDial;
 
 public final class StrokeDialTest {
@@ -8,6 +10,21 @@ public final class StrokeDialTest {
         if (!Float.isFinite(value) || Math.abs(value-want) > 0.000001) throw new AssertionError(value + " != " + want);
     }
     public static void main(String[] args) {
+        for (long t : new long[]{0, 5, 16380, 16384, 212345678901L}) {
+            int mark = SteamMotion.feedStamp(t,t);
+            for (int i = 0; i < 20; i++) {
+                close(SteamMotion.feedProgress(t + i / 2.0,mark),i / 20.0);
+                close(SteamMotion.feedStamp(t + i / 2,t),mark);
+            }
+            close(SteamMotion.feedStamp(t+10,t),0);
+            close(SteamMotion.feedProgress(t+10,mark),1);
+            close(SteamMotion.feedProgress(t,0),1);
+            close(SteamMotion.feedStamp(t,-1),0);
+        }
+        for (int spent=0; spent<=Electrical.STEAM_BATCH_J; spent+=25) {
+            float phase = spent / (float) Electrical.STEAM_BATCH_J;
+            close(SteamMotion.turns(phase), SteamMotion.radians(Electrical.STEAM_BATCH_J-spent,0,0)/(2*Math.PI));
+        }
         var dial = new StrokeDial(4000, 8);
         close(dial.sample(0,false,7),0);
         close(dial.sample(1000,true,8),0);

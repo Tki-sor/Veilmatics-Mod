@@ -30,6 +30,13 @@ public final class TransferPath {
         return count;
     }
 
+    /// Dense indices for the lifetime of this observation only. The renderer
+    /// can project shared joints once without another position lookup.
+    public int vertices() { return nodes; }
+    public int source(int link) { return sources[link]; }
+    public int sink(int link) { return sinks[link]; }
+    public int vertex(long address) { return node(address, false); }
+
     /// Returns the edge's index. Two readings of the same link may have separate metadata.
     public int add(long from, long to) {
         return add(from, to, 0);

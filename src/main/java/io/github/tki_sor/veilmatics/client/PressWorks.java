@@ -6,6 +6,7 @@ import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock;
 import io.github.tki_sor.veilmatics.simulation.press.PressRule;
 import io.github.tki_sor.veilmatics.simulation.press.PressStroke;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -32,14 +33,16 @@ public final class PressWorks {
     private static final ContextKey<Frame> KEY = new ContextKey<>(
             Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "press_works"));
     private static final LinkedHashMap<BlockPos, Stroke> MOVING = new LinkedHashMap<>();
-    private static @Nullable Level current;
+    // A powered stroke can be the last update before a portal. With no moving
+    // presses in the destination we never enter extract's normal cleanup path.
+    private static WeakReference<Level> current = new WeakReference<>(null);
 
     private PressWorks() {}
 
     private static void select(@Nullable Level level) {
-        if (current != level) {
+        if (level == null || current.get() != level) {
             MOVING.clear();
-            current = level;
+            current = new WeakReference<>(level);
         }
     }
 
@@ -109,11 +112,11 @@ public final class PressWorks {
     private record Head(float x, float y, float z, float extension, int light) {
         void draw(PoseStack.Pose pose, VertexConsumer out) {
             float die = y + (10.15f - 5.57f * extension) / 16;
-            LiquidMesh.volume(pose, out, light, x + .358f, die + .06f, z + .358f,
+            LiquidMesh.solid(SolidView.RELATIVE, pose, out, light, x + .358f, die + .06f, z + .358f,
                     x + .642f, y + .716f, z + .642f, 0xfffdedce, 0xffaebcc3, 0xff675768);
-            LiquidMesh.volume(pose, out, light, x + .242f, die + .025f, z + .242f,
+            LiquidMesh.solid(SolidView.RELATIVE, pose, out, light, x + .242f, die + .025f, z + .242f,
                     x + .758f, die + .124f, z + .758f, 0xffffc57b, 0xffbd6341, 0xff663838);
-            LiquidMesh.volume(pose, out, light, x + .262f, die, z + .262f,
+            LiquidMesh.solid(SolidView.RELATIVE, pose, out, light, x + .262f, die, z + .262f,
                     x + .738f, die + .026f, z + .738f, 0xffb1baba, 0xff5c7479, 0xff243543);
         }
     }

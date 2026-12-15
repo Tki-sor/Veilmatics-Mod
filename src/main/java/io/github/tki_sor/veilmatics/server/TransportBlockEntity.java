@@ -4,6 +4,8 @@ import com.mojang.serialization.Codec;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.Drive;
 import io.github.tki_sor.veilmatics.simulation.DeliveryPulse;
+import io.github.tki_sor.veilmatics.simulation.PowerWindow;
+import io.github.tki_sor.veilmatics.simulation.thermal.AlloyFurnaceRule;
 import java.util.Objects;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -329,8 +331,7 @@ public final class TransportBlockEntity extends BlockEntity {
     }
 
     private BlockPos inlet(Direction entry) {
-        var source = worldPosition.relative(entry);
-        return slope() == TransportBlock.Slope.DOWN ? source.above() : source;
+        return ConveyorGeometry.inlet(getBlockState(), worldPosition, entry);
     }
 
     boolean drawsFrom(ServerLevel level, BlockPos source, Item item) {
@@ -344,26 +345,38 @@ public final class TransportBlockEntity extends BlockEntity {
         return ConveyorGeometry.takesFromMachine(getBlockState(), worldPosition, source, rear);
     }
 
+    /// A junction stores no entitlement or cargo reference. Only a real
+    /// failed dispatch can ask for the other side's next turn.
+    void waitingSide(Direction output) {
+        if (!cargo.isEmpty() && entrySide == output && flatBelt() && output.getAxis().isHorizontal()
+                && output.getAxis() != getBlockState().getValue(TransportBlock.FACING).getAxis()) inletWaiting = true;
+    }
+
     /// A flush-mounted corner takes the actual first item from the sending tray.
     /// The rear inlet is still pulled by the belt and never injected a second time.
     void sideLoad(ServerLevel level, Direction output, WorkshopHatch.Tray tray) {
         if (!flatBelt() || !output.getAxis().isHorizontal()
                 || output.getAxis() == getBlockState().getValue(TransportBlock.FACING).getAxis()
-                || !cargo.isEmpty() || isRemoved() || tray.isEmpty()) return;
-        if (yieldsToOpposite(level, output)) return;
+                || isRemoved() || tray.isEmpty()) return;
+        if (!cargo.isEmpty()) {
+            waitingSide(output);
+            return;
+        }
+        if (yieldsToOpposite(level, output, true)) return;
         cargo = tray.removeItem(0, 1);
         entrySide = output.getOpposite();
         publish(level);
     }
 
-    private boolean yieldsToOpposite(ServerLevel level, Direction output) {
+    private boolean yieldsToOpposite(ServerLevel level, Direction output, boolean checkBelt) {
         if (entrySide == output.getOpposite()) {
             var peer = worldPosition.relative(output);
             if (available(level, peer)) {
                 var source = present(level, peer);
                 if (source instanceof ProcessBuffer tank && WorkshopHatch.source(level, tank, entrySide, null) != null)
                     return true;
-                if (source instanceof TransportBlockEntity other && other.flatBelt()
+                if (source == null && MechanicalPressBlock.waitingPlate(level, peer, entrySide)) return true;
+                if (checkBelt && source instanceof TransportBlockEntity other && other.flatBelt()
                         && other.getBlockState().getValue(TransportBlock.FACING) == entrySide
                         && other.waitingForOutput(level.getGameTime())) return true;
             }
@@ -378,7 +391,7 @@ public final class TransportBlockEntity extends BlockEntity {
                 || getLevel() != level || level.getBlockState(worldPosition) != getBlockState()
                 || !drawsFrom(level, press, ContentRegistry.IRON_PLATE.get())
                 || !ComparatorOutput.canNotify(level, worldPosition)) return false;
-        if (getBlockState().getValue(TransportBlock.FACING) != output && yieldsToOpposite(level, output)) return false;
+        if (getBlockState().getValue(TransportBlock.FACING) != output && yieldsToOpposite(level, output, true)) return false;
         if (commit) {
             cargo = ContentRegistry.IRON_PLATE.get().getDefaultInstance();
             entrySide = output.getOpposite();
@@ -445,7 +458,8 @@ public final class TransportBlockEntity extends BlockEntity {
         }
         if (box != null) return box.isEmpty() ? "empty" : "stock";
         var state = endpoint.getBlockState();
-        if (endpoint instanceof ProcessBuffer tank && state.getBlock() instanceof ElectricWorkshopBlock) {
+        if (endpoint instanceof ProcessBuffer tank && (state.getBlock() instanceof ElectricWorkshopBlock
+                || state.getBlock() instanceof MoonInfuserBlock)) {
             var faces = MachinePorts.resolve(server, source, state);
             if (faces.side(MachinePorts.Role.PRODUCT) != entry.getOpposite()
                     && faces.side(MachinePorts.Role.BYPRODUCT) != entry.getOpposite()) return "port";
@@ -514,7 +528,8 @@ public final class TransportBlockEntity extends BlockEntity {
             return hold == null ? "ready" : hold.key;
         }
         if (descending) return "missing";
-        if (endpoint instanceof ProcessBuffer tank && (tank.getBlockState().getBlock() instanceof ElectricWorkshopBlock
+        if (endpoint instanceof ProcessBuffer tank && (tank.getBlockState().getBlock() instanceof MoonInfuserBlock
+                || tank.getBlockState().getBlock() instanceof ElectricWorkshopBlock
                 || tank.getBlockState().getBlock() instanceof SteamGeneratorBlock))
             return WorkshopHatch.admission(server, tank, output.getOpposite(), cargo, false).phase;
         if (output != Direction.UP && endpoint instanceof AbstractFurnaceBlockEntity furnace && furnacePort(furnace))
@@ -691,6 +706,17 @@ public final class TransportBlockEntity extends BlockEntity {
             if (hold == ChuteHold.REDSTONE) idlePulls = CHECK_CHUTE_FIRST;
             if (hold != null) return;
         } else if (loadStatus(server) != Handoff.ACCEPTED) return;
+        // Only a store feeding the actual next machine through this one
+        // segment can choose a different source slot. In-flight cargo never
+        // changes, and there is no search along the rest of the route.
+        if ((flatBelt() || chuteSample == null && entry == Direction.UP && getBlockState().is(ContentRegistry.CHUTE.get()))
+                && !(endpoint instanceof ProcessBuffer)
+                && present(server, worldPosition.relative(entry.getOpposite())) instanceof ProcessBuffer machine) {
+            int chosen = WorkshopHatch.mixedSupply(server, machine, entry, source, slot);
+            if (chosen < 0) return;
+            slot = chosen;
+            selected = source.getItem(slot);
+        }
         if (!ComparatorOutput.canSetItem(server, pos, source, slot)) return;
         if (inletWaiting && rearCompetesWithChute()) {
             inletWaiting = false;
@@ -807,21 +833,25 @@ public final class TransportBlockEntity extends BlockEntity {
                 && chute.waitingForOutput(now) && chute.chuteHold(server) == null;
     }
 
+    private static final int SIDE_SERVICE_TICKS = Math.max(TransportBlock.INTERVAL,
+            Math.max(MechanicalPressBlock.RETRY_TICKS, Math.max(PowerWindow.TICKS, AlloyFurnaceRule.STEP_TICKS)));
+
     private boolean prefersOtherInlet(ServerLevel server, TransportBlockEntity sender, Direction output) {
         boolean splitter = getBlockState().getBlock() instanceof TransportBlock.Splitter;
         if ((!splitter && !inletWaiting) || output == Direction.UP || entrySide != output.getOpposite())
             return false;
         long now = server.getGameTime();
-        if (!inYieldWindow(now)) return false;
-
         if (!splitter) {
             if (!sideMerge(sender, output)) return false;
-            var opposite = worldPosition.relative(output);
-            return available(server, opposite) && present(server, opposite) instanceof TransportBlockEntity other
-                    && other.flatBelt() && other.getBlockState().getValue(TransportBlock.FACING) == entrySide
-                    && other.waitingForOutput(now);
+            // The second inlet can be a machine, not just another belt. A tray
+            // gets one service period after discharge. Throttle only a repeat
+            // winner and only if a part is still queued across the junction.
+            long age = now - receivedAt();
+            if (age < 0 || age > SIDE_SERVICE_TICKS) return false;
+            return yieldsToOpposite(server, output, inYieldWindow(now));
         }
 
+        if (!inYieldWindow(now)) return false;
         boolean above = entrySide == Direction.UP;
         if (!sender.getBlockState().is(above ? ContentRegistry.CHUTE.get() : ContentRegistry.BELT.get())
                 || !sender.outlet(output).equals(worldPosition)) return false;

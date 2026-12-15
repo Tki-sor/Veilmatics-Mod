@@ -64,6 +64,7 @@ public final class HydraulicGameTests {
     private static final Identifier PANEL = id("hydraulic_live_panel");
     private static final Identifier DRIVE = id("hydraulic_meter_reload");
     private static final Identifier GRID = id("hydraulic_closed_mesh");
+    private static final Identifier VIEW = id("hydraulic_observer_sync");
     private static final Identifier SOCKETS = id("hydraulic_turned_ports");
     private static final BlockPos PIPE = new BlockPos(2, 1, 2);
     private static final BlockPos CELL = PIPE.above();
@@ -86,12 +87,13 @@ public final class HydraulicGameTests {
             registry.register(SOCKETS, HydraulicGameTests::sockets);
             registry.register(DRIVE, HydraulicGameTests::dial);
             registry.register(GRID, HydraulicBenchChecks::manifold);
+            registry.register(VIEW, HydraulicGameTests::observers);
         });
     }
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(ROLLBACK);
-        for (var test : List.of(ROLLBACK, PRIORITY, LAVA, RESERVE, COMMIT, TEMPER, HEAD, SEAM, MILL, METERS, SURVEY, PANEL, SOCKETS, DRIVE, GRID)) {
+        for (var test : List.of(ROLLBACK, PRIORITY, LAVA, RESERVE, COMMIT, TEMPER, HEAD, SEAM, MILL, METERS, SURVEY, PANEL, SOCKETS, DRIVE, GRID, VIEW)) {
             var data = new TestData<>(environment, id("press_test"), 200, 0, true);
             event.registerTest(test, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, test), data));
         }
@@ -266,6 +268,46 @@ public final class HydraulicGameTests {
         }).thenSucceed();
     }
 
+    private static void observers(GameTestHelper t) {
+        t.startSequence().thenExecute(() -> {
+            t.setBlock(CELL, SURGE_TANK.get());
+            var world = t.getLevel();
+            var site = t.absolutePos(CELL);
+            var tank = t.getBlockEntity(CELL, ProcessBuffer.class);
+            var first = operator(t, site);
+            t.assertTrue(MachinePortsMenu.open(first, site), "first gauge");
+            var gauge = (MachinePortsMenu) first.containerMenu;
+            insert(t, tap(t, CELL, DOWN), water(), 8000, 8000);
+            t.assertTrue(gauge.clickMenuButton(first, gauge.requestFloor(8)), "hold 8 B");
+            HydraulicWatchCheck.same(t, tank, 8000, 8, -1);
+
+            // The second observer arrives after the original valve edit.
+            var late = operator(t, site);
+            t.assertTrue(MachinePortsMenu.open(late, site), "late gauge");
+            var second = (MachinePortsMenu) late.containerMenu;
+            var state = world.getBlockState(site);
+            var ports = MachinePorts.resolve(world, site, state);
+            t.assertTrue(ports.with(MachinePorts.Role.WATER, EAST).write(world, site, state), "rotate in place");
+            insert(t, tap(t, CELL, EAST), water(), 1, 1);
+            HydraulicWatchCheck.same(t, tank, 8001, 8, EAST.ordinal());
+            t.setBlock(CELL.west(), Blocks.REDSTONE_BLOCK);
+            HydraulicWatchCheck.same(t, tank, 8001, 8, -1);
+            for (var menu : List.of(gauge,second)) {
+                menu.broadcastChanges();
+                t.assertTrue(menu.paused(), "both see the closed outlet");
+                t.assertValueEqual(menu.floorBuckets(), 8, "both see the holdback");
+                t.assertValueEqual(menu.waterMb(), 8001, "both see the 1 mB change");
+                t.assertValueEqual(menu.ports().side(MachinePorts.Role.WATER), EAST, "both see the new outlet");
+            }
+            t.setBlock(CELL.west(), Blocks.AIR);
+            HydraulicWatchCheck.same(t, tank, 8001, 8, EAST.ordinal());
+            t.assertTrue(second.clickMenuButton(late, second.requestFloor(9)), "late edit");
+            gauge.broadcastChanges();
+            t.assertValueEqual(gauge.floorBuckets(), 9, "original gauge follows late edit");
+            HydraulicWatchCheck.same(t, tank, 8001, 9, -1);
+        }).thenSucceed();
+    }
+
     private static void reserve(GameTestHelper t) {
         setup(t);
         t.assertTrue(ProcessBuffer.adjustValve(t.getLevel(), t.absolutePos(RESERVOIR), 2), "保留两桶");
@@ -299,12 +341,22 @@ public final class HydraulicGameTests {
         t.assertTrue(!SteamGeneratorBlock.draw(level, pos, NORTH), "差一毫桶也不扣煤");
         t.assertValueEqual(box.countItem(Items.COAL), 2, "燃料未扣");
         insert(t, inlet, water(), 1, 1);
+        var viewer = operator(t, pos);
+        t.assertTrue(MachinePortsMenu.open(viewer, pos), "打开蒸汽仪表");
+        var meter = (MachinePortsMenu) viewer.containerMenu;
         t.assertTrue(SteamGeneratorBlock.canDraw(level, pos, NORTH), "预览可开炉");
+        meter.broadcastChanges();
+        t.assertValueEqual(meter.programCode(), 0, "预览不产生流动");
         t.assertValueEqual(stored(t, PIPE), 1000, "预览不耗水");
         t.assertTrue(SteamGeneratorBlock.draw(level, pos, NORTH), "供电后取水");
         t.assertValueEqual(stored(t, PIPE), 0, "只扣整桶");
         t.assertValueEqual(box.countItem(Items.COAL), 1, "只扣一次煤");
-        t.succeed();
+        meter.broadcastChanges();
+        t.assertTrue(meter.programCode() > 0 && meter.waterMb() == 0, "最后一桶实际进水可见");
+        t.startSequence().thenExecuteAfter(11, () -> {
+            meter.broadcastChanges();
+            t.assertValueEqual(meter.programCode(), 0, "炉内余电不会持续吸水");
+        }).thenSucceed();
     }
 
     private static void meters(GameTestHelper t) {

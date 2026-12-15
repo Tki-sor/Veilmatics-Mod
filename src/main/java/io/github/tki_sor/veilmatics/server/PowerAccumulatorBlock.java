@@ -226,10 +226,11 @@ public final class PowerAccumulatorBlock extends BaseEntityBlock implements Powe
     }
 
     /// 直连负载查的是放电时钟，不是背口的补电计划刻。
-    static Finding inspectOutput(ServerLevel level, BlockPos pos, BlockState state, Direction output) {
-        if (MachinePorts.resolved(level, pos, Role.POWER_OUT, state.getValue(FACING)) != output || state.getValue(CHARGE) == 0) return Finding.UNAVAILABLE;
+    static Finding inspectOutput(ServerLevel level, BlockPos pos, BlockState state, Direction output, boolean partial) {
+        if (MachinePorts.resolved(level, pos, Role.POWER_OUT, state.getValue(FACING)) != output) return Finding.UNAVAILABLE;
         var clock = clock(level, pos, false);
-        if (clock == null || level.hasNeighborSignal(pos)) return Finding.UNAVAILABLE;
+        int required = partial ? 1 : Electrical.STORAGE_STEP_J;
+        if (clock == null || clock.joules() < required || level.hasNeighborSignal(pos)) return Finding.UNAVAILABLE;
         return clock.ready(level.getGameTime()) ? Finding.READY : Finding.SOURCE_COOLING;
     }
 
@@ -261,7 +262,7 @@ public final class PowerAccumulatorBlock extends BaseEntityBlock implements Powe
         if (!traceInput) return charge == 0 ? "local_empty" : "local_ready";
         Direction rear = MachinePorts.resolved(level, pos, Role.POWER, state.getValue(FACING).getOpposite());
         if (!PowerCableBlock.activePosition(level, pos.relative(rear))) return charge == 0 ? "unloaded" : "ready";
-        if (PowerCableBlock.canDrawSteam(level, pos, rear)) return "charging";
+        if (PowerCableBlock.transfer(level, pos, rear, 1, Electrical.CHARGE_W / 2, false) > 0) return "charging";
         return charge == 0 ? "empty" : "ready";
     }
 

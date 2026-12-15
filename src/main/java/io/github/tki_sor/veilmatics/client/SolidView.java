@@ -1,0 +1,27 @@
+package io.github.tki_sor.veilmatics.client;
+
+/// Position of the eye in an opaque part's own coordinates. Exclude back and
+/// edge-on planes before writing vertices; glass and two-sided effects stay out.
+record SolidView(double x, double y, double z) {
+    static final SolidView RELATIVE = new SolidView(0,0,0);
+
+    /// Inverse of the north-facing 16-pixel model transform around its centre.
+    static SolidView facing(double dx, double dy, double dz, int forwardX, int forwardZ) {
+        return new SolidView(8+16*(dz*forwardX - dx*forwardZ),8+16*dy,8-16*(dx*forwardX + dz*forwardZ));
+    }
+
+    /// Bits follow LiquidMesh.FACES: bottom, top, west, east, north, south.
+    int faces(float x0,float y0,float z0,float x1,float y1,float z1) {
+        return (y < y0 ? 1 : y > y1 ? 2 : 0)
+                | (x < x0 ? 4 : x > x1 ? 8 : 0)
+                | (z < z0 ? 16 : z > z1 ? 32 : 0);
+    }
+
+    boolean cap(double plane,int sign) {
+        return sign*(z-plane)>0;
+    }
+
+    boolean barrel(double centreX,double centreY,double nx,double ny,double apothem) {
+        return (x-centreX)*nx+(y-centreY)*ny >= apothem-.0001;
+    }
+}

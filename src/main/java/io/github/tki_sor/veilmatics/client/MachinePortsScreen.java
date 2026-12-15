@@ -35,6 +35,8 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
     private @Nullable MachinePorts live;
     private @Nullable PortPlan previous;
     private @Nullable Key recall;
+    private @Nullable Key example;
+    private @Nullable PortPlan profile;
     private @Nullable Role picked;
     private final PressGauge pressGauge = new PressGauge();
     private int copied;
@@ -66,7 +68,8 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
         keys.clear();
         mark = -1;
         shownRecipe = -1;
-        recall = null;
+        recall = example = null;
+        profile = null;
         sync();
     }
 
@@ -112,12 +115,21 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
             face(178,65,Direction.EAST);
             face(205,65,Direction.SOUTH);
             face(151,92,Direction.DOWN);
-            key(8,139,53,19,word("save"),() -> copied = PortNotebook.keep(PortPlan.of(live)) ? 35 : -35);
-            recall = key(64,139,53,19,word("apply"),() -> submit(PortNotebook.get(type)));
+            // Bind to the armed drawing at open, not to the nearest block; the user
+            // explicitly chooses this one machine. The copied plan is never replaced.
+            profile = BankProjection.profile(type);
+            boolean survey = profile != null;
+            int width = survey ? 43 : 53;
+            key(8,139,width,19,word("save"),() -> copied = PortNotebook.keep(PortPlan.of(live)) ? 35 : -35);
+            recall = key(survey ? 54 : 64,139,width,19,word("apply"),() -> submit(PortNotebook.get(type)));
             recall.enabled = () -> menu.editable() && PortNotebook.get(type) != null;
-            var undo = key(124,139,53,19,word("undo"),() -> submit(previous));
+            if (survey) {
+                example = key(100,139,width,19,word("example"),() -> submit(profile));
+                example.enabled = () -> menu.editable() && profile != null && !profile.equals(PortPlan.of(live));
+            }
+            var undo = key(survey ? 146 : 124,139,width,19,word("undo"),() -> submit(previous));
             undo.enabled = () -> menu.editable() && previous != null && !previous.equals(PortPlan.of(live));
-            var reset = key(180,139,56,19,word("reset"),() -> submit(PortPlan.of(new MachinePorts(type,live.front(),0))));
+            var reset = key(survey ? 192 : 180,139,survey ? 44 : 56,19,word("reset"),() -> submit(PortPlan.of(new MachinePorts(type,live.front(),0))));
             reset.enabled = () -> menu.editable() && live.overrides() != 0;
         }
         for (var key : keys) {
@@ -262,10 +274,10 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
                 int color = fits ? MARK : 0xFFF2AB59;
                 g.fill(u,v,u+26,v+16,RAISED);
                 g.fill(u,v+15,u+26,v+16,color);
-                var label = word(role == Role.PRODUCT || role == Role.BYPRODUCT ? "in_tray" : "in_reserve");
+                var label = pocketLabel(role,slot,stack.getCount());
                 var lines = List.<Component>of(
                         stack.getHoverName().copy().append(" × " + stack.getCount()),
-                        label.copy().withColor(MUTED & 0xFFFFFF),
+                        label,
                         word(fits ? "take_slot" : "bag_full").copy().withColor(color & 0xFFFFFF));
                 g.setComponentTooltipForNextFrame(font,lines,g.mouseX(),g.mouseY());
             }
@@ -273,6 +285,25 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
             g.text(font,Integer.toString(stack.getCount()),u+16,v+4,PAPER,false);
             displayed[slot] = menu.pickup(role,slot);
         }
+    }
+
+    private Component pocketLabel(Role role, int slot, int count) {
+        if (live == null) return Component.empty();
+        var side = word("world."+live.side(role).getName());
+        var label = side.copy().append(" · ");
+        boolean alert;
+        if (role == Role.PRODUCT || role == Role.BYPRODUCT) {
+            var state = menu.outletWait(role);
+            alert = state != MachinePortsMenu.OutletWait.QUEUED;
+            label.append(Component.translatable(state.label()));
+        } else {
+            int limit = menu.inputLimit(role,slot);
+            alert = limit == 0;
+            if (alert) label.append(word("old_stock"));
+            else if (limit == 1) label.append(word("in_reserve"));
+            else label.append(Component.translatable("machine_ports.veilmatics.staged", count,limit));
+        }
+        return label.withColor(alert ? 0xF2AB59 : MUTED & 0xFFFFFF);
     }
 
     private boolean clickPocket(MouseButtonEvent event) {
@@ -293,6 +324,8 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
     @Override protected void extractLabels(GuiGraphicsExtractor g) {}
 
     private MachinePorts preview() {
+        if (live != null && profile != null && example != null && example.active && example.isHovered())
+            return profile.facing(live.front());
         if (live != null && recall != null && recall.active && recall.isHovered()) {
             var plan = PortNotebook.get(live.type());
             if (plan != null) return plan.facing(live.front());
@@ -349,14 +382,29 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
                 int span = Math.min(39, font.width(mark)), room = w-17-span;
                 WorkshopHud.text(g,getMessage(),x+9,y+4,room,ink);
                 WorkshopHud.text(g,mark,x+w-span-4,y+4,span,ports.side(role) != live.side(role) ? MARK : MUTED);
-                if (isHovered() && (stopped || font.width(getMessage()) > room || font.width(mark) > span)) {
+                boolean paired = (role == Role.FEED || role == Role.REAGENT)
+                        && (ports.type() == PortStencil.ELECTROLYSIS || ports.type() == PortStencil.ASSEMBLER)
+                        && ports.side(Role.FEED) == ports.side(Role.REAGENT);
+                if (isHovered() && (stopped || paired || font.width(getMessage()) > room || font.width(mark) > span)) {
                     var lines = new ArrayList<Component>();
-                    if (stopped) lines.add(MachineRoleLabels.status(ports.type(),menu.mode(),checked)
-                            .copy().withColor(0xFFB475));
+                    if (stopped) {
+                        var cause = menu.outletWait(role);
+                        // Preview arrows can differ from the last real handoff.
+                        // Never label a proposed face with the old blockage.
+                        if (cause != MachinePortsMenu.OutletWait.QUEUED && live.side(role) == ports.side(role))
+                            lines.add(Component.translatable(cause.label()).withColor(0xFFB475));
+                        else lines.add(MachineRoleLabels.status(ports.type(),menu.mode(),checked)
+                                .copy().withColor(0xFFB475));
+                    }
                     lines.add(getMessage().copy().append(" · ").append(mark));
+                    if (paired) lines.add(word("paired_inlet").copy().withColor(0x8ADED0));
                     g.setComponentTooltipForNextFrame(font,lines,g.mouseX(),g.mouseY());
                 }
             } else {
+                if (this == example && isHovered()) {
+                    var line = word(!menu.editable() ? "locked" : active ? "example.use" : "example.same");
+                    g.setComponentTooltipForNextFrame(font, List.of(line), g.mouseX(), g.mouseY());
+                }
                 var label = getMessage();
                 g.text(font,label,x+(w-font.width(label))/2,y+(h-8)/2-(side == null ? 0 : 2),ink,false);
                 if (side == null) return;

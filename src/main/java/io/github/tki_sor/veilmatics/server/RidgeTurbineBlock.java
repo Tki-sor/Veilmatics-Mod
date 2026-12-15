@@ -17,6 +17,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
@@ -27,14 +28,39 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jspecify.annotations.Nullable;
 
 /// 山脊单口电源。只有实际供电才安排一次冷却，不积攒空闲时间。
-public final class RidgeTurbineBlock extends Block implements PowerProbeItem.LocalReadout {
+public final class RidgeTurbineBlock extends Block implements PowerProbeItem.LocalReadout, EnergyBuffer.Host {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     private static final String STATUS = "status.veilmatics.ridge_turbine.";
     private static final int HEAD_HEIGHT = 28;
     private static final int RIDGE_HEIGHT = 24;
+
+    /// The back disc is swept by the three blades; the empty shoulders of
+    /// the nacelle are left open. The entire sweep fits inside a single block.
+    private static final java.util.Map<Direction, VoxelShape> BODY = Shapes.rotateHorizontal(Shapes.or(
+            box(4, 0, 4, 12, 3, 12), box(5, 3, 5, 11, 7, 11),
+            box(3, 5, 2, 13, 12, 10), box(6, 6, 0, 10, 10, 2),
+            box(.5, .5, 11, 15.5, 15.5, 15), box(6, 6, 10, 10, 10, 16)));
+
+    @Override protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return BODY.get(state.getValue(FACING));
+    }
+
+    @Override public RidgeDrive newBlockEntity(BlockPos pos, BlockState state) {
+        return new RidgeDrive(pos, state);
+    }
+
+    @Override protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
+                                              @Nullable Orientation orientation, boolean movedByPiston) {
+        if (level instanceof ServerLevel server) RidgeDrive.checkBrake(server, pos, state);
+    }
 
     public RidgeTurbineBlock(BlockBehaviour.Properties properties) {
         super(properties);
@@ -78,7 +104,10 @@ public final class RidgeTurbineBlock extends Block implements PowerProbeItem.Loc
         BlockState state = level.getBlockState(pos);
         if (!(state.getBlock() instanceof RidgeTurbineBlock) || MachinePorts.resolved(level, pos, Role.POWER_OUT, state.getValue(FACING)) != output) return false;
         if (phase(level, pos, state) != Phase.READY) return false;
-        if (commit) level.scheduleTick(pos, state.getBlock(), interval(level));
+        if (commit) {
+            level.scheduleTick(pos, state.getBlock(), interval(level));
+            RidgeDrive.delivered(level, pos, true);
+        }
         return true;
     }
 

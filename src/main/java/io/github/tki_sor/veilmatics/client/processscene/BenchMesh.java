@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.client.processscene;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
 
 /// Low-poly solids. Angles on a shaft run counter-clockwise in the front elevation.
 final class BenchMesh {
@@ -20,6 +21,19 @@ final class BenchMesh {
         lookY = Math.sin(Math.toRadians(pitch));
         lookZ = Math.cos(Math.toRadians(yaw))*Math.cos(Math.toRadians(pitch));
     }
+
+    /// Rotate the working plane for through-shafts running on the X axis.
+    /// The visibility tests operate in the same local frame as the vertices.
+    private BenchMesh(BenchMesh parent) {
+        pose = parent.pose.copy();
+        pose.rotateDegrees(Axis.YP,90);
+        vertices = parent.vertices;
+        lookX = -parent.lookZ;
+        lookY = parent.lookY;
+        lookZ = parent.lookX;
+    }
+
+    BenchMesh alongX() { return new BenchMesh(this); }
 
     static int shade(int color, double factor) {
         int a = color >>> 24;

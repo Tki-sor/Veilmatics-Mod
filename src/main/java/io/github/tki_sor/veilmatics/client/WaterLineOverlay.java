@@ -23,7 +23,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.PipeBlock;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -41,9 +40,12 @@ public final class WaterLineOverlay {
     private static final LinkedHashMap<Joint, Reading> history = new LinkedHashMap<>(64, .75f, true);
     private static final Reading[] visible = new Reading[CircuitTrace.LIMIT];
     private static final TransferPath path = new TransferPath();
+    private static final FlowReadings.Section waterMeter = new FlowReadings.Section();
+    private static final FlowReadings.Section hotMeter = new FlowReadings.Section();
+    private static final String NOMINAL = EngineeringUnits.flow(ProcessWater.PUMP_MB * 20.0 / ProcessWater.PUMP_TICKS);
     private static WeakReference<ClientLevel> seen = new WeakReference<>(null);
-    private static long since, slot, checked;
-    private static Vec3 previous = Vec3.ZERO;
+    private static long since, slot;
+    private static final ProbeProjection nodes = new ProbeProjection(.64, PowerLineOverlay::sight);
     private static int count;
     private static boolean dirty;
     private WaterLineOverlay() {}
@@ -54,8 +56,7 @@ public final class WaterLineOverlay {
         final Joint joint;
         final BlockPos to;
         final FlowReadings.Window window = new FlowReadings.Window();
-        int volume, route;
-        boolean clear;
+        int route;
         long at;
         Reading(Joint joint) {
             this.joint = joint;
@@ -89,7 +90,8 @@ public final class WaterLineOverlay {
         path.clear();
         seen = new WeakReference<>(level);
         since = level == null ? 0 : level.getGameTime();
-        slot = checked = -1;
+        slot = -1;
+        nodes.invalidate();
     }
 
     @SubscribeEvent public static void register(RegisterClientPayloadHandlersEvent event) {
@@ -119,8 +121,7 @@ public final class WaterLineOverlay {
         path.clear();
         for (var it = history.values().iterator(); it.hasNext();) {
             var reading = it.next();
-            reading.volume = reading.window.read(current);
-            if (reading.volume == 0 || !reading.installed(level)) {
+            if (reading.window.read(current) == 0 || !reading.installed(level)) {
                 it.remove();
                 continue;
             }
@@ -130,7 +131,7 @@ public final class WaterLineOverlay {
         for (int i = count; i < old; i++) visible[i] = null;
         dirty = false;
         slot = current;
-        checked = -1;
+        nodes.invalidate();
     }
 
     /// F1 suppresses HUD events. Clear the probe immediately on release even while filming.
@@ -157,16 +158,12 @@ public final class WaterLineOverlay {
         if (dirty || slot != current) rebuild(world, current);
         var target = PowerLineOverlay.target(mc);
         boolean focused = target != null && path.select(target.asLong());
-        boolean refresh = checked < 0 || now - checked >= 5 || view.eye().distanceToSqr(previous) > .12;
-        if (refresh) {
-            checked = now;
-            previous = view.eye();
-        }
-
         int height = WorkshopCutaway.ceiling();
+        nodes.begin(view, height, now, path.vertices());
         boolean far = CameraController.distance() > 21;
         float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
-        long waterIn = 0, waterOut = 0, lavaIn = 0, lavaOut = 0;
+        waterMeter.begin(current);
+        hotMeter.begin(current);
         for (int i = 0; i < count; i++) {
             var edge = visible[i];
             var joint = edge.joint;
@@ -174,28 +171,30 @@ public final class WaterLineOverlay {
             if (focused && step == 0) continue;
             // Count committed flow before view clipping: a buried supply or an off-screen
             // neighbour still delivered to the selected machine. Only their lines are hidden.
-            if (edge.to.equals(target)) {
-                if (joint.hot) lavaIn += edge.volume; else waterIn += edge.volume;
-            }
-            if (joint.from.equals(target)) {
-                if (joint.hot) lavaOut += edge.volume; else waterOut += edge.volume;
+            if (target != null) {
+                var meter = joint.hot ? hotMeter : waterMeter;
+                if (edge.to.equals(target)) meter.include(edge.window, true);
+                else if (joint.from.equals(target)) meter.include(edge.window, false);
             }
             if (Math.max(joint.from.getY(), edge.to.getY()) > height) continue;
-            var a = project(view, joint.from);
-            var b = project(view, edge.to);
-            if (a == null || b == null) continue;
-            if (refresh) edge.clear = PowerLineOverlay.sight(world, previous, joint.from)
-                    && PowerLineOverlay.sight(world, previous, edge.to);
-            if (!edge.clear) continue;
+            int source = path.source(edge.route), sink = path.sink(edge.route);
+            var a = nodes.screen(view, source, joint.from);
+            var b = nodes.screen(view, sink, edge.to);
+            if (a == null || b == null || !nodes.visible(world, source, joint.from)
+                    || !nodes.visible(world, sink, edge.to)) continue;
             float elapsed = (now - edge.at + partial) / PowerWindow.TICKS;
             mark(g, a, b, step, elapsed, joint.hot, far);
         }
         if (target == null || target.getY() > height || !world.hasChunkAt(target)) return;
-        var point = project(view, target);
-        if (point == null || !PowerLineOverlay.sight(world, view.eye(), target)) return;
+        int vertex = path.vertex(target.asLong());
+        var point = vertex < 0 ? project(view, target) : nodes.screen(view, vertex, target);
+        if (point == null) return;
+        boolean inSight = vertex < 0 ? PowerLineOverlay.sight(world, view.eye(), target)
+                : nodes.visible(world, vertex, target);
+        if (!inSight) return;
         boolean full = now - since >= ProcessWater.PUMP_TICKS + PowerWindow.TICKS;
-        int water = (int) Math.min(Integer.MAX_VALUE, Math.max(waterIn, waterOut));
-        int lava = (int) Math.min(Integer.MAX_VALUE, Math.max(lavaIn, lavaOut));
+        int water = waterMeter.volume();
+        int lava = hotMeter.volume();
         var state = world.getBlockState(target);
         boolean bath = state.is(ContentRegistry.ELECTROLYSIS_CELL.get());
         if ((bath || state.is(ContentRegistry.STEAM_GENERATOR.get()))
@@ -209,8 +208,8 @@ public final class WaterLineOverlay {
             }
         }
         inspected = null;
-        if (water != 0) label(g, point, water, false, full);
-        if (lava != 0) label(g, point, lava, true, full);
+        if (water != 0) label(g, point, water, false, full, state.getBlock() instanceof RiverPumpBlock);
+        if (lava != 0) label(g, point, lava, true, full, false);
         if (water == 0 && lava == 0 && state.getBlock() instanceof FluidPipeBlock) {
             boolean wet = StandingColumn.charged(world, now, target);
             String key = wet ? "head" : full ? "quiet" : "listen";
@@ -254,13 +253,16 @@ public final class WaterLineOverlay {
         return view.project(pos.getX() + .5, pos.getY() + .64, pos.getZ() + .5);
     }
 
-    private static void label(GuiGraphicsExtractor g, PlantProjection.Point p, int amount, boolean hot, boolean full) {
+    private static void label(GuiGraphicsExtractor g, PlantProjection.Point p, int amount, boolean hot, boolean full, boolean pump) {
         String medium = hot ? "block.minecraft.lava" : "block.minecraft.water";
         String unit = full ? EngineeringUnits.flow(amount * 20.0 / ProcessWater.PUMP_TICKS)
                 : EngineeringUnits.volume(amount);
-        FactoryLabels.submit(g, p.x(), p.y(), hot ? HOT : WATER,
-                Component.translatable("factory.veilmatics.flow." + (full ? "rate" : "sample"),
-                        Component.translatable(medium), unit), 24);
+        var text = full && pump ? Component.translatable("factory.veilmatics.flow.pump", unit, NOMINAL)
+                : Component.translatable("factory.veilmatics.flow." + (full ? "rate" : "sample"),
+                        Component.translatable(medium), unit);
+        if (!full) FactoryLabels.submit(g, p.x(), p.y(), hot ? HOT : WATER, text, 24);
+        else FactoryLabels.submitMeter(g, p.x(), p.y(), hot ? HOT : WATER, text, 24,
+                (hot ? hotMeter : waterMeter).strip());
     }
 
     private static void mark(GuiGraphicsExtractor g, PlantProjection.Point a, PlantProjection.Point b,

@@ -134,10 +134,10 @@ final class SocketBench extends BenchScreen {
         return lens.pick(px,py,0,0,0,.54);
     }
 
-    @Override void tapped(BenchProjection lens, double px, double py, int button) {
+    @Override void tapped(BenchProjection lens, double px, double py, boolean alternate) {
         var hit = pick(lens,px,py);
         if (hit == null) return;
-        if (button == 0) assign(hit.face());
+        if (!alternate) assign(hit.face());
         else {
             for (int j=1; j<=roles.size(); j++) {
                 int i = (step()+j)%roles.size();
