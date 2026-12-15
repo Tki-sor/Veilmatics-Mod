@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.server;
 
+import io.github.tki_sor.veilmatics.simulation.WashSchedule;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock.Batch;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.SlotChange;
@@ -41,11 +42,11 @@ import org.jspecify.annotations.Nullable;
 
 /// 侧接流动水。沉积和解团每秒一步，碎石筛洗每三秒一步。
 public final class SluiceBlock extends Block implements PowerProbeItem.LocalReadout {
-    private static final int STEPS = 20;
+    private static final int STEPS = WashSchedule.STEPS;
     public static final int ORE_PER_BLOCK = 9;
     public static final int STONE_PER_SIFT = 64;
     public static final IntegerProperty SECONDS = IntegerProperty.create("seconds", 0, STEPS);
-    public static final IntegerProperty CYCLE = IntegerProperty.create("cycle", 0, 3);
+    public static final IntegerProperty CYCLE = IntegerProperty.create("cycle", 0, WashSchedule.LOTS - 1);
     public static final BooleanProperty UNPACK = BooleanProperty.create("unpack");
     private static final EnumProperty<Sift> SIFT = EnumProperty.create("sift", Sift.class);
     private static final String STATUS = "status.veilmatics.sluice.";
@@ -83,7 +84,7 @@ public final class SluiceBlock extends Block implements PowerProbeItem.LocalRead
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
         if (level instanceof ServerLevel server && old.getBlock() != this) {
-            server.scheduleTick(pos, this, state.getValue(SIFT) == Sift.NONE ? 20 : 60);
+            server.scheduleTick(pos, this, WashSchedule.period(state.getValue(SIFT) != Sift.NONE));
         }
     }
 
@@ -111,7 +112,7 @@ public final class SluiceBlock extends Block implements PowerProbeItem.LocalRead
     }
 
     private static Item product(BlockState state) {
-        return state.getValue(CYCLE) == 3 ? Items.COPPER_NUGGET : Items.IRON_NUGGET;
+        return WashSchedule.copper(state.getValue(CYCLE)) ? Items.COPPER_NUGGET : Items.IRON_NUGGET;
     }
 
     /// 大箱远半的比较器可能超出盘身已加载的两格范围。
@@ -127,7 +128,7 @@ public final class SluiceBlock extends Block implements PowerProbeItem.LocalRead
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         var sift = state.getValue(SIFT);
-        level.scheduleTick(pos, this, sift == Sift.NONE ? 20 : 60);
+        level.scheduleTick(pos, this, WashSchedule.period(sift != Sift.NONE));
         /// 切入筛洗前已有的预约只负责唤醒，不抵扣第一步所需的三秒。
         if (state.getValue(SECONDS) == STEPS) {
             if (PowerCableBlock.activePosition(level, pos))
@@ -392,7 +393,7 @@ public final class SluiceBlock extends Block implements PowerProbeItem.LocalRead
         var sift = state.getValue(SIFT);
         if (sift != Sift.NONE) {
             if (phase == null) phase = screen(level, pos, sift.ore()).phase;
-            int elapsed = state.getValue(SECONDS) % STEPS * 3;
+            int elapsed = state.getValue(SECONDS) % STEPS * WashSchedule.SIFT_SECONDS;
             var line = Component.translatable(STATUS + "sift_status", sift.ore().getDefaultInstance().getHoverName(),
                     elapsed, Component.translatable(STATUS + phase));
             if ("paused".equals(phase)) StockSensorBlock.appendDirectSignal(level, pos, Direction.DOWN, line);

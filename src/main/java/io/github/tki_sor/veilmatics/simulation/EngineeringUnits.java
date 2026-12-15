@@ -25,6 +25,10 @@ public final class EngineeringUnits {
         return scaled(volts, "V");
     }
 
+    public static String perMinute(double rate) {
+        return number(rate) + "/min";
+    }
+
     public static String duration(double seconds) {
         return number(seconds) + " s";
     }

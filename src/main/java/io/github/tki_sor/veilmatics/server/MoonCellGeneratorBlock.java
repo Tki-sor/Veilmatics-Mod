@@ -4,6 +4,8 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock.Batch;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.SlotChange;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock.Finding;
+import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -39,7 +41,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /// 供出第一份电时退空匣，剩余四份只记在供电台里。
-public final class MoonCellGeneratorBlock extends Block implements PowerProbeItem.LocalReadout {
+public final class MoonCellGeneratorBlock extends Block implements PowerProbeItem.LocalReadout, EnergyBuffer.Host {
     public static final int PULSES_PER_CELL = 5;
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final IntegerProperty CHARGE = IntegerProperty.create("charge", 0, PULSES_PER_CELL - 1);
@@ -80,6 +82,7 @@ public final class MoonCellGeneratorBlock extends Block implements PowerProbeIte
 
     @Override
     protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean moved) {
+        MachinePorts.removed(level, pos);
         if (state.getValue(CHARGE) > 0) ComparatorOutput.update(level, pos, this);
     }
 
@@ -102,7 +105,7 @@ public final class MoonCellGeneratorBlock extends Block implements PowerProbeIte
 
     /// 线路已确认电源及其区块。一次预查同时判定能否供电和换匣是否共箱。
     static Finding inspectLoad(ServerLevel level, BlockPos pos, BlockState state, Direction output, BlockPos consumer) {
-        if (state.getValue(FACING) != output) return Finding.UNAVAILABLE;
+        if (MachinePorts.resolved(level, pos, Role.POWER_OUT, state.getValue(FACING)) != output) return Finding.UNAVAILABLE;
         Pulse pulse = preview(level, pos, state, consumer, null);
         if (pulse.next != null) return Finding.READY;
         return pulse.phase.equals("shared") ? Finding.SHARED_CELL_BOX : Finding.UNAVAILABLE;
@@ -112,7 +115,7 @@ public final class MoonCellGeneratorBlock extends Block implements PowerProbeIte
                           @Nullable BlockPos consumer, boolean commit, @Nullable SlotChange plate) {
         if ((commit && consumer == null) || !PowerCableBlock.activePosition(level, pos)) return false;
         BlockState state = level.getBlockState(pos);
-        if (!(state.getBlock() instanceof MoonCellGeneratorBlock source) || state.getValue(FACING) != output) return false;
+        if (!(state.getBlock() instanceof MoonCellGeneratorBlock source) || MachinePorts.resolved(level, pos, Role.POWER_OUT, state.getValue(FACING)) != output) return false;
         Pulse pulse = preview(level, pos, state, consumer, plate);
         if (pulse.next == null) return false;
         if (!commit) return true;
@@ -144,8 +147,8 @@ public final class MoonCellGeneratorBlock extends Block implements PowerProbeIte
         int charge = state.getValue(CHARGE);
         if (charge > 0) return new Pulse("stored", state.setValue(CHARGE, charge - 1), null);
 
-        BlockPos input = pos.relative(state.getValue(FACING).getOpposite());
-        BlockPos output = pos.above();
+        BlockPos input = pos.relative(MachinePorts.resolved(level, pos, Role.CELL, state.getValue(FACING).getOpposite()));
+        BlockPos output = pos.relative(MachinePorts.resolved(level, pos, Role.FUEL, Direction.UP));
         if (!PowerCableBlock.activePosition(level, input) || !PowerCableBlock.activePosition(level, output)) {
             return Pulse.blocked("unloaded");
         }
@@ -216,8 +219,8 @@ public final class MoonCellGeneratorBlock extends Block implements PowerProbeIte
         }
 
         boolean deliver(ServerLevel level, BlockPos pos, BlockState state, BlockState charged) {
-            var input = pos.relative(state.getValue(FACING).getOpposite());
-            var output = pos.above();
+            var input = pos.relative(MachinePorts.resolved(level, pos, Role.CELL, state.getValue(FACING).getOpposite()));
+            var output = pos.relative(MachinePorts.resolved(level, pos, Role.FUEL, Direction.UP));
             var cell = ItemResource.of(ContentRegistry.CHARGED_MOON_CELL.get().getDefaultInstance());
             try (var tx = Transaction.openRoot()) {
                 if (VanillaContainerWrapper.of(take.box()).extract(take.slot(), cell, 1, tx) != 1
@@ -307,13 +310,14 @@ public final class MoonCellGeneratorBlock extends Block implements PowerProbeIte
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                Player player, BlockHitResult hit) {
+        if (player instanceof ServerPlayer viewer && MachinePortsMenu.open(viewer, pos)) return InteractionResult.SUCCESS;
         if (level instanceof ServerLevel server) player.sendOverlayMessage(readStatus(server, pos, state));
         return InteractionResult.SUCCESS;
     }
 
     @Override
     public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
-        Direction facing = state.getValue(FACING);
+        Direction facing = MachinePorts.resolved(level, pos, Role.POWER_OUT, state.getValue(FACING));
         BlockPos front = pos.relative(facing);
         BlockPos consumer = null;
         if (PowerCableBlock.activePosition(level, front)) {

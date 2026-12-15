@@ -47,7 +47,13 @@ def check_sprite(path):
     require(len(header) == 33 and header.startswith(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"),
             f"Invalid PNG header: {path}")
     width, height = struct.unpack_from(">II", header, 16)
-    require((width, height) == (16, 16), f"Expected 16x16, got {width}x{height}: {path}")
+    if path.stem.startswith(("belt_move_", "belt_run_")):
+        frames = 8 if path.stem.startswith("belt_move_") else 4
+        require((width, height) == (16, frames * 16), f"Wrong conveyor cadence: {path}")
+        animation = load(path.with_suffix(".png.mcmeta")).get("animation")
+        require(animation == {"frametime": 1, "interpolate": False}, f"Wrong conveyor metadata: {path}")
+    else:
+        require((width, height) == (16, 16), f"Expected 16x16, got {width}x{height}: {path}")
 
 
 def applies(part, state):
@@ -161,6 +167,10 @@ def check_models(client):
     for mask in (1, 2, 3, 5, 6, 7):
         sprite = ASSETS / f"textures/block/belt_in_{mask}.png"
         require(sprite in sprites, f"Missing connected belt sprite: {sprite}")
+    for speed in ("move", "run"):
+        for panel in (0, 1, 2, 3, 5, 6, 7, "drum"):
+            belt = ASSETS / f"textures/block/belt_{speed}_{panel}.png"
+            require(belt in sprites, f"Missing animated conveyor: {belt}")
     for sprite in sorted(sprites):
         check_sprite(sprite)
     expected = {*BLOCKS, *ITEMS}

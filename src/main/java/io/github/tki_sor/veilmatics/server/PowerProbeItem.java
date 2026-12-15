@@ -62,6 +62,10 @@ public final class PowerProbeItem extends Item {
         boolean circuit = PowerCableBlock.isProbeTarget(target);
         var local = target.getBlock() instanceof LocalReadout reader ? reader : null;
         boolean secondary = context.isSecondaryUseActive();
+        if (secondary && target.getBlock() instanceof FluidPipeBlock pipe)
+            return pipe.useItemOn(context.getItemInHand(), target, level, pos, player, context.getHand(),
+                    new net.minecraft.world.phys.BlockHitResult(context.getClickLocation(),
+                            context.getClickedFace(), pos, context.isInside()));
         boolean windSite = secondary && context.getClickedFace() == Direction.UP
                 && target.is(ContentRegistry.SHAFT.get()) && target.getValue(BlockStateProperties.AXIS) == Direction.Axis.Y;
         boolean wheel = secondary && target.is(ContentRegistry.WATER_WHEEL.get());

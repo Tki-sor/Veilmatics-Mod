@@ -28,8 +28,10 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     private static final PortStencil[] MACHINES = PortStencil.values();
     private static final Direction[] FACES = Direction.values();
     private static final int MODEL = 0, FRONT = 1, DRAWING = 2, SERIAL = 4, MAY_EDIT = 5,
-            WATER = 6, LAVA = 7, PROGRAM = 8, LOAD = 9, DEMAND = 11, STOCK = 13;
-    private final SimpleContainerData data = new SimpleContainerData(15);
+            WATER = 6, LAVA = 7, PROGRAM = 8, LOAD = 9, DEMAND = 11, STOCK = 13, FLOOR = 15, HEAT = 16,
+            AIR = 18, INTAKE = 19, DELIVERY = 21, SIGNAL = 23;
+    private static final int FLOOR_REQUEST = 0xF000;
+    private final SimpleContainerData data = new SimpleContainerData(24);
     private final @Nullable ServerPlayer owner;
     private final BlockPos site;
     private final @Nullable MachinePorts starting;
@@ -91,6 +93,11 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             return false;
         }
         int code = request & 0xFFFF;
+        if (now.type() == PortStencil.TANK && code >= FLOOR_REQUEST && code <= FLOOR_REQUEST + 16) {
+            if (!ProcessBuffer.adjustValve(level, site, code - FLOOR_REQUEST)) return false;
+            broadcastChanges();
+            return true;
+        }
         if (!PortPlan.valid(now.type(),code)) return false;
         var next = new PortPlan(now.type(),code).facing(now.front());
         if (!next.write(level,site,state)) return false;
@@ -115,6 +122,26 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             seen = current;
         }
         data.set(MAY_EDIT,MachinePorts.permitted(owner,level,site) ? 1 : 0);
+        if (state.getBlock() instanceof ProcessBuffer.Host) {
+            var buffer = ProcessBuffer.get(level, site, false);
+            data.set(WATER, buffer == null ? 0 : buffer.waterMb());
+            data.set(LAVA, buffer == null ? 0 : buffer.lavaMb());
+            data.set(FLOOR, buffer == null ? 0 : buffer.floorBuckets());
+            put(INTAKE, buffer == null ? 0 : buffer.recent(level.getGameTime(), true));
+            put(DELIVERY, buffer == null ? 0 : buffer.recent(level.getGameTime(), false));
+            data.set(SIGNAL, SurgeTankBlock.paused(level, site) ? 1 : 0);
+            if (state.getBlock() instanceof SurgeTankBlock && buffer != null) {
+                put(HEAT, buffer.jacket(level).heatJ());
+                int mask = 0;
+                for (var face : FACES) {
+                    var block = PowerCableBlock.loaded(level, site.relative(face));
+                    if (block != null && block.isAir()) mask |= 1 << face.ordinal();
+                }
+                data.set(AIR, mask);
+            }
+            if (state.getBlock() instanceof RockCondenserBlock) data.set(PROGRAM,
+                    RockCondenserBlock.sources(level, site, state));
+        }
     }
 
     private void put(int index,int value) {
@@ -145,6 +172,16 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         return display;
     }
     public boolean editable() { return data.get(MAY_EDIT) == 1; }
+    public int floorBuckets() { return data.get(FLOOR); }
+    public int jacketHeatJ() { return read(HEAT); }
+    public int jacketVentMask() { return data.get(AIR); }
+    public int intakeMb() { return read(INTAKE); }
+    public int deliveryMb() { return read(DELIVERY); }
+    public boolean paused() { return data.get(SIGNAL) != 0; }
+    public int requestFloor(int buckets) {
+        if (machine() != PortStencil.TANK || buckets < 0 || buckets > 16) return -1;
+        return data.get(SERIAL) << 16 | (FLOOR_REQUEST + buckets);
+    }
     public int programCode() { return data.get(PROGRAM); }
     public int waterMb() { return data.get(WATER); }
     public int lavaMb() { return data.get(LAVA); }

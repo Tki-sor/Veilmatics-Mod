@@ -52,8 +52,8 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
             IntegerProperty.create("progress", PressRule.EMPTY, PressRule.READY);
 
     public static final BooleanProperty UPGRADED = BooleanProperty.create("upgraded");
-    private static final int INTERVAL = 5;
-    private static final int HOT_FIRST_STROKE = 5;
+    private static final int INTERVAL = PressRule.STEP_TICKS;
+    private static final int HOT_FIRST_STROKE = PressRule.HOT_FIRST_STROKE;
     public static final int NUGGETS_PER_BILLET = 9;
     private static final String STATUS = "status.veilmatics.press.";
 
