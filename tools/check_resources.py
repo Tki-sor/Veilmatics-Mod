@@ -47,7 +47,13 @@ def check_sprite(path):
     require(len(header) == 33 and header.startswith(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"),
             f"Invalid PNG header: {path}")
     width, height = struct.unpack_from(">II", header, 16)
-    require((width, height) == (16, 16), f"Expected 16x16, got {width}x{height}: {path}")
+    if path.stem.startswith(("belt_move_", "belt_run_")):
+        frames = 8 if path.stem.startswith("belt_move_") else 4
+        require((width, height) == (16, frames * 16), f"Wrong conveyor cadence: {path}")
+        animation = load(path.with_suffix(".png.mcmeta")).get("animation")
+        require(animation == {"frametime": 1, "interpolate": False}, f"Wrong conveyor metadata: {path}")
+    else:
+        require((width, height) == (16, 16), f"Expected 16x16, got {width}x{height}: {path}")
 
 
 def applies(part, state):
@@ -161,6 +167,10 @@ def check_models(client):
     for mask in (1, 2, 3, 5, 6, 7):
         sprite = ASSETS / f"textures/block/belt_in_{mask}.png"
         require(sprite in sprites, f"Missing connected belt sprite: {sprite}")
+    for speed in ("move", "run"):
+        for panel in (0, 1, 2, 3, 5, 6, 7, "drum"):
+            belt = ASSETS / f"textures/block/belt_{speed}_{panel}.png"
+            require(belt in sprites, f"Missing animated conveyor: {belt}")
     for sprite in sorted(sprites):
         check_sprite(sprite)
     expected = {*BLOCKS, *ITEMS}
@@ -604,9 +614,9 @@ def check_language():
                 *(f"frontier.veilmatics.{page}.{row}" for page, row in product(range(38), range(4)))}
     required.add("key.category.veilmatics.camera")
     required.update(f"frontier.veilmatics.ahead.{page}" for page in range(13, 17))
-    required.update(f"key.veilmatics.{key}" for key in ("toggle", "plan", "left", "right"))
+    required.update(f"key.veilmatics.{key}" for key in ("toggle", "plan", "anchor", "axis", "confirm", "mode"))
     hud_args = {"planning": 1, "follow": 1, "empty": 0, "reachable": 3, "blocked": 3,
-                "support": 3, "modes": 2, "view": 2, "pan": 4, "hotbar": 0}
+                "support": 3, "modes": 2, "start": 1, "pan": 4, "hotbar": 0}
     for name, count in hud_args.items():
         key = f"hud.veilmatics.{name}"
         require(key in en and en[key].count("%s") == count, f"Check HUD arguments: {key}")

@@ -1,0 +1,191 @@
+package io.github.tki_sor.veilmatics.client;
+
+import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.MachinePorts;
+import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.server.MachinePortsMenu;
+import io.github.tki_sor.veilmatics.server.PortPlan;
+import io.github.tki_sor.veilmatics.server.PortStencil;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+import net.minecraft.client.core.registries.ClientRegistries;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.MenuScreens;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.player.Inventory;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.registries.RegisterEvent;
+import org.jspecify.annotations.Nullable;
+
+@EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
+public final class MachinePortsScreen extends AbstractContainerScreen<MachinePortsMenu> {
+    private static final int PAPER=0xFFF5E5BE, MARK=0xFF74DFC3, MUTED=0xFF92A8AD,
+            DARK=0xFF0B141A, BODY=0xFF121D22, RIM=0xFF476069, RAISED=0xFF233941;
+    private final List<Key> keys = new ArrayList<>();
+    private @Nullable MachinePorts live;
+    private @Nullable PortPlan previous;
+    private @Nullable Key recall;
+    private @Nullable Role picked;
+    private int copied;
+
+    public MachinePortsScreen(MachinePortsMenu menu, Inventory inventory, Component title) {
+        super(menu,inventory,title,244,166);
+    }
+
+    @SubscribeEvent
+    public static void register(RegisterEvent event) {
+        event.register(ClientRegistries.MENU_SCREEN,
+                Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID,"machine_ports"),
+                () -> (MenuScreens.ScreenConstructor<MachinePortsMenu,MachinePortsScreen>) MachinePortsScreen::new);
+    }
+
+    private static Component word(String key) {
+        return Component.translatable("machine_ports.veilmatics."+key);
+    }
+
+    @Override protected void init() {
+        super.init();
+        keys.clear();
+        recall = null;
+        sync();
+    }
+
+    @Override protected void containerTick() {
+        super.containerTick();
+        if (copied != 0) copied -= Integer.signum(copied);
+        sync();
+    }
+
+    private void sync() {
+        var ports = menu.ports();
+        if (ports == null) return;
+        live = ports;
+        var type = ports.type();
+        if (type == null) return;
+        if (keys.isEmpty()) {
+            if (picked == null) picked = type.roles().getFirst();
+            int y = 29;
+            for (var role : type.roles()) {
+                var key = key(8,y,109,16,MachineRoleLabels.name(type,role), () -> picked = role);
+                key.role = role;
+                y += 17;
+            }
+            face(151,38,Direction.UP);
+            face(124,65,Direction.WEST);
+            face(151,65,Direction.NORTH);
+            face(178,65,Direction.EAST);
+            face(205,65,Direction.SOUTH);
+            face(151,92,Direction.DOWN);
+            key(8,139,53,19,word("save"),() -> copied = PortNotebook.keep(PortPlan.of(live)) ? 35 : -35);
+            recall = key(64,139,53,19,word("apply"),() -> submit(PortNotebook.get(type)));
+            recall.enabled = () -> menu.editable() && PortNotebook.get(type) != null;
+            var undo = key(124,139,53,19,word("undo"),() -> submit(previous));
+            undo.enabled = () -> menu.editable() && previous != null && !previous.equals(PortPlan.of(live));
+            var reset = key(180,139,56,19,word("reset"),() -> submit(PortPlan.of(new MachinePorts(type,live.front(),0))));
+            reset.enabled = () -> menu.editable() && live.overrides() != 0;
+        }
+        for (var key : keys) key.active = key.enabled.getAsBoolean();
+    }
+
+    private void submit(@Nullable PortPlan next) {
+        if (next == null || live == null || !menu.editable() || minecraft.gameMode == null) return;
+        var current = PortPlan.of(live);
+        if (current.equals(next)) return;
+        previous = current;
+        minecraft.gameMode.handleInventoryButtonClick(menu.containerId,menu.request(next));
+    }
+
+    private void face(int x,int y,Direction local) {
+        var key = key(x,y,26,26,MachineRoleLabels.relative(local),
+                () -> submit(PortPlan.of(live.with(picked,PortPlan.world(live.front(),local)))));
+        key.side = local;
+        key.enabled = menu::editable;
+    }
+
+    private Key key(int x,int y,int w,int h,Component caption,Runnable action) {
+        var button = new Key(leftPos+x,topPos+y,w,h,caption,action);
+        keys.add(addRenderableWidget(button));
+        return button;
+    }
+
+    @Override public void extractBackground(GuiGraphicsExtractor g) {
+        super.extractBackground(g);
+        int x = leftPos, y = topPos;
+        g.fill(x+2,y+3,x+246,y+169,0x66000000);
+        g.fill(x,y,x+244,y+166,BODY);
+        g.outline(x,y,244,166,RIM);
+        g.fill(x+1,y+1,x+243,y+23,RAISED);
+        g.fill(x+2,y+23,x+242,y+24,DARK);
+        g.fill(x+7,y+134,x+237,y+135,RIM);
+        g.fill(x+120,y+27,x+121,y+131,DARK);
+        g.fill(x+124,y+29,x+235,y+129,DARK);
+        for (int line=128;line<234;line+=6) for (int j=32;j<129;j+=6)
+            g.fill(x+line,y+j,x+line+1,y+j+1,0xFF23383E);
+        g.item(menu.displayItem(),x+7,y+4);
+        g.text(font,font.plainSubstrByWidth(title.getString(),96),x+26,y+8,PAPER,false);
+        if (live == null) return;
+        var status = !menu.editable() ? word("locked") : copied != 0 ? word(copied > 0 ? "copied" : "failed") : word("headline");
+        g.text(font,status,x+235-font.width(status),y+8,copied < 0 ? 0xFFF48B66 : MARK,false);
+        if (picked != null) {
+            var side = live.side(picked);
+            var cardinal = word("world."+side.getName());
+            g.text(font,cardinal,x+231-font.width(cardinal),y+119,MachineRoleLabels.color(picked),false);
+        }
+    }
+
+    @Override protected void extractLabels(GuiGraphicsExtractor g) {}
+
+    private MachinePorts preview() {
+        if (live != null && recall != null && recall.active && recall.isHovered()) {
+            var plan = PortNotebook.get(live.type());
+            if (plan != null) return plan.facing(live.front());
+        }
+        return live;
+    }
+
+    private final class Key extends Button.Plain {
+        BooleanSupplier enabled = () -> true;
+        @Nullable Direction side;
+        @Nullable Role role;
+
+        Key(int x,int y,int w,int h,Component message,Runnable action) {
+            super(x,y,w,h,message,ignored -> action.run(),DEFAULT_NARRATION);
+        }
+
+        @Override protected void extractContents(GuiGraphicsExtractor g) {
+            var ports = preview();
+            if (ports == null) return;
+            int x=getX(), y=getY(), w=getWidth(), h=getHeight();
+            boolean selected = role != null ? picked == role
+                    : side != null && picked != null && PortPlan.local(ports.front(),ports.side(picked)) == side;
+            int ink = !active ? MUTED : selected ? MARK : PAPER;
+            int color = role == null ? MARK : MachineRoleLabels.color(role);
+            boolean pointed = isHovered() || isFocused();
+            g.fill(x,y,x+w,y+h,pointed && active ? 0xFF37555D : selected ? 0xFF224344 : role == null ? RAISED : DARK);
+            if (selected || pointed && active) g.outline(x,y,w,h,selected ? color : RIM);
+            if (role != null) {
+                g.fill(x+3,y+4,x+5,y+h-4,color);
+                g.text(font,font.plainSubstrByWidth(getMessage().getString(),63),x+9,y+4,ink,false);
+                var mark = MachineRoleLabels.relative(PortPlan.local(ports.front(),ports.side(role)));
+                g.text(font,mark,x+w-font.width(mark)-4,y+4,ports.side(role) != live.side(role) ? MARK : MUTED,false);
+            } else {
+                var label = getMessage();
+                g.text(font,label,x+(w-font.width(label))/2,y+(h-8)/2-(side == null ? 0 : 2),ink,false);
+                if (side == null) return;
+                int pos=x+3;
+                for (var r : ports.type().roles()) {
+                    if (PortPlan.local(ports.front(),ports.side(r)) != side) continue;
+                    g.fill(pos,y+19,pos+3,y+22,MachineRoleLabels.color(r));
+                    pos += 3;
+                }
+            }
+        }
+    }
+}

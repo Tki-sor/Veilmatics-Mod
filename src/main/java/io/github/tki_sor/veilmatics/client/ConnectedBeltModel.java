@@ -59,45 +59,55 @@ public final class ConnectedBeltModel implements BlockStateModel {
         };
         var atlas = event.getBlockAtlasPreparations();
         var top = atlas.getSprite(Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "block/belt_top"));
+        var side = atlas.getSprite(Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "block/belt_side"));
+        String track = state.getValue(TransportBlock.UPGRADED) ? "block/belt_run_" : "block/belt_move_";
+        var drum = atlas.getSprite(Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, track + "drum"));
+        var right = facing.getClockWise();
         for (int mask = 0; mask < (high == null ? 8 : 1); mask++) {
             if (mask == 4) {
                 variants.add(variants.getFirst());
                 continue;
             }
-            var sprite = mask == 0 ? top : atlas.getSprite(
-                    Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "block/belt_in_" + mask));
-            var faces = quads.stream().map(q -> transform(q, high,
-                    q.materialInfo().sprite() == top ? sprite : null)).toList();
+            var deck = atlas.getSprite(Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, track + mask));
+            var faces = quads.stream().map(q -> {
+                var face = q.materialInfo().sprite();
+                if (face == top) return transform(q, high, deck, false);
+                if (face == side && q.direction().getAxis() == right.getAxis())
+                    return transform(q, high, drum, q.direction() == right);
+                return high == null ? q : shear(q, high);
+            }).toList();
             variants.add(new Part(faces, flat.particleMaterial(), flat.materialFlags()));
         }
     }
 
-    // A shear leaves BOTH ends vertical. A rotated thick cuboid projects through its neighbour.
+    /// A shear leaves BOTH ends vertical. A rotated thick cuboid projects through its neighbour.
     private static Vector3fc lift(Vector3fc p, Direction high) {
         return new Vector3f(p).add(0, .5F + high.getStepX() * (p.x() - .5F)
                 + high.getStepZ() * (p.z() - .5F), 0);
     }
 
-    private static BakedQuad transform(BakedQuad q, Direction high, TextureAtlasSprite sprite) {
-        var m = q.materialInfo();
-        if (high != null) {
-            return new BakedQuad(lift(q.position0(), high), lift(q.position1(), high),
-                    lift(q.position2(), high), lift(q.position3(), high),
-                    q.packedUV0(), q.packedUV1(), q.packedUV2(), q.packedUV3(), q.direction(), m);
-        }
-        if (sprite == null || sprite == m.sprite()) return q;
-        var replacement = new BakedQuad.MaterialInfo(sprite, m.layer(), m.itemRenderType(), m.itemGlintRenderType(),
-                m.itemGlintSpecialRenderType(), m.tintIndex(), m.shadeDirectionOverride(), m.lightEmission(), m.ambientOcclusion());
-        return new BakedQuad(q.position0(), q.position1(), q.position2(), q.position3(),
-                uv(q.packedUV0(), m.sprite(), sprite), uv(q.packedUV1(), m.sprite(), sprite),
-                uv(q.packedUV2(), m.sprite(), sprite), uv(q.packedUV3(), m.sprite(), sprite),
-                q.direction(), replacement);
+    private static BakedQuad shear(BakedQuad q, Direction high) {
+        return new BakedQuad(lift(q.position0(), high), lift(q.position1(), high),
+                lift(q.position2(), high), lift(q.position3(), high),
+                q.packedUV0(), q.packedUV1(), q.packedUV2(), q.packedUV3(), q.direction(), q.materialInfo());
     }
 
-    private static long uv(long packed, TextureAtlasSprite old, TextureAtlasSprite sprite) {
+    private static BakedQuad transform(BakedQuad q, Direction high, TextureAtlasSprite sprite, boolean reverse) {
+        var m = q.materialInfo();
+        if (sprite == null || sprite == m.sprite()) return high == null ? q : shear(q, high);
+        var replacement = new BakedQuad.MaterialInfo(sprite, m.layer(), m.itemRenderType(), m.itemGlintRenderType(),
+                m.itemGlintSpecialRenderType(), m.tintIndex(), m.shadeDirectionOverride(), m.lightEmission(), m.ambientOcclusion());
+        var mapped = new BakedQuad(q.position0(), q.position1(), q.position2(), q.position3(),
+                uv(q.packedUV0(), m.sprite(), sprite, reverse), uv(q.packedUV1(), m.sprite(), sprite, reverse),
+                uv(q.packedUV2(), m.sprite(), sprite, reverse), uv(q.packedUV3(), m.sprite(), sprite, reverse),
+                q.direction(), replacement);
+        return high == null ? mapped : shear(mapped, high);
+    }
+
+    private static long uv(long packed, TextureAtlasSprite old, TextureAtlasSprite sprite, boolean reverse) {
         float u = (UVPair.unpackU(packed) - old.getU0()) / (old.getU1() - old.getU0());
         float v = (UVPair.unpackV(packed) - old.getV0()) / (old.getV1() - old.getV0());
-        return UVPair.pack(sprite.getU(u), sprite.getV(v));
+        return UVPair.pack(sprite.getU(reverse ? 1 - u : u), sprite.getV(v));
     }
 
     private static boolean feeds(BlockAndTintGetter world, BlockPos pos, Direction side, boolean rear) {
@@ -129,6 +139,14 @@ public final class ConnectedBeltModel implements BlockStateModel {
             if (mask != 0 && feeds(world, pos, exit.getOpposite(), true)) mask |= 4;
         }
         output.add(variants.get(mask));
+    }
+
+    public BlockStateModelPart singleInlet(Direction exit, Direction inlet) {
+        if (variants.size() > 1) {
+            if (inlet == exit.getCounterClockWise()) return variants.get(1);
+            if (inlet == exit.getClockWise()) return variants.get(2);
+        }
+        return variants.getFirst();
     }
 
     @Override public void collectParts(RandomSource random, List<BlockStateModelPart> output) {

@@ -5,6 +5,7 @@ import io.github.tki_sor.veilmatics.server.AlloyFurnaceBlock;
 import io.github.tki_sor.veilmatics.server.AmethystCollectorBlock;
 import io.github.tki_sor.veilmatics.server.ElectricMotorBlock;
 import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock;
+import io.github.tki_sor.veilmatics.server.EnergyBuffer;
 import io.github.tki_sor.veilmatics.server.GeologicSamplerItem;
 import io.github.tki_sor.veilmatics.server.HeatBridgeBlock;
 import io.github.tki_sor.veilmatics.server.PowerAccumulatorBlock;
@@ -13,6 +14,9 @@ import io.github.tki_sor.veilmatics.server.PowerDisconnectBlock;
 import io.github.tki_sor.veilmatics.server.PoweredMineBlock;
 import io.github.tki_sor.veilmatics.server.RidgeTurbineBlock;
 import io.github.tki_sor.veilmatics.server.RiverPumpBlock;
+import io.github.tki_sor.veilmatics.server.ProcessBuffer;
+import io.github.tki_sor.veilmatics.server.SurgeTankBlock;
+import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
 import io.github.tki_sor.veilmatics.server.RockCondenserBlock;
 import io.github.tki_sor.veilmatics.server.ShaftClutchBlock;
 import io.github.tki_sor.veilmatics.server.ShaftElbowBlock;
@@ -199,6 +203,22 @@ public final class ContentRegistry {
             "ridge_turbine", RidgeTurbineBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> RIDGE_TURBINE_ITEM = ITEMS.registerSimpleBlockItem(RIDGE_TURBINE);
 
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<EnergyBuffer>> ENERGY_BUFFER =
+            ENTITIES.register("energy_buffer", () -> new BlockEntityType<>(EnergyBuffer::new,
+                    RIVER_PUMP.get(), POWERED_MINE.get(), AMETHYST_COLLECTOR.get(), MOON_CELL_GENERATOR.get(),
+                    MOON_RESONATOR.get()));
+
+    public static final DeferredBlock<FluidPipeBlock> FLUID_PIPE = BLOCKS.registerBlock(
+            "fluid_pipe", FluidPipeBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> FLUID_PIPE_ITEM = ITEMS.registerSimpleBlockItem(FLUID_PIPE);
+    public static final DeferredBlock<SurgeTankBlock> SURGE_TANK = BLOCKS.registerBlock(
+            "surge_tank", SurgeTankBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> SURGE_TANK_ITEM = ITEMS.registerSimpleBlockItem(SURGE_TANK);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ProcessBuffer>> PROCESS_BUFFER =
+            ENTITIES.register("process_buffer", () -> new BlockEntityType<>(ProcessBuffer::new,
+                    STEAM_GENERATOR.get(), ELECTROLYSIS_CELL.get(), ARCANE_ASSEMBLER.get(), ALLOY_FURNACE.get(),
+                    ROCK_CONDENSER.get(), SURGE_TANK.get()));
+
     private static Properties machine(Properties properties) {
         return properties.mapColor(MapColor.METAL).sound(BlockSoundSets.METAL)
                 .strength(3.5F, 6.0F).requiresCorrectToolForDrops().pushReaction(PushReaction.IMMOVEABLE);
@@ -242,6 +262,8 @@ public final class ContentRegistry {
                     output.accept(MECHANICAL_LIFT_ITEM.get());
                     output.accept(STEAM_GENERATOR_ITEM.get());
                     output.accept(RIVER_PUMP_ITEM.get());
+                    output.accept(FLUID_PIPE_ITEM.get());
+                    output.accept(SURGE_TANK_ITEM.get());
                     output.accept(ROCK_CONDENSER_ITEM.get());
                     output.accept(POWER_CABLE_ITEM.get());
                     output.accept(POWER_DISCONNECT_ITEM.get());
@@ -266,6 +288,7 @@ public final class ContentRegistry {
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
         ENTITIES.register(modBus);
+        modBus.addListener(ProcessBuffer::capabilities);
         TABS.register(modBus);
     }
 }

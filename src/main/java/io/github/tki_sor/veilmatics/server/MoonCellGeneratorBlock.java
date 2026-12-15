@@ -39,7 +39,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /// 供出第一份电时退空匣，剩余四份只记在供电台里。
-public final class MoonCellGeneratorBlock extends Block implements PowerProbeItem.LocalReadout {
+public final class MoonCellGeneratorBlock extends Block implements PowerProbeItem.LocalReadout, EnergyBuffer.Host {
     public static final int PULSES_PER_CELL = 5;
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final IntegerProperty CHARGE = IntegerProperty.create("charge", 0, PULSES_PER_CELL - 1);

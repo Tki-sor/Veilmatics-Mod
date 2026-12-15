@@ -35,7 +35,7 @@ import net.minecraft.world.ticks.TickPriority;
 import org.jspecify.annotations.Nullable;
 
 /// 只认脚下河面所在的群系、高度和水源状态。装桶不移除水源。
-public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalReadout {
+public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalReadout, EnergyBuffer.Host {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     private static final int INTERVAL = 80;
     private static final String STATUS = "status.veilmatics.river_pump.";

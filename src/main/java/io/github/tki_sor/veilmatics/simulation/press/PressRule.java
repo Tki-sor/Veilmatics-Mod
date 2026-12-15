@@ -4,6 +4,8 @@ package io.github.tki_sor.veilmatics.simulation.press;
 public final class PressRule {
     public static final int EMPTY = 0;
     public static final int READY = 9;
+    public static final int STEP_TICKS = 5;
+    public static final int HOT_FIRST_STROKE = 5;
     public static final int MAX_SHAFTS = 8;
 
     private PressRule() {}
