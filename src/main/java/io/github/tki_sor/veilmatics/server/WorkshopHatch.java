@@ -213,7 +213,14 @@ final class WorkshopHatch {
         if (level.hasNeighborSignal(pos)) return Admission.PAUSED;
         if (stack.isEmpty()) return Admission.WRONG_RECIPE;
         if (!ItemStack.isSameItemSameComponents(stack, stack.getItem().getDefaultInstance())) return Admission.CUSTOM;
-        var ports = MachinePorts.resolve(level, pos, state);
+        return routed(target, MachinePorts.resolve(level, pos, state), face, stack, commit);
+    }
+
+    /// Reuse the validated destination, not its inventory. The later item
+    /// still travels the normal way and is admitted again on delivery.
+    private static Admission routed(ProcessBuffer target, MachinePorts ports, Direction face,
+                                    ItemStack stack, boolean commit) {
+        var state = target.getBlockState();
         if (state.getBlock() instanceof SteamGeneratorBlock) {
             if (SteamGeneratorBlock.maintenance(state)) return Admission.PAUSED;
             if (ports.side(FUEL) != face) return Admission.WRONG_FACE;
@@ -235,12 +242,7 @@ final class WorkshopHatch {
                     ? receive(target, COOLING, 0, stack, commit) : Admission.WRONG_FACE;
         }
         if (!(state.getBlock() instanceof ElectricWorkshopBlock block)) return Admission.WRONG_RECIPE;
-        return workshop(target, block, ports, face, stack, commit);
-    }
 
-    private static Admission workshop(ProcessBuffer target, ElectricWorkshopBlock block, MachinePorts ports,
-                                      Direction face, ItemStack stack, boolean commit) {
-        var state = target.getBlockState();
         boolean registered = false;
         boolean matches = false;
         for (Role role : INPUTS) {
@@ -260,21 +262,33 @@ final class WorkshopHatch {
         return matches ? Admission.OCCUPIED : registered ? Admission.WRONG_FACE : Admission.WRONG_RECIPE;
     }
 
-    /// A single visible belt links one store to several inlets on the same
+    /// A single visible belt or unfiltered chute links one store to several inlets on the same
     /// face. Do not strand a second set of copper on that last tile while the
     /// crystal needed for the first is still in the very same chest.
     /// No reservations: the actual machine admission still runs on arrival.
     static int mixedSupply(ServerLevel level, ProcessBuffer receiver, Direction face, Container store, int first) {
-        if (receiver.hatch == null || !(receiver.getBlockState().getBlock() instanceof ElectricWorkshopBlock machine))
-            return first;
+        if (receiver.hatch == null) return first;
+        var state = receiver.getBlockState();
+        var block = state.getBlock();
+        if (!(block instanceof ElectricWorkshopBlock || block instanceof SteamGeneratorBlock
+                || block instanceof AlloyFurnaceBlock)) return first;
         var pos = receiver.getBlockPos();
         if (!TransportBlockEntity.available(level, pos)) return first;
-        var ports = MachinePorts.resolve(level, pos, receiver.getBlockState());
-        boolean rear = ports.side(FEED) == face;
-        boolean top = ports.side(REAGENT) == face;
-        boolean cell = ports.type() == PortStencil.ASSEMBLER && ports.side(MEDIUM) == face
-                && ElectricWorkshopBlock.mayUseSideCells(receiver.getBlockState().getValue(ElectricWorkshopBlock.ASSEMBLY_RECIPE));
-        if (!(rear && top || cell && (rear || top))) return first;
+        var ports = MachinePorts.resolve(level, pos, state);
+        boolean justFirebox = false;
+        if (block instanceof ElectricWorkshopBlock) {
+            boolean rear = ports.side(FEED) == face;
+            boolean top = ports.side(REAGENT) == face;
+            boolean cell = ports.type() == PortStencil.ASSEMBLER && ports.side(MEDIUM) == face
+                    && ElectricWorkshopBlock.mayUseSideCells(state.getValue(ElectricWorkshopBlock.ASSEMBLY_RECIPE));
+            if (!(rear && top || cell && (rear || top))) return first;
+        } else {
+            boolean fuel = ports.side(FUEL) == face;
+            boolean sheet = block instanceof AlloyFurnaceBlock && ports.side(FEED) == face;
+            boolean quench = block instanceof AlloyFurnaceBlock && ports.side(COOLING) == face;
+            if (!fuel && !(sheet && quench)) return first;
+            justFirebox = fuel && !sheet && !quench;
+        }
 
         var head = store.getItem(first);
         var status = admission(level, receiver, face, head, false);
@@ -286,10 +300,12 @@ final class WorkshopHatch {
             var next = store.getItem(i);
             if (next.isEmpty() || next.is(head.getItem())
                     || !ItemStack.isSameItemSameComponents(next, next.getItem().getDefaultInstance())) continue;
-            if (workshop(receiver, machine, ports, face, next, false) == Admission.OPEN) return i;
+            if (routed(receiver, ports, face, next, false) == Admission.OPEN) return i;
         }
-        // A late delivery may add the missing ingredient to this store.
-        return -1;
+        // A plain firebox can still queue a second coal on the belt.
+        // Never queue a duplicate permanent module ahead of later fuel,
+        // or a second plate ahead of coal when both share one inlet.
+        return justFirebox && FurnaceFuelPort.ordinary(head) ? first : -1;
     }
 
     private static Admission receive(ProcessBuffer target, Role role, int slot, ItemStack stack, boolean commit) {
