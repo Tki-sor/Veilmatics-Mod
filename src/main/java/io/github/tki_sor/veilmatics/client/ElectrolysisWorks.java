@@ -66,6 +66,7 @@ final class ElectrolysisWorks {
                     translucent ? 0xA051D9E9 : 0xFF3EBFDF, translucent ? 0xCD218AC3 : 0xFF216F9A, 0xFF163E65);
             if (translucent) {
                 solid(2.15f,surface-.08f,1.36f,11.7f,.11f,.13f,0xFFA3F4FF,0xFF69DEED);
+                solid(2.15f,surface-.08f,10.57f,11.7f,.11f,.13f,0xFFA3F4FF,0xFF69DEED);
                 solid(1.46f,surface-.08f,2.1f,.13f,.11f,7.6f,0xFFA3F4FF,0xFF69DEED);
                 solid(14.41f,surface-.08f,2.1f,.13f,.11f,7.6f,0xFFA3F4FF,0xFF69DEED);
             }
@@ -168,19 +169,21 @@ final class ElectrolysisWorks {
             // visible from above and remain honest on a stationary or unloaded line.
             switch (mode) {
                 case ProcessBuffer.RUNNING -> {
-                    lamp(6.7f,14.8f,12.8f,2.6f,.55f,.68f,LIVE,7);
-                    if (boosted) lamp(6.7f,14.8f,13.63f,2.6f,.55f,.36f,LIVE,7);
+                    lamp(6.4f,14.26f,13.38f,3.2f,.94f,.82f,LIVE,7);
+                    if (boosted) lamp(6.4f,14.8f,12.62f,3.2f,.40f,.42f,LIVE,7);
                 }
                 case ProcessBuffer.DRY -> {
                     lamp(2.6f,10.31f,1.33f,2.4f,.34f,.62f,0xFF69C8FF,7);
                     lamp(11f,10.31f,1.33f,2.4f,.34f,.62f,0xFF69C8FF,7);
+                    lamp(1.44f,9.28f,14f,1.14f,2.35f,.49f,0xFF69C8FF,7);
+                    lamp(13.42f,9.28f,14f,1.14f,2.35f,.49f,0xFF69C8FF,7);
                 }
                 case ProcessBuffer.UNPOWERED -> {
                     lamp(2.88f,15.3f,7.22f,2.24f,.54f,.87f,BRASS,8);
                     lamp(10.88f,15.3f,7.22f,2.24f,.54f,.87f,BRASS,8);
                 }
-                case ProcessBuffer.JAMMED -> lamp(6.37f,15.81f,10.29f,3.26f,.18f,1.2f,0xFFFF5234,9);
-                case ProcessBuffer.NO_STOCK -> lamp(7.2f,14.8f,13f,1.6f,.42f,.67f,NICKEL,3);
+                case ProcessBuffer.JAMMED -> lamp(6.37f,14.83f,11.79f,3.26f,1.13f,1.08f,0xFFFF5234,9);
+                case ProcessBuffer.NO_STOCK -> lamp(7.2f,14.48f,13.29f,1.6f,.71f,.83f,NICKEL,3);
                 case ProcessBuffer.PAUSED -> {
                     lamp(6.92f,14.8f,12.74f,.62f,.46f,1.25f,SILVER,3);
                     lamp(8.43f,14.8f,12.74f,.62f,.46f,1.25f,SILVER,3);

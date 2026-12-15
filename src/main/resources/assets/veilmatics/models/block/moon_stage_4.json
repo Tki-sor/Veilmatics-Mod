@@ -1,16 +1,12 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "frame": "veilmatics:block/workshop_steel",
-    "rim": "veilmatics:block/workshop_copper",
-    "mark": "veilmatics:block/workshop_teal",
-    "moon": "minecraft:block/amethyst_block",
-    "star": "minecraft:block/sea_lantern",
-    "particle": "veilmatics:block/workshop_steel",
-    "plate": "veilmatics:block/iron_plate"
+    "particle": "#apron",
+    "enamel": "veilmatics:block/cell_enamel",
+    "apron": "veilmatics:block/assembly_apron",
+    "plate": "veilmatics:block/lunarium_plate"
   },
   "elements": [
-    {"from": [4, 11, 5], "to": [12, 13, 11], "faces": {"up": {"texture": "#moon"}, "down": {"texture": "#moon"}, "north": {"texture": "#moon"}, "south": {"texture": "#moon"}, "west": {"texture": "#moon"}, "east": {"texture": "#moon"}}},
-    {"from": [4, 13, 7], "to": [12, 13.25, 9], "faces": {"up": {"texture": "#star"}, "down": {"texture": "#star"}, "north": {"texture": "#star"}, "south": {"texture": "#star"}, "west": {"texture": "#star"}, "east": {"texture": "#star"}}}
+    {"from":[4.97,4.98,0.20999999999999996],"to":[11.03,5.590000000000001,4.37],"faces":{"north":{"texture":"#plate","uv":[0,10,16,15]},"south":{"texture":"#plate","uv":[0,10,16,15]},"west":{"texture":"#enamel","uv":[0,8,16,12]},"east":{"texture":"#enamel","uv":[0,8,16,12]},"up":{"texture":"#plate","uv":[0,10,16,15]},"down":{"texture":"#enamel","uv":[0,8,16,12]}},"light_emission":4}
   ]
 }

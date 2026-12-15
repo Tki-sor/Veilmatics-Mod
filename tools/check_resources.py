@@ -53,6 +53,10 @@ def check_sprite(path):
         require((width, height) == (16, frames * 16), f"Wrong conveyor cadence: {path}")
         animation = load(path.with_suffix(".png.mcmeta")).get("animation")
         require(animation == {"frametime": 1, "interpolate": False}, f"Wrong conveyor metadata: {path}")
+    elif path.stem == "lunarium_focus":
+        require((width, height) == (16, 160), f"Expected one 10-tick optical sweep: {path}")
+        animation = load(path.with_suffix(".png.mcmeta")).get("animation")
+        require(animation == {"frametime": 1, "interpolate": False}, f"Wrong optical cadence: {path}")
     else:
         require((width, height) == (16, 16), f"Expected 16x16, got {width}x{height}: {path}")
 
@@ -190,6 +194,22 @@ def check_models(client):
                 f"Idle conveyor sample uses an animated face: {face}")
     states = check_blockstates()
 
+    # Only a paid, unfinished steel plate draws an animated beam. A full outlet
+    # can leave the last plate waiting indefinitely; it does not keep working.
+    for name in ("moon_infuser", *(f"moon_stage_{i}" for i in range(1, 5))):
+        model = load(ASSETS / f"models/block/{name}.json")
+        beams = [e for e in model["elements"] if any(
+            model["textures"].get(face["texture"].removeprefix("#")) == "veilmatics:block/lunarium_focus"
+            for face in e["faces"].values())]
+        require(bool(beams) == (name in {"moon_stage_1", "moon_stage_2", "moon_stage_3"}),
+                f"Check infusion beam visibility: {name}")
+    wells = set()
+    for i in range(1, 9):
+        well, = load(ASSETS / f"models/block/moon_light_{i}.json")["elements"]
+        require(well.get("light_emission", 0) > 0, f"Dark moonlight sector {i}")
+        wells.add(tuple(a + b for a, b in zip(well["from"], well["to"])))
+    require(len(wells) == 8, "Each moonlight charge needs its own sector")
+
     # The sloped deck spans the whole block, meeting the flat belt at each end.
     for slope, angle in (("up", 45), ("down", -45)):
         model = load(ASSETS / f"models/block/belt_{slope}.json")
@@ -287,8 +307,8 @@ def check_blockstates():
     ], progress=range(10), upgraded=boolean)
 
     horizontal("moon_infuser", lambda charge, progress, role, upgraded: [
-        "moon_infuser", *(rotation(f"moon_light_{i}") for i in range(1, charge + 1)),
-        *([rotation(f"moon_stage_{progress}")] if progress else []),
+        "moon_infuser", *(f"moon_light_{i}" for i in range(1, charge + 1)),
+        *([f"moon_stage_{progress}"] if progress else []),
         *(["moon_infuser_" + role + "_role"] if role != "auto" else []),
         *(["moon_infuser_drive"] if upgraded else []),
     ], charge=range(9), progress=range(5), role=("auto", "steel", "charge"), upgraded=boolean)

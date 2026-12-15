@@ -1,0 +1,56 @@
+package io.github.tki_sor.veilmatics.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.core.Direction;
+
+/// The centre and both arms of a run share one cuboid. At a junction the longest axis wins;
+/// the remaining arms terminate exactly against it. No allocation and no coplanar skin.
+final class GlassBore {
+    private static final int DOWN = 1 << Direction.DOWN.ordinal(), UP = 1 << Direction.UP.ordinal();
+    private static final int NORTH = 1 << Direction.NORTH.ordinal(), SOUTH = 1 << Direction.SOUTH.ordinal();
+    private static final int WEST = 1 << Direction.WEST.ordinal(), EAST = 1 << Direction.EAST.ordinal();
+
+    private GlassBore() {}
+
+    static void draw(PoseStack.Pose pose, VertexConsumer out, int light, int ports,
+                     float x, float y, float z, float r, float surface, int top, int side, int bottom) {
+        float foot = y - ((ports & DOWN) == 0 ? r : .5f);
+        float head = y + Math.min(surface, (ports & UP) == 0 ? r : .5f);
+        if (head <= foot) return;
+        float l = x - r, h = x + r, n = z - r, s = z + r;
+        float low = y - r, high = Math.min(head, y + r);
+        if (head <= low) {
+            // A tank level below this junction can wet the riser without wetting the tee.
+            LiquidMesh.volume(pose, out, light, l,foot,n, h,head,s, top,side,bottom);
+            return;
+        }
+        float west = (ports & WEST) == 0 ? l : x - .5f;
+        float east = (ports & EAST) == 0 ? h : x + .5f;
+        float north = (ports & NORTH) == 0 ? n : z - .5f;
+        float south = (ports & SOUTH) == 0 ? s : z + .5f;
+
+        int ax = Integer.bitCount(ports & (WEST | EAST));
+        int az = Integer.bitCount(ports & (NORTH | SOUTH));
+        int ay = (foot < low ? 1 : 0) + (head > high ? 1 : 0);
+        if (ax >= ay && ax >= az) {
+            LiquidMesh.volume(pose, out, light, west,low,n, east,high,s, top,side,bottom);
+            west = l;
+            east = h;
+        } else if (az >= ay) {
+            LiquidMesh.volume(pose, out, light, l,low,north, h,high,south, top,side,bottom);
+            north = n;
+            south = s;
+        } else {
+            LiquidMesh.volume(pose, out, light, l,foot,n, h,head,s, top,side,bottom);
+            foot = low;
+            head = high;
+        }
+        if (west < l) LiquidMesh.volume(pose, out, light, west,low,n, l,high,s, top,side,bottom);
+        if (east > h) LiquidMesh.volume(pose, out, light, h,low,n, east,high,s, top,side,bottom);
+        if (north < n) LiquidMesh.volume(pose, out, light, l,low,north, h,high,n, top,side,bottom);
+        if (south > s) LiquidMesh.volume(pose, out, light, l,low,s, h,high,south, top,side,bottom);
+        if (foot < low) LiquidMesh.volume(pose, out, light, l,foot,n, h,low,s, top,side,bottom);
+        if (head > high) LiquidMesh.volume(pose, out, light, l,high,n, h,head,s, top,side,bottom);
+    }
+}

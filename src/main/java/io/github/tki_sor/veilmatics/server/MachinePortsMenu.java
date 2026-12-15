@@ -37,7 +37,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     private static final int FLOOR_REQUEST = 0xF000;
     private static final int PROCESS = HATCH + 2 * WorkshopHatch.SLOT_COUNT;
     private static final int TAKE = 0xF100, RECEIPT = PROCESS + 1;
-    private final SimpleContainerData data = new SimpleContainerData(RECEIPT + WorkshopHatch.SLOT_COUNT);
+    private static final int POCKET_NOTE = RECEIPT + WorkshopHatch.SLOT_COUNT;
+    private final SimpleContainerData data = new SimpleContainerData(POCKET_NOTE + WorkshopHatch.SLOT_COUNT);
     private final int[] revisions = new int[WorkshopHatch.SLOT_COUNT];
     private @Nullable WorkshopHatch shown;
     private final @Nullable ServerPlayer owner;
@@ -178,6 +179,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                 for (int i = 0; i < WorkshopHatch.SLOT_COUNT; i++) {
                     int item = hatch == null ? 0 : hatch.packed(i);
                     int revision = hatch == null ? 0 : hatch.revision(i);
+                    data.set(POCKET_NOTE + i, item == 0 ? 0 : hatch.pocketInfo(i, current, level.getGameTime()));
                     if (item != read(HATCH + i * 2) || item != 0 && (hatch != shown || rewired || revisions[i] != revision)) {
                         put(HATCH + i * 2, item);
                         data.set(RECEIPT + i, data.get(RECEIPT + i) % 0x7FFF + 1);
@@ -195,12 +197,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             data.set(SIGNAL, SurgeTankBlock.paused(level, site) ? 1 : 0);
             if (state.getBlock() instanceof SurgeTankBlock && buffer != null) {
                 put(HEAT, buffer.jacket(level).heatJ());
-                int mask = 0;
-                for (var face : FACES) {
-                    var block = PowerCableBlock.loaded(level, site.relative(face));
-                    if (block != null && block.isAir()) mask |= 1 << face.ordinal();
-                }
-                data.set(AIR, mask);
+                data.set(AIR, readJacket(level, site));
             }
             if (state.getBlock() instanceof AlloyFurnaceBlock)
                 data.set(PROGRAM, AlloyFurnaceBlock.pipedQuench(level, site) ? 0x20 : 0);
@@ -263,6 +260,39 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         return false;
     }
 
+    /// A reason from the last actual dispatch, not a prediction about a container.
+    /// Normal waits (including travel time) deliberately carry no warning.
+    public enum OutletWait {
+        QUEUED("machine_ports.veilmatics.in_tray"),
+        BELT("machine_ports.veilmatics.line_busy"),
+        REVERSED("machine_ports.veilmatics.line_wrong"),
+        UNLOADED("status.veilmatics.transport.unloaded"),
+        BUSY("status.veilmatics.transport.port_occupied"),
+        PAUSED("status.veilmatics.transport.port_paused"),
+        FACE("status.veilmatics.transport.port_face"),
+        RECIPE("status.veilmatics.transport.port_recipe");
+
+        private final String label;
+        OutletWait(String label) { this.label = label; }
+        public String label() { return label; }
+    }
+    private static final OutletWait[] WAITS = OutletWait.values();
+
+    public OutletWait outletWait(Role role) {
+        int offset = hatchSlot(role);
+        if (offset < 6) return OutletWait.QUEUED;
+        int code = data.get(POCKET_NOTE + offset);
+        return code >= 0 && code < WAITS.length ? WAITS[code] : OutletWait.QUEUED;
+    }
+
+    /// Current direct-feed capacity for the *actual* item already inside this
+    /// inlet. Zero means a recipe change left the pocket out of circuit.
+    public int inputLimit(Role role, int slot) {
+        int base = hatchSlot(role);
+        if (base < 0 || base >= 6 || slot < 0 || slot >= stagedSlots(role)) return 0;
+        return data.get(POCKET_NOTE + base + slot);
+    }
+
     public int pickup(Role role, int position) {
         int base = hatchSlot(role);
         if (base < 0 || position < 0 || position >= stagedSlots(role) || !editable()
@@ -306,7 +336,25 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     public boolean editable() { return data.get(MAY_EDIT) == 1; }
     public int floorBuckets() { return data.get(FLOOR); }
     public int jacketHeatJ() { return read(HEAT); }
-    public int jacketVentMask() { return data.get(AIR); }
+    /// Stable direction order if two boilers share this tank. Only examine
+    /// the same six neighbours used by the thermometer. No stock inspection.
+    static int readJacket(ServerLevel level, BlockPos tank) {
+        int air = 0;
+        Direction dock = null;
+        for (var face : FACES) {
+            var pos = tank.relative(face);
+            var state = PowerCableBlock.loaded(level, pos);
+            if (state == null) continue;
+            if (state.isAir()) air |= 1 << face.ordinal();
+            else if (dock == null && state.getBlock() instanceof SteamGeneratorBlock
+                    && MachinePorts.resolved(level, pos, Role.COOLING, Direction.DOWN) == face.getOpposite())
+                dock = face;
+        }
+        return JacketFaces.pack(air, dock);
+    }
+
+    public int jacketVentMask() { return data.get(AIR) & 63; }
+    public int jacketDiagram() { return JacketFaces.diagram(data.get(AIR)); }
     public int intakeMb() { return read(INTAKE); }
     public int deliveryMb() { return read(DELIVERY); }
     public boolean paused() { return data.get(SIGNAL) != 0; }

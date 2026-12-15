@@ -2,6 +2,8 @@ package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.client.FieldbookKit.LineRecipe;
 import io.github.tki_sor.veilmatics.server.MeteredFeederBlock.Portion;
+import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
+import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -17,6 +19,14 @@ import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.*;
 
 /// 配方按工作台排列；铜色边框标出桶内物料。
 final class FieldbookDiagrams {
+    private static final String BATH_WATER=EngineeringUnits.volume(ProcessWater.ELECTROLYSIS_MB);
+
+    /// The sketch shows the default inlet, not an obligatory water block or an extra bucket.
+    private static void inlet(GuiGraphicsExtractor g,int x,int y,boolean quantity) {
+        icon(g,x,y,FLUID_PIPE_ITEM.get(),false,"layout.inlet_hint");
+        if (quantity) g.text(Minecraft.getInstance().font,BATH_WATER,x+21,y+5,0xff86dcec,false);
+    }
+
     private static final String FEEDER_SIZES=Arrays.stream(Portion.values())
             .map(Portion::getSerializedName).collect(Collectors.joining("/"));
 
@@ -591,8 +601,7 @@ final class FieldbookDiagrams {
         icon(g,x,y+54,Items.BUDDING_AMETHYST);
         arrow(g,x-7,y+34,0,-1);
         arrow(g,x-7,y+19,0,-1);
-        g.fill(x+64,y+36,x+81,y+53,0xff3d91dc);
-        g.text(font,Component.translatable("block.minecraft.water"),x+85,y+41,0xffaccbd9,false);
+        inlet(g,x+64,y+36,true);
     }
 
     /// 左侧为倒挂剖面；右侧俯视同一台朝北的电解槽。两机之间仅有一个碎片桶。
@@ -605,9 +614,7 @@ final class FieldbookDiagrams {
         icon(g,column,y+36,AMETHYST_COLLECTOR_ITEM.get(),false,"advance.collector");
         icon(g,column,y+54,Items.AMETHYST_SHARD,true,"advance.collector.stack");
         icon(g,column,cell,ELECTROLYSIS_CELL_ITEM.get());
-        g.fill(column,cell+18,column+17,cell+35,0xff3d91dc);
-        if (g.mouseX()>=column && g.mouseX()<column+17 && g.mouseY()>=cell+18 && g.mouseY()<cell+35)
-            diagramTip(g,Component.translatable("block.minecraft.water"));
+        inlet(g,column,cell+18,false);
         for (int i=0;i<3;i++) icon(g,x,y+36+18*i,POWER_CABLE_ITEM.get());
         arrow(g,x+42,y+52,0,1);
         g.text(font,"×2",x+37,y+59,0xffffbd7e,false);
@@ -784,7 +791,7 @@ final class FieldbookDiagrams {
             arrow(g,x+78,y+18*i,0,-1);
         }
 
-        /// 分层只画各自顶料和槽底水；右栏单独展开压机北侧的动力。
+        /// 分层只画各自顶料和示例进水口；右栏单独展开压机北侧的动力。
         g.fill(x+90,y+36,x+187,y+90,0xff192f41);
         g.text(font,"Y+1",x+93,y+41,0xffaccbd9,false);
         g.text(font,"Y",x+93,y+59,0xffaccbd9,false);
@@ -795,8 +802,7 @@ final class FieldbookDiagrams {
         icon(g,x+119,y+54,ELECTROLYSIS_CELL_ITEM.get());
         icon(g,x+142,y+54,ARCANE_ASSEMBLER_ITEM.get());
         icon(g,x+165,y+54,ALLOY_FURNACE_ITEM.get());
-        g.fill(x+119,y+72,x+136,y+89,0xff3d91dc);
-        g.text(font,Component.translatable("block.minecraft.water"),x+141,y+77,0xffaccbd9,false);
+        inlet(g,x+119,y+72,true);
 
         int drive=x+227;
         g.centeredText(font,Component.translatable("hud.veilmatics.south").append(" ↓"),drive+9,y+4,0xff71efce);
@@ -905,8 +911,7 @@ final class FieldbookDiagrams {
         g.fill(x+20,y+42,x+22,y+56,0xff71efce);
         bin(g,x+40,y+40,Items.IRON_NUGGET);
         icon(g,x+60,y+40,ARCANE_ASSEMBLER_ITEM.get());
-        g.fill(x+20,y+58,x+37,y+75,0xff3d91dc);
-        g.text(font,Component.translatable("block.minecraft.water"),x+41,y+63,0xffaccbd9,false);
+        inlet(g,x+20,y+58,true);
     }
 
     /// 换拆包工艺时保留原送货带和右站接料桶，只替换桶下的两格。
@@ -1073,8 +1078,7 @@ final class FieldbookDiagrams {
         icon(g,left,y+18,machine);
         g.text(font,machine.getDefaultInstance().getHoverName(),left+22,y+22,0xffecf5ff,false);
         if (!recover) {
-            g.fill(left,y+36,left+17,y+53,0xff3d91dc);
-            g.text(font,Component.translatable("block.minecraft.water"),left+22,y+40,0xffaccbd9,false);
+            inlet(g,left,y+36,true);
         } else if (feederNugget!=null) {
             icon(g,left,y+36,METERED_FEEDER_ITEM.get(),false,"recovery.feed");
             arrow(g,left+27,y+44,1,0);
@@ -1355,9 +1359,7 @@ final class FieldbookDiagrams {
         g.centeredText(font,"Y+1",column+9,y+18,0xffaccbd9);
         if (etch) {
             g.centeredText(font,"Y-1",column+9,y+28,0xffaccbd9);
-            g.fill(column,y+37,column+17,y+54,0xff3d91dc);
-            if (g.mouseX()>=column && g.mouseX()<column+17 && g.mouseY()>=y+37 && g.mouseY()<y+54)
-                diagramTip(g,Component.translatable("block.minecraft.water"));
+            inlet(g,column,y+37,false);
         }
     }
 

@@ -261,10 +261,10 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
                 int color = fits ? MARK : 0xFFF2AB59;
                 g.fill(u,v,u+26,v+16,RAISED);
                 g.fill(u,v+15,u+26,v+16,color);
-                var label = word(role == Role.PRODUCT || role == Role.BYPRODUCT ? "in_tray" : "in_reserve");
+                var label = pocketLabel(role,slot,stack.getCount());
                 var lines = List.<Component>of(
                         stack.getHoverName().copy().append(" × " + stack.getCount()),
-                        label.copy().withColor(MUTED & 0xFFFFFF),
+                        label,
                         word(fits ? "take_slot" : "bag_full").copy().withColor(color & 0xFFFFFF));
                 g.setComponentTooltipForNextFrame(font,lines,g.mouseX(),g.mouseY());
             }
@@ -272,6 +272,25 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
             g.text(font,Integer.toString(stack.getCount()),u+16,v+4,PAPER,false);
             displayed[slot] = menu.pickup(role,slot);
         }
+    }
+
+    private Component pocketLabel(Role role, int slot, int count) {
+        if (live == null) return Component.empty();
+        var side = word("world."+live.side(role).getName());
+        var label = side.copy().append(" · ");
+        boolean alert;
+        if (role == Role.PRODUCT || role == Role.BYPRODUCT) {
+            var state = menu.outletWait(role);
+            alert = state != MachinePortsMenu.OutletWait.QUEUED;
+            label.append(Component.translatable(state.label()));
+        } else {
+            int limit = menu.inputLimit(role,slot);
+            alert = limit == 0;
+            if (alert) label.append(word("old_stock"));
+            else if (limit == 1) label.append(word("in_reserve"));
+            else label.append(Component.translatable("machine_ports.veilmatics.staged", count,limit));
+        }
+        return label.withColor(alert ? 0xF2AB59 : MUTED & 0xFFFFFF);
     }
 
     private boolean clickPocket(MouseButtonEvent event) {
