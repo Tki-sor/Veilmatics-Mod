@@ -1,4 +1,6 @@
 {
+  "machine_ports.veilmatics.gauge.rated": "实测 %1$s · 额定 %2$s",
+  "machine_ports.veilmatics.gauge.pace": "额定工时 %1$s · 所需功率 %2$s",
   "factory.veilmatics.flow.pump": "近 4 秒 %1$s · 额定 %2$s",
   "frontier.veilmatics.layout.inlet": "进水示例",
   "frontier.veilmatics.layout.inlet_hint": "一桶水可跑四批。用水桶直接点电解槽，或把供水管接到进水口。图中从下方进水，接口可改向。",

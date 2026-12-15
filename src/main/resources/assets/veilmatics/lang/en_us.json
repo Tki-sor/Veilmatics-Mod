@@ -1,4 +1,6 @@
 {
+  "machine_ports.veilmatics.gauge.rated": "Actual %1$s · rated %2$s",
+  "machine_ports.veilmatics.gauge.pace": "Nominal cycle %1$s at %2$s",
   "factory.veilmatics.flow.pump": "4s avg %1$s · rated %2$s",
   "frontier.veilmatics.layout.inlet": "Feedwater",
   "frontier.veilmatics.layout.inlet_hint": "One bucket runs four batches. Pour it into the cell or connect a supply pipe. The inlet shown below the cell can be moved.",
