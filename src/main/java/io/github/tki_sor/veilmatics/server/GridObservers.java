@@ -108,4 +108,16 @@ public final class GridObservers {
             previous = step.pos();
         }
     }
+
+    static void shortfall(ServerLevel level, BlockPos load, int missingJ) {
+        var viewers = ACTIVE.get(level);
+        if (viewers == null) return;
+        for (int i = 0; i < viewers.size(); i++) {
+            var viewer = viewers.get(i);
+            if (!viewer.chunks.contains(load.getX() >> 4, load.getZ() >> 4)) continue;
+            int sample = CircuitTrace.deficit(load.getX() - viewer.centre.getX(),
+                    load.getY() - viewer.centre.getY(), load.getZ() - viewer.centre.getZ(), missingJ);
+            viewer.batch.add(sample);
+        }
+    }
 }

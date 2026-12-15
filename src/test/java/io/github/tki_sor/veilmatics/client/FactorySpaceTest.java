@@ -19,7 +19,7 @@ public final class FactorySpaceTest {
                             for (int variant = 0; variant < 4; variant++) {
                                 boolean plan = (variant & 1) != 0, jade = (variant & 2) != 0;
                                 var s = obstacles(w, h, plan, jade);
-                                var legend = s.legend(x, y, desiredWidth, roles);
+                                var legend = s.legend(x, y, desiredWidth, roles, desiredWidth > 100 ? 42 : 12);
                                 if (legend == null) throw new AssertionError(
                                         w + "x" + h + " anchor " + x + "," + y + " roles " + roles
                                                 + " width " + desiredWidth + " variant " + variant);
@@ -76,11 +76,25 @@ public final class FactorySpaceTest {
         if (plan) s.reserve(w/2-91,h-29-band,182,24);
         s.reserve(4,4,24,24);
         s.reserve(w-28,4,24,24);
-        s.reserve(28,7,128,18);
-        s.reserve(4,30,140,18);
+        var header = new FactorySpace.Header(w,jade);
         int quest = w<490 ? 130 : 176;
-        s.reserve(w-quest-5,29,quest,54);
-        if (jade) s.reserve(w/2-110,0,220,58);
+        int left = w-quest-5, top=header.guideY(left), row=header.first(plan);
+        var rail = new Rect(left,top,quest,w<490 ? 18 : 51);
+        if (jade) {
+            var identification = new Rect(header.left(),0,header.span(),58);
+            check(!identification.touches(rail,2));
+            s.reserve(identification);
+        }
+        s.reserve(rail);
+        if (!header.narrow()) s.reserve(28,7,Math.min(128,header.limit(7,left)-28),18);
+        var selected = new Rect(4,row,Math.min(156,header.limit(row,left)-4),18);
+        check(s.free(selected));
+        s.reserve(selected);
+        // The backpack overlay grows upward. The guide may be wide, but all six
+        // ports still have to fit in the smallest supported logical viewport.
+        if (plan) s.reserve(4,29,48,22);
+        if (plan && !header.narrow()) s.reserve(53,31,Math.min(122,header.limit(31,left)-53),18);
+        if (plan && h>=216) s.reserve(55,h-112,Math.min(w-70,205),21);
         return s;
     }
 

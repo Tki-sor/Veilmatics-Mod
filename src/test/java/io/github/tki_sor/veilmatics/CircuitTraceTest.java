@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics;
 
 import io.github.tki_sor.veilmatics.simulation.CircuitTrace;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
+import io.github.tki_sor.veilmatics.simulation.TransferPath;
 import java.util.Random;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -10,6 +11,7 @@ public final class CircuitTraceTest {
     private CircuitTraceTest() {}
 
     public static void main(String[] args) {
+        branches();
         var batch = new CircuitTrace.Batch();
         for (int x = -30; x <= 30; x++) for (int y = -16; y < 16; y++) for (int z = -30; z <= 30; z++) {
             int sample = CircuitTrace.pack(x, y, z, 5, PowerWindow.LINE_J);
@@ -17,6 +19,12 @@ public final class CircuitTraceTest {
             check(CircuitTrace.watts(sample) == 8000 && CircuitTrace.direction(sample) == 5);
             check(CircuitTrace.valid(sample) == (x*x + y*y + z*z <= 900));
         }
+        int shortfall = CircuitTrace.deficit(-2, 4, 7, 1000);
+        check(CircuitTrace.valid(shortfall) && CircuitTrace.deficient(shortfall)
+                && CircuitTrace.watts(shortfall) == 2_000 && CircuitTrace.dx(shortfall) == -2);
+        check(!CircuitTrace.valid(shortfall | 7 << 17));
+        check(!CircuitTrace.valid(CircuitTrace.deficit(35, 0, 0, 240)));
+        check(!CircuitTrace.valid(CircuitTrace.deficit(1, 0, 0, 0)));
         check(!CircuitTrace.valid(0));
         check(!CircuitTrace.valid(CircuitTrace.pack(0, 0, 0, 6, 100)));
         check(!CircuitTrace.valid(CircuitTrace.pack(1, 17, 4, 3, 100)));
@@ -53,6 +61,29 @@ public final class CircuitTraceTest {
         }
         batch.clear();
         check(batch.size() == 0);
+    }
+
+    private static void branches() {
+        var route = new TransferPath();
+        long a = Long.MIN_VALUE, b = 1L << 35, c = Long.MAX_VALUE;
+        int supply = route.add(a, b);
+        int spur = route.add(b, c);
+        int idle = route.add(b, 0);
+        int tail = route.add(c, 4);
+        check(route.select(c) && route.step(supply) == -2 && route.step(spur) == -1
+                && route.step(idle) == 0 && route.step(tail) == 1);
+        check(route.select(b) && route.step(supply) == -1 && route.step(tail) == 2 && route.step(idle) == 1);
+        check(!route.select(42) && route.step(tail) == 0);
+        int back = route.add(4, b);
+        check(route.select(c) && route.step(back) == -2 && route.step(tail) == 1 && route.step(idle) == 3);
+        route.clear();
+        for (int i = 0; i < CircuitTrace.LIMIT; i++) check(route.add(i, i + 1) == i);
+        check(route.add(450, 451) == -1 && route.select(0) && route.step(route.size() - 1) == route.size());
+        route.clear();
+        for (int i = 0; i < CircuitTrace.LIMIT; i++) check(route.add(i * 2L, i * 2L + 1) == i);
+        check(route.select(1) && route.step(0) == -1 && route.step(1) == 0 && route.add(0, 0) == -1);
+        route.clear();
+        check(route.size() == 0 && !route.select(a));
     }
 
     private static void check(boolean ok) {

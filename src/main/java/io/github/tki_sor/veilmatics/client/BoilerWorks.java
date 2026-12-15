@@ -42,7 +42,7 @@ final class BoilerWorks {
             var shop = new Boiler(pose, sink, state.lightCoords);
             int light = state.active ? 13 : state.phase>0 ? 6 : 0;
             int hearth = LightCoordsUtil.lightCoordsWithEmission(state.lightCoords,light);
-            float spin = state.active ? state.time*(float)(Math.PI/19) : 0;
+            float spin = state.shaftAngle;
             if (cross > -2.5) shop.end(state,hearth,close,spin,2.86f,-1);
             if (cross <  2.5) shop.end(state,hearth,close,spin,13.14f,1);
             shop.header(state,hearth,close);
@@ -86,7 +86,14 @@ final class BoilerWorks {
                 default -> 0xFF334349;
             };
             box(hearth,3.2f,14.5f,8.1f,4.8f,14.83f,1.42f,colour,colour);
-            if (!state.active || !close) return;
+            if (!close) return;
+            // The brass slide is visible from the workshop's top-down camera
+            // even when the fire door or turbine face is obscured by a cable.
+            float travel = 8 + 1.82f * (float) Math.cos(state.shaftAngle);
+            box(light,5.25f,14f,8.06f,10.8f,14.38f,.62f,0xFF526B79,0xFF9BBDC1);
+            box(light,travel-.64f,14.01f,8.08f,travel+.64f,14.91f,1.65f,OXIDE,BRASS);
+            box(hearth,travel-.19f,14.9f,8.08f,travel+.19f,15.08f,1.42f,colour,colour);
+            if (!state.active) return;
             if (state.cooling) {
                 float x=5.33f+(state.time%20f)/20f*4.4f;
                 box(light,x,13.9f,8.14f,x+.72f,14.14f,1.36f,0xFF42BFAE,SKY);

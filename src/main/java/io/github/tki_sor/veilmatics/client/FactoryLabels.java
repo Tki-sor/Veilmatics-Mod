@@ -62,6 +62,12 @@ public final class FactoryLabels {
         notes.add(at, new Note(x, y, color, label, priority));
     }
 
+    static boolean jade() { return ModList.get().isLoaded("jade"); }
+
+    static FactorySpace.Header header(int width) {
+        return new FactorySpace.Header(width, jade());
+    }
+
     static FactorySpace space(WorkshopDock.Layout layout, boolean jade) {
         int w = layout.width(), h = layout.height();
         var space = new FactorySpace(w, h);
@@ -77,9 +83,13 @@ public final class FactoryLabels {
         }
         WorkshopDock.protectForLabels(space, layout);
         int guide = DemoQuest.left(w);
-        if (guide < w) space.reserve(guide, 29, w - guide, 54);
-        // Jade is optional. Don't bind its classes, or force it to use another theme.
-        if (jade) space.reserve(w/2 - 110, 0, 220, 58);
+        var header = new FactorySpace.Header(w, jade);
+        if (guide < w) {
+            int height = DemoQuest.height(w);
+            space.reserve(guide, header.guideY(guide), w - guide, height);
+        }
+        // Only reserve the default identification lane; never change Jade's config.
+        if (jade) space.reserve(header.left(), 0, header.span(), 58);
         return space;
     }
 
@@ -90,7 +100,7 @@ public final class FactoryLabels {
         if (mc.level == null || mc.gui.screen() != null || mc.gui.hud.isHidden()) return;
         var g = event.getGuiGraphics();
         int w = g.guiWidth(), h = g.guiHeight();
-        var space = space(WorkshopDock.current(w,h), ModList.get().isLoaded("jade"));
+        var space = space(WorkshopDock.current(w,h), jade());
         var font = Minecraft.getInstance().font;
         g.nextStratum();
         if (WorkshopDock.visible()) FactoryPorts.draw(g, space);

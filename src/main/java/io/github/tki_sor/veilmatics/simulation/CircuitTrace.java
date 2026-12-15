@@ -17,6 +17,16 @@ public final class CircuitTrace {
         return (x & 63) | (z & 63) << 6 | (y & 31) << 12 | direction << 17 | joules << 20;
     }
 
+    /// Direction six is a deficit at the machine itself, not a wire. Block faces remain 0…5.
+    public static int deficit(int x, int y, int z, int missingJ) {
+        int node = pack(x, y, z, 0, missingJ);
+        return node == 0 ? 0 : node | 6 << 17;
+    }
+
+    public static boolean deficient(int sample) {
+        return direction(sample) == 6;
+    }
+
     public static int dx(int sample) { return sample << 26 >> 26; }
     public static int dz(int sample) { return sample << 20 >> 26; }
     public static int dy(int sample) { return sample << 15 >> 27; }
@@ -25,7 +35,7 @@ public final class CircuitTrace {
     public static int watts(int sample) { return joules(sample) * Electrical.TICKS_PER_SECOND / PowerWindow.TICKS; }
 
     public static boolean valid(int sample) {
-        return direction(sample) < 6 && joules(sample) > 0 && joules(sample) <= PowerWindow.LINE_J
+        return direction(sample) <= 6 && joules(sample) > 0 && joules(sample) <= PowerWindow.LINE_J
                 && distanceSquared(sample) <= RADIUS * RADIUS;
     }
 

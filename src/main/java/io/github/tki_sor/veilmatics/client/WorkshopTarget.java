@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.client;
 
 import com.google.common.reflect.TypeToken;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.PortStencil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -50,6 +51,38 @@ public final class WorkshopTarget {
         }
     }
 
+    /// Ctrl+click on a ported unit doubles as a pin. In the plan view this
+    /// gesture only takes over an actual machine or releases an existing pin;
+    /// pinned construction paths and Ctrl+use keep their original controls.
+    public static boolean canPin(Minecraft mc) {
+        if (!CameraController.planning()) return true;
+        if (WorkshopDock.pinning()) return false;
+        validate(mc);
+        return current != null || machine(mc, mc.hitResult);
+    }
+
+    public static void pin(Minecraft mc, HitResult hit) {
+        validate(mc);
+        boolean machine = machine(mc, hit);
+        if (machine && current != null && ((BlockHitResult)hit).getBlockPos().equals(current.pos)) {
+            clear();
+        } else if (machine || !CameraController.planning()) {
+            select(mc,hit);
+        } else clear();
+    }
+
+    private static boolean machine(Minecraft mc, HitResult hit) {
+        if (!(hit instanceof BlockHitResult block) || hit.getType() != HitResult.Type.BLOCK || mc.level == null) return false;
+        var pos = block.getBlockPos();
+        return pos.getY() <= WorkshopCutaway.ceiling() && WorkshopPicking.loaded(mc.level,pos)
+                && PortStencil.of(mc.level.getBlockState(pos)) != null;
+    }
+
+    private static boolean cut(Selection selection) {
+        return selection != null && selection.pos != null && CameraController.planning()
+                && selection.pos.getY() > CameraController.layer();
+    }
+
     static boolean pickable(Entity entity) {
         return entity.isAlive() && entity.isPickable() && !entity.isSpectator();
     }
@@ -68,12 +101,12 @@ public final class WorkshopTarget {
 
     static BlockPos blockPosition(Minecraft mc) {
         validate(mc);
-        return current == null ? null : current.pos;
+        return current == null || cut(current) ? null : current.pos;
     }
 
     static BlockState blockState(Minecraft mc) {
         validate(mc);
-        return current == null || current.pos == null ? null : mc.level.getBlockState(current.pos);
+        return current == null || current.pos == null || cut(current) ? null : mc.level.getBlockState(current.pos);
     }
 
     static Entity entity(Minecraft mc) {
@@ -84,14 +117,15 @@ public final class WorkshopTarget {
     private static void validate(Minecraft mc) {
         var s = current;
         if (s == null) return;
-        if (!CameraController.controlsActive() || CameraController.planning() || mc.player != s.player || mc.level != s.level
+        if (!CameraController.controlsActive() || mc.player != s.player || mc.level != s.level
                 || (s.entity != null ? !pickable(s.entity) || s.entity.level() != s.level
-                : !WorkshopPicking.loaded(s.level, s.pos) || !s.level.getBlockState(s.pos).is(s.block))) clear();
+                : !WorkshopPicking.loaded(s.level, s.pos) || !s.level.getBlockState(s.pos).is(s.block))
+                || CameraController.planning() && (s.pos == null || PortStencil.of(s.level.getBlockState(s.pos)) == null)) clear();
     }
 
     public static Component name() {
         validate(Minecraft.getInstance());
-        if (current == null) return null;
+        if (current == null || cut(current)) return null;
         return current.entity != null ? current.entity.getName() : current.block.getName();
     }
 
@@ -131,7 +165,7 @@ public final class WorkshopTarget {
         var mc = Minecraft.getInstance();
         validate(mc);
         var s = current;
-        if (s == null || mc.gui.hud.isHidden() || !mc.gameRenderer.gameRenderState().shouldRenderLevel) return;
+        if (s == null || cut(s) || mc.gui.hud.isHidden() || !mc.gameRenderer.gameRenderState().shouldRenderLevel) return;
         if (s.entity != null) {
             if (s.entity.isInvisibleTo(s.player)) return;
             var feet = s.entity.getPosition(event.getPartialTick().getGameTimeDeltaPartialTick(false));

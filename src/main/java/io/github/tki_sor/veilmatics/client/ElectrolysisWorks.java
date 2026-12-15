@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.simulation.CellMotion;
+import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -37,9 +38,9 @@ final class ElectrolysisWorks {
             var bath = new Bath(pose, sink, state.lightCoords);
             bath.signal(state.mode, state.boosted);
             if (mid) {
-                bath.rakes(state.phase, close);
-                if (state.active) bath.work(state.phase, state.recipe, state.level, close);
-                if (state.mode == ProcessBuffer.JAMMED) bath.backup();
+                bath.rakes(state.phase, state.level, close);
+                if (state.active) bath.work(state, close);
+                if (state.mode == ProcessBuffer.JAMMED) bath.backup(Port.blocked(state.outlets), close);
             }
             if (state.level > 0 && !close) bath.water(state.level, false);
         });
@@ -70,10 +71,9 @@ final class ElectrolysisWorks {
             }
         }
 
-        private void rakes(float p, boolean close) {
-            float seated = CellMotion.stroke(p);
-            float depth = 10.75f - seated * 5.7f;
-            boolean underLoad = CellMotion.current(p) > .35f;
+        private void rakes(float p, float level, boolean close) {
+            float depth = CellMotion.electrodeY(level, p);
+            boolean underLoad = level > 0 && CellMotion.current(p) > .35f;
             for (int pole = 0; pole < 2; pole++) {
                 float x = 4 + 8 * pole;
                 int plate = pole == 0 ? COPPER : NICKEL;
@@ -92,13 +92,16 @@ final class ElectrolysisWorks {
             }
         }
 
-        private void work(float p, int recipe, float level, boolean close) {
-            float release = CellMotion.eject(p);
+        private void work(VesselRenderer.State state, boolean close) {
+            float p = state.phase, level = state.level;
+            int recipe = state.recipe;
+            float release = state.ejecting ? CellMotion.eject(p) : 0;
             float current = CellMotion.current(p);
             float surface = CellMotion.surface(level);
-            float lifted = CellMotion.stroke(p);
-            float z = 7.4f - 6.8f * release;
-            float y = 10.78f - lifted * 4.75f;
+            Port main = Port.product(state.outlets);
+            float x = main.x * 5.93f * release;
+            float y = CellMotion.trayY(level, p) + release * (main.y > 0 ? 4.3f : main.y < 0 ? -9.9f : 0f);
+            float z = 7.4f + (main.z * 5.98f - 1.1f) * release;
             // A complete discharge window still shows its wafer after the tank has been debited.
             if (p > .03f && p < .985f) {
                 int product = switch (recipe) {
@@ -108,16 +111,22 @@ final class ElectrolysisWorks {
                     default -> VIOLET;
                 };
                 float amount = CellMotion.eased(p,.22f,.72f);
-                solid(6.02f,y-.52f,z-.05f,3.96f,.42f,3.22f,NICKEL,DARK);
-                solid(6.41f,y,z+.23f,3.18f,.38f,2.67f,amount < .2f ? BRASS : product,
+                solid(x+6.02f,y-.52f,z-.05f,3.96f,.42f,3.22f,NICKEL,DARK);
+                solid(x+6.41f,y,z+.23f,3.18f,.38f,2.67f,amount < .2f ? BRASS : product,
                         amount < .2f ? COPPER : WAFER);
                 if (close && amount >= .2f) {
-                    solid(7.52f,y+.38f,z+.55f,.94f,.22f,1.98f,SILVER,product);
-                    solid(6.9f,y+.39f,z+1.1f,2.2f,.2f,.73f,SILVER,product);
+                    solid(x+7.52f,y+.38f,z+.55f,.94f,.22f,1.98f,SILVER,product);
+                    solid(x+6.9f,y+.39f,z+1.1f,2.2f,.2f,.73f,SILVER,product);
                 }
-                if (release > .30f && release < .88f) {
-                    float side = 10 + (release - .3f) * 7.5f;
-                    solid(side,10.49f,4.26f,1,.78f,1,recipe == 2 ? SILVER : BRASS,recipe == 2 ? NICKEL : COPPER);
+                if (release > .08f && release < .98f) {
+                    // Present the smaller stream on the actual side, not a permanently
+                    // right-handed chute. The physical belt owns all motion past the rim.
+                    Port by = Port.residue(state.outlets);
+                    float part = CellMotion.eased(release, .08f, .98f);
+                    boolean iron = recipe == 2 || recipe == 4;
+                    solid(7.46f + by.x * 7f * part, 10.43f + by.y * part * (by.y > 0 ? 4.6f : 10f),
+                            4.26f + (by.z * 7f + 3.22f) * part, 1,.79f,1,
+                            iron ? SILVER : BRASS, iron ? NICKEL : COPPER);
                 }
             }
             if (!close || level <= 0) return;
@@ -127,17 +136,31 @@ final class ElectrolysisWorks {
             }
             if (current > .05f) for (int i = 0; i < 7; i++) {
                 float f = (p * 5 + i / 7f) % 1;
-                float x = (i % 2 == 0 ? 5.2f : 10.65f) + (i % 3) * .2f;
+                float px = (i % 2 == 0 ? 5.2f : 10.65f) + (i % 3) * .2f;
                 float radius = (.18f + .24f * f) * current;
-                lamp(x, surface - .23f + f * .78f, 2.2f + i,
+                lamp(px, surface - .23f + f * .78f, 2.2f + i,
                         radius, radius, radius, 0xFFB9F8F1, 7);
             }
         }
 
-        private void backup() {
-            // Raised red stops, not counterfeit product stacks.
-            for (int i = 0; i < 3; i++)
-                lamp(5.65f+i*1.75f,7.15f,.42f,1.1f,2,.45f,0xFFFF6942,8);
+        private void backup(Port port, boolean close) {
+            // A raised stop-gate at the jam, not counterfeit stacks on every face.
+            // Bottom outlet repeats its warning at the front skirt for top-down viewing.
+            int red = 0xFFFF6942;
+            for (int i = 0; i < 3; i++) {
+                float edge = 5.69f + 1.75f * i;
+                if (port.x != 0) {
+                    lamp(port.x < 0 ? .26f : 14.91f, 9.53f, edge, .83f, 1.68f, 1.1f, red, 8);
+                } else if (port == Port.UP) {
+                    lamp(edge, 15.09f, 12.89f, 1.1f, .77f, 1.16f, red, 8);
+                } else if (port == Port.DOWN) {
+                    lamp(edge, 2.65f, .15f, 1.06f, 1.2f, .64f, red, 8);
+                } else if (port == Port.REAR) {
+                    lamp(edge, 13.02f, 14.24f, 1.1f, 1.65f, .67f, red, 8);
+                } else if (close) {
+                    lamp(edge, 7.16f, .42f, 1.1f, 2, .45f, red, 8);
+                }
+            }
         }
 
         private void signal(int mode, boolean boosted) {
@@ -156,7 +179,7 @@ final class ElectrolysisWorks {
                     lamp(2.88f,15.3f,7.22f,2.24f,.54f,.87f,BRASS,8);
                     lamp(10.88f,15.3f,7.22f,2.24f,.54f,.87f,BRASS,8);
                 }
-                case ProcessBuffer.JAMMED -> lamp(5.8f,10.31f,1.22f,4.4f,.85f,.83f,0xFFFF5234,9);
+                case ProcessBuffer.JAMMED -> lamp(6.37f,15.81f,10.29f,3.26f,.18f,1.2f,0xFFFF5234,9);
                 case ProcessBuffer.NO_STOCK -> lamp(7.2f,14.8f,13f,1.6f,.42f,.67f,NICKEL,3);
                 case ProcessBuffer.PAUSED -> {
                     lamp(6.92f,14.8f,12.74f,.62f,.46f,1.25f,SILVER,3);

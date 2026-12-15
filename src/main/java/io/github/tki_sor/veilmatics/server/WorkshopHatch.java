@@ -116,29 +116,47 @@ final class WorkshopHatch {
         return slot == source || source instanceof Joined pair && (slot == pair.tray || slot == pair.crate);
     }
 
-    /// Called at the end of the belt's travel. Reject non-standard stacks on
-    /// intake instead of allowing a renamed recipe sample to get stuck inside.
+    /// The obstruction visible from the belt must be the same decision that
+    /// actually controlled handoff. No second recipe table or inventory scan.
+    enum Admission {
+        OPEN("ready"), UNLOADED("unloaded"), PAUSED("port_paused"), CUSTOM("port_tag"),
+        WRONG_FACE("port_face"), WRONG_RECIPE("port_recipe"), OCCUPIED("port_occupied");
+
+        final String phase;
+        Admission(String phase) { this.phase = phase; }
+    }
+
     static boolean accepts(ServerLevel level, ProcessBuffer target, Direction face, ItemStack stack, boolean commit) {
+        return admission(level, target, face, stack, commit) == Admission.OPEN;
+    }
+
+    static Admission admission(ServerLevel level, ProcessBuffer target, Direction face, ItemStack stack, boolean commit) {
         var state = target.getBlockState();
         var pos = target.getBlockPos();
         if (!(state.getBlock() instanceof ElectricWorkshopBlock block) || target.isRemoved()
                 || !TransportBlockEntity.available(level, pos) || target.getLevel() != level
-                || level.getBlockState(pos) != state || level.hasNeighborSignal(pos) || stack.isEmpty()
-                || !ItemStack.isSameItemSameComponents(stack, stack.getItem().getDefaultInstance())) return false;
+                || level.getBlockState(pos) != state || !level.isAreaLoaded(pos, 1)) return Admission.UNLOADED;
+        if (level.hasNeighborSignal(pos)) return Admission.PAUSED;
+        if (stack.isEmpty()) return Admission.WRONG_RECIPE;
+        if (!ItemStack.isSameItemSameComponents(stack, stack.getItem().getDefaultInstance())) return Admission.CUSTOM;
         var ports = MachinePorts.resolve(level, pos, state);
+        boolean registered = false;
+        boolean matches = false;
         for (Role role : INPUTS) {
             Role connector = role == CELL ? POWER : role;
-            if (ports.side(connector) != face) continue;
             int limit = block.inletLimit(state, role, stack.getItem());
             if (limit <= 0) continue;
-            if (!commit && target.hatch == null) return true;
+            registered = true;
+            if (ports.side(connector) != face) continue;
+            matches = true;
+            if (!commit && target.hatch == null) return Admission.OPEN;
             var tray = target.workshop().tray(role);
             int slot = tray.inlet(stack, limit);
             if (slot < 0) continue;
             if (commit) tray.setItem(slot, stack.copyWithCount(1 + tray.getItem(slot).getCount()));
-            return true;
+            return Admission.OPEN;
         }
-        return false;
+        return matches ? Admission.OCCUPIED : registered ? Admission.WRONG_FACE : Admission.WRONG_RECIPE;
     }
 
     /// A free batch cradle and a working route are both required. A blocked

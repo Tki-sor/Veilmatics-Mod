@@ -6,6 +6,7 @@ import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.SurgeTankBlock;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
+import io.github.tki_sor.veilmatics.simulation.SteamMotion;
 import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
 import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
@@ -35,9 +36,9 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
     public static final class State extends BlockEntityRenderState {
         static final int HIDDEN = 0, TANK = 1, BOILER = 2, CELL = 3;
         int kind;
-        public float level, mark, phase, time;
-        public int mode, recipe;
-        public boolean active, cooling, boosted;
+        public float level, mark, phase, time, shaftAngle;
+        public int mode, recipe, outlets;
+        public boolean active, cooling, boosted, ejecting;
         public Direction facing = Direction.NORTH;
     }
 
@@ -66,10 +67,16 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         state.level = (float) entity.waterMb() / ProcessWater.CAPACITY_MB;
         state.mode = entity.mode();
         state.recipe = entity.recipe();
+        state.outlets = entity.outlets();
+        state.ejecting = !boiler && entity.joules() == 0;
         state.cooling = boiler && state.recipe == 1;
         state.boosted = entity.accelerated();
         state.active = state.mode == ProcessBuffer.RUNNING;
         state.time = (float) (world.getGameTime() % 24_000) + partial;
+        if (boiler) {
+            state.shaftAngle = SteamMotion.radians(entity.joules(), state.active ? entity.shaftJ() : 0,
+                    (world.getGameTime() - entity.sampleTick()) + partial);
+        }
         state.phase = boiler ? Math.clamp((float) entity.joules() / Electrical.STEAM_BATCH_J, 0f, 1f)
                 : CellMotion.phase(state.active, state.boosted, entity.joules(),
                         world.getGameTime() - entity.sampleTick(), partial);

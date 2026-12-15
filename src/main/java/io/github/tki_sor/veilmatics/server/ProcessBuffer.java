@@ -2,9 +2,11 @@ package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.simulation.CellMotion;
 import io.github.tki_sor.veilmatics.simulation.CondensingJacket;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
+import io.github.tki_sor.veilmatics.simulation.SteamMotion;
 import io.github.tki_sor.veilmatics.simulation.ReserveValve;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -72,20 +74,53 @@ public final class ProcessBuffer extends EnergyBuffer {
     private int heat, openings;
     private long cooledAt;
     private boolean reserved;
+    private int wetFace = -1;
+
+    /// A reserve wettens only the side actually connected and only while the valve can release water.
+    /// Port changes and redstone transitions are infrequent; no pipe gets a ticker or block entity.
+    void updateDischarge(ServerLevel server, boolean publishChange) {
+        int face = !isRemoved() && valve.available(supply.amount) > 0 && !SurgeTankBlock.paused(server, worldPosition)
+                ? MachinePorts.resolved(server, worldPosition, Role.WATER, Direction.DOWN).ordinal() : -1;
+        if (wetFace == face) return;
+        wetFace = face;
+        if (publishChange) {
+            var state = getBlockState();
+            server.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
+        }
+    }
+
+    private void showDischarge() {
+        if (level != null && level.isClientSide() && getBlockState().getBlock() instanceof SurgeTankBlock)
+            GlassPulse.discharge(level, worldPosition, wetFace, waterMb());
+    }
+
+    @Override public void setRemoved() {
+        if (level != null && level.isClientSide() && getBlockState().getBlock() instanceof SurgeTankBlock)
+            GlassPulse.discharge(level, worldPosition, -1, 0);
+        super.setRemoved();
+    }
     // Display-only state. Never run work from these values or persist a running lease.
     private int lamp, program;
+    private int outlets = CellMotion.Port.DEFAULT;
     private boolean boosted;
-    private long sampleTick;
+    private long sampleTick, shaftTick = Long.MIN_VALUE;
+    private int shaftJ;
     public static final int IDLE = 0, RUNNING = 1, NO_STOCK = 2, DRY = 3, UNPOWERED = 4, JAMMED = 5, PAUSED = 6;
 
     public static void signal(ServerLevel level, BlockPos pos, int mode, int recipe, boolean accelerated) {
+        signal(level, pos, mode, recipe, accelerated, CellMotion.Port.DEFAULT);
+    }
+
+    static void signal(ServerLevel level, BlockPos pos, int mode, int recipe, boolean accelerated, int outlets) {
         var unit = get(level, pos, false);
         if (unit == null || mode < 0 || mode > PAUSED) return;
-        if (mode != RUNNING && mode == unit.lamp && unit.program == recipe && unit.boosted == accelerated) return;
+        if (mode != RUNNING && mode == unit.lamp && unit.program == recipe && unit.boosted == accelerated
+                && unit.outlets == outlets) return;
         long now = level.getGameTime();
         if (unit.sampleTick == now && unit.lamp == RUNNING && mode != RUNNING) return;
         unit.sampleTick = now;
         unit.lamp = mode;
+        unit.outlets = outlets;
         unit.program = recipe;
         unit.boosted = accelerated;
         // Multiple draws and fluid insertions within a tick share one final state packet.
@@ -98,8 +133,20 @@ public final class ProcessBuffer extends EnergyBuffer {
     }
 
     public int recipe() { return program; }
+    public int outlets() { return outlets; }
     public boolean accelerated() { return boosted; }
     public long sampleTick() { return sampleTick; }
+
+    void deliverSteam(long now, int deliveredJ) {
+        shaftJ = SteamMotion.stroke(shaftJ, now - shaftTick, deliveredJ);
+        shaftTick = now;
+    }
+
+    public int shaftJ() {
+        // A direct legacy draw bypasses partial dispatch and consumes one whole step.
+        return shaftTick == sampleTick ? shaftJ : io.github.tki_sor.veilmatics.simulation.Electrical.STORAGE_STEP_J;
+    }
+
     private @Nullable FlowLog flow;
     boolean thermal() { return heat > 0; }
     int recent(long now, boolean intake) { return flow == null ? 0 : flow.recent(now, intake); }
@@ -244,8 +291,10 @@ public final class ProcessBuffer extends EnergyBuffer {
 
     @Override public void onLoad() {
         super.onLoad();
+        showDischarge();
         if (level instanceof ServerLevel server && getBlockState().getBlock() instanceof SurgeTankBlock tank) {
             jacket(server);
+            updateDischarge(server, false);
             if (waterMb() > 0 || heat > 0) tank.wake(server, worldPosition);
         }
     }
@@ -254,7 +303,10 @@ public final class ProcessBuffer extends EnergyBuffer {
         setChanged();
         if (level instanceof ServerLevel server && !isRemoved()) {
             var state = getBlockState();
-            if (state.getBlock() instanceof SurgeTankBlock tank) tank.wake(server, worldPosition);
+            if (state.getBlock() instanceof SurgeTankBlock tank) {
+                updateDischarge(server, false);
+                tank.wake(server, worldPosition);
+            }
             server.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
         }
     }
@@ -277,6 +329,7 @@ public final class ProcessBuffer extends EnergyBuffer {
             if (getBlockState().getBlock() instanceof SurgeTankBlock tank) {
                 tank.wake(server, worldPosition);
                 tank.changed(server, worldPosition, before, amount);
+                if ((before > valve.floorMb()) != (amount > valve.floorMb())) updateDischarge(server, true);
             }
             if (capacity > 0 && (before * 16 / capacity != amount * 16 / capacity || (before == 0) != (amount == 0)))
                 publish();
@@ -354,8 +407,13 @@ public final class ProcessBuffer extends EnergyBuffer {
         cooledAt = 0;
         lamp = input.getIntOr("lamp", IDLE);
         program = input.getIntOr("program", 0);
+        outlets = input.getByteOr("outlets", (byte) CellMotion.Port.DEFAULT);
         boosted = input.getBooleanOr("boost", false);
         sampleTick = input.getLongOr("sample_tick", 0L);
+        shaftJ = input.getIntOr("shaft_j", 0);
+        shaftTick = shaftJ > 0 ? sampleTick : Long.MIN_VALUE;
+        wetFace = input.getIntOr("wet_face", -1);
+        showDischarge();
     }
 
     @Override protected void saveAdditional(ValueOutput output) {
@@ -379,6 +437,7 @@ public final class ProcessBuffer extends EnergyBuffer {
     @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
         var tag = new CompoundTag();
         tag.putInt("process_water", waterMb());
+        if (wetFace >= 0) tag.putInt("wet_face", wetFace);
         if (lavaMb() > 0) tag.putInt("core_lava", lavaMb());
         if (floorBuckets() > 0) tag.putInt("valve_b", floorBuckets());
         int work = joules();
@@ -387,8 +446,12 @@ public final class ProcessBuffer extends EnergyBuffer {
         if (work > 0) tag.putInt("joules", work);
         if (mode() != IDLE) tag.putInt("lamp", mode());
         if (program != 0) tag.putInt("program", program);
+        if (outlets != CellMotion.Port.DEFAULT) tag.putByte("outlets", (byte) outlets);
         if (boosted) tag.putBoolean("boost", true);
-        if (mode() == RUNNING) tag.putLong("sample_tick", sampleTick);
+        if (mode() == RUNNING) {
+            tag.putLong("sample_tick", sampleTick);
+            if (getBlockState().getBlock() instanceof SteamGeneratorBlock) tag.putInt("shaft_j", shaftJ());
+        }
         return tag;
     }
 }

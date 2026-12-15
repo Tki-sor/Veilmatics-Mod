@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
@@ -157,16 +158,23 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         if (tank != null && tank.hatch != null) tank.hatch.flush(level);
         Cycle cycle = evaluate(level, pos, state, Intent.RUN);
         boolean produced = cycle.mode != AUTO && cycle.phase.equals(recipe(cycle.mode).key);
-        int lamp = switch (cycle.phase) {
+        boolean blockedResidue = switch (cycle.phase) {
+            case "byproduct", "iron_byproduct", "plate_byproduct", "nugget_drop_wait", "flux_full" -> true;
+            default -> false;
+        };
+        int lamp = blockedResidue ? ProcessBuffer.JAMMED : switch (cycle.phase) {
             case "paused", "unloaded" -> ProcessBuffer.PAUSED;
             case "water" -> ProcessBuffer.DRY;
             case "power" -> ProcessBuffer.UNPOWERED;
             case "staged" -> ProcessBuffer.RUNNING;
-            case "byproduct", "iron_byproduct", "plate_byproduct", "nugget_drop_wait", "flux_full",
-                    "full", "quad_output", "quad_return" -> ProcessBuffer.JAMMED;
+            case "full", "quad_output", "quad_return" -> ProcessBuffer.JAMMED;
             default -> produced ? ProcessBuffer.RUNNING : ProcessBuffer.NO_STOCK;
         };
-        ProcessBuffer.signal(level, pos, lamp, cycle.mode, cycle.accelerated);
+        // Snapshot the faces for this hand-off. A client never checks a surrounding
+        // container; a disconnected output may have no visible neighbour to infer it from.
+        int outlets = !assemblesCells && (produced || lamp == ProcessBuffer.JAMMED)
+                ? CellEnvelope.outlets(MachinePorts.resolve(level, pos, state), blockedResidue) : Port.DEFAULT;
+        ProcessBuffer.signal(level, pos, lamp, cycle.mode, cycle.accelerated, outlets);
         level.scheduleTick(pos, this, PowerWindow.TICKS, produced ? TickPriority.LOW : TickPriority.NORMAL);
     }
 

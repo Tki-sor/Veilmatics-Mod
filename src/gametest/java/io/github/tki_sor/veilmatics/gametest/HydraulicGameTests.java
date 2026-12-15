@@ -5,6 +5,9 @@ import static net.minecraft.core.Direction.*;
 
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
+import io.github.tki_sor.veilmatics.server.EnergyBuffer;
+import io.github.tki_sor.veilmatics.server.HydraulicDrive;
+import io.github.tki_sor.veilmatics.server.RiverPumpBlock;
 import io.github.tki_sor.veilmatics.server.MachinePorts;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
@@ -41,7 +44,9 @@ public final class HydraulicGameTests {
     private static final Identifier RESERVE = id("hydraulic_valve_floor");
     private static final Identifier COMMIT = id("hydraulic_direct_steam");
     private static final Identifier TEMPER = id("hydraulic_temper_fallback");
+    private static final Identifier HEAD = id("hydraulic_reserve_head");
     private static final Identifier SEAM = id("hydraulic_span_refit");
+    private static final Identifier MILL = id("hydraulic_pump_rest");
     private static final Identifier SOCKETS = id("hydraulic_turned_ports");
     private static final BlockPos PIPE = new BlockPos(2, 1, 2);
     private static final BlockPos CELL = PIPE.above();
@@ -55,14 +60,16 @@ public final class HydraulicGameTests {
             registry.register(RESERVE, HydraulicGameTests::reserve);
             registry.register(COMMIT, HydraulicGameTests::steam);
             registry.register(TEMPER, HydraulicGameTests::temper);
+            registry.register(HEAD, HydraulicGameTests::head);
             registry.register(SEAM, HydraulicGameTests::seam);
+            registry.register(MILL, HydraulicGameTests::mill);
             registry.register(SOCKETS, HydraulicGameTests::sockets);
         });
     }
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(ROLLBACK);
-        for (var test : List.of(ROLLBACK, PRIORITY, LAVA, RESERVE, COMMIT, TEMPER, SEAM, SOCKETS)) {
+        for (var test : List.of(ROLLBACK, PRIORITY, LAVA, RESERVE, COMMIT, TEMPER, HEAD, SEAM, MILL, SOCKETS)) {
             var data = new TestData<>(environment, id("press_test"), 200, 0, true);
             event.registerTest(test, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, test), data));
         }
@@ -213,6 +220,34 @@ public final class HydraulicGameTests {
         }).thenSucceed();
     }
 
+    private static int headPort(GameTestHelper t) {
+        var vessel = t.getBlockEntity(CELL, ProcessBuffer.class);
+        return vessel.getUpdateTag(t.getLevel().registryAccess()).getIntOr("wet_face", -1);
+    }
+
+    private static void head(GameTestHelper t) {
+        t.setBlock(CELL, SURGE_TANK.get());
+        var world = t.getLevel();
+        var cell = t.absolutePos(CELL);
+        t.assertValueEqual(headPort(t), -1, "空罐无水柱");
+        insert(t, tap(t, CELL, DOWN), water(), 1000, 1000);
+        t.assertValueEqual(headPort(t), DOWN.ordinal(), "连通阀压头");
+        ProcessBuffer.adjustValve(world, cell, 1);
+        t.assertValueEqual(headPort(t), -1, "保留水位以下不抬高液面");
+        insert(t, tap(t, CELL, DOWN), water(), 1, 1);
+        t.assertValueEqual(headPort(t), DOWN.ordinal(), "跨过保留线一毫桶也要同步");
+        var state = world.getBlockState(cell);
+        var ports = MachinePorts.resolve(world, cell, state);
+        t.assertTrue(ports.with(MachinePorts.Role.WATER, SOUTH).write(world, cell, state), "侧面出水");
+        t.assertValueEqual(headPort(t), SOUTH.ordinal(), "改变接口后不能照旧底部出水");
+        t.setBlock(CELL.east(), Blocks.REDSTONE_BLOCK);
+        t.assertValueEqual(headPort(t), -1, "关阀即失去静压");
+        t.setBlock(CELL.east(), Blocks.AIR);
+        t.assertValueEqual(headPort(t), SOUTH.ordinal(), "解锁后静压恢复");
+        t.assertValueEqual(stored(t, CELL), 1001, "静止水柱不虚构容量也不耗水");
+        t.succeed();
+    }
+
     private static void seam(GameTestHelper t) {
         t.setBlock(PIPE, FLUID_PIPE.get());
         t.setBlock(PIPE.east(), FLUID_PIPE.get());
@@ -232,6 +267,31 @@ public final class HydraulicGameTests {
         t.setBlock(PIPE.below(), Blocks.AIR);
         t.assertBlockProperty(PIPE, FluidPipeBlock.SPAN, false);
         t.succeed();
+    }
+
+    private static void mill(GameTestHelper t) {
+        t.setBlock(CELL, RIVER_PUMP.get().defaultBlockState().setValue(RiverPumpBlock.FACING, EAST));
+        t.setBlock(CELL.above(), Blocks.REDSTONE_BLOCK);
+        t.setBlock(CELL.west(), WATER_WHEEL.get());
+        t.setBlock(CELL.east(), SURGE_TANK.get());
+        var level = t.getLevel();
+        var pump = t.getBlockEntity(CELL, HydraulicDrive.class);
+        var wheel = t.getBlockEntity(CELL.west(), HydraulicDrive.class);
+        var source = t.absolutePos(CELL);
+        t.assertTrue(EnergyBuffer.storeJ(level, source, pump.getBlockState(), 500), "保留已付八分之一冲程");
+        t.startSequence().thenExecuteAfter(14, () -> {
+            t.assertValueEqual(pump.mode(), ProcessBuffer.PAUSED, "停泵时不继续抽水");
+            t.assertValueEqual(pump.joules(), 500, "暂停不丢冲程");
+            t.assertTrue(wheel.getUpdateTag(level.registryAccess()).isEmpty(), "水车不定期下发运转包");
+            t.setBlock(CELL.above(), Blocks.AIR);
+        }).thenExecuteAfter(22, () -> {
+            t.assertValueEqual(pump.mode(), ProcessBuffer.DRY, "失去有效水源时停止");
+            var tag = pump.getUpdateTag(level.registryAccess());
+            t.assertValueEqual(tag.getIntOr("lamp", -1), ProcessBuffer.DRY, "新观察者看见缺水");
+            t.assertValueEqual(tag.getIntOr("joules", -1), 500, "新观察者保留冲程");
+            t.assertTrue(!tag.contains("step") && !tag.contains("out"), "止动后无虚假运动");
+            t.assertValueEqual(stored(t, CELL.east()), 0, "不向缺水的管路凭空送水");
+        }).thenSucceed();
     }
 
     private static void sockets(GameTestHelper t) {
