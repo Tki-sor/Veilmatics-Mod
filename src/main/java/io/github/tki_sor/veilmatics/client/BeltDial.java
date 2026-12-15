@@ -47,6 +47,7 @@ public final class BeltDial {
 
     @SubscribeEvent
     static void clear(ClientPlayerNetworkEvent.LoggingOut event) {
+        ConveyorLens.release();
         owner.clear();
         target = null;
         label = null;
@@ -60,14 +61,17 @@ public final class BeltDial {
         var level = mc.level;
         var player = mc.player;
         if (level != owner.get()) {
+            ConveyorLens.release();
             owner = new WeakReference<>(level);
             requestAt = -100;
             target = null;
             label = null;
             ++ticket;
         }
-        if (level == null || player == null || !WorkshopDock.visible()
-                || !player.isHolding(ContentRegistry.POWER_PROBE.get())) {
+        boolean holding = player != null && player.isHolding(ContentRegistry.POWER_PROBE.get());
+        if (level == null || !holding || !WorkshopDock.visible()) {
+            // The geometric lens also works outside the 2.5D camera.
+            if (!holding || mc.gui.hud.isHidden() || mc.gui.screen() != null) ConveyorLens.release();
             target = null;
             label = null;
             return;
