@@ -13,6 +13,7 @@ import io.github.tki_sor.veilmatics.server.WorkshopCircuit;
 import io.github.tki_sor.veilmatics.server.WorkshopCircuit.ChipRoute;
 import io.github.tki_sor.veilmatics.server.WorkshopCircuit.Meters;
 import io.github.tki_sor.veilmatics.server.WorkshopCircuit.Resource;
+import io.github.tki_sor.veilmatics.server.WorkshopFreight;
 import io.github.tki_sor.veilmatics.server.WorkshopTicket;
 import io.github.tki_sor.veilmatics.simulation.BeltTransfer;
 import io.github.tki_sor.veilmatics.simulation.ReserveValve;
@@ -73,6 +74,8 @@ public final class ProductionPlanner extends WorkshopBoard {
     private Period period = Period.MINUTE;
     private Page page = Page.FLOW;
     private Trace trace = Trace.NONE;
+    private WorkshopFreight section = WorkshopFreight.ORDER;
+    private WorkshopFreight.Shipment dispatch;
     private int downtime = 60, shipment = 1;
     private double target;
     private EditBox order;
@@ -227,6 +230,8 @@ public final class ProductionPlanner extends WorkshopBoard {
     private void compute() {
         plan = WorkshopCircuit.size(product, target, speedPercent, fromOre, supply, pins, chips, cooler);
         gauges = WorkshopCircuit.meters(plan, supply);
+        var sections = WorkshopFreight.sections(plan);
+        freight(sections.contains(section) ? section : sections.getFirst(), length);
         shipment = 1;
         copiedTicks = 0;
     }
@@ -415,8 +420,16 @@ public final class ProductionPlanner extends WorkshopBoard {
                 }
             }
             case SHIPPING -> {
+                var sections = WorkshopFreight.sections(plan);
+                int step = (split - 40) / sections.size();
+                int x = 10;
+                for (var candidate : sections) {
+                    button(x, 28, step - 1, 15, () -> tr(candidate.key()), () -> tr(candidate.key() + ".hint"),
+                            () -> freight(candidate, length)).when(() -> section == candidate);
+                    x += step;
+                }
                 adjust(h - 46, () -> tr("length", length), () -> tr("length.hint"),
-                        () -> length = Math.max(1, length - 1), () -> length = Math.min(256, length + 1));
+                        () -> freight(section, length - 1), () -> freight(section, length + 1));
             }
             default -> {}
         }
@@ -425,6 +438,12 @@ public final class ProductionPlanner extends WorkshopBoard {
     }
 
     private int length = 5;
+
+    private void freight(WorkshopFreight next, int distance) {
+        length = Math.clamp(distance, 1, 256);
+        section = next;
+        dispatch = section.quote(plan, length);
+    }
 
     private void adjust(int y, Supplier<String> name, Supplier<String> help, Runnable minus, Runnable plus) {
         button(13, y, 18, 16, () -> "−", help, minus);
@@ -614,7 +633,7 @@ public final class ProductionPlanner extends WorkshopBoard {
         }
         ink.channel(x, feedY, x, low - 10, WATER_BLUE, running);
         end(g, fit(flowRate(gauges.freshMb()), x - 18), split - 13, feedY - 3, WATER_BLUE);
-        ink.channel(x + 14, high + 9, x + 14, low - 9, AMBER, running);
+        ink.channel(x + 14, high, x + 14, low - 9, AMBER, running);
         ink.channel(x + 14, low - 9, x + 6, low - 9, AMBER, running);
         ink.belt(inlet + 17, x - 12, low, false, running);
         ink.belt(x + 12, outlet - 15, low, speedPercent > 100, running);
@@ -625,7 +644,7 @@ public final class ProductionPlanner extends WorkshopBoard {
         icon(g, Items.COPPER_NUGGET, outlet + 12, low);
         int print = low + 12;
         String beat = duration(plan.banks().get(CRYSTAL).process().seconds());
-        text(g, fit(beat, x - 23), 14, print, SILVER);
+        center(g, fit(beat, x / 2), x, print, SILVER);
         if (product == MODULE) icon(g, machine(MODULE), (outlet + x) / 2, low - 1);
         end(g, fit(amount(plan.delivered()), x - 17), split - 13, print, warning(plan.delivered() < target));
         int statusWidth = split - 94;
@@ -718,23 +737,46 @@ public final class ProductionPlanner extends WorkshopBoard {
     }
 
     private void drawFreight(GuiGraphicsExtractor g) {
-        heading(g, "freight");
-        int wide = split - 31;
-        double minute = plan.delivered() * 60;
-        if (product == GRID) minute = gauges.fuel() * 60;
-        pair(g, tr(product == GRID ? "fuel" : "net"), number(minute) + "/min", 15, 48, wide, PAPER);
-        int gap = (h - 119) / 2;
-        for (int i = 0; i < 2; i++) {
-            boolean fast = i > 0;
-            long lanes = BeltTransfer.lanes(minute, fast);
-            int y = 67 + i * gap;
-            String lane = number(BeltTransfer.itemsPerMinute(fast)) + "/min";
-            pair(g, tr(fast ? "moon" : "normal"), "×" + lanes + "  " + lane, 15, y, wide, fast ? MINT : SILVER);
-            new CircuitInk(this, g, phase).belt(16, 14 + wide, y + 17, fast, lanes > 0);
-            long first = BeltTransfer.firstTicks(length, fast);
-            long cold = BeltTransfer.delivered(TICKS_PER_SECOND * 60, length, fast) * lanes;
-            pair(g, tr("first", duration(first / (double) TICKS_PER_SECOND)), tr("first.minute", cold),
-                    15, y + 25, wide, warning(cold < ProductionLine.roundUp(minute)));
+        String rate = number(dispatch.perMinute()) + "/min";
+        int part = (split - 35 - font.width(rate)) / dispatch.cargo().size();
+        int x = 15;
+        for (var cargo : dispatch.cargo()) {
+            icon(g, stock(cargo.item()), x + 8, 55);
+            String count = number(cargo.perMinute());
+            if (dispatch.cargo().size() > 1 && font.width(count) <= part - 20)
+                text(g, count, x + 18, 51, SILVER);
+            if (hovered(g, x, 46, part, 18))
+                hint(g, x, 46, part, 18, stock(cargo.item()).getDefaultInstance().getHoverName().getString() + "  " + count + "/min");
+            x += part;
+        }
+        end(g, rate, split - 16, 51, PAPER);
+        int gap = (h - 118) / 2;
+        drawBank(g, 68, gap, false, dispatch.normal());
+        drawBank(g, 68 + gap, gap, true, dispatch.fast());
+    }
+
+    private void drawBank(GuiGraphicsExtractor g, int y, int gap, boolean fast, WorkshopFreight.Bank bank) {
+        int wide = split - 31, badge = fast ? MINT : SILVER;
+        boolean mixed = dispatch.cargo().size() > 1;
+        String share = tr(mixed ? "haul.pooled" : "haul.single", bank.parallel(), BeltTransfer.itemsPerMinute(fast));
+        if (mixed) share += "   " + tr("haul.split", bank.dedicated());
+        pair(g, tr(fast ? "moon" : "normal"), share, 15, y, wide, badge);
+
+        // At most three ribbons fit on the drawing. Exact counts are on the dial above.
+        var ink = new CircuitInk(this, g, phase);
+        int rows = Math.clamp(bank.parallel(), 1, Math.clamp((gap - 28) / 6, 1, 3));
+        for (int i = 0; i < rows; i++) {
+            int middle = y + (gap - 6) / 2 + (2 * i - rows + 1) * 3;
+            ink.belt(16, 14 + wide, middle, fast, bank.parallel() > 0);
+        }
+        String first = bank.parallel() == 0 ? tr("idle") : tr("first", duration(bank.firstTicks() / (double) TICKS_PER_SECOND));
+        long cold = bank.coldLanes().orElse(Long.MAX_VALUE);
+        pair(g, first, tr("first.minute", bank.firstMinute()), 15, y + gap - 14, wide,
+                warning(cold > bank.parallel()));
+        if (hovered(g, 11, y - 1, wide + 8, gap)) {
+            String advice = bank.coldLanes().isEmpty() ? tr("haul.too.far")
+                    : bank.parallel() == 0 ? tr("idle") : tr("haul.first", cold);
+            hint(g, 11, y - 1, wide + 8, gap, tr("haul.hint", bank.parallel(), bank.dedicated()) + " " + advice);
         }
     }
 

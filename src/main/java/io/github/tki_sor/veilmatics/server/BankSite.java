@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Direction.Axis;
 import net.minecraft.world.level.block.PipeBlock;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
@@ -21,33 +22,49 @@ public final class BankSite {
     public record Slot(BlockPos pos, Part part, Rotation rotation) {
         public Direction side(Direction local) { return rotation.rotate(local); }
 
+        public @Nullable Direction face() {
+            var facing = BlockStateProperties.HORIZONTAL_FACING;
+            return part.state().hasProperty(facing) ? side(part.state().getValue(facing)) : null;
+        }
+
+        public @Nullable Axis axis() {
+            var state = part.state();
+            var property = state.hasProperty(BlockStateProperties.AXIS)
+                    ? BlockStateProperties.AXIS : ServiceDeckBlock.AXIS;
+            if (!state.hasProperty(property)) return null;
+            var along = Direction.fromAxisAndDirection(state.getValue(property),Direction.AxisDirection.POSITIVE);
+            return side(along).getAxis();
+        }
+
+        /// Name a closed face in world coordinates. Only a face used in the plan
+        /// matters. Extra branches or a closed unused side are not a mismatch.
+        public @Nullable Direction blockedFace(BlockState actual) {
+            var expected = part.state();
+            if (!(expected.getBlock() instanceof FluidPipeBlock) || !actual.is(expected.getBlock())) return null;
+            var joint = actual.getValue(FluidPipeBlock.JOINT);
+            for (var arm : PipeBlock.PROPERTY_BY_DIRECTION.entrySet()) {
+                if (!expected.getValue(arm.getValue())) continue;
+                var toward = side(arm.getKey());
+                if (!joint.passes(toward)) return toward;
+            }
+            return null;
+        }
+
         public Fit inspect(BlockState actual) {
             var expected = part.state();
             if (!actual.is(expected.getBlock())) return actual.canBeReplaced() ? Fit.ABSENT : Fit.OBSTRUCTION;
-            var facing = BlockStateProperties.HORIZONTAL_FACING;
-            if (expected.hasProperty(facing) && side(expected.getValue(facing)) != actual.getValue(facing))
-                return Fit.TURN;
-            var axis = BlockStateProperties.AXIS;
-            if (expected.hasProperty(axis)) {
-                var along = Direction.fromAxisAndDirection(expected.getValue(axis), Direction.AxisDirection.POSITIVE);
-                if (side(along).getAxis() != actual.getValue(axis)) return Fit.TURN;
-            }
-            if (expected.hasProperty(ServiceDeckBlock.AXIS)) {
-                var along = Direction.fromAxisAndDirection(expected.getValue(ServiceDeckBlock.AXIS), Direction.AxisDirection.POSITIVE);
-                if (side(along).getAxis() != actual.getValue(ServiceDeckBlock.AXIS)) return Fit.TURN;
-            }
+            Direction target = face();
+            if (target != null && target != actual.getValue(BlockStateProperties.HORIZONTAL_FACING)) return Fit.TURN;
+            var along = axis();
+            if (along != null && along != actual.getValue(actual.hasProperty(BlockStateProperties.AXIS)
+                    ? BlockStateProperties.AXIS : ServiceDeckBlock.AXIS)) return Fit.TURN;
             if (expected.getBlock() instanceof TransportBlock) {
                 if (actual.getValue(TransportBlock.SLOPE) != expected.getValue(TransportBlock.SLOPE))
                     return Fit.TURN;
                 if (expected.getValue(TransportBlock.UPGRADED) && !actual.getValue(TransportBlock.UPGRADED))
                     return Fit.UPGRADE;
             }
-            if (expected.getBlock() instanceof FluidPipeBlock) {
-                var joint = actual.getValue(FluidPipeBlock.JOINT);
-                for (var arm : PipeBlock.PROPERTY_BY_DIRECTION.entrySet()) {
-                    if (expected.getValue(arm.getValue()) && !joint.passes(side(arm.getKey()))) return Fit.CLOSED;
-                }
-            }
+            if (blockedFace(actual) != null) return Fit.CLOSED;
             return Fit.PRESENT;
         }
     }

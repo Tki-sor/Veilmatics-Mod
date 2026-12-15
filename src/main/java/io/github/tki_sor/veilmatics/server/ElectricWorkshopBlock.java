@@ -1046,9 +1046,14 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
             // it so that two roles on a single fitting cannot book the same slot.
             if (box instanceof CompoundContainer && TransportBlockEntity.present(level, port) instanceof Container half) {
                 for (var change : changes)
-                    if (change.box() instanceof CompoundContainer pair && pair.contains(half)) return reserve(pair, item, count);
+                    if (change.box() instanceof CompoundContainer pair && pair.contains(half)) {
+                        box = pair;
+                        break;
+                    }
             }
-            return reserve(box, item, count);
+            if (reserve(box, item, count)) return true;
+            if (!(box instanceof WorkshopHatch.Tray)) WorkshopHatch.full(level, machine, role, port);
+            return false;
         }
 
         boolean direct() {
