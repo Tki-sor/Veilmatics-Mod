@@ -54,7 +54,7 @@ public final class BenchRenderer extends PictureInPictureRenderer<BenchRenderer.
                 .withVertexBinding(0,DefaultVertexFormat.POSITION_COLOR)
                 .withPrimitiveTopology(PrimitiveTopology.QUADS)
                 .withCull(false)
-                .withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL,!glass))
+                .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL,!glass))
                 .withColorTargetState(glass ? new ColorTargetState(BlendFunction.TRANSLUCENT) : ColorTargetState.DEFAULT)
                 .build();
     }
