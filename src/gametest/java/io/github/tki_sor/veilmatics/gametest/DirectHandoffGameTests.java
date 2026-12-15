@@ -52,6 +52,8 @@ public final class DirectHandoffGameTests {
     private static final Identifier RACE = id("direct_contested_intake");
     private static final Identifier CORNER = id("direct_direct_corner_slope");
     private static final Identifier MERGE = id("direct_direct_single_lane");
+    private static final Identifier REFIT = id("direct_direct_inlet_retrofit");
+    private static final Identifier RETURN = id("direct_direct_nugget_bank");
 
     private DirectHandoffGameTests() {}
 
@@ -70,12 +72,14 @@ public final class DirectHandoffGameTests {
             registry.register(RACE, DirectHandoffGameTests::race);
             registry.register(CORNER, DirectHandoffGameTests::corner);
             registry.register(MERGE, DirectHandoffGameTests::merge);
+            registry.register(REFIT, DirectHandoffGameTests::refit);
+            registry.register(RETURN, DirectHandoffGameTests::ingot);
         });
     }
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var group = event.registerEnvironment(JAM);
-        for (var id : List.of(JAM, PEER, SWAP, QUAD, SHARED, SALVAGE, RACE, CORNER, MERGE)) {
+        for (var id : List.of(JAM, PEER, SWAP, QUAD, SHARED, SALVAGE, RACE, CORNER, MERGE, REFIT, RETURN)) {
             var data = new TestData<>(group, id("workshop_test"), 720, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
@@ -423,6 +427,82 @@ public final class DirectHandoffGameTests {
                 t.assertValueEqual(t.getBlockEntity(p.above(), BarrelBlockEntity.class).countItem(MOON_DRIVE.get()), 1, "驱动器没有丢失");
             }
             t.assertItemEntityNotPresent(ARCANE_CHIP.get());
+        }).thenSucceed();
+    }
+
+    private static void refit(GameTestHelper t) {
+        var a = CELL_POS;
+        t.setBlock(a, ARCANE_ASSEMBLER.get().defaultBlockState().setValue(ElectricWorkshopBlock.ASSEMBLY_RECIPE, 4));
+        route(t, a, POWER, Direction.EAST);
+        route(t, a, BYPRODUCT, Direction.WEST);
+        store(t, a.south(2)).setItem(0, new ItemStack(MOON_STEEL.get(), 2));
+        belt(t, a.south(), Direction.NORTH);
+        var aux = store(t, a.above(2));
+        aux.setItem(0, new ItemStack(MOON_DRIVE.get()));
+        aux.setItem(1, new ItemStack(ETCHED_CRYSTAL.get()));
+        t.setBlock(a.above(), CHUTE.get());
+        var full = store(t, a.east());
+        full.setItem(0, new ItemStack(CHARGED_MOON_CELL.get()));
+        var returns = store(t, a.west());
+        var chips = store(t, a.north());
+        t.startSequence().thenExecuteAfter(120, () -> {
+            var tray = t.getBlockEntity(a, ProcessBuffer.class);
+            t.assertValueEqual(tray.staged(FEED, MOON_STEEL.get()), 2, "机内半批月钢");
+            t.assertValueEqual(tray.staged(REAGENT, ETCHED_CRYSTAL.get()), 1, "机内一片晶片");
+            t.assertValueEqual(tray.staged(REAGENT, MOON_DRIVE.get()), 1, "机内保留驱动器");
+            t.assertValueEqual(full.countItem(CHARGED_MOON_CELL.get()), 1, "不足整批不换匣");
+            store(t, a.south()).setItem(0, new ItemStack(MOON_STEEL.get(), 2));
+            store(t, a.above()).setItem(0, new ItemStack(ETCHED_CRYSTAL.get(), 3));
+        }).thenExecuteAfter(110, () -> {
+            var tray = t.getBlockEntity(a, ProcessBuffer.class);
+            t.assertValueEqual(chips.countItem(ARCANE_CHIP.get()), 4, "两条料带改接仓储，先消耗机上存料");
+            t.assertValueEqual(returns.countItem(MOON_CELL.get()), 1, "只退一匣");
+            t.assertValueEqual(tray.staged(REAGENT, MOON_DRIVE.get()), 1, "驱动器仍在");
+            t.assertValueEqual(tray.staged(REAGENT, ETCHED_CRYSTAL.get()), 0, "辅料口用尽");
+            t.assertValueEqual(tray.staged(FEED, MOON_STEEL.get()), 0, "进料口用尽");
+            t.assertTrue(t.getBlockEntity(a.south(), BarrelBlockEntity.class).isEmpty()
+                    && t.getBlockEntity(a.above(), BarrelBlockEntity.class).isEmpty(), "接入的两仓精确补足半批");
+            t.assertItemEntityNotPresent(ETCHED_CRYSTAL.get());
+            t.assertItemEntityNotPresent(MOON_STEEL.get());
+        }).thenSucceed();
+    }
+
+    private static void ingot(GameTestHelper t) {
+        workshop(t);
+        var c = CELL_POS;
+        var a = c.east();
+        t.getBlockEntity(BOILER.west(), BarrelBlockEntity.class).setItem(1, new ItemStack(Items.WATER_BUCKET));
+        t.getBlockEntity(BOILER.above(), BarrelBlockEntity.class).setItem(0, new ItemStack(Items.COAL, 2));
+        store(t, c.south()).setItem(0, new ItemStack(Items.COPPER_INGOT, 9));
+        var shards = store(t, c.above());
+        shards.setItem(0, new ItemStack(Items.AMETHYST_SHARD, 8));
+        var wafers = store(t, c.north());
+        t.setBlock(a, ARCANE_ASSEMBLER.get().defaultBlockState().setValue(ElectricWorkshopBlock.ASSEMBLY_RECIPE, 3));
+        route(t, a, FEED, Direction.WEST);
+        route(t, a, POWER, Direction.NORTH);
+        route(t, a, PRODUCT, Direction.EAST);
+        for (var p : List.of(a.north(), a.north(2), c.north(2), c.west().north(2), c.west().north()))
+            t.setBlock(p, POWER_CABLE.get());
+        var die = store(t, a.above());
+        die.setItem(0, new ItemStack(ETCHED_CRYSTAL.get()));
+        var output = store(t, a.east());
+        for (int i = 0; i < 3; ++i) charge(t);
+        t.startSequence().thenExecuteAfter(430, () -> {
+            var tray = t.getBlockEntity(a, ProcessBuffer.class);
+            t.assertValueEqual(wafers.countItem(ETCHED_CRYSTAL.get()), 8, "第九批待料");
+            t.assertValueEqual(tray.staged(FEED, Items.COPPER_NUGGET), 8, "副产口直接供给相邻回锭工位");
+            t.assertValueEqual(output.countItem(Items.COPPER_INGOT), 0, "八粒不能回锭");
+            t.assertValueEqual(stored(t), 0, "首炉用尽，回锭工位尚未耗电");
+            reopen(t, a);
+            shards.setItem(0, new ItemStack(Items.AMETHYST_SHARD));
+        }).thenExecuteAfter(180, () -> {
+            t.assertValueEqual(wafers.countItem(ETCHED_CRYSTAL.get()), 9, "九片晶片");
+            t.assertValueEqual(t.getBlockEntity(a, ProcessBuffer.class).staged(FEED, Items.COPPER_NUGGET), 0, "九粒全部用尽");
+            t.assertValueEqual(output.countItem(Items.COPPER_INGOT), 1, "九粒回一锭");
+            t.assertValueEqual(die.countItem(ETCHED_CRYSTAL.get()), 1, "模具保留");
+            t.assertValueEqual(water(t), 750, "九批耗水 2250 mB");
+            t.assertValueEqual(stored(t), 24_000, "十批耗电 40 kJ");
+            t.assertItemEntityNotPresent(Items.COPPER_NUGGET);
         }).thenSucceed();
     }
 }
