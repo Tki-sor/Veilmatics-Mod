@@ -324,6 +324,13 @@ public final class TransportBlockEntity extends BlockEntity {
         return slope() == TransportBlock.Slope.DOWN ? source.above() : source;
     }
 
+    boolean drawsFrom(ServerLevel level, BlockPos source, Item item) {
+        Direction entry = TransportBlock.output(getBlockState()).getOpposite();
+        if (isRemoved() || !cargo.isEmpty() || !inlet(entry).equals(source) || !clear(level)) return false;
+        if (entry == Direction.UP && !matchesChuteFilter(filterItem(), item.getDefaultInstance())) return false;
+        return loadStatus(level) == Handoff.ACCEPTED;
+    }
+
     private Component readIntake(ServerLevel server, Direction entry, @Nullable Item sample) {
         var source = inlet(entry);
         String location = entry == Direction.UP ? "above" : source.getY() > worldPosition.getY() ? "raised" : "rear";
@@ -342,7 +349,8 @@ public final class TransportBlockEntity extends BlockEntity {
             if (furnaceReturnSlot(furnace, sample) >= 0) return "stock";
             return sample == null ? "furnace" : "filtered";
         }
-        var box = storage(server, endpoint);
+        var box = endpoint instanceof ProcessBuffer buffer
+                ? WorkshopHatch.source(server, buffer, entry.getOpposite(), sample) : storage(server, endpoint);
         if (box != null && sample != null) {
             for (int slot = 0; slot < box.getContainerSize(); slot++) {
                 if (matchesChuteFilter(sample, box.getItem(slot))) return "stock";
@@ -405,6 +413,8 @@ public final class TransportBlockEntity extends BlockEntity {
             return hold == null ? "ready" : hold.key;
         }
         if (descending) return "missing";
+        if (endpoint instanceof ProcessBuffer tank && tank.getBlockState().getBlock() instanceof ElectricWorkshopBlock)
+            return WorkshopHatch.accepts(server, tank, output.getOpposite(), cargo, false) ? "ready" : "rejected";
         if (output != Direction.UP && endpoint instanceof AbstractFurnaceBlockEntity furnace && furnacePort(furnace))
             return handoffToFurnace(server, furnace, output.getOpposite(), false).readout("furnace");
         if (endpoint instanceof CrafterBlockEntity crafter && crafterPort(crafter, output))
@@ -516,6 +526,8 @@ public final class TransportBlockEntity extends BlockEntity {
         if (endpoint instanceof TransportBlockEntity next) {
             if (next.acceptance(server, this, Direction.UP, false) != Handoff.ACCEPTED) return false;
             intoLift = next.getBlockState().getBlock() instanceof TransportBlock.Lift;
+        } else if (endpoint instanceof ProcessBuffer tank) {
+            if (!WorkshopHatch.accepts(server, tank, Direction.DOWN, cargo, false)) return false;
         } else if (endpoint instanceof HopperBlockEntity hopper) {
             if (!hopperTurn(hopper, Direction.UP)
                     || handoffToHopper(server, hopper, Direction.DOWN, false) != Handoff.ACCEPTED) return false;
@@ -551,7 +563,8 @@ public final class TransportBlockEntity extends BlockEntity {
             if (furnacePort(furnace)) pullFromFurnace(server, furnace, chuteSample);
             return;
         }
-        var source = storage(server, endpoint);
+        var source = endpoint instanceof ProcessBuffer buffer
+                ? WorkshopHatch.source(server, buffer, entry.getOpposite(), chuteSample) : storage(server, endpoint);
         if (source == null) return;
         boolean alternate = sample != null && source instanceof CompoundContainer
                 && getBlockState().is(ContentRegistry.SPLITTER.get());
@@ -756,6 +769,13 @@ public final class TransportBlockEntity extends BlockEntity {
             next.entrySide = output.getOpposite();
             cargo = ItemStack.EMPTY;
             next.publish(server);
+            return Handoff.ACCEPTED;
+        }
+        if (endpoint instanceof ProcessBuffer buffer) {
+            if (descending || cargo.getCount() != 1
+                    || !WorkshopHatch.accepts(server, buffer, output.getOpposite(), cargo, true))
+                return Handoff.REJECTED;
+            cargo = ItemStack.EMPTY;
             return Handoff.ACCEPTED;
         }
         if (endpoint instanceof AbstractFurnaceBlockEntity furnace) {

@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics;
 
 import io.github.tki_sor.veilmatics.simulation.CellMotion;
+import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
@@ -48,11 +49,29 @@ public final class CellMotionTest {
              mb += ProcessWater.ELECTROLYSIS_MB) {
             float height = CellMotion.surface(mb / (float) ProcessWater.CAPACITY_MB);
             if (height <= previous || height >= 9.2f) throw new AssertionError("glass bounds: " + mb);
+            float level = mb / (float) ProcessWater.CAPACITY_MB;
+            float tipY = CellMotion.electrodeY(level, .5f);
+            if (tipY <= 3.55f || tipY >= height) throw new AssertionError("tip not submerged: " + mb);
+            if (CellMotion.trayY(level, .5f) - .52f <= 3.55f) throw new AssertionError("tray below floor");
             previous = height;
         }
         eq(CellMotion.surface(1), CellMotion.surface(2), "overflow");
         eq(CellMotion.surface(0), CellMotion.surface(-1), "dry");
-        System.out.println("Cell motion: 20/40 tick handover, paid work, idle, lag and glass levels OK.");
+        for (var product : Port.values()) {
+            for (var residue : Port.values()) {
+                for (boolean blocked : new boolean[]{false, true}) {
+                    int packed = product.pack(residue, blocked);
+                    if (packed != (byte) packed || Port.product(packed) != product || Port.residue(packed) != residue
+                            || Port.blocked(packed) != (blocked ? residue : product)) {
+                        throw new AssertionError("outlet " + product + "/" + residue);
+                    }
+                }
+            }
+        }
+        if (Port.product(Port.DEFAULT) != Port.FRONT || Port.residue(Port.DEFAULT) != Port.RIGHT
+                || Port.product(-1) != Port.FRONT || Port.residue(-1) != Port.RIGHT)
+            throw new AssertionError("unexpected outlet default");
+        System.out.println("Cell motion: timing, idle, 16 submersion levels, 72 outlet and fault pairs OK.");
     }
 
     private static void within(float actual) {

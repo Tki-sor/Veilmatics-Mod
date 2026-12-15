@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.server;
 
+import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
 import java.util.Map;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
@@ -23,6 +24,21 @@ final class CellEnvelope {
             Block.box(6, 14, 9, 10, 16, 13)));
 
     private CellEnvelope() {}
+
+    static int outlets(MachinePorts ports, boolean blockedResidue) {
+        Direction front = ports.front();
+        Port main = port(front, ports.side(MachinePorts.Role.PRODUCT));
+        Port waste = port(front, ports.side(MachinePorts.Role.BYPRODUCT));
+        return main.pack(waste, blockedResidue);
+    }
+
+    private static Port port(Direction front, Direction side) {
+        if (side == Direction.UP) return Port.UP;
+        if (side == Direction.DOWN) return Port.DOWN;
+        if (side == front) return Port.FRONT;
+        if (side == front.getOpposite()) return Port.REAR;
+        return side == front.getClockWise() ? Port.RIGHT : Port.LEFT;
+    }
 
     static VoxelShape shape(Direction facing) { return FACES.get(facing); }
 }

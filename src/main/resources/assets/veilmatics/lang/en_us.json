@@ -8,7 +8,7 @@
   "block.veilmatics.surge_tank": "Surge Tank",
   "tooltip.veilmatics.item.fluid_pipe.purpose": "Connect a pump to a machine, or pour water into the pipe.",
   "tooltip.veilmatics.item.surge_tank.purpose": "Stores 16 B. Tops up machines when supply falls short.",
-  "tooltip.veilmatics.fluid_pipe": "Liquid moves through the glass when a machine receives it. Give molten cores their own line. Sneak with a probe to change the joint.",
+  "tooltip.veilmatics.fluid_pipe": "Blue columns share an open tank’s water. Bright ripples show delivery. Isolate lava lines for hot cores. Sneak with a probe to set joints.",
   "tooltip.veilmatics.surge_tank": "Machines fill first. Surplus goes into the tank. It supports machines below 1 B unless locked by redstone.",
   "status.veilmatics.line.water": "Water · %s pipes · %s tanks · %s / %s",
   "status.veilmatics.line.lava": "Lava · %s pipes · %s cores · %s / %s",

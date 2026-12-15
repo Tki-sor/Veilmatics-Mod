@@ -40,6 +40,9 @@ public final class HydraulicGameTests {
     private static final Identifier LAVA = id("hydraulic_lava_isolation");
     private static final Identifier RESERVE = id("hydraulic_valve_floor");
     private static final Identifier COMMIT = id("hydraulic_direct_steam");
+    private static final Identifier TEMPER = id("hydraulic_temper_fallback");
+    private static final Identifier HEAD = id("hydraulic_reserve_head");
+    private static final Identifier SEAM = id("hydraulic_span_refit");
     private static final Identifier SOCKETS = id("hydraulic_turned_ports");
     private static final BlockPos PIPE = new BlockPos(2, 1, 2);
     private static final BlockPos CELL = PIPE.above();
@@ -52,13 +55,16 @@ public final class HydraulicGameTests {
             registry.register(LAVA, HydraulicGameTests::lava);
             registry.register(RESERVE, HydraulicGameTests::reserve);
             registry.register(COMMIT, HydraulicGameTests::steam);
+            registry.register(TEMPER, HydraulicGameTests::temper);
+            registry.register(HEAD, HydraulicGameTests::head);
+            registry.register(SEAM, HydraulicGameTests::seam);
             registry.register(SOCKETS, HydraulicGameTests::sockets);
         });
     }
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(ROLLBACK);
-        for (var test : List.of(ROLLBACK, PRIORITY, LAVA, RESERVE, COMMIT, SOCKETS)) {
+        for (var test : List.of(ROLLBACK, PRIORITY, LAVA, RESERVE, COMMIT, TEMPER, HEAD, SEAM, SOCKETS)) {
             var data = new TestData<>(environment, id("press_test"), 200, 0, true);
             event.registerTest(test, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, test), data));
         }
@@ -176,6 +182,85 @@ public final class HydraulicGameTests {
         t.assertTrue(SteamGeneratorBlock.draw(level, pos, NORTH), "供电后取水");
         t.assertValueEqual(stored(t, PIPE), 0, "只扣整桶");
         t.assertValueEqual(box.countItem(Items.COAL), 1, "只扣一次煤");
+        t.succeed();
+    }
+
+    private static void temper(GameTestHelper t) {
+        t.setBlock(CELL, ALLOY_FURNACE.get());
+        for (var face : List.of(NORTH, SOUTH, UP, DOWN)) t.setBlock(CELL.relative(face), Blocks.BARREL);
+        var input = t.getBlockEntity(CELL.south(), BarrelBlockEntity.class);
+        var output = t.getBlockEntity(CELL.north(), BarrelBlockEntity.class);
+        var hearth = t.getBlockEntity(CELL.above(), BarrelBlockEntity.class);
+        var cold = t.getBlockEntity(CELL.below(), BarrelBlockEntity.class);
+        input.setItem(0, new ItemStack(IRON_PLATE.get(), 2));
+        hearth.setItem(0, new ItemStack(Items.COAL));
+        cold.setItem(0, new ItemStack(ARCANE_CHIP.get()));
+        cold.setItem(1, new ItemStack(Items.WATER_BUCKET));
+        insert(t, tap(t, CELL, EAST), water(), 1250, 1250);
+        t.startSequence().thenExecuteAfter(34, () -> {
+            t.assertValueEqual(stored(t, CELL), 1250, "未到浸淬工步先不扣水");
+            for (int i=0;i<output.getContainerSize();i++) output.setItem(i, new ItemStack(Items.STONE, 64));
+        }).thenExecuteAfter(18, () -> {
+            t.assertValueEqual(stored(t, CELL), 1250, "出料被堵时不浪费水");
+            output.setItem(0, ItemStack.EMPTY);
+        }).thenExecuteAfter(14, () -> {
+            t.assertValueEqual(output.countItem(STEEL_PLATE.get()), 1, "疏通后交第一片");
+            t.assertValueEqual(stored(t, CELL), 250, "只取一桶，保留零头");
+            t.assertValueEqual(cold.countItem(Items.WATER_BUCKET), 1, "管路优先于桶");
+        }).thenExecuteAfter(40, () -> {
+            t.assertValueEqual(output.countItem(STEEL_PLATE.get()), 2, "缺水时旧厂桶路仍可工作");
+            t.assertValueEqual(stored(t, CELL), 250, "桶路不吞管内零头");
+            t.assertValueEqual(cold.countItem(Items.BUCKET), 1, "旧桶退回");
+            t.assertValueEqual(cold.countItem(ARCANE_CHIP.get()), 1, "保留淬火模块");
+        }).thenSucceed();
+    }
+
+    private static int headPort(GameTestHelper t) {
+        var vessel = t.getBlockEntity(CELL, ProcessBuffer.class);
+        return vessel.getUpdateTag(t.getLevel().registryAccess()).getIntOr("wet_face", -1);
+    }
+
+    private static void head(GameTestHelper t) {
+        t.setBlock(CELL, SURGE_TANK.get());
+        var world = t.getLevel();
+        var cell = t.absolutePos(CELL);
+        t.assertValueEqual(headPort(t), -1, "空罐无水柱");
+        insert(t, tap(t, CELL, DOWN), water(), 1000, 1000);
+        t.assertValueEqual(headPort(t), DOWN.ordinal(), "连通阀压头");
+        ProcessBuffer.adjustValve(world, cell, 1);
+        t.assertValueEqual(headPort(t), -1, "保留水位以下不抬高液面");
+        insert(t, tap(t, CELL, DOWN), water(), 1, 1);
+        t.assertValueEqual(headPort(t), DOWN.ordinal(), "跨过保留线一毫桶也要同步");
+        var state = world.getBlockState(cell);
+        var ports = MachinePorts.resolve(world, cell, state);
+        t.assertTrue(ports.with(MachinePorts.Role.WATER, SOUTH).write(world, cell, state), "侧面出水");
+        t.assertValueEqual(headPort(t), SOUTH.ordinal(), "改变接口后不能照旧底部出水");
+        t.setBlock(CELL.east(), Blocks.REDSTONE_BLOCK);
+        t.assertValueEqual(headPort(t), -1, "关阀即失去静压");
+        t.setBlock(CELL.east(), Blocks.AIR);
+        t.assertValueEqual(headPort(t), SOUTH.ordinal(), "解锁后静压恢复");
+        t.assertValueEqual(stored(t, CELL), 1001, "静止水柱不虚构容量也不耗水");
+        t.succeed();
+    }
+
+    private static void seam(GameTestHelper t) {
+        t.setBlock(PIPE, FLUID_PIPE.get());
+        t.setBlock(PIPE.east(), FLUID_PIPE.get());
+        t.setBlock(PIPE.west(), FLUID_PIPE.get());
+        t.assertBlockProperty(PIPE, FluidPipeBlock.SPAN, true);
+        t.setBlock(PIPE.north(), FLUID_PIPE.get());
+        t.assertBlockProperty(PIPE, FluidPipeBlock.SPAN, false);
+        t.setBlock(PIPE.north(), Blocks.AIR);
+        t.assertBlockProperty(PIPE, FluidPipeBlock.SPAN, true);
+        t.setBlock(PIPE.east(), ROCK_CONDENSER.get());
+        t.assertBlockProperty(PIPE, FluidPipeBlock.SPAN, false);
+        t.setBlock(PIPE.east(), Blocks.AIR);
+        t.setBlock(PIPE.west(), Blocks.AIR);
+        t.setBlock(PIPE.above(), FLUID_PIPE.get());
+        t.setBlock(PIPE.below(), FLUID_PIPE.get());
+        t.assertBlockProperty(PIPE, FluidPipeBlock.SPAN, true);
+        t.setBlock(PIPE.below(), Blocks.AIR);
+        t.assertBlockProperty(PIPE, FluidPipeBlock.SPAN, false);
         t.succeed();
     }
 
