@@ -1,4 +1,6 @@
 {
+  "frontier.veilmatics.layout.inlet": "进水示例",
+  "frontier.veilmatics.layout.inlet_hint": "一桶水可跑四批。用水桶直接点电解槽，或把供水管接到进水口。图中从下方进水，接口可改向。",
   "machine_ports.veilmatics.tab.instruments": "运行",
   "machine_ports.veilmatics.tab.ports": "接口",
   "machine_ports.veilmatics.tab.saved": "已存",
@@ -722,7 +724,7 @@
   "frontier.veilmatics.layout.craft_note": "只算随身缺件的一层用料。按整批备，每批 1 台设备、\n6 段带或 8 段缆。先留 13 个安装桶，造机用桶另计。\n木桶均按成品备，不拆料。开机投料另备。",
   "frontier.veilmatics.layout.link": "厂图",
   "frontier.veilmatics.layout.preview": "另一种摆法：上层电解槽和下层装配机共用晶片桶。\n左右翻图，返回看原工序。",
-  "frontier.veilmatics.layout.parts": "随身已有 / 图中需用：只计普通成机和物流件。\n合计两层，含顶桶，不查已建工位。\n地基、围护、水和投料另备。",
+  "frontier.veilmatics.layout.parts": "随身已有 / 图中需用：只计普通成机和物流件。\n合计两层，含顶桶，不查已建工位。\n地基、供水和投料另备。水管可用手灌代替。",
   "frontier.veilmatics.layout.next": "✓  选做回路  >",
   "frontier.veilmatics.layout.compass": "↑ 北     东 →",
   "frontier.veilmatics.layout.belt": "回带方向",
