@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
 import io.github.tki_sor.veilmatics.server.GlassPulse;
+import io.github.tki_sor.veilmatics.simulation.GlassTransit;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -65,30 +66,29 @@ public final class SightGlass {
         select(level);
         int side = flow & 7;
         boolean back = (ports & 128) != 0, hot = (ports & 64) != 0;
-        int exits = ports & 63;
-        int mask = side == 6 ? exits : exits | 1 << side;
-        int incoming = back ? exits : mask & ~exits;
+        int route = GlassTransit.route(side, ports, back);
         int delay = (flow >>> 3) & 7;
         if (back) delay = 7 - delay;
         long now = level.getGameTime();
         var previous = ACTIVE.remove(pos);
         boolean continuous = previous != null && previous.hot == hot && now <= previous.end;
-        if (previous != null && previous.hot == hot && now == previous.last) {
-            mask |= previous.ports;
-            incoming |= previous.incoming;
-        }
+        boolean simultaneous = continuous && previous.last == now;
+        if (simultaneous) route |= previous.route;
         if (ACTIVE.size() >= LIMIT) ACTIVE.pollFirstEntry();
         long start = continuous ? previous.start : now + delay;
         int duration = hot ? 28 : 20 + (flow >>> 6) * 22;
-        ACTIVE.put(pos, new Stroke(pos, new AABB(pos), mask, incoming, hot, now,
-                start, now + delay + duration));
+        long end = now + delay + duration;
+        if (simultaneous) {
+            start = Math.min(start, now + delay);
+            end = Math.max(end, previous.end);
+        }
+        ACTIVE.put(pos, new Stroke(pos, previous == null ? new AABB(pos) : previous.bounds, route, hot,
+                now, start, end));
     }
 
-    record Stroke(BlockPos pos, AABB bounds, int ports, int incoming, boolean hot, long last, long start, long end) {
+    record Stroke(BlockPos pos, AABB bounds, int route, boolean hot, long last, long start, long end) {
         float fraction(long time, float partial) {
-            float filling = (time - start + partial) / 3f;
-            float draining = (end - time - partial) / 8f;
-            return Math.clamp(Math.min(filling, draining), 0f, 1f);
+            return GlassTransit.pressure(time, partial, start, end);
         }
     }
 
@@ -119,7 +119,7 @@ public final class SightGlass {
             int ports = 0;
             for (var side : SIDES)
                 if (state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(side))) ports |= 1 << side.ordinal();
-            int active = stroke.ports & ports;
+            int active = GlassTransit.arms(stroke.route) & ports;
             if (active == 0) {
                 iterator.remove();
                 continue;
@@ -130,11 +130,14 @@ public final class SightGlass {
             float x = (float) (pos.getX() + .5 - camera.x);
             float y = (float) (pos.getY() + .5 - camera.y);
             float z = (float) (pos.getZ() + .5 - camera.z);
-            frame.add(x, y, z, active, stroke.incoming, fraction, age, light, stroke.hot);
+            frame.add(x, y, z, active, stroke.route, fraction, age, light, stroke.hot);
         }
         for (var span : resting) {
             var pos = span.pos();
-            if (ACTIVE.containsKey(pos) || pos.getY() > WorkshopCutaway.ceiling()
+            var stroke = ACTIVE.get(pos);
+            if (stroke != null && (stroke.hot
+                    || GlassTransit.covers(stroke.route, stroke.fraction(time, partial), span.ports()))) continue;
+            if (pos.getY() > WorkshopCutaway.ceiling()
                     || !event.getFrustum().isVisible(span.bounds()) || !level.hasChunkAt(pos)
                     || !(level.getBlockState(pos).getBlock() instanceof FluidPipeBlock)) continue;
             frame.add((float) (pos.getX() + .5 - camera.x), (float) (pos.getY() + .5 - camera.y),
@@ -155,28 +158,30 @@ public final class SightGlass {
         private float[] data;
         private int count;
         Frame(int capacity) { data = new float[capacity * WIDTH]; }
-        void add(float x, float y, float z, int ports, int incoming, float fill, float age, int light, boolean hot) {
+        void add(float x, float y, float z, int ports, int route, float fill, float age, int light, boolean hot) {
             if (count + WIDTH > data.length) data = Arrays.copyOf(data, data.length * 2);
             data[count++] = x;
             data[count++] = y;
             data[count++] = z;
-            data[count++] = ports | incoming << 6 | (hot ? 4096 : 0);
+            data[count++] = ports | GlassTransit.entering(route) << 6 | (hot ? 4096 : 0)
+                    | GlassTransit.opposing(route) << 13;
             data[count++] = fill;
             data[count++] = age;
             data[count++] = Float.intBitsToFloat(light);
         }
         void draw(PoseStack.Pose pose, VertexConsumer output) {
             for (int i = 0; i < count; i += WIDTH) {
-                float x = data[i], y = data[i + 1], z = data[i + 2], length = data[i + 4];
+                float x = data[i], y = data[i + 1], z = data[i + 2], pressure = data[i + 4];
                 int flags = (int) data[i + 3], light = Float.floatToRawIntBits(data[i + 6]);
                 float age = data[i + 5];
                 if (age < 0) {
-                    still(pose, output, light, flags, x, y, z, length);
+                    still(pose, output, light, flags, x, y, z, pressure);
                     continue;
                 }
                 boolean hot = (flags & 4096) != 0;
                 boolean near = x * x + y * y + z * z <= 32 * 32;
-                float r = (.048f + .04575f * length);
+                // Vary the bore, not the length: adjoining elbows must touch while a pulse tails off.
+                float r = (float) Math.sqrt(pressure) * (3f / 32);
                 int top = hot ? 0xFFFFB335 : 0xFF4BCEF3;
                 int wall = hot ? 0xFFF3611A : 0xFF158DDE;
                 int bottom = hot ? 0xFFA82910 : 0xFF1C5EAF;
@@ -184,14 +189,9 @@ public final class SightGlass {
                 for (var side : SIDES) {
                     if ((flags & 1 << side.ordinal()) == 0) continue;
                     boolean incoming = (flags & 64 << side.ordinal()) != 0;
-                    float run = .5f - r, start = r, end = .5f;
-                    if (length != 1) {
-                        if (incoming) start += run * (1 - length);
-                        else end -= run * (1 - length);
-                    }
-                    if (end - start < .001f) continue;
+                    float start = r, end = .5f;
                     arm(pose, output, light, side, x,y,z, r, start,end,top,wall,bottom);
-                    if (!near) continue;
+                    if (!near || (flags & 8192 << side.ordinal()) != 0) continue;
                     float turn = (age % 16f) / 16f;
                     if (incoming) turn = 1 - turn;
                     float stripe = (turn * 2f - 1f) * .5f;
@@ -203,7 +203,8 @@ public final class SightGlass {
         }
         private static void still(PoseStack.Pose pose, VertexConsumer out, int light, int ports, float x, float y,
                                   float z, float surface) {
-            float r = 3f / 32;
+            // A narrow clearance prevents coincident side faces on a pressurised tee.
+            float r = .090f;
             float west = x - ((ports & 1 << Direction.WEST.ordinal()) != 0 ? .5f : r);
             float east = x + ((ports & 1 << Direction.EAST.ordinal()) != 0 ? .5f : r);
             float north = z - ((ports & 1 << Direction.NORTH.ordinal()) != 0 ? .5f : r);

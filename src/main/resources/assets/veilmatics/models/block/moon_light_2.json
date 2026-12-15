@@ -1,15 +1,11 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "frame": "veilmatics:block/workshop_steel",
-    "rim": "veilmatics:block/workshop_copper",
-    "mark": "veilmatics:block/workshop_teal",
-    "moon": "minecraft:block/amethyst_block",
-    "star": "minecraft:block/sea_lantern",
-    "particle": "veilmatics:block/workshop_steel",
-    "plate": "veilmatics:block/iron_plate"
+    "particle": "#apron",
+    "apron": "veilmatics:block/assembly_apron",
+    "ring": "veilmatics:block/lunarium_ring"
   },
   "elements": [
-    {"from": [5, 10, 13], "to": [6, 10.25, 14], "faces": {"up": {"texture": "#star"}, "down": {"texture": "#star"}, "north": {"texture": "#star"}, "south": {"texture": "#star"}, "west": {"texture": "#star"}, "east": {"texture": "#star"}}}
+    {"from":[2.679,6.354,8.85],"to":[6.109,7.034,10.61],"rotation":{"origin":[4.394,6.694,9.73],"axis":"z","angle":-45},"faces":{"north":{"texture":"#ring","uv":[0,12,16,16]},"south":{"texture":"#ring","uv":[0,12,16,16]},"west":{"texture":"#ring","uv":[0,12,16,16]},"east":{"texture":"#ring","uv":[0,12,16,16]},"up":{"texture":"#ring","uv":[0,12,16,16]},"down":{"texture":"#ring","uv":[0,12,16,16]}},"light_emission":9}
   ]
 }

@@ -26,7 +26,7 @@ abstract class BenchScreen extends Screen implements WorkshopSurface {
     double phase;
     boolean playing = true;
     private long previous = 0;
-    private int drag = -1, entryX, entryY;
+    private int drag = -1, entryX, entryY, headerLeft;
     private boolean moved, entry;
     private double startX, startY;
     private double travel;
@@ -72,6 +72,7 @@ abstract class BenchScreen extends Screen implements WorkshopSurface {
         key(x+6,foot-24,34,17,() -> word(playing ? "pause" : "play"),this::toggle,() -> !playing);
         key(x+43,foot-24,34,17,() -> word("again"),this::again,() -> false);
         key(edge-46,foot-24,40,17,() -> word("home"),() -> home(homeYaw,homePitch),() -> false);
+        headerLeft=edge-5;
         controls();
     }
 
@@ -102,6 +103,7 @@ abstract class BenchScreen extends Screen implements WorkshopSurface {
     }
 
     final void head(int dx,int w,String label,Runnable action,BooleanSupplier selected) {
+        headerLeft=Math.min(headerLeft,edge-dx-w);
         key(edge-dx-w,y+5,w,16,() -> word(label),action,selected);
     }
 
@@ -136,7 +138,7 @@ abstract class BenchScreen extends Screen implements WorkshopSurface {
         g.fill(x+2,y+2,edge-2,y+24,PANEL);
         g.fill(x+1,y+2,x+3,y+24,accent);
         g.fill(x+5,foot-30,edge-5,foot-29,RIM);
-        g.text(font,font.plainSubstrByWidth(title.getString(),widthPx-185),x+41,y+9,INK,false);
+        g.text(font,font.plainSubstrByWidth(title.getString(),Math.max(0,headerLeft-x-44)),x+41,y+9,INK,false);
         g.fill(frame.left(),frame.top(),frame.right(),frame.bottom(),NIGHT);
         var view=new BenchRenderer.View(frame,yaw,pitch,fit()*zoom,model());
         var lens=view.lens();
