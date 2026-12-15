@@ -60,6 +60,7 @@ final class FactoryPorts {
         int refreshed;
         int missed;
         int dwell;
+        final FactorySpace.Approach approach = new FactorySpace.Approach();
 
         Target(ClientLevel level, BlockPos pos, PortStencil type) {
             this.level = level;
@@ -120,7 +121,14 @@ final class FactoryPorts {
         var player = mc.player;
         var pos = WorkshopTarget.blockPosition(mc);
         boolean pinned = pos != null;
-        if (pos == null && selected != null && contains(CameraController.cursorX(), CameraController.cursorY())) pos = selected.pos;
+        if (selected != null) {
+            double x = CameraController.cursorX(), y = CameraController.cursorY();
+            var window = mc.getWindow();
+            boolean live = !pinned && previous != null && selected.wiring != null && selected.present(mc)
+                    && window.getGuiScaledWidth() == previousWidth && window.getGuiScaledHeight() == previousHeight;
+            boolean approaching = selected.approach.heading(live ? previous : null, x, y);
+            if (live && (approaching || previous.at(x, y) >= 0)) pos = selected.pos;
+        }
         if (pos == null) pos = WorkshopPicking.target();
         if (pos != null && pos.getY() > WorkshopCutaway.ceiling()) {
             selected = null;

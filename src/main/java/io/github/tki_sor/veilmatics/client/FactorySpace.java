@@ -148,6 +148,44 @@ final class FactorySpace {
         return bx < 0 ? null : new Rect(bx, by, w, h);
     }
 
+    /// A displaced legend may lie beyond another machine. Crossing that machine
+    /// on the way to one of the rows must not replace the destination mid-gesture.
+    /// This only defers a hover change; no world click is intercepted here.
+    static final class Approach {
+        private double lastX = Double.NaN, lastY = Double.NaN;
+        private int hold;
+
+        boolean heading(Legend panel, double x, double y) {
+            double fromX = lastX, fromY = lastY;
+            lastX = x;
+            lastY = y;
+            if (panel == null || !Double.isFinite(fromX) || panel.rect.hits(x, y)
+                    || panel.rect.hits(fromX, fromY)) {
+                hold = 0;
+                return false;
+            }
+            double dx = x - fromX, dy = y - fromY;
+            if (dx * dx + dy * dy < .04) {
+                if (hold == 0) return false;
+                --hold;
+                return true;
+            }
+            hold = 0;
+            Rect r = panel.rect;
+            if (x < r.x && dx <= 0 || x >= r.right() && dx >= 0
+                    || y < r.y && dy <= 0 || y >= r.bottom() && dy >= 0) return false;
+            // Intersect the direction ray with the near edges, allowing a few GUI
+            // units of hand jitter. A turn away or two idle ticks releases it.
+            double tx = x < r.x ? (r.x - x) / dx : x >= r.right() ? (r.right() - x) / dx : 0;
+            double ty = y < r.y ? (r.y - y) / dy : y >= r.bottom() ? (r.bottom() - y) / dy : 0;
+            double at = Math.max(tx, ty);
+            double aimX = x + dx * at, aimY = y + dy * at;
+            if (aimX < r.x-4 || aimX > r.right()+4 || aimY < r.y-4 || aimY > r.bottom()+4) return false;
+            hold = 2;
+            return true;
+        }
+    }
+
     /// Try a narrow single post before folding the same six rows side-by-side
     /// above the build controls. Never put an invisible button under a visible HUD.
     record Legend(Rect rect, int rows, int columnWidth, int rowHeight, int roles) {
