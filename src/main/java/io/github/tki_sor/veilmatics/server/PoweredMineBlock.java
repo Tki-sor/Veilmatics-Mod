@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.server;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.DeepLodeReserves.Observation;
 import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock.Batch;
+import io.github.tki_sor.veilmatics.simulation.MineCycle;
 import java.util.Locale;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -47,10 +48,10 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
     public static final BooleanProperty SORTING = BooleanProperty.create("sorting");
     public static final EnumProperty<SortingRoute> SORTING_ROUTE = EnumProperty.create("sorting_route", SortingRoute.class);
     private static final BooleanProperty SPENT = BooleanProperty.create("spent");
-    private static final int INTERVAL = 80;
-    private static final int SHAFT_COUNT = 2;
-    private static final int MAIN_NUGGETS = 6;
-    private static final int SECONDARY_NUGGETS = 2;
+    private static final int INTERVAL = MineCycle.TICKS;
+    private static final int SHAFT_COUNT = MineCycle.SHAFT_COUNT;
+    private static final int MAIN_NUGGETS = MineCycle.MAIN_NUGGETS;
+    private static final int SECONDARY_NUGGETS = MineCycle.SECONDARY_NUGGETS;
     private static final String STATUS = "status.veilmatics.powered_mine.";
     private static final String SITE = "message.veilmatics.geologic_sampler.site.";
 

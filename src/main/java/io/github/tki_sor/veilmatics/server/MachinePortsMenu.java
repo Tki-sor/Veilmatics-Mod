@@ -9,6 +9,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -34,6 +35,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     private final SimpleContainerData data = new SimpleContainerData(24);
     private final @Nullable ServerPlayer owner;
     private final BlockPos site;
+    private final @Nullable ServerLevel origin;
     private final @Nullable MachinePorts starting;
     private @Nullable MachinePorts seen;
     private ItemStack display = ItemStack.EMPTY;
@@ -60,6 +62,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     private MachinePortsMenu(int id, @Nullable ServerPlayer owner, BlockPos pos, @Nullable MachinePorts ports) {
         super(TYPE,id);
         this.owner = owner;
+        this.origin = owner == null ? null : owner.level();
         this.site = pos.immutable();
         this.starting = ports;
         if (ports != null) {
@@ -75,7 +78,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     @Override
     public boolean stillValid(Player viewer) {
         if (owner == null) return true;
-        if (viewer != owner || starting == null || !viewer.isAlive() || !viewer.isWithinBlockInteractionRange(site,0)) return false;
+        if (viewer != owner || viewer.level() != origin || starting == null || !viewer.isAlive() || !viewer.isWithinBlockInteractionRange(site,0)) return false;
         var level = owner.level();
         return level.hasChunkAt(site) && PortStencil.of(level.getBlockState(site)) == starting.type();
     }
@@ -121,6 +124,9 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             data.set(SERIAL,data.get(SERIAL) % 0x7FFF + 1);
             seen = current;
         }
+        put(LOAD,PowerCircuit.actualW(level,site));
+        put(DEMAND,PowerCircuit.requestedW(level,site));
+        put(STOCK,EnergyBuffer.storedJ(level,site,state));
         data.set(MAY_EDIT,MachinePorts.permitted(owner,level,site) ? 1 : 0);
         if (state.getBlock() instanceof ProcessBuffer.Host) {
             var buffer = ProcessBuffer.get(level, site, false);

@@ -2,6 +2,8 @@ package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.SlotChange;
@@ -68,12 +70,10 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
     public static final IntegerProperty RECIPE = IntegerProperty.create("recipe", AUTO, SPECIAL);
     public static final IntegerProperty ASSEMBLY_RECIPE = IntegerProperty.create("recipe", AUTO, BELT);
     private static final String STATUS = "status.veilmatics.electric.";
-    private static final int INTERVAL = 40;
+    private static final int INTERVAL = Electrical.WORKSHOP_TICKS;
     private static final int NUGGETS_PER_INGOT = 9;
     private static final int FLUX_NUGGETS = 3;
     private static final int CHIPS_PER_CELL = 4;
-    /// 两机同时请求同一台发电机时，缺电的一台错开一次冷却再试。
-    private static final int RETRY = SteamGeneratorBlock.INTERVAL + 1;
     private final boolean assemblesCells;
 
     public static ElectricWorkshopBlock electrolysis(BlockBehaviour.Properties properties) {
@@ -140,16 +140,14 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
 
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
-        if (level instanceof ServerLevel server && !old.is(this)) server.scheduleTick(pos, this, INTERVAL);
+        if (level instanceof ServerLevel server && !old.is(this)) server.scheduleTick(pos, this, PowerWindow.TICKS);
     }
 
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         Cycle cycle = evaluate(level, pos, state, Intent.RUN);
         boolean produced = cycle.mode != AUTO && cycle.phase.equals(recipe(cycle.mode).key);
-        int delay = cycle.phase.equals("power") ? RETRY : INTERVAL;
-        if (produced && cycle.accelerated) delay = INTERVAL / 2;
-        level.scheduleTick(pos, this, delay, produced ? TickPriority.LOW : TickPriority.NORMAL);
+        level.scheduleTick(pos, this, PowerWindow.TICKS, produced ? TickPriority.LOW : TickPriority.NORMAL);
     }
 
     private enum Recipe {
@@ -468,6 +466,10 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
             }
         }
         if (drop == null && !canPublish(batch, pos, front, top, recipe)) return new Cycle(mode, "unloaded");
+        boolean accelerated = lock != AUTO && (!assemblesCells || waterBelow(level, pos))
+                && MechanicalPressBlock.hasModule(top, ContentRegistry.ARCANE_CHIP.get());
+        int cycleTicks = Electrical.workshopTicks(accelerated);
+        int energy = assemblesCells ? Electrical.ASSEMBLY_J : Electrical.ELECTROLYSIS_J;
         if (intent == Intent.RUN) {
             List<ItemStack> barrelSlots = null;
             if ((recipe == Recipe.ASSEMBLY || recipe == Recipe.ETCHING || recipe.recoversIngot())
@@ -478,7 +480,8 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
             }
             try (var debit = assemblesCells ? null : ProcessBuffer.reserveWater(level, pos, ProcessWater.ELECTROLYSIS_MB)) {
                 if (!assemblesCells && debit == null) return new Cycle(mode, "water");
-                if (!PowerCableBlock.draw(level, pos)) return new Cycle(mode, "power");
+                var work = GridWork.advance(level, pos, state, energy, cycleTicks);
+                if (work != GridWork.READY) return new Cycle(mode, work == GridWork.LIMITED ? "power" : "staged", accelerated);
                 if (drop != null) {
                     if (!drop.ready(pos, state) || !drop.deliver()) return new Cycle(mode, "nugget_drop_wait");
                 } else if (recipe == Recipe.CABLE || recipe == Recipe.SHAFT
@@ -510,14 +513,12 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
                     if (recipe.recoversIngot()) FrontierOrders.ingotRecovered(level);
                 }
                 if (debit != null) debit.commit();
+                GridWork.spend(level, pos, state, energy);
             }
-        } else if (intent == Intent.PREVIEW && !PowerCableBlock.canDraw(level, pos)) {
+        } else if (intent == Intent.PREVIEW && !GridWork.available(level, pos, state, energy, cycleTicks)) {
             return new Cycle(mode, "power");
         }
 
-        /// 魔导芯片只调节交货后的间隔。顶箱的原料或蚀刻晶片模具仍按原工序处理。
-        boolean accelerated = lock != AUTO && (!assemblesCells || waterBelow(level, pos))
-                && MechanicalPressBlock.hasModule(top, ContentRegistry.ARCANE_CHIP.get());
         if (drop != null && intent != Intent.RUN)
             return new Cycle(mode, intent == Intent.LOCAL ? "nugget_drop_staged" : "nugget_drop", accelerated);
         if (flux && intent != Intent.RUN)
@@ -546,12 +547,13 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         if (PowerCableBlock.loaded(level, pos) != state || !canPublish(batch, pos, front, top, wire))
             return new Cycle(CABLE, "unloaded");
         if (intent != Intent.RUN) {
-            if (intent == Intent.PREVIEW && !PowerCableBlock.canDraw(level, pos)) return new Cycle(CABLE, "power");
+            if (intent == Intent.PREVIEW && !GridWork.available(level, pos, state, Electrical.ASSEMBLY_J, INTERVAL)) return new Cycle(CABLE, "power");
             return new Cycle(CABLE, "cable_reverse");
         }
 
         var before = batch.snapshot();
-        if (!PowerCableBlock.draw(level, pos)) return new Cycle(CABLE, "power");
+        var work = GridWork.advance(level, pos, state, Electrical.ASSEMBLY_J, INTERVAL);
+        if (work != GridWork.READY) return new Cycle(CABLE, work == GridWork.LIMITED ? "power" : "staged");
         if (!PowerCableBlock.activePosition(level, pos) || PowerCableBlock.loaded(level, pos) != state
                 || !level.isAreaLoaded(pos, 2) || level.hasNeighborSignal(pos)
                 || !sameBarrel(level, pos.relative(MachinePorts.resolved(level, pos, Role.FEED, front.getOpposite())), plates)
@@ -560,6 +562,7 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
                 || !onlyPlain(plates, wire.topIngredient()) || !onlyPlain(top, wire.ingredient())
                 || !batch.matches(before)) return new Cycle(CABLE, "unloaded");
         deliverNativeBatch(batch);
+        GridWork.spend(level, pos, state, Electrical.ASSEMBLY_J);
         return new Cycle(CABLE, wire.key);
     }
 
@@ -607,10 +610,11 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         if (PowerCableBlock.loaded(level, pos) != state || !canPublish(batch, pos, front, furnace, Recipe.SHAFT))
             return new Cycle(SHAFT, "unloaded");
         if (intent == Intent.LOCAL) return new Cycle(SHAFT, "staged");
-        if (intent == Intent.PREVIEW) return new Cycle(SHAFT, PowerCableBlock.canDraw(level, pos) ? Recipe.SHAFT.key : "power");
+        if (intent == Intent.PREVIEW) return new Cycle(SHAFT, GridWork.available(level, pos, state, Electrical.ASSEMBLY_J, INTERVAL) ? Recipe.SHAFT.key : "power");
 
         var before = batch.snapshot();
-        if (!PowerCableBlock.draw(level, pos)) return new Cycle(SHAFT, "power");
+        var work = GridWork.advance(level, pos, state, Electrical.ASSEMBLY_J, INTERVAL);
+        if (work != GridWork.READY) return new Cycle(SHAFT, work == GridWork.LIMITED ? "power" : "staged");
         if (!PowerCableBlock.activePosition(level, pos) || PowerCableBlock.loaded(level, pos) != state
                 || !level.isAreaLoaded(pos, 2) || level.hasNeighborSignal(pos)
                 || !PowerCableBlock.activePosition(level, top) || PowerCableBlock.loaded(level, top) != port
@@ -624,6 +628,7 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         rear.setChanged();
         furnace.setChanged();
         if (returned != null) returned.setChanged();
+        GridWork.spend(level, pos, state, Electrical.ASSEMBLY_J);
         return new Cycle(SHAFT, Recipe.SHAFT.key);
     }
 
@@ -736,6 +741,8 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         if (intent != Intent.RUN) return new Cycle(SPECIAL, "quad_ready");
         if (PowerCableBlock.loaded(level, pos) != state) return new Cycle(SPECIAL, "unloaded");
 
+        if (!(level.getBlockEntity(pos) instanceof EnergyBuffer work)
+                || !work.cycleCell(PowerWindow.TICKS, INTERVAL)) return new Cycle(SPECIAL, "staged");
         deliverNativeBatch(batch);
         FrontierOrders.arcaneChipDelivered(level);
         return new Cycle(SPECIAL, chip.key);

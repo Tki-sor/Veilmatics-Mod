@@ -1,6 +1,11 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.simulation.ProcessWater;
+import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.PumpStroke;
+import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.SlotChange;
 import java.util.Locale;
 import net.minecraft.core.BlockPos;
@@ -37,7 +42,7 @@ import org.jspecify.annotations.Nullable;
 /// 只认脚下河面所在的群系、高度和水源状态。装桶不移除水源。
 public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalReadout, EnergyBuffer.Host {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
-    private static final int INTERVAL = 80;
+    private static final int INTERVAL = PowerWindow.TICKS;
     private static final String STATUS = "status.veilmatics.river_pump.";
 
     public RiverPumpBlock(BlockBehaviour.Properties properties) {
@@ -74,7 +79,7 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         Phase phase = cycle(level, pos, state, Intent.FILL, null);
         if (phase == Phase.WORLD) return;
-        level.scheduleTick(pos, this, phase == Phase.POWER ? INTERVAL + 1 : INTERVAL,
+        level.scheduleTick(pos, this, INTERVAL,
                 phase == Phase.READY ? TickPriority.LOW : TickPriority.NORMAL);
     }
 
@@ -83,7 +88,8 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
     private enum Phase {
         WORLD, UNLOADED, PAUSED, HEIGHT, RIVER, SOURCE, INPUT, BUCKET, INPUT_WATER,
         OUTLET, FULL, OUTPUT_WATER, SHARED_BUCKET, SHARED_WATER, QUENCH_BUCKET, QUENCH_WATER,
-        TWIN_WAIT, TWIN_VIEW, TWIN_LOCAL, TWIN_MIXED, TWIN_FULL, CLUTCH, AXIS, POWER, READY, WATER_DRIVE, PLANNED;
+        TWIN_WAIT, TWIN_VIEW, TWIN_LOCAL, TWIN_MIXED, TWIN_FULL, CLUTCH, AXIS, POWER, READY, WATER_DRIVE, PLANNED,
+        LIFTING, PIPE_FULL, PIPE_LIMIT, PIPE_DRY, PIPE_READY;
 
         Component message(ServerLevel level) {
             String phase = name().toLowerCase(Locale.ROOT);
@@ -109,7 +115,7 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
 
     private static @Nullable Phase obstruction(ServerLevel level, BlockPos pos, BlockPos intake, BlockPos outlet) {
         if (level.dimension() != Level.OVERWORLD) return Phase.WORLD;
-        BlockPos water = pos.below();
+        BlockPos water = pos.relative(MachinePorts.resolved(level, pos, Role.MEDIUM, Direction.DOWN));
         if (!PowerCableBlock.activePosition(level, water) || !PowerCableBlock.activePosition(level, intake)
                 || !PowerCableBlock.activePosition(level, outlet) || !level.isAreaLoaded(pos, 2)) return Phase.UNLOADED;
         if (level.hasNeighborSignal(pos)) return Phase.PAUSED;
@@ -122,13 +128,16 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
     }
 
     private static Phase cycle(ServerLevel level, BlockPos pos, BlockState pump, Intent intent, @Nullable Player viewer) {
-        Direction front = pump.getValue(FACING);
-        BlockPos intake = pos.relative(front.getOpposite());
+        var ports = MachinePorts.resolve(level, pos, pump);
+        Direction front = ports.side(Role.PRODUCT);
+        BlockPos intake = pos.relative(ports.side(Role.FEED));
         BlockPos outlet = pos.relative(front);
         var blocked = obstruction(level, pos, intake, outlet);
         if (blocked != null) return blocked;
         var back = level.getBlockState(intake);
         var port = level.getBlockState(outlet);
+        if (port.getBlock() instanceof FluidPipeBlock || port.getBlock() instanceof ProcessBuffer.Host)
+            return supplyLine(level, pos, pump, intent, ports, intake, outlet);
         if (back.isAir() && port.is(Blocks.BARREL))
             return sharedTank(level, pos, pump, intake, outlet, intent);
         if (!back.is(Blocks.BARREL)) return Phase.INPUT;
@@ -150,7 +159,7 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
         if (intent == Intent.LOCAL) return Phase.PLANNED;
         if (!ComparatorOutput.canMarkChanged(level, intake, rear)
                 || !ComparatorOutput.canSetItem(level, outlet, forward, fill.slot())) return Phase.UNLOADED;
-        var power = drive(level, pos, front, intent);
+        var power = drive(level, pos, pump, intent, Electrical.PUMP_J);
         if (intent != Intent.FILL || power != Phase.READY) return power;
         if (MechanicalPressBlock.inventory(level, intake) != take.box()) return Phase.INPUT;
         if (MechanicalPressBlock.inventory(level, outlet) != fill.box()) return Phase.OUTLET;
@@ -158,27 +167,61 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
         if (!ItemStack.isSameItemSameComponents(live, Items.BUCKET.getDefaultInstance())) return Phase.BUCKET;
         if (!fill.box().getItem(fill.slot()).isEmpty()) return Phase.FULL;
         take.exchangeOne(fill);
+        GridWork.spend(level, pos, pump, Electrical.PUMP_J);
         FrontierOrders.waterDelivered(level);
         return Phase.READY;
     }
 
-    private static Phase drive(ServerLevel level, BlockPos pos, Direction front, Intent intent) {
-        var shaft = MechanicalPressBlock.drive(level, pos, front);
-        if (shaft == MechanicalPressBlock.Drive.RUNNING)
-            return intent == Intent.PREVIEW ? Phase.WATER_DRIVE : Phase.READY;
-        boolean power = intent == Intent.FILL ? PowerCableBlock.draw(level, pos) : PowerCableBlock.canDraw(level, pos);
-        if (!power && intent == Intent.PREVIEW) {
+    private static Phase supplyLine(ServerLevel level, BlockPos pos, BlockState pump, Intent intent,
+                                     MachinePorts ports, BlockPos intake, BlockPos outlet) {
+        Direction face = ports.side(Role.PRODUCT).getOpposite();
+        var line = FluidLine.fromPump(level, outlet, face);
+        if (line.exhausted()) return Phase.PIPE_LIMIT;
+        if (line.capacity() == 0) return Phase.PIPE_DRY;
+        var target = PumpStroke.into(line.room());
+        if (target.waterMb() == 0) return Phase.PIPE_FULL;
+        if (intent == Intent.LOCAL) return Phase.PIPE_READY;
+        var stage = drive(level, pos, pump, intent, target.joules());
+        if (intent != Intent.FILL) return stage == Phase.READY ? Phase.PIPE_READY : stage;
+        if (stage != Phase.READY && stage != Phase.POWER) return stage;
+        int held = EnergyBuffer.storedJ(level, pos, pump);
+        if (held < Electrical.PUMP_J_PER_MB || !ports.holds(level, pos, pump)
+                || obstruction(level, pos, intake, outlet) != null) return Phase.POWER;
+        // Taking power can light the attached boiler and change which tank needs water.
+        line = FluidLine.fromPump(level, outlet, face);
+        int delivered = line.supply(target.lifted(held), null);
+        if (delivered <= 0) return Phase.PIPE_FULL;
+        GridWork.spend(level, pos, pump, delivered * Electrical.PUMP_J_PER_MB);
+        FrontierOrders.waterDelivered(level);
+        return Phase.READY;
+    }
+
+    private static Phase drive(ServerLevel level, BlockPos pos, BlockState state, Intent intent, int targetJ) {
+        int held = EnergyBuffer.storedJ(level, pos, state);
+        if (held >= targetJ) return Phase.READY;
+        var ports = MachinePorts.resolve(level, pos, state);
+        var shaft = MechanicalPressBlock.waterShaft(level, pos, ports.side(Role.SHAFT));
+        boolean mechanical = shaft == MechanicalPressBlock.Drive.RUNNING;
+        if (mechanical && intent == Intent.PREVIEW) return Phase.WATER_DRIVE;
+        int rated = Electrical.PUMP_J * INTERVAL / ProcessWater.PUMP_TICKS;
+        int request = Math.min(targetJ - held, rated);
+        int paid = mechanical ? request : PowerCableBlock.transfer(level, pos, ports.side(Role.POWER), request,
+                rated, intent == Intent.FILL);
+        if (intent != Intent.FILL) {
+            if (paid > 0) return Phase.READY;
             if (shaft == MechanicalPressBlock.Drive.CLUTCH) return Phase.CLUTCH;
             if (shaft == MechanicalPressBlock.Drive.MISALIGNED) return Phase.AXIS;
+            return Phase.POWER;
         }
-        return power ? Phase.READY : Phase.POWER;
+        if (paid <= 0 || !EnergyBuffer.storeJ(level, pos, state, held + paid)) return Phase.POWER;
+        return held + paid >= targetJ ? Phase.READY : paid < request ? Phase.POWER : Phase.LIFTING;
     }
 
     /// 两台泵共用蓄水箱，各自只取自己的空桶和动力。
     private static Phase twinTank(ServerLevel level, BlockPos pos, BlockState pump, BlockPos intake,
                                   BlockPos outlet, Intent intent, @Nullable Player viewer) {
         if (level.getBlockState(pos) != pump) return Phase.TWIN_WAIT;
-        var front = pump.getValue(FACING);
+        var front = MachinePorts.resolve(level, pos, pump).side(Role.PRODUCT);
         var tank = TwinTank.at(level, intake, outlet, front);
         if (tank == null) return Phase.TWIN_WAIT;
         if (intent == Intent.LOCAL) return Phase.TWIN_LOCAL;
@@ -193,7 +236,7 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
         var bucket = tank.rear.getItem(take.slot());
         int count = bucket.getCount();
         if (!tank.ready(level, take, bucket, target, fill)) return Phase.UNLOADED;
-        var power = drive(level, pos, front, intent);
+        var power = drive(level, pos, pump, intent, Electrical.PUMP_J);
         if (intent != Intent.FILL || power != Phase.READY) return power;
 
         var blocked = obstruction(level, pos, intake, outlet);
@@ -203,6 +246,7 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
                 || tank.rear.getItem(take.slot()) != bucket || bucket.getCount() != count
                 || !tank.ready(level, take, bucket, target, fill)) return Phase.TWIN_WAIT;
         take.exchangeOne(fill);
+        GridWork.spend(level, pos, pump, Electrical.PUMP_J);
         FrontierOrders.waterDelivered(level);
         return Phase.READY;
     }
@@ -266,7 +310,7 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
     /// 后方留空时，同向锅炉优先用一只桶。炉底浸淬另须一枚留在原槽的魔导芯片。
     private static Phase sharedTank(ServerLevel level, BlockPos pos, BlockState pump, BlockPos intake,
                                     BlockPos outlet, Intent intent) {
-        Direction front = pump.getValue(FACING);
+        Direction front = MachinePorts.resolve(level, pos, pump).side(Role.PRODUCT);
         var boiler = outlet.relative(front);
         if (!PowerCableBlock.activePosition(level, boiler)) return Phase.UNLOADED;
         boolean steam = aligned(level.getBlockState(boiler), front);
@@ -288,7 +332,7 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
         if (!ComparatorOutput.canNotify(level, outlet)) return Phase.UNLOADED;
         var tankState = tank.getBlockState();
         var chip = steam ? ItemStack.EMPTY : tank.getItem(slots.chip);
-        var power = drive(level, pos, front, intent);
+        var power = drive(level, pos, pump, intent, Electrical.PUMP_J);
         if (intent != Intent.FILL || power != Phase.READY) return power;
 
         /// 锅炉可能刚沿铜缆放出一份余电，复核的是原机位和朝向，不是余电数。
@@ -303,6 +347,7 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
         if (!slots.equals(sharedSlots(tank, !steam)) || tank.getItem(slots.bucket) != bucket
                 || !bucket.is(Items.BUCKET) || !steam && tank.getItem(slots.chip) != chip) return invalid;
         tank.setItem(slots.bucket, Items.WATER_BUCKET.getDefaultInstance());
+        GridWork.spend(level, pos, pump, Electrical.PUMP_J);
         FrontierOrders.waterDelivered(level);
         return Phase.READY;
     }
@@ -347,6 +392,8 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                Player player, BlockHitResult hit) {
         if (!MachineHints.handsEmpty(player)) return InteractionResult.PASS;
+        if (!player.isSecondaryUseActive() && player instanceof net.minecraft.server.level.ServerPlayer viewer
+                && MachinePortsMenu.open(viewer, pos)) return InteractionResult.SUCCESS;
         if (level instanceof ServerLevel server) {
             player.sendOverlayMessage(cycle(server, pos, state, Intent.PREVIEW, player).hint(server));
         }
@@ -356,5 +403,10 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
     @Override
     public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
         return cycle(level, pos, state, Intent.LOCAL, null).message(level);
+    }
+
+    @Override
+    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean moved) {
+        MachinePorts.removed(level, pos);
     }
 }
