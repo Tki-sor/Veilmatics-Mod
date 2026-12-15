@@ -179,7 +179,10 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                 for (int i = 0; i < WorkshopHatch.SLOT_COUNT; i++) {
                     int item = hatch == null ? 0 : hatch.packed(i);
                     int revision = hatch == null ? 0 : hatch.revision(i);
-                    data.set(POCKET_NOTE + i, item == 0 ? 0 : hatch.pocketInfo(i, current, level.getGameTime()));
+                    int note = item == 0 ? 0 : hatch.pocketInfo(i, current, level.getGameTime());
+                    if (i >= 6 && item == 0 && buffer != null && buffer.refused != null && data.get(MAY_EDIT) != 0)
+                        note = buffer.refused.matching(current, buffer, i);
+                    data.set(POCKET_NOTE + i, note);
                     if (item != read(HATCH + i * 2) || item != 0 && (hatch != shown || rewired || revisions[i] != revision)) {
                         put(HATCH + i * 2, item);
                         data.set(RECEIPT + i, data.get(RECEIPT + i) % 0x7FFF + 1);
@@ -260,7 +263,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         return false;
     }
 
-    /// A reason from the last actual dispatch, not a prediction about a container.
+    /// A reason from the last real outlet check or dispatch, never a prediction.
     /// Normal waits (including travel time) deliberately carry no warning.
     public enum OutletWait {
         QUEUED("machine_ports.veilmatics.in_tray"),
@@ -270,7 +273,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         BUSY("status.veilmatics.transport.port_occupied"),
         PAUSED("status.veilmatics.transport.port_paused"),
         FACE("status.veilmatics.transport.port_face"),
-        RECIPE("status.veilmatics.transport.port_recipe");
+        RECIPE("status.veilmatics.transport.port_recipe"),
+        MISSING("machine_ports.veilmatics.no_receiver");
 
         private final String label;
         OutletWait(String label) { this.label = label; }

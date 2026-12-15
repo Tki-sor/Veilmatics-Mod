@@ -21,6 +21,8 @@ import org.jspecify.annotations.Nullable;
 /// The route is a rooted breadth-first tree. Shared pipes pulse once for the sum of all downstream sinks.
 final class FluidLine {
     static final int MAX_PIPES = 64;
+    private static final Comparator<Sink> DISPATCH =
+            Comparator.comparing(Sink::reserve).thenComparingInt(Sink::room);
     private final ServerLevel level;
     private final ArrayList<Tube> tubes = new ArrayList<>();
     private final ArrayList<Sink> sinks = new ArrayList<>();
@@ -53,34 +55,52 @@ final class FluidLine {
     }
 
     private void scan() {
-        var seen = new LongOpenHashSet(12);
+        LongOpenHashSet seen = null;
         var cursor = new BlockPos.MutableBlockPos();
-        seen.add(tubes.getFirst().pos.asLong());
         for (int index = 0; index < tubes.size(); index++) {
             var tube = tubes.get(index);
+            // A tube joined this search only after its chunk passed the active-position guard.
+            // Borrow it for this six-face sweep only. Never retain chunks between strokes.
+            int cx = tube.pos.getX() >> 4, cz = tube.pos.getZ() >> 4;
+            var chunk = level.getChunkSource().getChunkNow(cx, cz);
+            if (chunk == null) continue;
             for (Direction side : FluidPipeBlock.SIDES) {
                 if (side == tube.from || !tube.joint.passes(side)) continue;
                 cursor.setWithOffset(tube.pos, side);
-                if (seen.contains(cursor.asLong())) continue;
-                var next = PowerCableBlock.loaded(level, cursor);
+                if (seen == null ? alreadySeen(cursor) : seen.contains(cursor.asLong())) continue;
+                boolean local = cursor.getX() >> 4 == cx && cursor.getZ() >> 4 == cz;
+                var next = local ? chunk.getBlockState(cursor) : PowerCableBlock.loaded(level, cursor);
                 if (next == null || next.isAir()) continue;
+                if (!(next.getBlock() instanceof FluidPipeBlock || next.getBlock() instanceof ProcessBuffer.Host
+                        || next.getBlock() instanceof RiverPumpBlock)) continue;
+                if (local ? !level.isInWorldBounds(cursor) || !level.getWorldBorder().isWithinBounds(cursor)
+                        : !PowerCableBlock.activePosition(level, cursor)) continue;
                 Direction back = side.getOpposite();
                 if (next.getBlock() instanceof FluidPipeBlock) {
                     var joint = next.getValue(FluidPipeBlock.JOINT);
-                    if (!joint.passes(back) || !PowerCableBlock.activePosition(level, cursor)) continue;
+                    if (!joint.passes(back)) continue;
                     if (tubes.size() >= MAX_PIPES) {
                         exhausted = true;
                         sinks.clear();
                         return;
                     }
-                    seen.add(cursor.asLong());
+                    if (seen == null && tubes.size() == 6) {
+                        seen = new LongOpenHashSet(24);
+                        for (var prior : tubes) seen.add(prior.pos.asLong());
+                    }
+                    if (seen != null) seen.add(cursor.asLong());
                     tubes.add(new Tube(cursor.immutable(), joint, index, back, tube.depth + 1));
-                } else if ((next.getBlock() instanceof ProcessBuffer.Host || next.getBlock() instanceof RiverPumpBlock)
-                        && PowerCableBlock.activePosition(level, cursor)) {
+                } else {
                     offer(cursor.immutable(), next, back, index);
                 }
             }
         }
+    }
+
+    private boolean alreadySeen(BlockPos cursor) {
+        for (int i = 0; i < tubes.size(); i++)
+            if (tubes.get(i).pos.equals(cursor)) return true;
+        return false;
     }
 
     private void offer(BlockPos pos, BlockState state, Direction side, int tube) {
@@ -100,14 +120,15 @@ final class FluidLine {
     }
 
     private void finish() {
-        hot = !waterRoot && !sinks.isEmpty();
-        sinks.removeIf(s -> s.core != hot);
+        if (sinks.isEmpty()) return;
+        hot = !waterRoot;
+        if (!hot) sinks.removeIf(Sink::core);
         for (var sink : sinks) {
             room += sink.room;
             capacity += sink.capacity;
             available += sink.available;
         }
-        sinks.sort(Comparator.comparing(Sink::reserve).thenComparingInt(Sink::room));
+        if (sinks.size() > 1) sinks.sort(DISPATCH);
     }
     int length() { return tubes.size(); }
     boolean hot() { return hot; }

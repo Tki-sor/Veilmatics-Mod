@@ -235,6 +235,12 @@ final class WorkshopHatch {
                     ? receive(target, COOLING, 0, stack, commit) : Admission.WRONG_FACE;
         }
         if (!(state.getBlock() instanceof ElectricWorkshopBlock block)) return Admission.WRONG_RECIPE;
+        return workshop(target, block, ports, face, stack, commit);
+    }
+
+    private static Admission workshop(ProcessBuffer target, ElectricWorkshopBlock block, MachinePorts ports,
+                                      Direction face, ItemStack stack, boolean commit) {
+        var state = target.getBlockState();
         boolean registered = false;
         boolean matches = false;
         for (Role role : INPUTS) {
@@ -252,6 +258,38 @@ final class WorkshopHatch {
             return Admission.OPEN;
         }
         return matches ? Admission.OCCUPIED : registered ? Admission.WRONG_FACE : Admission.WRONG_RECIPE;
+    }
+
+    /// A single visible belt links one store to several inlets on the same
+    /// face. Do not strand a second set of copper on that last tile while the
+    /// crystal needed for the first is still in the very same chest.
+    /// No reservations: the actual machine admission still runs on arrival.
+    static int mixedSupply(ServerLevel level, ProcessBuffer receiver, Direction face, Container store, int first) {
+        if (receiver.hatch == null || !(receiver.getBlockState().getBlock() instanceof ElectricWorkshopBlock machine))
+            return first;
+        var pos = receiver.getBlockPos();
+        if (!TransportBlockEntity.available(level, pos)) return first;
+        var ports = MachinePorts.resolve(level, pos, receiver.getBlockState());
+        boolean rear = ports.side(FEED) == face;
+        boolean top = ports.side(REAGENT) == face;
+        boolean cell = ports.type() == PortStencil.ASSEMBLER && ports.side(MEDIUM) == face
+                && ElectricWorkshopBlock.mayUseSideCells(receiver.getBlockState().getValue(ElectricWorkshopBlock.ASSEMBLY_RECIPE));
+        if (!(rear && top || cell && (rear || top))) return first;
+
+        var head = store.getItem(first);
+        var status = admission(level, receiver, face, head, false);
+        // Wrong materials, mismatched faces and tagged samples still follow
+        // the normal path. This is not an unrequested sorting filter.
+        if (status == Admission.PAUSED || status == Admission.UNLOADED) return -1;
+        if (status != Admission.OCCUPIED) return first;
+        for (int i = first + 1; i < store.getContainerSize(); ++i) {
+            var next = store.getItem(i);
+            if (next.isEmpty() || next.is(head.getItem())
+                    || !ItemStack.isSameItemSameComponents(next, next.getItem().getDefaultInstance())) continue;
+            if (workshop(receiver, machine, ports, face, next, false) == Admission.OPEN) return i;
+        }
+        // A late delivery may add the missing ingredient to this store.
+        return -1;
     }
 
     private static Admission receive(ProcessBuffer target, Role role, int slot, ItemStack stack, boolean commit) {
@@ -273,6 +311,42 @@ final class WorkshopHatch {
         return reserve(level, machine, FUEL);
     }
 
+    /// A receiver may refuse the very first item, before the source has
+    /// a tray to show. Keep only the first real refusal, not the receiver.
+    record Refusal(Role role, BlockPos port, OutletWait reason) {
+        int matching(MachinePorts ports, ProcessBuffer buffer, int slot) {
+            if (buffer.mode() != ProcessBuffer.JAMMED || buffer.faultPort() != role
+                    || base(ports.type(), role) != slot || !buffer.getBlockPos().relative(ports.side(role)).equals(port))
+                return 0;
+            return reason.ordinal();
+        }
+    }
+
+    private static @Nullable Container refused(ProcessBuffer tank, Role role, BlockPos port, OutletWait reason) {
+        if (tank.checkingOutputs && tank.refused == null && reason != OutletWait.QUEUED)
+            tank.refused = new Refusal(role, port.immutable(), reason);
+        return null;
+    }
+
+    private static OutletWait why(Admission decision) {
+        return switch (decision) {
+            case OPEN -> OutletWait.QUEUED;
+            case UNLOADED -> OutletWait.UNLOADED;
+            case WRONG_FACE -> OutletWait.FACE;
+            case PAUSED -> OutletWait.PAUSED;
+            case OCCUPIED -> OutletWait.BUSY;
+            case WRONG_RECIPE, CUSTOM -> OutletWait.RECIPE;
+        };
+    }
+
+    private static OutletWait beltWait(TransportBlockEntity line, BlockPos source) {
+        var state = line.getBlockState();
+        var rear = TransportBlock.output(state).getOpposite();
+        return !ConveyorGeometry.takesFromMachine(state, line.getBlockPos(), source, rear)
+                ? OutletWait.REVERSED : state.getValue(TransportBlock.OCCUPIED)
+                ? OutletWait.BELT : OutletWait.QUEUED;
+    }
+
     /// A free batch cradle and a working route are both required. A blocked
     /// branch cannot claim another round of ingredients, pump water or power.
     static @Nullable Container output(ServerLevel level, BlockPos machine, Role role, BlockPos target, Item item) {
@@ -289,11 +363,17 @@ final class WorkshopHatch {
             if (lower instanceof TransportBlockEntity ramp) endpoint = ramp;
         }
         if (endpoint instanceof TransportBlockEntity line) {
-            if (!line.drawsFrom(level, machine, item)) return null;
+            if (!line.drawsFrom(level, machine, item))
+                return refused(tank, role, target, beltWait(line, machine));
         } else if (endpoint instanceof ProcessBuffer receiver) {
             var face = MachinePorts.resolve(level, machine, tank.getBlockState()).side(role).getOpposite();
-            if (!accepts(level, receiver, face, item.getDefaultInstance(), false)) return null;
-        } else return null;
+            var decision = admission(level, receiver, face, item.getDefaultInstance(), false);
+            if (decision != Admission.OPEN) return refused(tank, role, target, why(decision));
+        } else {
+            if (tank.checkingOutputs && level.isEmptyBlock(target))
+                return refused(tank, role, target, OutletWait.MISSING);
+            return null;
+        }
         return tank.workshop().tray(role);
     }
 
@@ -328,23 +408,12 @@ final class WorkshopHatch {
             var endpoint = TransportBlockEntity.present(level, target);
             var stock = tray.getItem(0);
             if (endpoint instanceof ProcessBuffer receiver) {
-                switch (admission(level, receiver, face.getOpposite(), stock, true)) {
-                    case OPEN -> tray.removeItem(0, 1);
-                    case UNLOADED -> tray.held(level, face, OutletWait.UNLOADED);
-                    case WRONG_FACE -> tray.held(level, face, OutletWait.FACE);
-                    case PAUSED -> tray.held(level, face, OutletWait.PAUSED);
-                    case OCCUPIED -> tray.held(level, face, OutletWait.BUSY);
-                    case WRONG_RECIPE, CUSTOM -> tray.held(level, face, OutletWait.RECIPE);
-                }
+                var result = admission(level, receiver, face.getOpposite(), stock, true);
+                if (result == Admission.OPEN) tray.removeItem(0, 1);
+                else tray.held(level, face, why(result));
             } else if (endpoint instanceof TransportBlockEntity line) {
                 line.sideLoad(level, face, tray);
-                if (!tray.isEmpty()) {
-                    var state = line.getBlockState();
-                    var rear = TransportBlock.output(state).getOpposite();
-                    tray.held(level, face, !ConveyorGeometry.takesFromMachine(state, target, pos, rear)
-                            ? OutletWait.REVERSED : state.getValue(TransportBlock.OCCUPIED)
-                            ? OutletWait.BELT : OutletWait.QUEUED);
-                }
+                if (!tray.isEmpty()) tray.held(level, face, beltWait(line, pos));
             } else {
                 tray.held(level, face, OutletWait.QUEUED);
                 var slot = MechanicalPressBlock.findOutput(level, target, stock.copyWithCount(1));
