@@ -5,7 +5,7 @@ import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.IntakeCheck;
-import org.jspecify.annotations.Nullable;
+import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.server.RiverPumpBlock;
 import io.github.tki_sor.veilmatics.server.WaterSweep;
 import io.github.tki_sor.veilmatics.simulation.CircuitTrace;
@@ -30,6 +30,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderHudEvent;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
+import org.jspecify.annotations.Nullable;
 
 /// A held probe reveals deliveries that actually crossed the glass. The dim ticks are a history;
 /// the bright meniscus crosses a segment exactly once per received delivery, never while idle.
@@ -195,18 +196,22 @@ public final class WaterLineOverlay {
         boolean full = now - since >= ProcessWater.PUMP_TICKS + PowerWindow.TICKS;
         int water = (int) Math.min(Integer.MAX_VALUE, Math.max(waterIn, waterOut));
         int lava = (int) Math.min(Integer.MAX_VALUE, Math.max(lavaIn, lavaOut));
-        if (world.getBlockState(target).is(ContentRegistry.ELECTROLYSIS_CELL.get())
-                && world.getBlockEntity(target) instanceof ProcessBuffer tank
-                && tank.mode() == ProcessBuffer.DRY && tank.waterMb() < ProcessWater.ELECTROLYSIS_MB) {
-            // A stalled branch has no fresh flow record. Its missing section is still visible in
-            // the installed geometry. Never animate an inferred route or show a stale positive rate.
-            diagnose(g, world, view, target, point, tank.waterMb(), now);
-            return;
+        var state = world.getBlockState(target);
+        boolean bath = state.is(ContentRegistry.ELECTROLYSIS_CELL.get());
+        if ((bath || state.is(ContentRegistry.STEAM_GENERATOR.get()))
+                && world.getBlockEntity(target) instanceof ProcessBuffer tank && tank.mode() == ProcessBuffer.DRY) {
+            // A stalled intake has no new flow sample. Locate its visible break instead of
+            // replaying an old delivery. Boiler cooling uses another socket, not this inlet.
+            int minimum = bath ? ProcessWater.ELECTROLYSIS_MB : ProcessWater.STEAM_MB;
+            if (tank.waterMb() < minimum && (bath || tank.faultPort() == Role.WATER)) {
+                diagnose(g, world, view, target, point, tank.waterMb(), minimum, now);
+                return;
+            }
         }
         inspected = null;
         if (water != 0) label(g, point, water, false, full);
         if (lava != 0) label(g, point, lava, true, full);
-        if (water == 0 && lava == 0 && world.getBlockState(target).getBlock() instanceof FluidPipeBlock) {
+        if (water == 0 && lava == 0 && state.getBlock() instanceof FluidPipeBlock) {
             boolean wet = StandingColumn.charged(world, now, target);
             String key = wet ? "head" : full ? "quiet" : "listen";
             FactoryLabels.submit(g, point.x(), point.y(), wet ? WATER : 0xffadc5ca,
@@ -215,7 +220,7 @@ public final class WaterLineOverlay {
     }
 
     private static void diagnose(GuiGraphicsExtractor g, ClientLevel level, PlantProjection view, BlockPos target,
-                                 PlantProjection.Point machine, int amount, long now) {
+                                 PlantProjection.Point machine, int amount, int minimum, long now) {
         if (!target.equals(inspected) || now < inspectedAt || now - inspectedAt >= 5) {
             inspected = target.immutable();
             inspectedAt = now;
@@ -224,7 +229,7 @@ public final class WaterLineOverlay {
         int alert = 0xFFFF9B6A;
         FactoryLabels.submit(g, machine.x(), machine.y(), alert, Component.translatable(
                 "factory.veilmatics.flow.short", EngineeringUnits.volume(amount),
-                EngineeringUnits.volume(ProcessWater.ELECTROLYSIS_MB)), 34);
+                EngineeringUnits.volume(minimum)), 34);
         var fault = interruption;
         if (fault == null || fault.at().getY() > WorkshopCutaway.ceiling()) return;
         var p = project(view, fault.at());

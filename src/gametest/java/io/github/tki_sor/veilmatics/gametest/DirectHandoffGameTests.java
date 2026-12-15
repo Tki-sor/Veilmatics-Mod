@@ -362,6 +362,10 @@ public final class DirectHandoffGameTests {
             var view = (MachinePortsMenu) fitter(t).containerMenu;
             t.assertTrue(view.staged(POWER, 0).isEmpty() && view.staged(CELL, 0).isEmpty(), "电线与隐藏别名不借用满匣入口");
             t.assertTrue(view.staged(MEDIUM, 0).is(CHARGED_MOON_CELL.get()), "后续满匣随独立口显示");
+            t.assertValueEqual(view.inputLimit(MEDIUM, 0), 1, "满匣入口仅保留一匣");
+            t.assertValueEqual(view.inputLimit(FEED, 0), 4, "四联原料口最多保留一批");
+            t.assertValueEqual(view.outletWait(PRODUCT), MachinePortsMenu.OutletWait.BELT, "待发三件确在等带面腾空");
+            t.assertValueEqual(view.outletWait(BYPRODUCT), MachinePortsMenu.OutletWait.QUEUED, "空匣出口不受影响");
             t.assertValueEqual(tray.staged(MEDIUM, CHARGED_MOON_CELL.get()), 1, "机上保有一匣");
             t.assertValueEqual(full.countItem(CHARGED_MOON_CELL.get())
                     + cargo(t, a.east(), CHARGED_MOON_CELL.get()) + tray.staged(CELL, CHARGED_MOON_CELL.get()), 1, "次匣仍满");
@@ -733,6 +737,8 @@ public final class DirectHandoffGameTests {
             var a = (MachinePortsMenu) first.containerMenu;
             var b = (MachinePortsMenu) second.containerMenu;
             t.assertTrue(a.staged(FUEL, 0).is(Items.COAL) && b.staged(FUEL, 1).is(ARCANE_CHIP.get()), "各格物料不串号");
+            t.assertValueEqual(a.inputLimit(FUEL, 0), 1, "燃料储位显示本格容量");
+            t.assertValueEqual(b.inputLimit(FUEL, 1), 1, "控制芯片的储位与燃料独立");
             t.assertTrue(a.staged(REAGENT, 0).isEmpty() && a.pickup(REAGENT, 1) == -1, "不能通过不存在的辅料面取燃料");
             int coal = a.pickup(FUEL, 0);
             int stale = b.pickup(FUEL, 1);

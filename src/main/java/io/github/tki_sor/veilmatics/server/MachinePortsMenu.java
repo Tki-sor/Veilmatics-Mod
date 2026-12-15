@@ -37,7 +37,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     private static final int FLOOR_REQUEST = 0xF000;
     private static final int PROCESS = HATCH + 2 * WorkshopHatch.SLOT_COUNT;
     private static final int TAKE = 0xF100, RECEIPT = PROCESS + 1;
-    private final SimpleContainerData data = new SimpleContainerData(RECEIPT + WorkshopHatch.SLOT_COUNT);
+    private static final int POCKET_NOTE = RECEIPT + WorkshopHatch.SLOT_COUNT;
+    private final SimpleContainerData data = new SimpleContainerData(POCKET_NOTE + WorkshopHatch.SLOT_COUNT);
     private final int[] revisions = new int[WorkshopHatch.SLOT_COUNT];
     private @Nullable WorkshopHatch shown;
     private final @Nullable ServerPlayer owner;
@@ -178,6 +179,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                 for (int i = 0; i < WorkshopHatch.SLOT_COUNT; i++) {
                     int item = hatch == null ? 0 : hatch.packed(i);
                     int revision = hatch == null ? 0 : hatch.revision(i);
+                    data.set(POCKET_NOTE + i, item == 0 ? 0 : hatch.pocketInfo(i, current, level.getGameTime()));
                     if (item != read(HATCH + i * 2) || item != 0 && (hatch != shown || rewired || revisions[i] != revision)) {
                         put(HATCH + i * 2, item);
                         data.set(RECEIPT + i, data.get(RECEIPT + i) % 0x7FFF + 1);
@@ -186,9 +188,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                 }
                 shown = hatch;
             }
-            // Lamp, recipe and drive arrive in one data word, never a new lamp on the previous recipe.
-            data.set(PROCESS, buffer == null ? 0 : (buffer.mode() & 7) | (buffer.accelerated() ? 8 : 0)
-                    | ((buffer.recipe() & 0xFF) << 4));
+            data.set(PROCESS, buffer == null ? 0 : processWord(current.type(), buffer));
             data.set(WATER, buffer == null ? 0 : buffer.waterMb());
             data.set(LAVA, buffer == null ? 0 : buffer.lavaMb());
             data.set(FLOOR, buffer == null ? 0 : buffer.floorBuckets());
@@ -265,6 +265,39 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         return false;
     }
 
+    /// A reason from the last actual dispatch, not a prediction about a container.
+    /// Normal waits (including travel time) deliberately carry no warning.
+    public enum OutletWait {
+        QUEUED("machine_ports.veilmatics.in_tray"),
+        BELT("machine_ports.veilmatics.line_busy"),
+        REVERSED("machine_ports.veilmatics.line_wrong"),
+        UNLOADED("status.veilmatics.transport.unloaded"),
+        BUSY("status.veilmatics.transport.port_occupied"),
+        PAUSED("status.veilmatics.transport.port_paused"),
+        FACE("status.veilmatics.transport.port_face"),
+        RECIPE("status.veilmatics.transport.port_recipe");
+
+        private final String label;
+        OutletWait(String label) { this.label = label; }
+        public String label() { return label; }
+    }
+    private static final OutletWait[] WAITS = OutletWait.values();
+
+    public OutletWait outletWait(Role role) {
+        int offset = hatchSlot(role);
+        if (offset < 6) return OutletWait.QUEUED;
+        int code = data.get(POCKET_NOTE + offset);
+        return code >= 0 && code < WAITS.length ? WAITS[code] : OutletWait.QUEUED;
+    }
+
+    /// Current direct-feed capacity for the *actual* item already inside this
+    /// inlet. Zero means a recipe change left the pocket out of circuit.
+    public int inputLimit(Role role, int slot) {
+        int base = hatchSlot(role);
+        if (base < 0 || base >= 6 || slot < 0 || slot >= stagedSlots(role)) return 0;
+        return data.get(POCKET_NOTE + base + slot);
+    }
+
     public int pickup(Role role, int position) {
         int base = hatchSlot(role);
         if (base < 0 || position < 0 || position >= stagedSlots(role) || !editable()
@@ -288,6 +321,20 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         return false;
     }
 
+    /// Use the spare nibble of the existing word. Each machine has at most
+    /// six rows. An old snapshot has zero here and needs no version conversion.
+    static int processWord(@Nullable PortStencil type, ProcessBuffer machine) {
+        int row = type == null || machine.faultPort() == null ? 0 : type.roles().indexOf(machine.faultPort()) + 1;
+        return (machine.mode() & 7) | (machine.accelerated() ? 8 : 0)
+                | ((machine.recipe() & 0xFF) << 4) | row << 12;
+    }
+
+    static @Nullable Role faultPort(@Nullable PortStencil type, int value) {
+        int row = (value >>> 12 & 15) - 1;
+        return type == null || row < 0 || row >= type.roles().size() ? null : type.roles().get(row);
+    }
+
+    public @Nullable Role faultPort() { return faultPort(machine(), data.get(PROCESS)); }
     public int mode() { return data.get(PROCESS) & 7; }
     public boolean accelerated() { return (data.get(PROCESS) & 8) != 0; }
     public int recipe() { return (data.get(PROCESS) >>> 4) & 0xFF; }

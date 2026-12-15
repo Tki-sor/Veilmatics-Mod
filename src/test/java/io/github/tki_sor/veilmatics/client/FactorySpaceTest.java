@@ -36,6 +36,12 @@ public final class FactorySpaceTest {
                                 check(legend.at(r.x(), r.y() - .01) == -1);
                                 s.reserve(r);
                                 check(!s.visible(r.x(), r.y()) && !s.free(r));
+                                var detail = s.detail(r.x()+4, r.y()+6, 86, 28, x, y, 18);
+                                if (detail != null) {
+                                    check(s.free(detail));
+                                    check(!detail.touches(x-18, y-18, 37, 37, 1));
+                                    s.reserve(detail);
+                                }
                                 // Nearby operating and fault labels may be culled, never stacked.
                                 for (int n = 0; n < 4; n++) {
                                     var label = s.place(x, y, 50 + n * 19, 14, 8);

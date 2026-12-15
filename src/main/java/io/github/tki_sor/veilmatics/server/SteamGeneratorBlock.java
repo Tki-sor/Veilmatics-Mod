@@ -135,7 +135,13 @@ public final class SteamGeneratorBlock extends Block implements PowerProbeItem.L
                     case "no_cooling", "water", "no_water", "no_tank", "no_prime" -> ProcessBuffer.DRY;
                     default -> pulse.phase.contains("water") ? ProcessBuffer.DRY : ProcessBuffer.NO_STOCK;
                 };
-                ProcessBuffer.signal(level, pos, mode, 0, false);
+                Role fault = switch (pulse.phase) {
+                    case "no_cooling" -> Role.COOLING;
+                    case "no_water", "water", "no_tank", "no_prime" -> Role.WATER;
+                    case "no_fuel", "furnace_wait", "cauldron_wait" -> Role.FUEL;
+                    default -> null;
+                };
+                ProcessBuffer.signal(level, pos, mode, 0, false, fault);
             }
             return false;
         }

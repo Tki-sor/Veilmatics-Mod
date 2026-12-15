@@ -8,6 +8,7 @@ import io.github.tki_sor.veilmatics.simulation.MoonCycle;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.SlotChange;
 import java.util.Locale;
+import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -24,6 +25,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -38,6 +40,9 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -59,6 +64,17 @@ public final class MoonInfuserBlock extends Block implements PowerProbeItem.Loca
     private static final String STATUS = "status.veilmatics.moon.";
     private static final EnumProperty<Role> ROLE = EnumProperty.create("role", Role.class);
 
+    /// The front and rear rollers, counterweights and armillary keep one footprint
+    /// through all eight charge levels. A sliding plate must not push entities.
+    private static final Map<Direction, VoxelShape> ENVELOPES = Shapes.rotateHorizontal(Shapes.or(
+            box(0, 0, 0, 16, 4, 16),
+            box(4, 4, 0, 12, 5, 16),
+            box(0, 4, 5, 16, 6, 14),
+            box(0, 6, 8, 16, 11, 11),
+            box(3, 11, 8, 13, 14, 11),
+            box(5, 14, 9, 11, 16, 11),
+            box(6, 8, 7, 10, 13, 8)));
+
     private enum Role implements StringRepresentable {
         AUTO, STEEL, CHARGE;
 
@@ -76,6 +92,11 @@ public final class MoonInfuserBlock extends Block implements PowerProbeItem.Loca
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(FACING, PROGRESS, CHARGE, ROLE, UPGRADED);
+    }
+
+    @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return ENVELOPES.get(state.getValue(FACING));
     }
 
     @Override

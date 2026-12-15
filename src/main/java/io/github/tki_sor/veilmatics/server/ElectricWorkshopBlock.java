@@ -175,7 +175,21 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         // container; a disconnected output may have no visible neighbour to infer it from.
         int outlets = produced || lamp == ProcessBuffer.JAMMED
                 ? CellEnvelope.outlets(MachinePorts.resolve(level, pos, state), blockedResidue) : Port.DEFAULT;
-        ProcessBuffer.signal(level, pos, lamp, cycle.mode, cycle.accelerated, outlets, cycle.assemblyTicks);
+        // Keep the fault on the physical socket that refused this batch, even
+        // when two sockets share a face or the player has moved the cell inlet.
+        Role fault = switch (lamp) {
+            case ProcessBuffer.JAMMED -> blockedResidue ? Role.BYPRODUCT : Role.PRODUCT;
+            case ProcessBuffer.NO_STOCK -> switch (cycle.phase) {
+                case "quad_cell" -> Role.MEDIUM;
+                case "top_count", "top_steel", "no_top_box", "amethyst", "refining_crystal",
+                        "recovery_crystal", "cable_top", "cable_top_count", "quad_crystal" -> Role.REAGENT;
+                case "no_input_box", "steel", "copper", "input_count", "salvage_count", "nuggets",
+                        "quad_steel" -> Role.FEED;
+                default -> null;
+            };
+            default -> null;
+        };
+        ProcessBuffer.signal(level, pos, lamp, cycle.mode, cycle.accelerated, outlets, cycle.assemblyTicks, fault);
         level.scheduleTick(pos, this, PowerWindow.TICKS, produced ? TickPriority.LOW : TickPriority.NORMAL);
     }
 
@@ -333,6 +347,9 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
     public @Nullable Item requiredMaterial(int program, Role role) {
         if (program < PRIMARY || program > (assemblesCells ? BELT : SPECIAL)) return null;
         var selected = recipe(program);
+        // A turned plate barrel allows a shaft line to make cable without
+        // rewiring its feed and reagent. A programme ID cannot distinguish it.
+        if (selected == Recipe.CABLE) return null;
         return switch (role) {
             case FEED -> selected == Recipe.SALVAGE ? null : selected.ingredient();
             case REAGENT -> selected == Recipe.BELT || selected == Recipe.MOON_DRIVE ? null : selected.topIngredient();

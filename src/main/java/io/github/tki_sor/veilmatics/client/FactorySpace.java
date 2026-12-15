@@ -148,6 +148,17 @@ final class FactorySpace {
         return bx < 0 ? null : new Rect(bx, by, w, h);
     }
 
+    /// A temporary exclusion keeps an expanded name off the machine. Network
+    /// flow marks must still be able to cross it once the text has been placed.
+    Rect detail(int mouseX, int mouseY, int w, int h, int x, int y, int clearance) {
+        blocked.add(new Rect(x-clearance, y-clearance, 2*clearance+1, 2*clearance+1));
+        try {
+            return place(mouseX, mouseY, w, h, 4);
+        } finally {
+            blocked.removeLast();
+        }
+    }
+
     /// A displaced legend may lie beyond another machine. Crossing that machine
     /// on the way to one of the rows must not replace the destination mid-gesture.
     /// This only defers a hover change; no world click is intercepted here.
