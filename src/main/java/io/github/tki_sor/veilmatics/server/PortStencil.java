@@ -26,6 +26,7 @@ public enum PortStencil {
     FURNACE("alloy_furnace", port(FEED,SOUTH), port(PRODUCT,NORTH), port(FUEL,UP), port(COOLING,DOWN),
             port(WATER,EAST), port(POWER,WEST)),
     TANK("surge_tank", port(WATER,DOWN)),
+    RIDGE("ridge_turbine", port(POWER_OUT,NORTH)),
     ACCUMULATOR("power_accumulator", port(POWER_OUT,NORTH), port(POWER,SOUTH)),
     MOON("moon_cell_generator", port(FUEL,UP), port(CELL,SOUTH), port(POWER_OUT,NORTH)),
     ASSEMBLER("arcane_assembler", port(FEED,SOUTH), port(REAGENT,UP), port(MEDIUM,DOWN), port(POWER,WEST),

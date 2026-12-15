@@ -11,8 +11,12 @@ public final class SteamTurbine {
     private SteamTurbine() {}
 
     public static void draw(GuiGraphicsExtractor g, float angleTurns) {
+        drawAt(g, 97, 33, angleTurns);
+    }
+
+    public static void drawAt(GuiGraphicsExtractor g, int x, int y, float angleTurns) {
         int index = Math.floorMod((int) Math.floor(angleTurns * 32), 32);
-        g.blit(GuiPipeline.TEXTURED, WHEEL, 97, 33, (index % 8) * 40, (index / 8) * 40,
+        g.blit(GuiPipeline.TEXTURED, WHEEL, x, y, (index % 8) * 40, (index / 8) * 40,
                 40, 40, 320, 160);
     }
 

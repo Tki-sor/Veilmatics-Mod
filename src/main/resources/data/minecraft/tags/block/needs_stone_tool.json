@@ -28,6 +28,8 @@
     "veilmatics:heat_bridge",
     "veilmatics:ridge_turbine",
     "veilmatics:shaft_clutch",
-    "veilmatics:shaft_elbow"
+    "veilmatics:shaft_elbow",
+    "veilmatics:fluid_pipe",
+    "veilmatics:surge_tank"
   ]
 }

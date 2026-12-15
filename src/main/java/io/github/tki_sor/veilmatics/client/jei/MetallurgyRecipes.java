@@ -57,10 +57,11 @@ final class MetallurgyRecipes {
                         List.of(stack(REAR, ironPlate, 1)), List.of(stack(TOP, chip, 1)), List.of(stack(FRONT, steel, 1)),
                         new ProcessStats(Power.GRID_IN, Electrical.HEATING_J, ticks, 0)),
                 card(Machine.ALLOYING, "water_quench", "alloy.quench",
-                        List.of(stack(REAR, ironPlate, 1), stack(BOTTOM, Items.WATER_BUCKET, 1)),
+                        List.of(stack(REAR, ironPlate, 1)),
                         List.of(stack(BOTTOM, chip, 1)),
-                        List.of(stack(FRONT, steel, 1), stack(BOTTOM, Items.BUCKET, 1)),
-                        new ProcessStats(Power.WATER, 1, ticks / 2, 0), text("alloy.quench_heat", AlloyFurnaceRule.STEPS / 2))
+                        List.of(stack(FRONT, steel, 1)),
+                        new ProcessStats(Power.WATER, 1, ticks / 2, 0), List.of(MachineRecipes.waterInput(1000)),
+                        text("alloy.quench_heat", AlloyFurnaceRule.STEPS / 2))
         );
     }
 }
