@@ -4,6 +4,8 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
+import io.github.tki_sor.veilmatics.server.IntakeCheck;
+import org.jspecify.annotations.Nullable;
 import io.github.tki_sor.veilmatics.server.RiverPumpBlock;
 import io.github.tki_sor.veilmatics.server.WaterSweep;
 import io.github.tki_sor.veilmatics.simulation.CircuitTrace;
@@ -73,7 +75,13 @@ public final class WaterLineOverlay {
         return state.getBlock() instanceof ProcessBuffer.Host || state.getBlock() instanceof RiverPumpBlock;
     }
 
+    private static @Nullable BlockPos inspected;
+    private static IntakeCheck.@Nullable Break interruption;
+    private static long inspectedAt;
+
     private static void clear(ClientLevel level) {
+        inspected = null;
+        interruption = null;
         history.clear();
         for (int i = 0; i < count; i++) visible[i] = null;
         count = 0;
@@ -187,6 +195,15 @@ public final class WaterLineOverlay {
         boolean full = now - since >= ProcessWater.PUMP_TICKS + PowerWindow.TICKS;
         int water = (int) Math.min(Integer.MAX_VALUE, Math.max(waterIn, waterOut));
         int lava = (int) Math.min(Integer.MAX_VALUE, Math.max(lavaIn, lavaOut));
+        if (world.getBlockState(target).is(ContentRegistry.ELECTROLYSIS_CELL.get())
+                && world.getBlockEntity(target) instanceof ProcessBuffer tank
+                && tank.mode() == ProcessBuffer.DRY && tank.waterMb() < ProcessWater.ELECTROLYSIS_MB) {
+            // A stalled branch has no fresh flow record. Its missing section is still visible in
+            // the installed geometry. Never animate an inferred route or show a stale positive rate.
+            diagnose(g, world, view, target, point, tank.waterMb(), now);
+            return;
+        }
+        inspected = null;
         if (water != 0) label(g, point, water, false, full);
         if (lava != 0) label(g, point, lava, true, full);
         if (water == 0 && lava == 0 && world.getBlockState(target).getBlock() instanceof FluidPipeBlock) {
@@ -195,6 +212,37 @@ public final class WaterLineOverlay {
             FactoryLabels.submit(g, point.x(), point.y(), wet ? WATER : 0xffadc5ca,
                     Component.translatable("factory.veilmatics.flow." + key), 23);
         }
+    }
+
+    private static void diagnose(GuiGraphicsExtractor g, ClientLevel level, PlantProjection view, BlockPos target,
+                                 PlantProjection.Point machine, int amount, long now) {
+        if (!target.equals(inspected) || now < inspectedAt || now - inspectedAt >= 5) {
+            inspected = target.immutable();
+            inspectedAt = now;
+            interruption = IntakeCheck.inspect(level, target);
+        }
+        int alert = 0xFFFF9B6A;
+        FactoryLabels.submit(g, machine.x(), machine.y(), alert, Component.translatable(
+                "factory.veilmatics.flow.short", EngineeringUnits.volume(amount),
+                EngineeringUnits.volume(ProcessWater.ELECTROLYSIS_MB)), 34);
+        var fault = interruption;
+        if (fault == null || fault.at().getY() > WorkshopCutaway.ceiling()) return;
+        var p = project(view, fault.at());
+        boolean clear = p != null && PowerLineOverlay.sight(level, view.eye(), fault.at());
+        if (clear) {
+            int x = p.x(), y = p.y();
+            for (int i = -1; i <= 1; i += 2) {
+                FactoryLabels.trace(g, x + 5*i - 1, y - 4, x + 5*i + 1, y + 5, alert);
+                FactoryLabels.trace(g, x + 4*i - 1, y - 4, x + 4*i + 2, y - 3, alert);
+                FactoryLabels.trace(g, x + 4*i - 1, y + 4, x + 4*i + 2, y + 5, alert);
+            }
+        } else {
+            // The socket can be underneath an opaque feed belt or a floor. Point at the machine
+            // itself, naming the correct service level rather than drawing through the ceiling.
+            p = machine;
+        }
+        FactoryLabels.submit(g, p.x(), p.y(), alert, Component.translatable(
+                "factory.veilmatics.flow." + (fault.capped() ? "cap" : "gap"), fault.at().getY()), 33);
     }
 
     private static PlantProjection.Point project(PlantProjection view, BlockPos pos) {
