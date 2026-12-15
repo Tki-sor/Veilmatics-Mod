@@ -282,7 +282,10 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         FILTER("machine_ports.veilmatics.chute_mismatch"),
         BAD_SAMPLE("status.veilmatics.transport.chute_invalid"),
         BAD_SPLITTER("status.veilmatics.transport.invalid_splitter"),
-        DRIVE("machine_ports.veilmatics.lift_idle");
+        DRIVE("machine_ports.veilmatics.lift_idle"),
+        FULL("machine_ports.veilmatics.store_full"),
+        SHUT("machine_ports.veilmatics.store_shut"),
+        INCOMPATIBLE("machine_ports.veilmatics.no_intake");
 
         private final String label;
         OutletWait(String label) { this.label = label; }
