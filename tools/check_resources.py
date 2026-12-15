@@ -604,9 +604,9 @@ def check_language():
                 *(f"frontier.veilmatics.{page}.{row}" for page, row in product(range(38), range(4)))}
     required.add("key.category.veilmatics.camera")
     required.update(f"frontier.veilmatics.ahead.{page}" for page in range(13, 17))
-    required.update(f"key.veilmatics.{key}" for key in ("toggle", "plan", "left", "right"))
+    required.update(f"key.veilmatics.{key}" for key in ("toggle", "plan", "anchor", "axis", "confirm", "mode"))
     hud_args = {"planning": 1, "follow": 1, "empty": 0, "reachable": 3, "blocked": 3,
-                "support": 3, "modes": 2, "view": 2, "pan": 4, "hotbar": 0}
+                "support": 3, "modes": 2, "start": 1, "pan": 4, "hotbar": 0}
     for name, count in hud_args.items():
         key = f"hud.veilmatics.{name}"
         require(key in en and en[key].count("%s") == count, f"Check HUD arguments: {key}")
@@ -620,6 +620,7 @@ def check_language():
         format_keys[key] = arguments(en[key], key)
         require(format_keys[key] == arguments(zh[key], key), f"Check translation arguments: {key}")
     contracts = {
+        "jei.veilmatics.lookup": {1, 2},
         **{f"status.veilmatics.moon.{phase}": {1, 2}
            for phase in ("cell_power", "cell_return", "wait", "world", "roof")},
         "status.veilmatics.alloy_furnace.summary": {1, 2, 3},

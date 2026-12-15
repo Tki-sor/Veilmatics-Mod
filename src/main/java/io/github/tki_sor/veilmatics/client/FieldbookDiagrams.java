@@ -103,7 +103,7 @@ final class FieldbookDiagrams {
     private static void slot(GuiGraphicsExtractor g,int x,int y,Item item,boolean inBarrel,boolean hover) {
         g.fill(x,y,x+17,y+17,hover ? 0xff436676 : 0xff223e50);
         if (item==Items.AIR) return;
-        g.item(item.getDefaultInstance(),x+1,y+1);
+        Fieldbook.icon(g,item.getDefaultInstance(),x+1,y+1);
         if (inBarrel) g.outline(x,y,18,18,0xffbd8956);
     }
 
