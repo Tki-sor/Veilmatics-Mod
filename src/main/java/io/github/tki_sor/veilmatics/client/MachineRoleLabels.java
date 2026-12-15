@@ -35,6 +35,7 @@ public final class MachineRoleLabels {
             if (machine == PortStencil.ELECTROLYSIS) token = "water";
             else if (machine == PortStencil.CONDENSER) token = "lava";
             else if (machine == PortStencil.PUMP) token = "intake";
+            else if (machine == PortStencil.ASSEMBLER) token = "full_cell";
         } else if (role == Role.PRODUCT && machine == PortStencil.PUMP) token = "delivery";
         return Component.translatable("machine_ports.veilmatics.role."+token);
     }
@@ -43,10 +44,17 @@ public final class MachineRoleLabels {
         return Component.translatable("machine_ports.veilmatics.face."+side.getName());
     }
 
+    static Role symbol(PortStencil machine, Role role) {
+        return machine == PortStencil.ASSEMBLER && role == Role.MEDIUM ? Role.CELL : role;
+    }
+
+    public static int color(PortStencil machine, Role role) { return color(symbol(machine, role)); }
+
     public static int color(Role role) {
         return switch (role) {
             case WATER, COOLING, MEDIUM -> 0xFF71CDE4;
             case POWER, POWER_OUT, HEAT_IN, HEAT_OUT, SHAFT, FUEL -> 0xFFF2AB59;
+            case CELL -> 0xFFC7BAFF;
             case PRODUCT, BYPRODUCT -> 0xFF72DEBA;
             default -> 0xFFE3C98D;
         };

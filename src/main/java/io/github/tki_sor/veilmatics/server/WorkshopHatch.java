@@ -163,7 +163,7 @@ final class WorkshopHatch {
         boolean registered = false;
         boolean matches = false;
         for (Role role : INPUTS) {
-            Role connector = role == CELL ? POWER : role;
+            Role connector = role == CELL ? MEDIUM : role;
             int limit = block.inletLimit(state, role, stack.getItem());
             if (limit <= 0) continue;
             registered = true;

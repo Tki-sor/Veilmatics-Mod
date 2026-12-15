@@ -300,14 +300,15 @@ final class FactoryPorts {
                 if (distance < best) { best = distance; anchor = top; }
             }
         }
-        int ink = hovered < 0 ? 0xFF96EDDF : MachineRoleLabels.color(target.type.roles().get(hovered));
+        int ink = hovered < 0 ? 0xFF96EDDF : MachineRoleLabels.color(target.type, target.type.roles().get(hovered));
         FactoryLabels.leader(g, space, legend.rect(), anchor.x(), anchor.y(), ink);
         int w = legend.columnWidth(), h = legend.rowHeight();
         int mode = target.mode();
         for (int i = 0; i < target.labels.length; i++) {
             int x = legend.x(i), y = legend.y(i);
             var role = target.type.roles().get(i);
-            int color = MachineRoleLabels.color(role);
+            var symbol = MachineRoleLabels.symbol(target.type, role);
+            int color = MachineRoleLabels.color(symbol);
             var side = SIDES.get(target.wiring.side(role));
             int compass = font.width(side);
             g.fill(x, y, x+w-1, y+h, i == hovered ? 0xFC315056 : PANEL);
@@ -319,7 +320,7 @@ final class FactoryPorts {
                 g.fill(x+6, top+6, x+8, top+8, PAPER);
             } else if (slim) {
                 g.fill(x+2,y+2,x+3,y+h-2,color);
-            } else glyph(g, x+4, y+(h-7)/2, role, color);
+            } else glyph(g, x+4, y+(h-7)/2, symbol, color);
             int line = y + (h-8)/2, inset = slim ? 5 : 14;
             WorkshopHud.text(g, target.labels[i], x+inset, line, w-inset-6-compass, i == hovered ? color : PAPER);
             g.text(font, side, x+w-compass-4, line, color, false);
@@ -333,6 +334,12 @@ final class FactoryPorts {
     /// Shape carries the same information as colour, even without a hue cue.
     private static void glyph(GuiGraphicsExtractor g, int x, int y, Role role, int color) {
         switch (role) {
+            case CELL -> {
+                g.fill(x+2, y, x+5, y+1, color);
+                g.fill(x+1, y+1, x+6, y+7, color);
+                g.fill(x+2, y+2, x+5, y+6, PANEL);
+                g.fill(x+2, y+3, x+5, y+6, color);
+            }
             case WATER, COOLING, MEDIUM -> {
                 g.fill(x+3, y, x+4, y+7, color);
                 g.fill(x+2, y+2, x+5, y+7, color);
