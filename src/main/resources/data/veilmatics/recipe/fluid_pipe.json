@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "G": "minecraft:glass",
+    "P": "veilmatics:iron_plate"
+  },
+  "pattern": [
+    "CGC",
+    " P "
+  ],
+  "result": {
+    "id": "veilmatics:fluid_pipe",
+    "count": 8
+  }
+}
