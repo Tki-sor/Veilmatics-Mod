@@ -1,41 +1,16 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
+    "particle": "veilmatics:block/workshop_steel",
     "steel": "veilmatics:block/workshop_steel",
-    "iron": "veilmatics:block/iron_plate",
     "copper": "veilmatics:block/workshop_copper",
-    "particle": "veilmatics:block/workshop_steel"
+    "iron": "veilmatics:block/iron_plate",
+    "dial": "veilmatics:block/press_lid",
+    "shaft": "veilmatics:block/shaft_core",
+    "teal": "veilmatics:block/workshop_teal"
   },
   "elements": [
-    {"from": [6, 10.25, 6], "to": [10, 11, 10],
-      "faces": {
-        "down": {"texture": "#iron"},
-        "up": {"texture": "#iron"},
-        "north": {"texture": "#iron"},
-        "south": {"texture": "#iron"},
-        "west": {"texture": "#iron"},
-        "east": {"texture": "#iron"}
-      }
-    },
-    {"from": [4, 9.25, 4], "to": [12, 10.25, 12],
-      "faces": {
-        "down": {"texture": "#copper"},
-        "up": {"texture": "#copper"},
-        "north": {"texture": "#copper", "uv": [0, 0, 16, 3]},
-        "south": {"texture": "#copper", "uv": [0, 0, 16, 3]},
-        "west": {"texture": "#copper", "uv": [0, 0, 16, 3]},
-        "east": {"texture": "#copper", "uv": [0, 0, 16, 3]}
-      }
-    },
-    {"from": [4.5, 8.75, 4.5], "to": [11.5, 9.25, 11.5],
-      "faces": {
-        "down": {"texture": "#steel"},
-        "up": {"texture": "#steel"},
-        "north": {"texture": "#steel"},
-        "south": {"texture": "#steel"},
-        "west": {"texture": "#steel"},
-        "east": {"texture": "#steel"}
-      }
-    }
+    {"from":[5,4.01,5.5],"to":[7,4.12,10.5],"faces":{"up":{"texture":"#steel","uv":[3,0,9,3]},"north":{"texture":"#steel","uv":[0,4,6,10]},"south":{"texture":"#steel","uv":[0,4,6,10]},"east":{"texture":"#steel","uv":[0,4,6,10]},"west":{"texture":"#steel","uv":[0,4,6,10]}}},
+    {"from":[9,4.01,5.5],"to":[11,4.12,10.5],"faces":{"up":{"texture":"#steel","uv":[3,0,9,3]},"north":{"texture":"#steel","uv":[0,4,6,10]},"south":{"texture":"#steel","uv":[0,4,6,10]},"east":{"texture":"#steel","uv":[0,4,6,10]},"west":{"texture":"#steel","uv":[0,4,6,10]}}}
   ]
 }
