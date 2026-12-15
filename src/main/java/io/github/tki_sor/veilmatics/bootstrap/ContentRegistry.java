@@ -6,7 +6,6 @@ import io.github.tki_sor.veilmatics.server.AmethystCollectorBlock;
 import io.github.tki_sor.veilmatics.server.ElectricMotorBlock;
 import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock;
 import io.github.tki_sor.veilmatics.server.EnergyBuffer;
-import io.github.tki_sor.veilmatics.server.HydraulicDrive;
 import io.github.tki_sor.veilmatics.server.GeologicSamplerItem;
 import io.github.tki_sor.veilmatics.server.HeatBridgeBlock;
 import io.github.tki_sor.veilmatics.server.PowerAccumulatorBlock;
@@ -208,8 +207,8 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> RIDGE_TURBINE_ITEM = ITEMS.registerSimpleBlockItem(RIDGE_TURBINE);
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<EnergyBuffer>> ENERGY_BUFFER =
-            ENTITIES.register("energy_buffer", () -> new BlockEntityType<>(HydraulicDrive::mount,
-                    RIVER_PUMP.get(), WATER_WHEEL.get(), POWERED_MINE.get(), AMETHYST_COLLECTOR.get(), MOON_CELL_GENERATOR.get(),
+            ENTITIES.register("energy_buffer", () -> new BlockEntityType<>(EnergyBuffer::mount,
+                    RIVER_PUMP.get(), WATER_WHEEL.get(), RIDGE_TURBINE.get(), POWERED_MINE.get(), AMETHYST_COLLECTOR.get(), MOON_CELL_GENERATOR.get(),
                     MOON_RESONATOR.get()));
 
     public static final DeferredBlock<ServiceDeckBlock> SERVICE_DECK = BLOCKS.registerBlock(

@@ -76,7 +76,10 @@ final class PowerDispatch {
             }
         }
         if (supplied > 0 || available == 0) {
-            if (commit) GridObservers.paid(level, pos, link, supplied);
+            if (commit) {
+                if (wind && supplied > 0) RidgeDrive.delivered(level, pos, false);
+                GridObservers.paid(level, pos, link, supplied);
+            }
             book(pos, supplied);
             for (var step = link; step != null && step.length() > 0; step = step.previous())
                 book(step.pos(), supplied);
