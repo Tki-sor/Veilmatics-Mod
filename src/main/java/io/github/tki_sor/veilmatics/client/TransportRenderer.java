@@ -138,9 +138,11 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         state.z = 0.5F + side.getStepZ() * offset;
         if (bend) {
             // Quarter circle tangent to both belt centres at the shared block boundaries.
-            double angle = progress * Math.PI / 2;
-            float a = (float) (1 - Math.sin(angle)) * .5F;
-            float b = (float) (1 - Math.cos(angle)) * .5F;
+            float a = ConveyorMotion.cornerOffset(progress);
+            float b = ConveyorMotion.cornerOffset(1F - progress);
+            // At a ramp the parcel must rock on the actual lip of the curve, not
+            // on a straight track travelling at the same fraction of a step.
+            offset = progress < .5F ? a : b;
             state.x = .5F + entry.getStepX() * a + exit.getStepX() * b;
             state.z = .5F + entry.getStepZ() * a + exit.getStepZ() * b;
         }
