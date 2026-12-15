@@ -50,6 +50,15 @@ public final class FactorySpaceTest {
                 }
             }
         }
+        var lane = new FactorySpace(320,180);
+        lane.reserve(8,8,14,18);
+        check(lane.clear(5,5,8,8));
+        check(lane.clear(22,18,24,21));
+        check(!lane.clear(6,6,9,9));
+        check(!lane.clear(19,15,28,25));
+        check(!lane.clear(19,24,23,29));
+        check(!lane.clear(-1,4,6,6));
+        check(!lane.clear(7,7,7,7));
         var covered = new FactorySpace(320, 180);
         covered.reserve(new Rect(0, 0, 320, 180));
         check(covered.legend(160, 20, 42, 2) == null);

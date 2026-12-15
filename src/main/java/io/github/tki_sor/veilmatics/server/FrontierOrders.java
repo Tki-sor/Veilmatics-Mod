@@ -205,8 +205,8 @@ public final class FrontierOrders {
         return receipt(level,FLUX_DELIVERY,slots);
     }
 
-    static @Nullable FactoryReceipt quenchReceipt(ServerLevel level, SlotChange water, SlotChange plate) {
-        return receipt(level,QUENCHED_STEEL,List.of(water,plate));
+    static @Nullable FactoryReceipt quenchReceipt(ServerLevel level, @Nullable SlotChange water, SlotChange plate) {
+        return receipt(level,QUENCHED_STEEL,water == null ? List.of(plate) : List.of(water,plate));
     }
 
     public static void sensorUpgraded(ServerLevel level, Player installer) {

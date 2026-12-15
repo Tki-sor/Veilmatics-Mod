@@ -310,6 +310,7 @@ public final class PowerCableBlock extends PipeBlock {
                 long now = level.getGameTime(), owner = base.pos.asLong();
                 int unit = PowerWindow.LINE_J;
                 grid.record(source, now, owner, unit, unit, unit, 0);
+                GridObservers.paid(level, source, this, unit);
                 for (Link step = this; step != null; step = step.previous) {
                     grid.record(step.pos, now, owner, unit, unit, unit, 0);
                     if (step.length > 0) level.scheduleTick(step.pos, step.state.getBlock(), INTERVAL);

@@ -30,6 +30,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -51,6 +52,8 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.ticks.TickPriority;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -139,6 +142,11 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
     }
 
     @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return assemblesCells ? super.getShape(state, level, pos, context) : CellEnvelope.shape(state.getValue(FACING));
+    }
+
+    @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
         if (level instanceof ServerLevel server && !old.is(this)) server.scheduleTick(pos, this, PowerWindow.TICKS);
     }
@@ -147,6 +155,16 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         Cycle cycle = evaluate(level, pos, state, Intent.RUN);
         boolean produced = cycle.mode != AUTO && cycle.phase.equals(recipe(cycle.mode).key);
+        int lamp = switch (cycle.phase) {
+            case "paused", "unloaded" -> ProcessBuffer.PAUSED;
+            case "water" -> ProcessBuffer.DRY;
+            case "power" -> ProcessBuffer.UNPOWERED;
+            case "staged" -> ProcessBuffer.RUNNING;
+            case "byproduct", "iron_byproduct", "plate_byproduct", "nugget_drop_wait", "flux_full",
+                    "full", "quad_output", "quad_return" -> ProcessBuffer.JAMMED;
+            default -> produced ? ProcessBuffer.RUNNING : ProcessBuffer.NO_STOCK;
+        };
+        ProcessBuffer.signal(level, pos, lamp, cycle.mode, cycle.accelerated);
         level.scheduleTick(pos, this, PowerWindow.TICKS, produced ? TickPriority.LOW : TickPriority.NORMAL);
     }
 

@@ -110,25 +110,27 @@ public final class AlloyFurnaceBlock extends Block implements PowerProbeItem.Loc
 
         Direction front = state.getValue(FACING);
         var batch = new AlloyFurnaceRule(state.getValue(PROGRESS), state.getValue(HEAT));
-        var outlet = pos.relative(front);
-        var inlet = pos.relative(front.getOpposite());
+        var outlet = pos.relative(MachinePorts.resolved(level, pos, Role.PRODUCT, front));
+        var inlet = pos.relative(MachinePorts.resolved(level, pos, Role.FEED, front.getOpposite()));
         SlotChange output = output(level, outlet);
         if (output != null && !output.canSetItem(level, outlet)) output = null;
         SlotChange plate = output != null && batch.needsPlate() ? plate(level, inlet) : null;
         if (plate != null && !plate.canSetItem(level, inlet)) plate = null;
         boolean needsHeat = output != null && batch.needsFuel() && (!batch.needsPlate() || plate != null);
         var bridge = needsHeat ? HeatBridgeBlock.preheat(level, pos, front) : null;
-        var top = needsHeat && bridge == null ? MechanicalPressBlock.inventory(level, pos.above()) : null;
+        var top = needsHeat && bridge == null ? MechanicalPressBlock.inventory(level, fuelPort(level, pos)) : null;
         boolean useElectric = top != null && heater(level, pos, top) == Heater.CHIP;
         boolean powered = useElectric && PowerCableBlock.draw(level, pos);
         SlotChange fuel = top != null && !powered && (!useElectric || state.getValue(BACKUP_FUEL))
                 ? fuel(top) : null;
-        if (fuel != null && !fuel.canSetItem(level, pos.above())) fuel = null;
+        if (fuel != null && !fuel.canSetItem(level, fuelPort(level, pos))) fuel = null;
         if (needsHeat && bridge == null && plate != null && top == null)
-            fuel = FurnaceFuelPort.reserve(FurnaceFuelPort.above(level, pos));
+            fuel = FurnaceFuelPort.reserve(directFurnace(level, pos));
         var heated = bridge != null || powered ? new AlloyFurnaceRule(batch.progress(), 1) : batch;
-        SlotChange water = output != null && batch.canQuench() ? quenchWater(level, pos) : null;
-        var next = water != null ? batch.quench() : heated.next(output != null, plate != null, fuel != null);
+        boolean canFinish = output != null && batch.canQuench();
+        boolean piped = canFinish && pipedQuench(level, pos);
+        SlotChange water = canFinish && !piped ? quenchWater(level, pos) : null;
+        var next = piped || water != null ? batch.quench() : heated.next(output != null, plate != null, fuel != null);
         boolean missedPulse = useElectric && !powered && fuel == null;
         level.scheduleTick(pos, this, AlloyFurnaceRule.STEP_TICKS + (missedPulse ? 1 : 0));
         if (next == heated) return;
@@ -154,7 +156,20 @@ public final class AlloyFurnaceBlock extends Block implements PowerProbeItem.Loc
         }
         if (next.progress() == 0) {
             FrontierOrders.FactoryReceipt receipt = null;
-            if (water != null) {
+            if (piped) {
+                if (PowerCableBlock.loaded(level, pos) != updated) return;
+                try (var debit = ProcessBuffer.reserveWater(level, pos, ProcessWater.TEMPER_MB)) {
+                    var destination = output(level, outlet);
+                    if (debit == null || destination == null || !destination.canSetItem(level, outlet)
+                            || quenchTank(level, pos) == null) {
+                        level.setBlock(pos, state, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE);
+                        return;
+                    }
+                    output = destination;
+                    receipt = FrontierOrders.quenchReceipt(level, null, destination);
+                    debit.commit();
+                }
+            } else if (water != null) {
                 if (PowerCableBlock.loaded(level, pos) != updated) return;
                 var live = quenchWater(level, pos);
                 output = output(level, outlet);
@@ -172,7 +187,7 @@ public final class AlloyFurnaceBlock extends Block implements PowerProbeItem.Loc
             if (water != null) water.box().setChanged();
             if (receipt != null) receipt.confirm(level);
             FrontierOrders.alloyPlate(level);
-            if (!recovered && water == null) HeatBridgeBlock.recover(level, pos, front);
+            if (!recovered && !piped && water == null) HeatBridgeBlock.recover(level, pos, front);
         }
         if (bridge != null) level.updateNeighbourForOutputSignal(bridge.pos(), bridge.state().getBlock());
         if (next.heat() != batch.heat()) level.updateNeighbourForOutputSignal(pos, this);
@@ -183,8 +198,8 @@ public final class AlloyFurnaceBlock extends Block implements PowerProbeItem.Loc
         if (reserved == null || PowerCableBlock.loaded(level, pos) != updated
                 || !FurnaceFuelPort.confirmed(level, pos, furnace)) return null;
         Direction front = updated.getValue(FACING);
-        if (output(level, pos.relative(front)) == null) return null;
-        var live = plate(level, pos.relative(front.getOpposite()));
+        if (output(level, pos.relative(MachinePorts.resolved(level, pos, Role.PRODUCT, front))) == null) return null;
+        var live = plate(level, pos.relative(MachinePorts.resolved(level, pos, Role.FEED, front.getOpposite())));
         if (live == null || live.slot() != reserved.slot()
                 || live.box().getItem(live.slot()) != reserved.box().getItem(reserved.slot())) return null;
         return live;
@@ -203,10 +218,30 @@ public final class AlloyFurnaceBlock extends Block implements PowerProbeItem.Loc
         return MechanicalPressBlock.findInput(level, pos, ContentRegistry.IRON_PLATE.get().getDefaultInstance());
     }
 
+    private static BlockPos fuelPort(ServerLevel level, BlockPos pos) {
+        return pos.relative(MachinePorts.resolved(level, pos, Role.FUEL, Direction.UP));
+    }
+
+    /// Direct extraction takes a vanilla furnace's bottom slot. Remote inventory ports can
+    /// be turned freely, but turning a port must never grant access through a furnace's side.
+    private static @Nullable FurnaceBlockEntity directFurnace(ServerLevel level, BlockPos pos) {
+        return fuelPort(level, pos).equals(pos.above()) ? FurnaceFuelPort.above(level, pos) : null;
+    }
+
+    private static @Nullable Container quenchTank(ServerLevel level, BlockPos pos) {
+        var cooling = pos.relative(MachinePorts.resolved(level, pos, Role.COOLING, Direction.DOWN));
+        var tank = MechanicalPressBlock.inventory(level, cooling);
+        return tank instanceof BarrelBlockEntity barrel && barrel.getBlockState().is(Blocks.BARREL)
+                && MechanicalPressBlock.hasModule(tank, ContentRegistry.ARCANE_CHIP.get()) ? tank : null;
+    }
+
+    static boolean pipedQuench(ServerLevel level, BlockPos pos) {
+        return ProcessBuffer.water(level, pos) >= ProcessWater.TEMPER_MB && quenchTank(level, pos) != null;
+    }
+
     private static @Nullable SlotChange quenchWater(ServerLevel level, BlockPos pos) {
-        var tank = MechanicalPressBlock.inventory(level, pos.below());
-        if (!(tank instanceof BarrelBlockEntity barrel) || !barrel.getBlockState().is(Blocks.BARREL)) return null;
-        if (!MechanicalPressBlock.hasModule(tank, ContentRegistry.ARCANE_CHIP.get())) return null;
+        var tank = quenchTank(level, pos);
+        if (tank == null) return null;
         var water = MechanicalPressBlock.findInput(tank, Items.WATER_BUCKET.getDefaultInstance());
         if (water == null || !water.replacement().isEmpty()) return null;
         return new SlotChange(tank, water.slot(), Items.BUCKET.getDefaultInstance());
@@ -219,7 +254,7 @@ public final class AlloyFurnaceBlock extends Block implements PowerProbeItem.Loc
     enum Heater { CHIP, NO_CHIP, UNAVAILABLE }
 
     static Heater heater(ServerLevel level, BlockPos pos) {
-        return heater(level, pos, MechanicalPressBlock.inventory(level, pos.above()));
+        return heater(level, pos, MechanicalPressBlock.inventory(level, fuelPort(level, pos)));
     }
 
     private static Heater heater(ServerLevel level, BlockPos pos, @Nullable Container box) {
@@ -227,7 +262,7 @@ public final class AlloyFurnaceBlock extends Block implements PowerProbeItem.Loc
             return MechanicalPressBlock.hasModule(box, ContentRegistry.ARCANE_CHIP.get())
                     ? Heater.CHIP : Heater.NO_CHIP;
         }
-        BlockPos top = pos.above();
+        BlockPos top = fuelPort(level, pos);
         if (!level.isInWorldBounds(top)) return Heater.NO_CHIP;
         var state = PowerCableBlock.loaded(level, top);
         return state == null || state.is(Blocks.CHEST) || state.is(Blocks.BARREL)
@@ -291,24 +326,24 @@ public final class AlloyFurnaceBlock extends Block implements PowerProbeItem.Loc
         if (!loaded(level, pos)) return "unloaded";
         if (level.hasNeighborSignal(pos)) return "paused";
         Direction front = state.getValue(FACING);
-        BlockPos outlet = pos.relative(front);
+        BlockPos outlet = pos.relative(MachinePorts.resolved(level, pos, Role.PRODUCT, front));
         var output = output(level, outlet);
         if (output == null) {
             return MechanicalPressBlock.inventory(level, outlet) == null ? "outlet" : "output_full";
         }
         if (!output.canSetItem(level, outlet)) return "unloaded";
         var batch = new AlloyFurnaceRule(state.getValue(PROGRESS), state.getValue(HEAT));
-        if (batch.canQuench() && quenchWater(level, pos) != null) return "quench_ready";
+        if (batch.canQuench() && (pipedQuench(level, pos) || quenchWater(level, pos) != null)) return "quench_ready";
         boolean idle = batch.needsPlate();
         if (idle) {
-            var inlet = pos.relative(front.getOpposite());
+            var inlet = pos.relative(MachinePorts.resolved(level, pos, Role.FEED, front.getOpposite()));
             var plate = plate(level, inlet);
             if (plate == null) return "no_input";
             if (!plate.canSetItem(level, inlet)) return "unloaded";
         }
         if (!idle && state.getValue(RECOVERED)) return "bridge_working";
         if (state.getValue(HEAT) == 0 && HeatBridgeBlock.preheat(level, pos, front) != null) return "bridge_ready";
-        var top = MechanicalPressBlock.inventory(level, pos.above());
+        var top = MechanicalPressBlock.inventory(level, fuelPort(level, pos));
         Heater mode = heater(level, pos, top);
         if (mode == Heater.UNAVAILABLE && state.getValue(HEAT) == 0) return "unavailable";
         if (mode == Heater.CHIP) {
@@ -318,16 +353,16 @@ public final class AlloyFurnaceBlock extends Block implements PowerProbeItem.Loc
             if (!state.getValue(BACKUP_FUEL)) return "electric_wait";
             var backup = fuel(top);
             if (backup == null) return "backup_empty";
-            return backup.canSetItem(level, pos.above()) ? "backup_ready" : "unloaded";
+            return backup.canSetItem(level, fuelPort(level, pos)) ? "backup_ready" : "unloaded";
         }
         if (state.getValue(HEAT) == 0 && top == null && idle) {
-            var furnace = FurnaceFuelPort.above(level, pos);
+            var furnace = directFurnace(level, pos);
             if (furnace != null) return FurnaceFuelPort.available(furnace) ? "furnace_ready" : "furnace_wait";
         }
         if (state.getValue(HEAT) == 0) {
             var coal = fuel(top);
             if (coal == null) return "no_fuel";
-            if (!coal.canSetItem(level, pos.above())) return "unloaded";
+            if (!coal.canSetItem(level, fuelPort(level, pos))) return "unloaded";
         }
         return idle ? "ready" : "working";
     }

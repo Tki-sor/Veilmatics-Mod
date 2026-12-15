@@ -1,0 +1,61 @@
+package io.github.tki_sor.veilmatics;
+
+import io.github.tki_sor.veilmatics.simulation.CircuitTrace;
+import io.github.tki_sor.veilmatics.simulation.PowerWindow;
+import java.util.Random;
+import java.util.HashMap;
+import java.util.HashSet;
+
+public final class CircuitTraceTest {
+    private CircuitTraceTest() {}
+
+    public static void main(String[] args) {
+        var batch = new CircuitTrace.Batch();
+        for (int x = -30; x <= 30; x++) for (int y = -16; y < 16; y++) for (int z = -30; z <= 30; z++) {
+            int sample = CircuitTrace.pack(x, y, z, 5, PowerWindow.LINE_J);
+            check(CircuitTrace.dx(sample) == x && CircuitTrace.dy(sample) == y && CircuitTrace.dz(sample) == z);
+            check(CircuitTrace.watts(sample) == 8000 && CircuitTrace.direction(sample) == 5);
+            check(CircuitTrace.valid(sample) == (x*x + y*y + z*z <= 900));
+        }
+        check(!CircuitTrace.valid(0));
+        check(!CircuitTrace.valid(CircuitTrace.pack(0, 0, 0, 6, 100)));
+        check(!CircuitTrace.valid(CircuitTrace.pack(1, 17, 4, 3, 100)));
+        check(!CircuitTrace.valid(CircuitTrace.pack(1, -5, 4, -1, 100)));
+        check(!CircuitTrace.valid(CircuitTrace.pack(1, -5, 4, 1, 4096)));
+        int a = CircuitTrace.pack(2, -3, 4, 0, 2300);
+        batch.add(a);
+        batch.add(a);
+        check(batch.size() == 1 && CircuitTrace.joules(batch.snapshot()[0]) == PowerWindow.LINE_J);
+        var rng = new Random(182);
+        for (int trial = 0; trial < 40; trial++) {
+            batch.clear();
+            var amounts = new HashMap<Integer,Integer>();
+            var distances = new HashMap<Integer,Integer>();
+            for (int i = 0; i < 2600; i++) {
+                int x = rng.nextInt(-27,28), y = rng.nextInt(-12,13), z = rng.nextInt(-27,28);
+                int sample = CircuitTrace.pack(x, y, z, rng.nextInt(6), rng.nextInt(1,300));
+                batch.add(sample);
+                if (CircuitTrace.valid(sample)) {
+                    int id = sample & 0xFFFFF;
+                    amounts.merge(id, CircuitTrace.joules(sample), Integer::sum);
+                    distances.put(id, x*x+y*y+z*z);
+                }
+            }
+            int cutoff = distances.values().stream().sorted().skip(CircuitTrace.LIMIT - 1).findFirst().orElseThrow();
+            var seen = new HashSet<Integer>();
+            for (int sample : batch.snapshot()) {
+                int id = sample & 0xFFFFF;
+                check(seen.add(id) && distances.get(id) <= cutoff);
+                check(Math.min(PowerWindow.LINE_J, amounts.get(id)) == CircuitTrace.joules(sample));
+            }
+            check(seen.size() == CircuitTrace.LIMIT);
+            for (var entry : distances.entrySet()) if (entry.getValue() < cutoff) check(seen.contains(entry.getKey()));
+        }
+        batch.clear();
+        check(batch.size() == 0);
+    }
+
+    private static void check(boolean ok) {
+        if (!ok) throw new AssertionError();
+    }
+}
