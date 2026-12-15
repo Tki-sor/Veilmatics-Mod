@@ -331,8 +331,7 @@ public final class TransportBlockEntity extends BlockEntity {
     }
 
     private BlockPos inlet(Direction entry) {
-        var source = worldPosition.relative(entry);
-        return slope() == TransportBlock.Slope.DOWN ? source.above() : source;
+        return ConveyorGeometry.inlet(getBlockState(), worldPosition, entry);
     }
 
     boolean drawsFrom(ServerLevel level, BlockPos source, Item item) {
@@ -459,7 +458,8 @@ public final class TransportBlockEntity extends BlockEntity {
         }
         if (box != null) return box.isEmpty() ? "empty" : "stock";
         var state = endpoint.getBlockState();
-        if (endpoint instanceof ProcessBuffer tank && state.getBlock() instanceof ElectricWorkshopBlock) {
+        if (endpoint instanceof ProcessBuffer tank && (state.getBlock() instanceof ElectricWorkshopBlock
+                || state.getBlock() instanceof MoonInfuserBlock)) {
             var faces = MachinePorts.resolve(server, source, state);
             if (faces.side(MachinePorts.Role.PRODUCT) != entry.getOpposite()
                     && faces.side(MachinePorts.Role.BYPRODUCT) != entry.getOpposite()) return "port";
@@ -528,7 +528,8 @@ public final class TransportBlockEntity extends BlockEntity {
             return hold == null ? "ready" : hold.key;
         }
         if (descending) return "missing";
-        if (endpoint instanceof ProcessBuffer tank && (tank.getBlockState().getBlock() instanceof ElectricWorkshopBlock
+        if (endpoint instanceof ProcessBuffer tank && (tank.getBlockState().getBlock() instanceof MoonInfuserBlock
+                || tank.getBlockState().getBlock() instanceof ElectricWorkshopBlock
                 || tank.getBlockState().getBlock() instanceof SteamGeneratorBlock))
             return WorkshopHatch.admission(server, tank, output.getOpposite(), cargo, false).phase;
         if (output != Direction.UP && endpoint instanceof AbstractFurnaceBlockEntity furnace && furnacePort(furnace))
@@ -705,6 +706,17 @@ public final class TransportBlockEntity extends BlockEntity {
             if (hold == ChuteHold.REDSTONE) idlePulls = CHECK_CHUTE_FIRST;
             if (hold != null) return;
         } else if (loadStatus(server) != Handoff.ACCEPTED) return;
+        // Only a store feeding the actual next machine through this one
+        // segment can choose a different source slot. In-flight cargo never
+        // changes, and there is no search along the rest of the route.
+        if ((flatBelt() || chuteSample == null && entry == Direction.UP && getBlockState().is(ContentRegistry.CHUTE.get()))
+                && !(endpoint instanceof ProcessBuffer)
+                && present(server, worldPosition.relative(entry.getOpposite())) instanceof ProcessBuffer machine) {
+            int chosen = WorkshopHatch.mixedSupply(server, machine, entry, source, slot);
+            if (chosen < 0) return;
+            slot = chosen;
+            selected = source.getItem(slot);
+        }
         if (!ComparatorOutput.canSetItem(server, pos, source, slot)) return;
         if (inletWaiting && rearCompetesWithChute()) {
             inletWaiting = false;

@@ -9,6 +9,8 @@ import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
@@ -42,16 +44,35 @@ public final class ConveyorRoute {
             line.add(selected, state, 0);
             return line.follow();
         }
+        if (dock(state)) {
+            var line = new ConveyorRoute(level, selected);
+            if (TransportBlockEntity.paired(state)) {
+                var partner = ChestBlock.getConnectedBlockPos(selected, state);
+                if (!line.inBounds(partner)) return List.of();
+                var pair = level.getBlockState(partner);
+                if (!TransportBlockEntity.paired(pair) || pair.getValue(ChestBlock.FACING) != state.getValue(ChestBlock.FACING)
+                        || !ChestBlock.getConnectedBlockPos(partner, pair).equals(selected)) return List.of();
+                line.store(partner);
+            }
+            line.store(selected);
+            return line.follow();
+        }
         var machine = PortStencil.of(state);
-        if (ports != null && ports.type() == machine && (machine == PortStencil.ELECTROLYSIS
+        if (machine == PortStencil.PRESS && ports != null && ports.type() == machine) {
+            var line = new ConveyorRoute(level, selected);
+            line.press(ports.side(Role.FEED), Role.FEED);
+            line.press(ports.side(Role.PRODUCT), Role.PRODUCT);
+            return line.follow();
+        }
+        if (ports != null && ports.type() == machine && (machine == PortStencil.INFUSER || machine == PortStencil.ELECTROLYSIS
                 || machine == PortStencil.ASSEMBLER || machine == PortStencil.STEAM || machine == PortStencil.FURNACE)) {
             var line = new ConveyorRoute(level, selected);
             for (var role : ports.type().roles()) {
                 line.lane = role;
                 switch (role) {
-                    case FUEL, FEED, REAGENT -> line.input(ports.side(role));
-                    case MEDIUM -> { if (machine == PortStencil.ASSEMBLER) line.input(ports.side(role)); }
-                    case COOLING -> { if (machine == PortStencil.FURNACE) line.input(ports.side(role)); }
+                    case FUEL, FEED, REAGENT, CELL -> line.input(selected, ports.side(role));
+                    case MEDIUM -> { if (machine == PortStencil.ASSEMBLER) line.input(selected, ports.side(role)); }
+                    case COOLING -> { if (machine == PortStencil.FURNACE) line.input(selected, ports.side(role)); }
                     case PRODUCT, BYPRODUCT -> line.product(ports.side(role));
                     default -> {}
                 }
@@ -59,6 +80,42 @@ public final class ConveyorRoute {
             return line.follow();
         }
         return List.of();
+    }
+
+    /// This is a survey of the physical dock, not of what the box contains.
+    /// It works with the public block state alone; a locked chest stays shut.
+    public static boolean dock(BlockState state) {
+        return state.is(Blocks.BARREL) || state.is(Blocks.CHEST);
+    }
+
+    private void store(BlockPos dock) {
+        for (Direction side : FACES) {
+            input(dock, side);
+            BlockPos pos = dock.relative(side);
+            if (!inBounds(pos)) continue;
+            if (side.getAxis().isHorizontal() && level.isEmptyBlock(pos)) pos = pos.below();
+            var state = segment(pos);
+            if (state != null && ConveyorGeometry.inlet(state, pos, TransportBlock.output(state).getOpposite()).equals(dock))
+                add(pos, state, 1);
+        }
+    }
+
+    /// The billet bed and ejection guides seat belts only. A splitter, chute or
+    /// lift touching a casting is not interchangeable with a horizontal table.
+    private void press(Direction side, Role port) {
+        if (side.getAxis().isVertical()) return;
+        BlockPos pos = origin.relative(side);
+        if (!inBounds(pos)) return;
+        if (level.isEmptyBlock(pos)) pos = pos.below();
+        var state = segment(pos);
+        if (state == null || !(state.getBlock() instanceof TransportBlock.Belt)) return;
+        var exit = TransportBlock.output(state);
+        lane = port;
+        if (port == Role.FEED) {
+            if (ConveyorGeometry.outlet(pos, exit, ConveyorGeometry.slope(state)).equals(origin)) add(pos, state, -1);
+        } else if (ConveyorGeometry.takesFromMachine(state, pos, origin, exit.getOpposite())) {
+            add(pos, state, 1);
+        }
     }
 
     private List<Step> follow() {
@@ -118,11 +175,11 @@ public final class ConveyorRoute {
             add(pos, state, 1);
     }
 
-    private void input(Direction side) {
-        var source = origin.relative(side);
+    private void input(BlockPos mouth, Direction side) {
+        var source = mouth.relative(side);
         Direction flow = side.getOpposite();
-        reverse(null, origin, source, flow, -1);
-        if (side.getAxis().isHorizontal()) reverse(null, origin, source.below(), flow, -1);
+        reverse(null, mouth, source, flow, -1);
+        if (side.getAxis().isHorizontal()) reverse(null, mouth, source.below(), flow, -1);
     }
 
     private void forward(Step step, Direction flow) {

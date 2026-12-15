@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.client.planner;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import io.github.tki_sor.veilmatics.client.WorkshopSurface;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import java.util.function.Supplier;
@@ -13,7 +14,6 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
-import org.lwjgl.glfw.GLFW;
 
 /// One ink surface for all workshop sheets. Tools are native focusable controls,
 /// but only show a keyline where there is something to edit.
@@ -156,7 +156,7 @@ abstract class WorkshopBoard extends Screen implements WorkshopSurface {
         @Override public void onClick(MouseButtonEvent event, boolean twice) { run.run(); }
 
         @Override public boolean keyPressed(KeyEvent key) {
-            if (active && (key.isConfirmation() || key.key() == GLFW.GLFW_KEY_SPACE)) {
+            if (active && (key.isConfirmation() || key.key() == InputConstants.KEY_SPACE)) {
                 run.run();
                 return true;
             }
