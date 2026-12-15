@@ -49,6 +49,23 @@ public final class ProcessBuffer extends EnergyBuffer {
         default boolean hasCore() { return false; }
     }
 
+    @Nullable WorkshopHatch hatch;
+
+    /// Local work in progress. Do not expose buffer contents in the client update tag.
+    public int staged(Role role, net.minecraft.world.item.Item item) {
+        return hatch == null ? 0 : hatch.staged(role, item);
+    }
+
+    WorkshopHatch workshop() {
+        if (hatch == null) hatch = new WorkshopHatch(this);
+        return hatch;
+    }
+
+    @Override public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        if (hatch != null && level instanceof ServerLevel) hatch.collect(null);
+        super.preRemoveSideEffects(pos, state);
+    }
+
     private final Chamber supply;
     private final @Nullable Chamber core;
     private ReserveValve valve = ReserveValve.OPEN;
@@ -329,6 +346,7 @@ public final class ProcessBuffer extends EnergyBuffer {
 
     @Override protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
+        hatch = WorkshopHatch.restore(this, input);
         supply.amount = Math.clamp(input.getIntOr("process_water", 0), 0, supply.capacity);
         if (core != null) core.amount = Math.clamp(input.getIntOr("core_lava", 0), 0, core.capacity);
         valve = new ReserveValve(input.getIntOr("valve_b", 0));
@@ -342,6 +360,7 @@ public final class ProcessBuffer extends EnergyBuffer {
 
     @Override protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
+        if (hatch != null) hatch.store(output);
         if (supply.amount != 0) output.putInt("process_water", supply.amount);
         if (core != null && core.amount != 0) output.putInt("core_lava", core.amount);
         if (valve.floorBuckets() != 0) output.putInt("valve_b", valve.floorBuckets());
