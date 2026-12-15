@@ -12,6 +12,7 @@ public final class CircuitTraceTest {
 
     public static void main(String[] args) {
         branches();
+        loadsAndHistory();
         var batch = new CircuitTrace.Batch();
         for (int x = -30; x <= 30; x++) for (int y = -16; y < 16; y++) for (int z = -30; z <= 30; z++) {
             int sample = CircuitTrace.pack(x, y, z, 5, PowerWindow.LINE_J);
@@ -61,6 +62,41 @@ public final class CircuitTraceTest {
         }
         batch.clear();
         check(batch.size() == 0);
+    }
+
+    private static void loadsAndHistory() {
+        var route = new TransferPath();
+        // The two sources and three loads all read < 8 kW; the shared tee is exactly full.
+        route.add(1, 0, 5_000);
+        route.add(2, 0, 3_000);
+        int feed = route.add(0, 3, 2_000);
+        route.add(0, 4, 4_000);
+        route.add(0, 5, 2_000);
+        check(route.select(3) && route.step(feed) == -1);
+        check(route.sourceThroughput(feed) == 8_000 && route.received(0) == 8_000
+                && route.delivered(0) == 8_000 && route.throughput(0) == 8_000);
+        check(route.received(3) == 2_000 && route.delivered(1) == 5_000);
+        check(route.throughput(88) == 0 && route.received(88) == 0 && route.delivered(88) == 0);
+        route.clear();
+        route.add(9, 0, 2_000);
+        route.add(0, 3, 1_500);
+        check(route.throughput(0) == 2_000 && route.delivered(0) == 1_500);
+        route.add(0, 6, Integer.MAX_VALUE);
+        check(route.throughput(0) == Integer.MAX_VALUE);
+        var trend = new CircuitTrace.Trend();
+        for (int n = 1; n <= 8; n++) {
+            int bits = trend.read(4, n, 10 * n, n * 800);
+            check(bits == trend.read(4, n, 10 * n, n * 800));
+            if (n == 8) check(bits == 0x87654321);
+        }
+        check(trend.read(4, 9, 90, 8_000) == 0xA8765432);
+        check(trend.read(4, 10, 100, 0) == 0x0A876543);
+        check(trend.read(0, 10, 100, 12) == 0x10000000);
+        check(trend.read(0, 11, 160, 8_000) == 0xA0000000);
+        check(trend.read(0, 13, 170, 4000) == 0x50000000);
+        check(trend.read(0, 14, 10, 800) == 0x10000000);
+        trend.clear();
+        check(trend.read(0, 15, 20, 0) == 0);
     }
 
     private static void branches() {

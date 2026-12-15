@@ -38,6 +38,8 @@ public final class PowerLineOverlay {
     private static final Segment[] lines = new Segment[CircuitTrace.LIMIT];
     private static int count;
     private static final TransferPath route = new TransferPath();
+    private static final CircuitTrace.Trend history = new CircuitTrace.Trend();
+    private static long serial;
     private static long last;
     private static long checked;
     private static Vec3 known = Vec3.ZERO;
@@ -54,8 +56,8 @@ public final class PowerLineOverlay {
         Segment(BlockPos origin, int sample) {
             a = origin.offset(CircuitTrace.dx(sample), CircuitTrace.dy(sample), CircuitTrace.dz(sample));
             b = CircuitTrace.deficient(sample) ? a : a.relative(DIRECTIONS[CircuitTrace.direction(sample)]);
-            link = route.add(a.asLong(), b.asLong());
             watts = CircuitTrace.watts(sample);
+            link = route.add(a.asLong(), b.asLong(), watts);
         }
     }
 
@@ -63,7 +65,9 @@ public final class PowerLineOverlay {
     public static void register(RegisterClientPayloadHandlersEvent event) {
         event.register(PowerSweep.TYPE, (sweep, context) -> {
             if (!(context.player().level() instanceof ClientLevel level)) return;
+            if (level != seen.get() || sweep.samples().length == 0) history.clear();
             seen = new WeakReference<>(level);
+            serial++;
             last = level.getGameTime();
             checked = last - PowerWindow.TICKS;
             count = 0;
@@ -89,7 +93,7 @@ public final class PowerLineOverlay {
             known = view.eye();
             checked = now;
         }
-        int taken = 0, sent = 0, missing = 0;
+        int missing = 0;
         boolean focused = chosen != null && route.select(chosen.asLong());
         boolean selectedVisible = false;
         BlockPos saturated = null;
@@ -113,8 +117,6 @@ public final class PowerLineOverlay {
                 }
                 continue;
             }
-            if (inlet) taken += edge.watts;
-            if (outlet) sent += edge.watts;
             if (Math.max(edge.a.getY(), edge.b.getY()) > ceiling) continue;
             var a = point(view, edge.a);
             var b = point(view, edge.b);
@@ -124,24 +126,25 @@ public final class PowerLineOverlay {
             int step = focused ? route.step(edge.link) : 0;
             if (inlet || outlet) selectedVisible = true;
             if (focused && step == 0) continue;
-            if (step < 0 && -step < bottleneckDistance && edge.watts >= Electrical.CABLE_W && wire(level, edge.a)) {
+            if (step < 0 && -step < bottleneckDistance && route.sourceThroughput(edge.link) >= Electrical.CABLE_W
+                    && ratedLine(level, edge.a)) {
                 saturated = edge.a;
                 bottleneckDistance = -step;
             }
             drawLine(g, a, b, beat, edge.watts, step != 0, distant);
         }
         if (chosen == null || !selectedVisible) return;
+        long address = chosen.asLong();
+        int taken = route.received(address), sent = route.delivered(address);
         int watts = Math.max(taken, sent);
         var target = point(view, chosen);
         if (target == null) return;
-        boolean cable = wire(level, chosen);
-        boolean warning = missing > 0 || cable && watts >= Electrical.CABLE_W;
-        var value = EngineeringUnits.power(watts);
-        Component text = missing > 0
-                ? Component.translatable("meter.veilmatics.deficit", value, EngineeringUnits.power(taken + missing))
-                : cable ? Component.literal(value + " / " + EngineeringUnits.power(Electrical.CABLE_W))
-                : Component.literal(value);
-        FactoryLabels.submit(g, target.x(), target.y(), warning ? RED : AMBER, text, 25);
+        boolean rated = ratedLine(level, chosen);
+        boolean warning = missing > 0 || rated && watts >= Electrical.CABLE_W;
+        int samples = history.read(address, serial, last, watts);
+        var text = reading(taken, sent, missing, rated);
+        if (distant) FactoryLabels.submit(g, target.x(), target.y(), warning ? RED : AMBER, text, 25);
+        else FactoryLabels.submitMeter(g, target.x(), target.y(), warning ? RED : AMBER, text, 25, samples);
         if (missing > 0 && saturated != null) {
             var limit = point(view, saturated);
             if (limit != null) FactoryLabels.submit(g, limit.x(), limit.y(), RED,
@@ -149,9 +152,32 @@ public final class PowerLineOverlay {
         }
     }
 
-    private static boolean wire(ClientLevel level, BlockPos pos) {
+    private static boolean ratedLine(ClientLevel level, BlockPos pos) {
         var block = level.getBlockState(pos).getBlock();
-        return block instanceof PowerCableBlock || block instanceof PowerDisconnectBlock;
+        return block instanceof PowerCableBlock || block instanceof PowerDisconnectBlock
+                || block == ContentRegistry.STEAM_GENERATOR.get() || block == ContentRegistry.MOON_CELL_GENERATOR.get();
+    }
+
+    private static int priorTaken, priorSent, priorMissing;
+    private static boolean priorRated;
+    private static @Nullable Component label;
+
+    /// Avoid formatting engineering units and assembling components on every camera frame.
+    private static Component reading(int taken, int sent, int missing, boolean rated) {
+        if (label == null || taken != priorTaken || sent != priorSent || missing != priorMissing || rated != priorRated) {
+            priorTaken = taken;
+            priorSent = sent;
+            priorMissing = missing;
+            priorRated = rated;
+            int watts = Math.max(taken, sent);
+            if (missing > 0) label = Component.translatable("meter.veilmatics.deficit",
+                    EngineeringUnits.power(taken), EngineeringUnits.power(taken + missing));
+            else if (!rated && sent > 0 && taken > 0)
+                label = Component.literal("↓ " + EngineeringUnits.power(taken) + "  ↑ " + EngineeringUnits.power(sent));
+            else if (rated) label = Component.literal(EngineeringUnits.power(watts) + " / " + EngineeringUnits.power(Electrical.CABLE_W));
+            else label = Component.literal(EngineeringUnits.power(watts));
+        }
+        return label;
     }
 
     /// A split lightning mark stays distinct from the moving bars even without colour.
