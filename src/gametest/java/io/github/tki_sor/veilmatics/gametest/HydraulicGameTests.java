@@ -341,12 +341,22 @@ public final class HydraulicGameTests {
         t.assertTrue(!SteamGeneratorBlock.draw(level, pos, NORTH), "差一毫桶也不扣煤");
         t.assertValueEqual(box.countItem(Items.COAL), 2, "燃料未扣");
         insert(t, inlet, water(), 1, 1);
+        var viewer = operator(t, pos);
+        t.assertTrue(MachinePortsMenu.open(viewer, pos), "打开蒸汽仪表");
+        var meter = (MachinePortsMenu) viewer.containerMenu;
         t.assertTrue(SteamGeneratorBlock.canDraw(level, pos, NORTH), "预览可开炉");
+        meter.broadcastChanges();
+        t.assertValueEqual(meter.programCode(), 0, "预览不产生流动");
         t.assertValueEqual(stored(t, PIPE), 1000, "预览不耗水");
         t.assertTrue(SteamGeneratorBlock.draw(level, pos, NORTH), "供电后取水");
         t.assertValueEqual(stored(t, PIPE), 0, "只扣整桶");
         t.assertValueEqual(box.countItem(Items.COAL), 1, "只扣一次煤");
-        t.succeed();
+        meter.broadcastChanges();
+        t.assertTrue(meter.programCode() > 0 && meter.waterMb() == 0, "最后一桶实际进水可见");
+        t.startSequence().thenExecuteAfter(11, () -> {
+            meter.broadcastChanges();
+            t.assertValueEqual(meter.programCode(), 0, "炉内余电不会持续吸水");
+        }).thenSucceed();
     }
 
     private static void meters(GameTestHelper t) {

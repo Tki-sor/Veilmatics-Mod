@@ -2167,5 +2167,8 @@
   "meter.veilmatics.lead.source": "Check source",
   "meter.veilmatics.lead.fork": "Check branches",
   "meter.veilmatics.lead.limit": "Run too long",
-  "meter.veilmatics.lead.fed": "Power reaches here"
+  "meter.veilmatics.lead.fed": "Power reaches here",
+  "meter.veilmatics.motor.reserve": "Drive %1$s/%2$s",
+  "meter.veilmatics.motor.charged": "+%3$s · Drive %1$s/%2$s",
+  "meter.veilmatics.motor.waiting": "Need %3$s · Drive %1$s/%2$s"
 }

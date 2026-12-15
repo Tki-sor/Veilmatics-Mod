@@ -94,6 +94,8 @@ public final class DirectHandoffGameTests {
 
     private static final Identifier MIXED_CHUTE = id("direct_shared_chute");
 
+    private static final Identifier MIXED_MOON = id("direct_shared_moon_shift");
+
     private DirectHandoffGameTests() {}
 
     private static Identifier id(String name) {
@@ -129,12 +131,13 @@ public final class DirectHandoffGameTests {
             registry.register(MIXED_SMELT, DirectHandoffGameTests::sharedSmelter);
             registry.register(MIXED_FIRE, DirectHandoffGameTests::sharedFirebox);
             registry.register(MIXED_CHUTE, DirectHandoffGameTests::sharedChute);
+            registry.register(MIXED_MOON, DirectHandoffGameTests::sharedMoonShift);
         });
     }
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var group = event.registerEnvironment(JAM);
-        for (var id : List.of(JAM, PEER, SWAP, QUAD, SHARED, SALVAGE, RACE, CORNER, MERGE, REFIT, RETURN, FIREBOX, CONDENSE, POT, REFUEL, THERMAL, QUENCH, POCKETS, RISER, SIDE_RACE, PRESS_RACE, CONSOLIDATED, LATE_STOCK, SHARED_CELLS, MIXED_SMELT, MIXED_FIRE, MIXED_CHUTE)) {
+        for (var id : List.of(JAM, PEER, SWAP, QUAD, SHARED, SALVAGE, RACE, CORNER, MERGE, REFIT, RETURN, FIREBOX, CONDENSE, POT, REFUEL, THERMAL, QUENCH, POCKETS, RISER, SIDE_RACE, PRESS_RACE, CONSOLIDATED, LATE_STOCK, SHARED_CELLS, MIXED_SMELT, MIXED_FIRE, MIXED_CHUTE, MIXED_MOON)) {
             var data = new TestData<>(group, id("workshop_test"), 720, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
@@ -1028,6 +1031,32 @@ public final class DirectHandoffGameTests {
             t.assertTrue(pantry.isEmpty(), "滑道领料完毕");
             t.assertValueEqual(stored(t), 20_000, "三批共取 12 kJ");
             t.assertValueEqual(water(t), 250, "剩一片用水");
+        }).thenSucceed();
+    }
+
+    private static void sharedMoonShift(GameTestHelper t) {
+        var p = CELL_POS;
+        t.setBlock(p, MOON_INFUSER.get());
+        t.setBlock(p.above(), Blocks.IRON_BLOCK);
+        route(t, p, CELL, Direction.SOUTH);
+        var stock = store(t, p.south(2));
+        stock.setItem(0, new ItemStack(IRON_PLATE.get(), 8));
+        stock.setItem(26, new ItemStack(CHARGED_MOON_CELL.get()));
+        belt(t, p.south(), Direction.NORTH);
+        var moonsteel = store(t, p.north());
+        var empties = store(t, p.east());
+        t.startSequence().thenExecuteAfter(170, () -> {
+            t.assertValueEqual(empties.countItem(MOON_CELL.get()), 1, "铁板堆之后的满匣也能入机，先退一个空匣");
+            t.assertTrue(moonsteel.countItem(MOON_STEEL.get()) > 0, "室内有实际生产");
+            reopen(t, p);
+        }).thenExecuteAfter(450, () -> {
+            var body = t.getBlockEntity(p, ProcessBuffer.class);
+            t.assertTrue(stock.isEmpty(), "铁板和满匣已送完");
+            t.assertValueEqual(body.staged(CELL, CHARGED_MOON_CELL.get()), 0, "满匣不重复暂存");
+            t.assertValueEqual(body.staged(FEED, IRON_PLATE.get()), 0, "八张铁板正好用完");
+            t.assertValueEqual(moonsteel.countItem(MOON_STEEL.get()), 8, "黑暗室内，一满匣只得八张月光魔钢");
+            t.assertValueEqual(empties.countItem(MOON_CELL.get()), 1, "重载后不多退空匣");
+            t.assertTrue(t.getBlockEntity(p.south(), TransportBlockEntity.class).cargo().isEmpty(), "一格带无残留");
         }).thenSucceed();
     }
 }

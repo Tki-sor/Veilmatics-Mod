@@ -1,5 +1,9 @@
 package io.github.tki_sor.veilmatics.server;
 
+import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.BYPRODUCT;
+import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.CELL;
+import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.FEED;
+import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.PRODUCT;
 import static io.github.tki_sor.veilmatics.server.MechanicalPressBlock.findInput;
 import static io.github.tki_sor.veilmatics.server.MechanicalPressBlock.findOutput;
 
@@ -49,9 +53,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import org.jspecify.annotations.Nullable;
 
-/// 朝向为出口。红石只拦下一批，不打断采月和已投料的灌注。
+/// 默认朝向为成品口，四个端口均可重新接线。红石只拦下一批，不打断采月和已投料的灌注。
 @EventBusSubscriber(modid = Veilmatics.MOD_ID)
-public final class MoonInfuserBlock extends Block implements PowerProbeItem.LocalReadout {
+public final class MoonInfuserBlock extends Block implements PowerProbeItem.LocalReadout, ProcessBuffer.Host {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     private static final int READY = MoonCycle.READY;
     public static final IntegerProperty PROGRESS =
@@ -128,7 +132,10 @@ public final class MoonInfuserBlock extends Block implements PowerProbeItem.Loca
     @Override
     protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean moved) {
         var current = PowerCableBlock.loaded(level, pos);
-        if (current != null && !current.is(this)) FrontierOrders.infuserRemoved(level, pos);
+        if (current != null && !current.is(this)) {
+            FrontierOrders.infuserRemoved(level, pos);
+            MachinePorts.removed(level, pos);
+        }
         if (state.getValue(CHARGE) > 0) ComparatorOutput.update(level, pos, this);
     }
 
@@ -139,14 +146,91 @@ public final class MoonInfuserBlock extends Block implements PowerProbeItem.Loca
         }
     }
 
+    @Override public int tankCapacity() { return 0; }
+
+    /// The crystal and the plate each have a one-piece cradle. A change of
+    /// programme stops new deliveries but never invalidates the parts already staged.
+    static MachinePorts.@Nullable Role inlet(BlockState state, ItemStack stock) {
+        var mode = state.getValue(ROLE);
+        if (mode != Role.CHARGE) {
+            if (stock.is(ContentRegistry.CHARGED_MOON_CELL.get())) return CELL;
+            if (stock.is(ContentRegistry.IRON_PLATE.get())) return FEED;
+        }
+        return mode != Role.STEEL && stock.is(ContentRegistry.MOON_CELL.get()) ? FEED : null;
+    }
+
+    /// Block state only. No peek into the adjacent chests for a client-side gauge.
+    static int dial(BlockState state) {
+        return state.getValue(CHARGE) | state.getValue(PROGRESS) << 4
+                | (state.getValue(UPGRADED) ? 128 : 0) | state.getValue(ROLE).ordinal() << 8;
+    }
+
+    private static void indicate(ServerLevel level, BlockPos pos, BlockState state, Step step) {
+        int lamp = switch (step.phase) {
+            case "last", "paused", "unloaded" -> ProcessBuffer.PAUSED;
+            case "full", "cell_return", "cell_full", "cell_barrel_full" -> ProcessBuffer.JAMMED;
+            case "queued", "working", "ready", "cell_ready", "cell_power", "cell_barrel_ready" -> ProcessBuffer.RUNNING;
+            case "cell_wait" -> state.getValue(CHARGE) != step.charge ? ProcessBuffer.RUNNING : ProcessBuffer.IDLE;
+            default -> state.getValue(CHARGE) != step.charge ? ProcessBuffer.RUNNING : ProcessBuffer.NO_STOCK;
+        };
+        var port = switch (step.phase) {
+            case "full", "cell_full" -> PRODUCT;
+            case "cell_return" -> BYPRODUCT;
+            case "wait", "cell_barrel", "cell_barrel_wait", "cell_barrel_full" -> CELL;
+            case "missing", "need_cell", "feed" -> FEED;
+            default -> null;
+        };
+        int recipe = switch (step.phase) {
+            case "cell_full", "cell_wait", "cell_ready", "need_cell" -> 2;
+            case "cell_power", "cell_return", "cell_barrel_wait", "cell_barrel_ready", "wait" -> 3;
+            case "cell_barrel", "cell_barrel_full" -> state.getValue(ROLE) == Role.CHARGE ? 2 : 3;
+            case "queued", "working", "ready", "full", "feed" -> 1;
+            default -> 0;
+        };
+        ProcessBuffer.signal(level, pos, lamp, recipe, state.getValue(UPGRADED),
+                lamp == ProcessBuffer.JAMMED || lamp == ProcessBuffer.NO_STOCK ? port : null);
+    }
+
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         level.scheduleTick(pos, this, INTERVAL);
-        Step step = preview(level, pos, state);
+        var cradle = ProcessBuffer.get(level, pos, true);
+        if (cradle != null && cradle.hatch != null) cradle.hatch.flush(level);
+        if (cradle != null) {
+            cradle.checkingOutputs = true;
+            cradle.refused = null;
+        }
+        Step step;
+        try {
+            step = preview(level, pos, state);
+        } finally {
+            if (cradle != null) cradle.checkingOutputs = false;
+        }
         BlockState next = state.setValue(CHARGE, step.charge).setValue(PROGRESS, step.progress);
-        if (state == next || !level.setBlock(pos, next, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE)) return;
-        if (step.exchange != null) step.exchange.run();
-        if (step.charge != state.getValue(CHARGE)) ComparatorOutput.update(level, pos, this);
+        if (state != next) {
+            if (!level.setBlock(pos, next, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE)) return;
+            if (step.exchange != null) step.exchange.run();
+            if (step.charge != state.getValue(CHARGE)) ComparatorOutput.update(level, pos, this);
+        }
+        if (cradle != null && !cradle.isRemoved() && cradle.getBlockState() == next) {
+            if (step.exchange != null && cradle.hatch != null) cradle.hatch.flush(level);
+            indicate(level, pos, state, step);
+        }
+    }
+
+    /// Resolve the physical owner before a one-piece debit: an old belt seat and a new
+    /// double chest are not a vanilla pair of chests. Only the real chest may notify comparators.
+    private static @Nullable SlotChange take(@Nullable Container feed, ItemStack item) {
+        if (feed instanceof WorkshopHatch.Joined pair) {
+            var staged = findInput(pair.tray, item);
+            return staged != null ? staged : findInput(pair.crate, item);
+        }
+        return findInput(feed, item);
+    }
+
+    private static @Nullable SlotChange deliver(ServerLevel level, BlockPos pos, MachinePorts.Role role, BlockPos to,
+                                               ItemStack item) {
+        return findOutput(WorkshopHatch.output(level, pos, role, to, item.getItem()), item);
     }
 
     /// 读数和计划刻共用预览；只有方块状态写入成功才提交箱子变化。
@@ -157,8 +241,8 @@ public final class MoonInfuserBlock extends Block implements PowerProbeItem.Loca
     }
 
     private static Step preview(ServerLevel level, BlockPos pos, BlockState state) {
-        Direction front = state.getValue(FACING);
-        BlockPos outlet = pos.relative(front);
+        var ports = MachinePorts.resolve(level, pos, state);
+        BlockPos outlet = pos.relative(ports.side(PRODUCT));
         int progress = state.getValue(PROGRESS);
         int charge = state.getValue(CHARGE);
         if (!PowerCableBlock.activePosition(level, pos)) return new Step(charge, progress, "unloaded");
@@ -166,7 +250,7 @@ public final class MoonInfuserBlock extends Block implements PowerProbeItem.Loca
         if (gathered) charge++;
 
         if (progress == READY) {
-            var steel = findOutput(level, outlet, ContentRegistry.MOON_STEEL.get().getDefaultInstance());
+            var steel = deliver(level, pos, PRODUCT, outlet, ContentRegistry.MOON_STEEL.get().getDefaultInstance());
             if (steel == null) return new Step(charge, READY, "full");
             if (!steel.canSetItem(level, outlet)) return new Step(charge, READY, "unloaded");
             return new Step(charge, 0, "ready", () -> {
@@ -182,39 +266,41 @@ public final class MoonInfuserBlock extends Block implements PowerProbeItem.Loca
         if (!level.isAreaLoaded(pos, 2)) return new Step(charge, 0, "unloaded");
         if (level.hasNeighborSignal(pos)) return new Step(charge, 0, "paused");
 
-        BlockPos inlet = pos.relative(front.getOpposite());
-        var rear = MechanicalPressBlock.inventory(level, inlet);
+        BlockPos inlet = pos.relative(ports.side(FEED));
+        var rear = WorkshopHatch.input(level, pos, FEED, inlet);
         Role role = state.getValue(ROLE);
         var plate = role == Role.CHARGE ? null
-                : findInput(rear, ContentRegistry.IRON_PLATE.get().getDefaultInstance());
+                : take(rear, ContentRegistry.IRON_PLATE.get().getDefaultInstance());
         if (plate != null) {
             if (role == Role.AUTO && state.getValue(CHARGE) == CAPACITY) {
-                Step alternate = fitCellInstead(level, pos, inlet, outlet, plate.box());
+                Step alternate = fitCellInstead(level, pos, inlet, outlet, rear);
                 if (alternate != null) return alternate;
             }
             if ((charge > 0 || role == Role.STEEL) && !plate.canSetItem(level, inlet))
                 return new Step(charge, 0, "unloaded");
             if (charge > 0) {
                 if (role == Role.STEEL) {
-                    var blocked = steelBlockage(level, outlet, charge);
+                    var blocked = steelBlockage(level, pos, outlet, charge);
                     if (blocked != null) return blocked;
                 }
                 return new Step(charge - 1, 1, "queued", plate::apply);
             }
-            BlockPos left = pos.relative(front.getCounterClockWise());
-            BlockPos right = pos.relative(front.getClockWise());
+            BlockPos left = pos.relative(ports.side(CELL));
+            BlockPos right = pos.relative(ports.side(BYPRODUCT));
             if (role == Role.STEEL) {
                 if (!TransportBlockEntity.available(level, right)) return new Step(0, 0, "unloaded");
-                if (level.getBlockState(right).isAir()) return swapInBarrel(level, pos, left, outlet);
+                if (level.getBlockState(right).isAir() && WorkshopHatch.reserve(level, pos, CELL) == null)
+                    return swapInBarrel(level, pos, left, outlet);
             }
-            var supply = findInput(level, left, ContentRegistry.CHARGED_MOON_CELL.get().getDefaultInstance());
+            var supply = take(WorkshopHatch.input(level, pos, CELL, left),
+                    ContentRegistry.CHARGED_MOON_CELL.get().getDefaultInstance());
             if (supply == null) return new Step(0, 0, "wait");
-            var empty = findOutput(level, right, ContentRegistry.MOON_CELL.get().getDefaultInstance());
+            var empty = deliver(level, pos, BYPRODUCT, right, ContentRegistry.MOON_CELL.get().getDefaultInstance());
             if (empty == null) return new Step(0, 0, "cell_return");
             if (role == Role.STEEL) {
-                var blocked = steelBlockage(level, outlet, 0);
+                var blocked = steelBlockage(level, pos, outlet, 0);
                 if (blocked != null) return blocked;
-            } else if (findOutput(level, outlet, ContentRegistry.MOON_STEEL.get().getDefaultInstance()) == null) {
+            } else if (deliver(level, pos, PRODUCT, outlet, ContentRegistry.MOON_STEEL.get().getDefaultInstance()) == null) {
                 return new Step(0, 0, "full");
             }
             if (!ComparatorOutput.canMarkChanged(level, left, supply.box()) || !empty.canSetItem(level, right))
@@ -234,30 +320,30 @@ public final class MoonInfuserBlock extends Block implements PowerProbeItem.Loca
             if (!ComparatorOutput.canNotify(level, inlet)) return new Step(charge, 0, "unloaded");
             return chargeCell(level, pos, plan.exchange());
         }
-        var cell = findInput(rear, ContentRegistry.MOON_CELL.get().getDefaultInstance());
+        var cell = take(rear, ContentRegistry.MOON_CELL.get().getDefaultInstance());
         if (cell == null) return new Step(charge, 0, role == Role.CHARGE ? "need_cell" : "missing");
         if (charge < CAPACITY) return new Step(charge, 0, "cell_wait");
-        var filled = findOutput(level, outlet, ContentRegistry.CHARGED_MOON_CELL.get().getDefaultInstance());
+        var filled = deliver(level, pos, PRODUCT, outlet, ContentRegistry.CHARGED_MOON_CELL.get().getDefaultInstance());
         if (filled == null) return new Step(charge, 0, "cell_full");
         return chargeCell(level, pos, inlet, cell, outlet, filled);
     }
 
     /// 专用钢机出不了货时，铁板和满匣都留在共用仓。自动档仍可先接一件。
-    private static @Nullable Step steelBlockage(ServerLevel level, BlockPos outlet, int charge) {
-        var steel = findOutput(level, outlet, ContentRegistry.MOON_STEEL.get().getDefaultInstance());
+    private static @Nullable Step steelBlockage(ServerLevel level, BlockPos pos, BlockPos outlet, int charge) {
+        var steel = deliver(level, pos, PRODUCT, outlet, ContentRegistry.MOON_STEEL.get().getDefaultInstance());
         if (steel == null)
             return new Step(charge, 0, TransportBlockEntity.available(level, outlet) ? "full" : "unloaded");
         return steel.canSetItem(level, outlet) ? null : new Step(charge, 0, "unloaded");
     }
 
-    /// 钢专机右口留空时，左桶换匣前仍要为魔钢预留位置。
+    /// 钢专机退匣口留空时，同桶换匣前仍要为魔钢预留位置。
     private static Step swapInBarrel(ServerLevel level, BlockPos pos, BlockPos left, BlockPos outlet) {
         var box = MechanicalPressBlock.inventory(level, left);
         if (box == null) return new Step(0, 0, TransportBlockEntity.available(level, left) ? "wait" : "unloaded");
         var swap = MoonCellBarrel.plan(level, left, box);
         var exchange = swap.exchange();
         if (exchange == null) return new Step(0, 0, swap.phase());
-        var blocked = steelBlockage(level, outlet, 0);
+        var blocked = steelBlockage(level, pos, outlet, 0);
         if (blocked != null) return blocked;
         if (!ComparatorOutput.canNotify(level, left)) return new Step(0, 0, "unloaded");
         return new Step(CAPACITY, 0, swap.phase(), () -> {
@@ -266,15 +352,14 @@ public final class MoonInfuserBlock extends Block implements PowerProbeItem.Loca
         });
     }
 
-    /// 仅在本刻开始时已蓄满、前箱只能合堆收匣时让出这批铁板。
+    /// 仅在本刻开始时已蓄满、成品口只收匣时让出这批铁板。
     private static @Nullable Step fitCellInstead(ServerLevel level, BlockPos pos, BlockPos inlet,
                                                 BlockPos outlet, Container rear) {
-        var cell = findInput(rear, ContentRegistry.MOON_CELL.get().getDefaultInstance());
+        var cell = take(rear, ContentRegistry.MOON_CELL.get().getDefaultInstance());
         if (cell == null) return null;
-        var front = MechanicalPressBlock.inventory(level, outlet);
-        if (front == null || findOutput(front, ContentRegistry.MOON_STEEL.get().getDefaultInstance()) != null)
+        if (deliver(level, pos, PRODUCT, outlet, ContentRegistry.MOON_STEEL.get().getDefaultInstance()) != null)
             return null;
-        var filled = findOutput(front, ContentRegistry.CHARGED_MOON_CELL.get().getDefaultInstance());
+        var filled = deliver(level, pos, PRODUCT, outlet, ContentRegistry.CHARGED_MOON_CELL.get().getDefaultInstance());
         return filled == null ? null : chargeCell(level, pos, inlet, cell, outlet, filled);
     }
 
@@ -397,6 +482,8 @@ public final class MoonInfuserBlock extends Block implements PowerProbeItem.Loca
             }
             return InteractionResult.SUCCESS;
         }
+        if (player instanceof net.minecraft.server.level.ServerPlayer viewer && MachineHints.handsEmpty(player)
+                && MachinePortsMenu.open(viewer, pos)) return InteractionResult.SUCCESS;
         if (level instanceof ServerLevel server) player.sendOverlayMessage(readStatus(server, pos, state));
         return InteractionResult.SUCCESS;
     }
@@ -414,7 +501,7 @@ public final class MoonInfuserBlock extends Block implements PowerProbeItem.Loca
     }
 
     private static Component phase(ServerLevel level, BlockPos pos, BlockState state) {
-        Direction front = state.getValue(FACING);
+        var ports = MachinePorts.resolve(level, pos, state);
         Step step = preview(level, pos, state);
         String phase = step.phase;
         if (phase.equals("working") && level.isAreaLoaded(pos, 2) && level.hasNeighborSignal(pos)) {
@@ -423,22 +510,24 @@ public final class MoonInfuserBlock extends Block implements PowerProbeItem.Loca
             if (level.dimension() != Level.OVERWORLD) phase = "world";
             else if (!SkyExposure.above(level, pos)) phase = "roof";
         } else if (phase.equals("full") || phase.equals("cell_full")) {
-            phase = blockedOutlet(level, pos.relative(front), state, phase);
+            phase = blockedOutlet(level, pos.relative(ports.side(PRODUCT)), state, phase);
         } else if (phase.equals("missing") && step.charge > state.getValue(CHARGE)) {
             phase = "charging";
         }
         return switch (phase) {
             case "wait", "world", "roof", "cell_power", "cell_return" -> Component.translatable(STATUS + phase,
-                    direction(front.getCounterClockWise()), direction(front.getClockWise()));
+                    direction(ports.side(CELL)), direction(ports.side(BYPRODUCT)));
             case "cell_barrel", "cell_barrel_wait", "cell_barrel_full", "cell_barrel_ready" ->
                     state.getValue(ROLE) == Role.CHARGE ? Component.translatable("status.veilmatics.moon_resonator." + phase)
-                            : Component.translatable(STATUS + phase, direction(front.getCounterClockWise()));
+                            : Component.translatable(STATUS + phase, direction(ports.side(CELL)));
             default -> Component.translatable(STATUS + phase);
         };
     }
 
     private static String blockedOutlet(ServerLevel level, BlockPos outlet, BlockState state, String phase) {
-        boolean present = MechanicalPressBlock.inventory(level, outlet) != null;
+        var endpoint = TransportBlockEntity.present(level, outlet);
+        boolean present = endpoint instanceof ProcessBuffer || endpoint instanceof TransportBlockEntity
+                || MechanicalPressBlock.inventory(level, outlet) != null;
         if (state.getValue(ROLE) != Role.CHARGE || state.getValue(PROGRESS) != READY)
             return present ? phase : "outlet";
         if (present) return "steel_space";

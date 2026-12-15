@@ -132,7 +132,7 @@ public final class WorkshopMotionGameTests {
 
     private static void quad(GameTestHelper t) {
         t.setBlock(SITE, ARCANE_ASSEMBLER.get().defaultBlockState().setValue(ElectricWorkshopBlock.ASSEMBLY_RECIPE, 4));
-        route(t, POWER, Direction.EAST);
+        route(t, MEDIUM, Direction.EAST);
         route(t, BYPRODUCT, Direction.WEST);
         var stock = store(t, Direction.SOUTH, new ItemStack(MOON_STEEL.get(), 8));
         var die = store(t, Direction.UP, new ItemStack(MOON_DRIVE.get()), new ItemStack(ETCHED_CRYSTAL.get(), 8));
@@ -142,6 +142,7 @@ public final class WorkshopMotionGameTests {
         t.startSequence().thenWaitUntil(() -> t.assertValueEqual(unit(t).mode(), ProcessBuffer.JAMMED, "退匣堵住"))
                 .thenExecute(() -> {
                     t.assertValueEqual(Port.blocked(unit(t).outlets()), Port.LEFT, "退匣口朝左");
+                    t.assertValueEqual(unit(t).faultPort(), BYPRODUCT, "只标出退匣口");
                     t.assertValueEqual(unit(t).assemblyTicks(), 0, "未进料不夹取");
                     t.assertValueEqual(cells.countItem(CHARGED_MOON_CELL.get()), 2, "未扣匣");
                     readBack(t);
@@ -198,6 +199,7 @@ public final class WorkshopMotionGameTests {
                 .thenExecute(() -> {
                     readBack(t);
                     t.assertValueEqual(Port.blocked(unit(t).outlets()), Port.UP, "堵塞旗指向上方");
+                    t.assertValueEqual(unit(t).faultPort(), BYPRODUCT, "只标出副产口");
                     t.assertValueEqual(unit(t).waterMb(), 1_000, "堵塞不耗水");
                     t.assertTrue(!copper.isEmpty() && !quartz.isEmpty(), "堵塞不耗料");
                     waste.clearContent();

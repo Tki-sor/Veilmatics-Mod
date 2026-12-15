@@ -2167,5 +2167,8 @@
   "meter.veilmatics.lead.source": "检查电源",
   "meter.veilmatics.lead.fork": "检查分支",
   "meter.veilmatics.lead.limit": "超出线长",
-  "meter.veilmatics.lead.fed": "供电到此"
+  "meter.veilmatics.lead.fed": "供电到此",
+  "meter.veilmatics.motor.reserve": "余力 %1$s/%2$s",
+  "meter.veilmatics.motor.charged": "补入 %3$s · 余力 %1$s/%2$s",
+  "meter.veilmatics.motor.waiting": "待补 %3$s · 余力 %1$s/%2$s"
 }

@@ -100,6 +100,7 @@ final class WorkshopHatch {
             case FEED -> 0;
             case REAGENT, FUEL -> 1;
             case MEDIUM, COOLING -> 5;
+            case CELL -> type == PortStencil.INFUSER ? 5 : -1;
             case PRODUCT -> 6;
             case BYPRODUCT -> 7;
             default -> -1;
@@ -241,6 +242,11 @@ final class WorkshopHatch {
             return ports.side(COOLING) == face
                     ? receive(target, COOLING, 0, stack, commit) : Admission.WRONG_FACE;
         }
+        if (state.getBlock() instanceof MoonInfuserBlock) {
+            Role inlet = MoonInfuserBlock.inlet(state, stack);
+            if (inlet == null) return Admission.WRONG_RECIPE;
+            return ports.side(inlet) == face ? receive(target, inlet, 0, stack, commit) : Admission.WRONG_FACE;
+        }
         if (!(state.getBlock() instanceof ElectricWorkshopBlock block)) return Admission.WRONG_RECIPE;
 
         boolean registered = false;
@@ -271,12 +277,14 @@ final class WorkshopHatch {
         var state = receiver.getBlockState();
         var block = state.getBlock();
         if (!(block instanceof ElectricWorkshopBlock || block instanceof SteamGeneratorBlock
-                || block instanceof AlloyFurnaceBlock)) return first;
+                || block instanceof AlloyFurnaceBlock || block instanceof MoonInfuserBlock)) return first;
         var pos = receiver.getBlockPos();
         if (!TransportBlockEntity.available(level, pos)) return first;
         var ports = MachinePorts.resolve(level, pos, state);
         boolean justFirebox = false;
-        if (block instanceof ElectricWorkshopBlock) {
+        if (block instanceof MoonInfuserBlock) {
+            if (ports.side(FEED) != face || ports.side(CELL) != face) return first;
+        } else if (block instanceof ElectricWorkshopBlock) {
             boolean rear = ports.side(FEED) == face;
             boolean top = ports.side(REAGENT) == face;
             boolean cell = ports.type() == PortStencil.ASSEMBLER && ports.side(MEDIUM) == face
@@ -395,7 +403,8 @@ final class WorkshopHatch {
 
     /// A belt pulls a single part on its own schedule, just as it would from a chest.
     static @Nullable Container source(ServerLevel level, ProcessBuffer tank, Direction face, @Nullable Item filter) {
-        if (tank.hatch == null || !(tank.getBlockState().getBlock() instanceof ElectricWorkshopBlock
+        if (tank.hatch == null || !(tank.getBlockState().getBlock() instanceof MoonInfuserBlock
+                || tank.getBlockState().getBlock() instanceof ElectricWorkshopBlock
                 || tank.getBlockState().getBlock() instanceof AlloyFurnaceBlock)) return null;
         var ports = MachinePorts.resolve(level, tank.getBlockPos(), tank.getBlockState());
         for (Role role : OUTPUTS) {
@@ -461,7 +470,8 @@ final class WorkshopHatch {
     }
 
     static @Nullable WorkshopHatch restore(ProcessBuffer owner, ValueInput input) {
-        if (!(owner.getBlockState().getBlock() instanceof ElectricWorkshopBlock)
+        if (!(owner.getBlockState().getBlock() instanceof MoonInfuserBlock)
+                && !(owner.getBlockState().getBlock() instanceof ElectricWorkshopBlock)
                 && !(owner.getBlockState().getBlock() instanceof SteamGeneratorBlock)
                 && !(owner.getBlockState().getBlock() instanceof AlloyFurnaceBlock)) return null;
         var hatch = new WorkshopHatch(owner);

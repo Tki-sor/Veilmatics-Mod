@@ -64,6 +64,17 @@ public final class FractionalMeterTest {
             var whole = PowerCableBlock.inspect(level, load);
             test.assertTrue(whole != null && whole.source() == null, "No full stroke on the motor");
             test.assertTrue(!PowerCableBlock.canDraw(level, load), "913 J cannot start the motor");
+            var preview = ElectricMotorBlock.step(level, load, Direction.EAST, false, null, null,
+                    MechanicalPressBlock.DriveIntent.PREVIEW);
+            test.assertTrue(preview == MechanicalPressBlock.Drive.MOTOR_POWER, "No 4 kJ charge");
+            test.assertValueEqual(PowerCircuit.requestedW(level, load), 0, "Inspection makes no bid");
+            var attempt = ElectricMotorBlock.step(level, load, Direction.EAST, false, null, null,
+                    MechanicalPressBlock.DriveIntent.RUN);
+            test.assertTrue(attempt == MechanicalPressBlock.Drive.MOTOR_POWER, "A real stroke asks for a whole charge");
+            test.assertValueEqual(PowerCircuit.requestedW(level, load), 8000, "One 4 kJ charge requested");
+            test.assertValueEqual(PowerCircuit.actualW(level, load), 0, "No fake motor supply");
+            test.assertValueEqual(PowerCircuit.requestedW(level, wire), 0, "No reservation on shared wire");
+            test.assertValueEqual(EnergyBuffer.storedJ(level, source, state), 913, "Partial charge still usable");
             var probe = PowerCableBlock.inspect(level, wire);
             test.assertTrue(probe != null && source.equals(probe.sourcePos()), "Wire sees remaining charge");
             test.setBlock(socket, ELECTROLYSIS_CELL.get());
