@@ -150,7 +150,7 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
 
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
         if (!instruments && clickPocket(event)) return true;
-        if (instruments && menu.machine() == PortStencil.TANK && menu.editable() && event.button() == 0
+        if (instruments && menu.machine() == PortStencil.TANK && menu.editable() && event.isLeftMouse()
                 && HydraulicBench.overGauge(event.x() - leftPos,event.y() - topPos)) {
             grabToken = menu.requestFloor(0);
             mark = HydraulicBench.markAt(event.y() - topPos);
@@ -160,13 +160,13 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
     }
 
     @Override public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-        if (mark < 0 || event.button() != 0) return super.mouseDragged(event,dx,dy);
+        if (mark < 0 || !event.isLeftMouse()) return super.mouseDragged(event,dx,dy);
         mark = HydraulicBench.markAt(event.y() - topPos);
         return true;
     }
 
     @Override public boolean mouseReleased(MouseButtonEvent event) {
-        if (mark < 0 || event.button() != 0) return super.mouseReleased(event);
+        if (mark < 0 || !event.isLeftMouse()) return super.mouseReleased(event);
         mark = -1;
         // Dragging paints a local preview. Releasing over the glass issues one checked command.
         if (instruments && menu.requestFloor(0) == grabToken
@@ -277,7 +277,7 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
     private boolean clickPocket(MouseButtonEvent event) {
         int x = (int) Math.floor(event.x()) - leftPos - 181;
         int y = (int) Math.floor(event.y()) - topPos - 31;
-        if (event.button() == 0 && offered != null && offered == picked && x >= 0 && x < 54 && y >= 0 && y < 32) {
+        if (event.isLeftMouse() && offered != null && offered == picked && x >= 0 && x < 54 && y >= 0 && y < 32) {
             int i = x / 27 + 2 * (y / 16);
             int receipt = displayed[i];
             if (receipt >= 0 && receipt == menu.pickup(offered, i) && minecraft.gameMode != null) {

@@ -38,6 +38,11 @@ public final class HydraulicDrive extends EnergyBuffer {
     private @Nullable FlowLog log;
     int recent(long now) { return log == null ? 0 : log.recent(now, false); }
     private int endPhase, lastStep, mode, discharged;
+    private int releaseMark;
+
+    /// Pump-only program word: cumulative shaft position plus an edge trigger.
+    /// A short stroke can start and finish in one tick, leaving zero in the work buffer.
+    int meter() { return endPhase + releaseMark * Electrical.PUMP_J; }
     private long sampleTime;
 
     private HydraulicDrive(BlockPos pos, BlockState state) {
@@ -64,6 +69,7 @@ public final class HydraulicDrive extends EnergyBuffer {
         drive.mode = status;
         drive.sampleTime = level.getGameTime();
         if (out > 0) {
+            drive.releaseMark = (drive.releaseMark + 1) & 7;
             if (drive.log == null) drive.log = new FlowLog();
             drive.log.note(drive.sampleTime, -(out / Electrical.PUMP_J_PER_MB));
         }

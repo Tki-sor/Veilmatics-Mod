@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.simulation.Electrical;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -166,6 +167,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         if (state.getBlock() instanceof RiverPumpBlock) {
             var drive = TransportBlockEntity.present(level, site) instanceof HydraulicDrive unit ? unit : null;
             data.set(PROCESS, drive == null ? 0 : drive.mode());
+            data.set(PROGRAM, drive == null ? 0 : drive.meter());
             put(DELIVERY, drive == null ? 0 : drive.recent(level.getGameTime()));
         }
         if (state.getBlock() instanceof ProcessBuffer.Host) {
@@ -246,9 +248,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     }
 
     private int hatchSlot(Role role) {
-        if (role == Role.MEDIUM && machine() != PortStencil.ASSEMBLER
-                || role == Role.COOLING && machine() != PortStencil.FURNACE) return -1;
-        return WorkshopHatch.base(role);
+        return WorkshopHatch.base(machine(), role);
     }
 
     /// Do not dump a part at the player's feet if the bag filled in the
@@ -304,6 +304,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     }
     public boolean pipedQuench() { return machine() == PortStencil.FURNACE && (programCode() & 0x20) != 0; }
     public int programCode() { return data.get(PROGRAM); }
+    public int crankJ() { return programCode() % Electrical.PUMP_J; }
+    public int releaseMark() { return programCode() / Electrical.PUMP_J; }
     public int waterMb() { return data.get(WATER); }
     public int lavaMb() { return data.get(LAVA); }
     public int watts() { return read(LOAD); }

@@ -69,15 +69,24 @@ final class WorkshopHatch {
         }
     }
 
-    int staged(Role role, Item item) { return tray(role).countItem(item); }
+    int staged(Role role, Item item) {
+        var type = PortStencil.of(owner.getBlockState());
+        // CELL remains the internal name and save key. MEDIUM is the
+        // physical connector shown on the assembler's wiring sheet.
+        int slot = base(type, role == CELL && type == PortStencil.ASSEMBLER ? MEDIUM : role);
+        return slot < 0 ? 0 : pocket(slot).countItem(item);
+    }
 
     /// The menu carries only a public item identifier and its quantity, never
     /// inventory stacks, names, coordinates or serialized components.
-    static int base(Role role) {
+    static int base(@Nullable PortStencil type, Role role) {
+        if (type == null || !type.roles().contains(role)
+                || role == MEDIUM && type != PortStencil.ASSEMBLER
+                || role == COOLING && type != PortStencil.FURNACE) return -1;
         return switch (role) {
             case FEED -> 0;
             case REAGENT, FUEL -> 1;
-            case CELL, MEDIUM, COOLING -> 5;
+            case MEDIUM, COOLING -> 5;
             case PRODUCT -> 6;
             case BYPRODUCT -> 7;
             default -> -1;
