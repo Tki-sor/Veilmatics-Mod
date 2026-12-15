@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.simulation.CellMotion;
 import io.github.tki_sor.veilmatics.simulation.CondensingJacket;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
@@ -100,19 +101,26 @@ public final class ProcessBuffer extends EnergyBuffer {
     }
     // Display-only state. Never run work from these values or persist a running lease.
     private int lamp, program;
+    private int outlets = CellMotion.Port.DEFAULT;
     private boolean boosted;
     private long sampleTick, shaftTick = Long.MIN_VALUE;
     private int shaftJ;
     public static final int IDLE = 0, RUNNING = 1, NO_STOCK = 2, DRY = 3, UNPOWERED = 4, JAMMED = 5, PAUSED = 6;
 
     public static void signal(ServerLevel level, BlockPos pos, int mode, int recipe, boolean accelerated) {
+        signal(level, pos, mode, recipe, accelerated, CellMotion.Port.DEFAULT);
+    }
+
+    static void signal(ServerLevel level, BlockPos pos, int mode, int recipe, boolean accelerated, int outlets) {
         var unit = get(level, pos, false);
         if (unit == null || mode < 0 || mode > PAUSED) return;
-        if (mode != RUNNING && mode == unit.lamp && unit.program == recipe && unit.boosted == accelerated) return;
+        if (mode != RUNNING && mode == unit.lamp && unit.program == recipe && unit.boosted == accelerated
+                && unit.outlets == outlets) return;
         long now = level.getGameTime();
         if (unit.sampleTick == now && unit.lamp == RUNNING && mode != RUNNING) return;
         unit.sampleTick = now;
         unit.lamp = mode;
+        unit.outlets = outlets;
         unit.program = recipe;
         unit.boosted = accelerated;
         // Multiple draws and fluid insertions within a tick share one final state packet.
@@ -125,6 +133,7 @@ public final class ProcessBuffer extends EnergyBuffer {
     }
 
     public int recipe() { return program; }
+    public int outlets() { return outlets; }
     public boolean accelerated() { return boosted; }
     public long sampleTick() { return sampleTick; }
 
@@ -398,6 +407,7 @@ public final class ProcessBuffer extends EnergyBuffer {
         cooledAt = 0;
         lamp = input.getIntOr("lamp", IDLE);
         program = input.getIntOr("program", 0);
+        outlets = input.getByteOr("outlets", (byte) CellMotion.Port.DEFAULT);
         boosted = input.getBooleanOr("boost", false);
         sampleTick = input.getLongOr("sample_tick", 0L);
         shaftJ = input.getIntOr("shaft_j", 0);
@@ -436,6 +446,7 @@ public final class ProcessBuffer extends EnergyBuffer {
         if (work > 0) tag.putInt("joules", work);
         if (mode() != IDLE) tag.putInt("lamp", mode());
         if (program != 0) tag.putInt("program", program);
+        if (outlets != CellMotion.Port.DEFAULT) tag.putByte("outlets", (byte) outlets);
         if (boosted) tag.putBoolean("boost", true);
         if (mode() == RUNNING) {
             tag.putLong("sample_tick", sampleTick);

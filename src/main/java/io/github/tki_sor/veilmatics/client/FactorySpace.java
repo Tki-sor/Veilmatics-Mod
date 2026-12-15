@@ -22,6 +22,26 @@ final class FactorySpace {
         }
     }
 
+    /// Top-centre identification is already owned by Jade when installed.
+    /// Keep default tooltips, the optional quest and the left inspection rail
+    /// in distinct columns, or stack below them on a small laptop viewport.
+    record Header(int width, boolean jade) {
+        int span() { return Math.max(0, Math.min(220, width - 112)); }
+        int left() { return (width - span()) / 2; }
+        int right() { return left() + span(); }
+        int shelf() { return jade ? 60 : 30; }
+        int guideY(int guideX) { return jade && guideX < right() + 2 ? shelf() : 30; }
+        int limit(int y, int guideX) {
+            int limit = width - 34;
+            if (jade && y < 60) limit = Math.min(limit, left()-2);
+            int guideY = guideY(guideX);
+            if (guideX < width && y+18 > guideY-2 && y < guideY+53) limit = Math.min(limit,guideX-3);
+            return limit;
+        }
+        boolean narrow() { return jade && left() < 140; }
+        int first(boolean planning) { return narrow() ? shelf() : planning ? 53 : 30; }
+    }
+
     private static final int MARGIN = 3, PAD = 2;
     private final int width, height;
     private final List<Rect> blocked = new ArrayList<>(20);
@@ -113,7 +133,12 @@ final class FactorySpace {
     }
 
     Legend legend(int x, int y, int desiredWidth, int roles) {
+        return legend(x, y, desiredWidth, roles, 12);
+    }
+
+    Legend legend(int x, int y, int desiredWidth, int roles, int clearance) {
         if (roles < 1) return null;
+        clearance = Math.clamp(clearance, 12, 48);
         int maximum = Math.min(Math.max(54, width/3), 125);
         int full = Math.clamp(desiredWidth, 44, maximum);
         int[] sizes = {full, Math.min(68, full), Math.min(48, full)};
@@ -123,7 +148,7 @@ final class FactorySpace {
             for (int columns = 1; columns <= Math.min(3, roles); columns++) {
                 int rows = Math.ceilDiv(roles, columns);
                 int rowHeight = columns == 1 ? 14 : 13;
-                var rect = place(x, y, size*columns, rows*rowHeight, 12);
+                var rect = place(x, y, size*columns, rows*rowHeight, clearance);
                 if (rect == null) continue;
                 int dx = distance(x, rect.x, rect.w), dy = distance(y, rect.y, rect.h);
                 long score = (long)dx*dx + (long)dy*dy + 180L*(columns-1);
@@ -131,11 +156,16 @@ final class FactorySpace {
                     cost = score;
                     best = new Legend(rect, rows, size, rowHeight, roles);
                 }
-                if (cost <= 144) break;
+                if (cost <= (long)clearance * clearance) break;
             }
             if (best != null) return best;
         }
-        return null;
+        if (clearance > 12) return legend(x,y,desiredWidth,roles,12);
+        // At 320x180 the inspection rail and planning row leave only a 43-unit
+        // aisle beside the hotbar. Keep every item clickable there instead of
+        // hiding the panel or covering health. Hover expands the abbreviated name.
+        var aisle = place(x, y, 42, roles * 12, 12);
+        return aisle == null ? null : new Legend(aisle, roles, 42, 12, roles);
     }
 
     private int candidate(int index, boolean horizontal, int center, int size, int gap, int dimension) {

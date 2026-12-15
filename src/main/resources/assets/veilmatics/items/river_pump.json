@@ -1,6 +1,6 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "veilmatics:block/river_pump"
+    "model": "veilmatics:item/river_pump"
   }
 }

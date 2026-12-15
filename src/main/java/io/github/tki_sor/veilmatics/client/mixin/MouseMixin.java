@@ -75,7 +75,7 @@ abstract class MouseMixin {
         boolean quickPin = world && CameraController.planning() && info.hasControlDown()
                 && mc.options.keyUse.isActiveAndMatches(InputConstants.Type.MOUSE.getOrCreate(info.button()))
                 && mc.player.getMainHandItem().getItem() instanceof BlockItem;
-        boolean select = world && !CameraController.planning() && info.hasControlDown() && info.isLeftMouse();
+        boolean select = world && !quickPin && info.hasControlDown() && info.isLeftMouse() && WorkshopTarget.canPin(mc);
         if (world && !middle && !select && !quickPin && !(info.isLeftMouse() && WorkshopDock.pinning())) return;
         veilmatics$consumed |= mask;
         callback.cancel();
@@ -91,7 +91,7 @@ abstract class MouseMixin {
             }
         } else if (select) {
             WorkshopPicking.update(mc);
-            WorkshopTarget.select(mc, mc.hitResult);
+            WorkshopTarget.pin(mc, mc.hitResult);
         } else if (quickPin) {
             WorkshopPlan.addAnchor();
         } else if (world) {

@@ -37,8 +37,8 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         static final int HIDDEN = 0, TANK = 1, BOILER = 2, CELL = 3;
         int kind;
         public float level, mark, phase, time, shaftAngle;
-        public int mode, recipe;
-        public boolean active, cooling, boosted;
+        public int mode, recipe, outlets;
+        public boolean active, cooling, boosted, ejecting;
         public Direction facing = Direction.NORTH;
     }
 
@@ -67,6 +67,8 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         state.level = (float) entity.waterMb() / ProcessWater.CAPACITY_MB;
         state.mode = entity.mode();
         state.recipe = entity.recipe();
+        state.outlets = entity.outlets();
+        state.ejecting = !boiler && entity.joules() == 0;
         state.cooling = boiler && state.recipe == 1;
         state.boosted = entity.accelerated();
         state.active = state.mode == ProcessBuffer.RUNNING;

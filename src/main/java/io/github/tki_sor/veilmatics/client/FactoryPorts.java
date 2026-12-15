@@ -2,9 +2,11 @@ package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.client.FactorySpace.Legend;
+import io.github.tki_sor.veilmatics.server.HydraulicDrive;
 import io.github.tki_sor.veilmatics.server.MachinePorts;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.server.PortReadout;
+import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.PortStencil;
 import java.util.EnumMap;
 import net.minecraft.client.Minecraft;
@@ -29,7 +31,14 @@ import org.jspecify.annotations.Nullable;
 /// the normal serial check there still guards every edit.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 final class FactoryPorts {
-    private static final int POLL = 12, MAX_AGE = 42;
+    private static final int POLL = 12, MAX_AGE = 30;
+    private static final Component[] MODES = {
+            lamp("hold"), lamp("active"), lamp("feed"), lamp("water"),
+            lamp("power"), lamp("full"), lamp("pause")
+    };
+    private static Component lamp(String key) {
+        return Component.translatable("factory.veilmatics." + key);
+    }
     private static final int PANEL = 0xE00A171F, PAPER = 0xFFE3ECE7;
     private static final EnumMap<Direction, Component> SIDES = new EnumMap<>(Direction.class);
     static {
@@ -50,12 +59,20 @@ final class FactoryPorts {
         @Nullable MachinePorts wiring;
         int refreshed;
         int missed;
+        int dwell;
 
         Target(ClientLevel level, BlockPos pos, PortStencil type) {
             this.level = level;
             this.pos = pos.immutable();
             this.type = type;
             this.labels = type.roles().stream().map(role -> MachineRoleLabels.name(type, role)).toArray(Component[]::new);
+        }
+
+        int mode() {
+            if (type == PortStencil.PUMP && level.getBlockEntity(pos) instanceof HydraulicDrive pump) return pump.mode();
+            if (type != PortStencil.ELECTROLYSIS && type != PortStencil.ASSEMBLER && type != PortStencil.STEAM) return -1;
+            if (!(level.getBlockEntity(pos) instanceof ProcessBuffer machine)) return -1;
+            return machine.mode();
         }
 
         boolean present(Minecraft mc) {
@@ -104,8 +121,14 @@ final class FactoryPorts {
         }
         var player = mc.player;
         var pos = WorkshopTarget.blockPosition(mc);
+        boolean pinned = pos != null;
         if (pos == null && selected != null && contains(CameraController.cursorX(), CameraController.cursorY())) pos = selected.pos;
         if (pos == null) pos = WorkshopPicking.target();
+        if (pos != null && pos.getY() > WorkshopCutaway.ceiling()) {
+            selected = null;
+            previous = null;
+            return;
+        }
         var type = pos != null && mc.level.hasChunkAt(pos) ? PortStencil.of(mc.level.getBlockState(pos)) : null;
         if (pos == null || type == null || !player.isWithinBlockInteractionRange(pos, 0)) {
             // Allow a short crossing over bare terrain on the way to a displaced row.
@@ -121,7 +144,14 @@ final class FactoryPorts {
             ++ticket;
         }
         selected.missed = 0;
+        // A sweep over a factory full of adjacent machines is not an inspection.
+        // Pinning with Ctrl+click is immediate, pointing waits a fifth of a second.
+        if (!pinned && selected.dwell < 4 && ++selected.dwell < 4) return;
         int now = player.tickCount;
+        if (selected.wiring != null && now - selected.refreshed > MAX_AGE) {
+            selected.wiring = null;
+            previous = null;
+        }
         if (now - requestAt < (selected.wiring == null ? 4 : POLL) && now >= requestAt) return;
         requestAt = now;
         ClientPacketDistributor.sendToServer(new PortReadout.Probe(pos, ticket, type.ordinal(), false));
@@ -137,6 +167,12 @@ final class FactoryPorts {
     }
 
     static boolean contains(double x, double y) { return row(x, y) >= 0; }
+
+    static @Nullable Component pointHint() {
+        int i = row(CameraController.cursorX(), CameraController.cursorY());
+        if (i < 0 || selected == null) return null;
+        return Component.translatable("factory.veilmatics.inspect",selected.labels[i]);
+    }
 
     static boolean click(double x, double y) {
         int index = row(x, y);
@@ -156,12 +192,52 @@ final class FactoryPorts {
 
     static boolean active() { return selected != null && selected.wiring != null; }
 
+    static boolean targets(@Nullable BlockPos pos) {
+        return selected != null && selected.wiring != null && selected.pos.equals(pos);
+    }
+
+    static @Nullable MachinePorts wiring(BlockPos pos) {
+        var target = selected;
+        var mc = Minecraft.getInstance();
+        if (target == null || !target.pos.equals(pos) || !target.present(mc)
+                || pos.getY() > WorkshopCutaway.ceiling() || mc.player.tickCount-target.refreshed > MAX_AGE) return null;
+        return target.wiring;
+    }
+
+    static @Nullable Component state(@Nullable BlockPos pos) {
+        if (!targets(pos) || selected == null || !selected.present(Minecraft.getInstance())) return null;
+        int mode = selected.mode();
+        return mode < 0 || mode >= MODES.length ? null : MODES[mode];
+    }
+
+    static int hue(@Nullable BlockPos pos, int fallback) {
+        if (!targets(pos) || selected == null || !selected.present(Minecraft.getInstance())) return fallback;
+        return switch (selected.mode()) {
+            case ProcessBuffer.IDLE, ProcessBuffer.PAUSED -> 0xFFC1CDD0;
+            case ProcessBuffer.NO_STOCK, ProcessBuffer.DRY, ProcessBuffer.UNPOWERED, ProcessBuffer.JAMMED -> 0xFFFFB475;
+            default -> fallback;
+        };
+    }
+
+    /// Mark the affected family, not an inferred slot count. A status packet is
+    /// intentionally not a copy of the machine inventory.
+    private static boolean fault(int mode, Role key) {
+        return switch (mode) {
+            case ProcessBuffer.NO_STOCK -> key == Role.FEED || key == Role.FUEL || key == Role.REAGENT;
+            case ProcessBuffer.DRY -> key == Role.WATER || key == Role.MEDIUM;
+            case ProcessBuffer.UNPOWERED -> key == Role.POWER;
+            case ProcessBuffer.JAMMED -> key == Role.PRODUCT || key == Role.BYPRODUCT;
+            default -> false;
+        };
+    }
+
     static void draw(GuiGraphicsExtractor g, FactorySpace space) {
         var target = selected;
         var old = previous;
         previous = null;
         var mc = Minecraft.getInstance();
         if (target == null || target.wiring == null || !target.present(mc)
+                || target.pos.getY() > WorkshopCutaway.ceiling()
                 || mc.player.tickCount - target.refreshed > MAX_AGE) return;
         var projection = PlantProjection.current(g);
         if (projection == null) return;
@@ -177,9 +253,10 @@ final class FactoryPorts {
         double mx = CameraController.cursorX(), my = CameraController.cursorY();
         // Keep a hovered key still while the camera eases, but never when another
         // HUD element needs its space or when the GUI scale has changed.
+        int clearance = Math.clamp((int)Math.round(1.2 * g.guiHeight() / Math.max(1, anchor.distance())), 12, 42);
         var legend = old != null && old.at(mx, my) >= 0 && g.guiWidth() == previousWidth
                 && g.guiHeight() == previousHeight && space.free(old.rect())
-                ? old : space.legend(anchor.x(), anchor.y(), width, target.labels.length);
+                ? old : space.legend(anchor.x(), anchor.y(), width, target.labels.length, clearance);
         if (legend == null) return;
         int hovered = legend.at(mx, my);
         if (hovered >= 0) {
@@ -190,6 +267,7 @@ final class FactoryPorts {
         int ink = hovered < 0 ? 0xFFADBFC1 : MachineRoleLabels.color(target.type.roles().get(hovered));
         FactoryLabels.leader(g, space, legend.rect(), anchor.x(), anchor.y(), ink);
         int w = legend.columnWidth(), h = legend.rowHeight();
+        int mode = target.mode();
         for (int i = 0; i < target.labels.length; i++) {
             int x = legend.x(i), y = legend.y(i);
             var role = target.type.roles().get(i);
@@ -197,10 +275,17 @@ final class FactoryPorts {
             var side = SIDES.get(target.wiring.side(role));
             int compass = font.width(side);
             g.fill(x, y, x+w-1, y+h, i == hovered ? 0xFC315056 : PANEL);
+            boolean slim = w < 50 && !fault(mode,role);
             if (i == hovered) g.fill(x, y, x+2, y+h, color);
-            glyph(g, x+4, y+(h-7)/2, role, color);
-            int line = y + (h-8)/2;
-            WorkshopHud.text(g, target.labels[i], x+14, line, w-20-compass, i == hovered ? color : PAPER);
+            if (fault(mode, role)) {
+                int top = y + (h - 8) / 2;
+                g.fill(x+6, top, x+8, top+5, 0xFFFFBC70);
+                g.fill(x+6, top+6, x+8, top+8, PAPER);
+            } else if (slim) {
+                g.fill(x+2,y+2,x+3,y+h-2,color);
+            } else glyph(g, x+4, y+(h-7)/2, role, color);
+            int line = y + (h-8)/2, inset = slim ? 5 : 14;
+            WorkshopHud.text(g, target.labels[i], x+inset, line, w-inset-6-compass, i == hovered ? color : PAPER);
             g.text(font, side, x+w-compass-4, line, color, false);
         }
         previousWidth = g.guiWidth();

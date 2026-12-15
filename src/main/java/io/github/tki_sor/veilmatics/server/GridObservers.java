@@ -4,6 +4,7 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock.Link;
 import io.github.tki_sor.veilmatics.simulation.CircuitTrace;
+import io.github.tki_sor.veilmatics.simulation.FlowReadings;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import java.util.ArrayList;
 import java.util.Map;
@@ -29,11 +30,13 @@ public final class GridObservers {
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
         event.registrar("1").playToClient(PowerSweep.TYPE, PowerSweep.CODEC);
+        event.registrar("1").playToClient(WaterSweep.TYPE, WaterSweep.CODEC);
     }
 
     private static final class Observer {
         final UUID player;
         final CircuitTrace.Batch batch = new CircuitTrace.Batch();
+        final FlowReadings.Batch water = new FlowReadings.Batch();
         BlockPos centre;
         ChunkTrackingView chunks;
         boolean wasVisible;
@@ -49,13 +52,18 @@ public final class GridObservers {
             centre = target.blockPosition().immutable();
             chunks = target.getChunkTrackingView();
             batch.clear();
+            water.clear();
         }
 
         private void flush(ServerPlayer target, long now) {
-            if ((wasVisible || batch.size() > 0) && centre.closerThan(target.blockPosition(), 10)
+            if ((wasVisible || batch.size() > 0 || water.size() > 0) && centre.closerThan(target.blockPosition(), 10)
                     && target.getChunkTrackingView().equals(chunks)) {
-                PacketDistributor.sendToPlayer(target, new PowerSweep(centre, batch.snapshot()));
-                wasVisible = batch.size() > 0;
+                if (wasVisible || batch.size() > 0) {
+                    PacketDistributor.sendToPlayer(target, new PowerSweep(centre, batch.snapshot()));
+                    wasVisible = batch.size() > 0;
+                }
+                if (water.size() > 0)
+                    PacketDistributor.sendToPlayer(target, new WaterSweep(centre, now, water.snapshot()));
             }
             begin(target, now);
         }
@@ -95,6 +103,27 @@ public final class GridObservers {
         if (viewers != null) {
             viewers.removeIf(observer -> observer.tick != now);
             if (viewers.isEmpty()) ACTIVE.remove(level);
+        }
+    }
+
+    static boolean enabled(ServerLevel level) {
+        return ACTIVE.containsKey(level);
+    }
+
+    static void wetEdge(ServerLevel level, BlockPos from, BlockPos to, int amount, boolean hot) {
+        var viewers = ACTIVE.get(level);
+        if (viewers == null || amount <= 0) return;
+        Direction side = Direction.getNearest(to.getX() - from.getX(), to.getY() - from.getY(),
+                to.getZ() - from.getZ(), null);
+        if (side == null) return;
+        for (int i = 0; i < viewers.size(); i++) {
+            var observer = viewers.get(i);
+            if (!observer.chunks.contains(from.getX() >> 4, from.getZ() >> 4)
+                    || !observer.chunks.contains(to.getX() >> 4, to.getZ() >> 4)) continue;
+            var centre = observer.centre;
+            int address = FlowReadings.address(from.getX() - centre.getX(), from.getY() - centre.getY(),
+                    from.getZ() - centre.getZ(), side.ordinal(), hot);
+            observer.water.add(address, amount);
         }
     }
 

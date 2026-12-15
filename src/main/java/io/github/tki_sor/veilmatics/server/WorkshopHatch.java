@@ -22,6 +22,7 @@ import org.jspecify.annotations.Nullable;
 final class WorkshopHatch {
     private static final Role[] INPUTS = {FEED, REAGENT, CELL};
     private static final Role[] OUTPUTS = {PRODUCT, BYPRODUCT};
+    static final int SLOT_COUNT = 8;
     private final ProcessBuffer owner;
     private final Tray feed = new Tray("feed", 1);
     private final Tray reagent = new Tray("aux", 4);
@@ -55,6 +56,26 @@ final class WorkshopHatch {
     }
 
     int staged(Role role, Item item) { return tray(role).countItem(item); }
+
+    /// The menu carries only a public item identifier and its quantity, never
+    /// inventory stacks, names, coordinates or serialized components.
+    static int base(Role role) {
+        return switch (role) {
+            case FEED -> 0;
+            case REAGENT -> 1;
+            case CELL, POWER -> 5;
+            case PRODUCT -> 6;
+            case BYPRODUCT -> 7;
+            default -> -1;
+        };
+    }
+
+    int packed(int index) {
+        var stack = index == 0 ? feed.getItem(0)
+                : index < 5 ? reagent.getItem(index - 1)
+                : (index == 5 ? cell : index == 6 ? main : side).getItem(0);
+        return stack.isEmpty() ? 0 : Item.getId(stack.getItem()) << 8 | stack.getCount();
+    }
 
     private Tray tray(Role role) {
         return switch (role) {
@@ -109,6 +130,12 @@ final class WorkshopHatch {
         var box = MechanicalPressBlock.inventory(level, target);
         if (box != null || tank == null) return box;
         var endpoint = TransportBlockEntity.present(level, target);
+        if (endpoint == null && machine.getY() == target.getY() && level.isEmptyBlock(target)
+                && TransportBlockEntity.available(level, target.below())) {
+            // Only a down-ramp with its inlet exactly on this machine can match.
+            var lower = TransportBlockEntity.present(level, target.below());
+            if (lower instanceof TransportBlockEntity ramp) endpoint = ramp;
+        }
         if (endpoint instanceof TransportBlockEntity line) {
             if (!line.drawsFrom(level, machine, item)) return null;
         } else if (endpoint instanceof ProcessBuffer receiver) {
@@ -146,7 +173,9 @@ final class WorkshopHatch {
             var stock = tray.getItem(0);
             if (endpoint instanceof ProcessBuffer receiver) {
                 if (accepts(level, receiver, face.getOpposite(), stock, true)) tray.removeItem(0, 1);
-            } else if (!(endpoint instanceof TransportBlockEntity)) {
+            } else if (endpoint instanceof TransportBlockEntity line) {
+                line.sideLoad(level, face, tray);
+            } else {
                 var slot = MechanicalPressBlock.findOutput(level, target, stock.copyWithCount(1));
                 if (slot != null && slot.canSetItem(level, target)) {
                     tray.removeItem(0, 1);
