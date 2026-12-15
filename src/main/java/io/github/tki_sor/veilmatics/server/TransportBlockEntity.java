@@ -1,34 +1,105 @@
 package io.github.tki_sor.veilmatics.server;
 
+import com.mojang.serialization.Codec;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.Drive;
+import java.util.Objects;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderGetter;
+import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.CompoundContainer;
 import net.minecraft.world.Container;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.WorldlyContainer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.DoubleBlockCombiner;
+import net.minecraft.world.level.block.HopperBlock;
+import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTypes;
+import net.minecraft.world.level.block.entity.CrafterBlockEntity;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
+import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /** 单件缓冲。只有上游能推入，下游不会从相邻输送块抽取。 */
 public final class TransportBlockEntity extends BlockEntity {
+    private static final String STATUS = "status.veilmatics.transport.";
+    private static final int CHECK_CHUTE_FIRST = -1;
     private ItemStack cargo = ItemStack.EMPTY;
     private long readyAt;
     /// 改装时，已上带的货物仍按入带速度走完这一格。
     private int travelTicks = TransportBlock.INTERVAL;
     private int nextPort;
+    /// 仅跳过主动取货轮次。上游仍可随时推入，重载后从正常轮次开始。
+    private int idlePulls;
     private @Nullable Identifier filter;
+    /// 只记分流器从后方大箱取出的组别。首次取料仍按原版槽序。
+    private @Nullable Boolean lastWarehouseMatch;
     private Direction entrySide = Direction.UP;
+    private boolean inletWaiting;
+    private @Nullable DeliveryWindow observation;
+
+    /// 只在玩家主动测量的输送段保留最近两次交货时刻，不写入存档。
+    private static final class DeliveryWindow {
+        static final int DURATION = 1200;
+        final long started;
+        long previous = -1;
+        long latest = -1;
+
+        DeliveryWindow(long now) {
+            started = now;
+        }
+
+        boolean active(long now) {
+            return now >= started && now >= latest && now - started < DURATION;
+        }
+    }
+
+    Component observeDeliveries(ServerLevel server) {
+        long now = server.getGameTime();
+        var sample = observation;
+        if (sample == null || !sample.active(now)) {
+            observation = new DeliveryWindow(now);
+            return Component.translatable(STATUS + "sample.start", DeliveryWindow.DURATION);
+        }
+        if (sample.previous < 0)
+            return Component.translatable(STATUS + "sample.wait", sample.latest < 0 ? 0 : 1,
+                    DeliveryWindow.DURATION - (now - sample.started));
+        observation = null;
+        return Component.translatable(STATUS + "sample.result", sample.latest - sample.previous, now - sample.latest);
+    }
+
+    private void recordDelivery(ServerLevel server) {
+        var sample = observation;
+        if (sample == null) return;
+        long now = server.getGameTime();
+        if (!sample.active(now)) {
+            observation = null;
+            return;
+        }
+        sample.previous = sample.latest;
+        sample.latest = now;
+    }
 
     public Direction entrySide() {
         return entrySide;
@@ -51,13 +122,71 @@ public final class TransportBlockEntity extends BlockEntity {
     }
 
     void setFilter(ItemStack sample) {
-        filter = sample.isEmpty() ? null : BuiltInRegistries.ITEM.getKey(sample.getItem());
-        setChanged();
+        var selected = sample.isEmpty() ? null : BuiltInRegistries.ITEM.getKey(sample.getItem());
+        if (!Objects.equals(selected, filter)) lastWarehouseMatch = null;
+        filter = selected;
+        wakeInput();
+        if (level instanceof ServerLevel server) server.blockEntityChanged(worldPosition);
     }
 
-    /// 无筛选沿用轮转；存档中的物品失效时停料，不能把货投到别的出口。
+    void wakeInput() {
+        idlePulls = 0;
+    }
+
+    /// 失效样品保留锁定，避免重载后把货投到另一条线。
     @Nullable Item filterItem() {
-        return filter == null ? null : BuiltInRegistries.ITEM.getOptional(filter).orElse(Items.AIR);
+        if (filter == null) return null;
+        Item item = BuiltInRegistries.ITEM.getOptional(filter).orElse(Items.AIR);
+        return getBlockState().is(ContentRegistry.CHUTE.get()) && !chuteMaterial(item) ? Items.AIR : item;
+    }
+
+    private static boolean ore(Item item) {
+        return item == Items.RAW_IRON || item == Items.RAW_COPPER
+                || item == Blocks.RAW_IRON_BLOCK.asItem() || item == Blocks.RAW_COPPER_BLOCK.asItem();
+    }
+
+    static boolean oreSample(ItemStack stack) {
+        return !stack.isEmpty() && stack.getComponentsPatch().isEmpty() && ore(stack.getItem());
+    }
+
+    private static boolean chuteMaterial(Item item) {
+        return item == Items.BUCKET || item == Items.WATER_BUCKET || ore(item)
+                || item == Items.COAL || item == Items.CHARCOAL || item == Items.LAVA_BUCKET
+                || item == Items.COPPER_INGOT || item == ContentRegistry.SHAFT_ITEM.get()
+                || item == Items.IRON_NUGGET || item == Items.COPPER_NUGGET
+                || item == ContentRegistry.MOON_CELL.get() || item == ContentRegistry.CHARGED_MOON_CELL.get()
+                || item == ContentRegistry.STEEL_PLATE.get() || item == ContentRegistry.MOON_STEEL.get()
+                || item.builtInRegistryHolder().is(ItemTags.LOGS_THAT_BURN);
+    }
+
+    static boolean chuteSample(ItemStack stack) {
+        return !stack.isEmpty() && stack.getComponentsPatch().isEmpty() && chuteMaterial(stack.getItem());
+    }
+
+    /// 筛样标明回送口，滑道仍按自己的节拍和红石信号取货。
+    static boolean lockedChute(ServerLevel level, BlockPos pos, Item sample) {
+        if (!available(level, pos)) return false;
+        var state = PowerCableBlock.loaded(level, pos);
+        return state != null && state.is(ContentRegistry.CHUTE.get())
+                && present(level, pos) instanceof TransportBlockEntity chute
+                && chute.getType() == ContentRegistry.TRANSPORT.get() && chute.getLevel() == level
+                && chute.getBlockPos().equals(pos) && chute.getBlockState() == state
+                && chute.filterItem() == sample;
+    }
+
+    Component toggleChuteFilter(ServerLevel server, ItemStack sample) {
+        if (!cargo.isEmpty()) return Component.translatable(STATUS + "chute_busy");
+        if (filterItem() == sample.getItem()) {
+            setFilter(ItemStack.EMPTY);
+            return Component.translatable(STATUS + "chute_clear");
+        }
+        setFilter(sample);
+        return readOutlet(server, Direction.DOWN);
+    }
+
+    private static boolean matchesChuteFilter(@Nullable Item sample, ItemStack stack) {
+        return sample == null || sample != Items.AIR && !stack.isEmpty()
+                && stack.is(sample) && stack.getComponentsPatch().isEmpty();
     }
 
     private TransportBlock.Slope slope() {
@@ -68,114 +197,664 @@ public final class TransportBlockEntity extends BlockEntity {
         return slope() == TransportBlock.Slope.FLAT || server.isEmptyBlock(worldPosition.above());
     }
 
-    private boolean powered(ServerLevel server) {
-        return !(getBlockState().getBlock() instanceof TransportBlock.Lift)
-                || TransportBlock.Lift.powered(server, worldPosition);
+    private enum ChuteHold {
+        INVALID_FILTER("chute_invalid"), UNLOADED("chute_unknown"), REDSTONE("chute_hold");
+
+        final String key;
+
+        ChuteHold(String key) { this.key = key; }
+    }
+
+    /// 邻区未就绪时不能把未知的锁料信号当作断开。
+    private @Nullable ChuteHold chuteHold(ServerLevel server) {
+        if (!getBlockState().is(ContentRegistry.CHUTE.get())) return null;
+        if (filter != null && !cargo.isEmpty() && !matchesChuteFilter(filterItem(), cargo)) return ChuteHold.INVALID_FILTER;
+        if (!server.isAreaLoaded(worldPosition, 2)) return ChuteHold.UNLOADED;
+        return server.hasNeighborSignal(worldPosition) ? ChuteHold.REDSTONE : null;
+    }
+
+    private Handoff loadStatus(ServerLevel server) {
+        if (getBlockState().getBlock() instanceof TransportBlock.Lift) {
+            /// 前优先分流不能把提升机暂时读不到的动力当作溢流。
+            return switch (TransportBlock.Lift.inletDrive(server, worldPosition)) {
+                case UNLOADED -> Handoff.DEFERRED;
+                case RUNNING, MOTOR_READY, MOTOR_STANDBY -> Handoff.ACCEPTED;
+                case null, default -> Handoff.REJECTED;
+            };
+        }
+        var hold = chuteHold(server);
+        return hold == ChuteHold.UNLOADED ? Handoff.DEFERRED : Handoff.of(hold == null);
     }
 
     boolean waitingForOutput(long now) {
         return !cargo.isEmpty() && now >= readyAt;
     }
 
-    void advance(ServerLevel server, Direction output) {
-        Item sample = filterItem();
-        if (isRemoved() || !clear(server) || sample == Items.AIR) {
-            return;
+    /// 上游可在两次轮询间推货。在途按余程预约，到口后仍按原间隔重试。
+    int nextDelay(long now, int period) {
+        long remaining = readyAt - now;
+        return !cargo.isEmpty() && remaining > 0 && remaining < period ? (int) remaining : period;
+    }
+
+    /// 只取本段已到出口的那一件，保留原物品组件和原有输送节拍。
+    void takeWaitingItem(ServerLevel server, Player player) {
+        takeWaitingItem(server, player, InteractionHand.MAIN_HAND);
+    }
+
+    boolean takeWaitingItem(ServerLevel server, Player player, InteractionHand hand) {
+        if (!player.getItemInHand(hand).isEmpty()) return false;
+        if (!waitingForOutput(server.getGameTime())) {
+            player.sendOverlayMessage(Component.translatable(STATUS + (cargo.isEmpty() ? "empty" : "moving")));
+            return false;
         }
-        if (cargo.isEmpty()) {
-            BlockPos source = worldPosition.relative(output.getOpposite());
-            pull(server, slope() == TransportBlock.Slope.DOWN ? source.above() : source, output.getOpposite());
-            return;
+        player.setItemInHand(hand, cargo.split(1));
+        publish(server);
+        return true;
+    }
+
+    static boolean available(ServerLevel server, BlockPos pos) {
+        return server.isInWorldBounds(pos) && server.getWorldBorder().isWithinBounds(pos)
+                && MechanicalPressBlock.active(server, pos);
+    }
+
+    static @Nullable BlockEntity present(ServerLevel server, BlockPos pos) {
+        var chunk = server.getChunkSource().getChunkNow(SectionPos.blockToSectionCoord(pos.getX()),
+                SectionPos.blockToSectionCoord(pos.getZ()));
+        var entity = chunk == null ? null : chunk.getBlockEntities().get(pos);
+        return entity == null || entity.isRemoved() ? null : entity;
+    }
+
+    static boolean paired(BlockState state) {
+        return state.is(Blocks.CHEST) && state.getValue(ChestBlock.TYPE) != ChestType.SINGLE;
+    }
+
+    /// 先确认大箱两半都已就绪，再按原版顺序访问槽位。
+    static @Nullable Container storage(ServerLevel server, @Nullable BlockEntity endpoint) {
+        if (!(endpoint instanceof RandomizableContainerBlockEntity box) || box.getLootTable() != null) return null;
+        var state = box.getBlockState();
+        if (state.is(Blocks.BARREL)) return box.getType() == BlockEntityTypes.BARREL ? box : null;
+        if (!state.is(Blocks.CHEST) || box.getType() != BlockEntityTypes.CHEST) return null;
+        if (!paired(state)) return box;
+        var pos = box.getBlockPos();
+        var other = ChestBlock.getConnectedBlockPos(pos, state);
+        if (!available(server, other)) return null;
+        var joined = server.getBlockState(other);
+        if (!paired(joined) || joined.getValue(ChestBlock.FACING) != state.getValue(ChestBlock.FACING)
+                || !ChestBlock.getConnectedBlockPos(other, joined).equals(pos)) return null;
+        if (!(present(server, other) instanceof RandomizableContainerBlockEntity pair)
+                || pair.getType() != BlockEntityTypes.CHEST || pair.getBlockState() != joined
+                || pair.getLootTable() != null) return null;
+        return ChestBlock.getBlockType(state) == DoubleBlockCombiner.BlockType.FIRST
+                ? new CompoundContainer(box, pair) : new CompoundContainer(pair, box);
+    }
+
+    Component readOutlet(ServerLevel server, Direction output) {
+        Item sample = output == Direction.DOWN ? filterItem() : null;
+        var reading = readPort(server, output, sample);
+        if (sample == null || sample == Items.AIR) return reading;
+        return Component.translatable(STATUS + "chute_filter", sample.getDefaultInstance().getHoverName(), reading);
+    }
+
+    Component readSideOutlets(ServerLevel server, Direction front) {
+        String left = outletPhase(server, front.getCounterClockWise(), false);
+        String right = outletPhase(server, front.getClockWise(), false);
+        var reason = Component.translatable(STATUS + left);
+        return withCargo(left.equals(right) ? Component.translatable(STATUS + "splitter_both", reason)
+                : Component.translatable(STATUS + "splitter_sides", reason, Component.translatable(STATUS + right)));
+    }
+
+    private Component readPort(ServerLevel server, Direction output, @Nullable Item sample) {
+        if (sample == Items.AIR) return withCargo(Component.translatable(STATUS + ChuteHold.INVALID_FILTER.key));
+        var hold = chuteHold(server);
+        if (hold != null) {
+            var reason = Component.translatable(STATUS + hold.key);
+            if (hold == ChuteHold.REDSTONE)
+                StockSensorBlock.appendDirectSignal(server, worldPosition, Direction.DOWN, reason);
+            return withCargo(reason);
         }
-        if (server.getGameTime() < readyAt || !powered(server)) {
-            return;
+        boolean clear = clear(server);
+        if (cargo.isEmpty()) return clear ? readIntake(server, output.getOpposite(), sample)
+                : Component.translatable(STATUS + "overhead");
+        String phase = !clear ? "overhead" : waitingForOutput(server.getGameTime()) ? outletPhase(server, output, false) : "moving";
+        return withCargo(Component.translatable(STATUS + phase));
+    }
+
+    private BlockPos inlet(Direction entry) {
+        var source = worldPosition.relative(entry);
+        return slope() == TransportBlock.Slope.DOWN ? source.above() : source;
+    }
+
+    private Component readIntake(ServerLevel server, Direction entry, @Nullable Item sample) {
+        var source = inlet(entry);
+        String location = entry == Direction.UP ? "above" : source.getY() > worldPosition.getY() ? "raised" : "rear";
+        String prefix = STATUS + "intake.";
+        String phase = intakePhase(server, source, entry, sample);
+        return Component.translatable(prefix + location, Component.translatable(prefix + phase));
+    }
+
+    /// 只看主动取料口，转弯或侧向来货由上游推入。
+    private static String intakePhase(ServerLevel server, BlockPos source, Direction entry, @Nullable Item sample) {
+        if (!available(server, source)) return "unavailable";
+        var endpoint = present(server, source);
+        if (endpoint == null) return server.getBlockState(source).hasBlockEntity() ? "unavailable" : "push";
+        if (sample != null && endpoint.getBlockState() != server.getBlockState(source)) return "unavailable";
+        if (entry == Direction.UP && endpoint instanceof AbstractFurnaceBlockEntity furnace && furnacePort(furnace)) {
+            if (furnaceReturnSlot(furnace, sample) >= 0) return "stock";
+            return sample == null ? "furnace" : "filtered";
         }
-        if (getBlockState().getBlock() instanceof TransportBlock.Splitter) {
-            boolean forward = sample != null && cargo.is(sample);
-            for (int i = 0; i < 3; i++) {
-                int port = (nextPort + i) % 3;
-                if (sample != null && (port == 0) != forward) continue;
-                Direction side = switch (port) {
-                    case 1 -> output.getCounterClockWise();
-                    case 2 -> output.getClockWise();
-                    default -> output;
-                };
-                if (push(server, side)) {
-                    if (!forward) nextPort = (port + 1) % 3;
-                    publish(server);
-                    return;
-                }
+        var box = storage(server, endpoint);
+        if (box != null && sample != null) {
+            for (int slot = 0; slot < box.getContainerSize(); slot++) {
+                if (matchesChuteFilter(sample, box.getItem(slot))) return "stock";
             }
-        } else if (push(server, output)) {
+            return "filtered";
+        }
+        if (box != null) return box.isEmpty() ? "empty" : "stock";
+        var state = endpoint.getBlockState();
+        return state.is(Blocks.BARREL) || state.is(Blocks.CHEST) ? "unavailable" : "push";
+    }
+
+    Component withCargo(Component message) {
+        return cargo.isEmpty() ? message : Component.translatable(STATUS + "summary", cargo.getHoverName(), message);
+    }
+
+    /// 上方能接货才需查看传动，不让断电掩盖了堵料。
+    @Nullable Component liftStop(ServerLevel server, boolean atLimit) {
+        if (cargo.isEmpty()) return null;
+        String phase = waitingForOutput(server.getGameTime()) ? outletPhase(server, Direction.UP, atLimit) : "moving";
+        if (phase.equals("ready")) return null;
+        if (phase.equals("missing") || phase.equals("rejected")) phase = atLimit ? "lift_ceiling" : "lift_outlet";
+        return withCargo(Component.translatable(STATUS + phase));
+    }
+
+    /// 只看交接面，不沿提升机找传动轴，也不打开未生成战利品的箱子。
+    private String outletPhase(ServerLevel server, Direction output, boolean atLimit) {
+        BlockPos target = outlet(output);
+        if (!available(server, target)) return "unloaded";
+        boolean descending = output.getAxis().isHorizontal() && server.isEmptyBlock(target);
+        if (descending) {
+            target = target.below();
+            if (!server.isInWorldBounds(target)) return "missing";
+        }
+        var endpoint = present(server, target);
+        if (endpoint == null) return "missing";
+        if (endpoint instanceof TransportBlockEntity next) {
+            var receiver = next.getBlockState();
+            boolean lift = receiver.getBlock() instanceof TransportBlock.Lift;
+            if (lift && atLimit) return "lift_ceiling";
+            if (descending && target.getY() < worldPosition.getY()
+                    && (next.slope() != TransportBlock.Slope.DOWN || TransportBlock.output(receiver) != output))
+                return "descent";
+            if (!next.cargo.isEmpty()) return "occupied";
+            if (!next.fits(server, this, output, descending)) {
+                if (!descending && output != Direction.UP && receiver.is(ContentRegistry.CHUTE.get())) {
+                    var sample = next.filterItem();
+                    if (sample != null && !matchesChuteFilter(sample, cargo)) {
+                        if (sample == Items.AIR || !cargo.is(sample)) return "chute_rejected";
+                        /// 分流器只比物品种类，同种货到了筛料滑道还须是普通件。
+                        var hold = next.chuteHold(server);
+                        return hold == null ? "chute_plain" : hold.key;
+                    }
+                }
+                if (!descending && receiver.is(ContentRegistry.SPLITTER.get()) && next.splitterInlet(this, output)
+                        && next.filterItem() == Items.AIR) return "invalid_splitter";
+                return "rejected";
+            }
+            if (lift && output != Direction.UP) return "lift";
+            var hold = next.chuteHold(server);
+            return hold == null ? "ready" : hold.key;
+        }
+        if (descending) return "missing";
+        if (output != Direction.UP && endpoint instanceof AbstractFurnaceBlockEntity furnace && furnacePort(furnace))
+            return handoffToFurnace(server, furnace, output.getOpposite(), false).readout("furnace");
+        if (endpoint instanceof CrafterBlockEntity crafter && crafterPort(crafter, output))
+            return crafterSlot(crafter) < 0 ? "crafter" : "crafter_ready";
+        if (endpoint instanceof HopperBlockEntity hopper && hopperTurn(hopper, output))
+            return handoffToHopper(server, hopper, false).readout("hopper_turn");
+        var box = storage(server, endpoint);
+        if (box == null) return paired(endpoint.getBlockState()) ? "double_chest" : "missing";
+        return handoffToBox(server, target, box, false).readout("full");
+    }
+
+    enum SplitMode { ROUND_ROBIN, FRONT_FIRST, WAITING }
+
+    private enum Handoff {
+        ACCEPTED, REJECTED, DEFERRED;
+
+        static Handoff of(boolean accepted) {
+            return accepted ? ACCEPTED : REJECTED;
+        }
+
+        String readout(String refusal) {
+            return switch (this) {
+                case ACCEPTED -> "ready";
+                case REJECTED -> refusal;
+                case DEFERRED -> "deferred";
+            };
+        }
+    }
+
+    /// 邻区未激活时不能把未知的信号或主路容量当作溢流。
+    SplitMode splitMode(ServerLevel server) {
+        if (!server.isAreaLoaded(worldPosition, 2)) return SplitMode.WAITING;
+        if (!server.hasNeighborSignal(worldPosition)) return SplitMode.ROUND_ROBIN;
+        var front = worldPosition.relative(TransportBlock.output(getBlockState()));
+        if (!available(server, front)) return SplitMode.WAITING;
+        var state = server.getBlockState(front);
+        if (paired(state) && storage(server, present(server, front)) == null) return SplitMode.WAITING;
+        return SplitMode.FRONT_FIRST;
+    }
+
+    void advance(ServerLevel server, Direction output) {
+        if (isRemoved() || (!cargo.isEmpty() && server.getGameTime() < readyAt)) return;
+        if (cargo.isEmpty() && idlePulls > 0) {
+            idlePulls--;
+            return;
+        }
+        Item sample = filterItem();
+        if (sample == Items.AIR || !available(server, worldPosition) || !clear(server)) return;
+        if (cargo.isEmpty()) {
+            /// 上次有货可取却被红石锁住。解锁的这一拍直接重选槽，不沿用旧库存。
+            if (idlePulls == CHECK_CHUTE_FIRST) {
+                if (chuteHold(server) != null) return;
+                wakeInput();
+            }
+            Direction entry = output.getOpposite();
+            pull(server, inlet(entry), entry, sample);
+            return;
+        }
+        if (output == Direction.DOWN && chuteHold(server) != null) return;
+        boolean moved;
+        if (getBlockState().getBlock() instanceof TransportBlock.Splitter) moved = split(server, output, sample);
+        else moved = output == Direction.UP ? raise(server) : push(server, output);
+        if (moved) {
+            recordDelivery(server);
             publish(server);
         }
     }
 
-    private void pull(ServerLevel server, BlockPos pos, Direction entry) {
-        Container source = MechanicalPressBlock.inventory(server, pos);
-        if (source == null) {
-            return;
-        }
-        for (int i = 0; i < source.getContainerSize(); i++) {
-            ItemStack stack = source.getItem(i);
-            if (!stack.isEmpty()) {
-                if (!powered(server)) return;
-                cargo = stack.copyWithCount(1);
-                entrySide = entry;
-                source.setItem(i, stack.copyWithCount(stack.getCount() - 1));
-                publish(server);
-                return;
-            }
-        }
+    private boolean split(ServerLevel server, Direction front, @Nullable Item sample) {
+        if (sample != null) return cargo.is(sample) ? push(server, front) : rotate(server, front, true);
+        return switch (splitMode(server)) {
+            case ROUND_ROBIN -> rotate(server, front, false);
+            case FRONT_FIRST -> switch (offer(server, front)) {
+                case ACCEPTED -> true;
+                case REJECTED -> rotate(server, front, true);
+                case DEFERRED -> false;
+            };
+            case WAITING -> false;
+        };
     }
 
-    private boolean accepts(ServerLevel server, Direction output, boolean descending) {
+    /// 只有轮转送货成功才移动游标，优先直行不打断两侧交替。
+    private boolean rotate(ServerLevel server, Direction front, boolean sidesOnly) {
+        for (int i = 0; i < 3; i++) {
+            int port = (nextPort + i) % 3;
+            if (sidesOnly && port == 0) continue;
+            Direction side = switch (port) {
+                case 1 -> front.getCounterClockWise();
+                case 2 -> front.getClockWise();
+                default -> front;
+            };
+            if (push(server, side)) {
+                nextPort = (port + 1) % 3;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// 只在向上交货前取力。水轮只读轴与流水，电机供电可能改写箱桶。
+    private boolean raise(ServerLevel server) {
+        var target = worldPosition.above();
+        if (!available(server, target)) return false;
+        var endpoint = present(server, target);
+        if (endpoint == null) return false;
+        boolean intoLift = false;
+        Container destination = null;
+        int slot = -1;
+        if (endpoint instanceof TransportBlockEntity next) {
+            if (next.acceptance(server, this, Direction.UP, false) != Handoff.ACCEPTED) return false;
+            intoLift = next.getBlockState().getBlock() instanceof TransportBlock.Lift;
+        } else {
+            destination = storage(server, endpoint);
+            if (destination == null) return false;
+            slot = findSlot(destination);
+            if (slot < 0 || !ComparatorOutput.canSetItem(server, target, destination, slot)) return false;
+        }
+        var drive = TransportBlock.Lift.draw(server, worldPosition, intoLift);
+        if (drive == null || !drive.running()) return false;
+        if (isRemoved() || cargo.isEmpty() || present(server, target) != endpoint) return false;
+        if (drive == Drive.RUNNING && destination != null) return placeOne(destination, slot);
+        return deliver(server, Direction.UP, false, endpoint) == Handoff.ACCEPTED;
+    }
+
+    private void pull(ServerLevel server, BlockPos pos, Direction entry, @Nullable Item sample) {
+        if (!available(server, pos)) return;
+        var endpoint = present(server, pos);
+        if (endpoint instanceof TransportBlockEntity) {
+            /// 同区块、面相邻的输送段仅主动推货；换掉它时会有邻块通知。
+            idlePulls = worldPosition.distManhattan(pos) == 1 && ChunkPos.pack(pos) == ChunkPos.pack(worldPosition) ? 3 : 1;
+            return;
+        }
+        if (endpoint == null) {
+            if (!server.getBlockState(pos).hasBlockEntity()) idlePulls = 1;
+            return;
+        }
+        Item chuteSample = entry == Direction.UP ? sample : null;
+        if ((chuteSample != null || sample != null && paired(endpoint.getBlockState()))
+                && endpoint.getBlockState() != server.getBlockState(pos)) return;
+        if (entry == Direction.UP && endpoint instanceof AbstractFurnaceBlockEntity furnace) {
+            if (furnacePort(furnace)) pullFromFurnace(server, furnace, chuteSample);
+            return;
+        }
+        var source = storage(server, endpoint);
+        if (source == null) return;
+        boolean alternate = sample != null && source instanceof CompoundContainer
+                && getBlockState().is(ContentRegistry.SPLITTER.get());
+        int slot = -1;
+        ItemStack selected = ItemStack.EMPTY;
+        for (int i = 0; i < source.getContainerSize(); i++) {
+            ItemStack stack = source.getItem(i);
+            if (stack.isEmpty() || !matchesChuteFilter(chuteSample, stack)) continue;
+            boolean preferred = !alternate || lastWarehouseMatch == null || stack.is(sample) != lastWarehouseMatch;
+            if (slot < 0 || preferred) {
+                slot = i;
+                selected = stack;
+            }
+            if (preferred) break;
+        }
+        if (slot < 0) {
+            idlePulls = 1;
+            return;
+        }
+        if (entry == Direction.UP) {
+            var hold = chuteHold(server);
+            if (hold == ChuteHold.REDSTONE) idlePulls = CHECK_CHUTE_FIRST;
+            if (hold != null) return;
+        } else if (loadStatus(server) != Handoff.ACCEPTED) return;
+        if (!ComparatorOutput.canSetItem(server, pos, source, slot)) return;
+        if (inletWaiting && rearCompetesWithChute()) {
+            inletWaiting = false;
+            long now = server.getGameTime();
+            if (entrySide == entry && inYieldWindow(now) && waitingChute(server, now)) return;
+        }
+        cargo = selected.copyWithCount(1);
+        entrySide = entry;
+        source.setItem(slot, selected.copyWithCount(selected.getCount() - 1));
+        if (alternate) lastWarehouseMatch = cargo.is(sample);
+        publish(server);
+    }
+
+    static boolean furnacePort(AbstractFurnaceBlockEntity furnace) {
+        var block = furnace.getBlockState().getBlock();
+        return (block == Blocks.FURNACE && furnace.getType() == BlockEntityTypes.FURNACE)
+                || (block == Blocks.BLAST_FURNACE && furnace.getType() == BlockEntityTypes.BLAST_FURNACE);
+    }
+
+    private static int furnaceReturnSlot(WorldlyContainer furnace, @Nullable Item sample) {
+        for (int slot : furnace.getSlotsForFace(Direction.DOWN)) {
+            var item = furnace.getItem(slot);
+            if (!item.isEmpty() && matchesChuteFilter(sample, item)
+                    && furnace.canTakeItemThroughFace(slot, item, Direction.DOWN)) return slot;
+        }
+        return -1;
+    }
+
+    /// 炉底滑道按原版面规则收取成品和可退回的桶，不碰仍在烧的燃料。
+    private void pullFromFurnace(ServerLevel server, WorldlyContainer furnace, @Nullable Item sample) {
+        int slot = furnaceReturnSlot(furnace, sample);
+        if (slot < 0 || loadStatus(server) != Handoff.ACCEPTED) return;
+        var item = furnace.getItem(slot);
+        cargo = item.copyWithCount(1);
+        entrySide = Direction.UP;
+        furnace.setItem(slot, item.copyWithCount(item.getCount() - 1));
+        furnace.setChanged();
+        publish(server);
+    }
+
+    private Handoff acceptance(ServerLevel server, TransportBlockEntity sender, Direction output, boolean descending) {
+        if (!fits(server, sender, output, descending)) return Handoff.REJECTED;
+        /// 柱内移交已由下节统一查轴和列高；从侧面接货只需确认底节连接。
+        return output == Direction.UP ? Handoff.ACCEPTED : loadStatus(server);
+    }
+
+    private boolean directlyAboveLift(TransportBlockEntity sender) {
+        return sender.getBlockState().is(ContentRegistry.MECHANICAL_LIFT.get())
+                && worldPosition.equals(sender.worldPosition.above());
+    }
+
+    /// 背面接带，顶部接滑道，底部只接紧贴的提升机。两侧仍只出货。
+    private boolean splitterInlet(TransportBlockEntity sender, Direction output) {
+        return output == Direction.DOWN || output == TransportBlock.output(getBlockState())
+                || output == Direction.UP && directlyAboveLift(sender);
+    }
+
+    private boolean fits(ServerLevel server, TransportBlockEntity sender, Direction output, boolean descending) {
         if (isRemoved() || !cargo.isEmpty() || !clear(server)
                 || descending != (slope() == TransportBlock.Slope.DOWN)) {
             return false;
         }
-        Direction exit = TransportBlock.output(getBlockState());
-        if (slope() != TransportBlock.Slope.FLAT || getBlockState().getBlock() instanceof TransportBlock.Splitter) {
-            return exit == output && filterItem() != Items.AIR;
+        if (getBlockState().getBlock() instanceof TransportBlock.Splitter) {
+            return splitterInlet(sender, output) && filterItem() != Items.AIR;
         }
-        return exit != output.getOpposite() && powered(server);
+        Direction exit = TransportBlock.output(getBlockState());
+        if (exit == Direction.DOWN && filter != null && !matchesChuteFilter(filterItem(), sender.cargo)) return false;
+        if (output == Direction.UP && slope() == TransportBlock.Slope.UP) {
+            return getBlockState().is(ContentRegistry.BELT.get()) && directlyAboveLift(sender);
+        }
+        if (slope() != TransportBlock.Slope.FLAT) return exit == output;
+        return exit != output.getOpposite();
+    }
+
+    private BlockPos outlet(Direction output) {
+        BlockPos target = worldPosition.relative(output);
+        return slope() == TransportBlock.Slope.UP ? target.above() : target;
     }
 
     private boolean push(ServerLevel server, Direction output) {
-        BlockPos target = worldPosition.relative(output);
-        if (slope() == TransportBlock.Slope.UP) {
-            target = target.above();
-        }
-        if (!MechanicalPressBlock.active(server, target)) {
-            return false;
-        }
+        return offer(server, output) == Handoff.ACCEPTED;
+    }
+
+    private Handoff offer(ServerLevel server, Direction output) {
+        BlockPos target = outlet(output);
+        if (!available(server, target)) return Handoff.REJECTED;
         // 低一格只找同向下坡，不能隔空向箱子、滑道或平带投料。
         boolean descending = output.getAxis().isHorizontal() && server.isEmptyBlock(target);
         if (descending) {
             target = target.below();
+            if (!server.isInWorldBounds(target)) return Handoff.REJECTED;
         }
-        if (server.getBlockEntity(target) instanceof TransportBlockEntity next) {
-            if (!next.accepts(server, output, descending)) {
-                return false;
+        var endpoint = present(server, target);
+        return endpoint == null ? Handoff.REJECTED : deliver(server, output, descending, endpoint);
+    }
+
+    private boolean flatBelt() {
+        return getBlockState().is(ContentRegistry.BELT.get()) && slope() == TransportBlock.Slope.FLAT;
+    }
+
+    /// 改装平带能在滑道两次重试之间完成一趟，后仓不能趁此反复占满入口。
+    private boolean rearCompetesWithChute() {
+        return getBlockState().is(ContentRegistry.SPLITTER.get())
+                || flatBelt() && getBlockState().getValue(TransportBlock.UPGRADED);
+    }
+
+    private boolean sideMerge(TransportBlockEntity sender, Direction output) {
+        if (!output.getAxis().isHorizontal() || !sender.flatBelt()) return false;
+        if (getBlockState().is(ContentRegistry.CHUTE.get())) return filter == null;
+        return flatBelt() && output.getAxis() != getBlockState().getValue(TransportBlock.FACING).getAxis();
+    }
+
+    /// 让行含出货后首个周期的截止刻，避免同拍执行顺序让先到的一侧一直抢占入口。
+    private boolean inYieldWindow(long now) {
+        long window = readyAt - now;
+        return window >= 0 && window <= TransportBlock.INTERVAL;
+    }
+
+    private boolean waitingChute(ServerLevel server, long now) {
+        var above = worldPosition.above();
+        return available(server, above) && present(server, above) instanceof TransportBlockEntity chute
+                && chute.getBlockState().is(ContentRegistry.CHUTE.get())
+                && chute.waitingForOutput(now) && chute.chuteHold(server) == null;
+    }
+
+    private boolean prefersOtherInlet(ServerLevel server, TransportBlockEntity sender, Direction output) {
+        boolean splitter = getBlockState().getBlock() instanceof TransportBlock.Splitter;
+        if ((!splitter && !inletWaiting) || output == Direction.UP || entrySide != output.getOpposite())
+            return false;
+        long now = server.getGameTime();
+        if (!inYieldWindow(now)) return false;
+
+        if (!splitter) {
+            if (!sideMerge(sender, output)) return false;
+            var opposite = worldPosition.relative(output);
+            return available(server, opposite) && present(server, opposite) instanceof TransportBlockEntity other
+                    && other.flatBelt() && other.getBlockState().getValue(TransportBlock.FACING) == entrySide
+                    && other.waitingForOutput(now);
+        }
+
+        boolean above = entrySide == Direction.UP;
+        if (!sender.getBlockState().is(above ? ContentRegistry.CHUTE.get() : ContentRegistry.BELT.get())
+                || !sender.outlet(output).equals(worldPosition)) return false;
+        if (!above) return waitingChute(server, now);
+        Direction front = TransportBlock.output(getBlockState());
+        var otherPos = worldPosition.relative(front.getOpposite());
+        if (!available(server, otherPos)) return false;
+        /// 上坡带的高端进入后口，方块本身在后下方。
+        boolean rising = server.isEmptyBlock(otherPos);
+        if (rising) {
+            otherPos = otherPos.below();
+            if (!available(server, otherPos)) return false;
+        }
+        if (!(present(server, otherPos) instanceof TransportBlockEntity other)
+                || !other.waitingForOutput(now)) return false;
+        var state = other.getBlockState();
+        return state.is(ContentRegistry.BELT.get()) && state.getValue(TransportBlock.FACING) == front
+                && other.outlet(front).equals(worldPosition) && (rising || other.clear(server));
+    }
+
+    private Handoff deliver(ServerLevel server, Direction output, boolean descending, BlockEntity endpoint) {
+        if (endpoint instanceof TransportBlockEntity next) {
+            var acceptance = next.acceptance(server, this, output, descending);
+            if (acceptance != Handoff.ACCEPTED) {
+                /// 后仓主动取料不经过带间交接，顶滑道撞满后才为它让一次。
+                if (!descending && !next.inletWaiting && !next.cargo.isEmpty()) {
+                    boolean top = output == Direction.DOWN && getBlockState().is(ContentRegistry.CHUTE.get())
+                            && next.rearCompetesWithChute()
+                            && next.entrySide == TransportBlock.output(next.getBlockState()).getOpposite()
+                            && next.filterItem() != Items.AIR;
+                    if (top || next.entrySide == output && next.sideMerge(this, output))
+                        next.inletWaiting = true;
+                }
+                return acceptance;
             }
+            if (next.prefersOtherInlet(server, this, output)) return Handoff.REJECTED;
             next.cargo = cargo;
             next.entrySide = output.getOpposite();
             cargo = ItemStack.EMPTY;
             next.publish(server);
-            return true;
+            return Handoff.ACCEPTED;
         }
-        Container destination = descending ? null : MechanicalPressBlock.inventory(server, target);
-        if (destination == null) {
-            return false;
+        if (endpoint instanceof AbstractFurnaceBlockEntity furnace) {
+            if (descending || output == Direction.UP || !furnacePort(furnace)) return Handoff.REJECTED;
+            return handoffToFurnace(server, furnace, output.getOpposite(), true);
         }
-        int slot = findSlot(destination);
-        if (slot < 0) {
-            return false;
-        }
+        if (endpoint instanceof CrafterBlockEntity crafter)
+            return Handoff.of(crafterPort(crafter, output) && placeOne(crafter, crafterSlot(crafter)));
+        if (endpoint instanceof HopperBlockEntity hopper && hopperTurn(hopper, output))
+            return handoffToHopper(server, hopper, true);
+        Container destination = descending ? null : storage(server, endpoint);
+        return destination == null ? Handoff.REJECTED : handoffToBox(server, endpoint.getBlockPos(), destination, true);
+    }
+
+    private boolean placeOne(Container destination, int slot) {
+        if (slot < 0) return false;
         ItemStack replacement = cargo.copyWithCount(destination.getItem(slot).getCount() + 1);
         cargo = ItemStack.EMPTY;
         destination.setItem(slot, replacement);
         return true;
+    }
+
+    private boolean crafterPort(CrafterBlockEntity crafter, Direction output) {
+        return output == Direction.DOWN && getBlockState().is(ContentRegistry.CHUTE.get())
+                && worldPosition.below().equals(crafter.getBlockPos())
+                && crafter.getBlockState().is(Blocks.CRAFTER) && crafter.getType() == BlockEntityTypes.CRAFTER
+                && crafter.getLootTable() == null;
+    }
+
+    /// 禁用格和均摊顺序由原版合成器决定。滑道只负责逐件投料。
+    private int crafterSlot(CrafterBlockEntity crafter) {
+        for (int slot = 0; slot < crafter.getContainerSize(); slot++) {
+            if (crafter.canPlaceItem(slot, cargo) && roomForOne(crafter, slot)) return slot;
+        }
+        return -1;
+    }
+
+    /// 只给筛料滑道下的原版横向漏斗落一件，转向和后续出料由漏斗负责。
+    private boolean hopperTurn(HopperBlockEntity hopper, Direction output) {
+        if (output != Direction.DOWN || !getBlockState().is(ContentRegistry.CHUTE.get())
+                || filter == null || cargo.getCount() != 1 || !matchesChuteFilter(filterItem(), cargo)) return false;
+        var port = hopper.getBlockState();
+        return worldPosition.below().equals(hopper.getBlockPos()) && port.is(Blocks.HOPPER)
+                && port.getValue(HopperBlock.FACING).getAxis().isHorizontal()
+                && hopper.getClass() == HopperBlockEntity.class && hopper.getType() == BlockEntityTypes.HOPPER
+                && hopper.getLootTable() == null && hopper.getContainerSize() == HopperBlockEntity.HOPPER_CONTAINER_SIZE;
+    }
+
+    private Handoff handoffToHopper(ServerLevel server, HopperBlockEntity hopper, boolean commit) {
+        var target = hopper.getBlockPos();
+        var port = hopper.getBlockState();
+        if (!available(server, worldPosition) || getLevel() != server || present(server, worldPosition) != this
+                || server.getBlockState(worldPosition) != getBlockState() || !getBlockState().getValue(TransportBlock.OCCUPIED)
+                || hopper.getLevel() != server || server.getBlockState(target) != port) return Handoff.DEFERRED;
+        if (!port.getValue(HopperBlock.ENABLED) || !hopper.isEmpty() || !hopper.canPlaceItem(0, cargo)
+                || hopper.getMaxStackSize(cargo) < 1) return Handoff.REJECTED;
+        if (!ComparatorOutput.canNotify(server, target)) return Handoff.DEFERRED;
+        if (!commit) return Handoff.ACCEPTED;
+        /// 原生入槽会通知邻居，先腾空本段，拒收才归还原件。
+        var parcel = cargo;
+        cargo = ItemStack.EMPTY;
+        var remainder = HopperBlockEntity.addItem(null, hopper, parcel, Direction.UP);
+        if (remainder.isEmpty()) return Handoff.ACCEPTED;
+        cargo = remainder;
+        return Handoff.REJECTED;
+    }
+
+    /// 滑道从顶面送料，皮带从侧面送燃料；拒收时货物仍留在原位。
+    private Handoff handoffToFurnace(ServerLevel server, AbstractFurnaceBlockEntity furnace, Direction face,
+                                     boolean commit) {
+        int slot = furnaceSlot(furnace, face);
+        if (slot < 0) return Handoff.REJECTED;
+        if (face.getAxis().isHorizontal() && !ComparatorOutput.canNotify(server, furnace.getBlockPos()))
+            return Handoff.DEFERRED;
+        if (!commit) return Handoff.ACCEPTED;
+        var combined = cargo.copyWithCount(furnace.getItem(slot).getCount() + 1);
+        cargo = cargo.copyWithCount(cargo.getCount() - 1);
+        furnace.setItem(slot, combined);
+        furnace.setChanged();
+        return Handoff.ACCEPTED;
+    }
+
+    private int furnaceSlot(WorldlyContainer furnace, Direction face) {
+        for (int slot : furnace.getSlotsForFace(face)) {
+            if (furnace.canPlaceItem(slot, cargo) && furnace.canPlaceItemThroughFace(slot, cargo, face)
+                    && roomForOne(furnace, slot)) return slot;
+        }
+        return -1;
+    }
+
+    private boolean roomForOne(Container box, int slot) {
+        var item = box.getItem(slot);
+        return (item.isEmpty() || ItemStack.isSameItemSameComponents(item, cargo))
+                && item.getCount() < box.getMaxStackSize(cargo);
+    }
+
+    /// 已选中槽却暂不能安全通知时，前优先分流不能把这件货当作溢出。
+    private Handoff handoffToBox(ServerLevel server, BlockPos target, Container box, boolean commit) {
+        int slot = findSlot(box);
+        if (slot < 0) return Handoff.REJECTED;
+        if (!ComparatorOutput.canSetItem(server, target, box, slot)) return Handoff.DEFERRED;
+        return Handoff.of(!commit || placeOne(box, slot));
     }
 
     private int findSlot(Container box) {
@@ -195,12 +874,22 @@ public final class TransportBlockEntity extends BlockEntity {
     }
 
     private void publish(ServerLevel server) {
-        if (!isRemoved()) {
-            travelTicks = TransportBlock.interval(getBlockState());
-            readyAt = server.getGameTime() + travelTicks;
-            setChanged();
-            server.setBlock(worldPosition, getBlockState().setValue(TransportBlock.OCCUPIED, !cargo.isEmpty()),
-                    Block.UPDATE_CLIENTS);
+        if (isRemoved()) return;
+        wakeInput();
+        boolean occupied = !cargo.isEmpty();
+        if (occupied) inletWaiting = false;
+        var state = getBlockState();
+        /// 分流器和已有侧带等候的改装平带腾空时，给普通带留足一次重试间隔。
+        boolean yieldWindow = !occupied && state.getValue(TransportBlock.OCCUPIED)
+                && (state.getBlock() instanceof TransportBlock.Splitter
+                || inletWaiting && flatBelt() && state.getValue(TransportBlock.UPGRADED));
+        travelTicks = yieldWindow ? TransportBlock.INTERVAL : TransportBlock.interval(state);
+        readyAt = server.getGameTime() + travelTicks;
+        /// 标脏与通知分开，比较器只在新的占用状态写入后更新。
+        server.blockEntityChanged(worldPosition);
+        var next = state.setValue(TransportBlock.OCCUPIED, occupied);
+        if (next != state && server.setBlock(worldPosition, next, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE)) {
+            ComparatorOutput.updateTransport(server, worldPosition, state.getBlock());
         }
     }
 
@@ -217,11 +906,17 @@ public final class TransportBlockEntity extends BlockEntity {
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
+        observation = null;
+        inletWaiting = false;
+        wakeInput();
         cargo = input.read("cargo", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
         nextPort = Math.floorMod(input.getIntOr("next_port", 0), 3);
         filter = getBlockState().getBlock() instanceof TransportBlock.Splitter
+                || getBlockState().is(ContentRegistry.CHUTE.get())
                 ? input.read("filter", Identifier.CODEC.orElse(Identifier.withDefaultNamespace("air"))).orElse(null)
                 : null;
+        lastWarehouseMatch = filter != null && getBlockState().is(ContentRegistry.SPLITTER.get())
+                ? input.read("last_warehouse_match", Codec.BOOL).orElse(null) : null;
         readyAt = input.getLongOr("ready_at", 0);
         travelTicks = Math.clamp(input.getIntOr("travel_ticks", TransportBlock.INTERVAL), 1, TransportBlock.Lift.TRAVEL_TICKS);
         entrySide = input.read("entry", Direction.CODEC).orElse(Direction.UP);
@@ -233,6 +928,7 @@ public final class TransportBlockEntity extends BlockEntity {
         output.store("cargo", ItemStack.OPTIONAL_CODEC, cargo);
         output.putInt("next_port", nextPort);
         if (filter != null) output.store("filter", Identifier.CODEC, filter);
+        if (lastWarehouseMatch != null) output.store("last_warehouse_match", Codec.BOOL, lastWarehouseMatch);
         output.putLong("ready_at", readyAt);
         if (travelTicks != TransportBlock.INTERVAL) output.putInt("travel_ticks", travelTicks);
         output.store("entry", Direction.CODEC, entrySide);

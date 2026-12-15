@@ -12,6 +12,32 @@
       "apply": {
         "model": "veilmatics:block/sluice_silt"
       }
+    },
+    {
+      "when": {
+        "unpack": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/sluice_unpack"
+      }
+    },
+    {
+      "when": {
+        "unpack": "false",
+        "sift": "iron"
+      },
+      "apply": {
+        "model": "veilmatics:block/sluice_sift_iron"
+      }
+    },
+    {
+      "when": {
+        "unpack": "false",
+        "sift": "copper"
+      },
+      "apply": {
+        "model": "veilmatics:block/sluice_sift_copper"
+      }
     }
   ]
 }

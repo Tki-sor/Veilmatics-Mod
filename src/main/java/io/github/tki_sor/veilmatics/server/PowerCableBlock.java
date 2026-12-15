@@ -1,64 +1,450 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.SlotChange;
 import java.util.ArrayDeque;
 import java.util.HashSet;
+import java.util.Set;
+import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.PipeBlock;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
 import org.jspecify.annotations.Nullable;
 
 /// 负载按需找最近的可用电源。只有实际送电的线路进入冷却，空闲电缆不计刻。
-public final class PowerCableBlock extends Block {
-    private static final int MAX_LENGTH = 16;
-    private static final int MAX_CABLES = 64;
+public final class PowerCableBlock extends PipeBlock {
+    static final int MAX_LENGTH = 16;
+    static final int MAX_CABLES = 64;
     private static final int INTERVAL = 10;
     private static final Direction[] SIDES = Direction.values();
 
     public PowerCableBlock(BlockBehaviour.Properties properties) {
-        super(properties);
+        super(4.0F, properties);
+        var isolated = defaultBlockState();
+        for (var side : SIDES) isolated = isolated.setValue(PROPERTY_BY_DIRECTION.get(side), false);
+        registerDefaultState(isolated);
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(DOWN, UP, NORTH, SOUTH, WEST, EAST);
+    }
+
+    static boolean isConsumer(BlockState state) {
+        return state.getBlock() instanceof ElectricWorkshopBlock || state.getBlock() instanceof MoonResonatorBlock
+                || state.getBlock() instanceof PoweredMineBlock || state.getBlock() instanceof AlloyFurnaceBlock
+                || state.getBlock() instanceof ElectricMotorBlock || state.getBlock() instanceof AmethystCollectorBlock
+                || state.getBlock() instanceof RiverPumpBlock || state.getBlock() instanceof RockCondenserBlock;
+    }
+
+    /// face 从设备指向外部。合金炉的前、后、顶留给物料。
+    private static boolean inputSide(BlockState state, Direction face) {
+        if (state.getBlock() instanceof RockCondenserBlock)
+            return face == state.getValue(RockCondenserBlock.FACING).getOpposite();
+        if (state.getBlock() instanceof PoweredMineBlock) {
+            return face != Direction.DOWN && face != state.getValue(PoweredMineBlock.FACING);
+        }
+        if (state.getBlock() instanceof RiverPumpBlock) {
+            return face.getAxis().isHorizontal() && face.getAxis() != state.getValue(RiverPumpBlock.FACING).getAxis();
+        }
+        if (state.getBlock() instanceof AmethystCollectorBlock)
+            return face.getAxis().isHorizontal() && face != state.getValue(AmethystCollectorBlock.INTAKE);
+        if (state.getBlock() instanceof ElectricMotorBlock) {
+            return face == state.getValue(ElectricMotorBlock.FACING).getOpposite();
+        }
+        if (state.getBlock() instanceof AlloyFurnaceBlock) {
+            var front = state.getValue(AlloyFurnaceBlock.FACING);
+            return face == Direction.DOWN || face.getAxis() == front.getClockWise().getAxis();
+        }
+        if (state.is(ContentRegistry.ELECTROLYSIS_CELL.get())) {
+            return face == state.getValue(ElectricWorkshopBlock.FACING).getCounterClockWise();
+        }
+        return true;
+    }
+
+    /// 相邻电源直接贴机；凝岩器的后口只能插铜缆。
+    static boolean consumerPort(BlockState state, Direction face) {
+        return !(state.getBlock() instanceof RockCondenserBlock) && isConsumer(state) && inputSide(state, face);
+    }
+
+    private static boolean isConductor(BlockState state) {
+        return state.getBlock() instanceof PowerCableBlock || state.getBlock() instanceof PowerDisconnectBlock;
+    }
+
+    public static boolean isProbeTarget(BlockState state) {
+        return isConductor(state) || isConsumer(state) || state.getBlock() instanceof PowerAccumulatorBlock;
+    }
+
+    static boolean steamPort(BlockState rear, Direction inlet) {
+        if (rear.getBlock() instanceof SteamGeneratorBlock) {
+            return rear.getValue(SteamGeneratorBlock.FACING) == inlet.getOpposite();
+        }
+        if (rear.getBlock() instanceof PowerDisconnectBlock) return PowerDisconnectBlock.port(rear, inlet);
+        return rear.getBlock() instanceof PowerCableBlock;
+    }
+
+    /// 从负载看相邻的供电口，只认朝向，不试取电。
+    static boolean supplyPort(BlockState neighbor, Direction side) {
+        if (neighbor.getBlock() instanceof PowerAccumulatorBlock) {
+            return neighbor.getValue(PowerAccumulatorBlock.FACING) == side.getOpposite();
+        }
+        if (neighbor.getBlock() instanceof MoonCellGeneratorBlock) {
+            return neighbor.getValue(MoonCellGeneratorBlock.FACING) == side.getOpposite();
+        }
+        if (neighbor.getBlock() instanceof RidgeTurbineBlock) {
+            return neighbor.getValue(RidgeTurbineBlock.FACING) == side.getOpposite();
+        }
+        return steamPort(neighbor, side);
+    }
+
+    /// 铜缆还可以接负载和蓄电箱的充电口。
+    public static boolean connects(Direction side, BlockState neighbor) {
+        if (neighbor.getBlock() instanceof PowerAccumulatorBlock) {
+            return neighbor.getValue(PowerAccumulatorBlock.FACING).getAxis() == side.getAxis();
+        }
+        return isConsumer(neighbor) && inputSide(neighbor, side.getOpposite()) || supplyPort(neighbor, side);
+    }
+
+    static @Nullable BlockState loaded(Level level, BlockPos pos) {
+        var chunk = level.getChunkSource().getChunkNow(SectionPos.blockToSectionCoord(pos.getX()),
+                SectionPos.blockToSectionCoord(pos.getZ()));
+        return chunk == null ? null : chunk.getBlockState(pos);
+    }
+
+    /// 实线和规划虚影共用六面接头；未载入的邻格保留已保存的接头。
+    public static BlockState connections(Level level, BlockPos pos, BlockState state, Set<BlockPos> planned) {
+        for (var side : SIDES) {
+            var other = pos.relative(side);
+            var neighbor = planned.contains(other) ? state : loaded(level, other);
+            if (neighbor != null) state = state.setValue(PROPERTY_BY_DIRECTION.get(side), connects(side, neighbor));
+        }
+        return state;
+    }
+
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        return connections(context.getLevel(), context.getClickedPos(), defaultBlockState(), Set.of());
+    }
+
+    @Override
+    protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos pos,
+                                     Direction side, BlockPos other, BlockState neighbor, RandomSource random) {
+        return state.setValue(PROPERTY_BY_DIRECTION.get(side), connects(side, neighbor));
+    }
+
+    @Override
+    protected BlockState rotate(BlockState state, Rotation rotation) {
+        return transform(state, rotation::rotate);
+    }
+
+    @Override
+    protected BlockState mirror(BlockState state, Mirror mirror) {
+        return transform(state, mirror::mirror);
+    }
+
+    private static BlockState transform(BlockState state, UnaryOperator<Direction> transform) {
+        var result = state;
+        for (var side : Direction.Plane.HORIZONTAL) {
+            var target = PROPERTY_BY_DIRECTION.get(transform.apply(side));
+            result = result.setValue(target, state.getValue(PROPERTY_BY_DIRECTION.get(side)));
+        }
+        return result;
+    }
+
+    private enum Request { CHECK, DRAW, PROBE }
+
+    public enum Finding {
+        READY, UNAVAILABLE, COOLING, SOURCE_COOLING, LENGTH_LIMIT, NODE_LIMIT,
+        NO_FURNACE_CHIP, FURNACE_UNAVAILABLE, NO_RESONATOR_CHIP, OPEN_SWITCH, NO_CONTACT, SHARED_CELL_BOX,
+        STEAM_ONLY, REVERSED_INLET
+    }
+
+    /// hops 只数导体。未供电时只报告这次测量实际遇到的情况。
+    public record Reading(@Nullable BlockState source, @Nullable BlockPos sourcePos, int hops, Finding finding) {
+        public boolean cooling() { return finding == Finding.COOLING; }
+    }
+
+    private static final Reading NO_SOURCE = new Reading(null, null, 0, Finding.UNAVAILABLE);
+    private static final Reading COOLING = new Reading(null, null, 0, Finding.COOLING);
+    private static final Reading SOURCE_COOLING = new Reading(null, null, 0, Finding.SOURCE_COOLING);
+    private static final Reading LENGTH_LIMIT = new Reading(null, null, 0, Finding.LENGTH_LIMIT);
+    private static final Reading NODE_LIMIT = new Reading(null, null, 0, Finding.NODE_LIMIT);
+    private static final Reading NO_FURNACE_CHIP = new Reading(null, null, 0, Finding.NO_FURNACE_CHIP);
+    private static final Reading FURNACE_UNAVAILABLE = new Reading(null, null, 0, Finding.FURNACE_UNAVAILABLE);
+    private static final Reading NO_RESONATOR_CHIP = new Reading(null, null, 0, Finding.NO_RESONATOR_CHIP);
+    private static final Reading OPEN_SWITCH = new Reading(null, null, 0, Finding.OPEN_SWITCH);
+    private static final Reading NO_CONTACT = new Reading(null, null, 0, Finding.NO_CONTACT);
+    private static final Reading SHARED_CELL_BOX = new Reading(null, null, 0, Finding.SHARED_CELL_BOX);
+    private static final Reading STEAM_ONLY = new Reading(null, null, 0, Finding.STEAM_ONLY);
+    private static final Reading REVERSED_INLET = new Reading(null, null, 0, Finding.REVERSED_INLET);
+
+    private static boolean inBounds(ServerLevel level, BlockPos pos) {
+        return level.isInWorldBounds(pos) && level.getWorldBorder().isWithinBounds(pos);
+    }
+
+    static boolean activePosition(ServerLevel level, BlockPos pos) {
+        return inBounds(level, pos) && MechanicalPressBlock.active(level, pos);
+    }
+
+    public static @Nullable Reading inspect(ServerLevel level, BlockPos pos) {
+        if (!activePosition(level, pos)) return null;
+        var target = loaded(level, pos);
+        if (target == null || !isProbeTarget(target)) return null;
+        if (isConductor(target)) return route(level, new Link(pos, null, 1, target), Request.PROBE, null, pos);
+        Direction inlet = target.getBlock() instanceof PowerAccumulatorBlock
+                ? target.getValue(PowerAccumulatorBlock.FACING).getOpposite() : null;
+        return route(level, Link.load(pos, target), Request.PROBE, inlet, pos);
     }
 
     public static boolean canDraw(ServerLevel level, BlockPos consumer) {
-        return route(level, consumer, false);
+        return supply(level, consumer, Request.CHECK, null);
     }
 
     public static boolean draw(ServerLevel level, BlockPos consumer) {
-        return route(level, consumer, true);
+        return supply(level, consumer, Request.DRAW, null);
     }
 
-    private record Link(BlockPos pos, @Nullable Link previous, int length) {}
+    public static boolean canDrawSteam(ServerLevel level, BlockPos consumer, Direction inlet) {
+        return supply(level, consumer, Request.CHECK, inlet);
+    }
 
-    private static boolean route(ServerLevel level, BlockPos consumer, boolean commit) {
-        if (!MechanicalPressBlock.active(level, consumer)) return false;
-        var cable = ContentRegistry.POWER_CABLE.get();
-        var seen = new HashSet<BlockPos>();
-        var queue = new ArrayDeque<Link>();
-        queue.add(new Link(consumer, null, 0));
-        while (!queue.isEmpty()) {
-            Link tail = queue.removeFirst();
-            for (Direction side : SIDES) {
-                var pos = tail.pos.relative(side);
-                if (pos.equals(consumer) || seen.contains(pos) || !MechanicalPressBlock.active(level, pos)) continue;
-                var state = level.getBlockState(pos);
-                if (state.getBlock() instanceof SteamGeneratorBlock) {
-                    Direction output = side.getOpposite();
-                    if (!commit) {
-                        if (SteamGeneratorBlock.canDraw(level, pos, output)) return true;
-                    } else if (SteamGeneratorBlock.draw(level, pos, output)) {
-                        for (Link link = tail; link.previous != null; link = link.previous)
-                            level.scheduleTick(link.pos, cable, INTERVAL);
-                        return true;
-                    }
-                } else if (state.is(cable) && tail.length < MAX_LENGTH && seen.size() < MAX_CABLES
-                        && !level.getBlockTicks().hasScheduledTick(pos, cable)) {
-                    seen.add(pos);
-                    queue.addLast(new Link(pos, tail, tail.length + 1));
+    /// 充电只从蓄电箱背口出发；其余线路可转弯，但源头必须是蒸汽机。
+    public static boolean drawSteam(ServerLevel level, BlockPos consumer, Direction inlet) {
+        return supply(level, consumer, Request.DRAW, inlet);
+    }
+
+    /// 电从电机背面取。普通冲压只保留板位，直接进料和提升仍保护整组料口。
+    static boolean supplyForMotor(ServerLevel level, BlockPos motorPos, BlockPos inventoryOwner,
+                                  @Nullable SlotChange plate, boolean run) {
+        if (!inBounds(level, inventoryOwner) || !activePosition(level, motorPos)) return false;
+        var motor = level.getBlockState(motorPos);
+        if (!(motor.getBlock() instanceof ElectricMotorBlock)) return false;
+        return route(level, Link.load(motorPos, motor), run ? Request.DRAW : Request.CHECK,
+                null, inventoryOwner, plate).source() != null;
+    }
+
+    private static boolean supply(ServerLevel level, BlockPos consumer, Request request, @Nullable Direction inlet) {
+        if (!activePosition(level, consumer)) return false;
+        var start = Link.load(consumer, level.getBlockState(consumer));
+        return route(level, start, request, inlet, consumer).source() != null;
+    }
+
+    private record Link(BlockPos pos, @Nullable Link previous, int length, BlockState state) {
+        static Link load(BlockPos pos, BlockState state) {
+            return new Link(pos, null, 0, state);
+        }
+
+        boolean allowsExit(Direction side, @Nullable Direction inlet) {
+            if (length == 0) return (inlet == null || inlet == side) && inputSide(state, side);
+            return !(state.getBlock() instanceof PowerDisconnectBlock) || PowerDisconnectBlock.allowsSearch(state, side);
+        }
+
+        Reading supplied(ServerLevel level, BlockPos source, BlockState block, boolean commit) {
+            if (commit) {
+                for (Link step = this; step != null && step.length > 0; step = step.previous) {
+                    level.scheduleTick(step.pos, step.state.getBlock(), INTERVAL);
                 }
             }
+            return new Reading(block, source.immutable(), length, Finding.READY);
         }
-        return false;
+    }
+
+    /// 蓄电箱的计划刻用于充电，不代表放电口冷却。
+    private static boolean sourceCooling(ServerLevel level, BlockPos pos, BlockState state, Direction side) {
+        if (!(state.getBlock() instanceof SteamGeneratorBlock || state.getBlock() instanceof MoonCellGeneratorBlock
+                || state.getBlock() instanceof RidgeTurbineBlock)) {
+            return false;
+        }
+        return supplyPort(state, side) && level.getBlockTicks().hasScheduledTick(pos, state.getBlock());
+    }
+
+    /// 同一段铜缆上先用风。未试过的其它接头仍按原顺序处理，不提前加入搜索队列。
+    private static Reading localWind(ServerLevel level, Link cable, int from, BlockPos start, Set<BlockPos> seen,
+                                     Request request, BlockState[] remaining) {
+        Reading fallback = NO_SOURCE;
+        for (int i = from; i < SIDES.length; i++) {
+            Direction side = SIDES[i];
+            if (!side.getAxis().isHorizontal()) continue;
+            BlockPos pos = cable.pos.relative(side);
+            if (pos.equals(start) || seen.contains(pos) || !activePosition(level, pos)) continue;
+            BlockState state = level.getBlockState(pos);
+            if (!(state.getBlock() instanceof RidgeTurbineBlock)) {
+                remaining[i] = state;
+                continue;
+            }
+            if (!supplyPort(state, side)) continue;
+            boolean commit = request == Request.DRAW;
+            boolean supplied = commit ? RidgeTurbineBlock.draw(level, pos, side.getOpposite())
+                    : RidgeTurbineBlock.canDraw(level, pos, side.getOpposite());
+            if (supplied) return cable.supplied(level, pos, state, commit);
+            if (request == Request.PROBE && sourceCooling(level, pos, state, side)) fallback = SOURCE_COOLING;
+        }
+        return fallback;
+    }
+
+    private static Reading route(ServerLevel level, Link start, Request request, @Nullable Direction steamInlet,
+                                 BlockPos inventoryOwner) {
+        return route(level, start, request, steamInlet, inventoryOwner, null);
+    }
+
+    /// 先查起点的邻格，遇到可走的导体才建队。探针点中的导体也占一个节点。
+    private static Reading route(ServerLevel level, Link start, Request request, @Nullable Direction steamInlet,
+                                 BlockPos inventoryOwner, @Nullable SlotChange plate) {
+        if (start.state.getBlock() instanceof AlloyFurnaceBlock) {
+            var heater = AlloyFurnaceBlock.heater(level, start.pos);
+            if (heater == AlloyFurnaceBlock.Heater.UNAVAILABLE) return FURNACE_UNAVAILABLE;
+            if (heater == AlloyFurnaceBlock.Heater.NO_CHIP) return NO_FURNACE_CHIP;
+        }
+        if (request == Request.PROBE && start.state.getBlock() instanceof MoonResonatorBlock
+                && !MoonResonatorBlock.tuned(level, start.pos)) {
+            return NO_RESONATOR_CHIP;
+        }
+        var cable = ContentRegistry.POWER_CABLE.get();
+        if (start.length > 0) {
+            if (start.state.getBlock() instanceof PowerDisconnectBlock
+                    && !PowerDisconnectBlock.closed(level, start.pos, start.state)) {
+                return PowerDisconnectBlock.automatic(start.state) ? NO_SOURCE : OPEN_SWITCH;
+            }
+            if (level.getBlockTicks().hasScheduledTick(start.pos, start.state.getBlock())) return COOLING;
+        }
+        Set<BlockPos> seen = Set.of();
+        ArrayDeque<Link> queue = null;
+        boolean commit = request == Request.DRAW;
+        boolean sawOpenSwitch = false;
+        boolean sawSharedCellBox = false;
+        boolean sawNonSteamPort = false;
+        boolean directAccumulatorCooling = false;
+        boolean directCableCooling = false;
+        boolean probingLoad = request == Request.PROBE && isConsumer(start.state);
+        boolean noContact = probingLoad;
+        Reading fallback = NO_SOURCE;
+        Link tail = start;
+        while (tail != null) {
+            BlockState[] remaining = null;
+            for (int i = 0; i < SIDES.length; i++) {
+                Direction side = SIDES[i];
+                if (!tail.allowsExit(side, steamInlet)) continue;
+                var pos = tail.pos.relative(side);
+                if (pos.equals(start.pos) || seen.contains(pos)) continue;
+                BlockState state;
+                if (remaining != null && side.getAxis().isHorizontal()) {
+                    state = remaining[i];
+                    if (state == null) continue;
+                } else if (!activePosition(level, pos)) {
+                    noContact = false;
+                    continue;
+                } else state = level.getBlockState(pos);
+                if (tail == start && start.state.getBlock() instanceof RockCondenserBlock && !state.is(cable)) continue;
+                if (noContact && supplyPort(state, side)) noContact = false;
+                boolean disconnect = state.getBlock() instanceof PowerDisconnectBlock;
+                if (state.is(cable) || disconnect) {
+                    if (disconnect && !PowerDisconnectBlock.allowsSearch(state, side)) {
+                        /// 只有背口直贴同轴闸时，单向限制才挡住了蓄能器唯一的入口。
+                        if (request != Request.PROBE || tail != start || steamInlet != side
+                                || !(start.state.getBlock() instanceof PowerAccumulatorBlock)
+                                || !PowerDisconnectBlock.port(state, side)) continue;
+                        if (PowerDisconnectBlock.closed(level, pos, state)) return REVERSED_INLET;
+                        return PowerDisconnectBlock.automatic(state) ? NO_SOURCE : OPEN_SWITCH;
+                    }
+                    /// 只有手动闸刀的开合可直接读，自动闸刀到达搜索上限后不再查红石。
+                    boolean probingManual = request == Request.PROBE && disconnect
+                            && !PowerDisconnectBlock.automatic(state);
+                    if (probingManual && state.getValue(PowerDisconnectBlock.OPEN)) {
+                        sawOpenSwitch = true;
+                        continue;
+                    }
+                    if (tail.length >= MAX_LENGTH || start.length + seen.size() >= MAX_CABLES) {
+                        if (request == Request.PROBE && fallback == NO_SOURCE && (!disconnect || probingManual)) {
+                            fallback = tail.length >= MAX_LENGTH ? LENGTH_LIMIT : NODE_LIMIT;
+                        }
+                        continue;
+                    }
+                    if (level.getBlockTicks().hasScheduledTick(pos, state.getBlock())) {
+                        if (probingLoad && tail == start && !disconnect) directCableCooling = true;
+                        continue;
+                    }
+                    if (disconnect && !probingManual && !PowerDisconnectBlock.closed(level, pos, state)) continue;
+                    if (queue == null) {
+                        queue = new ArrayDeque<>();
+                        seen = new HashSet<>();
+                    }
+                    seen.add(pos);
+                    queue.addLast(new Link(pos, tail, tail.length + 1, state));
+                    continue;
+                }
+
+                /// 蓄能器背口只充电，不必为一次误向取电访问放电时钟。
+                if (commit && !supplyPort(state, side)) continue;
+                if (remaining == null && steamInlet == null && tail.state.is(cable) && i + 1 < SIDES.length
+                        && !(state.getBlock() instanceof RidgeTurbineBlock) && supplyPort(state, side)
+                        && level.dimension() == Level.OVERWORLD && RidgeTurbineBlock.highEnough(level, tail.pos)) {
+                    remaining = new BlockState[SIDES.length];
+                    var wind = localWind(level, tail, i + 1, start.pos, seen, request, remaining);
+                    if (wind.source() != null) return wind;
+                    if (wind == SOURCE_COOLING) fallback = wind;
+                }
+                Direction output = side.getOpposite();
+                boolean supplied;
+                if (state.getBlock() instanceof SteamGeneratorBlock) {
+                    supplied = commit ? SteamGeneratorBlock.draw(level, pos, output)
+                            : SteamGeneratorBlock.canDraw(level, pos, output);
+                } else if (steamInlet != null) {
+                    /// 测蓄能器背口时只辨认朝向，不向其他电源试取电。
+                    if (request == Request.PROBE && !sawNonSteamPort && supplyPort(state, side))
+                        sawNonSteamPort = true;
+                    continue;
+                } else if (state.getBlock() instanceof PowerAccumulatorBlock) {
+                    if (probingLoad && tail == start) {
+                        var finding = PowerAccumulatorBlock.inspectOutput(level, pos, state, output);
+                        if (finding == Finding.SOURCE_COOLING) directAccumulatorCooling = true;
+                        supplied = finding == Finding.READY;
+                    } else {
+                        supplied = commit ? PowerAccumulatorBlock.draw(level, pos, output)
+                                : PowerAccumulatorBlock.canDraw(level, pos, output);
+                    }
+                } else if (state.getBlock() instanceof MoonCellGeneratorBlock) {
+                    if (probingLoad) {
+                        var finding = MoonCellGeneratorBlock.inspectLoad(level, pos, state, output, inventoryOwner);
+                        if (finding == Finding.SHARED_CELL_BOX) {
+                            sawSharedCellBox = true;
+                            continue;
+                        }
+                        supplied = finding == Finding.READY;
+                    } else {
+                        supplied = MoonCellGeneratorBlock.supply(level, pos, output,
+                                commit || start.length == 0 ? inventoryOwner : null, commit, plate);
+                    }
+                } else if (state.getBlock() instanceof RidgeTurbineBlock) {
+                    supplied = commit ? RidgeTurbineBlock.draw(level, pos, output)
+                            : RidgeTurbineBlock.canDraw(level, pos, output);
+                } else continue;
+                if (!supplied) {
+                    if (request == Request.PROBE && sourceCooling(level, pos, state, side)) fallback = SOURCE_COOLING;
+                    continue;
+                }
+                return tail.supplied(level, pos, state, commit);
+            }
+            tail = queue == null ? null : queue.pollFirst();
+        }
+        if (fallback != NO_SOURCE) return fallback;
+        if (sawSharedCellBox) return SHARED_CELL_BOX;
+        if (sawOpenSwitch) return OPEN_SWITCH;
+        if (sawNonSteamPort) return STEAM_ONLY;
+        if (noContact) return NO_CONTACT;
+        if (directAccumulatorCooling) return SOURCE_COOLING;
+        return directCableCooling ? COOLING : NO_SOURCE;
     }
 }

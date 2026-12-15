@@ -64,12 +64,14 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         if (cargo.isEmpty()) return;
         models.updateForTopItem(state.item, cargo, ItemDisplayContext.FIXED, level, null, 0);
 
-        // 相邻格共用交接面。到期后停在出口，直到服务端同步移交。
+        /// 分流器到交割时才选出口，货物从真实入口移至盘心等待。
+        boolean splitter = entity.getBlockState().is(ContentRegistry.SPLITTER.get());
+        Direction entry = entity.entrySide();
         Direction exit = TransportBlock.output(entity.getBlockState());
         float age = (level.getGameTime() - entity.receivedAt()) + partialTicks;
         float progress = Math.clamp(age / entity.travelTicks(), 0F, 1F);
-        Direction side = progress < 0.5F ? entity.entrySide() : exit;
-        float offset = Math.abs(progress - 0.5F);
+        Direction side = splitter || progress < 0.5F ? entry : exit;
+        float offset = splitter ? (1F - progress) * 0.5F : Math.abs(progress - 0.5F);
         state.tiltX = state.tiltZ = 0F;
         // With FIXED rotated 90 degrees around X the lowest point is the largest local Z.
         var bounds = state.item.getModelBoundingBox();
@@ -78,8 +80,8 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         float center = exit.getAxis().isVertical() ? 0.5F : beltHeight;
         state.x = 0.5F + side.getStepX() * offset;
         state.z = 0.5F + side.getStepZ() * offset;
-        Direction entry = entity.entrySide();
-        if (exit.getAxis().isHorizontal() && entry.getAxis().isHorizontal() && entry.getAxis() != exit.getAxis()) {
+        if (!splitter && exit.getAxis().isHorizontal() && entry.getAxis().isHorizontal()
+                && entry.getAxis() != exit.getAxis()) {
             // Quarter circle tangent to both belt centres at the shared block boundaries.
             double angle = progress * Math.PI / 2;
             float a = (float) (1 - Math.sin(angle)) * .5F;
@@ -93,7 +95,15 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
             default -> beltHeight;
         };
         state.y = center + (edge - center) * offset * 2F;
-        if (side.getAxis().isHorizontal() && exit.getAxis().isHorizontal()) {
+        if (splitter) return;
+        if (side == Direction.DOWN && entity.getBlockState().is(ContentRegistry.BELT.get())
+                && grade(entity.getBlockState(), exit) > 0) {
+            /// 货物从下方升起，半程时与坡面中心的高度和倾角一致。
+            float rise = progress * 2F;
+            state.y = (beltHeight + .5F) * rise;
+            state.tiltX = -45F * rise * exit.getStepZ();
+            state.tiltZ = 45F * rise * exit.getStepX();
+        } else if (side.getAxis().isHorizontal() && exit.getAxis().isHorizontal()) {
             var block = entity.getBlockState();
             int grade = grade(block, side);
             if (grade != 0) state.y += .5F + grade * offset;

@@ -1,19 +1,82 @@
 {
-  "variants": {
-    "facing=north": {
-      "model": "veilmatics:block/electrolysis_cell"
+  "multipart": [
+    {
+      "when": {
+        "facing": "north",
+        "recipe": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/electrolysis_cell"
+      }
     },
-    "facing=east": {
-      "model": "veilmatics:block/electrolysis_cell",
-      "y": 90
+    {
+      "when": {
+        "facing": "north",
+        "recipe": "1|2|3|4"
+      },
+      "apply": {
+        "model": "veilmatics:block/electrolysis_cell_locked"
+      }
     },
-    "facing=south": {
-      "model": "veilmatics:block/electrolysis_cell",
-      "y": 180
+    {
+      "when": {
+        "facing": "east",
+        "recipe": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/electrolysis_cell",
+        "y": 90
+      }
     },
-    "facing=west": {
-      "model": "veilmatics:block/electrolysis_cell",
-      "y": 270
+    {
+      "when": {
+        "facing": "east",
+        "recipe": "1|2|3|4"
+      },
+      "apply": {
+        "model": "veilmatics:block/electrolysis_cell_locked",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "recipe": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/electrolysis_cell",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "recipe": "1|2|3|4"
+      },
+      "apply": {
+        "model": "veilmatics:block/electrolysis_cell_locked",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "recipe": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/electrolysis_cell",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "recipe": "1|2|3|4"
+      },
+      "apply": {
+        "model": "veilmatics:block/electrolysis_cell_locked",
+        "y": 270
+      }
     }
-  }
+  ]
 }

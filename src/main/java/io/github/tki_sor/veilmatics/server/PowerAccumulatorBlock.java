@@ -1,0 +1,296 @@
+package io.github.tki_sor.veilmatics.server;
+
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.server.PowerCableBlock.Finding;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.level.redstone.Orientation;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.ticks.TickPriority;
+import org.jspecify.annotations.Nullable;
+
+/// 后端只向蒸汽源充电，前端按需放电。红石锁定时保留余电。
+public final class PowerAccumulatorBlock extends BaseEntityBlock implements PowerProbeItem.LocalReadout {
+    public static final int CAPACITY = 8;
+    public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
+    public static final IntegerProperty CHARGE = IntegerProperty.create("charge", 0, CAPACITY);
+    private static final EnumProperty<ChargeTarget> TARGET = EnumProperty.create("charge_target", ChargeTarget.class);
+    private static final int CHARGE_INTERVAL = 20;
+    private static final int BUSY_RETRY = CHARGE_INTERVAL + SteamGeneratorBlock.INTERVAL + 1;
+    private static final String STATUS = "status.veilmatics.power_accumulator.";
+
+    private enum ChargeTarget implements StringRepresentable {
+        FULL(CAPACITY), TWO(2), FOUR(4);
+
+        final int pulses;
+
+        ChargeTarget(int pulses) { this.pulses = pulses; }
+
+        @Override
+        public String getSerializedName() { return Integer.toString(pulses); }
+    }
+
+    public PowerAccumulatorBlock(BlockBehaviour.Properties properties) {
+        super(properties);
+        registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH).setValue(CHARGE, 0)
+                .setValue(TARGET, ChargeTarget.FULL));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(FACING, CHARGE, TARGET);
+    }
+
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+    }
+
+    @Override
+    protected BlockState rotate(BlockState state, Rotation rotation) {
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+    }
+
+    @Override
+    protected BlockState mirror(BlockState state, Mirror mirror) {
+        return rotate(state, mirror.getRotation(state.getValue(FACING)));
+    }
+
+    @Override
+    public OutputClock newBlockEntity(BlockPos pos, BlockState state) {
+        return new OutputClock(pos, state);
+    }
+
+    /// 计划刻留给充电。放电只记上次成功交付的游戏刻，不需要方块实体轮询。
+    public static final class OutputClock extends BlockEntity {
+        private long lastOutput = -1;
+
+        public OutputClock(BlockPos pos, BlockState state) {
+            super(ContentRegistry.ACCUMULATOR_CLOCK.get(), pos, state);
+        }
+
+        private boolean ready(long now) {
+            return now >= 0 && (lastOutput < 0 || now < lastOutput || now - lastOutput >= SteamGeneratorBlock.INTERVAL);
+        }
+
+        @Override
+        public void onLoad() {
+            super.onLoad();
+            if (level instanceof ServerLevel server && getBlockState().getBlock() instanceof PowerAccumulatorBlock) {
+                requestCharge(server, worldPosition, getBlockState());
+            }
+        }
+
+        @Override
+        protected void loadAdditional(ValueInput input) {
+            super.loadAdditional(input);
+            lastOutput = input.getLongOr("last_output", -1);
+        }
+
+        @Override
+        protected void saveAdditional(ValueOutput output) {
+            super.saveAdditional(output);
+            if (lastOutput >= 0) output.putLong("last_output", lastOutput);
+        }
+    }
+
+    @Override
+    protected boolean hasAnalogOutputSignal(BlockState state) {
+        return true;
+    }
+
+    @Override
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, Direction side) {
+        return state.getValue(CHARGE);
+    }
+
+    @Override
+    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean moved) {
+        if (state.getValue(CHARGE) != 0) ComparatorOutput.update(level, pos, this);
+    }
+
+    private static @Nullable OutputClock clock(ServerLevel level, BlockPos pos, boolean commit) {
+        if (!PowerCableBlock.activePosition(level, pos) || !level.isAreaLoaded(pos, 2)) return null;
+        /// 读表不补建方块实体，避免触发 onLoad 的充电调度。
+        var chunk = level.getChunkSource().getChunkNow(SectionPos.blockToSectionCoord(pos.getX()),
+                SectionPos.blockToSectionCoord(pos.getZ()));
+        if (chunk == null) return null;
+        var entity = commit ? level.getBlockEntity(pos) : chunk.getBlockEntities().get(pos);
+        return entity instanceof OutputClock clock && !clock.isRemoved() ? clock : null;
+    }
+
+    private static int target(BlockState state) {
+        return state.getValue(TARGET).pulses;
+    }
+
+    private static void requestCharge(ServerLevel level, BlockPos pos, BlockState state) {
+        if (state.getValue(CHARGE) < target(state)) {
+            level.scheduleTick(pos, state.getBlock(), CHARGE_INTERVAL, TickPriority.VERY_LOW);
+        }
+    }
+
+    @Override
+    protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
+        if (level instanceof ServerLevel server && !old.is(this)) requestCharge(server, pos, state);
+    }
+
+    @Override
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
+                                   @Nullable Orientation orientation, boolean movedByPiston) {
+        if (level instanceof ServerLevel server) requestCharge(server, pos, state);
+    }
+
+    @Override
+    protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        /// 已排队的补电也服从新目标，调低档位不扣存电。
+        if (state.getValue(CHARGE) >= target(state)) return;
+        Direction rear = state.getValue(FACING).getOpposite();
+        BlockPos inlet = pos.relative(rear);
+        var clock = clock(level, pos, true);
+        if (clock == null || !PowerCableBlock.activePosition(level, inlet)) {
+            requestCharge(level, pos, state);
+            return;
+        }
+
+        /// 断线或红石锁定后等邻块更新；已接入的线路仍需等远端补充燃料或合闸。
+        if (level.hasNeighborSignal(pos) || !PowerCableBlock.steamPort(level.getBlockState(inlet), rear)) return;
+        if (!PowerCableBlock.drawSteam(level, pos, rear)) {
+            /// 让过一次冷却再错开一刻，避免反复撞上同一轮红石断闸。
+            level.scheduleTick(pos, this, BUSY_RETRY, TickPriority.VERY_LOW);
+            return;
+        }
+        state = level.getBlockState(pos);
+        if (clock.isRemoved() || !state.is(this) || state.getValue(CHARGE) == CAPACITY) return;
+        var charged = state.setValue(CHARGE, state.getValue(CHARGE) + 1);
+        if (level.setBlock(pos, charged, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE)) {
+            state = charged;
+            level.updateNeighbourForOutputSignal(pos, this);
+        }
+        requestCharge(level, pos, state);
+    }
+
+    public static boolean canDraw(ServerLevel level, BlockPos pos, Direction output) {
+        return supply(level, pos, output, false);
+    }
+
+    public static boolean draw(ServerLevel level, BlockPos pos, Direction output) {
+        return supply(level, pos, output, true);
+    }
+
+    /// 直连负载查的是放电时钟，不是背口的补电计划刻。
+    static Finding inspectOutput(ServerLevel level, BlockPos pos, BlockState state, Direction output) {
+        if (state.getValue(FACING) != output || state.getValue(CHARGE) == 0) return Finding.UNAVAILABLE;
+        var clock = clock(level, pos, false);
+        if (clock == null || level.hasNeighborSignal(pos)) return Finding.UNAVAILABLE;
+        return clock.ready(level.getGameTime()) ? Finding.READY : Finding.SOURCE_COOLING;
+    }
+
+    private static boolean supply(ServerLevel level, BlockPos pos, Direction output, boolean commit) {
+        var clock = clock(level, pos, commit);
+        if (clock == null || !clock.ready(level.getGameTime())) return false;
+        BlockState state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof PowerAccumulatorBlock) || state.getValue(FACING) != output
+                || state.getValue(CHARGE) == 0 || level.hasNeighborSignal(pos)) return false;
+        if (!commit) return true;
+
+        BlockState next = state.setValue(CHARGE, state.getValue(CHARGE) - 1);
+        long previous = clock.lastOutput;
+        clock.lastOutput = level.getGameTime();
+        if (!level.setBlock(pos, next, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE)) {
+            clock.lastOutput = previous;
+            return false;
+        }
+        clock.setChanged();
+        requestCharge(level, pos, next);
+        return true;
+    }
+
+    private static String phase(ServerLevel level, BlockPos pos, BlockState state, boolean traceInput) {
+        var clock = clock(level, pos, false);
+        if (clock == null) return "unloaded";
+        if (level.hasNeighborSignal(pos)) return "paused";
+        int charge = state.getValue(CHARGE);
+        if (charge > 0 && !clock.ready(level.getGameTime())) return "cooling";
+        int goal = target(state);
+        if (charge > goal) return "above_target";
+        if (charge == CAPACITY) return "full";
+        if (charge == goal) return "target";
+        if (!traceInput) return charge == 0 ? "local_empty" : "local_ready";
+        Direction rear = state.getValue(FACING).getOpposite();
+        if (!PowerCableBlock.activePosition(level, pos.relative(rear))) return charge == 0 ? "unloaded" : "ready";
+        if (PowerCableBlock.canDrawSteam(level, pos, rear)) return "charging";
+        return charge == 0 ? "empty" : "ready";
+    }
+
+    private static Component summary(BlockState state, String phase) {
+        var status = Component.translatable(STATUS + phase);
+        var front = Component.translatable("hud.veilmatics." + state.getValue(FACING).getSerializedName());
+        return Component.translatable(STATUS + "summary", status, state.getValue(CHARGE), CAPACITY, front, target(state));
+    }
+
+    static Component inletStatus(BlockState state, Component reading) {
+        int charge = state.getValue(CHARGE);
+        int goal = target(state);
+        return charge < goal ? reading : Component.translatable(STATUS + "inlet", charge, goal, reading);
+    }
+
+    @Override
+    public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
+        return summary(state, phase(level, pos, state, false));
+    }
+
+    @Override
+    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+                                           Player player, InteractionHand hand, BlockHitResult hit) {
+        return stack.isEmpty() ? InteractionResult.TRY_WITH_EMPTY_HAND : InteractionResult.PASS;
+    }
+
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
+                                               Player player, BlockHitResult hit) {
+        if (player.isSecondaryUseActive() && player.getMainHandItem().isEmpty() && player.getOffhandItem().isEmpty()) {
+            if (player.level() != level || player.isSpectator() || !player.mayBuild()
+                    || !player.isWithinBlockInteractionRange(pos, 0.0) || !level.mayInteract(player, pos))
+                return InteractionResult.FAIL;
+            if (level instanceof ServerLevel server) {
+                var clock = clock(server, pos, false);
+                if (clock == null) return InteractionResult.FAIL;
+                var current = clock.getBlockState();
+                if (!current.is(this) || PowerCableBlock.loaded(server, pos) != current) return InteractionResult.FAIL;
+                var next = current.cycle(TARGET);
+                if (!server.setBlock(pos, next, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE)) return InteractionResult.FAIL;
+                if (target(next) > target(current)) requestCharge(server, pos, next);
+                player.sendOverlayMessage(readStatus(server, pos, next));
+            }
+            return InteractionResult.SUCCESS;
+        }
+        if (level instanceof ServerLevel server) {
+            player.sendOverlayMessage(summary(state, phase(server, pos, state, true)));
+        }
+        return InteractionResult.SUCCESS;
+    }
+}

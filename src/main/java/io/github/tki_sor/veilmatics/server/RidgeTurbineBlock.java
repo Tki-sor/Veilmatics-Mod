@@ -1,0 +1,184 @@
+package io.github.tki_sor.veilmatics.server;
+
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import java.util.Locale;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BiomeTags;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.phys.BlockHitResult;
+
+/// 山脊单口电源。只有实际供电才安排一次冷却，不积攒空闲时间。
+public final class RidgeTurbineBlock extends Block implements PowerProbeItem.LocalReadout {
+    public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
+    private static final String STATUS = "status.veilmatics.ridge_turbine.";
+    private static final int HEAD_HEIGHT = 28;
+    private static final int RIDGE_HEIGHT = 24;
+
+    public RidgeTurbineBlock(BlockBehaviour.Properties properties) {
+        super(properties);
+        registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(FACING);
+    }
+
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        return defaultBlockState().setValue(FACING, outletDirection(context));
+    }
+
+    private static Direction outletDirection(UseOnContext context) {
+        return context.getHorizontalDirection().getOpposite();
+    }
+
+    @Override
+    protected BlockState rotate(BlockState state, Rotation rotation) {
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+    }
+
+    @Override
+    protected BlockState mirror(BlockState state, Mirror mirror) {
+        return rotate(state, mirror.getRotation(state.getValue(FACING)));
+    }
+
+    static boolean canDraw(ServerLevel level, BlockPos pos, Direction output) {
+        return supply(level, pos, output, false);
+    }
+
+    static boolean draw(ServerLevel level, BlockPos pos, Direction output) {
+        return supply(level, pos, output, true);
+    }
+
+    private static boolean supply(ServerLevel level, BlockPos pos, Direction output, boolean commit) {
+        if (!PowerCableBlock.activePosition(level, pos)) return false;
+        BlockState state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof RidgeTurbineBlock) || state.getValue(FACING) != output) return false;
+        if (phase(level, pos, state) != Phase.READY) return false;
+        if (commit) level.scheduleTick(pos, state.getBlock(), interval(level));
+        return true;
+    }
+
+    private static int interval(ServerLevel level) {
+        return level.isRaining() ? 120 : 160;
+    }
+
+    private enum Phase { WORLD, UNLOADED, PAUSED, HEIGHT, RIDGE, TOWER, SKY, CLEARANCE, COOLING, READY }
+
+    private static Phase phase(ServerLevel level, BlockPos pos, BlockState state) {
+        if (level.getBlockTicks().hasScheduledTick(pos, state.getBlock())) return Phase.COOLING;
+        if (!level.isAreaLoaded(pos, 2)) return Phase.UNLOADED;
+        if (level.hasNeighborSignal(pos)) return Phase.PAUSED;
+        return site(level, pos, state.getValue(FACING));
+    }
+
+    /// 在两根实轴上预看拟建机头，不检查尚不存在的电源或线路。
+    static Component siteHint(ServerLevel level, UseOnContext context) {
+        BlockPos head = context.getClickedPos().above();
+        if (!PowerCableBlock.activePosition(level, head) || !level.isAreaLoaded(head, 2))
+            return message(level, Phase.UNLOADED);
+        if (!level.isEmptyBlock(head)) return Component.translatable(STATUS + "occupied", head.getY());
+        Direction front = outletDirection(context);
+        Phase result = site(level, head, front);
+        if (result != Phase.READY) return message(level, result);
+        Component direction = Component.translatable("hud.veilmatics." + front.getSerializedName());
+        return Component.translatable(STATUS + "site", direction, head.getY());
+    }
+
+    static boolean highEnough(ServerLevel level, BlockPos pos) {
+        return pos.getY() >= level.getSeaLevel() + HEAD_HEIGHT;
+    }
+
+    private static Phase site(ServerLevel level, BlockPos pos, Direction front) {
+        if (level.dimension() != Level.OVERWORLD) return Phase.WORLD;
+        if (!highEnough(level, pos)) return Phase.HEIGHT;
+        if (!tower(level, pos)) return Phase.TOWER;
+        if (!exposed(level, pos)) return Phase.SKY;
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            if (side == front) continue;
+            BlockPos clearance = pos.relative(side);
+            if (!PowerCableBlock.activePosition(level, clearance)) return Phase.UNLOADED;
+            if (!level.isEmptyBlock(clearance)) return Phase.CLEARANCE;
+        }
+        return ridge(level, pos) ? Phase.READY : Phase.RIDGE;
+    }
+
+    private static boolean tower(ServerLevel level, BlockPos pos) {
+        BlockPos foot = pos.below(3);
+        if (!level.isInWorldBounds(foot)) return false;
+        for (int depth = 1; depth <= 2; depth++) {
+            BlockState pole = level.getBlockState(pos.below(depth));
+            if (!pole.is(ContentRegistry.SHAFT.get())
+                    || pole.getValue(BlockStateProperties.AXIS) != Direction.Axis.Y) return false;
+        }
+        BlockState base = level.getBlockState(foot);
+        return !base.is(ContentRegistry.SHAFT.get()) && base.isFaceSturdy(level, foot, Direction.UP);
+    }
+
+    private static boolean exposed(ServerLevel level, BlockPos pos) {
+        BlockPos above = pos.above();
+        if (!level.isInWorldBounds(above) || !level.isEmptyBlock(above) || !level.dimensionType().hasSkyLight())
+            return false;
+        var sources = level.getChunkAt(pos).getSkyLightSources();
+        return sources.getLowestSourceY(SectionPos.sectionRelative(pos.getX()), SectionPos.sectionRelative(pos.getZ()))
+                <= above.getY();
+    }
+
+    private static boolean ridge(ServerLevel level, BlockPos pos) {
+        if (level.getChunkSource().getGenerator() instanceof IndustrialGenerator) {
+            return IndustrialGenerator.surface(level.getSeed(), pos.getX(), pos.getZ())
+                    >= level.getSeaLevel() + RIDGE_HEIGHT;
+        }
+        var biome = level.getBiome(pos);
+        return biome.is(BiomeTags.IS_MOUNTAIN) || biome.is(Biomes.WINDSWEPT_HILLS)
+                || biome.is(Biomes.WINDSWEPT_GRAVELLY_HILLS) || biome.is(Biomes.WINDSWEPT_FOREST)
+                || biome.is(Biomes.WINDSWEPT_SAVANNA);
+    }
+
+    @Override
+    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+                                           Player player, InteractionHand hand, BlockHitResult hit) {
+        return stack.isEmpty() ? InteractionResult.TRY_WITH_EMPTY_HAND : InteractionResult.PASS;
+    }
+
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
+                                               Player player, BlockHitResult hit) {
+        if (level instanceof ServerLevel server) player.sendOverlayMessage(readStatus(server, pos, state));
+        return InteractionResult.SUCCESS;
+    }
+
+    @Override
+    public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
+        return message(level, PowerCableBlock.activePosition(level, pos) ? phase(level, pos, state) : Phase.UNLOADED);
+    }
+
+    private static Component message(ServerLevel level, Phase phase) {
+        String key = STATUS + phase.name().toLowerCase(Locale.ROOT);
+        return switch (phase) {
+            case HEIGHT -> Component.translatable(key, level.getSeaLevel() + HEAD_HEIGHT);
+            case READY -> Component.translatable(key, interval(level));
+            default -> Component.translatable(key);
+        };
+    }
+}

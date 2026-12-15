@@ -20,6 +20,15 @@ public record AlloyFurnaceRule(int progress, int heat) {
         return heat == 0;
     }
 
+    /// 只有已在炉内加热的坯料能在第四步浸淬，过了这一拍就照常冷却。
+    public boolean canQuench() {
+        return progress + 1 == STEPS / 2 && heat > 0;
+    }
+
+    public AlloyFurnaceRule quench() {
+        return canQuench() ? new AlloyFurnaceRule(0, heat - 1) : this;
+    }
+
     public AlloyFurnaceRule next(boolean enabled, boolean plateAvailable, boolean fuelAvailable) {
         if (!enabled || (needsPlate() && !plateAvailable) || (needsFuel() && !fuelAvailable)) {
             return this;

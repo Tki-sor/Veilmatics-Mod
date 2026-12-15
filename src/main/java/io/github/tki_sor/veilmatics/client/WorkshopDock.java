@@ -36,13 +36,16 @@ public final class WorkshopDock {
                     && mc.player.getMainHandItem().getItem() instanceof BlockItem;
             boolean started = WorkshopPlan.anchorCount() > 0;
             return switch (this) {
-                case PIN -> editable && WorkshopPlan.anchorCount() < BuildRoute.MAX_CELLS && CameraController.projectionReady();
+                case PIN -> editable && (placing || WorkshopPlan.anchorCount() < BuildRoute.MAX_CELLS)
+                        && CameraController.projectionReady();
                 case BEND -> editable;
                 case LESS -> editable && !WorkshopPlan.fixedSpacing() && WorkshopPlan.spacing() > 1;
                 case MORE -> editable && !WorkshopPlan.fixedSpacing() && WorkshopPlan.spacing() < BuildRoute.MAX_SPACING;
                 case BUILD -> started && !WorkshopPlan.invalidBelt() && !WorkshopPlan.overflow() && !WorkshopPlan.running()
-                        && !WorkshopPlan.waiting() && !WorkshopPlan.turned() && CameraController.projectionReady();
-                case BACK, CANCEL -> started || WorkshopPlan.confirmed() || this == CANCEL && placing;
+                        && !WorkshopPlan.waiting() && !WorkshopPlan.awaitingRefill()
+                        && !WorkshopPlan.turned() && CameraController.projectionReady();
+                case BACK -> (started || WorkshopPlan.confirmed()) && !WorkshopPlan.awaitingRefill();
+                case CANCEL -> started || WorkshopPlan.confirmed() || placing;
                 case DOWN -> CameraController.layer() > mc.level.getMinY();
                 case UP -> CameraController.layer() < mc.level.getMaxY();
                 case OUT -> CameraController.distance() < 32;
@@ -67,7 +70,12 @@ public final class WorkshopDock {
                 case BUILD -> WorkshopPlan.confirm();
                 case BACK -> WorkshopPlan.undo();
                 case CANCEL -> WorkshopPlan.clear();
-                case SLOT -> mc.player.getInventory().setSelectedSlot(slot);
+                case SLOT -> {
+                    var inventory = mc.player.getInventory();
+                    int source = WorkshopPlan.refillSource(inventory, slot);
+                    inventory.setSelectedSlot(slot);
+                    WorkshopPlan.finishRefill(inventory, source, slot);
+                }
                 case PANEL -> {}
             }
         }

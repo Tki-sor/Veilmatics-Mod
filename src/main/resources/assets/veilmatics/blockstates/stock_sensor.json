@@ -1,0 +1,176 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north",
+        "powered": "false",
+        "smart": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/stock_sensor"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "powered": "true",
+        "smart": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/stock_sensor_on"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "powered": "false",
+        "smart": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/stock_sensor",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "powered": "true",
+        "smart": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/stock_sensor_on",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "powered": "false",
+        "smart": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/stock_sensor",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "powered": "true",
+        "smart": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/stock_sensor_on",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "powered": "false",
+        "smart": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/stock_sensor",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "powered": "true",
+        "smart": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/stock_sensor_on",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "powered": "false",
+        "smart": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/stock_sensor_smart"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "powered": "true",
+        "smart": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/stock_sensor_smart_on"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "powered": "false",
+        "smart": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/stock_sensor_smart",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "powered": "true",
+        "smart": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/stock_sensor_smart_on",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "powered": "false",
+        "smart": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/stock_sensor_smart",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "powered": "true",
+        "smart": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/stock_sensor_smart_on",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "powered": "false",
+        "smart": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/stock_sensor_smart",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "powered": "true",
+        "smart": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/stock_sensor_smart_on",
+        "y": 270
+      }
+    }
+  ]
+}

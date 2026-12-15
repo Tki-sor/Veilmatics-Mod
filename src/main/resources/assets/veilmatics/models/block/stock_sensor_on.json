@@ -1,0 +1,8 @@
+{
+  "parent": "veilmatics:block/stock_sensor",
+  "textures": {
+    "up": "veilmatics:block/stock_sensor_on_top",
+    "side": "veilmatics:block/stock_sensor_on_side",
+    "south": "veilmatics:block/stock_sensor_on_back"
+  }
+}

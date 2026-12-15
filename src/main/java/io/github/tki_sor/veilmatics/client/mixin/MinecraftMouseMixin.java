@@ -3,9 +3,12 @@ package io.github.tki_sor.veilmatics.client.mixin;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import io.github.tki_sor.veilmatics.client.WorkshopPicking;
+import io.github.tki_sor.veilmatics.client.WorkshopPlan;
 import io.github.tki_sor.veilmatics.client.WorkshopMode;
 import io.github.tki_sor.veilmatics.client.WorkshopTarget;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.phys.EntityHitResult;
 import org.spongepowered.asm.mixin.Unique;
 import io.github.tki_sor.veilmatics.client.CameraController;
@@ -44,6 +47,15 @@ abstract class MinecraftMouseMixin {
             mc.hitResult = pointer;
             mc.crosshairPickEntity = hover;
         }
+    }
+
+    /// 只观察原版快捷栏按键落到的选槽，不接管滚轮、背包或服务端同步。
+    @WrapOperation(method = "handleKeybinds", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/player/Inventory;setSelectedSlot(I)V"))
+    private void veilmatics$refill(Inventory inventory, int target, Operation<Void> original) {
+        int source = WorkshopPlan.refillSource(inventory, target);
+        original.call(inventory, target);
+        WorkshopPlan.finishRefill(inventory, source, target);
     }
 
     // 只放宽 continueAttack 的抓取条件，保留原版物品使用、冷却和松开处理。

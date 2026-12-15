@@ -48,6 +48,26 @@ def applies(part, state):
     return True
 
 
+def check_cable():
+    model = "veilmatics:block/power_cable"
+    parts = load(ASSETS / "blockstates/power_cable.json")["multipart"]
+    rotations = {"north": (0, 0), "east": (0, 90), "south": (0, 180),
+                 "west": (0, 270), "up": (270, 0), "down": (90, 0)}
+    for flags in product(("false", "true"), repeat=len(rotations)):
+        state = dict(zip(rotations, flags))
+        active = [p["apply"] for p in parts if applies(p, state)]
+        actual = [(p["model"], p.get("x", 0), p.get("y", 0)) for p in active]
+        expected = [(model, 0, 0)] + [(model + "_arm", *rotations[d]) for d in state if state[d] == "true"]
+        require(sorted(actual) == sorted(expected), f"Wrong copper cable connections at {state}")
+
+    joint, = load(ASSETS / "models/block/power_cable.json")["elements"]
+    arm, = load(ASSETS / "models/block/power_cable_arm.json")["elements"]
+    require(joint["from"] == [6, 6, 6] and joint["to"] == [10, 10, 10], "Wrong cable joint size")
+    require(arm["from"] == [6.5, 6.5, 0] and arm["to"] == [9.5, 9.5, 6], "Cable must meet the joint and edge")
+    require(load(ASSETS / "items/power_cable.json")["model"]["model"] == "veilmatics:item/power_cable",
+            "Held cable should show a connected span, not just the joint")
+
+
 def check_models(client_files):
     sprites = set()
 
@@ -123,8 +143,7 @@ def check_models(client_files):
             variant = variants[f"facing={facing}"]
             require(variant["model"] == f"veilmatics:block/{name}" and variant.get("y", 0) == rotation * 90,
                     f"Wrong {name} outlet: {facing}")
-    cable = load(ASSETS / "blockstates/power_cable.json")
-    require(cable["variants"] == {"": {"model": "veilmatics:block/power_cable"}}, "Wrong copper cable model")
+    check_cable()
 
     for name in ("belt", "chute", "mechanical_lift", "splitter"):
         parts = load(ASSETS / f"blockstates/{name}.json")["multipart"]
@@ -388,7 +407,7 @@ def main():
     require(arguments(en["dock.veilmatics.splitter_sample"]) == ["%s"] * 3, "Check splitter keys and sample")
     print(f"Resources OK: {len(en)} bilingual keys, {sprites} local 16x16 sprites, "
           "80 press, 160 furnace, 180 infuser, 160 resonator, 80 sluice, 60 transport and 6 axis states; "
-          "41 electric states, progression and drops.")
+          "104 electric states (64 cable layouts), progression and drops.")
 
 
 if __name__ == "__main__":

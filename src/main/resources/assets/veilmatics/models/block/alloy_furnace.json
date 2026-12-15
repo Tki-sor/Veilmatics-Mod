@@ -1,12 +1,44 @@
 {
-  "parent": "minecraft:block/cube",
+  "parent": "minecraft:block/block",
   "textures": {
     "particle": "veilmatics:block/workshop_steel",
-    "down": "veilmatics:block/workshop_steel",
+    "down": "veilmatics:block/electric_socket",
     "up": "veilmatics:block/alloy_furnace_top",
     "north": "veilmatics:block/alloy_furnace_front",
     "south": "veilmatics:block/alloy_furnace_rear",
-    "west": "veilmatics:block/alloy_furnace_side",
-    "east": "veilmatics:block/alloy_furnace_side"
-  }
+    "side": "veilmatics:block/alloy_furnace_side",
+    "port": "veilmatics:block/alloy_furnace_port"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0], "to": [16, 16, 16],
+      "faces": {
+        "down": {"texture": "#down", "cullface": "down"},
+        "up": {"texture": "#up", "cullface": "up"},
+        "north": {"texture": "#north", "cullface": "north"},
+        "south": {"texture": "#south", "cullface": "south"}
+      }
+    },
+    {
+      "from": [0, 12, 0], "to": [16, 16, 16],
+      "faces": {
+        "west": {"texture": "#side", "cullface": "west"},
+        "east": {"texture": "#side", "cullface": "east"}
+      }
+    },
+    {
+      "from": [0, 4, 0], "to": [16, 12, 16],
+      "faces": {
+        "west": {"texture": "#port", "uv": [0, 4, 16, 12], "cullface": "west"},
+        "east": {"texture": "#port", "uv": [16, 4, 0, 12], "cullface": "east"}
+      }
+    },
+    {
+      "from": [0, 0, 0], "to": [16, 4, 16],
+      "faces": {
+        "west": {"texture": "#side", "cullface": "west"},
+        "east": {"texture": "#side", "cullface": "east"}
+      }
+    }
+  ]
 }

@@ -1,6 +1,21 @@
 {
-  "parent": "minecraft:block/cube_all",
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
   "textures": {
-    "all": "veilmatics:block/power_cable"
-  }
+    "joint": "veilmatics:block/power_cable",
+    "particle": "#joint"
+  },
+  "elements": [
+    {
+      "from": [6, 6, 6], "to": [10, 10, 10],
+      "faces": {
+        "down":  {"uv": [5, 5, 12, 12], "texture": "#joint"},
+        "up":    {"uv": [5, 5, 12, 12], "texture": "#joint"},
+        "north": {"uv": [5, 5, 12, 12], "texture": "#joint"},
+        "south": {"uv": [5, 5, 12, 12], "texture": "#joint"},
+        "west":  {"uv": [5, 5, 12, 12], "texture": "#joint"},
+        "east":  {"uv": [5, 5, 12, 12], "texture": "#joint"}
+      }
+    }
+  ]
 }

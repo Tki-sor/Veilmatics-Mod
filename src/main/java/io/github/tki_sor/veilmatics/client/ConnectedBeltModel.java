@@ -17,6 +17,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -99,7 +100,7 @@ public final class ConnectedBeltModel implements BlockStateModel {
         return UVPair.pack(sprite.getU(u), sprite.getV(v));
     }
 
-    private static boolean feeds(BlockAndTintGetter world, BlockPos pos, Direction side) {
+    private static boolean feeds(BlockAndTintGetter world, BlockPos pos, Direction side, boolean rear) {
         var adjacent = pos.relative(side);
         var same = world.getBlockState(adjacent);
         if (same.getBlock() instanceof TransportBlock.Splitter) {
@@ -109,7 +110,8 @@ public final class ConnectedBeltModel implements BlockStateModel {
             return same.getValue(TransportBlock.FACING) == side.getOpposite()
                     && same.getValue(TransportBlock.SLOPE) != Slope.UP;
         }
-        if (!same.isAir()) return false;
+        /// 平带只从正后方的箱桶取料，接纹不表示仓中有货。
+        if (!same.isAir()) return rear && (same.is(Blocks.BARREL) || same.is(Blocks.CHEST));
         var below = world.getBlockState(adjacent.below());
         return below.getBlock() instanceof TransportBlock.Belt
                 && below.getValue(TransportBlock.SLOPE) == Slope.UP
@@ -122,9 +124,9 @@ public final class ConnectedBeltModel implements BlockStateModel {
         int mask = 0;
         if (variants.size() > 1 && world != null && pos != null) {
             Direction exit = state.getValue(TransportBlock.FACING);
-            if (feeds(world, pos, exit.getCounterClockWise())) mask |= 1;
-            if (feeds(world, pos, exit.getClockWise())) mask |= 2;
-            if (mask != 0 && feeds(world, pos, exit.getOpposite())) mask |= 4;
+            if (feeds(world, pos, exit.getCounterClockWise(), false)) mask |= 1;
+            if (feeds(world, pos, exit.getClockWise(), false)) mask |= 2;
+            if (mask != 0 && feeds(world, pos, exit.getOpposite(), true)) mask |= 4;
         }
         output.add(variants.get(mask));
     }

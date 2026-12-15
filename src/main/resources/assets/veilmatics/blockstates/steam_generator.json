@@ -1,82 +1,124 @@
 {
-  "multipart": [
-    {
-      "when": {
-        "facing": "north",
-        "charge": "0"
-      },
-      "apply": {
-        "model": "veilmatics:block/steam_generator"
-      }
+  "variants": {
+    "facing=north,charge=0": {
+      "model": "veilmatics:block/steam_generator"
     },
-    {
-      "when": {
-        "facing": "east",
-        "charge": "0"
-      },
-      "apply": {
-        "model": "veilmatics:block/steam_generator",
-        "y": 90
-      }
+    "facing=north,charge=1": {
+      "model": "veilmatics:block/steam_generator_charged"
     },
-    {
-      "when": {
-        "facing": "south",
-        "charge": "0"
-      },
-      "apply": {
-        "model": "veilmatics:block/steam_generator",
-        "y": 180
-      }
+    "facing=north,charge=2": {
+      "model": "veilmatics:block/steam_generator_charged_2"
     },
-    {
-      "when": {
-        "facing": "west",
-        "charge": "0"
-      },
-      "apply": {
-        "model": "veilmatics:block/steam_generator",
-        "y": 270
-      }
+    "facing=north,charge=3": {
+      "model": "veilmatics:block/steam_generator_charged_3"
     },
-    {
-      "when": {
-        "facing": "north",
-        "charge": "1|2|3|4|5|6|7"
-      },
-      "apply": {
-        "model": "veilmatics:block/steam_generator_charged"
-      }
+    "facing=north,charge=4": {
+      "model": "veilmatics:block/steam_generator_charged_4"
     },
-    {
-      "when": {
-        "facing": "east",
-        "charge": "1|2|3|4|5|6|7"
-      },
-      "apply": {
-        "model": "veilmatics:block/steam_generator_charged",
-        "y": 90
-      }
+    "facing=north,charge=5": {
+      "model": "veilmatics:block/steam_generator_charged_5"
     },
-    {
-      "when": {
-        "facing": "south",
-        "charge": "1|2|3|4|5|6|7"
-      },
-      "apply": {
-        "model": "veilmatics:block/steam_generator_charged",
-        "y": 180
-      }
+    "facing=north,charge=6": {
+      "model": "veilmatics:block/steam_generator_charged_6"
     },
-    {
-      "when": {
-        "facing": "west",
-        "charge": "1|2|3|4|5|6|7"
-      },
-      "apply": {
-        "model": "veilmatics:block/steam_generator_charged",
-        "y": 270
-      }
+    "facing=north,charge=7": {
+      "model": "veilmatics:block/steam_generator_charged_7"
+    },
+    "facing=east,charge=0": {
+      "model": "veilmatics:block/steam_generator",
+      "y": 90
+    },
+    "facing=east,charge=1": {
+      "model": "veilmatics:block/steam_generator_charged",
+      "y": 90
+    },
+    "facing=east,charge=2": {
+      "model": "veilmatics:block/steam_generator_charged_2",
+      "y": 90
+    },
+    "facing=east,charge=3": {
+      "model": "veilmatics:block/steam_generator_charged_3",
+      "y": 90
+    },
+    "facing=east,charge=4": {
+      "model": "veilmatics:block/steam_generator_charged_4",
+      "y": 90
+    },
+    "facing=east,charge=5": {
+      "model": "veilmatics:block/steam_generator_charged_5",
+      "y": 90
+    },
+    "facing=east,charge=6": {
+      "model": "veilmatics:block/steam_generator_charged_6",
+      "y": 90
+    },
+    "facing=east,charge=7": {
+      "model": "veilmatics:block/steam_generator_charged_7",
+      "y": 90
+    },
+    "facing=south,charge=0": {
+      "model": "veilmatics:block/steam_generator",
+      "y": 180
+    },
+    "facing=south,charge=1": {
+      "model": "veilmatics:block/steam_generator_charged",
+      "y": 180
+    },
+    "facing=south,charge=2": {
+      "model": "veilmatics:block/steam_generator_charged_2",
+      "y": 180
+    },
+    "facing=south,charge=3": {
+      "model": "veilmatics:block/steam_generator_charged_3",
+      "y": 180
+    },
+    "facing=south,charge=4": {
+      "model": "veilmatics:block/steam_generator_charged_4",
+      "y": 180
+    },
+    "facing=south,charge=5": {
+      "model": "veilmatics:block/steam_generator_charged_5",
+      "y": 180
+    },
+    "facing=south,charge=6": {
+      "model": "veilmatics:block/steam_generator_charged_6",
+      "y": 180
+    },
+    "facing=south,charge=7": {
+      "model": "veilmatics:block/steam_generator_charged_7",
+      "y": 180
+    },
+    "facing=west,charge=0": {
+      "model": "veilmatics:block/steam_generator",
+      "y": 270
+    },
+    "facing=west,charge=1": {
+      "model": "veilmatics:block/steam_generator_charged",
+      "y": 270
+    },
+    "facing=west,charge=2": {
+      "model": "veilmatics:block/steam_generator_charged_2",
+      "y": 270
+    },
+    "facing=west,charge=3": {
+      "model": "veilmatics:block/steam_generator_charged_3",
+      "y": 270
+    },
+    "facing=west,charge=4": {
+      "model": "veilmatics:block/steam_generator_charged_4",
+      "y": 270
+    },
+    "facing=west,charge=5": {
+      "model": "veilmatics:block/steam_generator_charged_5",
+      "y": 270
+    },
+    "facing=west,charge=6": {
+      "model": "veilmatics:block/steam_generator_charged_6",
+      "y": 270
+    },
+    "facing=west,charge=7": {
+      "model": "veilmatics:block/steam_generator_charged_7",
+      "y": 270
     }
-  ]
+  }
 }

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:shaft",
+    "P": "veilmatics:steel_plate"
+  },
+  "pattern": [
+    "SPS",
+    "S S",
+    "S S"
+  ],
+  "result": {
+    "id": "minecraft:scaffolding",
+    "count": 12
+  }
+}

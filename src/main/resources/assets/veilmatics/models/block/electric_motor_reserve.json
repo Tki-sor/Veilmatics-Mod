@@ -1,0 +1,6 @@
+{
+  "parent": "veilmatics:block/electric_motor",
+  "textures": {
+    "lid": "veilmatics:block/electric_motor_reserve_lid"
+  }
+}

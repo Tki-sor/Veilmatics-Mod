@@ -14,6 +14,20 @@
     "veilmatics:steam_generator",
     "veilmatics:power_cable",
     "veilmatics:electrolysis_cell",
-    "veilmatics:arcane_assembler"
+    "veilmatics:arcane_assembler",
+    "veilmatics:powered_mine",
+    "veilmatics:power_accumulator",
+    "veilmatics:power_disconnect",
+    "veilmatics:stock_sensor",
+    "veilmatics:moon_cell_generator",
+    "veilmatics:metered_feeder",
+    "veilmatics:electric_motor",
+    "veilmatics:amethyst_collector",
+    "veilmatics:river_pump",
+    "veilmatics:rock_condenser",
+    "veilmatics:heat_bridge",
+    "veilmatics:ridge_turbine",
+    "veilmatics:shaft_clutch",
+    "veilmatics:shaft_elbow"
   ]
 }

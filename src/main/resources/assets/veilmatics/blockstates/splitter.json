@@ -75,6 +75,45 @@
         "model": "veilmatics:block/splitter_cargo",
         "y": 270
       }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "upgraded": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/splitter_drive"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "upgraded": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/splitter_drive",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "upgraded": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/splitter_drive",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "upgraded": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/splitter_drive",
+        "y": 270
+      }
     }
   ]
 }

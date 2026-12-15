@@ -1,0 +1,7 @@
+{
+  "parent": "veilmatics:block/moon_cell_generator",
+  "textures": {
+    "side": "veilmatics:block/moon_cell_generator_reserve_1",
+    "north": "veilmatics:block/moon_cell_generator_charged_front"
+  }
+}

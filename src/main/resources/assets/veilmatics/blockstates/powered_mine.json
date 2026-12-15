@@ -1,0 +1,160 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north",
+        "spent": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/powered_mine"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "spent": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/powered_mine_spent"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "rear_bore": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/powered_mine_rear_yoke"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "spent": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/powered_mine",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "spent": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/powered_mine_spent",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "rear_bore": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/powered_mine_rear_yoke",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "spent": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/powered_mine",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "spent": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/powered_mine_spent",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "rear_bore": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/powered_mine_rear_yoke",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "spent": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/powered_mine",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "spent": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/powered_mine_spent",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "rear_bore": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/powered_mine_rear_yoke",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "sorting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/powered_mine_sort_junction"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "sorting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/powered_mine_sort_junction",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "sorting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/powered_mine_sort_junction",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "sorting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/powered_mine_sort_junction",
+        "y": 270
+      }
+    }
+  ]
+}

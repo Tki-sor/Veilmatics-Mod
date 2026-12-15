@@ -1,0 +1,40 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/workshop_steel",
+    "shell": "veilmatics:block/workshop_steel",
+    "plate": "veilmatics:block/iron_plate"
+  },
+  "elements": [
+    {
+      "from": [0.125, 9, 5], "to": [1.875, 9.375, 11],
+      "faces": {
+        "up": {"texture": "#shell", "uv": [3, 3, 5, 9]},
+        "north": {"texture": "#shell", "uv": [2, 3, 8, 4]},
+        "south": {"texture": "#shell", "uv": [2, 3, 8, 4]},
+        "west": {"texture": "#shell", "uv": [2, 3, 8, 4]},
+        "east": {"texture": "#shell", "uv": [2, 3, 8, 4]}
+      }
+    },
+    {
+      "from": [0.25, 9.375, 5.5], "to": [1.75, 9.925, 10.5],
+      "faces": {
+        "up": {"texture": "#plate", "uv": [4, 4, 6, 9]},
+        "east": {"texture": "#plate", "uv": [4, 3, 9, 4]},
+        "west": {"texture": "#plate", "uv": [4, 3, 9, 4]},
+        "north": {"texture": "#plate", "uv": [4, 3, 9, 4]},
+        "south": {"texture": "#plate", "uv": [4, 3, 9, 4]}
+      }
+    },
+    {
+      "from": [0.5, 9.925, 6], "to": [1.5, 10.375, 10],
+      "faces": {
+        "up": {"texture": "#plate", "uv": [4, 4, 6, 9]},
+        "east": {"texture": "#plate", "uv": [4, 3, 9, 4]},
+        "west": {"texture": "#plate", "uv": [4, 3, 9, 4]},
+        "north": {"texture": "#plate", "uv": [4, 3, 9, 4]},
+        "south": {"texture": "#plate", "uv": [4, 3, 9, 4]}
+      }
+    }
+  ]
+}

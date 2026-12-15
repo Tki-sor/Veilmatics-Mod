@@ -1,0 +1,26 @@
+{
+  "variants": {
+    "intake=down": {
+      "model": "veilmatics:block/amethyst_collector"
+    },
+    "intake=up": {
+      "model": "veilmatics:block/amethyst_collector",
+      "x": 180
+    },
+    "intake=north": {
+      "model": "veilmatics:block/amethyst_collector_wall"
+    },
+    "intake=east": {
+      "model": "veilmatics:block/amethyst_collector_wall",
+      "y": 90
+    },
+    "intake=south": {
+      "model": "veilmatics:block/amethyst_collector_wall",
+      "y": 180
+    },
+    "intake=west": {
+      "model": "veilmatics:block/amethyst_collector_wall",
+      "y": 270
+    }
+  }
+}

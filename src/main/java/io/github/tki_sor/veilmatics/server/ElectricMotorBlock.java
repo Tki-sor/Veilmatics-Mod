@@ -1,0 +1,190 @@
+package io.github.tki_sor.veilmatics.server;
+
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.Drive;
+import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.DriveIntent;
+import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.SlotChange;
+import io.github.tki_sor.veilmatics.simulation.press.PressRule;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.phys.BlockHitResult;
+import org.jspecify.annotations.Nullable;
+
+/// 背面进电，正面朝轴。按有效冲程或上升格数扣余力，停机期间不计时。
+public final class ElectricMotorBlock extends Block implements PowerProbeItem.LocalReadout {
+    private static final String STATUS = "status.veilmatics.electric_motor.";
+    private static final int PER_PULSE = 2 * PressRule.READY;
+    public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
+    public static final IntegerProperty WORK = IntegerProperty.create("work", 0, PER_PULSE - 1);
+
+    public ElectricMotorBlock(BlockBehaviour.Properties properties) {
+        super(properties);
+        registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH).setValue(WORK, 0));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(FACING, WORK);
+    }
+
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+    }
+
+    @Override
+    protected BlockState rotate(BlockState state, Rotation rotation) {
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+    }
+
+    @Override
+    protected BlockState mirror(BlockState state, Mirror mirror) {
+        return rotate(state, mirror.getRotation(state.getValue(FACING)));
+    }
+
+    @Override
+    protected boolean hasAnalogOutputSignal(BlockState state) { return true; }
+
+    private static int signal(BlockState state) {
+        return Math.min(15, state.getValue(WORK));
+    }
+
+    @Override
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, Direction direction) {
+        return signal(state);
+    }
+
+    @Override
+    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean moved) {
+        if (state.getValue(WORK) > 0) ComparatorOutput.update(level, pos, this);
+    }
+
+    private static int strokeCost(boolean upgraded) {
+        return upgraded ? 1 : 2;
+    }
+
+    static boolean preferStored(BlockState left, Direction leftFace, BlockState right, Direction rightFace,
+                                boolean upgraded) {
+        int cost = strokeCost(upgraded);
+        return left.getValue(FACING) == leftFace && right.getValue(FACING) == rightFace
+                && right.getValue(WORK) < cost && left.getValue(WORK) >= cost;
+    }
+
+    /// 一张铁板有九个有动力的行程，出料不扣。魔钢压机每步只用一份。
+    static Drive step(ServerLevel level, BlockPos pos, Direction towardPress, boolean upgraded,
+                      @Nullable BlockPos inventoryOwner, @Nullable SlotChange plate, DriveIntent intent) {
+        return spend(level, pos, towardPress, strokeCost(upgraded), inventoryOwner, plate, intent);
+    }
+
+    static Drive lift(ServerLevel level, BlockPos pos, Direction towardBase, BlockPos source, DriveIntent intent) {
+        return spend(level, pos, towardBase, 1, source, null, intent);
+    }
+
+    private static Drive spend(ServerLevel level, BlockPos pos, Direction towardLoad, int cost,
+                               @Nullable BlockPos inventoryOwner, @Nullable SlotChange plate, DriveIntent intent) {
+        if (!PowerCableBlock.activePosition(level, pos) || !level.isAreaLoaded(pos, 2)) return Drive.MOTOR_PAUSED;
+        BlockState state = level.getBlockState(pos);
+        if (!state.is(ContentRegistry.ELECTRIC_MOTOR.get()) || state.getValue(FACING) != towardLoad)
+            return Drive.MOTOR_AXIS;
+        if (level.hasNeighborSignal(pos)) return Drive.MOTOR_PAUSED;
+        int work = state.getValue(WORK);
+        boolean run = intent == DriveIntent.RUN || intent == DriveIntent.RUN_STORED;
+        if (work < cost) {
+            if (intent == DriveIntent.LOCAL || intent == DriveIntent.RUN_STORED) return Drive.MOTOR_STANDBY;
+            if (!pulse(level, pos, inventoryOwner, plate, run)) return Drive.MOTOR_POWER;
+            work += PER_PULSE;
+        }
+        if (run) {
+            var next = state.setValue(WORK, work - cost);
+            if (!level.setBlock(pos, next, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE)) return Drive.MOTOR_PAUSED;
+            if (signal(next) != signal(state)) ComparatorOutput.update(level, pos, state.getBlock());
+        }
+        return Drive.MOTOR_READY;
+    }
+
+    private static boolean pulse(ServerLevel level, BlockPos pos, @Nullable BlockPos inventoryOwner,
+                                 @Nullable SlotChange plate, boolean run) {
+        if (inventoryOwner == null && plate == null)
+            return run ? PowerCableBlock.draw(level, pos) : PowerCableBlock.canDraw(level, pos);
+        return PowerCableBlock.supplyForMotor(level, pos, inventoryOwner == null ? pos : inventoryOwner, plate, run);
+    }
+
+    private static String phase(ServerLevel level, BlockPos pos, BlockState state, boolean inspectPower) {
+        if (!PowerCableBlock.activePosition(level, pos) || !level.isAreaLoaded(pos, 2)) return "unloaded";
+        if (level.hasNeighborSignal(pos)) return "paused";
+        Direction front = state.getValue(FACING);
+        int turn = 0;
+        BlockPos target = pos;
+        for (int distance = 1; distance <= PressRule.MAX_SHAFTS + 1; distance++) {
+            target = target.relative(front);
+            if (!PowerCableBlock.activePosition(level, target)) return "unloaded";
+            BlockState part = level.getBlockState(target);
+            if (part.is(ContentRegistry.SHAFT_ELBOW.get())) {
+                Direction exit = ShaftElbowBlock.turn(part, front, distance, turn);
+                if (exit == null) return "shaft";
+                turn = distance;
+                front = exit;
+                continue;
+            }
+            boolean press = part.is(ContentRegistry.MECHANICAL_PRESS.get())
+                    && part.getValue(MechanicalPressBlock.FACING).getAxis() != front.getAxis();
+            boolean lift = part.is(ContentRegistry.MECHANICAL_LIFT.get())
+                    && (!level.isInWorldBounds(target.below())
+                    || !level.getBlockState(target.below()).is(ContentRegistry.MECHANICAL_LIFT.get()));
+            if (distance > turn + 1 && (press || lift)) {
+                if (!level.isAreaLoaded(target, 2)) return "unloaded";
+                if (level.hasNeighborSignal(target)) return "paused";
+                int cost = lift ? 1 : strokeCost(part.getValue(MechanicalPressBlock.UPGRADED));
+                if (state.getValue(WORK) >= cost) return "stored";
+                if (!inspectPower) return "standby";
+                return pulse(level, pos, lift ? target : null, null, false) ? "ready" : "power";
+            }
+            Drive stop = ShaftClutchBlock.obstruction(level, target, part, front.getAxis());
+            if (stop == Drive.CLUTCH || stop == Drive.UNLOADED) return stop.message;
+            if (stop == Drive.MISALIGNED) return "shaft";
+            if (stop != null) return distance == turn + 1 ? "shaft" : "press";
+        }
+        return "press";
+    }
+
+    private static Component summary(ServerLevel level, BlockPos pos, BlockState state, boolean inspectPower) {
+        return Component.translatable(STATUS + "summary",
+                Component.translatable(STATUS + phase(level, pos, state, inspectPower)), state.getValue(WORK));
+    }
+
+    @Override
+    public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
+        return summary(level, pos, state, false);
+    }
+
+    @Override
+    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+                                          Player player, InteractionHand hand, BlockHitResult hit) {
+        return stack.getItem() instanceof BlockItem ? InteractionResult.PASS : InteractionResult.TRY_WITH_EMPTY_HAND;
+    }
+
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
+                                               Player player, BlockHitResult hit) {
+        if (level instanceof ServerLevel server) player.sendOverlayMessage(summary(server, pos, state, true));
+        return InteractionResult.SUCCESS;
+    }
+}

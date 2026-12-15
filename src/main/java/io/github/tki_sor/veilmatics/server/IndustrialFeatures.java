@@ -133,6 +133,10 @@ final class IndustrialFeatures {
                         continue;
                     }
                     for (int py = ceiling; py >= floor; py--) put(px, py, pz, AIR);
+                    if (step == 0 && d <= 2 && floor <= ceiling && ceiling == top
+                            && ((h & 8) == 0 ? px - cx : pz - cz) == -sign) {
+                        exposeLode(px, floor - 1, pz);
+                    }
                     if (step >= 16 && top > cy && (hash(h, px, pz) & 7) == 0) {
                         put(px, floor - 1, pz, (h & 32) == 0 ? IRON_ORE : COPPER_ORE);
                     }
@@ -140,6 +144,16 @@ final class IndustrialFeatures {
             }
         }
         return false;
+    }
+
+    /// 洞口向外一格的横向门槛最多三块。只替换已露天的土石，原有矿脉不改种。
+    private void exposeLode(int x, int y, int z) {
+        if (nearSpawn(x, z, 40) || y < chunk.getMinY() || y >= chunk.getMaxY()) return;
+        var ground = chunk.getBlockState(pos.set(x, y, z));
+        if (!ground.is(DIRT) && !ground.is(STONE)) return;
+        var material = DeepLodes.at(seed, x, z).material();
+        if (material == DeepLodes.Material.IRON) put(x, y, z, IRON_ORE);
+        else if (material == DeepLodes.Material.COPPER) put(x, y, z, COPPER_ORE);
     }
 
     // One potential outcrop per 96-block region. Water, steep ground and the spawn clearing stay untouched.

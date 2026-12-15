@@ -12,6 +12,25 @@
           "name": "veilmatics:splitter"
         }
       ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:moon_drive",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "veilmatics:splitter",
+            "state": {
+              "upgraded": "true"
+            }
+          }
+        }
+      ]
     }
   ]
 }

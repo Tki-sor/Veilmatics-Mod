@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:blasting",
+  "cookingtime": 1800,
+  "experience": 6.3,
+  "group": "iron_ingot",
+  "ingredient": "minecraft:raw_iron_block",
+  "result": {
+    "id": "minecraft:iron_ingot",
+    "count": 9
+  }
+}

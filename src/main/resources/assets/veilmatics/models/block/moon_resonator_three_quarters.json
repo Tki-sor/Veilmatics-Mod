@@ -1,0 +1,6 @@
+{
+  "parent": "veilmatics:block/moon_resonator_stored",
+  "textures": {
+    "vial": "veilmatics:block/moon_resonator_vial_4"
+  }
+}

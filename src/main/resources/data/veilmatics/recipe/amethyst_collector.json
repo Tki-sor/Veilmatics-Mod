@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "E": "veilmatics:arcane_chip",
+    "S": "veilmatics:steel_plate",
+    "C": "minecraft:shears",
+    "I": "minecraft:copper_ingot"
+  },
+  "pattern": [
+    " E ",
+    "SCS",
+    "I I"
+  ],
+  "result": {
+    "id": "veilmatics:amethyst_collector",
+    "count": 1
+  }
+}

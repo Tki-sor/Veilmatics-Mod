@@ -14,6 +14,8 @@ import net.minecraft.gizmos.CircleGizmo;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
 import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
@@ -25,6 +27,10 @@ import net.neoforged.neoforge.client.event.RenderFrameEvent;
 
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 public final class WorkshopOverlay {
+    private static final GizmoStyle TOWER_GUIDE = GizmoStyle.strokeAndFill(0x98b7d3ee, 1.35f, 0);
+    private static final GizmoStyle BARREL_GUIDE = GizmoStyle.strokeAndFill(0x9cdeb988, 1.35f, 0);
+    private static final GizmoStyle ASSEMBLER_GUIDE = GizmoStyle.strokeAndFill(0xab9ac2ff, 1.35f, 0);
+    private static final AABB UPRIGHT = new AABB(5 / 16.0, 0, 5 / 16.0, 11 / 16.0, 1, 11 / 16.0);
     private static List<WorkshopPlan.Cell> submitted;
 
     private WorkshopOverlay() {}
@@ -80,7 +86,59 @@ public final class WorkshopOverlay {
             previous = node;
             index++;
         }
-        if (visible && CameraController.planning()) submitted = path;
+        if (visible && CameraController.planning()) {
+            submitted = path;
+            if (path.size() == 1 && WorkshopPlan.anchorCount() == 1 && !WorkshopPlan.confirmed()) {
+                windMineGuide(mc, path.getFirst());
+                recoveryGuide(mc, path.getFirst());
+            }
+        }
+    }
+
+    /// 只画电解槽右侧的共桶、回锭机和成品桶。施工计划仍只有电解槽。
+    private static void recoveryGuide(Minecraft mc, WorkshopPlan.Cell cell) {
+        if (cell.status() != WorkshopPlan.Status.READY || !cell.state().is(ContentRegistry.ELECTROLYSIS_CELL.get())
+                || !mc.player.getMainHandItem().is(ContentRegistry.ELECTROLYSIS_CELL_ITEM.get())
+                || !mc.player.getOffhandItem().is(ContentRegistry.ARCANE_ASSEMBLER_ITEM.get())
+                || cell.pos().getY() != CameraController.layer()) return;
+        var right = cell.state().getValue(BlockStateProperties.HORIZONTAL_FACING).getClockWise();
+        var shared = cell.pos().relative(right);
+        var assembler = shared.relative(right);
+        var output = assembler.relative(right);
+        var border = mc.level.getWorldBorder();
+        if (!mc.level.isInWorldBounds(cell.pos().below()) || !mc.level.isInWorldBounds(assembler.above())
+                || !mc.level.isInWorldBounds(output) || !border.isWithinBounds(cell.pos())
+                || !border.isWithinBounds(shared) || !border.isWithinBounds(assembler) || !border.isWithinBounds(output)) return;
+
+        Gizmos.cuboid(shared, BARREL_GUIDE).setAlwaysOnTop();
+        Gizmos.cuboid(assembler, ASSEMBLER_GUIDE).setAlwaysOnTop();
+        facingArrow(Vec3.atCenterOf(assembler), right, ASSEMBLER_GUIDE.stroke());
+        Gizmos.cuboid(output, BARREL_GUIDE).setAlwaysOnTop();
+    }
+
+    /// 副手风机只打开装配参考。六个空心轮廓不属于施工清单。
+    private static void windMineGuide(Minecraft mc, WorkshopPlan.Cell cell) {
+        if (!cell.state().is(ContentRegistry.POWERED_MINE.get())
+                || !mc.player.getMainHandItem().is(ContentRegistry.POWERED_MINE_ITEM.get())
+                || !mc.player.getOffhandItem().is(ContentRegistry.RIDGE_TURBINE_ITEM.get())
+                || mc.level.dimension() != Level.OVERWORLD || cell.pos().getY() != CameraController.layer()) return;
+        var mine = cell.pos();
+        var front = cell.state().getValue(BlockStateProperties.HORIZONTAL_FACING);
+        var wind = mine.relative(front.getOpposite());
+        var barrel = mine.relative(front);
+        var border = mc.level.getWorldBorder();
+        if (!mc.level.isInWorldBounds(mine.below(3)) || !mc.level.isInWorldBounds(wind.above())
+                || !mc.level.isInWorldBounds(barrel) || !border.isWithinBounds(mine)
+                || !border.isWithinBounds(wind) || !border.isWithinBounds(barrel)) return;
+
+        Gizmos.cuboid(wind, TOWER_GUIDE).setAlwaysOnTop();
+        Gizmos.cuboid(barrel, BARREL_GUIDE).setAlwaysOnTop();
+        var top = Vec3.atCenterOf(wind).add(0, 0.52, 0);
+        Gizmos.arrow(top.relative(front, -0.28), top.relative(front, 0.38), TOWER_GUIDE.stroke(), 2).setAlwaysOnTop();
+        for (int depth = 1; depth <= 2; depth++) {
+            Gizmos.cuboid(UPRIGHT.move(mine.below(depth)), TOWER_GUIDE).setAlwaysOnTop();
+            Gizmos.cuboid(UPRIGHT.move(wind.below(depth)), TOWER_GUIDE).setAlwaysOnTop();
+        }
     }
 
     // 在原版完成绘制后才允许确认，不能把排队中的图元或已被替换的快照当成已显示。
@@ -125,12 +183,15 @@ public final class WorkshopOverlay {
         } else if (state.hasProperty(TransportBlock.FACING)) {
             facingArrow(center.add(0, -0.5, 0), state.getValue(TransportBlock.FACING), color);
         } else {
-            var output = TransportBlock.output(state);
-            var start = center.relative(output, -0.41);
-            var tip = center.relative(output, 0.41);
-            Gizmos.line(start, tip, 0xb0102432, 5).setAlwaysOnTop();
-            Gizmos.arrow(start, tip, color, 3).setAlwaysOnTop();
+            verticalArrow(center, TransportBlock.output(state), color);
         }
+    }
+
+    private static void verticalArrow(Vec3 center, Direction output, int color) {
+        var start = center.relative(output, -0.41);
+        var tip = center.relative(output, 0.41);
+        Gizmos.line(start, tip, 0xb0102432, 5).setAlwaysOnTop();
+        Gizmos.arrow(start, tip, color, 3).setAlwaysOnTop();
     }
 
     // 碰撞阶梯只用于拾取。以两端实际交接高度连接成一张连续带面。
@@ -153,10 +214,12 @@ public final class WorkshopOverlay {
             beltSurface(center, state, GizmoStyle.strokeAndFill(style.stroke(),
                     endpoint || supportNeeded ? 2.7f : 1.9f, (endpoint ? 0x71000000 : 0x55000000) | rgb));
             if (!WorkshopPlan.invalidBelt()) outputArrow(center, state, 0xff000000 | rgb);
-        } else if (PlanPlacement.transport(state)) {
+        } else if (PlanPlacement.transport(state) || state.is(ContentRegistry.POWER_CABLE.get())
+                || state.is(ContentRegistry.POWER_DISCONNECT.get()) || state.is(ContentRegistry.SHAFT_ELBOW.get())
+                || state.is(ContentRegistry.SHAFT_CLUTCH.get())) {
             state.getShape(EmptyBlockGetter.INSTANCE, pos).forAllBoxes((x, y, z, u, v, w) ->
                     Gizmos.cuboid(new AABB(x, y, z, u, v, w).move(pos), style).setAlwaysOnTop());
-            if (!WorkshopPlan.invalidBelt()) outputArrow(center, state, style.stroke());
+            if (PlanPlacement.transport(state) && !WorkshopPlan.invalidBelt()) outputArrow(center, state, style.stroke());
         } else if (state.is(ContentRegistry.MECHANICAL_PRESS.get())) {
             press(center, state.getValue(BlockStateProperties.HORIZONTAL_FACING), style);
         } else if (state.is(ContentRegistry.MOON_INFUSER.get()) || state.is(ContentRegistry.SLUICE.get())) {
@@ -196,6 +259,13 @@ public final class WorkshopOverlay {
             }
         } else {
             Gizmos.cuboid(pos, style).setAlwaysOnTop();
+            if (state.is(Blocks.BARREL) || state.is(Blocks.CRAFTER) && state.hasProperty(BlockStateProperties.ORIENTATION)) {
+                var front = state.is(Blocks.BARREL) ? state.getValue(BlockStateProperties.FACING)
+                        : state.getValue(BlockStateProperties.ORIENTATION).front();
+                if (front.getAxis().isHorizontal()) facingArrow(center, front, style.stroke());
+                else verticalArrow(center, front, style.stroke());
+                return;
+            }
             var facing = state.getValueOrElse(BlockStateProperties.HORIZONTAL_FACING, null);
             if (facing == null) facing = state.getValueOrElse(BlockStateProperties.FACING, null);
             if (facing != null) facingArrow(center, facing, style.stroke());

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "E": "veilmatics:arcane_chip",
+    "C": "minecraft:copper_ingot",
+    "A": "veilmatics:shaft",
+    "P": "veilmatics:power_cable"
+  },
+  "pattern": [
+    "SES",
+    "CAC",
+    " P "
+  ],
+  "result": {
+    "id": "veilmatics:electric_motor",
+    "count": 1
+  }
+}

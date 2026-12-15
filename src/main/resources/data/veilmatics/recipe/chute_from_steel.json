@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "S": "veilmatics:steel_plate"
+  },
+  "pattern": [
+    "C C",
+    "S S",
+    "C C"
+  ],
+  "result": {
+    "id": "veilmatics:chute",
+    "count": 8
+  }
+}

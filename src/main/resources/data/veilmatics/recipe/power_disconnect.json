@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "veilmatics:power_cable",
+    "L": "minecraft:lever",
+    "P": "veilmatics:iron_plate"
+  },
+  "pattern": [
+    "CLC",
+    " P "
+  ],
+  "result": {
+    "id": "veilmatics:power_disconnect",
+    "count": 1
+  }
+}

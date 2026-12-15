@@ -1,6 +1,11 @@
 package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.server.AmethystCollectorBlock;
+import io.github.tki_sor.veilmatics.server.PowerCableBlock;
+import io.github.tki_sor.veilmatics.server.PoweredMineBlock;
+import io.github.tki_sor.veilmatics.server.ShaftElbowBlock;
+import io.github.tki_sor.veilmatics.server.SluiceBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock.Slope;
 import io.github.tki_sor.veilmatics.client.WorkshopPlan.Status;
@@ -14,10 +19,13 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.PipeBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.StairBlock;
@@ -33,7 +41,7 @@ import org.jspecify.annotations.Nullable;
 public final class PlanPlacement {
     private static final Direction[] FACES = {Direction.UP, Direction.NORTH, Direction.SOUTH,
             Direction.WEST, Direction.EAST, Direction.DOWN};
-    private record Attempt(BlockPos pos, BlockState state, BlockHitResult hit) {}
+    private record Attempt(BlockPos pos, BlockState state, BlockHitResult hit, boolean powerPort) {}
     private static @Nullable Attempt active;
 
     private PlanPlacement() {}
@@ -46,15 +54,27 @@ public final class PlanPlacement {
         return state.is(ContentRegistry.MECHANICAL_PRESS.get()) || state.is(ContentRegistry.MOON_INFUSER.get())
                 || state.is(ContentRegistry.ALLOY_FURNACE.get())
                 || state.is(ContentRegistry.MOON_RESONATOR.get()) || state.is(ContentRegistry.STEAM_GENERATOR.get())
-                || state.is(ContentRegistry.ELECTROLYSIS_CELL.get()) || state.is(ContentRegistry.ARCANE_ASSEMBLER.get());
+                || state.is(ContentRegistry.ELECTROLYSIS_CELL.get()) || state.is(ContentRegistry.ARCANE_ASSEMBLER.get())
+                || state.is(ContentRegistry.POWERED_MINE.get()) || state.is(ContentRegistry.POWER_ACCUMULATOR.get())
+                || state.is(ContentRegistry.MOON_CELL_GENERATOR.get()) || state.is(ContentRegistry.METERED_FEEDER.get())
+                || state.is(ContentRegistry.ELECTRIC_MOTOR.get()) || state.is(ContentRegistry.RIVER_PUMP.get())
+                || state.is(ContentRegistry.ROCK_CONDENSER.get())
+                || state.is(ContentRegistry.HEAT_BRIDGE.get()) || state.is(ContentRegistry.RIDGE_TURBINE.get());
+    }
+
+    /// 探头的朝向是读桶面，红石从背面输出。
+    static boolean readsStock(BlockState state) {
+        return state.is(ContentRegistry.STOCK_SENSOR.get());
     }
 
     static @Nullable BlockState preview(BlockPos pos, Direction.@Nullable Axis preferred, @Nullable Direction output) {
         var player = Minecraft.getInstance().player;
         if (player == null || !(player.getMainHandItem().getItem() instanceof BlockItem item)) return null;
         var state = item.getBlock().defaultBlockState();
-        if (frontOutputMachine(state)) {
+        if (frontOutputMachine(state) || state.is(ContentRegistry.SHAFT_ELBOW.get())) {
             state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, player.getDirection().getOpposite());
+        } else if (readsStock(state)) {
+            state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, player.getDirection());
         }
         if (state.is(ContentRegistry.BELT.get()) || state.is(ContentRegistry.SPLITTER.get())) {
             return state.setValue(BlockStateProperties.HORIZONTAL_FACING, output == null ? player.getDirection() : output);
@@ -63,8 +83,13 @@ public final class PlanPlacement {
             state = state.setValue(BlockStateProperties.AXIS, preferred);
         }
         if (check(pos, state) != Status.READY) return state;
-        var attempt = find(pos, preferred == null ? null : state);
-        return attempt == null ? state : attempt.state;
+        boolean crafter = state.is(Blocks.CRAFTER);
+        var attempt = find(pos, preferred == null || readsStock(state) || crafter ? null : state);
+        if (attempt == null) return state;
+        /// 合成器只锁定原版给出的正面和顶面，红石变化不重置已展示的设计。
+        if (crafter) return state.setValue(BlockStateProperties.ORIENTATION,
+                attempt.state.getValue(BlockStateProperties.ORIENTATION));
+        return attempt.state;
     }
 
     static Status status(BlockPos pos, BlockState state, Map<BlockPos, BlockState> supports) {
@@ -119,7 +144,119 @@ public final class PlanPlacement {
         return type == Block.class || type == RotatedPillarBlock.class || type == TransparentBlock.class
                 || type == StairBlock.class || type == SlabBlock.class || block == Blocks.GRASS_BLOCK
                 || block == ContentRegistry.SHAFT.get() || block == ContentRegistry.WATER_WHEEL.get()
-                || block == ContentRegistry.POWER_CABLE.get();
+                || block == ContentRegistry.POWER_CABLE.get() || block == ContentRegistry.POWER_DISCONNECT.get();
+    }
+
+    static boolean powerPart(ItemStack stack) {
+        return stack.is(ContentRegistry.POWER_CABLE_ITEM.get()) || stack.is(ContentRegistry.POWER_DISCONNECT_ITEM.get());
+    }
+
+    /// face 是支撑物朝向待放格的那一面，接头判断则从待放格看回支撑物。
+    static boolean powerPort(BlockState base, Direction face, ItemStack held) {
+        /// 凝岩器背口只接受铜缆；闸刀接在铜缆之外。
+        if (base.is(ContentRegistry.ROCK_CONDENSER.get()) && !held.is(ContentRegistry.POWER_CABLE_ITEM.get())) return false;
+        return (!base.hasBlockEntity() || base.is(ContentRegistry.POWER_ACCUMULATOR.get()))
+                && PowerCableBlock.connects(face.getOpposite(), base);
+    }
+
+    static boolean stockSupport(BlockState base) {
+        return !base.hasBlockEntity() && !base.canBeReplaced() && passive(base.getBlock());
+    }
+
+    /// 合金炉侧面可供热或受热，蒸汽机只供热，压机和谐振器只受热。
+    static boolean bridgeSupport(BlockState base, Direction face, Direction flow) {
+        return !base.hasBlockEntity() && face.getAxis().isHorizontal() && face.getAxis() == flow.getAxis()
+                && (base.is(ContentRegistry.ALLOY_FURNACE.get())
+                || base.is(ContentRegistry.STEAM_GENERATOR.get()) && face == flow
+                || (base.is(ContentRegistry.MECHANICAL_PRESS.get()) || base.is(ContentRegistry.MOON_RESONATOR.get()))
+                    && face == flow.getOpposite())
+                && face.getAxis() != base.getValue(BlockStateProperties.HORIZONTAL_FACING).getAxis();
+    }
+
+    static boolean shaftPart(ItemStack held) {
+        return held.is(ContentRegistry.SHAFT_ITEM.get()) || held.is(ContentRegistry.SHAFT_CLUTCH_ITEM.get());
+    }
+
+    static boolean shaftEnd(BlockState base, Direction face) {
+        return face.getAxis().isHorizontal() && (base.is(ContentRegistry.SHAFT.get())
+                || base.is(ContentRegistry.SHAFT_CLUTCH.get())) && base.getValue(BlockStateProperties.AXIS) == face.getAxis();
+    }
+
+    /// 一列提升机只从底节的四个侧面接轴。
+    static boolean liftShaft(ClientLevel level, BlockPos support, BlockState base, ItemStack held, Direction face) {
+        if (!base.is(ContentRegistry.MECHANICAL_LIFT.get()) || !face.getAxis().isHorizontal()
+                || !shaftPart(held) || !held.getComponentsPatch().isEmpty()) return false;
+        var below = support.below();
+        return loaded(level, below) && !level.getBlockState(below).is(ContentRegistry.MECHANICAL_LIFT.get());
+    }
+
+    /// 河泵和谐振器的侧轴只取水力，供电另接。
+    private static boolean waterShaftLoad(BlockState base) {
+        return base.is(ContentRegistry.RIVER_PUMP.get()) || base.is(ContentRegistry.MOON_RESONATOR.get());
+    }
+
+    /// 弯头接出的第一节仍须是直轴或离合，不能直接贴电机。
+    static boolean shaftMount(ItemStack held, BlockState base, Direction face) {
+        if (!shaftPart(held) || !face.getAxis().isHorizontal() || base.hasBlockEntity())
+            return false;
+        if (base.is(ContentRegistry.SHAFT_ELBOW.get()))
+            return ShaftElbowBlock.otherPort(base.getValue(ShaftElbowBlock.FACING), face) != null;
+        if (base.is(ContentRegistry.ELECTRIC_MOTOR.get()))
+            return face == base.getValue(BlockStateProperties.HORIZONTAL_FACING);
+        return (base.is(ContentRegistry.MECHANICAL_PRESS.get())
+                || waterShaftLoad(base) && held.getComponentsPatch().isEmpty())
+                && face.getAxis() != base.getValue(BlockStateProperties.HORIZONTAL_FACING).getAxis();
+    }
+
+    static boolean collectorCap(ClientLevel level, BlockPos tip, BlockState base, ItemStack held, Direction outward) {
+        return held.is(ContentRegistry.AMETHYST_COLLECTOR_ITEM.get()) && AmethystCollectorBlock.mountFace(base) == outward
+                && !base.canBeReplaced() && AmethystCollectorBlock.mounted(level, tip, outward);
+    }
+
+    static boolean emptyCauldron(ItemStack held) {
+        return held.is(Items.CAULDRON) && held.getComponentsPatch().isEmpty()
+                && held.getItem() instanceof BlockItem item && item.getBlock() == Blocks.CAULDRON;
+    }
+
+    /// 凝岩器正面接木桶，空锅只贴左右侧。加液仍是独立的原版操作。
+    static boolean vesselMount(BlockState base, ItemStack held, Direction face) {
+        if (emptyCauldron(held)) {
+            return base.is(ContentRegistry.ROCK_CONDENSER.get()) && face.getAxis().isHorizontal()
+                    && base.getValue(BlockStateProperties.HORIZONTAL_FACING).getAxis() != face.getAxis();
+        }
+        if (!held.is(Items.BARREL) || !held.getComponentsPatch().isEmpty()) return false;
+        if (face != Direction.UP) {
+            if (!face.getAxis().isHorizontal()) return false;
+            /// 两机都有后进前出，只有电解槽右侧是固定副产口。
+            boolean cell = base.is(ContentRegistry.ELECTROLYSIS_CELL.get());
+            if (cell || base.is(ContentRegistry.ARCANE_ASSEMBLER.get())) {
+                Direction front = base.getValue(BlockStateProperties.HORIZONTAL_FACING);
+                return face.getAxis() == front.getAxis() || cell && face == front.getClockWise();
+            }
+            /// 河泵可选前后任一桶位；锅炉只从背面取水。
+            if (base.is(ContentRegistry.RIVER_PUMP.get()))
+                return face.getAxis() == base.getValue(BlockStateProperties.HORIZONTAL_FACING).getAxis();
+            if (base.is(ContentRegistry.STEAM_GENERATOR.get()))
+                return face == base.getValue(BlockStateProperties.HORIZONTAL_FACING).getOpposite();
+            return (base.is(ContentRegistry.POWERED_MINE.get()) || base.is(ContentRegistry.ROCK_CONDENSER.get()))
+                    && base.getValue(BlockStateProperties.HORIZONTAL_FACING) == face;
+        }
+        if (verticalTransport(base.getBlock())) return true;
+        if (base.hasBlockEntity()) return false;
+        if (base.is(ContentRegistry.POWERED_MINE.get())) return base.getValue(PoweredMineBlock.SORTING);
+        if (base.is(ContentRegistry.AMETHYST_COLLECTOR.get()))
+            return base.getValue(AmethystCollectorBlock.INTAKE) != Direction.UP;
+        return SluiceBlock.usesTopInput(base) || base.is(ContentRegistry.ALLOY_FURNACE.get())
+                || base.is(ContentRegistry.STEAM_GENERATOR.get()) || base.is(ContentRegistry.MOON_RESONATOR.get())
+                || base.is(ContentRegistry.MOON_CELL_GENERATOR.get())
+                || base.is(ContentRegistry.ELECTROLYSIS_CELL.get()) || base.is(ContentRegistry.ARCANE_ASSEMBLER.get());
+    }
+
+    private static boolean vesselReceiver(ClientLevel level, BlockPos pos, ItemStack held) {
+        var seat = WorkshopPlan.vesselSeat(pos);
+        if (seat == null) return false;
+        var support = pos.relative(seat.face().getOpposite());
+        return loaded(level, support) && seat.accepts(level.getBlockState(support), held);
     }
 
     static boolean verticalTransport(Block block) {
@@ -131,17 +268,28 @@ public final class PlanPlacement {
                 || verticalTransport(state.getBlock());
     }
 
-    // Machine progress is live state. Only the outlet and drive axis define the design.
+    /// 比对安装方向，不把进度、阈值或采样结果视作重装要求。
     private static boolean matches(BlockState actual, BlockState planned) {
         if (!actual.is(planned.getBlock())) return false;
+        if (planned.is(Blocks.CRAFTER)) {
+            return actual.getValue(BlockStateProperties.ORIENTATION) == planned.getValue(BlockStateProperties.ORIENTATION);
+        }
+        if (planned.is(Blocks.BARREL)) {
+            return actual.getValue(BlockStateProperties.FACING) == planned.getValue(BlockStateProperties.FACING);
+        }
+        if (planned.is(ContentRegistry.AMETHYST_COLLECTOR.get())) {
+            return actual.getValue(AmethystCollectorBlock.INTAKE) == planned.getValue(AmethystCollectorBlock.INTAKE);
+        }
         if (planned.hasProperty(TransportBlock.SLOPE)
                 && actual.getValue(TransportBlock.SLOPE) != planned.getValue(TransportBlock.SLOPE)) return false;
-        if (frontOutputMachine(planned) || planned.is(ContentRegistry.BELT.get())
-                || planned.is(ContentRegistry.SPLITTER.get())) {
+        if (frontOutputMachine(planned) || readsStock(planned) || planned.is(ContentRegistry.BELT.get())
+                || planned.is(ContentRegistry.SPLITTER.get()) || planned.is(ContentRegistry.SHAFT_ELBOW.get())) {
             return actual.getValue(BlockStateProperties.HORIZONTAL_FACING)
                     == planned.getValue(BlockStateProperties.HORIZONTAL_FACING);
         }
-        if (planned.is(ContentRegistry.SHAFT.get()) || planned.is(ContentRegistry.WATER_WHEEL.get())) {
+        if (planned.is(ContentRegistry.SHAFT.get()) || planned.is(ContentRegistry.SHAFT_CLUTCH.get())
+                || planned.is(ContentRegistry.WATER_WHEEL.get())
+                || planned.is(ContentRegistry.POWER_DISCONNECT.get())) {
             return actual.getValue(BlockStateProperties.AXIS) == planned.getValue(BlockStateProperties.AXIS);
         }
         return true;
@@ -153,18 +301,28 @@ public final class PlanPlacement {
         var player = mc.player;
         if (level == null || player == null || mc.gameMode == null || !loaded(level, pos)) return Status.BLOCKED;
         if (pos.equals(PlacementAck.position())) return Status.BLOCKED;
+        if (state.is(ContentRegistry.SHAFT_CLUTCH.get())
+                && state.getValue(BlockStateProperties.AXIS) == Direction.Axis.Y) return Status.BLOCKED;
         var current = level.getBlockState(pos);
         if (state.getValueOrElse(TransportBlock.SLOPE, Slope.FLAT) != Slope.FLAT
                 && (!loaded(level, pos.above()) || !level.isEmptyBlock(pos.above()))) return Status.BLOCKED;
-        if (level.getBlockState(pos.below()).getValueOrElse(TransportBlock.SLOPE, Slope.FLAT) != Slope.FLAT)
-            return Status.BLOCKED;
+        var below = level.getBlockState(pos.below());
+        if (below.getValueOrElse(TransportBlock.SLOPE, Slope.FLAT) != Slope.FLAT) return Status.BLOCKED;
         if (current.is(state.getBlock())) return matches(current, state) ? Status.BUILT : Status.BLOCKED;
         if (!current.canBeReplaced() || current.hasBlockEntity()) return Status.BLOCKED;
         var stack = player.getMainHandItem();
         if (stack.isEmpty() || !(stack.getItem() instanceof BlockItem item) || item.getBlock() != state.getBlock())
             return Status.MISSING;
-        if ((item.getClass() != BlockItem.class && item.getClass() != TransportBlock.BeltItem.class) || (!passive(item.getBlock())
-                && !frontOutputMachine(state) && !state.is(ContentRegistry.SLUICE.get()) && !transport(state))
+        boolean crafter = state.is(Blocks.CRAFTER) && stack.is(Items.CRAFTER);
+        boolean cauldron = state.is(Blocks.CAULDRON) && emptyCauldron(stack);
+        boolean receiver = (state.is(Blocks.BARREL) || cauldron) && current.isAir() && vesselReceiver(level, pos, stack);
+        boolean elbow = state.is(ContentRegistry.SHAFT_ELBOW.get()) && current.isAir()
+                && WorkshopPlan.aimedSingle(pos, state.getBlock());
+        if ((item.getClass() != BlockItem.class && item.getClass() != TransportBlock.BeltItem.class
+                && !(cauldron && receiver)) || (!passive(item.getBlock())
+                && !frontOutputMachine(state) && !readsStock(state) && !state.is(ContentRegistry.SLUICE.get())
+                && !state.is(ContentRegistry.SHAFT_CLUTCH.get()) && !elbow
+                && !state.is(ContentRegistry.AMETHYST_COLLECTOR.get()) && !transport(state) && !crafter && !receiver)
                 || stack.has(DataComponents.CONSUMABLE) || stack.has(DataComponents.BLOCK_ENTITY_DATA)
                 || stack.has(DataComponents.BLOCK_STATE) || !stack.isItemEnabled(level.enabledFeatures())
                 || !player.isAlive() || player.isSpectator() || !player.mayBuild() || !level.mayInteract(player, pos)
@@ -175,18 +333,32 @@ public final class PlanPlacement {
     }
 
     private static @Nullable Attempt find(BlockPos pos, @Nullable BlockState state) {
+        var mc = Minecraft.getInstance();
+        var held = mc.player.getMainHandItem();
+        boolean looseSwitch = state == null && held.is(ContentRegistry.POWER_DISCONNECT_ITEM.get());
+        boolean sensor = state == null && held.is(ContentRegistry.STOCK_SENSOR_ITEM.get());
         Direction.Axis preferred = state != null && state.hasProperty(BlockStateProperties.AXIS)
                 ? state.getValue(BlockStateProperties.AXIS) : Direction.Axis.Y;
+        if ((looseSwitch || sensor) && mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK
+                && !hit.isInside() && pos.equals(hit.getBlockPos().relative(hit.getDirection()))) {
+            if (sensor) {
+                var clicked = against(pos, hit.getDirection(), null, null, 0, null);
+                if (clicked != null) return clicked;
+            } else preferred = hit.getDirection().getAxis();
+        }
+        Attempt fallback = null;
         for (int pass = 0; pass < 2; pass++) {
             for (Direction face : FACES) {
                 if ((face.getAxis() == preferred) != (pass == 0)) continue;
                 for (int lift = 0; lift <= (canLift(state, face) ? 1 : 0); lift++) {
                     var attempt = against(pos, face, null, state, lift, null);
-                    if (attempt != null && (state == null || matches(attempt.state, state))) return attempt;
+                    if (attempt == null || state != null && !matches(attempt.state, state)) continue;
+                    if (!looseSwitch || attempt.powerPort) return attempt;
+                    if (fallback == null) fallback = attempt;
                 }
             }
         }
-        return null;
+        return fallback;
     }
 
     static @Nullable Vec3 cornerPoint(BlockPos pos, BlockHitResult hit, Set<BlockPos> siblings) {
@@ -204,9 +376,16 @@ public final class PlanPlacement {
 
     private static @Nullable Attempt against(BlockPos pos, Direction face, @Nullable BlockState projected,
                                               @Nullable BlockState desired, int lift, @Nullable Set<BlockPos> siblings) {
+        if (desired != null && desired.is(ContentRegistry.POWER_DISCONNECT.get())
+                && desired.getValue(BlockStateProperties.AXIS) != face.getAxis()) return null;
         var mc = Minecraft.getInstance();
         var level = mc.level;
         var player = mc.player;
+        var stack = player.getMainHandItem();
+        boolean cauldron = emptyCauldron(stack);
+        boolean vessel = stack.is(Items.BARREL) || cauldron;
+        var seat = vessel ? WorkshopPlan.vesselSeat(pos) : null;
+        if (vessel && (projected != null || siblings != null || lift != 0 || seat == null || seat.face() != face)) return null;
         var support = pos.relative(face.getOpposite()).below(lift);
         if (!loaded(level, support) || !level.mayInteract(player, support)) return null;
         if (projected == null && support.equals(PlacementAck.position())) return null;
@@ -217,18 +396,63 @@ public final class PlanPlacement {
                     || !level.isEmptyBlock(pos.below()) || !level.isEmptyBlock(support.above())
                     || !player.isWithinBlockInteractionRange(pos, 0.0)) return null;
         }
-        if (base.canBeReplaced() || !transport(base) && (!passive(base.getBlock()) || base.hasBlockEntity())) return null;
+        if (base.canBeReplaced()) return null;
+        if (vessel && (!level.getBlockState(pos).isAir() || !seat.accepts(base, stack))) return null;
+        boolean conductor = powerPart(stack);
+        if ((stack.is(ContentRegistry.STOCK_SENSOR_ITEM.get()) || stack.is(Items.CRAFTER))
+                && !stockSupport(base)) return null;
+        boolean port = conductor && powerPort(base, face, stack);
+        if (conductor && !port && base.is(ContentRegistry.POWER_DISCONNECT.get())) return null;
+        boolean bridge = projected == null && stack.is(ContentRegistry.HEAT_BRIDGE_ITEM.get())
+                && bridgeSupport(base, face, player.getDirection().getOpposite());
+        boolean shaft = projected == null && shaftMount(stack, base, face);
+        if (shaft && waterShaftLoad(base) && !level.getBlockState(pos).isAir()) return null;
+        boolean wheel = stack.is(ContentRegistry.WATER_WHEEL_ITEM.get());
+        if (wheel && WorkshopPlan.aimedSingle(pos, ContentRegistry.WATER_WHEEL.get())) {
+            if (projected != null || siblings != null || !stack.getComponentsPatch().isEmpty()
+                    || !level.getBlockState(pos).isAir() || !shaftEnd(base, face)) return null;
+            shaft = true;
+        }
+        if (base.is(ContentRegistry.MECHANICAL_LIFT.get()) && shaftPart(stack) && face.getAxis().isHorizontal()) {
+            if (projected != null || !level.getBlockState(pos).isAir() || !liftShaft(level, support, base, stack, face))
+                return null;
+            shaft = true;
+        }
+        boolean elbow = stack.is(ContentRegistry.SHAFT_ELBOW_ITEM.get());
+        if (elbow && (projected != null || siblings != null || !shaftEnd(base, face))) return null;
+        if (base.is(ContentRegistry.SHAFT_ELBOW.get()) && (!shaft || siblings != null || desired == null
+                || !level.getBlockState(pos).isAir() || !WorkshopPlan.aimedSingle(pos, desired.getBlock()))) return null;
+        boolean clutchEnd = !wheel && projected == null && base.is(ContentRegistry.SHAFT_CLUTCH.get()) && shaftEnd(base, face)
+                && WorkshopPicking.drivePart(stack, face, player.getDirection());
+        if (stack.is(ContentRegistry.SHAFT_CLUTCH_ITEM.get())
+                && (base.is(ContentRegistry.SHAFT.get()) || base.is(ContentRegistry.WATER_WHEEL.get()))
+                && base.getValue(BlockStateProperties.AXIS) != face.getAxis()) return null;
+        boolean cap = projected == null && stack.is(ContentRegistry.AMETHYST_COLLECTOR_ITEM.get())
+                && WorkshopPlan.aimedSingle(pos, ContentRegistry.AMETHYST_COLLECTOR.get())
+                && collectorCap(level, support, base, stack, face);
+        if (!cap && desired != null && desired.is(ContentRegistry.AMETHYST_COLLECTOR.get())
+                && desired.getValue(AmethystCollectorBlock.INTAKE) != Direction.DOWN) return null;
+        if (!vessel && !port && !bridge && !shaft && !clutchEnd && !cap && !transport(base)
+                && (base.hasBlockEntity() || !passive(base.getBlock()))) return null;
+        boolean cable = base.is(ContentRegistry.POWER_CABLE.get());
+        if (cable && projected != null) base = base.setValue(PipeBlock.PROPERTY_BY_DIRECTION.get(face), false);
         var shape = base.getShape(level, support, CollisionContext.of(player));
         if (shape.isEmpty()) return null;
         var bounds = shape.bounds().move(support);
         var eye = player.getEyePosition();
-        var point = bounds.getCenter().with(face.getAxis(), face.getAxisDirection() == Direction.AxisDirection.POSITIVE
+        var center = cable || base.is(ContentRegistry.SHAFT_ELBOW.get())
+                ? Vec3.atCenterOf(support) : bounds.getCenter();
+        var point = center.with(face.getAxis(), face.getAxisDirection() == Direction.AxisDirection.POSITIVE
                 ? bounds.max(face.getAxis()) : bounds.min(face.getAxis()));
         // Aim at the output side of the support. The actual clipped hit must reproduce the preview.
         if (desired != null && (desired.is(ContentRegistry.BELT.get()) || desired.is(ContentRegistry.SPLITTER.get()))) {
+            var facing = desired.getValue(TransportBlock.FACING);
+            var slope = desired.getValueOrElse(TransportBlock.SLOPE, Slope.FLAT);
             point = Vec3.atCenterOf(support).with(face.getAxis(), point.get(face.getAxis()))
-                    .add(TransportBlock.placementOffset(face, desired.getValue(TransportBlock.FACING),
-                            desired.getValueOrElse(TransportBlock.SLOPE, Slope.FLAT)));
+                    .add(TransportBlock.placementOffset(face, facing, slope));
+            /// 提升机顶面在 3/8 处收边，沿主轴内移，仍保留朝向和坡度编码。
+            if (projected == null && face == Direction.UP && slope != Slope.DOWN
+                    && base.is(ContentRegistry.MECHANICAL_LIFT.get())) point = point.relative(facing, -1.0 / 2048);
             if (face.getAxis().isHorizontal()) point = point.add(0, lift - 0.25, 0);
         }
         if (!WorkshopPicking.inReach(eye, point, player.blockInteractionRange())) return null;
@@ -252,7 +476,6 @@ public final class PlanPlacement {
         if (hit.getType() != HitResult.Type.BLOCK || hit.isInside() || !hit.getBlockPos().equals(support)
                 || hit.getDirection() != face || !WorkshopPicking.inReach(eye, hit.getLocation(), player.blockInteractionRange()))
             return null;
-        var stack = player.getMainHandItem();
         var context = projected == null ? new BlockPlaceContext(player, InteractionHand.MAIN_HAND, stack, hit)
                 : new BlockPlaceContext(player, InteractionHand.MAIN_HAND, stack, hit) {
                     // The future support occupies its own cell even though the live world still contains air.
@@ -267,8 +490,12 @@ public final class PlanPlacement {
         if (context == null || !context.canPlace() || !pos.equals(context.getClickedPos())
                 || !player.mayUseItemAt(pos, face, stack)) return null;
         var placement = ((BlockItem) stack.getItem()).getBlock().getStateForPlacement(context);
-        if (placement == null || !placement.canSurvive(level, pos)
+        if (placement == null || cauldron && !placement.is(Blocks.CAULDRON) || !placement.canSurvive(level, pos)
                 || !level.isUnobstructed(placement, pos, CollisionContext.placementContext(player))) return null;
-        return new Attempt(pos, placement, hit);
+        if (bridge && !bridgeSupport(base, face, placement.getValue(BlockStateProperties.HORIZONTAL_FACING))) return null;
+        if (shaft && placement.getValue(BlockStateProperties.AXIS) != face.getAxis()) return null;
+        if (elbow && ShaftElbowBlock.otherPort(placement.getValue(ShaftElbowBlock.FACING), face.getOpposite()) == null)
+            return null;
+        return new Attempt(pos, placement, hit, port);
     }
 }

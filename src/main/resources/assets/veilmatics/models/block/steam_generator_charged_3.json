@@ -1,0 +1,6 @@
+{
+  "parent": "veilmatics:block/steam_generator_charged",
+  "textures": {
+    "gauge": "veilmatics:block/steam_generator_reserve_3"
+  }
+}

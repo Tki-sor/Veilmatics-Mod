@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "R": "minecraft:redstone",
+    "S": "veilmatics:shaft",
+    "D": "veilmatics:moon_drive",
+    "P": "veilmatics:steel_plate"
+  },
+  "pattern": [
+    " R ",
+    "SDS",
+    " P "
+  ],
+  "result": {
+    "id": "veilmatics:shaft_clutch",
+    "count": 1
+  }
+}

@@ -3,7 +3,7 @@
   "textures": {
     "up": "veilmatics:block/alloy_furnace_top_hot",
     "north": "veilmatics:block/alloy_furnace_front_hot",
-    "west": "veilmatics:block/alloy_furnace_side_hot",
-    "east": "veilmatics:block/alloy_furnace_side_hot"
+    "side": "veilmatics:block/alloy_furnace_side_hot",
+    "port": "veilmatics:block/alloy_furnace_port_hot"
   }
 }

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:shaft",
+    "P": "veilmatics:steel_plate",
+    "D": "veilmatics:moon_drive"
+  },
+  "pattern": [
+    "SP",
+    "DS"
+  ],
+  "result": {
+    "id": "veilmatics:shaft_elbow",
+    "count": 1
+  }
+}

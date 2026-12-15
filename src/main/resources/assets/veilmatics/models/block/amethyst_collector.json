@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "veilmatics:block/workshop_steel",
+    "up": "veilmatics:block/amethyst_collector_top",
+    "down": "veilmatics:block/amethyst_collector_grip",
+    "north": "veilmatics:block/amethyst_collector_side",
+    "south": "veilmatics:block/amethyst_collector_side",
+    "east": "veilmatics:block/amethyst_collector_side",
+    "west": "veilmatics:block/amethyst_collector_side"
+  }
+}

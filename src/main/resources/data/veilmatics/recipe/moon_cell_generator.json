@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "E": "veilmatics:etched_crystal",
+    "C": "minecraft:copper_ingot",
+    "M": "veilmatics:moon_drive",
+    "P": "veilmatics:power_cable"
+  },
+  "pattern": [
+    "SES",
+    "CMC",
+    " P "
+  ],
+  "result": {
+    "id": "veilmatics:moon_cell_generator",
+    "count": 1
+  }
+}

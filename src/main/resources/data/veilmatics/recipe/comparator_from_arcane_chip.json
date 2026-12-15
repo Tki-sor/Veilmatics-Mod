@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "T": "minecraft:redstone_torch",
+    "A": "veilmatics:arcane_chip",
+    "S": "minecraft:stone"
+  },
+  "pattern": [
+    " T ",
+    "TAT",
+    "SSS"
+  ],
+  "result": {
+    "id": "minecraft:comparator",
+    "count": 1
+  }
+}

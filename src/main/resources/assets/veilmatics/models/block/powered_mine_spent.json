@@ -1,0 +1,6 @@
+{
+  "parent": "veilmatics:block/powered_mine",
+  "textures": {
+    "beam": "veilmatics:block/powered_mine_fault"
+  }
+}

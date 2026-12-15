@@ -1,0 +1,16 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/workshop_steel",
+    "latch": "veilmatics:block/metered_feeder_latch"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0], "to": [16, 7, 16],
+      "faces": {
+        "west": {"texture": "#latch", "uv": [0, 0, 16, 7], "cullface": "west"},
+        "east": {"texture": "#latch", "uv": [16, 0, 0, 7], "cullface": "east"}
+      }
+    }
+  ]
+}

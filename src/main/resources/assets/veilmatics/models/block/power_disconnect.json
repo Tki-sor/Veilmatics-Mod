@@ -1,0 +1,60 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/workshop_steel",
+    "contact": "veilmatics:block/power_disconnect"
+  },
+  "elements": [
+    {
+      "from": [4, 4, 4], "to": [12, 12, 12],
+      "faces": {
+        "up": {"texture": "#contact", "uv": [8, 0, 16, 8]},
+        "down": {"texture": "#contact", "uv": [8, 0, 16, 8]},
+        "north": {"texture": "#contact", "uv": [0, 0, 8, 8]},
+        "south": {"texture": "#contact", "uv": [0, 0, 8, 8]},
+        "east": {"texture": "#contact", "uv": [0, 0, 8, 8]},
+        "west": {"texture": "#contact", "uv": [0, 0, 8, 8]}
+      }
+    },
+    {
+      "from": [6, 2, 6], "to": [10, 4, 10],
+      "faces": {
+        "down": {"texture": "#contact", "uv": [4, 8, 8, 12]},
+        "north": {"texture": "#contact", "uv": [0, 8, 4, 10]},
+        "south": {"texture": "#contact", "uv": [0, 8, 4, 10]},
+        "east": {"texture": "#contact", "uv": [0, 8, 4, 10]},
+        "west": {"texture": "#contact", "uv": [0, 8, 4, 10]}
+      }
+    },
+    {
+      "from": [6, 12, 6], "to": [10, 14, 10],
+      "faces": {
+        "up": {"texture": "#contact", "uv": [4, 8, 8, 12]},
+        "north": {"texture": "#contact", "uv": [0, 8, 4, 10]},
+        "south": {"texture": "#contact", "uv": [0, 8, 4, 10]},
+        "east": {"texture": "#contact", "uv": [0, 8, 4, 10]},
+        "west": {"texture": "#contact", "uv": [0, 8, 4, 10]}
+      }
+    },
+    {
+      "from": [6.5, 0, 6.5], "to": [9.5, 2, 9.5],
+      "faces": {
+        "down": {"texture": "#contact", "uv": [8, 10, 11, 13]},
+        "north": {"texture": "#contact", "uv": [8, 8, 11, 10]},
+        "south": {"texture": "#contact", "uv": [8, 8, 11, 10]},
+        "east": {"texture": "#contact", "uv": [8, 8, 11, 10]},
+        "west": {"texture": "#contact", "uv": [8, 8, 11, 10]}
+      }
+    },
+    {
+      "from": [6.5, 14, 6.5], "to": [9.5, 16, 9.5],
+      "faces": {
+        "up": {"texture": "#contact", "uv": [8, 10, 11, 13]},
+        "north": {"texture": "#contact", "uv": [8, 8, 11, 10]},
+        "south": {"texture": "#contact", "uv": [8, 8, 11, 10]},
+        "east": {"texture": "#contact", "uv": [8, 8, 11, 10]},
+        "west": {"texture": "#contact", "uv": [8, 8, 11, 10]}
+      }
+    }
+  ]
+}

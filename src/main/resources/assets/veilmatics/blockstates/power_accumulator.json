@@ -1,0 +1,139 @@
+{
+  "variants": {
+    "facing=north,charge=0": {
+      "model": "veilmatics:block/power_accumulator"
+    },
+    "facing=north,charge=1": {
+      "model": "veilmatics:block/power_accumulator_1"
+    },
+    "facing=north,charge=2": {
+      "model": "veilmatics:block/power_accumulator_2"
+    },
+    "facing=north,charge=3": {
+      "model": "veilmatics:block/power_accumulator_3"
+    },
+    "facing=north,charge=4": {
+      "model": "veilmatics:block/power_accumulator_4"
+    },
+    "facing=north,charge=5": {
+      "model": "veilmatics:block/power_accumulator_5"
+    },
+    "facing=north,charge=6": {
+      "model": "veilmatics:block/power_accumulator_6"
+    },
+    "facing=north,charge=7": {
+      "model": "veilmatics:block/power_accumulator_7"
+    },
+    "facing=north,charge=8": {
+      "model": "veilmatics:block/power_accumulator_8"
+    },
+    "facing=east,charge=0": {
+      "model": "veilmatics:block/power_accumulator",
+      "y": 90
+    },
+    "facing=east,charge=1": {
+      "model": "veilmatics:block/power_accumulator_1",
+      "y": 90
+    },
+    "facing=east,charge=2": {
+      "model": "veilmatics:block/power_accumulator_2",
+      "y": 90
+    },
+    "facing=east,charge=3": {
+      "model": "veilmatics:block/power_accumulator_3",
+      "y": 90
+    },
+    "facing=east,charge=4": {
+      "model": "veilmatics:block/power_accumulator_4",
+      "y": 90
+    },
+    "facing=east,charge=5": {
+      "model": "veilmatics:block/power_accumulator_5",
+      "y": 90
+    },
+    "facing=east,charge=6": {
+      "model": "veilmatics:block/power_accumulator_6",
+      "y": 90
+    },
+    "facing=east,charge=7": {
+      "model": "veilmatics:block/power_accumulator_7",
+      "y": 90
+    },
+    "facing=east,charge=8": {
+      "model": "veilmatics:block/power_accumulator_8",
+      "y": 90
+    },
+    "facing=south,charge=0": {
+      "model": "veilmatics:block/power_accumulator",
+      "y": 180
+    },
+    "facing=south,charge=1": {
+      "model": "veilmatics:block/power_accumulator_1",
+      "y": 180
+    },
+    "facing=south,charge=2": {
+      "model": "veilmatics:block/power_accumulator_2",
+      "y": 180
+    },
+    "facing=south,charge=3": {
+      "model": "veilmatics:block/power_accumulator_3",
+      "y": 180
+    },
+    "facing=south,charge=4": {
+      "model": "veilmatics:block/power_accumulator_4",
+      "y": 180
+    },
+    "facing=south,charge=5": {
+      "model": "veilmatics:block/power_accumulator_5",
+      "y": 180
+    },
+    "facing=south,charge=6": {
+      "model": "veilmatics:block/power_accumulator_6",
+      "y": 180
+    },
+    "facing=south,charge=7": {
+      "model": "veilmatics:block/power_accumulator_7",
+      "y": 180
+    },
+    "facing=south,charge=8": {
+      "model": "veilmatics:block/power_accumulator_8",
+      "y": 180
+    },
+    "facing=west,charge=0": {
+      "model": "veilmatics:block/power_accumulator",
+      "y": 270
+    },
+    "facing=west,charge=1": {
+      "model": "veilmatics:block/power_accumulator_1",
+      "y": 270
+    },
+    "facing=west,charge=2": {
+      "model": "veilmatics:block/power_accumulator_2",
+      "y": 270
+    },
+    "facing=west,charge=3": {
+      "model": "veilmatics:block/power_accumulator_3",
+      "y": 270
+    },
+    "facing=west,charge=4": {
+      "model": "veilmatics:block/power_accumulator_4",
+      "y": 270
+    },
+    "facing=west,charge=5": {
+      "model": "veilmatics:block/power_accumulator_5",
+      "y": 270
+    },
+    "facing=west,charge=6": {
+      "model": "veilmatics:block/power_accumulator_6",
+      "y": 270
+    },
+    "facing=west,charge=7": {
+      "model": "veilmatics:block/power_accumulator_7",
+      "y": 270
+    },
+    "facing=west,charge=8": {
+      "model": "veilmatics:block/power_accumulator_8",
+      "y": 270
+    }
+  }
+}

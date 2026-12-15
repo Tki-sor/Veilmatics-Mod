@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "G": "minecraft:glass",
+    "C": "minecraft:copper_ingot",
+    "S": "veilmatics:steel_plate",
+    "E": "veilmatics:etched_crystal",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    "GCG",
+    "SES",
+    " R "
+  ],
+  "result": {
+    "id": "veilmatics:stock_sensor",
+    "count": 1
+  }
+}

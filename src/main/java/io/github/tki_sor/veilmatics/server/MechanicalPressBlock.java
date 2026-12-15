@@ -2,6 +2,10 @@ package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.simulation.press.PressRule;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Objects;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -12,6 +16,8 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractFurnaceMenu;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -19,29 +25,36 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
-import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
+import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.block.entity.BlastFurnaceBlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTypes;
+import net.minecraft.world.level.block.entity.FurnaceBlockEntity;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
+import org.jspecify.annotations.Nullable;
 
-/** M1 水力冷压机。朝向即出口，进度值是机内唯一库存，随区块保存。 */
-public final class MechanicalPressBlock extends Block {
+/// 侧轴优先用水力。进度即机内的一份物料，达到末步后出料不再取力。
+public final class MechanicalPressBlock extends Block implements PowerProbeItem.LocalReadout {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final IntegerProperty PROGRESS =
             IntegerProperty.create("progress", PressRule.EMPTY, PressRule.READY);
 
     public static final BooleanProperty UPGRADED = BooleanProperty.create("upgraded");
     private static final int INTERVAL = 5;
+    private static final int HOT_FIRST_STROKE = 5;
+    private static final int NUGGETS_PER_BILLET = 9;
     private static final String STATUS = "status.veilmatics.press.";
 
     public MechanicalPressBlock(BlockBehaviour.Properties properties) {
@@ -71,6 +84,32 @@ public final class MechanicalPressBlock extends Block {
     }
 
     @Override
+    protected boolean hasAnalogOutputSignal(BlockState state) { return true; }
+
+    /// 读机内物料，不读前箱。热坯和冷坯都只在投料、成板和出料时改变信号。
+    private static int signal(int progress) {
+        return switch (progress) {
+            case PressRule.EMPTY -> 0;
+            case PressRule.READY -> 15;
+            default -> 1;
+        };
+    }
+
+    @Override
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, Direction side) {
+        return signal(state.getValue(PROGRESS));
+    }
+
+    private void notifyTransition(ServerLevel level, BlockPos pos, int before, int after) {
+        if (signal(before) != signal(after)) ComparatorOutput.update(level, pos, this);
+    }
+
+    @Override
+    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean moved) {
+        notifyTransition(level, pos, state.getValue(PROGRESS), PressRule.EMPTY);
+    }
+
+    @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
         if (level instanceof ServerLevel server && old.getBlock() != this) {
             server.scheduleTick(pos, this, INTERVAL);
@@ -80,30 +119,86 @@ public final class MechanicalPressBlock extends Block {
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         // 原版计划刻随区块暂停和恢复。即使缺料、停机或出口堵塞也保留下一次检查。
+        if (!PowerCableBlock.activePosition(level, pos)) {
+            level.scheduleTick(pos, this, 10);
+            return;
+        }
         boolean upgraded = state.getValue(UPGRADED);
         Direction front = state.getValue(FACING);
         int progress = state.getValue(PROGRESS);
-        boolean powered = progress != PressRule.READY && powered(level, pos, front);
-
-        SlotChange input = progress == PressRule.EMPTY && powered
-                ? findInput(level, pos.relative(front.getOpposite())) : null;
-        SlotChange output = progress == PressRule.READY
-                ? findOutput(level, pos.relative(front)) : null;
-        int next = PressRule.next(progress, powered, input != null, output != null);
-        // 停机时每半秒复查。正常运行时魔钢交替间隔 2、3 刻，十步共 25 刻。
+        var feed = feed(level, pos, state);
+        SlotChange input = feed.input;
+        if (spentBucket(input)) {
+            level.scheduleTick(pos, this, 10);
+            returnBucket(level, pos, state, feed, true);
+            return;
+        }
+        if (!canTakeBillet(level, pos, front, input)) {
+            level.scheduleTick(pos, this, 10);
+            return;
+        }
+        boolean ore = rawIron(input);
+        boolean needsOutlet = feed.needsOutlet();
+        if (needsOutlet && (ore && feed.heat == null || level.getBlockState(pos) != state
+                || !plateOutlet(level, pos, state).ready())) {
+            level.scheduleTick(pos, this, 10);
+            return;
+        }
+        boolean powered = false;
+        int retry = 10;
+        if (progress != PressRule.READY && (progress != PressRule.EMPTY || input != null)) {
+            Drive source = drive(level, pos, front, state, feed, DriveIntent.RUN);
+            powered = source.running();
+            if (source == Drive.MOTOR_POWER) retry++;
+        }
+        var output = progress == PressRule.READY ? plateOutlet(level, pos, state) : null;
+        int next = PressRule.next(progress, powered, input != null, output != null && output.ready());
         int interval = upgraded ? 2 + progress % 2 : INTERVAL;
-        level.scheduleTick(pos, this, next == progress ? 10 : interval);
+        level.scheduleTick(pos, this, next == progress ? retry : interval);
         if (next == progress) return;
+
+        if (output != null && output.hopper != null) {
+            dropPlate(level, pos, state, output.hopper);
+            return;
+        }
+
+        if (needsOutlet) {
+            var live = feed(level, pos, state);
+            if (!feed.matches(live) || rawIron(live.input) != ore || level.getBlockState(pos) != state
+                    || (feed.nuggetBatch() && !canTakeBillet(level, pos, front, live.input))
+                    || !plateOutlet(level, pos, state).ready()) return;
+            input = live.input;
+        }
+
+        /// 余热只还原粗铁或预热普通锭。九粒成坯和双料塔借锭均走完整冷轧。
+        var bridge = ore ? feed.heat : input == null || feed.tower() || feed.nuggetBatch()
+                ? null : HeatBridgeBlock.preheat(level, pos, front);
+        if (bridge != null && (needsOutlet || plateOutlet(level, pos, state).ready())) {
+            if (!needsOutlet)
+                input = findInput(level, pos.relative(front.getOpposite()), Items.IRON_INGOT.getDefaultInstance());
+            if (input == null || level.getBlockState(pos) != state) return;
+            int first = ore ? next : HOT_FIRST_STROKE;
+            if (bridge.begin(level, pos, state.setValue(PROGRESS, first))) {
+                takeBillet(input);
+                if (ore) FrontierOrders.oreReduced(level);
+                notifyTransition(level, pos, progress, first);
+                level.updateNeighbourForOutputSignal(bridge.pos(), bridge.state().getBlock());
+                return;
+            }
+            if (ore || level.getBlockState(pos) != state) return;
+        }
 
         // 在服务端同一计划刻内提交。槽位先只做预览，机器写入失败时不改变箱子。
         // 进度变化不影响形状，避免在两次写入之间触发相邻方块的形状更新。
         if (level.setBlock(pos, state.setValue(PROGRESS, next), UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE)) {
             if (input != null) {
-                input.apply();
-            } else if (output != null) {
-                output.apply();
+                if (feed.nuggetBatch()) feed.takeNuggets((BarrelBlockEntity) input.box());
+                else takeBillet(input);
+            } else if (output != null && output.slot != null) {
+                output.slot.apply();
                 FrontierOrders.plate(level, upgraded);
             }
+            notifyTransition(level, pos, progress, next);
         }
     }
 
@@ -111,15 +206,28 @@ public final class MechanicalPressBlock extends Block {
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                            Player player, InteractionHand hand, BlockHitResult hit) {
         if (stack.getItem() instanceof net.minecraft.world.item.BlockItem) return InteractionResult.PASS;
-        if (!stack.is(ContentRegistry.MOON_STEEL.get()) || state.getValue(UPGRADED) || !player.mayBuild()) {
+        if (!stack.is(ContentRegistry.MOON_STEEL.get()) || !player.mayBuild()) {
             return InteractionResult.TRY_WITH_EMPTY_HAND;
         }
-        if (level instanceof ServerLevel server && server.mayInteract(player, pos)
-                && server.setBlock(pos, state.setValue(UPGRADED, true), UPDATE_CLIENTS)) {
-            stack.consume(1, player);
-            FrontierOrders.upgrade(server);
-            player.sendOverlayMessage(Component.translatable(STATUS + "upgrade"));
+        if (!(level instanceof ServerLevel server))
+            return state.getValue(UPGRADED) ? InteractionResult.TRY_WITH_EMPTY_HAND : InteractionResult.SUCCESS;
+        if (player.level() != server || player.isSpectator() || !player.isWithinBlockInteractionRange(pos, 0.0)
+                || !PowerCableBlock.activePosition(server, pos) || !server.mayInteract(player, pos))
+            return InteractionResult.FAIL;
+        BlockState current = PowerCableBlock.loaded(server, pos);
+        if (current == null || !current.is(this)) return InteractionResult.FAIL;
+        if (current.getValue(UPGRADED)) return InteractionResult.TRY_WITH_EMPTY_HAND;
+        ItemStack held = player.getItemInHand(hand);
+        if (!ItemStack.isSameItemSameComponents(held, ContentRegistry.MOON_STEEL.get().getDefaultInstance()))
+            return InteractionResult.FAIL;
+        if (current.getValue(PROGRESS) != PressRule.EMPTY) {
+            player.sendOverlayMessage(Component.translatable(STATUS + "upgrade_busy"));
+            return InteractionResult.SUCCESS;
         }
+        if (!server.setBlock(pos, current.setValue(UPGRADED, true), UPDATE_CLIENTS)) return InteractionResult.FAIL;
+        held.consume(1, player);
+        FrontierOrders.upgrade(server);
+        player.sendOverlayMessage(Component.translatable(STATUS + "upgrade"));
         return InteractionResult.SUCCESS;
     }
 
@@ -127,28 +235,97 @@ public final class MechanicalPressBlock extends Block {
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                Player player, BlockHitResult hit) {
         if (level instanceof ServerLevel server) {
-            Component message = status(server, pos, state);
-            String rate = state.getValue(UPGRADED) ? "fast" : "normal";
-            player.sendOverlayMessage(Component.translatable(STATUS + rate, message));
+            if (state.getValue(UPGRADED) && removeGesture(player)) return removeUpgrade(server, pos, player);
+            player.sendOverlayMessage(summary(server, pos, state, DriveIntent.PREVIEW));
         }
         return InteractionResult.SUCCESS;
     }
 
-    private static Component status(ServerLevel level, BlockPos pos, BlockState state) {
+    private static boolean removeGesture(Player player) {
+        return player.isSecondaryUseActive() && player.getMainHandItem().isEmpty() && player.getOffhandItem().isEmpty();
+    }
+
+    private static boolean canRemove(ServerLevel level, BlockPos pos, Player player) {
+        return player.level() == level && player.isAlive() && !player.isSpectator() && player.mayBuild()
+                && player.isWithinBlockInteractionRange(pos, 0.0) && PowerCableBlock.activePosition(level, pos)
+                && level.mayInteract(player, pos);
+    }
+
+    private InteractionResult removeUpgrade(ServerLevel level, BlockPos pos, Player player) {
+        if (!canRemove(level, pos, player)) return InteractionResult.FAIL;
+        var current = PowerCableBlock.loaded(level, pos);
+        if (current == null || !current.is(this) || !current.getValue(UPGRADED)) return InteractionResult.FAIL;
+        if (current.getValue(PROGRESS) != PressRule.EMPTY) {
+            player.sendOverlayMessage(Component.translatable(STATUS + "remove_busy"));
+            return InteractionResult.SUCCESS;
+        }
+        int slot = player.getInventory().getSelectedSlot();
+        boolean creative = player.hasInfiniteMaterials();
+        var normal = current.setValue(UPGRADED, false);
+        int flags = UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE;
+        if (!level.setBlock(pos, normal, flags) || PowerCableBlock.loaded(level, pos) != normal)
+            return InteractionResult.FAIL;
+        if (!canRemove(level, pos, player) || !removeGesture(player) || slot != player.getInventory().getSelectedSlot()
+                || creative != player.hasInfiniteMaterials()) {
+            level.setBlock(pos, current, flags);
+            return InteractionResult.FAIL;
+        }
+        if (!creative) player.setItemInHand(InteractionHand.MAIN_HAND, ContentRegistry.MOON_STEEL.get().getDefaultInstance());
+        player.sendOverlayMessage(Component.translatable(STATUS + "removed"));
+        return InteractionResult.SUCCESS;
+    }
+
+    @Override
+    public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
+        return summary(level, pos, state, DriveIntent.LOCAL);
+    }
+
+    private static Component summary(ServerLevel level, BlockPos pos, BlockState state, DriveIntent intent) {
+        String rate = state.getValue(UPGRADED) ? "fast" : "normal";
+        return Component.translatable(STATUS + rate, status(level, pos, state, intent));
+    }
+
+    private static Component status(ServerLevel level, BlockPos pos, BlockState state, DriveIntent intent) {
+        if (!PowerCableBlock.activePosition(level, pos)) return Component.translatable("status.veilmatics.power_probe.unloaded");
         Direction front = state.getValue(FACING);
         int progress = state.getValue(PROGRESS);
         if (progress == PressRule.READY) {
-            if (inventory(level, pos.relative(front)) == null) return Component.translatable(STATUS + "outlet");
-            boolean blocked = findOutput(level, pos.relative(front)) == null;
-            return Component.translatable(STATUS + (blocked ? "output_full" : "output_ready"));
+            return Component.translatable(STATUS + plateOutlet(level, pos, state).status);
         }
-        Drive drive = drive(level, pos, front);
-        if (drive != Drive.RUNNING) {
-            return Component.translatable(STATUS + drive.message);
+        var feed = feed(level, pos, state);
+        var input = feed.input;
+        if (spentBucket(input)) return Component.translatable(STATUS + returnBucket(level, pos, state, feed, false));
+        if (!canTakeBillet(level, pos, front, input)) return Component.translatable(STATUS + "unloaded");
+        Drive drive = drive(level, pos, front, state, feed, intent);
+        if (!drive.running()) {
+            if (drive == Drive.NO_INPUT) return missingIngot(level, pos, front, feed);
+            var reason = Component.translatable(STATUS + drive.message);
+            if (progress != PressRule.EMPTY)
+                return Component.translatable(STATUS + "working", progress).append(" · ").append(reason);
+            if (drive == Drive.INTAKE_PAUSED) StockSensorBlock.appendDirectSignal(level, pos, front, reason);
+            return reason;
         }
         if (progress == PressRule.EMPTY) {
-            boolean missing = findInput(level, pos.relative(front.getOpposite())) == null;
-            return Component.translatable(STATUS + (missing ? "no_input" : "ready"));
+            if (input == null) return missingIngot(level, pos, front, feed);
+            if (feed.nuggetBatch()) {
+                var outlet = plateOutlet(level, pos, state);
+                return Component.translatable(STATUS + (outlet.ready() ? "nugget_ready" : outlet.blockage("nugget_outlet")));
+            }
+            if (rawIron(input)) {
+                if (feed.heat == null)
+                    return Component.translatable(STATUS + "ore_heat");
+                var outlet = plateOutlet(level, pos, state);
+                return Component.translatable(STATUS + (outlet.ready() ? "ore_ready" : outlet.blockage("ore_outlet")));
+            }
+            boolean direct = input.box() instanceof AbstractFurnaceBlockEntity;
+            boolean hot = !feed.tower() && HeatBridgeBlock.preheat(level, pos, front) != null;
+            if (direct || hot) {
+                var outlet = plateOutlet(level, pos, state);
+                if (!outlet.ready())
+                    return Component.translatable(STATUS + (direct ? outlet.blockage("furnace_outlet") : drive.message));
+            }
+            if (feed.tower()) return Component.translatable(STATUS + "tower_ready");
+            return Component.translatable(STATUS + (hot ? "hot_ready" : direct ? "furnace_ready" : drive.message));
         }
         return Component.translatable(STATUS + "working", progress);
     }
@@ -157,89 +334,465 @@ public final class MechanicalPressBlock extends Block {
         return level.isLoaded(pos) && level.isPositionTickingWithEntitiesLoaded(ChunkPos.pack(pos));
     }
 
-    private static boolean powered(ServerLevel level, BlockPos pos, Direction front) {
-        return drive(level, pos, front) == Drive.RUNNING;
-    }
+    enum DriveIntent { LOCAL, PREVIEW, RUN, RUN_STORED }
 
     enum Drive {
-        NO_SHAFT("shaft"), MISALIGNED("axis"), NO_WATER("water"), RUNNING("ready");
+        NO_SHAFT("shaft"), MISALIGNED("axis"), CLUTCH("clutch"), NO_WATER("water"), RUNNING("ready"),
+        MOTOR_READY("motor_ready"), MOTOR_POWER("motor_power"), MOTOR_AXIS("motor_axis"),
+        MOTOR_PAUSED("motor_paused"), MOTOR_BLOCKED("motor_blocked"), MOTOR_STANDBY("motor_standby"),
+        PRESS_PAUSED("press_paused"), HOPPER_WAIT("hopper_wait"),
+        NO_INPUT("no_input"), ORE_HEAT("ore_heat"), INTAKE_PAUSED("paused"), UNLOADED("unloaded");
 
         final String message;
         Drive(String message) { this.message = message; }
+        boolean running() { return this == RUNNING || this == MOTOR_READY; }
     }
 
     static Drive drive(ServerLevel level, BlockPos pos, Direction front) {
-        Drive right = connected(level, pos, front.getClockWise());
-        if (right == Drive.RUNNING) return right;
-        Drive left = connected(level, pos, front.getCounterClockWise());
-        if (left == Drive.RUNNING) return left;
-        if (left == Drive.NO_WATER || right == Drive.NO_WATER) return Drive.NO_WATER;
-        return left == Drive.MISALIGNED ? left : right;
+        return drive(level, pos, front, null, Feed.NONE, DriveIntent.LOCAL);
     }
 
-    static Drive connected(ServerLevel level, BlockPos pos, Direction side) {
-        for (int distance = 1; distance <= PressRule.MAX_SHAFTS + 1; distance++) {
-            BlockPos cursor = pos.relative(side, distance);
-            if (!active(level, cursor)) return Drive.NO_SHAFT;
-            BlockState state = level.getBlockState(cursor);
-            if (state.is(ContentRegistry.WATER_WHEEL.get())) {
-                if (distance == 1) return Drive.NO_SHAFT;
-                if (state.getValue(BlockStateProperties.AXIS) != side.getAxis()) return Drive.MISALIGNED;
-                return hasFlow(level, cursor, side.getAxis()) ? Drive.RUNNING : Drive.NO_WATER;
-            }
-            if (!state.is(ContentRegistry.SHAFT.get())) return Drive.NO_SHAFT;
-            if (state.getValue(BlockStateProperties.AXIS) != side.getAxis()) return Drive.MISALIGNED;
+    /// 普通铁锭仍可用水力先压后接箱。已装落板漏斗时，首冲要等它能接货。
+    private static Drive waterStroke(ServerLevel level, BlockPos pos, @Nullable BlockState press, Feed feed) {
+        if (press == null || !press.getValue(UPGRADED) || press.getValue(PROGRESS) != PressRule.EMPTY
+                || feed.input == null || feed.needsOutlet()) return Drive.RUNNING;
+        var outlet = pos.relative(press.getValue(FACING));
+        var port = inWorld(level, outlet) ? PowerCableBlock.loaded(level, outlet) : null;
+        if (port == null || !port.is(Blocks.HOPPER)) return Drive.RUNNING;
+        var delivery = plateOutlet(level, pos, press);
+        if (delivery == PlateOutlet.UNLOADED) return Drive.UNLOADED;
+        return delivery.hopper != null ? Drive.RUNNING : Drive.HOPPER_WAIT;
+    }
+
+    private static Drive drive(ServerLevel level, BlockPos pos, Direction front, @Nullable BlockState press,
+                               Feed feed, DriveIntent intent) {
+        /// 红石先挡住新坯。已投料的水力冲压仍可完成，电驱仍受停机信号控制。
+        boolean starting = press != null && press.getValue(PROGRESS) == PressRule.EMPTY;
+        if (starting) {
+            if (!level.isAreaLoaded(pos, 2)) return Drive.UNLOADED;
+            if (level.hasNeighborSignal(pos)) return Drive.INTAKE_PAUSED;
         }
-        return Drive.NO_SHAFT;
+        boolean inspectingPress = press != null && (intent == DriveIntent.LOCAL || intent == DriveIntent.PREVIEW);
+        Direction side = front.getClockWise();
+        Shaft right = trace(level, pos, side, inspectingPress);
+        if (right.water == Drive.RUNNING) return waterStroke(level, pos, press, feed);
+        Shaft left = trace(level, pos, side.getOpposite(), inspectingPress);
+        if (left.water == Drive.RUNNING) return waterStroke(level, pos, press, feed);
+        if (press != null && (right.motor != null || left.motor != null)) {
+            if (!starting) {
+                if (!level.isAreaLoaded(pos, 2)) return Drive.UNLOADED;
+                if (level.hasNeighborSignal(pos)) return Drive.PRESS_PAUSED;
+            }
+            if (intent != DriveIntent.RUN && starting) {
+                if (feed.input == null || spentBucket(feed.input)) return Drive.NO_INPUT;
+                if (rawIron(feed.input) && feed.heat == null) return Drive.ORE_HEAT;
+            }
+            BlockPos inventoryOwner = feed.needsOutlet() ? pos : null;
+            var outlet = plateOutlet(level, pos, press);
+            if (outlet == PlateOutlet.HOPPER_WAIT) return Drive.HOPPER_WAIT;
+            if (outlet == PlateOutlet.UNLOADED) return Drive.UNLOADED;
+            if (!outlet.ready()) return Drive.MOTOR_BLOCKED;
+            SlotChange plate = inventoryOwner == null ? outlet.emptyBarrelSlot() : null;
+            boolean upgraded = press.getValue(UPGRADED);
+            /// 双电机先用现有余力。左机停转时再由右机承担本冲。
+            if (right.motor != null && left.motor != null
+                    && ElectricMotorBlock.preferStored(left.motorState, left.towardLoad,
+                            right.motorState, right.towardLoad, upgraded)) {
+                var stored = intent == DriveIntent.RUN ? DriveIntent.RUN_STORED : DriveIntent.LOCAL;
+                Drive reserve = left.stroke(level, upgraded, inventoryOwner, plate, stored);
+                if (reserve.running()) return reserve;
+                return right.stroke(level, upgraded, inventoryOwner, plate, intent);
+            }
+            Drive first = right.stroke(level, upgraded, inventoryOwner, plate, intent);
+            if (first.running() || left.motor == null) return first;
+            Drive second = left.stroke(level, upgraded, inventoryOwner, plate, intent);
+            if (intent == DriveIntent.RUN && first == Drive.MOTOR_POWER && !second.running()) return first;
+            return second;
+        }
+        if (left.water == Drive.CLUTCH || right.water == Drive.CLUTCH) return Drive.CLUTCH;
+        if (left.water == Drive.UNLOADED || right.water == Drive.UNLOADED) return Drive.UNLOADED;
+        if (left.water == Drive.NO_WATER || right.water == Drive.NO_WATER) return Drive.NO_WATER;
+        return left.water == Drive.MISALIGNED ? left.water : right.water;
     }
 
-    private static boolean hasFlow(ServerLevel level, BlockPos wheel, Direction.Axis axis) {
+    static Drive inspectLift(ServerLevel level, BlockPos base, BlockPos source, boolean tracePower) {
+        return lift(level, base, source, tracePower ? DriveIntent.PREVIEW : DriveIntent.LOCAL);
+    }
+
+    static Drive drawLift(ServerLevel level, BlockPos base, BlockPos source) {
+        return lift(level, base, source, DriveIntent.RUN);
+    }
+
+    /// 全柱共用底部的轴，只有实际向上交货的那节占用出料口。
+    private static Drive lift(ServerLevel level, BlockPos base, BlockPos source, DriveIntent intent) {
+        if (!PowerCableBlock.activePosition(level, base)) return Drive.UNLOADED;
+        Drive issue = Drive.NO_SHAFT;
+        EnumMap<Direction, Shaft> motors = null;
+        int charged = 0;
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            Shaft shaft = trace(level, base, side, false);
+            if (shaft.water == Drive.RUNNING) return Drive.RUNNING;
+            if (issue == Drive.NO_SHAFT || shaft.water == Drive.CLUTCH
+                    || issue != Drive.CLUTCH && shaft.water == Drive.NO_WATER) issue = shaft.water;
+            if (shaft.motor != null) {
+                if (motors == null) motors = new EnumMap<>(Direction.class);
+                /// 按底节的接入面分开记录。两路拐弯后可能朝向相同的电机。
+                motors.put(side.getOpposite(), shaft);
+                if (shaft.motorState.getValue(ElectricMotorBlock.WORK) > 0) charged++;
+            }
+        }
+        if (motors == null) return issue;
+        if (!level.isAreaLoaded(base, 2)) return Drive.UNLOADED;
+        if (level.hasNeighborSignal(base) || (!base.equals(source) && level.hasNeighborSignal(source)))
+            return Drive.MOTOR_PAUSED;
+        issue = Drive.MOTOR_PAUSED;
+        /// 先扣一份已有余力，试过的电机不再参加本次取电。
+        if (intent != DriveIntent.LOCAL && charged > 0 && charged < motors.size()) {
+            var stored = intent == DriveIntent.RUN ? DriveIntent.RUN_STORED : DriveIntent.LOCAL;
+            var candidates = motors.values().iterator();
+            while (candidates.hasNext()) {
+                Shaft shaft = candidates.next();
+                if (shaft.motorState.getValue(ElectricMotorBlock.WORK) == 0) continue;
+                Drive drive = ElectricMotorBlock.lift(level, shaft.motor, shaft.towardLoad, source, stored);
+                if (drive.running()) return drive;
+                if (drive == Drive.MOTOR_AXIS) issue = drive;
+                candidates.remove();
+            }
+        }
+        for (var shaft : motors.values()) {
+            Drive drive = ElectricMotorBlock.lift(level, shaft.motor, shaft.towardLoad, source, intent);
+            if (drive.running() || intent == DriveIntent.LOCAL && drive == Drive.MOTOR_STANDBY) return drive;
+            if (drive == Drive.MOTOR_POWER || (drive == Drive.MOTOR_AXIS && issue == Drive.MOTOR_PAUSED)) {
+                issue = drive;
+            }
+        }
+        return issue;
+    }
+
+    private record Shaft(Drive water, @Nullable BlockPos motor, @Nullable BlockState motorState,
+                         @Nullable Direction towardLoad) {
+        static final Shaft NONE = new Shaft(Drive.NO_SHAFT);
+        static final Shaft CROOKED = new Shaft(Drive.MISALIGNED);
+        static final Shaft OPEN = new Shaft(Drive.CLUTCH);
+        static final Shaft UNKNOWN = new Shaft(Drive.UNLOADED);
+        static final Shaft DRY = new Shaft(Drive.NO_WATER);
+        static final Shaft WET = new Shaft(Drive.RUNNING);
+
+        Shaft(Drive water) { this(water, null, null, null); }
+
+        Drive stroke(ServerLevel level, boolean upgraded, @Nullable BlockPos inventoryOwner,
+                     @Nullable SlotChange plate, DriveIntent intent) {
+            return motor == null ? Drive.NO_SHAFT
+                    : ElectricMotorBlock.step(level, motor, towardLoad, upgraded, inventoryOwner, plate, intent);
+        }
+    }
+
+    private static Shaft trace(ServerLevel level, BlockPos pos, Direction side, boolean inspectingPress) {
+        int turn = 0;
+        BlockPos cursor = pos;
+        for (int distance = 1; distance <= PressRule.MAX_SHAFTS + 1; distance++) {
+            cursor = cursor.relative(side);
+            if (!PowerCableBlock.activePosition(level, cursor))
+                return inspectingPress && distance > 1 && inWorld(level, cursor) ? Shaft.UNKNOWN : Shaft.NONE;
+            BlockState state = level.getBlockState(cursor);
+            if (state.is(ContentRegistry.SHAFT_ELBOW.get())) {
+                Direction exit = ShaftElbowBlock.turn(state, side, distance, turn);
+                if (exit == null) return Shaft.CROOKED;
+                turn = distance;
+                side = exit;
+                continue;
+            }
+            if (state.is(ContentRegistry.ELECTRIC_MOTOR.get()))
+                return distance == turn + 1 ? Shaft.NONE : new Shaft(Drive.NO_SHAFT, cursor, state, side.getOpposite());
+            if (state.is(ContentRegistry.WATER_WHEEL.get())) {
+                if (distance == turn + 1) return Shaft.NONE;
+                if (state.getValue(BlockStateProperties.AXIS) != side.getAxis()) return Shaft.CROOKED;
+                return waterWheel(level, cursor, side.getAxis(), inspectingPress);
+            }
+            Drive stop = ShaftClutchBlock.obstruction(level, cursor, state, side.getAxis());
+            if (stop != null) return switch (stop) {
+                case MISALIGNED -> Shaft.CROOKED;
+                case CLUTCH -> Shaft.OPEN;
+                case UNLOADED -> Shaft.UNKNOWN;
+                default -> Shaft.NONE;
+            };
+        }
+        return Shaft.NONE;
+    }
+
+    private static boolean inWorld(ServerLevel level, BlockPos pos) {
+        return level.isInWorldBounds(pos) && level.getWorldBorder().isWithinBounds(pos);
+    }
+
+    static Drive inspectWheel(ServerLevel level, BlockPos pos, BlockState wheel) {
+        var axis = wheel.getValue(BlockStateProperties.AXIS);
+        return axis.isHorizontal() ? waterWheel(level, pos, axis, true).water : Drive.MISALIGNED;
+    }
+
+    private static Shaft waterWheel(ServerLevel level, BlockPos wheel, Direction.Axis axis, boolean inspectingPress) {
+        Shaft result = Shaft.DRY;
         for (Direction face : Direction.values()) {
             if (face.getAxis() == axis) {
                 continue;
             }
             BlockPos neighbor = wheel.relative(face);
-            if (active(level, neighbor)) {
+            if (PowerCableBlock.activePosition(level, neighbor)) {
                 FluidState fluid = level.getFluidState(neighbor);
-                if (fluid.getType() == Fluids.WATER && !fluid.isSource()) {
-                    return true;
+                if (fluid.getType() == Fluids.WATER && !fluid.isSource()) return Shaft.WET;
+            } else if (inspectingPress && inWorld(level, neighbor)) result = Shaft.UNKNOWN;
+        }
+        return result;
+    }
+
+    /// 先筛掉非箱桶端口，读数不能替相邻机器创建方块实体。
+    static @Nullable Container inventory(ServerLevel level, BlockPos pos) {
+        if (!TransportBlockEntity.available(level, pos)) return null;
+        return inventoryAtActivePort(level, pos, level.getBlockState(pos));
+    }
+
+    /// 只接收本次确认位置可用后读到的原位状态。
+    static @Nullable Container inventoryAtActivePort(ServerLevel level, BlockPos pos, BlockState state) {
+        if (!state.is(Blocks.BARREL) && !state.is(Blocks.CHEST)) return null;
+        var endpoint = TransportBlockEntity.present(level, pos);
+        if (endpoint == null || endpoint.getBlockState() != state) return null;
+        return TransportBlockEntity.storage(level, endpoint);
+    }
+
+    /// 普通炉底直供仍要求后口是空气，空箱不算。
+    private static @Nullable AbstractFurnaceBlockEntity furnaceAbove(ServerLevel level, BlockPos pos, Direction front) {
+        var rear = pos.relative(front.getOpposite());
+        if (!TransportBlockEntity.available(level, rear) || !level.getBlockState(rear).isAir()) return null;
+        return topFurnace(level, pos);
+    }
+
+    private static @Nullable AbstractFurnaceBlockEntity topFurnace(ServerLevel level, BlockPos pos) {
+        var top = pos.above();
+        if (!TransportBlockEntity.available(level, top)
+                || !(TransportBlockEntity.present(level, top) instanceof AbstractFurnaceBlockEntity furnace)
+                || furnace.getLevel() != level || !top.equals(furnace.getBlockPos())
+                || furnace.getBlockState() != level.getBlockState(top) || !TransportBlockEntity.furnacePort(furnace))
+            return null;
+        return furnace;
+    }
+
+    private record Grain(int slot, int count, int remaining) {
+        ItemStack remainder() {
+            return remaining == 0 ? ItemStack.EMPTY : new ItemStack(Items.IRON_NUGGET, remaining);
+        }
+    }
+
+    /// 选择与提交各读一次；双料塔补锭时只核对后桶和桥，不消耗它们。
+    private record Feed(@Nullable SlotChange input, HeatBridgeBlock.@Nullable Link heat, @Nullable SlotChange queuedOre,
+                        List<Grain> grains, boolean mixedNuggets) {
+        private static final Feed NONE = new Feed(null, null, null, List.of(), false);
+        private static final Feed MIXED_NUGGETS = new Feed(null, null, null, List.of(), true);
+
+        static Feed single(@Nullable SlotChange input) {
+            return input == null ? NONE : new Feed(input, null, null, List.of(), false);
+        }
+
+        boolean tower() { return queuedOre != null; }
+
+        boolean nuggetBatch() { return !grains.isEmpty(); }
+
+        boolean needsOutlet() {
+            return input != null && (nuggetBatch() || input.box() instanceof AbstractFurnaceBlockEntity || rawIron(input));
+        }
+
+        boolean matches(Feed live) {
+            return sameSlot(input, live.input) && sameSlot(queuedOre, live.queuedOre)
+                    && Objects.equals(heat, live.heat) && grains.equals(live.grains);
+        }
+
+        void takeNuggets(BarrelBlockEntity barrel) {
+            for (var grain : grains) barrel.setItem(grain.slot, grain.remainder(), true);
+            barrel.setChanged();
+        }
+
+        private static boolean sameSlot(@Nullable SlotChange first, @Nullable SlotChange second) {
+            if (first == null || second == null) return first == second;
+            return first.box() == second.box() && first.slot() == second.slot()
+                    && ItemStack.matches(first.replacement(), second.replacement());
+        }
+    }
+
+    private static Feed feed(ServerLevel level, BlockPos pos, BlockState state) {
+        if (state.getValue(PROGRESS) != PressRule.EMPTY) return Feed.NONE;
+        var front = state.getValue(FACING);
+        var source = pressInput(level, pos, front, state.getValue(UPGRADED));
+        var input = source.input;
+        if (!rawIron(input)) return source;
+        boolean tower = state.getValue(UPGRADED) && input.box() instanceof BarrelBlockEntity rear
+                && rear.getBlockState().is(Blocks.BARREL)
+                && rear.getBlockState().getValue(BlockStateProperties.FACING) == Direction.UP;
+        var heat = tower ? HeatBridgeBlock.towerHeat(level, pos, front) : HeatBridgeBlock.reduction(level, pos, front);
+        if (heat == null) return source;
+        if (heat.full()) return new Feed(input, heat, null, List.of(), false);
+        var top = furnaceInput(topFurnace(level, pos), true);
+        return top == null ? source : new Feed(top, heat, input, List.of(), false);
+    }
+
+    private static Feed pressInput(ServerLevel level, BlockPos pos, Direction front, boolean upgraded) {
+        var rearPos = pos.relative(front.getOpposite());
+        var rear = inventory(level, rearPos);
+        ItemStack ingot = Items.IRON_INGOT.getDefaultInstance();
+        if (rear != null) {
+            if (rear.getClass() != BarrelBlockEntity.class) return Feed.single(findInput(rear, ingot));
+            var barrel = (BarrelBlockEntity) rear;
+            boolean grainBarrel = upgraded && barrel.getLevel() == level && rearPos.equals(barrel.getBlockPos())
+                    && barrel.getBlockState().is(Blocks.BARREL)
+                    && barrel.getBlockState().getValue(BlockStateProperties.FACING) == Direction.UP;
+            boolean hasNuggets = false;
+            boolean onlyNuggets = true;
+            int need = NUGGETS_PER_BILLET;
+            List<Grain> grains = List.of();
+            /// 凑够九粒仍看完后桶，避免混料改变原有的铁锭优先级。
+            int oreSlot = -1;
+            boolean pure = true;
+            for (int i = 0; i < rear.getContainerSize(); i++) {
+                var stack = rear.getItem(i);
+                if (stack.isEmpty()) continue;
+                if (ItemStack.isSameItemSameComponents(stack, ingot))
+                    return Feed.single(new SlotChange(rear, i, stack.copyWithCount(stack.getCount() - 1)));
+                if (!stack.is(Items.RAW_IRON) || !stack.getComponentsPatch().isEmpty()) pure = false;
+                else if (oreSlot < 0) oreSlot = i;
+                if (!grainBarrel) continue;
+                if (!stack.is(Items.IRON_NUGGET) || !stack.getComponentsPatch().isEmpty()) {
+                    onlyNuggets = false;
+                    continue;
+                }
+                hasNuggets = true;
+                if (onlyNuggets && need > 0) {
+                    if (grains.isEmpty()) grains = new ArrayList<>(NUGGETS_PER_BILLET);
+                    int take = Math.min(need, stack.getCount());
+                    grains.add(new Grain(i, stack.getCount(), stack.getCount() - take));
+                    need -= take;
                 }
             }
+            if (hasNuggets && !onlyNuggets) return Feed.MIXED_NUGGETS;
+            if (!grains.isEmpty()) {
+                var first = grains.getFirst();
+                var input = need == 0 ? new SlotChange(rear, first.slot, first.remainder()) : null;
+                return new Feed(input, null, null, grains, false);
+            }
+            if (!pure || oreSlot < 0) return Feed.NONE;
+            var ore = rear.getItem(oreSlot);
+            return Feed.single(new SlotChange(rear, oreSlot, ore.copyWithCount(ore.getCount() - 1)));
+        }
+        return Feed.single(furnaceInput(furnaceAbove(level, pos, front), false));
+    }
+
+    private static @Nullable SlotChange furnaceInput(@Nullable AbstractFurnaceBlockEntity furnace, boolean tower) {
+        if (furnace == null) return null;
+        var ingot = Items.IRON_INGOT.getDefaultInstance();
+        SlotChange bucket = null;
+        for (int slot : furnace.getSlotsForFace(Direction.DOWN)) {
+            var stack = furnace.getItem(slot);
+            if (stack.isEmpty() || !furnace.canTakeItemThroughFace(slot, stack, Direction.DOWN)) continue;
+            if (slot == AbstractFurnaceMenu.RESULT_SLOT && ItemStack.isSameItemSameComponents(stack, ingot))
+                return new SlotChange(furnace, slot, stack.copyWithCount(stack.getCount() - 1));
+            if (slot == AbstractFurnaceMenu.FUEL_SLOT
+                    && ItemStack.isSameItemSameComponents(stack, Items.BUCKET.getDefaultInstance())
+                    && (tower ? towerBucket(furnace, stack) : !dryingSponge(furnace)))
+                bucket = new SlotChange(furnace, slot, stack.copyWithCount(stack.getCount() - 1));
+        }
+        return bucket;
+    }
+
+    /// 普通熔炉烘干湿海绵时，燃料槽的空桶还要接水。
+    private static boolean dryingSponge(AbstractFurnaceBlockEntity furnace) {
+        return furnace.getClass() == FurnaceBlockEntity.class
+                && furnace.getItem(AbstractFurnaceMenu.INGREDIENT_SLOT).is(Blocks.WET_SPONGE.asItem());
+    }
+
+    /// 双料塔只在铁料炉的成品格已空时退桶。
+    private static boolean towerBucket(AbstractFurnaceBlockEntity furnace, ItemStack bucket) {
+        boolean blast = furnace.getClass() == BlastFurnaceBlockEntity.class;
+        if ((!blast && furnace.getClass() != FurnaceBlockEntity.class) || bucket.getCount() != 1
+                || !bucket.getComponentsPatch().isEmpty() || !furnace.getItem(AbstractFurnaceMenu.RESULT_SLOT).isEmpty())
+            return false;
+        var ore = furnace.getItem(AbstractFurnaceMenu.INGREDIENT_SLOT);
+        return ore.isEmpty() || ore.getComponentsPatch().isEmpty()
+                && (ore.is(Items.RAW_IRON) || ore.is(Items.IRON_ORE) || ore.is(Blocks.DEEPSLATE_IRON_ORE.asItem())
+                || blast && ore.is(Blocks.RAW_IRON_BLOCK.asItem()));
+    }
+
+    private static boolean spentBucket(@Nullable SlotChange input) {
+        return input != null && input.box() instanceof AbstractFurnaceBlockEntity
+                && input.slot() == AbstractFurnaceMenu.FUEL_SLOT;
+    }
+
+    /// 顶炉优先下锭。空桶只在压机空闲时穿过机身，落入专用的下桶。
+    private static String returnBucket(ServerLevel level, BlockPos pos, BlockState state, Feed expected, boolean commit) {
+        BlockPos below = pos.below();
+        if (!level.isAreaLoaded(pos, 2) || !TransportBlockEntity.available(level, below)) return "unloaded";
+        if (level.hasNeighborSignal(pos)) return "bucket_paused";
+        var barrel = inventory(level, below);
+        if (barrel == null || barrel.getClass() != BarrelBlockEntity.class) return "bucket_barrel";
+        if (bucketSpace(barrel) == null) return "bucket_room";
+        if (commit) {
+            var live = feed(level, pos, state);
+            if (!spentBucket(live.input) || !expected.matches(live) || level.getBlockState(pos) != state
+                    || inventory(level, below) != barrel) return "unloaded";
+            var output = bucketSpace(barrel);
+            if (output == null) return "bucket_room";
+            live.input.exchangeOne(output);
+        }
+        return "bucket_ready";
+    }
+
+    static @Nullable SlotChange bucketSpace(Container barrel) {
+        ItemStack bucket = Items.BUCKET.getDefaultInstance();
+        int empty = -1, merge = -1;
+        for (int slot = 0; slot < barrel.getContainerSize(); slot++) {
+            var stack = barrel.getItem(slot);
+            if (stack.isEmpty()) {
+                if (empty < 0) empty = slot;
+            } else {
+                if (!ItemStack.isSameItemSameComponents(stack, bucket)) return null;
+                if (merge < 0 && stack.getCount() < barrel.getMaxStackSize(stack)) merge = slot;
+            }
+        }
+        int slot = merge < 0 ? empty : merge;
+        return slot < 0 ? null : new SlotChange(barrel, slot, bucket.copyWithCount(barrel.getItem(slot).getCount() + 1));
+    }
+
+    private static boolean rawIron(@Nullable SlotChange input) {
+        return input != null && input.box().getItem(input.slot()).is(Items.RAW_IRON);
+    }
+
+    private static boolean canTakeBillet(ServerLevel level, BlockPos pos, Direction front, @Nullable SlotChange input) {
+        return input == null || input.box() instanceof AbstractFurnaceBlockEntity
+                || input.canSetItem(level, pos.relative(front.getOpposite()));
+    }
+
+    private static void takeBillet(SlotChange input) {
+        input.apply();
+        if (input.box() instanceof AbstractFurnaceBlockEntity furnace) furnace.setChanged();
+    }
+
+    private static Component missingIngot(ServerLevel level, BlockPos pos, Direction front, Feed feed) {
+        if (feed.mixedNuggets) return Component.translatable(STATUS + "nugget_mixed");
+        if (feed.nuggetBatch())
+            return Component.translatable(STATUS + "nugget_wait", feed.grains.stream().mapToInt(Grain::count).sum());
+        return Component.translatable(STATUS + (furnaceAbove(level, pos, front) == null ? "no_input" : "furnace_wait"));
+    }
+
+    /// 留在箱内的模具和控制件只查是否存在，不创建扣料计划。
+    static boolean hasModule(@Nullable Container box, Item module) {
+        if (box == null) return false;
+        var plain = module.getDefaultInstance();
+        for (int i = 0; i < box.getContainerSize(); i++) {
+            if (ItemStack.isSameItemSameComponents(box.getItem(i), plain)) return true;
         }
         return false;
     }
 
-    // 不触发未开封战利品箱的生成。双箱在读取任一槽前先检查另一半。
-    private static boolean available(ServerLevel level, BlockPos pos) {
-        return active(level, pos)
-                && level.getBlockEntity(pos) instanceof RandomizableContainerBlockEntity box
-                && !box.isRemoved() && box.getLootTable() == null;
-    }
-
-    static Container inventory(ServerLevel level, BlockPos pos) {
-        if (!available(level, pos)) {
-            return null;
-        }
-        BlockState state = level.getBlockState(pos);
-        if (state.getBlock() == Blocks.BARREL) {
-            return (Container) level.getBlockEntity(pos);
-        }
-        if (state.getBlock() != Blocks.CHEST) {
-            return null;
-        }
-        if (state.getValue(ChestBlock.TYPE) != ChestType.SINGLE
-                && !available(level, ChestBlock.getConnectedBlockPos(pos, state))) {
-            return null;
-        }
-        return ChestBlock.getContainer((ChestBlock) Blocks.CHEST, state, level, pos, true);
-    }
-
-    private static SlotChange findInput(ServerLevel level, BlockPos pos) {
-        return findInput(level, pos, Items.IRON_INGOT.getDefaultInstance());
-    }
-
     static SlotChange findInput(ServerLevel level, BlockPos pos, ItemStack plain) {
-        Container box = inventory(level, pos);
+        return findInput(inventory(level, pos), plain);
+    }
+
+    static @Nullable SlotChange findInput(@Nullable Container box, ItemStack plain) {
         if (box == null) {
             return null;
         }
@@ -252,12 +805,73 @@ public final class MechanicalPressBlock extends Block {
         return null;
     }
 
-    private static SlotChange findOutput(ServerLevel level, BlockPos pos) {
-        return findOutput(level, pos, ContentRegistry.IRON_PLATE.get().getDefaultInstance());
+    private record PlateOutlet(@Nullable SlotChange slot, @Nullable HopperBlockEntity hopper, String status) {
+        private static final PlateOutlet MISSING = new PlateOutlet(null, null, "outlet");
+        private static final PlateOutlet FULL = new PlateOutlet(null, null, "output_full");
+        private static final PlateOutlet UNLOADED = new PlateOutlet(null, null, "unloaded");
+        private static final PlateOutlet HOPPER_WAIT = new PlateOutlet(null, null, "hopper_wait");
+
+        boolean ready() { return slot != null || hopper != null; }
+
+        @Nullable SlotChange emptyBarrelSlot() {
+            return slot != null && slot.replacement.getCount() == 1 && slot.box.getClass() == BarrelBlockEntity.class
+                    ? slot : null;
+        }
+
+        String blockage(String fallback) {
+            return this == HOPPER_WAIT || this == UNLOADED ? status : fallback;
+        }
+    }
+
+    /// 前口只预留一张铁板。魔钢压机可直接落入空漏斗，下送由漏斗自己完成。
+    private static PlateOutlet plateOutlet(ServerLevel level, BlockPos pos, BlockState state) {
+        var outlet = pos.relative(state.getValue(FACING));
+        if (!TransportBlockEntity.available(level, outlet)) return PlateOutlet.UNLOADED;
+        var port = level.getBlockState(outlet);
+        var plate = ContentRegistry.IRON_PLATE.get().getDefaultInstance();
+        if (state.getValue(UPGRADED) && port.is(Blocks.HOPPER)) {
+            if (port.getValue(HopperBlock.FACING) != Direction.DOWN || !port.getValue(HopperBlock.ENABLED))
+                return PlateOutlet.HOPPER_WAIT;
+            if (!(TransportBlockEntity.present(level, outlet) instanceof HopperBlockEntity hopper)
+                    || hopper.getClass() != HopperBlockEntity.class || hopper.getType() != BlockEntityTypes.HOPPER
+                    || hopper.getLevel() != level || !outlet.equals(hopper.getBlockPos()) || hopper.getBlockState() != port
+                    || hopper.getLootTable() != null || hopper.getContainerSize() != HopperBlockEntity.HOPPER_CONTAINER_SIZE
+                    || !ComparatorOutput.canNotify(level, outlet)) return PlateOutlet.UNLOADED;
+            if (!hopper.isEmpty() || !hopper.canPlaceItem(0, plate) || hopper.getMaxStackSize(plate) < 1)
+                return PlateOutlet.HOPPER_WAIT;
+            return new PlateOutlet(null, hopper, "hopper_ready");
+        }
+        var box = inventoryAtActivePort(level, outlet, port);
+        if (box == null) return PlateOutlet.MISSING;
+        var slot = findOutput(box, plate);
+        if (slot == null) return PlateOutlet.FULL;
+        if (!slot.canSetItem(level, outlet)) return PlateOutlet.UNLOADED;
+        return new PlateOutlet(slot, null, "output_ready");
+    }
+
+    /// 漏斗入料会通知比较器。先静默移交机内的板，拒收时仍由同一台压机保管。
+    private void dropPlate(ServerLevel level, BlockPos pos, BlockState ready, HopperBlockEntity hopper) {
+        var empty = ready.setValue(PROGRESS, PressRule.EMPTY);
+        if (PowerCableBlock.loaded(level, pos) != ready || !level.setBlock(pos, empty, UPDATE_KNOWN_SHAPE)) return;
+        var entry = ready.getValue(FACING).getOpposite();
+        var plate = ContentRegistry.IRON_PLATE.get().getDefaultInstance();
+        if (PowerCableBlock.loaded(level, pos) != empty || plateOutlet(level, pos, empty).hopper != hopper
+                || !HopperBlockEntity.addItem(null, hopper, plate, entry).isEmpty()) {
+            if (PowerCableBlock.loaded(level, pos) == empty) level.setBlock(pos, ready, UPDATE_KNOWN_SHAPE);
+            return;
+        }
+        FrontierOrders.plate(level, true);
+        if (PowerCableBlock.loaded(level, pos) == empty) {
+            level.sendBlockUpdated(pos, ready, empty, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE);
+            notifyTransition(level, pos, PressRule.READY, PressRule.EMPTY);
+        }
     }
 
     static SlotChange findOutput(ServerLevel level, BlockPos pos, ItemStack plate) {
-        Container box = inventory(level, pos);
+        return findOutput(inventory(level, pos), plate);
+    }
+
+    static @Nullable SlotChange findOutput(@Nullable Container box, ItemStack plate) {
         if (box == null) {
             return null;
         }
@@ -277,6 +891,19 @@ public final class MechanicalPressBlock extends Block {
     }
 
     record SlotChange(Container box, int slot, ItemStack replacement) {
+        boolean canSetItem(ServerLevel level, BlockPos port) {
+            return ComparatorOutput.canSetItem(level, port, box, slot);
+        }
+
+        /// 两端的槽位已预留。先静默取一件，让比较器看到完整的交割结果。
+        void exchangeOne(SlotChange output) {
+            ItemStack input = box.getItem(slot);
+            if (input.getCount() == 1) box.removeItemNoUpdate(slot);
+            else input.shrink(1);
+            output.apply();
+            box.setChanged();
+        }
+
         void apply() {
             // 原版箱子和木桶的 setItem 已负责标脏和更新比较器。
             box.setItem(slot, replacement);

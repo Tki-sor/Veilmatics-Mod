@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "E": "veilmatics:etched_crystal",
+    "S": "veilmatics:steel_plate",
+    "C": "minecraft:copper_ingot"
+  },
+  "pattern": [
+    "E",
+    "S",
+    "C"
+  ],
+  "result": {
+    "id": "veilmatics:geologic_sampler",
+    "count": 1
+  }
+}

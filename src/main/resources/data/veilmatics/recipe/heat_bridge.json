@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "A": "veilmatics:arcane_chip",
+    "M": "veilmatics:moon_steel",
+    "C": "minecraft:copper_ingot",
+    "S": "veilmatics:steel_plate"
+  },
+  "pattern": [
+    " A ",
+    "CMC",
+    " S "
+  ],
+  "result": {
+    "id": "veilmatics:heat_bridge",
+    "count": 1
+  }
+}

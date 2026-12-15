@@ -21,6 +21,11 @@ public final class WorkshopReach {
 
     private WorkshopReach() {}
 
+    static boolean active(Player player) {
+        var reach = player.getAttribute(Attributes.BLOCK_INTERACTION_RANGE);
+        return reach != null && reach.hasModifier(ID);
+    }
+
     public record Mode(boolean enabled) implements CustomPacketPayload {
         private static final Type<Mode> TYPE = new Type<>(ID);
 

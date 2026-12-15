@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "veilmatics:resonant_flux",
+    "minecraft:calcite",
+    "minecraft:flint"
+  ],
+  "result": {
+    "id": "minecraft:pointed_dripstone",
+    "count": 1
+  }
+}

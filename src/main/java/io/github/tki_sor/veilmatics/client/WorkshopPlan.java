@@ -1,6 +1,8 @@
 package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.server.AmethystCollectorBlock;
+import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -12,9 +14,13 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.BlockHitResult;
@@ -53,6 +59,8 @@ public final class WorkshopPlan {
     private static BlockPos lastTarget;
     private static BlockState cursorState;
     private static BlockState pinnedState;
+    private static VesselSeat cursorSeat;
+    private static VesselSeat pinnedSeat;
     private static boolean running;
     private static int cooldown;
 
@@ -78,8 +86,40 @@ public final class WorkshopPlan {
     public static boolean running() { return running; }
     public static boolean confirmed() { return !locked.isEmpty(); }
 
-    public static boolean waiting() { return confirmed() && PlacementAck.pending(); }
+    /// 取消路线不会撤回已经发出的交互，新路线有固定点后也要等这次回执。
+    public static boolean waiting() { return !anchors.isEmpty() && PlacementAck.pending(); }
     public static boolean timedOut() { return waiting() && PlacementAck.timedOut(); }
+
+    /// 同槽缺料时先保留锁定路线；此时解锁会让下一次同步把空手认作换料。
+    static boolean awaitingRefill() {
+        var player = Minecraft.getInstance().player;
+        return confirmed() && player != null && player.getInventory().getSelectedSlot() == slot
+                && player.getMainHandItem().isEmpty() && !waiting();
+    }
+
+    private static boolean sameMaterialRefill(Inventory inventory, int target) {
+        if (!confirmed() || running || target == slot || !inventory.getItem(slot).isEmpty()) return false;
+        var mc = Minecraft.getInstance();
+        if (world != mc.level || !CameraController.controlsActive() || !CameraController.planning()
+                || !CameraController.projectionReady() || mc.isPaused() || mc.gui.hud.isHidden()
+                || mc.player.isSpectator() || inventory != mc.player.getInventory() || PlacementAck.pending()
+                || target < 0 || target >= mc.options.keyHotbarSlots.length) return false;
+        var next = inventory.getItem(target);
+        return !next.isEmpty() && ItemStack.isSameItemSameComponents(material, next);
+    }
+
+    /// 仅在一次明确的快捷栏操作前记录来源，不能从一帧结束时的槽位猜测换料路径。
+    public static int refillSource(Inventory inventory, int target) {
+        return inventory.getSelectedSlot() == slot && sameMaterialRefill(inventory, target) ? slot : -1;
+    }
+
+    /// 保留锁定图和轴向；重新展示新余量并由玩家确认后才能继续。
+    public static void finishRefill(Inventory inventory, int source, int target) {
+        if (source < 0 || source != slot || inventory.getSelectedSlot() != target
+                || !sameMaterialRefill(inventory, target)) return;
+        slot = target;
+        pause();
+    }
 
     public static boolean turned() {
         var player = Minecraft.getInstance().player;
@@ -113,6 +153,7 @@ public final class WorkshopPlan {
         invalidBelt = false;
         lastTarget = null;
         cursorState = pinnedState = null;
+        cursorSeat = pinnedSeat = null;
     }
 
     private static void unlock() {
@@ -166,24 +207,90 @@ public final class WorkshopPlan {
         if (CameraController.worldPointer()) {
             var target = WorkshopPicking.target();
             cursorState = null;
+            cursorSeat = null;
             var mc = Minecraft.getInstance();
-            if (material.getItem() instanceof BlockItem item && item.getBlock() instanceof TransportBlock.Horizontal track
-                    && target != null && mc.hitResult instanceof BlockHitResult hit
-                    && hit.getType() == HitResult.Type.BLOCK) {
+            if (material.getItem() instanceof BlockItem item && target != null
+                    && mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK
+                    && (item.getBlock() instanceof TransportBlock.Horizontal || aimedMount(mc, target, hit))) {
                 var context = new BlockPlaceContext(mc.player, InteractionHand.MAIN_HAND, mc.player.getMainHandItem(), hit);
                 var adjusted = item.updatePlacementContext(context);
                 if (adjusted != null && target.equals(adjusted.getClickedPos())) {
-                    cursorState = track.previewPlacement(adjusted);
+                    cursorState = item.getBlock() instanceof TransportBlock.Horizontal track
+                            ? track.previewPlacement(adjusted) : item.getBlock().getStateForPlacement(adjusted);
                 }
             }
-            lastTarget = target != null && target.getY() == CameraController.layer() ? target.immutable() : null;
+            lastTarget = target == null ? null : target.immutable();
         }
-        return lastTarget == null ? null : lastTarget.atY(CameraController.layer());
+        /// 在面板上换层时，旧命中位置和安装面都不能借给新层。
+        if (lastTarget != null && lastTarget.getY() != CameraController.layer()) {
+            lastTarget = null;
+            cursorState = null;
+            cursorSeat = null;
+        }
+        return lastTarget;
+    }
+
+    private static boolean aimedMount(Minecraft mc, BlockPos target, BlockHitResult hit) {
+        if (WorkshopPicking.drivePart(material, hit.getDirection(), mc.player.getDirection()))
+            return target.equals(hit.getBlockPos().relative(hit.getDirection()));
+        boolean vessel = material.is(Items.BARREL) || PlanPlacement.emptyCauldron(material);
+        if (!material.is(ContentRegistry.AMETHYST_COLLECTOR_ITEM.get()) && !vessel) return false;
+        var face = hit.getDirection();
+        if (!WorkshopPicking.reachable() || !target.equals(hit.getBlockPos().relative(face))
+                || !WorkshopPicking.loaded(mc.level, hit.getBlockPos()))
+            return false;
+        var base = mc.level.getBlockState(hit.getBlockPos());
+        if (vessel) {
+            if (!PlanPlacement.vesselMount(base, material, face)) return false;
+            cursorSeat = new VesselSeat(base.getBlock(), face, material.is(Items.BARREL) ? Blocks.BARREL : Blocks.CAULDRON);
+            return true;
+        }
+        return face != Direction.DOWN && AmethystCollectorBlock.mountFace(base) == face;
+    }
+
+    /// 桶盖朝向由原版决定，不能用它反推当时瞄准的机器面。
+    record VesselSeat(Block machine, Direction face, Block vessel) {
+        boolean accepts(BlockState base, ItemStack held) {
+            return held.getItem() instanceof BlockItem item && item.getBlock() == vessel
+                    && (face == Direction.UP || base.is(machine)) && PlanPlacement.vesselMount(base, held, face);
+        }
+    }
+
+    static VesselSeat vesselSeat(BlockPos pos) {
+        var seat = anchors.isEmpty() ? cursorSeat : pinnedSeat;
+        if (seat == null || !aimedSingle(pos, seat.vessel())) return null;
+        return seat.face() != Direction.UP && anchors.size() > 1 ? null : seat;
+    }
+
+    /// 桶锅、侧装采收器和弯头接合只认明确瞄准的单格。
+    static boolean aimedSingle(BlockPos pos, Block block) {
+        var picked = anchors.isEmpty() ? cursorState : pinnedState;
+        if (picked == null || !picked.is(block) || !pos.equals(anchors.isEmpty() ? lastTarget : anchors.getFirst()))
+            return false;
+        if (block == ContentRegistry.AMETHYST_COLLECTOR.get()
+                && picked.getValue(AmethystCollectorBlock.INTAKE) == Direction.DOWN) return true;
+        return confirmed() ? locked.size() == 1
+                : anchors.size() <= 1 && (!CameraController.worldPointer() || pos.equals(lastTarget));
     }
 
     // Moving to Confirm crosses unrelated world cells. Only pinned points belong to the dock design.
     private static BlockPos endpoint() {
         return !CameraController.worldPointer() && !anchors.isEmpty() ? anchors.getLast() : cursor();
+    }
+
+    /// 单点落锚后保留已选的安装方向，不保留点击权限。
+    private static BlockState firstAnchorState(BlockPos pos) {
+        if (!material.is(ContentRegistry.POWER_DISCONNECT_ITEM.get())
+                && !material.is(ContentRegistry.STOCK_SENSOR_ITEM.get())
+                && !material.is(ContentRegistry.HEAT_BRIDGE_ITEM.get())
+                && !material.is(Items.CRAFTER)) return cursorState;
+        var held = Minecraft.getInstance().player.getMainHandItem();
+        if (cells.size() != 1 || !pos.equals(WorkshopPicking.target())
+                || !ItemStack.isSameItemSameComponents(held, material)
+                || !(held.getItem() instanceof BlockItem item)) return null;
+        var cell = cells.getFirst();
+        if (!cell.pos().equals(pos) || !cell.state().is(item.getBlock())) return null;
+        return cell.status() == Status.READY || cell.status() == Status.BUILT ? cell.state() : null;
     }
 
     public static void addAnchor() {
@@ -192,7 +299,10 @@ public final class WorkshopPlan {
         var pos = cursor();
         if (pos == null || !anchors.isEmpty() && anchors.getLast().equals(pos)) return;
         if (!anchors.isEmpty()) axes.add(xFirst);
-        else pinnedState = cursorState;
+        else {
+            pinnedState = firstAnchorState(pos);
+            pinnedSeat = cursorSeat;
+        }
         anchors.add(pos.immutable());
         shown = false;
     }
@@ -210,11 +320,16 @@ public final class WorkshopPlan {
     }
 
     public static void undo() {
+        if (awaitingRefill()) return;
         shown = false;
         if (confirmed()) {
             unlock();
         } else if (!anchors.isEmpty()) {
             anchors.removeLast();
+            if (anchors.isEmpty()) {
+                pinnedState = null;
+                pinnedSeat = null;
+            }
             if (!axes.isEmpty()) axes.removeLast();
         }
     }
@@ -232,6 +347,22 @@ public final class WorkshopPlan {
         invalidBelt = false;
         overflow = route.overflow();
         return route.cells();
+    }
+
+    /// 平带或上坡高端可从侧面汇入已有平带，终点保留主线的真实出料方向。
+    private static BlockState terminalBelt(ClientLevel level, Cell source, BlockPos pos, BlockState planned) {
+        if (source.status != Status.BUILT && source.status != Status.READY) return planned;
+        var slope = source.state.getValue(TransportBlock.SLOPE);
+        var outlet = source.pos.relative(source.state.getValue(TransportBlock.FACING));
+        if (slope == TransportBlock.Slope.UP) outlet = outlet.above();
+        if (slope == TransportBlock.Slope.DOWN || !outlet.equals(pos)
+                || !WorkshopPicking.loaded(level, pos) || !level.getWorldBorder().isWithinBounds(pos)) return planned;
+        var receiver = level.getBlockState(pos);
+        if (!receiver.is(ContentRegistry.BELT.get())
+                || receiver.getValue(TransportBlock.SLOPE) != TransportBlock.Slope.FLAT) return planned;
+        var exit = receiver.getValue(TransportBlock.FACING);
+        return exit.getAxis() != planned.getValue(TransportBlock.FACING).getAxis()
+                ? planned.setValue(TransportBlock.FACING, exit) : planned;
     }
 
     public static void confirm() {
@@ -272,6 +403,7 @@ public final class WorkshopPlan {
             snapshotFacing = null;
             lastTarget = null;
             cursorState = null;
+            cursorSeat = null;
             invalidBelt = false;
             overflow = false;
             cells = follow(mc);
@@ -288,10 +420,12 @@ public final class WorkshopPlan {
         var supports = new HashMap<BlockPos, BlockState>();
         var eye = mc.player.getEyePosition();
         boolean beltPlan = belt();
+        Set<BlockPos> cables = !confirmed() && material.is(ContentRegistry.POWER_CABLE_ITEM.get())
+                ? Set.copyOf(path) : Set.of();
         // 单点保留点击时的完整带型。第二个点开始，统一由整条路线决定朝向和坡度。
         var singleState = anchors.isEmpty() ? cursorState : pinnedState;
         Cell next = null;
-        int remaining = 0, last = -1;
+        int remaining = 0, last = -1, junction = -1;
         for (int i = 0; i < path.size(); i++) {
             var pos = path.get(i);
             var state = confirmed() ? blueprint.get(i).state() : path.size() == 1
@@ -301,9 +435,18 @@ public final class WorkshopPlan {
             if (!confirmed() && beltPlan && !invalidBelt && !overflow && path.size() > 1) {
                 state = state.setValue(TransportBlock.SLOPE, BeltRoute.slope(path, i));
             }
+            if (beltPlan && !invalidBelt && !overflow && i > 0 && i == path.size() - 1
+                    && state.getValue(TransportBlock.SLOPE) == TransportBlock.Slope.FLAT) {
+                var source = snapshot.getLast();
+                if (!confirmed()) state = terminalBelt(mc.level, source, pos, state);
+                /// 直铺的末格总沿用来向。锁定后的正交终点只认原接收带，不能补放。
+                if (state.getValue(TransportBlock.FACING).getAxis()
+                        != source.state.getValue(TransportBlock.FACING).getAxis()) junction = i;
+            }
+            if (!cables.isEmpty()) state = PowerCableBlock.connections(mc.level, pos, state, cables);
             var status = invalidBelt ? Status.BLOCKED : PlanPlacement.status(pos, state, supports);
             if (pos.equals(PlacementAck.position())) status = Status.PENDING;
-            else if (status != Status.BUILT && attempted.contains(pos)) status = Status.BLOCKED;
+            else if (status != Status.BUILT && (i == junction || attempted.contains(pos))) status = Status.BLOCKED;
             else if ((status == Status.READY || status == Status.SUPPORT_NEEDED) && available-- <= 0) {
                 status = Status.MISSING;
             }
@@ -323,7 +466,7 @@ public final class WorkshopPlan {
         if (beltPlan && !invalidBelt && !overflow && !supports.isEmpty()) {
             for (int i = snapshot.size() - 1; i >= 0; i--) {
                 var cell = snapshot.get(i);
-                if (cell.status() != Status.BLOCKED || attempted.contains(cell.pos())) continue;
+                if (i == junction || cell.status() != Status.BLOCKED || attempted.contains(cell.pos())) continue;
                 if (PlanPlacement.status(cell.pos(), cell.state(), supports) != Status.SUPPORT_NEEDED) continue;
                 var status = available-- > 0 ? Status.SUPPORT_NEEDED : Status.MISSING;
                 if (status == Status.SUPPORT_NEEDED) supports.put(cell.pos(), cell.state());

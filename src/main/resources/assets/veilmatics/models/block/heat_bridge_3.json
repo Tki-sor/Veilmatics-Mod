@@ -1,0 +1,7 @@
+{
+  "parent": "veilmatics:block/heat_bridge",
+  "textures": {
+    "up": "veilmatics:block/heat_bridge_top_3",
+    "side": "veilmatics:block/heat_bridge_side_3"
+  }
+}

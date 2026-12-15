@@ -1,0 +1,6 @@
+{
+  "parent": "veilmatics:block/power_disconnect",
+  "textures": {
+    "contact": "veilmatics:block/power_disconnect_automatic"
+  }
+}

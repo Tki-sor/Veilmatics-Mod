@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "E": "veilmatics:etched_crystal",
+    "C": "minecraft:copper_ingot",
+    "P": "minecraft:iron_pickaxe",
+    "M": "veilmatics:moon_steel",
+    "A": "veilmatics:shaft"
+  },
+  "pattern": [
+    "SES",
+    "CPC",
+    "MAM"
+  ],
+  "result": {
+    "id": "veilmatics:powered_mine",
+    "count": 1
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "E": "veilmatics:etched_crystal",
+    "S": "veilmatics:steel_plate",
+    "P": "minecraft:piston",
+    "C": "minecraft:copper_ingot"
+  },
+  "pattern": [
+    " E ",
+    "SPS",
+    "C C"
+  ],
+  "result": {
+    "id": "veilmatics:river_pump",
+    "count": 1
+  }
+}

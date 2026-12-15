@@ -1,0 +1,24 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/workshop_steel",
+    "top": "veilmatics:block/river_pump_lid",
+    "front": "veilmatics:block/river_pump_out",
+    "back": "veilmatics:block/river_pump_in",
+    "side": "veilmatics:block/river_pump_side",
+    "intake": "veilmatics:block/river_pump_screen"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0], "to": [16, 16, 16],
+      "faces": {
+        "up": {"texture": "#top", "cullface": "up"},
+        "down": {"texture": "#intake", "cullface": "down"},
+        "north": {"texture": "#front", "cullface": "north"},
+        "south": {"texture": "#back", "cullface": "south"},
+        "west": {"texture": "#side", "cullface": "west"},
+        "east": {"texture": "#side", "uv": [16, 0, 0, 16], "cullface": "east"}
+      }
+    }
+  ]
+}

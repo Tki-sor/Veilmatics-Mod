@@ -1,12 +1,44 @@
 {
-  "parent": "minecraft:block/cube",
+  "parent": "minecraft:block/block",
   "textures": {
     "particle": "veilmatics:block/workshop_steel",
     "down": "veilmatics:block/workshop_steel",
     "up": "veilmatics:block/steam_generator_top",
     "north": "veilmatics:block/steam_generator_front",
     "south": "veilmatics:block/electric_inlet",
-    "west": "veilmatics:block/steam_generator_side",
-    "east": "veilmatics:block/steam_generator_side"
-  }
+    "side": "veilmatics:block/steam_generator_side",
+    "gauge": "veilmatics:block/steam_generator_reserve_0"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0], "to": [16, 16, 16],
+      "faces": {
+        "up": {"texture": "#up", "cullface": "up"},
+        "down": {"texture": "#down", "cullface": "down"},
+        "north": {"texture": "#north", "cullface": "north"},
+        "south": {"texture": "#south", "cullface": "south"}
+      }
+    },
+    {
+      "from": [0, 14, 0], "to": [16, 16, 16],
+      "faces": {
+        "west": {"texture": "#side", "cullface": "west"},
+        "east": {"texture": "#side", "cullface": "east"}
+      }
+    },
+    {
+      "from": [0, 0, 0], "to": [16, 2, 16],
+      "faces": {
+        "west": {"texture": "#side", "cullface": "west"},
+        "east": {"texture": "#side", "cullface": "east"}
+      }
+    },
+    {
+      "from": [0, 2, 0], "to": [16, 14, 16],
+      "faces": {
+        "west": {"texture": "#gauge", "uv": [0, 2, 16, 14], "cullface": "west"},
+        "east": {"texture": "#gauge", "uv": [16, 2, 0, 14], "cullface": "east"}
+      }
+    }
+  ]
 }

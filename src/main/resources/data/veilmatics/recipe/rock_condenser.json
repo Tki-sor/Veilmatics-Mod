@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "E": "veilmatics:etched_crystal",
+    "C": "minecraft:copper_ingot",
+    "V": "minecraft:cauldron",
+    "R": "minecraft:cobblestone",
+    "D": "veilmatics:moon_drive"
+  },
+  "pattern": [
+    "SES",
+    "CVC",
+    "RDR"
+  ],
+  "result": {
+    "id": "veilmatics:rock_condenser",
+    "count": 1
+  }
+}

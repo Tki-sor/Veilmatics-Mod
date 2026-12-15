@@ -1,13 +1,20 @@
 package io.github.tki_sor.veilmatics.client;
 
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.server.ShaftElbowBlock;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.BlockHitResult;
@@ -22,6 +29,7 @@ public final class WorkshopPicking {
     private static BlockPos target;
     private static boolean reachable;
     private static BlockHitResult surface;
+    private static boolean faceBlocked;
 
     private WorkshopPicking() {}
 
@@ -33,8 +41,13 @@ public final class WorkshopPicking {
         return reachable;
     }
 
+    static boolean faceBlocked(HitResult current) {
+        return faceBlocked && current == surface;
+    }
+
     public static void update(Minecraft minecraft) {
         surface = null;
+        faceBlocked = false;
         target = null;
         reachable = false;
         var player = minecraft.player;
@@ -52,6 +65,8 @@ public final class WorkshopPicking {
                 CameraController.cursorY(), window.getGuiScaledWidth(), window.getGuiScaledHeight());
         double range = player.blockInteractionRange();
         BlockHitResult hit;
+        BlockPos mountedTarget = null;
+        boolean exactCap = false;
         if (CameraController.planning()) {
             int layer = CameraController.layer();
             Vec3 point = layerPoint(origin, ray, layer);
@@ -63,13 +78,68 @@ public final class WorkshopPicking {
             });
             if (hit != null) {
                 target = hit.getBlockPos();
+                var face = hit.getDirection();
+                var held = player.getMainHandItem();
+                boolean sensor = held.is(ContentRegistry.STOCK_SENSOR_ITEM.get());
+                boolean bridge = held.is(ContentRegistry.HEAT_BRIDGE_ITEM.get());
+                boolean drive = drivePart(held, face, player.getDirection());
+                boolean collector = held.is(ContentRegistry.AMETHYST_COLLECTOR_ITEM.get());
+                boolean vessel = held.is(Items.BARREL) || PlanPlacement.emptyCauldron(held);
+                if (!hit.isInside() && face.getAxis().isHorizontal()
+                        && (sensor || bridge || drive || collector || vessel || PlanPlacement.powerPart(held))) {
+                    var base = level.getBlockState(target);
+                    boolean liftShaft = drive && PlanPlacement.liftShaft(level, target, base, held, face);
+                    boolean contact;
+                    if (sensor) contact = PlanPlacement.stockSupport(base);
+                    else if (bridge) contact = PlanPlacement.bridgeSupport(base, face, player.getDirection().getOpposite());
+                    else if (collector) contact = PlanPlacement.collectorCap(level, target, base, held, face);
+                    else if (vessel) contact = PlanPlacement.vesselMount(base, held, face);
+                    else if (drive) contact = liftShaft || PlanPlacement.shaftEnd(base, face)
+                            || PlanPlacement.shaftMount(held, base, face);
+                    else contact = PlanPlacement.powerPort(base, face, held);
+                    var next = target.relative(face);
+                    if (contact && loaded(level, next) && level.getWorldBorder().isWithinBounds(next)
+                            && level.getBlockState(next).isAir()) {
+                        if (drive || collector || vessel) mountedTarget = next;
+                        else target = next;
+                        exactCap = collector || vessel || liftShaft || held.is(ContentRegistry.WATER_WHEEL_ITEM.get())
+                                || held.is(ContentRegistry.SHAFT_ELBOW_ITEM.get())
+                                || base.is(ContentRegistry.SHAFT_ELBOW.get());
+                    }
+                }
             } else {
                 target = layerCell(point, layer);
                 if (!loaded(level, target)
                         || !level.getBlockState(target).isAir()) return;
                 var support = target.below();
-                if (!level.getBlockState(support).isFaceSturdy(level, support, Direction.UP)) return;
-                hit = new BlockHitResult(point, Direction.UP, support, false);
+                if (!level.isInWorldBounds(support)) return;
+                var base = level.getBlockState(support);
+                var held = player.getMainHandItem();
+                boolean cable = (base.is(ContentRegistry.POWER_CABLE.get()) || base.is(ContentRegistry.POWER_DISCONNECT.get()))
+                        && PlanPlacement.powerPart(held) && PlanPlacement.powerPort(base, Direction.UP, held);
+                boolean tower = base.is(ContentRegistry.SHAFT.get())
+                        && base.getValue(BlockStateProperties.AXIS) == Direction.Axis.Y
+                        && (held.is(ContentRegistry.SHAFT_ITEM.get()) || held.is(ContentRegistry.POWERED_MINE_ITEM.get())
+                        || held.is(ContentRegistry.RIDGE_TURBINE_ITEM.get())
+                        || held.is(ContentRegistry.POWER_PROBE.get()) && player.isSecondaryUseActive());
+                boolean liftExit = base.is(ContentRegistry.MECHANICAL_LIFT.get())
+                        && (held.is(ContentRegistry.BELT_ITEM.get()) || held.is(ContentRegistry.SPLITTER_ITEM.get()))
+                        && held.getComponentsPatch().isEmpty();
+                exactCap = liftExit || PlanPlacement.collectorCap(level, support, base, held, Direction.UP)
+                        || PlanPlacement.vesselMount(base, held, Direction.UP);
+                if (cable || tower || exactCap) {
+                    var start = origin.y > layer + 0.002 ? point.add(ray.scale(0.002 / ray.y)) : origin;
+                    hit = base.getShape(level, support, context).clip(start, layerPoint(origin, ray, layer - 1), support);
+                    if (hit == null || hit.isInside() || hit.getDirection() != Direction.UP) return;
+                } else {
+                    if (!base.isFaceSturdy(level, support, Direction.UP)) return;
+                    hit = new BlockHitResult(point, Direction.UP, support, false);
+                }
+            }
+            if (exactCap) {
+                var placement = new BlockPlaceContext(player, InteractionHand.MAIN_HAND, player.getMainHandItem(), hit);
+                var destination = mountedTarget == null ? target : mountedTarget;
+                if (!placement.canPlace() || !destination.equals(placement.getClickedPos())) return;
             }
         } else {
             double length = origin.distanceTo(player.getEyePosition()) + Math.max(range, player.entityInteractionRange()) + 2;
@@ -106,12 +176,32 @@ public final class WorkshopPicking {
                 && level.getWorldBorder().isWithinBounds(target)
                 && level.getWorldBorder().isWithinBounds(hit.getBlockPos())) {
             // Cutaway hides upper floors from the camera, but walls still block the player's hand.
-            var first = level.clip(new ClipContext(eye, hit.getLocation(),
+            var end = hit.getLocation();
+            if (exactCap) end = end.add(end.subtract(eye).scale(0.001));
+            var first = level.clip(new ClipContext(eye, end,
                     ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
+            if (exactCap && (first.getType() != HitResult.Type.BLOCK || first.isInside()
+                    || first.getDirection() != hit.getDirection()
+                    || mountedTarget != null && first.getLocation().distanceTo(hit.getLocation()) > 0.001)) return;
             if (!unobstructed(first, hit.getBlockPos())) return;
+            /// 跟随视角可见同一块的背面。手线止于面上时可能是 MISS，只记明确遮挡。
+            if (surface == hit) {
+                faceBlocked = hit.isInside() || first.getType() == HitResult.Type.BLOCK
+                        && (first.isInside() || first.getDirection() != hit.getDirection());
+            }
+            if (mountedTarget != null) target = mountedTarget;
             minecraft.hitResult = hit;
             reachable = true;
         }
+    }
+
+    /// 电机正面或弯头的一只端口必须指回轴端。
+    static boolean drivePart(ItemStack held, Direction face, Direction looking) {
+        return face.getAxis().isHorizontal() && (PlanPlacement.shaftPart(held)
+                || held.is(ContentRegistry.WATER_WHEEL_ITEM.get()) && held.getComponentsPatch().isEmpty()
+                || held.is(ContentRegistry.SHAFT_ELBOW_ITEM.get())
+                && ShaftElbowBlock.otherPort(looking.getOpposite(), face.getOpposite()) != null
+                || held.is(ContentRegistry.ELECTRIC_MOTOR_ITEM.get()) && face == looking);
     }
 
     static boolean assistSurface(AABB box, BlockHitResult hit) {

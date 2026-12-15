@@ -47,6 +47,22 @@
           "name": "veilmatics:moon_steel"
         }
       ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "veilmatics:moon_infuser",
+        "state": {
+          "upgraded": "true"
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:moon_drive"
+        }
+      ]
     }
   ]
 }

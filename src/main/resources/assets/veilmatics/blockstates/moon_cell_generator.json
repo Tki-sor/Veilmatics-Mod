@@ -1,0 +1,79 @@
+{
+  "variants": {
+    "facing=north,charge=0": {
+      "model": "veilmatics:block/moon_cell_generator"
+    },
+    "facing=north,charge=1": {
+      "model": "veilmatics:block/moon_cell_generator_charged"
+    },
+    "facing=north,charge=2": {
+      "model": "veilmatics:block/moon_cell_generator_charged_2"
+    },
+    "facing=north,charge=3": {
+      "model": "veilmatics:block/moon_cell_generator_charged_3"
+    },
+    "facing=north,charge=4": {
+      "model": "veilmatics:block/moon_cell_generator_charged_4"
+    },
+    "facing=east,charge=0": {
+      "model": "veilmatics:block/moon_cell_generator",
+      "y": 90
+    },
+    "facing=east,charge=1": {
+      "model": "veilmatics:block/moon_cell_generator_charged",
+      "y": 90
+    },
+    "facing=east,charge=2": {
+      "model": "veilmatics:block/moon_cell_generator_charged_2",
+      "y": 90
+    },
+    "facing=east,charge=3": {
+      "model": "veilmatics:block/moon_cell_generator_charged_3",
+      "y": 90
+    },
+    "facing=east,charge=4": {
+      "model": "veilmatics:block/moon_cell_generator_charged_4",
+      "y": 90
+    },
+    "facing=south,charge=0": {
+      "model": "veilmatics:block/moon_cell_generator",
+      "y": 180
+    },
+    "facing=south,charge=1": {
+      "model": "veilmatics:block/moon_cell_generator_charged",
+      "y": 180
+    },
+    "facing=south,charge=2": {
+      "model": "veilmatics:block/moon_cell_generator_charged_2",
+      "y": 180
+    },
+    "facing=south,charge=3": {
+      "model": "veilmatics:block/moon_cell_generator_charged_3",
+      "y": 180
+    },
+    "facing=south,charge=4": {
+      "model": "veilmatics:block/moon_cell_generator_charged_4",
+      "y": 180
+    },
+    "facing=west,charge=0": {
+      "model": "veilmatics:block/moon_cell_generator",
+      "y": 270
+    },
+    "facing=west,charge=1": {
+      "model": "veilmatics:block/moon_cell_generator_charged",
+      "y": 270
+    },
+    "facing=west,charge=2": {
+      "model": "veilmatics:block/moon_cell_generator_charged_2",
+      "y": 270
+    },
+    "facing=west,charge=3": {
+      "model": "veilmatics:block/moon_cell_generator_charged_3",
+      "y": 270
+    },
+    "facing=west,charge=4": {
+      "model": "veilmatics:block/moon_cell_generator_charged_4",
+      "y": 270
+    }
+  }
+}

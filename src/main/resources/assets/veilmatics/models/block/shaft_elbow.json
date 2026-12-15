@@ -1,0 +1,86 @@
+{
+  "parent": "minecraft:block/block",
+  "display": {
+    "gui": {"rotation": [32, 225, 0], "scale": [0.82, 0.82, 0.82]}
+  },
+  "textures": {
+    "particle": "veilmatics:block/shaft_core",
+    "shell": "veilmatics:block/workshop_steel",
+    "copper": "veilmatics:block/workshop_copper",
+    "rotor": "veilmatics:block/electric_motor_rotor",
+    "hub": "veilmatics:block/wheel_hub",
+    "shaft": "veilmatics:block/shaft_core"
+  },
+  "elements": [
+    {
+      "from": [3, 3, 3], "to": [13, 12.625, 13],
+      "faces": {
+        "up": {"texture": "#shell", "uv": [3, 3, 13, 13]},
+        "down": {"texture": "#shell", "uv": [3, 3, 13, 13]},
+        "north": {"texture": "#rotor", "uv": [3, 3, 13, 13]},
+        "east": {"texture": "#rotor", "uv": [3, 3, 13, 13]},
+        "south": {"texture": "#shell", "uv": [3, 3, 13, 13]},
+        "west": {"texture": "#shell", "uv": [3, 3, 13, 13]}
+      }
+    },
+    {
+      "from": [5, 5, 1], "to": [11, 11, 3],
+      "faces": {
+        "north": {"texture": "#hub", "uv": [0, 10, 6, 16]},
+        "up": {"texture": "#hub", "uv": [1, 0, 3, 6], "rotation": 90},
+        "down": {"texture": "#hub", "uv": [1, 0, 3, 6], "rotation": 90},
+        "west": {"texture": "#hub", "uv": [1, 0, 3, 6]},
+        "east": {"texture": "#hub", "uv": [1, 0, 3, 6]}
+      }
+    },
+    {
+      "from": [6, 6, 0], "to": [10, 10, 1],
+      "faces": {
+        "north": {"texture": "#shaft", "uv": [0, 12, 4, 16]},
+        "west": {"texture": "#shaft", "uv": [0, 6, 1, 10]},
+        "east": {"texture": "#shaft", "uv": [0, 6, 1, 10]},
+        "down": {"texture": "#shaft", "uv": [0, 6, 1, 10], "rotation": 90},
+        "up": {"texture": "#shaft", "uv": [0, 0, 1, 4], "rotation": 90}
+      }
+    },
+    {
+      "from": [13, 5, 5], "to": [15, 11, 11],
+      "faces": {
+        "east": {"texture": "#hub", "uv": [0, 10, 6, 16]},
+        "up": {"texture": "#hub", "uv": [1, 0, 3, 6]},
+        "down": {"texture": "#hub", "uv": [1, 0, 3, 6]},
+        "north": {"texture": "#hub", "uv": [1, 0, 3, 6]},
+        "south": {"texture": "#hub", "uv": [1, 0, 3, 6]}
+      }
+    },
+    {
+      "from": [15, 6, 6], "to": [16, 10, 10],
+      "faces": {
+        "east": {"texture": "#shaft", "uv": [0, 12, 4, 16]},
+        "north": {"texture": "#shaft", "uv": [0, 6, 1, 10]},
+        "south": {"texture": "#shaft", "uv": [0, 6, 1, 10]},
+        "down": {"texture": "#shaft", "uv": [0, 6, 1, 10]},
+        "up": {"texture": "#shaft", "uv": [0, 0, 1, 4]}
+      }
+    },
+    {
+      "from": [7, 12.625, 3], "to": [9, 13, 7],
+      "faces": {
+        "up": {"texture": "#copper", "uv": [7, 3, 9, 7]},
+        "west": {"texture": "#copper", "uv": [5, 5, 7, 7]},
+        "east": {"texture": "#copper", "uv": [5, 5, 7, 7]},
+        "north": {"texture": "#copper", "uv": [5, 5, 7, 7]}
+      }
+    },
+    {
+      "from": [7, 12.625, 7], "to": [13, 13, 9],
+      "faces": {
+        "up": {"texture": "#copper", "uv": [7, 7, 13, 9]},
+        "north": {"texture": "#copper", "uv": [5, 5, 7, 7]},
+        "south": {"texture": "#copper", "uv": [5, 5, 7, 7]},
+        "west": {"texture": "#copper", "uv": [5, 5, 7, 7]},
+        "east": {"texture": "#copper", "uv": [5, 5, 7, 7]}
+      }
+    }
+  ]
+}

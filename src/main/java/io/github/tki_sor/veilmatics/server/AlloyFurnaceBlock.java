@@ -7,42 +7,53 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractFurnaceMenu;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.block.entity.FurnaceBlockEntity;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
+import org.jspecify.annotations.Nullable;
 
-/// 后方进铁板，顶部进煤或木炭，正面出钢板。红石信号暂停整炉。
-public final class AlloyFurnaceBlock extends Block {
+/// 后进铁板，前出钢板。炉热用完后先取满桥余热，再用芯片电热或燃料。
+public final class AlloyFurnaceBlock extends Block implements PowerProbeItem.LocalReadout {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final IntegerProperty PROGRESS = IntegerProperty.create("progress", 0, AlloyFurnaceRule.STEPS - 1);
     public static final IntegerProperty HEAT = IntegerProperty.create("heat", 0, AlloyFurnaceRule.PLATES_PER_FUEL);
+    private static final BooleanProperty RECOVERED = BooleanProperty.create("recovered");
+    private static final BooleanProperty BACKUP_FUEL = BooleanProperty.create("backup_fuel");
     private static final String STATUS = "status.veilmatics.alloy_furnace.";
 
     public AlloyFurnaceBlock(BlockBehaviour.Properties properties) {
         super(properties);
         registerDefaultState(defaultBlockState()
-                .setValue(FACING, Direction.NORTH).setValue(PROGRESS, 0).setValue(HEAT, 0));
+                .setValue(FACING, Direction.NORTH).setValue(PROGRESS, 0).setValue(HEAT, 0)
+                .setValue(RECOVERED, false).setValue(BACKUP_FUEL, false));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, PROGRESS, HEAT);
+        builder.add(FACING, PROGRESS, HEAT, RECOVERED, BACKUP_FUEL);
     }
 
     @Override
@@ -73,7 +84,7 @@ public final class AlloyFurnaceBlock extends Block {
 
     @Override
     protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean moved) {
-        if (state.getValue(HEAT) != 0) level.updateNeighbourForOutputSignal(pos, this);
+        if (state.getValue(HEAT) != 0) ComparatorOutput.update(level, pos, this);
     }
 
     @Override
@@ -83,38 +94,145 @@ public final class AlloyFurnaceBlock extends Block {
         }
     }
 
+    private static boolean loaded(ServerLevel level, BlockPos pos) {
+        return PowerCableBlock.activePosition(level, pos) && level.isAreaLoaded(pos, 2);
+    }
+
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
-        level.scheduleTick(pos, this, AlloyFurnaceRule.STEP_TICKS);
-        if (level.hasNeighborSignal(pos)) return;
+        if (!loaded(level, pos) || level.hasNeighborSignal(pos)) {
+            level.scheduleTick(pos, this, AlloyFurnaceRule.STEP_TICKS);
+            return;
+        }
 
         Direction front = state.getValue(FACING);
         var batch = new AlloyFurnaceRule(state.getValue(PROGRESS), state.getValue(HEAT));
-        SlotChange output = output(level, pos.relative(front));
-        SlotChange plate = output != null && batch.needsPlate() ? plate(level, pos.relative(front.getOpposite())) : null;
-        SlotChange fuel = output != null && batch.needsFuel() && (!batch.needsPlate() || plate != null)
-                ? fuel(level, pos.above()) : null;
-        var next = batch.next(output != null, plate != null, fuel != null);
-        if (next == batch) return;
+        var outlet = pos.relative(front);
+        var inlet = pos.relative(front.getOpposite());
+        SlotChange output = output(level, outlet);
+        if (output != null && !output.canSetItem(level, outlet)) output = null;
+        SlotChange plate = output != null && batch.needsPlate() ? plate(level, inlet) : null;
+        if (plate != null && !plate.canSetItem(level, inlet)) plate = null;
+        boolean needsHeat = output != null && batch.needsFuel() && (!batch.needsPlate() || plate != null);
+        var bridge = needsHeat ? HeatBridgeBlock.preheat(level, pos, front) : null;
+        var top = needsHeat && bridge == null ? MechanicalPressBlock.inventory(level, pos.above()) : null;
+        boolean useElectric = top != null && heater(level, pos, top) == Heater.CHIP;
+        boolean powered = useElectric && PowerCableBlock.draw(level, pos);
+        SlotChange fuel = top != null && !powered && (!useElectric || state.getValue(BACKUP_FUEL))
+                ? fuel(top) : null;
+        if (fuel != null && !fuel.canSetItem(level, pos.above())) fuel = null;
+        if (needsHeat && bridge == null && plate != null && top == null)
+            fuel = FurnaceFuelPort.reserve(FurnaceFuelPort.above(level, pos));
+        var heated = bridge != null || powered ? new AlloyFurnaceRule(batch.progress(), 1) : batch;
+        SlotChange water = output != null && batch.canQuench() ? quenchWater(level, pos) : null;
+        var next = water != null ? batch.quench() : heated.next(output != null, plate != null, fuel != null);
+        boolean missedPulse = useElectric && !powered && fuel == null;
+        level.scheduleTick(pos, this, AlloyFurnaceRule.STEP_TICKS + (missedPulse ? 1 : 0));
+        if (next == heated) return;
 
-        BlockState updated = state.setValue(PROGRESS, next.progress()).setValue(HEAT, next.heat());
-        if (!level.setBlock(pos, updated, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE)) return;
-        if (plate != null) plate.apply();
-        if (fuel != null) fuel.apply();
-        if (next.progress() == 0) {
-            output.apply();
-            FrontierOrders.alloyPlate(level);
+        boolean recovered = bridge != null || !batch.needsPlate() && state.getValue(RECOVERED);
+        BlockState updated = state.setValue(PROGRESS, next.progress()).setValue(HEAT, next.heat())
+                .setValue(RECOVERED, recovered && next.progress() != 0);
+        if (bridge != null) {
+            if (!bridge.begin(level, pos, updated)) return;
+        } else if (!level.setBlock(pos, updated, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE)) return;
+        if (fuel != null && fuel.box() instanceof FurnaceBlockEntity furnace) {
+            var billet = confirmDirectStart(level, pos, updated, furnace, plate);
+            if (billet == null) {
+                if (PowerCableBlock.loaded(level, pos) == updated)
+                    level.setBlock(pos, state, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE);
+                return;
+            }
+            var bucketBarrel = returnFuelBucket(level, pos, furnace);
+            fuel.exchangeOne(billet);
+            if (bucketBarrel != null) bucketBarrel.setChanged();
+        } else {
+            FurnaceFuelPort.applyInputs(fuel, plate);
         }
+        if (next.progress() == 0) {
+            FrontierOrders.FactoryReceipt receipt = null;
+            if (water != null) {
+                if (PowerCableBlock.loaded(level, pos) != updated) return;
+                var live = quenchWater(level, pos);
+                output = output(level, outlet);
+                if (output == null || !output.canSetItem(level, outlet) || live == null
+                        || !(live.box() instanceof BarrelBlockEntity tank)
+                        || tank != water.box() || live.slot() != water.slot()) {
+                    level.setBlock(pos, state, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE);
+                    return;
+                }
+                /// 先静默退桶，让两端比较器都只看到已交付的钢板。
+                receipt = FrontierOrders.quenchReceipt(level, live, output);
+                tank.setItem(live.slot(), live.replacement(), true);
+            }
+            output.apply();
+            if (water != null) water.box().setChanged();
+            if (receipt != null) receipt.confirm(level);
+            FrontierOrders.alloyPlate(level);
+            if (!recovered && water == null) HeatBridgeBlock.recover(level, pos, front);
+        }
+        if (bridge != null) level.updateNeighbourForOutputSignal(bridge.pos(), bridge.state().getBlock());
         if (next.heat() != batch.heat()) level.updateNeighbourForOutputSignal(pos, this);
+    }
+
+    private static @Nullable SlotChange confirmDirectStart(ServerLevel level, BlockPos pos, BlockState updated,
+                                                           FurnaceBlockEntity furnace, @Nullable SlotChange reserved) {
+        if (reserved == null || PowerCableBlock.loaded(level, pos) != updated
+                || !FurnaceFuelPort.confirmed(level, pos, furnace)) return null;
+        Direction front = updated.getValue(FACING);
+        if (output(level, pos.relative(front)) == null) return null;
+        var live = plate(level, pos.relative(front.getOpposite()));
+        if (live == null || live.slot() != reserved.slot()
+                || live.box().getItem(live.slot()) != reserved.box().getItem(reserved.slot())) return null;
+        return live;
+    }
+
+    /// 只在顶炉交木炭时顺退空桶。
+    private static @Nullable BarrelBlockEntity returnFuelBucket(ServerLevel level, BlockPos pos,
+                                                                 FurnaceBlockEntity furnace) {
+        if (!furnace.getItem(AbstractFurnaceMenu.RESULT_SLOT).is(Items.CHARCOAL)) return null;
+        var input = furnace.getItem(AbstractFurnaceMenu.INGREDIENT_SLOT);
+        if (!input.isEmpty() && !input.is(ItemTags.LOGS_THAT_BURN)) return null;
+        return FurnaceFuelPort.returnBucketSilently(level, pos, furnace);
     }
 
     private static SlotChange plate(ServerLevel level, BlockPos pos) {
         return MechanicalPressBlock.findInput(level, pos, ContentRegistry.IRON_PLATE.get().getDefaultInstance());
     }
 
-    private static SlotChange fuel(ServerLevel level, BlockPos pos) {
-        SlotChange coal = MechanicalPressBlock.findInput(level, pos, Items.COAL.getDefaultInstance());
-        return coal != null ? coal : MechanicalPressBlock.findInput(level, pos, Items.CHARCOAL.getDefaultInstance());
+    private static @Nullable SlotChange quenchWater(ServerLevel level, BlockPos pos) {
+        var tank = MechanicalPressBlock.inventory(level, pos.below());
+        if (!(tank instanceof BarrelBlockEntity barrel) || !barrel.getBlockState().is(Blocks.BARREL)) return null;
+        if (!MechanicalPressBlock.hasModule(tank, ContentRegistry.ARCANE_CHIP.get())) return null;
+        var water = MechanicalPressBlock.findInput(tank, Items.WATER_BUCKET.getDefaultInstance());
+        if (water == null || !water.replacement().isEmpty()) return null;
+        return new SlotChange(tank, water.slot(), Items.BUCKET.getDefaultInstance());
+    }
+
+    static boolean electric(ServerLevel level, BlockPos pos) {
+        return heater(level, pos) == Heater.CHIP;
+    }
+
+    enum Heater { CHIP, NO_CHIP, UNAVAILABLE }
+
+    static Heater heater(ServerLevel level, BlockPos pos) {
+        return heater(level, pos, MechanicalPressBlock.inventory(level, pos.above()));
+    }
+
+    private static Heater heater(ServerLevel level, BlockPos pos, @Nullable Container box) {
+        if (box != null) {
+            return MechanicalPressBlock.hasModule(box, ContentRegistry.ARCANE_CHIP.get())
+                    ? Heater.CHIP : Heater.NO_CHIP;
+        }
+        BlockPos top = pos.above();
+        if (!level.isInWorldBounds(top)) return Heater.NO_CHIP;
+        var state = PowerCableBlock.loaded(level, top);
+        return state == null || state.is(Blocks.CHEST) || state.is(Blocks.BARREL)
+                ? Heater.UNAVAILABLE : Heater.NO_CHIP;
+    }
+
+    private static @Nullable SlotChange fuel(@Nullable Container box) {
+        return FurnaceFuelPort.fromBox(box, Items.COAL);
     }
 
     private static SlotChange output(ServerLevel level, BlockPos pos) {
@@ -130,24 +248,79 @@ public final class AlloyFurnaceBlock extends Block {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                               Player player, BlockHitResult hit) {
-        if (level instanceof ServerLevel server) {
-            Component phase = Component.translatable(STATUS + phase(server, pos, state));
-            player.sendOverlayMessage(Component.translatable(STATUS + "summary", phase, state.getValue(HEAT),
-                    state.getValue(PROGRESS)));
+        if (player.isSecondaryUseActive() && player.getMainHandItem().isEmpty() && player.getOffhandItem().isEmpty()) {
+            if (!player.mayBuild() || player.isSpectator() || !player.isWithinBlockInteractionRange(pos, 0.0))
+                return InteractionResult.FAIL;
+            if (level instanceof ServerLevel server) {
+                if (player.level() != server || !PowerCableBlock.activePosition(server, pos)
+                        || !server.mayInteract(player, pos)) return InteractionResult.FAIL;
+                BlockState current = PowerCableBlock.loaded(server, pos);
+                if (current == null || !current.is(this)) return InteractionResult.FAIL;
+                BlockState next = current.cycle(BACKUP_FUEL);
+                if (!server.setBlock(pos, next, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE)) return InteractionResult.FAIL;
+                player.sendOverlayMessage(Component.translatable(STATUS
+                        + (next.getValue(BACKUP_FUEL) ? "backup_on" : "backup_off")));
+            }
+            return InteractionResult.SUCCESS;
         }
+        if (level instanceof ServerLevel server) player.sendOverlayMessage(summary(server, pos, state, true));
         return InteractionResult.SUCCESS;
     }
 
-    private static String phase(ServerLevel level, BlockPos pos, BlockState state) {
+    @Override
+    public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
+        return summary(level, pos, state, false);
+    }
+
+    private static Component summary(ServerLevel level, BlockPos pos, BlockState state, boolean inspectSupply) {
+        Component phase = Component.translatable(STATUS + phase(level, pos, state, inspectSupply));
+        var summary = Component.translatable(STATUS + "summary", phase, state.getValue(HEAT), state.getValue(PROGRESS));
+        if (state.getValue(BACKUP_FUEL)) summary.append(" · ").append(Component.translatable(STATUS + "backup_tag"));
+        return summary;
+    }
+
+    private static String phase(ServerLevel level, BlockPos pos, BlockState state, boolean inspectSupply) {
+        if (!loaded(level, pos)) return "unloaded";
         if (level.hasNeighborSignal(pos)) return "paused";
         Direction front = state.getValue(FACING);
         BlockPos outlet = pos.relative(front);
-        if (output(level, outlet) == null) {
+        var output = output(level, outlet);
+        if (output == null) {
             return MechanicalPressBlock.inventory(level, outlet) == null ? "outlet" : "output_full";
         }
-        boolean idle = state.getValue(PROGRESS) == 0;
-        if (idle && plate(level, pos.relative(front.getOpposite())) == null) return "no_input";
-        if (state.getValue(HEAT) == 0 && fuel(level, pos.above()) == null) return "no_fuel";
+        if (!output.canSetItem(level, outlet)) return "unloaded";
+        var batch = new AlloyFurnaceRule(state.getValue(PROGRESS), state.getValue(HEAT));
+        if (batch.canQuench() && quenchWater(level, pos) != null) return "quench_ready";
+        boolean idle = batch.needsPlate();
+        if (idle) {
+            var inlet = pos.relative(front.getOpposite());
+            var plate = plate(level, inlet);
+            if (plate == null) return "no_input";
+            if (!plate.canSetItem(level, inlet)) return "unloaded";
+        }
+        if (!idle && state.getValue(RECOVERED)) return "bridge_working";
+        if (state.getValue(HEAT) == 0 && HeatBridgeBlock.preheat(level, pos, front) != null) return "bridge_ready";
+        var top = MechanicalPressBlock.inventory(level, pos.above());
+        Heater mode = heater(level, pos, top);
+        if (mode == Heater.UNAVAILABLE && state.getValue(HEAT) == 0) return "unavailable";
+        if (mode == Heater.CHIP) {
+            if (state.getValue(HEAT) > 0) return "electric_hot";
+            if (!inspectSupply) return "electric_local";
+            if (PowerCableBlock.canDraw(level, pos)) return "electric_ready";
+            if (!state.getValue(BACKUP_FUEL)) return "electric_wait";
+            var backup = fuel(top);
+            if (backup == null) return "backup_empty";
+            return backup.canSetItem(level, pos.above()) ? "backup_ready" : "unloaded";
+        }
+        if (state.getValue(HEAT) == 0 && top == null && idle) {
+            var furnace = FurnaceFuelPort.above(level, pos);
+            if (furnace != null) return FurnaceFuelPort.available(furnace) ? "furnace_ready" : "furnace_wait";
+        }
+        if (state.getValue(HEAT) == 0) {
+            var coal = fuel(top);
+            if (coal == null) return "no_fuel";
+            if (!coal.canSetItem(level, pos.above())) return "unloaded";
+        }
         return idle ? "ready" : "working";
     }
 }

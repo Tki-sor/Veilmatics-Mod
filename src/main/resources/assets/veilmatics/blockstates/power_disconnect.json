@@ -1,0 +1,22 @@
+{
+  "multipart": [
+    {"when": {"axis": "x", "open": "false", "automatic": "false"}, "apply": {"model": "veilmatics:block/power_disconnect", "x": 90, "y": 90}},
+    {"when": {"axis": "y", "open": "false", "automatic": "false"}, "apply": {"model": "veilmatics:block/power_disconnect"}},
+    {"when": {"axis": "z", "open": "false", "automatic": "false"}, "apply": {"model": "veilmatics:block/power_disconnect", "x": 90}},
+    {"when": {"axis": "x", "open": "true", "automatic": "false"}, "apply": {"model": "veilmatics:block/power_disconnect_open", "x": 90, "y": 90}},
+    {"when": {"axis": "y", "open": "true", "automatic": "false"}, "apply": {"model": "veilmatics:block/power_disconnect_open"}},
+    {"when": {"axis": "z", "open": "true", "automatic": "false"}, "apply": {"model": "veilmatics:block/power_disconnect_open", "x": 90}},
+    {"when": {"axis": "x", "open": "false", "automatic": "true"}, "apply": {"model": "veilmatics:block/power_disconnect_automatic", "x": 90, "y": 90}},
+    {"when": {"axis": "y", "open": "false", "automatic": "true"}, "apply": {"model": "veilmatics:block/power_disconnect_automatic"}},
+    {"when": {"axis": "z", "open": "false", "automatic": "true"}, "apply": {"model": "veilmatics:block/power_disconnect_automatic", "x": 90}},
+    {"when": {"axis": "x", "open": "true", "automatic": "true"}, "apply": {"model": "veilmatics:block/power_disconnect_automatic_open", "x": 90, "y": 90}},
+    {"when": {"axis": "y", "open": "true", "automatic": "true"}, "apply": {"model": "veilmatics:block/power_disconnect_automatic_open"}},
+    {"when": {"axis": "z", "open": "true", "automatic": "true"}, "apply": {"model": "veilmatics:block/power_disconnect_automatic_open", "x": 90}},
+    {"when": {"axis": "z", "flow": "negative"}, "apply": {"model": "veilmatics:block/power_disconnect_outlet"}},
+    {"when": {"axis": "x", "flow": "positive"}, "apply": {"model": "veilmatics:block/power_disconnect_outlet", "y": 90}},
+    {"when": {"axis": "z", "flow": "positive"}, "apply": {"model": "veilmatics:block/power_disconnect_outlet", "y": 180}},
+    {"when": {"axis": "x", "flow": "negative"}, "apply": {"model": "veilmatics:block/power_disconnect_outlet", "y": 270}},
+    {"when": {"axis": "y", "flow": "positive"}, "apply": {"model": "veilmatics:block/power_disconnect_outlet", "x": 270}},
+    {"when": {"axis": "y", "flow": "negative"}, "apply": {"model": "veilmatics:block/power_disconnect_outlet", "x": 90}}
+  ]
+}

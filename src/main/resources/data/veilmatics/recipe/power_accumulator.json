@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "C": "veilmatics:power_cable",
+    "I": "minecraft:copper_ingot",
+    "E": "veilmatics:etched_crystal"
+  },
+  "pattern": [
+    "SCS",
+    "IEI",
+    "SCS"
+  ],
+  "result": {
+    "id": "veilmatics:power_accumulator",
+    "count": 1
+  }
+}

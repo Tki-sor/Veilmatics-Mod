@@ -1,0 +1,55 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/workshop_steel",
+    "shell": "veilmatics:block/workshop_steel",
+    "copper": "veilmatics:block/workshop_copper",
+    "rotor": "veilmatics:block/electric_motor_rotor",
+    "side": "veilmatics:block/electric_motor_side",
+    "lid": "veilmatics:block/electric_motor_lid",
+    "inlet": "veilmatics:block/electric_socket"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0], "to": [16, 2, 16],
+      "faces": {
+        "down": {"texture": "#shell"},
+        "up": {"texture": "#shell"},
+        "north": {"texture": "#rotor"},
+        "south": {"texture": "#shell"},
+        "west": {"texture": "#side"},
+        "east": {"texture": "#side"}
+      }
+    },
+    {
+      "from": [0, 2, 2], "to": [16, 16, 16],
+      "faces": {
+        "up": {"texture": "#lid"},
+        "north": {"texture": "#rotor"},
+        "south": {"texture": "#inlet"},
+        "west": {"texture": "#side"},
+        "east": {"texture": "#side"}
+      }
+    },
+    {
+      "from": [3, 3, 1], "to": [13, 13, 2],
+      "faces": {
+        "up": {"texture": "#copper"},
+        "down": {"texture": "#copper"},
+        "north": {"texture": "#rotor"},
+        "west": {"texture": "#copper"},
+        "east": {"texture": "#copper"}
+      }
+    },
+    {
+      "from": [5, 5, 0], "to": [11, 11, 1],
+      "faces": {
+        "up": {"texture": "#shell"},
+        "down": {"texture": "#shell"},
+        "north": {"texture": "#rotor"},
+        "west": {"texture": "#shell"},
+        "east": {"texture": "#shell"}
+      }
+    }
+  ]
+}

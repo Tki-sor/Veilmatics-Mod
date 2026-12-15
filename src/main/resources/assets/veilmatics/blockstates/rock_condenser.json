@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/rock_condenser"
+    },
+    "facing=east": {
+      "model": "veilmatics:block/rock_condenser",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/rock_condenser",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/rock_condenser",
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/workshop_steel",
+    "plate": "veilmatics:block/workshop_steel",
+    "top": "veilmatics:block/rock_condenser_deck",
+    "out": "veilmatics:block/rock_condenser_out",
+    "media": "veilmatics:block/rock_condenser_media",
+    "inlet": "veilmatics:block/electric_socket"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0], "to": [16, 16, 16],
+      "faces": {
+        "up": {"texture": "#top", "cullface": "up"},
+        "down": {"texture": "#plate", "cullface": "down"},
+        "north": {"texture": "#out", "cullface": "north"},
+        "south": {"texture": "#inlet", "cullface": "south"},
+        "west": {"texture": "#media", "cullface": "west"},
+        "east": {"texture": "#media", "uv": [16, 0, 0, 16], "cullface": "east"}
+      }
+    }
+  ]
+}

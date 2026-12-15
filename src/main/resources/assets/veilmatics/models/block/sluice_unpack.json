@@ -1,0 +1,23 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/workshop_steel",
+    "nine": "veilmatics:block/metered_feeder_side_9"
+  },
+  "elements": [
+    {
+      "from": [5, 3.25, 1.875], "to": [11, 8.75, 14.125],
+      "faces": {
+        "north": {"texture": "#nine", "uv": [3, 0, 13, 9]},
+        "south": {"texture": "#nine", "uv": [3, 0, 13, 9]}
+      }
+    },
+    {
+      "from": [1.875, 3.25, 5], "to": [14.125, 8.75, 11],
+      "faces": {
+        "west": {"texture": "#nine", "uv": [3, 0, 13, 9]},
+        "east": {"texture": "#nine", "uv": [3, 0, 13, 9]}
+      }
+    }
+  ]
+}

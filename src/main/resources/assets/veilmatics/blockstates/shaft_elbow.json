@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/shaft_elbow"
+    },
+    "facing=east": {
+      "model": "veilmatics:block/shaft_elbow",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/shaft_elbow",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/shaft_elbow",
+      "y": 270
+    }
+  }
+}

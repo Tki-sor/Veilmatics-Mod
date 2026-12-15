@@ -1,0 +1,7 @@
+{
+  "parent": "veilmatics:block/amethyst_collector",
+  "textures": {
+    "north": "veilmatics:block/amethyst_collector_grip",
+    "down": "veilmatics:block/workshop_steel"
+  }
+}

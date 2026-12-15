@@ -1,0 +1,31 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/workshop_steel",
+    "collar": "veilmatics:block/power_disconnect"
+  },
+  "elements": [
+    {
+      "from": [5.25, 5.25, 3], "to": [10.75, 10.75, 3.875],
+      "faces": {
+        "north": {"texture": "#collar", "uv": [8, 11, 11, 13]},
+        "south": {"texture": "#collar", "uv": [8, 10, 11, 11]},
+        "east": {"texture": "#collar", "uv": [8, 8, 11, 10]},
+        "west": {"texture": "#collar", "uv": [8, 8, 11, 10]},
+        "up": {"texture": "#collar", "uv": [8, 8, 11, 10]},
+        "down": {"texture": "#collar", "uv": [8, 8, 11, 10]}
+      }
+    },
+    {
+      "from": [5.625, 5.625, 2.125], "to": [10.375, 10.375, 2.75],
+      "faces": {
+        "north": {"texture": "#collar", "uv": [8, 11, 11, 13]},
+        "south": {"texture": "#collar", "uv": [8, 10, 11, 11]},
+        "east": {"texture": "#collar", "uv": [8, 11, 11, 13]},
+        "west": {"texture": "#collar", "uv": [8, 11, 11, 13]},
+        "up": {"texture": "#collar", "uv": [8, 11, 11, 13]},
+        "down": {"texture": "#collar", "uv": [8, 11, 11, 13]}
+      }
+    }
+  ]
+}

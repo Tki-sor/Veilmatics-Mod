@@ -1,0 +1,51 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/workshop_steel",
+    "rig": "veilmatics:block/powered_mine_winch"
+  },
+  "elements": [
+    {
+      "from": [0.25, 9, 1.25], "to": [1, 10.5, 5.75],
+      "faces": {
+        "west": {"texture": "#rig", "uv": [4, 3, 10, 5]},
+        "east": {"texture": "#rig", "uv": [4, 3, 10, 5]},
+        "north": {"texture": "#rig", "uv": [4, 3, 6, 4]},
+        "south": {"texture": "#rig", "uv": [4, 6, 8, 7]},
+        "up": {"texture": "#rig", "uv": [4, 3, 6, 4]},
+        "down": {"texture": "#rig", "uv": [4, 6, 8, 7]}
+      }
+    },
+    {
+      "from": [0.25, 10.5, 3], "to": [1, 12.625, 4.5],
+      "faces": {
+        "west": {"texture": "#rig", "uv": [5, 3, 7, 6]},
+        "east": {"texture": "#rig", "uv": [5, 3, 7, 6]},
+        "north": {"texture": "#rig", "uv": [5, 3, 7, 6]},
+        "south": {"texture": "#rig", "uv": [4, 6, 8, 7]},
+        "up": {"texture": "#rig", "uv": [4, 3, 6, 4]}
+      }
+    },
+    {
+      "from": [15, 9, 1.25], "to": [15.75, 10.5, 5.75],
+      "faces": {
+        "west": {"texture": "#rig", "uv": [4, 3, 10, 5]},
+        "east": {"texture": "#rig", "uv": [4, 3, 10, 5]},
+        "north": {"texture": "#rig", "uv": [4, 3, 6, 4]},
+        "south": {"texture": "#rig", "uv": [4, 6, 8, 7]},
+        "up": {"texture": "#rig", "uv": [4, 3, 6, 4]},
+        "down": {"texture": "#rig", "uv": [4, 6, 8, 7]}
+      }
+    },
+    {
+      "from": [15, 10.5, 3], "to": [15.75, 12.625, 4.5],
+      "faces": {
+        "west": {"texture": "#rig", "uv": [5, 3, 7, 6]},
+        "east": {"texture": "#rig", "uv": [5, 3, 7, 6]},
+        "north": {"texture": "#rig", "uv": [5, 3, 7, 6]},
+        "south": {"texture": "#rig", "uv": [4, 6, 8, 7]},
+        "up": {"texture": "#rig", "uv": [4, 3, 6, 4]}
+      }
+    }
+  ]
+}

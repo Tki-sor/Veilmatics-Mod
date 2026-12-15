@@ -1,7 +1,11 @@
 {
-  "variants": {
-    "": {
-      "model": "veilmatics:block/power_cable"
-    }
-  }
+  "multipart": [
+    {"apply": {"model": "veilmatics:block/power_cable"}},
+    {"when": {"north": "true"}, "apply": {"model": "veilmatics:block/power_cable_arm"}},
+    {"when": {"east": "true"}, "apply": {"model": "veilmatics:block/power_cable_arm", "y": 90}},
+    {"when": {"south": "true"}, "apply": {"model": "veilmatics:block/power_cable_arm", "y": 180}},
+    {"when": {"west": "true"}, "apply": {"model": "veilmatics:block/power_cable_arm", "y": 270}},
+    {"when": {"up": "true"}, "apply": {"model": "veilmatics:block/power_cable_arm", "x": 270}},
+    {"when": {"down": "true"}, "apply": {"model": "veilmatics:block/power_cable_arm", "x": 90}}
+  ]
 }

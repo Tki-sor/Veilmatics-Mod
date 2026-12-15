@@ -1,0 +1,49 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/workshop_steel",
+    "shell": "veilmatics:block/workshop_steel",
+    "rim": "veilmatics:block/workshop_copper",
+    "cap": "veilmatics:block/workshop_teal"
+  },
+  "elements": [
+    {
+      "from": [14.125, 9, 4], "to": [15.875, 11, 6],
+      "faces": {
+        "up": {"texture": "#rim", "uv": [3, 4, 5, 6]},
+        "north": {"texture": "#rim", "uv": [4, 4, 6, 6]},
+        "south": {"texture": "#rim", "uv": [4, 4, 6, 6]},
+        "east": {"texture": "#rim", "uv": [2, 5, 4, 7]},
+        "west": {"texture": "#rim", "uv": [2, 5, 4, 7]}
+      }
+    },
+    {
+      "from": [14.125, 9, 10], "to": [15.875, 11, 12],
+      "faces": {
+        "up": {"texture": "#rim", "uv": [3, 4, 5, 6]},
+        "north": {"texture": "#rim", "uv": [4, 4, 6, 6]},
+        "south": {"texture": "#rim", "uv": [4, 4, 6, 6]},
+        "east": {"texture": "#rim", "uv": [2, 5, 4, 7]},
+        "west": {"texture": "#rim", "uv": [2, 5, 4, 7]}
+      }
+    },
+    {
+      "from": [14.25, 9, 6], "to": [15.75, 10.625, 10],
+      "faces": {
+        "up": {"texture": "#shell", "uv": [4, 1, 6, 5]},
+        "east": {"texture": "#shell", "uv": [6, 4, 10, 6]},
+        "west": {"texture": "#shell", "uv": [6, 4, 10, 6]}
+      }
+    },
+    {
+      "from": [14.5, 10.625, 7], "to": [15.5, 10.875, 9],
+      "faces": {
+        "up": {"texture": "#cap", "uv": [2, 1, 3, 3]},
+        "north": {"texture": "#cap", "uv": [3, 2, 4, 3]},
+        "south": {"texture": "#cap", "uv": [3, 2, 4, 3]},
+        "east": {"texture": "#cap", "uv": [2, 1, 4, 2]},
+        "west": {"texture": "#cap", "uv": [2, 1, 4, 2]}
+      }
+    }
+  ]
+}

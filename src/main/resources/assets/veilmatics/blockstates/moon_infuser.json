@@ -131,6 +131,123 @@
       "apply": {
         "model": "veilmatics:block/moon_light_8"
       }
+    },
+    {
+      "when": {
+        "upgraded": "true",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/moon_infuser_drive"
+      }
+    },
+    {
+      "when": {
+        "upgraded": "true",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/moon_infuser_drive",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "upgraded": "true",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/moon_infuser_drive",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "upgraded": "true",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/moon_infuser_drive",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "role": "steel",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/moon_infuser_steel_role"
+      }
+    },
+    {
+      "when": {
+        "role": "charge",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/moon_infuser_charge_role"
+      }
+    },
+    {
+      "when": {
+        "role": "steel",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/moon_infuser_steel_role",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "role": "charge",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/moon_infuser_charge_role",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "role": "steel",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/moon_infuser_steel_role",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "role": "charge",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/moon_infuser_charge_role",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "role": "steel",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/moon_infuser_steel_role",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "role": "charge",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/moon_infuser_charge_role",
+        "y": 270
+      }
     }
   ]
 }

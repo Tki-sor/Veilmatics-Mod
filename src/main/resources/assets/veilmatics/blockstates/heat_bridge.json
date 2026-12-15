@@ -1,0 +1,28 @@
+{
+  "multipart": [
+    {"when": {"facing": "north", "heat": "0"}, "apply": {"model": "veilmatics:block/heat_bridge"}},
+    {"when": {"facing": "north", "heat": "1"}, "apply": {"model": "veilmatics:block/heat_bridge_1"}},
+    {"when": {"facing": "north", "heat": "2"}, "apply": {"model": "veilmatics:block/heat_bridge_2"}},
+    {"when": {"facing": "north", "heat": "3"}, "apply": {"model": "veilmatics:block/heat_bridge_3"}},
+    {"when": {"facing": "north", "heat": "4"}, "apply": {"model": "veilmatics:block/heat_bridge_4"}},
+    {"when": {"facing": "east", "heat": "0"}, "apply": {"model": "veilmatics:block/heat_bridge", "y": 90}},
+    {"when": {"facing": "east", "heat": "1"}, "apply": {"model": "veilmatics:block/heat_bridge_1", "y": 90}},
+    {"when": {"facing": "east", "heat": "2"}, "apply": {"model": "veilmatics:block/heat_bridge_2", "y": 90}},
+    {"when": {"facing": "east", "heat": "3"}, "apply": {"model": "veilmatics:block/heat_bridge_3", "y": 90}},
+    {"when": {"facing": "east", "heat": "4"}, "apply": {"model": "veilmatics:block/heat_bridge_4", "y": 90}},
+    {"when": {"facing": "south", "heat": "0"}, "apply": {"model": "veilmatics:block/heat_bridge", "y": 180}},
+    {"when": {"facing": "south", "heat": "1"}, "apply": {"model": "veilmatics:block/heat_bridge_1", "y": 180}},
+    {"when": {"facing": "south", "heat": "2"}, "apply": {"model": "veilmatics:block/heat_bridge_2", "y": 180}},
+    {"when": {"facing": "south", "heat": "3"}, "apply": {"model": "veilmatics:block/heat_bridge_3", "y": 180}},
+    {"when": {"facing": "south", "heat": "4"}, "apply": {"model": "veilmatics:block/heat_bridge_4", "y": 180}},
+    {"when": {"facing": "west", "heat": "0"}, "apply": {"model": "veilmatics:block/heat_bridge", "y": 270}},
+    {"when": {"facing": "west", "heat": "1"}, "apply": {"model": "veilmatics:block/heat_bridge_1", "y": 270}},
+    {"when": {"facing": "west", "heat": "2"}, "apply": {"model": "veilmatics:block/heat_bridge_2", "y": 270}},
+    {"when": {"facing": "west", "heat": "3"}, "apply": {"model": "veilmatics:block/heat_bridge_3", "y": 270}},
+    {"when": {"facing": "west", "heat": "4"}, "apply": {"model": "veilmatics:block/heat_bridge_4", "y": 270}},
+    {"when": {"facing": "north", "heat": "1|2|3|4", "steam_heat": "true"}, "apply": {"model": "veilmatics:block/heat_bridge_steam_stamp"}},
+    {"when": {"facing": "east", "heat": "1|2|3|4", "steam_heat": "true"}, "apply": {"model": "veilmatics:block/heat_bridge_steam_stamp", "y": 90}},
+    {"when": {"facing": "south", "heat": "1|2|3|4", "steam_heat": "true"}, "apply": {"model": "veilmatics:block/heat_bridge_steam_stamp", "y": 180}},
+    {"when": {"facing": "west", "heat": "1|2|3|4", "steam_heat": "true"}, "apply": {"model": "veilmatics:block/heat_bridge_steam_stamp", "y": 270}}
+  ]
+}

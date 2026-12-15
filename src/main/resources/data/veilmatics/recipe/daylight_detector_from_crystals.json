@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "G": "minecraft:glass",
+    "E": "veilmatics:etched_crystal",
+    "A": "veilmatics:arcane_chip",
+    "W": "#minecraft:wooden_slabs"
+  },
+  "pattern": [
+    "GGG",
+    "EAE",
+    "WWW"
+  ],
+  "result": {
+    "id": "minecraft:daylight_detector",
+    "count": 1
+  }
+}

@@ -1,19 +1,82 @@
 {
-  "variants": {
-    "facing=north": {
-      "model": "veilmatics:block/arcane_assembler"
+  "multipart": [
+    {
+      "when": {
+        "facing": "north",
+        "recipe": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/arcane_assembler"
+      }
     },
-    "facing=east": {
-      "model": "veilmatics:block/arcane_assembler",
-      "y": 90
+    {
+      "when": {
+        "facing": "north",
+        "recipe": "1|2|3|4|5|6|7|8"
+      },
+      "apply": {
+        "model": "veilmatics:block/arcane_assembler_locked"
+      }
     },
-    "facing=south": {
-      "model": "veilmatics:block/arcane_assembler",
-      "y": 180
+    {
+      "when": {
+        "facing": "east",
+        "recipe": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/arcane_assembler",
+        "y": 90
+      }
     },
-    "facing=west": {
-      "model": "veilmatics:block/arcane_assembler",
-      "y": 270
+    {
+      "when": {
+        "facing": "east",
+        "recipe": "1|2|3|4|5|6|7|8"
+      },
+      "apply": {
+        "model": "veilmatics:block/arcane_assembler_locked",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "recipe": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/arcane_assembler",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "recipe": "1|2|3|4|5|6|7|8"
+      },
+      "apply": {
+        "model": "veilmatics:block/arcane_assembler_locked",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "recipe": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/arcane_assembler",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "recipe": "1|2|3|4|5|6|7|8"
+      },
+      "apply": {
+        "model": "veilmatics:block/arcane_assembler_locked",
+        "y": 270
+      }
     }
-  }
+  ]
 }

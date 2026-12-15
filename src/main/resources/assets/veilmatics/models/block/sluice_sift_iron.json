@@ -1,0 +1,23 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/workshop_steel",
+    "plate": "veilmatics:block/iron_plate"
+  },
+  "elements": [
+    {
+      "from": [5.5, 5, 1.875], "to": [10.5, 7, 14.125],
+      "faces": {
+        "north": {"texture": "#plate", "uv": [4, 6, 12, 9]},
+        "south": {"texture": "#plate", "uv": [4, 6, 12, 9]}
+      }
+    },
+    {
+      "from": [1.875, 5, 5.5], "to": [14.125, 7, 10.5],
+      "faces": {
+        "west": {"texture": "#plate", "uv": [4, 6, 12, 9]},
+        "east": {"texture": "#plate", "uv": [4, 6, 12, 9]}
+      }
+    }
+  ]
+}

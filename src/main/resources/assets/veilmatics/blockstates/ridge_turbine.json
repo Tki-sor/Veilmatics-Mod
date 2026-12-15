@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/ridge_turbine"
+    },
+    "facing=east": {
+      "model": "veilmatics:block/ridge_turbine",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/ridge_turbine",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/ridge_turbine",
+      "y": 270
+    }
+  }
+}

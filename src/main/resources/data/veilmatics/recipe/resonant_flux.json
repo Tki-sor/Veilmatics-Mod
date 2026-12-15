@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "veilmatics:arcane_chip",
+    "veilmatics:steel_plate"
+  ],
+  "result": {
+    "id": "veilmatics:resonant_flux",
+    "count": 24
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parent": "veilmatics:block/power_accumulator",
+  "textures": {
+    "meter": "veilmatics:block/power_accumulator_meter_5"
+  }
+}

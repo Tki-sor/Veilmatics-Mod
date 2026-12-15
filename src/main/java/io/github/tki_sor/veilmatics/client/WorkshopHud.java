@@ -2,8 +2,12 @@ package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock;
+import io.github.tki_sor.veilmatics.server.MeteredFeederBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -12,9 +16,11 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -143,44 +149,158 @@ public final class WorkshopHud {
     public static void inventoryHint(ItemTooltipEvent event) {
         if (!(event.getEntity() instanceof LocalPlayer)) return;
         var stack = event.getItemStack();
+        boolean recoverableTransport = stack.is(ContentRegistry.BELT_ITEM.get()) || stack.is(ContentRegistry.CHUTE_ITEM.get())
+                || stack.is(ContentRegistry.MECHANICAL_LIFT_ITEM.get());
         Component hint;
         if (stack.is(ContentRegistry.MECHANICAL_PRESS_ITEM.get())) {
-            hint = Component.translatable("tooltip.veilmatics.mechanical_press");
+            event.getToolTip().add(Component.translatable("tooltip.veilmatics.mechanical_press")
+                    .withStyle(ChatFormatting.GRAY));
+            hint = Component.translatable("tooltip.veilmatics.mechanical_press.signal");
+        } else if (stack.is(ContentRegistry.SHAFT_CLUTCH_ITEM.get())) {
+            hint = Component.translatable("tooltip.veilmatics.shaft_clutch");
+        } else if (stack.is(ContentRegistry.SHAFT_ELBOW_ITEM.get())) {
+            hint = Component.translatable("tooltip.veilmatics.shaft_elbow");
+        } else if (stack.is(ContentRegistry.SLUICE_ITEM.get())) {
+            hint = Component.translatable("tooltip.veilmatics.sluice");
         } else if (stack.is(ContentRegistry.IRON_PLATE.get())) {
             hint = Component.translatable("tooltip.veilmatics.iron_plate");
+        } else if (recoverableTransport) {
+            var keys = Minecraft.getInstance().options;
+            hint = Component.translatable("tooltip.veilmatics.transport_recover",
+                    keys.keyShift.getTranslatedKeyMessage(), keys.keyUse.getTranslatedKeyMessage());
         } else if (stack.is(ContentRegistry.SPLITTER_ITEM.get())) {
             hint = Component.translatable("tooltip.veilmatics.splitter",
                     Minecraft.getInstance().options.keyUse.getTranslatedKeyMessage());
+        } else if (stack.is(ContentRegistry.MOON_INFUSER_ITEM.get())) {
+            hint = Component.translatable("tooltip.veilmatics.moon_infuser.pause");
+        } else if (stack.is(ContentRegistry.ALLOY_FURNACE_ITEM.get())) {
+            event.getToolTip().add(Component.translatable("tooltip.veilmatics.alloy_furnace.electric")
+                    .withStyle(ChatFormatting.GRAY));
+            event.getToolTip().add(Component.translatable("tooltip.veilmatics.alloy_furnace.backup")
+                    .withStyle(ChatFormatting.GRAY));
+            hint = Component.translatable("tooltip.veilmatics.alloy_furnace.quench");
+        } else if (stack.is(ContentRegistry.HEAT_BRIDGE_ITEM.get())) {
+            hint = Component.translatable("tooltip.veilmatics.heat_bridge");
         } else if (stack.is(ContentRegistry.STEAM_GENERATOR_ITEM.get())) {
             hint = Component.translatable("tooltip.veilmatics.steam_generator");
+        } else if (stack.is(ContentRegistry.RIVER_PUMP_ITEM.get())) {
+            hint = Component.translatable("tooltip.veilmatics.river_pump");
+        } else if (stack.is(ContentRegistry.ROCK_CONDENSER_ITEM.get())) {
+            hint = Component.translatable("tooltip.veilmatics.rock_condenser");
         } else if (stack.is(ContentRegistry.POWER_CABLE_ITEM.get())) {
             hint = Component.translatable("tooltip.veilmatics.power_cable");
+        } else if (stack.is(ContentRegistry.POWER_DISCONNECT_ITEM.get())) {
+            hint = Component.translatable("tooltip.veilmatics.power_disconnect");
         } else if (stack.is(ContentRegistry.ELECTROLYSIS_CELL_ITEM.get())) {
-            hint = Component.translatable("tooltip.veilmatics.electrolysis_cell");
+            event.getToolTip().add(Component.translatable("tooltip.veilmatics.electrolysis_cell")
+                    .withStyle(ChatFormatting.GRAY));
+            hint = Component.translatable("tooltip.veilmatics.electrolysis_cell.refining");
         } else if (stack.is(ContentRegistry.ETCHED_CRYSTAL.get())) {
             hint = Component.translatable("tooltip.veilmatics.etched_crystal");
+        } else if (stack.is(ContentRegistry.ARCANE_CHIP.get())) {
+            hint = Component.translatable("tooltip.veilmatics.arcane_chip");
+        } else if (stack.is(ContentRegistry.RESONANT_FLUX.get())) {
+            hint = Component.translatable("tooltip.veilmatics.resonant_flux");
         } else if (stack.is(ContentRegistry.ARCANE_ASSEMBLER_ITEM.get())) {
-            hint = Component.translatable("tooltip.veilmatics.arcane_assembler");
+            event.getToolTip().add(Component.translatable("tooltip.veilmatics.arcane_assembler")
+                    .withStyle(ChatFormatting.GRAY));
+            event.getToolTip().add(Component.translatable("tooltip.veilmatics.arcane_assembler.recovery")
+                    .withStyle(ChatFormatting.GRAY));
+            event.getToolTip().add(Component.translatable("tooltip.veilmatics.arcane_assembler.chip")
+                    .withStyle(ChatFormatting.GRAY));
+            hint = Component.translatable("tooltip.veilmatics.arcane_assembler.parts");
+        } else if (stack.is(ContentRegistry.GEOLOGIC_SAMPLER.get())) {
+            hint = Component.translatable("tooltip.veilmatics.geologic_sampler");
+        } else if (stack.is(ContentRegistry.POWERED_MINE_ITEM.get())) {
+            hint = Component.translatable("tooltip.veilmatics.powered_mine");
+        } else if (stack.is(ContentRegistry.MOON_RESONATOR_ITEM.get())) {
+            hint = Component.translatable("tooltip.veilmatics.moon_resonator");
+        } else if (stack.is(ContentRegistry.POWER_ACCUMULATOR_ITEM.get())) {
+            hint = Component.translatable("tooltip.veilmatics.power_accumulator");
+        } else if (stack.is(ContentRegistry.STOCK_SENSOR_ITEM.get())) {
+            hint = Component.translatable("tooltip.veilmatics.stock_sensor");
+        } else if (stack.is(ContentRegistry.MOON_CELL_GENERATOR_ITEM.get())) {
+            hint = Component.translatable("tooltip.veilmatics.moon_cell_generator");
+        } else if (stack.is(ContentRegistry.METERED_FEEDER_ITEM.get())) {
+            event.getToolTip().add(Component.translatable("tooltip.veilmatics.metered_feeder")
+                    .withStyle(ChatFormatting.GRAY));
+            hint = Component.translatable("tooltip.veilmatics.metered_feeder.restock");
+        } else if (stack.is(ContentRegistry.ELECTRIC_MOTOR_ITEM.get())) {
+            hint = Component.translatable("tooltip.veilmatics.electric_motor");
+        } else if (stack.is(ContentRegistry.AMETHYST_COLLECTOR_ITEM.get())) {
+            hint = Component.translatable("tooltip.veilmatics.amethyst_collector");
+        } else if (stack.is(ContentRegistry.RIDGE_TURBINE_ITEM.get())) {
+            hint = Component.translatable("tooltip.veilmatics.ridge_turbine");
+        } else if (stack.is(ContentRegistry.POWER_PROBE.get())) {
+            hint = Component.translatable("tooltip.veilmatics.power_probe");
         } else {
             hint = itemHint(stack, null);
         }
         if (hint != null) event.getToolTip().add(hint.copy().withStyle(ChatFormatting.GRAY));
+        if (stack.is(ContentRegistry.CHUTE_ITEM.get())) {
+            event.getToolTip().add(Component.translatable("tooltip.veilmatics.chute_hold")
+                    .withStyle(ChatFormatting.GRAY));
+        }
+        if (stack.is(ContentRegistry.MOON_DRIVE.get())) {
+            event.getToolTip().add(Component.translatable("tooltip.veilmatics.moon_drive.assembly")
+                    .withStyle(ChatFormatting.GRAY));
+            event.getToolTip().add(Component.translatable("tooltip.veilmatics.moon_drive.quad")
+                    .withStyle(ChatFormatting.GRAY));
+        }
+        if (recoverableTransport || stack.is(ContentRegistry.SPLITTER_ITEM.get())) {
+            event.getToolTip().add(Component.translatable("tooltip.veilmatics.transport_signal")
+                    .withStyle(ChatFormatting.GRAY));
+        }
+        if (stack.is(ContentRegistry.BELT_ITEM.get())) {
+            event.getToolTip().add(Component.translatable("tooltip.veilmatics.belt.reverse")
+                    .withStyle(ChatFormatting.GRAY));
+        }
+        if (stack.is(ContentRegistry.ELECTROLYSIS_CELL_ITEM.get()) || stack.is(ContentRegistry.ARCANE_ASSEMBLER_ITEM.get())) {
+            event.getToolTip().add(Component.translatable("tooltip.veilmatics.electric.lock")
+                    .withStyle(ChatFormatting.GRAY));
+        }
     }
 
-    private static Component direction(BlockState state) {
+    private static Component direction(BlockState state, boolean reachable) {
         var block = state.getBlock();
         Component facing = null;
+        if (reachable && (block == Blocks.CRAFTER || block == Blocks.BARREL || block == Blocks.HOPPER)) {
+            var front = block == Blocks.HOPPER ? state.getValue(HopperBlock.FACING)
+                    : block == Blocks.BARREL ? state.getValue(BlockStateProperties.FACING)
+                    : state.getValue(BlockStateProperties.ORIENTATION).front();
+            facing = switch (front) {
+                case UP -> label("upward");
+                case DOWN -> label("downward");
+                default -> hud(front.getSerializedName());
+            };
+            if (block == Blocks.HOPPER) return hud("hopper_state", facing,
+                    state.getValue(HopperBlock.ENABLED) ? CommonComponents.GUI_NO : CommonComponents.GUI_YES);
+            return block == Blocks.BARREL ? facing : hud("crafter_output", facing);
+        }
+        if (block == ContentRegistry.HEAT_BRIDGE.get()) {
+            return hud("heat_receiver", hud(state.getValue(BlockStateProperties.HORIZONTAL_FACING).getSerializedName()));
+        }
+        if (block == ContentRegistry.SHAFT_ELBOW.get()) {
+            var first = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
+            return hud(first.getSerializedName()).copy().append(" · ").append(hud(first.getClockWise().getSerializedName()));
+        }
         if (PlanPlacement.frontOutputMachine(state) || block == ContentRegistry.BELT.get()
                 || block == ContentRegistry.SPLITTER.get()) {
             facing = hud(state.getValue(BlockStateProperties.HORIZONTAL_FACING).getSerializedName());
             if (block == ContentRegistry.BELT.get() && state.getValue(TransportBlock.UPGRADED)) {
                 return facing.copy().append(" ×2");
             }
+            if (block == ContentRegistry.SPLITTER.get() && state.getValue(TransportBlock.UPGRADED)) {
+                return facing.copy().append(" ").append(hud("splitter_dwell"));
+            }
+        } else if (PlanPlacement.readsStock(state)) {
+            facing = hud("stock_reads", hud(state.getValue(BlockStateProperties.HORIZONTAL_FACING).getSerializedName()));
         } else if (block == ContentRegistry.MECHANICAL_LIFT.get()) {
             facing = label("upward");
         } else if (block == ContentRegistry.CHUTE.get() || block == ContentRegistry.SLUICE.get()) {
             facing = label("downward");
-        } else if (block == ContentRegistry.SHAFT.get() || block == ContentRegistry.WATER_WHEEL.get()) {
+        } else if (block == ContentRegistry.SHAFT.get() || block == ContentRegistry.SHAFT_CLUTCH.get()
+                || block == ContentRegistry.WATER_WHEEL.get()) {
             facing = Component.literal(state.getValue(BlockStateProperties.AXIS).name());
         }
         return facing;
@@ -197,7 +317,7 @@ public final class WorkshopHud {
         var mc = Minecraft.getInstance();
         if (!(WorkshopTarget.entity(mc) instanceof LivingEntity mob) || mob.getMaxHealth() <= 0) {
             var state = WorkshopTarget.blockState(mc);
-            var facing = state == null ? null : direction(state);
+            var facing = state == null ? null : direction(state, false);
             chip(g,layout,4,y,facing == null ? name : name.copy().append("   ").append(facing),MINT);
             return;
         }
@@ -239,15 +359,30 @@ public final class WorkshopHud {
                 SectionPos.blockToSectionCoord(pos.getZ()))) {
             var state = mc.level.getBlockState(pos);
             var block = state.getBlock();
+            if (!layout.plan() && reachable && !needs && block == ContentRegistry.METERED_FEEDER.get()
+                    && WorkshopPicking.faceBlocked(mc.hitResult)
+                    && MeteredFeederBlock.nuggetPreset(mc.player, mc.player.getMainHandItem())
+                    && mc.player.isAlive() && !mc.player.isSpectator() && mc.player.mayBuild()
+                    && mc.level.mayInteract(mc.player, pos)) {
+                reachable = false;
+                target = hud("blocked", pos.getX(), pos.getY(), pos.getZ());
+                color = AMBER;
+            }
             if (!layout.plan() && reachable && block == ContentRegistry.SPLITTER.get()
                     && mc.player.getMainHandItem().isEmpty() && !mc.player.getOffhandItem().isEmpty()
                     && mc.player.mayBuild() && mc.level.mayInteract(mc.player, pos)) {
                 var use = mc.options.keyUse;
-                var sample = mc.player.getOffhandItem().getItem().getDefaultInstance();
-                target = label("splitter_sample", mc.options.keyShift.getTranslatedKeyMessage(),
-                        use.isDefault() ? label("right_short") : use.getTranslatedKeyMessage(), sample.getHoverName());
+                var action = use.isDefault() ? label("right_short") : use.getTranslatedKeyMessage();
+                var offhand = mc.player.getOffhandItem();
+                if (!state.getValue(TransportBlock.OCCUPIED)) {
+                    var sample = offhand.getItem().getDefaultInstance();
+                    target = label("splitter_sample", mc.options.keyShift.getTranslatedKeyMessage(), action, sample.getHoverName());
+                } else if (!mc.player.isSecondaryUseActive() && offhand.is(Items.SHEARS)
+                        && offhand.getComponentsPatch().isEmpty()) {
+                    target = label("splitter_recover", action);
+                }
             }
-            Component facing = direction(state);
+            Component facing = direction(state, reachable);
             if (facing != null) {
                 var item = block.asItem().getDefaultInstance();
                 var name = item.getHoverName().copy().append("  ").append(facing);
@@ -262,11 +397,44 @@ public final class WorkshopHud {
                 }
                 else x+=box.w()+1;
             }
+            if (reachable && !needs && !layout.plan()) {
+                int room = headerRight(layout,y)-x-14;
+                if (block instanceof ElectricWorkshopBlock workshop) {
+                    var recipe = workshop.recipeLabel(state);
+                    if (recipe != null) {
+                        var detail = target.copy().append(" · ").append(recipe);
+                        if (mc.font.width(detail) <= room) target = detail;
+                    }
+                }
+                target = Fieldbook.targetHint(mc, state, target, room);
+            }
         }
         chip(g,layout,x,y,target,color);
     }
 
     record Stats(Button panel, Component total, Component detail) {}
+
+    /// 能逐格放下不代表能传力。只认预览中相连的水平直轴，不猜间隔处已有的工位。
+    private static boolean shaftTurn() {
+        var cells = WorkshopPlan.preview();
+        if (WorkshopPlan.confirmed() || cells.size() < 3 || WorkshopPlan.spacing() != 1
+                || !cells.getFirst().state().is(ContentRegistry.SHAFT.get())) return false;
+        for (int i = 1; i + 1 < cells.size(); i++) {
+            var before = cells.get(i - 1);
+            var corner = cells.get(i);
+            var after = cells.get(i + 1);
+            if (!before.state().is(ContentRegistry.SHAFT.get()) || !corner.state().is(ContentRegistry.SHAFT.get())
+                    || !after.state().is(ContentRegistry.SHAFT.get())) continue;
+            var in = corner.state().getValue(BlockStateProperties.AXIS);
+            var out = after.state().getValue(BlockStateProperties.AXIS);
+            if (in == out || !in.isHorizontal() || !out.isHorizontal()
+                    || before.state().getValue(BlockStateProperties.AXIS) != in) continue;
+            var pos = corner.pos();
+            if (pos.distManhattan(before.pos()) == 1 && pos.get(in) != before.pos().get(in)
+                    && pos.distManhattan(after.pos()) == 1 && pos.get(out) != after.pos().get(out)) return true;
+        }
+        return false;
+    }
 
     static Stats stats(Layout layout) {
         if (!layout.plan() || WorkshopPlan.anchorCount() == 0) return null;
@@ -293,6 +461,7 @@ public final class WorkshopHud {
         else if (WorkshopPlan.timedOut()) detail = hud("timeout", key);
         else if (WorkshopPlan.turned()) detail = hud("turned", key);
         else if (WorkshopPlan.waiting() || WorkshopPlan.running()) detail = hud(WorkshopPlan.waiting() ? "waiting" : "running");
+        else if (warnings.getSiblings().isEmpty() && shaftTurn()) detail = hud("shaft_turn").copy().withColor(AMBER & 0xffffff);
         int w = Math.min(layout.width()-80, Math.max(mc.font.width(total), mc.font.width(detail))+10);
         int h = detail.getString().isEmpty() ? 15 : 27;
         int y = layout.base()-h-2;
@@ -338,7 +507,8 @@ public final class WorkshopHud {
         if (t == Tool.SLOT) {
             var stack = mc.player.getInventory().getItem(b.slot());
             name = stack.isEmpty() ? label("empty") : stack.getHoverName();
-            help = itemHint(stack, help);
+            help = WorkshopPlan.refillSource(mc.player.getInventory(), b.slot()) >= 0
+                    ? label("tip.refill") : itemHint(stack, help);
             key = mc.options.keyHotbarSlots[b.slot()].getTranslatedKeyMessage();
         } else if (t == Tool.PIN) {
             help = label("tip.pin", mc.options.keyUse.getTranslatedKeyMessage());

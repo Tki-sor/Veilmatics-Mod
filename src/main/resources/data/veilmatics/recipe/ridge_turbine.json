@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "A": "veilmatics:arcane_chip",
+    "P": "veilmatics:steel_plate",
+    "M": "veilmatics:electric_motor",
+    "S": "veilmatics:shaft"
+  },
+  "pattern": [
+    " A ",
+    "PMP",
+    "S S"
+  ],
+  "result": {
+    "id": "veilmatics:ridge_turbine",
+    "count": 1
+  }
+}
