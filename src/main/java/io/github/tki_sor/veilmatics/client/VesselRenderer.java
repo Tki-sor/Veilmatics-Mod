@@ -9,6 +9,7 @@ import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
 import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.CellMotion;
 import net.minecraft.core.Direction;
 import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -69,11 +70,20 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         state.boosted = entity.accelerated();
         state.active = state.mode == ProcessBuffer.RUNNING;
         state.time = (float) (world.getGameTime() % 24_000) + partial;
-        state.phase = Math.clamp((float) entity.joules()
-                / (boiler ? Electrical.STEAM_BATCH_J : Electrical.ELECTROLYSIS_J), 0f, 1f);
+        state.phase = boiler ? Math.clamp((float) entity.joules() / Electrical.STEAM_BATCH_J, 0f, 1f)
+                : CellMotion.phase(state.active, state.boosted, entity.joules(),
+                        world.getGameTime() - entity.sampleTick(), partial);
     }
 
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
+        if (state.kind == State.BOILER) {
+            BoilerWorks.submit(state, poses, out, camera);
+            return;
+        }
+        if (state.kind == State.CELL) {
+            ElectrolysisWorks.submit(state, poses, out, camera);
+            return;
+        }
         if (state.kind != State.TANK || state.level <= 0 && state.mark <= 0) return;
         int light = state.lightCoords;
         float fill = state.level, mark = state.mark;
