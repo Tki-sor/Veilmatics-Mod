@@ -341,7 +341,7 @@ public final class Fieldbook {
         bar(g,p,i,x+6,bottom-7,w-11,false);
     }
 
-    private static final class Journal extends Screen {
+    private static final class Journal extends Screen implements WorkshopSurface {
         private static final int PROJECTS=1;
         private static final int SMELT=3;
         private static final int LIFT=END+1;
