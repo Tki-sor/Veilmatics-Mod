@@ -6,6 +6,11 @@ public final class ConveyorMotionTest {
     private ConveyorMotionTest() {}
 
     public static void main(String[] args) {
+        check(ConveyorMotion.laidFlat(14, 2.1, 12)); // iron and steel plates
+        check(ConveyorMotion.laidFlat(.875, .13125, .75));
+        check(!ConveyorMotion.laidFlat(12, 12, 1)); // generated ingot sprite
+        check(!ConveyorMotion.laidFlat(16, 16, 16));
+        check(!ConveyorMotion.laidFlat(0, 0, 0));
         for (boolean incoming : new boolean[]{false, true}) {
             for (boolean outgoing : new boolean[]{false, true}) {
                 float prior = ConveyorMotion.position(0, incoming, outgoing);

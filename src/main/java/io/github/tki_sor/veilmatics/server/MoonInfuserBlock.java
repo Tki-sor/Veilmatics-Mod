@@ -526,7 +526,8 @@ public final class MoonInfuserBlock extends Block implements PowerProbeItem.Loca
             case "wait", "world", "roof", "cell_power", "cell_return" -> Component.translatable(STATUS + phase,
                     direction(ports.side(CELL)), direction(ports.side(BYPRODUCT)));
             case "cell_barrel", "cell_barrel_wait", "cell_barrel_full", "cell_barrel_ready" ->
-                    state.getValue(ROLE) == Role.CHARGE ? Component.translatable("status.veilmatics.moon_resonator." + phase)
+                    state.getValue(ROLE) == Role.CHARGE
+                            ? Component.translatable(STATUS + "fill_" + phase, direction(ports.side(FEED)))
                             : Component.translatable(STATUS + phase, direction(ports.side(CELL)));
             default -> Component.translatable(STATUS + phase);
         };

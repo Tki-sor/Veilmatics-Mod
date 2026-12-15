@@ -23,6 +23,12 @@ public final class ConveyorMotion {
         return (float)(.5 * (1 - Math.sin(phase * Math.PI / 2)));
     }
 
+    /// FIXED sprites stand in the XY plane. A modelled sheet, however, already
+    /// lies flat in XZ; turning it like a sprite would balance it on its edge.
+    public static boolean laidFlat(double width, double height, double depth) {
+        return width > 0 && depth > 0 && 2 * height <= Math.min(width, depth);
+    }
+
     public static float terminal(float progress, float halfWidth, boolean corner) {
         float clearance = Math.clamp(halfWidth + 1F / 32F, .06F, .30F);
         float limit = corner ? (float) (Math.acos(2 * clearance) * 2 / Math.PI) : 1 - clearance;

@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.server.MoonInfuserBlock;
 import io.github.tki_sor.veilmatics.server.PortStencil;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import java.util.Locale;
@@ -28,6 +29,7 @@ public final class MachineRoleLabels {
     private static final Component RESIDUE = lamp("residue_jam");
     private static final Component RETURN = lamp("return_jam");
     private static final Component CHARGE = lamp("cell_wait");
+    private static final Component NO_ROOM = lamp("charged_jam");
     private static final Component FUEL = lamp("check_fuel");
     private static final Component REAGENT = lamp("check_reagent");
 
@@ -47,8 +49,10 @@ public final class MachineRoleLabels {
         }
         // Shared barrels return empties through CELL when making steel,
         // but a full charged cell through FEED while capturing moonlight.
-        if (type == PortStencil.INFUSER && mode == ProcessBuffer.JAMMED && checked == Role.CELL)
-            return RETURN;
+        if (type == PortStencil.INFUSER && mode == ProcessBuffer.JAMMED) {
+            if (checked == Role.CELL) return RETURN;
+            if (checked == Role.FEED) return NO_ROOM;
+        }
         if (mode == ProcessBuffer.NO_STOCK) {
             if (checked == Role.MEDIUM && type == PortStencil.ASSEMBLER) return CHARGE;
             if (checked == Role.FUEL) return FUEL;
@@ -77,6 +81,12 @@ public final class MachineRoleLabels {
     }
 
     public static Component name(PortStencil machine, Role role, int program) {
+        if (machine == PortStencil.INFUSER && role == Role.FEED) {
+            if (program == MoonInfuserBlock.FILL_CELL)
+                return Component.translatable("machine_ports.veilmatics.role.empty_cell");
+            if (program == MoonInfuserBlock.MAKE_STEEL || program == MoonInfuserBlock.DRAW_CELL)
+                return Component.translatable("item.veilmatics.iron_plate");
+        }
         if (program > 0 && (role == Role.FEED || role == Role.REAGENT)
                 && (machine == PortStencil.ASSEMBLER || machine == PortStencil.ELECTROLYSIS)) {
             var workshop = machine == PortStencil.ELECTROLYSIS

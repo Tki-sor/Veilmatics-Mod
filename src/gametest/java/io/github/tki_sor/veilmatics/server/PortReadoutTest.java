@@ -16,6 +16,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestData;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -100,6 +101,12 @@ public final class PortReadoutTest {
         test.tickBlock(SITE);
         var buffer = test.getBlockEntity(SITE, ProcessBuffer.class);
         assertPort(test, buffer, ProcessBuffer.JAMMED, feed, PortStencil.INFUSER, MoonInfuserBlock.FILL_CELL);
+        test.assertValueEqual(block.readStatus(level, pos, level.getBlockState(pos)),
+                Component.translatable("status.veilmatics.moon.status", MoonInfuserBlock.moonChargeCapacity(), 0,
+                        Component.translatable("status.veilmatics.moon.role.charge").append(" · ")
+                                .append(Component.translatable("status.veilmatics.moon.fill_cell_barrel_full",
+                                        Component.translatable("hud.veilmatics.west")))),
+                "充匣同桶提示必须指进料口");
         test.assertBlockProperty(SITE, MoonInfuserBlock.CHARGE, MoonInfuserBlock.moonChargeCapacity());
         test.assertValueEqual(supply.countItem(empty), 54, "无空位不得扣匣");
         supply.setItem(0, ItemStack.EMPTY);
@@ -125,6 +132,12 @@ public final class PortReadoutTest {
         for (int i = 0; i < swap.getContainerSize(); i++) swap.setItem(i, new ItemStack(full, 2));
         test.tickBlock(SITE);
         assertPort(test, buffer, ProcessBuffer.JAMMED, cell, PortStencil.INFUSER, MoonInfuserBlock.DRAW_CELL);
+        test.assertValueEqual(block.readStatus(level, pos, level.getBlockState(pos)),
+                Component.translatable("status.veilmatics.moon.status", 0, 0,
+                        Component.translatable("status.veilmatics.moon.role.steel").append(" · ")
+                                .append(Component.translatable("status.veilmatics.moon.cell_barrel_full",
+                                        Component.translatable("hud.veilmatics.east")))),
+                "灌钢同桶提示必须指满匣口");
         test.assertValueEqual(swap.countItem(full), 54, "无退匣空位不取满匣");
         swap.setItem(0, ItemStack.EMPTY);
         test.tickBlock(SITE);

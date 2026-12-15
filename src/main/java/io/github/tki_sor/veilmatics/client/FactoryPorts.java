@@ -66,7 +66,8 @@ final class FactoryPorts {
         }
 
         void refreshLabels() {
-            int next = (type == PortStencil.ELECTROLYSIS || type == PortStencil.ASSEMBLER)
+            int next = (type == PortStencil.ELECTROLYSIS || type == PortStencil.ASSEMBLER
+                    || type == PortStencil.INFUSER)
                     && level.getBlockEntity(pos) instanceof ProcessBuffer machine ? machine.recipe() : 0;
             if (next == program) return;
             program = next;
