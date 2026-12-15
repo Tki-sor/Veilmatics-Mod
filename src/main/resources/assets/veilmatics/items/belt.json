@@ -1,6 +1,6 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "veilmatics:block/belt"
+    "model": "veilmatics:item/belt"
   }
 }

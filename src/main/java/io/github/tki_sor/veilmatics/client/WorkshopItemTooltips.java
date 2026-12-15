@@ -2,6 +2,9 @@ package io.github.tki_sor.veilmatics.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.simulation.BeltTransfer;
+import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
@@ -45,10 +48,16 @@ public final class WorkshopItemTooltips {
         }
         var sneak = mc.options.keyShift.getTranslatedKeyMessage();
         var use = mc.options.keyUse.getTranslatedKeyMessage();
+        if (event.getItemStack().is(BELT_ITEM.get()))
+            add(lines, mc.font, Component.translatable(KEY + "belt.travel", beltStep(false), beltStep(true)), DETAIL, width);
         for (var key : guide.details) {
             Component text = Component.translatable(key.indexOf('.') < 0 ? guide.prefix + "." + key : key, sneak, use);
             add(lines, mc.font, text, DETAIL, width);
         }
+    }
+
+    private static String beltStep(boolean fast) {
+        return EngineeringUnits.duration(Electrical.seconds(BeltTransfer.stepTicks(fast)));
     }
 
     private static void add(List<Component> lines, Font font, Component text, int color, int width) {
