@@ -136,6 +136,28 @@ public final class WorkshopCircuitTest {
         near(parts.perMinute(), 270);
         equal(parts.normal().parallel(), 4);
         equal(parts.normal().dedicated(), 5);
+        var kit = parts.sample();
+        equal(kit.size(), 9);
+        equal(java.util.Collections.frequency(kit, CRYSTAL), 4);
+        equal(java.util.Collections.frequency(kit, STEEL), 4);
+        equal(java.util.Collections.frequency(kit, FULL), 1);
+        equal(feed.sample().size(), 2);
+        equal(WorkshopFreight.INPUT.quote(noWater, 5).sample().size(), 0);
+        equal(feed.normal().delivered(47), 0);
+        equal(feed.normal().delivered(48), 3);
+        equal(feed.fast().delivered(23), 0);
+        equal(feed.fast().delivered(24), 2);
+        equal(feed.fast().delivered(48), 8);
+        equal(feed.fast().delivered(1200), 296);
+        for (var line : java.util.List.of(feed.normal(), feed.fast(), parts.normal(), parts.fast())) {
+            long sum = 0;
+            int step = 2 * BeltTransfer.stepTicks(line.fast());
+            for (int elapsed = 0; elapsed <= WorkshopFreight.MINUTE; ++elapsed) {
+                if (elapsed >= line.firstTicks() && (elapsed - line.firstTicks()) % step == 0) sum += line.parallel();
+                equal(line.delivered(elapsed), sum);
+            }
+            equal(sum, line.firstMinute());
+        }
         near(WorkshopFreight.RETURN.quote(quad, 5).perMinute(), 30);
         if (WorkshopFreight.ORDER.quote(ordinary, 150).normal().coldLanes().isPresent())
             throw new AssertionError("No number of empty 150-block runs can beat first arrival");

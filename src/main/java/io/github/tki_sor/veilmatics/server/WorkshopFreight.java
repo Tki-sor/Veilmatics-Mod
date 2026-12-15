@@ -7,6 +7,7 @@ import io.github.tki_sor.veilmatics.server.WorkshopCircuit.Resource;
 import io.github.tki_sor.veilmatics.simulation.BeltTransfer;
 import io.github.tki_sor.veilmatics.simulation.planning.ProductionLine;
 import io.github.tki_sor.veilmatics.simulation.planning.ProductionLine.Plan;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalLong;
 
@@ -34,8 +35,15 @@ public enum WorkshopFreight {
     }
 
     public record Cargo(Resource item, double perMinute) {}
-    public record Bank(long parallel, long dedicated, long firstTicks, long firstMinute,
-                       OptionalLong coldLanes) {}
+    public static final int MINUTE = 60 * TICKS_PER_SECOND;
+
+    public record Bank(long parallel, long dedicated, int length, boolean fast, OptionalLong coldLanes) {
+        public long firstTicks() { return BeltTransfer.firstTicks(length, fast); }
+        public long firstMinute() { return delivered(MINUTE); }
+        public long delivered(long elapsed) {
+            return parallel * BeltTransfer.delivered(elapsed, length, fast);
+        }
+    }
 
     /// Full stores at pickup, empty lanes, free receiver, no splitter, lift
     /// or competing pickup. The pooled value assumes independently fed lanes
@@ -49,10 +57,29 @@ public enum WorkshopFreight {
                 dedicated += BeltTransfer.lanes(part.perMinute(), fast);
                 pieces += ProductionLine.roundUp(part.perMinute());
             }
-            long minute = 60L * TICKS_PER_SECOND;
-            return new Bank(parallel, dedicated, BeltTransfer.firstTicks(length, fast),
-                    parallel * BeltTransfer.delivered(minute, length, fast),
-                    BeltTransfer.lanesBy(pieces, minute, length, fast));
+            return new Bank(parallel, dedicated, length, fast, BeltTransfer.lanesBy(pieces, MINUTE, length, fast));
+        }
+
+        /// The drawing repeats a balanced mix instead of painting all plate
+        /// deliveries first. No prices or throughput calculations use this
+        /// sample. A four-pack shows four wafers, four plates and one cell.
+        public List<Resource> sample() {
+            if (perMinute <= 0) return List.of();
+            double smallest = perMinute;
+            for (var c : cargo) if (c.perMinute > 0) smallest = Math.min(smallest, c.perMinute);
+            int size = Math.clamp(Math.round(perMinute / smallest), 1, 24);
+            var drawn = new ArrayList<Resource>(size);
+            double[] due = new double[cargo.size()];
+            for (int k = 0; k < size; ++k) {
+                int next = 0;
+                for (int i = 0; i < cargo.size(); ++i) {
+                    due[i] += cargo.get(i).perMinute;
+                    if (due[i] > due[next]) next = i;
+                }
+                drawn.add(cargo.get(next).item);
+                due[next] -= perMinute;
+            }
+            return List.copyOf(drawn);
         }
     }
 
