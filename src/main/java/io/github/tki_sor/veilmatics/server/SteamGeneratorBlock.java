@@ -4,6 +4,7 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.SlotChange;
+import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -19,6 +20,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -37,6 +39,9 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
 
 /// 发电时优先取内水。燃料仓放蚀刻晶片后保留引水，冷却口接流水或贴调蓄罐。
@@ -49,11 +54,24 @@ public final class SteamGeneratorBlock extends Block implements PowerProbeItem.L
     private static final BooleanProperty DRAIN_ONLY = BooleanProperty.create("drain_only");
     private static final String STATUS = "status.veilmatics.steam_generator.";
 
+    private static final Map<Direction, VoxelShape> OUTLINE = Shapes.rotateHorizontal(Shapes.or(
+            box(0,0,0,16,2,16),
+            box(8,2,2,16,13,14),
+            box(9,13,4,15,15,12),
+            box(0,2,1,8,11,15),
+            box(3,11,7,6,14,10),
+            box(4,12,7,12,14,10)));
+
     public SteamGeneratorBlock(BlockBehaviour.Properties properties) {
-        super(properties);
+        super(properties.noOcclusion());
         registerDefaultState(defaultBlockState()
                 .setValue(FACING, Direction.NORTH).setValue(CHARGE, 0)
                 .setValue(CHARCOAL_FIRST, false).setValue(DRAIN_ONLY, false));
+    }
+
+    @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return OUTLINE.get(state.getValue(FACING));
     }
 
     @Override

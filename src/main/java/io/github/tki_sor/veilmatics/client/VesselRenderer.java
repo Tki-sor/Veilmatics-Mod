@@ -74,6 +74,10 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
     }
 
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
+        if (state.kind == State.BOILER) {
+            BoilerWorks.submit(state, poses, out, camera);
+            return;
+        }
         if (state.kind != State.TANK || state.level <= 0 && state.mark <= 0) return;
         int light = state.lightCoords;
         float fill = state.level, mark = state.mark;

@@ -17,6 +17,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import java.util.Locale;
 import java.util.Set;
@@ -67,15 +68,17 @@ public final class FluidPipeBlock extends PipeBlock implements PowerProbeItem.Lo
         @Override public String getSerializedName() { return name().toLowerCase(Locale.ROOT); }
     }
 
+    /// A continuous piece of glass uses a single quad on each side, not a collar at every block boundary.
+    public static final BooleanProperty SPAN = BooleanProperty.create("span");
     public static final EnumProperty<Joint> JOINT = EnumProperty.create("joint", Joint.class);
     public FluidPipeBlock(BlockBehaviour.Properties properties) {
         super(4.0F, properties);
-        var isolated = defaultBlockState().setValue(JOINT, Joint.AUTO);
+        var isolated = defaultBlockState().setValue(JOINT, Joint.AUTO).setValue(SPAN, false);
         for (var side : SIDES) isolated = isolated.setValue(PROPERTY_BY_DIRECTION.get(side), false);
         registerDefaultState(isolated);
     }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(DOWN, UP, NORTH, SOUTH, WEST, EAST, JOINT);
+        builder.add(DOWN, UP, NORTH, SOUTH, WEST, EAST, JOINT, SPAN);
     }
 
     static boolean inlet(Level level, BlockPos pos, BlockState state, Direction face) {
@@ -95,7 +98,33 @@ public final class FluidPipeBlock extends PipeBlock implements PowerProbeItem.Lo
             if (neighbor != null) state = state.setValue(PROPERTY_BY_DIRECTION.get(side),
                     state.getValue(JOINT).passes(side) && inlet(level, other, neighbor, side.getOpposite()));
         }
-        return state;
+        return finishSpan(level, pos, state, planned, null, null);
+    }
+
+    private static BlockState finishSpan(Level level, BlockPos pos, BlockState state, Set<BlockPos> planned,
+                                         @Nullable Direction change, @Nullable BlockState neighbor) {
+        Direction only = null;
+        int count = 0;
+        for (Direction side : SIDES) {
+            if (!state.getValue(PROPERTY_BY_DIRECTION.get(side))) continue;
+            if (only != null && only != side.getOpposite()) return state.setValue(SPAN, false);
+            only = side;
+            count++;
+        }
+        if (count != 2 || only == null) return state.setValue(SPAN, false);
+        if (!tube(level, pos, only, planned, change, neighbor)
+                || !tube(level, pos, only.getOpposite(), planned, change, neighbor))
+            return state.setValue(SPAN, false);
+        return state.setValue(SPAN, true);
+    }
+
+    private static boolean tube(Level level, BlockPos pos, Direction side, Set<BlockPos> planned,
+                                 @Nullable Direction change, @Nullable BlockState neighbor) {
+        if (side == change) return neighbor != null && neighbor.getBlock() instanceof FluidPipeBlock;
+        var other = pos.relative(side);
+        if (planned.contains(other)) return true;
+        var next = PowerCableBlock.loaded(level, other);
+        return next != null && next.getBlock() instanceof FluidPipeBlock;
     }
 
     @Override public BlockState getStateForPlacement(BlockPlaceContext context) {
@@ -104,8 +133,9 @@ public final class FluidPipeBlock extends PipeBlock implements PowerProbeItem.Lo
     @Override protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos pos,
                                      Direction side, BlockPos other, BlockState neighbor, RandomSource random) {
         if (!(level instanceof Level world)) return state;
-        return state.setValue(PROPERTY_BY_DIRECTION.get(side), state.getValue(JOINT).passes(side)
+        var updated = state.setValue(PROPERTY_BY_DIRECTION.get(side), state.getValue(JOINT).passes(side)
                 && inlet(world, other, neighbor, side.getOpposite()));
+        return finishSpan(world, pos, updated, Set.of(), side, neighbor);
     }
     public static void refreshMachinePorts(ServerLevel level, BlockPos pos, BlockState machine) {
         level.invalidateCapabilities(pos);

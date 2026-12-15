@@ -25,7 +25,33 @@ public final class FactoryLabels {
     private FactoryLabels() {}
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
-    public static void clear(RenderHudEvent.Pre event) { notes.clear(); }
+    public static void clear(RenderHudEvent.Pre event) {
+        notes.clear();
+        used = 0;
+    }
+
+    // Moving electricity or fluid marks are batched without per-pixel allocations.
+    // At most 4096 short trace fragments are accepted in one extraction, shared
+    // across all networks. Drop excess distant detail instead of spilling into UI.
+    private static final int[] marks = new int[5 * 4096];
+    private static int used;
+
+    public static void trace(GuiGraphicsExtractor g, int l, int t, int r, int b, int ink) {
+        if (l < 0 || t < 0 || r > g.guiWidth() || b > g.guiHeight() || l >= r || t >= b || used >= marks.length) return;
+        marks[used++] = l;
+        marks[used++] = t;
+        marks[used++] = r;
+        marks[used++] = b;
+        marks[used++] = ink;
+    }
+
+    private static void drawTraces(GuiGraphicsExtractor g, FactorySpace space) {
+        for (int i = 0; i < used; i += 5) {
+            int l = marks[i], t = marks[i+1], r = marks[i+2], b = marks[i+3];
+            if (space.clear(l,t,r,b)) g.fill(l,t,r,b,marks[i+4]);
+        }
+        used = 0;
+    }
 
     public static void submit(GuiGraphicsExtractor g, int x, int y, int color, Component label, int priority) {
         if (x < -8 || y < -8 || x >= g.guiWidth()+8 || y >= g.guiHeight()+8) return;
@@ -59,13 +85,15 @@ public final class FactoryLabels {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void finish(RenderHudEvent.Post event) {
-        if (!WorkshopDock.visible()) return;
+        if (used == 0 && notes.isEmpty() && !FactoryPorts.active()) return;
+        var mc = Minecraft.getInstance();
+        if (mc.level == null || mc.gui.screen() != null || mc.gui.hud.isHidden()) return;
         var g = event.getGuiGraphics();
-        if (notes.isEmpty()) return;
         int w = g.guiWidth(), h = g.guiHeight();
         var space = space(WorkshopDock.current(w,h), ModList.get().isLoaded("jade"));
         var font = Minecraft.getInstance().font;
         g.nextStratum();
+        if (WorkshopDock.visible()) FactoryPorts.draw(g, space);
         int shown = 0, limit = Math.clamp(w/120, 2, 6);
         for (var note : notes) {
             int width = Math.min(Math.min(w-12, 180), font.width(note.label)+12);
@@ -80,6 +108,7 @@ public final class FactoryLabels {
             if (++shown >= limit) break;
         }
         notes.clear();
+        drawTraces(g,space);
     }
 
     private static boolean tooFar(Rect box, int x, int y, int max) {

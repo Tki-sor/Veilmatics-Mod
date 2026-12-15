@@ -66,6 +66,11 @@ public final class WorkshopTarget {
         return wall.getType() == HitResult.Type.MISS ? new EntityHitResult(entity, point) : null;
     }
 
+    static BlockPos blockPosition(Minecraft mc) {
+        validate(mc);
+        return current == null ? null : current.pos;
+    }
+
     static BlockState blockState(Minecraft mc) {
         validate(mc);
         return current == null || current.pos == null ? null : mc.level.getBlockState(current.pos);

@@ -45,6 +45,16 @@ final class FactorySpace {
         return true;
     }
 
+    /// Drop a moving pip whole when any part would paint over protected text.
+    /// This path runs for each trace point and must not allocate rectangles.
+    boolean clear(int left, int top, int right, int bottom) {
+        if (left < 0 || top < 0 || right > width || bottom > height || right <= left || bottom <= top) return false;
+        for (int i = 0; i < blocked.size(); i++) {
+            if (blocked.get(i).touches(left, top, right-left, bottom-top, 0)) return false;
+        }
+        return true;
+    }
+
     boolean free(Rect rect) {
         if (rect.x < MARGIN || rect.y < MARGIN || rect.right() > width - MARGIN
                 || rect.bottom() > height - MARGIN) return false;
@@ -86,6 +96,46 @@ final class FactorySpace {
             }
         }
         return bx < 0 ? null : new Rect(bx, by, w, h);
+    }
+
+    /// Try a narrow single post before folding the same six rows side-by-side
+    /// above the build controls. Never put an invisible button under a visible HUD.
+    record Legend(Rect rect, int rows, int columnWidth, int rowHeight, int roles) {
+        int at(double x, double y) {
+            if (!rect.hits(x, y)) return -1;
+            int column = (int)(x-rect.x) / columnWidth;
+            int row = (int)(y-rect.y) / rowHeight;
+            int index = column*rows + row;
+            return index < roles ? index : -1;
+        }
+        int x(int i) { return rect.x + i/rows * columnWidth; }
+        int y(int i) { return rect.y + i%rows * rowHeight; }
+    }
+
+    Legend legend(int x, int y, int desiredWidth, int roles) {
+        if (roles < 1) return null;
+        int maximum = Math.min(Math.max(54, width/3), 125);
+        int full = Math.clamp(desiredWidth, 44, maximum);
+        int[] sizes = {full, Math.min(68, full), Math.min(48, full)};
+        Legend best = null;
+        long cost = Long.MAX_VALUE;
+        for (int size : sizes) {
+            for (int columns = 1; columns <= Math.min(3, roles); columns++) {
+                int rows = Math.ceilDiv(roles, columns);
+                int rowHeight = columns == 1 ? 14 : 13;
+                var rect = place(x, y, size*columns, rows*rowHeight, 12);
+                if (rect == null) continue;
+                int dx = distance(x, rect.x, rect.w), dy = distance(y, rect.y, rect.h);
+                long score = (long)dx*dx + (long)dy*dy + 180L*(columns-1);
+                if (score < cost) {
+                    cost = score;
+                    best = new Legend(rect, rows, size, rowHeight, roles);
+                }
+                if (cost <= 144) break;
+            }
+            if (best != null) return best;
+        }
+        return null;
     }
 
     private int candidate(int index, boolean horizontal, int center, int size, int gap, int dimension) {
