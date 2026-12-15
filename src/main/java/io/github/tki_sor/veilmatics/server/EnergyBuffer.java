@@ -87,6 +87,9 @@ public class EnergyBuffer extends BlockEntity {
         return ready;
     }
 
+    /// A mechanical drive retains its own partial turn when normally powered work is suspended.
+    final int mechanicalTicks() { return mechanicalTicks; }
+
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);

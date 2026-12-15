@@ -124,6 +124,29 @@ public final class ConveyorSurveyGameTest {
         var fuel = ConveyorRoute.survey(t.getLevel(), absolute, stove);
         t.assertTrue(fuel.size() == 1 && fuel.getFirst().lane() == FUEL, "Boiler lane label");
         t.assertTrue(scan(t, site, ports).isEmpty(), "Do not reuse the removed machine's ports");
+        t.setBlock(site, ARCANE_ASSEMBLER.get());
+        state = t.getBlockState(site);
+        var table = MachinePorts.resolve(t.getLevel(), absolute, state)
+                .with(FEED, UP).with(REAGENT, DOWN).with(POWER, SOUTH).with(MEDIUM, WEST);
+        t.assertTrue(table.write(t.getLevel(), absolute, state), "Separate capacitor and grid inputs");
+        t.assertFalse(scan(t, site, table).containsKey(feed), "A grid terminal never feeds a cassette");
+        var cell = site.west();
+        belt(t, cell, EAST, TransportBlock.Slope.FLAT);
+        var tableTrace = ConveyorRoute.survey(t.getLevel(), absolute, table);
+        t.assertTrue(tableTrace.stream().anyMatch(s -> s.pos().equals(absolute.west()) && s.lane() == MEDIUM),
+                "Assembler reports the actual cassette hatch");
+        t.setBlock(site, ALLOY_FURNACE.get());
+        state = t.getBlockState(site);
+        var furnace = MachinePorts.resolve(t.getLevel(), absolute, state)
+                .with(FEED, SOUTH).with(FUEL, WEST).with(PRODUCT, EAST).with(COOLING, NORTH);
+        belt(t, by, SOUTH, TransportBlock.Slope.FLAT);
+        t.assertTrue(furnace.write(t.getLevel(), absolute, state), "Turn furnace hatches toward their supplies");
+        var heat = ConveyorRoute.survey(t.getLevel(), absolute, furnace);
+        t.assertTrue(heat.stream().anyMatch(s -> s.pos().equals(absolute.west()) && s.lane() == FUEL)
+                && heat.stream().anyMatch(s -> s.pos().equals(absolute.south()) && s.lane() == FEED)
+                && heat.stream().anyMatch(s -> s.pos().equals(absolute.north()) && s.lane() == COOLING)
+                && heat.stream().anyMatch(s -> s.pos().equals(absolute.east().below()) && s.lane() == PRODUCT),
+                "Keep fuel, coolant module, plate and discharge distinct");
         t.succeed();
     }
 }

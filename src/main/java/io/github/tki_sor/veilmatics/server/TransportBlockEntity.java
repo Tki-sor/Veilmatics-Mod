@@ -350,20 +350,41 @@ public final class TransportBlockEntity extends BlockEntity {
         if (!flatBelt() || !output.getAxis().isHorizontal()
                 || output.getAxis() == getBlockState().getValue(TransportBlock.FACING).getAxis()
                 || !cargo.isEmpty() || isRemoved() || tray.isEmpty()) return;
+        if (yieldsToOpposite(level, output)) return;
+        cargo = tray.removeItem(0, 1);
+        entrySide = output.getOpposite();
+        publish(level);
+    }
+
+    private boolean yieldsToOpposite(ServerLevel level, Direction output) {
         if (entrySide == output.getOpposite()) {
             var peer = worldPosition.relative(output);
             if (available(level, peer)) {
                 var source = present(level, peer);
                 if (source instanceof ProcessBuffer tank && WorkshopHatch.source(level, tank, entrySide, null) != null)
-                    return;
+                    return true;
                 if (source instanceof TransportBlockEntity other && other.flatBelt()
                         && other.getBlockState().getValue(TransportBlock.FACING) == entrySide
-                        && other.waitingForOutput(level.getGameTime())) return;
+                        && other.waitingForOutput(level.getGameTime())) return true;
             }
         }
-        cargo = tray.removeItem(0, 1);
-        entrySide = output.getOpposite();
-        publish(level);
+        return false;
+    }
+
+    /// 压机的成品只存放在 READY 状态，不增设中间箱或按刻轮询的方块实体。
+    /// 和常规送料一样从实际入口出发，侧接弯道沿用同一套对侧让行规则。
+    boolean receivePlate(ServerLevel level, BlockPos press, Direction output, boolean commit) {
+        if (!(getBlockState().getBlock() instanceof TransportBlock.Belt)
+                || getLevel() != level || level.getBlockState(worldPosition) != getBlockState()
+                || !drawsFrom(level, press, ContentRegistry.IRON_PLATE.get())
+                || !ComparatorOutput.canNotify(level, worldPosition)) return false;
+        if (getBlockState().getValue(TransportBlock.FACING) != output && yieldsToOpposite(level, output)) return false;
+        if (commit) {
+            cargo = ContentRegistry.IRON_PLATE.get().getDefaultInstance();
+            entrySide = output.getOpposite();
+            publish(level);
+        }
+        return true;
     }
 
     private Component readIntake(ServerLevel server, Direction entry, @Nullable Item sample) {
@@ -974,7 +995,6 @@ public final class TransportBlockEntity extends BlockEntity {
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         telemetry = null;
-        observation = null;
         observation = null;
         inletWaiting = false;
         wakeInput();

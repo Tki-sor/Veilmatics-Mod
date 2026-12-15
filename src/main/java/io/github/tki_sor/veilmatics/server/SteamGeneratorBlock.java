@@ -149,6 +149,10 @@ public final class SteamGeneratorBlock extends Block implements PowerProbeItem.L
         }
         if (pulse.fuel != null && pulse.water == null && pulse.cauldron == null) {
             if ("recycling".equals(pulse.phase)) {
+                if (pulse.fuel.box() instanceof FurnaceBlockEntity f && !FurnaceFuelPort.confirmed(level, pos, f)) {
+                    restore(level, pos, pulse.next, state);
+                    return false;
+                }
                 var cold = pos.relative(MachinePorts.resolved(level, pos, Role.COOLING, Direction.DOWN));
                 if (!level.getBlockState(cold).is(Blocks.WATER) && !ProcessBuffer.absorb(level, cold)) {
                     restore(level, pos, pulse.next, state);
@@ -262,7 +266,9 @@ public final class SteamGeneratorBlock extends Block implements PowerProbeItem.L
         Container top = MechanicalPressBlock.inventory(level, above);
         if (top == null && hasBox(level, above)) return Pulse.blocked("unavailable");
         var pocket = WorkshopHatch.firebox(level, pos);
-        boolean supplied = top != null || pocket != null;
+        // A condensing insert is not a fuel supply: if the belt is replaced
+        // by a furnace the insert stays installed and charcoal can enter.
+        boolean supplied = top != null || pocket != null && !pocket.getItem(0).isEmpty();
         boolean recycle = MechanicalPressBlock.hasModule(top, ContentRegistry.ETCHED_CRYSTAL.get())
                 || MechanicalPressBlock.hasModule(pocket, ContentRegistry.ETCHED_CRYSTAL.get());
         if (recycle) {
@@ -315,7 +321,8 @@ public final class SteamGeneratorBlock extends Block implements PowerProbeItem.L
             if (furnace == null) return Pulse.blocked("unavailable");
             var take = FurnaceFuelPort.reserve(furnace);
             if (take == null) return Pulse.blocked("furnace_wait");
-            return Pulse.start(level, pos, state, "furnace_ready", water, take, null);
+            return Pulse.start(level, pos, state, recycle ? "recycling" : "furnace_ready",
+                    recycle ? null : water, take, null);
         }
         // A belt has already handed this piece over. Consume it before starting
         // to pull fuel from storage newly placed against a reassigned socket.

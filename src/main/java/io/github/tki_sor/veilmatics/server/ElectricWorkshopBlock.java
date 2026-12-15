@@ -144,7 +144,8 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return assemblesCells ? super.getShape(state, level, pos, context) : CellEnvelope.shape(state.getValue(FACING));
+        Direction facing = state.getValue(FACING);
+        return assemblesCells ? AssemblyEnvelope.shape(facing) : CellEnvelope.shape(facing);
     }
 
     @Override
@@ -159,7 +160,7 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         Cycle cycle = evaluate(level, pos, state, Intent.RUN);
         boolean produced = cycle.mode != AUTO && cycle.phase.equals(recipe(cycle.mode).key);
         boolean blockedResidue = switch (cycle.phase) {
-            case "byproduct", "iron_byproduct", "plate_byproduct", "nugget_drop_wait", "flux_full" -> true;
+            case "byproduct", "iron_byproduct", "plate_byproduct", "nugget_drop_wait", "flux_full", "quad_return" -> true;
             default -> false;
         };
         int lamp = blockedResidue ? ProcessBuffer.JAMMED : switch (cycle.phase) {
@@ -167,14 +168,14 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
             case "water" -> ProcessBuffer.DRY;
             case "power" -> ProcessBuffer.UNPOWERED;
             case "staged" -> ProcessBuffer.RUNNING;
-            case "full", "quad_output", "quad_return" -> ProcessBuffer.JAMMED;
+            case "full", "quad_output", "cable_front" -> ProcessBuffer.JAMMED;
             default -> produced ? ProcessBuffer.RUNNING : ProcessBuffer.NO_STOCK;
         };
         // Snapshot the faces for this hand-off. A client never checks a surrounding
         // container; a disconnected output may have no visible neighbour to infer it from.
-        int outlets = !assemblesCells && (produced || lamp == ProcessBuffer.JAMMED)
+        int outlets = produced || lamp == ProcessBuffer.JAMMED
                 ? CellEnvelope.outlets(MachinePorts.resolve(level, pos, state), blockedResidue) : Port.DEFAULT;
-        ProcessBuffer.signal(level, pos, lamp, cycle.mode, cycle.accelerated, outlets);
+        ProcessBuffer.signal(level, pos, lamp, cycle.mode, cycle.accelerated, outlets, cycle.assemblyTicks);
         level.scheduleTick(pos, this, PowerWindow.TICKS, produced ? TickPriority.LOW : TickPriority.NORMAL);
     }
 
@@ -327,6 +328,18 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         return recipe(program).key;
     }
 
+    /// Only identify one material when the public recipe number determines it.
+    /// Mixed inlets and alternate salvage batches keep their general role.
+    public @Nullable Item requiredMaterial(int program, Role role) {
+        if (program < PRIMARY || program > (assemblesCells ? BELT : SPECIAL)) return null;
+        var selected = recipe(program);
+        return switch (role) {
+            case FEED -> selected == Recipe.SALVAGE ? null : selected.ingredient();
+            case REAGENT -> selected == Recipe.BELT || selected == Recipe.MOON_DRIVE ? null : selected.topIngredient();
+            default -> null;
+        };
+    }
+
     public List<RecipeDescription> recipeDescriptions() {
         var entries = new ArrayList<RecipeDescription>();
         int last = assemblesCells ? BELT : SPECIAL;
@@ -432,7 +445,8 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
 
     private enum Intent { RUN, PREVIEW, LOCAL }
 
-    private record Cycle(int mode, String phase, boolean accelerated) {
+    private record Cycle(int mode, String phase, boolean accelerated, int assemblyTicks) {
+        Cycle(int mode, String phase, boolean accelerated) { this(mode, phase, accelerated, 0); }
         Cycle(int mode, String phase) { this(mode, phase, false); }
     }
 
@@ -446,7 +460,7 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         return level.isInWorldBounds(below) && level.getBlockState(below).is(Blocks.WATER);
     }
 
-    /// 仅锁定魔导芯片时允许装配机借用供能口换匣，默认仍从左侧收匣。
+    /// 满匣口默认与供电同面，可独立调整。仅锁定魔导芯片时允许装配机换匣。
     static boolean mayUseSideCells(int assemblyRecipe) {
         return assemblyRecipe == SPECIAL;
     }
@@ -799,10 +813,10 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         if (!batch.reserve(rear, chip.ingredient(), -CHIPS_PER_CELL)) return new Cycle(SPECIAL, "quad_steel");
         if (!batch.reserve(top, chip.topIngredient(), -CHIPS_PER_CELL)) return new Cycle(SPECIAL, "quad_crystal");
 
-        BlockPos left = pos.relative(MachinePorts.resolved(level, pos, Role.POWER, front.getCounterClockWise()));
+        BlockPos cellInlet = pos.relative(MachinePorts.resolved(level, pos, Role.MEDIUM, front.getCounterClockWise()));
         BlockPos right = pos.relative(MachinePorts.resolved(level, pos, Role.BYPRODUCT, front.getClockWise()));
         BlockPos out = pos.relative(MachinePorts.resolved(level, pos, Role.PRODUCT, front));
-        Container charged = WorkshopHatch.input(level, pos, Role.CELL, left);
+        Container charged = WorkshopHatch.input(level, pos, Role.CELL, cellInlet);
         if (charged == null || !batch.reserve(charged, ContentRegistry.CHARGED_MOON_CELL.get(), -1))
             return new Cycle(SPECIAL, "quad_cell");
         if (!batch.publish(pos, Role.PRODUCT, out, chip.product(), CHIPS_PER_CELL))
@@ -810,16 +824,17 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         if (!batch.publish(pos, Role.BYPRODUCT, right, ContentRegistry.MOON_CELL.get(), 1))
             return new Cycle(SPECIAL, "quad_return");
         if (!ComparatorOutput.canNotify(level, back) || !ComparatorOutput.canNotify(level, upper)
-                || !ComparatorOutput.canNotify(level, left) || !ComparatorOutput.canNotify(level, out)
+                || !ComparatorOutput.canNotify(level, cellInlet) || !ComparatorOutput.canNotify(level, out)
                 || !ComparatorOutput.canNotify(level, right)) return new Cycle(SPECIAL, "unloaded");
         if (intent != Intent.RUN) return new Cycle(SPECIAL, "quad_ready");
         if (PowerCableBlock.loaded(level, pos) != state) return new Cycle(SPECIAL, "unloaded");
 
-        if (!(level.getBlockEntity(pos) instanceof EnergyBuffer work)
-                || !work.paced(PowerWindow.TICKS, INTERVAL)) return new Cycle(SPECIAL, "staged");
+        if (!(level.getBlockEntity(pos) instanceof EnergyBuffer work)) return new Cycle(SPECIAL, "unloaded");
+        if (!work.paced(PowerWindow.TICKS, INTERVAL))
+            return new Cycle(SPECIAL, "staged", false, work.mechanicalTicks());
         batch.release();
         FrontierOrders.arcaneChipDelivered(level);
-        return new Cycle(SPECIAL, chip.key);
+        return new Cycle(SPECIAL, chip.key, false, INTERVAL);
     }
 
     private static boolean barrelAt(ServerLevel level, BlockPos port, @Nullable Container box) {
