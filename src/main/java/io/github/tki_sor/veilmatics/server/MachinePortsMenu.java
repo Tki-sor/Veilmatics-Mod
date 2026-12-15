@@ -145,6 +145,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                 }
                 data.set(AIR, mask);
             }
+            if (state.getBlock() instanceof AlloyFurnaceBlock)
+                data.set(PROGRAM, AlloyFurnaceBlock.pipedQuench(level, site) ? 0x20 : 0);
             if (state.getBlock() instanceof RockCondenserBlock) data.set(PROGRAM,
                     RockCondenserBlock.sources(level, site, state));
         }
@@ -188,6 +190,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         if (machine() != PortStencil.TANK || buckets < 0 || buckets > 16) return -1;
         return data.get(SERIAL) << 16 | (FLOOR_REQUEST + buckets);
     }
+    public boolean pipedQuench() { return machine() == PortStencil.FURNACE && (programCode() & 0x20) != 0; }
     public int programCode() { return data.get(PROGRAM); }
     public int waterMb() { return data.get(WATER); }
     public int lavaMb() { return data.get(LAVA); }

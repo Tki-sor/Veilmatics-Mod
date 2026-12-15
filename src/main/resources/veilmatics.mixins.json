@@ -22,6 +22,8 @@
     "WorkshopToastMixin",
     "WorkshopVisibleToastMixin",
     "jei.RecipeSurfaceMixin",
+    "jei.RecipeJournalMixin",
+    "jei.RecipeBookmarkMixin",
     "MenuMixin",
     "MenuListMixin",
     "MenuScrollMixin",

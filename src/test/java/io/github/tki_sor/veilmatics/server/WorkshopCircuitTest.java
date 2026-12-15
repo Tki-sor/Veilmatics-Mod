@@ -22,6 +22,15 @@ public final class WorkshopCircuitTest {
     private WorkshopCircuitTest() {}
 
     public static void main(String[] args) {
+        var single = WorkshopCircuit.size(MODULE, 1, 100, false, DIRECT, Map.of(),
+                new WorkshopCircuit.ChipRoute(false, true), null);
+        equal(single.installed().getOrDefault(MODULE, 0L), 1);
+        equal(single.installed().getOrDefault(DRIVE, 0L), 0);
+        var quad = WorkshopCircuit.size(MODULE, 2, 100, false, DIRECT, Map.of(),
+                new WorkshopCircuit.ChipRoute(true, false), null);
+        equal(quad.installed().getOrDefault(DRIVE, 0L), 1);
+        equal(quad.installed().getOrDefault(MODULE, 0L), 0);
+        equal(quad.lot(4).byproducts().getOrDefault(EMPTY, 0L), 1);
         var plan = order(DIRECT, false, Map.of());
         equal(count(plan, CRYSTAL), 3);
         equal(count(plan, WATER), 3);

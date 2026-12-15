@@ -39,7 +39,7 @@ final class ConveyorPlate extends ProcessPlate {
         }
 
         private static Component duration(long ticks) {
-            return Component.literal(EngineeringUnits.duration(Electrical.seconds(ticks)));
+            return Component.literal(EngineeringUnits.duration((double) ticks / Electrical.TICKS_PER_SECOND));
         }
     }
 
@@ -55,7 +55,6 @@ final class ConveyorPlate extends ProcessPlate {
                 .addRichTooltipCallback(ProcessLayout.hint(text("belt.drives")));
     }
 
-    /// The warehouse starts full in the 3D study as well.
     @Override int loadPercent() { return latched() ? 0 : 100; }
 
     @Override Switch switchAt(double x, double y) {

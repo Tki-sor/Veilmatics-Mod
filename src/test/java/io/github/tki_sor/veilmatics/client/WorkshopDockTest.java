@@ -7,6 +7,7 @@ public final class WorkshopDockTest {
     private WorkshopDockTest() {}
 
     public static void main(String[] args) {
+        FactorySpaceTest.main(args);
         check(WorkshopHud.health(1f).equals("1"));
         check(WorkshopHud.health(9.5f).equals("9.5"));
         check(WorkshopHud.health(.01f).equals("<0.1"));

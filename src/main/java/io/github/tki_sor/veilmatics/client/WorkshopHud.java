@@ -417,7 +417,7 @@ public final class WorkshopHud {
         }
     }
 
-    private static void text(GuiGraphicsExtractor g, Component c, int x, int y, int w, int color) {
+    static void text(GuiGraphicsExtractor g, Component c, int x, int y, int w, int color) {
         var font = Minecraft.getInstance().font;
         if (font.width(c) <= w) g.text(font,c,x,y,color,false);
         else g.text(font,font.plainSubstrByWidth(c.getString(),w-8)+"…",x,y,color,false);

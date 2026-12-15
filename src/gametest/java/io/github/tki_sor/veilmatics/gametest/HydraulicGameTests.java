@@ -40,6 +40,7 @@ public final class HydraulicGameTests {
     private static final Identifier LAVA = id("hydraulic_lava_isolation");
     private static final Identifier RESERVE = id("hydraulic_valve_floor");
     private static final Identifier COMMIT = id("hydraulic_direct_steam");
+    private static final Identifier TEMPER = id("hydraulic_temper_fallback");
     private static final Identifier SOCKETS = id("hydraulic_turned_ports");
     private static final BlockPos PIPE = new BlockPos(2, 1, 2);
     private static final BlockPos CELL = PIPE.above();
@@ -52,13 +53,14 @@ public final class HydraulicGameTests {
             registry.register(LAVA, HydraulicGameTests::lava);
             registry.register(RESERVE, HydraulicGameTests::reserve);
             registry.register(COMMIT, HydraulicGameTests::steam);
+            registry.register(TEMPER, HydraulicGameTests::temper);
             registry.register(SOCKETS, HydraulicGameTests::sockets);
         });
     }
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(ROLLBACK);
-        for (var test : List.of(ROLLBACK, PRIORITY, LAVA, RESERVE, COMMIT, SOCKETS)) {
+        for (var test : List.of(ROLLBACK, PRIORITY, LAVA, RESERVE, COMMIT, TEMPER, SOCKETS)) {
             var data = new TestData<>(environment, id("press_test"), 200, 0, true);
             event.registerTest(test, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, test), data));
         }
@@ -177,6 +179,36 @@ public final class HydraulicGameTests {
         t.assertValueEqual(stored(t, PIPE), 0, "只扣整桶");
         t.assertValueEqual(box.countItem(Items.COAL), 1, "只扣一次煤");
         t.succeed();
+    }
+
+    private static void temper(GameTestHelper t) {
+        t.setBlock(CELL, ALLOY_FURNACE.get());
+        for (var face : List.of(NORTH, SOUTH, UP, DOWN)) t.setBlock(CELL.relative(face), Blocks.BARREL);
+        var input = t.getBlockEntity(CELL.south(), BarrelBlockEntity.class);
+        var output = t.getBlockEntity(CELL.north(), BarrelBlockEntity.class);
+        var hearth = t.getBlockEntity(CELL.above(), BarrelBlockEntity.class);
+        var cold = t.getBlockEntity(CELL.below(), BarrelBlockEntity.class);
+        input.setItem(0, new ItemStack(IRON_PLATE.get(), 2));
+        hearth.setItem(0, new ItemStack(Items.COAL));
+        cold.setItem(0, new ItemStack(ARCANE_CHIP.get()));
+        cold.setItem(1, new ItemStack(Items.WATER_BUCKET));
+        insert(t, tap(t, CELL, EAST), water(), 1250, 1250);
+        t.startSequence().thenExecuteAfter(34, () -> {
+            t.assertValueEqual(stored(t, CELL), 1250, "未到浸淬工步先不扣水");
+            for (int i=0;i<output.getContainerSize();i++) output.setItem(i, new ItemStack(Items.STONE, 64));
+        }).thenExecuteAfter(18, () -> {
+            t.assertValueEqual(stored(t, CELL), 1250, "出料被堵时不浪费水");
+            output.setItem(0, ItemStack.EMPTY);
+        }).thenExecuteAfter(14, () -> {
+            t.assertValueEqual(output.countItem(STEEL_PLATE.get()), 1, "疏通后交第一片");
+            t.assertValueEqual(stored(t, CELL), 250, "只取一桶，保留零头");
+            t.assertValueEqual(cold.countItem(Items.WATER_BUCKET), 1, "管路优先于桶");
+        }).thenExecuteAfter(40, () -> {
+            t.assertValueEqual(output.countItem(STEEL_PLATE.get()), 2, "缺水时旧厂桶路仍可工作");
+            t.assertValueEqual(stored(t, CELL), 250, "桶路不吞管内零头");
+            t.assertValueEqual(cold.countItem(Items.BUCKET), 1, "旧桶退回");
+            t.assertValueEqual(cold.countItem(ARCANE_CHIP.get()), 1, "保留淬火模块");
+        }).thenSucceed();
     }
 
     private static void sockets(GameTestHelper t) {

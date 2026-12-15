@@ -166,7 +166,7 @@ abstract class ProcessPlate implements ISlottedRecipeWidget, IJeiGuiEventListene
         hover = hit(x, y);
         var frame = playback.frame(now());
         drawProcess(g, frame);
-        if (upgraded()) for (var slot : optional) slot.draw(g);
+        if (upgraded()) for (var slot : optional) slot.draw(g, false);
         for (var tag : tags()) tag.draw(g, tag.equals(hover), tag.equals(pressed));
         if (!stalled() && hover instanceof CycleSection section) {
             for (var part : section.parts) {
