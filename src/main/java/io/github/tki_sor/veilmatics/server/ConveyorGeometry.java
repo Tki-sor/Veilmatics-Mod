@@ -33,12 +33,16 @@ public final class ConveyorGeometry {
         return slope == Slope.FLAT ? exit != flow.getOpposite() : exit == flow;
     }
 
-    public static boolean takesFromMachine(BlockState receiver, BlockPos pos, BlockPos machine, Direction rear) {
+    /// A box never pushes sideways. Machine lips can hand over from
+    /// either flank, but a pull from a box always uses this exact point.
+    public static BlockPos inlet(BlockState receiver, BlockPos pos, Direction rear) {
         BlockPos source = pos.relative(rear);
-        Slope slope = slope(receiver);
-        if (slope == Slope.DOWN) source = source.above();
-        if (source.equals(machine)) return true;
-        return receiver.getBlock() instanceof TransportBlock.Belt && slope == Slope.FLAT
+        return slope(receiver) == Slope.DOWN ? source.above() : source;
+    }
+
+    public static boolean takesFromMachine(BlockState receiver, BlockPos pos, BlockPos machine, Direction rear) {
+        if (inlet(receiver, pos, rear).equals(machine)) return true;
+        return receiver.getBlock() instanceof TransportBlock.Belt && slope(receiver) == Slope.FLAT
                 && (pos.relative(rear.getClockWise()).equals(machine)
                 || pos.relative(rear.getCounterClockWise()).equals(machine));
     }

@@ -331,8 +331,7 @@ public final class TransportBlockEntity extends BlockEntity {
     }
 
     private BlockPos inlet(Direction entry) {
-        var source = worldPosition.relative(entry);
-        return slope() == TransportBlock.Slope.DOWN ? source.above() : source;
+        return ConveyorGeometry.inlet(getBlockState(), worldPosition, entry);
     }
 
     boolean drawsFrom(ServerLevel level, BlockPos source, Item item) {
