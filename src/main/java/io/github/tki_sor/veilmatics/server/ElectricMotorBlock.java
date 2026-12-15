@@ -5,6 +5,7 @@ import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.Drive;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.DriveIntent;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.SlotChange;
 import io.github.tki_sor.veilmatics.simulation.press.PressRule;
+import io.github.tki_sor.veilmatics.simulation.press.MotorTravel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -16,6 +17,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
@@ -26,18 +28,29 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
 
 /// 背面进电，正面朝轴。按有效冲程或上升格数扣余力，停机期间不计时。
 public final class ElectricMotorBlock extends Block implements PowerProbeItem.LocalReadout {
     private static final String STATUS = "status.veilmatics.electric_motor.";
-    private static final int PER_PULSE = 2 * PressRule.READY;
+    private static final int PER_PULSE = MotorTravel.STEPS;
+    private static final java.util.Map<Direction, VoxelShape> SHAPES = Shapes.rotateHorizontal(Shapes.or(
+            box(0, 0, 1, 16, 2, 16), box(1, 2, 5, 15, 13, 15), box(3, 12, 7, 13, 15, 14),
+            box(3, 3, 2, 13, 13, 5), box(5, 5, 0, 11, 11, 2), box(4, 4, 15, 12, 12, 16)));
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final IntegerProperty WORK = IntegerProperty.create("work", 0, PER_PULSE - 1);
 
     public ElectricMotorBlock(BlockBehaviour.Properties properties) {
         super(properties);
         registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH).setValue(WORK, 0));
+    }
+
+    @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return SHAPES.get(state.getValue(FACING));
     }
 
     @Override

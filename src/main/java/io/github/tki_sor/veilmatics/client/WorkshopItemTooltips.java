@@ -111,7 +111,7 @@ public final class WorkshopItemTooltips {
                 about(POWER_ACCUMULATOR_ITEM, "reserve"),
                 about(STOCK_SENSOR_ITEM, "threshold"),
                 about(MOON_CELL_GENERATOR_ITEM, "return"),
-                about(POWER_PROBE, "trace"),
+                about(POWER_PROBE, "pin", "trace"),
                 about(METERED_FEEDER_ITEM, "sample"),
                 about(ELECTRIC_MOTOR_ITEM),
                 about(AMETHYST_COLLECTOR_ITEM, "setup"),

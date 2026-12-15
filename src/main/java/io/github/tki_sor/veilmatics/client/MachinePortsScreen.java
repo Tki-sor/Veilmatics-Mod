@@ -35,6 +35,8 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
     private @Nullable MachinePorts live;
     private @Nullable PortPlan previous;
     private @Nullable Key recall;
+    private @Nullable Key example;
+    private @Nullable PortPlan profile;
     private @Nullable Role picked;
     private final PressGauge pressGauge = new PressGauge();
     private int copied;
@@ -66,7 +68,8 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
         keys.clear();
         mark = -1;
         shownRecipe = -1;
-        recall = null;
+        recall = example = null;
+        profile = null;
         sync();
     }
 
@@ -112,12 +115,21 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
             face(178,65,Direction.EAST);
             face(205,65,Direction.SOUTH);
             face(151,92,Direction.DOWN);
-            key(8,139,53,19,word("save"),() -> copied = PortNotebook.keep(PortPlan.of(live)) ? 35 : -35);
-            recall = key(64,139,53,19,word("apply"),() -> submit(PortNotebook.get(type)));
+            // Bind to the armed drawing at open, not to the nearest block; the user
+            // explicitly chooses this one machine. The copied plan is never replaced.
+            profile = BankProjection.profile(type);
+            boolean survey = profile != null;
+            int width = survey ? 43 : 53;
+            key(8,139,width,19,word("save"),() -> copied = PortNotebook.keep(PortPlan.of(live)) ? 35 : -35);
+            recall = key(survey ? 54 : 64,139,width,19,word("apply"),() -> submit(PortNotebook.get(type)));
             recall.enabled = () -> menu.editable() && PortNotebook.get(type) != null;
-            var undo = key(124,139,53,19,word("undo"),() -> submit(previous));
+            if (survey) {
+                example = key(100,139,width,19,word("example"),() -> submit(profile));
+                example.enabled = () -> menu.editable() && profile != null && !profile.equals(PortPlan.of(live));
+            }
+            var undo = key(survey ? 146 : 124,139,width,19,word("undo"),() -> submit(previous));
             undo.enabled = () -> menu.editable() && previous != null && !previous.equals(PortPlan.of(live));
-            var reset = key(180,139,56,19,word("reset"),() -> submit(PortPlan.of(new MachinePorts(type,live.front(),0))));
+            var reset = key(survey ? 192 : 180,139,survey ? 44 : 56,19,word("reset"),() -> submit(PortPlan.of(new MachinePorts(type,live.front(),0))));
             reset.enabled = () -> menu.editable() && live.overrides() != 0;
         }
         for (var key : keys) {
@@ -130,6 +142,7 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
     }
 
     public boolean showingInstruments() { return instruments; }
+    public boolean draggingFloat() { return mark >= 0; }
 
     private void tab(int x, boolean instrumentKey, String label) {
         var button = key(x,3,51,20,word(label),() -> {
@@ -311,6 +324,8 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
     @Override protected void extractLabels(GuiGraphicsExtractor g) {}
 
     private MachinePorts preview() {
+        if (live != null && profile != null && example != null && example.active && example.isHovered())
+            return profile.facing(live.front());
         if (live != null && recall != null && recall.active && recall.isHovered()) {
             var plan = PortNotebook.get(live.type());
             if (plan != null) return plan.facing(live.front());
@@ -386,6 +401,10 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
                     g.setComponentTooltipForNextFrame(font,lines,g.mouseX(),g.mouseY());
                 }
             } else {
+                if (this == example && isHovered()) {
+                    var line = word(!menu.editable() ? "locked" : active ? "example.use" : "example.same");
+                    g.setComponentTooltipForNextFrame(font, List.of(line), g.mouseX(), g.mouseY());
+                }
                 var label = getMessage();
                 g.text(font,label,x+(w-font.width(label))/2,y+(h-8)/2-(side == null ? 0 : 2),ink,false);
                 if (side == null) return;

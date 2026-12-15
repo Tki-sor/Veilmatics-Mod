@@ -6,6 +6,7 @@ import io.github.tki_sor.veilmatics.simulation.CellMotion;
 import io.github.tki_sor.veilmatics.simulation.CondensingJacket;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
+import io.github.tki_sor.veilmatics.simulation.ReserveGlass;
 import io.github.tki_sor.veilmatics.simulation.SteamMotion;
 import io.github.tki_sor.veilmatics.simulation.ReserveValve;
 import net.minecraft.core.BlockPos;
@@ -353,12 +354,13 @@ public final class ProcessBuffer extends EnergyBuffer {
                 flow.note(server.getGameTime(), amount - before);
             }
             if (getBlockState().getBlock() instanceof SurgeTankBlock tank) {
-                tank.wake(server, worldPosition);
                 tank.changed(server, worldPosition, before, amount);
-                if ((before > valve.floorMb()) != (amount > valve.floorMb())) updateDischarge(server, true);
-            }
-            if (capacity > 0 && (before * 16 / capacity != amount * 16 / capacity || (before == 0) != (amount == 0)))
+                if (ReserveGlass.changed(before, amount) || (before > valve.floorMb()) != (amount > valve.floorMb()))
+                    publish();
+                else tank.wake(server, worldPosition);
+            } else if (capacity > 0 && (before * 16 / capacity != amount * 16 / capacity || (before == 0) != (amount == 0))) {
                 publish();
+            }
         }
     }
 

@@ -145,11 +145,11 @@ final class BankScreen extends BenchScreen {
         return best;
     }
 
-    @Override void tapped(BenchProjection lens, double px, double py, int button) {
+    @Override void tapped(BenchProjection lens, double px, double py, boolean alternate) {
         var choice = pick(lens, px, py);
         if (choice != null) {
             selected = choice;
-            if (button == 1) ports();
+            if (alternate) ports();
         }
     }
 
