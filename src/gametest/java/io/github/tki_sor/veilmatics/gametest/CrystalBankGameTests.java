@@ -3,7 +3,10 @@ package io.github.tki_sor.veilmatics.gametest;
 import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.*;
 import static net.minecraft.core.Direction.*;
 
+import com.mojang.authlib.GameProfile;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.MachinePorts;
+import io.github.tki_sor.veilmatics.server.MachinePortsMenu;
 import io.github.tki_sor.veilmatics.server.BankSite;
 import io.github.tki_sor.veilmatics.server.BankSite.Fit;
 import io.github.tki_sor.veilmatics.server.CrystalBank;
@@ -19,6 +22,8 @@ import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import java.util.ArrayDeque;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.OptionalInt;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -27,6 +32,9 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestData;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.PipeBlock;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -38,16 +46,68 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 @EventBusSubscriber(modid = Veilmatics.MOD_ID)
 public final class CrystalBankGameTests {
     private static final Identifier TEST = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "crystal_bank");
+    private static final Identifier FIT = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "crystal_bank_fit");
     private CrystalBankGameTests() {}
 
     @SubscribeEvent public static void functions(RegisterEvent event) {
-        event.register(Registries.TEST_FUNCTION, r -> r.register(TEST,CrystalBankGameTests::drawings));
+        event.register(Registries.TEST_FUNCTION, r -> {
+            r.register(TEST,CrystalBankGameTests::drawings);
+            r.register(FIT,CrystalBankGameTests::install);
+        });
     }
 
     @SubscribeEvent public static void tests(RegisterGameTestsEvent event) {
         var data = new TestData<>(event.registerEnvironment(TEST),
                 Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "press_test"), 70, 0, true);
         event.registerTest(TEST,new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION,TEST),data));
+        event.registerTest(FIT,new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION,FIT),data));
+    }
+
+    private static FakePlayer operator(GameTestHelper test, BlockPos pos) {
+        var viewer = new FakePlayer(test.getLevel(),new GameProfile(UUID.randomUUID(),"line-fit")) {
+            @Override public OptionalInt openMenu(MenuProvider provider) {
+                var menu = provider.createMenu(9,getInventory(),this);
+                if (menu == null) return OptionalInt.empty();
+                containerMenu = menu;
+                return OptionalInt.of(menu.containerId);
+            }
+        };
+        viewer.setPos(Vec3.atBottomCenterOf(pos.south(2)));
+        test.assertTrue(MachinePortsMenu.open(viewer,pos),"打开本人面板");
+        return viewer;
+    }
+
+    /// Check the actual compare-and-set path, not only the drawing encoder.
+    private static void install(GameTestHelper test) {
+        var bank = new CrystalBank(new Setup(3,false,false,true));
+        var drawing = bank.profile(PortStencil.ELECTROLYSIS);
+        test.assertTrue(drawing != null && bank.profile(PortStencil.ASSEMBLER) == null,"只对图内机型开放");
+        var rel = new BlockPos(3,2,3);
+        var pos = test.absolutePos(rel);
+        var here = bank.cells().getFirst();
+        var body = bank.parts().get(here).state().setValue(BlockStateProperties.HORIZONTAL_FACING,EAST);
+        test.setBlock(rel,body);
+        var first = operator(test,pos);
+        var second = operator(test,pos);
+        var a = (MachinePortsMenu) first.containerMenu;
+        var b = (MachinePortsMenu) second.containerMenu;
+        var old = PortPlan.of(a.ports());
+        var saved = b.request(old);
+        var request = a.request(drawing);
+        test.assertFalse(a.clickMenuButton(second,request),"不可借用他人窗口");
+        test.assertTrue(a.clickMenuButton(first,request),"六个接头一并切换");
+        var rotated = drawing.facing(EAST);
+        test.assertValueEqual(a.ports(),rotated,"向东的机器保留相对方向");
+        test.assertValueEqual(rotated.side(PRODUCT),SOUTH,"晶片去南");
+        test.assertValueEqual(rotated.side(BYPRODUCT),EAST,"铜粒去东");
+        test.assertFalse(a.clickMenuButton(first,request),"过期的套用请求无效");
+        test.assertFalse(b.clickMenuButton(second,saved),"另一位工人的旧图不能覆盖");
+        test.assertValueEqual(MachinePorts.resolve(test.getLevel(),pos,body),rotated,"过期请求不拆改接口");
+        test.assertTrue(a.clickMenuButton(first,a.request(old)),"单次撤销还原原机");
+        test.assertValueEqual(a.ports(),old.facing(EAST),"撤销后六面与原来一致");
+        first.setPos(Vec3.atCenterOf(pos.south(12)));
+        test.assertFalse(a.clickMenuButton(first,a.request(drawing)),"离开现场不能配置");
+        test.succeed();
     }
 
     private static void drawings(GameTestHelper test) {
@@ -82,7 +142,9 @@ public final class CrystalBankGameTests {
             var sockets = entry.getValue();
             var state = bank.parts().get(entry.getKey()).state();
             test.assertTrue(PortStencil.of(state)==sockets.type() && sockets.valid(),"每组接头只对应实际存在的机型");
-            var roundTrip = PortPlan.of(sockets).facing(sockets.front());
+            var profile = bank.profile(sockets.type());
+            test.assertValueEqual(profile,PortPlan.of(sockets),"同型机组共用相对接口方案");
+            var roundTrip = profile.facing(sockets.front());
             for (var role : sockets.type().roles()) {
                 test.assertValueEqual(roundTrip.side(role),sockets.side(role),"接头图纸相对转向");
             }

@@ -8,6 +8,8 @@ import io.github.tki_sor.veilmatics.server.BankSite.Slot;
 import io.github.tki_sor.veilmatics.server.CrystalBank;
 import io.github.tki_sor.veilmatics.server.CrystalBank.Circuit;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
+import io.github.tki_sor.veilmatics.server.PortPlan;
+import io.github.tki_sor.veilmatics.server.PortStencil;
 import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
 import java.util.Locale;
 import net.minecraft.client.Minecraft;
@@ -45,6 +47,11 @@ public final class BankProjection {
     private record Hint(BlockPos at, Component message, int color) {}
 
     private BankProjection() {}
+
+    /// Deliberately independent of the player's saved socket drawings.
+    static @Nullable PortPlan profile(PortStencil kind) {
+        return armed == null ? null : armed.bank.profile(kind);
+    }
 
     public static boolean showing(CrystalBank bank, Circuit layer) {
         return armed != null && armed.layer == layer && armed.bank.setup().equals(bank.setup());
