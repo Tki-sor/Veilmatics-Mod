@@ -132,6 +132,7 @@ def registerMainTest = { String taskName, String className, FileCollection testC
 registerMainTest('pressRuleTest', 'PressRuleTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('electricalRuleTest', 'ElectricalRuleTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('circuitTraceTest', 'CircuitTraceTest', files(sourceSets.main.output, sourceSets.test.output))
+registerMainTest('conveyorMotionTest', 'ConveyorMotionTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('alloyFurnaceRuleTest', 'AlloyFurnaceRuleTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('workshopPickingTest', 'client.WorkshopPickingTest', sourceSets.test.runtimeClasspath)
 registerMainTest('workshopDockTest', 'client.WorkshopDockTest', sourceSets.test.runtimeClasspath)
