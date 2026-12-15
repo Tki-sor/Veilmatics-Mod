@@ -69,7 +69,7 @@
   "factory.veilmatics.flow.quiet": "近 4 秒无输送",
   "factory.veilmatics.flow.sample": "%s · 已过 %s",
   "factory.veilmatics.flow.rate": "%s · %s（近 4 秒）",
-  "factory.veilmatics.inspect": "%s  ·  点击调整接口",
+  "factory.veilmatics.inspect": "点击调整接口  ·  机身%s",
   "factory.veilmatics.side.up": "上",
   "factory.veilmatics.side.down": "下",
   "factory.veilmatics.side.west": "西",

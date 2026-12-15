@@ -69,7 +69,7 @@
   "factory.veilmatics.flow.quiet": "No delivery in 4 s",
   "factory.veilmatics.flow.sample": "%s · %s passed",
   "factory.veilmatics.flow.rate": "%s · %s (4 s mean)",
-  "factory.veilmatics.inspect": "%s  ·  Edit port",
+  "factory.veilmatics.inspect": "Click to edit  ·  %s",
   "factory.veilmatics.side.up": "Up",
   "factory.veilmatics.side.down": "Dn",
   "factory.veilmatics.side.west": "W",
