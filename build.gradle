@@ -145,6 +145,7 @@ registerMainTest('alloyFurnaceRuleTest', 'AlloyFurnaceRuleTest', files(sourceSet
 registerMainTest('workshopPickingTest', 'client.WorkshopPickingTest', sourceSets.test.runtimeClasspath)
 registerMainTest('workshopDockTest', 'client.WorkshopDockTest', sourceSets.test.runtimeClasspath)
 registerMainTest('instrumentAreaTest', 'client.InstrumentAreaTest', sourceSets.test.runtimeClasspath)
+registerMainTest('processControlTest', 'client.jei.ProcessControlTest', sourceSets.test.runtimeClasspath)
 registerMainTest('jacketFacesTest', 'server.JacketFacesTest', sourceSets.test.runtimeClasspath)
 registerMainTest('frontierPauseLayoutTest', 'client.FrontierPauseLayoutTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('cameraControllerTest', 'client.CameraControllerTest', sourceSets.test.runtimeClasspath)
