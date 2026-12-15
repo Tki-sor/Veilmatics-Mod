@@ -1,4 +1,5 @@
 {
+  "factory.veilmatics.flow.pump": "4s avg %1$s · rated %2$s",
   "frontier.veilmatics.layout.inlet": "Feedwater",
   "frontier.veilmatics.layout.inlet_hint": "One bucket runs four batches. Pour it into the cell or connect a supply pipe. The inlet shown below the cell can be moved.",
   "machine_ports.veilmatics.tab.instruments": "Live",

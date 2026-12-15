@@ -83,4 +83,48 @@ public final class FlowReadings {
             volumes[i] = (int) Math.min(Integer.MAX_VALUE, (long) volumes[i] + amount);
         }
     }
+
+    /// A meter can sit on a trunk, a source or a terminal. Sum each side independently, then
+    /// select the larger side in each half-second. A 1 B stroke split three ways is one bucket,
+    /// not two. A later stroke in the opposite direction is a second real delivery.
+    public static final class Section {
+        private final long[] incoming = new long[HISTORY];
+        private final long[] outgoing = new long[HISTORY];
+        private long slot;
+
+        public void begin(long slotNow) {
+            slot = slotNow;
+            Arrays.fill(incoming, 0);
+            Arrays.fill(outgoing, 0);
+        }
+
+        public void include(Window source, boolean enters) {
+            var bins = enters ? incoming : outgoing;
+            for (int i = 0; i < HISTORY; i++) {
+                long remaining = source.validThrough[i] - slot;
+                if (remaining <= 0) continue;
+                // Server clocks may lead by a tick at a boundary. Keep that measurement at the
+                // right edge instead of wrapping it into a slot from four seconds ago.
+                int column = (int) Math.min(HISTORY, remaining) - 1;
+                bins[column] += source.volumes[i];
+            }
+        }
+
+        public int volume() {
+            long total = 0;
+            for (int i = 0; i < HISTORY; i++) total += Math.max(incoming[i], outgoing[i]);
+            return (int) Math.min(Integer.MAX_VALUE, total);
+        }
+
+        /// Newest at right. The little glasses share one fixed 1 B scale; only the graph clips.
+        public int strip() {
+            int columns = 0;
+            for (int i = 0; i < HISTORY; i++) {
+                long amount = Math.max(incoming[i], outgoing[i]);
+                int level = (int) Math.min(10, Math.ceilDiv(amount * 10, ProcessWater.BUCKET_MB));
+                columns |= level << (4 * i);
+            }
+            return columns;
+        }
+    }
 }
