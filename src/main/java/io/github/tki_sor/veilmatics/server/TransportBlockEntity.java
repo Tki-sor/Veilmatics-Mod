@@ -226,7 +226,7 @@ public final class TransportBlockEntity extends BlockEntity {
         return hold == ChuteHold.UNLOADED ? Handoff.DEFERRED : Handoff.of(hold == null);
     }
 
-    boolean waitingForOutput(long now) {
+    public boolean waitingForOutput(long now) {
         return !cargo.isEmpty() && now >= readyAt;
     }
 
@@ -332,8 +332,7 @@ public final class TransportBlockEntity extends BlockEntity {
     }
 
     private boolean attached(BlockPos source, Direction rear) {
-        return inlet(rear).equals(source) || flatBelt() && (worldPosition.relative(rear.getClockWise()).equals(source)
-                || worldPosition.relative(rear.getCounterClockWise()).equals(source));
+        return ConveyorGeometry.takesFromMachine(getBlockState(), worldPosition, source, rear);
     }
 
     /// A flush-mounted corner takes the actual first item from the sending tray.
@@ -669,30 +668,21 @@ public final class TransportBlockEntity extends BlockEntity {
 
     /// 背面接带，顶部接滑道，底部只接紧贴的提升机。两侧仍只出货。
     private boolean splitterInlet(TransportBlockEntity sender, Direction output) {
-        return output == Direction.DOWN || output == TransportBlock.output(getBlockState())
-                || output == Direction.UP && directlyAboveLift(sender);
+        return ConveyorGeometry.splitterInlet(TransportBlock.output(getBlockState()), output,
+                output == Direction.UP && directlyAboveLift(sender));
     }
 
     private boolean fits(ServerLevel server, TransportBlockEntity sender, Direction output, boolean descending) {
-        if (isRemoved() || !cargo.isEmpty() || !clear(server)
-                || descending != (slope() == TransportBlock.Slope.DOWN)) {
+        if (isRemoved() || !cargo.isEmpty() || !clear(server)) return false;
+        var state = getBlockState();
+        if (!ConveyorGeometry.admits(state, output, descending, output == Direction.UP && directlyAboveLift(sender)))
             return false;
-        }
-        if (getBlockState().getBlock() instanceof TransportBlock.Splitter) {
-            return splitterInlet(sender, output) && filterItem() != Items.AIR;
-        }
-        Direction exit = TransportBlock.output(getBlockState());
-        if (exit == Direction.DOWN && filter != null && !matchesChuteFilter(filterItem(), sender.cargo)) return false;
-        if (output == Direction.UP && slope() == TransportBlock.Slope.UP) {
-            return getBlockState().is(ContentRegistry.BELT.get()) && directlyAboveLift(sender);
-        }
-        if (slope() != TransportBlock.Slope.FLAT) return exit == output;
-        return exit != output.getOpposite();
+        if (state.getBlock() instanceof TransportBlock.Splitter) return filterItem() != Items.AIR;
+        return TransportBlock.output(state) != Direction.DOWN || filter == null || matchesChuteFilter(filterItem(), sender.cargo);
     }
 
     private BlockPos outlet(Direction output) {
-        BlockPos target = worldPosition.relative(output);
-        return slope() == TransportBlock.Slope.UP ? target.above() : target;
+        return ConveyorGeometry.outlet(worldPosition, output, slope());
     }
 
     private boolean push(ServerLevel server, Direction output) {

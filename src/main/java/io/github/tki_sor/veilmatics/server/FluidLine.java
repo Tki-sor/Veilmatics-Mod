@@ -138,7 +138,8 @@ final class FluidLine {
                 int count = 0;
                 for (var sink : sinks)
                     if (sink.reserve == (group == 1) && need(sink, backup) > 0) count++;
-                for (var sink : sinks) {
+                for (int i = 0; i < sinks.size(); i++) {
+                    var sink = sinks.get(i);
                     int deficit = need(sink, backup);
                     if (sink.reserve != (group == 1) || deficit <= 0) continue;
                     int requested = Math.min(deficit, hot ? remaining : Math.ceilDiv(remaining, count));
@@ -148,7 +149,7 @@ final class FluidLine {
                     if (handler == null) continue;
                     int accepted = handler.insert(0, medium, requested, tx);
                     if (accepted <= 0) continue;
-                    stroke.book(sink, accepted);
+                    stroke.book(i, accepted);
                     remaining -= accepted;
                     if (remaining == 0) break;
                 }
@@ -167,13 +168,14 @@ final class FluidLine {
         int requested = remaining;
         try (var tx = Transaction.open(parent)) {
             var stroke = new Stroke(true);
-            for (var sink : sinks) {
+            for (int i = 0; i < sinks.size(); i++) {
+                var sink = sinks.get(i);
                 if (sink.available <= 0) continue;
                 var handler = endpoint(sink);
                 if (handler == null) continue;
                 int moved = handler.extract(0, medium, Math.min(remaining, sink.available), tx);
                 if (moved <= 0) continue;
-                stroke.book(sink, moved);
+                stroke.book(i, moved);
                 remaining -= moved;
                 if (remaining == 0) break;
             }
@@ -207,14 +209,18 @@ final class FluidLine {
         private final boolean reverse;
         private final int[] load = new int[tubes.size()];
         private final int[] exits = new int[tubes.size()];
+        // Only an active handheld inspector needs the exact split across terminal faces.
+        private final int @Nullable [] sent = GridObservers.enabled(level) ? new int[sinks.size()] : null;
         Stroke(boolean reverse) { this.reverse = reverse; }
-        void book(Sink sink, int amount) {
+        void book(int index, int amount) {
+            if (sent != null) sent[index] += amount;
+            var sink = sinks.get(index);
             if (sink.pipe < 0) return;
             load[sink.pipe] += amount;
             exits[sink.pipe] |= 1 << sink.face.getOpposite().ordinal();
         }
         void finish(TransactionContext tx) {
-            if (load.length == 0) return;
+            if (load.length == 0 && sent == null) return;
             for (int i = load.length - 1; i > 0; i--) {
                 if (load[i] <= 0) continue;
                 var tube = tubes.get(i);
@@ -225,10 +231,25 @@ final class FluidLine {
         }
         @Override protected Boolean createSnapshot() { return Boolean.TRUE; }
         @Override protected void revertToSnapshot(Boolean previous) {}
+        private void edge(BlockPos from, BlockPos to, int amount) {
+            GridObservers.wetEdge(level, reverse ? to : from, reverse ? from : to, amount, hot);
+        }
         @Override protected void onRootCommit(Boolean before) {
+            if (sent != null) {
+                for (int i = 0; i < sent.length; i++) {
+                    if (sent[i] == 0) continue;
+                    var terminal = sinks.get(i);
+                    var inlet = terminal.pipe < 0 ? terminal.pos.relative(terminal.face) : tubes.get(terminal.pipe).pos;
+                    edge(inlet, terminal.pos, sent[i]);
+                }
+            }
             for (int i = 0; i < load.length; i++) {
                 if (load[i] <= 0) continue;
                 var tube = tubes.get(i);
+                if (sent != null && tube.from != null) {
+                    var inlet = tube.parent < 0 ? tube.pos.relative(tube.from) : tubes.get(tube.parent).pos;
+                    edge(inlet, tube.pos, load[i]);
+                }
                 GlassPulse.commit(level, tube.pos, tube.from, exits[i], load[i], tube.depth, reverse, hot);
             }
         }

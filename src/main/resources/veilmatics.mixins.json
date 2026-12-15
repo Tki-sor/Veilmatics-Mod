@@ -42,6 +42,7 @@
     "PickMixin",
     "PlacementMixin",
     "PlacementAckMixin",
+    "PressStrokeMixin",
     "BreakingMixin",
     "MouseMixin",
     "MinecraftMouseMixin",

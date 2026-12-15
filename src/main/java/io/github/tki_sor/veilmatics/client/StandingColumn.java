@@ -51,6 +51,11 @@ final class StandingColumn {
         dirty |= !head.equals(SOURCES.put(head.tank(), head));
     }
 
+    static boolean charged(Level level, long now, BlockPos pipe) {
+        sample(level, now);
+        return WET.containsKey(pipe);
+    }
+
     static java.util.Collection<Span> sample(Level level, long now) {
         if (SOURCES.isEmpty() && WET.isEmpty()) return List.of();
         if (now == sampledAt || !dirty && sampledAt != Long.MIN_VALUE && now > sampledAt && now - sampledAt < 6)
