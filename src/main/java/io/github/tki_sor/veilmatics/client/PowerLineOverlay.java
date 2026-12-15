@@ -2,7 +2,10 @@ package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.PowerCableBlock;
+import io.github.tki_sor.veilmatics.server.PowerDisconnectBlock;
 import io.github.tki_sor.veilmatics.server.PowerSweep;
+import io.github.tki_sor.veilmatics.simulation.TransferPath;
 import io.github.tki_sor.veilmatics.simulation.CircuitTrace;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
@@ -34,6 +37,7 @@ public final class PowerLineOverlay {
     private static WeakReference<ClientLevel> seen = new WeakReference<>(null);
     private static final Segment[] lines = new Segment[CircuitTrace.LIMIT];
     private static int count;
+    private static final TransferPath route = new TransferPath();
     private static long last;
     private static long checked;
     private static Vec3 known = Vec3.ZERO;
@@ -44,11 +48,13 @@ public final class PowerLineOverlay {
     private static final class Segment {
         final BlockPos a, b;
         final int watts;
+        final int link;
         boolean visible;
 
         Segment(BlockPos origin, int sample) {
             a = origin.offset(CircuitTrace.dx(sample), CircuitTrace.dy(sample), CircuitTrace.dz(sample));
-            b = a.relative(DIRECTIONS[CircuitTrace.direction(sample)]);
+            b = CircuitTrace.deficient(sample) ? a : a.relative(DIRECTIONS[CircuitTrace.direction(sample)]);
+            link = route.add(a.asLong(), b.asLong());
             watts = CircuitTrace.watts(sample);
         }
     }
@@ -61,6 +67,7 @@ public final class PowerLineOverlay {
             last = level.getGameTime();
             checked = last - PowerWindow.TICKS;
             count = 0;
+            route.clear();
             for (int sample : sweep.samples()) lines[count++] = new Segment(sweep.origin(), sample);
         });
     }
@@ -82,34 +89,86 @@ public final class PowerLineOverlay {
             known = view.eye();
             checked = now;
         }
-        int taken = 0, sent = 0;
+        int taken = 0, sent = 0, missing = 0;
+        boolean focused = chosen != null && route.select(chosen.asLong());
+        boolean selectedVisible = false;
+        BlockPos saturated = null;
+        int bottleneckDistance = Integer.MAX_VALUE;
         int ceiling = WorkshopCutaway.ceiling();
         double distance = CameraController.distance();
         boolean distant = distance > 21;
         double beat = (now % 12 + mc.getDeltaTracker().getGameTimeDeltaPartialTick(false)) / 12;
         for (int i = 0; i < count; i++) {
             var edge = lines[i];
+            boolean inlet = edge.b.equals(chosen), outlet = edge.a.equals(chosen);
+            if (edge.link < 0) {
+                if (outlet) missing += edge.watts;
+                if (edge.a.getY() > ceiling) continue;
+                var point = point(view, edge.a);
+                if (point == null) continue;
+                if (refresh) edge.visible = sight(level, known, edge.a);
+                if (edge.visible) {
+                    if (outlet) selectedVisible = true;
+                    broken(g, point, outlet || !distant);
+                }
+                continue;
+            }
+            if (inlet) taken += edge.watts;
+            if (outlet) sent += edge.watts;
             if (Math.max(edge.a.getY(), edge.b.getY()) > ceiling) continue;
             var a = point(view, edge.a);
             var b = point(view, edge.b);
             if (a == null || b == null) continue;
             if (refresh) edge.visible = sight(level, known, edge.a) && sight(level, known, edge.b);
             if (!edge.visible) continue;
-            boolean inlet = edge.b.equals(chosen), outlet = edge.a.equals(chosen);
-            if (inlet) taken += edge.watts;
-            if (outlet) sent += edge.watts;
-            drawLine(g, a, b, beat, edge.watts, inlet || outlet, distant);
+            int step = focused ? route.step(edge.link) : 0;
+            if (inlet || outlet) selectedVisible = true;
+            if (focused && step == 0) continue;
+            if (step < 0 && -step < bottleneckDistance && edge.watts >= Electrical.CABLE_W && wire(level, edge.a)) {
+                saturated = edge.a;
+                bottleneckDistance = -step;
+            }
+            drawLine(g, a, b, beat, edge.watts, step != 0, distant);
         }
+        if (chosen == null || !selectedVisible) return;
         int watts = Math.max(taken, sent);
-        if (chosen != null && watts > 0) {
-            var target = point(view, chosen);
-            if (target != null) FactoryLabels.submit(g, target.x(), target.y(), watts >= Electrical.CABLE_W ? RED : AMBER,
-                    Component.literal(EngineeringUnits.power(watts) + " / " + EngineeringUnits.power(Electrical.CABLE_W)),
-                    25);
+        var target = point(view, chosen);
+        if (target == null) return;
+        boolean cable = wire(level, chosen);
+        boolean warning = missing > 0 || cable && watts >= Electrical.CABLE_W;
+        var value = EngineeringUnits.power(watts);
+        Component text = missing > 0
+                ? Component.translatable("meter.veilmatics.deficit", value, EngineeringUnits.power(taken + missing))
+                : cable ? Component.literal(value + " / " + EngineeringUnits.power(Electrical.CABLE_W))
+                : Component.literal(value);
+        FactoryLabels.submit(g, target.x(), target.y(), warning ? RED : AMBER, text, 25);
+        if (missing > 0 && saturated != null) {
+            var limit = point(view, saturated);
+            if (limit != null) FactoryLabels.submit(g, limit.x(), limit.y(), RED,
+                    Component.translatable("meter.veilmatics.loaded"), 22);
         }
     }
 
-    private static @Nullable BlockPos target(Minecraft mc) {
+    private static boolean wire(ClientLevel level, BlockPos pos) {
+        var block = level.getBlockState(pos).getBlock();
+        return block instanceof PowerCableBlock || block instanceof PowerDisconnectBlock;
+    }
+
+    /// A split lightning mark stays distinct from the moving bars even without colour.
+    private static void broken(GuiGraphicsExtractor g, PlantProjection.Point p, boolean detail) {
+        int x = p.x(), y = p.y() - 3;
+        FactoryLabels.trace(g, x - 4, y - 5, x + 5, y + 6, 0xE5281916);
+        FactoryLabels.trace(g, x, y - 4, x + 3, y - 2, RED);
+        FactoryLabels.trace(g, x - 1, y - 2, x + 1, y, RED);
+        FactoryLabels.trace(g, x - 3, y, x + 3, y + 1, 0xFFFFE3BA);
+        FactoryLabels.trace(g, x, y + 1, x + 2, y + 3, RED);
+        FactoryLabels.trace(g, x - 2, y + 3, x + 1, y + 5, RED);
+        if (detail) FactoryLabels.trace(g, x - 4, y + 6, x + 5, y + 7, RED);
+    }
+
+    static @Nullable BlockPos target(Minecraft mc) {
+        var pinned = WorkshopTarget.blockPosition(mc);
+        if (pinned != null) return pinned;
         if (CameraController.controlsActive()) return WorkshopPicking.target();
         if (mc.hitResult instanceof BlockHitResult block && block.getType() == HitResult.Type.BLOCK)
             return block.getBlockPos();
@@ -122,16 +181,21 @@ public final class PowerLineOverlay {
 
     /// Full blocks obscure a circuit on the floor below. Leave sight glasses and half-height
     /// conveyors transparent; cut-away levels obey the same ceiling as the workshop camera.
-    private static boolean sight(ClientLevel level, Vec3 eye, BlockPos target) {
+    static boolean sight(ClientLevel level, Vec3 eye, BlockPos target) {
         double dx = eye.x - target.getX() - .5;
         double dy = eye.y - target.getY() - .62;
         double dz = eye.z - target.getZ() - .5;
         int count = Math.min(90, (int) Math.ceil(1.75 * Math.max(Math.abs(dx), Math.max(Math.abs(dy), Math.abs(dz)))));
+        var player = CameraController.controlsActive() ? Minecraft.getInstance().player : null;
         for (int i = 1; i < count; i++) {
             double f = i / (double) count;
-            check.set(target.getX() + .5 + dx * f, target.getY() + .62 + dy * f, target.getZ() + .5 + dz * f);
+            double x = target.getX() + .5 + dx * f, y = target.getY() + .62 + dy * f, z = target.getZ() + .5 + dz * f;
+            check.set(x, y, z);
             if (check.getY() > WorkshopCutaway.ceiling()) break;
+            if (!level.hasChunkAt(check)) return false;
             if (!target.equals(check) && level.getBlockState(check).isSolidRender()) return false;
+            if (player != null && player.getBoundingBox().contains(x, y, z))
+                return false;
         }
         return true;
     }
@@ -152,6 +216,14 @@ public final class PowerLineOverlay {
         int x = a.x() + (int) Math.round(phase * dx);
         int y = a.y() + (int) Math.round(phase * dy);
         int radius = !distant && (hot || watts > Electrical.CABLE_W / 2) ? 2 : 1;
+        if (hot && length >= 10) {
+            int vx = (int) Math.round(2.3 * dx / length);
+            int vy = (int) Math.round(2.3 * dy / length);
+            int left = x - vx - vy, top = y - vy + vx;
+            FactoryLabels.trace(g, left, top, left + 2, top + 2, 0xFFFFEDAE);
+            int right = x - vx + vy, bottom = y - vy - vx;
+            FactoryLabels.trace(g, right, bottom, right + 2, bottom + 2, 0xFFFFEDAE);
+        }
         FactoryLabels.trace(g, x - radius, y - radius, x + radius + 1, y + radius + 1, 0xFFB55732);
         FactoryLabels.trace(g, x - 1, y - 1, x + 1, y + 1, 0xFFFFEDAE);
     }

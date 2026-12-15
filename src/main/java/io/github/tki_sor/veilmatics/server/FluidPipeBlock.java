@@ -139,6 +139,10 @@ public final class FluidPipeBlock extends PipeBlock implements PowerProbeItem.Lo
     }
     public static void refreshMachinePorts(ServerLevel level, BlockPos pos, BlockState machine) {
         level.invalidateCapabilities(pos);
+        if (machine.getBlock() instanceof SurgeTankBlock) {
+            var tank = ProcessBuffer.get(level, pos, false);
+            if (tank != null) tank.updateDischarge(level, true);
+        }
         for (var side : SIDES) {
             var other = pos.relative(side);
             BlockState state = PowerCableBlock.loaded(level, other);

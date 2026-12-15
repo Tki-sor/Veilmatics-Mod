@@ -13,7 +13,11 @@ public final class GlassPulse {
     public interface Listener {
         void accept(Level world, BlockPos pos, int ports, int flow);
     }
-    private static @Nullable Listener listener;
+    private static @Nullable Listener listener, heads;
+    public static void receiveHead(Listener bridge) { heads = bridge; }
+    static void discharge(Level level, BlockPos pos, int face, int amount) {
+        if (level.isClientSide() && heads != null) heads.accept(level, pos, face, amount);
+    }
     public static void receiveOnClient(Listener bridge) { listener = bridge; }
     private GlassPulse() {}
 

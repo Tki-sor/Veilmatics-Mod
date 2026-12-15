@@ -38,19 +38,31 @@ public final class SightGlass {
 
     static {
         GlassPulse.receiveOnClient(SightGlass::accept);
+        GlassPulse.receiveHead(SightGlass::reserve);
     }
     private SightGlass() {}
 
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
         ACTIVE.clear();
+        StandingColumn.clear();
         world = null;
     }
 
+    private static void reserve(Level level, BlockPos pos, int face, int amount) {
+        if (level != world && face < 0) return;
+        select(level);
+        StandingColumn.set(pos, face, amount);
+    }
+
+    private static void select(Level level) {
+        if (level == world) return;
+        world = level;
+        ACTIVE.clear();
+        StandingColumn.clear();
+    }
+
     private static void accept(Level level, BlockPos pos, int ports, int flow) {
-        if (level != world) {
-            world = level;
-            ACTIVE.clear();
-        }
+        select(level);
         int side = flow & 7;
         boolean back = (ports & 128) != 0, hot = (ports & 64) != 0;
         int exits = ports & 63;
@@ -82,15 +94,13 @@ public final class SightGlass {
 
     @SubscribeEvent public static void extract(ExtractLevelRenderStateEvent event) {
         var level = event.getLevel();
-        if (level != world) {
-            ACTIVE.clear();
-            world = level;
-        }
-        if (ACTIVE.isEmpty()) return;
+        select(level);
         long time = level.getGameTime();
+        var resting = StandingColumn.sample(level, time);
+        if (ACTIVE.isEmpty() && resting.isEmpty()) return;
         float partial = event.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         var camera = event.getCamera().position();
-        var frame = new Frame(Math.min(48, ACTIVE.size()));
+        var frame = new Frame(Math.min(96, ACTIVE.size() + resting.size()));
         float age = (time & 63) + partial;
         for (var iterator = ACTIVE.values().iterator(); iterator.hasNext();) {
             var stroke = iterator.next();
@@ -122,6 +132,15 @@ public final class SightGlass {
             float z = (float) (pos.getZ() + .5 - camera.z);
             frame.add(x, y, z, active, stroke.incoming, fraction, age, light, stroke.hot);
         }
+        for (var span : resting) {
+            var pos = span.pos();
+            if (ACTIVE.containsKey(pos) || pos.getY() > WorkshopCutaway.ceiling()
+                    || !event.getFrustum().isVisible(span.bounds()) || !level.hasChunkAt(pos)
+                    || !(level.getBlockState(pos).getBlock() instanceof FluidPipeBlock)) continue;
+            frame.add((float) (pos.getX() + .5 - camera.x), (float) (pos.getY() + .5 - camera.y),
+                    (float) (pos.getZ() + .5 - camera.z), span.ports(), 0, span.surface(), -1,
+                    LightCoordsUtil.getLightCoords(level, pos), false);
+        }
         if (frame.count != 0) event.getRenderState().setRenderData(KEY, frame);
     }
     @SubscribeEvent public static void submit(SubmitCustomGeometryEvent event) {
@@ -151,6 +170,10 @@ public final class SightGlass {
                 float x = data[i], y = data[i + 1], z = data[i + 2], length = data[i + 4];
                 int flags = (int) data[i + 3], light = Float.floatToRawIntBits(data[i + 6]);
                 float age = data[i + 5];
+                if (age < 0) {
+                    still(pose, output, light, flags, x, y, z, length);
+                    continue;
+                }
                 boolean hot = (flags & 4096) != 0;
                 boolean near = x * x + y * y + z * z <= 32 * 32;
                 float r = (.048f + .04575f * length);
@@ -177,6 +200,24 @@ public final class SightGlass {
                             hot ? 0xFFFFF194 : 0xFFB3FBFF, hot ? 0xFFFFB93E : 0xFF4EE1FF,wall);
                 }
             }
+        }
+        private static void still(PoseStack.Pose pose, VertexConsumer out, int light, int ports, float x, float y,
+                                  float z, float surface) {
+            float r = 3f / 32;
+            float west = x - ((ports & 1 << Direction.WEST.ordinal()) != 0 ? .5f : r);
+            float east = x + ((ports & 1 << Direction.EAST.ordinal()) != 0 ? .5f : r);
+            float north = z - ((ports & 1 << Direction.NORTH.ordinal()) != 0 ? .5f : r);
+            float south = z + ((ports & 1 << Direction.SOUTH.ordinal()) != 0 ? .5f : r);
+            float foot = y - ((ports & 1 << Direction.DOWN.ordinal()) != 0 ? .5f : r);
+            float head = y + Math.min(surface, (ports & 1 << Direction.UP.ordinal()) != 0 ? .5f : r);
+            int top = 0xFF459EB9, body = 0xFF225D85, bed = 0xFF183858;
+            if (head > foot) LiquidMesh.volume(pose,out,light,x-r,foot,z-r,x+r,head,z+r,top,body,bed);
+            if (surface <= -r) return;
+            float high = y + Math.min(r,surface), low = y-r;
+            if (west < x-r) LiquidMesh.volume(pose,out,light,west,low,z-r,x-r,high,z+r,top,body,bed);
+            if (east > x+r) LiquidMesh.volume(pose,out,light,x+r,low,z-r,east,high,z+r,top,body,bed);
+            if (north < z-r) LiquidMesh.volume(pose,out,light,x-r,low,north,x+r,high,z-r,top,body,bed);
+            if (south > z+r) LiquidMesh.volume(pose,out,light,x-r,low,z+r,x+r,high,south,top,body,bed);
         }
         private static void arm(PoseStack.Pose pose, VertexConsumer output, int light, Direction side,
                                 float x, float y, float z, float r, float a, float b, int hi, int mid, int lo) {
