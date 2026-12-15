@@ -1,8 +1,12 @@
 package io.github.tki_sor.veilmatics.server;
 
+import static io.github.tki_sor.veilmatics.server.MechanicalPressBlock.findInput;
+import static io.github.tki_sor.veilmatics.server.MechanicalPressBlock.findOutput;
+
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
@@ -21,14 +25,15 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
 
-/** 月光灌注机。朝向即出口，进度值是机内唯一库存，随区块保存。 */
+/// 朝向为出口。月能和在制品随方块状态保存，月晶匣只在相邻容器间交换。
 public final class MoonInfuserBlock extends Block {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     private static final int READY = 4;
     public static final IntegerProperty PROGRESS =
             IntegerProperty.create("progress", 0, READY);
 
-    public static final IntegerProperty CHARGE = IntegerProperty.create("charge", 0, 8);
+    private static final int CAPACITY = 8;
+    public static final IntegerProperty CHARGE = IntegerProperty.create("charge", 0, CAPACITY);
     private static final int INTERVAL = 10;
     private static final String STATUS = "status.veilmatics.moon.";
 
@@ -68,39 +73,79 @@ public final class MoonInfuserBlock extends Block {
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         level.scheduleTick(pos, this, INTERVAL);
+        Step step = preview(level, pos, state);
+        BlockState next = state.setValue(CHARGE, step.charge).setValue(PROGRESS, step.progress);
+        if (state == next || !level.setBlock(pos, next, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE)) return;
+        if (step.exchange != null) step.exchange.run();
+    }
+
+    /// 读数和计划刻共用预览；只有方块状态写入成功才提交箱子变化。
+    private record Step(int charge, int progress, String phase, Runnable exchange) {
+        Step(int charge, int progress, String phase) {
+            this(charge, progress, phase, null);
+        }
+    }
+
+    private static Step preview(ServerLevel level, BlockPos pos, BlockState state) {
         Direction front = state.getValue(FACING);
+        BlockPos outlet = pos.relative(front);
         int progress = state.getValue(PROGRESS);
         int charge = state.getValue(CHARGE);
-        if (charge < 8 && moonlight(level, pos)) {
-            charge++;
-        }
+        if (charge < CAPACITY && moonlight(level, pos)) charge++;
 
-        MechanicalPressBlock.SlotChange transfer = null;
         if (progress == READY) {
-            transfer = MechanicalPressBlock.findOutput(level, pos.relative(front),
-                    ContentRegistry.MOON_STEEL.get().getDefaultInstance());
-            if (transfer != null) progress = 0;
-        } else if (progress != 0) {
-            progress++;
-        } else if (charge > 0) {
-            transfer = MechanicalPressBlock.findInput(level, pos.relative(front.getOpposite()),
-                    ContentRegistry.IRON_PLATE.get().getDefaultInstance());
-            if (transfer != null) {
-                progress = 1;
-                charge--;
+            var steel = findOutput(level, outlet, ContentRegistry.MOON_STEEL.get().getDefaultInstance());
+            if (steel == null) return new Step(charge, READY, "full");
+            return new Step(charge, 0, "ready", () -> {
+                steel.apply();
+                FrontierOrders.steel(level,pos);
+            });
+        }
+        if (progress > 0) return new Step(charge, progress + 1, "working");
+
+        BlockPos rear = pos.relative(front.getOpposite());
+        var plate = findInput(level, rear, ContentRegistry.IRON_PLATE.get().getDefaultInstance());
+        if (plate != null) {
+            if (charge > 0) return new Step(charge - 1, 1, "queued", plate::apply);
+            var supply = findInput(level, pos.relative(front.getCounterClockWise()),
+                    ContentRegistry.CHARGED_MOON_CELL.get().getDefaultInstance());
+            if (supply == null) return new Step(0, 0, "wait");
+            var empty = findOutput(level, pos.relative(front.getClockWise()),
+                    ContentRegistry.MOON_CELL.get().getDefaultInstance());
+            if (empty == null) return new Step(0, 0, "cell_return");
+            if (findOutput(level, outlet, ContentRegistry.MOON_STEEL.get().getDefaultInstance()) == null) {
+                return new Step(0, 0, "full");
             }
+            return new Step(CAPACITY, 0, "cell_power", () -> {
+                supply.apply();
+                empty.apply();
+                FrontierOrders.dischargeCell(level,pos);
+            });
         }
 
-        BlockState next = state.setValue(CHARGE, charge).setValue(PROGRESS, progress);
-        if (state != next && level.setBlock(pos, next, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE) && transfer != null) {
-            transfer.apply();
-            if (progress == 0) FrontierOrders.steel(level);
-        }
+        var cell = findInput(level, rear, ContentRegistry.MOON_CELL.get().getDefaultInstance());
+        if (cell == null) return new Step(charge, 0, "missing");
+        if (charge < CAPACITY) return new Step(charge, 0, "cell_wait");
+        var filled = findOutput(level, outlet, ContentRegistry.CHARGED_MOON_CELL.get().getDefaultInstance());
+        if (filled == null) return new Step(charge, 0, "cell_full");
+        return new Step(0, 0, "cell_ready", () -> {
+            cell.apply();
+            filled.apply();
+            FrontierOrders.chargeCell(level);
+        });
     }
 
     private static boolean moonlight(ServerLevel level, BlockPos pos) {
         long time = Math.floorMod(level.getOverworldClockTime(), 24000L);
-        return level.dimension() == Level.OVERWORLD && time >= 13000 && time < 23000 && level.canSeeSky(pos.above());
+        return level.dimension() == Level.OVERWORLD && time >= 13000 && time < 23000 && exposed(level, pos);
+    }
+
+    /// 区块的天光源列随遮挡同步变化，亮度传播可能晚于本刻新搭的屋顶。
+    private static boolean exposed(ServerLevel level, BlockPos pos) {
+        if (!level.dimensionType().hasSkyLight()) return false;
+        var sources = level.getChunkAt(pos).getSkyLightSources();
+        return sources.getLowestSourceY(SectionPos.sectionRelative(pos.getX()), SectionPos.sectionRelative(pos.getZ()))
+                <= pos.getY() + 1;
     }
 
     @Override
@@ -116,26 +161,32 @@ public final class MoonInfuserBlock extends Block {
         if (level instanceof ServerLevel server) {
             int progress = state.getValue(PROGRESS);
             int charge = state.getValue(CHARGE);
-            Direction front = state.getValue(FACING);
-            String phase;
-            if (progress == READY) {
-                BlockPos outlet = pos.relative(front);
-                if (MechanicalPressBlock.inventory(server, outlet) == null) phase = "outlet";
-                else phase = MechanicalPressBlock.findOutput(server, outlet, ContentRegistry.MOON_STEEL.get()
-                        .getDefaultInstance()) == null ? "full" : "ready";
-            } else if (progress != 0) {
-                phase = "working";
-            } else if (charge == 0) {
-                if (server.dimension() != Level.OVERWORLD) phase = "world";
-                else if (!server.canSeeSky(pos.above())) phase = "roof";
-                else phase = moonlight(server, pos) ? "charging" : "wait";
-            } else {
-                phase = MechanicalPressBlock.findInput(server, pos.relative(front.getOpposite()),
-                        ContentRegistry.IRON_PLATE.get().getDefaultInstance()) == null ? "missing" : "queued";
-            }
             player.sendOverlayMessage(Component.translatable(STATUS + "status", charge, progress,
-                    Component.translatable(STATUS + phase)));
+                    phase(server, pos, state)));
         }
         return InteractionResult.SUCCESS;
+    }
+
+    private static Component phase(ServerLevel level, BlockPos pos, BlockState state) {
+        Direction front = state.getValue(FACING);
+        String phase = preview(level, pos, state).phase;
+        if (phase.equals("wait")) {
+            if (level.dimension() != Level.OVERWORLD) phase = "world";
+            else if (!exposed(level, pos)) phase = "roof";
+        } else if ((phase.equals("full") || phase.equals("cell_full"))
+                && MechanicalPressBlock.inventory(level, pos.relative(front)) == null) {
+            phase = "outlet";
+        } else if (phase.equals("missing") && state.getValue(CHARGE) < CAPACITY && moonlight(level, pos)) {
+            phase = "charging";
+        }
+        return switch (phase) {
+            case "wait", "world", "roof", "cell_power", "cell_return" -> Component.translatable(STATUS + phase,
+                    direction(front.getCounterClockWise()), direction(front.getClockWise()));
+            default -> Component.translatable(STATUS + phase);
+        };
+    }
+
+    private static Component direction(Direction direction) {
+        return Component.translatable("hud.veilmatics." + direction.getSerializedName());
     }
 }

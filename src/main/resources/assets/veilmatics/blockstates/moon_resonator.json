@@ -1,0 +1,84 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north",
+        "progress": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/moon_resonator",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "progress": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/moon_resonator",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "progress": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/moon_resonator",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "progress": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/moon_resonator",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "progress": "!0"
+      },
+      "apply": {
+        "model": "veilmatics:block/moon_resonator_stored",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "progress": "!0"
+      },
+      "apply": {
+        "model": "veilmatics:block/moon_resonator_stored",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "progress": "!0"
+      },
+      "apply": {
+        "model": "veilmatics:block/moon_resonator_stored",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "progress": "!0"
+      },
+      "apply": {
+        "model": "veilmatics:block/moon_resonator_stored",
+        "y": 270
+      }
+    }
+  ]
+}

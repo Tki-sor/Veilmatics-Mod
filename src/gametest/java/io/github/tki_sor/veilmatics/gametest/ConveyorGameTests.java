@@ -3,12 +3,14 @@ package io.github.tki_sor.veilmatics.gametest;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
+import io.github.tki_sor.veilmatics.server.TransportBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestData;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.ItemStack;
@@ -20,6 +22,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
@@ -35,6 +38,8 @@ public final class ConveyorGameTests {
     private static final Identifier RAMPS = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "conveyor_ramps");
     private static final Identifier SPLIT = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "conveyor_split");
     private static final Identifier PLACEMENT = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "conveyor_placement");
+    private static final Identifier DRIVE = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "conveyor_drive");
+    private static final Identifier RETROFIT = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "conveyor_retrofit");
     private static final Identifier TEMPLATE = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "press_test");
 
     private ConveyorGameTests() {}
@@ -49,13 +54,15 @@ public final class ConveyorGameTests {
             registry.register(BREAK, ConveyorGameTests::breakBelt);
             registry.register(DROP, ConveyorGameTests::dropLine);
             registry.register(HEAD_ON, ConveyorGameTests::headOn);
+            registry.register(DRIVE, ConveyorGameTests::drive);
+            registry.register(RETROFIT, ConveyorGameTests::retrofit);
         });
     }
 
     @SubscribeEvent
     public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(LINE);
-        for (Identifier id : new Identifier[]{LINE, RAMPS, SPLIT, PLACEMENT, BREAK, DROP, HEAD_ON}) {
+        for (Identifier id : new Identifier[]{LINE, RAMPS, SPLIT, PLACEMENT, BREAK, DROP, HEAD_ON, DRIVE, RETROFIT}) {
             var data = new TestData<>(environment, TEMPLATE, 600, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
@@ -64,6 +71,108 @@ public final class ConveyorGameTests {
     private static void belt(GameTestHelper test, BlockPos pos, Direction facing) {
         test.setBlock(pos, ContentRegistry.BELT.get().defaultBlockState()
                 .setValue(TransportBlock.FACING, facing));
+    }
+
+    private static void drive(GameTestHelper test) {
+        BlockPos normal = new BlockPos(2, 1, 1);
+        BlockPos fast = normal.south(2);
+        for (BlockPos pos : new BlockPos[]{normal, fast}) {
+            test.setBlock(pos.west(), Blocks.BARREL);
+            test.setBlock(pos.east(), Blocks.BARREL);
+            test.getBlockEntity(pos.west(), BarrelBlockEntity.class).setItem(0, new ItemStack(Items.IRON_INGOT, 12));
+            belt(test, pos, Direction.EAST);
+            test.assertBlockProperty(pos, TransportBlock.UPGRADED, false);
+        }
+        var player = test.makeMockPlayer(GameType.CREATIVE);
+        GameType.CREATIVE.updatePlayerAbilities(player.getAbilities());
+        player.setItemInHand(InteractionHand.MAIN_HAND, ContentRegistry.MOON_DRIVE.get().getDefaultInstance());
+        test.useBlock(fast, player);
+        test.assertValueEqual(player.getMainHandItem().getCount(), 1, "创造安装不扣料");
+        test.assertBlockProperty(fast, TransportBlock.UPGRADED, true);
+        var slowOutput = test.getBlockEntity(normal.east(), BarrelBlockEntity.class);
+        var fastOutput = test.getBlockEntity(fast.east(), BarrelBlockEntity.class);
+
+        test.startSequence()
+                .thenWaitUntil(() -> test.assertBlockProperty(normal, TransportBlock.OCCUPIED, true))
+                .thenExecute(() -> {
+                    checkTransit(test, normal, 8);
+                    checkTransit(test, fast, 4);
+                })
+                .thenExecuteAfter(64, () -> {
+                    test.assertValueEqual(slowOutput.countItem(Items.IRON_INGOT), 4, "普通带抽送四件");
+                    test.assertValueEqual(fastOutput.countItem(Items.IRON_INGOT), 8, "同一时段驱动带抽送八件");
+                })
+                .thenWaitUntil(() -> test.assertValueEqual(slowOutput.countItem(Items.IRON_INGOT), 12, "普通带交付"))
+                .thenExecuteAfter(16, () -> {
+                    for (BlockPos pos : new BlockPos[]{normal, fast}) {
+                        test.assertContainerEmpty(pos.west());
+                        test.assertBlockProperty(pos, TransportBlock.OCCUPIED, false);
+                        var output = test.getBlockEntity(pos.east(), BarrelBlockEntity.class);
+                        test.assertValueEqual(output.countItem(Items.IRON_INGOT), 12, "货物总量守恒");
+                    }
+                    test.assertItemEntityNotPresent(Items.IRON_INGOT);
+                })
+                .thenSucceed();
+    }
+
+    private static void checkTransit(GameTestHelper test, BlockPos pos, int ticks) {
+        var belt = test.getBlockEntity(pos, TransportBlockEntity.class);
+        var registries = test.getLevel().registryAccess();
+        var loaded = (TransportBlockEntity) BlockEntity.loadStatic(test.absolutePos(pos), test.getBlockState(pos),
+                belt.saveWithFullMetadata(registries), registries);
+        test.assertValueEqual(loaded.cargo().getItem(), Items.IRON_INGOT, "读档保留货物");
+        test.assertValueEqual(loaded.travelTicks(), ticks, "读档保留入带时的速度");
+        test.assertValueEqual(loaded.receivedAt(), belt.receivedAt(), "读档保留入带时刻");
+    }
+
+    private static void retrofit(GameTestHelper test) {
+        BlockPos ramp = new BlockPos(2, 1, 2);
+        BlockPos turn = ramp.east().above();
+        test.setBlock(ramp.below(), Blocks.STONE);
+        test.setBlock(ramp.west(), Blocks.BARREL);
+        test.setBlock(turn.south(), Blocks.BARREL);
+        var input = test.getBlockEntity(ramp.west(), BarrelBlockEntity.class);
+        var output = test.getBlockEntity(turn.south(), BarrelBlockEntity.class);
+        input.setItem(0, new ItemStack(Items.IRON_INGOT, 6));
+        for (int i = 0; i < output.getContainerSize(); i++) output.setItem(i, new ItemStack(Items.STONE, 64));
+        test.setBlock(ramp, ContentRegistry.BELT.get().defaultBlockState()
+                .setValue(TransportBlock.FACING, Direction.EAST).setValue(TransportBlock.SLOPE, TransportBlock.Slope.UP));
+        belt(test, turn, Direction.SOUTH);
+        var player = test.makeMockPlayer(GameType.SURVIVAL);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ContentRegistry.MOON_DRIVE.get(), 2));
+        test.startSequence()
+                .thenWaitUntil(() -> test.assertBlockProperty(ramp, TransportBlock.OCCUPIED, true))
+                .thenExecute(() -> {
+                    var before = test.getBlockState(ramp);
+                    var legacy = NbtUtils.writeBlockState(before);
+                    legacy.getCompoundOrEmpty("properties").remove("upgraded");
+                    var blocks = test.getLevel().registryAccess().lookupOrThrow(Registries.BLOCK);
+                    test.assertValueEqual(NbtUtils.readBlockState(blocks, legacy), before, "旧存档按普通坡带恢复");
+                    test.useBlock(ramp, player);
+                    test.useBlock(ramp, player);
+                    test.assertValueEqual(player.getMainHandItem().getCount(), 1, "重复安装只扣一份");
+                    test.assertValueEqual(test.getBlockState(ramp), before.setValue(TransportBlock.UPGRADED, true),
+                            "原位安装保留方向、坡度和载货状态");
+                    checkTransit(test, ramp, 8);
+                })
+                .thenExecuteAfter(48, () -> {
+                    checkTransit(test, ramp, 4);
+                    test.assertBlockProperty(turn, TransportBlock.OCCUPIED, true);
+                    test.assertValueEqual(input.countItem(Items.IRON_INGOT), 4, "快带接慢带堵塞时只缓存两件");
+                    test.assertValueEqual(output.countItem(Items.STONE), 64 * output.getContainerSize(), "不覆盖满桶");
+                    output.clearContent();
+                })
+                .thenWaitUntil(() -> test.assertValueEqual(output.countItem(Items.IRON_INGOT), 6, "混速转角畅通后交付"))
+                .thenExecute(() -> input.setItem(0, new ItemStack(Items.IRON_INGOT)))
+                .thenWaitUntil(() -> test.assertBlockProperty(ramp, TransportBlock.OCCUPIED, true))
+                .thenExecute(() -> test.getLevel().destroyBlock(test.absolutePos(ramp), true))
+                .thenExecuteAfter(2, () -> {
+                    test.assertContainerEmpty(ramp.west());
+                    test.assertItemEntityCountIs(Items.IRON_INGOT, ramp, 2, 1);
+                    test.assertItemEntityCountIs(ContentRegistry.BELT_ITEM.get(), ramp, 2, 1);
+                    test.assertItemEntityCountIs(ContentRegistry.MOON_DRIVE.get(), ramp, 2, 1);
+                })
+                .thenSucceed();
     }
 
     private static void conveyorLine(GameTestHelper test) {
@@ -171,6 +280,7 @@ public final class ConveyorGameTests {
                     test.assertValueEqual(input.countItem(Items.IRON_INGOT), 1, "拆机不应继续抽料");
                     test.assertItemEntityCountIs(Items.IRON_INGOT, pos, 2, 1);
                     test.assertItemEntityCountIs(ContentRegistry.BELT_ITEM.get(), pos, 2, 1);
+                    test.assertItemEntityNotPresent(ContentRegistry.MOON_DRIVE.get());
                 })
                 .thenSucceed();
     }
@@ -290,7 +400,7 @@ public final class ConveyorGameTests {
                 .setValue(TransportBlock.FACING, Direction.EAST)
                 .setValue(TransportBlock.SLOPE, TransportBlock.Slope.UP));
         for (var block : new TransportBlock[]{ContentRegistry.BELT.get(), ContentRegistry.SPLITTER.get(),
-                ContentRegistry.CHUTE.get()}) {
+                ContentRegistry.CHUTE.get(), ContentRegistry.MECHANICAL_LIFT.get()}) {
             var above = new BlockPlaceContext(player, InteractionHand.MAIN_HAND, block.asItem().getDefaultInstance(), corner);
             test.assertTrue(block.getStateForPlacement(above) == null, "物流方块不得占用已有坡带上方");
         }

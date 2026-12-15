@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "veilmatics:block/workshop_steel",
+    "down": "veilmatics:block/workshop_steel",
+    "up": "veilmatics:block/moon_resonator_top",
+    "north": "veilmatics:block/moon_resonator_front",
+    "south": "veilmatics:block/alloy_furnace_rear",
+    "west": "veilmatics:block/moon_resonator_side",
+    "east": "veilmatics:block/moon_resonator_side"
+  }
+}

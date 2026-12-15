@@ -28,7 +28,7 @@ SHOTS = {
     "belt": ("传送带", "检查箭头与接收端。转弯处保持平坦，上下坡各留足水平距离。"),
 }
 GOALS = ("原木 4", "铁矿 16", "铜矿 4", "铁锭 15", "铜锭 5", "铺带 2", "铁板 8", "晶簇 1",
-         "魔钢 4", "改造 1", "增产 24 板", "累计 16 钢")
+         "魔钢 4", "改造 1", "增产 24 板", "累计 16 魔钢", "钢板 4", "改带 2", "充匣 2", "取匣 2")
 TIPS = {
     "shaft": "点压机东侧，沿同一轴线接 1 至 8 根轴。",
     "belt": "从后方取料。青色混凝土两格各铺一段，箭头都朝北。",
@@ -37,11 +37,17 @@ TIPS = {
     "moon_infuser": "站在紫格北边面朝南放置。露天夜间储能，白天可用余量。",
     "shaft_from_plates": "有铁板后换这组配方，一次可得八根轴。",
     "chute": "从上方或同层带接货，正下方放传送带或木桶。",
-    "splitter": "后方进料，前、左、右轮流输出，跳过堵塞的出口。",
+    "splitter": "后方进料，默认前、左、右轮流输出。主手留空，副手拿样品，潜行右击筛选：同类直行，其余走两侧，堵住时等待，不串线。双手留空潜行右击清除。",
     "sluice": "侧面紧贴流水，下方放桶。每 20 秒出一粒，三铁一铜循环。",
+    "alloy_furnace": "后桶放铁板，顶桶放煤或木炭，前桶收钢板。一份燃料够炼四张。",
+    "moon_drive": "手持右击已铺好的带。每格最少停留 4 刻。拆带会返还驱动器。",
+    "moon_cell": "露天灌注机从后桶取空匣，前桶收满匣。每个满匣能灌注八张铁板。",
+    "mechanical_lift": "选做。竖直叠 1–4 节，底节侧面接轴和流水驱动的水车。下方进料，顶部出料。",
+    "moon_resonator": "选做。侧接轴和流水驱动的水车，后桶放空匣，前桶收满匣。室内白天也能充能。",
 }
 ITEMS = dict(iron_ingot="铁锭", copper_ingot="铜锭", planks="木板", shaft="轴", iron_plate="铁板",
-             cobblestone="圆石", amethyst_shard="碎片", barrel="木桶", moon_steel="魔钢", belt="带")
+             cobblestone="圆石", amethyst_shard="碎片", barrel="木桶", moon_steel="魔钢", belt="带",
+             furnace="熔炉", steel_plate="钢板", moon_drive="驱动器", chute="滑道")
 
 
 def encode_shot(key):
@@ -87,12 +93,13 @@ def recipes(lang):
     for key, tip in TIPS.items():
         recipe = json.loads((RES / f"data/veilmatics/recipe/{key}.json").read_text(encoding="utf-8"))
         product = recipe["result"]
-        title = escape(lang["block." + product["id"].replace(":", ".")])
+        name = product["id"].replace(":", ".")
+        title = escape(lang.get("block." + name) or lang["item." + name])
         ingredients = {k: ITEMS[v.split(":")[1]] for k, v in recipe["key"].items()}
         rows = ["".join(f'<td>{ingredients[c] if c != " " else "空"}</td>' for c in row)
                 for row in recipe["pattern"]]
         cells = "".join(f'<tr>{row}</tr>' for row in rows)
-        yield (f'<article><h3>{title} <b>× {product["count"]}</b></h3>'
+        yield (f'<article id="recipe-{key}"><h3>{title} <b>× {product["count"]}</b></h3>'
                f'<table class="craft" aria-label="{title}配方">{cells}</table><p>{tip}</p></article>')
 
 
@@ -149,7 +156,8 @@ dialog img{width:auto;max-width:none;margin:auto}dialog button:focus-visible{out
 </style>
 <header id="top"><strong>虚境　VEILMATICS</strong><nav aria-label="目录"><a href="#start">建档</a><a href="#goals">目标</a><a href="#line">产线</a><a href="#recipes">配方</a><a href="#keys">操作</a></nav></header>
 <main><div class="lead"><small>开拓手册　@VERSION@</small><h1>从营地到月钢</h1>
-<p>在青白棚下备好木料，用水力把铁锭冲成板。入夜后，借月光炼出第一块魔钢。</p>
+<p>第一夜收四块魔钢，给合金炉留两张铁板。再用月晶匣把月能带进厂房，让灌注机白天也能开工。</p>
+<small>图集为早期 12 项版本实拍。当前目标和配方见下方。</small>
 </div>@GALLERY@</main>
 <h2 id="start"><span>01</span>安装与建档</h2><div class="grid">
 <article><h3>准备独立实例</h3><p>用 Java 25 启动 Minecraft Java 版 26.4，安装 NeoForge 26.4.0.31-beta。将 Veilmatics-@VERSION@.jar 放入实例的 mods 目录，启动游戏。</p></article>
@@ -158,13 +166,17 @@ dialog img{width:auto;max-width:none;margin:auto}dialog button:focus-visible{out
 </div>
 <p><strong>工业原野</strong> 按种子生成平原、森林、河谷和山丘，不生成原版主世界建筑与地牢。单人开拓世界有据点、矿点和订单，死亡保留物品，关闭生物破坏与无限水源。</p>
 <p><strong>新建专服</strong> 在首次生成世界前，将 server.properties 的 <code>level-type</code> 设为 <code>veilmatics:industrial</code>，用 <code>level-seed</code> 指定种子或留空。请使用新的世界目录。专服使用工业地形，单人营地和手册任务不随预设启用。</p>
-<h2 id="goals"><span>02</span>12 项开拓目标</h2>
-<p>单人进入工业原野或虚境自然后按 <kbd>K</kbd> 看进度。矿点方位随世界变化，按手册目标坐标寻找。这里列出默认按键，改过键位时以游戏内的设置为准。前期建议多采些铁，整条线至少准备 39 份粗铁。</p>
+<h2 id="goals"><span>02</span>@GOAL_COUNT@ 项开拓目标</h2>
+<p>单人进入工业原野或虚境自然后按 <kbd>K</kbd> 看进度。下文的页码、图示和坐标指游戏内手册，按键为默认值。离线可直接查<a href="#recipes">工作台配方</a>。</p>
+<p>双机路线备 39 份粗铁、11 份粗铜和 3 个紫水晶碎片。第一夜收齐 4 块魔钢后就能做第 13–16 项，不必等第 12 项完成。</p>
 <div class="grid tasks">@TASKS@</div>
 <h2 id="line"><span>03</span>从南向北铺线</h2>
 <div class="grid"><article><h3>南端 · 送料</h3><p>灰格放木桶。最南桶只放铁锭，青色混凝土两格各铺一段朝北的传送带，将铁锭送进压机南邻的桶。</p></article>
-<article><h3>中段 · 水力冲板</h3><p>黄格放压机，压机出口朝北。东侧接轴和水车。先收 8 张板，拿出 2 张做灌注机，余下放回共用桶。</p></article>
-<article><h3>北端 · 露天灌注</h3><p>共用桶北边的紫格放灌注机，再往北放木桶收钢。每板炼一钢。用一块钢右击压机，连续出板间隔从 2.5 秒缩短至 1.25 秒。</p></article></div>
+<article><h3>中段 · 水力冲板</h3><p>黄格放压机，出口朝北。东侧接轴和水车。头 8 张铁板用 2 张做灌注机，留 2 张造炉，只给共用桶放回 4 张。</p></article>
+<article><h3>北端 · 露天灌注</h3><p>共用桶北边的紫格放灌注机，再往北放木桶收魔钢。用一块魔钢右击压机。先拆走灌注机，再冲 24 张铁板，免得它继续取板。</p></article>
+<article><h3>分料 · 先炼钢板</h3><p>用预留的两张造<a href="#recipe-alloy_furnace">合金炉</a>。新压的 24 张中，4 张入炉，2 张造室内灌注机，17 张留给试产，余 1 张备用。</p></article>
+<article><h3>改造 · 带速和储能</h3><p>用 1 张钢板做四个<a href="#recipe-moon_drive">月钢驱动器</a>，改装两段带。用 2 张钢板做一对<a href="#recipe-moon_cell">月晶匣</a>。装回露天机，夜间充满两匣。</p></article>
+<article><h3>白班 · 回收空匣</h3><p>室内机朝北，初始月能为零。西桶放两满匣、南桶放 17 张铁板，等北桶收齐 16 块魔钢。东桶应有两个空匣，南桶还剩一张铁板。换匣记账早于成品交付。</p></article></div>
 <h2 id="recipes"><span>04</span>工作台配方</h2>
 <p>按图摆放，标「空」的格子和多余的行留空。轴是传动轴，带是基础传送带，碎片取自成熟紫水晶簇。木桶左右两列放木板，中列上下放木台阶。</p>
 <div class="grid" style="margin-top:15px">@RECIPES@</div>
@@ -225,7 +237,7 @@ def main():
     lang = json.loads((RES / "assets/veilmatics/lang/zh_cn.json").read_text(encoding="utf-8"))
     properties = (ROOT / "gradle.properties").read_text(encoding="utf-8").splitlines()
     version = next(line.split("=", 1)[1].strip() for line in properties if line.startswith("mod_version="))
-    page = PAGE.replace("@VERSION@", escape(version))
+    page = PAGE.replace("@VERSION@", escape(version)).replace("@GOAL_COUNT@", str(len(GOALS)))
     page = page.replace("@TASKS@", "".join(tasks(lang))).replace("@RECIPES@", "".join(recipes(lang)))
     output = ROOT / "build/Veilmatics-Frontier.html"
     output.parent.mkdir(exist_ok=True)

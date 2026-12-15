@@ -5,6 +5,7 @@ import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock.Slope;
 import io.github.tki_sor.veilmatics.client.WorkshopPlan.Status;
 import java.util.Map;
+import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -41,11 +42,18 @@ public final class PlanPlacement {
         return hand == InteractionHand.MAIN_HAND && active != null && active.hit == hit && active.pos.equals(target);
     }
 
+    static boolean frontOutputMachine(BlockState state) {
+        return state.is(ContentRegistry.MECHANICAL_PRESS.get()) || state.is(ContentRegistry.MOON_INFUSER.get())
+                || state.is(ContentRegistry.ALLOY_FURNACE.get())
+                || state.is(ContentRegistry.MOON_RESONATOR.get()) || state.is(ContentRegistry.STEAM_GENERATOR.get())
+                || state.is(ContentRegistry.ELECTROLYSIS_CELL.get()) || state.is(ContentRegistry.ARCANE_ASSEMBLER.get());
+    }
+
     static @Nullable BlockState preview(BlockPos pos, Direction.@Nullable Axis preferred, @Nullable Direction output) {
         var player = Minecraft.getInstance().player;
         if (player == null || !(player.getMainHandItem().getItem() instanceof BlockItem item)) return null;
         var state = item.getBlock().defaultBlockState();
-        if (state.is(ContentRegistry.MECHANICAL_PRESS.get()) || state.is(ContentRegistry.MOON_INFUSER.get())) {
+        if (frontOutputMachine(state)) {
             state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, player.getDirection().getOpposite());
         }
         if (state.is(ContentRegistry.BELT.get()) || state.is(ContentRegistry.SPLITTER.get())) {
@@ -69,18 +77,23 @@ public final class PlanPlacement {
             for (int lift = 0; lift <= (canLift(state, face) ? 1 : 0); lift++) {
                 var base = supports.get(support.below(lift));
                 if (base == null || lift == 1 && supports.containsKey(support)) continue;
-                var predicted = against(pos, face, base, state, lift);
+                var predicted = against(pos, face, base, state, lift, null);
                 if (predicted != null && matches(predicted.state, state)) return Status.SUPPORT_NEEDED;
             }
         }
         return Status.BLOCKED;
     }
 
-    static boolean place(BlockPos pos, BlockState state) {
+    static boolean visibleCorner(BlockPos pos, BlockState state, Set<BlockPos> siblings) {
+        return check(pos, state) == Status.READY
+                && against(pos, Direction.UP, null, state, 0, siblings) != null;
+    }
+
+    static boolean place(BlockPos pos, BlockState state, @Nullable Set<BlockPos> siblings) {
         var mc = Minecraft.getInstance();
         if (active != null || PlacementAck.pending() || !CameraController.controlsActive() || !CameraController.planning()
                 || check(pos, state) != Status.READY) return false;
-        var attempt = find(pos, state);
+        var attempt = siblings == null ? find(pos, state) : against(pos, Direction.UP, null, state, 0, siblings);
         if (attempt == null) return false;
         var level = mc.level;
         int before = PlacementAck.sequence(level);
@@ -105,7 +118,17 @@ public final class PlanPlacement {
         var type = block.getClass();
         return type == Block.class || type == RotatedPillarBlock.class || type == TransparentBlock.class
                 || type == StairBlock.class || type == SlabBlock.class || block == Blocks.GRASS_BLOCK
-                || block == ContentRegistry.SHAFT.get() || block == ContentRegistry.WATER_WHEEL.get();
+                || block == ContentRegistry.SHAFT.get() || block == ContentRegistry.WATER_WHEEL.get()
+                || block == ContentRegistry.POWER_CABLE.get();
+    }
+
+    static boolean verticalTransport(Block block) {
+        return block == ContentRegistry.CHUTE.get() || block == ContentRegistry.MECHANICAL_LIFT.get();
+    }
+
+    static boolean transport(BlockState state) {
+        return state.is(ContentRegistry.BELT.get()) || state.is(ContentRegistry.SPLITTER.get())
+                || verticalTransport(state.getBlock());
     }
 
     // Machine progress is live state. Only the outlet and drive axis define the design.
@@ -113,8 +136,7 @@ public final class PlanPlacement {
         if (!actual.is(planned.getBlock())) return false;
         if (planned.hasProperty(TransportBlock.SLOPE)
                 && actual.getValue(TransportBlock.SLOPE) != planned.getValue(TransportBlock.SLOPE)) return false;
-        if (planned.is(ContentRegistry.MECHANICAL_PRESS.get()) || planned.is(ContentRegistry.MOON_INFUSER.get())
-                || planned.is(ContentRegistry.BELT.get())
+        if (frontOutputMachine(planned) || planned.is(ContentRegistry.BELT.get())
                 || planned.is(ContentRegistry.SPLITTER.get())) {
             return actual.getValue(BlockStateProperties.HORIZONTAL_FACING)
                     == planned.getValue(BlockStateProperties.HORIZONTAL_FACING);
@@ -142,9 +164,7 @@ public final class PlanPlacement {
         if (stack.isEmpty() || !(stack.getItem() instanceof BlockItem item) || item.getBlock() != state.getBlock())
             return Status.MISSING;
         if ((item.getClass() != BlockItem.class && item.getClass() != TransportBlock.BeltItem.class) || (!passive(item.getBlock())
-                && !state.is(ContentRegistry.MECHANICAL_PRESS.get()) && !state.is(ContentRegistry.BELT.get())
-                && !state.is(ContentRegistry.MOON_INFUSER.get()) && !state.is(ContentRegistry.SLUICE.get())
-                && !state.is(ContentRegistry.SPLITTER.get()) && !state.is(ContentRegistry.CHUTE.get()))
+                && !frontOutputMachine(state) && !state.is(ContentRegistry.SLUICE.get()) && !transport(state))
                 || stack.has(DataComponents.CONSUMABLE) || stack.has(DataComponents.BLOCK_ENTITY_DATA)
                 || stack.has(DataComponents.BLOCK_STATE) || !stack.isItemEnabled(level.enabledFeatures())
                 || !player.isAlive() || player.isSpectator() || !player.mayBuild() || !level.mayInteract(player, pos)
@@ -161,7 +181,7 @@ public final class PlanPlacement {
             for (Direction face : FACES) {
                 if ((face.getAxis() == preferred) != (pass == 0)) continue;
                 for (int lift = 0; lift <= (canLift(state, face) ? 1 : 0); lift++) {
-                    var attempt = against(pos, face, null, state, lift);
+                    var attempt = against(pos, face, null, state, lift, null);
                     if (attempt != null && (state == null || matches(attempt.state, state))) return attempt;
                 }
             }
@@ -169,12 +189,21 @@ public final class PlanPlacement {
         return null;
     }
 
+    static @Nullable Vec3 cornerPoint(BlockPos pos, BlockHitResult hit, Set<BlockPos> siblings) {
+        var side = hit.getDirection();
+        var step = pos.subtract(hit.getBlockPos());
+        if (hit.getType() != HitResult.Type.BLOCK || hit.isInside() || !siblings.contains(hit.getBlockPos())
+                || !side.getAxis().isHorizontal() || step.getY() != 0 || step.get(side.getAxis()) != 0
+                || step.distManhattan(BlockPos.ZERO) != 1) return null;
+        return Vec3.atBottomCenterOf(pos).add(Vec3.atLowerCornerOf(step.relative(side)).scale(0.375));
+    }
+
     private static boolean canLift(@Nullable BlockState state, Direction face) {
         return state != null && state.is(ContentRegistry.BELT.get()) && face.getAxis().isHorizontal();
     }
 
     private static @Nullable Attempt against(BlockPos pos, Direction face, @Nullable BlockState projected,
-                                              @Nullable BlockState desired, int lift) {
+                                              @Nullable BlockState desired, int lift, @Nullable Set<BlockPos> siblings) {
         var mc = Minecraft.getInstance();
         var level = mc.level;
         var player = mc.player;
@@ -188,9 +217,7 @@ public final class PlanPlacement {
                     || !level.isEmptyBlock(pos.below()) || !level.isEmptyBlock(support.above())
                     || !player.isWithinBlockInteractionRange(pos, 0.0)) return null;
         }
-        // Transport blocks only transfer items and have no right-click interaction.
-        boolean transport = base.is(ContentRegistry.SPLITTER.get()) || base.is(ContentRegistry.BELT.get()) || base.is(ContentRegistry.CHUTE.get());
-        if (base.canBeReplaced() || !transport && (!passive(base.getBlock()) || base.hasBlockEntity())) return null;
+        if (base.canBeReplaced() || !transport(base) && (!passive(base.getBlock()) || base.hasBlockEntity())) return null;
         var shape = base.getShape(level, support, CollisionContext.of(player));
         if (shape.isEmpty()) return null;
         var bounds = shape.bounds().move(support);
@@ -207,6 +234,16 @@ public final class PlanPlacement {
         if (!WorkshopPicking.inReach(eye, point, player.blockInteractionRange())) return null;
         var end = point.add(point.subtract(eye).scale(0.001));
         var hit = level.clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
+        if (siblings != null) {
+            var floor = base.getBlock().getClass();
+            if (floor != Block.class && floor != RotatedPillarBlock.class && !base.is(Blocks.GRASS_BLOCK)) return null;
+            if (desired == null || desired.getBlock().getClass() != Block.class
+                    || !desired.isCollisionShapeFullBlock(level, pos) || !Block.isShapeFullBlock(shape)) return null;
+            var corner = cornerPoint(pos, hit, siblings);
+            if (corner == null || !WorkshopPicking.inReach(eye, corner, player.blockInteractionRange())) return null;
+            end = corner.add(corner.subtract(eye).scale(0.001));
+            hit = level.clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
+        }
         if (projected != null || lift == 1) {
             if (hit.getType() != HitResult.Type.MISS && !hit.getBlockPos().equals(support)) return null;
             hit = shape.clip(eye, end, support);

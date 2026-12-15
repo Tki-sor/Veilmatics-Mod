@@ -251,6 +251,138 @@
         "model": "veilmatics:block/belt_down_cargo",
         "y": 270
       }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "slope": "flat",
+        "upgraded": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/belt_drive",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "slope": "flat",
+        "upgraded": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/belt_drive",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "slope": "flat",
+        "upgraded": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/belt_drive",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "slope": "flat",
+        "upgraded": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/belt_drive",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "slope": "up",
+        "upgraded": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/belt_up_drive",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "slope": "up",
+        "upgraded": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/belt_up_drive",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "slope": "up",
+        "upgraded": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/belt_up_drive",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "slope": "up",
+        "upgraded": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/belt_up_drive",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "slope": "down",
+        "upgraded": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/belt_down_drive",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "slope": "down",
+        "upgraded": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/belt_down_drive",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "slope": "down",
+        "upgraded": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/belt_down_drive",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "slope": "down",
+        "upgraded": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/belt_down_drive",
+        "y": 270
+      }
     }
   ]
 }

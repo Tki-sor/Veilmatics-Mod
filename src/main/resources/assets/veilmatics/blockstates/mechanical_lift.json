@@ -1,0 +1,17 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "veilmatics:block/mechanical_lift"
+      }
+    },
+    {
+      "when": {
+        "occupied": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/mechanical_lift_cargo"
+      }
+    }
+  ]
+}

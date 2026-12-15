@@ -1,0 +1,9 @@
+{
+  "parent": "veilmatics:item/iron_plate",
+  "textures": {
+    "iron": "veilmatics:block/steel_plate",
+    "white": "veilmatics:block/steel_plate",
+    "light": "veilmatics:block/steel_plate",
+    "particle": "veilmatics:block/steel_plate"
+  }
+}

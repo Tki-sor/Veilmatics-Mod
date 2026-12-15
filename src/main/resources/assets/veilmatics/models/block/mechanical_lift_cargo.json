@@ -1,0 +1,7 @@
+{
+  "parent": "veilmatics:block/chute_cargo",
+  "textures": {
+    "side": "veilmatics:block/workshop_teal",
+    "particle": "veilmatics:block/mechanical_lift_side"
+  }
+}

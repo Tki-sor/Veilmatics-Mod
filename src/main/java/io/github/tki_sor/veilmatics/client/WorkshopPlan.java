@@ -65,7 +65,10 @@ public final class WorkshopPlan {
     }
 
     public static boolean fixedSpacing() {
-        return belt() || material.getItem() instanceof BlockItem item && item.getBlock() == ContentRegistry.CHUTE.get();
+        if (!(material.getItem() instanceof BlockItem item)) return false;
+        var block = item.getBlock();
+        return block == ContentRegistry.BELT.get() || block == ContentRegistry.POWER_CABLE.get()
+                || PlanPlacement.verticalTransport(block);
     }
 
     public static boolean invalidBelt() { return invalidBelt; }
@@ -288,7 +291,7 @@ public final class WorkshopPlan {
         // 单点保留点击时的完整带型。第二个点开始，统一由整条路线决定朝向和坡度。
         var singleState = anchors.isEmpty() ? cursorState : pinnedState;
         Cell next = null;
-        boolean complete = true;
+        int remaining = 0, last = -1;
         for (int i = 0; i < path.size(); i++) {
             var pos = path.get(i);
             var state = confirmed() ? blueprint.get(i).state() : path.size() == 1
@@ -309,7 +312,10 @@ public final class WorkshopPlan {
             }
             var cell = new Cell(pos, state, status);
             snapshot.add(cell);
-            if (status != Status.BUILT) complete = false;
+            if (status != Status.BUILT) {
+                remaining++;
+                last = i;
+            }
             // 物料仍按路径分配。传送带优先铺远格，避免近格挡住后续交互射线。
             next = Cell.choose(next, cell, eye, beltPlan);
         }
@@ -324,11 +330,23 @@ public final class WorkshopPlan {
                 snapshot.set(i, new Cell(cell.pos(), cell.state(), status));
             }
         }
+        // 只补本轮近格挡住的最后一格，不抢先消耗材料，也不重试被拒的格子。
+        Set<BlockPos> siblings = null;
+        if (running && confirmed() && !beltPlan && next == null && remaining == 1 && available > 0
+                && !PlacementAck.pending() && !attempted.isEmpty()) {
+            var cell = snapshot.get(last);
+            if (cell.status == Status.BLOCKED && blueprint.get(last).status == Status.READY && !attempted.contains(cell.pos)
+                    && PlanPlacement.visibleCorner(cell.pos, cell.state, attempted)) {
+                siblings = attempted;
+                next = new Cell(cell.pos, cell.state, Status.READY);
+                snapshot.set(last, next);
+            }
+        }
         // Several ticks can run between frames. ACK and inventory changes do not move the displayed design.
         if (!confirmed() && shown && !sameDesign(snapshot)) shown = false;
         cells = List.copyOf(snapshot);
         if (!confirmed() || PlacementAck.pending()) return;
-        if (complete) {
+        if (remaining == 0) {
             clear();
         } else if (next == null) {
             running = false;
@@ -336,7 +354,7 @@ public final class WorkshopPlan {
             // 每次确认对每个坐标最多发送一次交互，服务器拒绝后等待手动重试。
             attempted.add(next.pos());
             cooldown = 4;
-            PlanPlacement.place(next.pos(), next.state());
+            PlanPlacement.place(next.pos(), next.state(), siblings);
         }
     }
 

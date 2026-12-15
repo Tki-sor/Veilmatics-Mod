@@ -1,0 +1,7 @@
+{
+  "parent": "veilmatics:block/steam_generator",
+  "textures": {
+    "north": "veilmatics:block/steam_generator_front_charged",
+    "up": "veilmatics:block/steam_generator_top_charged"
+  }
+}

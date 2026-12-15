@@ -2,15 +2,19 @@ package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.TransportBlock;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import io.github.tki_sor.veilmatics.client.WorkshopPlan.Status;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -18,6 +22,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderHudEvent;
 import net.neoforged.neoforge.client.event.RenderHudLayerEvent;
 import net.neoforged.neoforge.client.gui.VanillaHudLayers;
+import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 
 import static io.github.tki_sor.veilmatics.client.WorkshopDock.*;
 
@@ -78,10 +83,11 @@ public final class WorkshopHud {
         if (!layout.plan() || next+18 < ceiling) target(g,layout,next,ceiling);
         if (layout.plan()) {
             int y = layout.base();
-            var stack = Minecraft.getInstance().player.getMainHandItem();
+            var mc = Minecraft.getInstance();
+            var stack = mc.player.getMainHandItem();
             var info = pinning() ? label("pinning",WorkshopPlan.anchorCount())
                     : label("spacing",WorkshopPlan.spacing(),WorkshopPlan.anchorCount());
-            var summary = stack.getItem() instanceof BlockItem ? info : label("choose");
+            var summary = stack.getItem() instanceof BlockItem ? info : itemHint(stack, label("choose"));
             chip(g,layout,53,31,summary,TEXT);
             for (int i=0; i<BUILDERS.length; i++) {
                 var b = layout.build(i);
@@ -124,12 +130,54 @@ public final class WorkshopHud {
         text(g,c,x+7,y+5,w-12,color);
     }
 
+    private static Component itemHint(ItemStack stack, Component fallback) {
+        if (stack.is(ContentRegistry.MOON_CELL.get())) return label("cell_empty");
+        if (stack.is(ContentRegistry.CHARGED_MOON_CELL.get())) return label("cell_charged");
+        boolean drive = stack.is(ContentRegistry.MOON_DRIVE.get());
+        if (!drive && !stack.is(ContentRegistry.MOON_STEEL.get())) return fallback;
+        var use = Minecraft.getInstance().options.keyUse.getTranslatedKeyMessage();
+        return label(drive ? "drive" : "retrofit_press", use);
+    }
+
+    @SubscribeEvent
+    public static void inventoryHint(ItemTooltipEvent event) {
+        if (!(event.getEntity() instanceof LocalPlayer)) return;
+        var stack = event.getItemStack();
+        Component hint;
+        if (stack.is(ContentRegistry.MECHANICAL_PRESS_ITEM.get())) {
+            hint = Component.translatable("tooltip.veilmatics.mechanical_press");
+        } else if (stack.is(ContentRegistry.IRON_PLATE.get())) {
+            hint = Component.translatable("tooltip.veilmatics.iron_plate");
+        } else if (stack.is(ContentRegistry.SPLITTER_ITEM.get())) {
+            hint = Component.translatable("tooltip.veilmatics.splitter",
+                    Minecraft.getInstance().options.keyUse.getTranslatedKeyMessage());
+        } else if (stack.is(ContentRegistry.STEAM_GENERATOR_ITEM.get())) {
+            hint = Component.translatable("tooltip.veilmatics.steam_generator");
+        } else if (stack.is(ContentRegistry.POWER_CABLE_ITEM.get())) {
+            hint = Component.translatable("tooltip.veilmatics.power_cable");
+        } else if (stack.is(ContentRegistry.ELECTROLYSIS_CELL_ITEM.get())) {
+            hint = Component.translatable("tooltip.veilmatics.electrolysis_cell");
+        } else if (stack.is(ContentRegistry.ETCHED_CRYSTAL.get())) {
+            hint = Component.translatable("tooltip.veilmatics.etched_crystal");
+        } else if (stack.is(ContentRegistry.ARCANE_ASSEMBLER_ITEM.get())) {
+            hint = Component.translatable("tooltip.veilmatics.arcane_assembler");
+        } else {
+            hint = itemHint(stack, null);
+        }
+        if (hint != null) event.getToolTip().add(hint.copy().withStyle(ChatFormatting.GRAY));
+    }
+
     private static Component direction(BlockState state) {
         var block = state.getBlock();
         Component facing = null;
-        if (block == ContentRegistry.BELT.get() || block == ContentRegistry.MECHANICAL_PRESS.get()
-                || block == ContentRegistry.MOON_INFUSER.get() || block == ContentRegistry.SPLITTER.get()) {
+        if (PlanPlacement.frontOutputMachine(state) || block == ContentRegistry.BELT.get()
+                || block == ContentRegistry.SPLITTER.get()) {
             facing = hud(state.getValue(BlockStateProperties.HORIZONTAL_FACING).getSerializedName());
+            if (block == ContentRegistry.BELT.get() && state.getValue(TransportBlock.UPGRADED)) {
+                return facing.copy().append(" ×2");
+            }
+        } else if (block == ContentRegistry.MECHANICAL_LIFT.get()) {
+            facing = label("upward");
         } else if (block == ContentRegistry.CHUTE.get() || block == ContentRegistry.SLUICE.get()) {
             facing = label("downward");
         } else if (block == ContentRegistry.SHAFT.get() || block == ContentRegistry.WATER_WHEEL.get()) {
@@ -191,6 +239,14 @@ public final class WorkshopHud {
                 SectionPos.blockToSectionCoord(pos.getZ()))) {
             var state = mc.level.getBlockState(pos);
             var block = state.getBlock();
+            if (!layout.plan() && reachable && block == ContentRegistry.SPLITTER.get()
+                    && mc.player.getMainHandItem().isEmpty() && !mc.player.getOffhandItem().isEmpty()
+                    && mc.player.mayBuild() && mc.level.mayInteract(mc.player, pos)) {
+                var use = mc.options.keyUse;
+                var sample = mc.player.getOffhandItem().getItem().getDefaultInstance();
+                target = label("splitter_sample", mc.options.keyShift.getTranslatedKeyMessage(),
+                        use.isDefault() ? label("right_short") : use.getTranslatedKeyMessage(), sample.getHoverName());
+            }
             Component facing = direction(state);
             if (facing != null) {
                 var item = block.asItem().getDefaultInstance();
@@ -282,6 +338,7 @@ public final class WorkshopHud {
         if (t == Tool.SLOT) {
             var stack = mc.player.getInventory().getItem(b.slot());
             name = stack.isEmpty() ? label("empty") : stack.getHoverName();
+            help = itemHint(stack, help);
             key = mc.options.keyHotbarSlots[b.slot()].getTranslatedKeyMessage();
         } else if (t == Tool.PIN) {
             help = label("tip.pin", mc.options.keyUse.getTranslatedKeyMessage());
@@ -289,7 +346,7 @@ public final class WorkshopHud {
             help = label("fixed");
         }
         if (b.h() == 24 && b.y() > 51 && !t.enabled() && !(mc.player.getMainHandItem().getItem() instanceof BlockItem)) {
-            help = label("choose");
+            help = itemHint(mc.player.getMainHandItem(), label("choose"));
         }
         if (key != null) name = name.copy().append("   [").append(key).append("]");
         int right = g.guiWidth()-6;

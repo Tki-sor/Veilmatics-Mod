@@ -68,7 +68,7 @@ public final class WorkshopOverlay {
                 visible = true;
             }
             Vec3 node = Vec3.atCenterOf(cell.pos()).add(0, 0.78, 0);
-            if (!belt && previous != null && !previous.equals(node) && !cell.state().is(ContentRegistry.CHUTE.get())
+            if (!belt && previous != null && !previous.equals(node) && !PlanPlacement.verticalTransport(cell.state().getBlock())
                     && !WorkshopPlan.invalidBelt()) {
                 Gizmos.line(previous, node, 0xbb102432, 5).setAlwaysOnTop();
                 Gizmos.arrow(previous, node, 0xff000000 | rgb, 2.5f).setAlwaysOnTop();
@@ -106,15 +106,11 @@ public final class WorkshopOverlay {
             Gizmos.line(from, to, 0x65ff9200, 7).setAlwaysOnTop();
             Gizmos.line(from, to, 0xffffbf33, 3.2f).setAlwaysOnTop();
         });
-        if (transport(state) || state.is(ContentRegistry.SLUICE.get())) {
+        if (PlanPlacement.transport(state) || state.is(ContentRegistry.SLUICE.get())) {
             outputArrow(Vec3.atCenterOf(pos), state, 0xffffbf33);
-        } else if (state.is(ContentRegistry.MECHANICAL_PRESS.get()) || state.is(ContentRegistry.MOON_INFUSER.get())) {
+        } else if (PlanPlacement.frontOutputMachine(state)) {
             facingArrow(Vec3.atCenterOf(pos), state.getValue(BlockStateProperties.HORIZONTAL_FACING), 0xffffbf33);
         }
-    }
-
-    private static boolean transport(BlockState state) {
-        return state.is(ContentRegistry.SPLITTER.get()) || state.is(ContentRegistry.BELT.get()) || state.is(ContentRegistry.CHUTE.get());
     }
 
     private static void outputArrow(Vec3 center, BlockState state, int color) {
@@ -129,8 +125,9 @@ public final class WorkshopOverlay {
         } else if (state.hasProperty(TransportBlock.FACING)) {
             facingArrow(center.add(0, -0.5, 0), state.getValue(TransportBlock.FACING), color);
         } else {
-            var start = center.add(0, 0.41, 0);
-            var tip = center.add(0, -0.41, 0);
+            var output = TransportBlock.output(state);
+            var start = center.relative(output, -0.41);
+            var tip = center.relative(output, 0.41);
             Gizmos.line(start, tip, 0xb0102432, 5).setAlwaysOnTop();
             Gizmos.arrow(start, tip, color, 3).setAlwaysOnTop();
         }
@@ -156,7 +153,7 @@ public final class WorkshopOverlay {
             beltSurface(center, state, GizmoStyle.strokeAndFill(style.stroke(),
                     endpoint || supportNeeded ? 2.7f : 1.9f, (endpoint ? 0x71000000 : 0x55000000) | rgb));
             if (!WorkshopPlan.invalidBelt()) outputArrow(center, state, 0xff000000 | rgb);
-        } else if (transport(state)) {
+        } else if (PlanPlacement.transport(state)) {
             state.getShape(EmptyBlockGetter.INSTANCE, pos).forAllBoxes((x, y, z, u, v, w) ->
                     Gizmos.cuboid(new AABB(x, y, z, u, v, w).move(pos), style).setAlwaysOnTop());
             if (!WorkshopPlan.invalidBelt()) outputArrow(center, state, style.stroke());

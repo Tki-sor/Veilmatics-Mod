@@ -7,6 +7,13 @@
     "veilmatics:splitter",
     "veilmatics:chute",
     "veilmatics:moon_infuser",
-    "veilmatics:sluice"
+    "veilmatics:sluice",
+    "veilmatics:alloy_furnace",
+    "veilmatics:mechanical_lift",
+    "veilmatics:moon_resonator",
+    "veilmatics:steam_generator",
+    "veilmatics:power_cable",
+    "veilmatics:electrolysis_cell",
+    "veilmatics:arcane_assembler"
   ]
 }

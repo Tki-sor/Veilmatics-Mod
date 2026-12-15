@@ -182,8 +182,8 @@
       line.classList.toggle('rp-trace', line.dataset.from === key || line.dataset.to === key);
     });
     const [name, action, choice] = nodes[key] || ['怎么看这张图',
-      '点图中的节点查看具体操作，再沿着关联工序往前追原料、往后看用途。可以同时准备水力、热坯和月晶。选中热冲压作坊，比较扩炉、并联和引热三种方案。',
-      '首版目标是让魔法材料连续产出，再用成品改造旧厂。月光魔钢和引热纹是候选工艺。连线表示玩法联系，具体解锁条件待试玩确定。'];
+      '点图中的工序查看原料和用途。当前从水力冷压起步，把铁板分两路：合金炉炼钢板，月光灌注机做魔钢。',
+      '这是长期玩法图，连线不是解锁顺序。热坯、自由炉膛和引热纹还在规划中，不用等它们就能改造旧厂。'];
     close.hidden = !target;
     find('h2').textContent = name;
     find('#rp-action').textContent = action;
@@ -297,7 +297,7 @@
     const show = code || !hash || hash === '#map' || hash.startsWith('#route-');
     const wasOpen = isMap();
     document.title = code ? "Veilmatics · Mod 代码架构" :
-      show ? "虚境 · 整合包玩法路线" : "Veilmatics · 热冲压原型看板";
+      show ? "虚境 · 整合包玩法路线" : "Veilmatics · 作坊原型看板";
     page.classList.toggle('rp-open', show);
     board.classList.toggle('is-code', code);
     find('#rp-panes').hidden = !code;

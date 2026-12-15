@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "D": "veilmatics:moon_drive",
+    "M": "veilmatics:moon_steel",
+    "A": "veilmatics:shaft",
+    "C": "minecraft:copper_ingot"
+  },
+  "pattern": [
+    "SDS",
+    "MAM",
+    "SCS"
+  ],
+  "result": {
+    "id": "veilmatics:moon_resonator",
+    "count": 1
+  }
+}

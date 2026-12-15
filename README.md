@@ -13,9 +13,15 @@
 
 下载源码后在仓库根目录运行 `./gradlew build`，Windows 使用 `gradlew.bat build`。把 `build/libs/Veilmatics-0.1.0-alpha.8.jar` 放入对应 NeoForge 测试实例的 `mods` 目录。开发环境可用 `./gradlew runClient` 启动。
 
+**从旧版升级时**，请先备份存档，移走旧 JAR。不同构建都可能显示 alpha.8。要试新电气线，请在单人开拓世界按 `K`，确认手册能切换到「工业篇」。只有 16 项的是作坊序章，早期截图里还只有 12 项。
+
 ## 从一处营地建起工厂
 
 从主菜单选择「创建新的世界」，进入[虚境生存世界](docs/Expedition.md)。按 `K` 查看开拓手册和矿点坐标。先在营地周围寻找矿源，冶炼铁锭和铜锭，再用水力冲压出铁板。将铁板用于月光灌注，试着用产出的魔钢改造产线。
+
+**第一夜先做 4 块魔钢。** 想把灌注机搬进室内，先留 2 张铁板造合金炉。跟着[作坊序章](docs/Midgame.md)制造钢板、改装传送带，再接一条自动回收月晶匣的生产线。白天在屋里放入 17 张铁板，看看两个满匣能加工几张。
+
+**接着让旧厂用上电。** 打开[工业篇五项任务](docs/Industry.md)，用蒸汽发电机和铜缆给电解槽供电。第一片蚀刻晶片造装配机，第二片用来自动装出两个空匣。把匣子送回旧厂，充能、换匣，等同一台灌注机交付魔钢。完成后按 `K` 翻到[四工位回匣图](docs/Industry.md#loop)，试着用一批铜缆接通整间厂房。
 
 ![开拓营地](docs/screenshots/frontier-camp.png)
 
@@ -55,7 +61,7 @@
 
 早期批量施工实拍可通过 `python3 tools/export_workshop.py` 导出到 `build/Veilmatics-2.5D.html`。[间距预览](docs/screenshots/batch-row.png) · [一格受阻](docs/screenshots/batch-denied.png) · [补建完成](docs/screenshots/batch-built.png) · [跨层完成](docs/screenshots/batch-bridge.png)
 
-目前用普通铁锭冷压出铁板。斜坡传送带负责上下楼，重力滑道可垂直下料，分流器能让多个出口轮流收料。见[物流搭建和配方](docs/Prototype.md#logistics)。蓝图复制、可扩建炉体和引热符文仍在规划中。
+目前用普通铁锭冷压出铁板。斜坡传送带负责上下楼，重力滑道向下送货，[机械提升机](docs/Midgame.md#options)向上送货。分流器默认轮转，也能按样品分拣。见[物流搭建和配方](docs/Prototype.md#logistics)。蓝图复制、可扩建炉体和引热符文仍在规划中。
 
 ## 从这里开始
 
@@ -71,9 +77,9 @@
 
 [玩法全图](docs/gameplay.svg) · [手机长图](docs/gameplay.png)
 
-开局可同时准备机械动力、热坯和月晶。钢坯与充能晶体在灌注时汇合，新材料再用于改造旧厂。后期可以根据缺料、积压或缺电分别扩建矿区、运输网和电厂。图中紫色虚线表示可选发展，绿色回线表示回流与改造。
+图中的热坯、钢坯灌注和大型电厂是长期设想。当前生存路线从铁锭冷压起步，见[作坊配方](docs/Expedition.md#工作台速查)、[双机回匣](docs/Midgame.md)和[电解装配](docs/Industry.md)。图中紫色虚线表示可选发展，绿色回线表示回流与改造。
 
-下载 [dashboard.html](.arch/dashboard.html) 后用浏览器离线查看。默认打开整合包玩法图，点节点可查看操作、来源和去向。顶部「代码图」打开 Mod 代码架构，支持用 `#code` 直达。切换到「原型看板」可查看[热冲压产线](docs/dashboard-mobile.png)的设备规则和验证状态。「验收」列出 M0 至 M4 的游戏内测试，「待办」可跳回相关节点。宽屏保留可缩放的架构图。
+下载 [dashboard.html](.arch/dashboard.html) 后用浏览器离线查看。默认打开整合包玩法图，点节点可查看操作、来源和去向。顶部「代码图」打开 Mod 代码架构，支持用 `#code` 直达。切换到「原型看板」可查看作坊序章与工业篇的设备规则和验证状态。[早期截图](docs/dashboard-mobile.png)保留了热冲压设计。「验收」列出 M0 至 M4 与工业篇 I1、I2 的检查条件，「待办」可跳回相关节点。宽屏保留可缩放的架构图。
 
 在「类依赖图」点类名，可查看调用约束、关键字段、主要方法、直接依赖和被依赖者。「类型索引」支持搜索包名、类名、字段和方法，例如 `pending` 或 `tryCommit`。「运行时」展示数据传输方向。编辑 [mod-types.json](docs/mod-types.json) 和 [手册导读](docs/Mod-API-intro.md) 后重新导出，看板和核心接口手册会一同更新。
 

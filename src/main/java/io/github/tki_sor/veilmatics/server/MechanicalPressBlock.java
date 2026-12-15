@@ -161,14 +161,14 @@ public final class MechanicalPressBlock extends Block {
         return drive(level, pos, front) == Drive.RUNNING;
     }
 
-    private enum Drive {
+    enum Drive {
         NO_SHAFT("shaft"), MISALIGNED("axis"), NO_WATER("water"), RUNNING("ready");
 
         final String message;
         Drive(String message) { this.message = message; }
     }
 
-    private static Drive drive(ServerLevel level, BlockPos pos, Direction front) {
+    static Drive drive(ServerLevel level, BlockPos pos, Direction front) {
         Drive right = connected(level, pos, front.getClockWise());
         if (right == Drive.RUNNING) return right;
         Drive left = connected(level, pos, front.getCounterClockWise());
@@ -177,7 +177,7 @@ public final class MechanicalPressBlock extends Block {
         return left == Drive.MISALIGNED ? left : right;
     }
 
-    private static Drive connected(ServerLevel level, BlockPos pos, Direction side) {
+    static Drive connected(ServerLevel level, BlockPos pos, Direction side) {
         for (int distance = 1; distance <= PressRule.MAX_SHAFTS + 1; distance++) {
             BlockPos cursor = pos.relative(side, distance);
             if (!active(level, cursor)) return Drive.NO_SHAFT;

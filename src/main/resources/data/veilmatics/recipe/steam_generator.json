@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "M": "veilmatics:moon_steel",
+    "C": "minecraft:copper_ingot",
+    "F": "minecraft:furnace",
+    "A": "veilmatics:shaft"
+  },
+  "pattern": [
+    "SMS",
+    "CFC",
+    " A "
+  ],
+  "result": {
+    "id": "veilmatics:steam_generator",
+    "count": 1
+  }
+}

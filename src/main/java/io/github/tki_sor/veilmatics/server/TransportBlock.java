@@ -1,13 +1,22 @@
 package io.github.tki_sor.veilmatics.server;
 
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import java.util.Map;
+import net.minecraft.util.TriState;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.level.BlockGetter;
@@ -26,10 +35,15 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
-/** 滑道只向下输出，传送带只沿箭头输出。 */
+/// 传送带沿箭头输出，滑道向下，机械提升机向上。
 public class TransportBlock extends BaseEntityBlock {
     public static final BooleanProperty OCCUPIED = BooleanProperty.create("occupied");
+    public static final BooleanProperty UPGRADED = BooleanProperty.create("upgraded");
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     private static final VoxelShape PIPE = Block.box(2, 0, 2, 14, 16, 14);
     private static final VoxelShape TRACK = Block.box(0, 0, 0, 16, 8, 16);
@@ -70,6 +84,15 @@ public class TransportBlock extends BaseEntityBlock {
     }
 
     public static final int INTERVAL = 8;
+
+    static int interval(BlockState state) {
+        if (state.getBlock() instanceof Lift) return Lift.TRAVEL_TICKS;
+        return state.getValueOrElse(UPGRADED, false) ? INTERVAL / 2 : INTERVAL;
+    }
+
+    public static Direction output(BlockState state) {
+        return state.getBlock() instanceof Lift ? Direction.UP : state.getValueOrElse(FACING, Direction.DOWN);
+    }
 
     public TransportBlock(Properties properties) {
         super(properties);
@@ -117,15 +140,15 @@ public class TransportBlock extends BaseEntityBlock {
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
         if (level instanceof ServerLevel server && old.getBlock() != this) {
-            server.scheduleTick(pos, this, INTERVAL);
+            server.scheduleTick(pos, this, interval(state));
         }
     }
 
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
-        level.scheduleTick(pos, this, INTERVAL);
+        level.scheduleTick(pos, this, interval(state));
         if (level.getBlockEntity(pos) instanceof TransportBlockEntity node) {
-            node.advance(level, state.getOptionalValue(FACING).orElse(Direction.DOWN));
+            node.advance(level, output(state));
         }
     }
 
@@ -187,19 +210,128 @@ public class TransportBlock extends BaseEntityBlock {
     public static final class Belt extends Horizontal {
         public Belt(Properties properties) {
             super(properties);
-            registerDefaultState(defaultBlockState().setValue(SLOPE, Slope.FLAT));
+            registerDefaultState(defaultBlockState().setValue(SLOPE, Slope.FLAT).setValue(UPGRADED, false));
         }
 
         @Override
         protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
             super.createBlockStateDefinition(builder);
-            builder.add(SLOPE);
+            builder.add(SLOPE, UPGRADED);
+        }
+
+        @Override
+        protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+                                               Player player, InteractionHand hand, BlockHitResult hit) {
+            if (!stack.is(ContentRegistry.MOON_DRIVE.get())) {
+                return super.useItemOn(stack, state, level, pos, player, hand, hit);
+            }
+            if (!player.mayBuild() || !level.mayInteract(player, pos)) return InteractionResult.FAIL;
+            if (level instanceof ServerLevel server) {
+                if (state.getValue(UPGRADED)) {
+                    player.sendOverlayMessage(Component.translatable("status.veilmatics.belt.fast"));
+                } else if (server.setBlock(pos, state.setValue(UPGRADED, true), UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE)) {
+                    stack.consume(1, player);
+                    FrontierOrders.installDrive(server);
+                    player.sendOverlayMessage(Component.translatable("status.veilmatics.belt.upgraded"));
+                }
+            }
+            return InteractionResult.SUCCESS;
         }
     }
 
+    public static final class Lift extends TransportBlock {
+        private static final int MAX_HEIGHT = 4;
+        static final int TRAVEL_TICKS = 12;
+
+        private enum Drive { READY, UNPOWERED, OVERSIZE }
+
+        public Lift(Properties properties) {
+            super(properties);
+        }
+
+        private static Drive drive(ServerLevel server, BlockPos pos) {
+            for (int height = 1; height <= MAX_HEIGHT; height++) {
+                BlockPos below = pos.below();
+                if (!(server.getBlockState(below).getBlock() instanceof Lift)) {
+                    for (Direction side : Direction.Plane.HORIZONTAL) {
+                        if (MechanicalPressBlock.connected(server, pos, side) == MechanicalPressBlock.Drive.RUNNING) {
+                            return Drive.READY;
+                        }
+                    }
+                    return Drive.UNPOWERED;
+                }
+                pos = below;
+            }
+            return Drive.OVERSIZE;
+        }
+
+        static boolean powered(ServerLevel server, BlockPos pos) {
+            return drive(server, pos) == Drive.READY;
+        }
+
+        @Override
+        protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+                                               Player player, InteractionHand hand, BlockHitResult hit) {
+            if (!stack.isEmpty()) return super.useItemOn(stack, state, level, pos, player, hand, hit);
+            if (level instanceof ServerLevel server) {
+                String status = switch (drive(server, pos)) {
+                    case OVERSIZE -> "oversize";
+                    case UNPOWERED -> "unpowered";
+                    case READY -> server.getBlockEntity(pos) instanceof TransportBlockEntity node
+                            && node.waitingForOutput(server.getGameTime()) ? "blocked" : "ready";
+                };
+                player.sendOverlayMessage(Component.translatable("status.veilmatics.lift." + status));
+            }
+            return InteractionResult.SUCCESS;
+        }
+    }
+
+    @EventBusSubscriber(modid = Veilmatics.MOD_ID)
     public static final class Splitter extends Horizontal {
+        private static final String STATUS = "status.veilmatics.splitter.";
+
         public Splitter(Properties properties) {
             super(properties);
+        }
+
+        /// 潜行时副手持物会跳过方块交互。只为主手空着的取样手势打开入口。
+        @SubscribeEvent(priority = EventPriority.LOWEST)
+        public static void allowSampling(PlayerInteractEvent.RightClickBlock event) {
+            if (event.getHand() != InteractionHand.MAIN_HAND || !event.getItemStack().isEmpty()
+                    || !event.getUseBlock().isDefault() || event.getUseItem().isFalse()) return;
+            var player = event.getEntity();
+            if (player.isSecondaryUseActive() && !player.getOffhandItem().isEmpty() && player.mayBuild()
+                    && event.getLevel().getBlockState(event.getPos()).getBlock() instanceof Splitter) {
+                event.setUseBlock(TriState.TRUE);
+            }
+        }
+
+        @Override
+        protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+                                               Player player, InteractionHand hand, BlockHitResult hit) {
+            if (hand != InteractionHand.MAIN_HAND || !stack.isEmpty()) {
+                return super.useItemOn(stack, state, level, pos, player, hand, hit);
+            }
+            if (level instanceof ServerLevel server && server.getBlockEntity(pos) instanceof TransportBlockEntity node) {
+                boolean setting = player.isSecondaryUseActive();
+                if (setting) {
+                    if (!player.mayBuild() || !server.mayInteract(player, pos)) return InteractionResult.FAIL;
+                    node.setFilter(player.getOffhandItem());
+                }
+                player.sendOverlayMessage(status(node, server.getGameTime(), setting));
+            }
+            return InteractionResult.SUCCESS;
+        }
+
+        private static Component status(TransportBlockEntity node, long now, boolean setting) {
+            var sample = node.filterItem();
+            if (sample == null) return Component.translatable(STATUS + "round_robin");
+            if (sample == Items.AIR) return Component.translatable(STATUS + "invalid");
+            String key = "filtered";
+            if (!setting && node.waitingForOutput(now)) {
+                key = node.cargo().is(sample) ? "wait_front" : "wait_side";
+            }
+            return Component.translatable(STATUS + key, sample.getDefaultInstance().getHoverName());
         }
     }
 

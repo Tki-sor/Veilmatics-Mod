@@ -30,8 +30,12 @@ final class FieldbookDiagrams {
             case 'I' -> Items.IRON_INGOT;
             case 'R' -> Items.COBBLESTONE;
             case 'A' -> Items.AMETHYST_SHARD;
+            case 'F' -> Items.FURNACE;
             case 'T' -> IRON_PLATE.get();
             case 'M' -> MOON_STEEL.get();
+            case 'D' -> STEEL_PLATE.get();
+            case 'E' -> ETCHED_CRYSTAL.get();
+            case 'V' -> MOON_DRIVE.get();
             case ' ' -> Items.AIR;
             default -> throw new IllegalArgumentException("Unknown ingredient "+symbol);
         };
@@ -48,15 +52,47 @@ final class FieldbookDiagrams {
         recipe(g,x,y,"PLPP PPLP",Items.BARREL,1);
     }
 
+    static void arrow(GuiGraphicsExtractor g,int x,int y,int dx,int dy) {
+        int color=0xff71efce;
+        if (dx!=0) g.fill(x-4,y,x+5,y+1,color);
+        else g.fill(x,y-4,x+1,y+5,color);
+        for (int k=1;k<=3;k++) {
+            int ax=x+(4-k)*dx, ay=y+(4-k)*dy;
+            if (dx!=0) g.fill(ax,ay-k,ax+1,ay+k+1,color);
+            else g.fill(ax-k,ay,ax+k+1,ay+1,color);
+        }
+    }
+
     private static void strip(GuiGraphicsExtractor g,int x,int y,Item... items) {
         for (int i=0;i<items.length;i++) {
-            if (i>0) {
-                int ax=x+i*32-12;
-                g.fill(ax,y+8,ax+8,y+9,0xff71efce);
-                for (int k=1;k<=3;k++) g.fill(ax+8-k,y+8-k,ax+9-k,y+9+k,0xff71efce);
-            }
+            if (i>0) arrow(g,x+i*32-8,y+8,1,0);
             icon(g,x+i*32,y,items[i]);
         }
+    }
+
+    private static void cellLoop(GuiGraphicsExtractor g,int x,int y) {
+        for (int row=0;row<2;row++) {
+            int top=y+36*row, dx=row==0 ? -1 : 1;
+            icon(g,x,top,CHARGED_MOON_CELL.get());
+            icon(g,x+28,top,MOON_INFUSER_ITEM.get());
+            icon(g,x+56,top,MOON_CELL.get());
+            arrow(g,x+22,top+8,dx,0);
+            arrow(g,x+50,top+8,dx,0);
+        }
+        arrow(g,x+8,y+26,0,1);
+        arrow(g,x+64,y+26,0,-1);
+    }
+
+    private static void powered(GuiGraphicsExtractor g,int x,int y,Item input,Item machine,Item output) {
+        icon(g,x,y,output);
+        icon(g,x,y+18,machine);
+        icon(g,x,y+36,input);
+        arrow(g,x+22,y+14,0,-1);
+        arrow(g,x+22,y+38,0,-1);
+        icon(g,x+28,y+18,SHAFT_ITEM.get());
+        icon(g,x+56,y+18,WATER_WHEEL_ITEM.get());
+        arrow(g,x+22,y+26,-1,0);
+        arrow(g,x+50,y+26,-1,0);
     }
 
     static void draw(GuiGraphicsExtractor g,int page,int x,int y) {
@@ -103,9 +139,72 @@ final class FieldbookDiagrams {
                 strip(g,x,y+31,Items.IRON_INGOT,MECHANICAL_PRESS_ITEM.get(),IRON_PLATE.get(),
                         MOON_INFUSER_ITEM.get(),MOON_STEEL.get());
             }
-            default -> {
-                recipe(g,x,y,"CBCM M   ",SLUICE_ITEM.get(),1);
+            case 11 -> {
+                strip(g,x,y+3,IRON_PLATE.get(),ALLOY_FURNACE_ITEM.get(),STEEL_PLATE.get());
+                strip(g,x,y+31,CHARGED_MOON_CELL.get(),MOON_INFUSER_ITEM.get(),MOON_STEEL.get());
+            }
+            case 12 -> {
+                recipe(g,x,y,"TMTCFCRRR",ALLOY_FURNACE_ITEM.get(),1);
+                recipe(g,other,y,"RRRR RRRR",Items.FURNACE,1);
+            }
+            case 13 -> {
+                recipe(g,x,y," C MD  C ",MOON_DRIVE.get(),4);
+                recipe(g,other,y,"PPPSCS   ",BELT_ITEM.get(),6);
+            }
+            case 14 -> {
+                recipe(g,x,y," C DAD C ",MOON_CELL.get(),2);
+                recipe(g,other,y," A TBTRRR",MOON_INFUSER_ITEM.get(),1);
+            }
+            case 15 -> {
+                icon(g,x+18,y,MOON_STEEL.get());
+                icon(g,x,y+18,CHARGED_MOON_CELL.get());
+                icon(g,x+18,y+18,MOON_INFUSER_ITEM.get());
+                icon(g,x+36,y+18,MOON_CELL.get());
+                icon(g,x+18,y+36,IRON_PLATE.get());
                 barrel(g,other,y);
+            }
+            case 16 -> {
+                recipe(g,x,y,"CBCM M   ",SLUICE_ITEM.get(),1);
+                cellLoop(g,other,y);
+            }
+            case 17 -> {
+                powered(g,x,y,Items.BARREL,MECHANICAL_LIFT_ITEM.get(),Items.BARREL);
+                powered(g,other,y,MOON_CELL.get(),MOON_RESONATOR_ITEM.get(),CHARGED_MOON_CELL.get());
+            }
+            case 18 -> {
+                recipe(g,x,y,"TMTCFCRRR",ALLOY_FURNACE_ITEM.get(),1);
+                recipe(g,other,y,"I I I    ",Items.BUCKET,1);
+            }
+            case 19 -> {
+                recipe(g,x,y,"DMDCFC S ",STEAM_GENERATOR_ITEM.get(),1);
+                recipe(g,other,y,"   CTC   ",POWER_CABLE_ITEM.get(),8);
+            }
+            case 20 -> {
+                recipe(g,x,y,"D DCBC M ",ELECTROLYSIS_CELL_ITEM.get(),1);
+                icon(g,other+18,y,ETCHED_CRYSTAL.get());
+                icon(g,other,y+18,POWER_CABLE_ITEM.get());
+                icon(g,other+18,y+18,ELECTROLYSIS_CELL_ITEM.get());
+                icon(g,other+36,y+18,Items.COPPER_NUGGET);
+                icon(g,other+18,y+36,Items.COPPER_INGOT);
+            }
+            case 21 -> {
+                recipe(g,x,y,"DEDC C M ",ARCANE_ASSEMBLER_ITEM.get(),1);
+                icon(g,other+18,y,MOON_CELL.get());
+                icon(g,other,y+18,POWER_CABLE_ITEM.get());
+                icon(g,other+18,y+18,ARCANE_ASSEMBLER_ITEM.get());
+                icon(g,other+18,y+36,STEEL_PLATE.get());
+            }
+            case 22 -> {
+                strip(g,x,y+3,MOON_CELL.get(),MOON_INFUSER_ITEM.get(),CHARGED_MOON_CELL.get());
+                strip(g,x,y+31,CHARGED_MOON_CELL.get(),MOON_INFUSER_ITEM.get(),MOON_STEEL.get());
+            }
+            case 23 -> {
+                strip(g,x,y+3,STEAM_GENERATOR_ITEM.get(),POWER_CABLE_ITEM.get(),ELECTROLYSIS_CELL_ITEM.get());
+                strip(g,x,y+31,ETCHED_CRYSTAL.get(),ARCANE_ASSEMBLER_ITEM.get(),MOON_CELL.get());
+            }
+            case 24 -> {
+                recipe(g,x,y,"DVDMSMDCD",MOON_RESONATOR_ITEM.get(),1);
+                recipe(g,other,y,"PPPSCS   ",BELT_ITEM.get(),6);
             }
         }
     }

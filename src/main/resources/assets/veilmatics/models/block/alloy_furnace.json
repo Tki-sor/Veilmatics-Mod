@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "veilmatics:block/workshop_steel",
+    "down": "veilmatics:block/workshop_steel",
+    "up": "veilmatics:block/alloy_furnace_top",
+    "north": "veilmatics:block/alloy_furnace_front",
+    "south": "veilmatics:block/alloy_furnace_rear",
+    "west": "veilmatics:block/alloy_furnace_side",
+    "east": "veilmatics:block/alloy_furnace_side"
+  }
+}

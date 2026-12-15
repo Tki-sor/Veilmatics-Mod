@@ -1,0 +1,84 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north",
+        "heat": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/alloy_furnace",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "heat": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/alloy_furnace",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "heat": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/alloy_furnace",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "heat": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/alloy_furnace",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "heat": "1|2|3|4"
+      },
+      "apply": {
+        "model": "veilmatics:block/alloy_furnace_hot",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "heat": "1|2|3|4"
+      },
+      "apply": {
+        "model": "veilmatics:block/alloy_furnace_hot",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "heat": "1|2|3|4"
+      },
+      "apply": {
+        "model": "veilmatics:block/alloy_furnace_hot",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "heat": "1|2|3|4"
+      },
+      "apply": {
+        "model": "veilmatics:block/alloy_furnace_hot",
+        "y": 270
+      }
+    }
+  ]
+}

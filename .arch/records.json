@@ -426,6 +426,132 @@
       "date": "2026-12-15",
       "supersedes": [],
       "detail": ""
+    },
+    {
+      "id": "GT-33",
+      "scope": [
+        "global"
+      ],
+      "text": "Veilmatics（veilmatics）使用 Minecraft Java 版 26.4、NeoForge 26.4.0.31-beta 和 Java 25。",
+      "constraint": "铁锭直接水力冷压成铁板。保留这条起步路线。单方块合金炉另取铁板和燃料炼钢板；自由炉膛、热坯验温和余热回收只属于未来工艺。",
+      "source": "docs/Veilmatics-Mod.md#8",
+      "date": "2026-12-15",
+      "supersedes": [
+        "GT-04"
+      ],
+      "detail": ""
+    },
+    {
+      "id": "GT-34",
+      "scope": [
+        "entry_input",
+        "feed",
+        "press",
+        "final_output"
+      ],
+      "text": "d9c661d 单人和平生存从采矿开始，重进两次，完成 16 项开拓目标。156e90b 在完成档副本上用原水车同时驱动提升机和月相谐振器。",
+      "constraint": "主线不要求这两台选做设备。室内机从零月能开始，白天投 17 张铁板和 2 个满匣，收 16 块魔钢、2 个空匣，余 1 张板。此处为脚本操作客户端，不是玩家盲测。",
+      "source": "魔导工业整合包规划.md#7",
+      "date": "2026-12-15",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-35",
+      "scope": [
+        "entry_input",
+        "feed",
+        "press",
+        "final_output"
+      ],
+      "text": "d51b949 打开 af74843 的两份单人生存旧档。8 项档补上出口后收齐两段带和后桶里的 4 个铜锭；12 项档用剩下的 14 张铁板和新压的 3 张完成后 4 项。",
+      "constraint": "原 12 项照旧累计，新增 4 项从零开始。末项按实际取用满匣计数；此例收 9 块魔钢和 2 个空匣，机内还存 7 份月能。",
+      "source": "魔导工业整合包规划.md#7",
+      "date": "2026-12-15",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-36",
+      "scope": [
+        "feed",
+        "press",
+        "final_output"
+      ],
+      "text": "d51b949 和 bb3fb49 在 NeoForge 26.4.0.31-beta 上各通过 36 项必测 GameTest。",
+      "constraint": "普通分流器在可用出口间轮转。设样后同类只走前方，其他货物只走两侧；指定出口堵塞时保留货物。服务端测试场景不能替代完整专服联机验收。",
+      "source": "docs/Veilmatics-Mod.md#8",
+      "date": "2026-12-15",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-37",
+      "scope": [
+        "entry_input"
+      ],
+      "text": "d51b949 在单人生存两层厂房核对四个朝向。顶栏点击 16 次，逐层定位提升机及顶桶。四次生存放置均经服务端确认，泥土从 7 块减到 3 块。",
+      "constraint": "跟随时按屏幕方向行走，规划时只平移镜头，切层不绕过视线检查。退出规划要恢复跟随焦点和楼板显示。此次为软件渲染和游戏输入事件，不含物理键鼠或 Shift 加滚轮切层。",
+      "source": "docs/Veilmatics-Mod.md#8",
+      "date": "2026-12-15",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-38",
+      "scope": [
+        "feed",
+        "press",
+        "final_output"
+      ],
+      "text": "本机开发服分别测试 d5d19a5 直接断连、7f78029 菜单退出。每组 3 次重启，复接提升机只交付滞留的 8 块魔钢，压机从进度 9 只交付 1 张板。",
+      "constraint": "在途货物和待出料进度随服务端存档恢复，不重复入库。仅测单个脚本控制的图形客户端，不替代独立安装服（OI-03）和高延迟多人施工（OI-04）。",
+      "source": "docs/Veilmatics-Mod.md#本机开发服重启验证",
+      "date": "2026-12-15",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-39",
+      "scope": [
+        "industry",
+        "entry_input",
+        "final_output"
+      ],
+      "text": "作坊序章保留原有 16 项；工业篇另记 5 项。两章共用累计钢板数，手工和装配的空月晶匣为同一可堆叠物品。",
+      "constraint": "手册引导不锁配方。电解与装配按机器实际交付记账；联线试产按装配后充匣、换匣和同工位出钢的顺序验收，不对单件匣子编号。完成这一段不代表整棵科技线已到中期。",
+      "source": "docs/Industry.md#orders",
+      "date": "2026-12-15",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-40",
+      "scope": [
+        "industry",
+        "entry_input",
+        "final_output"
+      ],
+      "text": "112688a 接续 7f78029 的单人完成档，原有 16 项保留，新增 5 项从 [4,0,0,0,0] 到 [13,2,3,4,3]。重进后完成页、容器与库存一致。",
+      "constraint": "平铺七段供电线路在断线、铜粒出口堵塞时不扣料。四个新匣与两个旧匣分开核对；室内机退匣后还要交付魔钢才算完成。此轮为软件渲染单人客户端，不含后加的四工位蓝图。",
+      "source": "魔导工业整合包规划.md#industry-checks",
+      "date": "2026-12-15",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-41",
+      "scope": [
+        "industry",
+        "feed",
+        "final_output"
+      ],
+      "text": "服务端原料对照中，8 段铜缆与 7 段回带可让两个新匣连续供出 16＋8 块魔钢；普通模式后桶装水 4 次，回水模式装 2 次，仅耗第一桶。",
+      "constraint": "顶桶晶片与机底水是选做回水条件，仍需后桶保留水桶，每 8 份电消耗 1 份燃料。测试预置粗矿、场地和部分原版物资，含昼夜控制；四个供电生产类与 df64f7e 一致，不把外部三线测试加进该版本的 53 项必测。",
+      "source": "docs/Industry.md#四工位要挖多少矿",
+      "date": "2026-12-15",
+      "supersedes": [],
+      "detail": ""
     }
   ],
   "graveyard": [],
@@ -453,10 +579,10 @@
       "kind": "device_test",
       "owner": "agent",
       "blocking": false,
-      "status": "open",
-      "resolution": "",
+      "status": "resolved",
+      "resolution": "d51b949 在单人两层厂房完成四向跟随行走、规划平移、光标定位和退出恢复。16 次顶栏点击在每个方向完成 Y=74→75→76→74，4 次放置经服务端回读。软件渲染与游戏事件，未测实体键鼠手感及 Shift 加滚轮。详见 GT-37、docs/Veilmatics-Mod.md#8。",
       "created": "2026-12-15",
-      "resolved_at": ""
+      "resolved_at": "2026-12-15"
     },
     {
       "id": "OI-03",
@@ -485,6 +611,20 @@
       "resolution": "",
       "created": "2026-12-15",
       "resolved_at": ""
+    },
+    {
+      "id": "OI-05",
+      "scope": [
+        "industry"
+      ],
+      "question": "在作坊序章的生存存档上完成工业篇。核对钢板继承、发电、两次电解、实际装配、充换匣与同工位出钢，重进后检查 K 手册和剩余物料。",
+      "kind": "device_test",
+      "owner": "agent",
+      "blocking": false,
+      "status": "resolved",
+      "resolution": "在 7f78029 旧档副本用 112688a 完成工业篇。实收 3 片晶片、3 粒铜、4 个新空匣。充匣、换匣、同机出钢后三步齐全，重进手册仍为 5/5，余电 3、月能 7，详见 GT-40。",
+      "created": "2026-12-15",
+      "resolved_at": "2026-12-15"
     }
   ],
   "legacy": []

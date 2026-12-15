@@ -20,11 +20,14 @@ public final class BuildRouteTest {
         for (var pos : curve) next = Cell.choose(next, new Cell(pos, null, Status.READY), eye, true);
         check(curve.size() == 8 && next.pos().equals(o.east(4)), "八格弯道优先铺最远的拐角");
         var first = new Cell(o, null, Status.READY);
+        check(Cell.choose(null, first, eye, false) == first, "普通设备从首个可放格开始补建");
         check(Cell.choose(first, next, eye, false) == first, "普通方块保持路径顺序");
         check(Cell.choose(first, new Cell(o.north(4), null, Status.READY), eye, true) == first, "等距保留前格");
         for (var status : Status.values()) {
             if (status != Status.READY) {
-                check(Cell.choose(first, new Cell(next.pos(), null, status), eye, true) == first, "跳过 " + status);
+                var skipped = new Cell(next.pos(), null, status);
+                check(Cell.choose(null, skipped, eye, false) == null, "补建时跳过首格 " + status);
+                check(Cell.choose(first, skipped, eye, true) == first, "跳过 " + status);
             }
         }
         var bend = List.of(o, o.east(2).north());

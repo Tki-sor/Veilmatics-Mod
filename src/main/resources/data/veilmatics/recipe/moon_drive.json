@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "M": "veilmatics:moon_steel",
+    "S": "veilmatics:steel_plate"
+  },
+  "pattern": [
+    " C",
+    "MS",
+    " C"
+  ],
+  "result": {
+    "id": "veilmatics:moon_drive",
+    "count": 4
+  }
+}

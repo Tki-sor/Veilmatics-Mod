@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.client;
 
+import java.util.Set;
 import net.minecraft.client.Camera;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -23,6 +24,7 @@ public final class WorkshopPickingTest {
         }
 
         checkLayerRay();
+        checkLastCorner();
         var mob = new AABB(0, 0, 3, 1, 2, 4);
         Vec3 start = new Vec3(-0.3, 1, 0);
         check(WorkshopPicking.nearRay(mob, start, start.add(0, 0, 6)), "锁定生物附近允许小幅偏差");
@@ -56,6 +58,23 @@ public final class WorkshopPickingTest {
                 "端点恰好在表面外");
         check(!WorkshopPicking.unobstructed(first, support.below()), "不可穿过支撑块");
         System.out.println("WorkshopPickingTest OK");
+    }
+
+    private static void checkLastCorner() {
+        var eye = new Vec3(0.486, 1.62, 1.497);
+        var sibling = BlockPos.ZERO;
+        var target = sibling.east();
+        var first = Shapes.block().clip(eye, Vec3.atBottomCenterOf(target), sibling);
+        check(first != null && first.getDirection() == Direction.SOUTH, "近格挡住远格支撑顶面中心");
+        var corner = PlanPlacement.cornerPoint(target, first, Set.of(sibling));
+        close(corner, new Vec3(1.875, 0, 0.875));
+        var end = corner.add(corner.subtract(eye).scale(0.001));
+        check(Shapes.block().clip(eye, end, sibling) == null, "补点仍须从近格外侧可见");
+        var hit = Shapes.block().clip(eye, end, target.below());
+        check(hit != null && hit.getDirection() == Direction.UP, "仍命中原支撑顶面");
+        check(PlanPlacement.cornerPoint(target, first, Set.of()) == null, "已有障碍物不能当作本轮近格");
+        check(PlanPlacement.cornerPoint(target.east(), first, Set.of(sibling)) == null, "不绕过非相邻方块");
+        check(PlanPlacement.cornerPoint(sibling.south(), first, Set.of(sibling)) == null, "不绕过正对的面");
     }
 
     private static void checkLayerRay() {

@@ -44,7 +44,7 @@ def icon(name):
 def milestones():
     rows = []
     for line in SPEC.read_text(encoding="utf-8").splitlines():
-        if not re.match(r"^\|\s*M\d+\s*·", line):
+        if not re.match(r"^\|\s*[MI]\d+\s*·", line):
             continue
         title, action, test = map(str.strip, escape(line.strip("|")).split("|"))
         code, title = map(str.strip, title.split("·", 1))
@@ -61,7 +61,7 @@ def mobile(data):
     edges = data["graph"]["edges"]
     todos = [t for t in data["records"]["open_items"] if t["status"] == "open"]
     artwork = {"entry_input": "build", "feed": "belt", "core_transform": "heat",
-               "press": "press", "final_output": "output"}
+               "press": "press", "final_output": "output", "industry": "heat"}
     phases = {"planned": "未实现", "building": "实现中", "built": "已实现"}
     checks = {"none": "未验证", "unit": "单测", "api": "接口实测", "device": "真机实测"}
     designs = {"solid": "已确定", "hole": "待定", "fog": "储备", "super_node": "子系统"}
@@ -128,7 +128,7 @@ def mobile(data):
         <input type="search" placeholder="搜索节点、物料或规格" aria-label="搜索节点、物料或规格" enterkeyhint="search">
         <button>取消</button>
       </div>
-      <div class="vm-heading"><h1>热冲压产线</h1><span>实现中 <b>{building}</b> · 完成 <b>{built}/{len(nodes)}</b></span></div>
+      <div class="vm-heading"><h1>工业路线</h1><span>实现中 <b>{building}</b> · 完成 <b>{built}/{len(nodes)}</b></span></div>
       <nav aria-label="看板视图">
         <button aria-controls="vm-flow" aria-pressed="true">产线</button>
         <button aria-controls="vm-tests" aria-pressed="false">验收</button>
@@ -166,7 +166,7 @@ def build(page, gameplay, catalog=None):
         if page.count(anchor) != 1:
             raise ValueError(f"看板模板已变更，找不到唯一的 {anchor}")
         page = page.replace(anchor, content)
-    return page
+    return re.sub(r"(?m)^[ \t]+$", "", page)
 
 
 if __name__ == "__main__":

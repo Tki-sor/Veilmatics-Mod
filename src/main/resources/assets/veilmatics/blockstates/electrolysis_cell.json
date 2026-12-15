@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/electrolysis_cell"
+    },
+    "facing=east": {
+      "model": "veilmatics:block/electrolysis_cell",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/electrolysis_cell",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/electrolysis_cell",
+      "y": 270
+    }
+  }
+}

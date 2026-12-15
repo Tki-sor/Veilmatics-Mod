@@ -111,7 +111,11 @@ public final class WorkshopDock {
         int base() { return Math.max(53,height-29-Math.max(59,statusHeight)); }
         int start() { return width/2-91; }
         int cameraX() { return width-35; }
-        int cameraY() { return height-(width < 380 ? 65 : 40); }
+        /// On narrow screens, fit the follow controls between the quest card and the action bar.
+        int cameraY() {
+            if (width >= 380) return height - 40;
+            return height - (!plan && height >= 216 ? 106 : 65);
+        }
 
         Button view(int i) {
             int cx = cameraX(), cy = cameraY();

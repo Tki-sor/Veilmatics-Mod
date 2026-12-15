@@ -65,9 +65,9 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         models.updateForTopItem(state.item, cargo, ItemDisplayContext.FIXED, level, null, 0);
 
         // 相邻格共用交接面。到期后停在出口，直到服务端同步移交。
-        Direction exit = entity.getBlockState().getOptionalValue(TransportBlock.FACING).orElse(Direction.DOWN);
+        Direction exit = TransportBlock.output(entity.getBlockState());
         float age = (level.getGameTime() - entity.receivedAt()) + partialTicks;
-        float progress = Math.clamp(age / TransportBlock.INTERVAL, 0F, 1F);
+        float progress = Math.clamp(age / entity.travelTicks(), 0F, 1F);
         Direction side = progress < 0.5F ? entity.entrySide() : exit;
         float offset = Math.abs(progress - 0.5F);
         state.tiltX = state.tiltZ = 0F;
@@ -75,7 +75,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         var bounds = state.item.getModelBoundingBox();
         state.thicknessOffset = (float) bounds.maxZ * SCALE + .004F;
         float beltHeight = DECK;
-        float center = exit == Direction.DOWN ? 0.5F : beltHeight;
+        float center = exit.getAxis().isVertical() ? 0.5F : beltHeight;
         state.x = 0.5F + side.getStepX() * offset;
         state.z = 0.5F + side.getStepZ() * offset;
         Direction entry = entity.entrySide();

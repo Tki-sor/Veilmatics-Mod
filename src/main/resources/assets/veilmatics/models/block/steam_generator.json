@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "veilmatics:block/workshop_steel",
+    "down": "veilmatics:block/workshop_steel",
+    "up": "veilmatics:block/steam_generator_top",
+    "north": "veilmatics:block/steam_generator_front",
+    "south": "veilmatics:block/electric_inlet",
+    "west": "veilmatics:block/steam_generator_side",
+    "east": "veilmatics:block/steam_generator_side"
+  }
+}

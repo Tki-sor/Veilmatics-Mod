@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "veilmatics:chute",
+    "P": "veilmatics:steel_plate",
+    "S": "veilmatics:shaft"
+  },
+  "pattern": [
+    "CPC",
+    " S "
+  ],
+  "result": {
+    "id": "veilmatics:mechanical_lift",
+    "count": 2
+  }
+}

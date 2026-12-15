@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "P": "veilmatics:iron_plate"
+  },
+  "pattern": [
+    "CPC"
+  ],
+  "result": {
+    "id": "veilmatics:power_cable",
+    "count": 8
+  }
+}

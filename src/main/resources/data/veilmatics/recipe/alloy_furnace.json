@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "P": "veilmatics:iron_plate",
+    "M": "veilmatics:moon_steel",
+    "C": "minecraft:copper_ingot",
+    "F": "minecraft:furnace",
+    "B": "minecraft:cobblestone"
+  },
+  "pattern": [
+    "PMP",
+    "CFC",
+    "BBB"
+  ],
+  "result": {
+    "id": "veilmatics:alloy_furnace",
+    "count": 1
+  }
+}

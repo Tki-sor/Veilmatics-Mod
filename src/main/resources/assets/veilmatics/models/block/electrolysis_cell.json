@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "veilmatics:block/workshop_steel",
+    "down": "veilmatics:block/workshop_steel",
+    "up": "veilmatics:block/electrolysis_cell_top",
+    "north": "veilmatics:block/electrolysis_cell_front",
+    "south": "veilmatics:block/electric_inlet",
+    "west": "veilmatics:block/electric_socket",
+    "east": "veilmatics:block/electrolysis_cell_return"
+  }
+}

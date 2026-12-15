@@ -1,0 +1,39 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:alloy_furnace"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:iron_plate",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "veilmatics:alloy_furnace",
+            "state": {
+              "progress": {
+                "min": "1",
+                "max": "7"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
