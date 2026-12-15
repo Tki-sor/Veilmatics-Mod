@@ -460,7 +460,7 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         return level.isInWorldBounds(below) && level.getBlockState(below).is(Blocks.WATER);
     }
 
-    /// 仅锁定魔导芯片时允许装配机借用供能口换匣，默认仍从左侧收匣。
+    /// 满匣口默认与供电同面，可独立调整。仅锁定魔导芯片时允许装配机换匣。
     static boolean mayUseSideCells(int assemblyRecipe) {
         return assemblyRecipe == SPECIAL;
     }
@@ -813,10 +813,10 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         if (!batch.reserve(rear, chip.ingredient(), -CHIPS_PER_CELL)) return new Cycle(SPECIAL, "quad_steel");
         if (!batch.reserve(top, chip.topIngredient(), -CHIPS_PER_CELL)) return new Cycle(SPECIAL, "quad_crystal");
 
-        BlockPos left = pos.relative(MachinePorts.resolved(level, pos, Role.POWER, front.getCounterClockWise()));
+        BlockPos cellInlet = pos.relative(MachinePorts.resolved(level, pos, Role.MEDIUM, front.getCounterClockWise()));
         BlockPos right = pos.relative(MachinePorts.resolved(level, pos, Role.BYPRODUCT, front.getClockWise()));
         BlockPos out = pos.relative(MachinePorts.resolved(level, pos, Role.PRODUCT, front));
-        Container charged = WorkshopHatch.input(level, pos, Role.CELL, left);
+        Container charged = WorkshopHatch.input(level, pos, Role.CELL, cellInlet);
         if (charged == null || !batch.reserve(charged, ContentRegistry.CHARGED_MOON_CELL.get(), -1))
             return new Cycle(SPECIAL, "quad_cell");
         if (!batch.publish(pos, Role.PRODUCT, out, chip.product(), CHIPS_PER_CELL))
@@ -824,7 +824,7 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         if (!batch.publish(pos, Role.BYPRODUCT, right, ContentRegistry.MOON_CELL.get(), 1))
             return new Cycle(SPECIAL, "quad_return");
         if (!ComparatorOutput.canNotify(level, back) || !ComparatorOutput.canNotify(level, upper)
-                || !ComparatorOutput.canNotify(level, left) || !ComparatorOutput.canNotify(level, out)
+                || !ComparatorOutput.canNotify(level, cellInlet) || !ComparatorOutput.canNotify(level, out)
                 || !ComparatorOutput.canNotify(level, right)) return new Cycle(SPECIAL, "unloaded");
         if (intent != Intent.RUN) return new Cycle(SPECIAL, "quad_ready");
         if (PowerCableBlock.loaded(level, pos) != state) return new Cycle(SPECIAL, "unloaded");

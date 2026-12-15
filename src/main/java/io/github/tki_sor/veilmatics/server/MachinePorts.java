@@ -109,12 +109,24 @@ public record MachinePorts(@Nullable PortStencil type, Direction front, long ove
         if (region != null && region.at.remove(pos)!=null) region.setDirty();
     }
 
+    /// Before the assembler had a charge inlet, belts and boxes both went to
+    /// POWER. Its unused MEDIUM row could hold an arbitrary saved face. Carry
+    /// the working connection across once, not a permanent link between rows.
+    static long legacyAssemblerSides(long sides) {
+        int inlet = 3 * Role.MEDIUM.ordinal();
+        long wire = sides >>> (3 * Role.POWER.ordinal()) & 7L;
+        return (sides & ~(7L << inlet)) | (wire << inlet);
+    }
+
     private record Binding(BlockPos pos, String model, long sides) {
         static final Codec<Binding> CODEC = RecordCodecBuilder.create(i -> i.group(
                 BlockPos.CODEC.fieldOf("position").forGetter(Binding::pos),
                 Codec.STRING.fieldOf("machine").forGetter(Binding::model),
-                Codec.LONG.fieldOf("ports").forGetter(Binding::sides)
-        ).apply(i, Binding::new));
+                Codec.LONG.fieldOf("ports").forGetter(Binding::sides),
+                Codec.BOOL.optionalFieldOf("cell_inlet", false)
+                        .forGetter(binding -> PortStencil.ASSEMBLER.name().equals(binding.model))
+        ).apply(i, (pos, model, sides, split) -> new Binding(pos, model,
+                !split && PortStencil.ASSEMBLER.name().equals(model) ? legacyAssemblerSides(sides) : sides)));
     }
 
     private static final class Region extends SavedData {

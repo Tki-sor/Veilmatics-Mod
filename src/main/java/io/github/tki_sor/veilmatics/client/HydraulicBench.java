@@ -34,7 +34,8 @@ final class HydraulicBench {
     private final StrokeDial cell = new StrokeDial(Electrical.ELECTROLYSIS_J, 8);
     private final StrokeDial pump = new StrokeDial(Electrical.PUMP_J, 8);
     private final StrokeDial flywheel = new StrokeDial(Electrical.STEAM_BATCH_J, 10);
-    private int mouseX, mouseY;
+    private int mouseX, mouseY, previousRelease = -1;
+    private double releasedAt = Double.NEGATIVE_INFINITY;
     private @Nullable List<Component> tip;
 
     static boolean supports(@Nullable PortStencil machine) {
@@ -308,7 +309,9 @@ final class HydraulicBench {
         if (loop) {
             var returnWater = running ? Transmission.Charge.through(paid,90,26) : Transmission.Charge.EMPTY;
             returnWater.vertical(g,118,80,111,0);
-            returnWater.across(g,92,111,26,31);
+            // The lower leg runs right to left: turn this single charge around both bends.
+            new Transmission.Charge(26 - returnWater.end(31,26),26 - returnWater.start(31,26))
+                    .across(g,92,111,26,0);
             returnWater.vertical(g,92,111,78,57);
             Transmission.joint(g,92,111);
             Transmission.joint(g,118,111);
@@ -323,13 +326,15 @@ final class HydraulicBench {
 
     private void river(GuiGraphicsExtractor g, MachinePortsMenu m, boolean running, double now) {
         background(g,PUMP);
-        float phase = pump.sample(m.storedJ(),running,now);
+        float phase = pump.sample(m.crankJ(),running,now);
+        if (running && previousRelease >= 0 && previousRelease != m.releaseMark()) releasedAt = now;
+        previousRelease = m.releaseMark();
         int lifted = m.storedJ() / Electrical.PUMP_J_PER_MB;
         boolean powered = m.watts() > 0;
         text(g,line("through"),128,5,45,SILVER);
         text(g,lit(volume(m.deliveryMb())),177,5,45,WATER);
         SteamTurbine.drawAt(g,66,44,phase);
-        int pos = 69 - Math.round(phase * 13);
+        int pos = 69 - Math.round((float)(6.5 * (1 - Math.cos(2 * Math.PI * phase))));
         g.fill(35,52,40,pos+10,INK);
         g.fill(36,53,38,pos+10,SILVER);
         g.fill(30,pos+10,46,pos+15,COPPER);
@@ -340,7 +345,10 @@ final class HydraulicBench {
                 g.fill(x,79+i*6,x+3,80+i*6,WATER);
             }
         }
-        var column = new Transmission.Charge(0, Math.round(63 * lifted / (float)PUMP_MB));
+        double age = now - releasedAt;
+        var column = running && age >= 0 && age < 8
+                ? Transmission.Charge.through(age / 8,63,28)
+                : new Transmission.Charge(0, Math.round(63 * lifted / (float)PUMP_MB));
         column.across(g,109,55,63,0);
         Transmission.collar(g,112,55);
         Transmission.collar(g,170,55);
@@ -352,7 +360,7 @@ final class HydraulicBench {
         text(g,lit("/ " + energy(Electrical.PUMP_J)),84,110,47,SILVER);
         if (running && !powered) text(g,line("shaft"),33,33,48,GOLD);
         else drive(g,m,12,33,42,false);
-        lineBar(g,112,108,59,phase,WATER);
+        lineBar(g,112,108,59,lifted / (float)PUMP_MB,WATER);
         if (over(110,67,79,47)) tip = List.of(line("admit"),line("flow4",volume(m.deliveryMb())));
         if (over(107,23,69,40)) tip = List.of(line("step_water",volume(lifted),volume(PUMP_MB)),
                 line("spent",energy(m.storedJ()),energy(Electrical.PUMP_J)));

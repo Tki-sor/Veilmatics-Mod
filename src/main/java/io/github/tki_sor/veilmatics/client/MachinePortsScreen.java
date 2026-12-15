@@ -38,6 +38,8 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
     private @Nullable Role picked;
     private final PressGauge pressGauge = new PressGauge();
     private int copied;
+    private final int[] displayed = new int[4];
+    private @Nullable Role offered;
     private boolean instruments;
     private int mark = -1, grabToken = -1;
     private int shownRecipe = -1;
@@ -60,6 +62,7 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
 
     @Override protected void init() {
         super.init();
+        offered = null;
         keys.clear();
         mark = -1;
         shownRecipe = -1;
@@ -146,7 +149,8 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
     }
 
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
-        if (instruments && menu.machine() == PortStencil.TANK && menu.editable() && event.button() == 0
+        if (!instruments && clickPocket(event)) return true;
+        if (instruments && menu.machine() == PortStencil.TANK && menu.editable() && event.isLeftMouse()
                 && HydraulicBench.overGauge(event.x() - leftPos,event.y() - topPos)) {
             grabToken = menu.requestFloor(0);
             mark = HydraulicBench.markAt(event.y() - topPos);
@@ -156,13 +160,13 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
     }
 
     @Override public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-        if (mark < 0 || event.button() != 0) return super.mouseDragged(event,dx,dy);
+        if (mark < 0 || !event.isLeftMouse()) return super.mouseDragged(event,dx,dy);
         mark = HydraulicBench.markAt(event.y() - topPos);
         return true;
     }
 
     @Override public boolean mouseReleased(MouseButtonEvent event) {
-        if (mark < 0 || event.button() != 0) return super.mouseReleased(event);
+        if (mark < 0 || !event.isLeftMouse()) return super.mouseReleased(event);
         mark = -1;
         // Dragging paints a local preview. Releasing over the glass issues one checked command.
         if (instruments && menu.requestFloor(0) == grabToken
@@ -193,6 +197,7 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
     }
 
     @Override public void extractBackground(GuiGraphicsExtractor g) {
+        offered = null;
         super.extractBackground(g);
         int x = leftPos, y = topPos;
         g.fill(x+2,y+3,x+246,y+169,0x66000000);
@@ -242,23 +247,46 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
     /// Tapping a role already controls the socket map. Use the gap above
     /// its east/south tiles for the *actual* goods waiting at that socket.
     private void showHatch(GuiGraphicsExtractor g, Role role, int x, int y) {
-        var lines = new ArrayList<Component>();
-        lines.add(word(role == Role.PRODUCT || role == Role.BYPRODUCT ? "in_tray" : "in_reserve"));
-        int count = 0;
+        offered = role;
+        java.util.Arrays.fill(displayed, -1);
         for (int slot = 0; slot < MachinePortsMenu.stagedSlots(role); ++slot) {
             var stack = menu.staged(role,slot);
             if (stack.isEmpty()) continue;
-            int u = x + 27 * (count % 2);
-            int v = y + 16 * (count / 2);
+            // Physical pockets do not jump under the pointer if a neighbouring
+            // item leaves the machine between drawing and clicking.
+            int u = x + 27 * (slot % 2), v = y + 16 * (slot / 2);
+            boolean pointed = g.mouseX() >= u && g.mouseX() < u + 27 && g.mouseY() >= v && g.mouseY() < v + 16;
+            if (pointed && picked == role && minecraft.player != null) {
+                boolean fits = MachinePortsMenu.hasRoom(minecraft.player, stack);
+                int color = fits ? MARK : 0xFFF2AB59;
+                g.fill(u,v,u+26,v+16,RAISED);
+                g.fill(u,v+15,u+26,v+16,color);
+                var label = word(role == Role.PRODUCT || role == Role.BYPRODUCT ? "in_tray" : "in_reserve");
+                var lines = List.<Component>of(
+                        stack.getHoverName().copy().append(" × " + stack.getCount()),
+                        label.copy().withColor(MUTED & 0xFFFFFF),
+                        word(fits ? "take_slot" : "bag_full").copy().withColor(color & 0xFFFFFF));
+                g.setComponentTooltipForNextFrame(font,lines,g.mouseX(),g.mouseY());
+            }
             g.item(stack,u,v);
             g.text(font,Integer.toString(stack.getCount()),u+16,v+4,PAPER,false);
-            lines.add(stack.getHoverName().copy().append(" × " + stack.getCount()));
-            count++;
+            displayed[slot] = menu.pickup(role,slot);
         }
-        if (g.mouseX() >= x && g.mouseX() < x+54 && g.mouseY() >= y && g.mouseY() < y+32) {
-            lines.add(word(role == Role.FUEL ? "recover_fuel" : "recover_tray").copy().withColor(MUTED & 0xFFFFFF));
-            g.setComponentTooltipForNextFrame(font,lines,g.mouseX(),g.mouseY());
+    }
+
+    private boolean clickPocket(MouseButtonEvent event) {
+        int x = (int) Math.floor(event.x()) - leftPos - 181;
+        int y = (int) Math.floor(event.y()) - topPos - 31;
+        if (event.isLeftMouse() && offered != null && offered == picked && x >= 0 && x < 54 && y >= 0 && y < 32) {
+            int i = x / 27 + 2 * (y / 16);
+            int receipt = displayed[i];
+            if (receipt >= 0 && receipt == menu.pickup(offered, i) && minecraft.gameMode != null) {
+                minecraft.gameMode.handleInventoryButtonClick(menu.containerId,receipt);
+                displayed[i] = -1;
+            }
+            return true;
         }
+        return false;
     }
 
     @Override protected void extractLabels(GuiGraphicsExtractor g) {}
