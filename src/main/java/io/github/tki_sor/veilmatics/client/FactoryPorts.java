@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.client.FactorySpace.Focus;
 import io.github.tki_sor.veilmatics.client.FactorySpace.Legend;
 import io.github.tki_sor.veilmatics.server.HydraulicDrive;
 import io.github.tki_sor.veilmatics.server.MachinePorts;
@@ -220,6 +221,21 @@ final class FactoryPorts {
         };
     }
 
+    static @Nullable Focus focus(GuiGraphicsExtractor g) {
+        var target = selected;
+        if (target == null || target.wiring == null || !WorkshopDock.visible()
+                || !target.present(Minecraft.getInstance()) || target.pos.getY() > WorkshopCutaway.ceiling()) return null;
+        var projection = PlantProjection.current(g);
+        if (projection == null) return null;
+        var anchor = projection.project(Vec3.atCenterOf(target.pos));
+        if (anchor == null) return null;
+        return new Focus(anchor.x(), anchor.y(), clearance(g.guiHeight(), anchor.distance()), g.guiHeight());
+    }
+
+    private static int clearance(int height, double distance) {
+        return Math.clamp((int)Math.round(1.2 * height / Math.max(1, distance)), 12, 42);
+    }
+
     static void draw(GuiGraphicsExtractor g, FactorySpace space) {
         var target = selected;
         var old = previous;
@@ -242,7 +258,7 @@ final class FactoryPorts {
         double mx = CameraController.cursorX(), my = CameraController.cursorY();
         // Keep a hovered key still while the camera eases, but never when another
         // HUD element needs its space or when the GUI scale has changed.
-        int clearance = Math.clamp((int)Math.round(1.2 * g.guiHeight() / Math.max(1, anchor.distance())), 12, 42);
+        int clearance = clearance(g.guiHeight(), anchor.distance());
         var legend = old != null && old.at(mx, my) >= 0 && g.guiWidth() == previousWidth
                 && g.guiHeight() == previousHeight && space.free(old.rect())
                 ? old : space.legend(anchor.x(), anchor.y(), width, target.labels.length, clearance);
@@ -253,7 +269,18 @@ final class FactoryPorts {
             var face = projection.project(center.relative(side, .53));
             if (face != null) anchor = face;
         }
-        int ink = hovered < 0 ? 0xFFADBFC1 : MachineRoleLabels.color(target.type.roles().get(hovered));
+        // A corner of a projected housing may be visible even when its centre
+        // is under the status band. Use the nearest exposed point on the lid.
+        if (!space.visible(anchor.x(), anchor.y())) {
+            int best = Integer.MAX_VALUE;
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+                var top = projection.project(center.x + .43*dx, center.y + .48, center.z + .43*dz);
+                if (top == null || !space.clear(top.x()-1, top.y()-1, top.x()+2, top.y()+2)) continue;
+                int distance = dx*dx + dz*dz;
+                if (distance < best) { best = distance; anchor = top; }
+            }
+        }
+        int ink = hovered < 0 ? 0xFF96EDDF : MachineRoleLabels.color(target.type.roles().get(hovered));
         FactoryLabels.leader(g, space, legend.rect(), anchor.x(), anchor.y(), ink);
         int w = legend.columnWidth(), h = legend.rowHeight();
         int mode = target.mode();

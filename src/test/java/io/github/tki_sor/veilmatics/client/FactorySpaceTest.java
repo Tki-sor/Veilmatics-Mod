@@ -50,6 +50,28 @@ public final class FactorySpaceTest {
                 }
             }
         }
+        // On a real 1152x648 window the upper quadrants place the cell under
+        // the objective (x=450) or the selected-name rail (x=126). Move only
+        // the text. Preserve controls and reserve the shifted text for labels.
+        for (int width : new int[]{320, 576, 942}) {
+            for (boolean jade : new boolean[]{false, true}) {
+                for (boolean planning : new boolean[]{false, true}) {
+                    int height = width == 320 ? 240 : 324;
+                    int guide = width - (width < 490 ? 135 : 181);
+                    int radius = width < 490 ? 26 : 42;
+                    for (int x : new int[]{74, width - 69}) {
+                        var focus = new FactorySpace.Focus(x, 34, radius, height);
+                        var header = new FactorySpace.Header(width, jade, focus);
+                        int left = header.first(planning), right = header.guideY(guide);
+                        check(!focus.meets(4,left,115,18));
+                        check(!focus.meets(guide,right,width-5,18));
+                        check(left + 18 < height-90 && right + 18 < height-90);
+                        check(header.limit(left,guide) >= 107);
+                        check((x > width/2) == header.clearCaption(28,7,128));
+                    }
+                }
+            }
+        }
         var lane = new FactorySpace(320,180);
         lane.reserve(8,8,14,18);
         check(lane.clear(5,5,8,8));

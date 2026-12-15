@@ -22,15 +22,40 @@ final class FactorySpace {
         }
     }
 
+    /// The equipment itself is not text. Give its projected shell a small
+    /// breathing space when the user pans it under the normal guide or rail.
+    /// Never displace a button, which would move its hit target under the cursor.
+    record Focus(int x, int y, int radius, int height) {
+        boolean meets(int left, int top, int right, int h) {
+            return x + radius >= left && x - radius < right
+                    && y + radius >= top && y - radius < top + h;
+        }
+
+        int below(int original, int h) {
+            int next = y + radius + 3;
+            // Below the equipment only if the build tray and hotbar remain clear.
+            return next >= original && next + h <= height - 91 ? next : original;
+        }
+    }
+
     /// Top-centre identification is already owned by Jade when installed.
     /// Keep default tooltips, the optional quest and the left inspection rail
     /// in distinct columns, or stack below them on a small laptop viewport.
-    record Header(int width, boolean jade) {
+    record Header(int width, boolean jade, Focus focus) {
+        Header(int width, boolean jade) { this(width, jade, null); }
         int span() { return Math.max(0, Math.min(220, width - 112)); }
         int left() { return (width - span()) / 2; }
         int right() { return left() + span(); }
         int shelf() { return jade ? 60 : 30; }
-        int guideY(int guideX) { return jade && guideX < right() + 2 ? shelf() : 30; }
+        int guideY(int guideX) {
+            int y = jade && guideX < right() + 2 ? shelf() : 30;
+            return guideX < width && focus != null && focus.meets(guideX, y, width, 18)
+                    ? focus.below(y, 18) : y;
+        }
+
+        boolean clearCaption(int x, int y, int w) {
+            return focus == null || !focus.meets(x, y, x + w, 18);
+        }
         int limit(int y, int guideX) {
             int limit = width - 34;
             if (jade && y < 60) limit = Math.min(limit, left()-2);
@@ -39,7 +64,12 @@ final class FactorySpace {
             return limit;
         }
         boolean narrow() { return jade && left() < 140; }
-        int first(boolean planning) { return narrow() ? shelf() : planning ? 53 : 30; }
+        int first(boolean planning) {
+            int y = narrow() ? shelf() : planning ? 53 : 30;
+            int h = narrow() && planning ? 37 : 18;
+            return focus != null && focus.meets(4, y, Math.min(190, width/2 + 24), h)
+                    ? focus.below(y, h) : y;
+        }
     }
 
     private static final int MARGIN = 3, PAD = 2;

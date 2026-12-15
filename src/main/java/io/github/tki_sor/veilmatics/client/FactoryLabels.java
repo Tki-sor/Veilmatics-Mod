@@ -22,12 +22,15 @@ public final class FactoryLabels {
     private static final List<Note> notes = new ArrayList<>(MAX_CANDIDATES);
     private record Note(int x, int y, int color, Component label, int priority) {}
 
+    private static FactorySpace.Focus focus;
+
     private FactoryLabels() {}
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void clear(RenderHudEvent.Pre event) {
         notes.clear();
         used = 0;
+        focus = FactoryPorts.focus(event.getGuiGraphics());
     }
 
     // Moving electricity or fluid marks are batched without per-pixel allocations.
@@ -65,7 +68,7 @@ public final class FactoryLabels {
     static boolean jade() { return ModList.get().isLoaded("jade"); }
 
     static FactorySpace.Header header(int width) {
-        return new FactorySpace.Header(width, jade());
+        return new FactorySpace.Header(width, jade(), focus);
     }
 
     static FactorySpace space(WorkshopDock.Layout layout, boolean jade) {
@@ -83,7 +86,7 @@ public final class FactoryLabels {
         }
         WorkshopDock.protectForLabels(space, layout);
         int guide = DemoQuest.left(w);
-        var header = new FactorySpace.Header(w, jade);
+        var header = new FactorySpace.Header(w, jade, focus);
         if (guide < w) {
             int height = DemoQuest.height(w);
             space.reserve(guide, header.guideY(guide), w - guide, height);
