@@ -1,0 +1,62 @@
+package io.github.tki_sor.veilmatics.client;
+
+/// No game or renderer needed: observe the same die from all four block facings.
+public final class SolidViewTest {
+    public static void main(String[] args) {
+        rotor();
+        long samples=0, strips=0;
+        for (int turn=0; turn<4; turn++) {
+            double angle=turn*Math.PI/2;
+            int cos=(int)Math.round(Math.cos(angle)), sin=(int)Math.round(Math.sin(angle));
+            for(int x=-8;x<=24;x+=2) for(int y=-8;y<=24;y+=2) for(int z=-8;z<=24;z+=2) {
+                double dx=((x-8)*cos + (z-8)*sin)/16.;
+                double dy=(y-8)/16.;
+                double dz=((z-8)*cos - (x-8)*sin)/16.;
+                var eye=SolidView.facing(dx,dy,dz,-sin,-cos);
+                if (eye.x()!=x || eye.y()!=y || eye.z()!=z) throw new AssertionError("camera "+eye);
+                int faces=eye.faces(4,6,8,10,12,14);
+                if (((faces&1)!=0)!=(y<6) || ((faces&2)!=0)!=(y>12)
+                        || ((faces&4)!=0)!=(x<4) || ((faces&8)!=0)!=(x>10)
+                        || ((faces&16)!=0)!=(z<8) || ((faces&32)!=0)!=(z>14))
+                    throw new AssertionError("hidden face "+faces);
+                int shifted=SolidView.RELATIVE.faces(4-x,6-y,8-z,10-x,12-y,14-z);
+                if (faces!=shifted || Integer.bitCount(faces)>3) throw new AssertionError("world-relative die");
+                if (eye.cap(5,-1)!=(z<5) || eye.cap(5,1)!=(z>5)) throw new AssertionError("wheel face");
+                if (eye.barrel(4,7,1,0,3)!=(x>=7) || eye.barrel(4,7,0,-1,3)!=(y<=4))
+                    throw new AssertionError("wheel side");
+                samples++;
+                strips+=Integer.bitCount(faces);
+            }
+        }
+        if(samples!=19652 || strips>samples*3) throw new AssertionError(samples+"/"+strips);
+        System.out.println("Opaque box views: "+samples+", submitted "+strips+"/"+(samples*6)+" faces");
+    }
+
+    /// Compare the transformed normal with the geometric normal from the actual
+    /// near/far ring winding. Either end of the turbine can face the player.
+    private static void rotor() {
+        int checks=0;
+        for (int slices: new int[]{8,12}) for (int sign: new int[]{-1,1}) {
+            double delta=sign*Math.PI/slices;
+            for (int spin=0;spin<360;spin+=3) {
+                double axis=Math.toRadians(spin);
+                double nx=Math.cos(axis), ny=Math.sin(axis);
+                double ax=Math.cos(axis-delta), ay=Math.sin(axis-delta);
+                double bx=Math.cos(axis+delta), by=Math.sin(axis+delta);
+                double radius=3.38;
+                double plane=radius*(nx*ax+ny*ay);
+                double sx=sign*(by-ay), sy=sign*(ax-bx);
+                if (nx*sx+ny*sy<=0) throw new AssertionError("cylinder winding");
+                for (int orbit=0;orbit<360;orbit+=5) {
+                    double bearing=Math.toRadians(orbit);
+                    double dx=18*Math.cos(bearing), dy=18*Math.sin(bearing);
+                    var eye=new SolidView(4+dx,7+dy,8);
+                    boolean facing=(dx-ax*radius)*sx+(dy-ay*radius)*sy>0;
+                    if (facing!=eye.barrel(4,7,nx,ny,plane)) throw new AssertionError("tangent "+spin+"/"+orbit);
+                    checks++;
+                }
+            }
+        }
+        System.out.println("Rotor tangent checks: "+checks);
+    }
+}

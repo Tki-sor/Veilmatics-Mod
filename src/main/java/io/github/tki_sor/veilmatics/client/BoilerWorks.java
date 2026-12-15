@@ -33,13 +33,15 @@ final class BoilerWorks {
         double dz=camera.pos.z-state.blockPos.getZ()-.5;
         double cross=dx*state.facing.getStepX()+dz*state.facing.getStepZ();
 
+        var eye=SolidView.facing(dx,camera.pos.y-state.blockPos.getY()-.5,dz,
+                state.facing.getStepX(),state.facing.getStepZ());
         poses.pushPose();
         poses.translate(.5f,0,.5f);
         poses.rotateDegrees(Axis.YP,angle);
         poses.scale(.0625f,.0625f,.0625f);
         poses.translate(-8,0,-8);
         out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose,sink) -> {
-            var shop = new Boiler(pose, sink, state.lightCoords);
+            var shop = new Boiler(pose, sink, state.lightCoords, eye);
             int light = state.active ? 13 : state.phase>0 ? 6 : 0;
             int hearth = LightCoordsUtil.lightCoordsWithEmission(state.lightCoords,light);
             float spin = state.shaftAngle;
@@ -50,7 +52,7 @@ final class BoilerWorks {
         poses.popPose();
     }
 
-    private record Boiler(PoseStack.Pose pose, VertexConsumer out, int light) {
+    private record Boiler(PoseStack.Pose pose, VertexConsumer out, int light, SolidView eye) {
         private void end(VesselRenderer.State state, int hearth, boolean close, float spin, float center, int sign) {
             var level = Math.clamp(state.level,0f,1f);
             int fire = state.active ? 0xFFFF9A35 : state.phase>0 ? 0xFFAD4921 : 0xFF352B2A;
@@ -132,6 +134,7 @@ final class BoilerWorks {
 
         private void strip(float z,int sign,int colour,float ax,float ay,float bx,float by,float inner,float outer) {
             float front=z+sign*.42f;
+            if (!eye.cap(front,sign)) return;
             emit(ax*inner,ay*inner,front,colour,0,0,sign);
             emit(ax*outer,ay*outer,front,colour,0,0,sign);
             emit(bx*outer,by*outer,front,colour,0,0,sign);
@@ -139,6 +142,7 @@ final class BoilerWorks {
         }
 
         private void edge(float z,int sign,float nx,float ny,float ax,float ay,float bx,float by,float radius) {
+            if (!eye.barrel(4,7,nx,ny,radius*(nx*ax+ny*ay))) return;
             float front=z+sign*.42f,back=z-sign*.42f;
             emit(ax*radius,ay*radius,front,OXIDE,nx,ny,0);
             emit(ax*radius,ay*radius,back,OXIDE,nx,ny,0);
@@ -152,7 +156,7 @@ final class BoilerWorks {
         }
 
         private void box(int light,float x0,float y0,float z,float x1,float y1,float d,int colour,int top) {
-            LiquidMesh.volume(pose,out,light,x0,y0,z-d/2,x1,y1,z+d/2,top,colour,colour);
+            LiquidMesh.solid(eye,pose,out,light,x0,y0,z-d/2,x1,y1,z+d/2,top,colour,colour);
         }
     }
 }
