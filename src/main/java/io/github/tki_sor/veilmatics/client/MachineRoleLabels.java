@@ -1,0 +1,44 @@
+package io.github.tki_sor.veilmatics.client;
+
+import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.server.PortStencil;
+import java.util.Locale;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Item;
+
+public final class MachineRoleLabels {
+    private MachineRoleLabels() {}
+
+    public static Component name(Item machine, Role role) {
+        var id = BuiltInRegistries.ITEM.getKey(machine);
+        for (var type : PortStencil.values()) if (type.id().equals(id)) return name(type,role);
+        return name((PortStencil)null,role);
+    }
+
+    public static Component name(PortStencil machine, Role role) {
+        String token = role.name().toLowerCase(Locale.ROOT);
+        if (role == Role.MEDIUM) {
+            if (machine == PortStencil.ELECTROLYSIS) token = "water";
+            else if (machine == PortStencil.CONDENSER) token = "lava";
+            else if (machine == PortStencil.PUMP) token = "intake";
+        } else if (role == Role.PRODUCT && machine == PortStencil.PUMP) token = "delivery";
+        else if (role == Role.REAGENT && machine == PortStencil.ELECTROLYSIS) token = "amethyst";
+        else if (role == Role.FEED && machine == PortStencil.ELECTROLYSIS) token = "copper";
+        return Component.translatable("machine_ports.veilmatics.role."+token);
+    }
+
+    public static Component relative(Direction side) {
+        return Component.translatable("machine_ports.veilmatics.face."+side.getName());
+    }
+
+    public static int color(Role role) {
+        return switch (role) {
+            case WATER, COOLING, MEDIUM -> 0xFF71CDE4;
+            case POWER, POWER_OUT, HEAT_IN, HEAT_OUT, SHAFT, FUEL -> 0xFFF2AB59;
+            case PRODUCT, BYPRODUCT -> 0xFF72DEBA;
+            default -> 0xFFE3C98D;
+        };
+    }
+}

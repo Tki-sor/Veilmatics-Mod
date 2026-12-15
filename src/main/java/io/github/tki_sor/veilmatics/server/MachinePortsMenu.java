@@ -1,0 +1,197 @@
+package io.github.tki_sor.veilmatics.server;
+
+import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import java.util.function.Supplier;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.inventory.SimpleContainerData;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
+import net.neoforged.neoforge.registries.RegisterEvent;
+import org.jspecify.annotations.Nullable;
+
+@EventBusSubscriber(modid = Veilmatics.MOD_ID)
+public final class MachinePortsMenu extends AbstractContainerMenu {
+    public static final MenuType<MachinePortsMenu> TYPE = IMenuTypeExtension.create(
+            (id,inventory,buffer) -> new MachinePortsMenu(id,null,BlockPos.ZERO,null));
+    private static final PortStencil[] MACHINES = PortStencil.values();
+    private static final Direction[] FACES = Direction.values();
+    private static final int MODEL = 0, FRONT = 1, DRAWING = 2, SERIAL = 4, MAY_EDIT = 5,
+            WATER = 6, LAVA = 7, PROGRAM = 8, LOAD = 9, DEMAND = 11, STOCK = 13, FLOOR = 15, HEAT = 16,
+            AIR = 18, INTAKE = 19, DELIVERY = 21, SIGNAL = 23;
+    private static final int FLOOR_REQUEST = 0xF000;
+    private final SimpleContainerData data = new SimpleContainerData(24);
+    private final @Nullable ServerPlayer owner;
+    private final BlockPos site;
+    private final @Nullable ServerLevel origin;
+    private final @Nullable MachinePorts starting;
+    private @Nullable MachinePorts seen;
+    private ItemStack display = ItemStack.EMPTY;
+
+    @SubscribeEvent
+    public static void register(RegisterEvent event) {
+        event.register(Registries.MENU,Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID,"machine_ports"),() -> TYPE);
+    }
+
+    public static boolean open(ServerPlayer player, BlockPos pos, Supplier<Component> status) {
+        return open(player,pos);
+    }
+
+    public static boolean open(ServerPlayer player, BlockPos pos) {
+        var level = player.level();
+        if (!level.hasChunkAt(pos) || !player.isWithinBlockInteractionRange(pos,0)) return false;
+        var state = level.getBlockState(pos);
+        var ports = MachinePorts.resolve(level,pos,state);
+        if (ports.type() == null) return false;
+        return player.openMenu(new SimpleMenuProvider((id,inv,who) ->
+                new MachinePortsMenu(id, player, pos, ports),state.getBlock().getName())).isPresent();
+    }
+
+    private MachinePortsMenu(int id, @Nullable ServerPlayer owner, BlockPos pos, @Nullable MachinePorts ports) {
+        super(TYPE,id);
+        this.owner = owner;
+        this.origin = owner == null ? null : owner.level();
+        this.site = pos.immutable();
+        this.starting = ports;
+        if (ports != null) {
+            data.set(MODEL,ports.type().ordinal()+1);
+            data.set(FRONT,ports.front().ordinal());
+            collect();
+        }
+        addDataSlots(data);
+    }
+
+    @Override public ItemStack quickMoveStack(Player player, int slot) { return ItemStack.EMPTY; }
+
+    @Override
+    public boolean stillValid(Player viewer) {
+        if (owner == null) return true;
+        if (viewer != owner || viewer.level() != origin || starting == null || !viewer.isAlive() || !viewer.isWithinBlockInteractionRange(site,0)) return false;
+        var level = owner.level();
+        return level.hasChunkAt(site) && PortStencil.of(level.getBlockState(site)) == starting.type();
+    }
+
+    /// One compare-and-set, including when a six-role plan is applied in full.
+    @Override
+    public boolean clickMenuButton(Player viewer, int request) {
+        if (owner == null || request < 0 || !stillValid(viewer) || viewer.containerMenu != this) return false;
+        var level = owner.level();
+        if (!MachinePorts.permitted(owner,level,site)) return false;
+        var state = level.getBlockState(site);
+        var now = MachinePorts.resolve(level,site,state);
+        if (request >>> 16 != data.get(SERIAL) || !now.equals(seen) || now.type() == null) {
+            broadcastChanges();
+            return false;
+        }
+        int code = request & 0xFFFF;
+        if (now.type() == PortStencil.TANK && code >= FLOOR_REQUEST && code <= FLOOR_REQUEST + 16) {
+            if (!ProcessBuffer.adjustValve(level, site, code - FLOOR_REQUEST)) return false;
+            broadcastChanges();
+            return true;
+        }
+        if (!PortPlan.valid(now.type(),code)) return false;
+        var next = new PortPlan(now.type(),code).facing(now.front());
+        if (!next.write(level,site,state)) return false;
+        broadcastChanges();
+        return true;
+    }
+
+    @Override public void broadcastChanges() {
+        collect();
+        super.broadcastChanges();
+    }
+
+    private void collect() {
+        if (owner == null || !stillValid(owner)) return;
+        var level = owner.level();
+        var state = level.getBlockState(site);
+        var current = MachinePorts.resolve(level,site,state);
+        if (!current.equals(seen)) {
+            data.set(FRONT,current.front().ordinal());
+            put(DRAWING,PortPlan.of(current).code());
+            data.set(SERIAL,data.get(SERIAL) % 0x7FFF + 1);
+            seen = current;
+        }
+        put(LOAD,PowerCircuit.actualW(level,site));
+        put(DEMAND,PowerCircuit.requestedW(level,site));
+        put(STOCK,EnergyBuffer.storedJ(level,site,state));
+        data.set(MAY_EDIT,MachinePorts.permitted(owner,level,site) ? 1 : 0);
+        if (state.getBlock() instanceof ProcessBuffer.Host) {
+            var buffer = ProcessBuffer.get(level, site, false);
+            data.set(WATER, buffer == null ? 0 : buffer.waterMb());
+            data.set(LAVA, buffer == null ? 0 : buffer.lavaMb());
+            data.set(FLOOR, buffer == null ? 0 : buffer.floorBuckets());
+            put(INTAKE, buffer == null ? 0 : buffer.recent(level.getGameTime(), true));
+            put(DELIVERY, buffer == null ? 0 : buffer.recent(level.getGameTime(), false));
+            data.set(SIGNAL, SurgeTankBlock.paused(level, site) ? 1 : 0);
+            if (state.getBlock() instanceof SurgeTankBlock && buffer != null) {
+                put(HEAT, buffer.jacket(level).heatJ());
+                int mask = 0;
+                for (var face : FACES) {
+                    var block = PowerCableBlock.loaded(level, site.relative(face));
+                    if (block != null && block.isAir()) mask |= 1 << face.ordinal();
+                }
+                data.set(AIR, mask);
+            }
+            if (state.getBlock() instanceof RockCondenserBlock) data.set(PROGRAM,
+                    RockCondenserBlock.sources(level, site, state));
+        }
+    }
+
+    private void put(int index,int value) {
+        data.set(index,value & 0xFFFF);
+        data.set(index+1,value >>> 16);
+    }
+
+    private int read(int index) {
+        return (data.get(index) & 0xFFFF) | (data.get(index+1) << 16);
+    }
+
+    public @Nullable PortStencil machine() {
+        int index = data.get(MODEL)-1;
+        return index < 0 || index >= MACHINES.length ? null : MACHINES[index];
+    }
+    public @Nullable MachinePorts ports() {
+        var machine = machine();
+        if (machine == null || data.get(SERIAL) == 0) return null;
+        return new PortPlan(machine,read(DRAWING)).facing(FACES[data.get(FRONT)]);
+    }
+    public int request(PortPlan plan) {
+        if (plan.machine() != machine()) throw new IllegalArgumentException("Drawing does not fit this machine");
+        return data.get(SERIAL) << 16 | plan.code();
+    }
+    public ItemStack displayItem() {
+        var model = machine();
+        if (display.isEmpty() && model != null) display = new ItemStack(BuiltInRegistries.ITEM.getValue(model.id()));
+        return display;
+    }
+    public boolean editable() { return data.get(MAY_EDIT) == 1; }
+    public int floorBuckets() { return data.get(FLOOR); }
+    public int jacketHeatJ() { return read(HEAT); }
+    public int jacketVentMask() { return data.get(AIR); }
+    public int intakeMb() { return read(INTAKE); }
+    public int deliveryMb() { return read(DELIVERY); }
+    public boolean paused() { return data.get(SIGNAL) != 0; }
+    public int requestFloor(int buckets) {
+        if (machine() != PortStencil.TANK || buckets < 0 || buckets > 16) return -1;
+        return data.get(SERIAL) << 16 | (FLOOR_REQUEST + buckets);
+    }
+    public int programCode() { return data.get(PROGRAM); }
+    public int waterMb() { return data.get(WATER); }
+    public int lavaMb() { return data.get(LAVA); }
+    public int watts() { return read(LOAD); }
+    public int demandW() { return read(DEMAND); }
+    public int storedJ() { return read(STOCK); }
+}

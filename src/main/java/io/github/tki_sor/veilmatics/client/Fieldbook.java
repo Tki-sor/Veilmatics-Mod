@@ -21,6 +21,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -341,7 +343,37 @@ public final class Fieldbook {
         bar(g,p,i,x+6,bottom-7,w-11,false);
     }
 
+    /// Publish the hovered drawing, not a list of invisible slots. JEI remains optional.
+    public record Symbol(ItemStack stack, Rect2i bounds) {
+        public boolean contains(double x, double y) {
+            return x>=bounds.getX() && x<bounds.getX()+bounds.getWidth()
+                    && y>=bounds.getY() && y<bounds.getY()+bounds.getHeight();
+        }
+    }
+
+    public static Symbol symbol() {
+        return Minecraft.getInstance().gui.screen() instanceof Journal book ? book.symbol : null;
+    }
+
+    private static Supplier<Component> keys;
+
+    public static void ingredientKeys(Supplier<Component> hint) {
+        keys=hint;
+    }
+
+    static void icon(GuiGraphicsExtractor g,ItemStack stack,int x,int y) {
+        g.item(stack,x,y);
+        if (g.mouseX()>=x-1 && g.mouseX()<x+17 && g.mouseY()>=y-1 && g.mouseY()<y+17)
+            mark(stack,x-1,y-1);
+    }
+
+    static void mark(ItemStack stack,int left,int top) {
+        if (keys!=null && !stack.isEmpty() && Minecraft.getInstance().gui.screen() instanceof Journal book)
+            book.symbol=new Symbol(stack,new Rect2i(left,top,18,18));
+    }
+
     private static final class Journal extends Screen implements WorkshopSurface {
+        private Symbol symbol;
         private static final int PROJECTS=1;
         private static final int SMELT=3;
         private static final int LIFT=END+1;
@@ -591,6 +623,7 @@ public final class Fieldbook {
         }
 
         private void syncControls() {
+            symbol=null;
             entry.setMessage(entryLabel());
             loopButton.setVisible(guide==0 && page==LIFT);
             loopButton.setMessage(msg(sharedLoop ? "lift.back" : "lift.loop"));
@@ -1125,7 +1158,10 @@ public final class Fieldbook {
             g.fill(x,y,x+w,y+h,0xfc102232);
             g.fill(x,y,x+w,y+2,MINT);
             var section=guide!=0 ? msg("survey.guide") : page>=INDUSTRY ? msg("industry") : title;
-            g.text(font,font.plainSubstrByWidth(section.getString(),95),x+11,y+10,GOLD,false);
+            var hint=keys!=null && symbol!=null && symbol.contains(g.mouseX(),g.mouseY()) ? keys.get() : null;
+            symbol=null;
+            if (hint!=null && font.width(hint)<=95) g.text(font,hint,x+11,y+10,MINT,false);
+            else g.text(font,font.plainSubstrByWidth(section.getString(),95),x+11,y+10,GOLD,false);
             if (!factoryButton.isVisible()) {
                 String progress=font.plainSubstrByWidth(pageLabel(),w-186);
                 g.text(font,progress,x+w-11-font.width(progress),y+10,MINT,false);
@@ -1344,7 +1380,7 @@ public final class Fieldbook {
             boolean compact=w<365 || bottom-top<55;
             g.fill(left,top,right,bottom,hover ? 0xff294658 : 0xff1b3547);
             g.fill(left,top,left+2,bottom,color);
-            if (!compact) g.item(icon.getDefaultInstance(),left+7,top+5);
+            if (!compact) Fieldbook.icon(g,icon.getDefaultInstance(),left+7,top+5);
             String badge=done && panel!=Panel.FACTORY ? "✓ "+msg("advance.done").getString() : "›";
             int badgeX=right-8-font.width(badge);
             int titleX=left+(compact ? 8 : 29),titleY=top+(compact ? 5 : 9);
@@ -1446,7 +1482,7 @@ public final class Fieldbook {
             boolean key=linked && button.isFocused() && minecraft.getLastInputType().isKeyboard();
             boolean hover=g.mouseX()>=left && g.mouseX()<left+width && g.mouseY()>=top && g.mouseY()<top+18;
             g.fill(left,top,left+width,top+18,hover || key ? 0xff38596b : 0xff192f41);
-            g.item(stack,left+1,top+1);
+            Fieldbook.icon(g,stack,left+1,top+1);
             int start=left+width-4-font.width(amount);
             int text=left+(linked ? 28 : 20);
             g.text(font,font.plainSubstrByWidth(label.getString(),start-text-4),text,top+5,WHITE,false);

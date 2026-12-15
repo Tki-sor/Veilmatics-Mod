@@ -1,0 +1,109 @@
+package io.github.tki_sor.veilmatics;
+
+import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
+import io.github.tki_sor.veilmatics.simulation.PowerWindow;
+import java.util.Arrays;
+import java.util.Random;
+
+public final class ElectricalRuleTest {
+    private ElectricalRuleTest() {}
+
+    public static void main(String[] args) {
+        check(Electrical.CABLE_W == 8_000 && Electrical.VOLTAGE * Electrical.CABLE_A == Electrical.CABLE_W);
+        check(PowerWindow.LINE_J == 4_000 && PowerWindow.TICKS == 10);
+        check(Electrical.workshopWatts(false) == 2_000 && Electrical.workshopWatts(true) == 4_000);
+        check(Electrical.STEAM_BATCH_J / (double) Electrical.STEAM_W == 4.0);
+        check(Electrical.PUMP_J_PER_MB * 250 == 1_000);
+        check(EngineeringUnits.power(1_250).equals("1.25 kW"));
+        check(EngineeringUnits.energy(31_500).equals("31.5 kJ"));
+        check(EngineeringUnits.volume(250).equals("250 mB"));
+        check(EngineeringUnits.flow(1250).equals("1.25 B/s"));
+        steadyBank();
+        changingDemand();
+        mixedDrive();
+        movingBoundary();
+    }
+
+    private static void steadyBank() {
+        int[] work = new int[3];
+        var line = new PowerWindow();
+        for (int tick = 10; tick <= 1200; tick += 10) {
+            for (int owner = 0; owner < 3; owner++) {
+                int given = line.available(tick, owner, 1000, 4000, 0);
+                check(given == 1_000);
+                line.record(tick, owner, 1000, 1000, given, 0);
+                work[owner] += given;
+            }
+            check(line.actualJ(tick) == 3_000 && line.requestedJ(tick) == 3_000);
+        }
+        check(Arrays.stream(work).sum() == 360_000);
+        check(12 * Electrical.STEAM_BATCH_J - Arrays.stream(work).sum() == 24_000);
+        check(line.actualJ(1209) == 3_000 && line.actualJ(1210) == 0);
+    }
+
+    private static void changingDemand() {
+        int[] stored = new int[5];
+        int[] out = new int[5];
+        var line = new PowerWindow();
+        int delivered = 0;
+        for (int t = 10; t <= 400; t += 10) {
+            for (int owner = 0; owner < stored.length; owner++) {
+                int request = Math.min(1_000, 4_000 - stored[owner]);
+                int room = line.available(t, owner, 1000, 4000, 0);
+                int amount = Math.min(room, request);
+                if (t >= 20) check(room == 800);
+                line.record(t, owner, 1000, request, amount, 0);
+                delivered += amount;
+                stored[owner] += amount;
+                if (stored[owner] == 4_000) {
+                    out[owner]++;
+                    stored[owner] = 0;
+                }
+            }
+            check(line.actualJ(t) <= 4_000);
+        }
+        check(delivered == Arrays.stream(out).sum() * 4_000 + Arrays.stream(stored).sum());
+        check(Arrays.stream(out).min().orElseThrow() >= 7);
+        check(line.available(421, 6, 2000, 4000, 0) == 2_000);
+    }
+
+    private static void mixedDrive() {
+        var line = new PowerWindow();
+        line.record(10, 1, 2_000, 2_000, 2_000, 0);
+        line.record(10, 2, 1_000, 1_000, 1_000, 0);
+        line.record(10, 3, 2_000, 2_000, 1_000, -1);
+        check(line.available(20, 3, 2_000, 4_000, -1) == 1_000);
+        check(line.available(20, 1, 2_000, 4_000, 0) == 2_000);
+        line.record(20, 4, 2_000, 2_000, 2_000, 1);
+        check(line.available(20, 3, 2_000, 4_000, -1) == 0);
+        check(line.available(20, 1, 2_000, 4_000, 0) == 1_334);
+        check(line.available(20, 2, 1_000, 4_000, 0) == 667);
+    }
+
+    private static void movingBoundary() {
+        int[] ring = new int[10];
+        var line = new PowerWindow();
+        var random = new Random(94);
+        for (int tick = 1; tick < 5000; tick++) {
+            ring[tick % 10] = 0;
+            int clients = random.nextInt(9);
+            for (int i = 0; i < clients; i++) {
+                int owner = random.nextInt(27);
+                int nominal = random.nextInt(4000) + 1;
+                int room = line.available(tick, owner, nominal, 4_000, 0);
+                int request = random.nextInt(nominal) + 1;
+                int paid = Math.min(request, room);
+                check(room >= 0 && room <= nominal);
+                line.record(tick, owner, nominal, request, paid, 0);
+                ring[tick % 10] += paid;
+                check(line.actualJ(tick) == Arrays.stream(ring).sum());
+                check(line.actualJ(tick) <= 4_000);
+            }
+        }
+    }
+
+    private static void check(boolean success) {
+        if (!success) throw new AssertionError();
+    }
+}

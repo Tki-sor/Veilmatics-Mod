@@ -1,0 +1,125 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/belt_side",
+    "drive": "veilmatics:block/belt_side",
+    "deck": "veilmatics:block/belt_top",
+    "axle": "veilmatics:block/shaft_core",
+    "cap": "veilmatics:block/workshop_copper"
+  },
+  "display": {
+    "gui": {
+      "rotation": [31, 224, 0],
+      "translation": [0, 0, 0],
+      "scale": [0.73, 0.73, 0.73]
+    },
+    "firstperson_righthand": {
+      "rotation": [0, 140, 0],
+      "translation": [1, 1, 0],
+      "scale": [0.46, 0.46, 0.46]
+    },
+    "firstperson_lefthand": {
+      "rotation": [0, 140, 0],
+      "translation": [1, 1, 0],
+      "scale": [0.46, 0.46, 0.46]
+    }
+  },
+  "elements": [
+    {
+      "from": [1, 4, 1],
+      "to": [15, 10, 15],
+      "faces": {
+        "down": { "texture": "#axle", "uv": [0, 1, 16, 8] },
+        "up": { "texture": "#axle", "uv": [0, 1, 16, 8] },
+        "north": { "texture": "#axle", "uv": [0, 1, 16, 8] },
+        "south": { "texture": "#axle", "uv": [0, 1, 16, 8] },
+        "west": { "texture": "#drive", "uv": [0, 8, 16, 15] },
+        "east": { "texture": "#drive", "uv": [0, 8, 16, 15] }
+      }
+    },
+    {
+      "from": [1, 10, 0],
+      "to": [15, 11, 16],
+      "faces": {
+        "down": { "texture": "#drive", "uv": [0, 4, 16, 6] },
+        "up": { "texture": "#deck", "uv": [1, 0, 15, 16] },
+        "north": { "texture": "#drive", "uv": [0, 4, 16, 6] },
+        "south": { "texture": "#drive", "uv": [0, 4, 16, 6] },
+        "west": { "texture": "#drive", "uv": [0, 4, 16, 6] },
+        "east": { "texture": "#drive", "uv": [0, 4, 16, 6] }
+      }
+    },
+    {
+      "from": [0, 10, 0],
+      "to": [2, 11.5, 16],
+      "faces": {
+        "down": { "texture": "#axle", "uv": [2, 0, 14, 2] },
+        "up": { "texture": "#deck", "uv": [0, 0, 2, 16] },
+        "north": { "texture": "#axle", "uv": [2, 0, 14, 2] },
+        "south": { "texture": "#axle", "uv": [2, 0, 14, 2] },
+        "west": { "texture": "#axle", "uv": [2, 0, 14, 2] },
+        "east": { "texture": "#axle", "uv": [2, 0, 14, 2] }
+      }
+    },
+    {
+      "from": [14, 10, 0],
+      "to": [16, 11.5, 16],
+      "faces": {
+        "down": { "texture": "#axle", "uv": [2, 0, 14, 2] },
+        "up": { "texture": "#deck", "uv": [14, 0, 16, 16] },
+        "north": { "texture": "#axle", "uv": [2, 0, 14, 2] },
+        "south": { "texture": "#axle", "uv": [2, 0, 14, 2] },
+        "west": { "texture": "#axle", "uv": [2, 0, 14, 2] },
+        "east": { "texture": "#axle", "uv": [2, 0, 14, 2] }
+      }
+    },
+    {
+      "from": [0, 6, 1],
+      "to": [2, 9, 4],
+      "faces": {
+        "down": { "texture": "#cap", "uv": [3, 3, 7, 6] },
+        "up": { "texture": "#cap", "uv": [3, 3, 7, 6] },
+        "north": { "texture": "#cap", "uv": [3, 3, 7, 6] },
+        "south": { "texture": "#cap", "uv": [3, 3, 7, 6] },
+        "west": { "texture": "#drive", "uv": [1, 9, 5, 13] },
+        "east": { "texture": "#drive", "uv": [1, 9, 5, 13] }
+      }
+    },
+    {
+      "from": [0, 6, 12],
+      "to": [2, 9, 15],
+      "faces": {
+        "down": { "texture": "#cap", "uv": [3, 3, 7, 6] },
+        "up": { "texture": "#cap", "uv": [3, 3, 7, 6] },
+        "north": { "texture": "#cap", "uv": [3, 3, 7, 6] },
+        "south": { "texture": "#cap", "uv": [3, 3, 7, 6] },
+        "west": { "texture": "#drive", "uv": [1, 9, 5, 13] },
+        "east": { "texture": "#drive", "uv": [1, 9, 5, 13] }
+      }
+    },
+    {
+      "from": [14, 6, 1],
+      "to": [16, 9, 4],
+      "faces": {
+        "down": { "texture": "#cap", "uv": [3, 3, 7, 6] },
+        "up": { "texture": "#cap", "uv": [3, 3, 7, 6] },
+        "north": { "texture": "#cap", "uv": [3, 3, 7, 6] },
+        "south": { "texture": "#cap", "uv": [3, 3, 7, 6] },
+        "west": { "texture": "#drive", "uv": [1, 9, 5, 13] },
+        "east": { "texture": "#drive", "uv": [1, 9, 5, 13] }
+      }
+    },
+    {
+      "from": [14, 6, 12],
+      "to": [16, 9, 15],
+      "faces": {
+        "down": { "texture": "#cap", "uv": [3, 3, 7, 6] },
+        "up": { "texture": "#cap", "uv": [3, 3, 7, 6] },
+        "north": { "texture": "#cap", "uv": [3, 3, 7, 6] },
+        "south": { "texture": "#cap", "uv": [3, 3, 7, 6] },
+        "west": { "texture": "#drive", "uv": [1, 9, 5, 13] },
+        "east": { "texture": "#drive", "uv": [1, 9, 5, 13] }
+      }
+    }
+  ]
+}

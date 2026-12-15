@@ -1,0 +1,375 @@
+package io.github.tki_sor.veilmatics.server;
+
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.simulation.CondensingJacket;
+import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
+import io.github.tki_sor.veilmatics.simulation.ProcessWater;
+import io.github.tki_sor.veilmatics.simulation.ReserveValve;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.HolderGetter;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.TransferPreconditions;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.fluid.FluidUtil;
+import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import org.jspecify.annotations.Nullable;
+
+/// A finite, transaction-aware tank at the machine. Pipe blocks keep neither stock nor a ticker.
+public final class ProcessBuffer extends EnergyBuffer {
+    public interface Host extends EntityBlock {
+        @Override
+        default ProcessBuffer newBlockEntity(BlockPos pos, BlockState state) {
+            return new ProcessBuffer(pos, state);
+        }
+        default Role tankPort() { return Role.WATER; }
+        default int tankCapacity() { return ProcessWater.CAPACITY_MB; }
+        default boolean hasCore() { return false; }
+    }
+
+    private final Chamber supply;
+    private final @Nullable Chamber core;
+    private ReserveValve valve = ReserveValve.OPEN;
+    private int heat, openings;
+    private long cooledAt;
+    private boolean reserved;
+    // Display-only state. Never run work from these values or persist a running lease.
+    private int lamp, program;
+    private boolean boosted;
+    private long sampleTick;
+    public static final int IDLE = 0, RUNNING = 1, NO_STOCK = 2, DRY = 3, UNPOWERED = 4, JAMMED = 5, PAUSED = 6;
+
+    public static void signal(ServerLevel level, BlockPos pos, int mode, int recipe, boolean accelerated) {
+        var unit = get(level, pos, false);
+        if (unit == null || mode < 0 || mode > PAUSED) return;
+        if (mode != RUNNING && mode == unit.lamp && unit.program == recipe && unit.boosted == accelerated) return;
+        long now = level.getGameTime();
+        if (unit.sampleTick == now && unit.lamp == RUNNING && mode != RUNNING) return;
+        unit.sampleTick = now;
+        unit.lamp = mode;
+        unit.program = recipe;
+        unit.boosted = accelerated;
+        // Multiple draws and fluid insertions within a tick share one final state packet.
+        var state = unit.getBlockState();
+        level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
+    }
+
+    public int mode() {
+        return lamp == RUNNING && level != null && level.getGameTime() - sampleTick > 12 ? IDLE : lamp;
+    }
+
+    public int recipe() { return program; }
+    public boolean accelerated() { return boosted; }
+    public long sampleTick() { return sampleTick; }
+    private @Nullable FlowLog flow;
+    boolean thermal() { return heat > 0; }
+    int recent(long now, boolean intake) { return flow == null ? 0 : flow.recent(now, intake); }
+
+    public ProcessBuffer(BlockPos pos, BlockState state) {
+        super(ContentRegistry.PROCESS_BUFFER.get(), pos, state);
+        Host host = (Host) state.getBlock();
+        supply = new Chamber(false, host.tankCapacity());
+        core = host.hasCore() ? new Chamber(true, ProcessWater.QUENCH_LAVA_MB) : null;
+    }
+
+    public static void capabilities(RegisterCapabilitiesEvent registry) {
+        registry.registerBlock(Capabilities.Fluid.BLOCK, (world, pos, state, entity, side) -> {
+            if (!(world instanceof ServerLevel server)) return null;
+            var buffer = get(server, pos, true);
+            return buffer == null ? null : buffer.handler(side, false);
+        }, ContentRegistry.ELECTROLYSIS_CELL.get(), ContentRegistry.STEAM_GENERATOR.get(),
+                ContentRegistry.ROCK_CONDENSER.get(), ContentRegistry.ALLOY_FURNACE.get(), ContentRegistry.SURGE_TANK.get());
+        registry.registerBlock(Capabilities.Fluid.BLOCK, (world, pos, state, entity, side) ->
+                world instanceof ServerLevel server ? new PipeTap(server, pos.immutable(), side) : null,
+                ContentRegistry.FLUID_PIPE.get());
+    }
+
+    /// Existing saves may have an old machine block without data. Never allocate storage for a probe.
+    static @Nullable ProcessBuffer get(ServerLevel level, BlockPos pos, boolean write) {
+        if (!PowerCableBlock.activePosition(level, pos)) return null;
+        var entity = write ? level.getBlockEntity(pos) : TransportBlockEntity.present(level, pos);
+        return entity instanceof ProcessBuffer buf && !buf.isRemoved() ? buf : null;
+    }
+
+    public static int water(ServerLevel level, BlockPos pos) {
+        var buffer = get(level, pos, false);
+        return buffer == null ? 0 : buffer.supply.amount;
+    }
+
+    public static int lava(ServerLevel level, BlockPos pos) {
+        var buffer = get(level, pos, false);
+        return buffer == null || buffer.core == null ? 0 : buffer.core.amount;
+    }
+
+    public static ReserveValve valve(ServerLevel level, BlockPos pos) {
+        var buffer = get(level, pos, false);
+        return buffer == null ? ReserveValve.OPEN : buffer.valve;
+    }
+
+    public static boolean adjustValve(ServerLevel level, BlockPos pos, int floorBuckets) {
+        if (floorBuckets < 0 || floorBuckets > ReserveValve.STEPS || !(level.getBlockState(pos).getBlock() instanceof SurgeTankBlock))
+            return false;
+        var buffer = get(level, pos, true);
+        if (buffer == null || buffer.supply.isInTransaction()) return false;
+        if (buffer.valve.floorBuckets() != floorBuckets) {
+            buffer.valve = new ReserveValve(floorBuckets);
+            buffer.publish();
+        }
+        return true;
+    }
+
+    public int waterMb() { return supply.amount; }
+    public int lavaMb() { return core == null ? 0 : core.amount; }
+    public int floorBuckets() { return valve.floorBuckets(); }
+
+    static boolean bucket(ItemStack stack) {
+        return stack.is(Items.BUCKET) || stack.is(Items.WATER_BUCKET);
+    }
+
+    static InteractionResult interact(ItemStack stack, BlockState state, Level level, BlockPos pos,
+                                      Player player, InteractionHand hand, Direction face) {
+        if (!(level instanceof ServerLevel server)) return InteractionResult.SUCCESS;
+        if (!(player instanceof ServerPlayer actor) || !MachinePorts.permitted(actor, server, pos)
+                || !stack.getComponentsPatch().isEmpty() || !ItemStack.matches(stack, actor.getItemInHand(hand))
+                || Transaction.getLifecycle() != Transaction.Lifecycle.NONE) return InteractionResult.FAIL;
+        var tank = get(server, pos, true);
+        if (tank == null || tank.getBlockState() != state) return InteractionResult.FAIL;
+        boolean hot = stack.is(Items.LAVA_BUCKET) || stack.is(Items.BUCKET) && tank.core != null
+                && MachinePorts.resolve(server, pos, state).side(Role.MEDIUM) == face && tank.lavaMb() > 0;
+        var chamber = hot ? tank.core : tank.supply;
+        if (chamber == null || chamber.capacity <= 0) return InteractionResult.FAIL;
+        var handler = tank.new Port(null, true, chamber);
+        boolean moved = FluidUtil.interactWithFluidHandler(actor, hand, pos, handler, null);
+        actor.sendOverlayMessage(Component.translatable("status.veilmatics.buffer." +
+                (moved ? hot ? "lava" : "water" : stack.is(Items.BUCKET) ? "draw" : "room"),
+                EngineeringUnits.volume(chamber.amount), EngineeringUnits.volume(chamber.capacity)));
+        return InteractionResult.SUCCESS;
+    }
+
+    /// Hold a real batch of water while material operations recheck their inputs.
+    /// A failed output never consumes liquid. Reentrant extraction is refused during hand-off.
+    public static @Nullable Debit reserveWater(ServerLevel level, BlockPos pos, int amount) {
+        var tank = get(level, pos, false);
+        if (tank == null || tank.reserved || tank.supply.isInTransaction() || amount <= 0 || tank.supply.amount < amount) return null;
+        tank.reserved = true;
+        return tank.new Debit(amount);
+    }
+
+    public final class Debit implements AutoCloseable {
+        private final int amount;
+        private boolean closed;
+        private Debit(int amount) { this.amount = amount; }
+        public void commit() {
+            if (closed) throw new IllegalStateException("Cooling reservation is already closed");
+            int before = supply.amount;
+            supply.amount -= amount;
+            close();
+            supply.onRootCommit(before);
+        }
+        @Override public void close() {
+            if (!closed) {
+                reserved = false;
+                closed = true;
+            }
+        }
+    }
+
+    static @Nullable CondensingJacket cooling(ServerLevel level, BlockPos pos) {
+        var state = PowerCableBlock.loaded(level, pos);
+        if (state == null || !(state.getBlock() instanceof SurgeTankBlock)) return null;
+        var tank = get(level, pos, false);
+        return tank == null ? new CondensingJacket(0, 0, 0) : tank.jacket(level);
+    }
+
+    CondensingJacket jacket(ServerLevel server) {
+        long now = server.getGameTime();
+        if (heat > 0 && cooledAt != 0) heat = new CondensingJacket(waterMb(), heat, openings).afterTicks(now - cooledAt);
+        int count = 0;
+        for (var side : Direction.values()) {
+            var neighbor = PowerCableBlock.loaded(server, worldPosition.relative(side));
+            if (neighbor != null && neighbor.isAir()) count++;
+        }
+        openings = count;
+        cooledAt = now;
+        return new CondensingJacket(waterMb(), heat, openings);
+    }
+
+    static boolean absorb(ServerLevel level, BlockPos pos) {
+        var tank = get(level, pos, false);
+        if (tank == null || !(tank.getBlockState().getBlock() instanceof SurgeTankBlock)
+                || !tank.jacket(level).canAccept()) return false;
+        tank.heat += CondensingJacket.HEAT_PER_BATCH_J;
+        tank.publish();
+        return true;
+    }
+
+    @Override public void onLoad() {
+        super.onLoad();
+        if (level instanceof ServerLevel server && getBlockState().getBlock() instanceof SurgeTankBlock tank) {
+            jacket(server);
+            if (waterMb() > 0 || heat > 0) tank.wake(server, worldPosition);
+        }
+    }
+
+    private void publish() {
+        setChanged();
+        if (level instanceof ServerLevel server && !isRemoved()) {
+            var state = getBlockState();
+            if (state.getBlock() instanceof SurgeTankBlock tank) tank.wake(server, worldPosition);
+            server.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
+        }
+    }
+
+    private final class Chamber extends SnapshotJournal<Integer> {
+        final boolean hot;
+        final int capacity;
+        int amount;
+        Chamber(boolean hot, int capacity) { this.hot = hot; this.capacity = capacity; }
+        FluidResource liquid() { return FluidResource.of(hot ? Fluids.LAVA : Fluids.WATER); }
+        @Override protected Integer createSnapshot() { return amount; }
+        @Override protected void revertToSnapshot(Integer count) { amount = count; }
+        @Override protected void onRootCommit(Integer before) {
+            if (before == amount || !(level instanceof ServerLevel server) || isRemoved()) return;
+            setChanged();
+            if (!hot) {
+                if (flow == null) flow = new FlowLog();
+                flow.note(server.getGameTime(), amount - before);
+            }
+            if (getBlockState().getBlock() instanceof SurgeTankBlock tank) {
+                tank.wake(server, worldPosition);
+                tank.changed(server, worldPosition, before, amount);
+            }
+            if (capacity > 0 && (before * 16 / capacity != amount * 16 / capacity || (before == 0) != (amount == 0)))
+                publish();
+        }
+    }
+
+    public @Nullable ResourceHandler<FluidResource> handler(@Nullable Direction side, boolean manual) {
+        if (!(level instanceof ServerLevel server) || isRemoved()) return null;
+        Host host = (Host) getBlockState().getBlock();
+        var ports = MachinePorts.resolve(server, worldPosition, getBlockState());
+        if (supply.capacity > 0 && (side == null || ports.side(host.tankPort()) == side)) return new Port(side, manual, supply);
+        if (core != null && ports.side(Role.MEDIUM) == side) return new Port(side, manual, core);
+        return null;
+    }
+
+    private final class Port implements ResourceHandler<FluidResource> {
+        final @Nullable Direction side;
+        final boolean manual;
+        final Chamber held;
+        Port(@Nullable Direction side, boolean manual, Chamber held) {
+            this.side = side;
+            this.manual = manual;
+            this.held = held;
+        }
+        private boolean usable(int slot) {
+            if (slot != 0 || !(level instanceof ServerLevel server) || isRemoved()
+                    || TransportBlockEntity.present(server, worldPosition) != ProcessBuffer.this) return false;
+            if (side == null) return true;
+            var ports = MachinePorts.resolve(server, worldPosition, getBlockState());
+            var role = ((Host) getBlockState().getBlock()).tankPort();
+            return held.hot ? ports.side(Role.MEDIUM) == side && ports.side(role) != side : ports.side(role) == side;
+        }
+        @Override public int size() { return 1; }
+        @Override public FluidResource getResource(int slot) {
+            return usable(slot) && held.amount > 0 ? held.liquid() : FluidResource.EMPTY;
+        }
+        @Override public long getAmountAsLong(int slot) { return usable(slot) ? held.amount : 0; }
+        @Override public long getCapacityAsLong(int slot, FluidResource fluid) { return isValid(slot, fluid) ? held.capacity : 0; }
+        @Override public boolean isValid(int slot, FluidResource fluid) {
+            return usable(slot) && (fluid.isEmpty() || held.liquid().equals(fluid));
+        }
+        @Override public int insert(int slot, FluidResource resource, int amount, TransactionContext tx) {
+            TransferPreconditions.checkNonEmptyNonNegative(resource, amount);
+            if (!isValid(slot, resource) || reserved) return 0;
+            int n = Math.min(amount, held.capacity - held.amount);
+            if (n > 0) {
+                held.updateSnapshots(tx);
+                held.amount += n;
+            }
+            return n;
+        }
+        @Override public int extract(int slot, FluidResource resource, int amount, TransactionContext tx) {
+            TransferPreconditions.checkNonEmptyNonNegative(resource, amount);
+            if (!isValid(slot, resource) || reserved) return 0;
+            if (!manual && getBlockState().getBlock() instanceof SurgeTankBlock && level instanceof ServerLevel server) {
+                if (SurgeTankBlock.paused(server, worldPosition)) return 0;
+                amount = Math.min(amount, valve.available(held.amount));
+            }
+            int n = Math.min(amount, held.amount);
+            if (n > 0) {
+                held.updateSnapshots(tx);
+                held.amount -= n;
+            }
+            return n;
+        }
+    }
+
+    @Override protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        supply.amount = Math.clamp(input.getIntOr("process_water", 0), 0, supply.capacity);
+        if (core != null) core.amount = Math.clamp(input.getIntOr("core_lava", 0), 0, core.capacity);
+        valve = new ReserveValve(input.getIntOr("valve_b", 0));
+        heat = Math.clamp(input.getIntOr("jacket_j", 0), 0, CondensingJacket.MAX_HEAT_J);
+        cooledAt = 0;
+        lamp = input.getIntOr("lamp", IDLE);
+        program = input.getIntOr("program", 0);
+        boosted = input.getBooleanOr("boost", false);
+        sampleTick = input.getLongOr("sample_tick", 0L);
+    }
+
+    @Override protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        if (supply.amount != 0) output.putInt("process_water", supply.amount);
+        if (core != null && core.amount != 0) output.putInt("core_lava", core.amount);
+        if (valve.floorBuckets() != 0) output.putInt("valve_b", valve.floorBuckets());
+        if (heat > 0) {
+            int current = level instanceof ServerLevel server && cooledAt != 0
+                    ? new CondensingJacket(waterMb(), heat, openings).afterTicks(server.getGameTime() - cooledAt) : heat;
+            if (current > 0) output.putInt("jacket_j", current);
+        }
+    }
+
+    @Override public ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    /// Do not send inventories, their components or private filters with a water-level update.
+    @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
+        var tag = new CompoundTag();
+        tag.putInt("process_water", waterMb());
+        if (lavaMb() > 0) tag.putInt("core_lava", lavaMb());
+        if (floorBuckets() > 0) tag.putInt("valve_b", floorBuckets());
+        int work = joules();
+        if (getBlockState().getBlock() instanceof SteamGeneratorBlock)
+            work %= io.github.tki_sor.veilmatics.simulation.Electrical.STORAGE_STEP_J;
+        if (work > 0) tag.putInt("joules", work);
+        if (mode() != IDLE) tag.putInt("lamp", mode());
+        if (program != 0) tag.putInt("program", program);
+        if (boosted) tag.putBoolean("boost", true);
+        if (mode() == RUNNING) tag.putLong("sample_tick", sampleTick);
+        return tag;
+    }
+}
