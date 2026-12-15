@@ -7,9 +7,13 @@ public final class CellMotion {
     private CellMotion() {}
 
     public static float phase(boolean active, boolean boosted, int storedJ, long sinceSample, float partialTick) {
+        float paid = storedJ == 0 ? 1 : storedJ / (float) Electrical.ELECTROLYSIS_J;
+        return phase(active, Electrical.workshopTicks(boosted), paid, sinceSample, partialTick);
+    }
+
+    static float phase(boolean active, int period, float paid, long sinceSample, float partialTick) {
         if (!active) return 0;
-        int period = Electrical.workshopTicks(boosted);
-        float covered = storedJ == 0 ? 1 : Math.clamp(storedJ / (float) Electrical.ELECTROLYSIS_J, 0, 1);
+        float covered = Math.clamp(paid, 0, 1);
         float slice = Math.min(covered, PowerWindow.TICKS / (float) period);
         float elapsed = Math.clamp((sinceSample + partialTick) / PowerWindow.TICKS, 0f, 1f);
         return Math.clamp(covered - (1 - elapsed) * slice, 0f, 1f);

@@ -141,6 +141,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         put(DEMAND,PowerCircuit.requestedW(level,site));
         put(STOCK,EnergyBuffer.storedJ(level,site,state));
         data.set(MAY_EDIT,MachinePorts.permitted(owner,level,site) ? 1 : 0);
+        if (state.getBlock() instanceof MechanicalPressBlock)
+            data.set(PROGRAM, MechanicalPressBlock.program(level, site, state, data.get(MAY_EDIT) != 0));
         if (state.getBlock() instanceof RiverPumpBlock) {
             var drive = TransportBlockEntity.present(level, site) instanceof HydraulicDrive unit ? unit : null;
             data.set(PROCESS, drive == null ? 0 : drive.mode());
@@ -148,7 +150,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         }
         if (state.getBlock() instanceof ProcessBuffer.Host) {
             var buffer = ProcessBuffer.get(level, site, false);
-            if (state.getBlock() instanceof ElectricWorkshopBlock || state.getBlock() instanceof SteamGeneratorBlock) {
+            if (state.getBlock() instanceof ElectricWorkshopBlock || state.getBlock() instanceof SteamGeneratorBlock
+                    || state.getBlock() instanceof AlloyFurnaceBlock) {
                 var hatch = buffer != null && data.get(MAY_EDIT) != 0 ? buffer.hatch : null;
                 for (int i = 0; i < WorkshopHatch.SLOT_COUNT; i++)
                     put(HATCH + i * 2, hatch == null ? 0 : hatch.packed(i));
@@ -211,15 +214,21 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         return role == Role.REAGENT ? 4 : role == Role.FUEL ? 2 : 1;
     }
 
+    private int hatchSlot(Role role) {
+        if (role == Role.MEDIUM && machine() != PortStencil.ASSEMBLER
+                || role == Role.COOLING && machine() != PortStencil.FURNACE) return -1;
+        return WorkshopHatch.base(role);
+    }
+
     public ItemStack staged(Role role, int slot) {
-        int base = WorkshopHatch.base(role);
+        int base = hatchSlot(role);
         if (base < 0 || slot < 0 || slot >= stagedSlots(role)) return ItemStack.EMPTY;
         int packed = read(HATCH + 2 * (base + slot));
         return packed == 0 ? ItemStack.EMPTY : new ItemStack(Item.byId(packed >>> 8), packed & 255);
     }
 
     public boolean occupied(Role role) {
-        int base = WorkshopHatch.base(role);
+        int base = hatchSlot(role);
         if (base < 0) return false;
         int size = stagedSlots(role);
         for (int i = 0; i < size; ++i) if (read(HATCH + 2 * (base + i)) != 0) return true;

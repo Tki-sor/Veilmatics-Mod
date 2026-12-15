@@ -35,10 +35,14 @@ final class WorkshopHatch {
 
     WorkshopHatch(ProcessBuffer owner) {
         this.owner = owner;
-        // The burner holds one piece of coal and an optional condensing insert.
-        boolean boiler = owner.getBlockState().getBlock() instanceof SteamGeneratorBlock;
-        reagent = new Tray(boiler ? "fuel" : "aux", boiler ? 2 : 4);
-        trays = boiler ? new Tray[]{reagent} : new Tray[]{feed, reagent, cell, main, side};
+        // A burner holds one fuel and an optional upgrade. The alloy line
+        // has a second seat for the quench controller, independent of heat.
+        Block machine = owner.getBlockState().getBlock();
+        boolean boiler = machine instanceof SteamGeneratorBlock;
+        boolean alloy = machine instanceof AlloyFurnaceBlock;
+        reagent = boiler || alloy ? new Tray("fuel", 2) : new Tray("aux", 4);
+        trays = boiler ? new Tray[]{reagent} : alloy ? new Tray[]{feed, reagent, cell, main}
+                : new Tray[]{feed, reagent, cell, main, side};
     }
 
     final class Tray extends SimpleContainer {
@@ -71,7 +75,7 @@ final class WorkshopHatch {
         return switch (role) {
             case FEED -> 0;
             case REAGENT, FUEL -> 1;
-            case CELL, POWER -> 5;
+            case CELL, MEDIUM, COOLING -> 5;
             case PRODUCT -> 6;
             case BYPRODUCT -> 7;
             default -> -1;
@@ -89,7 +93,7 @@ final class WorkshopHatch {
         return switch (role) {
             case FEED -> feed;
             case REAGENT, FUEL -> reagent;
-            case CELL -> cell;
+            case CELL, COOLING -> cell;
             case PRODUCT -> main;
             case BYPRODUCT -> side;
             default -> throw new IllegalArgumentException("Not a workshop hatch: " + role);
@@ -152,12 +156,20 @@ final class WorkshopHatch {
             if (ports.side(FUEL) != face) return Admission.WRONG_FACE;
             boolean fuel = FurnaceFuelPort.ordinary(stack);
             if (!fuel && !stack.is(ContentRegistry.ETCHED_CRYSTAL.get())) return Admission.WRONG_RECIPE;
-            if (!commit && target.hatch == null) return Admission.OPEN;
-            var pocket = target.workshop().reagent;
-            int slot = fuel ? 0 : 1;
-            if (!pocket.getItem(slot).isEmpty()) return Admission.OCCUPIED;
-            if (commit) pocket.setItem(slot, stack.copyWithCount(1));
-            return Admission.OPEN;
+            return receive(target, FUEL, fuel ? 0 : 1, stack, commit);
+        }
+        if (state.getBlock() instanceof AlloyFurnaceBlock) {
+            if (stack.is(ContentRegistry.IRON_PLATE.get())) return ports.side(FEED) == face
+                    ? receive(target, FEED, 0, stack, commit) : Admission.WRONG_FACE;
+            if (FurnaceFuelPort.ordinary(stack)) return ports.side(FUEL) == face
+                    ? receive(target, FUEL, 0, stack, commit) : Admission.WRONG_FACE;
+            if (!stack.is(ContentRegistry.ARCANE_CHIP.get())) return Admission.WRONG_RECIPE;
+            if (ports.side(FUEL) == face) {
+                var offered = receive(target, FUEL, 1, stack, commit);
+                if (offered != Admission.OCCUPIED || ports.side(COOLING) != face) return offered;
+            }
+            return ports.side(COOLING) == face
+                    ? receive(target, COOLING, 0, stack, commit) : Admission.WRONG_FACE;
         }
         if (!(state.getBlock() instanceof ElectricWorkshopBlock block)) return Admission.WRONG_RECIPE;
         boolean registered = false;
@@ -179,13 +191,23 @@ final class WorkshopHatch {
         return matches ? Admission.OCCUPIED : registered ? Admission.WRONG_FACE : Admission.WRONG_RECIPE;
     }
 
+    private static Admission receive(ProcessBuffer target, Role role, int slot, ItemStack stack, boolean commit) {
+        if (!commit && target.hatch == null) return Admission.OPEN;
+        var pocket = target.workshop().tray(role);
+        if (!pocket.getItem(slot).isEmpty()) return Admission.OCCUPIED;
+        if (commit) pocket.setItem(slot, stack.copyWithCount(1));
+        return Admission.OPEN;
+    }
+
+    static @Nullable Tray reserve(ServerLevel level, BlockPos machine, Role role) {
+        if (!(TransportBlockEntity.present(level, machine) instanceof ProcessBuffer tank) || tank.hatch == null)
+            return null;
+        var tray = tank.hatch.tray(role);
+        return tray.isEmpty() ? null : tray;
+    }
+
     static @Nullable Tray firebox(ServerLevel level, BlockPos machine) {
-        if (TransportBlockEntity.present(level, machine) instanceof ProcessBuffer tank && tank.hatch != null
-                && tank.getBlockState().getBlock() instanceof SteamGeneratorBlock) {
-            var tray = tank.hatch.reagent;
-            return tray.isEmpty() ? null : tray;
-        }
-        return null;
+        return reserve(level, machine, FUEL);
     }
 
     /// A free batch cradle and a working route are both required. A blocked
@@ -214,12 +236,13 @@ final class WorkshopHatch {
 
     /// A belt pulls a single part on its own schedule, just as it would from a chest.
     static @Nullable Container source(ServerLevel level, ProcessBuffer tank, Direction face, @Nullable Item filter) {
-        if (tank.hatch == null || !(tank.getBlockState().getBlock() instanceof ElectricWorkshopBlock)) return null;
+        if (tank.hatch == null || !(tank.getBlockState().getBlock() instanceof ElectricWorkshopBlock
+                || tank.getBlockState().getBlock() instanceof AlloyFurnaceBlock)) return null;
         var ports = MachinePorts.resolve(level, tank.getBlockPos(), tank.getBlockState());
         for (Role role : OUTPUTS) {
-            if (ports.side(role) != face) continue;
             var tray = tank.hatch.tray(role);
-            if (!tray.isEmpty() && (filter == null || tray.getItem(0).is(filter))) return tray;
+            if (tray.isEmpty() || ports.side(role) != face) continue;
+            if (filter == null || tray.getItem(0).is(filter)) return tray;
         }
         return null;
     }
@@ -273,7 +296,8 @@ final class WorkshopHatch {
 
     static @Nullable WorkshopHatch restore(ProcessBuffer owner, ValueInput input) {
         if (!(owner.getBlockState().getBlock() instanceof ElectricWorkshopBlock)
-                && !(owner.getBlockState().getBlock() instanceof SteamGeneratorBlock)) return null;
+                && !(owner.getBlockState().getBlock() instanceof SteamGeneratorBlock)
+                && !(owner.getBlockState().getBlock() instanceof AlloyFurnaceBlock)) return null;
         var hatch = new WorkshopHatch(owner);
         boolean loaded = false;
         for (var tray : hatch.trays) for (int i = 0; i < tray.getContainerSize(); ++i) {
