@@ -3,6 +3,8 @@ package io.github.tki_sor.veilmatics.gametest;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock;
+import io.github.tki_sor.veilmatics.server.TransportBlock;
+import io.github.tki_sor.veilmatics.server.TransportBlockEntity;
 import io.github.tki_sor.veilmatics.simulation.press.PressRule;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -27,13 +29,17 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 @EventBusSubscriber(modid = Veilmatics.MOD_ID)
 public final class PressGameTests {
     private static final Identifier TEST = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "water_driven_press");
+    private static final Identifier BELTS = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "water_driven_press_belts");
     private static final Identifier TEMPLATE = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "press_test");
 
     private PressGameTests() {}
 
     @SubscribeEvent
     public static void registerFunctions(RegisterEvent event) {
-        event.register(Registries.TEST_FUNCTION, registry -> registry.register(TEST, PressGameTests::waterDrivenPress));
+        event.register(Registries.TEST_FUNCTION, registry -> {
+            registry.register(TEST, PressGameTests::waterDrivenPress);
+            registry.register(BELTS, PressGameTests::sheetLine);
+        });
     }
 
     @SubscribeEvent
@@ -41,12 +47,12 @@ public final class PressGameTests {
         var environment = event.registerEnvironment(TEST);
         var data = new TestData<>(environment, TEMPLATE, 600, 0, true);
         event.registerTest(TEST, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, TEST), data));
+        event.registerTest(BELTS, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, BELTS), data));
     }
 
     private static void waterDrivenPress(GameTestHelper test) {
         BlockPos press = new BlockPos(1, 1, 3);
         BlockPos axle = press.east();
-        BlockPos wheel = axle.east();
         BlockState shaft = ContentRegistry.SHAFT.get().defaultBlockState()
                 .setValue(RotatedPillarBlock.AXIS, Direction.Axis.X);
         test.setBlock(press.south(), Blocks.BARREL);
@@ -60,19 +66,7 @@ public final class PressGameTests {
 
         test.setBlock(press, ContentRegistry.MECHANICAL_PRESS.get().defaultBlockState()
                 .setValue(MechanicalPressBlock.FACING, Direction.NORTH));
-        test.setBlock(axle, shaft);
-        test.setBlock(wheel, ContentRegistry.WATER_WHEEL.get().defaultBlockState()
-                .setValue(RotatedPillarBlock.AXIS, Direction.Axis.X));
-
-        // 两格封闭水槽。水源距水车两格，只有自然流出的非源水能带动水车。
-        test.setBlock(wheel.north(3), Blocks.STONE);
-        for (int distance = 1; distance <= 2; distance++) {
-            BlockPos channel = wheel.north(distance);
-            test.setBlock(channel.below(), Blocks.STONE);
-            test.setBlock(channel.east(), Blocks.STONE);
-            test.setBlock(channel.west(), Blocks.STONE);
-        }
-        test.setBlock(wheel.north(2), Blocks.WATER);
+        power(test, press);
 
         test.startSequence()
                 .thenWaitUntil(() -> test.assertBlockProperty(press, MechanicalPressBlock.PROGRESS, 2))
@@ -96,5 +90,90 @@ public final class PressGameTests {
                     test.assertValueEqual(output.countItem(ContentRegistry.IRON_PLATE.get()), 8, "停机后不得重复交付");
                 })
                 .thenSucceed();
+    }
+
+    private static void power(GameTestHelper test, BlockPos press) {
+        BlockPos axle = press.east();
+        BlockPos wheel = axle.east();
+        BlockState shaft = ContentRegistry.SHAFT.get().defaultBlockState()
+                .setValue(RotatedPillarBlock.AXIS, Direction.Axis.X);
+        test.setBlock(axle, shaft);
+        test.setBlock(wheel, ContentRegistry.WATER_WHEEL.get().defaultBlockState()
+                .setValue(RotatedPillarBlock.AXIS, Direction.Axis.X));
+
+        // 两格封闭水槽。水源距水车两格，只有自然流出的非源水能带动水车。
+        test.setBlock(wheel.north(3), Blocks.STONE);
+        for (int distance = 1; distance <= 2; distance++) {
+            BlockPos channel = wheel.north(distance);
+            test.setBlock(channel.below(), Blocks.STONE);
+            test.setBlock(channel.east(), Blocks.STONE);
+            test.setBlock(channel.west(), Blocks.STONE);
+        }
+        test.setBlock(wheel.north(2), Blocks.WATER);
+    }
+
+    private static BarrelBlockEntity barrel(GameTestHelper test, BlockPos pos) {
+        test.setBlock(pos, Blocks.BARREL);
+        return test.getBlockEntity(pos, BarrelBlockEntity.class);
+    }
+
+    private static BlockState belt(Direction facing) {
+        return ContentRegistry.BELT.get().defaultBlockState().setValue(TransportBlock.FACING, facing);
+    }
+
+    /// 同一台压机不停服改带。反向不能接货，第一格满时不可再投料；转角与两种坡均能直接出板。
+    private static void sheetLine(GameTestHelper test) {
+        var press = new BlockPos(2, 2, 3);
+        var landing = press.north();
+        var input = barrel(test, press.south());
+        var output = barrel(test, landing.north());
+        var turn = barrel(test, landing.west());
+        var down = barrel(test, landing.north().below());
+        var up = barrel(test, landing.north().above());
+        var plate = ContentRegistry.IRON_PLATE.get();
+        test.setBlock(landing, belt(Direction.SOUTH));
+        test.setBlock(press, ContentRegistry.MECHANICAL_PRESS.get().defaultBlockState()
+                .setValue(MechanicalPressBlock.FACING, Direction.NORTH));
+        power(test, press);
+        input.setItem(0, new ItemStack(Items.IRON_INGOT, 2));
+        for (int i = 0; i < output.getContainerSize(); i++) output.setItem(i, new ItemStack(Items.STONE, 64));
+
+        test.startSequence()
+                .thenExecuteAfter(40, () -> {
+                    test.assertValueEqual(input.countItem(Items.IRON_INGOT), 2, "反向带不得开机");
+                    test.setBlock(landing, belt(Direction.NORTH));
+                })
+                .thenWaitUntil(() -> test.assertTrue(test.getBlockEntity(landing, TransportBlockEntity.class)
+                        .cargo().is(plate), "第一张板未上带"))
+                .thenExecuteAfter(30, () -> {
+                    test.assertBlockProperty(press, MechanicalPressBlock.PROGRESS, PressRule.EMPTY);
+                    test.assertValueEqual(input.countItem(Items.IRON_INGOT), 1, "首格堵塞不得再扣料");
+                    test.assertValueEqual(output.countItem(Items.STONE), 64 * output.getContainerSize(), "不覆盖库存");
+                    output.clearContent();
+                })
+                .thenWaitUntil(() -> test.assertValueEqual(output.countItem(plate), 2, "逐件复工"))
+                .thenExecute(() -> {
+                    test.setBlock(landing, belt(Direction.WEST));
+                    input.setItem(0, new ItemStack(Items.IRON_INGOT, 1));
+                })
+                .thenWaitUntil(() -> test.assertValueEqual(turn.countItem(plate), 1, "侧向转弯接板"))
+                .thenExecute(() -> {
+                    test.setBlock(landing, Blocks.AIR);
+                    test.setBlock(landing.below(), belt(Direction.NORTH).setValue(TransportBlock.SLOPE, TransportBlock.Slope.DOWN));
+                    input.setItem(0, new ItemStack(Items.IRON_INGOT, 1));
+                })
+                .thenWaitUntil(() -> test.assertValueEqual(down.countItem(plate), 1, "下行接板"))
+                .thenExecute(() -> {
+                    test.setBlock(landing.below(), Blocks.AIR);
+                    test.setBlock(landing, belt(Direction.NORTH).setValue(TransportBlock.SLOPE, TransportBlock.Slope.UP));
+                    input.setItem(0, new ItemStack(Items.IRON_INGOT, 1));
+                })
+                .thenWaitUntil(() -> test.assertValueEqual(up.countItem(plate), 1, "上行接板"))
+                .thenExecuteAfter(20, () -> {
+                    test.assertContainerEmpty(press.south());
+                    test.assertBlockProperty(press, MechanicalPressBlock.PROGRESS, PressRule.EMPTY);
+                    test.assertValueEqual(output.countItem(plate) + turn.countItem(plate) + down.countItem(plate)
+                            + up.countItem(plate), 5, "五锭只能交付五张");
+                }).thenSucceed();
     }
 }

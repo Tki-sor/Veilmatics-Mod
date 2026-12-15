@@ -320,6 +320,13 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         }
     }
 
+    /// An active program identifies a family, not whether flux or a stored charge
+    /// was used. Never infer that detail from other players' adjacent containers.
+    public @Nullable String recipeFamily(int program) {
+        if (program < PRIMARY || program > (assemblesCells ? BELT : SPECIAL)) return null;
+        return recipe(program).key;
+    }
+
     public List<RecipeDescription> recipeDescriptions() {
         var entries = new ArrayList<RecipeDescription>();
         int last = assemblesCells ? BELT : SPECIAL;

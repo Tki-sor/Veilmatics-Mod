@@ -176,7 +176,9 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
             count++;
         }
         if (g.mouseX() >= x && g.mouseX() < x+54 && g.mouseY() >= y && g.mouseY() < y+32) {
-            lines.add(word(role == Role.FUEL ? "recover_fuel" : "recover_tray").copy().withColor(MUTED & 0xFFFFFF));
+            var hint = menu.machine() == PortStencil.FURNACE ? "alloy_reserve"
+                    : role == Role.FUEL ? "recover_fuel" : "recover_tray";
+            lines.add(word(hint).copy().withColor(MUTED & 0xFFFFFF));
             g.setComponentTooltipForNextFrame(font,lines,g.mouseX(),g.mouseY());
         }
     }

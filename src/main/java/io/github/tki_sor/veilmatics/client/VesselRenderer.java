@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.AlloyFurnaceBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.SurgeTankBlock;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
@@ -34,7 +35,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
     }
 
     public static final class State extends BlockEntityRenderState {
-        static final int HIDDEN = 0, TANK = 1, BOILER = 2, CELL = 3;
+        static final int HIDDEN = 0, TANK = 1, BOILER = 2, CELL = 3, FORGE = 4;
         int kind;
         public float level, mark, phase, time, shaftAngle;
         public int mode, recipe, outlets;
@@ -60,6 +61,19 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         var world = entity.getLevel();
         if (world == null) return;
         var block = entity.getBlockState();
+        if (block.getBlock() instanceof AlloyFurnaceBlock) {
+            state.kind = State.FORGE;
+            state.facing = block.getValue(AlloyFurnaceBlock.FACING);
+            state.level = (float) entity.waterMb() / ProcessWater.CAPACITY_MB;
+            state.phase = block.getValue(AlloyFurnaceBlock.PROGRESS);
+            state.mark = block.getValue(AlloyFurnaceBlock.HEAT);
+            state.recipe = entity.recipe();
+            state.mode = entity.mode();
+            state.active = state.mode == ProcessBuffer.RUNNING;
+            state.time = (world.getGameTime() - entity.sampleTick()) + partial;
+            state.cooling = entity.accelerated() && state.active;
+            return;
+        }
         boolean boiler = block.getBlock() instanceof SteamGeneratorBlock;
         if (!boiler && !block.is(ContentRegistry.ELECTROLYSIS_CELL.get())) return;
         state.kind = boiler ? State.BOILER : State.CELL;
@@ -83,6 +97,10 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
     }
 
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
+        if (state.kind == State.FORGE) {
+            AlloyWorks.submit(state, poses, out, camera);
+            return;
+        }
         if (state.kind == State.BOILER) {
             BoilerWorks.submit(state, poses, out, camera);
             return;
