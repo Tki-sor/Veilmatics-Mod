@@ -92,11 +92,21 @@ final class PowerDispatch {
         return Electrical.STORAGE_STEP_J * (index + 1) / count - Electrical.STORAGE_STEP_J * index / count;
     }
 
+    /// A step that has already left the boiler / moon cell can be delivered even
+    /// if another release would have to wait for fuel, a return slot, or pressure.
+    static boolean terminalOpen(ServerLevel level, BlockPos pos) {
+        return level.isAreaLoaded(pos, 2) && !level.hasNeighborSignal(pos);
+    }
+
+    static int terminalJ(ServerLevel level, BlockPos pos, BlockState state) {
+        return EnergyBuffer.storedJ(level, pos, state) % Electrical.STORAGE_STEP_J;
+    }
+
     /// A release is still atomic at the boiler or cell exchanger. Undelivered joules
     /// stay at its terminals, including the final fraction after the source is empty.
     private int fromGenerator(BlockPos pos, BlockState state, Direction output, int amount) {
-        if (!level.isAreaLoaded(pos, 2) || level.hasNeighborSignal(pos)) return 0;
-        int reserve = EnergyBuffer.storedJ(level, pos, state) % Electrical.STORAGE_STEP_J;
+        if (!terminalOpen(level, pos)) return 0;
+        int reserve = terminalJ(level, pos, state);
         if (reserve < amount) {
             boolean released;
             if (state.getBlock() instanceof SteamGeneratorBlock)
