@@ -34,7 +34,7 @@ import net.minecraft.world.ticks.TickPriority;
 import org.jspecify.annotations.Nullable;
 
 /// 顶箱里的晶片是可取回的调制板。最后一步才交换空匣和满匣。
-public final class MoonResonatorBlock extends Block implements PowerProbeItem.LocalReadout {
+public final class MoonResonatorBlock extends Block implements PowerProbeItem.LocalReadout, EnergyBuffer.Host {
     private static final int STEPS = 40;
     private static final int INTERVAL = 20;
     private static final int STEPS_PER_PULSE = 5;

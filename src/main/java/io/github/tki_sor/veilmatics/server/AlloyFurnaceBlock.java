@@ -1,6 +1,8 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.SlotChange;
 import io.github.tki_sor.veilmatics.simulation.thermal.AlloyFurnaceRule;
 import net.minecraft.core.BlockPos;
@@ -36,7 +38,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import org.jspecify.annotations.Nullable;
 
 /// 后进铁板，前出钢板。炉热用完后先取满桥余热，再用芯片电热或燃料。
-public final class AlloyFurnaceBlock extends Block implements PowerProbeItem.LocalReadout {
+public final class AlloyFurnaceBlock extends Block implements PowerProbeItem.LocalReadout, ProcessBuffer.Host {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final IntegerProperty PROGRESS = IntegerProperty.create("progress", 0, AlloyFurnaceRule.STEPS - 1);
     public static final IntegerProperty HEAT = IntegerProperty.create("heat", 0, AlloyFurnaceRule.PLATES_PER_FUEL);
@@ -84,6 +86,7 @@ public final class AlloyFurnaceBlock extends Block implements PowerProbeItem.Loc
 
     @Override
     protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean moved) {
+        MachinePorts.removed(level, pos);
         if (state.getValue(HEAT) != 0) ComparatorOutput.update(level, pos, this);
     }
 
@@ -242,12 +245,17 @@ public final class AlloyFurnaceBlock extends Block implements PowerProbeItem.Loc
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                           Player player, InteractionHand hand, BlockHitResult hit) {
+        if ((ProcessBuffer.bucket(stack)))
+            return ProcessBuffer.interact(stack, state, level, pos, player, hand, hit.getDirection());
         return stack.getItem() instanceof BlockItem ? InteractionResult.PASS : InteractionResult.TRY_WITH_EMPTY_HAND;
     }
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                               Player player, BlockHitResult hit) {
+        if (!player.isSecondaryUseActive() && MachineHints.handsEmpty(player) &&
+                player instanceof net.minecraft.server.level.ServerPlayer actor && MachinePortsMenu.open(actor, pos))
+            return InteractionResult.SUCCESS;
         if (player.isSecondaryUseActive() && player.getMainHandItem().isEmpty() && player.getOffhandItem().isEmpty()) {
             if (!player.mayBuild() || player.isSpectator() || !player.isWithinBlockInteractionRange(pos, 0.0))
                 return InteractionResult.FAIL;

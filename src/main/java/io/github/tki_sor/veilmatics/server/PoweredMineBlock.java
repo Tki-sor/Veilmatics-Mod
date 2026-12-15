@@ -41,7 +41,7 @@ import net.minecraft.world.ticks.TickPriority;
 import org.jspecify.annotations.Nullable;
 
 /// 矿种和储量跟随选中的井柱。电源和出料始终接在井头。
-public final class PoweredMineBlock extends Block implements PowerProbeItem.LocalReadout {
+public final class PoweredMineBlock extends Block implements PowerProbeItem.LocalReadout, EnergyBuffer.Host {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final BooleanProperty REAR_BORE = BooleanProperty.create("rear_bore");
     public static final BooleanProperty SORTING = BooleanProperty.create("sorting");

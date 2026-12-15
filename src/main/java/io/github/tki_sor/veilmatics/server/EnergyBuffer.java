@@ -1,8 +1,10 @@
 package io.github.tki_sor.veilmatics.server;
 
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
@@ -12,6 +14,17 @@ import net.minecraft.world.level.storage.ValueOutput;
 /// Persistent work and fractional storage. Machines keep their own existing work cadence.
 public class EnergyBuffer extends BlockEntity {
     private int joules = -1;
+
+    public interface Host extends EntityBlock {
+        @Override
+        default EnergyBuffer newBlockEntity(BlockPos pos, BlockState state) {
+            return new EnergyBuffer(pos, state);
+        }
+    }
+
+    public EnergyBuffer(BlockPos pos, BlockState state) {
+        this(ContentRegistry.ENERGY_BUFFER.get(), pos, state);
+    }
 
     protected EnergyBuffer(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);

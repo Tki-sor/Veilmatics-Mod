@@ -98,6 +98,8 @@ public record MachinePorts(@Nullable PortStencil type, Direction front, long ove
             data.at.put(fixed, new Binding(fixed,type.name(),overrides));
             data.setDirty();
         }
+        FluidPipeBlock.refreshMachinePorts(level, pos, state);
+        if (state.getBlock() instanceof SurgeTankBlock tank) tank.wake(level, pos);
         return true;
     }
 
