@@ -64,7 +64,6 @@ abstract class ProcessPlate implements ISlottedRecipeWidget, IJeiGuiEventListene
     private List<IRecipeSlotDrawable> optional = List.of();
     private final Ratings basic, alternate;
     private Object hover = Switch.NONE, pressed = Switch.NONE;
-    private boolean adjusting;
     private enum Action { PAUSE, BASE, BOOST, SEEK, MEASURE, ADJUST, TITLE }
 
     ProcessPlate(MachineRecipe recipe, @Nullable Modes modes, Scrubber track) {
@@ -97,7 +96,7 @@ abstract class ProcessPlate implements ISlottedRecipeWidget, IJeiGuiEventListene
     final boolean latched() { return playback.latched(); }
     final boolean dry() { return playback.dry(); }
     final int portions() { return playback.portions(); }
-    final boolean adjusting() { return adjusting; }
+    final boolean adjusting() { return pressed == Action.ADJUST; }
     final boolean highlighting(Switch key) { return hover == key; }
     final Ratings rates() { return upgraded() ? alternate : basic; }
     int loadPercent() { return playback.loadPercent(); }
@@ -145,8 +144,12 @@ abstract class ProcessPlate implements ISlottedRecipeWidget, IJeiGuiEventListene
         return Optional.empty();
     }
 
+    private static boolean inside(double x, double y) {
+        return x >= 0 && y >= 0 && x < PAGE.width() && y < PAGE.height();
+    }
+
     private Object hit(double x, double y) {
-        if (x < 0 || y < 0 || x >= 204 || y >= 122) return Switch.NONE;
+        if (!inside(x, y)) return Switch.NONE;
         if (y < 19) {
             if (x >= 181) return Action.PAUSE;
             if (x >= 103 && modes != null) return x < 141 ? Action.BASE : Action.BOOST;
@@ -163,7 +166,15 @@ abstract class ProcessPlate implements ISlottedRecipeWidget, IJeiGuiEventListene
         return Switch.NONE;
     }
 
+    /// JEI clips release and drag events to the recipe bounds. Drawing still
+    /// receives the pointer when it leaves. Keep the last preview position,
+    /// but never apply a later, unrelated release to this gesture.
+    @Override public final void mouseMoved(double x, double y) {
+        if (!inside(x, y)) pressed = Switch.NONE;
+    }
+
     @Override public final void drawWidget(GuiGraphicsExtractor g, double x, double y) {
+        mouseMoved(x, y);
         hover = hit(x, y);
         var frame = playback.frame(now());
         drawProcess(g, frame);
@@ -242,16 +253,15 @@ abstract class ProcessPlate implements ISlottedRecipeWidget, IJeiGuiEventListene
 
     @Override public final boolean mouseClicked(double x, double y, int button) {
         if (button != MOUSE_BUTTON_LEFT) return false;
+        // A new press can arrive before the first frame after focus returns.
+        pressed = Switch.NONE;
         Object target = hit(x, y);
         if (target == Switch.NONE || target == Action.TITLE) return false;
         if (stalled() && (target == Action.PAUSE || target == Action.SEEK || target instanceof CycleSection))
             return false;
         pressed = target;
         if (pressed == Action.SEEK) playback.seek(track.fraction(x, y), now());
-        if (pressed == Action.ADJUST) {
-            adjusting = true;
-            adjust(x, y);
-        }
+        if (pressed == Action.ADJUST) adjust(x, y);
         return true;
     }
 
@@ -266,7 +276,6 @@ abstract class ProcessPlate implements ISlottedRecipeWidget, IJeiGuiEventListene
         if (button != MOUSE_BUTTON_LEFT || pressed == Switch.NONE) return false;
         Object action = pressed;
         pressed = Switch.NONE;
-        adjusting = false;
         if (action == Action.SEEK) playback.seek(track.fraction(x, y), now());
         else if (action == Action.ADJUST) adjust(x, y);
         else if (action.equals(hit(x, y))) {
