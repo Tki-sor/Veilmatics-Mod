@@ -367,7 +367,10 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
                 int span = Math.min(39, font.width(mark)), room = w-17-span;
                 WorkshopHud.text(g,getMessage(),x+9,y+4,room,ink);
                 WorkshopHud.text(g,mark,x+w-span-4,y+4,span,ports.side(role) != live.side(role) ? MARK : MUTED);
-                if (isHovered() && (stopped || font.width(getMessage()) > room || font.width(mark) > span)) {
+                boolean paired = (role == Role.FEED || role == Role.REAGENT)
+                        && (ports.type() == PortStencil.ELECTROLYSIS || ports.type() == PortStencil.ASSEMBLER)
+                        && ports.side(Role.FEED) == ports.side(Role.REAGENT);
+                if (isHovered() && (stopped || paired || font.width(getMessage()) > room || font.width(mark) > span)) {
                     var lines = new ArrayList<Component>();
                     if (stopped) {
                         var cause = menu.outletWait(role);
@@ -379,6 +382,7 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
                                 .copy().withColor(0xFFB475));
                     }
                     lines.add(getMessage().copy().append(" · ").append(mark));
+                    if (paired) lines.add(word("paired_inlet").copy().withColor(0x8ADED0));
                     g.setComponentTooltipForNextFrame(font,lines,g.mouseX(),g.mouseY());
                 }
             } else {

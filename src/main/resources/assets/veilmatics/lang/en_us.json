@@ -201,6 +201,7 @@
   "machine_ports.veilmatics.line_busy": "Waiting for belt space",
   "machine_ports.veilmatics.line_wrong": "Belt facing away",
   "machine_ports.veilmatics.no_receiver": "No belt, machine or store on this outlet",
+  "machine_ports.veilmatics.paired_inlet": "One belt from a store fills free inlets first",
   "machine_ports.veilmatics.in_reserve": "Staged in machine",
   "machine_ports.veilmatics.in_tray": "Waiting in machine",
   "status.veilmatics.transport.intake.machine": "Waiting for the next batch",
