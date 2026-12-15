@@ -3,11 +3,15 @@
     {
       "apply": {
         "model": "veilmatics:block/fluid_pipe"
+      },
+      "when": {
+        "span": "false"
       }
     },
     {
       "when": {
-        "north": "true"
+        "north": "true",
+        "span": "false"
       },
       "apply": {
         "model": "veilmatics:block/fluid_pipe_arm"
@@ -15,7 +19,8 @@
     },
     {
       "when": {
-        "east": "true"
+        "east": "true",
+        "span": "false"
       },
       "apply": {
         "model": "veilmatics:block/fluid_pipe_arm",
@@ -24,7 +29,8 @@
     },
     {
       "when": {
-        "south": "true"
+        "south": "true",
+        "span": "false"
       },
       "apply": {
         "model": "veilmatics:block/fluid_pipe_arm",
@@ -33,7 +39,8 @@
     },
     {
       "when": {
-        "west": "true"
+        "west": "true",
+        "span": "false"
       },
       "apply": {
         "model": "veilmatics:block/fluid_pipe_arm",
@@ -42,7 +49,8 @@
     },
     {
       "when": {
-        "up": "true"
+        "up": "true",
+        "span": "false"
       },
       "apply": {
         "model": "veilmatics:block/fluid_pipe_arm",
@@ -51,7 +59,8 @@
     },
     {
       "when": {
-        "down": "true"
+        "down": "true",
+        "span": "false"
       },
       "apply": {
         "model": "veilmatics:block/fluid_pipe_arm",
@@ -60,7 +69,8 @@
     },
     {
       "when": {
-        "north": "false"
+        "north": "false",
+        "span": "false"
       },
       "apply": {
         "model": "veilmatics:block/fluid_pipe_stop"
@@ -68,7 +78,8 @@
     },
     {
       "when": {
-        "east": "false"
+        "east": "false",
+        "span": "false"
       },
       "apply": {
         "model": "veilmatics:block/fluid_pipe_stop",
@@ -77,7 +88,8 @@
     },
     {
       "when": {
-        "south": "false"
+        "south": "false",
+        "span": "false"
       },
       "apply": {
         "model": "veilmatics:block/fluid_pipe_stop",
@@ -86,7 +98,8 @@
     },
     {
       "when": {
-        "west": "false"
+        "west": "false",
+        "span": "false"
       },
       "apply": {
         "model": "veilmatics:block/fluid_pipe_stop",
@@ -95,7 +108,8 @@
     },
     {
       "when": {
-        "up": "false"
+        "up": "false",
+        "span": "false"
       },
       "apply": {
         "model": "veilmatics:block/fluid_pipe_stop",
@@ -104,10 +118,42 @@
     },
     {
       "when": {
-        "down": "false"
+        "down": "false",
+        "span": "false"
       },
       "apply": {
         "model": "veilmatics:block/fluid_pipe_stop",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "span": "true",
+        "north": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/fluid_pipe_span"
+      }
+    },
+    {
+      "when": {
+        "span": "true",
+        "north": "false",
+        "east": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/fluid_pipe_span",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "span": "true",
+        "north": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/fluid_pipe_span",
         "x": 90
       }
     }

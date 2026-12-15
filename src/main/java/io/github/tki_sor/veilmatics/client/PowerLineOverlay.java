@@ -147,12 +147,12 @@ public final class PowerLineOverlay {
         for (int i = 0; i < samples; i++) {
             int x = a.x() + i * dx / samples;
             int y = a.y() + i * dy / samples;
-            g.fill(x, y, x + width, y + width, ink);
+            FactoryLabels.trace(g, x, y, x + width, y + width, ink);
         }
         int x = a.x() + (int) Math.round(phase * dx);
         int y = a.y() + (int) Math.round(phase * dy);
         int radius = !distant && (hot || watts > Electrical.CABLE_W / 2) ? 2 : 1;
-        g.fill(x - radius, y - radius, x + radius + 1, y + radius + 1, 0xFFB55732);
-        g.fill(x - 1, y - 1, x + 1, y + 1, 0xFFFFEDAE);
+        FactoryLabels.trace(g, x - radius, y - radius, x + radius + 1, y + radius + 1, 0xFFB55732);
+        FactoryLabels.trace(g, x - 1, y - 1, x + 1, y + 1, 0xFFFFEDAE);
     }
 }

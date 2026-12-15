@@ -326,9 +326,36 @@ public final class TransportBlockEntity extends BlockEntity {
 
     boolean drawsFrom(ServerLevel level, BlockPos source, Item item) {
         Direction entry = TransportBlock.output(getBlockState()).getOpposite();
-        if (isRemoved() || !cargo.isEmpty() || !inlet(entry).equals(source) || !clear(level)) return false;
+        if (isRemoved() || !cargo.isEmpty() || !clear(level) || !attached(source, entry)) return false;
         if (entry == Direction.UP && !matchesChuteFilter(filterItem(), item.getDefaultInstance())) return false;
         return loadStatus(level) == Handoff.ACCEPTED;
+    }
+
+    private boolean attached(BlockPos source, Direction rear) {
+        return inlet(rear).equals(source) || flatBelt() && (worldPosition.relative(rear.getClockWise()).equals(source)
+                || worldPosition.relative(rear.getCounterClockWise()).equals(source));
+    }
+
+    /// A flush-mounted corner takes the actual first item from the sending tray.
+    /// The rear inlet is still pulled by the belt and never injected a second time.
+    void sideLoad(ServerLevel level, Direction output, WorkshopHatch.Tray tray) {
+        if (!flatBelt() || !output.getAxis().isHorizontal()
+                || output.getAxis() == getBlockState().getValue(TransportBlock.FACING).getAxis()
+                || !cargo.isEmpty() || isRemoved() || tray.isEmpty()) return;
+        if (entrySide == output.getOpposite()) {
+            var peer = worldPosition.relative(output);
+            if (available(level, peer)) {
+                var source = present(level, peer);
+                if (source instanceof ProcessBuffer tank && WorkshopHatch.source(level, tank, entrySide, null) != null)
+                    return;
+                if (source instanceof TransportBlockEntity other && other.flatBelt()
+                        && other.getBlockState().getValue(TransportBlock.FACING) == entrySide
+                        && other.waitingForOutput(level.getGameTime())) return;
+            }
+        }
+        cargo = tray.removeItem(0, 1);
+        entrySide = output.getOpposite();
+        publish(level);
     }
 
     private Component readIntake(ServerLevel server, Direction entry, @Nullable Item sample) {

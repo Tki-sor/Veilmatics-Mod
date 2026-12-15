@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.server;
 
+import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock.Batch;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.SlotChange;
@@ -328,7 +329,9 @@ public final class MoonCellGeneratorBlock extends Block implements PowerProbeIte
                 consumer = front;
             }
         }
-        Component phase = Component.translatable(STATUS + preview(level, pos, state, consumer, null).phase);
-        return Component.translatable(STATUS + "summary", phase, state.getValue(CHARGE));
+        int stored = EnergyBuffer.storedJ(level, pos, state);
+        String message = stored > 0 && !level.hasNeighborSignal(pos) ? "stored" : preview(level, pos, state, consumer, null).phase;
+        return Component.translatable(STATUS + "summary", Component.translatable(STATUS + message),
+                EngineeringUnits.energy(stored));
     }
 }

@@ -41,6 +41,7 @@ public final class HydraulicGameTests {
     private static final Identifier RESERVE = id("hydraulic_valve_floor");
     private static final Identifier COMMIT = id("hydraulic_direct_steam");
     private static final Identifier TEMPER = id("hydraulic_temper_fallback");
+    private static final Identifier SEAM = id("hydraulic_span_refit");
     private static final Identifier SOCKETS = id("hydraulic_turned_ports");
     private static final BlockPos PIPE = new BlockPos(2, 1, 2);
     private static final BlockPos CELL = PIPE.above();
@@ -54,13 +55,14 @@ public final class HydraulicGameTests {
             registry.register(RESERVE, HydraulicGameTests::reserve);
             registry.register(COMMIT, HydraulicGameTests::steam);
             registry.register(TEMPER, HydraulicGameTests::temper);
+            registry.register(SEAM, HydraulicGameTests::seam);
             registry.register(SOCKETS, HydraulicGameTests::sockets);
         });
     }
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(ROLLBACK);
-        for (var test : List.of(ROLLBACK, PRIORITY, LAVA, RESERVE, COMMIT, TEMPER, SOCKETS)) {
+        for (var test : List.of(ROLLBACK, PRIORITY, LAVA, RESERVE, COMMIT, TEMPER, SEAM, SOCKETS)) {
             var data = new TestData<>(environment, id("press_test"), 200, 0, true);
             event.registerTest(test, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, test), data));
         }
@@ -209,6 +211,27 @@ public final class HydraulicGameTests {
             t.assertValueEqual(cold.countItem(Items.BUCKET), 1, "旧桶退回");
             t.assertValueEqual(cold.countItem(ARCANE_CHIP.get()), 1, "保留淬火模块");
         }).thenSucceed();
+    }
+
+    private static void seam(GameTestHelper t) {
+        t.setBlock(PIPE, FLUID_PIPE.get());
+        t.setBlock(PIPE.east(), FLUID_PIPE.get());
+        t.setBlock(PIPE.west(), FLUID_PIPE.get());
+        t.assertBlockProperty(PIPE, FluidPipeBlock.SPAN, true);
+        t.setBlock(PIPE.north(), FLUID_PIPE.get());
+        t.assertBlockProperty(PIPE, FluidPipeBlock.SPAN, false);
+        t.setBlock(PIPE.north(), Blocks.AIR);
+        t.assertBlockProperty(PIPE, FluidPipeBlock.SPAN, true);
+        t.setBlock(PIPE.east(), ROCK_CONDENSER.get());
+        t.assertBlockProperty(PIPE, FluidPipeBlock.SPAN, false);
+        t.setBlock(PIPE.east(), Blocks.AIR);
+        t.setBlock(PIPE.west(), Blocks.AIR);
+        t.setBlock(PIPE.above(), FLUID_PIPE.get());
+        t.setBlock(PIPE.below(), FLUID_PIPE.get());
+        t.assertBlockProperty(PIPE, FluidPipeBlock.SPAN, true);
+        t.setBlock(PIPE.below(), Blocks.AIR);
+        t.assertBlockProperty(PIPE, FluidPipeBlock.SPAN, false);
+        t.succeed();
     }
 
     private static void sockets(GameTestHelper t) {

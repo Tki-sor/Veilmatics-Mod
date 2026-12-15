@@ -45,6 +45,16 @@ final class FactorySpace {
         return true;
     }
 
+    /// Drop a moving pip whole when any part would paint over protected text.
+    /// This path runs for each trace point and must not allocate rectangles.
+    boolean clear(int left, int top, int right, int bottom) {
+        if (left < 0 || top < 0 || right > width || bottom > height || right <= left || bottom <= top) return false;
+        for (int i = 0; i < blocked.size(); i++) {
+            if (blocked.get(i).touches(left, top, right-left, bottom-top, 0)) return false;
+        }
+        return true;
+    }
+
     boolean free(Rect rect) {
         if (rect.x < MARGIN || rect.y < MARGIN || rect.right() > width - MARGIN
                 || rect.bottom() > height - MARGIN) return false;

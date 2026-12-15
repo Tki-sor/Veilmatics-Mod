@@ -1133,12 +1133,11 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         return count;
     }
 
-    private static Component shortage(ServerLevel level, BlockPos port, Item item, int needed, boolean top) {
-        Container box = MechanicalPressBlock.inventory(level, port);
-        if (box == null) return Component.translatable(STATUS + (top ? "no_top_box" : "no_input_box"));
+    private static Component shortage(ServerLevel level, BlockPos machine, BlockPos port, Item item, int needed, boolean top) {
+        Container box = WorkshopHatch.input(level, machine, top ? Role.REAGENT : Role.FEED, port);
         ItemStack plain = item.getDefaultInstance();
         return Component.translatable(STATUS + (top ? "top_count" : "input_count"),
-                plain.getHoverName(), available(box, plain), needed);
+                plain.getHoverName(), box == null ? 0 : available(box, plain), needed);
     }
 
     @Override
@@ -1148,9 +1147,9 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
 
     private Component inspection(ServerLevel level, BlockPos pos, BlockState state, Intent intent) {
         Cycle cycle = evaluate(level, pos, state, intent);
-        BlockPos input = pos.relative(state.getValue(FACING).getOpposite());
+        BlockPos input = pos.relative(MachinePorts.resolved(level, pos, Role.FEED, state.getValue(FACING).getOpposite()));
         if (cycle.phase.equals("nuggets")) {
-            Container box = MechanicalPressBlock.inventory(level, input);
+            Container box = WorkshopHatch.input(level, pos, Role.FEED, input);
             if (box == null) return Component.translatable(STATUS + "no_input_box");
             return Component.translatable(STATUS + "partial_pair", available(box, Items.IRON_NUGGET.getDefaultInstance()),
                     available(box, Items.COPPER_NUGGET.getDefaultInstance()));
@@ -1161,20 +1160,20 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         }
         Recipe selected = recipe(cycle.mode);
         Component detail = switch (cycle.phase) {
-            case "input_count" -> shortage(level, input, selected.ingredient(), selected.amount, false);
-            case "cable_top_count" -> shortage(level, pos.relative(MachinePorts.resolved(level, pos, Role.REAGENT, Direction.UP)), selected.ingredient(), selected.amount, true);
-            case "quad_steel" -> shortage(level, input, selected.ingredient(), CHIPS_PER_CELL, false);
-            case "quad_crystal" -> shortage(level, pos.relative(MachinePorts.resolved(level, pos, Role.REAGENT, Direction.UP)), selected.topIngredient(), CHIPS_PER_CELL, true);
-            case "top_steel" -> shortage(level, pos.relative(MachinePorts.resolved(level, pos, Role.REAGENT, Direction.UP)), ContentRegistry.STEEL_PLATE.get(), 1, true);
+            case "input_count" -> shortage(level, pos, input, selected.ingredient(), selected.amount, false);
+            case "cable_top_count" -> shortage(level, pos, pos.relative(MachinePorts.resolved(level, pos, Role.REAGENT, Direction.UP)), selected.ingredient(), selected.amount, true);
+            case "quad_steel" -> shortage(level, pos, input, selected.ingredient(), CHIPS_PER_CELL, false);
+            case "quad_crystal" -> shortage(level, pos, pos.relative(MachinePorts.resolved(level, pos, Role.REAGENT, Direction.UP)), selected.topIngredient(), CHIPS_PER_CELL, true);
+            case "top_steel" -> shortage(level, pos, pos.relative(MachinePorts.resolved(level, pos, Role.REAGENT, Direction.UP)), ContentRegistry.STEEL_PLATE.get(), 1, true);
             case "salvage_count" -> {
-                Container box = MechanicalPressBlock.inventory(level, input);
+                Container box = WorkshopHatch.input(level, pos, Role.FEED, input);
                 if (box == null) yield Component.translatable(STATUS + "no_input_box");
                 yield Component.translatable(STATUS + "salvage_count",
                         available(box, ContentRegistry.POWER_CABLE_ITEM.get().getDefaultInstance()),
                         available(box, ContentRegistry.SHAFT_ITEM.get().getDefaultInstance()));
             }
             case "amethyst", "top_count", "recovery_crystal", "refining_crystal" ->
-                    shortage(level, pos.relative(MachinePorts.resolved(level, pos, Role.REAGENT, Direction.UP)), selected.topIngredient(), 1, true);
+                    shortage(level, pos, pos.relative(MachinePorts.resolved(level, pos, Role.REAGENT, Direction.UP)), selected.topIngredient(), 1, true);
             case "full" -> Component.translatable(STATUS + "output_item",
                     Component.literal(selected.outputAmount + " × ")
                             .append(selected.product().getDefaultInstance().getHoverName()));
