@@ -1,10 +1,13 @@
 package io.github.tki_sor.veilmatics.client;
 
+import io.github.tki_sor.veilmatics.client.mixin.WorldCreationCommandsAccess;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.Difficulty;
@@ -12,6 +15,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
 import net.minecraft.world.level.levelgen.WorldOptions;
+import org.jspecify.annotations.Nullable;
 
 public final class FrontierCreateScreen extends Screen {
     private static final int WIDTH = 268;
@@ -19,6 +23,9 @@ public final class FrontierCreateScreen extends Screen {
     private static final int INK = 0xff352622;
     private static final int SEPIA = 0xff6b4434;
     private static final String[] LABELS = {"name", "seed", "type", "game", "level"};
+    private static final int COMMANDS_ROW = LABELS.length;
+    private static final int NOTES_ROW = COMMANDS_ROW + 1;
+    private static final Component COMMANDS = Component.translatable("selectWorld.allowCommands");
 
     private final Runnable close;
     private String name = label("default").getString();
@@ -27,6 +34,8 @@ public final class FrontierCreateScreen extends Screen {
     private Preset preset = Preset.INDUSTRIAL;
     private GameType mode = GameType.SURVIVAL;
     private Difficulty difficulty = Difficulty.EASY;
+    private @Nullable Boolean commands;
+    private Button commandsButton;
     private FrontierPreparation preparation;
     private boolean painted;
     private boolean returning;
@@ -71,9 +80,9 @@ public final class FrontierCreateScreen extends Screen {
 
     @Override
     protected void init() {
-        step = Math.clamp((height - 121) / 5, 23, 31);
+        step = Math.clamp((height - 97) / (NOTES_ROW + 1), 20, 31);
         left = Math.min(width / 10 + 18, (width - WIDTH) / 2 + 6);
-        top = (height - row(5) - 63) / 2;
+        top = (height - row(NOTES_ROW) - 63) / 2;
         button(WIDTH - 94, 9, 94, label("advanced"), b -> {
             if (!returning) minecraft.gui.setScreen(new FrontierLoadingScreen(this));
         });
@@ -94,6 +103,7 @@ public final class FrontierCreateScreen extends Screen {
         Button play = choice(3, modeLabel(), b -> {
             mode = mode == GameType.SURVIVAL ? GameType.CREATIVE : GameType.SURVIVAL;
             b.setMessage(modeLabel());
+            commandsButton.setMessage(commandsLabel());
         });
         FrontierSkin.paint(play, (g, w) -> selector(g, w, mode.getShortDisplayName(), mode == GameType.SURVIVAL ? 0 : 1, 2));
         Button level = choice(4, difficultyLabel(), b -> {
@@ -101,8 +111,14 @@ public final class FrontierCreateScreen extends Screen {
             b.setMessage(difficultyLabel());
         });
         FrontierSkin.paint(level, (g, w) -> selector(g, w, difficulty.getDisplayName(), difficulty.ordinal(), 4));
-        button(96, row(5) + 31, 66, CommonComponents.GUI_BACK, b -> onClose());
-        Button create = button(168, row(5) + 31, 100, label("start"), b -> create());
+        commandsButton = button(0, row(COMMANDS_ROW), WIDTH, commandsLabel(), b -> {
+            commands = !allowCommands();
+            b.setMessage(commandsLabel());
+        });
+        commandsButton.setTooltip(Tooltip.create(Component.translatable("selectWorld.allowCommands.info")));
+        FrontierSkin.paint(commandsButton, (g, w) -> selector(g, w, w.getMessage(), allowCommands() ? 1 : 0, 2));
+        button(96, row(NOTES_ROW) + 31, 66, CommonComponents.GUI_BACK, b -> onClose());
+        Button create = button(168, row(NOTES_ROW) + 31, 100, label("start"), b -> create());
         FrontierSkin.paint(create, FrontierSkin::primary);
         create.active = !name.isBlank();
         world.setResponder(value -> {
@@ -125,6 +141,22 @@ public final class FrontierCreateScreen extends Screen {
 
     private Component difficultyLabel() {
         return label("difficulty", difficulty.getDisplayName());
+    }
+
+    private boolean allowCommands() {
+        return commands != null ? commands : mode == GameType.CREATIVE;
+    }
+
+    private Component commandsLabel() {
+        return CommonComponents.optionStatus(COMMANDS, allowCommands());
+    }
+
+    void applyCommandsTo(WorldCreationUiState state) {
+        if (commands != null) state.setAllowCommands(commands);
+    }
+
+    void copyCommandsFrom(WorldCreationUiState state) {
+        commands = ((WorldCreationCommandsAccess) state).veilmatics$explicitCommandsChoice();
     }
 
     private int row(int index) {
@@ -156,7 +188,7 @@ public final class FrontierCreateScreen extends Screen {
     private void create() {
         if (returning || minecraft.gui.screen() != this || name.isBlank() || minecraft.getSingleplayerServer() != null) return;
         var settings = new LevelSettings(name.strip(), mode, new LevelSettings.DifficultySettings(difficulty, false, false),
-                mode == GameType.CREATIVE, WorldDataConfiguration.DEFAULT);
+                allowCommands(), WorldDataConfiguration.DEFAULT);
         boolean industrial = preset == Preset.INDUSTRIAL;
         long selected = WorldOptions.parseSeed(seed).orElseGet(WorldOptions::randomSeed);
         minecraft.gui.setScreen(new FrontierLoadingScreen(this, preparation, settings, new WorldOptions(selected, !industrial, false),
@@ -188,7 +220,7 @@ public final class FrontierCreateScreen extends Screen {
             return;
         }
         FrontierSkin.skyline(g, width, height);
-        int bottom = top + row(5) + 51;
+        int bottom = top + row(NOTES_ROW) + 51;
         paper(g, left - 23, top, left + WIDTH + 13, bottom + 12);
         int scale = font.width(title) <= 80 ? 2 : 1;
         g.pose().pushMatrix();
@@ -201,7 +233,7 @@ public final class FrontierCreateScreen extends Screen {
             g.text(font, label(LABELS[i]), left, top + row(i) + 6, SEPIA, false);
         }
         boolean frontier = preset != Preset.STANDARD;
-        int note = top + row(5) + 2;
+        int note = top + row(NOTES_ROW) + 2;
         g.text(font, label(preset == Preset.INDUSTRIAL ? "plains" : frontier ? "camp" : "wild"), left, note, INK, false);
         g.text(font, label(frontier ? "rules" : "vanilla"), left, note + 12, INK, false);
 

@@ -242,10 +242,10 @@ public final class CameraController {
         int w = window.getGuiScaledWidth(), h = window.getGuiScaledHeight();
         double x = cursorX(), y = cursorY();
         if (projectionReady && camera.isInitialized()) {
-            var plane = camera.getNearPlane(camera.getFov());
+            var inverse = WorkshopPicking.inverseProjection(camera);
             var origin = camera.position();
-            var from = WorkshopPicking.layerPoint(origin, WorkshopPicking.cursorRay(plane, dragX, dragY, w, h), lockedLayer);
-            var to = WorkshopPicking.layerPoint(origin, WorkshopPicking.cursorRay(plane, x, y, w, h), lockedLayer);
+            var from = WorkshopPicking.layerPoint(origin, WorkshopPicking.cursorRay(inverse, dragX, dragY, w, h), lockedLayer);
+            var to = WorkshopPicking.layerPoint(origin, WorkshopPicking.cursorRay(inverse, x, y, w, h), lockedLayer);
             if (from != null && to != null) {
                 // 拖动前后的地面交点之差同时修正透视、旋转和缩放。
                 var offset = from.subtract(to);

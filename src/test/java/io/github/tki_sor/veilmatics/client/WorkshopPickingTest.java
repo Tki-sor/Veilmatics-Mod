@@ -8,8 +8,9 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
+import org.joml.Matrix4f;
 
-/** 使用游戏的近裁剪面和方块坐标，无需启动客户端。 */
+/** Numerically exercises the rendered projection and the world-space placement geometry. */
 public final class WorkshopPickingTest {
     private WorkshopPickingTest() {}
 
@@ -23,6 +24,7 @@ public final class WorkshopPickingTest {
             view(width, new Vec3(-6, 8, 0), new Vec3(0, 0, -half), new Vec3(4, 3, 0));
         }
 
+        checkEffectiveFov();
         checkLayerRay();
         checkLastCorner();
         var mob = new AABB(0, 0, 3, 1, 2, 4);
@@ -102,19 +104,49 @@ public final class WorkshopPickingTest {
         constructor.setAccessible(true);
         var plane = constructor.newInstance(origin.scale(-1), left, up);
         double center = width / 2.0;
-        close(project(plane, origin, width, center, 90), Vec3.ZERO);
-        close(project(plane, origin, width, 0, 90), left);
-        close(project(plane, origin, width, width, 90), left.scale(-1));
+        var inverse = inverseView(width, origin, 2 * Math.atan(0.5));
+        projected(plane, inverse, origin, width, center, 90, Vec3.ZERO);
+        projected(plane, inverse, origin, width, 0, 90, left);
+        projected(plane, inverse, origin, width, width, 90, left.scale(-1));
         // 上下边缘分别下降 5 和 11 格才到裁剪面，按相似三角形外推到地面。
         Vec3 horizontal = new Vec3(up.x, 0, up.z);
-        close(project(plane, origin, width, center, 0), horizontal.scale(2.5));
-        close(project(plane, origin, width, center, 180), horizontal.scale(-12.5 / 11));
+        projected(plane, inverse, origin, width, center, 0, horizontal.scale(2.5));
+        projected(plane, inverse, origin, width, center, 180, horizontal.scale(-12.5 / 11));
     }
 
-    private static Vec3 project(Camera.NearPlane plane, Vec3 origin, int width, double x, double y) {
-        Vec3 ray = WorkshopPicking.cursorRay(plane, x, y, width, 180);
+    private static void checkEffectiveFov() {
+        Vec3 origin = new Vec3(0, 8, -6);
+        var standard = inverseView(320, origin, Math.toRadians(40));
+        var narrow = inverseView(320, origin, Math.toRadians(10));
+        var center = WorkshopPicking.cursorRay(narrow, 160, 90, 320, 180);
+        check(center.distanceTo(WorkshopPicking.cursorRay(standard, 160, 90, 320, 180)) < 1e-6,
+                "FOV changes scale, not the middle of the screen");
+        double standardOffset = edgeX(standard, origin);
+        double narrowOffset = edgeX(narrow, origin);
+        check(Math.abs(standardOffset - 10 * Math.tan(Math.toRadians(20)) * 320 / 180) < 1e-4,
+                "actual 40-degree projection offset");
+        check(Math.abs(narrowOffset - 10 * Math.tan(Math.toRadians(5)) * 320 / 180) < 1e-4,
+                "actual 10-degree projection offset");
+        check(WorkshopPicking.cursorRay(narrow, 10, 10, 0, 180) == Vec3.ZERO, "empty viewport");
+    }
+
+    private static double edgeX(Matrix4f inverse, Vec3 origin) {
+        var edge = WorkshopPicking.cursorRay(inverse, 0, 90, 320, 180);
+        return WorkshopPicking.layerPoint(origin, edge, 0).x;
+    }
+
+    private static Matrix4f inverseView(int width, Vec3 origin, double fov) {
+        var rotation = new Matrix4f().lookAlong((float)-origin.x, (float)-origin.y, (float)-origin.z, 0, 1, 0);
+        return new Matrix4f().perspective((float)fov, width / 180.0F, 0.05F, 512, true).mul(rotation).invert();
+    }
+
+    private static void projected(Camera.NearPlane plane, Matrix4f inverse, Vec3 origin, int width,
+                                  double x, double y, Vec3 expected) {
+        Vec3 ray = WorkshopPicking.cursorRay(inverse, x, y, width, 180);
         check(Math.abs(ray.length() - 1) < 1e-9, "射线必须归一化");
-        return WorkshopPicking.layerPoint(origin, ray, 0);
+        var old = plane.getPointOnPlane((float)(2*x/width - 1), (float)(1 - 2*y/180)).normalize();
+        check(ray.distanceTo(old) < 1e-6, "unchanged no-mod camera direction");
+        check(WorkshopPicking.layerPoint(origin, ray, 0).distanceTo(expected) < 1e-5, "expected floor point " + expected);
     }
 
     private static void close(Vec3 actual, Vec3 expected) {

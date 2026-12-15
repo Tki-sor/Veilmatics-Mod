@@ -4,7 +4,6 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import java.util.Locale;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.SectionPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BiomeTags;
@@ -137,11 +136,7 @@ public final class RidgeTurbineBlock extends Block implements PowerProbeItem.Loc
 
     private static boolean exposed(ServerLevel level, BlockPos pos) {
         BlockPos above = pos.above();
-        if (!level.isInWorldBounds(above) || !level.isEmptyBlock(above) || !level.dimensionType().hasSkyLight())
-            return false;
-        var sources = level.getChunkAt(pos).getSkyLightSources();
-        return sources.getLowestSourceY(SectionPos.sectionRelative(pos.getX()), SectionPos.sectionRelative(pos.getZ()))
-                <= above.getY();
+        return level.isInWorldBounds(above) && level.isEmptyBlock(above) && SkyExposure.above(level, pos);
     }
 
     private static boolean ridge(ServerLevel level, BlockPos pos) {

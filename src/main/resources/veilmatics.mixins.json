@@ -28,6 +28,7 @@
     "MenuButtonMixin",
     "MenuSliderMixin",
     "WorldMenuMixin",
+    "WorldCreationCommandsAccess",
     "WorldListMixin",
     "CameraMixin",
     "CameraScrollMixin",

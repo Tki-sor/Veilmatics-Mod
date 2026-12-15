@@ -12,7 +12,6 @@ import net.minecraft.client.gui.components.OptionsList;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.options.AccessibilityOptionsScreen;
 import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.gui.screens.options.OptionsSubScreen;
 import net.minecraft.client.gui.screens.options.SoundOptionsScreen;
@@ -102,9 +101,6 @@ abstract class SettingsPageMixin implements SettingsTabs.Page {
     @Inject(method = "repositionElements", at = @At("RETURN"))
     private void veilmatics$position(CallbackInfo ci) {
         if (list instanceof SettingsList settings) {
-            if ((Object) this instanceof AccessibilityOptionsScreen) {
-                settings.resetOption(options.narrator());
-            }
             veilmatics$tabs.arrange((Screen) (Object) this, layout, settings);
         }
     }

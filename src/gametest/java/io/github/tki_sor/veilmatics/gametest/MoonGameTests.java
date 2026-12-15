@@ -129,6 +129,9 @@ public final class MoonGameTests {
             test.setBlock(pos.above(2), Blocks.STONE);
             test.tickBlock(pos);
             test.assertBlockProperty(pos, MoonInfuserBlock.CHARGE, 0);
+            test.setBlock(pos.above(2), Blocks.TINTED_GLASS);
+            test.tickBlock(pos);
+            test.assertBlockProperty(pos, MoonInfuserBlock.CHARGE, 0);
             test.setBlock(pos.above(2), Blocks.GLASS);
             test.tickBlock(pos);
             test.assertBlockProperty(pos, MoonInfuserBlock.CHARGE, 1);

@@ -22,6 +22,9 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
+import org.joml.Vector3f;
 
 import java.util.function.Function;
 
@@ -61,8 +64,9 @@ public final class WorkshopPicking {
         if (!CameraController.worldPointer() || !CameraController.projectionReady() || !camera.isInitialized() || window.getGuiScaledWidth() <= 0 || window.getGuiScaledHeight() <= 0) return;
 
         Vec3 origin = camera.position();
-        Vec3 ray = cursorRay(camera.getNearPlane(camera.getFov()), CameraController.cursorX(),
-                CameraController.cursorY(), window.getGuiScaledWidth(), window.getGuiScaledHeight());
+        Vec3 ray = cursorRay(inverseProjection(camera), CameraController.cursorX(), CameraController.cursorY(),
+                window.getGuiScaledWidth(), window.getGuiScaledHeight());
+        if (ray == Vec3.ZERO) return;
         double range = player.blockInteractionRange();
         BlockHitResult hit;
         BlockPos mountedTarget = null;
@@ -233,10 +237,18 @@ public final class WorkshopPicking {
                 SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()));
     }
 
-    static Vec3 cursorRay(Camera.NearPlane plane, double cursorX, double cursorY, int width, int height) {
+    static Matrix4f inverseProjection(Camera camera) {
+        // This is the world renderer's projection, including any FOV change made after getFov().
+        return camera.getViewRotationProjectionMatrix(new Matrix4f()).invert();
+    }
+
+    static Vec3 cursorRay(Matrix4fc clipToCameraRelativeWorld, double cursorX, double cursorY, int width, int height) {
+        if (width <= 0 || height <= 0) return Vec3.ZERO;
         float x = (float) (2 * cursorX / width - 1);
         float y = (float) (1 - 2 * cursorY / height);
-        return plane.getPointOnPlane(x, y).normalize();
+        // The matrix omits translation. An interior depth therefore maps straight to a ray from the eye.
+        var point = clipToCameraRelativeWorld.transformProject(x, y, 0.5F, new Vector3f());
+        return point.isFinite() ? new Vec3(point.x, point.y, point.z).normalize() : Vec3.ZERO;
     }
 
     static Vec3 layerPoint(Vec3 origin, Vec3 ray, int layer) {

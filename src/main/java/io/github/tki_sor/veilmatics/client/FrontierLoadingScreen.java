@@ -63,7 +63,15 @@ final class FrontierLoadingScreen extends Screen {
             if (!FrontierPreparation.idle()) return;
             started = true;
             try {
-                CreateWorldScreen.openFresh(minecraft, () -> minecraft.gui.setScreen(form));
+                CreateWorldScreen.openFresh(minecraft, () -> {
+                    if (minecraft.gui.screen() instanceof CreateWorldScreen advanced) {
+                        form.copyCommandsFrom(advanced.getUiState());
+                    }
+                    minecraft.gui.setScreen(form);
+                });
+                if (minecraft.gui.screen() instanceof CreateWorldScreen advanced) {
+                    form.applyCommandsTo(advanced.getUiState());
+                }
             } catch (Exception failure) {
                 fail(failure);
             }

@@ -9,7 +9,6 @@ import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.SlotChange;
 import java.util.Locale;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.SectionPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
@@ -207,7 +206,7 @@ public final class MoonInfuserBlock extends Block implements PowerProbeItem.Loca
         if (role == Role.STEEL) return new Step(charge, 0, "feed");
         if (role == Role.CHARGE && charge == CAPACITY && rear instanceof BarrelBlockEntity
                 && MoonCellBarrel.chargingPort(level, inlet, outlet)
-                && (gathered || level.dimension() == Level.OVERWORLD && exposed(level, pos))) {
+                && (gathered || level.dimension() == Level.OVERWORLD && SkyExposure.above(level, pos))) {
             var plan = MoonCellBarrel.charge(level, inlet, rear);
             if (plan.exchange() == null) return new Step(charge, 0, plan.phase());
             if (!ComparatorOutput.canNotify(level, inlet)) return new Step(charge, 0, "unloaded");
@@ -274,18 +273,7 @@ public final class MoonInfuserBlock extends Block implements PowerProbeItem.Loca
     private static boolean moonlight(ServerLevel level, BlockPos pos) {
         if (level.dimension() != Level.OVERWORLD) return false;
         long time = Math.floorMod(level.getOverworldClockTime(), 24000L);
-        return time >= 13000 && time < 23000 && exposed(level, pos);
-    }
-
-    /// 区块的天光源列随遮挡同步变化，亮度传播可能晚于本刻新搭的屋顶。
-    private static boolean exposed(ServerLevel level, BlockPos pos) {
-        if (!level.dimensionType().hasSkyLight()) return false;
-        var chunk = level.getChunkSource().getChunkNow(SectionPos.blockToSectionCoord(pos.getX()),
-                SectionPos.blockToSectionCoord(pos.getZ()));
-        if (chunk == null) return false;
-        var sources = chunk.getSkyLightSources();
-        return sources.getLowestSourceY(SectionPos.sectionRelative(pos.getX()), SectionPos.sectionRelative(pos.getZ()))
-                <= pos.getY() + 1;
+        return time >= 13000 && time < 23000 && SkyExposure.above(level, pos);
     }
 
     private static boolean removingDrive(Player player) {
@@ -408,7 +396,7 @@ public final class MoonInfuserBlock extends Block implements PowerProbeItem.Loca
             phase = "last";
         } else if (phase.equals("wait")) {
             if (level.dimension() != Level.OVERWORLD) phase = "world";
-            else if (!exposed(level, pos)) phase = "roof";
+            else if (!SkyExposure.above(level, pos)) phase = "roof";
         } else if (phase.equals("full") || phase.equals("cell_full")) {
             phase = blockedOutlet(level, pos.relative(front), state, phase);
         } else if (phase.equals("missing") && step.charge > state.getValue(CHARGE)) {

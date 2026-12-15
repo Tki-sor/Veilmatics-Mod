@@ -9,7 +9,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.OptionsList;
 import net.minecraft.client.gui.screens.options.AccessibilityOptionsScreen;
-import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.gui.screens.options.OptionsSubScreen;
 import org.jspecify.annotations.Nullable;
 import net.minecraft.network.chat.Component;
@@ -34,7 +33,9 @@ public final class SettingsList extends OptionsList {
             var options = minecraft.options;
             entries = Arrays.stream(entries)
                     .filter(option -> option != options.bobView() && option != options.darkMojangStudiosBackground()
-                            && option != options.hideSplashTexts() && option != options.narratorHotkey())
+                            && option != options.hideSplashTexts() && option != options.narratorHotkey()
+                            && option != options.narrator() && option != options.highContrast()
+                            && option != options.hideLightningFlash() && option != options.highContrastBlockOutline())
                     .toArray(OptionInstance<?>[]::new);
         }
         super.addSmall(entries);
@@ -42,10 +43,8 @@ public final class SettingsList extends OptionsList {
 
     @Override
     public void addSmall(AbstractWidget first, OptionInstance<?> option, @Nullable AbstractWidget second) {
-        if (accessibility && option == minecraft.options.narrator() && second != null
-                && second.getMessage().equals(OptionsScreen.CONTROLS)) {
-            second = null;
-        }
+        // Narration is kept on Sound. Vanilla adds its Accessibility row through this overload.
+        if (accessibility && option == minecraft.options.narrator()) return;
         super.addSmall(first, option, second);
     }
 

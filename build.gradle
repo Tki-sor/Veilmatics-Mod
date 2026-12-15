@@ -19,6 +19,39 @@ sourceSets {
     }
 }
 
+
+repositories {
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'CurseMaven'
+                url = uri('https://cursemaven.com')
+            }
+        }
+        filter { includeGroup('curse.maven') }
+    }
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'Modrinth'
+                url = uri('https://api.modrinth.com/maven')
+            }
+        }
+        filter { includeGroup('maven.modrinth') }
+    }
+}
+
+dependencies {
+    implementation 'curse.maven:lithium-360438:10145501'
+    implementation 'curse.maven:scalablelux-1055925:10143176'
+    if (providers.gradleProperty('withC2me').map { it.toBoolean() }.getOrElse(false)) {
+        implementation 'maven.modrinth:COlSi5iR:AtB6N7CB'
+    }
+    implementation 'curse.maven:ferritecore-429235:7806039'
+    implementation 'curse.maven:modernui-unofficial-port-1698418:10279480'
+    implementation "curse.maven:sodium-394468:10150780"
+}
+
 neoForge {
     version = project.neo_version
     addModdingDependenciesTo(sourceSets.test)
