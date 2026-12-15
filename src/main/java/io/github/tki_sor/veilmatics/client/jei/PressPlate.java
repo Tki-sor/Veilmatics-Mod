@@ -52,7 +52,7 @@ final class PressPlate extends ProcessPlate {
         boolean required = !recipe.kept().isEmpty();
         var drive = builder.addSlot(CRAFTING_STATION, 34, 31);
         if (!required) drive.setSlotName(ProcessLayout.MODULE);
-        drive.addItemStack(ContentRegistry.MOON_STEEL.get().getDefaultInstance())
+        drive.add(ContentRegistry.MOON_STEEL.get())
                 .addRichTooltipCallback(ProcessLayout.hint(text(required ? "press.retrofit" : "press.assist")));
     }
 

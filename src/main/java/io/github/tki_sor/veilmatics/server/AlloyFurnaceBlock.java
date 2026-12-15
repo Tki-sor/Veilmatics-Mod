@@ -2,9 +2,12 @@ package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.SlotChange;
 import io.github.tki_sor.veilmatics.simulation.thermal.AlloyFurnaceRule;
+import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -20,6 +23,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -35,6 +39,9 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
 
 /// 后进铁板，前出钢板。炉热用完后先取满桥余热，再用芯片电热或燃料。
@@ -46,11 +53,24 @@ public final class AlloyFurnaceBlock extends Block implements PowerProbeItem.Loc
     private static final BooleanProperty BACKUP_FUEL = BooleanProperty.create("backup_fuel");
     private static final String STATUS = "status.veilmatics.alloy_furnace.";
 
+    private static final Map<Direction, VoxelShape> OUTLINE = Shapes.rotateHorizontal(Shapes.or(
+            box(0, 0, 0, 16, 9, 16),
+            box(0, 9, 0, 4, 12, 16),
+            box(12, 9, 0, 16, 12, 16),
+            box(1, 12, 1, 3, 15, 5),
+            box(2, 9, 7, 14, 15, 13),
+            box(12, 12, 12, 16, 16, 16)));
+
     public AlloyFurnaceBlock(BlockBehaviour.Properties properties) {
-        super(properties);
+        super(properties.noOcclusion());
         registerDefaultState(defaultBlockState()
                 .setValue(FACING, Direction.NORTH).setValue(PROGRESS, 0).setValue(HEAT, 0)
                 .setValue(RECOVERED, false).setValue(BACKUP_FUEL, false));
+    }
+
+    @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return OUTLINE.get(state.getValue(FACING));
     }
 
     @Override
@@ -103,8 +123,10 @@ public final class AlloyFurnaceBlock extends Block implements PowerProbeItem.Loc
 
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
-        if (!loaded(level, pos) || level.hasNeighborSignal(pos)) {
-            level.scheduleTick(pos, this, AlloyFurnaceRule.STEP_TICKS);
+        level.scheduleTick(pos, this, AlloyFurnaceRule.STEP_TICKS);
+        if (!loaded(level, pos)) return;
+        if (level.hasNeighborSignal(pos)) {
+            ProcessBuffer.signal(level, pos, ProcessBuffer.PAUSED, 0, false);
             return;
         }
 
@@ -120,20 +142,50 @@ public final class AlloyFurnaceBlock extends Block implements PowerProbeItem.Loc
         var bridge = needsHeat ? HeatBridgeBlock.preheat(level, pos, front) : null;
         var top = needsHeat && bridge == null ? MechanicalPressBlock.inventory(level, fuelPort(level, pos)) : null;
         boolean useElectric = top != null && heater(level, pos, top) == Heater.CHIP;
-        boolean powered = useElectric && PowerCableBlock.draw(level, pos);
-        SlotChange fuel = top != null && !powered && (!useElectric || state.getValue(BACKUP_FUEL))
-                ? fuel(top) : null;
+        boolean cooled = output != null && batch.withinQuenchWindow() && (useElectric || batch.canQuench());
+        boolean pipesReady = cooled && pipedQuench(level, pos);
+        SlotChange bucket = cooled && !pipesReady ? quenchWater(level, pos) : null;
+        boolean wet = pipesReady || bucket != null;
+        int credit = 0;
+        boolean powered = false;
+        if (useElectric) {
+            int before = EnergyBuffer.storedJ(level, pos, state);
+            int threshold = batch.thresholdJ(wet);
+            if (before < threshold) GridWork.advance(level, pos, state, Electrical.HEATING_J, batch.electricTicks(wet));
+            if (PowerCableBlock.loaded(level, pos) != state) return;
+            credit = EnergyBuffer.storedJ(level, pos, state);
+            powered = credit >= threshold;
+            if (!powered && (credit > before || !state.getValue(BACKUP_FUEL))) {
+                ProcessBuffer.signal(level, pos, ProcessBuffer.UNPOWERED, 1, false);
+                return;
+            }
+            // A generator can share the very same storage used by a neighbouring machine.
+            // Re-resolve its stock after the electrical hand-off before touching the billet.
+            if (credit != before) {
+                output = output(level, outlet);
+                if (output == null || !output.canSetItem(level, outlet)) return;
+                if (batch.needsPlate()) {
+                    plate = plate(level, inlet);
+                    if (plate == null || !plate.canSetItem(level, inlet)) return;
+                }
+            }
+        }
+        SlotChange fuel = top != null && !powered ? fuel(top) : null;
         if (fuel != null && !fuel.canSetItem(level, fuelPort(level, pos))) fuel = null;
         if (needsHeat && bridge == null && plate != null && top == null)
             fuel = FurnaceFuelPort.reserve(directFurnace(level, pos));
-        var heated = bridge != null || powered ? new AlloyFurnaceRule(batch.progress(), 1) : batch;
-        boolean canFinish = output != null && batch.canQuench();
-        boolean piped = canFinish && pipedQuench(level, pos);
-        SlotChange water = canFinish && !piped ? quenchWater(level, pos) : null;
-        var next = piped || water != null ? batch.quench() : heated.next(output != null, plate != null, fuel != null);
-        boolean missedPulse = useElectric && !powered && fuel == null;
-        level.scheduleTick(pos, this, AlloyFurnaceRule.STEP_TICKS + (missedPulse ? 1 : 0));
-        if (next == heated) return;
+        var heated = bridge != null ? new AlloyFurnaceRule(batch.progress(), 1) : batch;
+        boolean canFinish = batch.canQuench() || powered && batch.progress() + 1 == AlloyFurnaceRule.STEPS / 2;
+        boolean piped = canFinish && pipesReady;
+        SlotChange water = canFinish ? bucket : null;
+        var next = powered ? batch.electric(credit, wet)
+                : piped || water != null ? batch.quench() : heated.next(output != null, plate != null, fuel != null);
+        if (next == heated) {
+            int mode = output == null ? ProcessBuffer.JAMMED
+                    : useElectric ? ProcessBuffer.UNPOWERED : ProcessBuffer.NO_STOCK;
+            ProcessBuffer.signal(level, pos, mode, useElectric ? 1 : 0, false);
+            return;
+        }
 
         boolean recovered = bridge != null || !batch.needsPlate() && state.getValue(RECOVERED);
         BlockState updated = state.setValue(PROGRESS, next.progress()).setValue(HEAT, next.heat())
@@ -183,11 +235,18 @@ public final class AlloyFurnaceBlock extends Block implements PowerProbeItem.Loc
                 receipt = FrontierOrders.quenchReceipt(level, live, output);
                 tank.setItem(live.slot(), live.replacement(), true);
             }
+            if (powered) GridWork.spend(level, pos, updated, Electrical.HEATING_J);
             output.apply();
             if (water != null) water.box().setChanged();
             if (receipt != null) receipt.confirm(level);
             FrontierOrders.alloyPlate(level);
             if (!recovered && !piped && water == null) HeatBridgeBlock.recover(level, pos, front);
+        }
+        // Only the paid stroke moves the workpiece. Never tell the client that
+        // a quench happened until the water AND the plate have changed hands.
+        if (PowerCableBlock.loaded(level, pos) == updated) {
+            ProcessBuffer.signal(level, pos, ProcessBuffer.RUNNING, powered ? 1 : recovered ? 2 : 0,
+                    next.progress() == 0 && (piped || water != null));
         }
         if (bridge != null) level.updateNeighbourForOutputSignal(bridge.pos(), bridge.state().getBlock());
         if (next.heat() != batch.heat()) level.updateNeighbourForOutputSignal(pos, this);
@@ -318,6 +377,9 @@ public final class AlloyFurnaceBlock extends Block implements PowerProbeItem.Loc
     private static Component summary(ServerLevel level, BlockPos pos, BlockState state, boolean inspectSupply) {
         Component phase = Component.translatable(STATUS + phase(level, pos, state, inspectSupply));
         var summary = Component.translatable(STATUS + "summary", phase, state.getValue(HEAT), state.getValue(PROGRESS));
+        int credit = EnergyBuffer.storedJ(level, pos, state);
+        if (credit > 0) summary.append(" · ").append(Component.translatable(STATUS + "prepaid",
+                EngineeringUnits.energy(credit), EngineeringUnits.energy(Electrical.HEATING_J)));
         if (state.getValue(BACKUP_FUEL)) summary.append(" · ").append(Component.translatable(STATUS + "backup_tag"));
         return summary;
     }
@@ -348,8 +410,11 @@ public final class AlloyFurnaceBlock extends Block implements PowerProbeItem.Loc
         if (mode == Heater.UNAVAILABLE && state.getValue(HEAT) == 0) return "unavailable";
         if (mode == Heater.CHIP) {
             if (state.getValue(HEAT) > 0) return "electric_hot";
+            if (PowerCircuit.actualW(level, pos) > 0) return "electric_working";
             if (!inspectSupply) return "electric_local";
-            if (PowerCableBlock.canDraw(level, pos)) return "electric_ready";
+            boolean wet = batch.withinQuenchWindow() && (pipedQuench(level, pos) || quenchWater(level, pos) != null);
+            if (EnergyBuffer.storedJ(level, pos, state) >= batch.thresholdJ(wet)
+                    || GridWork.available(level, pos, state, Electrical.HEATING_J, batch.electricTicks(wet))) return "electric_ready";
             if (!state.getValue(BACKUP_FUEL)) return "electric_wait";
             var backup = fuel(top);
             if (backup == null) return "backup_empty";

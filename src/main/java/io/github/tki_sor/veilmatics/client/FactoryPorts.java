@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.client.FactorySpace.Focus;
 import io.github.tki_sor.veilmatics.client.FactorySpace.Legend;
 import io.github.tki_sor.veilmatics.server.HydraulicDrive;
 import io.github.tki_sor.veilmatics.server.MachinePorts;
@@ -59,12 +60,24 @@ final class FactoryPorts {
         int refreshed;
         int missed;
         int dwell;
+        int program = -1;
+        final FactorySpace.Approach approach = new FactorySpace.Approach();
 
         Target(ClientLevel level, BlockPos pos, PortStencil type) {
             this.level = level;
             this.pos = pos.immutable();
             this.type = type;
-            this.labels = type.roles().stream().map(role -> MachineRoleLabels.name(type, role)).toArray(Component[]::new);
+            labels = new Component[type.roles().size()];
+            refreshLabels();
+        }
+
+        void refreshLabels() {
+            int next = (type == PortStencil.ELECTROLYSIS || type == PortStencil.ASSEMBLER)
+                    && level.getBlockEntity(pos) instanceof ProcessBuffer machine ? machine.recipe() : 0;
+            if (next == program) return;
+            program = next;
+            for (int i = 0; i < labels.length; i++)
+                labels[i] = MachineRoleLabels.name(type, type.roles().get(i), program);
         }
 
         int mode() {
@@ -119,7 +132,14 @@ final class FactoryPorts {
         var player = mc.player;
         var pos = WorkshopTarget.blockPosition(mc);
         boolean pinned = pos != null;
-        if (pos == null && selected != null && contains(CameraController.cursorX(), CameraController.cursorY())) pos = selected.pos;
+        if (selected != null) {
+            double x = CameraController.cursorX(), y = CameraController.cursorY();
+            var window = mc.getWindow();
+            boolean live = !pinned && previous != null && selected.wiring != null && selected.present(mc)
+                    && window.getGuiScaledWidth() == previousWidth && window.getGuiScaledHeight() == previousHeight;
+            boolean approaching = selected.approach.heading(live ? previous : null, x, y);
+            if (live && (approaching || previous.at(x, y) >= 0)) pos = selected.pos;
+        }
         if (pos == null) pos = WorkshopPicking.target();
         if (pos != null && pos.getY() > WorkshopCutaway.ceiling()) {
             selected = null;
@@ -141,6 +161,7 @@ final class FactoryPorts {
             ++ticket;
         }
         selected.missed = 0;
+        selected.refreshLabels();
         // A sweep over a factory full of adjacent machines is not an inspection.
         // Pinning with Ctrl+click is immediate, pointing waits a fifth of a second.
         if (!pinned && selected.dwell < 4 && ++selected.dwell < 4) return;
@@ -220,6 +241,21 @@ final class FactoryPorts {
         };
     }
 
+    static @Nullable Focus focus(GuiGraphicsExtractor g) {
+        var target = selected;
+        if (target == null || target.wiring == null || !WorkshopDock.visible()
+                || !target.present(Minecraft.getInstance()) || target.pos.getY() > WorkshopCutaway.ceiling()) return null;
+        var projection = PlantProjection.current(g);
+        if (projection == null) return null;
+        var anchor = projection.project(Vec3.atCenterOf(target.pos));
+        if (anchor == null) return null;
+        return new Focus(anchor.x(), anchor.y(), clearance(g.guiHeight(), anchor.distance()), g.guiHeight());
+    }
+
+    private static int clearance(int height, double distance) {
+        return Math.clamp((int)Math.round(1.2 * height / Math.max(1, distance)), 12, 42);
+    }
+
     static void draw(GuiGraphicsExtractor g, FactorySpace space) {
         var target = selected;
         var old = previous;
@@ -242,7 +278,7 @@ final class FactoryPorts {
         double mx = CameraController.cursorX(), my = CameraController.cursorY();
         // Keep a hovered key still while the camera eases, but never when another
         // HUD element needs its space or when the GUI scale has changed.
-        int clearance = Math.clamp((int)Math.round(1.2 * g.guiHeight() / Math.max(1, anchor.distance())), 12, 42);
+        int clearance = clearance(g.guiHeight(), anchor.distance());
         var legend = old != null && old.at(mx, my) >= 0 && g.guiWidth() == previousWidth
                 && g.guiHeight() == previousHeight && space.free(old.rect())
                 ? old : space.legend(anchor.x(), anchor.y(), width, target.labels.length, clearance);
@@ -253,7 +289,18 @@ final class FactoryPorts {
             var face = projection.project(center.relative(side, .53));
             if (face != null) anchor = face;
         }
-        int ink = hovered < 0 ? 0xFFADBFC1 : MachineRoleLabels.color(target.type.roles().get(hovered));
+        // A corner of a projected housing may be visible even when its centre
+        // is under the status band. Use the nearest exposed point on the lid.
+        if (!space.visible(anchor.x(), anchor.y())) {
+            int best = Integer.MAX_VALUE;
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+                var top = projection.project(center.x + .43*dx, center.y + .48, center.z + .43*dz);
+                if (top == null || !space.clear(top.x()-1, top.y()-1, top.x()+2, top.y()+2)) continue;
+                int distance = dx*dx + dz*dz;
+                if (distance < best) { best = distance; anchor = top; }
+            }
+        }
+        int ink = hovered < 0 ? 0xFF96EDDF : MachineRoleLabels.color(target.type.roles().get(hovered));
         FactoryLabels.leader(g, space, legend.rect(), anchor.x(), anchor.y(), ink);
         int w = legend.columnWidth(), h = legend.rowHeight();
         int mode = target.mode();

@@ -280,7 +280,7 @@ def check_blockstates():
         *(["heat_bridge_steam_stamp"] if heat and steam_heat else []),
     ], heat=range(5), steam_heat=boolean)
 
-    ram = ("idle", "loaded", "lower", "strike", "closed", "closed", "strike", "lower", "loaded", "finished")
+    ram = ("idle", "loaded", "lower", "strike", "strike", "closed", "closed", "closed", "closed", "finished")
     horizontal("mechanical_press", lambda progress, upgraded: [
         "mechanical_press", rotation("press_head_" + ram[progress]), *([rotation("moon_crown")] if upgraded else []),
     ], progress=range(10), upgraded=boolean)

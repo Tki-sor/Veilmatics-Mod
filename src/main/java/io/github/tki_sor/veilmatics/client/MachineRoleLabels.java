@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.client;
 
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.server.PortStencil;
 import java.util.Locale;
@@ -17,6 +18,17 @@ public final class MachineRoleLabels {
         return name((PortStencil)null,role);
     }
 
+    public static Component name(PortStencil machine, Role role, int program) {
+        if (program > 0 && (role == Role.FEED || role == Role.REAGENT)
+                && (machine == PortStencil.ASSEMBLER || machine == PortStencil.ELECTROLYSIS)) {
+            var workshop = machine == PortStencil.ELECTROLYSIS
+                    ? ContentRegistry.ELECTROLYSIS_CELL.get() : ContentRegistry.ARCANE_ASSEMBLER.get();
+            Item item = workshop.requiredMaterial(program, role);
+            if (item != null) return item.getDefaultInstance().getHoverName();
+        }
+        return name(machine, role);
+    }
+
     public static Component name(PortStencil machine, Role role) {
         String token = role.name().toLowerCase(Locale.ROOT);
         if (role == Role.MEDIUM) {
@@ -24,8 +36,6 @@ public final class MachineRoleLabels {
             else if (machine == PortStencil.CONDENSER) token = "lava";
             else if (machine == PortStencil.PUMP) token = "intake";
         } else if (role == Role.PRODUCT && machine == PortStencil.PUMP) token = "delivery";
-        else if (role == Role.REAGENT && machine == PortStencil.ELECTROLYSIS) token = "amethyst";
-        else if (role == Role.FEED && machine == PortStencil.ELECTROLYSIS) token = "copper";
         return Component.translatable("machine_ports.veilmatics.role."+token);
     }
 

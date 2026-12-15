@@ -61,7 +61,7 @@ final class AssemblyPlate extends ProcessPlate {
                     .addRichTooltipCallback(hint(text("fit.return")));
         } else {
             builder.addSlot(CRAFTING_STATION, 76, 85).setSlotName(ProcessLayout.MODULE)
-                    .addItemStack(ContentRegistry.ARCANE_CHIP.get().getDefaultInstance()).addRichTooltipCallback(hint(text("fit.tuning")));
+                    .add(ContentRegistry.ARCANE_CHIP.get()).addRichTooltipCallback(hint(text("fit.tuning")));
             ProcessLayout.medium(builder, Fluids.WATER, bucket, "coolant", 112, 87, 17, 11, text("fit.cool"));
         }
     }

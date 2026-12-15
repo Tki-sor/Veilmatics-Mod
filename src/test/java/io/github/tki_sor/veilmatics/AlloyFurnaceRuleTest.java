@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics;
 
 import io.github.tki_sor.veilmatics.simulation.thermal.AlloyFurnaceRule;
+import io.github.tki_sor.veilmatics.simulation.Electrical;
 
 public final class AlloyFurnaceRuleTest {
     private AlloyFurnaceRuleTest() {}
@@ -20,7 +21,34 @@ public final class AlloyFurnaceRuleTest {
         invalid(0, -1);
         invalid(0, 5);
         fivePlates();
-        System.out.println("AlloyFurnaceRuleTest OK: 320 transitions, 4 invalid states, 5 plates across two fuels.");
+        electrical();
+        System.out.println("AlloyFurnaceRuleTest OK: 320 transitions, 4 invalid states, 5 plates across two fuels, 4096 quench/power transitions.");
+    }
+
+    private static void electrical() {
+        for (int choices = 0; choices < 4096; ++choices) {
+            var batch = new AlloyFurnaceRule(0, 0);
+            int paid = 0;
+            int ticks = 0;
+            while (ticks < 320) {
+                boolean wet = ticks < 80 && (choices & (1 << (ticks / 10))) != 0;
+                int available = ticks < 40 && (choices & (256 << (ticks / 10))) != 0 ? 225
+                        : Electrical.HEATING_J * AlloyFurnaceRule.STEP_TICKS / batch.electricTicks(wet);
+                if (paid < batch.thresholdJ(wet)) paid = Math.min(Electrical.HEATING_J, paid + available);
+                var next = batch.electric(paid, wet);
+                ticks += AlloyFurnaceRule.STEP_TICKS;
+                if (next != batch && next.progress() == 0) {
+                    check(paid == Electrical.HEATING_J, "Premature dispatch: " + choices);
+                    check(batch.progress() == 7 || batch.progress() == 3 && wet, "Missing cooling: " + choices);
+                    if (choices == 0) check(ticks == 80, "Air cooling should use eight 500 J draws");
+                    if (choices == 255) check(ticks == 40, "Water cooling should use four 1 kJ draws");
+                    break;
+                }
+                check(next.heat() == 0, "No spare free coal from electrical work");
+                batch = new AlloyFurnaceRule(next.progress(), next.heat());
+            }
+            check(ticks < 320, "A reloaded plate must eventually ship: " + choices);
+        }
     }
 
     private static void transition(int progress, int heat, boolean enabled, boolean plate, boolean fuel) {
