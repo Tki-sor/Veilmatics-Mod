@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.client.jei;
 
+import static com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT;
 import static io.github.tki_sor.veilmatics.client.jei.MachineRecipe.text;
 import static io.github.tki_sor.veilmatics.client.process.ProcessArt.GOLD;
 import static io.github.tki_sor.veilmatics.client.process.ProcessArt.INK;
@@ -240,7 +241,7 @@ abstract class ProcessPlate implements ISlottedRecipeWidget, IJeiGuiEventListene
     }
 
     @Override public final boolean mouseClicked(double x, double y, int button) {
-        if (button != 0) return false;
+        if (button != MOUSE_BUTTON_LEFT) return false;
         Object target = hit(x, y);
         if (target == Switch.NONE || target == Action.TITLE) return false;
         if (stalled() && (target == Action.PAUSE || target == Action.SEEK || target instanceof CycleSection))
@@ -255,14 +256,14 @@ abstract class ProcessPlate implements ISlottedRecipeWidget, IJeiGuiEventListene
     }
 
     @Override public final boolean mouseDragged(double x, double y, int button, double dx, double dy) {
-        if (button != 0 || pressed == Switch.NONE) return false;
+        if (button != MOUSE_BUTTON_LEFT || pressed == Switch.NONE) return false;
         if (pressed == Action.SEEK) playback.seek(track.fraction(x, y), now());
         if (pressed == Action.ADJUST) adjust(x, y);
         return true;
     }
 
     @Override public final boolean mouseReleased(double x, double y, int button) {
-        if (button != 0 || pressed == Switch.NONE) return false;
+        if (button != MOUSE_BUTTON_LEFT || pressed == Switch.NONE) return false;
         Object action = pressed;
         pressed = Switch.NONE;
         adjusting = false;

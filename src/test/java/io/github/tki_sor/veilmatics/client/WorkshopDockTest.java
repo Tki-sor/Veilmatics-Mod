@@ -34,6 +34,11 @@ public final class WorkshopDockTest {
     public static void main(String[] args) {
         FactorySpaceTest.main(args);
         checkPortWarnings();
+        check(!WorkshopHud.showTerrain(false, true, false, false));
+        check(WorkshopHud.showTerrain(false, false, false, false));
+        check(WorkshopHud.showTerrain(false, true, true, false));
+        check(WorkshopHud.showTerrain(true, true, false, false));
+        check(WorkshopHud.showTerrain(false, true, false, true));
         check(WorkshopHud.health(1f).equals("1"));
         check(WorkshopHud.health(9.5f).equals("9.5"));
         check(WorkshopHud.health(.01f).equals("<0.1"));

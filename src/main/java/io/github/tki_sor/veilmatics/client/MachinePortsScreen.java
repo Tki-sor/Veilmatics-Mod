@@ -130,6 +130,7 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
     }
 
     public boolean showingInstruments() { return instruments; }
+    public boolean draggingFloat() { return mark >= 0; }
 
     private void tab(int x, boolean instrumentKey, String label) {
         var button = key(x,3,51,20,word(label),() -> {

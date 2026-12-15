@@ -7,6 +7,16 @@ public final class ConveyorMotion {
 
     private ConveyorMotion() {}
 
+    /// Distance along the receiving track, with the entry seam at 0 and exit seam at 1.
+    /// A sorter decides its outlet only on a successful hand-off. Until then the parcel
+    /// rests at its hub. The selected branch takes it from -1/2, not out of thin air at 0.
+    /// Its short push stroke blends back to ordinary belt velocity at the far seam.
+    public static float position(float phase, boolean fromSorter, boolean intoSorter) {
+        if (!fromSorter) return intoSorter ? phase * .5F : phase;
+        float left = 1F - phase;
+        return intoSorter ? .5F - left * left : phase - .5F * left * left;
+    }
+
     public static float terminal(float progress, float halfWidth, boolean corner) {
         float clearance = Math.clamp(halfWidth + 1F / 32F, .06F, .30F);
         float limit = corner ? (float) (Math.acos(2 * clearance) * 2 / Math.PI) : 1 - clearance;

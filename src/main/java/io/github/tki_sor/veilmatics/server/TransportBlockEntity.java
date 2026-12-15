@@ -1034,7 +1034,6 @@ public final class TransportBlockEntity extends BlockEntity {
         super.loadAdditional(input);
         telemetry = null;
         observation = null;
-        observation = null;
         inletWaiting = false;
         wakeInput();
         cargo = input.read("cargo", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);

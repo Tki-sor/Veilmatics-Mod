@@ -1,11 +1,14 @@
 package io.github.tki_sor.veilmatics.client.jei;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.client.InstrumentArea;
 import io.github.tki_sor.veilmatics.client.MachinePortsScreen;
 import io.github.tki_sor.veilmatics.client.jei.MachineRecipe.Machine;
 import io.github.tki_sor.veilmatics.server.MachinePortsMenu;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.RockCondenserBlock;
+import io.github.tki_sor.veilmatics.server.PortStencil;
+import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -13,11 +16,14 @@ import mezz.jei.api.gui.builder.IClickableIngredientFactory;
 import mezz.jei.api.gui.builder.ITooltipBuilder;
 import mezz.jei.api.gui.handlers.IGuiClickableArea;
 import mezz.jei.api.gui.handlers.IGuiContainerHandler;
+import mezz.jei.api.neoforge.NeoForgeTypes;
 import mezz.jei.api.recipe.IFocusFactory;
 import mezz.jei.api.runtime.IClickableIngredient;
 import mezz.jei.api.runtime.IRecipesGui;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.fluids.FluidStack;
 
 /// A machine's name is a link to its process, not an extra button in the port editor.
 /// Its actual item remains available to normal Recipe, Uses and Bookmark bindings.
@@ -26,7 +32,18 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
 
     @Override public Optional<? extends IClickableIngredient<?>> getClickableIngredientUnderMouse(
             IClickableIngredientFactory factory, MachinePortsScreen screen, double x, double y) {
-        var item = screen.getMenu().displayItem();
+        if (screen.draggingFloat()) return Optional.empty();
+        var menu = screen.getMenu();
+        if (screen.showingInstruments()) {
+            var glass = InstrumentArea.water(menu.machine());
+            if (glass != null && glass.hit(x - screen.getLeftPos(), y - screen.getTopPos())) {
+                int amount = glass.waterMb(menu.waterMb(), menu.storedJ());
+                if (amount <= 0) return Optional.empty();
+                return factory.createBuilder(NeoForgeTypes.FLUID_STACK, new FluidStack(Fluids.WATER, amount))
+                        .buildWithArea(glass.area(screen.getLeftPos(),screen.getTopPos()));
+            }
+        }
+        var item = menu.displayItem();
         int left = screen.getLeftPos() + X, top = screen.getTopPos() + Y;
         if (item.isEmpty() || x < left || y < top || x >= left + WIDTH || y >= top + HEIGHT) return Optional.empty();
         return factory.createBuilder(item).buildWithArea(left, top, WIDTH, HEIGHT);
@@ -34,6 +51,11 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
 
     @Override public Collection<IGuiClickableArea> getGuiClickableAreas(
             MachinePortsScreen screen, double mouseX, double mouseY) {
+        if (screen.draggingFloat()) return List.of();
+        var menu = screen.getMenu();
+        if (screen.showingInstruments() && menu.machine() == PortStencil.TANK
+                && menu.jacketDiagram() >= 0 && InstrumentArea.JACKET.hit(mouseX,mouseY))
+            return List.of(new Jacket(menu.waterMb(),menu.jacketDiagram(),menu.jacketHeatJ()));
         if (mouseX < X || mouseY < Y || mouseX >= X + WIDTH || mouseY >= Y + HEIGHT) return List.of();
         ItemStack actual = screen.getMenu().displayItem();
         if (actual.is(ContentRegistry.SURGE_TANK_ITEM.get()))
@@ -52,6 +74,22 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
             tip.add(MachineRecipe.text("desk.read"));
         }
 
+    }
+
+    /// Inspection copies a point in time, never a live menu or writable tank.
+    private record Jacket(int water, int vents, int heat) implements IGuiClickableArea {
+        @Override public Rect2i getArea() { return InstrumentArea.JACKET.area(0,0); }
+
+        @Override public void getTooltip(ITooltipBuilder tip) {
+            tip.add(MachineRecipe.text("desk.cooling", EngineeringUnits.volume(water),
+                    EngineeringUnits.energy(heat), Integer.bitCount(vents)));
+        }
+
+        @Override public void onClick(IFocusFactory ignored, IRecipesGui gui) {
+            MachineBook.open(Machine.STEAM_POWER.recipeId("surge_cooling"), page -> {
+                if (page instanceof CoolingPlate tank) tank.selectJacket(water, vents, heat);
+            });
+        }
     }
 
     private record Reservoir(int floor) implements Heading {
