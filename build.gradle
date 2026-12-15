@@ -134,6 +134,7 @@ registerMainTest('pressRuleTest', 'PressRuleTest', files(sourceSets.main.output,
 registerMainTest('electricalRuleTest', 'ElectricalRuleTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('circuitTraceTest', 'CircuitTraceTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('conveyorMotionTest', 'ConveyorMotionTest', files(sourceSets.main.output, sourceSets.test.output))
+registerMainTest('deliveryPulseTest', 'DeliveryPulseTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('cellMotionTest', 'CellMotionTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('alloyStrokeTest', 'AlloyStrokeTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('alloyFurnaceRuleTest', 'AlloyFurnaceRuleTest', files(sourceSets.main.output, sourceSets.test.output))

@@ -5,6 +5,7 @@ import io.github.tki_sor.veilmatics.simulation.press.PressRule;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -21,6 +22,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -43,6 +45,9 @@ import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
 
 /// 侧轴优先用水力。进度即机内的一份物料，达到末步后出料不再取力。
@@ -57,10 +62,22 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
     public static final int NUGGETS_PER_BILLET = 9;
     private static final String STATUS = "status.veilmatics.press.";
 
+    /// Stable across strokes: updating a billet never pushes an entity or changes a neighbour.
+    private static final Map<Direction, VoxelShape> FRAME = Shapes.rotateHorizontal(Shapes.or(
+            box(0,0,0,16,3,16), box(2,3,1,14,4,15),
+            box(0,3,5,4,14,11), box(12,3,5,16,14,11),
+            box(1,12,5,15,15,11), box(5,15,5,11,16,11),
+            box(4,4,4,12,12,12)));
+
     public MechanicalPressBlock(BlockBehaviour.Properties properties) {
-        super(properties);
+        super(properties.noOcclusion());
         registerDefaultState(defaultBlockState()
                 .setValue(FACING, Direction.NORTH).setValue(PROGRESS, PressRule.EMPTY).setValue(UPGRADED, false));
+    }
+
+    @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return FRAME.get(state.getValue(FACING));
     }
 
     @Override

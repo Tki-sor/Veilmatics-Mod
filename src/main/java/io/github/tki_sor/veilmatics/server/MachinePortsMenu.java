@@ -34,7 +34,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             WATER = 6, LAVA = 7, PROGRAM = 8, LOAD = 9, DEMAND = 11, STOCK = 13, FLOOR = 15, HEAT = 16,
             AIR = 18, INTAKE = 19, DELIVERY = 21, SIGNAL = 23, HATCH = 24;
     private static final int FLOOR_REQUEST = 0xF000;
-    private final SimpleContainerData data = new SimpleContainerData(HATCH + 2 * WorkshopHatch.SLOT_COUNT);
+    private static final int PROCESS = HATCH + 2 * WorkshopHatch.SLOT_COUNT;
+    private final SimpleContainerData data = new SimpleContainerData(PROCESS + 1);
     private final @Nullable ServerPlayer owner;
     private final BlockPos site;
     private final @Nullable ServerLevel origin;
@@ -99,7 +100,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         if (!MachinePorts.permitted(owner,level,site)) return false;
         var state = level.getBlockState(site);
         var now = MachinePorts.resolve(level,site,state);
-        if (request >>> 16 != data.get(SERIAL) || !now.equals(seen) || now.type() == null) {
+        if (request >>> 16 != data.get(SERIAL) || !now.equals(seen) || now.type() == null
+                || now.type() == PortStencil.TANK && ProcessBuffer.valve(level, site).floorBuckets() != floorBuckets()) {
             broadcastChanges();
             return false;
         }
@@ -126,7 +128,10 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         var level = owner.level();
         var state = level.getBlockState(site);
         var current = MachinePorts.resolve(level,site,state);
-        if (!current.equals(seen)) {
+        // Another operator may adjust the cold reserve without moving a connection.
+        // Give both controls the same optimistic lock, but never invalidate an edit because the water level moved.
+        if (!current.equals(seen) || current.type() == PortStencil.TANK
+                && ProcessBuffer.valve(level, site).floorBuckets() != floorBuckets()) {
             data.set(FRONT,current.front().ordinal());
             put(DRAWING,PortPlan.of(current).code());
             data.set(SERIAL,data.get(SERIAL) % 0x7FFF + 1);
@@ -136,6 +141,11 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         put(DEMAND,PowerCircuit.requestedW(level,site));
         put(STOCK,EnergyBuffer.storedJ(level,site,state));
         data.set(MAY_EDIT,MachinePorts.permitted(owner,level,site) ? 1 : 0);
+        if (state.getBlock() instanceof RiverPumpBlock) {
+            var drive = TransportBlockEntity.present(level, site) instanceof HydraulicDrive unit ? unit : null;
+            data.set(PROCESS, drive == null ? 0 : drive.mode());
+            put(DELIVERY, drive == null ? 0 : drive.recent(level.getGameTime()));
+        }
         if (state.getBlock() instanceof ProcessBuffer.Host) {
             var buffer = ProcessBuffer.get(level, site, false);
             if (state.getBlock() instanceof ElectricWorkshopBlock || state.getBlock() instanceof SteamGeneratorBlock) {
@@ -143,6 +153,9 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                 for (int i = 0; i < WorkshopHatch.SLOT_COUNT; i++)
                     put(HATCH + i * 2, hatch == null ? 0 : hatch.packed(i));
             }
+            // Lamp, recipe and drive arrive in one data word, never a new lamp on the previous recipe.
+            data.set(PROCESS, buffer == null ? 0 : (buffer.mode() & 7) | (buffer.accelerated() ? 8 : 0)
+                    | ((buffer.recipe() & 0xFF) << 4));
             data.set(WATER, buffer == null ? 0 : buffer.waterMb());
             data.set(LAVA, buffer == null ? 0 : buffer.lavaMb());
             data.set(FLOOR, buffer == null ? 0 : buffer.floorBuckets());
@@ -213,6 +226,9 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         return false;
     }
 
+    public int mode() { return data.get(PROCESS) & 7; }
+    public boolean accelerated() { return (data.get(PROCESS) & 8) != 0; }
+    public int recipe() { return (data.get(PROCESS) >>> 4) & 0xFF; }
     public boolean editable() { return data.get(MAY_EDIT) == 1; }
     public int floorBuckets() { return data.get(FLOOR); }
     public int jacketHeatJ() { return read(HEAT); }

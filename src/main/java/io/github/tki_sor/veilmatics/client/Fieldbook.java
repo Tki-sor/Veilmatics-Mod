@@ -230,7 +230,7 @@ public final class Fieldbook {
     }
 
     private static boolean tucked(int width) {
-        return width < 490 && (FactoryPorts.active() || CameraController.planning());
+        return FactoryPorts.active() || width < 490 && CameraController.planning();
     }
 
     static int cardHeight(int width) {

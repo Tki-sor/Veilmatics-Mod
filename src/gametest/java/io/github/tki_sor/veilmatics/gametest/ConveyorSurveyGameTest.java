@@ -93,6 +93,12 @@ public final class ConveyorSurveyGameTest {
         t.assertTrue(scan(t, site, null).isEmpty(), "Unknown wiring cannot be guessed");
         var full = Map.of(feed, -1, by, 1, rise, 1, crest, 2, fall, 3, turn, 4, split, 5, left, 6, right, 6, branch, 6);
         t.assertValueEqual(scan(t, site, ports), full, "Configured product/bypass/intake routes");
+        for (var step : ConveyorRoute.survey(t.getLevel(), absolute, ports)) {
+            if (step.pos().equals(t.absolutePos(by))) t.assertTrue(step.lane() == BYPRODUCT, "Separate byproduct lane");
+            else if (step.distance() > 0) t.assertTrue(step.lane() == PRODUCT, "Keep product through turns");
+        }
+        for (var step : ConveyorRoute.survey(t.getLevel(), t.absolutePos(branch), null))
+            t.assertTrue(step.lane() == null, "Don't infer unseen machine assignments from a belt");
         var isolated = Map.of(rise, -5, crest, -4, fall, -3, turn, -2, split, -1, branch, 0);
         t.assertValueEqual(scan(t, branch, null), isolated, "Don't escape through a sibling turn or crossing");
         t.setBlock(fall.above(), Blocks.STONE);
@@ -110,6 +116,14 @@ public final class ConveyorSurveyGameTest {
         belt(t, rise.below(), EAST, TransportBlock.Slope.DOWN);
         t.assertValueEqual(scan(t, site, ports), Map.of(feed, -1, by, 1, rise.below(), 1),
                 "A machine can feed a lower, correctly oriented down-ramp");
+        t.setBlock(site, STEAM_GENERATOR.get());
+        state = t.getBlockState(site);
+        var stove = MachinePorts.resolve(t.getLevel(), absolute, state).with(FUEL, SOUTH);
+        t.assertTrue(stove.write(t.getLevel(), absolute, state), "Configure a boiler's fuel hatch");
+        t.assertValueEqual(scan(t, site, stove), Map.of(feed, -1), "Follow the fuel feed, never a water or power outlet");
+        var fuel = ConveyorRoute.survey(t.getLevel(), absolute, stove);
+        t.assertTrue(fuel.size() == 1 && fuel.getFirst().lane() == FUEL, "Boiler lane label");
+        t.assertTrue(scan(t, site, ports).isEmpty(), "Do not reuse the removed machine's ports");
         t.succeed();
     }
 }

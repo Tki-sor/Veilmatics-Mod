@@ -65,7 +65,8 @@ public final class WorkshopHud {
                     default -> "south";
                 }));
         var rail = FactoryLabels.header(g.guiWidth());
-        if (!rail.narrow()) chip(g,layout,28,7,title,MINT);
+        if (!rail.narrow() && rail.clearCaption(28, 7, Minecraft.getInstance().font.width(title)+14))
+            chip(g,layout,28,7,title,MINT);
         for (var tool : VIEW) {
             var b = layout.view(tool);
             if (b == null) continue;
@@ -86,8 +87,11 @@ public final class WorkshopHud {
         } else if (locked != null && (!layout.plan() || next+18 < ceiling)) {
             var state = FactoryPorts.state(lockedPos);
             if (state != null) {
-                chip(g, layout, 4, next, locked.copy().append("  ·  ").append(state),
-                        FactoryPorts.hue(lockedPos, MINT));
+                boolean identified = FactoryLabels.jade() && !layout.plan() && lockedPos != null
+                        && lockedPos.equals(WorkshopPicking.target());
+                var line = identified ? state.copy().append("  ·  ").append(lockedPos.toShortString())
+                        : locked.copy().append("  ·  ").append(state);
+                chip(g, layout, 4, next, line, FactoryPorts.hue(lockedPos, MINT));
             } else selection(g,layout,next,label("selected",locked));
             next += 19;
         } else if (rail.narrow() && !layout.plan() && !FactoryPorts.active()) {
@@ -109,7 +113,10 @@ public final class WorkshopHud {
             var summary = stack.getItem() instanceof BlockItem ? info : itemHint(stack, label("choose"));
             if (summaryY+18 < ceiling) {
                 if (rail.narrow()) summary = Component.literal("Y" + CameraController.layer() + "  ·  ").append(summary);
-                chip(g,layout,rail.narrow() ? 4 : 53,summaryY,summary,TEXT);
+                int left = rail.narrow() ? 4 : 53;
+                if (rail.clearCaption(left, summaryY, mc.font.width(summary)+14)) {
+                    chip(g,layout,left,summaryY,summary,TEXT);
+                }
             }
             for (int i=0; i<BUILDERS.length; i++) {
                 var b = layout.build(i);
