@@ -1,0 +1,120 @@
+package io.github.tki_sor.veilmatics.server;
+
+import io.github.tki_sor.veilmatics.server.PowerCableBlock.Link;
+import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.PowerWindow;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.state.BlockState;
+import org.jspecify.annotations.Nullable;
+
+/// A demand follows the same bounded search as an ordinary probe. Consecutive generators
+/// may split a delivery but are debited against the same shared trunk and consumer budget.
+final class PowerDispatch {
+    private final ServerLevel level;
+    private final @Nullable PowerCircuit grid;
+    private final BlockPos load;
+    private final long now;
+    private final long owner;
+    private final int demand;
+    private final int rating;
+    private final int priority;
+    private final boolean commit;
+    private @Nullable Long2IntOpenHashMap preview;
+    private int received;
+
+    PowerDispatch(ServerLevel level, BlockPos load, int demand, int rating, boolean commit) {
+        this.level = level;
+        this.grid = PowerCircuit.of(level, commit);
+        this.now = level.getGameTime();
+        this.load = load;
+        this.owner = load.asLong();
+        this.demand = Math.min(demand, PowerWindow.LINE_J);
+        this.rating = Math.min(rating, PowerWindow.LINE_J);
+        this.priority = level.getBlockState(load).getBlock() instanceof PowerAccumulatorBlock ? -1 : 0;
+        this.commit = commit;
+    }
+
+    int finish() {
+        if (commit && priority >= 0) grid.record(load, now, owner, rating, demand, received, priority);
+        return received;
+    }
+
+    private int allowed(BlockPos pos, int limit) {
+        int room = grid == null ? Math.min(limit, rating) : grid.available(pos, now, owner, rating, limit, priority);
+        return preview == null ? room : Math.max(0, room - preview.get(pos.asLong()));
+    }
+
+    private void book(BlockPos pos, int amount) {
+        if (commit) {
+            grid.record(pos, now, owner, rating, demand, amount, priority);
+        } else if (amount > 0 && received + amount < demand) {
+            if (preview == null) preview = new Long2IntOpenHashMap();
+            preview.addTo(pos.asLong(), amount);
+        }
+    }
+
+    boolean visit(Link link, BlockPos pos, BlockState source, Direction output) {
+        boolean wind = source.getBlock() instanceof RidgeTurbineBlock;
+        int sourceJ = wind ? windStep() : PowerWindow.LINE_J;
+        int available = Math.min(demand - received, allowed(pos, sourceJ));
+        for (var step = link; step != null && step.length() > 0; step = step.previous())
+            available = Math.min(available, allowed(step.pos(), PowerWindow.LINE_J));
+        int supplied = 0;
+        if (available > 0) {
+            if (wind) {
+                if (RidgeTurbineBlock.canDraw(level, pos, output)) supplied = available;
+            } else if (source.getBlock() instanceof PowerAccumulatorBlock) {
+                supplied = PowerAccumulatorBlock.release(level, pos, source, output, available, commit);
+            } else {
+                supplied = fromGenerator(pos, source, output, available);
+            }
+        }
+        if (supplied > 0 || available == 0) {
+            if (commit) GridObservers.paid(level, pos, link, supplied);
+            book(pos, supplied);
+            for (var step = link; step != null && step.length() > 0; step = step.previous())
+                book(step.pos(), supplied);
+            received += supplied;
+        }
+        return received >= demand;
+    }
+
+    /// 4 kJ every 8 s, or 6 s in rain. Remainders are assigned to real half-second steps.
+    private int windStep() {
+        int count = Electrical.windCycleTicks(level.isRaining()) / PowerWindow.TICKS;
+        int index = (int) ((now / PowerWindow.TICKS) % count);
+        return Electrical.STORAGE_STEP_J * (index + 1) / count - Electrical.STORAGE_STEP_J * index / count;
+    }
+
+    /// A release is still atomic at the boiler or cell exchanger. Undelivered joules
+    /// stay at its terminals, including the final fraction after the source is empty.
+    private int fromGenerator(BlockPos pos, BlockState state, Direction output, int amount) {
+        if (!level.isAreaLoaded(pos, 2) || level.hasNeighborSignal(pos)) return 0;
+        int reserve = EnergyBuffer.storedJ(level, pos, state) % Electrical.STORAGE_STEP_J;
+        if (reserve < amount) {
+            boolean released;
+            if (state.getBlock() instanceof SteamGeneratorBlock)
+                released = commit ? SteamGeneratorBlock.draw(level, pos, output) : SteamGeneratorBlock.canDraw(level, pos, output);
+            else if (state.getBlock() instanceof MoonCellGeneratorBlock)
+                released = MoonCellGeneratorBlock.supply(level, pos, output, load, commit, null);
+            else return 0;
+            if (released) reserve += Electrical.STORAGE_STEP_J;
+        }
+        int delivered = Math.min(amount, reserve);
+        if (commit && delivered > 0) {
+            var live = level.getBlockState(pos);
+            if (!live.is(state.getBlock()) || !EnergyBuffer.storeRemainder(level, pos, live, reserve - delivered)) return 0;
+            // A 2 kW load takes four draws to spend one 4 kJ release. Keep the
+            // shaft live for each paid draw, not for probes or an idle reserve.
+            if (live.getBlock() instanceof SteamGeneratorBlock
+                    && level.getBlockEntity(pos) instanceof ProcessBuffer boiler
+                    && (boiler.sampleTick() != now || boiler.mode() != ProcessBuffer.RUNNING)) {
+                ProcessBuffer.signal(level, pos, ProcessBuffer.RUNNING, boiler.recipe(), false);
+            }
+        }
+        return delivered;
+    }
+}
