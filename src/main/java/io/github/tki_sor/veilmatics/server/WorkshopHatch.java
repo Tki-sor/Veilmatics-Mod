@@ -2,11 +2,13 @@ package io.github.tki_sor.veilmatics.server;
 
 import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.*;
 
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Prediction;
+import net.minecraft.world.CompoundContainer;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Player;
@@ -22,15 +24,22 @@ import org.jspecify.annotations.Nullable;
 final class WorkshopHatch {
     private static final Role[] INPUTS = {FEED, REAGENT, CELL};
     private static final Role[] OUTPUTS = {PRODUCT, BYPRODUCT};
+    static final int SLOT_COUNT = 8;
     private final ProcessBuffer owner;
     private final Tray feed = new Tray("feed", 1);
-    private final Tray reagent = new Tray("aux", 4);
+    private final Tray reagent;
     private final Tray cell = new Tray("cell", 1);
     private final Tray main = new Tray("out", 1);
     private final Tray side = new Tray("side", 1);
-    private final Tray[] trays = {feed, reagent, cell, main, side};
+    private final Tray[] trays;
 
-    WorkshopHatch(ProcessBuffer owner) { this.owner = owner; }
+    WorkshopHatch(ProcessBuffer owner) {
+        this.owner = owner;
+        // The burner holds one piece of coal and an optional condensing insert.
+        boolean boiler = owner.getBlockState().getBlock() instanceof SteamGeneratorBlock;
+        reagent = new Tray(boiler ? "fuel" : "aux", boiler ? 2 : 4);
+        trays = boiler ? new Tray[]{reagent} : new Tray[]{feed, reagent, cell, main, side};
+    }
 
     final class Tray extends SimpleContainer {
         private final String key;
@@ -56,10 +65,30 @@ final class WorkshopHatch {
 
     int staged(Role role, Item item) { return tray(role).countItem(item); }
 
+    /// The menu carries only a public item identifier and its quantity, never
+    /// inventory stacks, names, coordinates or serialized components.
+    static int base(Role role) {
+        return switch (role) {
+            case FEED -> 0;
+            case REAGENT, FUEL -> 1;
+            case CELL, POWER -> 5;
+            case PRODUCT -> 6;
+            case BYPRODUCT -> 7;
+            default -> -1;
+        };
+    }
+
+    int packed(int index) {
+        var stack = index == 0 ? feed.getItem(0)
+                : index < 5 ? index <= reagent.getContainerSize() ? reagent.getItem(index - 1) : ItemStack.EMPTY
+                : (index == 5 ? cell : index == 6 ? main : side).getItem(0);
+        return stack.isEmpty() ? 0 : Item.getId(stack.getItem()) << 8 | stack.getCount();
+    }
+
     private Tray tray(Role role) {
         return switch (role) {
             case FEED -> feed;
-            case REAGENT -> reagent;
+            case REAGENT, FUEL -> reagent;
             case CELL -> cell;
             case PRODUCT -> main;
             case BYPRODUCT -> side;
@@ -67,37 +96,96 @@ final class WorkshopHatch {
         };
     }
 
-    static @Nullable Container input(ServerLevel level, BlockPos machine, Role role, BlockPos source) {
-        if (TransportBlockEntity.present(level, machine) instanceof ProcessBuffer tank && tank.hatch != null) {
-            var tray = tank.hatch.tray(role);
-            if (!tray.isEmpty()) return tray;
+    /// A temporary view, never an inventory. A player can replace the inlet
+    /// belt with a chest mid-batch without losing the already staged parts.
+    /// All writes are reserved against the owning tray or the actual chest.
+    static final class Joined extends CompoundContainer {
+        final Tray tray;
+        final Container crate;
+
+        Joined(Tray tray, Container crate) {
+            super(tray, crate);
+            this.tray = tray;
+            this.crate = crate;
         }
-        return MechanicalPressBlock.inventory(level, source);
     }
 
-    /// Called at the end of the belt's travel. Reject non-standard stacks on
-    /// intake instead of allowing a renamed recipe sample to get stuck inside.
+    static @Nullable Container input(ServerLevel level, BlockPos machine, Role role, BlockPos source) {
+        var crate = MechanicalPressBlock.inventory(level, source);
+        if (TransportBlockEntity.present(level, machine) instanceof ProcessBuffer tank && tank.hatch != null) {
+            var tray = tank.hatch.tray(role);
+            if (!tray.isEmpty()) return crate == null ? tray : new Joined(tray, crate);
+        }
+        return crate;
+    }
+
+    static boolean owns(Container source, Container slot) {
+        return slot == source || source instanceof Joined pair && (slot == pair.tray || slot == pair.crate);
+    }
+
+    /// The obstruction visible from the belt must be the same decision that
+    /// actually controlled handoff. No second recipe table or inventory scan.
+    enum Admission {
+        OPEN("ready"), UNLOADED("unloaded"), PAUSED("port_paused"), CUSTOM("port_tag"),
+        WRONG_FACE("port_face"), WRONG_RECIPE("port_recipe"), OCCUPIED("port_occupied");
+
+        final String phase;
+        Admission(String phase) { this.phase = phase; }
+    }
+
     static boolean accepts(ServerLevel level, ProcessBuffer target, Direction face, ItemStack stack, boolean commit) {
+        return admission(level, target, face, stack, commit) == Admission.OPEN;
+    }
+
+    static Admission admission(ServerLevel level, ProcessBuffer target, Direction face, ItemStack stack, boolean commit) {
         var state = target.getBlockState();
         var pos = target.getBlockPos();
-        if (!(state.getBlock() instanceof ElectricWorkshopBlock block) || target.isRemoved()
+        if (target.isRemoved()
                 || !TransportBlockEntity.available(level, pos) || target.getLevel() != level
-                || level.getBlockState(pos) != state || level.hasNeighborSignal(pos) || stack.isEmpty()
-                || !ItemStack.isSameItemSameComponents(stack, stack.getItem().getDefaultInstance())) return false;
+                || level.getBlockState(pos) != state || !level.isAreaLoaded(pos, 1)) return Admission.UNLOADED;
+        if (level.hasNeighborSignal(pos)) return Admission.PAUSED;
+        if (stack.isEmpty()) return Admission.WRONG_RECIPE;
+        if (!ItemStack.isSameItemSameComponents(stack, stack.getItem().getDefaultInstance())) return Admission.CUSTOM;
         var ports = MachinePorts.resolve(level, pos, state);
+        if (state.getBlock() instanceof SteamGeneratorBlock) {
+            if (SteamGeneratorBlock.maintenance(state)) return Admission.PAUSED;
+            if (ports.side(FUEL) != face) return Admission.WRONG_FACE;
+            boolean fuel = FurnaceFuelPort.ordinary(stack);
+            if (!fuel && !stack.is(ContentRegistry.ETCHED_CRYSTAL.get())) return Admission.WRONG_RECIPE;
+            if (!commit && target.hatch == null) return Admission.OPEN;
+            var pocket = target.workshop().reagent;
+            int slot = fuel ? 0 : 1;
+            if (!pocket.getItem(slot).isEmpty()) return Admission.OCCUPIED;
+            if (commit) pocket.setItem(slot, stack.copyWithCount(1));
+            return Admission.OPEN;
+        }
+        if (!(state.getBlock() instanceof ElectricWorkshopBlock block)) return Admission.WRONG_RECIPE;
+        boolean registered = false;
+        boolean matches = false;
         for (Role role : INPUTS) {
             Role connector = role == CELL ? POWER : role;
-            if (ports.side(connector) != face) continue;
             int limit = block.inletLimit(state, role, stack.getItem());
             if (limit <= 0) continue;
-            if (!commit && target.hatch == null) return true;
+            registered = true;
+            if (ports.side(connector) != face) continue;
+            matches = true;
+            if (!commit && target.hatch == null) return Admission.OPEN;
             var tray = target.workshop().tray(role);
             int slot = tray.inlet(stack, limit);
             if (slot < 0) continue;
             if (commit) tray.setItem(slot, stack.copyWithCount(1 + tray.getItem(slot).getCount()));
-            return true;
+            return Admission.OPEN;
         }
-        return false;
+        return matches ? Admission.OCCUPIED : registered ? Admission.WRONG_FACE : Admission.WRONG_RECIPE;
+    }
+
+    static @Nullable Tray firebox(ServerLevel level, BlockPos machine) {
+        if (TransportBlockEntity.present(level, machine) instanceof ProcessBuffer tank && tank.hatch != null
+                && tank.getBlockState().getBlock() instanceof SteamGeneratorBlock) {
+            var tray = tank.hatch.reagent;
+            return tray.isEmpty() ? null : tray;
+        }
+        return null;
     }
 
     /// A free batch cradle and a working route are both required. A blocked
@@ -109,6 +197,12 @@ final class WorkshopHatch {
         var box = MechanicalPressBlock.inventory(level, target);
         if (box != null || tank == null) return box;
         var endpoint = TransportBlockEntity.present(level, target);
+        if (endpoint == null && machine.getY() == target.getY() && level.isEmptyBlock(target)
+                && TransportBlockEntity.available(level, target.below())) {
+            // Only a down-ramp with its inlet exactly on this machine can match.
+            var lower = TransportBlockEntity.present(level, target.below());
+            if (lower instanceof TransportBlockEntity ramp) endpoint = ramp;
+        }
         if (endpoint instanceof TransportBlockEntity line) {
             if (!line.drawsFrom(level, machine, item)) return null;
         } else if (endpoint instanceof ProcessBuffer receiver) {
@@ -146,7 +240,9 @@ final class WorkshopHatch {
             var stock = tray.getItem(0);
             if (endpoint instanceof ProcessBuffer receiver) {
                 if (accepts(level, receiver, face.getOpposite(), stock, true)) tray.removeItem(0, 1);
-            } else if (!(endpoint instanceof TransportBlockEntity)) {
+            } else if (endpoint instanceof TransportBlockEntity line) {
+                line.sideLoad(level, face, tray);
+            } else {
                 var slot = MechanicalPressBlock.findOutput(level, target, stock.copyWithCount(1));
                 if (slot != null && slot.canSetItem(level, target)) {
                     tray.removeItem(0, 1);
@@ -176,7 +272,8 @@ final class WorkshopHatch {
     }
 
     static @Nullable WorkshopHatch restore(ProcessBuffer owner, ValueInput input) {
-        if (!(owner.getBlockState().getBlock() instanceof ElectricWorkshopBlock)) return null;
+        if (!(owner.getBlockState().getBlock() instanceof ElectricWorkshopBlock)
+                && !(owner.getBlockState().getBlock() instanceof SteamGeneratorBlock)) return null;
         var hatch = new WorkshopHatch(owner);
         boolean loaded = false;
         for (var tray : hatch.trays) for (int i = 0; i < tray.getContainerSize(); ++i) {

@@ -6,10 +6,12 @@ import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.SurgeTankBlock;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
+import io.github.tki_sor.veilmatics.simulation.SteamMotion;
 import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
 import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.CellMotion;
+import io.github.tki_sor.veilmatics.simulation.AssemblyMotion;
 import net.minecraft.core.Direction;
 import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -33,11 +35,11 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
     }
 
     public static final class State extends BlockEntityRenderState {
-        static final int HIDDEN = 0, TANK = 1, BOILER = 2, CELL = 3;
+        static final int HIDDEN = 0, TANK = 1, BOILER = 2, CELL = 3, ASSEMBLER = 4;
         int kind;
-        public float level, mark, phase, time;
+        public float level, mark, phase, time, shaftAngle;
         public int mode, recipe, outlets;
-        public boolean active, cooling, boosted, ejecting;
+        public boolean active, cooling, boosted, ejecting, quartet;
         public Direction facing = Direction.NORTH;
     }
 
@@ -48,7 +50,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         BlockEntityRenderer.super.extractRenderState(entity, state, partial, camera, overlay);
         state.kind = State.HIDDEN;
         state.level = state.mark = state.phase = 0;
-        state.active = state.cooling = state.boosted = false;
+        state.active = state.cooling = state.boosted = state.ejecting = state.quartet = false;
         if (entity.getBlockPos().getY() > WorkshopCutaway.ceiling()) return;
         if (entity.getBlockState().getBlock() instanceof SurgeTankBlock) {
             state.kind = State.TANK;
@@ -60,21 +62,33 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         if (world == null) return;
         var block = entity.getBlockState();
         boolean boiler = block.getBlock() instanceof SteamGeneratorBlock;
-        if (!boiler && !block.is(ContentRegistry.ELECTROLYSIS_CELL.get())) return;
-        state.kind = boiler ? State.BOILER : State.CELL;
+        boolean assembly = block.is(ContentRegistry.ARCANE_ASSEMBLER.get());
+        if (!boiler && !assembly && !block.is(ContentRegistry.ELECTROLYSIS_CELL.get())) return;
+        state.kind = boiler ? State.BOILER : assembly ? State.ASSEMBLER : State.CELL;
         state.facing = block.getValue(boiler ? SteamGeneratorBlock.FACING : ElectricWorkshopBlock.FACING);
         state.level = (float) entity.waterMb() / ProcessWater.CAPACITY_MB;
         state.mode = entity.mode();
         state.recipe = entity.recipe();
         state.outlets = entity.outlets();
-        state.ejecting = !boiler && entity.joules() == 0;
         state.cooling = boiler && state.recipe == 1;
         state.boosted = entity.accelerated();
         state.active = state.mode == ProcessBuffer.RUNNING;
         state.time = (float) (world.getGameTime() % 24_000) + partial;
+        long age = world.getGameTime() - entity.sampleTick();
+        if (assembly) {
+            state.quartet = entity.assemblyTicks() > 0;
+            state.phase = AssemblyMotion.phase(state.active, state.boosted, entity.joules(),
+                    entity.assemblyTicks(), age, partial);
+            state.ejecting = AssemblyMotion.ejecting(state.active, entity.joules(), entity.assemblyTicks());
+            return;
+        }
+        state.ejecting = !boiler && state.active && entity.joules() == 0;
+        if (boiler) {
+            state.shaftAngle = SteamMotion.radians(entity.joules(), state.active ? entity.shaftJ() : 0,
+                    age + partial);
+        }
         state.phase = boiler ? Math.clamp((float) entity.joules() / Electrical.STEAM_BATCH_J, 0f, 1f)
-                : CellMotion.phase(state.active, state.boosted, entity.joules(),
-                        world.getGameTime() - entity.sampleTick(), partial);
+                : CellMotion.phase(state.active, state.boosted, entity.joules(), age, partial);
     }
 
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
@@ -84,6 +98,10 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         }
         if (state.kind == State.CELL) {
             ElectrolysisWorks.submit(state, poses, out, camera);
+            return;
+        }
+        if (state.kind == State.ASSEMBLER) {
+            AssemblyWorks.submit(state, poses, out, camera);
             return;
         }
         if (state.kind != State.TANK || state.level <= 0 && state.mark <= 0) return;

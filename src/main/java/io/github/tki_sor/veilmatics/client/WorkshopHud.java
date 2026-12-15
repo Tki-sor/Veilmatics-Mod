@@ -64,7 +64,8 @@ public final class WorkshopHud {
                     case 7 -> "southeast";
                     default -> "south";
                 }));
-        chip(g,layout,28,7,title,MINT);
+        var rail = FactoryLabels.header(g.guiWidth());
+        if (!rail.narrow()) chip(g,layout,28,7,title,MINT);
         for (var tool : VIEW) {
             var b = layout.view(tool);
             if (b == null) continue;
@@ -73,13 +74,32 @@ public final class WorkshopHud {
         }
         var stats = stats(layout);
         int ceiling = stats == null ? layout.base() : stats.panel().y();
-        int next = layout.plan() ? 53 : 30;
+        int next = rail.first(layout.plan());
+        int summaryY = rail.narrow() ? next : 31;
+        if (rail.narrow() && layout.plan()) next += 19;
         Component locked = WorkshopTarget.name();
-        if (locked != null && (!layout.plan() || next+18 < ceiling)) {
-            selection(g,layout,next,label("selected",locked));
+        var lockedPos = WorkshopTarget.blockPosition(Minecraft.getInstance());
+        var inspecting = FactoryPorts.pointHint();
+        if (inspecting != null && (!layout.plan() || next+18 < ceiling)) {
+            chip(g,layout,4,next,inspecting,TEXT);
+            next += 19;
+        } else if (locked != null && (!layout.plan() || next+18 < ceiling)) {
+            var state = FactoryPorts.state(lockedPos);
+            if (state != null) {
+                chip(g, layout, 4, next, locked.copy().append("  ·  ").append(state),
+                        FactoryPorts.hue(lockedPos, MINT));
+            } else selection(g,layout,next,label("selected",locked));
+            next += 19;
+        } else if (rail.narrow() && !layout.plan() && !FactoryPorts.active()) {
+            chip(g,layout,4,next,title,MINT);
             next += 19;
         }
-        if (!layout.plan() || next+18 < ceiling) target(g,layout,next,ceiling);
+        // The pinned machine is described once. Looking at a different block
+        // still gives its coordinates, which matter for aligning a fresh line.
+        if (inspecting == null && (!layout.plan() || next+18 < ceiling)
+                && (lockedPos == null || !lockedPos.equals(WorkshopPicking.target()))) {
+            target(g,layout,next,ceiling);
+        }
         if (layout.plan()) {
             int y = layout.base();
             var mc = Minecraft.getInstance();
@@ -87,7 +107,10 @@ public final class WorkshopHud {
             var info = pinning() ? label("pinning",WorkshopPlan.anchorCount())
                     : label("spacing",WorkshopPlan.spacing(),WorkshopPlan.anchorCount());
             var summary = stack.getItem() instanceof BlockItem ? info : itemHint(stack, label("choose"));
-            chip(g,layout,53,31,summary,TEXT);
+            if (summaryY+18 < ceiling) {
+                if (rail.narrow()) summary = Component.literal("Y" + CameraController.layer() + "  ·  ").append(summary);
+                chip(g,layout,rail.narrow() ? 4 : 53,summaryY,summary,TEXT);
+            }
             for (int i=0; i<BUILDERS.length; i++) {
                 var b = layout.build(i);
                 if (i == 0 || i == 2 || i == 4)
@@ -115,13 +138,12 @@ public final class WorkshopHud {
     }
 
     private static int headerRight(Layout layout, int y) {
-        int right = layout.width()-34;
-        if (y >= 29 && y < 77) right = Math.min(right,DemoQuest.left(layout.width())-3);
-        return right;
+        return FactoryLabels.header(layout.width()).limit(y, DemoQuest.left(layout.width()));
     }
 
     private static void chip(GuiGraphicsExtractor g, Layout layout, int x, int y, Component c, int color) {
         int w = Math.min(headerRight(layout,y)-x, Minecraft.getInstance().font.width(c)+14);
+        if (w < 22) return;
         var box = layout.panel(x,y,w,18);
         protect(box);
         plate(g,box,PANEL);
@@ -259,8 +281,15 @@ public final class WorkshopHud {
                     target = label("splitter_recover", action);
                 }
             }
+            var condition = FactoryPorts.state(pos);
+            if (condition != null && !layout.plan() && reachable && !needs) {
+                var statusLine = state.getBlock().getName().copy().append("  ·  ").append(condition);
+                if (FactoryLabels.jade()) statusLine = condition.copy().append("  ·  ").append(pos.toShortString());
+                chip(g,layout,4,y,statusLine, FactoryPorts.hue(pos,MINT));
+                return;
+            }
             Component facing = direction(state, reachable);
-            if (facing != null) {
+            if (facing != null && (!FactoryLabels.jade() || layout.plan())) {
                 var item = block.asItem().getDefaultInstance();
                 var name = item.getHoverName().copy().append("  ").append(facing);
                 var box = layout.panel(4,y,Math.min(headerRight(layout,y)-6,mc.font.width(name)+27),18);
@@ -417,7 +446,7 @@ public final class WorkshopHud {
         }
     }
 
-    private static void text(GuiGraphicsExtractor g, Component c, int x, int y, int w, int color) {
+    static void text(GuiGraphicsExtractor g, Component c, int x, int y, int w, int color) {
         var font = Minecraft.getInstance().font;
         if (font.width(c) <= w) g.text(font,c,x,y,color,false);
         else g.text(font,font.plainSubstrByWidth(c.getString(),w-8)+"…",x,y,color,false);

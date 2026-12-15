@@ -6,6 +6,7 @@ import io.github.tki_sor.veilmatics.simulation.CellMotion;
 import io.github.tki_sor.veilmatics.simulation.CondensingJacket;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
+import io.github.tki_sor.veilmatics.simulation.SteamMotion;
 import io.github.tki_sor.veilmatics.simulation.ReserveValve;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -101,8 +102,10 @@ public final class ProcessBuffer extends EnergyBuffer {
     // Display-only state. Never run work from these values or persist a running lease.
     private int lamp, program;
     private int outlets = CellMotion.Port.DEFAULT;
+    private int assemblyTicks;
     private boolean boosted;
-    private long sampleTick;
+    private long sampleTick, shaftTick = Long.MIN_VALUE;
+    private int shaftJ;
     public static final int IDLE = 0, RUNNING = 1, NO_STOCK = 2, DRY = 3, UNPOWERED = 4, JAMMED = 5, PAUSED = 6;
 
     public static void signal(ServerLevel level, BlockPos pos, int mode, int recipe, boolean accelerated) {
@@ -110,6 +113,11 @@ public final class ProcessBuffer extends EnergyBuffer {
     }
 
     static void signal(ServerLevel level, BlockPos pos, int mode, int recipe, boolean accelerated, int outlets) {
+        signal(level, pos, mode, recipe, accelerated, outlets, 0);
+    }
+
+    static void signal(ServerLevel level, BlockPos pos, int mode, int recipe,
+                       boolean accelerated, int outlets, int assemblyTicks) {
         var unit = get(level, pos, false);
         if (unit == null || mode < 0 || mode > PAUSED) return;
         if (mode != RUNNING && mode == unit.lamp && unit.program == recipe && unit.boosted == accelerated
@@ -119,6 +127,7 @@ public final class ProcessBuffer extends EnergyBuffer {
         unit.sampleTick = now;
         unit.lamp = mode;
         unit.outlets = outlets;
+        unit.assemblyTicks = assemblyTicks;
         unit.program = recipe;
         unit.boosted = accelerated;
         // Multiple draws and fluid insertions within a tick share one final state packet.
@@ -132,8 +141,20 @@ public final class ProcessBuffer extends EnergyBuffer {
 
     public int recipe() { return program; }
     public int outlets() { return outlets; }
+    public int assemblyTicks() { return assemblyTicks; }
     public boolean accelerated() { return boosted; }
     public long sampleTick() { return sampleTick; }
+
+    void deliverSteam(long now, int deliveredJ) {
+        shaftJ = SteamMotion.stroke(shaftJ, now - shaftTick, deliveredJ);
+        shaftTick = now;
+    }
+
+    public int shaftJ() {
+        // A direct legacy draw bypasses partial dispatch and consumes one whole step.
+        return shaftTick == sampleTick ? shaftJ : io.github.tki_sor.veilmatics.simulation.Electrical.STORAGE_STEP_J;
+    }
+
     private @Nullable FlowLog flow;
     boolean thermal() { return heat > 0; }
     int recent(long now, boolean intake) { return flow == null ? 0 : flow.recent(now, intake); }
@@ -395,8 +416,11 @@ public final class ProcessBuffer extends EnergyBuffer {
         lamp = input.getIntOr("lamp", IDLE);
         program = input.getIntOr("program", 0);
         outlets = input.getByteOr("outlets", (byte) CellMotion.Port.DEFAULT);
+        assemblyTicks = input.getByteOr("assembly_t", (byte) 0);
         boosted = input.getBooleanOr("boost", false);
         sampleTick = input.getLongOr("sample_tick", 0L);
+        shaftJ = input.getIntOr("shaft_j", 0);
+        shaftTick = shaftJ > 0 ? sampleTick : Long.MIN_VALUE;
         wetFace = input.getIntOr("wet_face", -1);
         showDischarge();
     }
@@ -433,7 +457,11 @@ public final class ProcessBuffer extends EnergyBuffer {
         if (program != 0) tag.putInt("program", program);
         if (outlets != CellMotion.Port.DEFAULT) tag.putByte("outlets", (byte) outlets);
         if (boosted) tag.putBoolean("boost", true);
-        if (mode() == RUNNING) tag.putLong("sample_tick", sampleTick);
+        if (mode() == RUNNING) {
+            tag.putLong("sample_tick", sampleTick);
+            if (assemblyTicks > 0) tag.putByte("assembly_t", (byte) assemblyTicks);
+            if (getBlockState().getBlock() instanceof SteamGeneratorBlock) tag.putInt("shaft_j", shaftJ());
+        }
         return tag;
     }
 }

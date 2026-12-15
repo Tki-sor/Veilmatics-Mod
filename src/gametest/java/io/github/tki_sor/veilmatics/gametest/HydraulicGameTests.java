@@ -5,8 +5,14 @@ import static net.minecraft.core.Direction.*;
 
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
+import io.github.tki_sor.veilmatics.server.EnergyBuffer;
+import io.github.tki_sor.veilmatics.server.HydraulicDrive;
+import io.github.tki_sor.veilmatics.server.RiverPumpBlock;
 import io.github.tki_sor.veilmatics.server.MachinePorts;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
+import io.github.tki_sor.veilmatics.server.PowerCableBlock;
+import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
+import net.minecraft.network.chat.Component;
 import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import java.util.List;
@@ -43,6 +49,8 @@ public final class HydraulicGameTests {
     private static final Identifier TEMPER = id("hydraulic_temper_fallback");
     private static final Identifier HEAD = id("hydraulic_reserve_head");
     private static final Identifier SEAM = id("hydraulic_span_refit");
+    private static final Identifier MILL = id("hydraulic_pump_rest");
+    private static final Identifier METERS = id("hydraulic_boiler_meters");
     private static final Identifier SOCKETS = id("hydraulic_turned_ports");
     private static final BlockPos PIPE = new BlockPos(2, 1, 2);
     private static final BlockPos CELL = PIPE.above();
@@ -58,13 +66,15 @@ public final class HydraulicGameTests {
             registry.register(TEMPER, HydraulicGameTests::temper);
             registry.register(HEAD, HydraulicGameTests::head);
             registry.register(SEAM, HydraulicGameTests::seam);
+            registry.register(MILL, HydraulicGameTests::mill);
+            registry.register(METERS, HydraulicGameTests::meters);
             registry.register(SOCKETS, HydraulicGameTests::sockets);
         });
     }
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(ROLLBACK);
-        for (var test : List.of(ROLLBACK, PRIORITY, LAVA, RESERVE, COMMIT, TEMPER, HEAD, SEAM, SOCKETS)) {
+        for (var test : List.of(ROLLBACK, PRIORITY, LAVA, RESERVE, COMMIT, TEMPER, HEAD, SEAM, MILL, METERS, SOCKETS)) {
             var data = new TestData<>(environment, id("press_test"), 200, 0, true);
             event.registerTest(test, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, test), data));
         }
@@ -185,6 +195,32 @@ public final class HydraulicGameTests {
         t.succeed();
     }
 
+    private static void meters(GameTestHelper t) {
+        t.setBlock(PIPE, STEAM_GENERATOR.get().defaultBlockState().setValue(SteamGeneratorBlock.FACING, EAST));
+        t.setBlock(CELL, Blocks.BARREL);
+        var fuel = t.getBlockEntity(CELL, BarrelBlockEntity.class);
+        fuel.setItem(0, new ItemStack(Items.COAL, 2));
+        t.setBlock(PIPE.east(), ELECTROLYSIS_CELL.get());
+        insert(t, tap(t, PIPE, WEST), water(), 2250, 2250);
+        var level = t.getLevel();
+        var pos = t.absolutePos(PIPE);
+        int delivered = PowerCableBlock.transfer(level, pos.east(), WEST, 1000, 1000, true);
+        t.assertValueEqual(delivered, 1000, "只取 1 kJ，不能把 4 kJ 误算为已用");
+        var prefix = "status.veilmatics.steam_generator.";
+        var live = STEAM_GENERATOR.get().readStatus(level, pos, level.getBlockState(pos));
+        t.assertValueEqual(live, Component.translatable(prefix + "live",
+                EngineeringUnits.power(2000), EngineeringUnits.energy(31000), EngineeringUnits.volume(1250)),
+                "真实电功率、余电和液量");
+        t.startSequence().thenExecuteAfter(14, () -> {
+            var cold = STEAM_GENERATOR.get().readStatus(level, pos, level.getBlockState(pos));
+            t.assertValueEqual(cold, Component.translatable(prefix + "summary",
+                    Component.translatable(prefix + "stored"), EngineeringUnits.energy(31000),
+                    Items.COAL.getDefaultInstance().getHoverName()), "停机后仍保留 3 kJ 的分段余电");
+            t.assertValueEqual(stored(t, PIPE), 1250, "查看不点火、不取水");
+            t.assertValueEqual(fuel.countItem(Items.COAL), 1, "查看不取燃料");
+        }).thenSucceed();
+    }
+
     private static void temper(GameTestHelper t) {
         t.setBlock(CELL, ALLOY_FURNACE.get());
         for (var face : List.of(NORTH, SOUTH, UP, DOWN)) t.setBlock(CELL.relative(face), Blocks.BARREL);
@@ -262,6 +298,31 @@ public final class HydraulicGameTests {
         t.setBlock(PIPE.below(), Blocks.AIR);
         t.assertBlockProperty(PIPE, FluidPipeBlock.SPAN, false);
         t.succeed();
+    }
+
+    private static void mill(GameTestHelper t) {
+        t.setBlock(CELL, RIVER_PUMP.get().defaultBlockState().setValue(RiverPumpBlock.FACING, EAST));
+        t.setBlock(CELL.above(), Blocks.REDSTONE_BLOCK);
+        t.setBlock(CELL.west(), WATER_WHEEL.get());
+        t.setBlock(CELL.east(), SURGE_TANK.get());
+        var level = t.getLevel();
+        var pump = t.getBlockEntity(CELL, HydraulicDrive.class);
+        var wheel = t.getBlockEntity(CELL.west(), HydraulicDrive.class);
+        var source = t.absolutePos(CELL);
+        t.assertTrue(EnergyBuffer.storeJ(level, source, pump.getBlockState(), 500), "保留已付八分之一冲程");
+        t.startSequence().thenExecuteAfter(14, () -> {
+            t.assertValueEqual(pump.mode(), ProcessBuffer.PAUSED, "停泵时不继续抽水");
+            t.assertValueEqual(pump.joules(), 500, "暂停不丢冲程");
+            t.assertTrue(wheel.getUpdateTag(level.registryAccess()).isEmpty(), "水车不定期下发运转包");
+            t.setBlock(CELL.above(), Blocks.AIR);
+        }).thenExecuteAfter(22, () -> {
+            t.assertValueEqual(pump.mode(), ProcessBuffer.DRY, "失去有效水源时停止");
+            var tag = pump.getUpdateTag(level.registryAccess());
+            t.assertValueEqual(tag.getIntOr("lamp", -1), ProcessBuffer.DRY, "新观察者看见缺水");
+            t.assertValueEqual(tag.getIntOr("joules", -1), 500, "新观察者保留冲程");
+            t.assertTrue(!tag.contains("step") && !tag.contains("out"), "止动后无虚假运动");
+            t.assertValueEqual(stored(t, CELL.east()), 0, "不向缺水的管路凭空送水");
+        }).thenSucceed();
     }
 
     private static void sockets(GameTestHelper t) {

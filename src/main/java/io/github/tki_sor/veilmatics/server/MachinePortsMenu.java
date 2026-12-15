@@ -15,7 +15,9 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.SimpleContainerData;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
@@ -25,14 +27,15 @@ import org.jspecify.annotations.Nullable;
 @EventBusSubscriber(modid = Veilmatics.MOD_ID)
 public final class MachinePortsMenu extends AbstractContainerMenu {
     public static final MenuType<MachinePortsMenu> TYPE = IMenuTypeExtension.create(
-            (id,inventory,buffer) -> new MachinePortsMenu(id,null,BlockPos.ZERO,null));
+            (id,inventory,buffer) -> new MachinePortsMenu(id,null,BlockPos.ZERO,null,0));
     private static final PortStencil[] MACHINES = PortStencil.values();
     private static final Direction[] FACES = Direction.values();
     private static final int MODEL = 0, FRONT = 1, DRAWING = 2, SERIAL = 4, MAY_EDIT = 5,
             WATER = 6, LAVA = 7, PROGRAM = 8, LOAD = 9, DEMAND = 11, STOCK = 13, FLOOR = 15, HEAT = 16,
-            AIR = 18, INTAKE = 19, DELIVERY = 21, SIGNAL = 23;
+            AIR = 18, INTAKE = 19, DELIVERY = 21, SIGNAL = 23, HATCH = 24;
     private static final int FLOOR_REQUEST = 0xF000;
-    private final SimpleContainerData data = new SimpleContainerData(24);
+    private static final int PROCESS = HATCH + 2 * WorkshopHatch.SLOT_COUNT;
+    private final SimpleContainerData data = new SimpleContainerData(PROCESS + 1);
     private final @Nullable ServerPlayer owner;
     private final BlockPos site;
     private final @Nullable ServerLevel origin;
@@ -50,23 +53,29 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     }
 
     public static boolean open(ServerPlayer player, BlockPos pos) {
+        return openAt(player, pos, 0);
+    }
+
+    static boolean openAt(ServerPlayer player, BlockPos pos, int row) {
         var level = player.level();
         if (!level.hasChunkAt(pos) || !player.isWithinBlockInteractionRange(pos,0)) return false;
         var state = level.getBlockState(pos);
         var ports = MachinePorts.resolve(level,pos,state);
-        if (ports.type() == null) return false;
+        if (ports.type() == null || row < 0 || row >= ports.type().roles().size()) return false;
         return player.openMenu(new SimpleMenuProvider((id,inv,who) ->
-                new MachinePortsMenu(id, player, pos, ports),state.getBlock().getName())).isPresent();
+                new MachinePortsMenu(id, player, pos, ports, row),state.getBlock().getName())).isPresent();
     }
 
-    private MachinePortsMenu(int id, @Nullable ServerPlayer owner, BlockPos pos, @Nullable MachinePorts ports) {
+    private MachinePortsMenu(int id, @Nullable ServerPlayer owner, BlockPos pos, @Nullable MachinePorts ports, int row) {
         super(TYPE,id);
         this.owner = owner;
         this.origin = owner == null ? null : owner.level();
         this.site = pos.immutable();
         this.starting = ports;
         if (ports != null) {
-            data.set(MODEL,ports.type().ordinal()+1);
+            // One initial data word: the requested row is delivered only with
+            // the actual opened menu, never held over for the next machine.
+            data.set(MODEL, (row << 8) | (ports.type().ordinal() + 1));
             data.set(FRONT,ports.front().ordinal());
             collect();
         }
@@ -91,7 +100,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         if (!MachinePorts.permitted(owner,level,site)) return false;
         var state = level.getBlockState(site);
         var now = MachinePorts.resolve(level,site,state);
-        if (request >>> 16 != data.get(SERIAL) || !now.equals(seen) || now.type() == null) {
+        if (request >>> 16 != data.get(SERIAL) || !now.equals(seen) || now.type() == null
+                || now.type() == PortStencil.TANK && ProcessBuffer.valve(level, site).floorBuckets() != floorBuckets()) {
             broadcastChanges();
             return false;
         }
@@ -118,7 +128,10 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         var level = owner.level();
         var state = level.getBlockState(site);
         var current = MachinePorts.resolve(level,site,state);
-        if (!current.equals(seen)) {
+        // Another operator may adjust the cold reserve without moving a connection.
+        // Give both controls the same optimistic lock, but never invalidate an edit because the water level moved.
+        if (!current.equals(seen) || current.type() == PortStencil.TANK
+                && ProcessBuffer.valve(level, site).floorBuckets() != floorBuckets()) {
             data.set(FRONT,current.front().ordinal());
             put(DRAWING,PortPlan.of(current).code());
             data.set(SERIAL,data.get(SERIAL) % 0x7FFF + 1);
@@ -128,8 +141,21 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         put(DEMAND,PowerCircuit.requestedW(level,site));
         put(STOCK,EnergyBuffer.storedJ(level,site,state));
         data.set(MAY_EDIT,MachinePorts.permitted(owner,level,site) ? 1 : 0);
+        if (state.getBlock() instanceof RiverPumpBlock) {
+            var drive = TransportBlockEntity.present(level, site) instanceof HydraulicDrive unit ? unit : null;
+            data.set(PROCESS, drive == null ? 0 : drive.mode());
+            put(DELIVERY, drive == null ? 0 : drive.recent(level.getGameTime()));
+        }
         if (state.getBlock() instanceof ProcessBuffer.Host) {
             var buffer = ProcessBuffer.get(level, site, false);
+            if (state.getBlock() instanceof ElectricWorkshopBlock || state.getBlock() instanceof SteamGeneratorBlock) {
+                var hatch = buffer != null && data.get(MAY_EDIT) != 0 ? buffer.hatch : null;
+                for (int i = 0; i < WorkshopHatch.SLOT_COUNT; i++)
+                    put(HATCH + i * 2, hatch == null ? 0 : hatch.packed(i));
+            }
+            // Lamp, recipe and drive arrive in one data word, never a new lamp on the previous recipe.
+            data.set(PROCESS, buffer == null ? 0 : (buffer.mode() & 7) | (buffer.accelerated() ? 8 : 0)
+                    | ((buffer.recipe() & 0xFF) << 4));
             data.set(WATER, buffer == null ? 0 : buffer.waterMb());
             data.set(LAVA, buffer == null ? 0 : buffer.lavaMb());
             data.set(FLOOR, buffer == null ? 0 : buffer.floorBuckets());
@@ -161,8 +187,10 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         return (data.get(index) & 0xFFFF) | (data.get(index+1) << 16);
     }
 
+    public int initialRow() { return (data.get(MODEL) >>> 8) & 0xFF; }
+
     public @Nullable PortStencil machine() {
-        int index = data.get(MODEL)-1;
+        int index = (data.get(MODEL) & 0xFF) - 1;
         return index < 0 || index >= MACHINES.length ? null : MACHINES[index];
     }
     public @Nullable MachinePorts ports() {
@@ -179,6 +207,28 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         if (display.isEmpty() && model != null) display = new ItemStack(BuiltInRegistries.ITEM.getValue(model.id()));
         return display;
     }
+    public static int stagedSlots(Role role) {
+        return role == Role.REAGENT ? 4 : role == Role.FUEL ? 2 : 1;
+    }
+
+    public ItemStack staged(Role role, int slot) {
+        int base = WorkshopHatch.base(role);
+        if (base < 0 || slot < 0 || slot >= stagedSlots(role)) return ItemStack.EMPTY;
+        int packed = read(HATCH + 2 * (base + slot));
+        return packed == 0 ? ItemStack.EMPTY : new ItemStack(Item.byId(packed >>> 8), packed & 255);
+    }
+
+    public boolean occupied(Role role) {
+        int base = WorkshopHatch.base(role);
+        if (base < 0) return false;
+        int size = stagedSlots(role);
+        for (int i = 0; i < size; ++i) if (read(HATCH + 2 * (base + i)) != 0) return true;
+        return false;
+    }
+
+    public int mode() { return data.get(PROCESS) & 7; }
+    public boolean accelerated() { return (data.get(PROCESS) & 8) != 0; }
+    public int recipe() { return (data.get(PROCESS) >>> 4) & 0xFF; }
     public boolean editable() { return data.get(MAY_EDIT) == 1; }
     public int floorBuckets() { return data.get(FLOOR); }
     public int jacketHeatJ() { return read(HEAT); }

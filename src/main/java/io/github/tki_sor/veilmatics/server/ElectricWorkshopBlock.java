@@ -144,7 +144,8 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return assemblesCells ? super.getShape(state, level, pos, context) : CellEnvelope.shape(state.getValue(FACING));
+        Direction facing = state.getValue(FACING);
+        return assemblesCells ? AssemblyEnvelope.shape(facing) : CellEnvelope.shape(facing);
     }
 
     @Override
@@ -159,7 +160,7 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         Cycle cycle = evaluate(level, pos, state, Intent.RUN);
         boolean produced = cycle.mode != AUTO && cycle.phase.equals(recipe(cycle.mode).key);
         boolean blockedResidue = switch (cycle.phase) {
-            case "byproduct", "iron_byproduct", "plate_byproduct", "nugget_drop_wait", "flux_full" -> true;
+            case "byproduct", "iron_byproduct", "plate_byproduct", "nugget_drop_wait", "flux_full", "quad_return" -> true;
             default -> false;
         };
         int lamp = blockedResidue ? ProcessBuffer.JAMMED : switch (cycle.phase) {
@@ -167,14 +168,14 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
             case "water" -> ProcessBuffer.DRY;
             case "power" -> ProcessBuffer.UNPOWERED;
             case "staged" -> ProcessBuffer.RUNNING;
-            case "full", "quad_output", "quad_return" -> ProcessBuffer.JAMMED;
+            case "full", "quad_output", "cable_front" -> ProcessBuffer.JAMMED;
             default -> produced ? ProcessBuffer.RUNNING : ProcessBuffer.NO_STOCK;
         };
         // Snapshot the faces for this hand-off. A client never checks a surrounding
         // container; a disconnected output may have no visible neighbour to infer it from.
-        int outlets = !assemblesCells && (produced || lamp == ProcessBuffer.JAMMED)
+        int outlets = produced || lamp == ProcessBuffer.JAMMED
                 ? CellEnvelope.outlets(MachinePorts.resolve(level, pos, state), blockedResidue) : Port.DEFAULT;
-        ProcessBuffer.signal(level, pos, lamp, cycle.mode, cycle.accelerated, outlets);
+        ProcessBuffer.signal(level, pos, lamp, cycle.mode, cycle.accelerated, outlets, cycle.assemblyTicks);
         level.scheduleTick(pos, this, PowerWindow.TICKS, produced ? TickPriority.LOW : TickPriority.NORMAL);
     }
 
@@ -425,7 +426,8 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
 
     private enum Intent { RUN, PREVIEW, LOCAL }
 
-    private record Cycle(int mode, String phase, boolean accelerated) {
+    private record Cycle(int mode, String phase, boolean accelerated, int assemblyTicks) {
+        Cycle(int mode, String phase, boolean accelerated) { this(mode, phase, accelerated, 0); }
         Cycle(int mode, String phase) { this(mode, phase, false); }
     }
 
@@ -520,13 +522,14 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
                 if (drop == null || !drop.ready(pos, state)) return new Cycle(mode, "nugget_drop_wait");
             }
         }
-        if (drop == null && !canPublish(batch, pos, front, top, recipe)) return new Cycle(mode, "unloaded");
+        if (drop == null && !canPublish(batch, pos, front, rear, top, recipe)) return new Cycle(mode, "unloaded");
         boolean accelerated = lock != AUTO && (!assemblesCells || waterBelow(level, pos))
                 && MechanicalPressBlock.hasModule(top, ContentRegistry.ARCANE_CHIP.get());
         int cycleTicks = Electrical.workshopTicks(accelerated);
         int energy = assemblesCells ? Electrical.ASSEMBLY_J : Electrical.ELECTROLYSIS_J;
         if (intent == Intent.RUN) {
-            boolean docked = top instanceof WorkshopHatch.Tray || batch.direct();
+            boolean docked = top instanceof WorkshopHatch.Tray || top instanceof WorkshopHatch.Joined
+                    || rear instanceof WorkshopHatch.Joined || batch.direct();
             List<ItemStack> before = docked ? batch.snapshot() : null;
             List<ItemStack> barrelSlots = null;
             if ((recipe == Recipe.ASSEMBLY || recipe == Recipe.ETCHING || recipe.recoversIngot())
@@ -807,11 +810,12 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         if (intent != Intent.RUN) return new Cycle(SPECIAL, "quad_ready");
         if (PowerCableBlock.loaded(level, pos) != state) return new Cycle(SPECIAL, "unloaded");
 
-        if (!(level.getBlockEntity(pos) instanceof EnergyBuffer work)
-                || !work.paced(PowerWindow.TICKS, INTERVAL)) return new Cycle(SPECIAL, "staged");
+        if (!(level.getBlockEntity(pos) instanceof EnergyBuffer work)) return new Cycle(SPECIAL, "unloaded");
+        if (!work.paced(PowerWindow.TICKS, INTERVAL))
+            return new Cycle(SPECIAL, "staged", false, work.mechanicalTicks());
         batch.release();
         FrontierOrders.arcaneChipDelivered(level);
-        return new Cycle(SPECIAL, chip.key);
+        return new Cycle(SPECIAL, chip.key, false, INTERVAL);
     }
 
     private static boolean barrelAt(ServerLevel level, BlockPos port, @Nullable Container box) {
@@ -925,8 +929,11 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
     /// 电驱批次先预留后料。顶箱只留模具时没有写槽，主产物在前，副产物在右。
     /// 双箱走逐槽写入；只有单箱和木桶才整箱通知。
     private static boolean canPublish(Batch batch, BlockPos pos, Direction front, Container top, Recipe recipe) {
+        return canPublish(batch, pos, front, batch.changes.getFirst().box(), top, recipe);
+    }
+
+    private static boolean canPublish(Batch batch, BlockPos pos, Direction front, Container rear, Container top, Recipe recipe) {
         var level = batch.level;
-        Container rear = batch.changes.getFirst().box();
         Container firstChecked = null, secondChecked = null;
         for (var change : batch.changes) {
             var box = change.box();
@@ -939,8 +946,8 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
                 firstChecked = box;
             }
             BlockPos port;
-            if (box == rear) port = pos.relative(MachinePorts.resolved(level, pos, Role.FEED, front.getOpposite()));
-            else if (box == top) port = pos.relative(MachinePorts.resolved(level, pos, Role.REAGENT, Direction.UP));
+            if (WorkshopHatch.owns(rear, box)) port = pos.relative(MachinePorts.resolved(level, pos, Role.FEED, front.getOpposite()));
+            else if (WorkshopHatch.owns(top, box)) port = pos.relative(MachinePorts.resolved(level, pos, Role.REAGENT, Direction.UP));
             else port = pos.relative(change.replacement().is(recipe.product()) ? MachinePorts.resolved(level, pos, Role.PRODUCT, front)
                     : MachinePorts.resolved(level, pos, Role.BYPRODUCT, front.getClockWise()));
             if (!change.canSetItem(batch.level, port)) return false;
@@ -1025,6 +1032,12 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
 
         /// 复用本次预查已确认的库存。正负数量和槽位顺序与坐标入口相同。
         boolean reserve(Container box, Item item, int delta) {
+            if (box instanceof WorkshopHatch.Joined pair) {
+                if (delta >= 0) throw new IllegalArgumentException("Cannot dispatch to an inlet");
+                int staged = Math.min(pair.tray.countItem(item), -delta);
+                if (staged > 0 && !reserve(pair.tray, item, -staged)) return false;
+                return delta + staged == 0 || reserve(pair.crate, item, delta + staged);
+            }
             var plain = item.getDefaultInstance();
             int empty = -1;
             slots: for (int i = 0; i < box.getContainerSize(); i++) {
@@ -1141,12 +1154,11 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         return count;
     }
 
-    private static Component shortage(ServerLevel level, BlockPos port, Item item, int needed, boolean top) {
-        Container box = MechanicalPressBlock.inventory(level, port);
-        if (box == null) return Component.translatable(STATUS + (top ? "no_top_box" : "no_input_box"));
+    private static Component shortage(ServerLevel level, BlockPos machine, BlockPos port, Item item, int needed, boolean top) {
+        Container box = WorkshopHatch.input(level, machine, top ? Role.REAGENT : Role.FEED, port);
         ItemStack plain = item.getDefaultInstance();
         return Component.translatable(STATUS + (top ? "top_count" : "input_count"),
-                plain.getHoverName(), available(box, plain), needed);
+                plain.getHoverName(), box == null ? 0 : available(box, plain), needed);
     }
 
     @Override
@@ -1156,9 +1168,9 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
 
     private Component inspection(ServerLevel level, BlockPos pos, BlockState state, Intent intent) {
         Cycle cycle = evaluate(level, pos, state, intent);
-        BlockPos input = pos.relative(state.getValue(FACING).getOpposite());
+        BlockPos input = pos.relative(MachinePorts.resolved(level, pos, Role.FEED, state.getValue(FACING).getOpposite()));
         if (cycle.phase.equals("nuggets")) {
-            Container box = MechanicalPressBlock.inventory(level, input);
+            Container box = WorkshopHatch.input(level, pos, Role.FEED, input);
             if (box == null) return Component.translatable(STATUS + "no_input_box");
             return Component.translatable(STATUS + "partial_pair", available(box, Items.IRON_NUGGET.getDefaultInstance()),
                     available(box, Items.COPPER_NUGGET.getDefaultInstance()));
@@ -1169,20 +1181,20 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         }
         Recipe selected = recipe(cycle.mode);
         Component detail = switch (cycle.phase) {
-            case "input_count" -> shortage(level, input, selected.ingredient(), selected.amount, false);
-            case "cable_top_count" -> shortage(level, pos.relative(MachinePorts.resolved(level, pos, Role.REAGENT, Direction.UP)), selected.ingredient(), selected.amount, true);
-            case "quad_steel" -> shortage(level, input, selected.ingredient(), CHIPS_PER_CELL, false);
-            case "quad_crystal" -> shortage(level, pos.relative(MachinePorts.resolved(level, pos, Role.REAGENT, Direction.UP)), selected.topIngredient(), CHIPS_PER_CELL, true);
-            case "top_steel" -> shortage(level, pos.relative(MachinePorts.resolved(level, pos, Role.REAGENT, Direction.UP)), ContentRegistry.STEEL_PLATE.get(), 1, true);
+            case "input_count" -> shortage(level, pos, input, selected.ingredient(), selected.amount, false);
+            case "cable_top_count" -> shortage(level, pos, pos.relative(MachinePorts.resolved(level, pos, Role.REAGENT, Direction.UP)), selected.ingredient(), selected.amount, true);
+            case "quad_steel" -> shortage(level, pos, input, selected.ingredient(), CHIPS_PER_CELL, false);
+            case "quad_crystal" -> shortage(level, pos, pos.relative(MachinePorts.resolved(level, pos, Role.REAGENT, Direction.UP)), selected.topIngredient(), CHIPS_PER_CELL, true);
+            case "top_steel" -> shortage(level, pos, pos.relative(MachinePorts.resolved(level, pos, Role.REAGENT, Direction.UP)), ContentRegistry.STEEL_PLATE.get(), 1, true);
             case "salvage_count" -> {
-                Container box = MechanicalPressBlock.inventory(level, input);
+                Container box = WorkshopHatch.input(level, pos, Role.FEED, input);
                 if (box == null) yield Component.translatable(STATUS + "no_input_box");
                 yield Component.translatable(STATUS + "salvage_count",
                         available(box, ContentRegistry.POWER_CABLE_ITEM.get().getDefaultInstance()),
                         available(box, ContentRegistry.SHAFT_ITEM.get().getDefaultInstance()));
             }
             case "amethyst", "top_count", "recovery_crystal", "refining_crystal" ->
-                    shortage(level, pos.relative(MachinePorts.resolved(level, pos, Role.REAGENT, Direction.UP)), selected.topIngredient(), 1, true);
+                    shortage(level, pos, pos.relative(MachinePorts.resolved(level, pos, Role.REAGENT, Direction.UP)), selected.topIngredient(), 1, true);
             case "full" -> Component.translatable(STATUS + "output_item",
                     Component.literal(selected.outputAmount + " × ")
                             .append(selected.product().getDefaultInstance().getHoverName()));

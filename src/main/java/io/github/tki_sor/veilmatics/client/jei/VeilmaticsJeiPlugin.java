@@ -9,6 +9,7 @@ import io.github.tki_sor.veilmatics.client.MachinePortsScreen;
 import java.util.List;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
+import mezz.jei.api.registration.IAdvancedRegistration;
 import mezz.jei.api.registration.IGuiHandlerRegistration;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
@@ -58,5 +59,9 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
     @Override public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
         for (var machine : MachineRecipe.Machine.values())
             registration.addCraftingStation(machine.type, machine.blockItem());
+    }
+
+    @Override public void registerAdvanced(IAdvancedRegistration registration) {
+        for (var tool : ProcessTool.values()) registration.addRecipeButtonFactory(tool);
     }
 }

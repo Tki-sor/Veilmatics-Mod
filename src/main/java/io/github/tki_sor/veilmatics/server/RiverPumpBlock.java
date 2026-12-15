@@ -4,6 +4,7 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.PumpStroke;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.SlotChange;
@@ -36,14 +37,27 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.ticks.TickPriority;
 import org.jspecify.annotations.Nullable;
 
 /// 只认脚下河面所在的群系、高度和水源状态。装桶不移除水源。
-public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalReadout, EnergyBuffer.Host {
+public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalReadout, HydraulicDrive.Host {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     private static final int INTERVAL = PowerWindow.TICKS;
     private static final String STATUS = "status.veilmatics.river_pump.";
+
+    /// A flanged foot, two unequal piston banks and the shaft boss. The open shoulders are not a full cube.
+    private static final java.util.Map<Direction, VoxelShape> SHELL = Shapes.rotateHorizontal(Shapes.or(
+            box(1, 0, 1, 15, 4, 15), box(1, 4, 4, 9, 14, 12), box(9, 4, 4, 15, 10, 12),
+            box(5, 5, 0, 11, 11, 4), box(5, 5, 12, 11, 11, 16), box(9, 10, 5, 14, 15, 11)));
+
+    @Override protected VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
+        return SHELL.get(state.getValue(FACING));
+    }
 
     public RiverPumpBlock(BlockBehaviour.Properties properties) {
         super(properties);
@@ -78,6 +92,16 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         Phase phase = cycle(level, pos, state, Intent.FILL, null);
+        HydraulicDrive.publish(level, pos, state, switch (phase) {
+            case READY, LIFTING -> ProcessBuffer.RUNNING;
+            case HEIGHT, RIVER, SOURCE, WORLD -> ProcessBuffer.DRY;
+            case CLUTCH, AXIS, POWER -> ProcessBuffer.UNPOWERED;
+            case PIPE_FULL, PIPE_LIMIT, FULL, OUTPUT_WATER, TWIN_FULL, TWIN_MIXED,
+                 SHARED_WATER, QUENCH_WATER -> ProcessBuffer.JAMMED;
+            case INPUT, INPUT_WATER, BUCKET, SHARED_BUCKET, QUENCH_BUCKET -> ProcessBuffer.NO_STOCK;
+            case PAUSED -> ProcessBuffer.PAUSED;
+            default -> ProcessBuffer.IDLE;
+        });
         if (phase == Phase.WORLD) return;
         level.scheduleTick(pos, this, INTERVAL,
                 phase == Phase.READY ? TickPriority.LOW : TickPriority.NORMAL);
@@ -402,6 +426,23 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
 
     @Override
     public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
+        if (level.isAreaLoaded(pos, 2) && TransportBlockEntity.present(level, pos) instanceof HydraulicDrive drive
+                && !level.hasNeighborSignal(pos)) {
+            int lifted = drive.joules() / Electrical.PUMP_J_PER_MB;
+            if (drive.mode() == ProcessBuffer.RUNNING) {
+                int moved = drive.deliveredMb(level.getGameTime());
+                if (moved > 0) return Component.translatable(STATUS + "delivered", EngineeringUnits.volume(moved));
+                if (lifted > 0) {
+                    int watts = PowerCircuit.actualW(level, pos);
+                    String head = EngineeringUnits.volume(lifted);
+                    return watts > 0 ? Component.translatable(STATUS + "active_power", head, EngineeringUnits.power(watts))
+                            : Component.translatable(STATUS + "active", head);
+                }
+            } else if (drive.mode() == ProcessBuffer.UNPOWERED) {
+                if (lifted == 0) return Phase.POWER.message(level);
+                return Component.translatable(STATUS + "stopped", EngineeringUnits.volume(lifted));
+            }
+        }
         return cycle(level, pos, state, Intent.LOCAL, null).message(level);
     }
 

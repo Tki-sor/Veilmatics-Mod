@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.server;
 
+import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock.Finding;
 import net.minecraft.core.BlockPos;
@@ -251,11 +252,11 @@ public final class PowerAccumulatorBlock extends BaseEntityBlock implements Powe
         var clock = clock(level, pos, false);
         if (clock == null) return "unloaded";
         if (level.hasNeighborSignal(pos)) return "paused";
-        int charge = state.getValue(CHARGE);
+        int charge = clock.joules();
         if (charge > 0 && !clock.ready(level.getGameTime())) return "cooling";
-        int goal = target(state);
+        int goal = target(state) * Electrical.STORAGE_STEP_J;
         if (charge > goal) return "above_target";
-        if (charge == CAPACITY) return "full";
+        if (charge == Electrical.ACCUMULATOR_J) return "full";
         if (charge == goal) return "target";
         if (!traceInput) return charge == 0 ? "local_empty" : "local_ready";
         Direction rear = MachinePorts.resolved(level, pos, Role.POWER, state.getValue(FACING).getOpposite());
@@ -264,21 +265,23 @@ public final class PowerAccumulatorBlock extends BaseEntityBlock implements Powe
         return charge == 0 ? "empty" : "ready";
     }
 
-    private static Component summary(BlockState state, String phase) {
-        var status = Component.translatable(STATUS + phase);
-        var front = Component.translatable("hud.veilmatics." + state.getValue(FACING).getSerializedName());
-        return Component.translatable(STATUS + "summary", status, state.getValue(CHARGE), CAPACITY, front, target(state));
+    private static String refill(BlockState state) {
+        return EngineeringUnits.energy(target(state) * Electrical.STORAGE_STEP_J);
     }
 
-    static Component inletStatus(BlockState state, Component reading) {
-        int charge = state.getValue(CHARGE);
-        int goal = target(state);
-        return charge < goal ? reading : Component.translatable(STATUS + "inlet", charge, goal, reading);
+    static Component inletStatus(ServerLevel level, BlockPos pos, BlockState state, Component reading) {
+        int joules = EnergyBuffer.storedJ(level, pos, state);
+        return joules < target(state) * Electrical.STORAGE_STEP_J ? reading
+                : Component.translatable(STATUS + "inlet", EngineeringUnits.energy(joules), refill(state), reading);
     }
 
     @Override
     public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
-        return summary(state, phase(level, pos, state, false));
+        var status = Component.translatable(STATUS + phase(level, pos, state, false));
+        var outlet = MachinePorts.resolved(level, pos, Role.POWER_OUT, state.getValue(FACING));
+        var direction = Component.translatable("hud.veilmatics." + outlet.getSerializedName());
+        return Component.translatable(STATUS + "summary", status, EngineeringUnits.energy(EnergyBuffer.storedJ(level, pos, state)),
+                EngineeringUnits.energy(Electrical.ACCUMULATOR_J), direction, refill(state));
     }
 
     @Override
@@ -303,7 +306,7 @@ public final class PowerAccumulatorBlock extends BaseEntityBlock implements Powe
                 var next = current.cycle(TARGET);
                 if (!server.setBlock(pos, next, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE)) return InteractionResult.FAIL;
                 if (target(next) > target(current)) requestCharge(server, pos, next);
-                player.sendOverlayMessage(Component.translatable(STATUS + "action_target_set", target(next)));
+                player.sendOverlayMessage(Component.translatable(STATUS + "action_target_set", refill(next)));
             }
             return InteractionResult.SUCCESS;
         }

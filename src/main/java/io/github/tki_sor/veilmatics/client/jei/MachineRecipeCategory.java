@@ -53,7 +53,7 @@ final class MachineRecipeCategory implements IRecipeCategory<MachineRecipe> {
 
     @Override
     public void createRecipeExtras(IRecipeExtrasBuilder extras, MachineRecipe recipe, IFocusGroup focuses) {
-        ProcessJournal.revisit(layout.install(extras, recipe, focuses));
+        layout.install(extras, recipe, focuses);
     }
 
     @Override

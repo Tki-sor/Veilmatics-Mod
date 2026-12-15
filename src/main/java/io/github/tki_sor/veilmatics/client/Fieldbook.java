@@ -229,9 +229,18 @@ public final class Fieldbook {
                 ? width-cardWidth(width)-5 : width;
     }
 
+    private static boolean tucked(int width) {
+        return width < 490 && (FactoryPorts.active() || CameraController.planning());
+    }
+
+    static int cardHeight(int width) {
+        return tucked(width) ? 18 : width < 490 ? 38 : 51;
+    }
+
     static boolean contains(double x,double y) {
         int width=Minecraft.getInstance().getWindow().getGuiScaledWidth();
-        return y>=30 && y<(width<490 ? 68 : 81) && x>=left(width) && x<width-5;
+        int left=left(width), top=FactoryLabels.header(width).guideY(left);
+        return y>=top && y<top+cardHeight(width) && x>=left && x<width-5;
     }
 
     private static Component msg(String key) { return Component.translatable("frontier.veilmatics."+key); }
@@ -307,12 +316,12 @@ public final class Fieldbook {
         var p=reading.orders();
         var g=event.getGuiGraphics();
         var f=mc.font;
-        int i=current(p), w=cardWidth(g.guiWidth()),x=g.guiWidth()-w-5,y=30;
+        int i=current(p), w=cardWidth(g.guiWidth()),x=g.guiWidth()-w-5,y=FactoryLabels.header(g.guiWidth()).guideY(x);
         g.nextStratum();
         boolean compact=g.guiWidth()<490;
         boolean firstCrystal=i>=INDUSTRY && i<=INDUSTRY+ETCHING_ORDER+1
                 && FIRST_ETCHING.visible(mc.gui.hud.getGuiTicks());
-        int bottom=y+(compact ? 38 : 51);
+        int bottom=y+cardHeight(g.guiWidth());
         g.fill(x,y,x+w,bottom,0xe10e2030);
         g.fill(x,y,x+2,bottom,firstCrystal ? MINT : GOLD);
         String key="["+f.plainSubstrByWidth(KEY.getTranslatedKeyMessage().getString(),32)+"]";
@@ -323,6 +332,7 @@ public final class Fieldbook {
         String numbered=firstCrystal ? title : number(i)+"  "+title;
         g.text(f,f.width(numbered)<=room ? numbered : f.plainSubstrByWidth(title,room),x+6,y+5,MINT,false);
         g.text(f,key,x+w-6-f.width(key),y+5,PALE,false);
+        if (tucked(g.guiWidth())) return;
         boolean projects=i==COMPLETE && (!compact || reading.completed()<3);
         boolean trail=SurveyTrailHint.draw(mc,g,x+6,y+(compact ? 19 : 32),w-12,PALE);
         if (firstCrystal && (!compact || !trail)) {
@@ -338,7 +348,8 @@ public final class Fieldbook {
             g.text(f,f.plainSubstrByWidth(msg(reading.optionalHint()).getString(),w-16-f.width(amount)),x+6,row,PALE,false);
             g.text(f,amount,x+w-6-f.width(amount),row,MINT,false);
         } else if (!compact && !trail) {
-            g.text(f,msg("site").getString()+"  "+site(p,i).toShortString(),x+6,y+32,PALE,false);
+            var place = msg("site").getString()+"  "+site(p,i).toShortString();
+            g.text(f,f.plainSubstrByWidth(place,w-12),x+6,y+32,PALE,false);
         }
         bar(g,p,i,x+6,bottom-7,w-11,false);
     }
