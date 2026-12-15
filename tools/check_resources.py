@@ -335,11 +335,13 @@ def check_blockstates():
     ], intake=(*DIRECTIONS, "up", "down"))
     branches = {"north": (0, 0), "east": (0, 90), "south": (0, 180), "west": (0, 270),
                 "up": (270, 0), "down": (90, 0)}
-    compare("fluid_pipe", lambda joint, **faces: [
+    compare("fluid_pipe", lambda joint, span, **faces: [
+        rotation("fluid_pipe_span", *(branches["north" if faces["north"] else "east" if faces["east"] else "down"]))
+    ] if span else [
         rotation("fluid_pipe"),
         *(rotation("fluid_pipe_arm" if faces[side] else "fluid_pipe_stop", *angles)
           for side, angles in branches.items())
-    ], joint=("auto", "sealed", "along_x", "along_y", "along_z", *(f"skip_{side}" for side in branches)),
+    ], span=boolean, joint=("auto", "sealed", "along_x", "along_y", "along_z", *(f"skip_{side}" for side in branches)),
             **{side: boolean for side in branches})
     compare("surge_tank", lambda: [rotation("surge_tank")])
     check_cable()
