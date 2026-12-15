@@ -248,9 +248,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     }
 
     private int hatchSlot(Role role) {
-        if (role == Role.MEDIUM && machine() != PortStencil.ASSEMBLER
-                || role == Role.COOLING && machine() != PortStencil.FURNACE) return -1;
-        return WorkshopHatch.base(role);
+        return WorkshopHatch.base(machine(), role);
     }
 
     /// Do not dump a part at the player's feet if the bag filled in the

@@ -326,7 +326,8 @@ public final class DirectHandoffGameTests {
     private static void quad(GameTestHelper t) {
         var a = CELL_POS;
         t.setBlock(a, ARCANE_ASSEMBLER.get().defaultBlockState().setValue(ElectricWorkshopBlock.ASSEMBLY_RECIPE, 4));
-        route(t, a, POWER, Direction.EAST);
+        route(t, a, POWER, Direction.DOWN);
+        route(t, a, MEDIUM, Direction.EAST);
         route(t, a, BYPRODUCT, Direction.WEST);
         var stock = store(t, a.south(2));
         stock.setItem(0, new ItemStack(MOON_STEEL.get(), 8));
@@ -347,6 +348,10 @@ public final class DirectHandoffGameTests {
             t.assertValueEqual(tray.staged(PRODUCT, ARCANE_CHIP.get()), 3, "四联批次仅首粒上带，后三粒留在出料口");
             t.assertValueEqual(cargo(t, a.north(), ARCANE_CHIP.get()), 1, "首粒在途");
             t.assertValueEqual(returns.countItem(MOON_CELL.get()), 1, "堵料仅退第一匣");
+            var view = (MachinePortsMenu) fitter(t).containerMenu;
+            t.assertTrue(view.staged(POWER, 0).isEmpty() && view.staged(CELL, 0).isEmpty(), "电线与隐藏别名不借用满匣入口");
+            t.assertTrue(view.staged(MEDIUM, 0).is(CHARGED_MOON_CELL.get()), "后续满匣随独立口显示");
+            t.assertValueEqual(tray.staged(MEDIUM, CHARGED_MOON_CELL.get()), 1, "机上保有一匣");
             t.assertValueEqual(full.countItem(CHARGED_MOON_CELL.get())
                     + cargo(t, a.east(), CHARGED_MOON_CELL.get()) + tray.staged(CELL, CHARGED_MOON_CELL.get()), 1, "次匣仍满");
             reopen(t, a);
@@ -459,7 +464,8 @@ public final class DirectHandoffGameTests {
     private static void refit(GameTestHelper t) {
         var a = CELL_POS;
         t.setBlock(a, ARCANE_ASSEMBLER.get().defaultBlockState().setValue(ElectricWorkshopBlock.ASSEMBLY_RECIPE, 4));
-        route(t, a, POWER, Direction.EAST);
+        route(t, a, POWER, Direction.DOWN);
+        route(t, a, MEDIUM, Direction.EAST);
         route(t, a, BYPRODUCT, Direction.WEST);
         store(t, a.south(2)).setItem(0, new ItemStack(MOON_STEEL.get(), 2));
         belt(t, a.south(), Direction.NORTH);
@@ -716,6 +722,7 @@ public final class DirectHandoffGameTests {
             var a = (MachinePortsMenu) first.containerMenu;
             var b = (MachinePortsMenu) second.containerMenu;
             t.assertTrue(a.staged(FUEL, 0).is(Items.COAL) && b.staged(FUEL, 1).is(ARCANE_CHIP.get()), "各格物料不串号");
+            t.assertTrue(a.staged(REAGENT, 0).isEmpty() && a.pickup(REAGENT, 1) == -1, "不能通过不存在的辅料面取燃料");
             int coal = a.pickup(FUEL, 0);
             int stale = b.pickup(FUEL, 1);
             var bag = first.getInventory();

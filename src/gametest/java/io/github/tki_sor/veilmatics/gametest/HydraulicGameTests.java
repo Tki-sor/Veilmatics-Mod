@@ -8,6 +8,7 @@ import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
 import io.github.tki_sor.veilmatics.server.IntakeCheck;
 import io.github.tki_sor.veilmatics.server.EnergyBuffer;
 import io.github.tki_sor.veilmatics.server.HydraulicDrive;
+import io.github.tki_sor.veilmatics.server.HydraulicBenchChecks;
 import io.github.tki_sor.veilmatics.server.RiverPumpBlock;
 import io.github.tki_sor.veilmatics.server.MachinePorts;
 import io.github.tki_sor.veilmatics.server.MachinePortsMenu;
@@ -61,6 +62,8 @@ public final class HydraulicGameTests {
     private static final Identifier METERS = id("hydraulic_boiler_meters");
     private static final Identifier SURVEY = id("hydraulic_locate_break");
     private static final Identifier PANEL = id("hydraulic_live_panel");
+    private static final Identifier DRIVE = id("hydraulic_meter_reload");
+    private static final Identifier GRID = id("hydraulic_closed_mesh");
     private static final Identifier SOCKETS = id("hydraulic_turned_ports");
     private static final BlockPos PIPE = new BlockPos(2, 1, 2);
     private static final BlockPos CELL = PIPE.above();
@@ -81,12 +84,14 @@ public final class HydraulicGameTests {
             registry.register(SURVEY, HydraulicGameTests::survey);
             registry.register(PANEL, HydraulicGameTests::panel);
             registry.register(SOCKETS, HydraulicGameTests::sockets);
+            registry.register(DRIVE, HydraulicGameTests::dial);
+            registry.register(GRID, HydraulicBenchChecks::manifold);
         });
     }
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(ROLLBACK);
-        for (var test : List.of(ROLLBACK, PRIORITY, LAVA, RESERVE, COMMIT, TEMPER, HEAD, SEAM, MILL, METERS, SURVEY, PANEL, SOCKETS)) {
+        for (var test : List.of(ROLLBACK, PRIORITY, LAVA, RESERVE, COMMIT, TEMPER, HEAD, SEAM, MILL, METERS, SURVEY, PANEL, SOCKETS, DRIVE, GRID)) {
             var data = new TestData<>(environment, id("press_test"), 200, 0, true);
             event.registerTest(test, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, test), data));
         }
@@ -214,6 +219,16 @@ public final class HydraulicGameTests {
         return player;
     }
 
+    private static void dial(GameTestHelper t) {
+        t.startSequence().thenExecute(() -> {
+            t.setBlock(CELL, RIVER_PUMP.get().defaultBlockState().setValue(RiverPumpBlock.FACING, EAST));
+            var at = t.absolutePos(CELL);
+            var viewer = operator(t, at);
+            t.assertTrue(MachinePortsMenu.open(viewer, at), "打开水泵仪表");
+            HydraulicBenchChecks.pump(t, at, (MachinePortsMenu) viewer.containerMenu);
+        }).thenSucceed();
+    }
+
     private static void panel(GameTestHelper t) {
         t.startSequence().thenExecute(() -> {
             var pos = t.absolutePos(RESERVOIR);
@@ -235,6 +250,7 @@ public final class HydraulicGameTests {
             t.assertFalse(a.clickMenuButton(first, a.requestFloor(16) + 1), "拒绝越过容量上限");
             t.assertTrue(b.clickMenuButton(second, b.requestFloor(1)), "使用最新状态再次调整");
             t.assertValueEqual(ProcessBuffer.valve(t.getLevel(), pos).available(stored(t, RESERVOIR)), 4500, "保护一桶");
+            HydraulicBenchChecks.storage(t, pos);
             second.setPos(Vec3.atCenterOf(pos.above(18)));
             t.assertFalse(b.clickMenuButton(second, b.requestFloor(0)), "离开后不能清空保护");
             t.setBlock(RESERVOIR, ELECTROLYSIS_CELL.get());
