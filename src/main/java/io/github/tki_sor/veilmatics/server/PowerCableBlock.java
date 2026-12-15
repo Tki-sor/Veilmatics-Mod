@@ -126,7 +126,11 @@ public final class PowerCableBlock extends PipeBlock {
         return socket == null ? inputSide(state, face) : socket == face;
     }
 
-    private static boolean isSource(BlockState state) {
+    static boolean joined(BlockState state, Direction side) {
+        return state.getValue(PROPERTY_BY_DIRECTION.get(side));
+    }
+
+    static boolean isSource(BlockState state) {
         return state.getBlock() instanceof SteamGeneratorBlock || state.getBlock() instanceof MoonCellGeneratorBlock
                 || state.getBlock() instanceof PowerAccumulatorBlock || state.getBlock() instanceof RidgeTurbineBlock;
     }

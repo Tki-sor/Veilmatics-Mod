@@ -2085,5 +2085,13 @@
   "status.veilmatics.alloy_furnace.electric_working": "Induction coil active",
   "meter.veilmatics.belt_pulse": "%1$s sent / %2$s",
   "meter.veilmatics.belt_inlet": "Intake",
-  "meter.veilmatics.belt_port_wait": "%1$s · %2$s held up"
+  "meter.veilmatics.belt_port_wait": "%1$s · %2$s held up",
+  "meter.veilmatics.lead.socket": "No lead at socket",
+  "meter.veilmatics.lead.cable": "Cable ends here",
+  "meter.veilmatics.lead.open": "Switch open",
+  "meter.veilmatics.lead.reversed": "Switch reversed",
+  "meter.veilmatics.lead.source": "Check source",
+  "meter.veilmatics.lead.fork": "Check branches",
+  "meter.veilmatics.lead.limit": "Run too long",
+  "meter.veilmatics.lead.fed": "Power reaches here"
 }
