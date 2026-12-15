@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.client.processscene;
 
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.CrystalBank;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
@@ -39,6 +40,17 @@ public final class ProcessSceneScreen extends BenchScreen {
         Minecraft.getInstance().gui.setScreen(new ProcessSceneScreen(parent,STEAM.equals(recipe.getPath()),upgraded,loadPercent,focusStep));
     }
 
+    public static void openCircuit(Screen parent, int count, boolean boosted, boolean condense) {
+        if (CrystalBank.Setup.fits(count,boosted))
+            Minecraft.getInstance().gui.setScreen(new BankScreen(parent,count,boosted,condense));
+    }
+
+    public static boolean isCircuit(Screen screen) { return screen instanceof BankScreen; }
+
+    public static boolean updateCircuit(Screen screen, int count, boolean boosted, boolean condense) {
+        return screen instanceof BankScreen bank && bank.apply(count, boosted, condense);
+    }
+
     private ProcessSceneScreen(Screen parent,boolean steam,boolean upgraded,int loadPercent,int focusStep) {
         super(parent,word(steam?"boiler":"cell"),steam?-23:27,steam?20:26,steam?COPPER:GREEN);
         this.steam=steam;
@@ -65,6 +77,7 @@ public final class ProcessSceneScreen extends BenchScreen {
         head(5,46,"explode",() -> layer=2,() -> layer==2);
         head(54,41,"core",() -> layer=1,() -> layer==1);
         head(98,36,"case",() -> layer=0,() -> layer==0);
+        head(137,38,"circuit",() -> openCircuit(this, !steam && upgraded ? 2 : 3, !steam && upgraded, steam && upgraded),() -> false);
         int height=rowHeight();
         for(int i=0;i<4;i++) {
             int at=i;

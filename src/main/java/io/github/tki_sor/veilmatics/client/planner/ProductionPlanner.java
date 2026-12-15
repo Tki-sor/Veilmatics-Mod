@@ -8,6 +8,7 @@ import static io.github.tki_sor.veilmatics.simulation.ProcessWater.*;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.client.processscene.ProcessSceneScreen;
 import io.github.tki_sor.veilmatics.server.WorkshopCircuit;
 import io.github.tki_sor.veilmatics.server.WorkshopCircuit.ChipRoute;
 import io.github.tki_sor.veilmatics.server.WorkshopCircuit.Meters;
@@ -76,6 +77,9 @@ public final class ProductionPlanner extends WorkshopBoard {
     private double target;
     private EditBox order;
     private boolean badInput;
+    private @Nullable Tool scene;
+    private int originalCount;
+    private boolean originalBoost, originalLoop;
     private Plan<Resource> plan;
     private Meters gauges;
     private int copiedTicks, phase;
@@ -145,11 +149,14 @@ public final class ProductionPlanner extends WorkshopBoard {
 
     public static void openCircuit(Screen parent, int count, boolean boosted, boolean condense) {
         var board = new ProductionPlanner(parent, id(ETCHING), boosted, 100);
+        board.originalCount = count;
+        board.originalBoost = boosted;
+        board.originalLoop = condense;
         board.acceptLayout(count, boosted, condense);
     }
 
     public boolean matchesLayout(int count, boolean boosted, boolean condense) {
-        return product == CRYSTAL && !fromOre && count(plan, CRYSTAL) == count
+        return product == CRYSTAL && !fromOre && !badInput && count(plan, CRYSTAL) == count
                 && speedPercent == (boosted ? 200 : 100) && supply.condense() == condense
                 && supply.drive() == Drive.SHAFT && plan.meetsTarget()
                 && Math.abs(target - count / seconds(workshopTicks(boosted))) < 1e-8;
@@ -170,6 +177,52 @@ public final class ProductionPlanner extends WorkshopBoard {
         display(this);
         return true;
     }
+
+    /// A floor layout represents a single powered bank, not a claim that a
+    /// partial order, an upstream refinery or another branch has also been built.
+    private @Nullable String layoutLimit() {
+        if (badInput) return "invalid";
+        if (fromOre) return "layout.ore";
+        if (supply.drive() != Drive.SHAFT) return "layout.drive";
+        if (speedPercent != 100 && speedPercent != 200) return "layout.speed";
+        int cells = count(plan, CRYSTAL);
+        if (target <= 0 || cells < 1) return "layout.empty";
+        if (cells > CABLE_W / workshopWatts(speedPercent == 200)) return "layout.divide";
+        if (!plan.meetsTarget() || count(plan, GENERATION) != 1) return "layout.balance";
+        return null;
+    }
+
+    private boolean unchanged() {
+        return originalCount > 0 && matchesLayout(originalCount, originalBoost, originalLoop);
+    }
+
+    private String layoutTitle() {
+        if (split < 228) return "3D";
+        return tr(ProcessSceneScreen.isCircuit(parent) && !unchanged() ? "layout.apply" : "layout");
+    }
+
+    private String layoutHint() {
+        String limit = layoutLimit();
+        if (limit != null) return tr(limit);
+        if (unchanged()) return tr("layout.back");
+        int cells = count(plan, CRYSTAL);
+        String rate = amount(cells / seconds(workshopTicks(speedPercent == 200)));
+        return tr(ProcessSceneScreen.isCircuit(parent) ? "layout.sync" : "layout.hint", cells, rate);
+    }
+
+    private void inspectLayout() {
+        if (layoutLimit() != null) return;
+        int cells = count(plan, CRYSTAL);
+        boolean boost = speedPercent == 200;
+        if (ProcessSceneScreen.isCircuit(parent)) {
+            if (unchanged()) onClose();
+            else ProcessSceneScreen.updateCircuit(parent, cells, boost, supply.condense());
+        } else {
+            ProcessSceneScreen.openCircuit(this, cells, boost, supply.condense());
+        }
+    }
+
+    private int freightWidth() { return product == CRYSTAL && split < 228 ? 46 : 61; }
 
     private void compute() {
         plan = WorkshopCircuit.size(product, target, speedPercent, fromOre, supply, pins, chips, cooler);
@@ -243,6 +296,7 @@ public final class ProductionPlanner extends WorkshopBoard {
     }
 
     @Override void arrange() {
+        scene = null;
         int inputW = Math.clamp(w / 6, 44, 80), inputX = w - 48 - inputW;
         order = field(inputX + 3, 10, inputW - 6, "target", input());
         order.setResponder(this::readOrder);
@@ -336,9 +390,12 @@ public final class ProductionPlanner extends WorkshopBoard {
                 int mid = middle();
                 region(9, 28, split / 2 - 10, mid - 32, () -> tr("power.hint"), () -> look(Trace.POWER));
                 region(9, mid - 4, split - 24, 27, () -> tr("water.hint"), () -> look(Trace.WATER));
-                region(9, mid + 24, split - 24, h - 68 - mid, () -> tr("pick"), () -> page(Page.PICK));
+                region(9, mid + 24, split - 24, h - 70 - mid, () -> tr("pick"), () -> page(Page.PICK));
                 if (product != GRID)
-                    button(11, h - 45, 61, 16, () -> tr("freight"), () -> tr("shipment.hint"), () -> look(Trace.SHIPPING));
+                    button(11, h - 45, freightWidth(), 16, () -> tr("freight"), () -> tr("shipment.hint"), () -> look(Trace.SHIPPING));
+                if (product == CRYSTAL)
+                    scene = button(14 + freightWidth(), h - 45, split < 228 ? 32 : 58, 16,
+                            this::layoutTitle, this::layoutHint, this::inspectLayout);
             }
             case RESERVE -> {
                 int bottom = h - 48;
@@ -572,6 +629,15 @@ public final class ProductionPlanner extends WorkshopBoard {
         if (product == MODULE) icon(g, machine(MODULE), (outlet + x) / 2, low - 1);
         end(g, fit(amount(plan.delivered()), x - 17), split - 13, print, warning(plan.delivered() < target));
         int statusWidth = split - 94;
+        if (scene != null) {
+            scene.setVisible(layoutLimit() == null);
+            int x0 = scene.getX() - left;
+            statusWidth = split - x0 - scene.getWidth() - 18;
+            if (!scene.isVisible()) {
+                center(g, "3D", x0 + scene.getWidth() / 2, h - 41, RIM);
+                hint(g, x0, h - 45, scene.getWidth(), 16, layoutHint());
+            }
+        }
         end(g, fit(tr("ceiling", amount(plan.capacity())), statusWidth), split - 14, h - 41, SILVER);
     }
 
