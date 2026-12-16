@@ -11,6 +11,7 @@ import io.github.tki_sor.veilmatics.server.WorksCrateBlock;
 import java.util.List;
 import java.util.OptionalInt;
 import java.util.UUID;
+import net.minecraft.advancements.predicates.ItemPredicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -21,7 +22,10 @@ import net.minecraft.gametest.framework.TestData;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.LockCode;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.ClickAction;
@@ -38,6 +42,7 @@ import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTypes;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -52,6 +57,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 public final class CasingGameTests {
     private static final Identifier SWITCH = id("casing_switch");
     private static final Identifier CRATE = id("casing_crate");
+    private static final Identifier LABEL = id("casing_lock_and_label");
     private static final Identifier LIGHT = id("casing_light");
     private static final Identifier SHORTAGE = id("casing_shortage_beacon");
     private static final BlockPos SITE = new BlockPos(4, 2, 4);
@@ -66,6 +72,7 @@ public final class CasingGameTests {
         event.register(Registries.TEST_FUNCTION, registry -> {
             registry.register(SWITCH, CasingGameTests::switchStack);
             registry.register(CRATE, CasingGameTests::crate);
+            registry.register(LABEL, CasingGameTests::lockAndLabel);
             registry.register(LIGHT, CasingGameTests::light);
             registry.register(SHORTAGE, CasingGameTests::shortageBeacon);
         });
@@ -74,7 +81,7 @@ public final class CasingGameTests {
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(SWITCH);
         var data = new TestData<>(environment, id("workshop_test"), 120, 0, true);
-        for (var test : List.of(SWITCH, CRATE, LIGHT, SHORTAGE)) {
+        for (var test : List.of(SWITCH, CRATE, LABEL, LIGHT, SHORTAGE)) {
             event.registerTest(test, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, test), data));
         }
     }
@@ -118,6 +125,22 @@ public final class CasingGameTests {
         t.succeed();
     }
 
+    private static final class Operator extends FakePlayer {
+        private Component title;
+
+        Operator(ServerLevel level) {
+            super(level, new GameProfile(UUID.randomUUID(), "case-fit"));
+        }
+
+        @Override public OptionalInt openMenu(MenuProvider provider) {
+            title = provider.getDisplayName();
+            var menu = provider.createMenu(7, getInventory(), this);
+            if (menu == null) return OptionalInt.empty();
+            containerMenu = menu;
+            return OptionalInt.of(menu.containerId);
+        }
+    }
+
     private static void crate(GameTestHelper t) {
         var level = t.getLevel();
         var pos = t.absolutePos(SITE);
@@ -137,16 +160,7 @@ public final class CasingGameTests {
         var restored = t.getBlockEntity(SITE, BarrelBlockEntity.class);
         t.assertTrue(ItemStack.matches(restored.getItem(26), sample), "最后一格与名称读回一致");
 
-        var operator = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "case-fit")) {
-            private Component title;
-            @Override public OptionalInt openMenu(MenuProvider provider) {
-                title = provider.getDisplayName();
-                var menu = provider.createMenu(7, getInventory(), this);
-                if (menu == null) return OptionalInt.empty();
-                containerMenu = menu;
-                return OptionalInt.of(menu.containerId);
-            }
-        };
+        var operator = new Operator(level);
         operator.setPos(Vec3.atBottomCenterOf(pos.south(2)));
         var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.SOUTH, pos, false);
         operator.gameMode.useItemOn(operator, level, ItemStack.EMPTY, InteractionHand.MAIN_HAND, hit);
@@ -172,6 +186,66 @@ public final class CasingGameTests {
                     t.assertTrue(hopper.isEmpty(), "交货后没有残件");
                     t.assertTrue(ItemStack.matches(restored.getItem(26), sample), "不覆盖留样");
                 }).thenSucceed();
+    }
+
+    /// Both title paths must call the barrel's access check. After moving a
+    /// labelled store, recover only the name on the shell and the stock once.
+    private static void lockAndLabel(GameTestHelper t) {
+        var level = t.getLevel();
+        var access = level.registryAccess();
+        var key = new ItemStack(Items.TRIPWIRE_HOOK);
+        var filter = ItemPredicate.Builder.item().of(access.lookupOrThrow(Registries.ITEM), key.getItem()).build();
+        var label = Component.literal("南支 · 返铜");
+        var stock = new ItemStack(Items.COPPER_NUGGET, 7);
+        stock.set(DataComponents.CUSTOM_NAME, Component.literal("检验批"));
+        for (boolean named : List.of(false, true)) {
+            var site = named ? SITE : SITE.west(2);
+            var pos = t.absolutePos(site);
+            t.setBlock(site, WORKS_CRATE.get());
+            var original = t.getBlockEntity(site, BarrelBlockEntity.class);
+            var packed = new ItemStack(WORKS_CRATE_ITEM.get());
+            packed.set(DataComponents.LOCK, new LockCode(filter));
+            if (named) packed.set(DataComponents.CUSTOM_NAME, label);
+            original.applyComponentsFromItemStack(packed);
+            original.setItem(26, stock.copy());
+            var saved = original.saveWithFullMetadata(access);
+            var state = t.getBlockState(site);
+            var loaded = BlockEntity.loadStatic(pos, state, saved, access);
+            t.assertTrue(loaded instanceof BarrelBlockEntity, "读回上锁储箱");
+            level.setBlockEntity(loaded);
+
+            var operator = new Operator(level);
+            operator.setPos(Vec3.atBottomCenterOf(pos.south(2)));
+            operator.gameMode.changeGameModeForPlayer(GameType.SURVIVAL);
+            var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.SOUTH, pos, false);
+            operator.gameMode.useItemOn(operator, level, ItemStack.EMPTY, InteractionHand.MAIN_HAND, hit);
+            t.assertFalse(operator.containerMenu instanceof ChestMenu, "无钥匙不开放货格");
+            t.assertBlockProperty(site, BarrelBlock.OPEN, false);
+            operator.setItemInHand(InteractionHand.MAIN_HAND, key.copy());
+            operator.gameMode.useItemOn(operator, level, operator.getMainHandItem(), InteractionHand.MAIN_HAND, hit);
+            t.assertTrue(operator.containerMenu instanceof ChestMenu, "持钥匙可取货");
+            t.assertTrue((named ? label : WORKS_CRATE.get().getName()).equals(operator.title), "柜名与货签一致");
+            t.assertTrue(ItemStack.matches(operator.containerMenu.getSlot(26).getItem(), stock), "货签与末格读档");
+            operator.containerMenu.removed(operator);
+
+            operator.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(named ? Items.STONE_PICKAXE : Items.WOODEN_PICKAXE));
+            t.assertValueEqual(operator.hasCorrectToolForDrops(state), named, "石镐以上能拆下钢壳");
+            t.assertTrue(operator.gameMode.destroyBlock(pos), "实际生存拆仓");
+            int shells = 0, goods = 0;
+            for (var drop : level.getEntitiesOfClass(ItemEntity.class, new AABB(pos))) {
+                var stack = drop.getItem();
+                if (stack.is(WORKS_CRATE_ITEM.get())) {
+                    shells += stack.getCount();
+                    t.assertTrue(label.equals(stack.get(DataComponents.CUSTOM_NAME)), "工业储箱保留自定义名称");
+                    t.assertFalse(stack.has(DataComponents.LOCK) || stack.has(DataComponents.CONTAINER)
+                            || stack.has(DataComponents.BLOCK_ENTITY_DATA), "回收储箱不打包内部货物或锁");
+                } else if (ItemStack.isSameItemSameComponents(stack, stock)) goods += stack.getCount();
+                else t.fail("拆仓出现额外物品 " + stack);
+            }
+            t.assertValueEqual(shells, named ? 1 : 0, "工具等级只决定外壳回收");
+            t.assertValueEqual(goods, stock.getCount(), "两种镐都只掉出一份货物");
+        }
+        t.succeed();
     }
 
     /// The shutter is wired directly to a stock sensor, not to a mock:

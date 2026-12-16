@@ -87,6 +87,21 @@ class ResourceValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "parked pair"):
             frame(rail)
 
+    def test_store_retains_only_the_label(self):
+        path = self.data / "loot_table/blocks/works_crate.json"
+        entry = {"type": "minecraft:item", "name": "veilmatics:works_crate"}
+        data = {"type": "minecraft:block", "pools": [{"rolls": 1, "entries": [entry]}]}
+        for components in [None, ["minecraft:custom_name", "minecraft:container"], ["minecraft:lock"]]:
+            if components is not None:
+                entry["modifier"] = {"type": "minecraft:copy_components",
+                                     "include": components, "source": "block_entity"}
+            self.write_json(path, data)
+            with self.assertRaisesRegex(ValueError, "label transfer"):
+                check.check_drops("works_crate", {})
+        entry["modifier"]["include"] = ["minecraft:custom_name"]
+        self.write_json(path, data)
+        check.check_drops("works_crate", {})
+
     def test_rejects_drive_drop_on_unupgraded_splitter(self):
         path = self.data / "loot_table/blocks/splitter.json"
         drive_gate = {

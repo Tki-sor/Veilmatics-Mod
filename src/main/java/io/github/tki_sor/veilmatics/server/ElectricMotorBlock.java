@@ -39,8 +39,11 @@ public final class ElectricMotorBlock extends Block implements PowerProbeItem.Lo
     private static final String STATUS = "status.veilmatics.electric_motor.";
     private static final int PER_PULSE = MotorTravel.STEPS;
     private static final java.util.Map<Direction, VoxelShape> SHAPES = Shapes.rotateHorizontal(Shapes.or(
-            box(0, 0, 1, 16, 2, 16), box(1, 2, 5, 15, 13, 15), box(3, 12, 7, 13, 15, 14),
-            box(3, 3, 2, 13, 13, 5), box(5, 5, 0, 11, 11, 2), box(4, 4, 15, 12, 12, 16)));
+            box(0, 0, 2, 5, 3, 16), box(11, 0, 2, 16, 3, 16),
+            box(1, 3, 4, 15, 11, 15), box(3, 11, 4, 13, 13, 15),
+            box(5, 13, 4, 11, 14, 6), box(5, 13, 11, 11, 14, 15),
+            box(12, 11, 4, 15.5, 13.5, 14.5), box(12, 13.5, 3.5, 15.5, 14.75, 5), box(3, 3, 2, 13, 13, 4),
+            box(5, 5, 0, 11, 11, 2), box(4, 4, 15, 12, 12, 16)));
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final IntegerProperty WORK = IntegerProperty.create("work", 0, PER_PULSE - 1);
 

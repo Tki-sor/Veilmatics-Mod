@@ -9,7 +9,14 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "veilmatics:works_crate"
+          "name": "veilmatics:works_crate",
+          "modifier": {
+            "type": "minecraft:copy_components",
+            "include": [
+              "minecraft:custom_name"
+            ],
+            "source": "block_entity"
+          }
         }
       ]
     }

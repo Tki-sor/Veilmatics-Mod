@@ -476,6 +476,15 @@ def check_drops(name, state, *extras):
     require(table["type"] == "minecraft:block", f"Expected a block loot table: {name}")
     for pool in table["pools"]:
         entry, = pool["entries"]
+        if name == "works_crate":
+            # Recover an anvil name just as a vanilla barrel does. Never copy
+            # the stock: the barrel entity has already spilled those stacks.
+            entry = entry.copy()
+            require(entry.pop("modifier", None) == {
+                "type": "minecraft:copy_components",
+                "include": ["minecraft:custom_name"],
+                "source": "block_entity",
+            }, "Invalid works_crate label transfer")
         require(pool["rolls"] == 1 and entry["type"] == "minecraft:item"
                 and not ({"conditions", "modifier"} & (pool.keys() | entry.keys())), f"Invalid {name} drop")
         if matches(pool.get("condition")) and matches(entry.get("condition")):

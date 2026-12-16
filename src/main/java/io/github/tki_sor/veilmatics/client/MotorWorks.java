@@ -132,15 +132,17 @@ public final class MotorWorks {
             if (pos.getY() > WorkshopCutaway.ceiling() || pos.distToCenterSqr(camera) > 36*36) continue;
             float amount = turn.engagement(now, partial);
             if (amount <= .05f) continue;
-            float angle = MotorTravel.degrees(turn.before, turn.steps, now - turn.start + partial);
+            float age = now - turn.start + partial;
+            float angle = MotorTravel.degrees(turn.before, turn.steps, age);
+            float rack = MotorTravel.rack(turn.motor.getValue(ElectricMotorBlock.WORK), turn.steps, age);
             if (frame == null) frame = new Frame();
-            frame.add(event, pos, turn.motor.getValue(ElectricMotorBlock.FACING), Kind.MOTOR, angle, amount);
+            frame.add(event, pos, turn.motor.getValue(ElectricMotorBlock.FACING), Kind.MOTOR, angle, amount, rack);
             for (int i = 0; i < turn.couplings.size(); ++i) {
                 var link = turn.couplings.get(i);
                 if (!level.hasChunkAt(link.pos) || level.getBlockState(link.pos) != link.state) break;
                 if (link.state.getBlock() instanceof ShaftElbowBlock) continue;
                 var kind = link.state.getBlock() instanceof ShaftClutchBlock ? Kind.CLUTCH : Kind.COLLAR;
-                frame.add(event, link.pos, link.axis, kind, link.gear ? -angle : angle, amount);
+                frame.add(event, link.pos, link.axis, kind, link.gear ? -angle : angle, amount, 0);
             }
         }
         if (frame != null && !frame.parts.isEmpty()) event.getRenderState().setRenderData(KEY, frame);
@@ -158,7 +160,7 @@ public final class MotorWorks {
         final ArrayList<Part> parts = new ArrayList<>();
 
         void add(ExtractLevelRenderStateEvent event, BlockPos pos, Direction facing, Kind kind,
-                 float angle, float amount) {
+                 float angle, float amount, float rack) {
             var camera = event.getCamera().position();
             double distance = pos.distToCenterSqr(camera);
             if (distance > (kind == Kind.MOTOR ? 30*30 : 19*19)
@@ -170,7 +172,7 @@ public final class MotorWorks {
                 default -> 0;
             };
             parts.add(new Part((float) (pos.getX()+.5-camera.x), (float) (pos.getY()+.5-camera.y),
-                    (float) (pos.getZ()+.5-camera.z), yaw, angle, amount, kind, distance < 13*13,
+                    (float) (pos.getZ()+.5-camera.z), yaw, angle, amount, rack, kind, distance < 13*13,
                     LightCoordsUtil.getLightCoords(event.getLevel(), pos)));
         }
 
@@ -179,22 +181,37 @@ public final class MotorWorks {
         }
     }
 
-    private record Part(float x, float y, float z, float yaw, float angle, float amount, Kind kind,
+    private record Part(float x, float y, float z, float yaw, float angle, float amount, float rack, Kind kind,
                         boolean close, int light) {
         void draw(PoseStack.Pose base, VertexConsumer out) {
             var pin = base.copy();
             pin.translate(x, y, z);
             if (yaw != 0) pin.rotateDegrees(Axis.YP, yaw);
-            pin.rotateDegrees(Axis.ZP, angle);
             pin.scale(1f/16, 1f/16, 1f/16);
+            if (kind == Kind.MOTOR && close) {
+                /// The follower lifts out of its channel only under torque. The front
+                /// tell-tale remains brass while stopped with reserve in the motor.
+                float centre = -2.5f + 8.5f * rack;
+                float rise = 5.5f + .82f * amount;
+                LiquidMesh.volume(pin, out, light, 4.35f, 5.3f, centre-.4f, 7.1f, rise, centre+.4f,
+                        0xffffcf7b, 0xffc37537, 0xff834430);
+                LiquidMesh.cap(pin, out, light, 5.35f, rise+.02f, centre-.35f, 6.4f, centre+.35f, 0xfffff3bd);
+            }
+            pin.rotateDegrees(Axis.ZP, angle);
             if (kind == Kind.MOTOR) {
-                /// Radial dogs fold back into the octagonal drum after the final stroke.
-                float end = 3.9f + 1.9f*amount;
-                float front = -5.75f - .85f*amount;
+                /// The two windings at z=4–6.25 and 10.75–12.5 stay bolted down.
+                /// Four radial vanes rise between them in lockstep with the shaft.
+                float end = 3.25f + 2.55f*amount;
+                float front = -5.65f - .95f*amount;
                 int pieces = close ? 4 : 2;
                 for (int i = 0; i < pieces; ++i) {
                     boolean index = i == 0;
-                    LiquidMesh.volume(pin, out, light, -.84f, 3.1f, front, .84f, end, -3.8f,
+                    float rim = 2.7f + 2.95f * amount;
+                    LiquidMesh.volume(pin, out, light, -.98f, 2.6f, -1.57f, .98f, rim, 2.56f,
+                            index ? 0xff83e3d1 : 0xff84a3ad, index ? 0xff27867d : 0xff405971, 0xff192534);
+                    if (close) LiquidMesh.cap(pin, out, light, -.98f, rim+.02f, -1.39f, -.46f, 2.42f,
+                            index ? 0xffcdf2da : 0xffc8d4cb);
+                    LiquidMesh.volume(pin, out, light, -.84f, 3.04f, front, .84f, end, -4.18f,
                             index ? 0xffffeeb3 : 0xffb5d9d2, index ? 0xffffb351 : 0xff478f99,
                             index ? 0xff99432e : 0xff1f3b57);
                     if (index && close)

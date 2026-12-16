@@ -26,6 +26,13 @@ public final class MotorTravel {
         return (STEPS - before + spent * progress) * (360f / STEPS);
     }
 
+    /// The charge arrives at the start of a stroke. On a one-step rollover a normal
+    /// press can start from nineteen, but never carries more than seventeen at rest.
+    public static float rack(int after, int spent, float age) {
+        float portion = spent > 0 ? Math.clamp(1 - age / duration(spent), 0f, 1f) : 0;
+        return Math.clamp((after + spent * portion) / STEPS, 0f, 1f);
+    }
+
     public static float engagement(float from, int spent, float age) {
         if (spent == 0 || age < 0) return 0;
         if (age <= duration(spent)) return from + (1 - from) * Math.min(1, age);

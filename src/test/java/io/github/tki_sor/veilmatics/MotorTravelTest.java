@@ -32,6 +32,7 @@ public final class MotorTravelTest {
             for (int k = 0; k <= 10; ++k) {
                 float age = k * duration / 10;
                 near(MotorTravel.degrees(reserve, n, age), start + k * 36d * n / MotorTravel.STEPS);
+                near(MotorTravel.rack(after, n, age), Math.min(1, (after + n * (1 - k / 10.)) / MotorTravel.STEPS));
                 float engaged = MotorTravel.engagement(0, n, age);
                 if (engaged < 0 || engaged > 1) throw new AssertionError("Escaped housing");
             }
