@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:shaft",
+    "I": "veilmatics:steel_plate"
+  },
+  "pattern": [
+    "SSS",
+    " I ",
+    "SSS"
+  ],
+  "result": {
+    "id": "veilmatics:gallery_truss",
+    "count": 16
+  }
+}

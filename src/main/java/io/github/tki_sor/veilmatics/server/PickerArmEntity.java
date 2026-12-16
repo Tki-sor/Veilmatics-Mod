@@ -261,6 +261,23 @@ public final class PickerArmEntity extends BlockEntity {
         super.preRemoveSideEffects(pos, state);
     }
 
+    /// Positions are cells in the tray's own frame. The tray and arm
+    /// rotate together, so the row and column must not rotate a second time.
+    ModuleRule.Note blueprint(ModuleRule.Source s) {
+        var ports = s.ports() != null ? s.ports() : MachinePorts.resolve(s.level(), s.pos(), s.live());
+        return AssemblyModules.dial(sample, input, output,
+                AssemblyModules.link(s, ports.side(Role.FEED), true, input),
+                AssemblyModules.link(s, ports.side(Role.PRODUCT), false, output));
+    }
+
+    boolean installGrip(Item filter, int take, int put) {
+        if (take < -1 || take > 8 || put < -1 || put > 8 || !held.isEmpty()) return false;
+        input = take;
+        output = put;
+        sample = filter;
+        return true;
+    }
+
     @Override protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         output.store("jaws", ItemStack.OPTIONAL_CODEC, held);

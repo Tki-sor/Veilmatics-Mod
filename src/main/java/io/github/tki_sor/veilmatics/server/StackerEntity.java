@@ -410,6 +410,16 @@ public final class StackerEntity extends BlockEntity {
         super.preRemoveSideEffects(pos, state);
     }
 
+    boolean installRequest(Item kind, int amount, int band) {
+        if (amount < 1 || amount > LOT || band != 0 && (band < 2 || band > 64
+                || amount != 1 || !ParcelItem.permitted(kind) || band > kind.getDefaultInstance().getMaxStackSize()))
+            return false;
+        sample = kind;
+        sampleBand = band;
+        batch = amount;
+        return true;
+    }
+
     @Override protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         output.store("receiving", ItemStack.OPTIONAL_CODEC, receiving);

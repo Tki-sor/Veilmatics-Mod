@@ -4,7 +4,6 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import java.util.Arrays;
-import java.util.List;
 import java.util.Locale;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -17,8 +16,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.Container;
-import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -30,11 +27,10 @@ import org.jspecify.annotations.Nullable;
 
 /// One physical tray plus a one-batch output slide. Only a finished stroke
 /// consumes the parts. Output blocked after that instant stays here on disk.
-public final class JigTableEntity extends TransferTrayEntity implements WorldlyContainer {
+public final class JigTableEntity extends AssemblyBed {
     public enum Phase { BLANK, PARTS, EXTRA, UNSAFE, STOP, BLOCKED, WORK, POWER, SENT, FILLED }
     public static final int STEP = 10, STEP_J = 500, WORK_J = 4 * STEP_J;
     private static final String KEY = "status.veilmatics.jig.";
-    private static final int[] CLOSED = {};
     private Item product = Items.AIR;
     private Item @Nullable [] imprint;
     private final Item[] stencil = new Item[SLOTS];
@@ -88,12 +84,6 @@ public final class JigTableEntity extends TransferTrayEntity implements WorldlyC
     private void continuous() { quota = stocked = shipped = 0; token = 0; }
     int signal() { return isLocked() ? 0 : !batch.isEmpty() || finished() || phase == Phase.SENT ? 15 : charge * 12 / WORK_J; }
 
-    // A passive hopper must never pull the input grid back out through
-    // the discharge port. Operators can still use all nine real positions.
-    @Override public int[] getSlotsForFace(Direction face) { return CLOSED; }
-    @Override public boolean canPlaceItemThroughFace(int slot, ItemStack item, Direction face) { return false; }
-    @Override public boolean canTakeItemThroughFace(int slot, ItemStack item, Direction face) { return false; }
-
     private void resolve(ServerLevel server) {
         die = blank() ? null : JigPattern.find(server, product, imprint);
         for (int i = 0; i < SLOTS; i++) stencil[i] = die == null ? Items.AIR : die.icon(i);
@@ -111,74 +101,8 @@ public final class JigTableEntity extends TransferTrayEntity implements WorldlyC
         return quota == 0 ? Integer.MAX_VALUE : Math.ceilDiv(Math.max(0, left() - batch.getCount()), die.amount());
     }
 
-    /// One tie-break for an actual insertion and for a feeder's trial
-    /// replay. Never let the prediction differ from the hand-off rule.
-    private int pocket(ItemStack @Nullable [] view, int chosen, ItemStack one, int cycles) {
-        int slot = -1, least = Math.min(cycles, one.getMaxStackSize());
-        for (int i = 0; i < SLOTS; i++) {
-            if (chosen >= 0 && i != chosen || !die.fits(i, one)) continue;
-            var old = view == null ? getItem(i) : view[i];
-            if (old.getCount() >= least || !old.isEmpty() && !ItemStack.isSameItemSameComponents(old, one)) continue;
-            least = old.getCount();
-            slot = i;
-        }
-        return slot;
-    }
-
-    /// Trained arms address one exact pocket. Untrained arms and belts
-    /// fill the least-stocked compatible pocket first (C–P–C, not C×64).
-    int receive(ServerLevel server, int chosen, ItemStack one, boolean commit) {
-        if (busy || !active(server) || die == null || !die.current(server)
-                || chosen >= SLOTS || one.getCount() != 1 || !one.getComponentsPatch().isEmpty()) return -1;
-        int slot = pocket(null, chosen, one, uncut());
-        if (commit && slot >= 0) {
-            setItem(slot, one.copyWithCount(getItem(slot).getCount() + 1));
-            setChanged();
-        }
-        return slot;
-    }
-
-    /// A single physical supply lane, listed from throat to die. Predict
-    /// the part that will land after the pieces already travelling on it.
-    /// No material, machine time or recipe progress changes during planning.
-    DemandFeederEntity.Pull request(ServerLevel server, List<ItemStack> traffic, int depth, Container store, int cursor) {
-        if (busy || !active(server) || die == null || !die.current(server) || server.hasNeighborSignal(worldPosition))
-            return DemandFeederEntity.Pull.IDLE;
-        int cycles = uncut();
-        if (cycles == 0) return DemandFeederEntity.Pull.READY;
-        var view = new ItemStack[SLOTS];
-        for (int i = 0; i < SLOTS; i++) view[i] = getItem(i);
-        for (var one : traffic.reversed()) {
-            if (one.getCount() != 1 || !one.getComponentsPatch().isEmpty()) return DemandFeederEntity.Pull.STRAY;
-            int to = pocket(view, -1, one, cycles);
-            if (to < 0) return DemandFeederEntity.Pull.STRAY;
-            view[to] = one.copyWithCount(view[to].getCount() + 1);
-        }
-
-        // Prefer an entire first set before a second, even when the
-        // warehouse sorts items by type. Equal choices rotate by source.
-        int max = Math.min(cycles, depth);
-        int low = max, chosen = -1, seat = -1;
-        int slots = store.getContainerSize();
-        for (int n = 0; n < slots; n++) {
-            int i = (cursor + n) % slots;
-            var stack = store.getItem(i);
-            if (stack.isEmpty() || !stack.getComponentsPatch().isEmpty()) continue;
-            int to = pocket(view, -1, stack.copyWithCount(1), low);
-            if (to < 0) continue;
-            chosen = i;
-            seat = to;
-            low = view[to].getCount();
-            if (low == 0) break;
-        }
-        if (chosen >= 0) return DemandFeederEntity.Pull.pick(chosen, store.getItem(chosen).getItem(), seat);
-        for (int i = 0; i < SLOTS; i++) {
-            if (stencil[i] == Items.AIR) continue;
-            var sample = view[i].isEmpty() ? stencil[i] : view[i].getItem();
-            if (view[i].getCount() < Math.min(max, sample.getDefaultInstance().getMaxStackSize()))
-                return DemandFeederEntity.Pull.shortage(sample, i);
-        }
-        return DemandFeederEntity.Pull.READY;
+    @Override @Nullable Feed intake(ServerLevel server) {
+        return busy || die == null || !die.current(server) ? null : new Feed(die, uncut());
     }
 
     @Override public void onLoad() {
@@ -483,6 +407,56 @@ public final class JigTableEntity extends TransferTrayEntity implements WorldlyC
 
     private static Item item(ValueInput in, String name) {
         return in.read(name, Identifier.CODEC).flatMap(BuiltInRegistries.ITEM::getOptional).orElse(Items.AIR);
+    }
+
+    /// Die identity is the operator's setting; individual workpieces,
+    /// call-off receipts and work already paid for belong to the old table.
+    ModuleRule.Note blueprint(ModuleRule.Source source, boolean paired) {
+        if (blank() || isLocked()) return ModuleRule.Note.EMPTY;
+        var server = source.level();
+        if (token != 0) for (var side : Direction.values()) {
+            var neighbour = worldPosition.relative(side);
+            // A drum restarts at its first row, not whichever line happened
+            // to be active in the old plant. Wait for its fresh ticket.
+            if (source.inside(neighbour) && server.hasChunkAt(neighbour)
+                    && server.getBlockEntity(neighbour) instanceof DieDrumEntity drum && drum.controls(this))
+                return ModuleRule.Note.EMPTY;
+        }
+        var ids = new java.util.ArrayList<Identifier>();
+        ids.add(BuiltInRegistries.ITEM.getKey(product));
+        if (imprint != null) for (var item : imprint) ids.add(BuiltInRegistries.ITEM.getKey(item));
+        var plan = JigPattern.find(server, product, imprint);
+        return new ModuleRule.Note(java.util.List.of(plan == null ? 0 : plan.amount(), paired ? 1 : 0, quota), ids);
+    }
+
+    /// Prove an exact die with temporary one-piece samples. They go only
+    /// into the crafting book; no real slot is touched and no recipe runs.
+    boolean installDie(ServerLevel server, ModuleRule.Note note) {
+        if (!blank() || !isEmpty() || !batch.isEmpty() || isLocked()) return false;
+        if (note.ids().isEmpty()) return note.numbers().isEmpty();
+        if (note.numbers().size() != 3 || note.number(2) < 0 || note.number(2) > KitOrder.AMOUNT) return false;
+        var target = AssemblyModules.item(note, 0);
+        if (target == Items.AIR) return false;
+        Item[] exact = null;
+        var grid = new net.minecraft.world.SimpleContainer(SLOTS);
+        if (note.ids().size() > 1) {
+            if (note.ids().size() != SLOTS + 1) return false;
+            exact = new Item[SLOTS];
+            for (int i = 0; i < SLOTS; i++) {
+                exact[i] = AssemblyModules.item(note, i + 1);
+                if (exact[i] != Items.AIR) grid.setItem(i, new ItemStack(exact[i]));
+            }
+        }
+        var pattern = JigPattern.find(server, target, exact);
+        if (pattern == null || pattern.amount() != note.number(0)
+                || exact != null && pattern.proof(server, grid).isEmpty()) return false;
+        product = target;
+        imprint = exact;
+        quota = note.number(2);
+        resolve(server);
+        issue = pattern.notReady(this);
+        phase = Phase.PARTS;
+        return true;
     }
 
     @Override protected void saveAdditional(ValueOutput output) {

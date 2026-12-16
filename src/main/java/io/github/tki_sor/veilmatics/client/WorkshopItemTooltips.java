@@ -120,6 +120,8 @@ public final class WorkshopItemTooltips {
                 about(PIPE_STAND_ITEM, "casing"),
                 about(MILL_FLOOR_ITEM),
                 about(BAY_PANEL_ITEM, "joint"),
+                about(PIER_COLUMN_ITEM, "joint"),
+                about(GALLERY_TRUSS_ITEM),
                 about(SERVICE_DECK_ITEM, "casing"),
                 about(MOON_POST_ITEM, "mount", "cell", "hold"),
                 about(PRISM_MIRROR_ITEM, "fit", "range"),

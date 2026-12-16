@@ -105,6 +105,8 @@ import io.github.tki_sor.veilmatics.server.FinBankBlock;
 import io.github.tki_sor.veilmatics.server.WetTowerBlock;
 import io.github.tki_sor.veilmatics.server.PipeStandBlock;
 import io.github.tki_sor.veilmatics.server.BayPanelBlock;
+import io.github.tki_sor.veilmatics.server.PierColumnBlock;
+import io.github.tki_sor.veilmatics.server.GalleryTrussBlock;
 import io.github.tki_sor.veilmatics.server.ServiceDeckBlock;
 import io.github.tki_sor.veilmatics.server.CraneRailBlock;
 import io.github.tki_sor.veilmatics.server.CraneStopBlock;
@@ -591,6 +593,12 @@ public final class ContentRegistry {
     public static final DeferredBlock<BayPanelBlock> BAY_PANEL = BLOCKS.registerBlock(
             "bay_panel", BayPanelBlock::new, ContentRegistry::machine);
     public static final DeferredItem<BlockItem> BAY_PANEL_ITEM = ITEMS.registerSimpleBlockItem(BAY_PANEL);
+    public static final DeferredBlock<PierColumnBlock> PIER_COLUMN = BLOCKS.registerBlock(
+            "pier_column", PierColumnBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> PIER_COLUMN_ITEM = ITEMS.registerSimpleBlockItem(PIER_COLUMN);
+    public static final DeferredBlock<GalleryTrussBlock> GALLERY_TRUSS = BLOCKS.registerBlock(
+            "gallery_truss", GalleryTrussBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> GALLERY_TRUSS_ITEM = ITEMS.registerSimpleBlockItem(GALLERY_TRUSS);
     public static final DeferredBlock<ServiceDeckBlock> SERVICE_DECK = BLOCKS.registerBlock(
             "service_deck", ServiceDeckBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> SERVICE_DECK_ITEM = ITEMS.registerSimpleBlockItem(SERVICE_DECK);
@@ -871,6 +879,8 @@ public final class ContentRegistry {
                     output.accept(WET_TOWER_ITEM.get());
                     output.accept(MILL_FLOOR_ITEM.get());
                     output.accept(BAY_PANEL_ITEM.get());
+                    output.accept(PIER_COLUMN_ITEM.get());
+                    output.accept(GALLERY_TRUSS_ITEM.get());
                     output.accept(SERVICE_DECK_ITEM.get());
                     output.accept(MOON_POST_ITEM.get());
                     output.accept(PRISM_MIRROR_ITEM.get());

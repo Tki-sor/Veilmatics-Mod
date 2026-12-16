@@ -120,6 +120,8 @@
     "veilmatics:pipe_stand",
     "veilmatics:mill_floor",
     "veilmatics:bay_panel",
+    "veilmatics:pier_column",
+    "veilmatics:gallery_truss",
     "veilmatics:service_deck",
     "veilmatics:guard_rail",
     "veilmatics:work_lamp",

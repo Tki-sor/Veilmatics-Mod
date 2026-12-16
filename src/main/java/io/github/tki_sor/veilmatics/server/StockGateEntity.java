@@ -180,6 +180,14 @@ public final class StockGateEntity extends BlockEntity {
                 order.reserve(), order.batch(), order.required(), order.reserve() + order.required());
     }
 
+    boolean installStop(Item kind, int reserve, int batch) {
+        var setting = new DispatchWindow(reserve, batch, 0);
+        if (setting.reserve() != reserve || setting.batch() != batch) return false;
+        item = kind;
+        order = setting;
+        return true;
+    }
+
     @Override
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);

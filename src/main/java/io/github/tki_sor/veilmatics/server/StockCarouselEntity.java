@@ -81,7 +81,7 @@ public final class StockCarouselEntity extends BlockEntity {
     /// loaded, unlocked stores for the quote only. Removal is always against
     /// the actual bay, so that its own comparator remains authoritative.
     private Pull collect(ServerLevel server, DemandFeederEntity head, TransportBlockEntity belt, Direction nose,
-                         JigTableEntity jig, List<ItemStack> trail, int depth) {
+                         AssemblyBed jig, List<ItemStack> trail, int depth) {
         Container combined = null;
         var stores = new Container[3];
         for (int n = 0; n < 3; n++) {
@@ -144,7 +144,7 @@ public final class StockCarouselEntity extends BlockEntity {
     }
 
     private Pull offer(ServerLevel server, DemandFeederEntity head, TransportBlockEntity belt, Direction nose,
-                       JigTableEntity jig, List<ItemStack> trail, int depth) {
+                       AssemblyBed jig, List<ItemStack> trail, int depth) {
         long age = server.getGameTime() - start;
         if (age >= 0 && age < SWEEP) return MOVING;
         // A worker can hand-fill a pocket, change the belt or swap the die
@@ -190,7 +190,7 @@ public final class StockCarouselEntity extends BlockEntity {
     }
 
     Pull dispatch(ServerLevel server, DemandFeederEntity head, TransportBlockEntity belt, Direction nose,
-                  JigTableEntity jig, List<ItemStack> trail, int depth) {
+                  AssemblyBed jig, List<ItemStack> trail, int depth) {
         if (busy || !linked(server, head, nose)) return Pull.stopped(Phase.RACK);
         busy = true;
         var before = stage;

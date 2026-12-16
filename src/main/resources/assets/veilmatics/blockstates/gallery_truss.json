@@ -1,0 +1,11 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "veilmatics:block/gallery_truss"
+    },
+    "axis=z": {
+      "model": "veilmatics:block/gallery_truss",
+      "y": 90
+    }
+  }
+}

@@ -1,0 +1,228 @@
+package io.github.tki_sor.veilmatics.server;
+
+import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.*;
+import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.MEDIUM;
+import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.WATER;
+import static io.github.tki_sor.veilmatics.server.ModuleRule.bit;
+import static net.minecraft.core.Direction.*;
+import static net.minecraft.world.level.block.Rotation.CLOCKWISE_90;
+
+import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.FluidPipeBlock.Joint;
+import io.github.tki_sor.veilmatics.server.ModuleRule.Site;
+import io.github.tki_sor.veilmatics.server.ModuleRule.Source;
+import io.github.tki_sor.veilmatics.simulation.BranchBeam;
+import io.github.tki_sor.veilmatics.simulation.DoseRegister;
+import io.github.tki_sor.veilmatics.simulation.FloatContact;
+import io.github.tki_sor.veilmatics.simulation.VaneWindow;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.TestData;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.registries.RegisterEvent;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
+import org.jspecify.annotations.Nullable;
+
+@EventBusSubscriber(modid = Veilmatics.MOD_ID)
+public final class WaterModuleGameTests {
+    private static final WaterModules RULE = new WaterModules();
+    private static final Identifier TURN = id("hydraulic_drawing");
+    private static final Identifier CUT = id("hydraulic_cut");
+    private static Identifier id(String name) { return Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, name); }
+
+    @SubscribeEvent public static void functions(RegisterEvent event) {
+        event.register(Registries.TEST_FUNCTION, registry -> {
+            registry.register(TURN, WaterModuleGameTests::turn);
+            registry.register(CUT, WaterModuleGameTests::cut);
+        });
+    }
+
+    @SubscribeEvent public static void register(RegisterGameTestsEvent event) {
+        var environment = event.registerEnvironment(TURN);
+        for (var key : List.of(TURN,CUT)) {
+            var data = new TestData<>(environment, id("workshop_test"), 100, 0, true);
+            event.registerTest(key, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, key), data));
+        }
+    }
+
+    private record Plan(Map<BlockPos, BlockState> states, Map<BlockPos, MachinePorts> ports) implements ModuleRule.Draft {
+        Plan() { this(new HashMap<>(), new HashMap<>()); }
+        public @Nullable BlockState planned(BlockPos pos) { return states.get(pos); }
+        public @Nullable MachinePorts plannedPorts(BlockPos pos) { return ports.get(pos); }
+        Site move(ServerLevel level, BlockPos from, BlockPos to) {
+            var old = level.getBlockState(from);
+            var source = new Source(level, from, old, MachinePorts.resolve(level, from, old), p -> false);
+            var shell = RULE.rotate(RULE.shell(old), CLOCKWISE_90);
+            states.put(to, shell);
+            return new Site(level, to, shell, RULE.read(source), CLOCKWISE_90, ports.get(to), this);
+        }
+    }
+
+    private static void fill(GameTestHelper t, BlockPos tap, int amount) {
+        var handler = t.getLevel().getCapability(Capabilities.Fluid.BLOCK, tap, UP);
+        t.assertTrue(handler != null, "real inlet");
+        try (var tx = Transaction.openRoot()) {
+            t.assertValueEqual(handler.insert(0, FluidResource.of(Fluids.WATER), amount, tx), amount, "measured refill");
+            tx.commit();
+        }
+    }
+
+    private static void tank(GameTestHelper t, BlockPos pos, Direction mouth) {
+        var level = t.getLevel();
+        var state = SURGE_TANK.get().defaultBlockState();
+        level.setBlockAndUpdate(pos, state);
+        t.assertTrue(MachinePorts.resolve(level,pos,state).with(WATER,mouth).write(level,pos,state), "route tank");
+    }
+
+    private static void turn(GameTestHelper t) {
+        var level = t.getLevel();
+        var a = t.absolutePos(new BlockPos(2,1,2));
+        var b = t.absolutePos(new BlockPos(8,1,5));
+        var pipe = FLUID_PIPE.get().defaultBlockState();
+        level.setBlockAndUpdate(a.west(), pipe);
+        level.setBlockAndUpdate(a, pipe);
+        tank(t,a.east(),WEST);
+        level.setBlockAndUpdate(a.east().above(), RISER_GLASS.get().defaultBlockState());
+        level.setBlockAndUpdate(a.east().above(2), RAIN_CROWN.get().defaultBlockState());
+        level.setBlockAndUpdate(a.above(), DOSE_METER.get().defaultBlockState().setValue(DoseMeterBlock.FACING, DOWN));
+        level.setBlockAndUpdate(a.south(), FLOW_VANE.get().defaultBlockState().setValue(PipePickupBlock.FACING, NORTH));
+        level.setBlockAndUpdate(a.east(2), FLOAT_SWITCH.get().defaultBlockState().setValue(FloatSwitchBlock.FACING, WEST));
+        t.assertTrue(ProcessBuffer.adjustValve(level, a.east(), 2), "keep first two buckets");
+        var dial = (DoseMeter)level.getBlockEntity(a.above());
+        dial.setScale(level, DoseRegister.Scale.QUARTER);
+        var contact = (FloatSwitch)level.getBlockEntity(a.east(2));
+        var setting = new FloatContact(2, 9, false, true);
+        contact.fitStops(level, setting);
+        var vane = (FlowVane)level.getBlockEntity(a.south());
+        vane.setThroat(level, EAST.ordinal(), VaneWindow.Trip.BACKFLOW);
+        FluidPipeBlock.refreshMachinePorts(level,a.west(),pipe);
+        fill(t,a.west(),18_750);
+        t.assertValueEqual(dial.total(false),18_750L,"source quantity");
+        t.assertValueEqual(dial.pending(),75L,"source contacts");
+        t.assertValueEqual(ProcessBuffer.water(level,a.east().above()),2_750,"upper course");
+
+        // Re-use the source as a pattern at 90 degrees. The proposed outlet
+        // shares a trench with an unrelated filled line, one block east.
+        level.setBlockAndUpdate(b.east(),pipe);
+        tank(t,b.east(2),WEST);
+        fill(t,b.east(),1_500);
+        level.setBlockAndUpdate(b.north(), pipe);
+        var hot = b.north(2);
+        var quench = ROCK_CONDENSER.get().defaultBlockState();
+        level.setBlockAndUpdate(hot,quench);
+        t.assertTrue(MachinePorts.resolve(level,hot,quench).with(MEDIUM,SOUTH).write(level,hot,quench), "empty hot sleeve");
+        var plan = new Plan();
+        plan.ports.put(b.south(),new MachinePorts(PortStencil.TANK,NORTH,0).with(WATER,NORTH));
+        var parts = List.of(plan.move(level,a,b), plan.move(level,a.east(),b.south()),
+                plan.move(level,a.east().above(),b.south().above()),
+                plan.move(level,a.east().above(2),b.south().above(2)),
+                plan.move(level,a.above(),b.above()), plan.move(level,a.south(),b.west()),
+                plan.move(level,a.east(2),b.south(2)));
+        var lead = parts.getFirst();
+        t.assertValueEqual(RULE.conflict(lead),bit(NORTH),"refuse empty lava header; side can be isolated");
+        t.assertTrue(level.getBlockState(b).isAir(),"preview is read only");
+        t.assertValueEqual(ProcessBuffer.water(level,b.east(2)),1_500,"unrelated reserve unchanged");
+        t.assertTrue(!RULE.complete(new Source(level,a.east().above(),level.getBlockState(a.east().above()),
+                null,p -> false)), "cannot buy a floating riser");
+        tank(t,hot,SOUTH);
+        var preview = RULE.place(lead);
+        t.assertValueEqual(preview.getValue(FluidPipeBlock.JOINT),Joint.SKIP_EAST,"leave adjacent header alone");
+        t.assertValueEqual(PipeCut.links(preview),bit(NORTH) | bit(SOUTH),
+                "unbuilt tower and existing inlet both appear in the preview");
+        for (var part : parts) {
+            t.assertTrue(RULE.valid(part) && RULE.conflict(part) == 0,"supported and compatible");
+            level.setBlockAndUpdate(part.pos(),RULE.place(part));
+        }
+        t.assertTrue(plan.ports.get(b.south()).write(level,b.south(),level.getBlockState(b.south())), "rotated port");
+        for (var part : parts) t.assertTrue(RULE.install(part), "controls without stock");
+        for (var part : parts) RULE.ready(part);
+        t.assertValueEqual(ProcessBuffer.water(level,b.south())+ProcessBuffer.water(level,b.south().above()),0,"new dry tower");
+        t.assertValueEqual(ProcessBuffer.valve(level,b.south()).floorBuckets(),2,"copied reserve, not water");
+        t.assertTrue(!FluidPipeBlock.coupled(level.getBlockState(b.east()),WEST),"prevent old side tap");
+        var target = (DoseMeter)level.getBlockEntity(b.above());
+        var eye = (FlowVane)level.getBlockEntity(b.west());
+        t.assertValueEqual(target.total(false) + target.total(true) + target.pending(),0L,"no phantom doses");
+        t.assertValueEqual(target.stepMb(),250,"copied range");
+        t.assertValueEqual(eye.throat(),SOUTH.ordinal(),"rotated vane");
+        t.assertValueEqual(eye.trip(),VaneWindow.Trip.BACKFLOW,"alarm mode");
+        t.assertValueEqual(((FloatSwitch)level.getBlockEntity(b.south(2))).setting(),setting,"dogs");
+        fill(t,b.north(),2_000);
+        t.assertValueEqual(ProcessBuffer.water(level,hot),1_000,"connected reserve");
+        t.assertValueEqual(ProcessBuffer.water(level,b.south()),1_000,"commissioned copy");
+        t.assertValueEqual(ProcessBuffer.water(level,b.east(2)),1_500,"old line is isolated");
+        t.assertValueEqual(target.total(false),1_000L,"only its new branch");
+        t.assertValueEqual(dial.pending(),75L,"original undisturbed");
+        t.succeed();
+    }
+
+    private static void cut(GameTestHelper t) {
+        for (var joint : Joint.values()) {
+            for (var rotation : Rotation.values()) {
+                var shell = RULE.shell(FLUID_PIPE.get().defaultBlockState().setValue(FluidPipeBlock.JOINT,joint));
+                int turned = RULE.rotate(shell,rotation).getValue(FluidPipeBlock.JOINT).mask();
+                t.assertValueEqual(turned,ModuleRule.turn(joint.mask(),rotation),"stop follows rotation");
+            }
+            for (int keep = 0; keep <= 63; keep++) for (int wall = 0; wall <= 63; wall++) {
+                if ((keep & ~joint.mask()) != 0 || (keep & wall) != 0) continue;
+                var best = PipeCut.restrict(joint,keep,wall);
+                int width = -1;
+                for (var candidate : Joint.values()) {
+                    int mask = candidate.mask();
+                    if ((mask & (~joint.mask() | wall)) == 0 && (mask & keep) == keep)
+                        width = Math.max(width,Integer.bitCount(mask));
+                }
+                int picked = best == null ? -1 : Integer.bitCount(best.mask());
+                if (picked != width || best != null && ((best.mask() & keep) != keep || (best.mask() & wall) != 0))
+                    t.fail("undesigned tap");
+            }
+        }
+        var level = t.getLevel();
+        var a = t.absolutePos(new BlockPos(3,1,3));
+        var b = t.absolutePos(new BlockPos(8,1,6));
+        var arch = SADDLE_PIPE.get().defaultBlockState();
+        level.setBlockAndUpdate(a, arch);
+        level.setBlockAndUpdate(a.east(), FLUID_PIPE.get().defaultBlockState());
+        level.setBlockAndUpdate(a.west(), FLUID_PIPE.get().defaultBlockState());
+        tank(t,a.west(2), EAST);
+        level.setBlockAndUpdate(a.north(), FLUID_PIPE.get().defaultBlockState());
+        level.setBlockAndUpdate(a.south(), FLUID_PIPE.get().defaultBlockState());
+        var quench = ROCK_CONDENSER.get().defaultBlockState();
+        var sleeve = a.south(2);
+        level.setBlockAndUpdate(sleeve,quench);
+        t.assertTrue(MachinePorts.resolve(level,sleeve,quench).with(MEDIUM,NORTH).write(level,sleeve,quench),"hot side");
+        level.setBlockAndUpdate(b.east(),FLUID_PIPE.get().defaultBlockState());
+        tank(t,b.east(2),WEST);
+        var plan = new Plan();
+        var rotated = plan.move(level,a,b);
+        t.assertValueEqual(RULE.conflict(rotated),bit(EAST),"the rotating hot lane cannot meet cold supply");
+        t.assertValueEqual(PipeCut.links(RULE.place(rotated)),bit(EAST),"do not draw a neck at an air cut");
+        t.assertTrue(arch.getValue(SaddlePipeBlock.OVER) != rotated.state().getValue(SaddlePipeBlock.OVER), "upper lane turns");
+
+        level.setBlockAndUpdate(a.above(), SPLIT_YOKE.get().defaultBlockState().setValue(PipePickupBlock.FACING,DOWN));
+        var arm = (SplitYoke)level.getBlockEntity(a.above());
+        arm.setChoice(level,NORTH.ordinal() | EAST.ordinal() << 3,BranchBeam.Ratio.THREE_TWO);
+        var sensor = plan.move(level,a.above(),b.above());
+        level.setBlockAndUpdate(sensor.pos(),RULE.place(sensor));
+        t.assertTrue(RULE.install(sensor),"install ratio");
+        var copy = (SplitYoke)level.getBlockEntity(sensor.pos());
+        t.assertValueEqual(copy.choice(),EAST.ordinal() | SOUTH.ordinal() << 3, "named arms rotate together");
+        t.assertValueEqual(copy.ratio(),BranchBeam.Ratio.THREE_TWO,"ratio");
+        t.succeed();
+    }
+}

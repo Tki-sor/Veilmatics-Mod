@@ -20,6 +20,7 @@ CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal
           "metered_feeder", "electric_motor", "impulse_turbine", "steam_duct", "steam_drum", "steam_engine", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower", "spill_weir", "head_runner",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "shaft_fork", "fluid_pipe", "saddle_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
           "mill_floor", "bay_panel",
+          "pier_column", "gallery_truss",
           "service_deck", "guard_rail", "work_lamp", "yard_light", "yard_lens", "line_semaphore", "call_board", "indicator_rod", "flap_board", "shift_clock", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "witness_relay", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "dispatch_table", "case_roller", "transfer_tray", "picker_arm", "lot_gate", "shuttle_dock", "ropeway_station", "point_stand", "jig_table", "route_flag", "die_drum", "deviation_relay", "demand_feeder", "stock_carousel", "penstock")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
 PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "fin_bank", "dose_meter", "float_switch", "shuttle_valve",
@@ -759,6 +760,14 @@ def check_blockstates():
     ], axis=("x", "z"), low_end=boolean, high_end=boolean)
     compare("mill_floor", lambda: [rotation("mill_floor")])
     compare("bay_panel", lambda facing: [rotation("bay_panel_" + facing)], facing=DIRECTIONS)
+    compare("pier_column", lambda foot, capital, waterlogged, **sides: [
+        rotation("pier_column"),
+        *([rotation("pier_foot")] if foot else []),
+        *([rotation("pier_capital")] if capital else []),
+        *(rotation("pier_bracket", 0, index * 90) for index, side in enumerate(DIRECTIONS) if sides[side]),
+    ], foot=boolean, capital=boolean, waterlogged=boolean, **{side: boolean for side in DIRECTIONS})
+    compare("gallery_truss", lambda axis, waterlogged: [rotation("gallery_truss", 0, 90 if axis == "z" else 0)],
+            axis=("x", "z"), waterlogged=boolean)
     compare("service_deck", lambda axis, waterlogged: [rotation("service_deck", 0, 90 if axis == "x" else 0)],
             axis=("z", "x"), waterlogged=boolean)
     compare("guard_rail", lambda waterlogged, **sides: [
@@ -896,6 +905,8 @@ def check_recipes(client_files):
         "penstock": ("veilmatics:penstock", 2),
         "mill_floor": ("veilmatics:mill_floor", 32),
         "bay_panel": ("veilmatics:bay_panel", 8),
+        "pier_column": ("veilmatics:pier_column", 12),
+        "gallery_truss": ("veilmatics:gallery_truss", 16),
         "service_deck": ("veilmatics:service_deck", 16),
         "transfer_tray": ("veilmatics:transfer_tray", 2),
         "guard_rail": ("veilmatics:guard_rail", 12),
@@ -962,6 +973,8 @@ def check_recipes(client_files):
                                  "veilmatics:shaft": 1, "veilmatics:power_cable": 2, "veilmatics:steel_plate": 2}),
         "mill_floor": Counter({"minecraft:stone": 6, "veilmatics:iron_plate": 2}),
         "bay_panel": Counter({"veilmatics:mill_floor": 4, "veilmatics:steel_plate": 1}),
+        "pier_column": Counter({"veilmatics:steel_plate": 3, "veilmatics:shaft": 2}),
+        "gallery_truss": Counter({"veilmatics:shaft": 6, "veilmatics:steel_plate": 1}),
         "service_deck": Counter({"veilmatics:shaft": 3, "veilmatics:steel_plate": 2}),
         "guard_rail": Counter({"veilmatics:shaft": 3, "veilmatics:steel_plate": 1, "minecraft:copper_ingot": 2}),
         "work_lamp": Counter({"minecraft:copper_ingot": 1, "minecraft:glass": 2, "minecraft:redstone_torch": 1,

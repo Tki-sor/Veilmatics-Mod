@@ -316,6 +316,15 @@ public final class BandingEntity extends BlockEntity {
         super.preRemoveSideEffects(pos, state);
     }
 
+    boolean installJaw(Item kind, int quantity) {
+        if (count(quantity) != quantity || !bed.isEmpty()) return false;
+        if (kind != Items.AIR && (!ParcelItem.permitted(kind)
+                || kind.getDefaultInstance().getMaxStackSize() < quantity)) return false;
+        sample = kind;
+        lot = quantity;
+        return true;
+    }
+
     @Override protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         output.store("bed", ItemStack.OPTIONAL_CODEC, bed);

@@ -1,0 +1,60 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "veilmatics:block/pier_column"
+      }
+    },
+    {
+      "when": {
+        "foot": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/pier_foot"
+      }
+    },
+    {
+      "when": {
+        "capital": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/pier_capital"
+      }
+    },
+    {
+      "when": {
+        "north": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/pier_bracket"
+      }
+    },
+    {
+      "when": {
+        "east": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/pier_bracket",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "south": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/pier_bracket",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "west": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/pier_bracket",
+        "y": 270
+      }
+    }
+  ]
+}

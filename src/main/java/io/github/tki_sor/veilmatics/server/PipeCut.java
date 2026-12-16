@@ -4,7 +4,6 @@ import static io.github.tki_sor.veilmatics.server.ModuleRule.bit;
 import static io.github.tki_sor.veilmatics.server.ModuleRule.turn;
 
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock.Joint;
-import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.server.ModuleRule.Note;
 import io.github.tki_sor.veilmatics.server.ModuleRule.Site;
 import io.github.tki_sor.veilmatics.server.ModuleRule.Source;
@@ -142,12 +141,36 @@ final class PipeCut {
         return stray;
     }
 
+    /// Reconstruct the preview's necks from the drawing, not the current
+    /// destination (which is air). Mark an external cut without extending
+    /// a glass neck into space. ready() rechecks against the installed plant.
     static BlockState place(Site s) {
         var shell = s.state();
-        if (!(shell.getBlock() instanceof FluidPipeBlock)) return shell;
+        boolean straight = shell.getBlock() instanceof FluidPipeBlock;
+        boolean fall = shell.getBlock() instanceof PenstockBlock;
+        if (!straight && !fall && !(shell.getBlock() instanceof SaddlePipeBlock)) return shell;
         int keep = turn(s.note().number(0), s.rotation());
-        var joint = restrict(shell.getValue(FluidPipeBlock.JOINT), keep, extra(s, keep));
-        return joint == null ? shell : shell.setValue(FluidPipeBlock.JOINT, joint);
+        if (straight) {
+            var joint = restrict(shell.getValue(FluidPipeBlock.JOINT), keep, extra(s, keep));
+            if (joint != null) shell = shell.setValue(FluidPipeBlock.JOINT, joint);
+        }
+        int attached = 0, tubes = 0;
+        for (var side : FluidPipeBlock.SIDES) {
+            if ((keep & bit(side)) == 0) continue;
+            var at = s.pos().relative(side);
+            var other = s.planned(at);
+            if (other == null) {
+                other = PowerCableBlock.loaded(s.level(), at);
+                if (other == null || !(fall ? PenstockBlock.joins(s.level(), at, other, side)
+                        : FluidPipeBlock.inlet(s.level(), at, other, side.getOpposite()))) continue;
+            }
+            shell = shell.setValue(PipeBlock.PROPERTY_BY_DIRECTION.get(side), true);
+            attached |= bit(side);
+            if (other.getBlock() instanceof FluidPipeBlock) tubes |= bit(side);
+        }
+        if (straight && attached == tubes && (tubes == SaddlePipeBlock.X || tubes == SaddlePipeBlock.Z
+                || tubes == (bit(Direction.UP) | bit(Direction.DOWN)))) shell = shell.setValue(FluidPipeBlock.SPAN, true);
+        return shell;
     }
 
     private static boolean clashes(int expected, int found) {

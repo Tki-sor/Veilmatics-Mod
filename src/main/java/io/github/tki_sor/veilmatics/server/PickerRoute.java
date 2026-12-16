@@ -79,8 +79,8 @@ public final class PickerRoute {
         if (end instanceof TransportBlockEntity belt)
             return pocket < 0 && belt.receivePick(level, arm, side, one, commit)
                     ? point(side, null, -1, true) : null;
-        if (end instanceof JigTableEntity jig) {
-            int cell = jig.receive(level, pocket, one, commit);
+        if (end instanceof AssemblyBed jig) {
+            int cell = jig.receive(level, side.getOpposite(), pocket, one, commit);
             return cell < 0 ? null : point(side, jig, cell, false);
         }
         var store = FreightBay.find(level, target);

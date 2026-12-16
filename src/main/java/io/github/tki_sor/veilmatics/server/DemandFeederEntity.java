@@ -126,8 +126,9 @@ public final class DemandFeederEntity extends BlockEntity {
             if (!TransportBlockEntity.available(server, pos)) return Pull.stopped(Phase.LINE);
             var state = server.getBlockState(pos);
             var endpoint = TransportBlockEntity.present(server, pos);
-            if (!descending && endpoint instanceof JigTableEntity jig) {
-                if (!ComparatorOutput.canNotify(server, pos)) return Pull.stopped(Phase.LINE);
+            if (!descending && endpoint instanceof AssemblyBed jig) {
+                if (!jig.accepts(server, entering.getOpposite()) || !ComparatorOutput.canNotify(server, pos))
+                    return Pull.stopped(Phase.LINE);
                 return dispense(server, first, nose, jig, traffic);
             }
             if (n == REACH || !state.is(ContentRegistry.BELT.get())
@@ -148,7 +149,7 @@ public final class DemandFeederEntity extends BlockEntity {
         return Pull.stopped(Phase.LINE);
     }
 
-    private Pull dispense(ServerLevel server, TransportBlockEntity first, Direction nose, JigTableEntity jig,
+    private Pull dispense(ServerLevel server, TransportBlockEntity first, Direction nose, AssemblyBed jig,
                           ArrayList<ItemStack> traffic) {
         var pos = worldPosition.relative(nose.getOpposite());
         if (FreightBay.online(server, pos) && TransportBlockEntity.present(server, pos) instanceof StockCarouselEntity arm) {
@@ -194,6 +195,12 @@ public final class DemandFeederEntity extends BlockEntity {
     public Component read() {
         String key = KEY + phase.name().toLowerCase(Locale.ROOT);
         return Component.translatable(key, 1 << pitch, part.getDefaultInstance().getHoverName(), pocket + 1);
+    }
+
+    boolean installPitch(int setting) {
+        if (setting < 0 || setting > 3) return false;
+        pitch = setting;
+        return true;
     }
 
     @Override protected void saveAdditional(ValueOutput out) {

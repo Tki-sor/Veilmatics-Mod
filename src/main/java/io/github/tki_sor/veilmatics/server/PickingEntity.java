@@ -399,6 +399,19 @@ public final class PickingEntity extends BlockEntity {
         super.preRemoveSideEffects(pos, state);
     }
 
+    int requested() { return requested; }
+
+    boolean installSample(Item product, int quantity) {
+        if (quantity < 0 || quantity > 64 || product != Items.AIR && quantity == 0 || onTable()) return false;
+        target = product;
+        requested = quantity;
+        return true;
+    }
+
+    void inspectSite(ServerLevel server) {
+        if (target != Items.AIR && linked(server)) inspect(server, null);
+    }
+
     @Override protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         output.store("target", Identifier.CODEC, BuiltInRegistries.ITEM.getKey(target));

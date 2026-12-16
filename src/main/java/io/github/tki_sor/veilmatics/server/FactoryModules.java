@@ -1,0 +1,211 @@
+package io.github.tki_sor.veilmatics.server;
+
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.simulation.LotTicket;
+import io.github.tki_sor.veilmatics.simulation.PairIndex;
+import java.util.List;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import static io.github.tki_sor.veilmatics.server.ModuleRule.bit;
+import static io.github.tki_sor.veilmatics.server.ModuleRule.keep;
+import static net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING;
+
+/// Ordinary machines and loose conveyor fittings. Never copy an existing
+/// state wholesale: a single live block state can embody a whole batch.
+/// Barrel contents, cell charge, fuel, work in progress and in-flight
+/// parcels aren't even queried by this adapter.
+final class FactoryModules implements ModuleRule {
+    @Override public boolean matches(BlockState live) {
+        var b = live.getBlock();
+        return b instanceof MechanicalPressBlock || b instanceof ElectricWorkshopBlock
+                || b instanceof AlloyFurnaceBlock || b instanceof MoonInfuserBlock
+                || b instanceof MoonResonatorBlock || b instanceof SteamGeneratorBlock
+                || b instanceof RockCondenserBlock || b instanceof MeteredFeederBlock
+                || b instanceof SluiceBlock || b instanceof PoweredMineBlock
+                || b instanceof AmethystCollectorBlock || b instanceof RiffleBlock
+                || b instanceof SwageBlock || b instanceof ThermopileBlock
+                || b instanceof HeatBridgeBlock || b instanceof RecuperatorBlock
+                || b instanceof ImpulseTurbineBlock || b instanceof SteamDrumBlock
+                || b instanceof SteamDuctBlock || b instanceof TransportBlock.Belt
+                || b instanceof TransportBlock.Splitter || b instanceof PairingDrumBlock
+                || b instanceof LotGateBlock || live.is(ContentRegistry.CHUTE.get())
+                || live.is(Blocks.BARREL);
+    }
+
+    @Override public BlockState shell(BlockState live) {
+        var b = live.getBlock();
+        if (b instanceof TransportBlock)
+            return keep(live, HORIZONTAL_FACING, TransportBlock.UPGRADED, TransportBlock.SLOPE);
+        if (b instanceof MechanicalPressBlock)
+            return keep(live, HORIZONTAL_FACING, MechanicalPressBlock.UPGRADED);
+        if (b instanceof ElectricWorkshopBlock)
+            return keep(live, HORIZONTAL_FACING, ElectricWorkshopBlock.RECIPE, ElectricWorkshopBlock.ASSEMBLY_RECIPE);
+        if (b instanceof MoonInfuserBlock)
+            return keep(live, HORIZONTAL_FACING, MoonInfuserBlock.UPGRADED, property(live,"role"));
+        if (b instanceof SteamGeneratorBlock)
+            return keep(live, HORIZONTAL_FACING, property(live,"charcoal_first"), property(live,"drain_only"));
+        if (b instanceof MeteredFeederBlock)
+            return keep(live, HORIZONTAL_FACING, MeteredFeederBlock.BATCH, property(live,"filter"), property(live,"restock"));
+        if (b instanceof SluiceBlock) return keep(live, SluiceBlock.UNPACK, property(live,"sift"));
+        if (b instanceof PoweredMineBlock)
+            return keep(live, HORIZONTAL_FACING, PoweredMineBlock.REAR_BORE, PoweredMineBlock.SORTING, PoweredMineBlock.SORTING_ROUTE);
+        if (b instanceof RiffleBlock) return keep(live, HORIZONTAL_FACING, PoweredMineBlock.SORTING_ROUTE);
+        if (b instanceof AmethystCollectorBlock) return keep(live, AmethystCollectorBlock.INTAKE);
+        if (b instanceof SteamDrumBlock) return keep(live, HORIZONTAL_FACING, SteamDrumBlock.POLICY);
+        if (b instanceof SteamDuctBlock) return keep(live, SteamDuctBlock.CLOSED);
+        if (live.is(Blocks.BARREL)) return keep(live, BlockStateProperties.FACING);
+        return keep(live, HORIZONTAL_FACING);
+    }
+
+    private static net.minecraft.world.level.block.state.properties.Property<?> property(BlockState live, String key) {
+        return java.util.Objects.requireNonNull(live.getBlock().getStateDefinition().getProperty(key), key);
+    }
+
+    private static boolean sample(BlockState state) {
+        return state.getBlock() instanceof TransportBlock.Splitter || state.getBlock() instanceof LotGateBlock
+                || state.is(ContentRegistry.CHUTE.get());
+    }
+
+    @Override public boolean complete(Source source) {
+        if (!(source.live().getBlock() instanceof TransportBlock)) return true;
+        return TransportBlockEntity.present(source.level(), source.pos()) instanceof TransportBlockEntity t
+                && t.getBlockState() == source.live() && t.parcelSize() >= 0 && t.parcelSize() <= 64
+                && t.parcelSize() != 1 && (t.parcelSize() == 0 || t.filterKey() != null);
+    }
+
+    @Override public Note read(Source source) {
+        var live = source.live();
+        var b = live.getBlock();
+        if (b instanceof MechanicalPressBlock)
+            return Note.of(0, live.getValue(MechanicalPressBlock.UPGRADED) ? 1 : 0, PowerModules.pressWatts(source));
+        if (b instanceof ElectricWorkshopBlock) {
+            int locked = live.getValueOrElse(ElectricWorkshopBlock.RECIPE, live.getValueOrElse(ElectricWorkshopBlock.ASSEMBLY_RECIPE, 0));
+            return Note.of(locked, 0);
+        }
+        if (sample(live) || b instanceof PairingDrumBlock) {
+            var node = (TransportBlockEntity) TransportBlockEntity.present(source.level(), source.pos());
+            if (node == null) throw new IllegalArgumentException("Missing conveyor");
+            if (b instanceof PairingDrumBlock) {
+                var ratio = node.indexPlate();
+                return Note.of(ratio.brass(), ratio.enamel());
+            }
+            var key = node.filterKey();
+            return new Note(List.of(node.parcelSize(), b instanceof LotGateBlock ? node.ticket().goal() : 0),
+                    key == null ? List.of() : List.of(key));
+        }
+        if (b instanceof SteamDuctBlock) {
+            int ends = 0;
+            for (var side : Direction.values()) {
+                var p = source.pos().relative(side);
+                if (source.inside(p)) continue;
+                var adjacent = PowerCableBlock.loaded(source.level(), p);
+                if (adjacent != null && SteamDuctBlock.socket(source.level(), p, adjacent, side.getOpposite()))
+                    ends |= bit(side);
+            }
+            return Note.of(ends);
+        }
+        return Note.EMPTY;
+    }
+
+    @Override public List<Cost> extras(BlockState shell, Note note) {
+        if (shell.getBlock() instanceof MechanicalPressBlock && shell.getValue(MechanicalPressBlock.UPGRADED))
+            return List.of(new Cost(ContentRegistry.MOON_STEEL.get()));
+        if (shell.getValueOrElse(TransportBlock.UPGRADED, false) || shell.getValueOrElse(MoonInfuserBlock.UPGRADED, false))
+            return List.of(new Cost(ContentRegistry.MOON_DRIVE.get()));
+        return List.of();
+    }
+
+    @Override public int sockets(BlockState shell, Note note) {
+        var b = shell.getBlock();
+        if (b instanceof SteamDuctBlock) return note.number(0);
+        if (b instanceof TransportBlock) {
+            var front = TransportBlock.output(shell);
+            int mask = bit(front);
+            if (!(b instanceof PairingDrumBlock)) mask |= bit(front.getOpposite());
+            if (b instanceof PairingDrumBlock || b instanceof TransportBlock.Splitter)
+                mask |= bit(front.getClockWise()) | bit(front.getCounterClockWise());
+            return mask;
+        }
+        if (b instanceof MeteredFeederBlock) {
+            var front = shell.getValue(HORIZONTAL_FACING);
+            return bit(front) | bit(front.getOpposite());
+        }
+        return 0;
+    }
+
+    @Override public BlockState place(Site site) {
+        var state = site.state();
+        if (!(state.getBlock() instanceof SteamDuctBlock)) return state;
+        for (var side : Direction.values()) {
+            var p = site.pos().relative(side);
+            var other = site.planned(p);
+            boolean joined;
+            if (other == null) {
+                var old = PowerCableBlock.loaded(site.level(), p);
+                joined = old != null && SteamDuctBlock.socket(site.level(), p, old, side.getOpposite());
+            } else {
+                var ports = site.plannedPorts(p);
+                joined = other.getBlock() instanceof SteamDuctBlock
+                        || ports != null && (other.getBlock() instanceof SteamGeneratorBlock
+                        && ports.side(MachinePorts.Role.POWER_OUT) == side.getOpposite()
+                        || (other.getBlock() instanceof ImpulseTurbineBlock || other.getBlock() instanceof SteamDrumBlock)
+                        && ports.side(MachinePorts.Role.HEAT_IN) == side.getOpposite());
+            }
+            state = state.setValue(SteamDuctBlock.PROPERTY_BY_DIRECTION.get(side), joined);
+        }
+        return state;
+    }
+
+    @Override public boolean valid(Site site) {
+        if (ConveyorGeometry.slope(site.state()) == TransportBlock.Slope.FLAT) return true;
+        var above = site.pos().above();
+        return !site.inside(above) && site.level().isInWorldBounds(above)
+                && site.level().hasChunkAt(above) && site.level().isEmptyBlock(above);
+    }
+
+    @Override public int conflict(Site site) {
+        if (!(site.state().getBlock() instanceof SteamDuctBlock)) return 0;
+        int allowed = ModuleRule.turn(site.note().number(0), site.rotation());
+        int conflict = 0;
+        for (var side : Direction.values()) {
+            var p = site.pos().relative(side);
+            if (site.inside(p) || (allowed & bit(side)) != 0) continue;
+            var neighbor = PowerCableBlock.loaded(site.level(), p);
+            if (neighbor != null && SteamDuctBlock.socket(site.level(), p, neighbor, side.getOpposite()))
+                conflict |= bit(side);
+        }
+        return conflict;
+    }
+
+    @Override public boolean install(Site site) {
+        var state = site.state();
+        var note = site.note();
+        if (!sample(state) && !(state.getBlock() instanceof PairingDrumBlock)) return true;
+        if (!(TransportBlockEntity.present(site.level(), site.pos()) instanceof TransportBlockEntity node)
+                || node.loadedTray()) return false;
+        if (state.getBlock() instanceof PairingDrumBlock) {
+            var setting = new PairIndex(note.number(0), note.number(1), 0);
+            node.indexPlate(site.level(), setting);
+            return node.indexPlate().equals(setting);
+        }
+        if (!node.restoreFilter(note.id(0), note.number(0))) return false;
+        if (state.getBlock() instanceof LotGateBlock) {
+            var ticket = LotTicket.PARKED.preset(note.number(1));
+            node.program(site.level(), ticket, note.id(0));
+            return node.ticket().equals(ticket);
+        }
+        return true;
+    }
+
+    @Override public void ready(Site site) {
+        var server = site.level();
+        var p = site.pos();
+        var state = server.getBlockState(p);
+        if (site.ports() == null) return;
+        PowerCableBlock.refreshMachinePorts(server, p, state);
+        FluidPipeBlock.refreshMachinePorts(server, p, state);
+        SteamDuctBlock.renew(server, p, state);
+    }
+}

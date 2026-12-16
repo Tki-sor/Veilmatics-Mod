@@ -94,7 +94,9 @@ public final class FreightCopyTest {
         drive.advance(l);
         t.assertTrue(drive.cargo().getCount() == 16 && source.getItem(0).getCount() == 7, "real load");
         var loose = new Plan(t, List.of(a), c);
-        t.assertTrue(loose.plannedNote(c).equals(ModuleRule.Note.EMPTY), "external span must be left open");
+        t.assertTrue(loose.plannedNote(c).number(0) == 0 &&
+                RULE.sockets(loose.planned(c), loose.plannedNote(c)) == (ModuleRule.bit(Direction.SOUTH)
+                        | ModuleRule.bit(Direction.NORTH) | ModuleRule.bit(Direction.DOWN)), "external span must be left open");
         var copy = new Plan(t, List.of(a, b), c);
         var rock = c.south(2).above();
         l.setBlockAndUpdate(rock, Blocks.STONE.defaultBlockState());
@@ -118,7 +120,16 @@ public final class FreightCopyTest {
                 .setValue(CraneStopBlock.AXIS, Direction.Axis.X).setValue(CraneStopBlock.ARRIVAL, true));
         ((BridgeCraneEntity) l.getBlockEntity(motor)).sample(l, new ItemStack(Items.IRON_INGOT, 11));
         ((CraneStopEntity) l.getBlockEntity(sign)).configure(l, new ItemStack(Items.IRON_INGOT, 33));
+        l.setBlockAndUpdate(motor.north(), POWER_CABLE.get().defaultBlockState());
         var flight = new Plan(t, List.of(motor, bar, sign), out);
+        t.assertTrue(RULE.sockets(l.getBlockState(motor), flight.plannedNote(out))
+                == (ModuleRule.bit(Direction.EAST) | ModuleRule.bit(Direction.DOWN) | ModuleRule.bit(Direction.NORTH)),
+                "extra feeder faces appeared");
+        t.assertTrue(RULE.sockets(l.getBlockState(bar), flight.plannedNote(out.south())) == 0,
+                "unused buffer appeared as a cut");
+        var shortTrack = new Plan(t, List.of(bar), out);
+        t.assertTrue(RULE.sockets(l.getBlockState(bar), shortTrack.plannedNote(out)) == ModuleRule.bit(Direction.WEST),
+                "cut track missing");
         var tail = out.south(2);
         l.setBlockAndUpdate(tail, CRANE_RAIL.get().defaultBlockState());
         t.assertTrue(RULE.conflict(flight.parts.get(out.south())) == ModuleRule.bit(Direction.SOUTH),

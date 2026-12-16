@@ -6,6 +6,7 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -43,28 +44,59 @@ final class LiftModules implements ModuleRule {
                 || post.mate(source.level()) != null);
     }
 
+    private static int trimmedFeeder(Source source) {
+        int mask = 0;
+        for (var side : Direction.values()) {
+            if (!PowerCableBlock.consumerPort(source.live(), side)) continue;
+            var pos = source.pos().relative(side);
+            if (source.inside(pos)) continue;
+            var neighbor = PowerCableBlock.loaded(source.level(), pos);
+            if (neighbor != null && PowerCableBlock.supplyPort(source.level(), pos, neighbor, side))
+                mask |= ModuleRule.bit(side);
+        }
+        return mask;
+    }
+
+    private static int railCut(Source source) {
+        int mask = 0;
+        var axis = source.live().getValue(CraneRailBlock.AXIS);
+        for (var side : List.of(axis.getNegative(), axis.getPositive())) {
+            var next = source.pos().relative(side);
+            if (!source.inside(next) && !CraneRailBlock.buffer(PowerCableBlock.loaded(source.level(), next), side))
+                mask |= ModuleRule.bit(side);
+        }
+        return mask;
+    }
+
     @Override public Note read(Source source) {
-        if (source.live().getBlock() instanceof CraneRailBlock) return Note.EMPTY;
+        if (source.live().getBlock() instanceof CraneRailBlock) return Note.of(railCut(source));
         var unit = TransportBlockEntity.present(source.level(), source.pos());
         if (unit instanceof TransportBlockEntity gate && source.live().getBlock() instanceof LandingHeadBlock)
             return gate.filterKey() == null ? Note.EMPTY : new Note(List.of(), List.of(gate.filterKey()));
-        if (unit instanceof CraneStopEntity sign) return order(sign.item(), sign.goal());
-        if (unit instanceof BridgeCraneEntity hoist) return order(hoist.selected(), hoist.batchLimit());
-        if (unit instanceof RopewayStationEntity post && post.span() != null && source.inside(post.target())) {
+        if (unit instanceof CraneStopEntity sign) return order(sign.item(), sign.goal(), 0);
+        if (unit instanceof BridgeCraneEntity hoist)
+            return order(hoist.selected(), hoist.batchLimit(), trimmedFeeder(source));
+        if (unit instanceof RopewayStationEntity post) {
+            var line = post.span();
+            int feed = line == null || post.drive() ? trimmedFeeder(source) : 0;
+            if (line == null || !source.inside(post.target())) return Note.of(0, 0, 0, feed);
             // Local run and rise are invariant under a quarter turn. New
             // stations negotiate their own link token only after placement.
-            return Note.of(post.span().run(), post.span().rise(), post.drive() ? 1 : 0);
+            return Note.of(line.run(), line.rise(), post.drive() ? 1 : 0, feed);
         }
         return Note.EMPTY;
     }
 
-    private static Note order(@Nullable Item item, int count) {
-        return item == null ? Note.EMPTY : new Note(List.of(count), List.of(BuiltInRegistries.ITEM.getKey(item)));
+    private static Note order(@Nullable Item item, int count, int feed) {
+        var names = item == null ? List.<Identifier>of()
+                : List.of(BuiltInRegistries.ITEM.getKey(item));
+        return new Note(List.of(item == null ? 0 : count, feed), names);
     }
 
     private static boolean plainOrder(Note note) {
-        return note.equals(Note.EMPTY) || note.numbers().size() == 1 && note.ids().size() == 1
-                && note.number(0) > 0 && note.number(0) <= 64
+        if (note.numbers().size() != 2 || (note.number(1) & ~63) != 0) return false;
+        if (note.ids().isEmpty()) return note.number(0) == 0;
+        return note.ids().size() == 1 && note.number(0) > 0 && note.number(0) <= 64
                 && BuiltInRegistries.ITEM.getOptional(note.ids().getFirst()).orElse(Items.AIR) != Items.AIR;
     }
 
@@ -76,15 +108,12 @@ final class LiftModules implements ModuleRule {
             return ModuleRule.bit(face) | ModuleRule.bit(face.getOpposite());
         }
         if (shell.getBlock() instanceof CraneStopBlock) return ModuleRule.bit(Direction.DOWN);
-        if (shell.getBlock() instanceof CraneRailBlock)
-            return shell.getValue(CraneRailBlock.AXIS) == Direction.Axis.X
-                    ? ModuleRule.bit(Direction.WEST) | ModuleRule.bit(Direction.EAST)
-                    : ModuleRule.bit(Direction.NORTH) | ModuleRule.bit(Direction.SOUTH);
+        if (shell.getBlock() instanceof CraneRailBlock) return note.number(0);
         var front = shell.getValue(BridgeCraneBlock.FACING);
-        if (shell.getBlock() instanceof BridgeCraneBlock) return 63;
-        int mount = ModuleRule.bit(front) | ModuleRule.bit(front.getOpposite()) | ModuleRule.bit(Direction.DOWN);
-        // The landing has no traction motor; only the drive needs a wire.
-        return note.number(2, 1) == 1 ? 63 : mount;
+        int ends = ModuleRule.bit(Direction.DOWN);
+        if (shell.getBlock() instanceof BridgeCraneBlock) return ends | ModuleRule.bit(front) | note.number(1);
+        int cable = note.number(0) == 0 ? ModuleRule.bit(front) : 0;
+        return ends | cable | ModuleRule.bit(front.getOpposite()) | note.number(3);
     }
 
     @Override public BlockState place(Site site) {
@@ -131,7 +160,7 @@ final class LiftModules implements ModuleRule {
         }
         if (block instanceof RopewayStationBlock) return validLink(site);
         if (!clear(site, site.pos().below())) return false;
-        if (block instanceof CraneRailBlock) return site.note().equals(Note.EMPTY);
+        if (block instanceof CraneRailBlock) return (site.note().number(0) & ~63) == 0;
         Direction front = site.state().getValue(BridgeCraneBlock.FACING);
         for (int steps = 1; steps <= OverheadTravel.MAX_SPAN + 1; steps++) {
             var next = site.planned(site.pos().relative(front, steps));
@@ -152,16 +181,18 @@ final class LiftModules implements ModuleRule {
 
     private static boolean validLink(Site site) {
         var note = site.note();
-        if (note.equals(Note.EMPTY)) return true;
+        if (note.numbers().size() != 4 || !note.ids().isEmpty() || (note.number(3) & ~63) != 0) return false;
         int run = note.number(0), rise = note.number(1), role = note.number(2);
-        if (note.numbers().size() != 3 || !note.ids().isEmpty() || !RopeSpan.fits(run, rise)
+        if (run == 0) return rise == 0 && role == 0;
+        if (!RopeSpan.fits(run, rise)
                 || (role != 0 && role != 1)) return false;
         var front = site.state().getValue(RopewayStationBlock.FACING);
         var other = site.pos().relative(front, run).above(rise);
         var end = site.planned(other);
         if (end == null || !(end.getBlock() instanceof RopewayStationBlock)
                 || end.getValue(RopewayStationBlock.FACING) != front.getOpposite()
-                || !site.plannedNote(other).equals(Note.of(run, -rise, 1-role))) return false;
+                || site.plannedNote(other).number(0) != run || site.plannedNote(other).number(1) != -rise
+                || site.plannedNote(other).number(2) != 1 - role) return false;
         if (role == 0) return true;
         var line = new RopeSpan(run, rise);
         for (int i = 1; i < run; i++) {
@@ -216,7 +247,7 @@ final class LiftModules implements ModuleRule {
     }
 
     @Override public boolean install(Site site) {
-        if (site.note().equals(Note.EMPTY)) return true;
+        if (site.note().equals(Note.EMPTY) || site.state().getBlock() instanceof CraneRailBlock) return true;
         var unit = TransportBlockEntity.present(site.level(), site.pos());
         if (unit instanceof RopewayStationEntity post) {
             if (!validLink(site)) return false;
@@ -230,6 +261,7 @@ final class LiftModules implements ModuleRule {
         if (site.state().getBlock() instanceof LandingHeadBlock)
             return unit instanceof TransportBlockEntity node && node.restoreFilter(site.note().id(0), 0);
         if (!plainOrder(site.note())) return false;
+        if (site.note().ids().isEmpty()) return true;
         var requested = new ItemStack(BuiltInRegistries.ITEM.getOptional(site.note().ids().getFirst())
                 .orElse(Items.AIR), site.note().number(0));
         if (unit instanceof BridgeCraneEntity hoist) hoist.sample(site.level(), requested);

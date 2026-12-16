@@ -189,6 +189,35 @@ public final class DieDrumEntity extends BlockEntity {
                 bill.rows().get(row).target(), Component.translatable(KEY + phase.name().toLowerCase(Locale.ROOT)));
     }
 
+    /// The drum reads an order by reference: the player keeps the paper.
+    /// A fresh run always starts at the first row with no shipment ticket.
+    boolean controls(JigTableEntity jig) {
+        return bill != null && ticket != 0 && jig.signed(ticket) && worldPosition.relative(side()).equals(jig.getBlockPos());
+    }
+
+    ModuleRule.Note blueprint() {
+        return bill == null ? ModuleRule.Note.EMPTY : new ModuleRule.Note(
+                bill.rows().stream().map(KitOrder::target).toList(),
+                bill.rows().stream().map(row -> BuiltInRegistries.ITEM.getKey(row.item())).toList());
+    }
+
+    boolean installRoll(ServerLevel server, ModuleRule.Note note) {
+        if (bill != null || note.numbers().size() != note.ids().size()) return false;
+        if (note.ids().isEmpty()) return true;
+        var rows = new java.util.ArrayList<KitOrder>();
+        for (int i = 0; i < note.ids().size(); i++) rows.add(new KitOrder(AssemblyModules.item(note, i), note.number(i)));
+        try {
+            bill = new KitDocketItem.Bill(rows);
+        } catch (IllegalArgumentException invalid) {
+            return false;
+        }
+        size = rows.size();
+        sign = rows.getFirst().item();
+        enteredAt = server.getGameTime();
+        phase = Phase.TURN;
+        return true;
+    }
+
     @Override protected void saveAdditional(ValueOutput out) {
         super.saveAdditional(out);
         if (bill == null) return;

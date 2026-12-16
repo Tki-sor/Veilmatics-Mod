@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "I": "veilmatics:shaft"
+  },
+  "pattern": [
+    " S ",
+    " I ",
+    "SIS"
+  ],
+  "result": {
+    "id": "veilmatics:pier_column",
+    "count": 12
+  }
+}

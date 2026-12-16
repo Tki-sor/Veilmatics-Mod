@@ -430,4 +430,8 @@ public final class StockSensorBlock extends Block implements PowerProbeItem.Loca
         level.neighborChanged(output, this, orientation);
         if (level.isAreaLoaded(output, 1)) level.updateNeighborsAtExceptFromFacing(output, this, front, orientation);
     }
+
+    static BlockState blueprint(BlockState live) {
+        return ModuleRule.keep(live, FACING, SMART, MATERIAL, THRESHOLD);
+    }
 }
