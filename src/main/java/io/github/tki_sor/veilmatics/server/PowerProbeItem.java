@@ -79,6 +79,8 @@ public final class PowerProbeItem extends Item {
         if (source.isEmpty() || !source.getComponentsPatch().isEmpty()) return null;
         if (source.is(ContentRegistry.RIVER_PUMP_ITEM.get())) return ContentRegistry.RELAY_PUMP_ITEM.get();
         if (source.is(ContentRegistry.RELAY_PUMP_ITEM.get())) return ContentRegistry.RIVER_PUMP_ITEM.get();
+        if (source.is(Items.REPEATER)) return ContentRegistry.FLOAT_SWITCH_ITEM.get();
+        if (source.is(ContentRegistry.FLOAT_SWITCH_ITEM.get())) return Items.REPEATER;
         if (source.is(Items.COMPARATOR)) return ContentRegistry.DOSE_METER_ITEM.get();
         if (source.is(ContentRegistry.DOSE_METER_ITEM.get())) return Items.COMPARATOR;
         if (source.is(ContentRegistry.SPLITTER_ITEM.get())) return ContentRegistry.PAIRING_DRUM_ITEM.get();

@@ -27,6 +27,8 @@ import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.SurgeTankBlock;
 import io.github.tki_sor.veilmatics.server.DoseMeter;
 import io.github.tki_sor.veilmatics.server.DoseMeterBlock;
+import io.github.tki_sor.veilmatics.server.FloatSwitch;
+import io.github.tki_sor.veilmatics.server.FloatSwitchBlock;
 import io.github.tki_sor.veilmatics.server.LandingHeadBlock;
 import io.github.tki_sor.veilmatics.server.PipeStandBlock;
 import io.github.tki_sor.veilmatics.server.ServiceDeckBlock;
@@ -307,6 +309,11 @@ public final class ContentRegistry {
     public static final DeferredBlock<FluidPipeBlock> FLUID_PIPE = BLOCKS.registerBlock(
             "fluid_pipe", FluidPipeBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> FLUID_PIPE_ITEM = ITEMS.registerSimpleBlockItem(FLUID_PIPE);
+    public static final DeferredBlock<FloatSwitchBlock> FLOAT_SWITCH = BLOCKS.registerBlock(
+            "float_switch", FloatSwitchBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> FLOAT_SWITCH_ITEM = ITEMS.registerSimpleBlockItem(FLOAT_SWITCH);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FloatSwitch>> FLOAT_CONTACT =
+            ENTITIES.register("float_switch", () -> new BlockEntityType<>(FloatSwitch::new, FLOAT_SWITCH.get()));
     public static final DeferredBlock<DoseMeterBlock> DOSE_METER = BLOCKS.registerBlock(
             "dose_meter", DoseMeterBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> DOSE_METER_ITEM = ITEMS.registerSimpleBlockItem(DOSE_METER);
@@ -378,6 +385,7 @@ public final class ContentRegistry {
                     output.accept(STACKER_ITEM.get());
                     output.accept(FLUID_PIPE_ITEM.get());
                     output.accept(DOSE_METER_ITEM.get());
+                    output.accept(FLOAT_SWITCH_ITEM.get());
                     output.accept(SURGE_TANK_ITEM.get());
                     output.accept(ROCK_CONDENSER_ITEM.get());
                     output.accept(POWER_CABLE_ITEM.get());

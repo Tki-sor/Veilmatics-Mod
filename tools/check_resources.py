@@ -20,7 +20,7 @@ CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "powered
           "ridge_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "surge_tank",
           "service_deck", "guard_rail", "work_lamp", "line_semaphore", "pallet_rack", "stacker", "cam_drum")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
-PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "dose_meter", "relay_pump", "stock_gate", "landing_head", "pairing_drum")
+PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "dose_meter", "float_switch", "relay_pump", "stock_gate", "landing_head", "pairing_drum")
 BLOCKS = (*CRAFTED_BLOCKS, *PLACEMENT_VARIANTS)
 ITEMS = ("iron_plate", "moon_steel", "steel_plate", "moon_cell", "charged_moon_cell", "moon_drive", "etched_crystal",
          "arcane_chip", "resonant_flux", "geologic_sampler", "power_probe")
@@ -470,6 +470,10 @@ def check_blockstates():
         rotation("pipe_stand", *branches[facing]),
         *([] if seat == "none" else [rotation("pipe_stand_" + seat, *branches[facing])]),
     ], facing=branches, seat=("none", "span", "band", "fitting", "cap"), waterlogged=boolean)
+    compare("float_switch", lambda facing, powered: [
+        rotation("float_switch", *branches[facing]),
+        *([rotation("float_switch_signal", *branches[facing])] if powered else []),
+    ], facing=branches, powered=boolean)
     compare("dose_meter", lambda facing, seat, powered: [
         rotation("dose_meter", *branches[facing]),
         *([] if seat == "none" else [rotation("pipe_stand_" + seat, *branches[facing])]),

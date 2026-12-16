@@ -113,6 +113,11 @@ abstract class ProcessPlate implements ISlottedRecipeWidget, IJeiGuiEventListene
     List<CycleSection> sections() { return List.of(); }
     List<ServiceTag> tags() { return List.of(); }
     void follow(ServiceTag tag) { MachineBook.open(tag.route().target, tag.onOpen()); }
+    /// A plate may expose indexed physical keys, e.g. the sixteen pegs of a drum.
+    /// Like service tags these only commit on release over the same key.
+    int keyAt(double x, double y) { return -1; }
+    void pressKey(int key) {}
+    final boolean overKey(int key) { return hover instanceof Integer i && i == key; }
     Switch switchAt(double x, double y) { return Switch.NONE; }
     boolean readout(double x, double y) { return false; }
     boolean regulator(double x, double y) { return false; }
@@ -157,6 +162,8 @@ abstract class ProcessPlate implements ISlottedRecipeWidget, IJeiGuiEventListene
         }
         if (getSlotUnderMouse(x, y).isPresent()) return Switch.NONE;
         for (var tag : tags()) if (tag.contains(x, y)) return tag;
+        int code = keyAt(x, y);
+        if (code >= 0) return code;
         Switch key = switchAt(x, y);
         if (key != Switch.NONE) return key;
         if (regulator(x, y)) return Action.ADJUST;
@@ -283,6 +290,7 @@ abstract class ProcessPlate implements ISlottedRecipeWidget, IJeiGuiEventListene
             else if (action == Action.BASE || action == Action.BOOST) selectUpgrade(action == Action.BOOST);
             else if (action == Action.MEASURE) playback.toggleMeasure();
             else if (action instanceof Switch key) operate(key);
+            else if (action instanceof Integer code) pressKey(code);
             else if (action instanceof CycleSection section) playback.seek(section.stop, now());
             else if (action instanceof ServiceTag tag) follow(tag);
         }

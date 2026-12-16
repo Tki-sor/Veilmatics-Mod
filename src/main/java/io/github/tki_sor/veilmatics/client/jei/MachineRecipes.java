@@ -38,6 +38,7 @@ final class MachineRecipes {
             case CONDENSING -> UtilityMachineRecipes.condensing();
             case MINING -> UtilityMachineRecipes.mining();
             case CONVEYING -> UtilityMachineRecipes.conveying();
+            case INTERLOCK -> InterlockPlate.recipes();
             case LAVA_BUCKETING -> UtilityMachineRecipes.lavaBucketing();
         };
     }

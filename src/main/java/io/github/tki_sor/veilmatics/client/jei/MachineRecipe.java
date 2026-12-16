@@ -38,7 +38,8 @@ record MachineRecipe(Identifier id, Component title, List<Stack> inputs, List<St
         LAVA_BUCKETING("lava_bucketing", ContentRegistry.METERED_FEEDER_ITEM::get),
         CONDENSING("condensing", ContentRegistry.ROCK_CONDENSER_ITEM::get),
         MINING("mining", ContentRegistry.POWERED_MINE_ITEM::get),
-        CONVEYING("conveying", ContentRegistry.BELT_ITEM::get);
+        CONVEYING("conveying", ContentRegistry.BELT_ITEM::get),
+        INTERLOCK("interlock", ContentRegistry.CAM_DRUM_ITEM::get);
 
         private final String path;
         private final Supplier<? extends ItemLike> blockItem;

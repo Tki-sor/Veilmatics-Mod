@@ -4,6 +4,8 @@ package io.github.tki_sor.veilmatics.simulation;
 /// one pipe once, even when ten receivers share a stroke or the flow reverses.
 /// Water and lava keep independent partial doses when a line is repurposed.
 public final class DoseRegister {
+    public static final int HOLD_TICKS = 2;
+
     public enum Scale {
         QUARTER(250), BUCKET(1_000), FOUR(4_000), SIXTEEN(16_000);
         public final int millibuckets;

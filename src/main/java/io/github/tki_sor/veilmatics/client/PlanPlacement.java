@@ -7,6 +7,7 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.AmethystCollectorBlock;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import io.github.tki_sor.veilmatics.server.PowerInlet;
+import io.github.tki_sor.veilmatics.server.FloatSwitchBlock;
 import io.github.tki_sor.veilmatics.server.PoweredMineBlock;
 import io.github.tki_sor.veilmatics.server.ShaftElbowBlock;
 import io.github.tki_sor.veilmatics.server.SluiceBlock;
@@ -190,19 +191,21 @@ public final class PlanPlacement {
 
     /// Pick a named anchor deliberately; other machines keep the normal clearance rules.
     static boolean anchorPart(ItemStack held) {
-        return held.is(ContentRegistry.PIPE_STAND_ITEM.get()) || held.is(ContentRegistry.DOSE_METER_ITEM.get())
-                || held.is(ContentRegistry.LANDING_HEAD_ITEM.get()) || held.is(ContentRegistry.LINE_SEMAPHORE_ITEM.get())
-                || held.is(ContentRegistry.CAM_DRUM_ITEM.get());
+        return held.is(ContentRegistry.FLOAT_SWITCH_ITEM.get()) || held.is(ContentRegistry.CAM_DRUM_ITEM.get())
+                || held.is(ContentRegistry.PIPE_STAND_ITEM.get()) || held.is(ContentRegistry.DOSE_METER_ITEM.get())
+                || held.is(ContentRegistry.LANDING_HEAD_ITEM.get()) || held.is(ContentRegistry.LINE_SEMAPHORE_ITEM.get());
     }
 
     static boolean frameMount(BlockState base, ItemStack held, Direction face) {
+        if (held.is(ContentRegistry.FLOAT_SWITCH_ITEM.get())) return FloatSwitchBlock.accepts(base);
         if (held.is(ContentRegistry.LANDING_HEAD_ITEM.get()))
             return face.getAxis().isHorizontal() && base.is(ContentRegistry.MECHANICAL_LIFT.get());
         if (held.is(ContentRegistry.CAM_DRUM_ITEM.get())) {
             if (!face.getAxis().isHorizontal()) return false;
             if (readsStock(base))
                 return face == base.getValue(BlockStateProperties.HORIZONTAL_FACING).getOpposite();
-            if (base.is(ContentRegistry.DOSE_METER.get())) return face != base.getValue(BlockStateProperties.FACING);
+            if (base.is(ContentRegistry.DOSE_METER.get()) || base.is(ContentRegistry.FLOAT_SWITCH.get()))
+                return face != base.getValue(BlockStateProperties.FACING);
             if (base.is(ContentRegistry.LINE_SEMAPHORE.get())) return face == base.getValue(LineSemaphoreBlock.FACING).getOpposite();
             return base.is(ContentRegistry.CAM_DRUM.get())
                     && face.getAxis() != base.getValue(BlockStateProperties.HORIZONTAL_FACING).getAxis();
@@ -334,7 +337,7 @@ public final class PlanPlacement {
         }
         if (planned.is(ContentRegistry.STOCK_GATE.get()) || WorksCrateBlock.accepts(planned)
                 || planned.is(ContentRegistry.PIPE_STAND.get()) || planned.is(ContentRegistry.DOSE_METER.get())
-                || planned.is(ContentRegistry.LINE_SEMAPHORE.get())
+                || planned.is(ContentRegistry.FLOAT_SWITCH.get()) || planned.is(ContentRegistry.LINE_SEMAPHORE.get())
                 || planned.is(ContentRegistry.INSET_LAMP.get()) || planned.is(ContentRegistry.WORK_LAMP.get())) {
             return actual.getValue(BlockStateProperties.FACING) == planned.getValue(BlockStateProperties.FACING);
         }

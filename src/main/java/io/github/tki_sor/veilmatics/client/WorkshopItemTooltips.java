@@ -106,6 +106,7 @@ public final class WorkshopItemTooltips {
                 about(PAIRING_DRUM_ITEM, "ratio", "operate", "casing"),
                 about(SHAFT_CLUTCH_ITEM),
                 about(SHAFT_ELBOW_ITEM),
+                about(FLOAT_SWITCH_ITEM, "dogs", "casing"),
                 about(DOSE_METER_ITEM, "step", "casing"),
                 about(PIPE_STAND_ITEM, "casing"),
                 about(SERVICE_DECK_ITEM),

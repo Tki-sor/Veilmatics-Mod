@@ -30,7 +30,8 @@ final class MachineRecipeCategory implements IRecipeCategory<MachineRecipe> {
 
     MachineRecipeCategory(MachineRecipe.Machine machine, long bucket) {
         this.machine = machine;
-        this.title = new ItemStack(machine.blockItem()).getHoverName();
+        this.title = machine == MachineRecipe.Machine.INTERLOCK ? MachineRecipe.text("interlock.title")
+                : new ItemStack(machine.blockItem()).getHoverName();
         this.stamp = ProcessStamps.forMachine(machine);
         this.layout = ProcessLayout.of(machine);
         this.bucket = bucket;
@@ -38,7 +39,7 @@ final class MachineRecipeCategory implements IRecipeCategory<MachineRecipe> {
 
     ProcessDesk desk() {
         return switch (machine) {
-            case ELECTROLYSIS, ASSEMBLY -> ProcessDesk.CURRENT;
+            case ELECTROLYSIS, ASSEMBLY, INTERLOCK -> ProcessDesk.CURRENT;
             case WASHING, PUMPING, CONDENSING -> ProcessDesk.WATER;
             case ALLOYING, LAVA_BUCKETING, STEAM_POWER -> ProcessDesk.FORGE;
             case PRESS, MINING, CONVEYING -> ProcessDesk.MILL;

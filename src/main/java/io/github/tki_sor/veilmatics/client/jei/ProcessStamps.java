@@ -14,29 +14,32 @@ final class ProcessStamps {
     private ProcessStamps() {}
 
     static IDrawable forMachine(MachineRecipe.Machine machine) {
-        return new Mark(switch (machine) {
-            case ELECTROLYSIS -> 0;
-            case ASSEMBLY -> 1;
-            case PRESS -> 2;
-            case ALLOYING -> 3;
-            case WASHING -> 4;
-            case PUMPING -> 5;
-            case INFUSION -> 6;
-            case RESONANCE -> 7;
-            case CELL_POWER -> 8;
-            case STEAM_POWER -> 9;
-            case LAVA_BUCKETING -> 10;
-            case CONDENSING -> 11;
-            case MINING -> 12;
-            case CONVEYING -> 13;
-        });
+        return switch (machine) {
+            case ELECTROLYSIS -> new Mark(0);
+            case ASSEMBLY -> new Mark(1);
+            case PRESS -> new Mark(2);
+            case ALLOYING -> new Mark(3);
+            case WASHING -> new Mark(4);
+            case PUMPING -> new Mark(5);
+            case INFUSION -> new Mark(6);
+            case RESONANCE -> new Mark(7);
+            case CELL_POWER -> new Mark(8);
+            case STEAM_POWER -> new Mark(9);
+            case LAVA_BUCKETING -> new Mark(10);
+            case CONDENSING -> new Mark(11);
+            case MINING -> new Mark(12);
+            case CONVEYING -> new Mark(13);
+            case INTERLOCK -> new Mark("interlock_mark");
+        };
     }
 
-    private record Mark(int column) implements IDrawable {
+    private record Mark(Identifier sheet, int u, int width) implements IDrawable {
+        Mark(int column) { this(STAMPS, column * 16, 224); }
+        Mark(String name) { this(ProcessArt.texture(name), 0, 16); }
         @Override public int getWidth() { return 16; }
         @Override public int getHeight() { return 16; }
         @Override public void draw(GuiGraphicsExtractor g, int x, int y) {
-            g.blit(GuiPipeline.TEXTURED, STAMPS, x, y, column * 16, 0, 16, 16, 224, 16);
+            g.blit(GuiPipeline.TEXTURED, sheet, x, y, u, 0, 16, 16, width, 16);
         }
     }
 }

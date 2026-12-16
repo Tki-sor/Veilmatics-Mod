@@ -100,6 +100,7 @@ public final class ProcessBuffer extends EnergyBuffer {
     }
 
     @Override public void setRemoved() {
+        if (level instanceof ServerLevel server) FloatSwitch.wake(server, worldPosition);
         if (level != null && level.isClientSide() && getBlockState().getBlock() instanceof SurgeTankBlock)
             GlassPulse.discharge(level, worldPosition, -1, 0);
         super.setRemoved();
@@ -330,6 +331,7 @@ public final class ProcessBuffer extends EnergyBuffer {
 
     @Override public void onLoad() {
         super.onLoad();
+        if (level instanceof ServerLevel server) FloatSwitch.wake(server, worldPosition);
         showDischarge();
         if (level instanceof ServerLevel server && getBlockState().getBlock() instanceof SurgeTankBlock tank) {
             jacket(server);
@@ -361,6 +363,7 @@ public final class ProcessBuffer extends EnergyBuffer {
         @Override protected void onRootCommit(Integer before) {
             if (before == amount || !(level instanceof ServerLevel server) || isRemoved()) return;
             setChanged();
+            FloatSwitch.wake(server, worldPosition);
             if (!hot) flowLog().note(server.getGameTime(), amount - before);
             if (getBlockState().getBlock() instanceof SurgeTankBlock tank) {
                 tank.changed(server, worldPosition, before, amount);

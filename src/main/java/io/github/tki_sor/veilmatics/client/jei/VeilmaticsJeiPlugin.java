@@ -57,6 +57,8 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
         registration.addItemStackInfo(List.of(collector, new ItemStack(Items.AMETHYST_SHARD)),
                 text("source.amethyst", collector.getHoverName()));
         fitting(registration, Items.BARREL, "store");
+        fitting(registration, Items.COMPARATOR, "dose");
+        fitting(registration, ContentRegistry.RIVER_PUMP_ITEM.get(), "relay");
         fitting(registration, ContentRegistry.STOCK_SENSOR_ITEM.get(), "gate");
         fitting(registration, ContentRegistry.MECHANICAL_LIFT_ITEM.get(), "landing");
         fitting(registration, ContentRegistry.SPLITTER_ITEM.get(), "drum");
@@ -78,8 +80,12 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
     }
 
     @Override public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
-        for (var machine : MachineRecipe.Machine.values())
-            registration.addCraftingStation(machine.type, machine.blockItem());
+        for (var machine : MachineRecipe.Machine.values()) {
+            // Each interlock drawing indexes its own retained mechanisms. There is
+            // no single crafting station, and no parts are consumed by a trace.
+            if (machine != MachineRecipe.Machine.INTERLOCK)
+                registration.addCraftingStation(machine.type, machine.blockItem());
+        }
     }
 
     @Override public void registerAdvanced(IAdvancedRegistration registration) {

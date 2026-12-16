@@ -112,10 +112,9 @@ public final class CamDrumEntity extends BlockEntity {
 
     private void finish(ServerLevel level, boolean changed) {
         long age = level.getGameTime() - strike;
-        boolean ringing = score.pulsed() && step >= 0 && age >= 0 && age < 2;
-        if (ringing) wake(level, 1);
+        if (score.ringing(step, age)) wake(level, 1);
         if (changed) level.blockEntityChanged(worldPosition);
-        int driven = !score.pulsed() || ringing ? score.contacts(step) : 0;
+        int driven = score.drive(step, age);
         ((CamDrumBlock) getBlockState().getBlock()).publish(level, worldPosition, getBlockState(), driven, changed);
     }
 

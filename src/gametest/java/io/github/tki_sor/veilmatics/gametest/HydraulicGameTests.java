@@ -8,6 +8,10 @@ import static io.github.tki_sor.veilmatics.server.RockCondenserBlock.WATER_READY
 import static net.minecraft.core.Direction.*;
 
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.FloatSwitch;
+import io.github.tki_sor.veilmatics.server.FloatSwitchBlock;
+import io.github.tki_sor.veilmatics.server.FloatSwitchMenu;
+import io.github.tki_sor.veilmatics.simulation.FloatContact;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
 import io.github.tki_sor.veilmatics.server.GlassPulse;
 import io.github.tki_sor.veilmatics.server.IntakeCheck;
@@ -65,6 +69,7 @@ public final class HydraulicGameTests {
     private static final Identifier TEMPER = id("hydraulic_temper_fallback");
     private static final Identifier HEAD = id("hydraulic_reserve_head");
     private static final Identifier SEAM = id("hydraulic_span_refit");
+    private static final Identifier FLOAT = id("hydraulic_float_switch");
     private static final Identifier RELAY = id("hydraulic_relay_metered");
     private static final Identifier MILL = id("hydraulic_pump_rest");
     private static final Identifier METERS = id("hydraulic_boiler_meters");
@@ -91,6 +96,7 @@ public final class HydraulicGameTests {
             registry.register(HEAD, HydraulicGameTests::head);
             registry.register(SEAM, HydraulicGameTests::seam);
             registry.register(MILL, HydraulicGameTests::mill);
+            registry.register(FLOAT, HydraulicGameTests::floats);
             registry.register(RELAY, HydraulicGameTests::relay);
             registry.register(METERS, HydraulicGameTests::meters);
             registry.register(SURVEY, HydraulicGameTests::survey);
@@ -105,7 +111,7 @@ public final class HydraulicGameTests {
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(ROLLBACK);
-        for (var test : List.of(ROLLBACK, FACES, PRIORITY, LAVA, RESERVE, COMMIT, TEMPER, HEAD, SEAM, MILL, METERS, SURVEY, PANEL, SOCKETS, DRIVE, GRID, VIEW, QUENCH, RELAY)) {
+        for (var test : List.of(ROLLBACK, FACES, PRIORITY, LAVA, RESERVE, COMMIT, TEMPER, HEAD, SEAM, MILL, METERS, SURVEY, PANEL, SOCKETS, DRIVE, GRID, VIEW, QUENCH, RELAY, FLOAT)) {
             var data = new TestData<>(environment, id("press_test"), test.equals(QUENCH) ? 400 : 200, 0, true);
             event.registerTest(test, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, test), data));
         }
@@ -271,6 +277,84 @@ public final class HydraulicGameTests {
         };
         player.setPos(Vec3.atBottomCenterOf(location.south(2)));
         return player;
+    }
+
+    /// A switch is not a valve. It controls only the five dry sides, does not
+    /// lock its neighbour, and never trips from a simulated high-water mark.
+    private static void floats(GameTestHelper t) {
+        var level = t.getLevel();
+        var at = CELL.south();
+        var abs = t.absolutePos(at);
+        var reservoir = t.absolutePos(CELL);
+        t.setBlock(CELL, SURGE_TANK.get());
+        var block = FLOAT_SWITCH.get().defaultBlockState().setValue(FloatSwitchBlock.FACING,NORTH);
+        t.setBlock(at, block);
+        var end = tap(t, CELL, DOWN);
+        var dial = t.getBlockEntity(at, FloatSwitch.class);
+        var first = operator(t, abs);
+        var other = operator(t, abs);
+        var hit = new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(abs), SOUTH, abs, false);
+        for (var operator : List.of(first,other)) {
+            block.useWithoutItem(level,operator,hit);
+            t.assertTrue(operator.containerMenu instanceof FloatSwitchMenu, "空手打开液位开关");
+        }
+        var a = (FloatSwitchMenu)first.containerMenu;
+        var b = (FloatSwitchMenu)other.containerMenu;
+        var mark = new FloatContact(1, 3, false, false);
+        int stale = b.request(mark.reverse());
+        t.assertTrue(a.clickMenuButton(first, a.request(mark)), "刻度改为 1 B 至 3 B");
+        t.assertFalse(b.clickMenuButton(other, stale), "多人错位操作不覆盖");
+        t.assertFalse(a.clickMenuButton(first, a.request(mark.swap())), "调蓄罐没有熔岩仓");
+        t.assertFalse(a.clickMenuButton(first, a.request(mark) | 15), "两环不可交错");
+        insert(t,end,water(),2999,2999);
+        try (var tx = Transaction.openRoot()) {
+            t.assertValueEqual(end.insert(0,water(),1,tx),1,"预览到高位");
+        }
+        t.startSequence().thenExecuteAfter(4, () -> {
+            t.assertValueEqual(dial.amount(),2999,"预览回滚不写指针");
+            t.assertFalse(t.getBlockState(at).getValue(FloatSwitchBlock.POWERED),"差 1 mB");
+            insert(t,end,water(),1,1);
+        }).thenExecuteAfter(3, () -> {
+            a.broadcastChanges();
+            t.assertTrue(a.powered(),"实过高位接通");
+            t.assertValueEqual(a.amount(),3000,"菜单显示真实高位");
+            t.assertTrue(level.hasNeighborSignal(abs.south()),"向后驱动机械");
+            t.assertFalse(level.hasNeighborSignal(reservoir),"不能自锁储罐");
+            try (var tx = Transaction.openRoot()) {
+                t.assertValueEqual(end.extract(0,water(),1999,tx),1999,"报警不禁止取水");
+                tx.commit();
+            }
+        }).thenExecuteAfter(3, () -> {
+            t.assertTrue(t.getBlockState(at).getValue(FloatSwitchBlock.POWERED),"下降到 1001 mB 仍保持接通");
+            try (var tx = Transaction.openRoot()) {
+                t.assertValueEqual(end.extract(0,water(),1,tx),1,"最后一毫桶");
+                tx.commit();
+            }
+        }).thenExecuteAfter(3, () -> {
+            a.broadcastChanges();
+            t.assertFalse(a.powered(),"实到 1 B 解除");
+            t.assertTrue(a.clickMenuButton(first,a.request(mark.reverse())) && a.powered(),"低位报警反向接通");
+            t.setBlock(CELL, Blocks.AIR);
+        }).thenExecuteAfter(3, () -> {
+            t.assertFalse(t.getBlockState(at).getValue(FloatSwitchBlock.POWERED),"断开时不能假报低位");
+            t.assertValueEqual(dial.capacity(),0,"失去测点");
+            t.setBlock(CELL, ROCK_CONDENSER.get());
+            insert(t,tap(t,CELL,WEST),water(),3500,3500);
+            insert(t,tap(t,CELL,EAST),FluidResource.of(Fluids.LAVA),812,812);
+        }).thenExecuteAfter(3, () -> {
+            a.broadcastChanges();
+            t.assertTrue(a.twin() && a.amount() == 3500 && a.capacity() == 4000,"换为凝岩器，水套实量");
+            var hot = new FloatContact(4,13,true,false);
+            t.assertTrue(a.clickMenuButton(first,a.request(hot)),"转到热芯");
+            t.assertTrue(a.amount() == 812 && a.capacity() == 1000 && !a.powered(),"812.5 mB 一档向上取整");
+            insert(t,tap(t,CELL,EAST),FluidResource.of(Fluids.LAVA),1,1);
+        }).thenExecuteAfter(3, () -> {
+            t.assertTrue(t.getBlockState(at).getValue(FloatSwitchBlock.POWERED),"813 mB 热芯触发");
+            t.assertValueEqual(stored(t,CELL),3500,"开关不动槽液");
+            t.setBlock(at, Blocks.AIR);
+            t.setBlock(at, block);
+            t.assertFalse(a.stillValid(first),"换新开关后旧菜单失效");
+        }).thenSucceed();
     }
 
     /// One boiler powers two isolated glass lines through a reversible river-pump

@@ -1,0 +1,14 @@
+{"multipart": [
+  {"when":{"facing":"north"},"apply":{"model":"veilmatics:block/float_switch"}},
+  {"when":{"facing":"east"},"apply":{"model":"veilmatics:block/float_switch","y":90}},
+  {"when":{"facing":"south"},"apply":{"model":"veilmatics:block/float_switch","y":180}},
+  {"when":{"facing":"west"},"apply":{"model":"veilmatics:block/float_switch","y":270}},
+  {"when":{"facing":"up"},"apply":{"model":"veilmatics:block/float_switch","x":270}},
+  {"when":{"facing":"down"},"apply":{"model":"veilmatics:block/float_switch","x":90}},
+  {"when":{"facing":"north","powered":"true"},"apply":{"model":"veilmatics:block/float_switch_signal"}},
+  {"when":{"facing":"east","powered":"true"},"apply":{"model":"veilmatics:block/float_switch_signal","y":90}},
+  {"when":{"facing":"south","powered":"true"},"apply":{"model":"veilmatics:block/float_switch_signal","y":180}},
+  {"when":{"facing":"west","powered":"true"},"apply":{"model":"veilmatics:block/float_switch_signal","y":270}},
+  {"when":{"facing":"up","powered":"true"},"apply":{"model":"veilmatics:block/float_switch_signal","x":270}},
+  {"when":{"facing":"down","powered":"true"},"apply":{"model":"veilmatics:block/float_switch_signal","x":90}}
+]}

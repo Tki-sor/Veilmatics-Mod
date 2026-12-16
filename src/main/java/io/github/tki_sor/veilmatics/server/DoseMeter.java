@@ -3,8 +3,6 @@ package io.github.tki_sor.veilmatics.server;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.simulation.DoseRegister;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
-import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
-import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderGetter;
@@ -23,8 +21,8 @@ import org.jspecify.annotations.Nullable;
 /// entity or fluid inventory. The index contains only primitive positions; no level
 /// or chunk is kept alive by a meter in an unloaded part of the factory.
 public final class DoseMeter extends BlockEntity {
-    private static final WeakHashMap<ServerLevel, Long2ByteOpenHashMap> SITES = new WeakHashMap<>();
-    private static final int HOLD_TICKS = 2;
+    private static final InstrumentMounts SITES = new InstrumentMounts();
+    private static final int HOLD_TICKS = DoseRegister.HOLD_TICKS;
     private final DoseRegister dial = new DoseRegister();
     private @Nullable Direction mounted;
     private int lastReading;
@@ -37,21 +35,8 @@ public final class DoseMeter extends BlockEntity {
 
     private void watch(@Nullable Direction next) {
         if (!(level instanceof ServerLevel server) || mounted == next) return;
-        if (mounted != null) {
-            var map = SITES.get(server);
-            if (map != null) {
-                long prior = worldPosition.relative(mounted).asLong();
-                int rest = map.get(prior) & ~(1 << mounted.getOpposite().ordinal());
-                if (rest == 0) map.remove(prior);
-                else map.put(prior, (byte)rest);
-                if (map.isEmpty()) SITES.remove(server);
-            }
-        }
+        SITES.remount(server, worldPosition, mounted, next);
         mounted = next;
-        if (next == null) return;
-        var map = SITES.computeIfAbsent(server, k -> new Long2ByteOpenHashMap());
-        var key = worldPosition.relative(next).asLong();
-        map.put(key, (byte)(map.get(key) | 1 << next.getOpposite().ordinal()));
     }
 
     @Override public void onLoad() {
@@ -81,10 +66,8 @@ public final class DoseMeter extends BlockEntity {
     /// Called once before splitting a committed stroke into visual outlet bands.
     /// No adjacent block search, no polling, and no traffic for simulated transfers.
     static void record(ServerLevel level, BlockPos pipe, boolean molten, int amount) {
-        if (SITES.isEmpty() || amount <= 0) return;
-        var map = SITES.get(level);
-        if (map == null) return;
-        for (int mask = map.get(pipe.asLong()); mask != 0; mask &= mask - 1) {
+        if (amount <= 0) return;
+        for (int mask = SITES.faces(level, pipe); mask != 0; mask &= mask - 1) {
             var side = FluidPipeBlock.SIDES[Integer.numberOfTrailingZeros(mask)];
             var pos = pipe.relative(side);
             if (PowerCableBlock.loaded(level, pos) == null || !(level.getBlockEntity(pos) instanceof DoseMeter meter)

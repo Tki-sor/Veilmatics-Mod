@@ -4,6 +4,7 @@ package io.github.tki_sor.veilmatics.simulation;
 /// The whole score fits into twenty bits, so changing it needs just one menu transaction.
 public record CamScore(int word) {
     public static final int STEPS = 8, LEFT = 1, RIGHT = 2;
+    public static final int STRIKE_TICKS = 2;
     public static final int MASK = (1 << 20) - 1;
     private static final int LENGTH = 7 << 16, PULSE = 1 << 19;
     public static final CamScore SHUTTLE = new CamScore(0x7aa55);
@@ -19,6 +20,14 @@ public record CamScore(int word) {
     public int contacts(int step) {
         if (step < 0 || step >= STEPS) return 0;
         return ((word >>> step) & 1) | ((word >>> (step + 7)) & 2);
+    }
+
+    public boolean ringing(int step, long age) {
+        return pulsed() && step >= 0 && age >= 0 && age < STRIKE_TICKS;
+    }
+
+    public int drive(int step, long age) {
+        return !pulsed() || ringing(step, age) ? contacts(step) : 0;
     }
 
     public CamScore length(int steps) {
