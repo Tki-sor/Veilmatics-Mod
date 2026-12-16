@@ -24,20 +24,32 @@ public final class WorkshopMeter {
     }
 
     public static Reading read(ServerLevel level, BlockPos pos) {
+        return read(level,pos,true);
+    }
+
+    /// A glance only needs the name of the current product, not power samples
+    /// or a scan of the recent delivery ring. Both views use the same decision
+    /// when an operator locks a new recipe while the prior batch is still warm.
+    static Reading read(ServerLevel level, BlockPos pos, boolean meter) {
         var state = PowerCableBlock.loaded(level, pos);
         if (state == null) return Reading.NONE;
         var block = state.getBlock();
         if (block instanceof SteamGeneratorBlock || block instanceof MoonCellGeneratorBlock
                 || block instanceof RidgeTurbineBlock)
-            return new Reading(0, PowerCircuit.actualW(level, pos), 0, 0, 0);
+            return meter ? new Reading(0, PowerCircuit.actualW(level, pos), 0, 0, 0) : Reading.NONE;
         if (!(block instanceof ElectricWorkshopBlock workshop)) return Reading.NONE;
         long now = level.getGameTime();
         var buffer = TransportBlockEntity.present(level, pos);
         var history = buffer instanceof EnergyBuffer machine ? machine.output : null;
         int selected = workshop.lockedProductId(state);
+        boolean current = history != null && history.sampleTicks(now) > 0
+                && (selected == 0 || selected == history.itemId());
+        if (!meter) {
+            int itemId = current ? history.itemId() : selected;
+            return itemId == 0 ? Reading.NONE : new Reading(itemId,-1,0,0,0);
+        }
         int watts = PowerCircuit.actualW(level, pos);
-        if (history == null || history.sampleTicks(now) == 0 || selected != 0 && selected != history.itemId())
-            return new Reading(selected, watts, 0, 0, 0);
+        if (!current) return new Reading(selected, watts, 0, 0, 0);
         return new Reading(history.itemId(), history.wired() ? watts : -1, history.sampleTicks(now),
                 history.items(now), history.batches(now));
     }
