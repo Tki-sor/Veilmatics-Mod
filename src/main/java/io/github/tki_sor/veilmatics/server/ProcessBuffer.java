@@ -208,7 +208,7 @@ public final class ProcessBuffer extends EnergyBuffer {
         var unit = get(level, pos, false);
         if (unit == null || mode < 0 || mode > PAUSED) return;
         if (mode != RUNNING && mode == unit.lamp && unit.program == recipe && unit.boosted == accelerated
-                && unit.outlets == outlets && unit.faultPort == faultPort) return;
+                && unit.outlets == outlets && unit.faultPort == faultPort && unit.assemblyTicks == assemblyTicks) return;
         long now = level.getGameTime();
         if (unit.sampleTick == now && unit.lamp == RUNNING && mode != RUNNING) return;
         // No new delivery interval spans a change of stock, water, redstone or a jam.
@@ -876,10 +876,11 @@ public final class ProcessBuffer extends EnergyBuffer {
             if (current != CellMotion.Port.DEFAULT) tag.putByte("outlets", (byte) current);
         }
         if (boosted) tag.putBoolean("boost", true);
+        if (assemblyTicks > 0 && (visible == RUNNING || visible == JAMMED))
+            tag.putByte("assembly_t", (byte) assemblyTicks);
         if (visible == RUNNING) {
             tag.putLong("sample_tick", sampleTick);
             if (pressureAt==sampleTick && pressurePath!=0) tag.putLong("pressure_path",pressurePath);
-            if (assemblyTicks > 0) tag.putByte("assembly_t", (byte) assemblyTicks);
             if (getBlockState().getBlock() instanceof SteamGeneratorBlock
                     || getBlockState().getBlock() instanceof ImpulseTurbineBlock) tag.putInt("shaft_j", shaftJ());
         }

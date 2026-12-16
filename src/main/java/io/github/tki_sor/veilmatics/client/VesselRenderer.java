@@ -286,8 +286,9 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
                 default -> RunLight.IDLE.still();
             };
             state.quartet = entity.assemblyTicks() > 0;
-            boolean stopped = state.mode == ProcessBuffer.UNPOWERED && entity.joules() > 0;
-            state.phase = stopped ? AssemblyMotion.parked(state.boosted, entity.joules())
+            boolean stopped = state.quartet ? state.mode == ProcessBuffer.JAMMED
+                    : state.mode == ProcessBuffer.UNPOWERED && entity.joules() > 0;
+            state.phase = stopped ? AssemblyMotion.parked(state.boosted, entity.joules(), entity.assemblyTicks())
                     : AssemblyMotion.phase(state.active, state.boosted, entity.joules(), entity.assemblyTicks(), age, partial);
             state.ejecting = AssemblyMotion.ejecting(state.active, entity.joules(), entity.assemblyTicks());
             double range = state.blockPos.distToCenterSqr(camera);

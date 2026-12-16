@@ -22,6 +22,7 @@ import net.neoforged.neoforge.client.event.RenderHudEvent;
 public final class FactoryLabels {
     private static final int MAX_CANDIDATES = 24;
     private static final List<Note> notes = new ArrayList<>(MAX_CANDIDATES);
+    private static final List<Rect> equipment = new ArrayList<>(2);
     private static final int STRIP = 36;
     private record Note(int x, int y, int color, Component label, int priority, boolean meter, int samples) {}
 
@@ -36,6 +37,7 @@ public final class FactoryLabels {
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void clear(RenderHudEvent.Pre event) {
         notes.clear();
+        equipment.clear();
         BeltGhost.clearDeck();
         // Jade runs at NORMAL in Post. LOW captions and LOWEST machine overlays
         // only consume measurements from this extraction, never the last world.
@@ -68,6 +70,12 @@ public final class FactoryLabels {
             if (space.clear(l,t,r,b)) g.fill(l,t,r,b,marks[i+4]);
         }
         used = 0;
+    }
+
+    /// Only text avoids the inspected equipment. The path, the pause mark
+    /// and their leaders still need to reach the exact blocked outlet.
+    static void expose(@Nullable Rect area) {
+        if (area != null) equipment.add(area);
     }
 
     public static void submit(GuiGraphicsExtractor g, int x, int y, int color, Component label, int priority) {
@@ -158,12 +166,15 @@ public final class FactoryLabels {
             int width = Math.min(Math.min(w-12, 180), font.width(note.label)+12);
             boolean meter = note.meter && width + STRIP <= w - 12;
             int reach = note.priority > 10 ? 118 : 72;
+            int mark = space.mark();
+            for (int i = 0; i < equipment.size(); i++) space.reserve(equipment.get(i));
             var panel = space.place(note.x, note.y, meter ? width + STRIP : width, 14, 8);
             if (meter && (panel == null || tooFar(panel, note.x, note.y, reach))) {
                 // Keep the reading even if the trace itself cannot fit.
                 panel = space.place(note.x, note.y, width, 14, 8);
                 meter = false;
             }
+            space.rollback(mark);
             if (panel == null || tooFar(panel, note.x, note.y, reach)) continue;
             leader(g,space,panel,note.x,note.y,note.color);
             int x = panel.x(), y = panel.y();

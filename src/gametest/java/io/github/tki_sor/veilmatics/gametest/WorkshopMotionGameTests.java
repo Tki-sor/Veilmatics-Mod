@@ -178,6 +178,15 @@ public final class WorkshopMotionGameTests {
                 .thenExecute(() -> {
                     readBack(t);
                     t.assertTrue(chips.isEmpty() && returns.isEmpty(), "中途不能交付");
+                    for (int slot = 0; slot < returns.getContainerSize(); slot++)
+                        returns.setItem(slot, new ItemStack(Items.STONE, 64));
+                })
+                .thenWaitUntil(() -> t.assertValueEqual(unit(t).mode(), ProcessBuffer.JAMMED, "半程退匣口受阻"))
+                .thenExecuteAfter(PowerWindow.TICKS, () -> {
+                    readBack(t);
+                    t.assertValueEqual(unit(t).assemblyTicks(), PowerWindow.TICKS * 2, "夹具停在半程");
+                    t.assertTrue(chips.isEmpty() && cells.countItem(CHARGED_MOON_CELL.get()) == 2, "卡住不交付");
+                    returns.clearContent();
                 })
                 .thenWaitUntil(() -> t.assertValueEqual(unit(t).assemblyTicks(), Electrical.WORKSHOP_TICKS, "退匣工步"))
                 .thenExecute(() -> {

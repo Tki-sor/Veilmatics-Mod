@@ -19,6 +19,8 @@ import io.github.tki_sor.veilmatics.server.TwinOutfeedEntity;
 import io.github.tki_sor.veilmatics.server.TwinOutfeedBlock;
 import io.github.tki_sor.veilmatics.server.RopeLoaderBlock;
 import io.github.tki_sor.veilmatics.server.RopeLoaderEntity;
+import io.github.tki_sor.veilmatics.server.WeighPanBlock;
+import io.github.tki_sor.veilmatics.server.WeighPanEntity;
 import io.github.tki_sor.veilmatics.simulation.CableFeed;
 import io.github.tki_sor.veilmatics.simulation.ConveyorMotion;
 import io.github.tki_sor.veilmatics.simulation.LiftKinematics;
@@ -156,6 +158,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         boolean placed = false;
         float loaderY = Float.NaN;
         JigTableEntity die = null;
+        WeighPanEntity scaleBed = null;
         if (progress < 1 && entry.getAxis().isHorizontal()) {
             var source = entity.getBlockPos().relative(entry);
             if (grade(block, entry) > 0) source = source.above();
@@ -166,6 +169,11 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
                     && table.dispatchedAt() == entity.receivedAt() && table.product() == kind
                     && table.outfeed() == entry.getOpposite())
                 die = table;
+            if (progress < .5F && feeder.getBlock() instanceof WeighPanBlock
+                    && entry == exit.getOpposite() && grade(block, entry) == 0
+                    && (block.is(ContentRegistry.BELT.get()) || block.is(ContentRegistry.SPLITTER.get()))
+                    && level.getBlockEntity(source) instanceof WeighPanEntity platform)
+                scaleBed = platform;
             if (feeder.getBlock() instanceof RopeLoaderBlock
                     && feeder.getValue(RopeLoaderBlock.FACING) == entry.getOpposite()
                     && level.getBlockEntity(source) instanceof RopeLoaderEntity dock)
@@ -444,6 +452,9 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         }
         if (seat > 0) wing(state, entry, seat, lateral);
         if (die != null) BeltContact.receive(state, die, entry, age, entity.travelTicks());
+        if (scaleBed != null)
+            BeltContact.takeOff(state, scaleBed, entry, level.getGameTime(), partialTicks,
+                    age / entity.travelTicks(), splitter);
         if (grip > 0) BeltContact.grasp(state, entry, grip, false, bend || splitter);
         if (pickup > 0) BeltContact.grasp(state, exit, pickup * pickup * (3 - 2 * pickup), true, bend);
     }

@@ -44,7 +44,7 @@ public final class WeighPanRenderer implements BlockEntityRenderer<WeighPanEntit
     public static final class State extends BlockEntityRenderState {
         @Nullable ItemStackRenderState icon;
         SolidView eye = SolidView.RELATIVE;
-        boolean visible, full, near;
+        boolean visible, full, near, upright;
         int count;
         float turn, load, notch;
     }
@@ -74,6 +74,7 @@ public final class WeighPanRenderer implements BlockEntityRenderer<WeighPanEntit
         int lo = Integer.highestOneBit(pan.setting());
         state.notch = Integer.numberOfTrailingZeros(lo) + (pan.setting() - lo) / (float) lo;
         state.icon = pan.silhouette() != Items.AIR && distance < 30 * 30 ? icons.icon(pan.silhouette(), level) : null;
+        state.upright = state.icon != null && CarriedPart.upright(pan.silhouette(), state.icon.getModelBoundingBox());
     }
 
     private static float pressure(WeighPanEntity pan, long now, float partial) {
@@ -101,6 +102,16 @@ public final class WeighPanRenderer implements BlockEntityRenderer<WeighPanEntit
 
     private static int shims(int count) {
         return count <= 1 ? 0 : count < 5 ? 1 : count < 16 ? 2 : 3;
+    }
+
+    static float rollerBed(WeighPanEntity pan, long tick, float partial) {
+        return top(pressure(pan, tick, partial));
+    }
+
+    static float stackHeight(WeighPanEntity pan, long tick, float partial) {
+        float t = WorkshopMotion.reduced() ? 1 : pan.settling(tick, partial);
+        int layers = shims(pan.count());
+        return .15F + .56F * (layers + (shims(pan.previousCount()) - layers) * (1 - t));
     }
 
     private static float clearance(int count) {
@@ -152,7 +163,7 @@ public final class WeighPanRenderer implements BlockEntityRenderer<WeighPanEntit
                 // A load needle below the adjustable brass stop, on the face
                 // and on the cap so it reads even from overhead.
                 float needle = 14F - 12F * load;
-                LiquidMesh.solid(eye,pose,mesh,reading,needle-.42F,9.18F,11.57F,
+                LiquidMesh.solid(eye,pose,mesh,reading,needle-.42F,10.18F,11.57F,
                         needle+.42F,11.88F,12F,lit,tint,black);
                 LiquidMesh.solid(eye,pose,mesh,reading,needle-.42F,12.97F,12.02F,
                         needle+.42F,13.3F,13.1F,lit,tint,black);
@@ -185,7 +196,7 @@ public final class WeighPanRenderer implements BlockEntityRenderer<WeighPanEntit
         if (state.icon != null) {
             float layers = .56F * shims(count);
             poses.translate(8, top + layers + .15F, 6.25F);
-            CarriedPart.rest(state.icon, poses, out, light, 7.76F, 2.25F);
+            CarriedPart.bed(state.icon, poses, out, light, 7.76F, 2.25F, state.upright);
         }
         poses.popPose();
     }

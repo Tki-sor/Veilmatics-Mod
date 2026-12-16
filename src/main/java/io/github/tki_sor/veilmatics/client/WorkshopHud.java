@@ -430,16 +430,8 @@ public final class WorkshopHud {
     }
 
     private static void footprint(PlantProjection view, FactorySpace room, BlockPos a, BlockPos b) {
-        int left = Integer.MAX_VALUE, top = Integer.MAX_VALUE, right = Integer.MIN_VALUE, bottom = Integer.MIN_VALUE;
-        for (int i=0; i<8; i++) {
-            var p = view.project((i&1) == 0 ? Math.min(a.getX(),b.getX()) : Math.max(a.getX(),b.getX())+1,
-                    (i&2) == 0 ? Math.min(a.getY(),b.getY()) : Math.max(a.getY(),b.getY())+1,
-                    (i&4) == 0 ? Math.min(a.getZ(),b.getZ()) : Math.max(a.getZ(),b.getZ())+1);
-            if (p == null) continue;
-            left = Math.min(left,p.x()); right = Math.max(right,p.x());
-            top = Math.min(top,p.y()); bottom = Math.max(bottom,p.y());
-        }
-        if (left <= right) room.reserve(left,top,right-left+1,bottom-top+1);
+        var area = view.footprint(a, b);
+        if (area != null) room.reserve(area);
     }
 
     private static int noteX(Layout layout) {

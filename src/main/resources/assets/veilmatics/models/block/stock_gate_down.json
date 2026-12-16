@@ -1,0 +1,30 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/stock_gate_flank",
+    "cam": "veilmatics:block/stock_gate_escapement"
+  },
+  "elements": [
+    {
+      "from": [4.75, 11, 12.05], "to": [11.25, 11.8, 13],
+      "faces": {
+        "up": {"texture": "#cam", "uv": [6, 3, 9, 4]},
+        "north": {"texture": "#cam", "uv": [10, 8, 11, 10]},
+        "south": {"texture": "#cam", "uv": [5, 5, 6, 9]},
+        "east": {"texture": "#cam", "uv": [5, 5, 6, 9]},
+        "west": {"texture": "#cam", "uv": [5, 5, 6, 9]}
+      }
+    },
+    {
+      "from": [7, 8.65, 13], "to": [9, 11.8, 13.69],
+      "faces": {
+        "up": {"texture": "#cam", "uv": [6, 4, 10, 5]},
+        "south": {"texture": "#cam", "uv": [6, 3, 9, 4]},
+        "north": {"texture": "#cam", "uv": [5, 5, 6, 9]},
+        "east": {"texture": "#cam", "uv": [10, 8, 11, 10]},
+        "west": {"texture": "#cam", "uv": [10, 8, 11, 10]},
+        "down": {"texture": "#cam", "uv": [8, 7, 9, 8]}
+      }
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 {
-  "parent": "veilmatics:block/power_disconnect",
+  "parent": "veilmatics:block/power_disconnect_open",
   "textures": {
     "contact": "veilmatics:block/power_disconnect_automatic_open"
   }

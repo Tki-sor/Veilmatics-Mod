@@ -211,7 +211,11 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
             };
             default -> null;
         };
-        ProcessBuffer.signal(level, pos, lamp, cycle.mode, cycle.accelerated, outlets, cycle.assemblyTicks, fault);
+        // A stopped four-up die keeps its previous mechanical bite, not
+        // any suspended grid credit the machine used on another recipe.
+        int held = tank != null && lamp == ProcessBuffer.JAMMED && cycle.phase.startsWith("quad_")
+                ? tank.mechanicalTicks() : cycle.assemblyTicks;
+        ProcessBuffer.signal(level, pos, lamp, cycle.mode, cycle.accelerated, outlets, held, fault);
         level.scheduleTick(pos, this, PowerWindow.TICKS, produced ? TickPriority.LOW : TickPriority.NORMAL);
     }
 

@@ -1,22 +1,11 @@
 {
-  "variants": {
-    "facing=north": {
-      "model": "veilmatics:block/stock_gate"
-    },
-    "facing=east": {
-      "model": "veilmatics:block/stock_gate"
-    },
-    "facing=south": {
-      "model": "veilmatics:block/stock_gate"
-    },
-    "facing=west": {
-      "model": "veilmatics:block/stock_gate"
-    },
-    "facing=up": {
-      "model": "veilmatics:block/stock_gate"
-    },
-    "facing=down": {
-      "model": "veilmatics:block/stock_gate"
-    }
-  }
+  "multipart": [
+    {"apply": {"model": "veilmatics:block/stock_gate"}},
+    {"when": {"facing": "north"}, "apply": {"model": "veilmatics:block/stock_gate_clasp"}},
+    {"when": {"facing": "east"}, "apply": {"model": "veilmatics:block/stock_gate_clasp", "y": 90}},
+    {"when": {"facing": "south"}, "apply": {"model": "veilmatics:block/stock_gate_clasp", "y": 180}},
+    {"when": {"facing": "west"}, "apply": {"model": "veilmatics:block/stock_gate_clasp", "y": 270}},
+    {"when": {"facing": "up"}, "apply": {"model": "veilmatics:block/stock_gate_up"}},
+    {"when": {"facing": "down"}, "apply": {"model": "veilmatics:block/stock_gate_down"}}
+  ]
 }

@@ -1,0 +1,39 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/stock_gate_flank",
+    "cam": "veilmatics:block/stock_gate_escapement",
+    "frame": "veilmatics:block/stock_gate_frame"
+  },
+  "elements": [
+    {
+      "from": [5, 11, 3.05], "to": [6.25, 14.7, 3.95],
+      "faces": {
+        "north": {"texture": "#frame", "uv": [4, 2, 12, 3]},
+        "south": {"texture": "#frame", "uv": [6, 5, 7, 10]},
+        "east": {"texture": "#frame", "uv": [6, 5, 7, 10]},
+        "west": {"texture": "#frame", "uv": [6, 5, 7, 10]}
+      }
+    },
+    {
+      "from": [9.75, 11, 3.05], "to": [11, 14.7, 3.95],
+      "faces": {
+        "north": {"texture": "#frame", "uv": [4, 2, 12, 3]},
+        "south": {"texture": "#frame", "uv": [6, 5, 7, 10]},
+        "east": {"texture": "#frame", "uv": [6, 5, 7, 10]},
+        "west": {"texture": "#frame", "uv": [6, 5, 7, 10]}
+      }
+    },
+    {
+      "from": [4.75, 14.7, 3.05], "to": [11.25, 16, 3.95],
+      "faces": {
+        "up": {"texture": "#cam", "uv": [6, 4, 10, 5], "cullface": "up"},
+        "down": {"texture": "#cam", "uv": [10, 8, 11, 10]},
+        "north": {"texture": "#cam", "uv": [6, 3, 9, 4]},
+        "south": {"texture": "#cam", "uv": [6, 3, 9, 4]},
+        "east": {"texture": "#cam", "uv": [5, 5, 6, 9]},
+        "west": {"texture": "#cam", "uv": [5, 5, 6, 9]}
+      }
+    }
+  ]
+}

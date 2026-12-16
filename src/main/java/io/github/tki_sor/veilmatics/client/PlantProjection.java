@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.client;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
@@ -35,6 +36,19 @@ public final class PlantProjection {
     }
 
     public Vec3 eye() { return eye; }
+
+    FactorySpace.@Nullable Rect footprint(BlockPos a, BlockPos b) {
+        int left = Integer.MAX_VALUE, top = Integer.MAX_VALUE, right = Integer.MIN_VALUE, bottom = Integer.MIN_VALUE;
+        for (int i=0; i<8; i++) {
+            var p = project((i&1) == 0 ? Math.min(a.getX(),b.getX()) : Math.max(a.getX(),b.getX())+1,
+                    (i&2) == 0 ? Math.min(a.getY(),b.getY()) : Math.max(a.getY(),b.getY())+1,
+                    (i&4) == 0 ? Math.min(a.getZ(),b.getZ()) : Math.max(a.getZ(),b.getZ())+1);
+            if (p == null) continue;
+            left = Math.min(left,p.x()); right = Math.max(right,p.x());
+            top = Math.min(top,p.y()); bottom = Math.max(bottom,p.y());
+        }
+        return left <= right ? new FactorySpace.Rect(left, top, right - left + 1, bottom - top + 1) : null;
+    }
 
     public @Nullable Point project(Vec3 at) {
         return project(at.x, at.y, at.z);

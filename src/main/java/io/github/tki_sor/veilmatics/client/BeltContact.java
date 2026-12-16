@@ -8,6 +8,8 @@ import io.github.tki_sor.veilmatics.server.PickerArmEntity;
 import io.github.tki_sor.veilmatics.server.TransferTrayBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlockEntity;
+import io.github.tki_sor.veilmatics.server.WeighPanBlock;
+import io.github.tki_sor.veilmatics.server.WeighPanEntity;
 import io.github.tki_sor.veilmatics.simulation.ConveyorMotion;
 import io.github.tki_sor.veilmatics.simulation.FittingMotion;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -100,6 +102,53 @@ final class BeltContact {
         s.tiltZ *= down;
         s.span = Mth.lerp(down, FittingMotion.Lip.WIDTH / 16, s.span);
         s.height = Mth.lerp(down, FittingMotion.Lip.HEIGHT * Math.max(.02F, lift) / 16, s.height);
+    }
+
+    /// The first half of a successful pull belongs to this belt. Carry
+    /// the actual item across the sprung lip, leaving the belt shoe on the
+    /// tread. The far side feeds under the gauge: no jump over its needle.
+    static void takeOff(TransportRenderer.State s, WeighPanEntity scale, Direction entry,
+                        long now, float partial, float phase, boolean hub) {
+        var face = scale.getBlockState().getValue(WeighPanBlock.FACE);
+        boolean throughDial = face == entry;
+        float startX = .5F + entry.getStepX() + face.getStepX() * (1.75F / 16);
+        float startZ = .5F + entry.getStepZ() + face.getStepZ() * (1.75F / 16);
+        if (s.shoe != null) s.waiting = new Carrier(s.x, s.y, s.z, s.tiltX, s.tiltZ, s.bearing);
+        float reach = ease(2 * phase);
+        s.x = Mth.lerp(reach, startX, s.x);
+        s.z = Mth.lerp(reach, startZ, s.z);
+
+        // Signed distance in pixels beyond the receiving seam. A side
+        // outlet stays clear of the dial posts until the load is outside.
+        float run = 8 - 16 * ((s.x - .5F) * entry.getStepX() + (s.z - .5F) * entry.getStepZ());
+        if (face.getAxis() != entry.getAxis()) {
+            float offset = (reach - ease((run - 3.15F) / 2.85F)) * (1.75F / 16);
+            s.x += offset * face.getStepX();
+            s.z += offset * face.getStepZ();
+        }
+        float leave = ease(10 * phase);
+        float join = ease((run - 3.95F) / 2);
+        float bed = WeighPanRenderer.rollerBed(scale, now, partial);
+        float foot = bed + WeighPanRenderer.stackHeight(scale, now, partial);
+        float lip = Math.max(7.18F, bed + .4F);
+        float clearance = s.shoe == null ? .004F : .008F;
+        s.y = Mth.lerp(join, Mth.lerp(leave, foot, lip) / 16 - clearance, s.y);
+        s.tiltX *= join;
+        s.tiltZ *= join;
+        float turn = throughDial ? ease((phase - .1F) * 2.5F) : reach;
+        s.bearing += (1 - turn) * Mth.wrapDegrees(180 - face.toYRot() - s.bearing);
+        // A hub may already turn the load in the 8 × 3.375 throat.
+        // Even the diagonal of a square plate must fit between the posts.
+        s.span = throughDial && hub
+                ? Mth.lerp(join, Mth.lerp(leave, 7.76F / 16, 5.5F / 16), s.span)
+                : Mth.lerp(reach, 7.76F / 16, s.span);
+        float headroom = throughDial ? Mth.lerp(leave, 2.25F, 1.65F) : 2.25F;
+        s.height = Mth.lerp(join, headroom / 16, s.height);
+    }
+
+    private static float ease(float u) {
+        float t = Math.clamp(u, 0, 1);
+        return t * t * (3 - 2 * t);
     }
 
     /// A missed delivery can be normal at a timed inlet. Require a whole

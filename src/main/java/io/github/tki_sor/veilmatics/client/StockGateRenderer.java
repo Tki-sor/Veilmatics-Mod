@@ -1,10 +1,9 @@
 package io.github.tki_sor.veilmatics.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
-import io.github.tki_sor.veilmatics.server.StockGateBlock;
 import io.github.tki_sor.veilmatics.server.StockGateEntity;
 import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -42,7 +41,7 @@ public final class StockGateRenderer implements BlockEntityRenderer<StockGateEnt
 
     public static final class State extends BlockEntityRenderState {
         @Nullable ItemStackRenderState sample;
-        Direction source, outlet;
+        Direction outlet;
         StockGateEntity.Phase phase;
         int marks, notch;
         boolean visible, close;
@@ -58,7 +57,6 @@ public final class StockGateRenderer implements BlockEntityRenderer<StockGateEnt
     public void extractRenderState(StockGateEntity gate, State state, float partialTicks,
                                    Vec3 camera, ModelFeatureRenderer.CrumblingOverlay overlay) {
         BlockEntityRenderer.super.extractRenderState(gate, state, partialTicks, camera, overlay);
-        state.source = gate.getBlockState().getValue(StockGateBlock.SOURCE);
         state.outlet = gate.outlet();
         state.phase = gate.phase();
         state.marks = gate.marks();
@@ -71,7 +69,8 @@ public final class StockGateRenderer implements BlockEntityRenderer<StockGateEnt
         state.close = pos.distToCenterSqr(camera) < 24 * 24;
         state.eye = new SolidView(16 * (camera.x - pos.getX()), 16 * (camera.y - pos.getY()),
                 16 * (camera.z - pos.getZ()));
-        state.sample = state.close && gate.sample() != Items.AIR ? icons.icon(gate.sample(), level) : null;
+        state.sample = state.close && state.eye.y() > 12 && gate.sample() != Items.AIR
+                ? icons.icon(gate.sample(), level) : null;
         // READY only promises a lot. The jaw and its telltales need a real debit.
         long start = gate.lastDispatch(), now = level.getGameTime();
         boolean paid = gate.sample() != Items.AIR && start != Long.MIN_VALUE && start <= now && now - start < 7;
@@ -106,6 +105,7 @@ public final class StockGateRenderer implements BlockEntityRenderer<StockGateEnt
                     lamp.top(), lamp.side(), lamp.shade());
             LiquidMesh.solid(eye, pose, out, lamp.light(light), 13.09F, 8, 5, 14.26F, 8.32F, 11,
                     lamp.top(), lamp.side(), lamp.shade());
+            if (state.stroke > 0) release(state, pose, out);
             if (!state.close) return;
             for (int i = 0; i < state.marks; i++) {
                 float x = 3 + i * 1.125F + (i >= 4 ? 1 : 0);
@@ -119,30 +119,35 @@ public final class StockGateRenderer implements BlockEntityRenderer<StockGateEnt
                         0xFFD6A461, 0xFFA46942, 0xFF56332C);
             }
         });
-        shoe(poses, collector, state.source, light, 0, true);
-        if (state.stroke > 0) shoe(poses, collector, state.outlet, light, state.stroke, false);
         poses.popPose();
     }
 
-    private static void shoe(PoseStack poses, SubmitNodeCollector collector, Direction face,
-                             int light, float stroke, boolean intake) {
-        poses.pushPose();
-        poses.translate(8, 0, 8);
-        boolean horizontal = face.getAxis().isHorizontal();
-        if (horizontal) poses.rotateDegrees(Axis.YP, -face.toYRot());
-        float z = horizontal ? intake ? 8.04F : 7.12F + stroke * .92F : 4.65F;
-        float y = horizontal ? 6.38F : face == Direction.UP ? 11.15F : 8.04F;
-        float width = horizontal ? 3.25F : 1.5F;
-        int edge = intake ? 0xFFD6995F : RunLight.WORK.still().top();
-        collector.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, out) -> {
-            LiquidMesh.volume(pose, out, light, -width, y, z - 1.05F, width, y + 1.15F, z,
-                    edge, intake ? 0xFFAD603A : 0xFF418B83, 0xFF472D2E);
-            if (intake) {
-                float tab = 0;
-                LiquidMesh.volume(pose, out, light, tab - 1, y + 1.15F, z - 1.38F, tab + 1, y + 1.47F, z,
-                        0xFFE0AE70, 0xFFB47143, 0xFF56332C);
+    /// The intake clasp belongs to the chunk. A paid release extends the opposite
+    /// colour over the selected edge, never through the casing or sample plate.
+    private static void release(State state, PoseStack.Pose pose, VertexConsumer out) {
+        var face = state.outlet;
+        float travel = state.stroke;
+        var eye = state.eye;
+        int light = state.lightCoords;
+        if (face == Direction.UP) {
+            float y = 11 + travel * 4.95F;
+            float base = Math.max(11, y - .92F);
+            if (base > 11) {
+                for (float x = 5; x < 10; x += 4.75F)
+                    LiquidMesh.solid(eye, pose, out, light, x, 11, 3.05F, x+1.25F, base, 3.95F,
+                            0xFF759099, 0xFF4C6A74, 0xFF233D48);
             }
-        });
-        poses.popPose();
+            LiquidMesh.solid(eye, pose, out, light, 4.75F, base, 3.05F, 11.25F, y, 3.95F, state.lens);
+        } else if (face == Direction.DOWN) {
+            LiquidMesh.solid(eye, pose, out, light, 6.68F, 10.98F - 2.33F*travel, 13,
+                    9.32F, 11.03F, 13 + .69F*travel, state.lens);
+        } else {
+            float d = .48F * travel;
+            float x = 8 + face.getStepX() * (7 + d);
+            float z = 8 + face.getStepZ() * (7 + d);
+            float w = face.getStepX() == 0 ? 3.25F : d;
+            float h = face.getStepZ() == 0 ? 3.25F : d;
+            LiquidMesh.solid(eye, pose, out, light, x-w, 7, z-h, x+w, 8.15F, z+h, state.lens);
+        }
     }
 }

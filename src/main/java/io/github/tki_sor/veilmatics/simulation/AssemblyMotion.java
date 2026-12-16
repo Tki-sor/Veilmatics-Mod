@@ -14,8 +14,9 @@ public final class AssemblyMotion {
         return CellMotion.electric(active, boosted, storedJ, Electrical.ASSEMBLY_J, age, partial);
     }
 
-    /// A brownout holds the last paid stroke, never a delivery.
-    public static float parked(boolean boosted, int storedJ) {
+    /// Hold the last paid stroke at a brownout or a jammed return.
+    public static float parked(boolean boosted, int storedJ, int cellTicks) {
+        if (cellTicks > 0) return cellTicks / (float) Electrical.WORKSHOP_TICKS;
         return CellMotion.parked(boosted, storedJ, Electrical.ASSEMBLY_J);
     }
 

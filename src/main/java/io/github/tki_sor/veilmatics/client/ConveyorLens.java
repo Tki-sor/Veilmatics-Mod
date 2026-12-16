@@ -111,6 +111,7 @@ public final class ConveyorLens {
         Arrays.fill(delayed, 0);
         MachinePorts.Role stoppedLane = null;
         PlantProjection.Point marker = null, firstWait = null;
+        BlockPos selectedBed = null, heldBed = null;
         float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         for (int i = 0; i < route.size(); ++i) {
             if (!visible[i]) continue;
@@ -135,7 +136,10 @@ public final class ConveyorLens {
                 wait = waiting[i] && node.waitingForOutput(now);
                 progress = Math.clamp((now - node.receivedAt() + partial) / travel, 0F, 1F);
             }
-            if (step.distance() == 0) marker = dot;
+            if (step.distance() == 0) {
+                marker = dot;
+                if (step.head() != null) selectedBed = pos;
+            }
             if (loaded) ++carried;
             if (wait) {
                 if (step.head() != null && step.head().getBlock() instanceof SpurArmBlock
@@ -150,6 +154,7 @@ public final class ConveyorLens {
                 if (step.distance() > farthest) {
                     stoppedLane = step.lane();
                     firstWait = dot;
+                    heldBed = step.head() != null ? pos : null;
                     farthest = step.distance();
                 }
                 tile(g, dot.x(), dot.y(), 1, SHELL);
@@ -178,6 +183,8 @@ public final class ConveyorLens {
                 if (ahead != null) vane(g, dot, ahead, progress, loaded);
             }
         }
+        if (selectedBed != null) expose(view, selectedBed);
+        if (heldBed != null && !heldBed.equals(selectedBed)) expose(view, heldBed);
         if (firstWait != null) {
             stop(g, firstWait);
             Component reason;
@@ -199,6 +206,10 @@ public final class ConveyorLens {
             FactoryLabels.submit(g, marker.x(), marker.y(), VIOLET,
                     Component.translatable("meter.veilmatics.belt_load", carried), 20);
         }
+    }
+
+    private static void expose(PlantProjection view, BlockPos bed) {
+        FactoryLabels.expose(view.footprint(bed, bed.getY() < ceiling ? bed.above() : bed));
     }
 
     /// A stopped carrier need not be a missed delivery. Let a pickup finish

@@ -18,10 +18,15 @@ public final class AssemblyMotionTest {
         for (boolean fast : new boolean[]{false, true}) {
             int period = Electrical.workshopTicks(fast);
             int slice = PowerWindow.TICKS;
-            expect(0, parked(fast, 0));
+            expect(0, parked(fast, 0, 0));
+            for (int n = slice; n < Electrical.WORKSHOP_TICKS; n += slice) {
+                float held = parked(fast, 3_000, n);
+                expect(phase(true, fast, 0, n, slice, 0), held);
+                expect(held, phase(true, fast, 0, n + slice, 0, 0));
+            }
             float finalStroke = phase(true,fast,0,0,0,0);
             for (int credit = 1; credit < Electrical.ASSEMBLY_J; credit++) {
-                float held = parked(fast, credit);
+                float held = parked(fast, credit, 0);
                 expect(Math.min(finalStroke, credit / (float) Electrical.ASSEMBLY_J), held);
                 expect(held, phase(true,fast,credit,0,slice,0));
                 if (ejecting(false, credit, 0)) throw new AssertionError("inactive delivery");

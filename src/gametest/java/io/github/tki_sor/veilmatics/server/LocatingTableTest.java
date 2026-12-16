@@ -231,12 +231,17 @@ public final class LocatingTableTest {
             var line = test.getBlockEntity(receiver, TransportBlockEntity.class);
             test.assertTrue(line.cargo().is(TRANSFER_TRAY_ITEM.get()), "First unit on the belt");
             test.assertTrue(jig.phase() == JigTableEntity.Phase.BLOCKED && jig.slide() == 1, "Second waits");
+            test.assertTrue(jig.outletBlocked() && jig.getUpdateTag(world.registryAccess()).getBooleanOr("refused", false),
+                    "A refused transfer marks the outlet, not the waiting batch");
+            test.assertTrue(jig.dispatchedAt() == line.receivedAt(), "The first belt owns the successful handoff");
             var state = jig.getBlockState();
             var ports = MachinePorts.resolve(world, absolute, state);
             for (var side : values()) {
                 test.assertTrue(ports.with(MachinePorts.Role.PRODUCT, side).write(world, absolute, state),
                         "Re-aim real outlet");
                 var tag = jig.getUpdateTag(world.registryAccess());
+                test.assertTrue(!jig.outletBlocked() && !tag.contains("refused") && jig.dispatchedAt() < 0,
+                        "A new outlet inherits neither a jam nor a delivery");
                 test.assertTrue(tag.getByteOr("outfeed", (byte) -1) == side.ordinal(), "Visible exit " + side);
                 test.assertTrue(tag.getIntOr("pending", 0) == 1 && !tag.contains("slide"),
                         "Visible sample count, not stack components");

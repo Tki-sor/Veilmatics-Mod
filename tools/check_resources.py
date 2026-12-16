@@ -937,7 +937,11 @@ def check_blockstates():
     compare("work_lamp", lamp, facing=branches, lit=boolean, follow=boolean)
     compare("inset_lamp", lamp, facing=branches, lit=boolean, follow=boolean, edges=range(16))
     compare("dispatch_table", lambda facing: [rotation("dispatch_table")], facing=branches)
-    compare("stock_gate", lambda facing: [rotation("stock_gate")], facing=branches)
+    compare("stock_gate", lambda facing: [
+        rotation("stock_gate"),
+        rotation("stock_gate_clasp", y=branches[facing][1]) if facing in DIRECTIONS
+        else rotation("stock_gate_" + facing),
+    ], facing=branches)
     compare("works_crate", lambda facing, open: [rotation("works_crate_open" if open else "works_crate", *branches[facing])],
             facing=branches, open=boolean)
     check_cable()
