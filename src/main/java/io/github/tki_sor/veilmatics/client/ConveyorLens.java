@@ -63,13 +63,13 @@ public final class ConveyorLens {
         var view = PlantProjection.current(g);
         if (view == null) return;
         var chosen = PowerLineOverlay.target(mc);
-        if (chosen == null || chosen.getY() > WorkshopCutaway.ceiling() || !level.hasChunkAt(chosen)) {
+        if (chosen == null || chosen.getY() > WorkshopCutaway.ceiling() || !ChunkView.loaded(level, chosen)) {
             release();
             return;
         }
         var selected = level.getBlockState(chosen);
         boolean physical = selected.getBlock() instanceof TransportBlock || ConveyorRoute.dock(selected)
-                || selected.is(ContentRegistry.DEMAND_FEEDER.get());
+                || ConveyorRoute.overhead(selected) || selected.is(ContentRegistry.DEMAND_FEEDER.get());
         var ports = physical ? null : FactoryPorts.wiring(chosen);
         if (!physical && ports == null) {
             release();
@@ -103,7 +103,7 @@ public final class ConveyorLens {
             if (!visible[i]) continue;
             var step = route.get(i);
             var pos = step.pos();
-            if (!level.hasChunkAt(pos)) continue;
+            if (!ChunkView.loaded(level, pos)) continue;
             double x = pos.getX() + .5, z = pos.getZ() + .5;
             int rise = switch (step.rise()) { case UP -> 1; case DOWN -> -1; default -> 0; };
             double y = pos.getY() + (rise == 0 ? .63 : 1.13);
@@ -131,8 +131,8 @@ public final class ConveyorLens {
                 }
                 tile(g, dot.x(), dot.y(), 1, SHELL);
                 tile(g, dot.x(), dot.y(), 0, STOP);
-            } else if (step.splitter()) {
-                // A filter/round-robin exit isn't committed until the handover succeeds.
+            } else if (step.splitter() || step.head() != null) {
+                /// A head keeps its parcel at centre until a real hand-off.
                 tile(g, dot.x(), dot.y(), 2, SHELL);
                 tile(g, dot.x(), dot.y(), 1, loaded ? LOADED : VIOLET);
             } else {

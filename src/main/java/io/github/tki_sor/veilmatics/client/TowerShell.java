@@ -4,14 +4,18 @@ import static io.github.tki_sor.veilmatics.client.SheetMetal.*;
 
 import com.mojang.blaze3d.platform.Transparency;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.server.FinBankBlock;
+import io.github.tki_sor.veilmatics.server.FloatSwitchBlock;
 import io.github.tki_sor.veilmatics.server.RiserGlassBlock;
 import io.github.tki_sor.veilmatics.server.SurgeTankBlock;
+import io.github.tki_sor.veilmatics.server.WetTowerBlock;
 import java.util.List;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
 import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.event.ModelEvent;
@@ -20,6 +24,7 @@ import net.neoforged.neoforge.client.event.ModelEvent;
 /// acquires its own sealed foot as soon as the course beneath is removed.
 @SuppressWarnings("deprecation")
 final class TowerShell implements BlockStateModel {
+    private static final Direction[] WALLS = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
     private final BlockStateModel source;
     private final Dies dies;
     private final boolean extension;
@@ -49,20 +54,45 @@ final class TowerShell implements BlockStateModel {
             collectParts(random,out);
             return;
         }
-        boolean above = level.getBlockState(pos.above()).getBlock() instanceof RiserGlassBlock;
+        var over = level.getBlockState(pos.above());
+        boolean above = over.getBlock() instanceof RiserGlassBlock;
         if (!extension) {
             // Do not alter the shape of a player's standalone accumulator.
             if (!above) source.collectParts(level,pos,state,random,out);
             else for (var panel : dies.plinth) out.add(panel);
             return;
         }
-        var below = level.getBlockState(pos.below()).getBlock();
-        boolean bottom = !(below instanceof RiserGlassBlock || below instanceof SurgeTankBlock);
+        var below = level.getBlockState(pos.below());
+        boolean bottom = !(below.getBlock() instanceof RiserGlassBlock || below.getBlock() instanceof SurgeTankBlock);
+        if (meter(over, Direction.DOWN)) out.add(dies.neck);
+        if (meter(below, Direction.UP)) out.add(dies.pad);
+        var cursor = new BlockPos.MutableBlockPos();
         int cut = (above ? 1 : 0) | (bottom ? 2 : 0);
         for (int i = 0; i < 4; i++) {
             out.add(dies.sections[cut][i]);
             out.add(above ? dies.collar[i] : dies.cap[i]);
             if (bottom) out.add(dies.heel[i]);
+            var side = WALLS[i];
+            if (meter(level.getBlockState(cursor.setWithOffset(pos, side)), side.getOpposite()))
+                out.add(dies.gauge[i]);
+        }
+    }
+
+    private static boolean meter(BlockState state, Direction facing) {
+        return state.getBlock() instanceof FloatSwitchBlock && state.getValue(FloatSwitchBlock.FACING) == facing;
+    }
+
+    /// IntakeShell already has this neighbour. Only mate a real cooling plate or gauge
+    /// facing into the tank, never the loose end of the next bank.
+    void mount(Direction side, BlockState part, List<BlockStateModelPart> out) {
+        var back = side.getOpposite();
+        boolean wet = part.getBlock() instanceof WetTowerBlock && part.getValue(WetTowerBlock.FACING) == back;
+        if (!wet && !meter(part, back)
+                && !(part.getBlock() instanceof FinBankBlock && part.getValue(FinBankBlock.FACING) == back)) return;
+        if (side == Direction.UP) out.add(dies.lid);
+        else if (side.getAxis().isHorizontal()) {
+            int i = switch (side) { case NORTH -> 0; case EAST -> 1; case SOUTH -> 2; default -> 3; };
+            out.add(wet ? dies.wet[i] : dies.plate[i]);
         }
     }
 
@@ -75,10 +105,18 @@ final class TowerShell implements BlockStateModel {
     private static final class Dies {
         final Part[] plinth = new Part[4], collar = new Part[4], cap = new Part[4], heel = new Part[4];
         final Part[][] sections = new Part[4][4];
+        final Part[] wet = new Part[4], plate = new Part[4], gauge = new Part[4];
+        final Part lid, neck, pad;
         final int flags;
 
         Dies(SheetMetal press, Ink glass) {
+            lid = press.press(0, m -> m.frame(NAVY,15.31f,16, 5,5,11,11));
+            neck = press.press(0, m -> m.frame(NAVY,15.61f,16, 6,6,10,10));
+            pad = press.press(0, m -> m.frame(INK,0,.16f, 6,6,10,10));
             for (int i = 0; i < 4; i++) {
+                wet[i] = press.press(i, m -> TowerPress.shoe(m, 2.25f,2.31f,6.6f,2.04f));
+                plate[i] = press.press(i, m -> TowerPress.shoe(m, 3,5,11,2.04f));
+                gauge[i] = press.press(i, m -> TowerPress.shoe(m, 1.42f,5,11,3));
                 plinth[i] = press.press(i, m -> TowerPress.base(m,glass));
                 collar[i] = press.press(i, TowerPress::collar);
                 cap[i] = press.press(i, m -> TowerPress.crown(m,glass));

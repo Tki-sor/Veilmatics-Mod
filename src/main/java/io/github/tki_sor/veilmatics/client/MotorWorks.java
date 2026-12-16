@@ -6,6 +6,7 @@ import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.ElectricMotorBlock;
+import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import io.github.tki_sor.veilmatics.server.ShaftClutchBlock;
 import io.github.tki_sor.veilmatics.server.ShaftForkBlock;
 import io.github.tki_sor.veilmatics.server.ShaftElbowBlock;
@@ -97,16 +98,14 @@ public final class MotorWorks {
         private void clutchTrain(ClientLevel level, BlockPos at, Direction side, int length) {
             for (int i = length + 1; i <= PressRule.MAX_SHAFTS; ++i) {
                 at = at.relative(side);
-                if (!level.hasChunkAt(at)) break;
-                var state = level.getBlockState(at);
+                var state = PowerCableBlock.loaded(level, at);
+                if (state == null) break;
                 boolean clutch = state.getBlock() instanceof ShaftClutchBlock;
                 if (!clutch && !state.is(ContentRegistry.SHAFT.get())
                         || state.getValue(RotatedPillarBlock.AXIS) != side.getAxis()) break;
                 /// The dog is on the output side. A released clutch must not
                 /// turn because the sibling branch paid for a stroke.
-                if (clutch && (!level.hasChunkAt(at.offset(1, 0, 1)) || !level.hasChunkAt(at.offset(1, 0, -1))
-                        || !level.hasChunkAt(at.offset(-1, 0, 1)) || !level.hasChunkAt(at.offset(-1, 0, -1))
-                        || level.hasNeighborSignal(at))) break;
+                if (clutch && (!ChunkView.loaded(level, at, 2) || level.hasNeighborSignal(at))) break;
                 couplings.add(new Coupling(at, state, side, true));
             }
         }
@@ -117,8 +116,8 @@ public final class MotorWorks {
             boolean gear = false;
             for (int n = 1; n <= PressRule.MAX_SHAFTS; ++n) {
                 pos = pos.relative(axis);
-                if (!level.hasChunkAt(pos)) break;
-                var part = level.getBlockState(pos);
+                var part = PowerCableBlock.loaded(level, pos);
+                if (part == null) break;
                 if (part.getBlock() instanceof ShaftForkBlock) {
                     if (gear || part.getValue(ShaftForkBlock.FACING) != axis) break;
                     var left = axis.getCounterClockWise();
@@ -160,7 +159,7 @@ public final class MotorWorks {
             var pos = entry.getKey();
             var turn = entry.getValue();
             if (now < turn.start || now - turn.start >= PressRule.STEP_TICKS + MotorTravel.REST_TICKS
-                    || !level.hasChunkAt(pos) || level.getBlockState(pos) != turn.motor) {
+                    || PowerCableBlock.loaded(level, pos) != turn.motor) {
                 it.remove();
                 continue;
             }
@@ -180,7 +179,7 @@ public final class MotorWorks {
             if (distance > (LINK_RADIUS + PressRule.MAX_SHAFTS) * (LINK_RADIUS + PressRule.MAX_SHAFTS)) continue;
             for (int i = 0; i < turn.couplings.size(); ++i) {
                 var link = turn.couplings.get(i);
-                if (!level.hasChunkAt(link.pos) || level.getBlockState(link.pos) != link.state) {
+                if (PowerCableBlock.loaded(level, link.pos) != link.state) {
                     if (!turn.paired || link.axis == turn.motor.getValue(ElectricMotorBlock.FACING)) break;
                     /// An unloaded branch cannot stop its neighbour.
                     while (i+1 < turn.couplings.size() && turn.couplings.get(i+1).axis == link.axis) ++i;

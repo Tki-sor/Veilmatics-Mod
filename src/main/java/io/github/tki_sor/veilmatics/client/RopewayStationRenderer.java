@@ -13,6 +13,7 @@ import io.github.tki_sor.veilmatics.simulation.GondolaRig;
 import io.github.tki_sor.veilmatics.simulation.CableFeed;
 import io.github.tki_sor.veilmatics.simulation.ConveyorMotion;
 import io.github.tki_sor.veilmatics.simulation.RopeSpan;
+import io.github.tki_sor.veilmatics.simulation.RelayGrip;
 import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -55,6 +56,8 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
         float mast, angle, drop, takeUp, loading, entryY, entryPitch, entryScale, entrySeat;
         SolidView eye = SolidView.RELATIVE;
         GondolaRig.Mount load;
+        RelayGrip relay;
+        boolean openFloor;
         int latch;
         int stationLight, terminalLight, cabinLight;
         RunLight.Lens flag = RunLight.OFF.still();
@@ -98,6 +101,7 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
         s.active = s.cabin = s.clearLine = s.drawLead = false;
         s.drop = s.angle = s.arm = s.takeUp = 0;
         s.load = null;
+        s.relay = null;
         s.latch = 0;
         var level = station.getLevel();
         if (level == null) return;
@@ -163,6 +167,8 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
         s.cabinLight = LightCoordsUtil.getLightCoords(level, at);
         int quantity = station.basketSize();
         s.freight = quantity > 0;
+        s.openFloor = !s.freight && !WorkshopMotion.reduced() && (station.state() == RopewayStationEntity.State.ARRIVED
+                || station.state() == RopewayStationEntity.State.FULL && stroke == s.span.strokes());
         s.shade.basket(level, pos, dir, camera, s.x / 16d,
                 SuspendedFoot.keel(y - drop, s.angle), SuspendedFoot.underBasket(distance, s.angle),
                 s.freight);
@@ -187,11 +193,16 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
         s.loading = station.dockedAt() < 0 || WorkshopMotion.reduced()
                 ? 1 : CableFeed.slide(now - station.dockedAt(), sub);
         if (s.loading < 1) {
-            s.entryY = CableFeed.stepUp(s.loading, station.trayCount());
+            float width = CableFeed.TRAY;
+            if (station.relayLane() != 0) {
+                s.relay = RelayGrip.lift(station.relayLane(), station.otherLane(), s.loading);
+                s.openFloor = true;
+                width = s.relay.width();
+            } else s.entryY = CableFeed.stepUp(s.loading, station.trayCount());
             double w = box.maxX - box.minX, h = box.maxY - box.minY, d = box.maxZ - box.minZ;
             boolean flat = ConveyorMotion.laidFlat(w,h,d);
             s.entryPitch = flat ? 0 : -90;
-            s.entryScale = (float) Math.min(9, CableFeed.TRAY / Math.max(w, flat ? d : h));
+            s.entryScale = (float) Math.min(9, width / Math.max(w, flat ? d : h));
             s.entrySeat = (float) (flat ? h : d) * .5F;
         }
         s.cy = (box.minY + box.maxY) * -.5;
@@ -231,39 +242,62 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
         }
         if (s.clearLine) out.submitCustomGeometry(poses, metal, (p, mesh) -> wires(s, p, mesh));
         if (s.cabin) {
+            if (s.relay != null) out.submitCustomGeometry(poses, metal, (p,mesh) ->
+                    RopeTurnRenderer.fork(s.relay, s.eye, p, mesh, s.cabinLight, 0, -16, 0));
             poses.translate(s.x, s.y - s.drop, s.z);
             var hook = s.eye.relativeTo(s.x, s.y - s.drop, s.z);
             out.submitCustomGeometry(poses, metal, (p, mesh) -> grip(s,hook,p,mesh));
             poses.rotateDegrees(Axis.XP, s.angle);
             var basket = hook.pitched(s.angle);
             out.submitCustomGeometry(poses, metal, (p, mesh) -> cage(s,basket,p,mesh));
-            if (s.load != null) {
-                var load = s.load;
-                float size = load.scale();
-                if (s.loading < 1) {
-                    // One owner. The station draws this very stack from
-                    // the pan through the open roller throat during dwell.
-                    float t = s.loading, clear = CableFeed.lane(t);
-                    size = s.entryScale * (1-clear) + size * clear;
-                    float centre = s.entrySeat * size * (1-clear) + (load.seat()+9.94F) * clear;
-                    poses.translate(s.x*(clear-1), s.entryY + centre - s.y + s.drop, -16*(1-t)-s.z);
-                    poses.rotateDegrees(Axis.YP, 90*clear);
-                    poses.rotateDegrees(Axis.XP, s.entryPitch*(1-clear) + load.pitch()*clear);
-                } else {
-                    poses.translate(0, load.seat(), 0);
-                    poses.rotateDegrees(Axis.YP, 90);
-                    poses.rotateDegrees(Axis.XP, load.pitch());
-                }
-                poses.scale(size,size,size);
-                for (int i = 0; i < load.layers(); i++) {
-                    poses.pushPose();
-                    poses.translate(s.cx, s.cy, s.cz + load.centre(i)*s.loading);
-                    s.item.submit(poses, out, s.cabinLight, OverlayTexture.NO_OVERLAY, 0);
-                    poses.popPose();
-                }
-            }
+            if (s.load != null) freight(s,poses,out);
         }
         poses.popPose();
+    }
+
+    private static void freight(State s, PoseStack poses, SubmitNodeCollector out) {
+        var load = s.load;
+        float size = load.scale();
+        float spacing = s.loading;
+        if (s.relay != null) {
+            var g = s.relay;
+            spacing = g.saddle();
+            if (spacing == 0) {
+                // Keep precisely the same support and orientation as
+                // the adjacent table until the stack enters the car.
+                poses.translate(g.x()-s.x, g.y()-16-s.y+s.drop, g.z()-s.z);
+                poses.rotateDegrees(Axis.YP, g.yaw());
+                CarriedPart.rest(s.item, poses, out, s.cabinLight, g.width(), RelayGrip.HEAD);
+                return;
+            }
+            float rest = 1-spacing;
+            size = s.entryScale*rest + size*spacing;
+            float seat = Math.min(.5F*RelayGrip.HEAD, s.entrySeat*size);
+            float centre = seat*rest + (load.seat()+9.94F)*spacing;
+            poses.translate(0,g.y()-16-s.y+s.drop+centre,0);
+            poses.rotateDegrees(Axis.YP, g.yaw()*rest + 90*spacing);
+            poses.rotateDegrees(Axis.XP, s.entryPitch*rest + load.pitch()*spacing);
+        } else if (s.loading < 1) {
+            // One owner. The station draws this very stack from
+            // the pan through the open roller throat during dwell.
+            float t = s.loading, clear = CableFeed.lane(t);
+            size = s.entryScale * (1-clear) + size * clear;
+            float centre = s.entrySeat * size * (1-clear) + (load.seat()+9.94F) * clear;
+            poses.translate(s.x*(clear-1), s.entryY + centre - s.y + s.drop, -16*(1-t)-s.z);
+            poses.rotateDegrees(Axis.YP, 90*clear);
+            poses.rotateDegrees(Axis.XP, s.entryPitch*(1-clear) + load.pitch()*clear);
+        } else {
+            poses.translate(0, load.seat(), 0);
+            poses.rotateDegrees(Axis.YP, 90);
+            poses.rotateDegrees(Axis.XP, load.pitch());
+        }
+        poses.scale(size,size,size);
+        for (int i = 0; i < load.layers(); i++) {
+            poses.pushPose();
+            poses.translate(s.cx, s.cy, s.cz + load.centre(i)*spacing);
+            s.item.submit(poses, out, s.cabinLight, OverlayTexture.NO_OVERLAY, 0);
+            poses.popPose();
+        }
     }
 
     private static void bar(SolidView eye, PoseStack.Pose p, VertexConsumer mesh, int light,
@@ -334,7 +368,10 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
         int side = s.amber ? 0xFFC77939 : 0xFF338E8D;
         bar(eye,p,v,light,-.38F,-2.5F,-.38F,.38F,-1.13F,.38F,0xFF8F9C9D,0xFF446170);
         bar(eye,p,v,light,-2.96F,-3.34F,-.44F,2.96F,-2.5F,.44F,upper,side);
-        bar(eye,p,v,light,-2.98F,-11,-2.98F,2.98F,-10,2.98F,0xFF81969D,0xFF344B63);
+        if (s.openFloor) {
+            bar(eye,p,v,light,-2.98F,-11,-2.98F,-2.29F,-10,2.98F,0xFF81969D,0xFF344B63);
+            bar(eye,p,v,light,2.29F,-11,-2.98F,2.98F,-10,2.98F,0xFF81969D,0xFF344B63);
+        } else bar(eye,p,v,light,-2.98F,-11,-2.98F,2.98F,-10,2.98F,0xFF81969D,0xFF344B63);
         for (int sign = -1; sign <= 1; sign += 2) {
             float x = sign * 2.62F, z = sign * 2.67F;
             bar(eye,p,v,light,x-.35F,-4.28F,-.37F,x+.35F,-3.34F,.37F,0xFF91ABA9,0xFF526576);

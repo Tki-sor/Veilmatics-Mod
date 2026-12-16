@@ -201,7 +201,9 @@ public final class RollStandBlock extends Block implements EnergyBuffer.Host, Po
             stock = bed.rollingStock(head);
             if (stock != null) return Throat.STOCK;
             if (!bed.waitingForOutput(now - bed.travelTicks())) return Throat.EMPTY;
-            return world.hasChunkAt(worldPosition.relative(head.getValue(FACING))) ? Throat.HELD : Throat.UNAVAILABLE;
+            var exit = worldPosition.relative(head.getValue(FACING));
+            return world.getChunkSource().hasChunk(exit.getX() >> 4, exit.getZ() >> 4)
+                    ? Throat.HELD : Throat.UNAVAILABLE;
         }
 
         public @Nullable Item stock(long now) {

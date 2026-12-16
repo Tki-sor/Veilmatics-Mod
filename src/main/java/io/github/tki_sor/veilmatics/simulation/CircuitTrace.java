@@ -18,6 +18,13 @@ public final class CircuitTrace {
         return position ^ Long.MIN_VALUE;
     }
 
+    /// Keep a measured transfer at the edge of the loaded world, but never
+    /// connect two faces through an unknown block. Keys 1–6 in the high X
+    /// nibble are separate from both the surface (0) and bridge (8) lanes.
+    public static long boundaryPort(long position, int face) {
+        return position ^ ((face + 1L) << 60);
+    }
+
     public static int pack(int x, int y, int z, int direction, int joules) {
         if (x < -32 || x > 31 || y < -16 || y > 15 || z < -32 || z > 31
                 || direction < 0 || direction > 5 || joules < 1 || joules > PowerWindow.LINE_J) return 0;

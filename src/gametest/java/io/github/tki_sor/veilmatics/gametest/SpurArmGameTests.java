@@ -157,13 +157,21 @@ public final class SpurArmGameTests {
             test.assertValueEqual(a.bed(START.south()), 1, "乙线先领一片");
             test.assertValueEqual(a.bed(START), 1, "另一片留在原带，不因堵塞错送到甲线");
             test.assertValueEqual(head.teeth(), 3, "第二对实收一件，第四齿待命");
+            var belt = test.getBlockEntity(START, TransportBlockEntity.class);
+            test.assertTrue(!head.mainStopped() && head.sideStopped()
+                    && head.heldLine(test.getLevel().getGameTime()) == Direction.EAST, "只亮侧线");
+            test.assertTrue(head.heldLine(belt.receivedAt() + belt.travelTicks()) == null, "新件到位不沿用旧止挡");
             var registries = test.getLevel().registryAccess();
             var saved = BlockEntity.loadStatic(test.absolutePos(START.above()), test.getBlockState(START.above()),
                     head.saveWithFullMetadata(registries), registries);
             test.assertTrue(saved instanceof SpurArmEntity copy && copy.branchDue() && copy.teeth() == 3,
                     "重进时仍补乙线第二片");
             a.out.clearContent();
-        }).thenExecuteAfter(240, () -> a.verify(6, 6)).thenSucceed();
+        }).thenExecuteAfter(240, () -> {
+            a.verify(6, 6);
+            var head = test.getBlockEntity(START.above(), SpurArmEntity.class);
+            test.assertTrue(!head.mainStopped() && !head.sideStopped(), "通料后两侧复位");
+        }).thenSucceed();
     }
 
     private static void bypass(GameTestHelper test) {
@@ -188,6 +196,7 @@ public final class SpurArmGameTests {
             test.assertValueEqual(a.bed(START.south()), 1, "两路封仓时侧带停");
             var head = test.getBlockEntity(START.above(), SpurArmEntity.class);
             test.assertValueEqual(head.teeth(), 0, "失败试投不推进棘齿");
+            test.assertTrue(head.mainStopped() && head.sideStopped(), "双路拒收，两侧止挡同时亮");
             a.out.clearContent();
             a.main.clearContent();
         }).thenExecuteAfter(100, () -> a.verify(1, 2)).thenSucceed();

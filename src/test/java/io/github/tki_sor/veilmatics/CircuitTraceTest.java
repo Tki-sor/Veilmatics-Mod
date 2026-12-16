@@ -30,6 +30,15 @@ public final class CircuitTraceTest {
             path.clear();
             path.add(21, aux, 500);
             check(path.selectBoth(pos, aux) && path.step(0) == -1);
+
+            path.clear();
+            long unseenWest = CircuitTrace.boundaryPort(pos, 4);
+            long unseenSouth = CircuitTrace.boundaryPort(pos, 3);
+            path.add(11, unseenWest, 500);
+            path.add(unseenSouth, 22, 500);
+            check(path.delivered(11) == 500 && path.received(22) == 500);
+            check(!path.selectBoth(pos, aux));
+            check(path.select(22) && path.step(1) == -1 && path.step(0) == 0);
         }
     }
 

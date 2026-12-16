@@ -6,7 +6,6 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.SpurArmBlock;
 import io.github.tki_sor.veilmatics.server.SpurArmEntity;
-import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.simulation.CellMotion;
 import io.github.tki_sor.veilmatics.simulation.ConveyorMotion;
 import net.minecraft.client.core.registries.ClientRegistries;
@@ -82,11 +81,10 @@ public final class SpurArmRenderer implements BlockEntityRenderer<SpurArmEntity,
         s.cap = (t < 1 ? RunLight.WORK : RunLight.IDLE).still();
         s.forkStop = false;
         s.throughStop = 0;
-        if (head.mainStopped() || head.sideStopped()) {
-            var bed = level.getBlockState(pos.below());
-            if (!bed.getValueOrElse(TransportBlock.OCCUPIED, false)) return;
+        var held = head.heldLine(now);
+        if (held != null) {
             s.forkStop = head.sideStopped();
-            if (head.mainStopped()) s.throughStop = TransportBlock.output(bed) == face.getClockWise() ? 1 : -1;
+            if (head.mainStopped()) s.throughStop = held == face.getClockWise() ? 1 : -1;
             s.stop = RunLight.BLOCKED.at(now, partial, pos);
         }
     }

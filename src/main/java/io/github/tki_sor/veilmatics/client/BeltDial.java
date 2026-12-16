@@ -77,7 +77,7 @@ public final class BeltDial {
             return;
         }
         var pos = PowerLineOverlay.target(mc);
-        if (pos == null || pos.getY() > WorkshopCutaway.ceiling() || !level.hasChunkAt(pos)
+        if (pos == null || pos.getY() > WorkshopCutaway.ceiling() || !ChunkView.loaded(level, pos)
                 || !player.isWithinBlockInteractionRange(pos, 0)
                 || !(level.getBlockState(pos).getBlock() instanceof TransportBlock)) {
             target = null;

@@ -182,7 +182,7 @@ final class FactoryPorts {
         }
 
         boolean present(Minecraft mc) {
-            return mc.level == level && mc.player != null && level.hasChunkAt(pos)
+            return mc.level == level && mc.player != null && WorkshopPicking.loaded(level, pos)
                     && PortStencil.of(level.getBlockState(pos)) == type
                     && mc.player.isWithinBlockInteractionRange(pos, 0);
         }
@@ -237,7 +237,8 @@ final class FactoryPorts {
             previous = null;
             return;
         }
-        var type = pos != null && mc.level.hasChunkAt(pos) ? PortStencil.of(mc.level.getBlockState(pos)) : null;
+        var type = pos != null && WorkshopPicking.loaded(mc.level, pos)
+                ? PortStencil.of(mc.level.getBlockState(pos)) : null;
         if (pos == null || type == null || !player.isWithinBlockInteractionRange(pos, 0)) {
             selected = null;
             previous = null;

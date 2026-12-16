@@ -66,8 +66,8 @@ public final class PowerLineOverlay {
 
         private static long address(ClientLevel level, BlockPos pos, Direction side) {
             long key = pos.asLong();
-            if (!level.hasChunkAt(pos)) return key;
-            var state = level.getBlockState(pos);
+            var state = PowerCableBlock.loaded(level, pos);
+            if (state == null) return CircuitTrace.boundaryPort(key, side.ordinal());
             return state.getBlock() instanceof WireBridgeBlock && WireBridgeBlock.lower(state, side)
                     ? CircuitTrace.lowerLane(key) : key;
         }
@@ -81,7 +81,7 @@ public final class PowerLineOverlay {
             } else {
                 Direction direction = DIRECTIONS[CircuitTrace.direction(sample)];
                 b = a.relative(direction);
-                link = route.add(address(level, a, direction), address(level, b, direction), watts);
+                link = route.add(address(level, a, direction), address(level, b, direction.getOpposite()), watts);
             }
         }
     }
@@ -127,10 +127,10 @@ public final class PowerLineOverlay {
         if (level == null || mc.player == null || !mc.player.isHolding(ContentRegistry.POWER_PROBE.get())) return;
         long now = level.getGameTime();
         boolean active = count > 0 && level == seen.get() && now >= last && now - last <= PowerWindow.TICKS + 4;
-        var chosen = target(mc);
+        var cursor = target(mc);
         int ceiling = WorkshopCutaway.ceiling();
-        var state = chosen != null && chosen.getY() <= ceiling && level.hasChunkAt(chosen)
-                ? level.getBlockState(chosen) : null;
+        var state = cursor != null && cursor.getY() <= ceiling ? PowerCableBlock.loaded(level, cursor) : null;
+        var chosen = state == null ? null : cursor;
         boolean motor = state != null && state.getBlock() instanceof ElectricMotorBlock;
         boolean starter = state != null && state.getBlock() instanceof FlywheelStarterBlock;
         if (!active && !motor && !starter) return;
@@ -200,14 +200,14 @@ public final class PowerLineOverlay {
             if (a == null || b == null || !nodes.visible(level, source, edge.a)
                     || !nodes.visible(level, sink, edge.b)) continue;
             if (step < 0 && -step < bottleneckDistance && route.sourceThroughput(edge.link) >= Electrical.CABLE_W
-                    && ratedLine(level, edge.a)) {
+                    && ratedLine(PowerCableBlock.loaded(level, edge.a))) {
                 saturated = edge.a;
                 limitNode = source;
                 bottleneckDistance = -step;
             }
             drawLine(g, a, b, beat, edge.watts, step != 0, distant);
         }
-        if (chosen == null || chosen.getY() > ceiling || !level.hasChunkAt(chosen)) return;
+        if (chosen == null || state == null) return;
         // Even with the next joint under a catwalk or just off-screen, the
         // visible terminal's meter must still include the charge it received.
         long address = chosen.asLong();
@@ -239,8 +239,8 @@ public final class PowerLineOverlay {
             return;
         }
         int watts = Math.max(taken, sent);
-        int rated = state != null && state.getBlock() instanceof PowerPlant plant ? plant.ratedW()
-                : ratedLine(level, chosen) ? Electrical.CABLE_W : 0;
+        int rated = state.getBlock() instanceof PowerPlant plant ? plant.ratedW()
+                : ratedLine(state) ? Electrical.CABLE_W : 0;
         boolean warning = missing > 0 || rated > 0 && watts >= rated;
         int samples = history.read(address, serial, last, watts);
         var text = reading(taken, sent, missing, rated);
@@ -285,7 +285,7 @@ public final class PowerLineOverlay {
         else if (work == 0) {
             Direction face = state.getValue(ElectricMotorBlock.FACING);
             var rear = selected.relative(face.getOpposite());
-            var part = level.hasChunkAt(rear) ? level.getBlockState(rear) : null;
+            var part = PowerCableBlock.loaded(level, rear);
             if (part != null && part.getBlock() instanceof FlywheelStarterBlock
                     && part.getValue(FlywheelStarterBlock.FACING) == face
                     && part.getValue(FlywheelStarterBlock.STAGE) > 0 && sight(level, view.eye(), rear))
@@ -384,8 +384,9 @@ public final class PowerLineOverlay {
         }
     }
 
-    private static boolean ratedLine(ClientLevel level, BlockPos pos) {
-        var block = level.getBlockState(pos).getBlock();
+    private static boolean ratedLine(@Nullable BlockState state) {
+        if (state == null) return false;
+        var block = state.getBlock();
         return block instanceof PowerCableBlock || block instanceof PowerDisconnectBlock
                 || block == ContentRegistry.THERMAL_BREAKER.get() || block == ContentRegistry.WIRE_BRIDGE.get()
                 || block == ContentRegistry.FEEDER_GOVERNOR.get() || block == ContentRegistry.SUPPLY_YOKE.get()
@@ -451,13 +452,23 @@ public final class PowerLineOverlay {
         double dz = eye.z - target.getZ() - .5;
         int count = Math.min(90, (int) Math.ceil(1.75 * Math.max(Math.abs(dx), Math.max(Math.abs(dy), Math.abs(dz)))));
         var player = CameraController.controlsActive() ? Minecraft.getInstance().player : null;
+        var chunks = level.getChunkSource();
+        var chunk = chunks.getChunkNow(target.getX() >> 4, target.getZ() >> 4);
+        if (chunk == null) return false;
+        int ceiling = WorkshopCutaway.ceiling();
+        long previous = target.asLong();
         for (int i = 1; i < count; i++) {
             double f = i / (double) count;
             double x = target.getX() + .5 + dx * f, y = target.getY() + .62 + dy * f, z = target.getZ() + .5 + dz * f;
             check.set(x, y, z);
-            if (check.getY() > WorkshopCutaway.ceiling()) break;
-            if (!level.hasChunkAt(check)) return false;
-            if (!target.equals(check) && level.getBlockState(check).isSolidRender()) return false;
+            if (check.getY() > ceiling) break;
+            if (check.asLong() != previous) {
+                previous = check.asLong();
+                int cx = check.getX() >> 4, cz = check.getZ() >> 4;
+                if (chunk.getPos().x() != cx || chunk.getPos().z() != cz)
+                    chunk = chunks.getChunkNow(cx, cz);
+                if (chunk == null || chunk.getBlockState(check).isSolidRender()) return false;
+            }
             if (player != null && player.getBoundingBox().contains(x, y, z))
                 return false;
         }

@@ -77,7 +77,7 @@ final class BeltContact {
         if (age < duration) return RunLight.WORK.still();
         var level = gate.getLevel();
         var pos = gate.getBlockPos();
-        if (level == null || !level.isAreaLoaded(pos, 1)
+        if (level == null || !ChunkView.loaded(level, pos, 1)
                 || gate.getBlockState().getBlock() instanceof PairingDrumBlock && level.hasNeighborSignal(pos))
             return RunLight.OFF.still();
         return pressure(now, partial, pos, age, duration);

@@ -608,9 +608,15 @@ def check_blockstates():
         *(["cam_drum_jade"] if jade else []),
         *(["cam_drum_brass"] if brass else []),
     ], jade=boolean, brass=boolean)
-    horizontal("stock_sensor", lambda powered, smart: [
-        "stock_sensor" + ("_smart" if smart else "") + ("_on" if powered else "")
-    ], powered=boolean, smart=boolean)
+    horizontal("stock_sensor", lambda powered, smart, threshold: [
+        "stock_sensor" + ("_smart" if smart else "") + ("_on" if powered else ""),
+        *(f"stock_sensor_stop_{stop}" for stop in ((16, 64) if threshold == "buffer" else (threshold,))),
+    ], powered=boolean, smart=boolean, threshold=(1, 16, 32, 64, "buffer"))
+    sensor = load(ASSETS / "items/stock_sensor.json")["model"]
+    require(sensor["type"] == "minecraft:composite" and
+            [part["model"] for part in sensor["models"]] == [
+                "veilmatics:block/stock_sensor", "veilmatics:block/stock_sensor_stop_16"
+            ], "The carried stock sensor must show the default trip at 16")
 
     # Every concrete sample uses the same locked graphic, independently of top-up.
     feeder_filters = (

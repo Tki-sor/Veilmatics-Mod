@@ -119,13 +119,7 @@ public final class RopeLoaderEntity extends RopePortEntity {
         stock = cargo;
         landed = level.getGameTime();
         unloading = true;
-        // The arriving rope points opposite the receiving station.
-        // Project the actual lane onto the tray's two horizontal axes.
-        lane = 0;
-        if (TransportBlockEntity.present(level, worldPosition.above()) instanceof RopewayStationEntity station) {
-            var side = station.otherLane() ? station.face().getCounterClockWise() : station.face().getClockWise();
-            lane = side == face() ? 1 : side == face().getClockWise() ? 2 : side == face().getOpposite() ? 3 : 4;
-        }
+        lane = arrivalLane(level, face());
         adjusted(level);
     }
 

@@ -171,6 +171,22 @@
         "model": "veilmatics:block/stock_sensor_smart_on",
         "y": 270
       }
-    }
+    },
+    {"when":{"facing":"north","threshold":"1"},"apply":{"model":"veilmatics:block/stock_sensor_stop_1"}},
+    {"when":{"facing":"north","threshold":"16|buffer"},"apply":{"model":"veilmatics:block/stock_sensor_stop_16"}},
+    {"when":{"facing":"north","threshold":"32"},"apply":{"model":"veilmatics:block/stock_sensor_stop_32"}},
+    {"when":{"facing":"north","threshold":"64|buffer"},"apply":{"model":"veilmatics:block/stock_sensor_stop_64"}},
+    {"when":{"facing":"east","threshold":"1"},"apply":{"model":"veilmatics:block/stock_sensor_stop_1","y":90}},
+    {"when":{"facing":"east","threshold":"16|buffer"},"apply":{"model":"veilmatics:block/stock_sensor_stop_16","y":90}},
+    {"when":{"facing":"east","threshold":"32"},"apply":{"model":"veilmatics:block/stock_sensor_stop_32","y":90}},
+    {"when":{"facing":"east","threshold":"64|buffer"},"apply":{"model":"veilmatics:block/stock_sensor_stop_64","y":90}},
+    {"when":{"facing":"south","threshold":"1"},"apply":{"model":"veilmatics:block/stock_sensor_stop_1","y":180}},
+    {"when":{"facing":"south","threshold":"16|buffer"},"apply":{"model":"veilmatics:block/stock_sensor_stop_16","y":180}},
+    {"when":{"facing":"south","threshold":"32"},"apply":{"model":"veilmatics:block/stock_sensor_stop_32","y":180}},
+    {"when":{"facing":"south","threshold":"64|buffer"},"apply":{"model":"veilmatics:block/stock_sensor_stop_64","y":180}},
+    {"when":{"facing":"west","threshold":"1"},"apply":{"model":"veilmatics:block/stock_sensor_stop_1","y":270}},
+    {"when":{"facing":"west","threshold":"16|buffer"},"apply":{"model":"veilmatics:block/stock_sensor_stop_16","y":270}},
+    {"when":{"facing":"west","threshold":"32"},"apply":{"model":"veilmatics:block/stock_sensor_stop_32","y":270}},
+    {"when":{"facing":"west","threshold":"64|buffer"},"apply":{"model":"veilmatics:block/stock_sensor_stop_64","y":270}}
   ]
 }

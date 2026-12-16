@@ -219,7 +219,8 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
             var lamp = (age >= 0 && age < entity.travelTicks() ? RunLight.WORK : RunLight.OFF).still();
             // The landing, not the lift, knows the selected floor after a successful
             // hand-off. Carry the parcel from the actual shaft out over the rollers.
-            var receiver = level.getBlockState(entity.getBlockPos().relative(exit));
+            var receiverPos = entity.getBlockPos().relative(exit);
+            var receiver = level.getBlockState(receiverPos);
             boolean through = receiver.getBlock() instanceof TransportBlock
                     && ConveyorGeometry.admits(receiver, exit, false, false);
             float extent = exit.getAxis() == Direction.Axis.X ? halfX : halfZ;
@@ -233,7 +234,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
                 // The head owns the parcel only once the shaft motor paid
                 // for it. A raised detent means this *outlet* is waiting.
                 if (state.stopLift > 0)
-                    state.brake = level.hasChunkAt(entity.getBlockPos().relative(exit))
+                    state.brake = ChunkView.loaded(level, receiverPos)
                             ? BeltContact.pressure(level.getGameTime(), partialTicks, entity.getBlockPos(),
                                     age, entity.travelTicks()) : RunLight.OFF.still();
             }
@@ -330,7 +331,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
                 if (state.stopLift > 0) {
                     if (state.drum != null) state.brake = state.drum.lamp();
                     else if (state.lot != null) state.brake = state.lot.lamp();
-                    else if (belt && level.getChunkSource().hasChunk(next.getX() >> 4, next.getZ() >> 4)) {
+                    else if (belt && ChunkView.loaded(level, next)) {
                         if (jaw && age - entity.travelTicks() < 2 * PickerArmEntity.HALF)
                             state.brake = RunLight.IDLE.still(); // Give the arm its return stroke.
                         else if (jaw && level.getBlockEntity(next) instanceof PickerArmEntity arm)

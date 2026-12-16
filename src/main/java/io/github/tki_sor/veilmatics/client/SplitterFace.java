@@ -26,7 +26,7 @@ record SplitterFace(Direction front, SplitGuide guide, RunLight.Lens lens, float
         int duration = hub.travelTicks();
         var world = hub.getLevel();
         boolean moving = age < duration;
-        if (!moving && (world == null || !world.isAreaLoaded(at, 2))) return null;
+        if (!moving && (world == null || !ChunkView.loaded(world, at, 2))) return null;
         var lens = moving ? RunLight.WORK.still() : BeltContact.pressure(now, partial, at, age, duration);
         float lift = ConveyorMotion.rollerLift(age, duration);
         return new SplitterFace(TransportBlock.output(hub.getBlockState()), guide, lens, lift, range < 18 * 18);

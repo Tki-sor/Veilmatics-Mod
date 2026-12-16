@@ -114,7 +114,10 @@ public final class SpurArmBlock extends BaseEntityBlock implements PowerProbeIte
     static boolean connected(ServerLevel level, BlockPos pos, Direction side) {
         var spur = pos.below().relative(side);
         if (!TransportBlockEntity.available(level, spur)) return false;
-        var receiver = level.getBlockState(spur);
+        return connected(level.getBlockState(spur), side);
+    }
+
+    static boolean connected(@Nullable BlockState receiver, Direction side) {
         return goodBed(receiver) && TransportBlock.output(receiver) == side;
     }
 

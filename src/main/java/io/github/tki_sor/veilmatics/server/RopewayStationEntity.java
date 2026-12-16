@@ -38,10 +38,12 @@ public final class RopewayStationEntity extends BlockEntity {
     private ItemStack basket = ItemStack.EMPTY;
     private long dockedAt = -1;
     private int trayCount;
+    private int relayLane;
     private boolean holdingBay;
 
     public long dockedAt() { return dockedAt; }
     public int trayCount() { return trayCount; }
+    public int relayLane() { return relayLane; }
     private State state = State.OPEN;
     private int stroke;
     private int wallet;
@@ -372,7 +374,9 @@ public final class RopewayStationEntity extends BlockEntity {
             }
             // Publish ownership before a stock change can fire a comparator.
             basket = stack.copyWithCount(amount);
-            dockedAt = sender instanceof RopeLoaderEntity ? server.getGameTime() : -1;
+            dockedAt = sender == null ? -1 : server.getGameTime();
+            relayLane = sender instanceof RopeTurnEntity tray
+                    ? RopePortEntity.relativeLane(face(), tray.face().getCounterClockWise()) : 0;
             trayCount = sender instanceof RopeLoaderEntity ? stack.getCount() : 0;
             server.blockEntityChanged(worldPosition);
             if (sender != null) sender.release(server, amount);
@@ -466,6 +470,7 @@ public final class RopewayStationEntity extends BlockEntity {
         super.loadAdditional(input);
         dockedAt = input.getLongOr("tray_pickup", -1);
         trayCount = input.getIntOr("tray_size", 0);
+        relayLane = Math.clamp(input.getIntOr("relay_lane", 0), 0, 4);
         basket = input.read("basket", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
         int run = input.getIntOr("run", 0);
         int rise = input.getIntOr("rise", 0);
@@ -502,7 +507,8 @@ public final class RopewayStationEntity extends BlockEntity {
         if (!basket.isEmpty() && dockedAt >= 0 && level != null
                 && level.getGameTime() - dockedAt < RopeLoaderEntity.STROKE) {
             tag.putLong("tray_pickup", dockedAt);
-            tag.putInt("tray_size", trayCount);
+            if (relayLane > 0) tag.putInt("relay_lane", relayLane);
+            else tag.putInt("tray_size", trayCount);
         }
         return tag;
     }

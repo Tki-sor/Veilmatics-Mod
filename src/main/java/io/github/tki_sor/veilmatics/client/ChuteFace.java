@@ -71,7 +71,7 @@ record ChuteFace(SolidView eye, Gate gate, @Nullable ItemStackRenderState sample
         private static Gate inspect(Level level, BlockPos p, TransportBlockEntity chute,
                                     @Nullable Item mark, boolean loaded, long now) {
             if (mark == Items.AIR || loaded && mark != null && !chute.matchesChuteMark(mark)) return Gate.REJECTED;
-            if (!level.isAreaLoaded(p, 2)) return Gate.UNKNOWN;
+            if (!ChunkView.loaded(level, p, 2)) return Gate.UNKNOWN;
             if (level.hasNeighborSignal(p)) return Gate.BRAKED;
             if (loaded) {
                 var down = level.getBlockState(p.below());
@@ -88,7 +88,7 @@ record ChuteFace(SolidView eye, Gate gate, @Nullable ItemStackRenderState sample
                 if (level.getBlockEntity(from) instanceof TransportBlockEntity source
                         && source.waitingForOutput(now - TransportBlock.INTERVAL)
                         && !source.matchesChuteMark(mark)
-                        && (side != Direction.UP || level.isAreaLoaded(from, 2) && !level.hasNeighborSignal(from)))
+                        && (side != Direction.UP || !level.hasNeighborSignal(from)))
                     return Gate.REJECTED;
             }
             return Gate.CLEAR;

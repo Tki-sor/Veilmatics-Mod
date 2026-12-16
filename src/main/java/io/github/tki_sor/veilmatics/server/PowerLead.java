@@ -27,6 +27,8 @@ public final class PowerLead {
     public End trace(Level level, BlockPos load, Direction socket, int ceiling) {
         count = 0;
         if (load.getY() > ceiling) return End.UNKNOWN;
+        var terminal = PowerCableBlock.loaded(level, load);
+        if (terminal == null) return End.UNKNOWN;
         points[count++] = load.immutable();
         Direction heading = socket;
         var cursor = new BlockPos.MutableBlockPos();
@@ -43,7 +45,7 @@ public final class PowerLead {
             if (PowerCableBlock.isSource(state) || count == 1
                     && state.getBlock() instanceof FlywheelStarterBlock
                     && state.getValue(FlywheelStarterBlock.FACING) == heading.getOpposite()
-                    && level.hasChunkAt(load) && level.getBlockState(load).getBlock() instanceof ElectricMotorBlock) {
+                    && terminal.getBlock() instanceof ElectricMotorBlock) {
                 points[count++] = at;
                 return End.SOURCE;
             }

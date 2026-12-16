@@ -78,6 +78,18 @@ final class TowerPress {
         s.raised(BRONZE,COPPER, 15,15.875f, 1.625f,1.625f, 3.125f,3.125f);
     }
 
+    /// A recessed steel spigot under the attachment and a narrow copper gasket
+    /// against the pane. Leave the end at the block seam open to its mating plate.
+    static void shoe(SheetMetal s, float half, float lo, float hi, float depth) {
+        float a = 8-half, b = 8+half, lip = depth-.56f;
+        s.side(NAVY,lo,hi, a,lip,a,0);
+        s.side(NAVY,lo,hi, b,0,b,lip);
+        s.face(STEEL,hi, a,0,b,lip);
+        s.face(INK,lo, a,lip,b,0);
+        s.raised(BRONZE,COPPER,lo-.2f,hi+.2f, a-.2f,lip,b+.2f,depth);
+        s.face(INK,lo-.2f, a-.2f,depth,b+.2f,lip);
+    }
+
     static void section(SheetMetal s, Ink glass, boolean start, boolean end) {
         float lo = start ? SKIRT : 0, hi = end ? CAP : 16;
         float t = RAD*TAN;

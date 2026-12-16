@@ -1,6 +1,15 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "veilmatics:block/stock_sensor"
+    "type": "minecraft:composite",
+    "models": [
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/stock_sensor"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/stock_sensor_stop_16"
+      }
+    ]
   }
 }

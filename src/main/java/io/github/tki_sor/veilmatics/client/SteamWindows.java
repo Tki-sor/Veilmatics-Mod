@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import io.github.tki_sor.veilmatics.server.SteamDuctBlock;
 import io.github.tki_sor.veilmatics.server.SteamMain;
 import io.github.tki_sor.veilmatics.simulation.SteamCourse;
@@ -132,7 +133,9 @@ public final class SteamWindows {
                 float x=(float)(pos.getX()+.5-camera.x);
                 float y=(float)(pos.getY()+.5-camera.y);
                 float z=(float)(pos.getZ()+.5-camera.z);
-                if (x*x+y*y+z*z > 28*28 || !level.hasChunkAt(pos) || !span.joined(level.getBlockState(pos))) continue;
+                if (x*x+y*y+z*z > 28*28) continue;
+                var state = PowerCableBlock.loaded(level, pos);
+                if (state == null || !span.joined(state)) continue;
                 if (frame==null) frame=new Frame();
                 int light=LightCoordsUtil.getLightCoords(level,pos);
                 frame.add(span,x,y,z,light,age,i);

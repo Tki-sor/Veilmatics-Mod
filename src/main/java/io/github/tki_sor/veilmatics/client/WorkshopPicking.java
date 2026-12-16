@@ -10,7 +10,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.SectionPos;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -287,8 +286,7 @@ public final class WorkshopPicking {
     }
 
     static boolean loaded(ClientLevel level, BlockPos pos) {
-        return level.isInWorldBounds(pos) && level.getChunkSource().hasChunk(
-                SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()));
+        return ChunkView.loaded(level, pos);
     }
 
     static Matrix4f inverseProjection(Camera camera) {

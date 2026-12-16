@@ -28,9 +28,9 @@ final class QuenchWorks {
         out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, sink) -> {
             var view = new Window(eye, pose, sink, s.lightCoords);
             view.gate(s);
-            if (s.level > 0) view.jacket(11.53f + s.level*2.36f, near);
+            if (s.level > 0) view.jacket(11.53f + s.level*2.36f, near, s.phase);
             if (s.mark > 0) view.core(11.53f + s.mark*2.52f, near, s.phase);
-            if (s.active && d2 < 32*32) view.strike(s.phase);
+            if (s.active && d2 < 32*32) view.strike(s.phase, near);
         });
         poses.popPose();
     }
@@ -64,7 +64,7 @@ final class QuenchWorks {
             LiquidMesh.solid(eye, pose, sink, light, x,11.51f,z,u,y,v, SKY,COOL,DEEP);
         }
 
-        private void jacket(float y, boolean near) {
+        private void jacket(float y, boolean near, float phase) {
             water(2.5f,1.52f,13.5f,4,y);
             water(2.5f,12,13.5f,14.48f,y);
             water(1.52f,2.5f,2.5f,13.5f,y);
@@ -77,6 +77,13 @@ final class QuenchWorks {
             LiquidMesh.cap(pose,sink,light,3.58f,y+.012f,4,4,12,COOL);
             LiquidMesh.cap(pose,sink,light,7,y+.012f,12,12,12.25f,0xffb1efde);
             LiquidMesh.cap(pose,sink,light,12,y+.012f,9,12.25f,12,0xffb1efde);
+            if (phase > .2f && phase < .85f) {
+                float ring = (phase-.2f)/.65f;
+                float rim = 3.55f - 1.94f*ring;
+                float half = 2.6f*(1-ring);
+                LiquidMesh.cap(pose,sink,light,8-half,y+.024f,rim-.09f,8+half,rim+.09f,0xffa5e0d7);
+                LiquidMesh.cap(pose,sink,light,8-half,y+.024f,15.91f-rim,8+half,16.09f-rim,0xffa5e0d7);
+            }
         }
 
         private void core(float y, boolean near, float phase) {
@@ -103,14 +110,20 @@ final class QuenchWorks {
             return t*t*(3-2*t);
         }
 
-        private void strike(float phase) {
+        /// Four shoes spring apart across the jacket so the stroke reads from above.
+        private void strike(float phase, boolean near) {
             float lift = stroke(phase);
             if (lift < .01f) return;
-            for (int i = 0; i < 4; ++i) {
-                float x = (i&1)==0 ? 4.15f : 10.65f;
-                float z = (i&2)==0 ? 4.15f : 10.65f;
-                LiquidMesh.solid(eye,pose,sink,light,x,14.62f,z,x+1.2f,14.63f+lift*1.18f,z+1.2f,
-                        0xffc7d9d2,0xff516a7d,DEEP);
+            float travel = 1.16f*lift*lift;
+            float seat = near ? 14.62f + .7f*lift : 14.62f;
+            for (int sx=-1; sx<=1; sx+=2) for (int sz=-1; sz<=1; sz+=2) {
+                float x = 8 + sx*3.125f, z = 8 + sz*3.125f;
+                if (near) LiquidMesh.solid(eye,pose,sink,light,x-.65f,14.62f,z-.65f,x+.65f,seat,z+.65f,
+                        0xff966049,0xff6b4234,DEEP);
+                x += sx*travel;
+                z += sz*travel;
+                LiquidMesh.solid(eye,pose,sink,light,x-.83f,seat,z-.83f,x+.83f,14.62f+lift*1.25f,z+.83f,
+                        0xffaec9c5,0xff516a7d,DEEP);
             }
         }
     }

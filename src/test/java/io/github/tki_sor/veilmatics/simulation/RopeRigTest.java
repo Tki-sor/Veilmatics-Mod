@@ -7,6 +7,31 @@ import java.util.Random;
 final class RopeRigTest {
     private RopeRigTest() {}
 
+    private static void exchange() {
+        int poses = 0;
+        for (int lane = 1; lane <= 4; lane++) {
+            for (int i = 0; i <= 1200; i++) {
+                float t = CableFeed.slide(i/300, i%300/300F);
+                for (var path : new RelayGrip[]{RelayGrip.lower(lane, t),
+                        RelayGrip.lift(lane, false, t), RelayGrip.lift(lane, true, t)}) {
+                    float rim = Math.max(Math.abs(path.x()), Math.abs(path.z())) + path.width()/2;
+                    if (rim > 6 || path.y() < path.base()-.001F || path.y() > 16+CableFeed.PLATFORM+.001F)
+                        throw new AssertionError("transfer well " + path);
+                    if (path.y() < RelayGrip.CROSS-.001F
+                            && (Math.abs(path.x()-path.footX())>.001F || Math.abs(path.z()-path.footZ())>.001F))
+                        throw new AssertionError("return tray " + path);
+                    if (path.y()+RelayGrip.HEAD >= 16 && (Math.max(Math.abs(path.x()),Math.abs(path.z()))!=GondolaRig.LANE
+                            || path.x()*path.z()!=0 || path.width() > CableFeed.OPENING))
+                        throw new AssertionError("drum guides " + path);
+                    if (path.saddle() > 0 && path.y() < 16+CableFeed.PLATFORM-.001F)
+                        throw new AssertionError("unlatched in transfer " + path);
+                    poses++;
+                }
+            }
+        }
+        System.out.println("Relay fork clearances: " + poses);
+    }
+
     /// Stop the basket for the complete four-tick push, not just until
     /// the batch center crosses the station wall. The two rear slots
     /// have an interior width of 5.45 pixels at +/-3.625 from the axis.
@@ -240,6 +265,7 @@ final class RopeRigTest {
         sight();
         shadows();
         beltTrays();
+        exchange();
         loaderRuns();
         int lines = 0;
         for (int run = 2; run <= 32; run++) for (int grade = -24; grade <= 24; grade++) {

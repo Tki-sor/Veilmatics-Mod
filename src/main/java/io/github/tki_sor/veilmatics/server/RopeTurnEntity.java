@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.simulation.CableFeed;
 import io.github.tki_sor.veilmatics.simulation.RopeSpan;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -32,6 +33,7 @@ public final class RopeTurnEntity extends RopePortEntity {
     private ItemStack stock = ItemStack.EMPTY;
     private long landed;
     private int displayed;
+    private int lane;
     private long returned;
     private float returnFrom;
     private Item silhouette = Items.AIR;
@@ -45,6 +47,11 @@ public final class RopeTurnEntity extends RopePortEntity {
     public Direction face() { return getBlockState().getValue(RopeTurnBlock.FACING); }
     public Item article() { return silhouette; }
     public int displayed() { return displayed; }
+    public int lane() { return lane; }
+
+    public float lowering(long now, float partial) {
+        return lane == 0 || displayed == 0 ? 1 : CableFeed.slide(now - landed, partial);
+    }
 
     static @Nullable RopeTurnEntity at(ServerLevel level, BlockPos pos) {
         return TransportBlockEntity.present(level, pos) instanceof RopeTurnEntity tray && !tray.isRemoved()
@@ -94,6 +101,7 @@ public final class RopeTurnEntity extends RopePortEntity {
     /// this point can observe the stack in two places via a comparator.
     @Override void land(ServerLevel level, ItemStack cargo) {
         stock = cargo;
+        lane = arrivalLane(level, face());
         landed = level.getGameTime();
         level.scheduleTick(worldPosition, getBlockState().getBlock(), TICKS);
         publish(level);
@@ -128,10 +136,12 @@ public final class RopeTurnEntity extends RopePortEntity {
 
     public float stroke(long now, float partial) {
         if (displayed == 0) {
-            float r = Math.clamp((now - returned + partial) / 5F, 0, 1);
+            float wait = returnFrom >= 1 ? CableFeed.FEED_TICKS : 0;
+            float r = Math.clamp((now - returned + partial - wait) / 5F, 0, 1);
             return returnFrom * (1 - r*r*(3 - 2*r));
         }
-        float t = Math.clamp((now - landed + partial) / TICKS, 0, 1);
+        float t = Math.clamp((now - landed + partial - CableFeed.FEED_TICKS)
+                / (TICKS - CableFeed.FEED_TICKS), 0, 1);
         return t * t * (3 - 2 * t);
     }
 
@@ -169,6 +179,8 @@ public final class RopeTurnEntity extends RopePortEntity {
         tag.putInt("on_deck", stock.getCount());
         if (!stock.isEmpty()) {
             tag.putLong("landed", landed);
+            if (level != null && level.getGameTime() - landed < CableFeed.FEED_TICKS)
+                tag.putInt("drop_lane", lane);
             tag.putString("article", BuiltInRegistries.ITEM.getKey(stock.getItem()).toString());
         }
         return tag;
@@ -189,6 +201,7 @@ public final class RopeTurnEntity extends RopePortEntity {
                 returnFrom = stroke(returned, 0);
             }
             landed = entered;
+            lane = Math.clamp(input.getIntOr("drop_lane", 0), 0, 4);
             displayed = Math.min(view, RopeSpan.BATCH);
             silhouette = view == 0 ? Items.AIR : input.read("article", Identifier.CODEC)
                     .flatMap(BuiltInRegistries.ITEM::getOptional).orElse(Items.AIR);

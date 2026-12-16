@@ -69,6 +69,8 @@ final class IntakeShell implements BlockStateModel {
             else if (leads[index] != null && neighbour.getBlock() instanceof PowerCableBlock
                     && neighbour.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(side.getOpposite())))
                 output.add(leads[index]);
+            else if (source instanceof TowerShell tank)
+                tank.mount(side, neighbour, output);
         }
     }
 

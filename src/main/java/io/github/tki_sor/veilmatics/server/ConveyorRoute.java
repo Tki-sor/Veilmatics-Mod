@@ -23,7 +23,7 @@ public final class ConveyorRoute {
     private static final Direction[] FACES = Direction.values();
 
     public record Step(BlockPos pos, Direction exit, Slope rise, boolean splitter, int distance,
-                       @Nullable Role lane) {}
+                       @Nullable Role lane, @Nullable BlockState head) {}
 
     private @Nullable Role lane;
     private final Level level;
@@ -37,8 +37,14 @@ public final class ConveyorRoute {
     }
 
     public static List<Step> survey(Level level, BlockPos selected, @Nullable MachinePorts ports) {
-        if (!level.hasChunkAt(selected)) return List.of();
+        if (!loaded(level, selected)) return List.of();
         var state = level.getBlockState(selected);
+        if (overhead(state)) {
+            selected = selected.below();
+            var bed = level.getBlockState(selected);
+            if (!BeltCrown.fits(state, bed)) return List.of();
+            state = bed;
+        }
         if (state.getBlock() instanceof TransportBlock) {
             var line = new ConveyorRoute(level, selected);
             line.add(selected, state, 0);
@@ -104,6 +110,10 @@ public final class ConveyorRoute {
         return List.of();
     }
 
+    public static boolean overhead(BlockState state) {
+        return state.getBlock() instanceof SpurArmBlock || state.getBlock() instanceof RollStandBlock;
+    }
+
     /// This is a survey of the physical dock, not of what the box contains.
     /// It works with the public block state alone; a locked chest stays shut.
     public static boolean dock(BlockState state) {
@@ -161,6 +171,11 @@ public final class ConveyorRoute {
                 if (step.splitter) {
                     forward(step, step.exit.getCounterClockWise());
                     forward(step, step.exit.getClockWise());
+                } else if (step.head != null && step.head.getBlock() instanceof SpurArmBlock) {
+                    var side = step.head.getValue(SpurArmBlock.FACING);
+                    var target = step.pos.relative(side);
+                    var bed = segment(target);
+                    if (bed != null && SpurArmBlock.connected(bed, side)) add(target, bed, step.distance + 1);
                 }
             }
             if (step.distance <= 0) {
@@ -185,7 +200,7 @@ public final class ConveyorRoute {
     private void add(BlockPos pos, BlockState state, int distance) {
         if (order.size() < LIMIT && reached.add(pos))
             order.add(new Step(pos, TransportBlock.output(state), ConveyorGeometry.slope(state),
-                    state.getBlock() instanceof TransportBlock.Splitter, distance, lane));
+                    state.getBlock() instanceof TransportBlock.Splitter, distance, lane, BeltCrown.head(level, pos, state)));
     }
 
     private @Nullable BlockState segment(BlockPos pos) {
@@ -195,7 +210,11 @@ public final class ConveyorRoute {
     }
 
     private boolean inBounds(BlockPos pos) {
-        return origin.distSqr(pos) <= RANGE * RANGE && level.hasChunkAt(pos);
+        return origin.distSqr(pos) <= RANGE * RANGE && loaded(level, pos);
+    }
+
+    private static boolean loaded(Level level, BlockPos pos) {
+        return level.isInWorldBounds(pos) && level.getChunkSource().hasChunk(pos.getX() >> 4, pos.getZ() >> 4);
     }
 
     private void product(Direction flow) {
@@ -228,8 +247,12 @@ public final class ConveyorRoute {
         var state = segment(from);
         if (state == null) return;
         Direction exit = TransportBlock.output(state);
-        if (exit != flow && (!(state.getBlock() instanceof TransportBlock.Splitter)
-                || flow.getAxis().isVertical() || exit == flow.getOpposite())) return;
+        if (exit != flow) {
+            if (state.getBlock() instanceof TransportBlock.Splitter) {
+                if (flow.getAxis().isVertical() || exit == flow.getOpposite()) return;
+            } else if (!SpurArmBlock.connected(receiver, flow) || !target.equals(from.relative(flow))
+                    || !SpurArmBlock.opens(level, from, state, flow)) return;
+        }
         var outlet = ConveyorGeometry.outlet(from, flow, ConveyorGeometry.slope(state));
         boolean descending = !outlet.equals(target);
         if (descending && (receiver == null || !flow.getAxis().isHorizontal()

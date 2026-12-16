@@ -46,11 +46,16 @@ final class LadleWorks {
             float c = (float) Math.cos(stroke.angle()), sn = (float) Math.sin(stroke.angle());
             int hot = LightCoordsUtil.lightCoordsWithEmission(s.lightCoords,11);
             if (stroke.stream() > 0) {
-                float z = -4.05f*c+.18f*sn, h = .18f*c-4.05f*sn;
-                float width = stroke.stream()*.63f;
-                LiquidMesh.solid(local, pose,sink,hot,-width,-3.78f,z-.31f,width,h+.06f,z+.06f,FIRE,MELT,DEEP);
-                if (d2 < 22*22) LiquidMesh.solid(local,pose,sink,hot,-width,-3.77f,z-.38f,-width*.37f,h,z-.30f,
-                        FIRE,FIRE,DEEP);
+                /// Rotate the lip with the cup, then let the stream fall vertically onto the fixed sill.
+                float z = stroke.nearY()*sn-LadleStroke.MOUTH*c;
+                float h = stroke.nearY()*c+LadleStroke.MOUTH*sn;
+                float width = stroke.halfWidth();
+                float floor = 8.4f-LadleStroke.PIVOT;
+                LiquidMesh.solid(local,pose,sink,hot,-width,floor,z-.31f,width,h,z+.04f,FIRE,MELT,DEEP);
+                if (d2 < 22*22) {
+                    LiquidMesh.solid(local,pose,sink,hot,-width,floor,z-.38f,-width*.37f,h,z-.30f,FIRE,FIRE,DEEP);
+                    LiquidMesh.cap(pose,sink,hot,-width,floor+.04f,-4.85f,width,z,MELT);
+                }
             }
             var tilted = pose.copy();
             tilted.rotate(Axis.XP,stroke.angle());
@@ -101,11 +106,11 @@ final class LadleWorks {
             plate(-2.8f,-1,2.15f,2.8f,1,2.75f,GOLD,COPPER);
             plate(-2.8f,-1,-2.75f,-1.1f,1,-2.15f,GOLD,COPPER);
             plate(1.1f,-1,-2.75f,2.8f,1,-2.15f,GOLD,COPPER);
-            plate(-1.1f,-1,-2.75f,1.1f,.2f,-2.15f,COPPER,PATINA);
-            plate(-1.1f,-.25f,-4.05f,1.1f,.2f,-2.75f,COPPER,PATINA);
+            plate(-1.1f,-1,-2.75f,1.1f,LadleStroke.LIP,-LadleStroke.EDGE,COPPER,PATINA);
+            plate(-1.1f,-.25f,-LadleStroke.MOUTH,1.1f,LadleStroke.LIP,-2.75f,COPPER,PATINA);
             if (detail) {
-                plate(-1.4f,-.1f,-4.05f,-1.1f,.6f,-2.75f,GOLD,COPPER);
-                plate(1.1f,-.1f,-4.05f,1.4f,.6f,-2.75f,GOLD,COPPER);
+                plate(-1.4f,-.1f,-LadleStroke.MOUTH,-1.1f,.6f,-2.75f,GOLD,COPPER);
+                plate(1.1f,-.1f,-LadleStroke.MOUTH,1.4f,.6f,-2.75f,GOLD,COPPER);
                 plate(-3.5f,.15f,-1.35f,-2.8f,1.2f,1.35f,EDGE,STEEL);
                 plate(2.8f,.15f,-1.35f,3.5f,1.2f,1.35f,EDGE,STEEL);
             }
@@ -119,8 +124,10 @@ final class LadleWorks {
                         .setColor(rear ? DEEP : MELT).setUv(LiquidMesh.WHITE,LiquidMesh.WHITE)
                         .setOverlay(OverlayTexture.NO_OVERLAY).setLight(hot).setNormal(pose,0,1,0);
             }
-            if (stroke.stream() > 0)
-                LiquidMesh.cap(pose,sink,hot,-.9f,.222f,-4.06f,.9f,-2.16f,FIRE);
+            if (stroke.stream() > 0) {
+                float width = stroke.halfWidth();
+                LiquidMesh.cap(pose,sink,hot,-width,stroke.nearY(),-LadleStroke.MOUTH,width,-LadleStroke.EDGE,FIRE);
+            }
         }
     }
 }

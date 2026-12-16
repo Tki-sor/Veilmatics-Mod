@@ -130,6 +130,7 @@ final class FactoryInspection {
     }
 
     @Nullable Row read(ClientLevel level, BlockPos pos, BlockState state, boolean details, boolean waterShown) {
+        if (!WorkshopPicking.loaded(level, pos)) return null;
         var type = PortStencil.of(state);
         long tick = level.getGameTime();
         if (type == PortStencil.PRESS) {
@@ -153,7 +154,6 @@ final class FactoryInspection {
             return MeterReadouts.battery(state.getValue(PowerAccumulatorBlock.CHARGE),
                     PowerAccumulatorBlock.target(state), details);
         if (!state.hasBlockEntity()) return HydraulicReadouts.read(state, null, details);
-        if (!level.hasChunkAt(pos)) return null;
         if (type == PortStencil.PICKER || type == PortStencil.JIG || type == PortStencil.LOCATOR) {
             var cell = WorkcellLabels.read(level, pos, FactoryPorts.wiring(pos));
             if (cell == null) return null;

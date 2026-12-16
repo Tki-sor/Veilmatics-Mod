@@ -1,10 +1,12 @@
 package io.github.tki_sor.veilmatics.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.RopeTurnEntity;
+import io.github.tki_sor.veilmatics.simulation.RelayGrip;
 import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -40,6 +42,7 @@ public final class RopeTurnRenderer implements BlockEntityRenderer<RopeTurnEntit
 
     public static final class State extends BlockEntityRenderState {
         ItemStackRenderState icon;
+        RelayGrip grip;
         SolidView eye = SolidView.RELATIVE;
         boolean active, loaded, near;
         RunLight.Lens pawl = RunLight.OFF.still();
@@ -51,7 +54,7 @@ public final class RopeTurnRenderer implements BlockEntityRenderer<RopeTurnEntit
 
     @Override public AABB getRenderBoundingBox(RopeTurnEntity table) {
         var face = table.face();
-        return new AABB(table.getBlockPos()).expandTowards(face.getStepX(), 0, face.getStepZ());
+        return new AABB(table.getBlockPos()).expandTowards(face.getStepX(), 1, face.getStepZ());
     }
 
     @Override public void extractRenderState(RopeTurnEntity table, State s, float partial,
@@ -59,6 +62,7 @@ public final class RopeTurnRenderer implements BlockEntityRenderer<RopeTurnEntit
         BlockEntityRenderer.super.extractRenderState(table, s, partial, camera, overlay);
         s.active = false;
         s.icon = null;
+        s.grip = null;
         var level = table.getLevel();
         var pos = table.getBlockPos();
         if (level == null || pos.getY() > WorkshopCutaway.ceiling()) return;
@@ -74,13 +78,44 @@ public final class RopeTurnRenderer implements BlockEntityRenderer<RopeTurnEntit
         s.turn = 180 - face.toYRot();
         s.eye = SolidView.facing(x, y, z, face.getStepX(), face.getStepZ());
         boolean paired = RopeTurnEntity.opposite(level, pos, face);
-        float phase = paired ? table.stroke(level.getGameTime(), partial) : 0;
-        s.pawl = (!paired ? RunLight.OFF : phase > 0 && phase < 1 ? RunLight.WORK
+        long now = level.getGameTime();
+        float phase = paired ? table.stroke(now, partial) : 0;
+        float drop = table.lowering(now, partial);
+        boolean still = WorkshopMotion.reduced();
+        s.pawl = (!paired ? RunLight.OFF : drop < 1 || phase > 0 && phase < 1 ? RunLight.WORK
                 : s.loaded ? RunLight.FULL : RunLight.IDLE).still();
-        s.stroke = WorkshopMotion.reduced() ? (s.loaded && phase >= 1 ? 1 : 0) : phase;
+        s.stroke = still ? (s.loaded && phase >= 1 ? 1 : 0) : phase;
+        if (paired && !still && drop < 1 && pos.getY() < WorkshopCutaway.ceiling())
+            s.grip = RelayGrip.lower(table.lane(), drop);
         s.lines = Math.min(4, (table.displayed() + 3) / 4);
         if (s.loaded && table.article() != Items.AIR)
             s.icon = deck.icon(table.article(), level);
+    }
+
+    /// The upright belongs to the transverse tray. Its fork is wide only
+    /// between the two floors, leaving the opposite trolley a clear return.
+    static void fork(RelayGrip g, SolidView eye, PoseStack.Pose pose, VertexConsumer mesh,
+                     int light, float ox, float oy, float oz) {
+        float centre = oy + Math.min(g.y(), RelayGrip.CROSS) - .14F;
+        float tray = oy + g.base();
+        if (centre <= tray) return;
+        float a = ox + g.footX(), b = oz + g.footZ();
+        float x = ox + g.x(), z = oz + g.z();
+        int bright = 0xFFC6B28A, copper = 0xFFB76F41, dark = 0xFF433938;
+        LiquidMesh.solid(eye,pose,mesh,light,a-.55F,tray,b-.55F,a+.55F,centre,b+.55F,
+                bright,0xFF788A93,0xFF354558);
+        if (Math.abs(a-x) > .02F)
+            LiquidMesh.solid(eye,pose,mesh,light,Math.min(a,x)-.34F,centre-.39F,b-.42F,
+                    Math.max(a,x)+.34F,centre,b+.42F,bright,copper,dark);
+        if (Math.abs(b-z) > .02F)
+            LiquidMesh.solid(eye,pose,mesh,light,x-.34F,centre-.36F,Math.min(b,z)-.34F,
+                    x+.34F,centre+.03F,Math.max(b,z)+.34F,bright,copper,dark);
+        float pad = oy + g.y();
+        if (pad > centre + .18F)
+            LiquidMesh.solid(eye,pose,mesh,light,x-.42F,centre,z-.42F,x+.42F,pad-.16F,z+.42F,
+                    bright,0xFF778793,0xFF3B5261);
+        LiquidMesh.solid(eye,pose,mesh,light,x-1.71F,Math.max(tray,pad-.23F),z-1.74F,
+                x+1.71F,pad,z+1.74F,bright,copper,dark);
     }
 
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
@@ -121,13 +156,16 @@ public final class RopeTurnRenderer implements BlockEntityRenderer<RopeTurnEntit
             // side is free. Its colour distinguishes an unpaired bed.
             float sill = 8.1F + (loaded ? 2.5F : 0F);
             LiquidMesh.solid(eye,p,m,light,2.2F,4.3F,13.65F,2.99F,sill,14.55F,rail,body,dark);
+            if (state.grip != null) fork(state.grip,eye,p,m,light,8,0,8);
             var tip = state.pawl;
             LiquidMesh.solid(eye,p,m,tip.light(light),2.03F,sill,13.33F,5.44F,sill+1,14.79F,
                     tip.top(),tip.side(),tip.shade());
         });
         if (state.icon != null) {
-            poses.translate(5.04F, y + .84F, z);
-            CarriedPart.rest(state.icon, poses, out, light, 4.72F, 4.12F);
+            var g = state.grip;
+            if (g == null) poses.translate(8-RelayGrip.OFFSET, y+.84F, z);
+            else poses.translate(8+g.x(), g.y(), 8+g.z());
+            CarriedPart.rest(state.icon, poses, out, light, g == null ? RelayGrip.WIDTH : g.width(), RelayGrip.HEAD);
         }
         poses.popPose();
     }

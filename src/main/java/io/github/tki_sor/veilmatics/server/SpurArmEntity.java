@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.server;
 import io.github.tki_sor.veilmatics.simulation.SpurRatchet;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -12,6 +13,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import org.jspecify.annotations.Nullable;
 
 /// Five ratchet profiles. Store only the progress on the selected tooth, never
 /// an item or a second inventory. No ticker; the bed calls this on a hand-off.
@@ -82,11 +84,22 @@ public final class SpurArmEntity extends BlockEntity {
             return;
         }
         var at = bedPos.relative(getBlockState().getValue(SpurArmBlock.FACING));
-        if (!level.hasChunkAt(at)) return;
-        var bed = level.getBlockState(at);
+        var chunk = level.getChunkSource().getChunkNow(at.getX() >> 4, at.getZ() >> 4);
+        if (chunk == null) return;
+        var bed = chunk.getBlockState(at);
         if (!BeltCrown.goodBed(bed)) return;
         duration = TransportBlock.interval(bed);
         intoPocket = BeltCrown.centered(level, at, bed);
+    }
+
+    /// A hand or picker can lift the stalled parcel. Do not light the new
+    /// one while it is moving or before its first unsuccessful retry.
+    public @Nullable Direction heldLine(long now) {
+        if (stops == 0 || level == null
+                || !(level.getBlockEntity(worldPosition.below()) instanceof TransportBlockEntity bed)
+                || !SpurArmBlock.fits(getBlockState(), bed.getBlockState())
+                || !bed.waitingForOutput(now - bed.travelTicks())) return null;
+        return TransportBlock.output(bed.getBlockState());
     }
 
     public boolean mainStopped() { return (stops & MAIN_STOP) != 0; }
