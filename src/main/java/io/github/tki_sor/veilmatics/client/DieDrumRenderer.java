@@ -12,38 +12,38 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.world.item.ItemDisplayContext;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.core.Direction;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.registries.RegisterEvent;
+import org.jspecify.annotations.Nullable;
 
 /// A one-station indexing head. Only the item on its top plaque is public.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 public final class DieDrumRenderer implements BlockEntityRenderer<DieDrumEntity, DieDrumRenderer.State> {
-    private final ItemModelResolver models;
+    private final DeckIcons icons;
 
     @SubscribeEvent public static void register(RegisterEvent event) {
         event.register(ClientRegistries.BLOCK_ENTITY_RENDERER, ContentRegistry.DIE_HEAD.getId(),
                 () -> (BlockEntityRendererProvider<DieDrumEntity, State>) DieDrumRenderer::new);
     }
 
-    private DieDrumRenderer(BlockEntityRendererProvider.Context context) { models = context.itemModelResolver(); }
+    private DieDrumRenderer(BlockEntityRendererProvider.Context context) { icons = new DeckIcons(context.itemModelResolver()); }
 
     public static final class State extends BlockEntityRenderState {
-        final ItemStackRenderState sample = new ItemStackRenderState();
-        int mark, done, length;
-        double dx, dy, dz;
+        @Nullable ItemStackRenderState sample;
+        SolidView eye;
+        RunLight.Lens lens;
+        Direction throat;
+        int done, length;
         float degrees;
-        boolean draw, near, shaft;
+        boolean draw, near;
     }
 
     @Override public State createRenderState() { return new State(); }
@@ -56,24 +56,28 @@ public final class DieDrumRenderer implements BlockEntityRenderer<DieDrumEntity,
         s.draw = pos.getY() <= WorkshopCutaway.ceiling() && level != null;
         if (!s.draw) return;
         s.near = camera.distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5) < 25 * 25;
-        s.dx = 16 * (camera.x() - pos.getX() - .5);
-        s.dy = 16 * (camera.y() - pos.getY());
-        s.dz = 16 * (camera.z() - pos.getZ() - .5);
-        s.shaft = head.getBlockState().getValue(DieDrumBlock.FACING).getAxis().isVertical();
+        s.eye = new SolidView(16 * (camera.x() - pos.getX() - .5), 16 * (camera.y() - pos.getY()),
+                16 * (camera.z() - pos.getZ() - .5));
+        var face = head.getBlockState().getValue(DieDrumBlock.FACING);
+        s.throat = head.phase() == DieDrumEntity.Phase.SPARES ? face.getOpposite() : face;
         s.length = head.length();
         s.done = head.line();
-        float f = Math.clamp(((level.getGameTime() - head.enteredAt()) + partial) / DieDrumEntity.TURN, 0F, 1F);
-        if (head.phase() == DieDrumEntity.Phase.DONE || head.phase() == DieDrumEntity.Phase.EMPTY) f = 0;
-        s.degrees = (s.done + f * f * (3 - 2 * f)) * 45F;
-        s.mark = switch (head.phase()) {
-            case WORK, DONE -> 0xFF69DABB;
-            case TURN, STOP, BUSY -> 0xFFF0AC5E;
-            case EMPTY -> 0xFF456079;
-            default -> 0xFFF47548;
+        float f = switch (head.phase()) {
+            case EMPTY, DONE -> 0;
+            case TURN -> Math.clamp((level.getGameTime() - head.enteredAt() + partial) / DieDrumEntity.TURN, 0F, 1F);
+            default -> 1;
         };
-        s.sample.clear();
-        if (s.near && head.sign() != Items.AIR && !s.shaft)
-            models.updateForTopItem(s.sample, head.sign().getDefaultInstance(), ItemDisplayContext.FIXED, level, null, 0);
+        s.degrees = (s.done + f * f * (3 - 2 * f)) * 45F;
+        var light = switch (head.phase()) {
+            case TURN -> f < 1 ? RunLight.WORK : RunLight.IDLE;
+            case SPARES, CLEAR -> RunLight.BLOCKED;
+            case NO_TABLE, UNSUPPORTED, BUSY, LOST -> RunLight.FULL;
+            case EMPTY, DONE, WORK -> RunLight.IDLE;
+            case STOP -> RunLight.OFF;
+        };
+        s.lens = light.at(level.getGameTime(), partial, pos);
+        s.sample = s.near && s.eye.y() > 12 && head.sign() != Items.AIR && !face.getAxis().isVertical()
+                ? icons.icon(head.sign(), level) : null;
     }
 
     @Override public void submit(State s, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
@@ -82,34 +86,43 @@ public final class DieDrumRenderer implements BlockEntityRenderer<DieDrumEntity,
         pose.pushPose();
         pose.translate(.5F, 0, .5F);
         pose.scale(.0625F, .0625F, .0625F);
-        if (s.near && s.length > 0 && s.dy > 5.02) {
-            int done = s.done, length = s.length, ink = s.mark;
-            collector.submitCustomGeometry(pose, RenderTypes.entitySolid(LiquidMesh.SPRITE), (m, out) -> {
-                for (int i = 0; i < length; i++) {
-                    float x = i % 6 * 1.5F - 4.25F, z = i < 6 ? 6.07F : -6.93F;
-                    LiquidMesh.cap(m, out, light, x, 5.04F, z, x + 1, z + .84F,
-                            i < done ? 0xFFF0BF78 : i == done ? ink : 0xFF233B4B);
-                }
-            });
-        }
+        collector.submitCustomGeometry(pose, RenderTypes.entitySolid(LiquidMesh.SPRITE), (m, out) -> {
+            var face = s.throat;
+            var axis = face.getAxis();
+            if (axis.isVertical()) {
+                float y = face == Direction.UP ? 14.12F : .12F;
+                LiquidMesh.solid(s.eye, m, out, light, -2, y, 1.87F, 2, y + 1.76F, 2.2F, s.lens);
+            } else {
+                float x = face.getStepX() * 7, z = face.getStepZ() * 7;
+                float w = axis == Direction.Axis.X ? .45F : 2, d = axis == Direction.Axis.Z ? .45F : 2;
+                LiquidMesh.solid(s.eye, m, out, light, x - w, 9.9F, z - d, x + w, 10.32F, z + d, s.lens);
+            }
+            if (!s.near || s.eye.y() <= 5.04) return;
+            for (int i = 0; i < s.length; i++) {
+                float along = i % 6 * 1.5F - 4.25F, edge = i < 6 ? 6.07F : -6.93F;
+                int ink = i < s.done ? 0xFFC59261 : i == s.done ? s.lens.top() : 0xFF233B4B;
+                if (axis == Direction.Axis.Z)
+                    LiquidMesh.cap(m, out, light, edge, 5.04F, along, edge + .84F, along + 1, ink);
+                else LiquidMesh.cap(m, out, light, along, 5.04F, edge, along + 1, edge + .84F, ink);
+            }
+        });
         // The faceted rim is made from two interlocking forgings. The
         // shutters share a transform, so no per-frame mesh is rebaked.
         forging(s, pose, collector, s.degrees, true);
         forging(s, pose, collector, s.degrees + 45, false);
-        if (!s.sample.isEmpty()) {
-            pose.translate(0, 12.52F, 0);
-            pose.rotateDegrees(Axis.XP, -90);
-            pose.scale(6F, 6F, 1.3F);
-            s.sample.submit(pose, collector, light, OverlayTexture.NO_OVERLAY, 0);
+        if (s.sample != null) {
+            pose.translate(0, 12, 0);
+            CarriedPart.rest(s.sample, pose, collector, light, 6F, 1.3F);
         }
         pose.popPose();
     }
 
     private static void forging(State s, PoseStack pose, SubmitNodeCollector collector, float angle, boolean first) {
-        int light = s.lightCoords, ink = s.mark;
+        int light = s.lightCoords;
         boolean near = s.near;
         double cos = Math.cos(Math.toRadians(angle)), sin = Math.sin(Math.toRadians(angle));
-        SolidView eye = new SolidView(s.dx * cos - s.dz * sin, s.dy, s.dx * sin + s.dz * cos);
+        var view = s.eye;
+        SolidView eye = new SolidView(view.x() * cos - view.z() * sin, view.y(), view.x() * sin + view.z() * cos);
         pose.pushPose();
         pose.rotateDegrees(Axis.YP, angle);
         collector.submitCustomGeometry(pose, RenderTypes.entitySolid(LiquidMesh.SPRITE), (m, out) -> {
@@ -133,8 +146,8 @@ public final class DieDrumRenderer implements BlockEntityRenderer<DieDrumEntity,
                 LiquidMesh.cap(m, out, light, -1.07F, 11.96F, u - .88F, 1.07F, u + .88F, 0xFF253B4B);
                 if (near) {
                     LiquidMesh.cap(m, out, light, u - .46F, 11.98F, -.42F, u + .46F, .42F,
-                            first && side > 0 ? 0xFFFFE2A5 : 0xFFD09052);
-                    LiquidMesh.cap(m, out, light, -.65F, 11.98F, u - .47F, .65F, u + .47F, ink);
+                            first && side > 0 ? s.lens.top() : 0xFFD09052);
+                    LiquidMesh.cap(m, out, light, -.65F, 11.98F, u - .47F, .65F, u + .47F, 0xFF667F87);
                 }
             }
         });

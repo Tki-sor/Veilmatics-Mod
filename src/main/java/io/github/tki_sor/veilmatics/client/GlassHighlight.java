@@ -10,6 +10,7 @@ import io.github.tki_sor.veilmatics.simulation.GlassTransit;
 final class GlassHighlight {
     static final int HEAT = 1 << 12;
     static final int HELD = 1 << 26;
+    static final int JOINED_RIM = 1 << 28;
     static final float RADIUS = 3f / 32;
 
     private GlassHighlight() {}
@@ -41,7 +42,7 @@ final class GlassHighlight {
             float head = GlassFilm.phase(tick,partial,odd,speed,brake,hot,offset);
             boolean entering = (incoming & 1 << i) != 0;
             LiquidRibbon.draw(pose,output,light,shape,i,entering,x,y,z,
-                    WaterInk.radius(width,held),distance,WaterInk.moving(hot,held,width),head,speed);
+                    WaterInk.radius(width,held),distance,WaterInk.moving(hot,held,width),head,speed,(flags & JOINED_RIM) == 0);
         }
     }
 }

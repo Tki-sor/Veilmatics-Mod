@@ -351,6 +351,23 @@ public final class SightGlass {
             return last;
         }
 
+        /// On a straight run the middle cannot be farther than both ends.
+        /// Opposing strokes or a parked half leave a real gap in the film.
+        private boolean continuousRim(int start, int end, int side) {
+            if (distanceSquared(start) >= LiquidRibbon.RIM_RANGE || distanceSquared(end) >= LiquidRibbon.RIM_RANGE) return false;
+            for (int j = start; j <= end; j += WIDTH) {
+                int rates = Float.floatToRawIntBits(data[j + 7]) >>> (3*side);
+                int opposed = Float.floatToRawIntBits(data[j + 3]) >>> (13 + side);
+                if ((opposed & 3) != 0 || (rates & 7) == 0 || (rates >>> 3 & 7) == 0) return false;
+            }
+            return true;
+        }
+
+        private float distanceSquared(int i) {
+            float x = data[i], y = data[i+1], z = data[i+2];
+            return x*x + y*y + z*z;
+        }
+
         void draw(PoseStack.Pose pose, VertexConsumer output) {
             MitredBore elbow = null;
             for (int i = 0; i < count; i += WIDTH) {
@@ -368,8 +385,14 @@ public final class SightGlass {
                 float r = still ? ReserveGlass.RADIUS : WaterInk.radius(peak,held);
                 float surface = still ? fill : .5f;
                 int end = bend == null ? runEnd(i, flags, widths) : i;
+                int rim = 0;
                 if (end != i) {
                     GlassBore.span(pose,output,light,r,ink,x,y,z,data[end],data[end+1],data[end+2]);
+                    int side = Integer.numberOfTrailingZeros(ports);
+                    if (peak >= 8 && continuousRim(i,end,side)) {
+                        LiquidRibbon.joinedRim(pose,output,light,side,r,ink,x,y,z,data[end],data[end+1],data[end+2]);
+                        rim = GlassHighlight.JOINED_RIM;
+                    }
                 } else if (bend != null) {
                     if (elbow == null) elbow = new MitredBore();
                     float lo = (ports & PipeProfile.bit(bend.first())) == 0 ? .5f : 0;
@@ -396,7 +419,7 @@ public final class SightGlass {
                 if (!still) for (int j = i; j <= end; j += WIDTH) {
                     float u = data[j], v = data[j+1], w = data[j+2];
                     if (u*u + v*v + w*w >= 34*34) continue;
-                    int pulse = Float.floatToRawIntBits(data[j + 3]);
+                    int pulse = Float.floatToRawIntBits(data[j + 3]) | rim;
                     int rates = Float.floatToRawIntBits(data[j + 7]);
                     int brakes = Float.floatToRawIntBits(data[j + 8]);
                     long shift = phaseShifts == null ? 0 : phaseShifts[j / WIDTH];

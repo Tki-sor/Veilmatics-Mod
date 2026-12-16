@@ -8,6 +8,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 /// Local X is the axle. A half-facet lead keeps the top tangent level at rest.
 final class HaulWheel {
     private static final int N = 12;
+    private static final double APOTHEM = Math.cos(Math.PI / N);
     private static final float[] Y = new float[N], Z = new float[N];
     private static final float[] YN = new float[N], ZN = new float[N];
 
@@ -25,14 +26,18 @@ final class HaulWheel {
 
     /// Hollow, double-shouldered wheel with keyed spokes. Far wheels can
     /// omit the recessed well and fit a plain light hub instead.
-    static void draw(PoseStack.Pose p, VertexConsumer mesh, int light, boolean detail) {
+    static void draw(SolidView eye, PoseStack.Pose p, VertexConsumer mesh, int light, boolean detail) {
         for (int i = 0; i < N; i++) {
             int next = (i + 1) % N;
             int shoulder = i == 0 || i == 6 ? 0xFFFFD98B : i % 3 == 0 ? 0xFFCC8451 : 0xFFB06939;
             int tread = i == 0 || i == 6 ? 0xFFF4CB88 : 0xFF6D8190;
-            belt(p, mesh, light, i, next, 2.16F, tread, false);
-            if (detail) belt(p, mesh, light, i, next, 1.52F, 0xFF534035, true);
-            for (int side = -1; side <= 1; side += 2) {
+            double radial = eye.y() * YN[i] + eye.z() * ZN[i];
+            if (radial > 2.16F * APOTHEM)
+                belt(p, mesh, light, i, next, 2.16F, tread, false);
+            if (detail && radial < 1.52F * APOTHEM)
+                belt(p, mesh, light, i, next, 1.52F, 0xFF534035, true);
+            if (Math.abs(eye.x()) > .69F) {
+                int side = eye.x() > 0 ? 1 : -1;
                 int a = side > 0 ? i : next;
                 int b = side > 0 ? next : i;
                 float inner = detail ? 1.52F : .4F;
@@ -44,9 +49,9 @@ final class HaulWheel {
             }
         }
         if (detail) {
-            LiquidMesh.volume(p,mesh,light,-.5F,-1.6F,-.24F,.5F,1.6F,.24F,0xFFE7AE65,0xFF995E36,0xFF613D31);
-            LiquidMesh.volume(p,mesh,light,-.49F,-.24F,-1.6F,.49F,.24F,1.6F,0xFFFFE4A8,0xFF966342,0xFF55382D);
-            LiquidMesh.volume(p,mesh,light,-.91F,-.58F,-.58F,.91F,.58F,.58F,0xFFECCF8F,0xFF9A6338,0xFF4A3227);
+            LiquidMesh.solid(eye,p,mesh,light,-.5F,-1.6F,-.24F,.5F,1.6F,.24F,0xFFE7AE65,0xFF995E36,0xFF613D31);
+            LiquidMesh.solid(eye,p,mesh,light,-.49F,-.24F,-1.6F,.49F,.24F,1.6F,0xFFFFE4A8,0xFF966342,0xFF55382D);
+            LiquidMesh.solid(eye,p,mesh,light,-.91F,-.58F,-.58F,.91F,.58F,.58F,0xFFECCF8F,0xFF9A6338,0xFF4A3227);
         }
     }
 

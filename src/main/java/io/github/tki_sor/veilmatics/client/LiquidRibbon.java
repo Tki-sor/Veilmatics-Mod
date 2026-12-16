@@ -11,6 +11,8 @@ import net.minecraft.world.phys.Vec3;
 /// One precomputed sweep per face. On a turn, the two halves meet on the bisector
 /// of the diagonal and use the exact planes of the steel shell and the inner bore.
 final class LiquidRibbon {
+    static final int RIM_RANGE = 25 * 25;
+    private static final float LIFT = .0026f;
     private static final Pane[][] STRAIGHT = new Pane[6][];
     private static final Pane[][] ARCH = new Pane[6][];
     private static final Pane[][] CURVES = new Pane[64][];
@@ -66,9 +68,23 @@ final class LiquidRibbon {
         }
     }
 
+    /// The dark edge is a single strip across identically lit glass. Only the
+    /// moving marks need local clocks, directions and braking on each side.
+    static void joinedRim(PoseStack.Pose pose, VertexConsumer out, int light, int side, float r, WaterInk tone,
+                          float x, float y, float z, float ex, float ey, float ez) {
+        float cx = (x+ex)*.5f, cy = (y+ey)*.5f, cz = (z+ez)*.5f;
+        float cells = 1 + Math.abs((ex-x)+(ey-y)+(ez-z));
+        float rim = r + LIFT;
+        for (var face : STRAIGHT[side]) {
+            if (!face.visible(cx,cy,cz,rim)) continue;
+            int shade = face.n.y > .3 ? tone.rim() : tone.shadow();
+            face.band(pose,out,light,cx,cy,cz,rim,-cells,cells,-.985f*r,-.68f*r,shade);
+        }
+    }
+
     static void draw(PoseStack.Pose pose, VertexConsumer out, int light, int shape, int side,
                      boolean incoming, float x, float y, float z, float r, float distance,
-                     WaterInk tone, float phase, int speed) {
+                     WaterInk tone, float phase, int speed, boolean separateRim) {
         boolean hot = tone == WaterInk.LAVA;
         var panes = CURVES[shape & 63];
         int offset = 0, count = 8;
@@ -79,7 +95,7 @@ final class LiquidRibbon {
             panes = STRAIGHT[side];
             count = 4;
         } else if (side != Integer.numberOfTrailingZeros(shape)) offset = 8;
-        float rim = r + .0026f;
+        float rim = r + LIFT;
         float length = (.106f + speed*.020f) * (hot ? 1.28f : 1);
         // Convert a centred two-cell coordinate to a radial interval on this arm.
         float a = incoming ? .5f-phase : phase-.5f-length;
@@ -89,18 +105,22 @@ final class LiquidRibbon {
         if (second >= 2) second -= 2;
         float echo = incoming ? .5f - second : second - .565f;
         boolean close = distance < 18*18;
-        boolean mid = distance < 25*25;
-        if (!mid && (a >= .5f || b <= 0)) return;
+        boolean mid = distance < RIM_RANGE;
+        boolean edge = mid && separateRim;
+        boolean front = b > 0 && a < .5f;
+        boolean glint = close && !hot && fleck < .5f && fleck+.038f > 0;
+        boolean tail = speed >= 4 && close && echo < .5f && echo+.065f > 0;
+        if (!edge && !front && !glint && !tail) return;
         int ink = mid ? tone.trail() : hot || distance > 30*30 ? tone.distant() : tone.echo();
         for (int i = offset; i < offset+count; i++) {
             var face = panes[i];
             if (!face.visible(x,y,z,rim)) continue;
-            if (mid) {
+            if (edge) {
                 // Dark meniscus against the inside of the glass, not a per-block outline.
                 int shade = face.n.y > .3 ? tone.rim() : tone.shadow();
                 face.strip(pose,out,light,x,y,z,rim,0,.5f,-.985f*r,-.68f*r,shade);
             }
-            if (b > 0 && a < .5f) {
+            if (front) {
                 float width = r * (mid ? .22f : .30f);
                 face.strip(pose,out,light,x,y,z,rim,a,b,-width,width,ink);
                 if (hot && mid) {
@@ -108,10 +128,10 @@ final class LiquidRibbon {
                     face.strip(pose,out,light,x,y,z,rim,spark,spark+.052f,width,.52f*r,tone.glint());
                 }
             }
-            if (close && !hot && fleck < .5f && fleck+.038f > 0) {
+            if (glint) {
                 face.strip(pose,out,light,x,y,z,rim,fleck,fleck+.038f,.31f*r,.66f*r,tone.glint());
             }
-            if (speed >= 4 && close && echo < .5f && echo+.065f > 0) {
+            if (tail) {
                 face.strip(pose,out,light,x,y,z,rim,echo,echo+.065f,-.50f*r,-.27f*r,
                         tone.echo());
             }
@@ -131,6 +151,11 @@ final class LiquidRibbon {
             float hi = Math.min(end,b);
             if (hi-lo < 1e-6f) return;
             float p = (lo-start)/(end-start), q = (hi-start)/(end-start);
+            band(pose,out,light,x,y,z,r,p,q,left,right,colour);
+        }
+
+        void band(PoseStack.Pose pose, VertexConsumer out, int light, float x,float y,float z,
+                  float r, float p, float q, float left, float right, int colour) {
             if (reverse) { float saved = p; p = q; q = saved; }
             point(pose,out,light,x,y,z,r,p,left,colour);
             point(pose,out,light,x,y,z,r,p,right,colour);

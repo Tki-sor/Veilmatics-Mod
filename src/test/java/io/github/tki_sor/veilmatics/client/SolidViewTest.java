@@ -5,6 +5,7 @@ public final class SolidViewTest {
     public static void main(String[] args) {
         rotor();
         strand();
+        sheave();
         long samples=0, strips=0;
         for (int turn=0; turn<4; turn++) {
             double angle=turn*Math.PI/2;
@@ -34,6 +35,20 @@ public final class SolidViewTest {
     }
 
     /// Before, within and past an inclined rope, clipped at the far end.
+    private static void sheave() {
+        for (int degrees = -180; degrees < 180; degrees += 3) {
+            double a = Math.toRadians(degrees), c = Math.cos(a), s = Math.sin(a);
+            for (int y = -24; y <= 24; y += 3) for (int z = -24; z <= 24; z += 3) {
+                var world = new SolidView(2, 11 + y*c - z*s, 9 + y*s + z*c);
+                var wheel = world.relativeTo(4,11,9).pitched(degrees);
+                if (wheel.x()!=-2 || Math.abs(wheel.y()-y)>1e-9 || Math.abs(wheel.z()-z)>1e-9)
+                    throw new AssertionError("wheel face at " + degrees);
+                if (wheel.faces(-1,-2,-2,1,2,2) != new SolidView(-2,y,z).faces(-1,-2,-2,1,2,2))
+                    throw new AssertionError("sway at " + degrees);
+            }
+        }
+    }
+
     private static void strand() {
         for (int z = -24; z <= 48; z++) {
             for (int y = -20; y <= 36; y++) for (int x = -4; x <= 4; x++) {

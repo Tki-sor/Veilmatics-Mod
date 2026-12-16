@@ -40,7 +40,8 @@ final class RiffleWorks {
         var view = SolidView.facing(camera.pos.x - s.blockPos.getX() - .5,
                 camera.pos.y - s.blockPos.getY() - .5, camera.pos.z - s.blockPos.getZ() - .5,
                 s.facing.getStepX(), s.facing.getStepZ());
-        float swing = s.active && !WorkshopMotion.reduced() ? (float) Math.sin(s.time * Math.PI * .2) : 0;
+        boolean shake = near && s.active && !WorkshopMotion.reduced();
+        float swing = shake ? (float) Math.sin(s.time * Math.PI * .2) : 0;
         float dx = swing * .32f;
         poses.pushPose();
         poses.translate(.5f, 0, .5f);
@@ -61,8 +62,15 @@ final class RiffleWorks {
                 if (near) LiquidMesh.solid(view, pose, sink, light, 4.03f, Math.max(5.25f, h - .22f),
                         11.79f, 11.97f, h, 11.81f, 0xffb6f7ef, 0xff71dfef, 0xff387ca2);
             }
-            if (s.mode == ProcessBuffer.JAMMED) stop(s, pose, sink, view);
-            else LiquidMesh.solid(view, pose, sink, light, 7.36f, 6.65f, .54f, 8.64f, 7.47f, 2.31f, s.pilot);
+            if (s.mode == ProcessBuffer.JAMMED) {
+                gate(s, pose, sink, view, Port.blocked(s.outlets), Port.blockedResidue(s.outlets));
+            } else {
+                LiquidMesh.solid(view, pose, sink, light, 7.36f, 6.65f, .54f, 8.64f, 7.47f, 2.31f, s.pilot);
+                if (s.ejecting && s.time >= 6.5f) {
+                    gate(s, pose, sink, view, Port.product(s.outlets), false);
+                    gate(s, pose, sink, view, Port.residue(s.outlets), true);
+                }
+            }
             if (near && s.ejecting && s.time < 3.75f) {
                 float end = 10.3f - Math.min(1.06f, s.time);
                 if (end < 10.29f) for (int i = 0; i < 3; i++) {
@@ -79,34 +87,35 @@ final class RiffleWorks {
         var eye = new SolidView(view.x() - dx, COS * (view.y() - y) - SIN * (view.z() - z),
                 SIN * (view.y() - y) + COS * (view.z() - z));
         out.submitCustomGeometry(poses, RenderTypes.entitySolid(TRAY),
-                (pose, sink) -> deck(s, pose, sink, eye, light, near));
+                (pose, sink) -> deck(s, pose, sink, eye, light, near, shake));
         poses.popPose();
     }
 
-    /// The two cuts can share one outlet. Seat the amber catch on the
-    /// corresponding half of that fitting, not on the central run switch.
-    private static void stop(VesselRenderer.State s, PoseStack.Pose pose, VertexConsumer sink, SolidView eye) {
-        var end = Port.blocked(s.outlets);
-        boolean residue = Port.blockedResidue(s.outlets);
+    /// Each cut has its own catch, even on a shared outlet. The jammed one rises.
+    private static void gate(VesselRenderer.State s, PoseStack.Pose pose, VertexConsumer sink, SolidView eye,
+                             Port end, boolean residue) {
+        boolean closed = s.mode == ProcessBuffer.JAMMED;
         int light = s.lightCoords;
         if (end.x != 0) {
             float x = end.x < 0 ? .47f : 13.47f;
             float z = residue ? 10.43f : 8.64f;
-            LiquidMesh.solid(eye, pose, sink, light, x, 10.86f, z, x + 2.06f, 11.32f, z + 1.42f, s.pilot);
+            LiquidMesh.solid(eye, pose, sink, light, x, 10.86f, z, x + 2.06f, closed ? 11.32f : 11.18f,
+                    z + 1.42f, s.pilot);
         } else if (end == Port.REAR || end == Port.UP) {
             float x = residue ? 8.65f : 4.41f;
             float z = end == Port.REAR ? 14.51f : 11.87f;
-            LiquidMesh.solid(eye, pose, sink, light, x, 12.48f, z, x + 2.94f, 13.05f, z + 1.04f, s.pilot);
+            LiquidMesh.solid(eye, pose, sink, light, x, 12.48f, z, x + 2.94f, closed ? 13.05f : 12.93f,
+                    z + 1.04f, s.pilot);
         } else {
-            float x = residue ? 9.46f : 1.7f;
-            float y = end == Port.DOWN ? 2.25f : 3.32f;
-            float z = end == Port.DOWN ? 1.45f : .08f;
-            LiquidMesh.solid(eye, pose, sink, light, x, y, z, x + 4.84f, y + .94f, z + .85f, s.pilot);
+            float x = residue ? 9.5f : 1.75f;
+            float top = closed ? 4.25f : 3.2f;
+            float z = end == Port.DOWN ? .72f : .08f;
+            LiquidMesh.solid(eye, pose, sink, light, x, 2.84f, z, x + 4.75f, top, z + .62f, s.pilot);
         }
     }
 
     private static void deck(VesselRenderer.State s, PoseStack.Pose pose, VertexConsumer sink,
-                             SolidView eye, int light, boolean near) {
+                             SolidView eye, int light, boolean near, boolean shake) {
         box(pose, sink, light, eye, 3, -.625f, 0, 13, 0, 9.25f, BED, TIN);
         box(pose, sink, light, eye, 3, 0, 0, 3.5f, .875f, 9.25f, CU, TOOTH);
         box(pose, sink, light, eye, 12.5f, 0, 0, 13, .875f, 9.25f, CU, TOOTH);
@@ -134,19 +143,25 @@ final class RiffleWorks {
             box(pose, sink, light, eye, 3.5f, .15625f, front, 12.5f, .1875f,
                     Math.min(front + .375f, back), LIGHT, FLOW);
         }
-        grains(pose, sink, eye, light, 5.55f, s.time, white, white == iron ? MAIN_NUGGETS : SECONDARY_NUGGETS);
-        grains(pose, sink, eye, light, 10.45f, s.time, !white, white == iron ? SECONDARY_NUGGETS : MAIN_NUGGETS);
+        grains(pose, sink, eye, light, -1, s.time, white, white == iron ? MAIN_NUGGETS : SECONDARY_NUGGETS, shake);
+        grains(pose, sink, eye, light,  1, s.time, !white, white == iron ? SECONDARY_NUGGETS : MAIN_NUGGETS, shake);
     }
 
     private static void grains(PoseStack.Pose pose, VertexConsumer sink, SolidView eye, int light,
-                               float x, float time, boolean iron, int count) {
+                               int lane, float time, boolean iron, int count, boolean shake) {
         var grain = iron ? FE : CU;
         for (int i = 0; i < count; ++i) {
-            float age = time - i * .32f;
-            if (age < 0 || age >= 8) continue;
-            float z = 7.6f - age;
-            float u = x + ((i & 1) == 1 ? .75f : -.75f) - .3125f;
-            float h = .26f + .55f * Math.abs((float) Math.sin(1.935f * age));
+            float age = time - i * .31f;
+            if (age < 0 || age >= 8.4f) continue;
+            float z = 7.6f - 1.14f * age;
+            float drop = Math.max(0, -z * .5f);
+            float u = 8 + lane * (2.45f + 1.35f * drop) + ((i & 1) == 1 ? .75f : -.75f) - .3125f;
+            float h = .28f - 1.75f * drop * drop;
+            if (shake && z > 0) {
+                float hop = age * .5f;
+                hop -= (int) hop;
+                h += 1.24f * hop * (1 - hop) * Math.min(1, z);
+            }
             box(pose, sink, light, eye, u, h, z, u + .625f, h + .5f, z + .61f, grain, grain);
         }
     }

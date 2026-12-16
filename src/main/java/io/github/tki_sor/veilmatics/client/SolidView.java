@@ -10,6 +10,18 @@ record SolidView(double x, double y, double z) {
         return new SolidView(8+16*(dz*forwardX - dx*forwardZ),8+16*dy,8-16*(dx*forwardX + dz*forwardZ));
     }
 
+    SolidView relativeTo(double ox, double oy, double oz) {
+        return new SolidView(x - ox, y - oy, z - oz);
+    }
+
+    /// Inverse of a moving part's local X rotation, after taking out its pivot.
+    SolidView pitched(double degrees) {
+        if (degrees == 0) return this;
+        double angle = Math.toRadians(degrees);
+        double c = Math.cos(angle), s = Math.sin(angle);
+        return new SolidView(x, c * y + s * z, c * z - s * y);
+    }
+
     /// Bits follow LiquidMesh.FACES: bottom, top, west, east, north, south.
     int faces(float x0,float y0,float z0,float x1,float y1,float z1) {
         return (y < y0 ? 1 : y > y1 ? 2 : 0)
