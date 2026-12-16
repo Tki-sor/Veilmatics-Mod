@@ -10,6 +10,8 @@
     "veilmatics:sluice",
     "veilmatics:alloy_furnace",
     "veilmatics:mechanical_lift",
+    "veilmatics:crane_rail",
+    "veilmatics:bridge_crane",
     "veilmatics:landing_head",
     "veilmatics:moon_resonator",
     "veilmatics:steam_generator",

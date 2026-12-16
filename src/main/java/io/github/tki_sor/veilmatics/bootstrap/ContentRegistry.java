@@ -32,6 +32,9 @@ import io.github.tki_sor.veilmatics.server.FloatSwitchBlock;
 import io.github.tki_sor.veilmatics.server.LandingHeadBlock;
 import io.github.tki_sor.veilmatics.server.PipeStandBlock;
 import io.github.tki_sor.veilmatics.server.ServiceDeckBlock;
+import io.github.tki_sor.veilmatics.server.CraneRailBlock;
+import io.github.tki_sor.veilmatics.server.BridgeCraneBlock;
+import io.github.tki_sor.veilmatics.server.BridgeCraneEntity;
 import io.github.tki_sor.veilmatics.server.WorkLampBlock;
 import io.github.tki_sor.veilmatics.server.InsetLampBlock;
 import io.github.tki_sor.veilmatics.server.PalletRackBlock;
@@ -268,6 +271,14 @@ public final class ContentRegistry {
     public static final DeferredBlock<PipeStandBlock> PIPE_STAND = BLOCKS.registerBlock(
             "pipe_stand", PipeStandBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> PIPE_STAND_ITEM = ITEMS.registerSimpleBlockItem(PIPE_STAND);
+    public static final DeferredBlock<CraneRailBlock> CRANE_RAIL = BLOCKS.registerBlock(
+            "crane_rail", CraneRailBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> CRANE_RAIL_ITEM = ITEMS.registerSimpleBlockItem(CRANE_RAIL);
+    public static final DeferredBlock<BridgeCraneBlock> BRIDGE_CRANE = BLOCKS.registerBlock(
+            "bridge_crane", BridgeCraneBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> BRIDGE_CRANE_ITEM = ITEMS.registerSimpleBlockItem(BRIDGE_CRANE);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BridgeCraneEntity>> BRIDGE_CRANE_ENTITY =
+            ENTITIES.register("bridge_crane", () -> new BlockEntityType<>(BridgeCraneEntity::new, BRIDGE_CRANE.get()));
     public static final DeferredBlock<ServiceDeckBlock> SERVICE_DECK = BLOCKS.registerBlock(
             "service_deck", ServiceDeckBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> SERVICE_DECK_ITEM = ITEMS.registerSimpleBlockItem(SERVICE_DECK);
@@ -375,6 +386,8 @@ public final class ContentRegistry {
                     output.accept(RELAY_PUMP_ITEM.get());
                     output.accept(PIPE_STAND_ITEM.get());
                     output.accept(SERVICE_DECK_ITEM.get());
+                    output.accept(CRANE_RAIL_ITEM.get());
+                    output.accept(BRIDGE_CRANE_ITEM.get());
                     output.accept(GUARD_RAIL_ITEM.get());
                     output.accept(WORK_LAMP_ITEM.get());
                     output.accept(LINE_SEMAPHORE_ITEM.get());

@@ -86,12 +86,15 @@ public final class PlanPlacement {
             state = state.setValue(guide, state.is(ContentRegistry.PALLET_RACK.get())
                     && below.getBlock() instanceof PalletFrameBlock
                     ? below.getValue(guide) : player.getDirection().getOpposite());
+        } else if (state.is(ContentRegistry.CRANE_RAIL.get())) {
+            var axis = preferred != null && preferred.isHorizontal() ? preferred : player.getDirection().getAxis();
+            state = state.setValue(BlockStateProperties.HORIZONTAL_AXIS, axis);
         } else if (frontOutputMachine(state) || state.is(ContentRegistry.SHAFT_ELBOW.get())) {
             state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, player.getDirection().getOpposite());
         } else if (state.is(ContentRegistry.STOCK_GATE.get())) {
             state = state.setValue(StockGateBlock.SOURCE, player.getDirection());
         } else if (readsStock(state) || state.is(ContentRegistry.LANDING_HEAD.get())
-                || state.is(ContentRegistry.CAM_DRUM.get())) {
+                || state.is(ContentRegistry.CAM_DRUM.get()) || state.is(ContentRegistry.BRIDGE_CRANE.get())) {
             state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, player.getDirection());
         }
         if (state.getBlock() instanceof TransportBlock.Horizontal) {
@@ -102,7 +105,8 @@ public final class PlanPlacement {
         }
         if (check(pos, state) != Status.READY) return state;
         boolean crafter = state.is(Blocks.CRAFTER);
-        var attempt = find(pos, preferred == null || readsStock(state) || crafter || state.is(ContentRegistry.CAM_DRUM.get())
+        boolean runway = state.is(ContentRegistry.CRANE_RAIL.get()) || state.is(ContentRegistry.BRIDGE_CRANE.get());
+        var attempt = find(pos, preferred == null || readsStock(state) || crafter || runway || state.is(ContentRegistry.CAM_DRUM.get())
                 || state.is(ContentRegistry.STOCK_GATE.get()) ? null : state);
         if (attempt == null) return state;
         /// 合成器只锁定原版给出的正面和顶面，红石变化不重置已展示的设计。
@@ -163,6 +167,7 @@ public final class PlanPlacement {
         return type == Block.class || type == RotatedPillarBlock.class || type == TransparentBlock.class
                 || type == StairBlock.class || type == SlabBlock.class || block == Blocks.GRASS_BLOCK
                 || block == ContentRegistry.SHAFT.get() || block == ContentRegistry.WATER_WHEEL.get()
+                || block == ContentRegistry.CRANE_RAIL.get()
                 || block == ContentRegistry.PIPE_STAND.get()
                 || block == ContentRegistry.POWER_CABLE.get() || block == ContentRegistry.POWER_DISCONNECT.get()
                 || block == ContentRegistry.FEEDER_GOVERNOR.get();
@@ -198,6 +203,9 @@ public final class PlanPlacement {
 
     static boolean frameMount(BlockState base, ItemStack held, Direction face) {
         if (held.is(ContentRegistry.FLOAT_SWITCH_ITEM.get())) return FloatSwitchBlock.accepts(base);
+        if (held.is(ContentRegistry.CRANE_RAIL_ITEM.get()))
+            return base.is(ContentRegistry.BRIDGE_CRANE.get())
+                    && face == base.getValue(BlockStateProperties.HORIZONTAL_FACING);
         if (held.is(ContentRegistry.LANDING_HEAD_ITEM.get()))
             return face.getAxis().isHorizontal() && base.is(ContentRegistry.MECHANICAL_LIFT.get());
         if (held.is(ContentRegistry.CAM_DRUM_ITEM.get())) {
@@ -332,6 +340,8 @@ public final class PlanPlacement {
     /// 比对安装方向，不把进度、阈值或采样结果视作重装要求。
     private static boolean matches(BlockState actual, BlockState planned) {
         if (!actual.is(planned.getBlock())) return false;
+        if (planned.is(ContentRegistry.CRANE_RAIL.get()))
+            return actual.getValue(BlockStateProperties.HORIZONTAL_AXIS) == planned.getValue(BlockStateProperties.HORIZONTAL_AXIS);
         if (planned.is(Blocks.CRAFTER)) {
             return actual.getValue(BlockStateProperties.ORIENTATION) == planned.getValue(BlockStateProperties.ORIENTATION);
         }
@@ -347,7 +357,7 @@ public final class PlanPlacement {
         if (planned.hasProperty(TransportBlock.SLOPE)
                 && actual.getValue(TransportBlock.SLOPE) != planned.getValue(TransportBlock.SLOPE)) return false;
         if (frontOutputMachine(planned) || readsStock(planned) || planned.is(ContentRegistry.LANDING_HEAD.get())
-                || planned.is(ContentRegistry.CAM_DRUM.get())
+                || planned.is(ContentRegistry.CAM_DRUM.get()) || planned.is(ContentRegistry.BRIDGE_CRANE.get())
                 || planned.is(ContentRegistry.BELT.get()) || planned.is(ContentRegistry.PAIRING_DRUM.get())
                 || planned.is(ContentRegistry.SPLITTER.get()) || planned.is(ContentRegistry.SHAFT_ELBOW.get())) {
             return actual.getValue(BlockStateProperties.HORIZONTAL_FACING)
@@ -388,6 +398,7 @@ public final class PlanPlacement {
                 && !(cauldron && receiver)) || (!passive(item.getBlock()) && !anchorPart(stack)
                 && !frontOutputMachine(state) && !readsStock(state) && !state.is(ContentRegistry.SLUICE.get())
                 && !state.is(ContentRegistry.SHAFT_CLUTCH.get()) && !state.is(ContentRegistry.STOCK_GATE.get()) && !elbow
+                && !state.is(ContentRegistry.BRIDGE_CRANE.get())
                 && !state.is(ContentRegistry.AMETHYST_COLLECTOR.get()) && !transport(state) && !crafter && !receiver)
                 || stack.has(DataComponents.CONSUMABLE) || stack.has(DataComponents.BLOCK_ENTITY_DATA)
                 || stack.has(DataComponents.BLOCK_STATE) || !stack.isItemEnabled(level.enabledFeatures())

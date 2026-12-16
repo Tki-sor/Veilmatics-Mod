@@ -18,9 +18,10 @@ EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "me
 CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "powered_mine", "power_accumulator", "tally_counter", "stock_sensor", "moon_cell_generator",
           "metered_feeder", "electric_motor", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge",
           "ridge_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "surge_tank",
-          "service_deck", "guard_rail", "work_lamp", "line_semaphore", "pallet_rack", "stacker", "cam_drum")
+          "service_deck", "guard_rail", "work_lamp", "line_semaphore", "pallet_rack", "stacker", "cam_drum", "bridge_crane")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
-PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "dose_meter", "float_switch", "relay_pump", "stock_gate", "landing_head", "pairing_drum")
+PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "dose_meter", "float_switch", "relay_pump",
+                      "stock_gate", "landing_head", "pairing_drum", "crane_rail")
 BLOCKS = (*CRAFTED_BLOCKS, *PLACEMENT_VARIANTS)
 ITEMS = ("iron_plate", "moon_steel", "steel_plate", "moon_cell", "charged_moon_cell", "moon_drive", "etched_crystal",
          "arcane_chip", "resonant_flux", "geologic_sampler", "power_probe")
@@ -486,6 +487,12 @@ def check_blockstates():
     ], facing=branches,
        flag=("dark", "idle", "run", "billet", "plate", "stop", "short", "dry", "hot_core", "reserve", "drive", "queue", "jam", "tail"),
        watch=("quiet", "fault", "stock", "fluid", "power", "output", "work", "pickup"))
+    horizontal("bridge_crane", lambda: ["bridge_crane"])
+    compare("crane_rail", lambda axis, low_end, high_end: [
+        rotation("crane_rail", y=90 if axis == "x" else 0),
+        *([rotation("crane_rail_stop", y=270 if axis == "x" else 0)] if low_end else []),
+        *([rotation("crane_rail_stop", y=90 if axis == "x" else 180)] if high_end else []),
+    ], axis=("x", "z"), low_end=boolean, high_end=boolean)
     compare("service_deck", lambda axis, waterlogged: [rotation("service_deck", 0, 90 if axis == "x" else 0)],
             axis=("z", "x"), waterlogged=boolean)
     compare("guard_rail", lambda waterlogged, **sides: [
@@ -617,6 +624,8 @@ def check_recipes(client_files):
                             "veilmatics:arcane_chip": 1, "veilmatics:steel_plate": 2}),
         "pallet_rack": Counter({"minecraft:barrel": 2, "veilmatics:shaft": 2,
                                 "veilmatics:iron_plate": 2, "veilmatics:steel_plate": 1}),
+        "bridge_crane": Counter({"veilmatics:electric_motor": 1, "veilmatics:mechanical_lift": 1,
+                                 "veilmatics:shaft": 1, "veilmatics:power_cable": 2, "veilmatics:steel_plate": 2}),
         "service_deck": Counter({"veilmatics:shaft": 3, "veilmatics:steel_plate": 2}),
         "guard_rail": Counter({"veilmatics:shaft": 3, "veilmatics:steel_plate": 1, "minecraft:copper_ingot": 2}),
         "work_lamp": Counter({"minecraft:copper_ingot": 1, "minecraft:glass": 2, "minecraft:redstone_torch": 1,

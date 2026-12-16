@@ -1,0 +1,37 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "casting": "veilmatics:block/crane_casting",
+    "particle": "#casting"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        225,
+        0
+      ],
+      "translation": [
+        0,
+        -2.8,
+        0
+      ],
+      "scale": [
+        0.68,
+        0.68,
+        0.68
+      ]
+    }
+  },
+  "elements": [
+    {"from": [3, 14.75, 0], "to": [13, 16, 16], "faces": {"east": {"uv": [0, 0, 16, 3], "texture": "#casting"}, "west": {"uv": [0, 0, 16, 3], "texture": "#casting"}, "up": {"uv": [0, 0, 16, 3], "texture": "#casting", "rotation": 90}, "down": {"uv": [4, 4, 11, 5], "texture": "#casting", "rotation": 90}}},
+    {"from": [3.5, 9, 0], "to": [12.5, 10.375, 16], "faces": {"east": {"uv": [0, 5, 16, 8], "texture": "#casting"}, "west": {"uv": [0, 5, 16, 8], "texture": "#casting"}, "up": {"uv": [0, 0, 16, 1], "texture": "#casting", "rotation": 90}, "down": {"uv": [0, 3, 16, 5], "texture": "#casting", "rotation": 90}}},
+    {"from": [7.125, 10.375, 0], "to": [8.875, 14.75, 1], "faces": {"east": {"uv": [0, 8, 4, 13], "texture": "#casting"}, "south": {"uv": [0, 8, 4, 13], "texture": "#casting"}, "west": {"uv": [0, 8, 4, 13], "texture": "#casting"}}},
+    {"from": [7.125, 10.375, 7], "to": [8.875, 14.75, 9], "faces": {"north": {"uv": [0, 8, 4, 13], "texture": "#casting"}, "east": {"uv": [0, 8, 4, 13], "texture": "#casting"}, "south": {"uv": [0, 8, 4, 13], "texture": "#casting"}, "west": {"uv": [0, 8, 4, 13], "texture": "#casting"}}},
+    {"from": [7.125, 10.375, 15], "to": [8.875, 14.75, 16], "faces": {"north": {"uv": [0, 8, 4, 13], "texture": "#casting"}, "east": {"uv": [0, 8, 4, 13], "texture": "#casting"}, "west": {"uv": [0, 8, 4, 13], "texture": "#casting"}}},
+    {"from": [7.125, 13.875, 1], "to": [8.875, 14.75, 7], "faces": {"east": {"uv": [0, 1, 16, 3], "texture": "#casting"}, "west": {"uv": [0, 1, 16, 3], "texture": "#casting"}, "down": {"uv": [1, 4, 5, 5], "texture": "#casting", "rotation": 90}}},
+    {"from": [7.125, 10.375, 1], "to": [8.875, 11.25, 7], "faces": {"east": {"uv": [0, 3, 16, 5], "texture": "#casting"}, "west": {"uv": [0, 3, 16, 5], "texture": "#casting"}, "up": {"uv": [1, 2, 6, 5], "texture": "#casting", "rotation": 90}}},
+    {"from": [7.125, 13.875, 9], "to": [8.875, 14.75, 15], "faces": {"east": {"uv": [0, 1, 16, 3], "texture": "#casting"}, "west": {"uv": [0, 1, 16, 3], "texture": "#casting"}, "down": {"uv": [1, 4, 5, 5], "texture": "#casting", "rotation": 90}}},
+    {"from": [7.125, 10.375, 9], "to": [8.875, 11.25, 15], "faces": {"east": {"uv": [0, 3, 16, 5], "texture": "#casting"}, "west": {"uv": [0, 3, 16, 5], "texture": "#casting"}, "up": {"uv": [1, 2, 6, 5], "texture": "#casting", "rotation": 90}}}
+  ]
+}

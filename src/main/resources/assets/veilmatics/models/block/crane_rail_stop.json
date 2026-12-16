@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "casting": "veilmatics:block/crane_casting",
+    "particle": "#casting"
+  },
+  "elements": [
+    {"from": [3, 9, 0], "to": [13, 16, 1.5], "faces": {"north": {"uv": [8, 8, 16, 16], "texture": "#casting"}, "east": {"uv": [0, 8, 8, 13], "texture": "#casting"}, "south": {"uv": [0, 8, 8, 13], "texture": "#casting"}, "west": {"uv": [0, 8, 8, 13], "texture": "#casting"}}},
+    {"from": [2.25, 8.5, 0.125], "to": [4.25, 14.5, 1.8], "faces": {"north": {"uv": [9, 9, 12, 11], "texture": "#casting"}, "east": {"uv": [10, 8, 14, 11], "texture": "#casting"}, "south": {"uv": [10, 8, 14, 11], "texture": "#casting"}, "west": {"uv": [10, 8, 14, 11], "texture": "#casting"}, "up": {"uv": [11, 8, 14, 10], "texture": "#casting"}, "down": {"uv": [12, 13, 16, 16], "texture": "#casting"}}},
+    {"from": [11.75, 8.5, 0.125], "to": [13.75, 14.5, 1.8], "faces": {"north": {"uv": [9, 9, 12, 11], "texture": "#casting"}, "east": {"uv": [10, 8, 14, 11], "texture": "#casting"}, "south": {"uv": [10, 8, 14, 11], "texture": "#casting"}, "west": {"uv": [10, 8, 14, 11], "texture": "#casting"}, "up": {"uv": [11, 8, 14, 10], "texture": "#casting"}, "down": {"uv": [12, 13, 16, 16], "texture": "#casting"}}}
+  ]
+}

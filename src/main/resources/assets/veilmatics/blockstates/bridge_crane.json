@@ -1,0 +1,8 @@
+{
+  "multipart": [
+    {"when": {"facing": "north"}, "apply": {"model": "veilmatics:block/bridge_crane"}},
+    {"when": {"facing": "east"}, "apply": {"model": "veilmatics:block/bridge_crane", "y": 90}},
+    {"when": {"facing": "south"}, "apply": {"model": "veilmatics:block/bridge_crane", "y": 180}},
+    {"when": {"facing": "west"}, "apply": {"model": "veilmatics:block/bridge_crane", "y": 270}}
+  ]
+}

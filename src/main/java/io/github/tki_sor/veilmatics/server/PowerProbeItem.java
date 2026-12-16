@@ -93,6 +93,8 @@ public final class PowerProbeItem extends Item {
         if (source.is(ContentRegistry.WORKS_CRATE_ITEM.get())) return Items.BARREL;
         if (source.is(ContentRegistry.WORK_LAMP_ITEM.get())) return ContentRegistry.INSET_LAMP_ITEM.get();
         if (source.is(ContentRegistry.INSET_LAMP_ITEM.get())) return ContentRegistry.WORK_LAMP_ITEM.get();
+        if (source.is(ContentRegistry.SERVICE_DECK_ITEM.get())) return ContentRegistry.CRANE_RAIL_ITEM.get();
+        if (source.is(ContentRegistry.CRANE_RAIL_ITEM.get())) return ContentRegistry.SERVICE_DECK_ITEM.get();
         if (source.is(ContentRegistry.GUARD_RAIL_ITEM.get())) return ContentRegistry.PIPE_STAND_ITEM.get();
         if (source.is(ContentRegistry.PIPE_STAND_ITEM.get())) return ContentRegistry.GUARD_RAIL_ITEM.get();
         return null;

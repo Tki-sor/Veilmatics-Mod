@@ -63,6 +63,7 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
         fitting(registration, ContentRegistry.MECHANICAL_LIFT_ITEM.get(), "landing");
         fitting(registration, ContentRegistry.SPLITTER_ITEM.get(), "drum");
         fitting(registration, ContentRegistry.WORK_LAMP_ITEM.get(), "light");
+        fitting(registration, ContentRegistry.SERVICE_DECK_ITEM.get(), "crane");
         fitting(registration, ContentRegistry.GUARD_RAIL_ITEM.get(), "brace");
     }
 

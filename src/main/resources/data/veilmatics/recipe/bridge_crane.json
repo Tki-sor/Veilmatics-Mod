@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "veilmatics:power_cable",
+    "L": "veilmatics:mechanical_lift",
+    "S": "veilmatics:steel_plate",
+    "M": "veilmatics:electric_motor",
+    "A": "veilmatics:shaft"
+  },
+  "pattern": [
+    "SAS",
+    "CMC",
+    " L "
+  ],
+  "result": {
+    "id": "veilmatics:bridge_crane",
+    "count": 1
+  }
+}
