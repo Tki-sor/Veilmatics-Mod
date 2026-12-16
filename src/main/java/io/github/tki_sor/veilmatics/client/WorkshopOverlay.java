@@ -92,6 +92,7 @@ public final class WorkshopOverlay {
             submitted = path;
             if (path.size() == 1 && WorkshopPlan.anchorCount() == 1 && !WorkshopPlan.confirmed()) {
                 windMineGuide(mc, path.getFirst());
+                hoistGuide(mc, path.getFirst());
                 recoveryGuide(mc, path.getFirst());
             }
         }
@@ -233,6 +234,32 @@ public final class WorkshopOverlay {
         }
     }
 
+    /// A held stack of guides shows its real vertical reach. Do not invent a
+    /// completed tower, place anything from the off hand or draw through roofs.
+    private static void hoistGuide(Minecraft mc, WorkshopPlan.Cell cell) {
+        if (cell.status() != WorkshopPlan.Status.READY || !cell.state().is(ContentRegistry.GRAVITY_WINCH.get())
+                || !mc.player.getMainHandItem().is(ContentRegistry.GRAVITY_WINCH_ITEM.get())) return;
+        var frames = mc.player.getOffhandItem();
+        if (!frames.is(ContentRegistry.WEIGHT_FRAME_ITEM.get())) return;
+        int count = Math.min(frames.getCount(), io.github.tki_sor.veilmatics.simulation.GravityRule.LEVELS);
+        var foot = cell.pos();
+        int shown = 0;
+        for (int i = 1; i <= count; i++) {
+            var cellPos = foot.above(i);
+            if (!WorkshopPicking.loaded(mc.level, cellPos) || !mc.level.getWorldBorder().isWithinBounds(cellPos)
+                    || !mc.level.isEmptyBlock(cellPos)) break;
+            shown = i;
+            Gizmos.cuboid(new AABB(.05,0,.05,.95,.09,.95).move(cellPos), TOWER_GUIDE);
+        }
+        if (shown == 0) return;
+        var corner = Vec3.atLowerCornerOf(foot.above());
+        for (int i = 0; i < 4; i++) {
+            var start = corner.add((i & 1) == 0 ? .1 : .9, 0, (i & 2) == 0 ? .1 : .9);
+            Gizmos.line(start,start.add(0,shown,0),TOWER_GUIDE.stroke(),1.5f);
+        }
+        Gizmos.cuboid(new AABB(.03,.85,.03,.97,1,.97).move(foot.above(shown)), BARREL_GUIDE);
+    }
+
     private static void ghost(BlockPos pos, BlockState state, int rgb, boolean endpoint, boolean supportNeeded) {
         var style = GizmoStyle.strokeAndFill((endpoint || supportNeeded ? 0xff000000 : 0xd8000000) | rgb,
                 (endpoint ? 2.7f : 1.45f) + (supportNeeded ? 0.7f : 0), (endpoint ? 0x4c000000 : 0x35000000) | rgb);
@@ -241,6 +268,11 @@ public final class WorkshopOverlay {
             beltSurface(center, state, GizmoStyle.strokeAndFill(style.stroke(),
                     endpoint || supportNeeded ? 2.7f : 1.9f, (endpoint ? 0x71000000 : 0x55000000) | rgb));
             if (!WorkshopPlan.invalidBelt()) outputArrow(center, state, 0xff000000 | rgb);
+        } else if (state.is(ContentRegistry.WEIGHT_FRAME.get()) || state.is(ContentRegistry.GRAVITY_WINCH.get())) {
+            state.getShape(EmptyBlockGetter.INSTANCE, pos).forAllBoxes((x, y, z, u, v, w) ->
+                    Gizmos.cuboid(new AABB(x, y, z, u, v, w).move(pos), style));
+            if (state.is(ContentRegistry.GRAVITY_WINCH.get()))
+                facingArrow(center, state.getValue(BlockStateProperties.HORIZONTAL_FACING), style.stroke());
         } else if (PlanPlacement.transport(state) || state.is(ContentRegistry.POWER_CABLE.get())
                 || PlanPlacement.inlinePart(state) || state.is(ContentRegistry.SHAFT_ELBOW.get())
                 || state.is(ContentRegistry.SHAFT_CLUTCH.get())) {

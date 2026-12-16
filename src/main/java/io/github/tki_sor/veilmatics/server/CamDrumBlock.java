@@ -15,7 +15,6 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -99,7 +98,7 @@ public final class CamDrumBlock extends BaseEntityBlock implements PowerProbeIte
     @Override protected InteractionResult useItemOn(ItemStack held, BlockState state, Level level, BlockPos pos,
                                                       Player player, InteractionHand hand, BlockHitResult hit) {
         boolean strip = held.is(ContentRegistry.PUNCHED_STRIP.get());
-        if (!strip && !(held.is(Items.PAPER) && held.getComponentsPatch().isEmpty()))
+        if (!strip && !PaperCopy.plain(held))
             return super.useItemOn(held, state, level, pos, player, hand, hit);
         if (!(level instanceof ServerLevel server)) return InteractionResult.SUCCESS;
         if (!(player instanceof ServerPlayer actor) || !actor.isAlive() || actor.level() != server
@@ -115,18 +114,9 @@ public final class CamDrumBlock extends BaseEntityBlock implements PowerProbeIte
                     ? InteractionResult.SUCCESS : InteractionResult.FAIL;
         }
 
-        var copy = PunchedStripItem.punch(drum.score());
-        if (actual.getCount() == 1 && !actor.hasInfiniteMaterials()) {
-            actor.setItemInHand(hand, copy);
-        } else {
-            // Never consume paper if the completed single strip cannot be stowed.
-            var inventory = actor.getInventory();
-            if ((inventory.getFreeSlot() == -1 && inventory.getSlotWithRemainingSpace(copy) == -1)
-                    || !actor.addItem(copy)) {
-                actor.sendOverlayMessage(Component.translatable("cam_drum.veilmatics.no_room"));
-                return InteractionResult.FAIL;
-            }
-            actual.consume(1, actor);
+        if (!PaperCopy.issue(actor, hand, PunchedStripItem.punch(drum.score()))) {
+            actor.sendOverlayMessage(Component.translatable("cam_drum.veilmatics.no_room"));
+            return InteractionResult.FAIL;
         }
         server.playSound(null, pos, SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, SoundSource.BLOCKS, .6f, 1.3f);
         actor.sendOverlayMessage(Component.translatable("cam_drum.veilmatics.copied", drum.score().span()));

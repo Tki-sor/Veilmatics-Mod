@@ -101,6 +101,14 @@ public final class CounterweightRenderer implements BlockEntityRenderer<Counterw
         var stripe = s.brake ? STOP : STRIPE;
         box(p,out,light,eye,3.25f,y+9.5f,3.25f,12.75f,y+11.5f,12.75f,s.brake ? STOP : CROWN,stripe);
         box(p,out,light,eye,4,y+11.5f,6.5f,12,y+12.5f,9.5f,s.latched ? STRIPE : TOP,EYE);
+        // Four narrow travelling tabs remain visible outside the corner posts
+        // when the weight itself passes directly behind a horizontal tie.
+        var tab = s.brake ? STOP : s.latched ? EYE : CHALK;
+        float low = y + 7.125f, high = y + 9.625f;
+        if (eye.x() < 0) box(p,out,light,eye,.02f,low,13.375f,.625f,high,15.625f,TOP,tab);
+        if (eye.x() > 16) box(p,out,light,eye,15.375f,low,.375f,15.98f,high,2.625f,TOP,tab);
+        if (eye.z() < 0) box(p,out,light,eye,.375f,low,.02f,2.625f,high,.625f,TOP,tab);
+        if (eye.z() > 16) box(p,out,light,eye,13.375f,low,15.375f,15.625f,high,15.98f,TOP,tab);
         if (s.roof <= y + 12.5f) return;
         for (int x=6; x<=10; x+=4) {
             box(p,out,light,eye,x-.375f,y+12.5f,7.625f,x+.375f,s.roof,8.375f,CABLE,CABLE);

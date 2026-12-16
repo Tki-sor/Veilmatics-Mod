@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "R": "minecraft:redstone",
+    "C": "minecraft:copper_ingot",
+    "S": "veilmatics:shaft",
+    "I": "veilmatics:iron_plate",
+    "B": "minecraft:flint"
+  },
+  "pattern": [
+    "CSC",
+    "RBR",
+    "ISI"
+  ],
+  "result": {
+    "id": "veilmatics:chart_recorder",
+    "count": 1
+  }
+}

@@ -7,6 +7,7 @@ import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock;
 import io.github.tki_sor.veilmatics.server.MeteredFeederBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.CallBoardBlock;
+import io.github.tki_sor.veilmatics.server.ChartRecorderBlock;
 import io.github.tki_sor.veilmatics.server.GapWatchBlock;
 import io.github.tki_sor.veilmatics.server.LineSemaphoreBlock;
 import io.github.tki_sor.veilmatics.server.WorksCrateBlock;
@@ -191,6 +192,7 @@ public final class WorkshopHud {
             return store ? facing : hud("crafter_output", facing);
         }
         if (block == ContentRegistry.CALL_BOARD.get()) return CallBoardBlock.glance(state);
+        if (block == ContentRegistry.CHART_RECORDER.get()) return ChartRecorderBlock.glance(state);
         if (block == ContentRegistry.GAP_WATCH.get()) return GapWatchBlock.glance(state);
         if (block == ContentRegistry.CAM_DRUM.get()) {
             var front = state.getValue(BlockStateProperties.HORIZONTAL_FACING);

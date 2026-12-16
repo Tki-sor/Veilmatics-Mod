@@ -17,6 +17,10 @@ import io.github.tki_sor.veilmatics.server.CallBoardBlock;
 import io.github.tki_sor.veilmatics.server.CallBoardEntity;
 import io.github.tki_sor.veilmatics.server.GapWatchBlock;
 import io.github.tki_sor.veilmatics.server.GapWatchEntity;
+import io.github.tki_sor.veilmatics.server.ChartRecorderBlock;
+import io.github.tki_sor.veilmatics.server.ChartRecorderEntity;
+import io.github.tki_sor.veilmatics.server.TraceRollItem;
+import io.github.tki_sor.veilmatics.simulation.TraceRoll;
 import io.github.tki_sor.veilmatics.server.CamDrumBlock;
 import io.github.tki_sor.veilmatics.server.CamDrumEntity;
 import io.github.tki_sor.veilmatics.server.PunchedStripItem;
@@ -108,6 +112,9 @@ public final class ContentRegistry {
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(Veilmatics.MOD_ID);
     private static final DeferredRegister.DataComponents COMPONENTS =
             DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, Veilmatics.MOD_ID);
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<TraceRoll>> CONTACT_CHART =
+            COMPONENTS.registerComponentType("contact_chart", b -> b
+                    .persistent(TraceRollItem.CODEC).networkSynchronized(TraceRollItem.STREAM));
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<CamScore>> CAM_PATTERN =
             COMPONENTS.registerComponentType("cam_pattern", b -> b
                     .persistent(Codec.intRange(0, CamScore.MASK).xmap(CamScore::new, CamScore::word))
@@ -348,6 +355,13 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> CALL_BOARD_ITEM = ITEMS.registerSimpleBlockItem(CALL_BOARD);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CallBoardEntity>> CALL_FRAME =
             ENTITIES.register("call_frame", () -> new BlockEntityType<>(CallBoardEntity::new, CALL_BOARD.get()));
+    public static final DeferredBlock<ChartRecorderBlock> CHART_RECORDER = BLOCKS.registerBlock(
+            "chart_recorder", ChartRecorderBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> CHART_RECORDER_ITEM = ITEMS.registerSimpleBlockItem(CHART_RECORDER);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ChartRecorderEntity>> PEN_BANK =
+            ENTITIES.register("pen_bank", () -> new BlockEntityType<>(ChartRecorderEntity::new, CHART_RECORDER.get()));
+    public static final DeferredItem<TraceRollItem> TRACE_ROLL =
+            ITEMS.registerItem("trace_roll", TraceRollItem::new, p -> p.stacksTo(1));
     public static final DeferredBlock<GapWatchBlock> GAP_WATCH = BLOCKS.registerBlock(
             "gap_watch", GapWatchBlock::new, p -> machine(p).noOcclusion().lightLevel(GapWatchBlock::light));
     public static final DeferredItem<BlockItem> GAP_WATCH_ITEM = ITEMS.registerSimpleBlockItem(GAP_WATCH);
@@ -472,6 +486,8 @@ public final class ContentRegistry {
                     output.accept(GUARD_RAIL_ITEM.get());
                     output.accept(WORK_LAMP_ITEM.get());
                     output.accept(LINE_SEMAPHORE_ITEM.get());
+                    output.accept(CHART_RECORDER_ITEM.get());
+                    output.accept(TRACE_ROLL.get());
                     output.accept(GAP_WATCH_ITEM.get());
                     output.accept(CALL_BOARD_ITEM.get());
                     output.accept(CAM_DRUM_ITEM.get());

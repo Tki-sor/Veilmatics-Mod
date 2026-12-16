@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "steel": "veilmatics:block/chart_recorder",
+    "particle": "#steel"
+  },
+  "elements": [
+    {"name":"Indicator","from":[14.62,5.42,6.48],"to":[15.74,6.3,9.53],"faces":{"up":{"uv":[12,0,16,4],"texture":"#steel"},"north":{"uv":[12,8,16,12],"texture":"#steel"},"south":{"uv":[12,8,16,12],"texture":"#steel"},"east":{"uv":[12,8,16,12],"texture":"#steel"},"west":{"uv":[12,8,16,12],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"Window","from":[4.5,5.02,14.69],"to":[11.5,5.5,14.91],"faces":{"up":{"uv":[12,0,16,4],"texture":"#steel"},"south":{"uv":[12,8,16,12],"texture":"#steel"},"east":{"uv":[12,8,16,12],"texture":"#steel"},"west":{"uv":[12,8,16,12],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}}
+  ]
+}

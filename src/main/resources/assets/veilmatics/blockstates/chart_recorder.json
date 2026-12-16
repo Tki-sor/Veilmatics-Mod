@@ -1,0 +1,9 @@
+{
+  "multipart": [
+    {"apply":{"model":"veilmatics:block/chart_recorder"}},
+    {"when":{"mode":"0"},"apply":{"model":"veilmatics:block/chart_face_0"}},
+    {"when":{"mode":"1"},"apply":{"model":"veilmatics:block/chart_face_1"}},
+    {"when":{"mode":"2"},"apply":{"model":"veilmatics:block/chart_face_2"}},
+    {"when":{"mode":"3"},"apply":{"model":"veilmatics:block/chart_face_3"}}
+  ]
+}
