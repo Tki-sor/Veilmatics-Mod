@@ -554,6 +554,7 @@ public final class Fieldbook {
                     || item==ContentRegistry.DUSK_GLASS_ITEM.get()
                     || item==ContentRegistry.DEMAND_WATCH_ITEM.get()
                     || item==ContentRegistry.MOON_LENS_ITEM.get()
+                    || item==ContentRegistry.MOON_CAROUSEL_ITEM.get()
                     || item==ContentRegistry.THERMAL_BREAKER_ITEM.get() || item==ContentRegistry.FOLDWING_TURBINE_ITEM.get()
                     || item==ContentRegistry.WIRE_BRIDGE_ITEM.get()
                     || item==ContentRegistry.YARD_LIGHT_ITEM.get() || item==ContentRegistry.YARD_LENS_ITEM.get()

@@ -171,15 +171,21 @@ public final class MoonResonatorBlock extends Block implements PowerProbeItem.Lo
         var rear = pos.relative(front.getOpposite());
         var outlet = pos.relative(front);
         var box = MechanicalPressBlock.inventory(level, rear);
-        if (box == null && intent == DriveIntent.RUN) return new Cycle("missing");
+        boolean wheel = box == null && MoonCarouselBlock.fitted(level, rear);
+        if (box == null && !wheel && intent == DriveIntent.RUN) return new Cycle("missing");
         if (!level.isAreaLoaded(pos, 2)) return new Cycle("unloaded");
         if (level.hasNeighborSignal(pos)) return new Cycle("paused");
-        if (box == null) return new Cycle("missing");
+        if (box == null && !wheel) return new Cycle("missing");
         int remaining = STEPS - state.getValue(PROGRESS);
         boolean mayFinish = intent != DriveIntent.LOCAL && remaining <= STEPS_PER_PULSE;
         boolean canFinish;
         Reservation reservation;
-        if (box instanceof BarrelBlockEntity && MoonCellBarrel.chargingPort(level, rear, outlet)) {
+        if (wheel) {
+            var stroke = MoonCarouselBlock.prepare(level, rear, pos, true);
+            if (stroke == null) return new Cycle("wheel_space");
+            canFinish = true;
+            reservation = () -> stroke.valid() ? stroke : null;
+        } else if (box instanceof BarrelBlockEntity && MoonCellBarrel.chargingPort(level, rear, outlet)) {
             var plan = MoonCellBarrel.charge(level, rear, box);
             if (plan.exchange() == null) return new Cycle(plan.phase());
             canFinish = !mayFinish || ComparatorOutput.canNotify(level, rear);

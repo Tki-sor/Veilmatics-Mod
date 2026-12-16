@@ -130,6 +130,17 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
                     k.enabled=menu::editable;
                 }
             }
+            if (type == PortStencil.DRUM) {
+                for (int mode=0;mode<3;mode++) {
+                    int policy=mode;
+                    var window=key(8+mode*37,107,35,18,DrumGauge.policy(policy),() -> {
+                        int ticket=menu.requestPolicy(policy);
+                        if (ticket>=0 && minecraft.gameMode!=null) minecraft.gameMode.handleInventoryButtonClick(menu.containerId,ticket);
+                    });
+                    window.valve=policy;
+                    window.enabled=menu::editable;
+                }
+            }
             if (type == PortStencil.VALVE) {
                 var swap = key(8, 113, 109, 17, word("valve.swap"),
                         () -> submit(PortPlan.of(ShuttleValveBlock.reverse(live))));
@@ -287,6 +298,7 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
         if (live.type() == PortStencil.RUNNER) RunnerGauge.draw(g, font, menu, x + 8, y + 81);
         if (live.type() == PortStencil.WEIR) WeirGauge.draw(g,font,menu,x+8,y+81);
         if (live.type() == PortStencil.SOLAR) SolarGauge.draw(g, font, menu, x + 8, y + 66);
+        if (live.type() == PortStencil.DRUM) DrumGauge.draw(g,font,menu,x+8,y+50);
         if (live.type() == PortStencil.THROTTLE) ImpulseGauge.draw(g, font, menu, x + 8, y + 66);
         if (live.type() == PortStencil.THERMO) ThermopileGauge.draw(g, font, menu, x + 8, y + 66);
         if (live.type() == PortStencil.PRESS && menu.editable())
@@ -432,6 +444,7 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
         BooleanSupplier enabled = () -> true;
         boolean isTab, instrumentKey;
         int stop = -1;
+        int valve=-1;
         @Nullable RelayGear gear;
         @Nullable Direction side;
         @Nullable Role role;
@@ -451,6 +464,10 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
             int x=getX(), y=getY(), w=getWidth(), h=getHeight();
             if (stop >= 0) {
                 WeirGauge.detent(g,font,x,y,stop,stop==menu.weirMark(),isHovered()||isFocused());
+                return;
+            }
+            if (valve>=0) {
+                DrumGauge.key(g,font,valve,x,y,w,h,menu.drumPolicy()==valve,isHovered() || isFocused(),active);
                 return;
             }
             if (gear != null) {

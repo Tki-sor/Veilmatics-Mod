@@ -111,11 +111,21 @@ public final class SiteCaseScreen extends Screen implements WorkshopSurface {
         return -1;
     }
 
-    private static @Nullable KitOrder row(int pick, List<KitOrder> rows) {
-        if (pick < 0 || pick >= KitOrder.capacity()) return null;
-        var product = KitOrder.catalog(pick);
-        for (var row : rows) if (row.item() == product) return row;
-        return null;
+    /// Retain the fixed compartments of old cases and put extended products
+    /// into the first unused slots. The selected code is rechecked on release.
+    private static KitOrder[] tray(List<KitOrder> rows) {
+        var tray = new KitOrder[KitOrder.LINES];
+        int next = 0;
+        // Rows are sorted by catalogue id, so original slots are reserved first.
+        for (var row : rows) {
+            int id = row.catalogIndex();
+            if (id < tray.length) tray[id] = row;
+            else {
+                while (tray[next] != null) next++;
+                tray[next++] = row;
+            }
+        }
+        return tray;
     }
 
     private SiteCaseItem.@Nullable Pick request(int pick) {
@@ -126,9 +136,11 @@ public final class SiteCaseScreen extends Screen implements WorkshopSurface {
         if (pick >= DRAWER && pick < DRAWER + Inventory.getSelectionSize() && SiteCaseItem.filled(box) < LIMIT) {
             int target = pick - DRAWER;
             int token = SiteCaseItem.token(inventory.getItem(target));
-            if (token > 0) return new SiteCaseItem.Pick(slot, target, token);
+            if (token > 0 && SiteCaseItem.hasRow(box, inventory.getItem(target).getItem()))
+                return new SiteCaseItem.Pick(slot, target, token);
         }
-        var order = row(pick, SiteCaseItem.rows(box));
+        if (pick < 0 || pick >= KitOrder.LINES) return null;
+        var order = tray(SiteCaseItem.rows(box))[pick];
         if (order == null || SiteCaseItem.bay(inventory, order.item()) < 0) return null;
         return new SiteCaseItem.Pick(slot, -1, order.button());
     }
@@ -188,18 +200,19 @@ public final class SiteCaseScreen extends Screen implements WorkshopSurface {
         WorkshopHud.text(g, Component.literal("×"), x + 220, y + 9, 9, over == CROSS ? pulse : RUST);
         Component hint = Component.translatable(KEY + (rows.isEmpty() ? "hold" : "pick"));
         Component name = null;
-        for (int i = 0; i < KitOrder.capacity(); i++) {
+        var tray = tray(rows);
+        for (int i = 0; i < tray.length; i++) {
             int a = x + 11 + 36 * (i % 6), b = y + 28 + 28 * (i / 6);
-            var entry = row(i, rows);
-            var product = KitOrder.catalog(i);
+            var entry = tray[i];
             g.fill(a, b, a + 34, b + 26, i == over ? pulse : entry == null ? 0xFF293D4F : STEEL);
             g.fill(a + 1, b + 1, a + 33, b + 24, entry == null ? 0xFF172632 : 0xFF0D1823);
             if (entry == null) {
                 g.fill(a + 12, b + 12, a + 22, b + 13, 0xFF31404D);
                 g.fill(a + 15, b + 11, a + 19, b + 14, 0xFF31404D);
-                if (over == i) hint = Component.translatable(KEY + "empty", product.getDefaultInstance().getHoverName());
+                if (over == i) hint = Component.translatable(KEY + "vacant");
                 continue;
             }
+            var product = entry.item();
             g.item(product.getDefaultInstance(), a + 1, b + 4);
             WorkshopHud.text(g, Component.literal(Integer.toString(entry.target())), a + 19, b + 8, 14, PAPER);
             g.fill(a + 3, b + 22, a + 3 + Math.ceilDiv(28 * entry.target(), LIMIT), b + 23, RUST);
@@ -223,7 +236,8 @@ public final class SiteCaseScreen extends Screen implements WorkshopSurface {
             var stack = inv.getItem(i);
             int a = x + 10 + i * 24, b = y + 116;
             boolean here = over == DRAWER + i;
-            boolean allowed = SiteCaseItem.token(stack) > 0;
+            boolean component = SiteCaseItem.token(stack) > 0;
+            boolean allowed = component && SiteCaseItem.hasRow(box, stack.getItem());
             g.fill(a, b, a + 23, b + 24, here && allowed ? pulse : i == slot ? RUST : STEEL);
             g.fill(a + 1, b + 1, a + 22, b + 23, SHADE);
             if (stack.isEmpty()) {
@@ -233,7 +247,7 @@ public final class SiteCaseScreen extends Screen implements WorkshopSurface {
                 if (stack.getCount() > 1) g.itemDecorations(font, stack, a + 3, b + 4);
                 if (here) {
                     name = stack.getHoverName();
-                    if (allowed) hint = Component.translatable(KEY + (n == LIMIT ? "full" : "in"));
+                    if (component) hint = Component.translatable(KEY + (n == LIMIT ? "full" : allowed ? "in" : "kinds"));
                 }
             }
         }

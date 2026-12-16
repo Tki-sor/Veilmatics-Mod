@@ -105,6 +105,7 @@ final class TracePlate extends ProcessPlate {
         if (source() != TAKEN) return LABELS[source()];
         return switch (preview().chart.end()) {
             case SPLICE -> Component.translatable("chart.veilmatics.end.splice");
+            case HYDRAULIC -> Component.translatable("chart.veilmatics.end.hydraulic");
             case SAMPLE -> text("echo.drill");
             default -> LABELS[source()];
         };
@@ -255,6 +256,7 @@ final class TracePlate extends ProcessPlate {
                 case JAM -> "trace.belt_info";
                 case TAKEN -> switch (preview().chart.end()) {
                     case SPLICE -> "trace.cut_info";
+                    case HYDRAULIC -> "trace.hydraulic";
                     case SAMPLE -> "echo.practice";
                     default -> "trace.measured_info";
                 };

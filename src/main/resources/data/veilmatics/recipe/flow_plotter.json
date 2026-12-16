@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "R": "minecraft:redstone",
+    "C": "minecraft:copper_ingot",
+    "S": "veilmatics:flow_vane",
+    "G": "veilmatics:chart_recorder",
+    "P": "minecraft:iron_ingot"
+  },
+  "pattern": [
+    "PGP",
+    "CSC",
+    " R "
+  ],
+  "result": {
+    "id": "veilmatics:flow_plotter",
+    "count": 1
+  }
+}

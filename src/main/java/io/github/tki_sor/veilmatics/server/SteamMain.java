@@ -31,9 +31,16 @@ public final class SteamMain {
     private record Hop(BlockPos pipe, long path, int depth) {}
 
     record Feed(BlockPos pos, Direction output, long path, Phase phase) {
-        private boolean ready() { return phase==Phase.CHARGED || phase==Phase.TRANSITION; }
+        private boolean ready() { return phase==Phase.CHARGED || phase==Phase.TRANSITION || phase==Phase.STORED; }
+
+        boolean lit(ServerLevel level) {
+            var state=PowerCableBlock.loaded(level,pos);
+            return state!=null && state.getBlock() instanceof SteamGeneratorBlock
+                    && state.getValue(SteamGeneratorBlock.CHARGE)>0;
+        }
 
         int take(ServerLevel level, boolean commit) {
+            if (phase==Phase.STORED) return SteamDrumBlock.discharge(level,pos,output,commit);
             if (!ready() && !(commit && phase==Phase.EMPTY)) return 0;
             return SteamGeneratorBlock.admit(level,pos,output,commit);
         }
@@ -43,6 +50,7 @@ public final class SteamMain {
 
     private @Nullable Feed best;
     private boolean finish;
+    private boolean charging;
     private int sources, ready, uses;
     private Phase reason = Phase.DETACHED;
 
@@ -72,6 +80,15 @@ public final class SteamMain {
         return main.best == null ? new Feed(first,output,0,main.reason) : main.best;
     }
 
+    /// A bank can only recharge from real boiler strokes. Never
+    /// relay between banks, including when two inlets face the same tee.
+    static @Nullable Feed charge(ServerLevel level, BlockPos receiver, Direction from) {
+        var main=new SteamMain();
+        main.charging=true;
+        main.scan(level,receiver.relative(from),SteamCourse.extend(0,from.ordinal()),false);
+        return main.best!=null && main.best.ready() ? main.best : null;
+    }
+
     static Count inspect(ServerLevel level, BlockPos pipe) {
         var main = new SteamMain();
         main.scan(level,pipe,0,true);
@@ -92,6 +109,20 @@ public final class SteamMain {
         if (best==null || !best.ready() || !finish && burning) {
             best = end;
             finish = burning;
+        }
+    }
+
+    private void reserve(ServerLevel level, BlockPos pos, long path, Direction side) {
+        sources++;
+        if (SteamDrumBlock.discharge(level,pos,side.getOpposite(),false)<=0) {
+            if (best==null && reason==Phase.DETACHED) reason=Phase.EMPTY;
+            return;
+        }
+        ready++;
+        // Finish a hot boiler before opening the reserve. Use the oldest
+        // ready reserve stroke before firing cold boilers on this header.
+        if (!finish && (best==null || best.phase()!=Phase.STORED)) {
+            best = new Feed(pos,side.getOpposite(),SteamCourse.extend(path,side.ordinal()),Phase.STORED);
         }
     }
 
@@ -122,6 +153,8 @@ public final class SteamMain {
                 } else if (next.getBlock() instanceof SteamGeneratorBlock) {
                     candidate(level,pos,next,hop.path(),side);
                     if (!countAll && finish) return;
+                } else if (!charging && next.getBlock() instanceof SteamDrumBlock) {
+                    reserve(level,pos,hop.path(),side);
                 } else if (next.getBlock() instanceof ImpulseTurbineBlock) {
                     uses++;
                 }

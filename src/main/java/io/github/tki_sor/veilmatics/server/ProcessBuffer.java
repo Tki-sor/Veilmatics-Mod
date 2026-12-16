@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.server;
 
+import io.github.tki_sor.veilmatics.simulation.PressureBank;
 import io.github.tki_sor.veilmatics.simulation.TowerHead;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
@@ -44,6 +45,8 @@ import org.jspecify.annotations.Nullable;
 
 /// A finite, transaction-aware tank at the machine. Pipe blocks keep neither stock nor a ticker.
 public final class ProcessBuffer extends EnergyBuffer {
+    PressureBank pressure =
+            PressureBank.EMPTY;
     public interface Host extends EntityBlock {
         @Override
         default ProcessBuffer newBlockEntity(BlockPos pos, BlockState state) {
@@ -741,11 +744,17 @@ public final class ProcessBuffer extends EnergyBuffer {
         int fault = input.getByteOr("fault_port", (byte)-1);
         faultPort = fault >= 0 && fault < PORTS.length ? PORTS[fault] : null;
         program = input.getIntOr("program", 0);
+        if (getBlockState().getBlock() instanceof SteamDrumBlock) {
+            pressure = PressureBank.read(input.getIntOr("steam_bank",program),
+                    input.getLongOr("steam_pre",Long.MIN_VALUE),input.getLongOr("steam_last",Long.MIN_VALUE));
+            program=pressure.packed();
+        }
         outlets = input.getByteOr("outlets", (byte) CellMotion.Port.DEFAULT);
         assemblyTicks = input.getByteOr("assembly_t", (byte) 0);
         boosted = input.getBooleanOr("boost", false);
         sampleTick = input.getLongOr("sample_tick", 0L);
-        if (level!=null && level.isClientSide() && getBlockState().getBlock() instanceof ImpulseTurbineBlock)
+        if (level!=null && level.isClientSide() && (getBlockState().getBlock() instanceof ImpulseTurbineBlock
+                || getBlockState().getBlock() instanceof SteamDrumBlock))
             SteamMain.show(level,worldPosition,input.getLongOr("pressure_path",0L),sampleTick);
         shaftJ = input.getIntOr("shaft_j", 0);
         shaftTick = shaftJ > 0 ? sampleTick : Long.MIN_VALUE;
@@ -757,6 +766,11 @@ public final class ProcessBuffer extends EnergyBuffer {
     @Override protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         if (hatch != null) hatch.store(output);
+        if (getBlockState().getBlock() instanceof SteamDrumBlock) {
+            if (pressure.strokes()>0) output.putInt("steam_bank",pressure.packed());
+            if (pressure.previous()!=Long.MIN_VALUE) output.putLong("steam_pre",pressure.previous());
+            if (pressure.latest()!=Long.MIN_VALUE) output.putLong("steam_last",pressure.latest());
+        }
         if (highSteam && getBlockState().getBlock() instanceof SteamGeneratorBlock
                 && getBlockState().getValue(SteamGeneratorBlock.CHARGE) > 0) output.putBoolean("steam_high", true);
         if (supply.amount != 0) output.putInt("process_water", supply.amount);

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "G": "minecraft:glass",
+    "S": "veilmatics:shaft",
+    "M": "veilmatics:moon_steel",
+    "I": "veilmatics:iron_plate"
+  },
+  "pattern": [
+    "G G",
+    "CSC",
+    "IMI"
+  ],
+  "result": {
+    "id": "veilmatics:moon_carousel",
+    "count": 1
+  }
+}

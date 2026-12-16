@@ -20,6 +20,7 @@ import io.github.tki_sor.veilmatics.simulation.CanopyTrial;
 import io.github.tki_sor.veilmatics.simulation.RainDeck;
 import io.github.tki_sor.veilmatics.simulation.SaddleTrial;
 import io.github.tki_sor.veilmatics.simulation.RunnerTrial;
+import io.github.tki_sor.veilmatics.simulation.WeirTrial;
 import io.github.tki_sor.veilmatics.simulation.MistTrial;
 import java.util.List;
 import mezz.jei.api.recipe.RecipeIngredientRole;
@@ -60,6 +61,10 @@ final class UtilityMachineRecipes {
                         ProcessStats.unpowered(CanopyTrial.TICKS),
                         List.of(new Liquid(RecipeIngredientRole.OUTPUT, Fluids.WATER, RainDeck.AREA * RainDeck.RAIN_MB)),
                         text("rain.rule"), text("rain.cover")),
+                card(Machine.PUMPING, "spill_weir", "weir.title", List.of(), List.of(tank(),
+                        stack(LEFT, ContentRegistry.SPILL_WEIR_ITEM.get(), 1),
+                        stack(FRONT, ContentRegistry.ELECTROLYSIS_CELL_ITEM.get(), 2)), List.of(),
+                        ProcessStats.unpowered(WeirTrial.PERIOD), text("weir.rule"), text("weir.setup")),
                 card(Machine.PUMPING, "head_runner", "runner.title", List.of(), List.of(tank(),
                         stack(LEFT, ContentRegistry.HEAD_RUNNER_ITEM.get(), 1),
                         stack(FRONT, ContentRegistry.ELECTROLYSIS_CELL_ITEM.get(), 2)), List.of(),
@@ -156,7 +161,8 @@ final class UtilityMachineRecipes {
 
     static List<MachineRecipe> mining() {
         return List.of(mine(true, false), mine(false, false), mine(true, true), mine(false, true),
-                RifflePlate.recipe(true), RifflePlate.recipe(false));
+                RifflePlate.recipe(true), RifflePlate.recipe(false),
+                SwagePlate.recipe(true), SwagePlate.recipe(false));
     }
 
     private static MachineRecipe mine(boolean iron, boolean sorted) {

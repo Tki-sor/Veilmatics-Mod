@@ -27,7 +27,7 @@ import net.minecraft.world.level.storage.ValueOutput;
 /// inventory edits. A changed route is retraced at the next open tooth.
 public final class DemandFeederEntity extends BlockEntity {
     public static final int REACH = 16;
-    public enum Phase { LINE, IDLE, HOLD, RACK, STRAY, SHORT, SENT, READY, BUSY, CLOSED }
+    public enum Phase { LINE, IDLE, HOLD, RACK, STRAY, SHORT, SENT, READY, BUSY, CLOSED, SWING, BRAKE, DRIVE }
 
     record Pull(Phase phase, int slot, Item sample, int pocket) {
         static final Pull IDLE = stopped(Phase.IDLE), STRAY = stopped(Phase.STRAY), READY = stopped(Phase.READY);
@@ -104,9 +104,9 @@ public final class DemandFeederEntity extends BlockEntity {
         }
         wake(server, switch (phase) {
             case SENT -> travel;
-            case BUSY -> 2;
+            case BUSY, SWING -> 2;
             case READY -> 4;
-            case SHORT, STRAY, CLOSED -> 10;
+            case SHORT, STRAY, CLOSED, BRAKE, DRIVE -> 10;
             default -> 20;
         });
     }
@@ -151,6 +151,14 @@ public final class DemandFeederEntity extends BlockEntity {
     private Pull dispense(ServerLevel server, TransportBlockEntity first, Direction nose, JigTableEntity jig,
                           ArrayList<ItemStack> traffic) {
         var pos = worldPosition.relative(nose.getOpposite());
+        if (FreightBay.online(server, pos) && TransportBlockEntity.present(server, pos) instanceof StockCarouselEntity arm) {
+            var pull = arm.dispatch(server, this, first, nose, jig, traffic, 1 << pitch);
+            if (pull.phase() == Phase.SENT) {
+                stamped = server.getGameTime();
+                travel = TransportBlock.interval(first.getBlockState());
+            }
+            return pull;
+        }
         var rack = FreightBay.find(server, pos);
         if (rack == null) return Pull.stopped(Phase.RACK);
         var pull = jig.request(server, traffic, 1 << pitch, rack, cursor);

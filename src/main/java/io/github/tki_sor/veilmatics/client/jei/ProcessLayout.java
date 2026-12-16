@@ -31,6 +31,7 @@ enum ProcessLayout {
     HEARTH(AlloyPlate::background, AlloyPlate::slots, AlloyPlate::new),
     SLUICE(WashPlate::background, WashPlate::slots, WashPlate::new),
     PUMP("pump", PumpPlate::slots, PumpPlate::new),
+    WEIR("weir_bench", WeirPlate::slots, WeirPlate::new),
     RUNNER("head_bench", RunnerPlate::slots, RunnerPlate::new),
     ARCH("saddle_bench", SaddlePlate::slots, SaddlePlate::new),
     CANOPY("canopy", CanopyPlate::slots, CanopyPlate::new),
@@ -48,6 +49,7 @@ enum ProcessLayout {
     ISOLATOR("primer", PrimerPlate::slots, PrimerPlate::new),
     QUARRY("mining", MiningPlate::slots, MiningPlate::new),
     WET_BED("riffle", RifflePlate::slots, RifflePlate::new),
+    TWIN_DIE("swage", SwagePlate::slots, SwagePlate::new),
     BELT("line", ConveyorPlate::slots, ConveyorPlate::new),
     HOIST("crane", CranePlate::slots, CranePlate::new),
     ROPE("ropeway", RopePlate::slots, RopePlate::new),
@@ -137,6 +139,7 @@ enum ProcessLayout {
             case "power_grid/span" -> FEEDER;
             case "power_grid/relay" -> DEMAND;
             case "mining/riffle_iron", "mining/riffle_copper" -> WET_BED;
+            case "mining/swage_iron", "mining/swage_copper" -> TWIN_DIE;
             case "warehousing/replenishment" -> HOIST;
             case "warehousing/ropeway" -> ROPE;
             case "warehousing/rail_yard" -> RAIL_YARD;
@@ -151,6 +154,7 @@ enum ProcessLayout {
             case "steam_power/heat_bank" -> RECUPERATOR;
             case "pumping/surge_buffer" -> SURGE;
             case "pumping/rain_catchment" -> CANOPY;
+            case "pumping/spill_weir" -> WEIR;
             case "pumping/head_runner" -> RUNNER;
             case "pumping/saddle" -> ARCH;
             case "interlock/level" -> LEVEL;

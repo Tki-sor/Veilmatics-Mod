@@ -14,7 +14,7 @@ public record TraceRoll(List<Integer> points, int ticks, End end) {
     public static final TraceRoll BLANK = new TraceRoll(List.of(0), 0, End.EMPTY);
 
     public enum End {
-        EMPTY, STOP, LIMIT, FULL, COPY, BREAK, SPLICE, SAMPLE;
+        EMPTY, STOP, LIMIT, FULL, COPY, BREAK, SPLICE, SAMPLE, HYDRAULIC;
         private static final End[] ALL = values();
     }
 

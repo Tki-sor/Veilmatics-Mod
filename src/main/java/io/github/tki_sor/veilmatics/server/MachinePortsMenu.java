@@ -35,7 +35,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     private static final int MODEL = 0, FRONT = 1, DRAWING = 2, SERIAL = 4, MAY_EDIT = 5,
             WATER = 6, LAVA = 7, PROGRAM = 8, LOAD = 9, DEMAND = 11, STOCK = 13, FLOOR = 15, HEAT = 16,
             AIR = 18, INTAKE = 19, DELIVERY = 21, SIGNAL = 23, HATCH = 24;
-    private static final int FLOOR_REQUEST = 0xF000, GEAR_REQUEST = 0xF020, MARK_REQUEST = 0xF030;
+    private static final int FLOOR_REQUEST = 0xF000, GEAR_REQUEST = 0xF020, MARK_REQUEST = 0xF030,
+            BANK_REQUEST = 0xF040;
     // A relay has neither its own inlet tank nor a cooling jacket.
     private static final int DRAW_BUDGET = INTAKE, RECEIVING_SPACE = HEAT;
     // Neither the cooling jacket nor its fin controls are present in a mirror field.
@@ -121,6 +122,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         if (request >>> 16 != data.get(take ? RECEIPT + code - TAKE : SERIAL) || !now.equals(seen) || now.type() == null
                 || now.type() == PortStencil.TANK && ProcessBuffer.valve(level, site).floorBuckets() != floorBuckets()
                 || now.type() == PortStencil.WEIR && state.getValue(WeirBlock.MARK) != weirMark()
+                || now.type() == PortStencil.DRUM && state.getValue(SteamDrumBlock.POLICY) != drumPolicy()
                 || now.type() == PortStencil.RELAY && state.getValue(RelayPumpBlock.GEAR) != relayGear()) {
             broadcastChanges();
             return false;
@@ -138,6 +140,11 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         }
         if (now.type() == PortStencil.TANK && code >= FLOOR_REQUEST && code <= FLOOR_REQUEST + 16) {
             if (!ProcessBuffer.adjustValve(level, site, code - FLOOR_REQUEST)) return false;
+            broadcastChanges();
+            return true;
+        }
+        if (now.type() == PortStencil.DRUM && code >= BANK_REQUEST && code <= BANK_REQUEST + 2) {
+            if (!SteamDrumBlock.adjust(level,site,state,code-BANK_REQUEST)) return false;
             broadcastChanges();
             return true;
         }
@@ -174,6 +181,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         if (rewired || current.type() == PortStencil.TANK
                 && ProcessBuffer.valve(level, site).floorBuckets() != floorBuckets()
                 || current.type() == PortStencil.WEIR && state.getValue(WeirBlock.MARK) != weirMark()
+                || current.type() == PortStencil.DRUM && state.getValue(SteamDrumBlock.POLICY) != drumPolicy()
                 || current.type() == PortStencil.RELAY && state.getValue(RelayPumpBlock.GEAR) != relayGear()) {
             data.set(FRONT,current.front().ordinal());
             put(DRAWING,PortPlan.of(current).code());
@@ -282,6 +290,13 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                 data.set(PROGRAM, survey.code());
                 put(MIRRORS_LOW, (int) survey.mirrors());
                 data.set(MIRRORS_HIGH, (int) (survey.mirrors() >>> 32));
+            }
+            if (state.getBlock() instanceof SteamDrumBlock) {
+                var bank=SteamDrumBlock.reserve(level,site);
+                data.set(PROGRAM,bank.packed());
+                data.set(FLOOR,state.getValue(SteamDrumBlock.POLICY));
+                data.set(SIGNAL,PowerDispatch.terminalOpen(level,site) ? 0 : 1);
+                put(STOCK,bank.energyJ());
             }
             if (state.getBlock() instanceof ImpulseTurbineBlock)
                 data.set(PROGRAM, ImpulseTurbineBlock.inspect(level, site, state).ordinal());
@@ -422,7 +437,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     static int processWord(@Nullable PortStencil type, ProcessBuffer machine) {
         int row = type == null || machine.faultPort() == null ? 0 : type.roles().indexOf(machine.faultPort()) + 1;
         return (machine.mode() & 7) | (machine.accelerated() ? 8 : 0)
-                | (type == PortStencil.THROTTLE ? 0 : (machine.recipe() & 0xFF) << 4) | row << 12;
+                | (type == PortStencil.THROTTLE || type == PortStencil.DRUM ? 0 : (machine.recipe() & 0xFF) << 4) | row << 12;
     }
 
     static @Nullable Role faultPort(@Nullable PortStencil type, int value) {
@@ -511,6 +526,11 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     public int runnerCredit() { return machine() == PortStencil.RUNNER ? data.get(HEAT) : 0; }
     public int runnerHead() { return machine() == PortStencil.RUNNER ? programCode() >>> 4 : 0; }
     public HeadRunnerBlock.Stage runnerStage() { return HeadRunnerBlock.Stage.decode(programCode() & 15); }
+    public int drumPolicy() { return machine()==PortStencil.DRUM ? data.get(FLOOR) : -1; }
+    public int requestPolicy(int policy) {
+        if (machine()!=PortStencil.DRUM || !editable() || policy<0 || policy>2) return -1;
+        return data.get(SERIAL)<<16 | (BANK_REQUEST + policy);
+    }
     public int relayGear() { return machine() == PortStencil.RELAY ? data.get(FLOOR) : -1; }
     public int drawBudgetMb() { return machine() == PortStencil.RELAY ? read(DRAW_BUDGET) : -1; }
     public int receivingSpaceMb() { return machine() == PortStencil.RELAY ? read(RECEIVING_SPACE) : -1; }

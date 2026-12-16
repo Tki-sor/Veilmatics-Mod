@@ -12,20 +12,13 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
-import org.jspecify.annotations.Nullable;
 
-/// A removable register on the outside of one tube. The tube still has no ticker,
-/// entity or fluid inventory. The index contains only primitive positions; no level
-/// or chunk is kept alive by a meter in an unloaded part of the factory.
-public final class FlowVane extends BlockEntity {
-    private static final InstrumentMounts SITES = new InstrumentMounts();
+/// Directional pulse pickup, armed by the first confirmed crossing.
+public final class FlowVane extends PipePickup {
     private final VaneWindow window = new VaneWindow();
-    private final InstrumentMounts.Token clip = new InstrumentMounts.Token();
-    private @Nullable Direction mounted;
     private Trip trip = Trip.QUIET;
     private int port = -1, rotor, visual, strength;
     private boolean attached, waiting;
@@ -36,67 +29,19 @@ public final class FlowVane extends BlockEntity {
         super(ContentRegistry.VANE_SPINDLE.get(), pos, state);
     }
 
-    private void watch(@Nullable Direction next) {
-        if (!(level instanceof ServerLevel server) || mounted == next) return;
-        SITES.remount(server, worldPosition, clip, mounted, next);
-        mounted = next;
+    @Override void onMove() {
         window.clear();
         waiting = attached = false;
     }
 
-    /// A bucket can be poured immediately after installation, before onLoad.
-    @Override public void clearRemoved() {
-        super.clearRemoved();
-        if (level instanceof ServerLevel server && server.getServer().isSameThread())
-            watch(getBlockState().getValue(FlowVaneBlock.FACING));
-    }
-
-    @Override public void onLoad() {
-        super.onLoad();
-        if (isRemoved()) return;
-        var state = getBlockState();
-        watch(state.getValue(FlowVaneBlock.FACING));
-        if (level instanceof ServerLevel server) server.scheduleTick(worldPosition, state.getBlock(), 1);
-    }
-
-    @Override public void setBlockState(BlockState state) {
-        super.setBlockState(state);
-        if (!isRemoved() && state.getBlock() instanceof FlowVaneBlock) watch(state.getValue(FlowVaneBlock.FACING));
-    }
-
-    @Override public void setRemoved() {
-        watch(null);
-        super.setRemoved();
-    }
-
-    @Override public void onChunkUnloaded() {
-        watch(null);
-        super.onChunkUnloaded();
-    }
-
-    static boolean fitted(ServerLevel level, BlockPos pipe) { return SITES.faces(level, pipe) != 0; }
-
-    /// Both endpoints of each real edge are observed separately. A vane
-    /// selects precisely one of them. The chosen side remains latched across
-    /// a change of route, so a neighbouring delivery cannot heal its alarm.
-    static void cross(ServerLevel level, BlockPos pipe, Direction face, boolean outward, boolean hot, int mb) {
-        for (int mask = SITES.faces(level, pipe); mask != 0; mask &= mask - 1) {
-            var side = FluidPipeBlock.SIDES[Integer.numberOfTrailingZeros(mask)];
-            var pos = pipe.relative(side);
-            if (!(TransportBlockEntity.present(level, pos) instanceof FlowVane unit)
-                    || unit.isRemoved() || unit.mounted != side.getOpposite()) continue;
-            if (unit.port < 0) unit.engage(level);
-            if (unit.port != face.ordinal()) continue;
-            unit.window.note(level.getGameTime(), outward, hot, mb);
-            if (!unit.waiting) {
-                level.scheduleTick(pos, unit.getBlockState().getBlock(), 1);
-                unit.waiting = true;
-            }
+    @Override void receive(ServerLevel level, Direction face, boolean outward, boolean hot, int mb) {
+        if (port < 0) engage(level);
+        if (port != face.ordinal()) return;
+        window.note(level.getGameTime(), outward, hot, mb);
+        if (!waiting) {
+            level.scheduleTick(worldPosition, getBlockState().getBlock(), 1);
+            waiting = true;
         }
-    }
-
-    private int options(ServerLevel server) {
-        return mounted == null ? 0 : FlowVaneBlock.mouths(server, worldPosition, mounted);
     }
 
     private void engage(ServerLevel server) {
@@ -116,7 +61,7 @@ public final class FlowVane extends BlockEntity {
         return port < 0 || (options(server) & 1 << port) == 0 ? Sample.BLANK : window.sample(server.getGameTime());
     }
 
-    void tick(ServerLevel server, BlockState state) {
+    @Override void tick(ServerLevel server, BlockState state) {
         engage(server);
         long now = server.getGameTime();
         var flow = attached ? window.sample(now) : Sample.BLANK;

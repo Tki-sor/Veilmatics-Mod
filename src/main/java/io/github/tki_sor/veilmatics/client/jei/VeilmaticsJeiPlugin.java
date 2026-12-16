@@ -5,6 +5,7 @@ import static io.github.tki_sor.veilmatics.client.jei.MachineRecipe.text;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.client.CamDrumScreen;
+import io.github.tki_sor.veilmatics.client.FlowChartScreen;
 import io.github.tki_sor.veilmatics.client.SpliceScreen;
 import io.github.tki_sor.veilmatics.client.TraceScreen;
 import io.github.tki_sor.veilmatics.client.Fieldbook;
@@ -36,6 +37,7 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
         registration.addGuiContainerHandler(MachinePortsScreen.class, new MachineLookup());
         registration.addGuiContainerHandler(CamDrumScreen.class, new CamDrumLookup());
         registration.addGuiContainerHandler(TraceScreen.class, new TraceLookup());
+        registration.addGuiContainerHandler(FlowChartScreen.class, new TraceLookup.Reeds());
         registration.addGuiContainerHandler(SpliceScreen.class, new TraceLookup.Press());
     }
 
@@ -68,6 +70,9 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
         registration.addItemStackInfo(List.of(new ItemStack(Items.PAPER),
                 new ItemStack(ContentRegistry.CHART_RECORDER_ITEM.get()), new ItemStack(ContentRegistry.TRACE_ROLL.get()),
                 new ItemStack(ContentRegistry.TAPE_DECK_ITEM.get())), text("trace.instructions"), text("trace.once"));
+        registration.addItemStackInfo(List.of(new ItemStack(ContentRegistry.FLOW_PLOTTER_ITEM.get()),
+                        new ItemStack(ContentRegistry.FLOW_CHART.get())),
+                text("trace.record"), text("trace.flow"), text("trace.hydraulic"));
         registration.addItemStackInfo(List.of(new ItemStack(ContentRegistry.TAPE_SPLICER_ITEM.get()),
                 new ItemStack(ContentRegistry.TRACE_ROLL.get())), text("echo.intro"), text("echo.safe"));
         registration.addItemStackInfo(List.of(new ItemStack(ContentRegistry.RATIO_BALANCE_ITEM.get())),

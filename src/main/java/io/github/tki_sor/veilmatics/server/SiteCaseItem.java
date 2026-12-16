@@ -135,8 +135,17 @@ public final class SiteCaseItem extends Item {
                 new Contents(new KitDocketItem.Bill(KitOrder.forEquipment(counts))));
     }
 
+    /// Cases have twelve compartments. An existing row can still be
+    /// replenished after all twelve have been assigned.
+    public static boolean hasRow(ItemStack box, Item product) {
+        var stock = rows(box);
+        if (stock.size() < KitOrder.LINES) return true;
+        for (var row : stock) if (row.item() == product) return true;
+        return false;
+    }
+
     private static int store(ItemStack box, ItemStack source) {
-        if (units(box) <= 0 || token(source) < 0) return 0;
+        if (units(box) <= 0 || token(source) < 0 || !hasRow(box, source.getItem())) return 0;
         int amount = Math.min(LIMIT - filled(box), source.getCount());
         if (amount > 0) {
             adjust(box, source.getItem(), amount);

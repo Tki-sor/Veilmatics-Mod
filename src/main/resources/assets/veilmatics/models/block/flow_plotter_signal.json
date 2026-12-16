@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "steel": "veilmatics:block/flow_plotter",
+    "particle": "#steel"
+  },
+  "elements": [
+    {"name":"brake handle","from":[5.6,13.26,7.37],"to":[10.4,15.12,7.7],"light_emission":9,"faces":{"up":{"uv":[12,4,16,8],"texture":"#steel"},"north":{"uv":[8,12,12,16],"texture":"#steel"},"south":{"uv":[8,12,12,16],"texture":"#steel"},"east":{"uv":[8,12,12,16],"texture":"#steel"},"west":{"uv":[8,12,12,16],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"brake dog","from":[6.1,14.21,7.69],"to":[9.9,14.69,7.94],"light_emission":13,"faces":{"up":{"uv":[12,12,16,13],"texture":"#steel"},"north":{"uv":[8,12,11,13],"texture":"#steel"},"south":{"uv":[8,12,11,13],"texture":"#steel"},"east":{"uv":[8,12,11,13],"texture":"#steel"},"west":{"uv":[8,12,11,13],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}}
+  ]
+}

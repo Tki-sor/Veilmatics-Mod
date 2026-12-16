@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "powered=false": {
+      "model": "veilmatics:block/moon_carousel"
+    },
+    "powered=true": {
+      "model": "veilmatics:block/moon_carousel_hold"
+    }
+  }
+}

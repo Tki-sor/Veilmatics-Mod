@@ -14,18 +14,75 @@ import org.jspecify.annotations.Nullable;
 public record KitOrder(Item item, int target) {
     private static final int TOKEN = 0x4B000000;
     private static final int AMOUNT = (1 << 20) - 1;
-    // Device positions are also the persistent code on printed site dockets.
-    // Append only, never reuse a code. A ticket has four bits for this field.
-    static final int LINES = 12;
+    // Keep all twelve original 0x4B ticket codes unchanged; the unused
+    // nibble values 12..15 are still invalid. Extended rows use 0x5, an
+    // eight-bit device offset and the same twenty-bit quantity. The row
+    // limit now constrains a single docket or case, not the whole catalogue.
+    private static final int EXTENDED = 0x50000000;
+    private static final int ORIGINAL = 12;
+    public static final int LINES = 12;
+    // Persisted device numbers: append only. These entries are stackable
+    // machine blocks with a matching workbench recipe, never an item container.
     private static final List<Supplier<? extends Item>> PRODUCTS = List.of(
-            ELECTROLYSIS_CELL_ITEM, RIVER_PUMP_ITEM, STEAM_GENERATOR_ITEM, SURGE_TANK_ITEM,
-            ARCANE_ASSEMBLER_ITEM, MOON_RESONATOR_ITEM, FLUID_PIPE_ITEM, POWER_CABLE_ITEM,
-            SHAFT_ITEM, WATER_WHEEL_ITEM, BELT_ITEM, SERVICE_DECK_ITEM);
+            // Steam and electrolysis
+            ELECTROLYSIS_CELL_ITEM, RIVER_PUMP_ITEM, STEAM_GENERATOR_ITEM,
+            SURGE_TANK_ITEM, ARCANE_ASSEMBLER_ITEM, MOON_RESONATOR_ITEM,
+            FLUID_PIPE_ITEM, POWER_CABLE_ITEM, SHAFT_ITEM,
+            WATER_WHEEL_ITEM, BELT_ITEM, SERVICE_DECK_ITEM,
+            // Workcells and dies
+            JIG_TABLE_ITEM, DIE_DRUM_ITEM, DEMAND_FEEDER_ITEM,
+            STOCK_CAROUSEL_ITEM, PICKER_ARM_ITEM, TRANSFER_TRAY_ITEM,
+            MECHANICAL_PRESS_ITEM, ALLOY_FURNACE_ITEM, POWERED_MINE_ITEM,
+            ROCK_CONDENSER_ITEM, SLUICE_ITEM, AMETHYST_COLLECTOR_ITEM,
+            // Conveyors and stores
+            SPLITTER_ITEM, CHUTE_ITEM, MECHANICAL_LIFT_ITEM,
+            METERED_FEEDER_ITEM, LOT_GATE_ITEM, STOCK_SENSOR_ITEM,
+            PALLET_RACK_ITEM, STACKER_ITEM, BRIDGE_CRANE_ITEM,
+            CRANE_STOP_ITEM, DISPATCH_TABLE_ITEM, CASE_ROLLER_ITEM,
+            // Drivetrains and distribution
+            ELECTRIC_MOTOR_ITEM, FLYWHEEL_STARTER_ITEM, SHAFT_CLUTCH_ITEM,
+            SHAFT_FORK_ITEM, SHAFT_ELBOW_ITEM, POWER_ACCUMULATOR_ITEM,
+            POWER_DISCONNECT_ITEM, FEEDER_GOVERNOR_ITEM, THERMAL_BREAKER_ITEM,
+            WIRE_BRIDGE_ITEM, SUPPLY_YOKE_ITEM, SPAN_MAST_ITEM,
+            // Water, wind and heat
+            SADDLE_PIPE_ITEM, RAIN_CROWN_ITEM, RAIN_TROUGH_ITEM,
+            RISER_GLASS_ITEM, HEAT_BRIDGE_ITEM, RECUPERATOR_ITEM,
+            WET_TOWER_ITEM, RIDGE_TURBINE_ITEM, FOLDWING_TURBINE_ITEM,
+            GRAVITY_WINCH_ITEM, WEIGHT_FRAME_ITEM, LINE_WINDING_ITEM,
+            // Moonlight and sun
+            MOON_INFUSER_ITEM, MOON_CELL_GENERATOR_ITEM, MOON_POST_ITEM,
+            PRISM_MIRROR_ITEM, PRISM_SELECTOR_ITEM, SUNWELL_ITEM,
+            SUN_RISER_ITEM, SUN_CROWN_ITEM, HELIOSTAT_ITEM,
+            DUSK_GLASS_ITEM, YARD_LIGHT_ITEM, YARD_LENS_ITEM,
+            // Timing and signalling
+            LINE_SEMAPHORE_ITEM, ROUTE_FLAG_ITEM, CALL_BOARD_ITEM,
+            GAP_WATCH_ITEM, TALLY_COUNTER_ITEM, RATIO_BALANCE_ITEM,
+            CAM_DRUM_ITEM, CHART_RECORDER_ITEM, TAPE_SPLICER_ITEM,
+            TAPE_DECK_ITEM, SHIFT_CLOCK_ITEM, FLAP_BOARD_ITEM,
+            // Yard and service
+            POINT_STAND_ITEM, SHUTTLE_DOCK_ITEM, ROPEWAY_STATION_ITEM,
+            GUARD_RAIL_ITEM, WORK_LAMP_ITEM, WITNESS_RELAY_ITEM,
+            DEMAND_WATCH_ITEM);
 
+    private static final class Codes {
+        static final java.util.Map<Item, Integer> IDS = index();
+
+        private static java.util.Map<Item, Integer> index() {
+            var map = new java.util.IdentityHashMap<Item, Integer>();
+            for (int i = 0; i < PRODUCTS.size(); i++) {
+                if (i >= ORIGINAL + 256 || map.put(catalog(i), i) != null)
+                    throw new IllegalStateException("Invalid construction catalogue entry: " + i);
+            }
+            return map;
+        }
+    }
+
+    public int catalogIndex() { return Codes.IDS.getOrDefault(item, -1); }
     public static Item catalog(int id) { return PRODUCTS.get(id).get(); }
     public static int capacity() { return PRODUCTS.size(); }
 
     public static List<KitOrder> forEquipment(java.util.Map<Item, Integer> list) {
+        if (list.size() > LINES) return List.of();
         var entries = new java.util.ArrayList<KitOrder>();
         for (var product : PRODUCTS) {
             Item item = product.get();
@@ -50,15 +107,21 @@ public record KitOrder(Item item, int target) {
     }
 
     public int button() {
-        for (int i = 0; i < PRODUCTS.size(); i++)
-            if (item == PRODUCTS.get(i).get() && target > 0 && target <= AMOUNT) return TOKEN | (i << 20) | target;
-        return -1;
+        int id = catalogIndex();
+        if (target <= 0 || target > AMOUNT || id < 0) return -1;
+        int tag = id < ORIGINAL ? TOKEN | (id << 20) : EXTENDED | ((id - ORIGINAL) << 20);
+        return tag | target;
     }
 
     static @Nullable KitOrder parse(int packet) {
-        if ((packet & 0xFF000000) != TOKEN) return null;
-        int id = (packet >>> 20) & 15, goal = packet & AMOUNT;
-        if (id >= PRODUCTS.size() || goal == 0) return null;
-        return new KitOrder(PRODUCTS.get(id).get(), goal);
+        int id;
+        if ((packet & 0xFF000000) == TOKEN) {
+            id = packet >>> 20 & 15;
+            if (id >= ORIGINAL) return null;
+        } else if ((packet & 0xF0000000) == EXTENDED) {
+            id = ORIGINAL + (packet >>> 20 & 255);
+        } else return null;
+        int goal = packet & AMOUNT;
+        return id >= capacity() || goal == 0 ? null : new KitOrder(catalog(id), goal);
     }
 }

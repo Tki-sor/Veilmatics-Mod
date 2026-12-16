@@ -153,6 +153,11 @@ public final class MoonCellGeneratorBlock extends Block implements PowerProbeIte
         if (!PowerCableBlock.activePosition(level, input) || !PowerCableBlock.activePosition(level, output)) {
             return Pulse.blocked("unloaded");
         }
+        if (MoonCarouselBlock.fitted(level, input)) {
+            var stroke = MoonCarouselBlock.prepare(level, input, pos, false);
+            return stroke == null ? Pulse.blocked("wheel_wait")
+                    : new Pulse("wheel", state.setValue(CHARGE, PULSES_PER_CELL - 1), stroke);
+        }
         var top = level.getBlockState(output);
         boolean hopper = top.is(Blocks.HOPPER);
         var rear = hopper ? singleBarrel(level, input) : MechanicalPressBlock.inventory(level, input);

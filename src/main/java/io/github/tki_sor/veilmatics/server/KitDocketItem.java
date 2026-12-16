@@ -38,7 +38,7 @@ public final class KitDocketItem extends Item {
             int last = -1;
             for (var row : rows) {
                 int token = row.button();
-                int id = token >>> 20 & 15;
+                int id = row.catalogIndex();
                 if (token < 0 || id <= last) throw new IllegalArgumentException("Invalid or repeated machine");
                 last = id;
             }

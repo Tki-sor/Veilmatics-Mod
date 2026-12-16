@@ -172,7 +172,7 @@ public final class MoonInfuserBlock extends Block implements PowerProbeItem.Loca
         int lamp = switch (step.phase) {
             case "last", "paused", "unloaded" -> ProcessBuffer.PAUSED;
             case "full", "cell_return", "cell_full", "cell_barrel_full" -> ProcessBuffer.JAMMED;
-            case "queued", "working", "ready", "cell_ready", "cell_power", "cell_barrel_ready" -> ProcessBuffer.RUNNING;
+            case "queued", "working", "ready", "cell_ready", "cell_power", "wheel", "cell_barrel_ready" -> ProcessBuffer.RUNNING;
             case "cell_wait" -> state.getValue(CHARGE) != step.charge ? ProcessBuffer.RUNNING : ProcessBuffer.IDLE;
             default -> state.getValue(CHARGE) != step.charge ? ProcessBuffer.RUNNING : ProcessBuffer.NO_STOCK;
         };
@@ -182,14 +182,14 @@ public final class MoonInfuserBlock extends Block implements PowerProbeItem.Loca
         var port = switch (step.phase) {
             case "full", "cell_full" -> PRODUCT;
             case "cell_return" -> BYPRODUCT;
-            case "wait" -> CELL;
+            case "wait", "wheel_wait" -> CELL;
             case "cell_barrel", "cell_barrel_wait", "cell_barrel_full" -> charging ? FEED : CELL;
-            case "missing", "need_cell", "feed" -> FEED;
+            case "missing", "need_cell", "feed", "wheel_space" -> FEED;
             default -> null;
         };
         int recipe = switch (step.phase) {
-            case "cell_full", "cell_wait", "cell_ready", "need_cell" -> FILL_CELL;
-            case "cell_power", "cell_return", "wait" -> DRAW_CELL;
+            case "cell_full", "cell_wait", "cell_ready", "need_cell", "wheel_space" -> FILL_CELL;
+            case "cell_power", "cell_return", "wait", "wheel", "wheel_wait" -> DRAW_CELL;
             case "cell_barrel", "cell_barrel_wait", "cell_barrel_full", "cell_barrel_ready" ->
                     charging ? FILL_CELL : DRAW_CELL;
             case "queued", "working", "ready", "full", "feed" -> MAKE_STEEL;
@@ -295,6 +295,16 @@ public final class MoonInfuserBlock extends Block implements PowerProbeItem.Loca
                 return new Step(charge - 1, 1, "queued", plate::apply);
             }
             BlockPos left = pos.relative(ports.side(CELL));
+            if (MoonCarouselBlock.fitted(level, left) && WorkshopHatch.reserve(level, pos, CELL) == null) {
+                var stroke = MoonCarouselBlock.prepare(level, left, pos, false);
+                if (stroke == null) return new Step(0, 0, "wheel_wait");
+                var blocked = steelBlockage(level, pos, outlet, 0);
+                if (blocked != null) return blocked;
+                return new Step(CAPACITY, 0, "wheel", () -> {
+                    stroke.run();
+                    FrontierOrders.dischargeCell(level, pos);
+                });
+            }
             BlockPos right = pos.relative(ports.side(BYPRODUCT));
             if (role == Role.STEEL) {
                 if (!TransportBlockEntity.available(level, right)) return new Step(0, 0, "unloaded");
@@ -321,6 +331,11 @@ public final class MoonInfuserBlock extends Block implements PowerProbeItem.Loca
         }
 
         if (role == Role.STEEL) return new Step(charge, 0, "feed");
+        if (rear == null && MoonCarouselBlock.fitted(level, inlet)) {
+            if (charge < CAPACITY) return new Step(charge, 0, "cell_wait");
+            var stroke = MoonCarouselBlock.prepare(level, inlet, pos, true);
+            return stroke == null ? new Step(charge, 0, "wheel_space") : chargeCell(level, pos, stroke);
+        }
         if (role == Role.CHARGE && charge == CAPACITY && rear instanceof BarrelBlockEntity
                 && MoonCellBarrel.chargingPort(level, inlet, outlet)
                 && (gathered || level.dimension() == Level.OVERWORLD && MoonLensBlock.skyPath(level, pos, false) >= 0)) {

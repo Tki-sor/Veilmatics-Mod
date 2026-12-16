@@ -363,7 +363,7 @@ final class FluidLine {
             var sink = sinks.get(index);
             // Record an exact terminal split only if a rotor actually sits
             // there. load[] already gives each pipe-to-pipe edge its size.
-            if (sent == null && sink.pipe >= 0 && FlowVane.fitted(level, tubes.get(sink.pipe).pos))
+            if (sent == null && sink.pipe >= 0 && PipePickup.fitted(level, tubes.get(sink.pipe).pos))
                 sent = new int[sinks.size()];
             if (sent != null) sent[index] += amount;
             if (sink.pipe < 0) return;
@@ -393,7 +393,7 @@ final class FluidLine {
                     var inlet = terminal.pipe < 0 ? terminal.pos.relative(terminal.face) : tubes.get(terminal.pipe).pos;
                     if (observing) edge(inlet, terminal.pos, sent[i]);
                     if (terminal.pipe >= 0)
-                        FlowVane.cross(level, inlet, terminal.face.getOpposite(), !reverse, hot, sent[i]);
+                        PipePickup.cross(level, inlet, terminal.face.getOpposite(), !reverse, hot, sent[i]);
                     if (inspected && terminal.pipe >= 0)
                         GlassPulse.face(level, inlet, terminal.face.getOpposite(), !reverse, sent[i], hot);
                 }
@@ -404,9 +404,9 @@ final class FluidLine {
                 // An external capability can both fill and draw through this root
                 // within ten ticks. Balance its missing face without a phantom pipe.
                 if (tube.from != null) {
-                    FlowVane.cross(level, tube.pos, tube.from, reverse, hot, load[i]);
+                    PipePickup.cross(level, tube.pos, tube.from, reverse, hot, load[i]);
                     if (tube.parent >= 0)
-                        FlowVane.cross(level, tubes.get(tube.parent).pos, tube.from.getOpposite(), !reverse, hot, load[i]);
+                        PipePickup.cross(level, tubes.get(tube.parent).pos, tube.from.getOpposite(), !reverse, hot, load[i]);
                 }
                 if (observing && tube.from == null) {
                     GridObservers.wetTap(level, tube.pos, load[i], reverse, hot);

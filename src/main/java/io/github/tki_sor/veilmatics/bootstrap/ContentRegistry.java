@@ -26,6 +26,8 @@ import io.github.tki_sor.veilmatics.server.TapeSplicerEntity;
 import io.github.tki_sor.veilmatics.server.RatioBalanceBlock;
 import io.github.tki_sor.veilmatics.server.RatioBalanceEntity;
 import io.github.tki_sor.veilmatics.server.ShiftClockBlock;
+import io.github.tki_sor.veilmatics.server.FlowChartItem;
+import io.github.tki_sor.veilmatics.simulation.FlowChart;
 import io.github.tki_sor.veilmatics.server.ShiftCardItem;
 import io.github.tki_sor.veilmatics.server.DemandSlipItem;
 import io.github.tki_sor.veilmatics.simulation.DemandTape;
@@ -39,6 +41,8 @@ import io.github.tki_sor.veilmatics.server.DeviationRelayBlock;
 import io.github.tki_sor.veilmatics.server.DeviationRelayEntity;
 import io.github.tki_sor.veilmatics.server.FlowVaneBlock;
 import io.github.tki_sor.veilmatics.server.FlowVane;
+import io.github.tki_sor.veilmatics.server.FlowPlotterBlock;
+import io.github.tki_sor.veilmatics.server.FlowPlotter;
 import io.github.tki_sor.veilmatics.server.TapeDeckBlock;
 import io.github.tki_sor.veilmatics.server.TapeDeckEntity;
 import io.github.tki_sor.veilmatics.server.ChartRecorderBlock;
@@ -61,6 +65,7 @@ import io.github.tki_sor.veilmatics.server.MastHead;
 import io.github.tki_sor.veilmatics.server.GravityWinchBlock;
 import io.github.tki_sor.veilmatics.server.SunwellBlock;
 import io.github.tki_sor.veilmatics.server.ImpulseTurbineBlock;
+import io.github.tki_sor.veilmatics.server.SteamDrumBlock;
 import io.github.tki_sor.veilmatics.server.ThermopileBlock;
 import io.github.tki_sor.veilmatics.server.DuskGlassBlock;
 import io.github.tki_sor.veilmatics.server.SandReservoir;
@@ -124,6 +129,8 @@ import io.github.tki_sor.veilmatics.server.DemandFeederBlock;
 import io.github.tki_sor.veilmatics.server.JigTableEntity;
 import io.github.tki_sor.veilmatics.server.DieDrumEntity;
 import io.github.tki_sor.veilmatics.server.DemandFeederEntity;
+import io.github.tki_sor.veilmatics.server.StockCarouselBlock;
+import io.github.tki_sor.veilmatics.server.StockCarouselEntity;
 import io.github.tki_sor.veilmatics.server.TransferTrayBlock;
 import io.github.tki_sor.veilmatics.server.TransferTrayEntity;
 import io.github.tki_sor.veilmatics.server.PickerArmBlock;
@@ -160,6 +167,7 @@ import io.github.tki_sor.veilmatics.server.BandingEntity;
 import io.github.tki_sor.veilmatics.server.MoonCellGeneratorBlock;
 import io.github.tki_sor.veilmatics.server.MoonInfuserBlock;
 import io.github.tki_sor.veilmatics.server.MoonLensBlock;
+import io.github.tki_sor.veilmatics.server.MoonCarouselBlock;
 import io.github.tki_sor.veilmatics.server.MoonResonatorBlock;
 import io.github.tki_sor.veilmatics.server.SluiceBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
@@ -190,6 +198,9 @@ public final class ContentRegistry {
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(Veilmatics.MOD_ID);
     private static final DeferredRegister.DataComponents COMPONENTS =
             DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, Veilmatics.MOD_ID);
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<FlowChart>> HYDROGRAM =
+            COMPONENTS.registerComponentType("hydrogram", b -> b
+                    .persistent(FlowChartItem.CODEC).networkSynchronized(FlowChartItem.STREAM));
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<ShiftCardItem.Card>> SHIFT_REPORT =
             COMPONENTS.registerComponentType("shift_report", b -> b
                     .persistent(ShiftCardItem.CODEC).networkSynchronized(ShiftCardItem.STREAM));
@@ -365,6 +376,11 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> MOON_LENS_ITEM = ITEMS.registerSimpleBlockItem(MOON_LENS);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MoonLensBlock.Eye>> MOON_EYE =
             ENTITIES.register("moon_eye", () -> new BlockEntityType<>(MoonLensBlock.Eye::new, MOON_LENS.get()));
+    public static final DeferredBlock<MoonCarouselBlock> MOON_CAROUSEL = BLOCKS.registerBlock(
+            "moon_carousel", MoonCarouselBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> MOON_CAROUSEL_ITEM = ITEMS.registerSimpleBlockItem(MOON_CAROUSEL);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MoonCarouselBlock.Rotor>> MOON_ROTOR =
+            ENTITIES.register("moon_rotor", () -> new BlockEntityType<>(MoonCarouselBlock.Rotor::new, MOON_CAROUSEL.get()));
     public static final DeferredBlock<DuskGlassBlock> DUSK_GLASS = BLOCKS.registerBlock(
             "dusk_glass", DuskGlassBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> DUSK_GLASS_ITEM = ITEMS.registerSimpleBlockItem(DUSK_GLASS);
@@ -467,6 +483,9 @@ public final class ContentRegistry {
             "steam_duct", SteamDuctBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> STEAM_DUCT_ITEM = ITEMS.registerSimpleBlockItem(STEAM_DUCT);
 
+    public static final DeferredBlock<SteamDrumBlock> STEAM_DRUM = BLOCKS.registerBlock(
+            "steam_drum", SteamDrumBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> STEAM_DRUM_ITEM = ITEMS.registerSimpleBlockItem(STEAM_DRUM);
     public static final DeferredBlock<ImpulseTurbineBlock> IMPULSE_TURBINE = BLOCKS.registerBlock(
             "impulse_turbine", ImpulseTurbineBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> IMPULSE_TURBINE_ITEM = ITEMS.registerSimpleBlockItem(IMPULSE_TURBINE);
@@ -603,6 +622,11 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> FLOW_VANE_ITEM = ITEMS.registerSimpleBlockItem(FLOW_VANE);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FlowVane>> VANE_SPINDLE =
             ENTITIES.register("vane_spindle", () -> new BlockEntityType<>(FlowVane::new, FLOW_VANE.get()));
+    public static final DeferredBlock<FlowPlotterBlock> FLOW_PLOTTER = BLOCKS.registerBlock(
+            "flow_plotter", FlowPlotterBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> FLOW_PLOTTER_ITEM = ITEMS.registerSimpleBlockItem(FLOW_PLOTTER);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FlowPlotter>> PLOT_DRUM =
+            ENTITIES.register("plot_drum", () -> new BlockEntityType<>(FlowPlotter::new, FLOW_PLOTTER.get()));
     public static final DeferredBlock<TapeDeckBlock> TAPE_DECK = BLOCKS.registerBlock(
             "tape_deck", TapeDeckBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> TAPE_DECK_ITEM = ITEMS.registerSimpleBlockItem(TAPE_DECK);
@@ -613,6 +637,8 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> CHART_RECORDER_ITEM = ITEMS.registerSimpleBlockItem(CHART_RECORDER);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ChartRecorderEntity>> PEN_BANK =
             ENTITIES.register("pen_bank", () -> new BlockEntityType<>(ChartRecorderEntity::new, CHART_RECORDER.get()));
+    public static final DeferredItem<FlowChartItem> FLOW_CHART =
+            ITEMS.registerItem("flow_chart", FlowChartItem::new, p -> p.stacksTo(1));
     public static final DeferredItem<ShiftCardItem> SHIFT_CARD =
             ITEMS.registerItem("shift_card", ShiftCardItem::new, p -> p.stacksTo(1));
     public static final DeferredItem<DemandSlipItem> DEMAND_SLIP =
@@ -676,6 +702,11 @@ public final class ContentRegistry {
             "jig_table", JigTableBlock::new, properties -> machine(properties).noOcclusion());
     public static final DeferredBlock<DieDrumBlock> DIE_DRUM = BLOCKS.registerBlock(
             "die_drum", DieDrumBlock::new, properties -> machine(properties).noOcclusion());
+    public static final DeferredBlock<StockCarouselBlock> STOCK_CAROUSEL = BLOCKS.registerBlock(
+            "stock_carousel", StockCarouselBlock::new, properties -> machine(properties).noOcclusion());
+    public static final DeferredItem<BlockItem> STOCK_CAROUSEL_ITEM = ITEMS.registerSimpleBlockItem(STOCK_CAROUSEL);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<StockCarouselEntity>> CAROUSEL_SPINDLE =
+            ENTITIES.register("carousel_spindle", () -> new BlockEntityType<>(StockCarouselEntity::new, STOCK_CAROUSEL.get()));
     public static final DeferredBlock<DemandFeederBlock> DEMAND_FEEDER = BLOCKS.registerBlock(
             "demand_feeder", DemandFeederBlock::new, properties -> machine(properties).noOcclusion());
     public static final DeferredItem<BlockItem> JIG_TABLE_ITEM = ITEMS.registerSimpleBlockItem(JIG_TABLE);
@@ -751,7 +782,7 @@ public final class ContentRegistry {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ProcessBuffer>> PROCESS_BUFFER =
             ENTITIES.register("process_buffer", () -> new BlockEntityType<>(ProcessBuffer::new,
                     STEAM_GENERATOR.get(), ELECTROLYSIS_CELL.get(), ARCANE_ASSEMBLER.get(), ALLOY_FURNACE.get(), SUNWELL.get(),
-                    RIFFLE_TABLE.get(), SWAGE_MILL.get(), IMPULSE_TURBINE.get(), ROCK_CONDENSER.get(), THERMOPILE.get(), LAVA_LADLE.get(),
+                    RIFFLE_TABLE.get(), SWAGE_MILL.get(), IMPULSE_TURBINE.get(), STEAM_DRUM.get(), ROCK_CONDENSER.get(), THERMOPILE.get(), LAVA_LADLE.get(),
                     SURGE_TANK.get(), RISER_GLASS.get(), MOON_INFUSER.get()));
 
     private static Properties machine(Properties properties) {
@@ -788,6 +819,7 @@ public final class ContentRegistry {
                     output.accept(IRON_PLATE.get());
                     output.accept(MOON_INFUSER_ITEM.get());
                     output.accept(MOON_LENS_ITEM.get());
+                    output.accept(MOON_CAROUSEL_ITEM.get());
                     output.accept(MOON_STEEL.get());
                     output.accept(ALLOY_FURNACE_ITEM.get());
                     output.accept(HEAT_BRIDGE_ITEM.get());
@@ -830,6 +862,7 @@ public final class ContentRegistry {
                     output.accept(ROUTE_FLAG_ITEM.get());
                     output.accept(LINE_SEMAPHORE_ITEM.get());
                     output.accept(CHART_RECORDER_ITEM.get());
+                    output.accept(FLOW_CHART.get());
                     output.accept(SHIFT_CARD.get());
                     output.accept(TRACE_ROLL.get());
                     output.accept(TAPE_SPLICER_ITEM.get());
@@ -840,6 +873,7 @@ public final class ContentRegistry {
                     output.accept(WITNESS_RELAY_ITEM.get());
                     output.accept(DEVIATION_RELAY_ITEM.get());
                     output.accept(FLOW_VANE_ITEM.get());
+                    output.accept(FLOW_PLOTTER_ITEM.get());
                     output.accept(TAPE_DECK_ITEM.get());
                     output.accept(GAP_WATCH_ITEM.get());
                     output.accept(CALL_BOARD_ITEM.get());
@@ -855,6 +889,7 @@ public final class ContentRegistry {
                     output.accept(JIG_TABLE_ITEM.get());
                     output.accept(DIE_DRUM_ITEM.get());
                     output.accept(DEMAND_FEEDER_ITEM.get());
+                    output.accept(STOCK_CAROUSEL_ITEM.get());
                     output.accept(STACKER_ITEM.get());
                     output.accept(FLUID_PIPE_ITEM.get());
                     output.accept(SADDLE_PIPE_ITEM.get());
@@ -867,6 +902,7 @@ public final class ContentRegistry {
                     output.accept(RAIN_TROUGH_ITEM.get());
                     output.accept(ROCK_CONDENSER_ITEM.get());
                     output.accept(IMPULSE_TURBINE_ITEM.get());
+                output.accept(STEAM_DRUM_ITEM.get());
                     output.accept(STEAM_DUCT_ITEM.get());
                     output.accept(THERMOPILE_ITEM.get());
                     output.accept(LAVA_LADLE_ITEM.get());

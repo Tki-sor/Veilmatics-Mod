@@ -63,9 +63,9 @@ public final class DemandFeederRenderer implements BlockEntityRenderer<DemandFee
         s.pitch = head.pitch();
         s.pocket = head.pocket();
         s.colour = switch (head.phase()) {
-            case READY, SENT -> 0xFF69DBBD;
-            case RACK, STRAY, SHORT, CLOSED -> 0xFFFF7850;
-            case BUSY, HOLD -> 0xFFE6AE66;
+            case READY, SENT, SWING -> 0xFF69DBBD;
+            case RACK, STRAY, SHORT, CLOSED, BRAKE -> 0xFFFF7850;
+            case BUSY, HOLD, DRIVE -> 0xFFE6AE66;
             default -> 0xFF60758B;
         };
         float f = Math.clamp((level.getGameTime() - head.stamped() + partial) / head.travel(), 0F, 1F);

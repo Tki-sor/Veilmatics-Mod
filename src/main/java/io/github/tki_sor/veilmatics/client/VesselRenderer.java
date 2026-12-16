@@ -43,7 +43,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
 
     public static final class State extends BlockEntityRenderState {
         static final int HIDDEN = 0, TANK = 1, BOILER = 2, CELL = 3, ASSEMBLER = 4, FORGE = 5,
-                QUENCH = 6, LADLE = 7, RISER = 8, SOLAR = 9, THERMO = 10, RIFFLE = 11, THROTTLE = 12, SWAGE = 14;
+                QUENCH = 6, LADLE = 7, RISER = 8, SOLAR = 9, THERMO = 10, RIFFLE = 11, THROTTLE = 12, DRUM = 13, SWAGE = 14;
         int kind;
         public float level, mark, phase, time, shaftAngle;
         public int mode, recipe, outlets;
@@ -119,6 +119,16 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             state.mark = (float) entity.lavaMb() / ProcessWater.QUENCH_LAVA_MB;
             state.active = entity.mode() == ProcessBuffer.RUNNING;
             state.phase = state.active ? (world.getGameTime() - entity.sampleTick() + partial) / 12f : 0;
+            return;
+        }
+        if (block.is(ContentRegistry.STEAM_DRUM.get())) {
+            state.kind = State.DRUM;
+            state.facing = block.getValue(SteamGeneratorBlock.FACING);
+            state.recipe = entity.recipe();
+            state.mode = block.getValue(io.github.tki_sor.veilmatics.server.SteamDrumBlock.POLICY);
+            state.active = entity.mode() == ProcessBuffer.RUNNING;
+            state.boosted = entity.accelerated();
+            state.phase = state.active ? Math.clamp((world.getGameTime()-entity.sampleTick()+partial)/6f,0f,1f) : 1f;
             return;
         }
         if (block.is(ContentRegistry.IMPULSE_TURBINE.get())) {
@@ -227,6 +237,10 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         }
         if (state.kind == State.QUENCH) {
             QuenchWorks.submit(state, poses, out, camera);
+            return;
+        }
+        if (state.kind == State.DRUM) {
+            DrumWorks.submit(state,poses,out,camera);
             return;
         }
         if (state.kind == State.THROTTLE) {

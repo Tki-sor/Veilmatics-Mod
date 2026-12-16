@@ -43,6 +43,7 @@ public final class TraceRollItem extends Item {
         return switch (read(stack).end()) {
             case EMPTY -> Component.translatable("splice.veilmatics.blank");
             case SPLICE -> Component.translatable("splice.veilmatics.product");
+            case HYDRAULIC -> Component.translatable("chart.veilmatics.end.hydraulic");
             case SAMPLE -> Component.translatable("chart.veilmatics.end.sample");
             default -> Component.translatable("splice.veilmatics.original");
         };

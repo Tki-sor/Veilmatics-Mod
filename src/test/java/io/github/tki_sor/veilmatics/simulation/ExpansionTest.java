@@ -29,7 +29,46 @@ public final class ExpansionTest {
             }
         }
         route();
-        System.out.println("Compound steam: 18 full charges, idle, legacy carry and trip limits passed.");
+        pressure();
+        System.out.println("Compound steam: 18 full charges, idle, legacy carry, all 256 grades, turns and rate limits passed.");
+    }
+
+    private static void pressure() {
+        for (int bits=0;bits<1<<ADMISSIONS;bits++) {
+            var drum=PressureBank.EMPTY;
+            int charged=0;
+            for (int slot=0;slot<ADMISSIONS;slot++) {
+                int impulse=delivered((bits & 1<<slot)!=0);
+                charged+=impulse;
+                drum=drum.fill(impulse);
+                check(drum.energyJ()==charged);
+                check(PressureBank.read(drum.packed()).equals(drum));
+            }
+            check(drum.full() && drum.grades()==bits);
+            check(drum.fill(EXPANDED_J)==drum && drum.analog()>0 && drum.analog()<=15);
+            int returned=0;
+            for (int i=0;i<ADMISSIONS;i++) {
+                long now=(i/2)*10L+((i&1)==0 ? 9 : 10);
+                int grade=delivered((bits&1<<i)!=0);
+                check(drum.peek(now)==grade && drum.peek(now)==grade);
+                drum=drum.release(now);
+                returned+=grade;
+                check(returned+drum.energyJ()==charged);
+                drum=PressureBank.read(drum.packed(),drum.previous(),drum.latest());
+                if ((i&1)!=0) {
+                    check(drum.peek(now)==0 && drum.release(now)==drum);
+                    check(drum.peek(now+8)==0);
+                }
+            }
+            check(drum.energyJ()==0 && drum.analog()==0 && drum.strokes()==0);
+            check(drum.peek(999)==0 && drum.release(999)==drum);
+            check(drum.fill(4001)==drum && drum.fill(0)==drum);
+            check(drum.fill(STANDARD_J).fill(EXPANDED_J).grades()==2);
+        }
+        var twin=PressureBank.EMPTY.fill(EXPANDED_J).fill(STANDARD_J).fill(EXPANDED_J);
+        twin=twin.release(20).release(20);
+        check(twin.peek(29)==0 && twin.peek(30)==EXPANDED_J);
+        check(PressureBank.read(0xfff).energyJ()==BATCH_J);
     }
 
     private static void route() {

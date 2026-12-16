@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/stock_carousel"
+    },
+    "facing=east": {
+      "model": "veilmatics:block/stock_carousel",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/stock_carousel",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/stock_carousel",
+      "y": 270
+    }
+  }
+}

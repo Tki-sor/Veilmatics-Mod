@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "A": "veilmatics:picker_arm",
+    "T": "veilmatics:transfer_tray",
+    "R": "minecraft:redstone",
+    "C": "minecraft:copper_ingot"
+  },
+  "pattern": [
+    " T ",
+    "CAC",
+    " R "
+  ],
+  "result": {
+    "id": "veilmatics:stock_carousel",
+    "count": 1
+  }
+}

@@ -77,8 +77,11 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
         ItemStack actual = screen.getMenu().displayItem();
         if (actual.is(ContentRegistry.LAVA_LADLE_ITEM.get()))
             return List.of(new Sheet(Machine.THERMAL, menu));
+        if (actual.is(ContentRegistry.SWAGE_MILL_ITEM.get()))
+            return List.of(new MillSnapshot(menu.recipe(), menu.accelerated(), menu.faultPort()));
         if (actual.is(ContentRegistry.RIFFLE_TABLE_ITEM.get()))
             return List.of(new SluiceSnapshot(menu.recipe(), menu.programCode(), menu.waterMb(), menu.faultPort()));
+        if (actual.is(ContentRegistry.SPILL_WEIR_ITEM.get())) return List.of(new Weir(menu.weirMark()));
         if (actual.is(ContentRegistry.HEAD_RUNNER_ITEM.get()))
             return List.of(new Runner(menu.runnerSourceMb(), menu.runnerReserveMb(), menu.runnerDelta16()));
         if (actual.is(ContentRegistry.SURGE_TANK_ITEM.get()))
@@ -187,6 +190,15 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
         }
     }
 
+    private record Weir(int mark) implements Heading {
+        @Override public void getTooltip(ITooltipBuilder tip) { tip.add(MachineRecipe.text("weir.live")); }
+        @Override public void onClick(IFocusFactory ignored, IRecipesGui gui) {
+            MachineBook.open(Machine.PUMPING.recipeId("spill_weir"), page -> {
+                if (page instanceof WeirPlate model && mark >= 0) model.start(mark);
+            });
+        }
+    }
+
     private record Runner(int source, int floor, int delta) implements Heading {
         @Override public void getTooltip(ITooltipBuilder tip) {
             tip.add(MachineRecipe.text(source >= 0 ? "runner.live" : "desk.read"));
@@ -194,6 +206,16 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
         @Override public void onClick(IFocusFactory ignored, IRecipesGui gui) {
             MachineBook.open(Machine.PUMPING.recipeId("head_runner"), page -> {
                 if (page instanceof RunnerPlate model && source >= 0) model.start(source, floor, delta);
+            });
+        }
+    }
+
+    private record MillSnapshot(int pockets, boolean copper, MachinePorts.Role fault) implements Heading {
+        @Override public void onClick(IFocusFactory ignored, IRecipesGui gui) {
+            boolean copperPage = fault == MachinePorts.Role.BYPRODUCT
+                    || fault != MachinePorts.Role.PRODUCT && (pockets >= 10 && pockets % 10 == 0 || copper);
+            MachineBook.open(Machine.MINING.recipeId(copperPage ? "swage_copper" : "swage_iron"), page -> {
+                if (page instanceof SwagePlate mill) mill.inspect(pockets, copper, fault);
             });
         }
     }

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "D": "veilmatics:steam_duct",
+    "B": "minecraft:cauldron",
+    "P": "minecraft:piston",
+    "C": "minecraft:copper_ingot"
+  },
+  "pattern": [
+    "SPS",
+    "CBC",
+    "SDS"
+  ],
+  "result": {
+    "id": "veilmatics:steam_drum",
+    "count": 1
+  }
+}

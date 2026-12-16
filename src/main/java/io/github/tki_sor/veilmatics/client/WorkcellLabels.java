@@ -7,6 +7,8 @@ import io.github.tki_sor.veilmatics.server.DieDrumEntity;
 import io.github.tki_sor.veilmatics.server.JigTableEntity;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
+import io.github.tki_sor.veilmatics.server.StockCarouselBlock;
+import io.github.tki_sor.veilmatics.server.StockCarouselEntity;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import java.util.Locale;
@@ -94,13 +96,29 @@ final class WorkcellLabels {
     static @Nullable Component companion(Minecraft mc, @Nullable BlockPos pos, @Nullable BlockState state,
                                          boolean pinned) {
         if (state == null || pos == null || mc.level == null || mc.player == null
-                || !(state.getBlock() instanceof DemandFeederBlock || state.getBlock() instanceof DieDrumBlock)
+                || !(state.getBlock() instanceof DemandFeederBlock || state.getBlock() instanceof DieDrumBlock
+                || state.getBlock() instanceof StockCarouselBlock)
                 || !mc.level.hasChunkAt(pos) || !mc.player.isWithinBlockInteractionRange(pos, 0)) return null;
         var unit = mc.level.getBlockEntity(pos);
+        if (unit instanceof StockCarouselEntity arm) {
+            if (pinned) return arm.read();
+            return switch (arm.stage()) {
+                case EMPTY -> tag("die_rack");
+                case WAIT -> tag("feed");
+                case MOTOR -> tag("power");
+                case PARK -> tag("hold");
+                case STOP -> tag("pause");
+                case STALE -> tag("die_extra");
+                case RETURN, SWING -> arm.read();
+            };
+        }
         if (unit instanceof DemandFeederEntity feeder) {
             if (pinned) return feeder.read();
             return switch (feeder.phase()) {
                 case READY -> tag("die_ready");
+                case SWING -> tag("active");
+                case BRAKE -> tag("die_extra");
+                case DRIVE -> tag("power");
                 case SHORT -> tag("feed");
                 case RACK -> tag("die_rack");
                 case LINE -> tag("die_line");

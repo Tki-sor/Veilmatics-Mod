@@ -87,7 +87,7 @@ public final class ImpulseTurbineBlock extends Block implements PowerPlant, Proc
     @Override public int ratedW() { return Expansion.RATED_W; }
 
     public enum Phase {
-        DETACHED, BACKWARDS, EMPTY, STROKE, TRANSITION, CHARGED, LOCKED, STOPPED, SHUT, LIMIT;
+        DETACHED, BACKWARDS, EMPTY, STROKE, TRANSITION, CHARGED, LOCKED, STOPPED, SHUT, LIMIT, STORED;
 
         private static final Phase[] PHASES = values();
 

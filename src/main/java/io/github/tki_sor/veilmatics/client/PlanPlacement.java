@@ -263,6 +263,7 @@ public final class PlanPlacement {
                 || held.is(ContentRegistry.DUSK_GLASS_ITEM.get())
                 || held.is(ContentRegistry.DEMAND_WATCH_ITEM.get())
                 || held.is(ContentRegistry.MOON_LENS_ITEM.get())
+                || held.is(ContentRegistry.MOON_CAROUSEL_ITEM.get())
                 || held.is(ContentRegistry.SHAFT_FORK_ITEM.get())
                 || held.is(ContentRegistry.CALL_BOARD_ITEM.get()) || held.is(ContentRegistry.GAP_WATCH_ITEM.get())
                 || held.is(ContentRegistry.RATIO_BALANCE_ITEM.get())
@@ -276,6 +277,7 @@ public final class PlanPlacement {
                 || held.is(ContentRegistry.WET_TOWER_ITEM.get())
                 || held.is(ContentRegistry.PIPE_STAND_ITEM.get()) || held.is(ContentRegistry.DOSE_METER_ITEM.get())
                 || held.is(ContentRegistry.FLOW_VANE_ITEM.get())
+                || held.is(ContentRegistry.FLOW_PLOTTER_ITEM.get())
                 || held.is(ContentRegistry.MOON_POST_ITEM.get()) || held.is(ContentRegistry.PRISM_MIRROR_ITEM.get())
                 || held.is(ContentRegistry.PRISM_SELECTOR_ITEM.get())
                 || held.is(ContentRegistry.CRANE_STOP_ITEM.get()) || held.is(ContentRegistry.LINE_WINDING_ITEM.get())
@@ -286,6 +288,9 @@ public final class PlanPlacement {
     }
 
     static boolean frameMount(BlockState base, ItemStack held, Direction face) {
+        if (held.is(ContentRegistry.MOON_CAROUSEL_ITEM.get()))
+            return base.is(ContentRegistry.MOON_INFUSER.get()) || base.is(ContentRegistry.MOON_RESONATOR.get())
+                    || base.is(ContentRegistry.MOON_CELL_GENERATOR.get());
         if (held.is(ContentRegistry.MOON_LENS_ITEM.get()))
             return face == Direction.UP && base.is(ContentRegistry.MOON_INFUSER.get());
         if (held.is(ContentRegistry.DEMAND_WATCH_ITEM.get()))
@@ -356,7 +361,8 @@ public final class PlanPlacement {
         if (held.is(ContentRegistry.SHIFT_CLOCK_ITEM.get())) return ShiftClockBlock.accepts(base);
         if (held.is(ContentRegistry.ROUTE_FLAG_ITEM.get())) return face == Direction.UP && RouteFlagBlock.mount(base);
         if (held.is(ContentRegistry.LINE_SEMAPHORE_ITEM.get())) return LineSemaphoreBlock.accepts(base);
-        if (held.is(ContentRegistry.DOSE_METER_ITEM.get()) || held.is(ContentRegistry.FLOW_VANE_ITEM.get()))
+        if (held.is(ContentRegistry.DOSE_METER_ITEM.get()) || held.is(ContentRegistry.FLOW_VANE_ITEM.get())
+                || held.is(ContentRegistry.FLOW_PLOTTER_ITEM.get()))
             return base.is(ContentRegistry.FLUID_PIPE.get()) || base.is(ContentRegistry.SERVICE_DECK.get())
                     || base.getBlock() instanceof ShuttleValveBlock;
         return held.is(ContentRegistry.PIPE_STAND_ITEM.get())
@@ -500,6 +506,7 @@ public final class PlanPlacement {
                 || planned.is(ContentRegistry.FIN_BANK.get())
                 || planned.is(ContentRegistry.PIPE_STAND.get()) || planned.is(ContentRegistry.DOSE_METER.get())
                 || planned.is(ContentRegistry.FLOW_VANE.get())
+                || planned.is(ContentRegistry.FLOW_PLOTTER.get())
                 || planned.is(ContentRegistry.INDICATOR_ROD.get())
                 || planned.is(ContentRegistry.FLAP_BOARD.get())
                 || planned.is(ContentRegistry.SHIFT_CLOCK.get())
@@ -521,6 +528,7 @@ public final class PlanPlacement {
                 || planned.is(ContentRegistry.DUSK_GLASS.get())
                 || planned.is(ContentRegistry.DEMAND_WATCH.get())
                 || planned.is(ContentRegistry.MOON_LENS.get())
+                || planned.is(ContentRegistry.MOON_CAROUSEL.get())
                 || planned.is(ContentRegistry.SHAFT_FORK.get())
                 || planned.is(ContentRegistry.CAM_DRUM.get()) || planned.is(ContentRegistry.GAP_WATCH.get())
                 || planned.is(ContentRegistry.RATIO_BALANCE.get()) || planned.is(ContentRegistry.WET_TOWER.get())

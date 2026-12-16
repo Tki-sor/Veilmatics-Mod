@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.client.jei;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.client.FlowChartScreen;
 import io.github.tki_sor.veilmatics.client.SpliceScreen;
 import io.github.tki_sor.veilmatics.client.TraceScreen;
 import io.github.tki_sor.veilmatics.simulation.TraceRoll;
@@ -53,11 +54,24 @@ final class TraceLookup implements IGuiContainerHandler<TraceScreen> {
         }
     }
 
+    /// A hydraulic recording isn't a redstone roll until somebody pays for
+    /// an impression. The label opens a local rehearsal only, never a stack.
+    static final class Reeds implements IGuiContainerHandler<FlowChartScreen> {
+        @Override public Collection<IGuiClickableArea> getGuiClickableAreas(FlowChartScreen screen, double x, double y) {
+            if (x < X || x >= X + WIDTH || y < Y || y >= Y + HEIGHT) return List.of();
+            var roll = screen.trial();
+            if (roll.blank()) return List.of();
+            int cursor = screen.trialTime();
+            return List.of(new Cue(roll, roll.indexAt(cursor), cursor, true));
+        }
+    }
+
     record Cue(TraceRoll sheet, int point, int tick, boolean trial) implements IGuiClickableArea {
         Cue(TraceRoll sheet, int point, int tick) { this(sheet, point, tick, false); }
         @Override public Rect2i getArea() { return new Rect2i(X, Y, WIDTH, HEIGHT); }
         @Override public void getTooltip(ITooltipBuilder tip) {
-            tip.add(MachineRecipe.text(trial ? "echo.study" : "trace.try"));
+            tip.add(MachineRecipe.text(trial && sheet.end() == TraceRoll.End.HYDRAULIC
+                    ? "trace.flow_try" : trial ? "echo.study" : "trace.try"));
         }
 
         @Override public void onClick(IFocusFactory ignored, IRecipesGui gui) {
