@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "P": "veilmatics:iron_plate",
+    "S": "veilmatics:shaft"
+  },
+  "pattern": [
+    " S ",
+    "C C",
+    "PPP"
+  ],
+  "result": {
+    "id": "veilmatics:site_case",
+    "count": 1
+  }
+}

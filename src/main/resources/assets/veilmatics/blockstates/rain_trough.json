@@ -3,14 +3,26 @@
     {"when":{"facing":"north"},"apply":{"model":"veilmatics:block/rain_trough"}},
     {"when":{"facing":"north","route":"1|2"},"apply":{"model":"veilmatics:block/rain_ribbon"}},
     {"when":{"facing":"north","route":"2"},"apply":{"model":"veilmatics:block/rain_splash"}},
+    {"when":{"facing":"north","route":"1|2","joins":"1|3|5|7"},"apply":{"model":"veilmatics:block/rain_left"}},
+    {"when":{"facing":"north","route":"1|2","joins":"2|3|6|7"},"apply":{"model":"veilmatics:block/rain_right"}},
+    {"when":{"facing":"north","route":"1|2","joins":"4|5|6|7"},"apply":{"model":"veilmatics:block/rain_tail"}},
     {"when":{"facing":"east"},"apply":{"model":"veilmatics:block/rain_trough","y":90}},
     {"when":{"facing":"east","route":"1|2"},"apply":{"model":"veilmatics:block/rain_ribbon","y":90}},
     {"when":{"facing":"east","route":"2"},"apply":{"model":"veilmatics:block/rain_splash","y":90}},
+    {"when":{"facing":"east","route":"1|2","joins":"1|3|5|7"},"apply":{"model":"veilmatics:block/rain_left","y":90}},
+    {"when":{"facing":"east","route":"1|2","joins":"2|3|6|7"},"apply":{"model":"veilmatics:block/rain_right","y":90}},
+    {"when":{"facing":"east","route":"1|2","joins":"4|5|6|7"},"apply":{"model":"veilmatics:block/rain_tail","y":90}},
     {"when":{"facing":"south"},"apply":{"model":"veilmatics:block/rain_trough","y":180}},
     {"when":{"facing":"south","route":"1|2"},"apply":{"model":"veilmatics:block/rain_ribbon","y":180}},
     {"when":{"facing":"south","route":"2"},"apply":{"model":"veilmatics:block/rain_splash","y":180}},
+    {"when":{"facing":"south","route":"1|2","joins":"1|3|5|7"},"apply":{"model":"veilmatics:block/rain_left","y":180}},
+    {"when":{"facing":"south","route":"1|2","joins":"2|3|6|7"},"apply":{"model":"veilmatics:block/rain_right","y":180}},
+    {"when":{"facing":"south","route":"1|2","joins":"4|5|6|7"},"apply":{"model":"veilmatics:block/rain_tail","y":180}},
     {"when":{"facing":"west"},"apply":{"model":"veilmatics:block/rain_trough","y":270}},
     {"when":{"facing":"west","route":"1|2"},"apply":{"model":"veilmatics:block/rain_ribbon","y":270}},
-    {"when":{"facing":"west","route":"2"},"apply":{"model":"veilmatics:block/rain_splash","y":270}}
+    {"when":{"facing":"west","route":"2"},"apply":{"model":"veilmatics:block/rain_splash","y":270}},
+    {"when":{"facing":"west","route":"1|2","joins":"1|3|5|7"},"apply":{"model":"veilmatics:block/rain_left","y":270}},
+    {"when":{"facing":"west","route":"1|2","joins":"2|3|6|7"},"apply":{"model":"veilmatics:block/rain_right","y":270}},
+    {"when":{"facing":"west","route":"1|2","joins":"4|5|6|7"},"apply":{"model":"veilmatics:block/rain_tail","y":270}}
   ]
 }

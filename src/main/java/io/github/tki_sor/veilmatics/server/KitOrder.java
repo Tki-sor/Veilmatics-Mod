@@ -22,6 +22,9 @@ public record KitOrder(Item item, int target) {
             ARCANE_ASSEMBLER_ITEM, MOON_RESONATOR_ITEM, FLUID_PIPE_ITEM, POWER_CABLE_ITEM,
             SHAFT_ITEM, WATER_WHEEL_ITEM, BELT_ITEM, SERVICE_DECK_ITEM);
 
+    public static Item catalog(int id) { return PRODUCTS.get(id).get(); }
+    public static int capacity() { return PRODUCTS.size(); }
+
     public static List<KitOrder> forEquipment(java.util.Map<Item, Integer> list) {
         var entries = new java.util.ArrayList<KitOrder>();
         for (var product : PRODUCTS) {

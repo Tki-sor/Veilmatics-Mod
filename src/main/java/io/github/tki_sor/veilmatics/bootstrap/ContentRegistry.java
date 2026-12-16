@@ -23,6 +23,7 @@ import io.github.tki_sor.veilmatics.server.TapeSplicerEntity;
 import io.github.tki_sor.veilmatics.server.RatioBalanceBlock;
 import io.github.tki_sor.veilmatics.server.RatioBalanceEntity;
 import io.github.tki_sor.veilmatics.server.ShiftClockBlock;
+import io.github.tki_sor.veilmatics.server.ShiftCardItem;
 import io.github.tki_sor.veilmatics.server.ShiftClockEntity;
 import io.github.tki_sor.veilmatics.server.TapeDeckBlock;
 import io.github.tki_sor.veilmatics.server.TapeDeckEntity;
@@ -102,6 +103,7 @@ import io.github.tki_sor.veilmatics.server.MeteredFeederBlock;
 import io.github.tki_sor.veilmatics.server.PowerProbeItem;
 import io.github.tki_sor.veilmatics.server.ParcelItem;
 import io.github.tki_sor.veilmatics.server.KitDocketItem;
+import io.github.tki_sor.veilmatics.server.SiteCaseItem;
 import io.github.tki_sor.veilmatics.server.PickingBenchBlock;
 import io.github.tki_sor.veilmatics.server.PickingEntity;
 import io.github.tki_sor.veilmatics.server.BandingBlock;
@@ -138,6 +140,9 @@ public final class ContentRegistry {
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(Veilmatics.MOD_ID);
     private static final DeferredRegister.DataComponents COMPONENTS =
             DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, Veilmatics.MOD_ID);
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<ShiftCardItem.Card>> SHIFT_REPORT =
+            COMPONENTS.registerComponentType("shift_report", b -> b
+                    .persistent(ShiftCardItem.CODEC).networkSynchronized(ShiftCardItem.STREAM));
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<TraceRoll>> CONTACT_CHART =
             COMPONENTS.registerComponentType("contact_chart", b -> b
                     .persistent(TraceRollItem.CODEC).networkSynchronized(TraceRollItem.STREAM));
@@ -311,6 +316,12 @@ public final class ContentRegistry {
             "moon_cell_generator", MoonCellGeneratorBlock::new, ContentRegistry::machine);
     public static final DeferredItem<BlockItem> MOON_CELL_GENERATOR_ITEM = ITEMS.registerSimpleBlockItem(MOON_CELL_GENERATOR);
 
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<SiteCaseItem.Contents>> CASE_PARTS =
+            COMPONENTS.registerComponentType("case_parts", p -> p.persistent(SiteCaseItem.Contents.CODEC)
+                    .networkSynchronized(SiteCaseItem.Contents.STREAM));
+    public static final DeferredItem<SiteCaseItem> SITE_CASE =
+            ITEMS.registerItem("site_case", SiteCaseItem::new, p -> p.stacksTo(1));
+
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<KitDocketItem.Bill>> EQUIPMENT_BILL =
             COMPONENTS.registerComponentType("equipment_bill", p -> p.persistent(KitDocketItem.Bill.CODEC)
                     .networkSynchronized(KitDocketItem.Bill.STREAM));
@@ -444,6 +455,8 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> CHART_RECORDER_ITEM = ITEMS.registerSimpleBlockItem(CHART_RECORDER);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ChartRecorderEntity>> PEN_BANK =
             ENTITIES.register("pen_bank", () -> new BlockEntityType<>(ChartRecorderEntity::new, CHART_RECORDER.get()));
+    public static final DeferredItem<ShiftCardItem> SHIFT_CARD =
+            ITEMS.registerItem("shift_card", ShiftCardItem::new, p -> p.stacksTo(1));
     public static final DeferredItem<TraceRollItem> TRACE_ROLL =
             ITEMS.registerItem("trace_roll", TraceRollItem::new, p -> p.stacksTo(1));
     public static final DeferredBlock<GapWatchBlock> GAP_WATCH = BLOCKS.registerBlock(
@@ -570,6 +583,7 @@ public final class ContentRegistry {
                     output.accept(BANDER_ITEM.get());
                     output.accept(PICKING_BENCH_ITEM.get());
                     output.accept(SITE_DOCKET.get());
+                    output.accept(SITE_CASE.get());
                     output.accept(IRON_PLATE.get());
                     output.accept(MOON_INFUSER_ITEM.get());
                     output.accept(MOON_STEEL.get());
@@ -606,6 +620,7 @@ public final class ContentRegistry {
                     output.accept(YARD_LENS_ITEM.get());
                     output.accept(LINE_SEMAPHORE_ITEM.get());
                     output.accept(CHART_RECORDER_ITEM.get());
+                    output.accept(SHIFT_CARD.get());
                     output.accept(TRACE_ROLL.get());
                     output.accept(TAPE_SPLICER_ITEM.get());
                     output.accept(RATIO_BALANCE_ITEM.get());

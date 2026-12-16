@@ -32,6 +32,8 @@ public final class ShiftClockEntity extends BlockEntity {
     private @Nullable Direction mounted;
     private @Nullable Identifier product;
     private long first, lastCheck;
+    private int serial;
+    private ShiftCardItem.@Nullable Card previous;
     private int published = -1;
     private int drawnAge, drawnCount, drawnTarget;
     private long seen;
@@ -43,6 +45,15 @@ public final class ShiftClockEntity extends BlockEntity {
     public ShiftBook book() { return book; }
     public @Nullable Identifier product() { return product; }
     public int progress() { return Math.max(0, published); }
+
+    int serial() { return serial; }
+    int station(ServerLevel server) { return instrument(server, getBlockState().getValue(ShiftClockBlock.FACING)); }
+    ShiftCardItem.@Nullable Card previous() { return previous; }
+    ShiftCardItem.@Nullable Card seal() {
+        if (book.running() || book.mark() == ShiftBook.IDLE) return null;
+        var report = new ShiftCardItem.Card(product == null ? ShiftCardItem.NONE : product, book.sheet());
+        return report.valid() ? report : null;
+    }
 
     public float dial(long now, float partial) {
         boolean live = getBlockState().getValue(ShiftClockBlock.MARK) == ShiftBook.RUN;
@@ -92,6 +103,8 @@ public final class ShiftClockEntity extends BlockEntity {
         var face = getBlockState().getValue(ShiftClockBlock.FACING);
         int model = instrument(server, face);
         if (model == 0) return false;
+        previous = seal();
+        serial++;
         product = null;
         book.begin(model, goal);
         LIVE.remount(server, worldPosition, token, mounted, face);
@@ -188,6 +201,7 @@ public final class ShiftClockEntity extends BlockEntity {
         super.saveAdditional(out);
         if (book.mark() != ShiftBook.IDLE) out.store("columns", COLUMNS, book.sheet());
         if (product != null) out.store("product", Identifier.CODEC, product);
+        if (previous != null) out.store("previous", ShiftCardItem.CODEC, previous);
     }
 
     @Override protected void loadAdditional(ValueInput in) {
@@ -201,6 +215,7 @@ public final class ShiftClockEntity extends BlockEntity {
         }
         in.read("columns", COLUMNS).ifPresent(book::restore);
         product = in.read("product", Identifier.CODEC).orElse(null);
+        previous = in.read("previous", ShiftCardItem.CODEC).orElse(null);
         published = book.comparator();
     }
 

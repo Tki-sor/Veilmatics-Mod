@@ -32,14 +32,15 @@ import org.jspecify.annotations.Nullable;
 public final class RainTroughBlock extends Block implements PowerProbeItem.LocalReadout {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final IntegerProperty ROUTE = IntegerProperty.create("route", 0, 2);
+    public static final IntegerProperty JOINS = IntegerProperty.create("joins", 0, 7);
     private static final VoxelShape SHAPE = box(0, 3, 0, 16, 8, 16);
 
     public RainTroughBlock(Properties properties) {
         super(properties);
-        registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH).setValue(ROUTE, 0));
+        registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH).setValue(ROUTE, 0).setValue(JOINS, 0));
     }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, ROUTE);
+        builder.add(FACING, ROUTE, JOINS);
     }
     @Override protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return SHAPE;
@@ -56,10 +57,11 @@ public final class RainTroughBlock extends Block implements PowerProbeItem.Local
         return state.setValue(FACING, turn.mirror(state.getValue(FACING)));
     }
 
-    static void film(ServerLevel level, BlockPos pos, int route) {
+    static void film(ServerLevel level, BlockPos pos, int route, int inlets) {
         var state = PowerCableBlock.loaded(level, pos);
-        if (state == null || !(state.getBlock() instanceof RainTroughBlock) || state.getValue(ROUTE) == route) return;
-        level.setBlock(pos, state.setValue(ROUTE, route), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        if (state == null || !(state.getBlock() instanceof RainTroughBlock)) return;
+        if (state.getValue(ROUTE) == route && state.getValue(JOINS) == inlets) return;
+        level.setBlock(pos, state.setValue(ROUTE, route).setValue(JOINS, inlets), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
     }
 
     /// Track the whole path's envelope. A pipe that detours beyond the roof
@@ -90,14 +92,20 @@ public final class RainTroughBlock extends Block implements PowerProbeItem.Local
     @Override protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks,
                                                 BlockPos pos, Direction side, BlockPos neighbor, BlockState other,
                                                 RandomSource random) {
-        return side == state.getValue(FACING) ? state.setValue(ROUTE, 0) : state;
+        if (state.getValue(ROUTE) == 0 || side.getAxis().isVertical()) return state;
+        var down = state.getValue(FACING);
+        if (side == down) return state.setValue(ROUTE, 0).setValue(JOINS, 0);
+        if (other.is(this) && other.getValue(FACING) == side.getOpposite() && other.getValue(ROUTE) != 0)
+            return state;
+        int mask = side == down.getOpposite() ? 4 : side == down.getClockWise() ? 2 : 1;
+        return state.setValue(JOINS, state.getValue(JOINS) & ~mask);
     }
 
     /// Fallback for a wet chunk reloaded after its neighbour was removed.
     @Override protected boolean isRandomlyTicking(BlockState state) { return state.getValue(ROUTE) != 0; }
     @Override protected void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         var outlet = drain(level, pos);
-        if (outlet == null || level.getBlockState(outlet).getValue(RainCrownBlock.FLOW) == 0) film(level, pos, 0);
+        if (outlet == null || level.getBlockState(outlet).getValue(RainCrownBlock.FLOW) == 0) film(level, pos, 0, 0);
     }
     @Override protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                           Player player, BlockHitResult hit) {
@@ -105,7 +113,7 @@ public final class RainTroughBlock extends Block implements PowerProbeItem.Local
         if (player instanceof ServerPlayer actor && level instanceof ServerLevel server) {
             if (actor.isSecondaryUseActive()) {
                 if (!MachinePorts.permitted(actor, server, pos)) return InteractionResult.FAIL;
-                state = state.setValue(FACING, state.getValue(FACING).getClockWise()).setValue(ROUTE, 0);
+                state = state.setValue(FACING, state.getValue(FACING).getClockWise()).setValue(ROUTE, 0).setValue(JOINS, 0);
                 server.setBlockAndUpdate(pos, state);
             }
             actor.sendOverlayMessage(readStatus(server, pos, state));

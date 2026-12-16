@@ -24,7 +24,7 @@ PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "fin_bank", "do
                       "relay_pump", "lava_ladle", "stock_gate", "landing_head", "pairing_drum", "crane_rail", "bander", "picking_bench")
 BLOCKS = (*CRAFTED_BLOCKS, *PLACEMENT_VARIANTS)
 ITEMS = ("iron_plate", "moon_steel", "steel_plate", "moon_cell", "charged_moon_cell", "moon_drive", "etched_crystal",
-         "arcane_chip", "resonant_flux", "geologic_sampler", "power_probe", "trace_roll", "punched_strip", "parcel", "site_docket")
+         "arcane_chip", "resonant_flux", "geologic_sampler", "power_probe", "shift_card", "trace_roll", "punched_strip", "parcel", "site_docket", "site_case")
 DIRECTIONS = ("north", "east", "south", "west")
 
 
@@ -576,9 +576,10 @@ def check_blockstates():
         rotation("rain_crown"),
         *([rotation(f"rain_{caps[phase]}")] if phase in caps else []),
     ], phase=("dry", *caps), flow=range(16))
-    horizontal("rain_trough", lambda route: [
+    horizontal("rain_trough", lambda route, joins: [
         "rain_trough", *(["rain_ribbon"] if route else []), *(["rain_splash"] if route == 2 else []),
-    ], route=range(3))
+        *(f"rain_{name}" for bit, name in enumerate(("left", "right", "tail")) if route and joins & 1 << bit),
+    ], route=range(3), joins=range(8))
     compare("fin_bank", lambda facing, draft: [
         rotation("fin_bank", *branches[facing]),
         *(rotation(f"fin_bank_strip_{i}", *branches[facing]) for i in range(1, draft + 1)),
@@ -749,11 +750,11 @@ def check_recipes(client_files):
     unlocks = {path.stem: load(path) for path in (DATA / "advancement/recipes").glob("*.json")}
     require(recipes.keys() == unlocks.keys(), f"Recipes and unlocks must match: {sorted(recipes.keys() ^ unlocks.keys())}")
     check_placement_variants(recipes)
-    shaped = {*CRAFTED_BLOCKS, "shaft_from_plates", "moon_cell", "moon_drive", "geologic_sampler", "power_probe",
+    shaped = {*CRAFTED_BLOCKS, "site_case", "shaft_from_plates", "moon_cell", "moon_drive", "geologic_sampler", "power_probe",
               "scaffolding_from_shafts", "chute_from_steel", "comparator_from_arcane_chip", "daylight_detector_from_crystals"}
     require(shaped <= recipes.keys(), f"Missing shaped recipes: {sorted(shaped - recipes.keys())}")
     expected_output = {
-        **{name: (f"veilmatics:{name}", 1) for name in (*CRAFTED_BLOCKS, "geologic_sampler", "power_probe")},
+        **{name: (f"veilmatics:{name}", 1) for name in (*CRAFTED_BLOCKS, "geologic_sampler", "power_probe", "site_case")},
         "rain_trough": ("veilmatics:rain_trough", 4),
         "belt": ("veilmatics:belt", 6), "power_cable": ("veilmatics:power_cable", 8),
         "moon_post": ("veilmatics:moon_post", 2), "prism_mirror": ("veilmatics:prism_mirror", 3),

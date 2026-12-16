@@ -113,7 +113,7 @@ public final class RainCrownBlock extends Block implements PowerProbeItem.LocalR
             for (int bits = connected & ~RainDeck.HUB; bits != 0; bits &= bits - 1) {
                 int i = Integer.numberOfTrailingZeros(bits), bit = 1 << i;
                 int route = (run.washed() & bit) != 0 ? 2 : (run.pouring() & bit) != 0 ? 1 : 0;
-                RainTroughBlock.film(level, tile(pos, i), route);
+                RainTroughBlock.film(level, tile(pos, i), route, deck.inlets(i, run.pouring()));
             }
         }
     }

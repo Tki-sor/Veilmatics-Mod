@@ -97,7 +97,8 @@ public final class DispatchTableBlock extends BaseEntityBlock implements PowerIn
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                           Player player, InteractionHand hand, BlockHitResult hit) {
-        if (hand != InteractionHand.MAIN_HAND || !stack.isEmpty() && !stack.is(ContentRegistry.SITE_DOCKET.get()))
+        if (hand != InteractionHand.MAIN_HAND || !stack.isEmpty() && !stack.is(ContentRegistry.SITE_DOCKET.get())
+                && SiteCaseItem.units(stack) == 0)
             return InteractionResult.PASS;
         if (!player.mayBuild() || player.isSpectator() || !player.isAlive() || player.level() != level
                 || !hit.getBlockPos().equals(pos) || !player.isWithinBlockInteractionRange(pos, 0.0)

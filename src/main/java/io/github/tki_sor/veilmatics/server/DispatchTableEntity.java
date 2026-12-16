@@ -38,7 +38,7 @@ public final class DispatchTableEntity extends BlockEntity {
     private ItemStack docket = ItemStack.EMPTY;
     private List<KitOrder> rows = List.of();
     private final int[] need = new int[KitOrder.LINES];
-    private int cursor, credit;
+    private int cursor, credit, page;
     private long retry;
     private boolean busy;
     // The public dial and the last successful throw, not item stacks.
@@ -85,16 +85,76 @@ public final class DispatchTableEntity extends BlockEntity {
         for (var row : rows) goal += row.target();
         sample = rows.isEmpty() ? Items.AIR : rows.getFirst().item();
         missing = rows.isEmpty() ? 0 : rows.getFirst().target();
-        cursor = filled = units = 0;
+        page = cursor = filled = units = 0;
         thrown = Items.AIR;
         at = Long.MIN_VALUE;
         phase = rows.isEmpty() ? Phase.EMPTY : Phase.SEEK;
+    }
+
+    /// Split one order into deterministic loads, not one sixty-four per row.
+    /// Only a whole page can be issued. New stock arriving in the first rows
+    /// cannot displace the second load while another builder is collecting it.
+    private Component issue(ServerLevel server, ServerPlayer worker, ItemStack box) {
+        String key = SiteCaseItem.KEY;
+        if (SiteCaseItem.filled(box) != 0) return Component.translatable(key + "occupied");
+        if (rows.isEmpty()) return Component.translatable(key + "insert");
+        var target = worldPosition.relative(getBlockState().getValue(DispatchTableBlock.FACING));
+        var bay = FreightBay.find(server, target);
+        if (bay == null || !server.mayInteract(worker, target) || !bay.stillValid(worker))
+            return Component.translatable(key + "closed");
+
+        int pages = Math.ceilDiv(goal, SiteCaseItem.LIMIT);
+        int current = Math.clamp(page, 0, pages - 1);
+        int skip = current * SiteCaseItem.LIMIT;
+        int remaining = SiteCaseItem.LIMIT;
+        var list = new java.util.ArrayList<KitOrder>();
+        int[] deductions = new int[bay.getContainerSize()];
+        for (var row : rows) {
+            if (skip >= row.target()) {
+                skip -= row.target();
+                continue;
+            }
+            int amount = Math.min(remaining, row.target() - skip);
+            skip = 0;
+            int due = amount;
+            for (int i = 0; i < deductions.length && due > 0; i++) {
+                var stock = bay.getItem(i);
+                if (!stock.is(row.item()) || !stock.getComponentsPatch().isEmpty()) continue;
+                deductions[i] = Math.min(due, stock.getCount());
+                due -= deductions[i];
+            }
+            if (due > 0) return Component.translatable(key + "waiting", current + 1, pages, due,
+                    row.item().getDefaultInstance().getHoverName());
+            list.add(new KitOrder(row.item(), amount));
+            remaining -= amount;
+            if (remaining == 0) break;
+        }
+        var load = new SiteCaseItem.Contents(new KitDocketItem.Bill(list));
+        int before = output();
+        busy = true;
+        try {
+            for (int i = 0; i < deductions.length; i++)
+                if (deductions[i] > 0) bay.getItem(i).shrink(deductions[i]);
+            box.set(ContentRegistry.CASE_PARTS.get(), load);
+            page = (current + 1) % pages;
+            audit(bay);
+            phase = filled == goal ? Phase.READY : server.hasNeighborSignal(worldPosition) ? Phase.PAUSED : Phase.SEEK;
+            bay.setChanged();
+            worker.getInventory().setChanged();
+            worker.inventoryMenu.broadcastChanges();
+            update(server, before);
+            wake(server, INTERVAL);
+        } finally {
+            busy = false;
+        }
+        return Component.translatable(key + "packed", current + 1, pages, load.size());
     }
 
     Component use(ServerLevel server, ServerPlayer worker, Direction face) {
         if (busy || !connected(server)) return read();
         var held = worker.getMainHandItem();
         int before = output();
+        if (SiteCaseItem.units(held) > 0) return issue(server, worker, held);
         if (!held.isEmpty()) {
             if (!docket.isEmpty()) return Component.translatable(KEY + "occupied");
             if (!held.is(ContentRegistry.SITE_DOCKET.get()) || !held.has(ContentRegistry.EQUIPMENT_BILL.get()))
@@ -295,6 +355,7 @@ public final class DispatchTableEntity extends BlockEntity {
         super.saveAdditional(output);
         if (!docket.isEmpty()) output.store("slip", ItemStack.OPTIONAL_CODEC, docket);
         output.putInt("cursor", cursor);
+        output.putInt("page", page);
         output.putInt("credit", credit);
     }
 
@@ -318,6 +379,7 @@ public final class DispatchTableEntity extends BlockEntity {
         bind(input.read("slip", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY));
         cursor = Math.clamp(input.getIntOr("cursor", 0), 0, Math.max(0, rows.size() - 1));
         credit = Math.clamp(input.getIntOr("credit", 0), 0, STEP_J);
+        page = Math.clamp(input.getIntOr("page", 0), 0, Math.max(0, Math.ceilDiv(goal, SiteCaseItem.LIMIT) - 1));
     }
 
     @Override public ClientboundBlockEntityDataPacket getUpdatePacket() {

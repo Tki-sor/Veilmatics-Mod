@@ -1,0 +1,13 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "pin": "veilmatics:block/rain_pin",
+    "sheet": "veilmatics:block/rain_leaf",
+    "particle": "#pin",
+    "wave": "veilmatics:block/rain_current"
+  },
+  "elements": [
+    {"from":[0,4.301,6],"to":[6,4.348,10],"faces":{"up":{"texture":"#wave","uv":[6,10,10,16],"rotation":90}}}
+  ]
+}

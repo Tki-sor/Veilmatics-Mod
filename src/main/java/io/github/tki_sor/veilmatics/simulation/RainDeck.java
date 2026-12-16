@@ -38,6 +38,24 @@ public final class RainDeck {
         return seen;
     }
 
+    /// Local incoming limbs for a tile looking downhill. Carry-only tiles
+    /// count as wet; a nearby wing pointing away does not grow a connection.
+    public int inlets(int cell, int pouring) {
+        int into = downhill[cell];
+        if (into == 0 || (pouring & 1 << cell) == 0) return 0;
+        int next = Integer.numberOfTrailingZeros(into);
+        int dx = x(next) - x(cell), dz = z(next) - z(cell);
+        int incoming = feeds(cell, dz, -dx, pouring) ? 1 : 0;
+        if (feeds(cell, -dz, dx, pouring)) incoming |= 2;
+        if (feeds(cell, -dx, -dz, pouring)) incoming |= 4;
+        return incoming;
+    }
+
+    private boolean feeds(int cell, int dx, int dz, int wet) {
+        int i = index(x(cell) + dx, z(cell) + dz);
+        return i >= 0 && (wet & 1 << i) != 0 && downhill[i] == 1 << cell;
+    }
+
     public static int drops(boolean thunder) { return thunder ? STORM_MB : RAIN_MB; }
 
     /// Zero is dry. The last comparator detent requires the full storm rate.

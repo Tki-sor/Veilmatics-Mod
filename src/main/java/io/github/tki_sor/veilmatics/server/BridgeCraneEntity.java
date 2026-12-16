@@ -216,7 +216,8 @@ public final class BridgeCraneEntity extends BlockEntity {
             int room = -1;
             for (int slot = 0; slot < source.getContainerSize(); slot++) {
                 var unit = source.getItem(slot);
-                Item article = CraneManifest.article(unit);
+                Item article = key == null && stop == null
+                        ? CraneManifest.direct(unit) : CraneManifest.article(unit);
                 if (article == null || key != null && key != article) continue;
                 if (request != null ? article != request : claimed != null && claimed.contains(article)) continue;
                 if (bin == null) {
@@ -292,7 +293,7 @@ public final class BridgeCraneEntity extends BlockEntity {
             }
             if (marker.item() != null) stop = marker;
         }
-        Item article = CraneManifest.article(cargo);
+        Item article = ordered ? CraneManifest.article(cargo) : CraneManifest.direct(cargo);
         if (article == null) {
             status = Status.UNKNOWN;
             return;

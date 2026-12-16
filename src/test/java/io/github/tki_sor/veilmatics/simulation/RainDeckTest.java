@@ -17,6 +17,12 @@ public final class RainDeckTest {
         require(deck.runoff(full,true,5000).amount() == 1000);
         var test = deck.runoff(1 << index(-2,-2),false,7);
         require(test.amount() == 7 && Integer.bitCount(test.washed()) == 1 && Integer.bitCount(test.pouring()) == 5);
+        for (int cell = 0; cell < AREA; cell++) {
+            int branches = deck.inlets(cell, full);
+            if (cell == CENTER || Math.abs(x(cell)) == 2) require(branches == 0);
+            else if (x(cell) != 0) require(branches == 4);
+            else require(branches == (Math.abs(z(cell)) == 1 ? 7 : 3));
+        }
         int checks = 0;
         var r = new Random(0x2a25);
         int[] dx = {0,1,0,-1,0}, dz = {-1,0,1,0,0}, neighbours = new int[AREA];
@@ -49,6 +55,12 @@ public final class RainDeckTest {
                 } while (cur >= 0);
             }
             require(touched == report.pouring());
+            for (int i = 0; i < AREA; i++) {
+                int limbs = 0;
+                if (i != CENTER) for (int j = 0; j < AREA; j++)
+                    if (j != CENTER && neighbours[j] == i && (touched & 1 << j) != 0) limbs++;
+                require(Integer.bitCount(deck.inlets(i, touched)) == limbs);
+            }
             checks++;
         }
         System.out.println(checks + " directed roofs: rain, cover, clipping, disconnected runs and loops");

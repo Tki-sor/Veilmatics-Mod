@@ -11,15 +11,23 @@ final class CraneManifest {
     private CraneManifest() {}
 
     static @Nullable Item article(ItemStack stack) {
-        if (stack.isEmpty()) return null;
+        if (stack.isEmpty() || stack.is(ContentRegistry.SITE_CASE.get())) return null;
         if (!stack.is(ContentRegistry.PARCEL.get()))
             return stack.getComponentsPatch().isEmpty() ? stack.getItem() : null;
         var lot = ParcelItem.manifest(stack);
         return lot != null ? lot.material().value() : null;
     }
 
-    /// Only called on a stack already admitted by article.
+    /// A mixed case is never a shortage of one particular item. Only a
+    /// direct, unfiltered terminal can dispatch one as an intact load.
+    static @Nullable Item direct(ItemStack stack) {
+        if (!stack.isEmpty() && SiteCaseItem.units(stack) > 0) return stack.getItem();
+        return article(stack);
+    }
+
+    /// Called after checking article or direct.
     static int units(ItemStack stack) {
+        if (stack.is(ContentRegistry.SITE_CASE.get())) return SiteCaseItem.units(stack);
         var lot = stack.get(ContentRegistry.PARCEL_LOT.get());
         return lot != null ? lot.count() : stack.getCount();
     }

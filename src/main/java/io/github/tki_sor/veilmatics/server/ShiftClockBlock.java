@@ -130,38 +130,23 @@ public final class ShiftClockBlock extends BaseEntityBlock implements PowerProbe
     @Override protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                          Player player, BlockHitResult hit) {
         if (!MachineHints.handsEmpty(player)) return InteractionResult.PASS;
-        if (!(level instanceof ServerLevel server)) return InteractionResult.SUCCESS;
-        if (!(player instanceof ServerPlayer actor) || !MachinePorts.permitted(actor, server, pos)
-                || !(TransportBlockEntity.present(server, pos) instanceof ShiftClockEntity unit))
-            return InteractionResult.FAIL;
-        if (unit.book().running() && actor.isSecondaryUseActive()) unit.stop(server);
-        else if (unit.book().mark() == ShiftBook.IDLE || actor.isSecondaryUseActive()) {
-            int goal = unit.book().goal() > 0 ? unit.book().goal() : 20;
-            if (!unit.start(server, goal)) {
-                actor.sendOverlayMessage(text("absent"));
-                return InteractionResult.FAIL;
-            }
-        }
-        actor.sendOverlayMessage(readStatus(server, pos, unit.getBlockState()));
-        return InteractionResult.SUCCESS;
+        return panel(level, pos, player, ItemStack.EMPTY);
     }
 
     @Override protected InteractionResult useItemOn(ItemStack held, BlockState state, Level level, BlockPos pos,
                                                     Player player, InteractionHand hand, BlockHitResult hit) {
-        if (hand != InteractionHand.MAIN_HAND || held.isEmpty() || held.is(ContentRegistry.POWER_PROBE.get())
-                || held.getItem() instanceof net.minecraft.world.item.BlockItem || player.isSecondaryUseActive())
+        if (!PaperCopy.plain(held) && !held.is(ContentRegistry.SHIFT_CARD.get()))
             return super.useItemOn(held, state, level, pos, player, hand, hit);
+        return panel(level, pos, player, player.getItemInHand(hand));
+    }
+
+    private static InteractionResult panel(Level level, BlockPos pos, Player player, ItemStack reference) {
         if (!(level instanceof ServerLevel server)) return InteractionResult.SUCCESS;
         if (!(player instanceof ServerPlayer actor) || !MachinePorts.permitted(actor, server, pos)
                 || !(TransportBlockEntity.present(server, pos) instanceof ShiftClockEntity unit))
             return InteractionResult.FAIL;
-        int goal = Math.clamp(actor.getMainHandItem().getCount(), 1, ShiftBook.MAX_GOAL);
-        if (!unit.book().running() && !unit.start(server, goal)) {
-            actor.sendOverlayMessage(text("absent"));
-            return InteractionResult.FAIL;
-        }
-        actor.sendOverlayMessage(readStatus(server, pos, unit.getBlockState()));
-        return InteractionResult.SUCCESS;
+        return ShiftClockMenu.open(actor, unit, ShiftCardItem.read(reference))
+                ? InteractionResult.SUCCESS : InteractionResult.FAIL;
     }
 
     @Override protected boolean hasAnalogOutputSignal(BlockState state) { return true; }
