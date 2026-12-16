@@ -180,6 +180,7 @@ public final class WorkshopItemTooltips {
                 about(SITE_CASE, "claim", "tray", "load", "extend"),
                 about(SITE_DOCKET, "press", "adopt"),
                 about(TAPE_SPLICER_ITEM, "load", "edit", "print"),
+                about(WITNESS_RELAY_ITEM, "dial", "pins", "mark", "clear"),
                 about(RATIO_BALANCE_ITEM, "dial", "pins", "mark", "clear"),
                 about(SHIFT_CLOCK_ITEM, "touch", "goal", "hands", "verdict"),
                 about(LOT_GATE_ITEM, "pass", "set", "start", "copy"),

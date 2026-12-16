@@ -1,0 +1,11 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "steel": "veilmatics:block/witness_relay",
+    "particle": "#steel"
+  },
+  "elements": [
+    {"name":"permission","from":[5.82,5.86,1.35],"to":[10.18,6.1,2.68],"light_emission":12,"faces":{"up":{"uv":[0,12,4,13],"texture":"#steel"},"north":{"uv":[0,13,4,15],"texture":"#steel"},"south":{"uv":[0,13,4,15],"texture":"#steel"},"east":{"uv":[0,13,4,15],"texture":"#steel"},"west":{"uv":[0,13,4,15],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}}
+  ]
+}

@@ -28,6 +28,8 @@ import io.github.tki_sor.veilmatics.server.ShiftCardItem;
 import io.github.tki_sor.veilmatics.server.ShiftClockEntity;
 import io.github.tki_sor.veilmatics.server.FlapBoardBlock;
 import io.github.tki_sor.veilmatics.server.FlapBoardEntity;
+import io.github.tki_sor.veilmatics.server.WitnessRelayBlock;
+import io.github.tki_sor.veilmatics.server.WitnessRelayEntity;
 import io.github.tki_sor.veilmatics.server.TapeDeckBlock;
 import io.github.tki_sor.veilmatics.server.TapeDeckEntity;
 import io.github.tki_sor.veilmatics.server.ChartRecorderBlock;
@@ -503,6 +505,11 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> FLAP_BOARD_ITEM = ITEMS.registerSimpleBlockItem(FLAP_BOARD);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FlapBoardEntity>> FLAP_REGISTER =
             ENTITIES.register("flap_register", () -> new BlockEntityType<>(FlapBoardEntity::new, FLAP_BOARD.get()));
+    public static final DeferredBlock<WitnessRelayBlock> WITNESS_RELAY = BLOCKS.registerBlock(
+            "witness_relay", WitnessRelayBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> WITNESS_RELAY_ITEM = ITEMS.registerSimpleBlockItem(WITNESS_RELAY);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<WitnessRelayEntity>> WITNESS_COIL =
+            ENTITIES.register("witness_coil", () -> new BlockEntityType<>(WitnessRelayEntity::new, WITNESS_RELAY.get()));
     public static final DeferredBlock<TapeDeckBlock> TAPE_DECK = BLOCKS.registerBlock(
             "tape_deck", TapeDeckBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> TAPE_DECK_ITEM = ITEMS.registerSimpleBlockItem(TAPE_DECK);
@@ -705,6 +712,7 @@ public final class ContentRegistry {
                     output.accept(RATIO_BALANCE_ITEM.get());
                     output.accept(SHIFT_CLOCK_ITEM.get());
                     output.accept(FLAP_BOARD_ITEM.get());
+                    output.accept(WITNESS_RELAY_ITEM.get());
                     output.accept(TAPE_DECK_ITEM.get());
                     output.accept(GAP_WATCH_ITEM.get());
                     output.accept(CALL_BOARD_ITEM.get());

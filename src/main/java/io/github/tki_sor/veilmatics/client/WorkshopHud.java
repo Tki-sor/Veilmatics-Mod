@@ -8,6 +8,7 @@ import io.github.tki_sor.veilmatics.server.MeteredFeederBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.CallBoardBlock;
 import io.github.tki_sor.veilmatics.server.TapeSplicerBlock;
+import io.github.tki_sor.veilmatics.server.WitnessRelayBlock;
 import io.github.tki_sor.veilmatics.server.RatioBalanceBlock;
 import io.github.tki_sor.veilmatics.server.ShiftClockBlock;
 import io.github.tki_sor.veilmatics.server.TapeDeckBlock;
@@ -197,6 +198,7 @@ public final class WorkshopHud {
         }
         if (block == ContentRegistry.CALL_BOARD.get()) return CallBoardBlock.glance(state);
         if (block == ContentRegistry.TAPE_SPLICER.get()) return TapeSplicerBlock.glance(state);
+        if (block == ContentRegistry.WITNESS_RELAY.get()) return WitnessRelayBlock.glance(state);
         if (block == ContentRegistry.RATIO_BALANCE.get()) return RatioBalanceBlock.glance(state);
         if (block == ContentRegistry.SHIFT_CLOCK.get()) return ShiftClockBlock.glance(state);
         if (block == ContentRegistry.TAPE_DECK.get()) return TapeDeckBlock.glance(state);

@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "steel": "veilmatics:block/witness_relay",
+    "particle": "#steel"
+  },
+  "elements": [
+    {"name":"signal flag","from":[6.68,8.24,10.36],"to":[9.32,10.68,11.75],"light_emission":13,"faces":{"up":{"uv":[8,12,11,13],"texture":"#steel"},"north":{"uv":[8,12,12,16],"texture":"#steel"},"south":{"uv":[8,12,12,16],"texture":"#steel"},"east":{"uv":[8,12,12,16],"texture":"#steel"},"west":{"uv":[8,12,12,16],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"alarm fin","from":[6.5,10.68,10.19],"to":[9.5,11.27,11.88],"light_emission":14,"faces":{"up":{"uv":[12,12,16,13],"texture":"#steel"},"north":{"uv":[8,12,11,13],"texture":"#steel"},"south":{"uv":[8,12,11,13],"texture":"#steel"},"east":{"uv":[8,12,11,13],"texture":"#steel"},"west":{"uv":[8,12,11,13],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}}
+  ]
+}

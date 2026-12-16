@@ -30,6 +30,7 @@
     "veilmatics:line_semaphore",
     "veilmatics:call_board",
     "veilmatics:tape_splicer",
+    "veilmatics:witness_relay",
     "veilmatics:ratio_balance",
     "veilmatics:lot_gate",
     "veilmatics:flap_board",
