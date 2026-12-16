@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "G": "minecraft:glass",
+    "E": "veilmatics:etched_crystal",
+    "I": "veilmatics:power_cable",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    "CGC",
+    "RER",
+    " I "
+  ],
+  "result": {
+    "id": "veilmatics:demand_watch",
+    "count": 1
+  }
+}

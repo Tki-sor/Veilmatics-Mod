@@ -22,7 +22,7 @@ public final class FlapBoardEntity extends BlockEntity {
     private static final int LIMIT = 4;
     private static final int REFRESH = Electrical.TICKS_PER_SECOND / 2;
 
-    private enum Feed { NONE, CLOCK, WATER, TALLY, DOSE, GATE, JOB, LOT }
+    private enum Feed { NONE, CLOCK, WATER, TALLY, DOSE, GATE, JOB, LOT, JIG, ROUTE, PAIR }
     private static final Feed[] FEEDS = Feed.values();
 
     /// The face has five wheels, five scale lamps and a fifteen-notch bar.
@@ -40,11 +40,14 @@ public final class FlapBoardEntity extends BlockEntity {
         }
 
         private int encode() {
-            return number | thousands << 17 | bar << 20 | icon << 24 | (alarm ? 1 << 27 : 0);
+            // Preserve the first seven instruments and the existing alarm
+            // bit. Additional colour banks occupy the unused high nibble.
+            return number | thousands << 17 | bar << 20 | (icon & 7) << 24
+                    | (alarm ? 1 << 27 : 0) | (icon >>> 3) << 28;
         }
 
         private static Face decode(int bits) {
-            int icon = (bits >>> 24) & 7;
+            int icon = (bits >>> 24 & 7) | (bits >>> 28) << 3;
             if (icon == 0 || icon >= FEEDS.length) return BLANK;
             return new Face(Math.min(99_999, bits & 0x1FFFF), Math.min(5, bits >>> 17 & 7),
                     bits >>> 20 & 15, icon, (bits & 1 << 27) != 0);
@@ -192,6 +195,47 @@ public final class FlapBoardEntity extends BlockEntity {
                 default -> lot.shipped();
             };
             return new Reading(Feed.LOT, page, value, lot.signal(), lot.paused());
+        }
+        if (host instanceof JigTableEntity jig) {
+            int opening = jig.dialOpening(), goal = jig.dialGoal(), filled = jig.dialFilled();
+            if (opening < 0 || goal <= 0) return Reading.OFF;
+            int value = switch (page) {
+                case 1 -> goal;
+                case 2 -> Math.max(0, goal - filled);
+                case 3 -> opening;
+                default -> filled;
+            };
+            boolean stalled = filled < goal && switch (jig.phase()) {
+                case PARTS, EXTRA, UNSAFE, STOP, BLOCKED -> true;
+                default -> false;
+            };
+            return new Reading(Feed.JIG, page, value, (int) (15L * filled / goal), stalled);
+        }
+        if (host instanceof RouteFlagEntity unit) {
+            var a = unit.side(false);
+            var b = unit.side(true);
+            // Do not present an incomplete sweep as zero alarms.
+            int count = a.posts() + b.posts(), selected = a.matches() + b.matches();
+            if (count == 0 || a.partial() || b.partial()) return Reading.OFF;
+            int value = switch (page) {
+                case 1 -> count;
+                case 2 -> a.matches();
+                case 3 -> b.matches();
+                default -> selected;
+            };
+            boolean alarm = RouteFlagBlock.cause(a).alarm() || RouteFlagBlock.cause(b).alarm();
+            return new Reading(Feed.ROUTE, page, value, 15 * selected / count, alarm);
+        }
+        if (host instanceof RatioBalanceEntity balance) {
+            if (!balance.connected()) return Reading.OFF;
+            var pair = balance.ledger();
+            long value = switch (page) {
+                case 1 -> pair.a();
+                case 2 -> pair.b();
+                case 3 -> pair.owed();
+                default -> pair.sets();
+            };
+            return new Reading(Feed.PAIR, page, value, balance.progress(), balance.parked() || pair.full());
         }
         if (host instanceof DispatchTableEntity job) {
             if (job.dialGoal() <= 0 || job.phase() == DispatchTableEntity.Phase.OFFLINE) return Reading.OFF;

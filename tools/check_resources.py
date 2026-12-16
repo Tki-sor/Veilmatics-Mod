@@ -15,7 +15,7 @@ DATA = ROOT / "data/veilmatics"
 ELECTRIC = ("steam_generator", "power_cable", "electrolysis_cell", "arcane_assembler")
 EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "mechanical_press", "shaft",
                 "water_wheel", "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
-CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "wire_bridge", "supply_yoke", "span_mast", "line_winding", "gravity_winch", "weight_frame",
+CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "demand_watch", "wire_bridge", "supply_yoke", "span_mast", "line_winding", "gravity_winch", "weight_frame",
            "sunwell", "sun_riser", "sun_crown", "heliostat", "dusk_glass", "powered_mine", "power_accumulator", "tally_counter", "stock_sensor", "moon_cell_generator",
           "metered_feeder", "electric_motor", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "shaft_fork", "fluid_pipe", "saddle_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
@@ -375,6 +375,9 @@ def check_blockstates():
     horizontal("gravity_winch", lambda: ["gravity_winch"])
     horizontal("sunwell", lambda: ["sunwell"])
     horizontal("dusk_glass", lambda: ["dusk_glass"])
+    horizontal("demand_watch", lambda powered: ["demand_watch"], powered=boolean)
+    require(load(ASSETS / "items/demand_watch.json")["model"]["model"] == "veilmatics:block/demand_watch_carried",
+            "Peak mark, needle and running strip must be visible in the inventory")
     require(load(ASSETS / "items/dusk_glass.json")["model"]["model"] == "veilmatics:block/dusk_glass_carried",
             "Thermal store must have sand and an open neck in inventory")
     compare("sun_riser", lambda: [rotation("sun_riser")])

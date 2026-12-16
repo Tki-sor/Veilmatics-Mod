@@ -96,6 +96,18 @@ public final class ProcessBuffer extends EnergyBuffer {
     private final @Nullable Chamber core;
     private ReserveValve valve = ReserveValve.OPEN;
     private int heat, openings, finDucts, finRoots, wetSeats;
+    private WetCurtain.Ledger @Nullable [] curtains;
+
+    WetCurtain.Ledger curtain(Direction side) {
+        if (curtains == null) curtains = new WetCurtain.Ledger[6];
+        int index = side.ordinal();
+        if (curtains[index] == null) curtains[index] = new WetCurtain.Ledger();
+        return curtains[index];
+    }
+    void detach(Direction side) {
+        if (curtains != null && curtains[side.ordinal()] != null) curtains[side.ordinal()].detach();
+    }
+    int wetSeats() { return wetSeats; }
     private long cooledAt;
     private boolean reserved;
     private int wetFace = -1, riserMb;
@@ -496,17 +508,22 @@ public final class ProcessBuffer extends EnergyBuffer {
 
     /// The same top-first withdrawal used by the reserve valve. Commit heat
     /// before comparator notifications, so another facade cannot re-spend it.
-    boolean evaporate(ServerLevel server, boolean flush) {
+    boolean evaporate(ServerLevel server, Direction side, boolean flush) {
         if (!(getBlockState().getBlock() instanceof SurgeTankBlock) || !thermal()
                 || Transaction.getLifecycle() != Transaction.Lifecycle.NONE
                 || !PowerCableBlock.activePosition(server, worldPosition)) return false;
+        long now = server.getGameTime();
+        var dial = curtain(side);
+        if (!dial.ready(now)) return false;
         int dose = WetCurtain.draw(jacket(server), flush, stock(server), valve.floorMb());
         if (dose == 0) return false;
         var supplyPort = handler(null, false);
         if (supplyPort == null) return false;
         try (var tx = Transaction.openRoot()) {
             if (supplyPort.extract(0, supply.liquid(), dose, tx) != dose) return false;
+            int before = heat;
             heat = WetCurtain.after(heat, dose);
+            dial.post(now, dose, before - heat);
             tx.commit();
         }
         setChanged();
@@ -530,6 +547,7 @@ public final class ProcessBuffer extends EnergyBuffer {
 
     @Override public void onLoad() {
         super.onLoad();
+        curtains = null;
         if (level instanceof ServerLevel server) FloatSwitch.wake(server, worldPosition);
         showDischarge();
         if (level instanceof ServerLevel server && getBlockState().getBlock() instanceof SurgeTankBlock tank) {

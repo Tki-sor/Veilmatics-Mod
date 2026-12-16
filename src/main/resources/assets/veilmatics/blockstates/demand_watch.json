@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/demand_watch",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "veilmatics:block/demand_watch",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/demand_watch",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/demand_watch",
+      "y": 270
+    }
+  }
+}

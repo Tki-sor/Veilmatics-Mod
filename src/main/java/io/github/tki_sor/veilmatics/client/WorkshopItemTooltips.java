@@ -171,6 +171,7 @@ public final class WorkshopItemTooltips {
                 about(SUN_CROWN_ITEM, "fit", "sites"),
                 about(HELIOSTAT_ITEM, "fit", "aim", "rate"),
                 about(DUSK_GLASS_ITEM, "fit", "rate", "mode"),
+                about(DEMAND_WATCH_ITEM, "fit", "rate", "mode"),
                 about(WEIGHT_FRAME_ITEM, "mount", "reserve", "unlock"),
                 about(POWERED_MINE_ITEM, "setup"),
                 about(POWER_ACCUMULATOR_ITEM, "reserve"),

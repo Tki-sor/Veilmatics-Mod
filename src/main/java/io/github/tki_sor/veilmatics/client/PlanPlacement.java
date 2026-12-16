@@ -115,6 +115,8 @@ public final class PlanPlacement {
             state = mast.orient(player.level(), pos, player.getDirection().getOpposite(), player.isSecondaryUseActive());
         } else if (state.getBlock() instanceof HeliostatBlock) {
             return HeliostatBlock.align(player.level(), pos, state, player.getDirection());
+        } else if (state.is(ContentRegistry.DEMAND_WATCH.get())) {
+            return state.setValue(BlockStateProperties.HORIZONTAL_FACING, player.getDirection().getOpposite());
         } else if (state.getBlock() instanceof DuskGlassBlock) {
             return DuskGlassBlock.align(player.level(), pos, state, player.getDirection());
         } else if (state.getBlock() instanceof ShaftForkBlock) {
@@ -252,6 +254,7 @@ public final class PlanPlacement {
                 || held.is(ContentRegistry.TAPE_SPLICER_ITEM.get()) || held.is(ContentRegistry.WEIGHT_FRAME_ITEM.get())
                 || held.is(ContentRegistry.SUN_RISER_ITEM.get()) || held.is(ContentRegistry.SUN_CROWN_ITEM.get())
                 || held.is(ContentRegistry.DUSK_GLASS_ITEM.get())
+                || held.is(ContentRegistry.DEMAND_WATCH_ITEM.get())
                 || held.is(ContentRegistry.SHAFT_FORK_ITEM.get())
                 || held.is(ContentRegistry.CALL_BOARD_ITEM.get()) || held.is(ContentRegistry.GAP_WATCH_ITEM.get())
                 || held.is(ContentRegistry.RATIO_BALANCE_ITEM.get())
@@ -272,6 +275,8 @@ public final class PlanPlacement {
     }
 
     static boolean frameMount(BlockState base, ItemStack held, Direction face) {
+        if (held.is(ContentRegistry.DEMAND_WATCH_ITEM.get()))
+            return face == Direction.UP && PowerCableBlock.isConductor(base);
         if (held.is(ContentRegistry.SHAFT_FORK_ITEM.get()))
             return shaftEnd(base, face) || base.is(ContentRegistry.ELECTRIC_MOTOR.get())
                     && face == base.getValue(BlockStateProperties.HORIZONTAL_FACING);
@@ -493,6 +498,7 @@ public final class PlanPlacement {
                 || planned.getValue(SpanMastBlock.DOWN) != actual.getValue(SpanMastBlock.DOWN))) return false;
         if (frontOutputMachine(planned) || readsStock(planned) || planned.is(ContentRegistry.LANDING_HEAD.get())
                 || planned.is(ContentRegistry.DUSK_GLASS.get())
+                || planned.is(ContentRegistry.DEMAND_WATCH.get())
                 || planned.is(ContentRegistry.SHAFT_FORK.get())
                 || planned.is(ContentRegistry.CAM_DRUM.get()) || planned.is(ContentRegistry.GAP_WATCH.get())
                 || planned.is(ContentRegistry.RATIO_BALANCE.get()) || planned.is(ContentRegistry.WET_TOWER.get())

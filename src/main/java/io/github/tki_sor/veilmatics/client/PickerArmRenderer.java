@@ -43,6 +43,7 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
         final ItemStackRenderState cargo = new ItemStackRenderState(), sample = new ItemStackRenderState();
         float yaw, front, radius, y;
         int lamp;
+        SolidView rotary = SolidView.RELATIVE;
         boolean draw, closed, near;
     }
 
@@ -78,7 +79,15 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
         }
         state.radius = (float) Math.hypot(x, z);
         state.yaw = state.radius < .04F ? state.front : (float) Math.toDegrees(Math.atan2(x, z));
+        // A newly placed arm is folded on its own plinth, not aligned
+        // with world north. Once commissioned, retain the taught endpoints.
+        if (arm.movedAt() < 0) state.yaw = state.front;
         state.y = y + 5.4F * bow;
+        double theta = Math.toRadians(state.yaw);
+        double dx = 16 * (camera.x() - pos.getX() - .5);
+        double dz = 16 * (camera.z() - pos.getZ() - .5);
+        double sin = Math.sin(theta), cos = Math.cos(theta);
+        state.rotary = new SolidView(dx * cos - dz * sin, 16 * (camera.y() - pos.getY()), dz * cos + dx * sin);
         state.lamp = switch (arm.phase()) {
             case TAKEN, SENT -> 0xFF7CE9C7;
             case BLOCKED, NO_TRAY, CONFLICT -> 0xFFF2754F;
@@ -124,19 +133,31 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
         poses.popPose();
 
         poses.rotateDegrees(Axis.YP, state.yaw);
-        beam(poses, collector, light, 0, 8.5F, elbowR, elbowY, true, near);
-        beam(poses, collector, light, elbowR, elbowY, r, wrist, false, near);
+        beam(poses, collector, light, state.rotary, 0, 8.5F, elbowR, elbowY, true, near);
+        beam(poses, collector, light, state.rotary, elbowR, elbowY, r, wrist, false, near);
         poses.translate(0, y, r);
         float gap = state.closed ? 1.43F : 2.12F;
+        SolidView eye = new SolidView(state.rotary.x(), state.rotary.y() - y, state.rotary.z() - r);
         collector.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (m, out) -> {
-            LiquidMesh.volume(m, out, light, -2.41F, 2, -1.28F, 2.41F, 3.89F, 1.28F,
-                    0xFFE2AE76, 0xFFAA6041, 0xFF713C31);
+            LiquidMesh.solid(eye, m, out, light, -2.41F, 2, -1.28F, 2.41F, 3.89F, 1.28F,
+                    0xFF486375, 0xFF324656, 0xFF192E3A);
+            if (near) {
+                LiquidMesh.solid(eye, m, out, light, -1.63F, 2.15F, 1.2F, 1.63F, 3.64F, 1.58F,
+                        0xFFDA9858, 0xFF995538, 0xFF693E31);
+                if (eye.y() > 3.9) {
+                    LiquidMesh.cap(m, out, light, -1.94F, 3.91F, -.55F, 1.94F, .63F, 0xFF13242E);
+                    LiquidMesh.cap(m, out, light, -1.12F, 3.93F, -.34F, 1.12F, .37F, lamp);
+                }
+            }
             for (int side = -1; side <= 1; side += 2) {
                 float x = side * gap;
-                LiquidMesh.volume(m, out, light, x - .39F, -.8F, -.7F, x + .39F, 2.34F, .7F,
+                LiquidMesh.solid(eye, m, out, light, x - .39F, -.8F, -.7F, x + .39F, 2.34F, .7F,
                         0xFFABBDC4, 0xFF63798A, 0xFF3B4B5B);
-                if (near) LiquidMesh.volume(m, out, light, x - .6F, -.9F, -.85F, x + .6F, .02F, .85F,
+                if (!near) continue;
+                LiquidMesh.solid(eye, m, out, light, x - .60F, -.9F, -.85F, x + .60F, .02F, .85F,
                         0xFF43515C, 0xFF213849, 0xFF121F2D);
+                LiquidMesh.solid(eye, m, out, light, x - .57F, 1.57F, -1.05F, x + .57F, 2.25F, 1.05F,
+                        0xFFE7AF6B, 0xFFB06943, 0xFF6E3D2D);
             }
         });
         if (!state.cargo.isEmpty()) {
@@ -147,26 +168,69 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
         poses.popPose();
     }
 
-    private static void beam(PoseStack poses, SubmitNodeCollector collector, int light, float startR, float startY,
-                             float endR, float endY, boolean base, boolean near) {
+    /// The links share a true axle; forearm rails ride inside the two cheeks.
+    /// Compute the eye once per rigid section, not once per moving face.
+    private static void beam(PoseStack poses, SubmitNodeCollector collector, int light, SolidView rotary,
+                             float startR, float startY, float endR, float endY, boolean base, boolean near) {
         float length = Math.max(.2F, (float) Math.hypot(endR - startR, endY - startY));
-        float width = base ? 1.66F : 1.13F;
+        float width = base ? 1.63F : 1.22F;
+        float sin = (startY - endY) / length, cos = (endR - startR) / length;
+        double dy = rotary.y() - startY, dr = rotary.z() - startR;
+        SolidView eye = new SolidView(rotary.x(), dy * cos + dr * sin, dr * cos - dy * sin);
         poses.pushPose();
         poses.translate(0, startY, startR);
-        poses.rotateDegrees(Axis.XP, (float) Math.toDegrees(Math.atan2(startY - endY, endR - startR)));
+        poses.rotateDegrees(Axis.XP, (float) Math.toDegrees(Math.atan2(sin, cos)));
         collector.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (m, out) -> {
-            LiquidMesh.volume(m, out, light, -width, -.91F, 0, width, .91F, length,
-                    base ? 0xFF607B90 : 0xFFB3BDC0, base ? 0xFF304658 : 0xFF637D8F, 0xFF172737);
-            LiquidMesh.volume(m, out, light, -width - .76F, -1.4F, -1.4F, width + .76F, 1.4F, 1.4F,
-                    0xFFEFA96E, 0xFFB56A40, 0xFF744130);
-            if (!near) return;
-            LiquidMesh.volume(m, out, light, -width - .96F, -.66F, -.66F, width + .96F, .66F, .66F,
-                    0xFF91A6AB, 0xFF5A7180, 0xFF334358);
-            if (length > 4) {
-                LiquidMesh.volume(m, out, light, -.48F, .91F, 1.54F, .48F, 1.17F, length - 1.15F,
-                        0xFF27394C, 0xFF152C3A, 0xFF15212B);
-                LiquidMesh.volume(m, out, light, -width - .12F, -.98F, length * .52F,
-                        width + .12F, 1.27F, length * .72F, 0xFFD9985B, 0xFF9E5B39, 0xFF5B3532);
+            float pin = base ? 2.27F : 2.05F;
+            LiquidMesh.solid(eye, m, out, light, -pin, -1.36F, -1.34F, pin, 1.36F, 1.34F,
+                    0xFF526C7F, 0xFF304353, 0xFF1E2A37);
+            if (!near || length < 4.8F) {
+                LiquidMesh.solid(eye, m, out, light, -width, -.85F, .8F, width, .85F, length,
+                        base ? 0xFF607B90 : 0xFFADBABC, base ? 0xFF304658 : 0xFF637D8F, 0xFF172737);
+                return;
+            }
+            // Twin brass thrust washers and the exposed core of the bearing.
+            for (int side = -1; side <= 1; side += 2) {
+                float x = side * (pin - .19F);
+                LiquidMesh.solid(eye, m, out, light, x - .29F, -1.54F, -1.53F, x + .29F, 1.54F, 1.53F,
+                        0xFFE9AD69, 0xFFB56A40, 0xFF703E2F);
+            }
+            LiquidMesh.solid(eye, m, out, light, -pin - .32F, -.77F, -.77F, pin + .32F, .77F, .77F,
+                    0xFFB1C8CD, 0xFF637E90, 0xFF293E53);
+            LiquidMesh.solid(eye, m, out, light, -.65F, -.64F, -1.66F, .65F, .64F, -1.25F,
+                    0xFF273C4D, 0xFF192C3A, 0xFF0E1823);
+            if (eye.y() > 1.4) {
+                LiquidMesh.cap(m, out, light, -1.15F, 1.38F, -.59F, 1.15F, .59F, 0xFF263E4A);
+                LiquidMesh.cap(m, out, light, -.73F, 1.4F, -.27F, .73F, .27F, 0xFF9AC1C2);
+            }
+            if (base) {
+                float collar = Math.min(6.67F, .63F * length);
+                LiquidMesh.solid(eye, m, out, light, -1.45F, -.97F, 1.17F, 1.45F, 1.02F, collar,
+                        0xFF63869A, 0xFF354D61, 0xFF1A293A);
+                LiquidMesh.solid(eye, m, out, light, -1.57F, -1.11F, collar - .74F, 1.57F, 1.18F, collar + .32F,
+                        0xFFD79759, 0xFF8B5137, 0xFF4D3028);
+                LiquidMesh.solid(eye, m, out, light, -.86F, -.63F, collar, .86F, .72F, length,
+                        0xFFA9C1CC, 0xFF65808A, 0xFF365367);
+                LiquidMesh.solid(eye, m, out, light, -.61F, -1.76F, .31F, .61F, -.94F, collar + .68F,
+                        0xFF425663, 0xFF253743, 0xFF182331);
+                LiquidMesh.solid(eye, m, out, light, -.34F, -1.55F, collar, .34F, -1.07F, length,
+                        0xFF8CA8AE, 0xFF648A95, 0xFF253F53);
+                if (eye.y() > 1.03) LiquidMesh.cap(m, out, light, -.61F, 1.04F, 1.34F, .61F,
+                        collar - .74F, 0xFF1D3544);
+            } else {
+                // Leave the centre open. The dark drive rod is visible below the runners.
+                for (int side = -1; side <= 1; side += 2) {
+                    float x = side * .94F;
+                    LiquidMesh.solid(eye, m, out, light, x - .38F, -.63F, 1.17F, x + .38F, .62F, length,
+                            0xFFC0CBCC, 0xFF718C98, 0xFF3E5363);
+                }
+                LiquidMesh.solid(eye, m, out, light, -.33F, -.82F, 1.23F, .33F, -.09F, length,
+                        0xFF375669, 0xFF223948, 0xFF122432);
+                float band = Math.min(6.1F, length * .59F);
+                LiquidMesh.solid(eye, m, out, light, -1.52F, -.91F, band - .77F, 1.52F, .92F, band + .76F,
+                        0xFF587488, 0xFF2C4453, 0xFF15283B);
+                if (eye.y() > .93) LiquidMesh.cap(m, out, light, -1.52F, .94F, band - .68F, 1.52F,
+                        band - .14F, 0xFFEFAC67);
             }
         });
         poses.popPose();

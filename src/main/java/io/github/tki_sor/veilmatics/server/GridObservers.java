@@ -137,6 +137,7 @@ public final class GridObservers {
         long now = level.getGameTime();
         if (now % PowerWindow.TICKS != 0) return;
         GlassPulse.expire(level, now);
+        DemandDial.sampleAll(level);
         var viewers = ACTIVE.get(level);
         for (var player : level.players()) {
             if (!player.isAlive() || !player.isHolding(ContentRegistry.POWER_PROBE.get())) continue;

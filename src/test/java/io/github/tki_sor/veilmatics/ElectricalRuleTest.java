@@ -13,6 +13,7 @@ import io.github.tki_sor.veilmatics.simulation.SolarBench;
 import io.github.tki_sor.veilmatics.simulation.AfterglowTrial;
 import io.github.tki_sor.veilmatics.simulation.FeederTrial;
 import io.github.tki_sor.veilmatics.simulation.ThermalSand;
+import io.github.tki_sor.veilmatics.simulation.DemandWatch;
 import io.github.tki_sor.veilmatics.simulation.TransferContacts;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import java.util.Arrays;
@@ -106,6 +107,48 @@ public final class ElectricalRuleTest {
             if (!SolarBench.rim(x, y) || Math.abs(SolarBench.phaseAt(x, y) - deg / 360d) > 1.0E-8)
                 throw new AssertionError("celestial scrubber");
         }
+    }
+
+    private static void demandWatch() {
+        var meter = new DemandWatch();
+        var frame = new DemandWatch();
+        // A shared motor with an isolated inrush should leave a mark but
+        // not drop the second shoulder of the fork.
+        meter.sample(8000);
+        meter.sample(4999);
+        if (meter.shed() || meter.peak() != 8000 || meter.comparator() != 10)
+            throw new AssertionError("start pulse");
+        meter.clearPeak();
+        if (meter.peak() != 4999) throw new AssertionError("cannot drag the witness through a live needle");
+        meter.sample(6000);
+        if (meter.shed()) throw new AssertionError("early");
+        meter.sample(6000);
+        for (int i=0; i<25; i++) meter.sample(5001);
+        if (!meter.shed()) throw new AssertionError("deadband");
+        for (int i=0; i<5; i++) meter.sample(5000);
+        if (!meter.shed()) throw new AssertionError("early pickup");
+        meter.sample(5000);
+        if (meter.shed()) throw new AssertionError("late pickup");
+        var dice = new java.util.Random(61527071);
+        int strip = meter.strip();
+        for (int i=0; i<4096; i++) {
+            if (i % 9 == 0) meter.turn();
+            int w = dice.nextInt(8001);
+            meter.sample(w);
+            strip = strip << 4 | (int) Math.ceil(15.0 * w / 8000);
+            if (i % 47 == 0) meter.clearPeak();
+            frame.receive(meter.face());
+            if (frame.watts()!=w || frame.peak()!=meter.peak() || frame.strip()!=strip || frame.threshold()!=meter.threshold())
+                throw new AssertionError("meter sync");
+        }
+        meter.sample(8000);
+        meter.sample(8000);
+        if (!meter.shed()) throw new AssertionError("rated load");
+        meter.sample(-1);
+        if (meter.shed() || meter.watts()!=0 || meter.strip()!=0 || meter.peak()!=8000)
+            throw new AssertionError("remove cable");
+        meter.restore(4,5001,false);
+        if (meter.watts()!=0 || meter.threshold()!=8000 || meter.peak()!=5001) throw new AssertionError("reload watch");
     }
 
     private static void thermalSand() {
@@ -263,6 +306,7 @@ public final class ElectricalRuleTest {
         afterglow();
         sundial();
         thermalSand();
+        demandWatch();
         check(Electrical.CABLE_W == 8_000 && Electrical.VOLTAGE * Electrical.CABLE_A == Electrical.CABLE_W);
         check(PowerWindow.LINE_J == 4_000 && PowerWindow.TICKS == 10);
         check(Electrical.workshopWatts(false) == 2_000 && Electrical.workshopWatts(true) == 4_000);

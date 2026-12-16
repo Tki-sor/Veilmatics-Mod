@@ -88,15 +88,40 @@ public final class WetTowerBlock extends Block implements PowerProbeItem.LocalRe
     @Override protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
         super.onPlace(state, level, pos, old, moved);
         if (level instanceof ServerLevel server && !old.is(this)) {
+            var reservoir = tank(server, pos, state);
+            if (reservoir != null) reservoir.curtain(state.getValue(FACING).getOpposite()).attach(server.getGameTime());
             // A copied visual state must settle even with no tank behind it.
             if (state.getValue(WET)) server.scheduleTick(pos, this, WetCurtain.PERIOD);
             else arm(server, pos, state);
         }
     }
+    @Override protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean moved) {
+        super.affectNeighborsAfterRemoval(state, level, pos, moved);
+        var reservoir = tank(level, pos, state);
+        if (reservoir != null) reservoir.detach(state.getValue(FACING).getOpposite());
+    }
+    /// Public, non-inventory telemetry for a mounted tower. No catch-up
+    /// payment, capability transaction, world scan or implicit chunk load.
+    public static WetCurtain.Meter meter(ServerLevel level, BlockPos pos, BlockState state) {
+        if (!(state.getBlock() instanceof WetTowerBlock) || PowerCableBlock.loaded(level, pos) != state)
+            return WetCurtain.Meter.EMPTY;
+        var reservoir = tank(level, pos, state);
+        if (reservoir == null) return WetCurtain.Meter.EMPTY;
+        WetCurtain.Status mode;
+        if (!vent(level, pos)) mode = WetCurtain.Status.BLOCKED;
+        else if (shut(level, pos) || SurgeTankBlock.paused(level, reservoir.getBlockPos()))
+            mode = WetCurtain.Status.CLOSED;
+        else if (state.getValue(WET)) mode = WetCurtain.Status.ACTIVE;
+        else if (reservoir.waterMb() < CondensingJacket.MIN_WATER_MB
+                || WetCurtain.spare(reservoir.stock(level), ProcessBuffer.valve(level, reservoir.getBlockPos()).floorMb()) == 0)
+            mode = WetCurtain.Status.DRY;
+        else mode = WetCurtain.Status.READY;
+        return reservoir.curtain(state.getValue(FACING).getOpposite()).read(level.getGameTime(), mode);
+    }
     @Override protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         var tank = tank(level, pos, state);
         boolean wet = tank != null && tank.thermal() && vent(level, pos) && !shut(level, pos)
-                && tank.evaporate(level, state.getValue(FLUSH));
+                && tank.evaporate(level, state.getValue(FACING).getOpposite(), state.getValue(FLUSH));
         if (wet) level.scheduleTick(pos, this, WetCurtain.PERIOD);
         if (wet != state.getValue(WET) && level.getBlockState(pos) == state)
             level.setBlock(pos, state.setValue(WET, wet), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);

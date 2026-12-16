@@ -70,6 +70,7 @@ public final class JigTableEntity extends TransferTrayEntity implements WorldlyC
     boolean blank() { return product == Items.AIR; }
     public int dialGoal() { return quota; }
     public int dialFilled() { return stocked + shipped; }
+    int dialOpening() { return isLocked() ? -1 : stocked; }
     private int left() { return quota - dialFilled(); }
     private boolean finished() { return quota > 0 && left() == 0; }
     private int releaseLimit() { return quota == 0 ? batch.getCount() : Math.min(left(), batch.getCount()); }

@@ -359,7 +359,7 @@ public final class WorkshopOverlay {
             Direction nose = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
             facingArrow(center, nose.getClockWise(), style.stroke());
             facingArrow(center, nose.getCounterClockWise(), style.stroke());
-        } else if (state.is(ContentRegistry.DUSK_GLASS.get())) {
+        } else if (state.is(ContentRegistry.DUSK_GLASS.get()) || state.is(ContentRegistry.DEMAND_WATCH.get())) {
             state.getShape(EmptyBlockGetter.INSTANCE, pos).forAllBoxes((x, y, z, u, v, w) ->
                     Gizmos.cuboid(new AABB(x, y, z, u, v, w).move(pos), style));
             facingArrow(center, state.getValue(BlockStateProperties.HORIZONTAL_FACING), style.stroke());

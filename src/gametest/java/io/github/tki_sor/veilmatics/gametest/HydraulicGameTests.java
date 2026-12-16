@@ -889,9 +889,20 @@ public final class HydraulicGameTests {
         }).thenExecuteAfter(20, () -> {
             HydraulicBenchChecks.heat(t, site, 8000);
             t.assertValueEqual(stored(t, tank), 2100, "limited to 50 mB per second");
+            var live = WetTowerBlock.meter(level, site.west(), t.getBlockState(spray));
+            t.assertValueEqual(live.waterMb(), 100, "paid water on the correct face");
+            t.assertValueEqual(live.heatJ(), 8000, "two strokes on the correct face");
+            t.assertFalse(live.fullWindow(), "first four seconds not yet sampled");
+            var dry = WetTowerBlock.meter(level, top.east(), t.getBlockState(upper.east()));
+            t.assertValueEqual(dry.heatJ(), 2400, "actual heat, not rated power");
+            t.assertValueEqual(dry.waterMb(), 30, "partial shot");
+            t.assertValueEqual(dry.status().name(), "DRY", "floor reached");
         }).thenExecuteAfter(61, () -> {
             HydraulicBenchChecks.heat(t, site, 0);
             t.assertValueEqual(stored(t, tank), 2000, "200 mB for a sealed charge");
+            var live = WetTowerBlock.meter(level, site.west(), t.getBlockState(spray));
+            t.assertTrue(live.fullWindow(), "continuous four-second window");
+            t.assertValueEqual(live.waterMb(), 150, "first shot has aged out");
             t.assertFalse(t.getBlockState(spray).getValue(WetTowerBlock.WET), "dry after final shot");
             HydraulicBenchChecks.charge(t, site);
         }).thenExecuteAfter(21, () -> {

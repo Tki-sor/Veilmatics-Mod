@@ -55,6 +55,8 @@ import io.github.tki_sor.veilmatics.server.GravityWinchBlock;
 import io.github.tki_sor.veilmatics.server.SunwellBlock;
 import io.github.tki_sor.veilmatics.server.DuskGlassBlock;
 import io.github.tki_sor.veilmatics.server.SandReservoir;
+import io.github.tki_sor.veilmatics.server.DemandDial;
+import io.github.tki_sor.veilmatics.server.DemandWatchBlock;
 import io.github.tki_sor.veilmatics.server.SunRiserBlock;
 import io.github.tki_sor.veilmatics.server.HeliostatBlock;
 import io.github.tki_sor.veilmatics.server.WeightFrameBlock;
@@ -341,6 +343,11 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> DUSK_GLASS_ITEM = ITEMS.registerSimpleBlockItem(DUSK_GLASS);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SandReservoir>> SAND_RESERVOIR =
             ENTITIES.register("sand_reservoir", () -> new BlockEntityType<>(SandReservoir::new, DUSK_GLASS.get()));
+    public static final DeferredBlock<DemandWatchBlock> DEMAND_WATCH = BLOCKS.registerBlock(
+            "demand_watch", DemandWatchBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> DEMAND_WATCH_ITEM = ITEMS.registerSimpleBlockItem(DEMAND_WATCH);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DemandDial>> DEMAND_DIAL =
+            ENTITIES.register("demand_dial", () -> new BlockEntityType<>(DemandDial::new, DEMAND_WATCH.get()));
 
     public static final DeferredBlock<PoweredMineBlock> POWERED_MINE = BLOCKS.registerBlock(
             "powered_mine", PoweredMineBlock::new, p -> machine(p).noOcclusion());
@@ -776,6 +783,7 @@ public final class ContentRegistry {
                     output.accept(POWER_CABLE_ITEM.get());
                     output.accept(POWER_DISCONNECT_ITEM.get());
                     output.accept(FEEDER_GOVERNOR_ITEM.get());
+                    output.accept(DEMAND_WATCH_ITEM.get());
                     output.accept(THERMAL_BREAKER_ITEM.get());
                     output.accept(WIRE_BRIDGE_ITEM.get());
                     output.accept(SUPPLY_YOKE_ITEM.get());
