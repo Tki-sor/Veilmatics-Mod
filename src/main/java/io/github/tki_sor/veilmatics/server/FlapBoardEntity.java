@@ -23,7 +23,7 @@ public final class FlapBoardEntity extends BlockEntity {
     private static final int LIMIT = 4;
     private static final int REFRESH = Electrical.TICKS_PER_SECOND / 2;
 
-    enum Feed { NONE, CLOCK, WATER, TALLY, DOSE, GATE, JOB, LOT, JIG, ROUTE, PAIR, DEMAND, CURTAIN }
+    enum Feed { NONE, CLOCK, WATER, TALLY, DOSE, GATE, JOB, LOT, JIG, ROUTE, PAIR, DEMAND, CURTAIN, VANE, HOT_VANE }
     private static final Feed[] FEEDS = Feed.values();
 
     /// The face has five wheels, five scale lamps and a fifteen-notch bar.
@@ -73,7 +73,7 @@ public final class FlapBoardEntity extends BlockEntity {
         }
 
         Component message() {
-            if (feed == Feed.CURTAIN && value < 0) return FlapBoardBlock.text("warming");
+            if (value < 0 && feed != Feed.NONE) return FlapBoardBlock.text("warming");
             if (feed == Feed.NONE) return FlapBoardBlock.text("empty");
             var label = feed.name().toLowerCase(java.util.Locale.ROOT) + "." + page;
             return FlapBoardBlock.text(label, value);
@@ -216,6 +216,19 @@ public final class FlapBoardEntity extends BlockEntity {
                 default -> tally.total();
             };
             return new Reading(Feed.TALLY, page, value, tally.signal(), false);
+        }
+        if (host instanceof FlowVane meter) {
+            var eye = meter.sample(server);
+            if (eye == io.github.tki_sor.veilmatics.simulation.VaneWindow.Sample.BLANK) return Reading.OFF;
+            var fluid = eye.hot() ? Feed.HOT_VANE : Feed.VANE;
+            if (!eye.ready()) return new Reading(fluid, page, -1, 0, false);
+            long value = switch (page) {
+                case 1 -> eye.incoming();
+                case 2 -> eye.outgoing();
+                case 3 -> eye.sum() * 60 / io.github.tki_sor.veilmatics.simulation.VaneWindow.SECONDS;
+                default -> eye.sum();
+            };
+            return new Reading(fluid, page, value, eye.strength(), host.getBlockState().getValue(FlowVaneBlock.POWERED));
         }
         if (host instanceof DoseMeter meter) {
             long value = switch (page) {

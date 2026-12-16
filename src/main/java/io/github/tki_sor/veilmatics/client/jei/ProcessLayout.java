@@ -46,6 +46,7 @@ enum ProcessLayout {
     ROCK("condensing", CondensingPlate::slots, CondensingPlate::new),
     ISOLATOR("primer", PrimerPlate::slots, PrimerPlate::new),
     QUARRY("mining", MiningPlate::slots, MiningPlate::new),
+    WET_BED("riffle", RifflePlate::slots, RifflePlate::new),
     BELT("line", ConveyorPlate::slots, ConveyorPlate::new),
     HOIST("crane", CranePlate::slots, CranePlate::new),
     ROPE("ropeway", RopePlate::slots, RopePlate::new),
@@ -132,6 +133,7 @@ enum ProcessLayout {
             case "power_grid/night" -> NIGHT;
             case "power_grid/span" -> FEEDER;
             case "power_grid/relay" -> DEMAND;
+            case "mining/riffle_iron", "mining/riffle_copper" -> WET_BED;
             case "warehousing/replenishment" -> HOIST;
             case "warehousing/ropeway" -> ROPE;
             case "warehousing/rail_yard" -> RAIL_YARD;

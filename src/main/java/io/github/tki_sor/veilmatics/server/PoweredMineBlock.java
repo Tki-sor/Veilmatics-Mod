@@ -59,6 +59,10 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
     public enum SortingRoute implements StringRepresentable {
         DEFAULT, IRON_FRONT, COPPER_FRONT;
 
+        public boolean ironFirst(boolean ironOre) {
+            return this == IRON_FRONT || this == DEFAULT && ironOre;
+        }
+
         @Override
         public String getSerializedName() { return name().toLowerCase(Locale.ROOT); }
     }
@@ -299,7 +303,7 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
     record SortedOutput(SortingRoute route, Item frontItem, int frontCount, Item topItem, int topCount) {
         static SortedOutput of(SortingRoute route, DeepLodes.Material ore, int amount) {
             boolean ironOre = ore == DeepLodes.Material.IRON;
-            boolean ironFront = route == SortingRoute.IRON_FRONT || route == SortingRoute.DEFAULT && ironOre;
+            boolean ironFront = route.ironFirst(ironOre);
             boolean mainFront = ironFront == ironOre;
             return new SortedOutput(route, nugget(ironFront), amount * (mainFront ? MAIN_NUGGETS : SECONDARY_NUGGETS),
                     nugget(!ironFront), amount * (mainFront ? SECONDARY_NUGGETS : MAIN_NUGGETS));

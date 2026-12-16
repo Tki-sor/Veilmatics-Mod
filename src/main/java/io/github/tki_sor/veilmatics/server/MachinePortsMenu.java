@@ -259,6 +259,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             if (state.getBlock() instanceof MoonInfuserBlock) data.set(PROGRAM, MoonInfuserBlock.dial(state));
             if (state.getBlock() instanceof AlloyFurnaceBlock)
                 data.set(PROGRAM, AlloyFurnaceBlock.pipedQuench(level, site) ? 0x20 : 0);
+            if (state.getBlock() instanceof RiffleBlock)
+                data.set(PROGRAM, state.getValue(PoweredMineBlock.SORTING_ROUTE).ordinal());
             if (state.getBlock() instanceof RockCondenserBlock) data.set(PROGRAM,
                     RockCondenserBlock.sources(level, site, state));
         }

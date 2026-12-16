@@ -4,7 +4,9 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.client.InstrumentArea;
 import io.github.tki_sor.veilmatics.client.MachinePortsScreen;
 import io.github.tki_sor.veilmatics.client.jei.MachineRecipe.Machine;
+import io.github.tki_sor.veilmatics.server.MachinePorts;
 import io.github.tki_sor.veilmatics.server.MachinePortsMenu;
+import io.github.tki_sor.veilmatics.server.RiffleBlock;
 import io.github.tki_sor.veilmatics.server.MoonInfuserBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.RockCondenserBlock;
@@ -75,6 +77,8 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
         ItemStack actual = screen.getMenu().displayItem();
         if (actual.is(ContentRegistry.LAVA_LADLE_ITEM.get()))
             return List.of(new Sheet(Machine.THERMAL, menu));
+        if (actual.is(ContentRegistry.RIFFLE_TABLE_ITEM.get()))
+            return List.of(new SluiceSnapshot(menu.recipe(), menu.programCode(), menu.waterMb(), menu.faultPort()));
         if (actual.is(ContentRegistry.SURGE_TANK_ITEM.get()))
             return List.of(new Reservoir(screen.getMenu().floorBuckets()));
         if (!actual.isEmpty()) {
@@ -166,6 +170,17 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
         @Override public void onClick(IFocusFactory ignored, IRecipesGui gui) {
             MachineBook.open(Machine.PUMPING.recipeId("rain_catchment"), page -> {
                 if (page instanceof CanopyPlate roof) roof.startTower(courses, initial);
+            });
+        }
+    }
+
+    /// The bench takes a read-only snapshot. A dry, uncommissioned machine
+    /// goes to a sample page, without implying that it contains iron.
+    private record SluiceSnapshot(int ore, int route, int water, MachinePorts.Role fault) implements Heading {
+        @Override public void onClick(IFocusFactory ignored, IRecipesGui gui) {
+            var sheet = (ore & 3) == RiffleBlock.COPPER ? "riffle_copper" : "riffle_iron";
+            MachineBook.open(Machine.MINING.recipeId(sheet), page -> {
+                if (page instanceof RifflePlate table) table.inspect(route, water, fault);
             });
         }
     }

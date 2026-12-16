@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "R": "minecraft:redstone",
+    "C": "minecraft:copper_ingot",
+    "S": "veilmatics:shaft",
+    "G": "minecraft:glass",
+    "P": "veilmatics:fluid_pipe"
+  },
+  "pattern": [
+    "CGC",
+    "PSP",
+    " R "
+  ],
+  "result": {
+    "id": "veilmatics:flow_vane",
+    "count": 1
+  }
+}

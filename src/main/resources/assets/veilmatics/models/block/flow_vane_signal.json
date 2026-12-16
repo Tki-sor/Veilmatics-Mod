@@ -1,0 +1,13 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "steel": "veilmatics:block/flow_vane",
+    "particle": "#steel"
+  },
+  "elements": [
+    {"name":"signal tongue","from":[6.04,13.21,6.47],"to":[9.96,15.33,6.88],"light_emission":12,"faces":{"up":{"uv":[8,12,12,14],"texture":"#steel"},"north":{"uv":[8,12,12,16],"texture":"#steel"},"south":{"uv":[8,12,12,16],"texture":"#steel"},"east":{"uv":[8,12,12,16],"texture":"#steel"},"west":{"uv":[8,12,12,16],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"lit cap","from":[6.37,14.41,6.88],"to":[9.63,15.17,7.29],"light_emission":15,"faces":{"up":{"uv":[8,12,11,13],"texture":"#steel"},"north":{"uv":[8,12,11,13],"texture":"#steel"},"south":{"uv":[8,12,11,13],"texture":"#steel"},"east":{"uv":[8,12,11,13],"texture":"#steel"},"west":{"uv":[8,12,11,13],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"lacquer","from":[6.04,15.34,6.48],"to":[9.96,15.68,7],"faces":{"up":{"uv":[12,0,16,2],"texture":"#steel"},"north":{"uv":[12,1,16,4],"texture":"#steel"},"south":{"uv":[12,1,16,4],"texture":"#steel"},"east":{"uv":[12,1,16,4],"texture":"#steel"},"west":{"uv":[12,1,16,4],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}}
+  ]
+}

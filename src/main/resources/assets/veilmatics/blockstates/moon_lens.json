@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/moon_lens",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "veilmatics:block/moon_lens",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/moon_lens",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/moon_lens",
+      "y": 270
+    }
+  }
+}

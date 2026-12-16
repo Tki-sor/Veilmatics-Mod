@@ -37,6 +37,8 @@ import io.github.tki_sor.veilmatics.server.WitnessRelayBlock;
 import io.github.tki_sor.veilmatics.server.WitnessRelayEntity;
 import io.github.tki_sor.veilmatics.server.DeviationRelayBlock;
 import io.github.tki_sor.veilmatics.server.DeviationRelayEntity;
+import io.github.tki_sor.veilmatics.server.FlowVaneBlock;
+import io.github.tki_sor.veilmatics.server.FlowVane;
 import io.github.tki_sor.veilmatics.server.TapeDeckBlock;
 import io.github.tki_sor.veilmatics.server.TapeDeckEntity;
 import io.github.tki_sor.veilmatics.server.ChartRecorderBlock;
@@ -153,6 +155,7 @@ import io.github.tki_sor.veilmatics.server.BandingBlock;
 import io.github.tki_sor.veilmatics.server.BandingEntity;
 import io.github.tki_sor.veilmatics.server.MoonCellGeneratorBlock;
 import io.github.tki_sor.veilmatics.server.MoonInfuserBlock;
+import io.github.tki_sor.veilmatics.server.MoonLensBlock;
 import io.github.tki_sor.veilmatics.server.MoonResonatorBlock;
 import io.github.tki_sor.veilmatics.server.SluiceBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
@@ -353,6 +356,11 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> HELIOSTAT_ITEM = ITEMS.registerSimpleBlockItem(HELIOSTAT);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<HeliostatBlock.Mount>> SUN_GIMBAL =
             ENTITIES.register("sun_gimbal", () -> new BlockEntityType<>(HeliostatBlock.Mount::new, HELIOSTAT.get()));
+    public static final DeferredBlock<MoonLensBlock> MOON_LENS = BLOCKS.registerBlock(
+            "moon_lens", MoonLensBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> MOON_LENS_ITEM = ITEMS.registerSimpleBlockItem(MOON_LENS);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MoonLensBlock.Eye>> MOON_EYE =
+            ENTITIES.register("moon_eye", () -> new BlockEntityType<>(MoonLensBlock.Eye::new, MOON_LENS.get()));
     public static final DeferredBlock<DuskGlassBlock> DUSK_GLASS = BLOCKS.registerBlock(
             "dusk_glass", DuskGlassBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> DUSK_GLASS_ITEM = ITEMS.registerSimpleBlockItem(DUSK_GLASS);
@@ -571,6 +579,11 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> DEVIATION_RELAY_ITEM = ITEMS.registerSimpleBlockItem(DEVIATION_RELAY);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DeviationRelayEntity>> DEVIATION_COIL =
             ENTITIES.register("deviation_coil", () -> new BlockEntityType<>(DeviationRelayEntity::new, DEVIATION_RELAY.get()));
+    public static final DeferredBlock<FlowVaneBlock> FLOW_VANE = BLOCKS.registerBlock(
+            "flow_vane", FlowVaneBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> FLOW_VANE_ITEM = ITEMS.registerSimpleBlockItem(FLOW_VANE);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FlowVane>> VANE_SPINDLE =
+            ENTITIES.register("vane_spindle", () -> new BlockEntityType<>(FlowVane::new, FLOW_VANE.get()));
     public static final DeferredBlock<TapeDeckBlock> TAPE_DECK = BLOCKS.registerBlock(
             "tape_deck", TapeDeckBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> TAPE_DECK_ITEM = ITEMS.registerSimpleBlockItem(TAPE_DECK);
@@ -755,6 +768,7 @@ public final class ContentRegistry {
                     output.accept(SITE_CASE.get());
                     output.accept(IRON_PLATE.get());
                     output.accept(MOON_INFUSER_ITEM.get());
+                    output.accept(MOON_LENS_ITEM.get());
                     output.accept(MOON_STEEL.get());
                     output.accept(ALLOY_FURNACE_ITEM.get());
                     output.accept(HEAT_BRIDGE_ITEM.get());
@@ -805,6 +819,7 @@ public final class ContentRegistry {
                     output.accept(FLAP_BOARD_ITEM.get());
                     output.accept(WITNESS_RELAY_ITEM.get());
                     output.accept(DEVIATION_RELAY_ITEM.get());
+                    output.accept(FLOW_VANE_ITEM.get());
                     output.accept(TAPE_DECK_ITEM.get());
                     output.accept(GAP_WATCH_ITEM.get());
                     output.accept(CALL_BOARD_ITEM.get());

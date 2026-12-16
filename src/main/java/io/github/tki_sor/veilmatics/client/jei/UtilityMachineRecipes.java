@@ -150,7 +150,8 @@ final class UtilityMachineRecipes {
     }
 
     static List<MachineRecipe> mining() {
-        return List.of(mine(true, false), mine(false, false), mine(true, true), mine(false, true));
+        return List.of(mine(true, false), mine(false, false), mine(true, true), mine(false, true),
+                RifflePlate.recipe(true), RifflePlate.recipe(false));
     }
 
     private static MachineRecipe mine(boolean iron, boolean sorted) {

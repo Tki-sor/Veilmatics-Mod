@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "G": "minecraft:glass",
+    "S": "veilmatics:moon_steel",
+    "A": "minecraft:amethyst_shard"
+  },
+  "pattern": [
+    " A ",
+    "GSG",
+    "C C"
+  ],
+  "result": {
+    "id": "veilmatics:moon_lens",
+    "count": 2
+  }
+}

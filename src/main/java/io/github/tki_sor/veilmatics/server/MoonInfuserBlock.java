@@ -208,15 +208,17 @@ public final class MoonInfuserBlock extends Block implements PowerProbeItem.Loca
             cradle.checkingOutputs = true;
             cradle.refused = null;
         }
+        int optics = gathering(level, pos, state);
         Step step;
         try {
-            step = preview(level, pos, state);
+            step = preview(level, pos, state, optics >= 0);
         } finally {
             if (cradle != null) cradle.checkingOutputs = false;
         }
         BlockState next = state.setValue(CHARGE, step.charge).setValue(PROGRESS, step.progress);
         if (state != next) {
             if (!level.setBlock(pos, next, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE)) return;
+            if (optics > 0) MoonLensBlock.collected(level, pos, optics);
             if (step.exchange != null) step.exchange.run();
             if (step.charge != state.getValue(CHARGE)) ComparatorOutput.update(level, pos, this);
         }
@@ -248,13 +250,12 @@ public final class MoonInfuserBlock extends Block implements PowerProbeItem.Loca
         }
     }
 
-    private static Step preview(ServerLevel level, BlockPos pos, BlockState state) {
+    private static Step preview(ServerLevel level, BlockPos pos, BlockState state, boolean gathered) {
         var ports = MachinePorts.resolve(level, pos, state);
         BlockPos outlet = pos.relative(ports.side(PRODUCT));
         int progress = state.getValue(PROGRESS);
         int charge = state.getValue(CHARGE);
         if (!PowerCableBlock.activePosition(level, pos)) return new Step(charge, progress, "unloaded");
-        boolean gathered = charge < CAPACITY && moonlight(level, pos);
         if (gathered) charge++;
 
         if (progress == READY) {
@@ -322,7 +323,7 @@ public final class MoonInfuserBlock extends Block implements PowerProbeItem.Loca
         if (role == Role.STEEL) return new Step(charge, 0, "feed");
         if (role == Role.CHARGE && charge == CAPACITY && rear instanceof BarrelBlockEntity
                 && MoonCellBarrel.chargingPort(level, inlet, outlet)
-                && (gathered || level.dimension() == Level.OVERWORLD && SkyExposure.above(level, pos))) {
+                && (gathered || level.dimension() == Level.OVERWORLD && MoonLensBlock.skyPath(level, pos, false) >= 0)) {
             var plan = MoonCellBarrel.charge(level, inlet, rear);
             if (plan.exchange() == null) return new Step(charge, 0, plan.phase());
             if (!ComparatorOutput.canNotify(level, inlet)) return new Step(charge, 0, "unloaded");
@@ -389,9 +390,10 @@ public final class MoonInfuserBlock extends Block implements PowerProbeItem.Loca
     public static int cellChargeTicks() { return MoonCycle.cellChargeTicks(); }
     public static int steelPerCellTicks(boolean upgraded) { return MoonCycle.steelPerCellTicks(upgraded); }
 
-    private static boolean moonlight(ServerLevel level, BlockPos pos) {
-        if (level.dimension() != Level.OVERWORLD) return false;
-        return MoonCycle.open(level.getOverworldClockTime()) && SkyExposure.above(level, pos);
+    private static int gathering(ServerLevel level, BlockPos pos, BlockState state) {
+        if (state.getValue(CHARGE) >= CAPACITY || level.dimension() != Level.OVERWORLD
+                || !MoonCycle.open(level.getOverworldClockTime()) || !PowerCableBlock.activePosition(level, pos)) return -1;
+        return MoonLensBlock.skyPath(level, pos, true);
     }
 
     private static boolean removingDrive(Player player) {
@@ -510,13 +512,13 @@ public final class MoonInfuserBlock extends Block implements PowerProbeItem.Loca
 
     private static Component phase(ServerLevel level, BlockPos pos, BlockState state) {
         var ports = MachinePorts.resolve(level, pos, state);
-        Step step = preview(level, pos, state);
+        Step step = preview(level, pos, state, gathering(level, pos, state) >= 0);
         String phase = step.phase;
         if (phase.equals("working") && level.isAreaLoaded(pos, 2) && level.hasNeighborSignal(pos)) {
             phase = "last";
         } else if (phase.equals("wait")) {
             if (level.dimension() != Level.OVERWORLD) phase = "world";
-            else if (!SkyExposure.above(level, pos)) phase = "roof";
+            else if (MoonLensBlock.skyPath(level, pos, false) < 0) phase = "roof";
         } else if (phase.equals("full") || phase.equals("cell_full")) {
             phase = blockedOutlet(level, pos.relative(ports.side(PRODUCT)), state, phase);
         } else if (phase.equals("missing") && step.charge > state.getValue(CHARGE)) {

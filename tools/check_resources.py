@@ -16,7 +16,7 @@ ELECTRIC = ("steam_generator", "power_cable", "electrolysis_cell", "arcane_assem
 EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "mechanical_press", "shaft",
                 "water_wheel", "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
 CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "demand_watch", "wire_bridge", "supply_yoke", "span_mast", "line_winding", "gravity_winch", "weight_frame",
-           "sunwell", "sun_riser", "sun_crown", "heliostat", "dusk_glass", "powered_mine", "power_accumulator", "tally_counter", "stock_sensor", "moon_cell_generator",
+           "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "dusk_glass", "powered_mine", "power_accumulator", "tally_counter", "flow_vane", "stock_sensor", "moon_cell_generator",
           "metered_feeder", "electric_motor", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower", "head_runner",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "shaft_fork", "fluid_pipe", "saddle_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
           "service_deck", "guard_rail", "work_lamp", "yard_light", "yard_lens", "line_semaphore", "call_board", "indicator_rod", "flap_board", "shift_clock", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "witness_relay", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "dispatch_table", "case_roller", "transfer_tray", "picker_arm", "lot_gate", "shuttle_dock", "ropeway_station", "point_stand", "jig_table", "route_flag", "die_drum", "deviation_relay", "demand_feeder")
@@ -378,6 +378,9 @@ def check_blockstates():
     horizontal("sunwell", lambda: ["sunwell"])
     horizontal("dusk_glass", lambda: ["dusk_glass"])
     horizontal("demand_watch", lambda powered: ["demand_watch"], powered=boolean)
+    horizontal("moon_lens", lambda: ["moon_lens"])
+    require(load(ASSETS / "items/moon_lens.json")["model"]["model"] == "veilmatics:block/moon_lens_carried",
+            "The periscope item needs its idle optical assembly")
     require(load(ASSETS / "items/demand_watch.json")["model"]["model"] == "veilmatics:block/demand_watch_carried",
             "Peak mark, needle and running strip must be visible in the inventory")
     require(load(ASSETS / "items/dusk_glass.json")["model"]["model"] == "veilmatics:block/dusk_glass_carried",
@@ -670,6 +673,11 @@ def check_blockstates():
         rotation("float_switch", *branches[facing]),
         *([rotation("float_switch_signal", *branches[facing])] if powered else []),
     ], facing=branches, powered=boolean)
+    compare("flow_vane", lambda facing, seat, powered: [
+        rotation("flow_vane", *branches[facing]),
+        *([] if seat in ("none", "throat") else [rotation("pipe_stand_" + seat, *branches[facing])]),
+        *([rotation("flow_vane_signal", *branches[facing])] if powered else []),
+    ], facing=branches, seat=("none", "span", "band", "fitting", "cap", "valve", "throat"), powered=boolean)
     compare("dose_meter", lambda facing, seat, powered: [
         rotation("dose_meter", *branches[facing]),
         *([] if seat in ("none", "throat") else [rotation("pipe_stand_" + seat, *branches[facing])]),
@@ -842,6 +850,7 @@ def check_recipes(client_files):
         "indicator_rod": ("veilmatics:indicator_rod", 8),
         "flap_board": ("veilmatics:flap_board", 2),
         "span_mast": ("veilmatics:span_mast", 2),
+        "moon_lens": ("veilmatics:moon_lens", 2),
         "wire_bridge": ("veilmatics:wire_bridge", 2),
         "sun_riser": ("veilmatics:sun_riser", 2), "heliostat": ("veilmatics:heliostat", 4),
         "line_winding": ("veilmatics:line_winding", 2),
@@ -891,6 +900,8 @@ def check_recipes(client_files):
         "prism_mirror": Counter({"minecraft:amethyst_shard": 1, "minecraft:glass": 2,
                                   "veilmatics:moon_steel": 2, "veilmatics:etched_crystal": 1}),
         "prism_selector": Counter({"veilmatics:prism_mirror": 1, "minecraft:comparator": 1, "veilmatics:moon_steel": 2}),
+        "moon_lens": Counter({"veilmatics:moon_steel": 1, "minecraft:copper_ingot": 2,
+                                "minecraft:amethyst_shard": 1, "minecraft:glass": 2}),
         "point_stand": Counter({"minecraft:lever": 1, "minecraft:redstone": 2, "veilmatics:etched_crystal": 1,
                                 "minecraft:rail": 2, "veilmatics:steel_plate": 1}),
         "shuttle_dock": Counter({"veilmatics:electric_motor": 1, "minecraft:rail": 2,

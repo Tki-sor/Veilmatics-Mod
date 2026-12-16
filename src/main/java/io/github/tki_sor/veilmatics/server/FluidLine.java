@@ -329,11 +329,16 @@ final class FluidLine {
         private final int[] exits = new int[tubes.size()];
         // Preserve the exact split at the terminal faces only while somebody is metering it.
         private final boolean inspected = GlassPulse.watched(level);
-        private final int @Nullable [] sent = inspected || GridObservers.enabled(level) ? new int[sinks.size()] : null;
+        private final boolean observing = inspected || GridObservers.enabled(level);
+        private int @Nullable [] sent = observing ? new int[sinks.size()] : null;
         Stroke(boolean reverse) { this.reverse = reverse; }
         void book(int index, int amount) {
-            if (sent != null) sent[index] += amount;
             var sink = sinks.get(index);
+            // Record an exact terminal split only if a rotor actually sits
+            // there. load[] already gives each pipe-to-pipe edge its size.
+            if (sent == null && sink.pipe >= 0 && FlowVane.fitted(level, tubes.get(sink.pipe).pos))
+                sent = new int[sinks.size()];
+            if (sent != null) sent[index] += amount;
             if (sink.pipe < 0) return;
             load[sink.pipe] += amount;
             exits[sink.pipe] |= GlassDose.outlet(sink.face.getOpposite().ordinal(), amount);
@@ -359,7 +364,9 @@ final class FluidLine {
                     if (sent[i] == 0) continue;
                     var terminal = sinks.get(i);
                     var inlet = terminal.pipe < 0 ? terminal.pos.relative(terminal.face) : tubes.get(terminal.pipe).pos;
-                    edge(inlet, terminal.pos, sent[i]);
+                    if (observing) edge(inlet, terminal.pos, sent[i]);
+                    if (terminal.pipe >= 0)
+                        FlowVane.cross(level, inlet, terminal.face.getOpposite(), !reverse, hot, sent[i]);
                     if (inspected && terminal.pipe >= 0)
                         GlassPulse.face(level, inlet, terminal.face.getOpposite(), !reverse, sent[i], hot);
                 }
@@ -369,9 +376,14 @@ final class FluidLine {
                 var tube = tubes.get(i);
                 // An external capability can both fill and draw through this root
                 // within ten ticks. Balance its missing face without a phantom pipe.
-                if (sent != null && tube.from == null) {
+                if (tube.from != null) {
+                    FlowVane.cross(level, tube.pos, tube.from, reverse, hot, load[i]);
+                    if (tube.parent >= 0)
+                        FlowVane.cross(level, tubes.get(tube.parent).pos, tube.from.getOpposite(), !reverse, hot, load[i]);
+                }
+                if (observing && tube.from == null) {
                     GridObservers.wetTap(level, tube.pos, load[i], reverse, hot);
-                } else if (sent != null) {
+                } else if (observing) {
                     var inlet = tube.parent < 0 ? tube.pos.relative(tube.from) : tubes.get(tube.parent).pos;
                     edge(inlet, tube.pos, load[i]);
                     if (inspected) {
