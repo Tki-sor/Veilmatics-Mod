@@ -1,0 +1,117 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/wet_tower"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "wet": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/wet_splash"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "flush": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/wet_boost"
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/wet_tower",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "wet": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/wet_splash",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "flush": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/wet_boost",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/wet_tower",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "wet": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/wet_splash",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "flush": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/wet_boost",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/wet_tower",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "wet": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/wet_splash",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "flush": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/wet_boost",
+        "y": 270
+      }
+    }
+  ]
+}

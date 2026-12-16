@@ -35,6 +35,17 @@ public final class SightLane {
     public void partial() { incomplete = true; }
     public void release() { until = 0; held = -1; }
 
+    /// Restore a reviewed physical contact in a replay. face() validates
+    /// it against the same active alarm list and hold time as the real dial.
+    public void look(int blocks, int socket, long tick) {
+        if (blocks < 1 || blocks > RANGE || socket < TOP || socket > END) {
+            release();
+            return;
+        }
+        held = blocks | socket << 4;
+        until = tick + HOLD_TICKS;
+    }
+
     public void observe(int blocks, int socket, int lamp, boolean selected) {
         if (blocks < 1 || blocks > RANGE || socket < TOP || socket > END || posts == alarms.length) return;
         posts++;

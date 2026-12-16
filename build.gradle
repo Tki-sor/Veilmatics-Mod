@@ -143,6 +143,7 @@ registerMainTest('circuitTraceTest', 'CircuitTraceTest', files(sourceSets.main.o
 registerMainTest('flowReadingsTest', 'FlowReadingsTest', files(sourceSets.main.output, sourceSets.test.output),
         ['simulation.GlassMotionTest'])
 registerMainTest('strokeDialTest', 'StrokeDialTest', files(sourceSets.main.output, sourceSets.test.output))
+registerMainTest('wetCurtainTest', 'WetCurtainTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('reserveGlassTest', 'ReserveGlassTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('wheelMotionTest', 'WheelMotionTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('glassBoreTest', 'client.GlassBoreTest', sourceSets.test.runtimeClasspath,

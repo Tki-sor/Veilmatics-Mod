@@ -9,6 +9,8 @@ import io.github.tki_sor.veilmatics.server.EnergyBuffer;
 import io.github.tki_sor.veilmatics.server.FlywheelStarterBlock;
 import io.github.tki_sor.veilmatics.server.SupplyYokeBlock;
 import io.github.tki_sor.veilmatics.server.HydraulicDrive;
+import io.github.tki_sor.veilmatics.server.MineHead;
+import io.github.tki_sor.veilmatics.server.PoweredMineBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.RidgeDrive;
 import io.github.tki_sor.veilmatics.server.RidgeTurbineBlock;
@@ -49,14 +51,14 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
     }
 
     public static final class State extends BlockEntityRenderState {
-        boolean wheel, wind, starter, yoke, live, show, close, far, relay;
+        boolean mine, wheel, wind, starter, yoke, live, show, close, far, relay;
         boolean prioritiseSecond, reserveLocked, wide;
         float extension;
         float contactA, contactB;
         int gear;
         Port inlet = Port.REAR, outlet = Port.FRONT;
         float yaw, pitch, turns, head, discharge;
-        int lamp, releaseMb;
+        int lamp, releaseMb, ore;
         SolidView eye = SolidView.RELATIVE;
     }
 
@@ -68,7 +70,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
     }
 
     @Override public boolean shouldRender(EnergyBuffer entity, Vec3 camera) {
-        return (entity instanceof HydraulicDrive || entity instanceof RidgeDrive
+        return (entity instanceof MineHead || entity instanceof HydraulicDrive || entity instanceof RidgeDrive
                 || entity instanceof FlywheelStarterBlock.Spindle || entity instanceof SupplyYokeBlock.ContactSet)
                 && entity.getBlockPos().getY() <= WorkshopCutaway.ceiling()
                 && BlockEntityRenderer.super.shouldRender(entity, camera);
@@ -92,7 +94,13 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         state.wind = entity instanceof RidgeDrive;
         state.starter = entity instanceof FlywheelStarterBlock.Spindle;
         state.yoke = entity instanceof SupplyYokeBlock.ContactSet;
-        if (entity instanceof SupplyYokeBlock.ContactSet contacts) {
+        state.mine = entity instanceof MineHead;
+        if (entity instanceof MineHead skip) {
+            state.yaw = yaw(block.getValue(PoweredMineBlock.FACING));
+            state.turns = skip.phase(now, partial);
+            state.discharge = skip.release(now, partial);
+            state.ore = skip.units(now);
+        } else if (entity instanceof SupplyYokeBlock.ContactSet contacts) {
             state.yaw = yaw(block.getValue(SupplyYokeBlock.FACING));
             state.lamp = block.getValue(SupplyYokeBlock.LIVE);
             state.prioritiseSecond = block.getValue(SupplyYokeBlock.SECOND);
@@ -104,7 +112,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
             state.lamp = block.getValue(FlywheelStarterBlock.STAGE);
             state.turns = spindle.turns(now, partial, state.lamp);
         }
-        if (state.yoke || state.starter) {
+        if (state.mine || state.yoke || state.starter) {
             double angle = Math.toRadians(state.yaw);
             double dx = 16 * (camera.x - pos.getX() - .5), dz = 16 * (camera.z - pos.getZ() - .5);
             double sin = Math.sin(angle), cos = Math.cos(angle);
@@ -194,7 +202,11 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         if (state.yaw != 0) poses.last().rotateDegrees(Axis.YP, state.yaw);
         if (state.pitch != 0) poses.last().rotateDegrees(Axis.XP, state.pitch);
         poses.scale(1f/16, 1f/16, 1f/16);
-        if (state.yoke) {
+        if (state.mine) {
+            poses.translate(0, MineWorks.AXLE_HEIGHT, MineWorks.AXLE_DEPTH);
+            out.submitCustomGeometry(poses, RenderTypes.entitySolid(MineWorks.SHEET),
+                    (p, sink) -> MineWorks.draw(p, sink, state));
+        } else if (state.yoke) {
             poses.translate(0, ContactWorks.RISE, ContactWorks.AXLE);
             out.submitCustomGeometry(poses, RenderTypes.entitySolid(ContactWorks.SHEET),
                     (p, sink) -> ContactWorks.draw(p, sink, state));

@@ -63,6 +63,10 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
         public String getSerializedName() { return name().toLowerCase(Locale.ROOT); }
     }
 
+    @Override public MineHead newBlockEntity(BlockPos pos, BlockState state) {
+        return new MineHead(pos, state);
+    }
+
     public PoweredMineBlock(BlockBehaviour.Properties properties) {
         super(properties);
         registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH)
@@ -246,11 +250,14 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
             level.updateNeighbourForOutputSignal(pos, this);
         }
         if (plan == Idle.WORLD || plan == Idle.BARREN || spent) return;
+        int before = 0;
         if (!(plan instanceof Idle)) {
             var live = level.getBlockState(pos);
             if (!live.is(this)) return;
+            before = EnergyBuffer.storedJ(level, pos, live);
             var work = GridWork.advance(level, pos, live, MineCycle.ENERGY_J, INTERVAL);
             if (work != GridWork.READY) {
+                MineHead.settle(level, pos, before, 0);
                 level.scheduleTick(pos, this, PowerWindow.TICKS);
                 return;
             }
@@ -260,7 +267,14 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
             case DirectDrop drop -> drop.deliver(level, pos, inspection);
             case Idle idle -> false;
         };
-        if (supplied) GridWork.spend(level, pos, state, MineCycle.ENERGY_J);
+        if (supplied) {
+            GridWork.spend(level, pos, state, MineCycle.ENERGY_J);
+            var sample = inspection.observation;
+            if (sample != null) MineHead.settle(level, pos, before,
+                    (sample.lode().material() == DeepLodes.Material.IRON ? 1 : -1) * batchSize(sample));
+        } else if (!(plan instanceof Idle)) {
+            MineHead.settle(level, pos, before, 0);
+        }
         if (supplied && plan instanceof BarrelBatch batch) {
             if (batch.sorted == null) FrontierOrders.mineDelivered(level);
             else FrontierOrders.sortedDelivered(level);

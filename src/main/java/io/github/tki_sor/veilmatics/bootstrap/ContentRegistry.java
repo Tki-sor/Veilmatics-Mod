@@ -78,6 +78,7 @@ import io.github.tki_sor.veilmatics.server.FloatSwitch;
 import io.github.tki_sor.veilmatics.server.FloatSwitchBlock;
 import io.github.tki_sor.veilmatics.server.LandingHeadBlock;
 import io.github.tki_sor.veilmatics.server.FinBankBlock;
+import io.github.tki_sor.veilmatics.server.WetTowerBlock;
 import io.github.tki_sor.veilmatics.server.PipeStandBlock;
 import io.github.tki_sor.veilmatics.server.ServiceDeckBlock;
 import io.github.tki_sor.veilmatics.server.CraneRailBlock;
@@ -447,6 +448,9 @@ public final class ContentRegistry {
     public static final DeferredBlock<FinBankBlock> FIN_BANK = BLOCKS.registerBlock(
             "fin_bank", FinBankBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> FIN_BANK_ITEM = ITEMS.registerSimpleBlockItem(FIN_BANK);
+    public static final DeferredBlock<WetTowerBlock> WET_TOWER = BLOCKS.registerBlock(
+            "wet_tower", WetTowerBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> WET_TOWER_ITEM = ITEMS.registerSimpleBlockItem(WET_TOWER);
     public static final DeferredBlock<PipeStandBlock> PIPE_STAND = BLOCKS.registerBlock(
             "pipe_stand", PipeStandBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> PIPE_STAND_ITEM = ITEMS.registerSimpleBlockItem(PIPE_STAND);
@@ -719,6 +723,7 @@ public final class ContentRegistry {
                     output.accept(RELAY_PUMP_ITEM.get());
                     output.accept(PIPE_STAND_ITEM.get());
                     output.accept(FIN_BANK_ITEM.get());
+                    output.accept(WET_TOWER_ITEM.get());
                     output.accept(SERVICE_DECK_ITEM.get());
                     output.accept(MOON_POST_ITEM.get());
                     output.accept(PRISM_MIRROR_ITEM.get());

@@ -15,6 +15,7 @@ import io.github.tki_sor.veilmatics.server.DoseMeter;
 import io.github.tki_sor.veilmatics.server.DoseMeterBlock;
 import io.github.tki_sor.veilmatics.server.PortPlan;
 import io.github.tki_sor.veilmatics.server.FinBankBlock;
+import io.github.tki_sor.veilmatics.server.WetTowerBlock;
 import io.github.tki_sor.veilmatics.server.HeatBridgeBlock;
 import io.github.tki_sor.veilmatics.server.FloatSwitch;
 import io.github.tki_sor.veilmatics.server.FloatSwitchBlock;
@@ -79,6 +80,7 @@ public final class HydraulicGameTests {
     private static final Identifier HEAD = id("hydraulic_reserve_head");
     private static final Identifier SEAM = id("hydraulic_span_refit");
     private static final Identifier SHUTTLE = id("hydraulic_shuttle");
+    private static final Identifier WET = id("hydraulic_wet_tower");
     private static final Identifier FINS = id("hydraulic_exhaust");
     private static final Identifier TOWER = id("hydraulic_header_stack");
     private static final Identifier CAPTURE = id("hydraulic_recuperator");
@@ -111,6 +113,7 @@ public final class HydraulicGameTests {
             registry.register(SEAM, HydraulicGameTests::seam);
             registry.register(MILL, HydraulicGameTests::mill);
             registry.register(SHUTTLE, HydraulicGameTests::shuttle);
+            registry.register(WET, HydraulicGameTests::wetTower);
             registry.register(FINS, HydraulicGameTests::fins);
             registry.register(TOWER, HydraulicGameTests::tower);
             registry.register(CAPTURE, HydraulicGameTests::recuperate);
@@ -129,7 +132,7 @@ public final class HydraulicGameTests {
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(ROLLBACK);
-        for (var test : List.of(ROLLBACK, FACES, PRIORITY, LAVA, CROSS, RESERVE, COMMIT, TEMPER, HEAD, SEAM, MILL, METERS, SURVEY, PANEL, SOCKETS, DRIVE, GRID, VIEW, QUENCH, RELAY, FLOAT, SHUTTLE, FINS, CAPTURE, TOWER)) {
+        for (var test : List.of(ROLLBACK, FACES, PRIORITY, LAVA, CROSS, RESERVE, COMMIT, TEMPER, HEAD, SEAM, MILL, METERS, SURVEY, PANEL, SOCKETS, DRIVE, GRID, VIEW, QUENCH, RELAY, FLOAT, SHUTTLE, WET, FINS, CAPTURE, TOWER)) {
             var data = new TestData<>(environment, id("press_test"), test.equals(CAPTURE) ? 560 : test.equals(QUENCH) ? 400 : 200, 0, true);
             event.registerTest(test, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, test), data));
         }
@@ -849,6 +852,65 @@ public final class HydraulicGameTests {
             t.assertValueEqual(out.countItem(STEEL_PLATE.get()), 1, "one net steel plate with no extra fuel");
             t.assertValueEqual(fuel.countItem(Items.COAL), 1, "boiler spent only its five coal");
             t.assertValueEqual(fuel.countItem(ETCHED_CRYSTAL.get()), 1, "condensing module was not fuel");
+        }).thenSucceed();
+    }
+
+    /// One airtight 16 kJ charge needs four spray pulses. A second tank has
+    /// 30 mB above its raised reserve: the single short pulse must use that
+    /// top chamber, not steal from the jacket beneath it.
+    private static void wetTower(GameTestHelper t) {
+        var level = t.getLevel();
+        var tank = CELL.west();
+        var upper = CELL.east();
+        var spray = tank.west();
+        var bank = WET_TOWER.get().defaultBlockState();
+        for (var cell : List.of(tank, upper)) {
+            t.setBlock(cell, SURGE_TANK.get());
+            for (var side : Direction.values()) t.setBlock(cell.relative(side), Blocks.STONE);
+        }
+        t.setBlock(spray, bank.setValue(WetTowerBlock.FACING, EAST));
+        t.setBlock(upper.east(), bank.setValue(WetTowerBlock.FACING, WEST));
+        t.setBlock(upper.above(), RISER_GLASS.get());
+        insert(t, tap(t, tank, DOWN), water(), 2200, 2200);
+        insert(t, tap(t, upper, DOWN), water(), 16030, 16030);
+        var site = t.absolutePos(tank);
+        var top = t.absolutePos(upper);
+        t.assertTrue(ProcessBuffer.adjustValve(level, site, 2), "two-bucket floor");
+        t.assertTrue(ProcessBuffer.adjustValve(level, top, 16), "keep full base");
+        HydraulicBenchChecks.charge(t, site);
+        HydraulicBenchChecks.charge(t, top);
+        t.startSequence().thenExecuteAfter(5, () -> {
+            HydraulicBenchChecks.heat(t, site, 12000);
+            t.assertTrue(t.getBlockState(spray).getValue(WetTowerBlock.WET), "active curtain");
+            t.assertValueEqual(stored(t, tank), 2150, "one metered discharge");
+            t.assertValueEqual(stored(t, upper), 16000, "top-first draw kept the reserve");
+            t.assertValueEqual(stored(t, upper.above()), 0, "last 30 mB delivered");
+            HydraulicBenchChecks.heat(t, top, 13600);
+        }).thenExecuteAfter(20, () -> {
+            HydraulicBenchChecks.heat(t, site, 8000);
+            t.assertValueEqual(stored(t, tank), 2100, "limited to 50 mB per second");
+        }).thenExecuteAfter(61, () -> {
+            HydraulicBenchChecks.heat(t, site, 0);
+            t.assertValueEqual(stored(t, tank), 2000, "200 mB for a sealed charge");
+            t.assertFalse(t.getBlockState(spray).getValue(WetTowerBlock.WET), "dry after final shot");
+            HydraulicBenchChecks.charge(t, site);
+        }).thenExecuteAfter(21, () -> {
+            HydraulicBenchChecks.heat(t, site, 16000);
+            t.setBlock(spray.north(), Blocks.REDSTONE_BLOCK);
+            t.assertTrue(ProcessBuffer.adjustValve(level, site, 0), "release floor");
+        }).thenExecuteAfter(22, () -> {
+            HydraulicBenchChecks.heat(t, site, 16000);
+            t.setBlock(spray.above(), Blocks.GLASS);
+            t.setBlock(spray.north(), Blocks.AIR);
+        }).thenExecuteAfter(22, () -> {
+            HydraulicBenchChecks.heat(t, site, 16000);
+            t.assertValueEqual(stored(t, tank), 2000, "cut-off, blocked and reserved all conserve water");
+            t.setBlock(spray.above(), Blocks.AIR);
+        }).thenExecuteAfter(26, () -> {
+            int used = 2000 - stored(t, tank);
+            t.assertTrue(used == 50 || used == 100, "air restored, hot jacket rearmed");
+            HydraulicBenchChecks.heat(t, site, 16000 - used * 80);
+            HydraulicBenchChecks.heat(t, top, 13600);
         }).thenSucceed();
     }
 

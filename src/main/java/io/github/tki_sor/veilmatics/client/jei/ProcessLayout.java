@@ -56,6 +56,7 @@ enum ProcessLayout {
     SHUTTLE("shuttle_bench", ShuttlePlate::slots, ShuttlePlate::new),
     LEVEL("float_bench", FloatPlate::slots, FloatPlate::new),
     ECHO("echo_bench", EchoPlate::slots, EchoPlate::new),
+    GALLERY("gallery_bench", GalleryPlate::slots, GalleryPlate::new),
     WITNESS("witness_bench", WitnessPlate::slots, WitnessPlate::new),
     LOT("lot_bench", LotPlate::slots, LotPlate::new),
     SHIFT("shift_bench", ShiftPlate::slots, ShiftPlate::new),
@@ -132,6 +133,7 @@ enum ProcessLayout {
             case "pumping/saddle" -> ARCH;
             case "interlock/level" -> LEVEL;
             case "interlock/echo" -> ECHO;
+            case "interlock/gallery" -> GALLERY;
             case "interlock/witness" -> WITNESS;
             case "interlock/lot_gate" -> LOT;
             case "interlock/shift" -> SHIFT;

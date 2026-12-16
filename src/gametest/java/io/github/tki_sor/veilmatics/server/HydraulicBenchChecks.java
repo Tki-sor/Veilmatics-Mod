@@ -48,8 +48,18 @@ public final class HydraulicBenchChecks {
         test.assertValueEqual(restored.meter(),500,"prime dial from unfinished work");
     }
 
-    public static void boil(GameTestHelper t, BlockPos pos) {
+    public static void charge(GameTestHelper t, BlockPos pos) {
         t.assertTrue(ProcessBuffer.absorb(t.getLevel(), pos), "thermal charge");
+    }
+
+    public static void heat(GameTestHelper t, BlockPos pos, int expected) {
+        var jacket = ProcessBuffer.cooling(t.getLevel(), pos);
+        t.assertTrue(jacket != null, "thermal reservoir");
+        t.assertValueEqual(jacket.heatJ(), expected, "evaporation energy balance");
+    }
+
+    public static void boil(GameTestHelper t, BlockPos pos) {
+        charge(t, pos);
         t.assertFalse(ProcessBuffer.absorb(t.getLevel(), pos), "one-bucket tank cannot pay for a second charge");
     }
 

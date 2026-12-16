@@ -17,7 +17,7 @@ EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "me
                 "water_wheel", "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
 CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "wire_bridge", "supply_yoke", "span_mast", "line_winding", "gravity_winch", "weight_frame",
            "sunwell", "sun_riser", "sun_crown", "heliostat", "dusk_glass", "powered_mine", "power_accumulator", "tally_counter", "stock_sensor", "moon_cell_generator",
-          "metered_feeder", "electric_motor", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator",
+          "metered_feeder", "electric_motor", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "shaft_fork", "fluid_pipe", "saddle_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
           "service_deck", "guard_rail", "work_lamp", "yard_light", "yard_lens", "line_semaphore", "call_board", "flap_board", "shift_clock", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "witness_relay", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "dispatch_table", "case_roller", "transfer_tray", "picker_arm", "lot_gate", "shuttle_dock", "ropeway_station", "point_stand", "jig_table", "route_flag")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
@@ -58,7 +58,7 @@ def check_sprite(path):
         require((width, height) == (16, frames * 16), f"Wrong conveyor cadence: {path}")
         animation = load(path.with_suffix(".png.mcmeta")).get("animation")
         require(animation == {"frametime": 1, "interpolate": False}, f"Wrong conveyor metadata: {path}")
-    elif path.stem in ("fin_current", "rain_current"):
+    elif path.stem in ("fin_current", "rain_current", "wet_film"):
         require((width, height) == (16, 128), f"Expected eight header frames: {path}")
         animation = load(path.with_suffix(".png.mcmeta")).get("animation")
         require(animation == {"frametime": 3, "interpolate": False}, f"Wrong header cadence: {path}")
@@ -626,6 +626,9 @@ def check_blockstates():
         "rain_trough", *(["rain_ribbon"] if route else []), *(["rain_splash"] if route == 2 else []),
         *(f"rain_{name}" for bit, name in enumerate(("left", "right", "tail")) if route and joins & 1 << bit),
     ], route=range(3), joins=range(8))
+    horizontal("wet_tower", lambda flush, wet: [
+        "wet_tower", *(["wet_splash"] if wet else []), *(["wet_boost"] if flush else [])
+    ], wet=boolean, flush=boolean)
     compare("fin_bank", lambda facing, draft: [
         rotation("fin_bank", *branches[facing]),
         *(rotation(f"fin_bank_strip_{i}", *branches[facing]) for i in range(1, draft + 1)),
@@ -849,6 +852,8 @@ def check_recipes(client_files):
                                "minecraft:glass": 2, "minecraft:copper_ingot": 3}),
         "rain_trough": Counter({"veilmatics:iron_plate": 3, "minecraft:copper_ingot": 2}),
         "riser_glass": Counter({"veilmatics:iron_plate": 4, "veilmatics:fluid_pipe": 2, "minecraft:glass": 2}),
+        "wet_tower": Counter({"minecraft:iron_trapdoor": 1, "veilmatics:fluid_pipe": 1,
+                              "minecraft:copper_ingot": 2, "veilmatics:iron_plate": 2}),
         "recuperator": Counter({"veilmatics:heat_bridge": 1, "veilmatics:fluid_pipe": 2,
                                  "minecraft:copper_ingot": 4, "minecraft:calcite": 2}),
         "stacker": Counter({"veilmatics:mechanical_lift": 2, "veilmatics:shaft": 2,
@@ -951,6 +956,7 @@ def check_recipes(client_files):
                 and unlock["requirements"] == [["has_part", "crafted"]], f"Unreachable unlock: {name}")
         routes.append((output, inputs))
 
+    routes.append(("minecraft:iron_trapdoor", {"minecraft:iron_ingot"}))
     available = {
         "#minecraft:planks", "#minecraft:wooden_slabs",
         *(f"minecraft:{name}" for name in (

@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {"wash":"veilmatics:block/wet_film","particle":"#wash"},
+  "elements": [
+    {"from":[2.5,3.13,2.5],"to":[13.5,7.33,13.5],"faces":{"north":{"texture":"#wash","uv":[0,0,16,8]},"south":{"texture":"#wash","uv":[0,0,16,8]},"east":{"texture":"#wash","uv":[0,0,16,8]},"west":{"texture":"#wash","uv":[0,0,16,8]}}},
+    {"from":[4.54,13.51,4.54],"to":[11.46,13.6,11.46],"faces":{"up":{"texture":"#wash","uv":[0,8,8,16]}}}
+  ]
+}

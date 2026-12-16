@@ -44,7 +44,7 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
     public static final class State extends BlockEntityRenderState {
         final ItemStackRenderState[] icons = new ItemStackRenderState[TransferTrayEntity.SLOTS];
         int heights, hints, issue, tint;
-        float turn, carriage;
+        float turn, carriage, quota;
         boolean near, jig;
     }
 
@@ -65,8 +65,9 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
             state.jig = true;
             state.issue = jig.issue();
             state.carriage = jig.carriage(level.getGameTime(), partial);
+            state.quota = jig.dialGoal() == 0 ? -1 : (float) jig.dialFilled() / jig.dialGoal();
             state.tint = switch (jig.phase()) {
-                case SENT, WORK -> 0xFF83F4CA;
+                case SENT, WORK, FILLED -> 0xFF83F4CA;
                 case EXTRA, UNSAFE, BLOCKED -> 0xFFE98359;
                 case POWER, PARTS -> 0xFFE9BE79;
                 default -> 0xFF4B7378;
@@ -98,7 +99,7 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
         poses.scale(.0625F, .0625F, .0625F);
         poses.rotateDegrees(Axis.YP, state.turn);
         if (state.jig) {
-            float travel = state.carriage * 13.6F - 6.8F;
+            float travel = state.carriage * 13.6F - 6.8F, quota = state.quota;
             boolean near = state.near;
             collector.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (m, out) -> {
                 // Crosshead rides on the two steel edges. It only advances
@@ -111,6 +112,15 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
                             x + .8F, 8.28F, travel + 1.07F, 0xFFDE995C, 0xFFAD603C, 0xFF502F30);
                     if (near) LiquidMesh.volume(m, out, light, x - .5F, 8.25F, travel - .42F,
                             x + .5F, 8.52F, travel + .42F, tint, tint, 0xFF303F4F);
+                }
+                if (quota >= 0) {
+                    LiquidMesh.volume(m, out, light, -4.92F, 1.13F, 7.96F, 4.92F, 2F, 8.03F,
+                            0xFF3C505C, 0xFF162431, 0xFF12202D);
+                    if (quota > 0) {
+                        int ink = quota == 1 ? 0xFF7DE5C7 : 0xFFEDBA6D;
+                        LiquidMesh.volume(m, out, light, -4.72F, 1.31F, 8.02F, -4.72F + 9.44F * quota, 1.84F, 8.09F,
+                                ink, ink, 0xFF433935);
+                    }
                 }
                 LiquidMesh.volume(m, out, light, -2.42F, 3.99F, 7.06F, 2.42F, 4.22F, 7.72F,
                         tint, tint, 0xFF354558);

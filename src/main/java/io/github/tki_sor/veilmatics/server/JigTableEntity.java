@@ -29,7 +29,7 @@ import org.jspecify.annotations.Nullable;
 /// One physical tray plus a one-batch output slide. Only a finished stroke
 /// consumes the parts. Output blocked after that instant stays here on disk.
 public final class JigTableEntity extends TransferTrayEntity implements WorldlyContainer {
-    public enum Phase { BLANK, PARTS, EXTRA, UNSAFE, STOP, BLOCKED, WORK, POWER, SENT }
+    public enum Phase { BLANK, PARTS, EXTRA, UNSAFE, STOP, BLOCKED, WORK, POWER, SENT, FILLED }
     public static final int STEP = 10, STEP_J = 500, WORK_J = 4 * STEP_J;
     private static final String KEY = "status.veilmatics.jig.";
     private static final int[] CLOSED = {};
@@ -40,6 +40,7 @@ public final class JigTableEntity extends TransferTrayEntity implements WorldlyC
     private ItemStack batch = ItemStack.EMPTY;
     private Phase phase = Phase.BLANK;
     private int issue = -1, charge, slide;
+    private int quota, stocked, shipped;
     private long retry, stamp = -100;
     private int lastDraw;
     private long paidAt = -100;
@@ -67,7 +68,14 @@ public final class JigTableEntity extends TransferTrayEntity implements WorldlyC
         return Math.clamp((charge - lastDraw * lag) / WORK_J, 0F, 1F);
     }
     boolean blank() { return product == Items.AIR; }
-    int signal() { return isLocked() ? 0 : !batch.isEmpty() || phase == Phase.SENT ? 15 : charge * 12 / WORK_J; }
+    public int dialGoal() { return quota; }
+    public int dialFilled() { return stocked + shipped; }
+    private int left() { return quota - dialFilled(); }
+    private boolean finished() { return quota > 0 && left() == 0; }
+    private int releaseLimit() { return quota == 0 ? batch.getCount() : Math.min(left(), batch.getCount()); }
+    private void dispatched(int pieces) { if (quota > 0) shipped += Math.min(left(), pieces); }
+    private void continuous() { quota = stocked = shipped = 0; }
+    int signal() { return isLocked() ? 0 : !batch.isEmpty() || finished() || phase == Phase.SENT ? 15 : charge * 12 / WORK_J; }
 
     // A passive hopper must never pull the input grid back out through
     // the discharge port. Operators can still use all nine real positions.
@@ -92,7 +100,10 @@ public final class JigTableEntity extends TransferTrayEntity implements WorldlyC
     int receive(ServerLevel server, int chosen, ItemStack one, boolean commit) {
         if (busy || !active(server) || die == null || !die.current(server)
                 || chosen >= SLOTS || one.getCount() != 1 || !one.getComponentsPatch().isEmpty()) return -1;
-        int slot = -1, least = one.getMaxStackSize();
+        // Every approved batch consumes one per occupied position.
+        // The output slide has already paid for its material, so deduct it.
+        int batches = quota == 0 ? Integer.MAX_VALUE : Math.ceilDiv(Math.max(0, left() - batch.getCount()), die.amount());
+        int slot = -1, least = Math.min(batches, one.getMaxStackSize());
         for (int i = 0; i < SLOTS; i++) {
             if (chosen >= 0 && i != chosen || !die.fits(i, one)) continue;
             var old = getItem(i);
@@ -130,6 +141,7 @@ public final class JigTableEntity extends TransferTrayEntity implements WorldlyC
         var pattern = target == Items.AIR ? null : JigPattern.find(server, target, grid);
         if (pattern == null || grid != null && pattern.proof(server, this).isEmpty())
             return Component.translatable(KEY + "unsupported");
+        continuous();
         product = target;
         imprint = grid;
         resolve(server);
@@ -140,7 +152,44 @@ public final class JigTableEntity extends TransferTrayEntity implements WorldlyC
         return Component.translatable(KEY + "set", pattern.amount(), target.getDefaultInstance().getHoverName());
     }
 
+    /// A one-shot call-off. Count only ordinary goods already at this
+    /// outlet when accepting the paper. A downstream crane taking a part
+    /// later does not reopen the job indefinitely.
+    private Component order(ServerLevel server, KitDocketItem.Bill bill) {
+        if (busy || isLocked()) return read();
+        if (blank() && bill.rows().size() == 1) {
+            var set = program(server, bill.rows().getFirst().item(), null);
+            if (blank()) return set;
+        }
+        int target = 0;
+        for (var line : bill.rows()) if (line.item() == product) target = line.target();
+        if (target == 0) return Component.translatable(KEY + "select");
+        if (quota > 0 && !finished()) return read();
+        var side = MachinePorts.resolve(server, worldPosition, getBlockState()).side(Role.PRODUCT);
+        var bay = FreightBay.find(server, worldPosition.relative(side));
+        int before = 0;
+        if (bay != null) for (int i = 0; i < bay.getContainerSize(); i++) {
+            var stack = bay.getItem(i);
+            if (stack.is(product) && stack.getComponentsPatch().isEmpty()) before = Math.min(target, before + stack.getCount());
+        }
+        quota = target;
+        stocked = before;
+        shipped = 0;
+        if (finished()) phase = Phase.FILLED;
+        else if (!batch.isEmpty()) phase = Phase.BLOCKED;
+        else if (phase == Phase.FILLED) phase = Phase.POWER;
+        show(server);
+        ComparatorOutput.updateTransport(server, worldPosition, getBlockState().getBlock());
+        wake(server, 1);
+        return Component.translatable(KEY + "accepted", product.getDefaultInstance().getHoverName(), quota, stocked, left());
+    }
+
     Component setSample(ServerLevel server, ItemStack sample) {
+        if (sample.is(ContentRegistry.SITE_DOCKET.get())) {
+            var bill = sample.get(ContentRegistry.EQUIPMENT_BILL.get());
+            return bill == null ? Component.translatable(KEY + "select") : order(server, bill);
+        }
+        if (quota > 0 && !finished()) return read();
         return program(server, sample.getComponentsPatch().isEmpty() ? sample.getItem() : Items.AIR, null);
     }
 
@@ -153,22 +202,24 @@ public final class JigTableEntity extends TransferTrayEntity implements WorldlyC
     Component release(ServerLevel server, ServerPlayer player) {
         if (busy) return read();
         if (!batch.isEmpty()) {
-            var output = batch;
-            batch = ItemStack.EMPTY;
-            slide = 0;
+            var output = batch.split(finished() ? batch.getCount() : releaseLimit());
+            slide = batch.getCount();
+            dispatched(output.getCount());
             player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, output);
             player.getInventory().setChanged();
-            phase = Phase.SENT;
+            phase = finished() ? Phase.FILLED : Phase.SENT;
             show(server);
             wake(server, STEP);
             return Component.translatable(KEY + "retrieved", output.getCount(), output.getHoverName());
         }
+        continuous();
         product = Items.AIR;
         imprint = null;
         resolve(server);
         phase = Phase.BLANK;
         issue = -1;
         show(server);
+        ComparatorOutput.updateTransport(server, worldPosition, getBlockState().getBlock());
         return read();
     }
 
@@ -182,18 +233,21 @@ public final class JigTableEntity extends TransferTrayEntity implements WorldlyC
     private void discharge(ServerLevel server, Direction out) {
         phase = Phase.BLOCKED;
         var end = FreightBay.find(server, worldPosition.relative(out));
-        int slot = end == null ? -1 : FreightBay.landing(end, batch);
+        int count = releaseLimit();
+        int slot = end == null ? -1 : FreightBay.landing(end, batch.copyWithCount(count));
         if (slot >= 0) {
-            ItemStack cargo = batch;
-            batch = ItemStack.EMPTY;
+            ItemStack cargo = batch.split(count);
+            dispatched(count);
             phase = Phase.SENT;
             end.setItem(slot, cargo.copyWithCount(cargo.getCount() + end.getItem(slot).getCount()));
             end.setChanged();
         } else if (route(server, out, batch)) {
             ItemStack one = batch.split(1);
             var delivered = PickerRoute.offer(server, worldPosition, out, -1, one, true);
-            if (delivered != null) phase = Phase.SENT;
-            else if (!active(server)) Block.popResource(server, worldPosition, one);
+            if (delivered != null) {
+                dispatched(1);
+                phase = Phase.SENT;
+            } else if (!active(server)) Block.popResource(server, worldPosition, one);
             else if (batch.isEmpty()) batch = one;
             else batch.grow(1);
         }
@@ -201,6 +255,10 @@ public final class JigTableEntity extends TransferTrayEntity implements WorldlyC
 
     private void turn(ServerLevel server, boolean mayDraw) {
         issue = -1;
+        if (finished()) {
+            phase = Phase.FILLED;
+            return;
+        }
         if (server.hasNeighborSignal(worldPosition)) {
             phase = Phase.STOP;
             return;
@@ -277,6 +335,7 @@ public final class JigTableEntity extends TransferTrayEntity implements WorldlyC
             turn(server, true);
             if (!active(server)) return;
             slide = batch.getCount();
+            if (finished()) phase = Phase.FILLED;
             if (oldStamp != stamp) publish(server);
             if (oldStamp != stamp || prior != phase || stored != charge || before != slide || priorIssue != issue)
                 show(server);
@@ -284,6 +343,7 @@ public final class JigTableEntity extends TransferTrayEntity implements WorldlyC
         } finally {
             busy = false;
         }
+        if (finished()) return;
         wake(server, phase == Phase.PARTS || phase == Phase.EXTRA || phase == Phase.STOP ? STEP * 3 : STEP);
     }
 
@@ -296,7 +356,8 @@ public final class JigTableEntity extends TransferTrayEntity implements WorldlyC
         } else if (phase == Phase.EXTRA && issue >= 0) {
             message.append(Component.translatable(KEY + "extra", issue + 1));
         } else message.append(Component.translatable(KEY + phase.name().toLowerCase(Locale.ROOT)));
-        if (!batch.isEmpty()) message.append(" × " + batch.getCount());
+        if (quota > 0) message.append("  " + dialFilled() + "/" + quota);
+        if (!batch.isEmpty()) message.append(Component.translatable(KEY + "slide", batch.getCount()));
         if (charge > 0) message.append(" · " + EngineeringUnits.energy(charge) + " / " + EngineeringUnits.energy(WORK_J));
         return message;
     }
@@ -317,6 +378,11 @@ public final class JigTableEntity extends TransferTrayEntity implements WorldlyC
     @Override protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         output.putInt("motor", charge);
+        if (quota > 0) {
+            output.putInt("goal", quota);
+            output.putInt("booked", stocked);
+            output.putInt("sent", shipped);
+        }
         output.store("slide", ItemStack.OPTIONAL_CODEC, batch);
         if (!blank()) output.putString("product", BuiltInRegistries.ITEM.getKey(product).toString());
         if (imprint != null) {
@@ -330,6 +396,9 @@ public final class JigTableEntity extends TransferTrayEntity implements WorldlyC
         super.loadAdditional(input);
         charge = Math.clamp(input.getIntOr("motor", 0), 0, WORK_J);
         product = item(input, "product");
+        quota = blank() ? 0 : Math.clamp(input.getIntOr("goal", 0), 0, (1 << 20) - 1);
+        stocked = Math.clamp(input.getIntOr("booked", 0), 0, quota);
+        shipped = Math.clamp(input.getIntOr("sent", 0), 0, quota - stocked);
         if (input.getIntOr("display", -1) >= 0) {
             for (int i = 0; i < SLOTS; i++) stencil[i] = item(input, "icon" + i);
             issue = Math.clamp(input.getIntOr("issue", -1), -1, SLOTS - 1);
@@ -358,6 +427,11 @@ public final class JigTableEntity extends TransferTrayEntity implements WorldlyC
         tag.putInt("motor", charge);
         tag.putInt("phase", phase.ordinal());
         tag.putInt("issue", issue);
+        if (quota > 0) {
+            tag.putInt("goal", quota);
+            tag.putInt("booked", stocked);
+            tag.putInt("sent", shipped);
+        }
         tag.putInt("pending", batch.getCount());
         tag.putLong("stroke", stamp);
         tag.putLong("paid", paidAt);

@@ -5,6 +5,7 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.simulation.CellMotion;
 import io.github.tki_sor.veilmatics.simulation.CondensingJacket;
+import io.github.tki_sor.veilmatics.simulation.WetCurtain;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import io.github.tki_sor.veilmatics.simulation.ReserveGlass;
@@ -94,7 +95,7 @@ public final class ProcessBuffer extends EnergyBuffer {
     private final Chamber supply;
     private final @Nullable Chamber core;
     private ReserveValve valve = ReserveValve.OPEN;
-    private int heat, openings, finDucts, finRoots;
+    private int heat, openings, finDucts, finRoots, wetSeats;
     private long cooledAt;
     private boolean reserved;
     private int wetFace = -1, riserMb;
@@ -452,12 +453,13 @@ public final class ProcessBuffer extends EnergyBuffer {
         long now = server.getGameTime();
         if (heat > 0 && cooledAt != 0) heat = new CondensingJacket(waterMb(), heat, openings, finDucts).afterTicks(now - cooledAt);
         int count = 0;
-        finDucts = finRoots = 0;
+        finDucts = finRoots = wetSeats = 0;
         for (var side : Direction.values()) {
             var at = worldPosition.relative(side);
             var neighbor = PowerCableBlock.loaded(server, at);
             if (neighbor == null) continue;
             if (neighbor.isAir()) count++;
+            else if (WetTowerBlock.seated(neighbor, side.getOpposite())) wetSeats |= 1 << side.ordinal();
             else if (FinBankBlock.seated(neighbor, side.getOpposite())) {
                 finRoots |= 1 << side.ordinal();
                 finDucts += FinBankBlock.draft(server, at, side, neighbor, heat > 0);
@@ -475,8 +477,39 @@ public final class ProcessBuffer extends EnergyBuffer {
         // A committed charge goes to one capsule or to the jacket, never both.
         if (RecuperatorBlock.pickUp(level, pos)) return true;
         tank.heat += CondensingJacket.HEAT_PER_BATCH_J;
+        tank.armCurtains(level);
         if (tank.heat == CondensingJacket.HEAT_PER_BATCH_J && tank.finRoots != 0) tank.jacket(level);
         tank.publish();
+        return true;
+    }
+
+    /// Only a committed charge or a tank service tick can start the pump.
+    /// Sampling a thermometer or previewing a generator never requests water.
+    void armCurtains(ServerLevel level) {
+        if (wetSeats == 0) return;
+        for (var side : Direction.Plane.HORIZONTAL) {
+            if ((wetSeats & 1 << side.ordinal()) == 0) continue;
+            var pos = worldPosition.relative(side);
+            WetTowerBlock.arm(level, pos, PowerCableBlock.loaded(level, pos));
+        }
+    }
+
+    /// The same top-first withdrawal used by the reserve valve. Commit heat
+    /// before comparator notifications, so another facade cannot re-spend it.
+    boolean evaporate(ServerLevel server, boolean flush) {
+        if (!(getBlockState().getBlock() instanceof SurgeTankBlock) || !thermal()
+                || Transaction.getLifecycle() != Transaction.Lifecycle.NONE
+                || !PowerCableBlock.activePosition(server, worldPosition)) return false;
+        int dose = WetCurtain.draw(jacket(server), flush, stock(server), valve.floorMb());
+        if (dose == 0) return false;
+        var supplyPort = handler(null, false);
+        if (supplyPort == null) return false;
+        try (var tx = Transaction.openRoot()) {
+            if (supplyPort.extract(0, supply.liquid(), dose, tx) != dose) return false;
+            heat = WetCurtain.after(heat, dose);
+            tx.commit();
+        }
+        setChanged();
         return true;
     }
 

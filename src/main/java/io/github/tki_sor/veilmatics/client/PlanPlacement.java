@@ -130,7 +130,7 @@ public final class PlanPlacement {
             state = state.setValue(StockGateBlock.SOURCE, player.getDirection());
         } else if (readsStock(state) || state.is(ContentRegistry.LANDING_HEAD.get()) || state.is(ContentRegistry.BANDER.get())
                 || state.is(ContentRegistry.CAM_DRUM.get()) || state.is(ContentRegistry.GAP_WATCH.get())
-                || state.is(ContentRegistry.RATIO_BALANCE.get())
+                || state.is(ContentRegistry.RATIO_BALANCE.get()) || state.is(ContentRegistry.WET_TOWER.get())
                 || state.is(ContentRegistry.WITNESS_RELAY.get())
                 || state.is(ContentRegistry.BRIDGE_CRANE.get()) || state.is(ContentRegistry.ROPEWAY_STATION.get())) {
             state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, player.getDirection());
@@ -147,7 +147,7 @@ public final class PlanPlacement {
                 || state.is(ContentRegistry.ROPEWAY_STATION.get());
         var attempt = find(pos, preferred == null || readsStock(state) || crafter || runway || state.is(ContentRegistry.SADDLE_PIPE.get()) || state.is(ContentRegistry.CAM_DRUM.get())
                 || state.is(ContentRegistry.MOON_POST.get()) || state.is(ContentRegistry.PRISM_MIRROR.get())
-                || state.is(ContentRegistry.RATIO_BALANCE.get())
+                || state.is(ContentRegistry.RATIO_BALANCE.get()) || state.is(ContentRegistry.WET_TOWER.get())
                 || state.is(ContentRegistry.WITNESS_RELAY.get())
                 || state.is(ContentRegistry.ROUTE_FLAG.get())
                 || state.is(ContentRegistry.PRISM_SELECTOR.get())
@@ -213,6 +213,7 @@ public final class PlanPlacement {
                 || block == ContentRegistry.SHAFT.get() || block == ContentRegistry.WATER_WHEEL.get()
                 || block == ContentRegistry.CRANE_RAIL.get()
                 || block == ContentRegistry.PIPE_STAND.get() || block == ContentRegistry.FIN_BANK.get()
+                || block == ContentRegistry.WET_TOWER.get()
                 || block == ContentRegistry.SADDLE_PIPE.get()
                 || block == ContentRegistry.POWER_CABLE.get() || block == ContentRegistry.POWER_DISCONNECT.get()
                 || block == ContentRegistry.FEEDER_GOVERNOR.get() || block == ContentRegistry.SUPPLY_YOKE.get()
@@ -260,6 +261,7 @@ public final class PlanPlacement {
                 || held.is(ContentRegistry.RISER_GLASS_ITEM.get())
                 || held.is(ContentRegistry.RAIN_CROWN_ITEM.get()) || held.is(ContentRegistry.RAIN_TROUGH_ITEM.get())
                 || held.is(ContentRegistry.FIN_BANK_ITEM.get()) || held.is(ContentRegistry.RECUPERATOR_ITEM.get())
+                || held.is(ContentRegistry.WET_TOWER_ITEM.get())
                 || held.is(ContentRegistry.PIPE_STAND_ITEM.get()) || held.is(ContentRegistry.DOSE_METER_ITEM.get())
                 || held.is(ContentRegistry.MOON_POST_ITEM.get()) || held.is(ContentRegistry.PRISM_MIRROR_ITEM.get())
                 || held.is(ContentRegistry.PRISM_SELECTOR_ITEM.get())
@@ -283,6 +285,8 @@ public final class PlanPlacement {
         if (held.is(ContentRegistry.RECUPERATOR_ITEM.get()))
             return face.getAxis().isHorizontal() && (base.is(ContentRegistry.SURGE_TANK.get())
                     || io.github.tki_sor.veilmatics.server.RecuperatorBlock.receiver(base, face));
+        if (held.is(ContentRegistry.WET_TOWER_ITEM.get()))
+            return face.getAxis().isHorizontal() && base.is(ContentRegistry.SURGE_TANK.get());
         if (held.is(ContentRegistry.FIN_BANK_ITEM.get()))
             return base.is(ContentRegistry.SURGE_TANK.get()) || base.is(ContentRegistry.FIN_BANK.get())
                     && face == base.getValue(BlockStateProperties.FACING).getOpposite();
@@ -491,7 +495,7 @@ public final class PlanPlacement {
                 || planned.is(ContentRegistry.DUSK_GLASS.get())
                 || planned.is(ContentRegistry.SHAFT_FORK.get())
                 || planned.is(ContentRegistry.CAM_DRUM.get()) || planned.is(ContentRegistry.GAP_WATCH.get())
-                || planned.is(ContentRegistry.RATIO_BALANCE.get())
+                || planned.is(ContentRegistry.RATIO_BALANCE.get()) || planned.is(ContentRegistry.WET_TOWER.get())
                 || planned.is(ContentRegistry.ROUTE_FLAG.get())
                 || planned.is(ContentRegistry.WITNESS_RELAY.get())
                 || planned.is(ContentRegistry.ROPEWAY_STATION.get())

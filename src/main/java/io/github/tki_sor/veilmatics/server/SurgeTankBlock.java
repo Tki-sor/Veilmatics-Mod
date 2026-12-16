@@ -69,7 +69,10 @@ public final class SurgeTankBlock extends Block implements ProcessBuffer.Host, P
         if (buffer == null) return;
         buffer.settleGlass(level);
         if (buffer.waterMb() > 0) buffer.updateDischarge(level, true);
-        if (buffer.thermal() && buffer.jacket(level).heatJ() > 0) wake(level, pos);
+        if (buffer.thermal() && buffer.jacket(level).heatJ() > 0) {
+            buffer.armCurtains(level);
+            wake(level, pos);
+        }
         int budget = ProcessBuffer.valve(level, pos).available(buffer.stock(level));
         if (budget <= 0 || paused(level, pos)) return;
         var outlet = MachinePorts.resolve(level, pos, state).side(Role.WATER);

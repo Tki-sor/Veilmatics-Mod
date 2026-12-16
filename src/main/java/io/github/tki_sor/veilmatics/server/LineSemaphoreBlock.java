@@ -59,7 +59,7 @@ public final class LineSemaphoreBlock extends Block implements PowerProbeItem.Lo
 
         @Override public String getSerializedName() { return name().toLowerCase(Locale.ROOT); }
         public Component label() { return Component.translatable(STATUS + getSerializedName()); }
-        int signal() { return signal; }
+        public int signal() { return signal; }
         public boolean alarm() { return signal >= 7; }
     }
 
@@ -67,7 +67,7 @@ public final class LineSemaphoreBlock extends Block implements PowerProbeItem.Lo
         QUIET, FAULT, STOCK, FLUID, POWER, OUTPUT, WORK, PICKUP;
         @Override public String getSerializedName() { return name().toLowerCase(Locale.ROOT); }
 
-        boolean accepts(Flag flag) {
+        public boolean accepts(Flag flag) {
             return switch (this) {
                 case QUIET -> false;
                 case FAULT -> flag.alarm();
@@ -203,7 +203,7 @@ public final class LineSemaphoreBlock extends Block implements PowerProbeItem.Lo
         return Flag.DARK;
     }
 
-    private static Flag report(int mode, MachinePorts.@Nullable Role fault) {
+    public static Flag report(int mode, MachinePorts.@Nullable Role fault) {
         return switch (mode) {
             case ProcessBuffer.RUNNING -> Flag.RUN;
             case ProcessBuffer.NO_STOCK -> Flag.SHORT;
