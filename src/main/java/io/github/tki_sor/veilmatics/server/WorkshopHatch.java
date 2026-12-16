@@ -277,12 +277,14 @@ final class WorkshopHatch {
         var state = receiver.getBlockState();
         var block = state.getBlock();
         if (!(block instanceof ElectricWorkshopBlock || block instanceof SteamGeneratorBlock
-                || block instanceof AlloyFurnaceBlock)) return first;
+                || block instanceof AlloyFurnaceBlock || block instanceof MoonInfuserBlock)) return first;
         var pos = receiver.getBlockPos();
         if (!TransportBlockEntity.available(level, pos)) return first;
         var ports = MachinePorts.resolve(level, pos, state);
         boolean justFirebox = false;
-        if (block instanceof ElectricWorkshopBlock) {
+        if (block instanceof MoonInfuserBlock) {
+            if (ports.side(FEED) != face || ports.side(CELL) != face) return first;
+        } else if (block instanceof ElectricWorkshopBlock) {
             boolean rear = ports.side(FEED) == face;
             boolean top = ports.side(REAGENT) == face;
             boolean cell = ports.type() == PortStencil.ASSEMBLER && ports.side(MEDIUM) == face

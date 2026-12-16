@@ -6,6 +6,7 @@ import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
 import io.github.tki_sor.veilmatics.server.GlassPulse;
 import io.github.tki_sor.veilmatics.simulation.GlassTransit;
+import io.github.tki_sor.veilmatics.simulation.ReserveGlass;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -176,7 +177,7 @@ public final class SightGlass {
                 float age = data[i + 5];
                 if (age < 0) {
                     // Leave a hairline clearance under a pulse at a pressurised tee.
-                    GlassBore.draw(pose, output, light, flags, x, y, z, .09f, pressure,
+                    GlassBore.draw(pose, output, light, flags, x, y, z, ReserveGlass.RADIUS, pressure,
                             0xFF459EB9, 0xFF225D85, 0xFF183858);
                     continue;
                 }

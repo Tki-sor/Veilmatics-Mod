@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.server.CrystalBank.Circuit;
 import io.github.tki_sor.veilmatics.server.CrystalBank.Part;
+import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -10,6 +11,7 @@ import net.minecraft.world.level.block.PipeBlock;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import org.jspecify.annotations.Nullable;
 
 /// Maps a relative drawing onto one boiler, keeping the surroundings and
 /// inventory out of the drawing. This is a fit check, not a production test.
@@ -50,12 +52,22 @@ public final class BankSite {
         }
     }
 
+    /// A geometric match cannot prove that a custom fitting points into the line.
+    /// Compare only the surveyed boiler, when the normal inspection supplied it.
+    public record Fitting(Role role, Direction relative) {}
+
+    private final MachinePorts expected;
+    private final Circuit layer;
+    private final boolean cooling;
     private final BlockPos origin;
     private final Direction front;
     private final List<Slot> slots;
 
     public BankSite(CrystalBank bank, Circuit layer, BlockPos boiler, Direction front) {
         this.front = front;
+        this.layer = layer;
+        this.cooling = bank.setup().condense();
+        expected = PortPlan.of(bank.ports().get(BlockPos.ZERO)).facing(front);
         origin = boiler.immutable();
         Rotation rotation = switch (front) {
             case EAST -> Rotation.NONE;
@@ -71,6 +83,22 @@ public final class BankSite {
             list.add(new Slot(site, part, rotation));
         }
         slots = List.copyOf(list);
+    }
+
+    public @Nullable Fitting mismatch(@Nullable MachinePorts actual) {
+        if (actual == null || actual.type() != PortStencil.STEAM || actual.front() != front) return null;
+        for (var role : PortStencil.STEAM.roles()) {
+            Circuit family = switch (role) {
+                case POWER_OUT -> Circuit.POWER;
+                case FUEL -> Circuit.BELT;
+                case WATER, COOLING -> Circuit.WATER;
+                default -> Circuit.CORE;
+            };
+            if (role == Role.COOLING && !cooling || layer != Circuit.CORE && layer != family) continue;
+            var side = expected.side(role);
+            if (side != actual.side(role)) return new Fitting(role,PortPlan.local(front,side));
+        }
+        return null;
     }
 
     public boolean at(BlockPos pos, Direction facing) { return origin.equals(pos) && front == facing; }

@@ -17,6 +17,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.PipeBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import org.jspecify.annotations.Nullable;
 
 /// Relative construction drawing for one cable circuit. Its coordinates are blocks, not
 /// view-space pixels. Loading bays and the river cut are deliberately outside the bill.
@@ -81,6 +82,19 @@ public final class CrystalBank {
     public Set<BlockPos> pipes() { return Collections.unmodifiableSet(water.keySet()); }
     public Set<BlockPos> cables() { return Collections.unmodifiableSet(power.keySet()); }
     public Direction inlet(BlockPos at) { return inlets.get(at); }
+
+    /// A single-click fitting is safe only when every machine of this kind in
+    /// the drawing has the same layout relative to its own front.
+    public @Nullable PortPlan profile(PortStencil kind) {
+        PortPlan example = null;
+        for (var machine : ports.values()) {
+            if (machine.type() != kind) continue;
+            var fitting = PortPlan.of(machine);
+            if (example != null && !example.equals(fitting)) return null;
+            example = fitting;
+        }
+        return example;
+    }
 
     private void put(BlockPos at, BlockState state, Circuit circuit) {
         var part = new Part(at, state, circuit);

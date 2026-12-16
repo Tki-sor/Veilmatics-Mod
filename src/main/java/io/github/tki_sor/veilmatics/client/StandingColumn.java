@@ -2,7 +2,7 @@ package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
 import io.github.tki_sor.veilmatics.server.SurgeTankBlock;
-import io.github.tki_sor.veilmatics.simulation.ProcessWater;
+import io.github.tki_sor.veilmatics.simulation.ReserveGlass;
 import java.util.ArrayDeque;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -46,7 +46,7 @@ final class StandingColumn {
         }
         if (!SOURCES.containsKey(tank) && SOURCES.size() >= ROOT_LIMIT)
             SOURCES.remove(SOURCES.keySet().iterator().next());
-        double level = tank.getY() + .128 + .744 * amount / ProcessWater.RESERVE_MB;
+        double level = tank.getY() + ReserveGlass.surface(amount);
         var head = new Head(tank.immutable(), SIDES[face], level);
         dirty |= !head.equals(SOURCES.put(head.tank(), head));
     }
@@ -83,12 +83,12 @@ final class StandingColumn {
                 if (!(state.getBlock() instanceof FluidPipeBlock)
                         || !state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(step.back()))) continue;
                 float height = (float) Math.min(.5, source.height() - pos.getY() - .5);
-                if (height <= -.5f || height <= -.09375f && step.back() != Direction.DOWN) continue;
+                if (height <= -.5f || height <= -ReserveGlass.RADIUS && step.back() != Direction.DOWN) continue;
                 int ports = 0;
                 for (var side : SIDES) {
                     if (!state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(side))) continue;
                     ports |= 1 << side.ordinal();
-                    if (side == step.back() || step.depth() == LENGTH || height <= -.09375f
+                    if (side == step.back() || step.depth() == LENGTH || height <= -ReserveGlass.RADIUS
                             || side == Direction.UP && height < .5f) continue;
                     var next = pos.relative(side);
                     if (!WET.containsKey(next)) todo.addLast(new Step(next, side.getOpposite(), step.depth()+1));
