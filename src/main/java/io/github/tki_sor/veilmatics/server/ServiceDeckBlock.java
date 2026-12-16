@@ -54,6 +54,14 @@ public final class ServiceDeckBlock extends Block implements SimpleWaterloggedBl
         return PLATE;
     }
 
+    // Parallel panels share the same end profiles. At a quarter turn the
+    // stringer extends below the tread: hiding that entire seam leaves a slit.
+    @Override
+    protected boolean skipRendering(BlockState state, BlockState adjacent, Direction face) {
+        return face.getAxis().isHorizontal() && adjacent.is(this)
+                && state.getValue(AXIS) == adjacent.getValue(AXIS);
+    }
+
     @Override
     protected boolean propagatesSkylightDown(BlockState state) {
         return !state.getValue(WATERLOGGED);

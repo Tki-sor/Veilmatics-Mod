@@ -8,7 +8,7 @@ public final class GlassMotion {
     private final byte[] rise = new byte[6];
     private final byte[] fall = new byte[6];
     private final byte[] speed = new byte[6];
-    private int routes;
+    private int routes, doses;
     private long newest, deadline;
 
     /// Reused once per extraction; only packed primitives are sent to the drawing thread.
@@ -50,6 +50,9 @@ public final class GlassMotion {
             boolean warm = known && elapsed >= 0 && elapsed < fall[index];
             boolean repeated = known && (routes & pair) == (next & pair) && elapsed > 0 && elapsed <= 100;
             int rate = GlassDose.speed(band, repeated ? (int) elapsed : 0);
+            int shift = 3 * index;
+            int dose = simultaneous ? Math.max(band, doses >>> shift & 7) : band;
+            doses = (doses & ~(7 << shift)) | (dose << shift);
             if (simultaneous) {
                 rise[index] = (byte)Math.min(rise[index], delay);
                 fall[index] = (byte)Math.max(fall[index], hold);
@@ -75,6 +78,31 @@ public final class GlassMotion {
         if ((routes & bit) != 0 || (routes & (bit << 6)) == 0) return 0;
         long age = now - received[face] - Math.max(0, rise[face]);
         return age < 0 || age >= 12 || !alive(now) ? 0 : 1f - age / 12f;
+    }
+
+    /// Read the last actual outlet grade, not the windowed speed or total pipe dose.
+    public int deliveryBand(long now, int face) {
+        return delivery(now, face) > 0 ? (doses >>> (3 * face)) & 7 : -1;
+    }
+
+    /// Revoke leases when a physical end disappears, even if the tube has not
+    /// been on camera since the last delivery. Stop at an intact alternative:
+    /// losing one outlet of a tee cannot cancel its other running outlet.
+    public int unplug(int mask, long now) {
+        if (!alive(now)) {
+            routes = 0;
+            return 0;
+        }
+        for (int bits = GlassTransit.arms(routes); bits != 0; bits &= bits - 1) {
+            int i = Integer.numberOfTrailingZeros(bits);
+            if (now - received[i] >= fall[i]) routes &= ~(65 << i);
+        }
+        int in = routes & 63, out = routes >>> 6 & 63;
+        int cut = mask & (in | out);
+        if ((cut & in) != 0 && (in & ~cut) == 0) cut |= out;
+        if ((cut & out) != 0 && (out & ~cut) == 0) cut |= in;
+        routes &= ~(cut | (cut << 6));
+        return cut;
     }
 
     public void sample(long now, float partial, int connected, Snapshot sample) {

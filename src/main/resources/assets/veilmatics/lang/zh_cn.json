@@ -555,7 +555,7 @@
   "demo.veilmatics.repair": "%s拆错件，再朝北补带",
   "demo.veilmatics.equip": "选中第 1 格传送带",
   "demo.veilmatics.place": "%s点金块顶面",
-  "demo.veilmatics.watch": "观察压机，等出口桶收齐铁板",
+  "demo.veilmatics.watch": "观察压机，等出料口收齐铁板",
   "demo.veilmatics.attack": "按 %s 切攻击，再用%s打铁傀儡",
   "demo.veilmatics.strike": "%s击打东侧铁傀儡",
   "demo.veilmatics.free": "按 %s 切换模式，自由建造",

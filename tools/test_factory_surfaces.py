@@ -52,5 +52,31 @@ class WorkshopSurfaces(unittest.TestCase):
                 self.assert_no_overlay(bracket + lip)
 
 
+    def test_walkway_is_open_and_parallel_seams_match(self):
+        pieces = elements("service_deck")
+        self.assert_no_overlay(pieces)
+        profiles = {"east": [], "west": [], "north": [], "south": []}
+        covered = 0
+        for element in pieces:
+            a, b = element["from"], element["to"]
+            self.assertGreaterEqual(a[1], 13)
+            self.assertLessEqual(b[1], 16)
+            for name, face in element["faces"].items():
+                if name == "up" and b[1] == 16:
+                    covered += (b[0] - a[0]) * (b[2] - a[2])
+                if name not in profiles:
+                    continue
+                axis = AXES[name]
+                outer = b[axis] == 16 if name in ("east", "south") else a[axis] == 0
+                self.assertEqual(face.get("cullface"), name if outer else None)
+                if outer:
+                    profiles[name].append(tuple((a[i], b[i]) for i in range(3) if i != axis))
+        self.assertLessEqual(covered, 16 * 16 * .65, "keep pipework visible below the grate")
+        self.assertGreaterEqual(covered, 16 * 16 * .5, "preserve a substantial walking surface")
+        for side, opposite in (("east", "west"), ("north", "south")):
+            self.assertTrue(profiles[side])
+            self.assertEqual(sorted(profiles[side]), sorted(profiles[opposite]))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -79,7 +79,7 @@ public final class CasingGameTests {
     private record Pair(Item plain, Item fitted) {}
 
     private static void switchStack(GameTestHelper t) {
-        var player = t.makeMockPlayer(GameType.SURVIVAL);
+        var player = new FakePlayer(t.getLevel(), new GameProfile(UUID.randomUUID(), "case-fit"));
         var inventory = player.getInventory();
         var menu = player.inventoryMenu;
         var tool = new ItemStack(POWER_PROBE.get());

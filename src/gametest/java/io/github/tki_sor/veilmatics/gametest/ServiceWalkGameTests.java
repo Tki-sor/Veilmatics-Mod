@@ -52,6 +52,12 @@ public final class ServiceWalkGameTests {
         test.assertTrue(rotated.propagatesSkylightDown(), "干燥格栅透光");
         var wet = grate.setValue(BlockStateProperties.WATERLOGGED, true);
         test.assertTrue(wet.getFluidState().is(Fluids.WATER) && wet.getFluidState().isSource(), "水下保留水源");
+        for (Direction face : Direction.values()) {
+            boolean joined = face.getAxis().isHorizontal();
+            test.assertTrue(grate.skipRendering(wet, face) == joined, "干湿同向格栅共用端面：" + face);
+            test.assertTrue(!rotated.skipRendering(grate, face), "转角格栅须保留下缘：" + face);
+            test.assertTrue(!grate.skipRendering(Blocks.AIR.defaultBlockState(), face), "断口应露出工字梁：" + face);
+        }
         test.setBlock(platform.east(), grate);
         test.setBlock(platform.west(), grate);
         BlockPos edge = platform.above();

@@ -11,6 +11,7 @@ public final class FactorySpaceTest {
 
     public static void main(String[] args) {
         compareWithPixelScan();
+        chainedIntervals();
         var wide = FactorySpace.swept(320,240,120.4f,.2f,197.9f,24,65.1f,0,261.1f,95.6f);
         check(wide.equals(new Rect(65,0,197,96)));
         var large = new FactorySpace.Header(320,true,null,wide);
@@ -104,6 +105,22 @@ public final class FactorySpaceTest {
         check(covered.place(9200, -5, 0, 0, 4) == null);
         check(covered.place(2,1,0,88,12) == null);
         System.out.println("Factory HUD: " + placements + " placements and hit regions verified");
+    }
+
+    /// The only viable slot requires sweeping three times. The second
+    /// jump crosses an obstacle which was not in the previous search prefix.
+    private static void chainedIntervals() {
+        for (boolean mirror : new boolean[]{false, true}) {
+            var space = new FactorySpace(58, 14);
+            for (int[] strip : new int[][]{{24, 5}, {36, 2}, {16, 3}, {47, 10}}) {
+                int start = mirror ? 58 - strip[0] - strip[1] : strip[0];
+                space.reserve(start, 0, strip[1], 14);
+            }
+            Rect rect = space.place(mirror ? 21 : 37, 7, 6, 8, 0);
+            check(new Rect(mirror ? 44 : 8, 3, 6, 8).equals(rect));
+        }
+        var area = new FactorySpace(58, 14);
+        check(new Rect(34, 3, 6, 8).equals(area.place(29, 7, 6, 8, 5)));
     }
 
     /// An independent, deliberately slow oracle. It includes narrow gaps where

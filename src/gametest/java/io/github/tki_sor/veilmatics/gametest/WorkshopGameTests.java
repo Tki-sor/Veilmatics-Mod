@@ -18,6 +18,7 @@ import net.minecraft.gametest.framework.TestData;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -47,6 +48,9 @@ public final class WorkshopGameTests {
         BlockPos gap = new BlockPos(7, 1, 9);
         BlockPos worldGap = test.absolutePos(gap);
         DemoWorkshop.productionLine(test.getLevel(), worldGap);
+        test.assertBlockPresent(Blocks.BARREL, gap.west(6).above(2));
+        test.assertBlockPresent(ContentRegistry.WORKS_CRATE.get(), gap.north(2));
+        test.assertBlockPresent(ContentRegistry.WORKS_CRATE.get(), gap.north(4));
         var output = test.getBlockEntity(gap.north(4), BarrelBlockEntity.class);
         var player = test.makeMockPlayer(GameType.CREATIVE);
         player.snapTo(Vec3.atBottomCenterOf(worldGap.south()), 180, 28);

@@ -555,7 +555,7 @@
   "demo.veilmatics.repair": "%s to remove it",
   "demo.veilmatics.equip": "Select belt in slot 1",
   "demo.veilmatics.place": "%s top of gold block",
-  "demo.veilmatics.watch": "Watch the output barrel",
+  "demo.veilmatics.watch": "Watch iron plates leave the press",
   "demo.veilmatics.attack": "%s then %s the golem",
   "demo.veilmatics.strike": "%s the golem",
   "demo.veilmatics.free": "%s · Switch modes and build",

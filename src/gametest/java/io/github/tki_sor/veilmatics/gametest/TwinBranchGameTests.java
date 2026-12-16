@@ -16,6 +16,7 @@ import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlockEntity;
+import io.github.tki_sor.veilmatics.server.WorkshopMeter;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
@@ -77,7 +78,7 @@ public final class TwinBranchGameTests {
     }
 
     private record Bench(ProcessBuffer cell, BarrelBlockEntity feed, BarrelBlockEntity product,
-                         TransportBlockEntity belt, BarrelBlockEntity residue) {
+                         TransportBlockEntity belt, BarrelBlockEntity residue, WorkshopLedger ledger) {
         static Bench build(GameTestHelper t, BlockPos pos, boolean fitted) {
             var supply = barrel(t, pos.south(), fitted);
             supply.setItem(0, new ItemStack(Items.COPPER_INGOT, ORDER));
@@ -94,12 +95,13 @@ public final class TwinBranchGameTests {
                     .with(POWER, DOWN).with(PRODUCT, EAST).with(BYPRODUCT, NORTH);
             t.assertTrue(ports.write(level, site, state), "六口按机位接入");
             return new Bench(t.getBlockEntity(pos, ProcessBuffer.class), supply, crystals,
-                    t.getBlockEntity(pos.north(), TransportBlockEntity.class), waste);
+                    t.getBlockEntity(pos.north(), TransportBlockEntity.class), waste,
+                    new WorkshopLedger(ETCHED_CRYSTAL.get(), 1, ELECTROLYSIS_J));
         }
 
         int shipped() { return product.countItem(ETCHED_CRYSTAL.get()); }
 
-        void audit(GameTestHelper t, int delivered) {
+        int audit(GameTestHelper t, int delivered) {
             int done = shipped();
             t.assertValueEqual(delivered, cell.waterMb() + done * ELECTROLYSIS_MB, "分支实送 = 机内存水 + 已加工用水");
             t.assertValueEqual(done + feed.countItem(Items.COPPER_INGOT), ORDER, "铜锭逐件核销");
@@ -108,6 +110,7 @@ public final class TwinBranchGameTests {
             t.assertTrue(held.isEmpty() || held.is(Items.COPPER_NUGGET), "副产线只接铜粒");
             t.assertValueEqual(residue.countItem(Items.COPPER_NUGGET) + held.getCount()
                     + cell.staged(BYPRODUCT, Items.COPPER_NUGGET), done, "副产含出料盘与在途，逐批配对");
+            return ledger.audit(t, cell, done);
         }
     }
 
@@ -180,8 +183,9 @@ public final class TwinBranchGameTests {
             t.assertValueEqual(line.unexpected(), 0, "无逆向、混液或空转事件");
             t.assertValueEqual(line.totalMb(), line.northMb() + line.southMb(), "三通两个出口之和等于入口");
             t.assertValueEqual(line.totalMb() + tank.waterMb(), RESERVE_MB, "干线实送与储罐守恒");
-            a.audit(t, line.northMb());
-            b.audit(t, line.southMb());
+            int loadW = a.audit(t, line.northMb()) + b.audit(t, line.southMb());
+            t.assertValueEqual(WorkshopMeter.read(t.getLevel(), t.absolutePos(BOILER)).watts(), loadW,
+                    "同一半秒内锅炉实发与两台电解槽合计实耗逐刻相符");
             int fired = COAL - coal.countItem(Items.COAL);
             int bank = EnergyBuffer.storedJ(t.getLevel(), t.absolutePos(BOILER), t.getBlockState(BOILER));
             t.assertValueEqual(bank + a.cell.joules() + b.cell.joules() + (a.shipped() + b.shipped()) * ELECTROLYSIS_J,
