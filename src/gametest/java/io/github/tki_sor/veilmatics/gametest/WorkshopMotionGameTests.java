@@ -8,13 +8,16 @@ import io.github.tki_sor.veilmatics.server.CellEnvelope;
 import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
 import io.github.tki_sor.veilmatics.server.EnergyBuffer;
+import io.github.tki_sor.veilmatics.server.GlassPulse;
 import io.github.tki_sor.veilmatics.server.MachinePorts;
 import io.github.tki_sor.veilmatics.server.MoonInfuserBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
+import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
 import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.MoonCycle;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
+import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
@@ -51,6 +54,7 @@ public final class WorkshopMotionGameTests {
     private static final Identifier ETCH = id("motion_outlet");
     private static final Identifier SHAPES = id("motion_footprints");
     private static final Identifier INLET = id("motion_inlet");
+    private static final Identifier RESERVE = id("motion_reserve");
     private static final Set<String> PUBLIC = Set.of("process_water", "wet_face", "joules", "lamp",
             "program", "outlets", "boost", "sample_tick", "assembly_t", "fault_port");
 
@@ -66,12 +70,13 @@ public final class WorkshopMotionGameTests {
             registry.register(ETCH, WorkshopMotionGameTests::etch);
             registry.register(SHAPES, WorkshopMotionGameTests::shapes);
             registry.register(INLET, WorkshopMotionGameTests::inlet);
+            registry.register(RESERVE, WorkshopMotionGameTests::reserve);
         });
     }
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var group = event.registerEnvironment(QUAD);
-        for (var id : List.of(QUAD, ETCH, SHAPES, INLET)) {
+        for (var id : List.of(QUAD, ETCH, SHAPES, INLET, RESERVE)) {
             var data = new TestData<>(group, id("workshop_test"), 320, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
@@ -269,6 +274,94 @@ public final class WorkshopMotionGameTests {
         t.succeed();
     }
 
+    /// Count at the last pipe face only. Polling capacity and rolled-back transfers
+    /// must not trigger a splash; an actual insertion must be visible exactly once.
+    private static void pour(GameTestHelper t, int amount) {
+        var level = t.getLevel();
+        var site = t.absolutePos(SITE);
+        var pipe = site.below();
+        var tap = level.getCapability(Capabilities.Fluid.BLOCK, pipe, Direction.SOUTH);
+        t.assertTrue(tap != null, "下接管须可注水");
+        int before = unit(t).waterMb();
+        int[] metered = {0};
+        try (var ignored = GlassPulse.watch(level, (p, face, out, mb, hot) -> {
+            if (p.equals(pipe) && face == Direction.UP && out && !hot) metered[0] += mb;
+        })) {
+            for (boolean commit : new boolean[]{false, true}) {
+                try (var tx = Transaction.openRoot()) {
+                    int accepted = tap.insert(0, FluidResource.of(Fluids.WATER), amount, tx);
+                    t.assertValueEqual(accepted, amount, "水口接收量");
+                    t.assertValueEqual(metered[0], 0, "提交前不显示注水");
+                    if (commit) tx.commit();
+                }
+                t.assertValueEqual(metered[0], commit ? amount : 0, "仅成功的本支路水量可见");
+                t.assertValueEqual(unit(t).waterMb(), before + metered[0], "过表水量均已入槽");
+            }
+        }
+    }
+
+    /// An isolated cell has three charges of water. It must run through those
+    /// charges, wait on a partial fourth, wait on its residue outlet, then recover.
+    private static void reserve(GameTestHelper t) {
+        var level = t.getLevel();
+        var cell = t.absolutePos(SITE);
+        t.setBlock(SITE, ELECTROLYSIS_CELL.get());
+        var copper = store(t, Direction.SOUTH, new ItemStack(Items.COPPER_INGOT, 5));
+        var quartz = store(t, Direction.UP, new ItemStack(Items.AMETHYST_SHARD, 5));
+        var product = store(t, Direction.NORTH);
+        var residue = store(t, Direction.EAST);
+        var supply = SITE.west(3);
+        t.setBlock(supply.west(), Blocks.BARREL);
+        t.setBlock(supply.above(), Blocks.BARREL);
+        t.getBlockEntity(supply.west(), BarrelBlockEntity.class).setItem(0, new ItemStack(Items.WATER_BUCKET));
+        t.getBlockEntity(supply.above(), BarrelBlockEntity.class).setItem(0, new ItemStack(Items.COAL));
+        t.setBlock(supply, STEAM_GENERATOR.get().defaultBlockState().setValue(SteamGeneratorBlock.FACING, Direction.EAST));
+        t.setBlock(supply.east(), POWER_CABLE.get());
+        t.setBlock(SITE.west(), POWER_CABLE.get());
+        int batch = ProcessWater.ELECTROLYSIS_MB;
+        var pipe = FluidPipeBlock.connections(level, cell.below(), FLUID_PIPE.get().defaultBlockState(), Set.of());
+        t.setBlock(SITE.below(), pipe);
+        pour(t, 3 * batch);
+        t.setBlock(SITE.below(), Blocks.AIR);
+        t.assertTrue(CellEnvelope.connectedPipe(level, cell, cell.getY()) == null, "拆管不显示入流");
+        var source = t.absolutePos(supply);
+        t.startSequence()
+                .thenWaitUntil(() -> t.assertValueEqual(unit(t).mode(), ProcessBuffer.RUNNING, "断水后用存量"))
+                .thenWaitUntil(() -> t.assertValueEqual(unit(t).mode(), ProcessBuffer.DRY, "三批后槽空"))
+                .thenExecute(() -> {
+                    t.assertValueEqual(product.countItem(ETCHED_CRYSTAL.get()), 3, "存水产片数");
+                    t.assertValueEqual(residue.countItem(Items.COPPER_NUGGET), 3, "存水副产数");
+                    t.assertValueEqual(unit(t).waterMb(), 0, "三份水量恰好耗尽");
+                    readBack(t);
+                    t.setBlock(SITE.below(), pipe);
+                    pour(t, batch - 1);
+                })
+                .thenExecuteAfter(20, () -> {
+                    t.assertValueEqual(unit(t).mode(), ProcessBuffer.DRY, "差 1 mB 不应开工");
+                    for (int i = 0; i < residue.getContainerSize(); i++) residue.setItem(i, new ItemStack(Items.STONE, 64));
+                    pour(t, 1);
+                })
+                .thenWaitUntil(() -> t.assertValueEqual(unit(t).mode(), ProcessBuffer.JAMMED, "补水后发现堵料"))
+                .thenExecuteAfter(20, () -> {
+                    readBack(t);
+                    t.assertValueEqual(unit(t).faultPort(), BYPRODUCT, "不误报主出口");
+                    t.assertValueEqual(unit(t).waterMb(), batch, "堵料保水");
+                    t.assertValueEqual(copper.countItem(Items.COPPER_INGOT), 2, "缺水堵料不扣铜");
+                    t.assertValueEqual(quartz.countItem(Items.AMETHYST_SHARD), 2, "缺水堵料不扣晶");
+                    t.assertValueEqual(EnergyBuffer.storedJ(level, source, t.getBlockState(supply)),
+                            Electrical.STEAM_BATCH_J - 3 * Electrical.ELECTROLYSIS_J, "等待不拉电");
+                    residue.clearContent();
+                })
+                .thenWaitUntil(() -> t.assertValueEqual(product.countItem(ETCHED_CRYSTAL.get()), 4, "恢复交付"))
+                .thenExecuteAfter(20, () -> {
+                    t.assertValueEqual(residue.countItem(Items.COPPER_NUGGET), 1, "第四批副产不重发");
+                    t.assertValueEqual(unit(t).mode(), ProcessBuffer.DRY, "第四批后复位");
+                    t.assertValueEqual(unit(t).waterMb(), 0, "余水只够一批");
+                    t.assertValueEqual(EnergyBuffer.storedJ(level, source, t.getBlockState(supply)),
+                            Electrical.STEAM_BATCH_J - 4 * Electrical.ELECTROLYSIS_J, "账面四次耗电");
+                }).thenSucceed();
+    }
+
     private static void shapes(GameTestHelper t) {
         var level = t.getLevel();
         var at = t.absolutePos(SITE);
@@ -289,6 +382,20 @@ public final class WorkshopMotionGameTests {
                 var pivot = Block.box(x - dx, 11, z - dz, x - dx + 1, 12, z - dz + 1);
                 t.assertTrue(!Shapes.joinIsNotEmpty(outline, apron, BooleanOp.AND), "工作面上方留空 " + front);
                 t.assertTrue(Shapes.joinIsNotEmpty(outline, pivot, BooleanOp.AND), "背面轴座可点选 " + front);
+                if (block == ELECTROLYSIS_CELL.get()) {
+                    for (int pole : new int[]{-4, 4}) {
+                        float px = 7.5f + pole * left.getStepX() + 2 * front.getStepX();
+                        float pz = 7.5f + pole * left.getStepZ() + 2 * front.getStepZ();
+                        var terminal = Block.box(px, 15, pz, px + 1, 16, pz + 1);
+                        t.assertTrue(Shapes.joinIsNotEmpty(outline, terminal, BooleanOp.AND),
+                                "瓷座的两个接线柱都可选中 " + front + " / " + pole);
+                    }
+                    var notch = Block.box(7, 15, 7, 9, 16, 9);
+                    int backX = 3 * front.getStepX(), backZ = 3 * front.getStepZ();
+                    var bridge = Block.box(7 - backX, 15, 7 - backZ, 9 - backX, 16, 9 - backZ);
+                    t.assertTrue(!Shapes.joinIsNotEmpty(outline, Shapes.or(notch, bridge), BooleanOp.AND),
+                            "接头间和降低后的整流桥上方不截获光标 " + front);
+                }
             }
         }
         // One fixed hit target while an entire moon cell passes through the dial.
