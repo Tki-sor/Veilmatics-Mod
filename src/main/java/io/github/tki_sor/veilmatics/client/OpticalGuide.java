@@ -4,6 +4,7 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.MoonPath;
 import io.github.tki_sor.veilmatics.server.MoonPostBlock;
 import io.github.tki_sor.veilmatics.server.PrismMirrorBlock;
+import io.github.tki_sor.veilmatics.server.PrismSelectorBlock;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -32,7 +33,8 @@ final class OpticalGuide {
         var hand = user.getMainHandItem();
         if (CameraController.planning() || hand.is(ContentRegistry.POWER_PROBE.get())
                 || user.getOffhandItem().is(ContentRegistry.POWER_PROBE.get())
-                || hand.is(ContentRegistry.MOON_POST_ITEM.get()) || hand.is(ContentRegistry.PRISM_MIRROR_ITEM.get()))
+                || hand.is(ContentRegistry.MOON_POST_ITEM.get()) || hand.is(ContentRegistry.PRISM_MIRROR_ITEM.get())
+                || hand.is(ContentRegistry.PRISM_SELECTOR_ITEM.get()))
             aim(pos, state);
     }
 
@@ -41,13 +43,18 @@ final class OpticalGuide {
         if (level == null || pos.getY() > WorkshopCutaway.ceiling()) return;
         var pivot = Vec3.atCenterOf(pos);
         if (state.getBlock() instanceof PrismMirrorBlock) {
-            var mirror = state.getValue(PrismMirrorBlock.FOLD);
+            var mirror = PrismMirrorBlock.active(state);
             var a = MoonPath.follow(level, pos, mirror.first());
             var b = MoonPath.follow(level, pos, mirror.last());
             boolean complete = a.joinable(b) && a.linked() != b.linked();
             boolean incompatible = a.terminal() && b.terminal() && !complete;
             trace(pivot, a, incompatible);
             trace(pivot, b, incompatible);
+            if (state.getBlock() instanceof PrismSelectorBlock) {
+                var spare = MoonPath.follow(level, pos, mirror.last().getOpposite());
+                trace(pivot, spare, a.terminal() && spare.terminal()
+                        && (!a.joinable(spare) || a.linked() == spare.linked()), true);
+            }
             point(pivot, complete ? JADE : incompatible ? STOP : WAIT);
             return;
         }
@@ -65,8 +72,12 @@ final class OpticalGuide {
     }
 
     private static void trace(Vec3 start, MoonPath path, boolean conflict) {
+        trace(start, path, conflict, false);
+    }
+
+    private static void trace(Vec3 start, MoonPath path, boolean conflict, boolean latched) {
         boolean inbound = path.result() == MoonPath.Result.SEND;
-        int ink = conflict ? STOP : !path.terminal() ? WAIT : inbound ? VIOLET : JADE;
+        int ink = conflict ? STOP : latched || !path.terminal() ? WAIT : inbound ? VIOLET : JADE;
         var from = start;
         var route = path.flight();
         for (int i = 0; i < route.legs(); i++) {
@@ -74,7 +85,16 @@ final class OpticalGuide {
             var end = from.relative(face, route.span(i));
             boolean cut = end.y >= WorkshopCutaway.ceiling() + 1.0;
             if (cut) end = new Vec3(end.x, WorkshopCutaway.ceiling() + .96, end.z);
-            segment(from, end, face, ink, inbound, path.terminal() && !conflict);
+            if (latched) {
+                // An amber dotted sight is a *possible* leg, not a second
+                // active delivery. Do not draw a direction of travel on it.
+                double distance = from.distanceTo(end);
+                for (double offset = .1; offset < distance; offset += .55) {
+                    var l = from.relative(face, offset);
+                    var r = from.relative(face, Math.min(distance, offset + .28));
+                    Gizmos.line(l, r, ink, 1.4F).setAlwaysOnTop();
+                }
+            } else segment(from, end, face, ink, inbound, path.terminal() && !conflict);
             point(end, cut ? WAIT : ink);
             if (cut) return;
             from = end;

@@ -103,11 +103,8 @@ public final class RatioBalanceEntity extends BlockEntity {
     void tick(ServerLevel server) {
         readPins(server);
         int before = phase;
-        if (phase > 0) phase--;
-        if (phase == 0 && ledger.owed() > 0) {
-            change(server, ledger.strike());
-            phase = 2 * PairLedger.BEAT;
-        }
+        phase = ledger.step(phase);
+        if (phase == 2 * PairLedger.BEAT) change(server, ledger.strike());
         if (before != phase && !dirty) server.blockEntityChanged(worldPosition);
         boolean pulse = phase > PairLedger.BEAT;
         int brakes = !connected() || parked() ? 3 : (ledger.brakeA() ? 1 : 0) | (ledger.brakeB() ? 2 : 0);

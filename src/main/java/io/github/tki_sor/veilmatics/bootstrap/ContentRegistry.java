@@ -69,6 +69,7 @@ import io.github.tki_sor.veilmatics.server.BridgeCraneBlock;
 import io.github.tki_sor.veilmatics.server.MoonPostBlock;
 import io.github.tki_sor.veilmatics.server.MoonPostEntity;
 import io.github.tki_sor.veilmatics.server.PrismMirrorBlock;
+import io.github.tki_sor.veilmatics.server.PrismSelectorBlock;
 import io.github.tki_sor.veilmatics.server.BridgeCraneEntity;
 import io.github.tki_sor.veilmatics.server.WorkLampBlock;
 import io.github.tki_sor.veilmatics.server.YardLightBlock;
@@ -381,6 +382,9 @@ public final class ContentRegistry {
     public static final DeferredBlock<PrismMirrorBlock> PRISM_MIRROR = BLOCKS.registerBlock(
             "prism_mirror", PrismMirrorBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> PRISM_MIRROR_ITEM = ITEMS.registerSimpleBlockItem(PRISM_MIRROR);
+    public static final DeferredBlock<PrismSelectorBlock> PRISM_SELECTOR = BLOCKS.registerBlock(
+            "prism_selector", PrismSelectorBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> PRISM_SELECTOR_ITEM = ITEMS.registerSimpleBlockItem(PRISM_SELECTOR);
     public static final DeferredBlock<CraneRailBlock> CRANE_RAIL = BLOCKS.registerBlock(
             "crane_rail", CraneRailBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> CRANE_RAIL_ITEM = ITEMS.registerSimpleBlockItem(CRANE_RAIL);
@@ -565,6 +569,7 @@ public final class ContentRegistry {
                     output.accept(SERVICE_DECK_ITEM.get());
                     output.accept(MOON_POST_ITEM.get());
                     output.accept(PRISM_MIRROR_ITEM.get());
+                    output.accept(PRISM_SELECTOR_ITEM.get());
                     output.accept(CRANE_RAIL_ITEM.get());
                     output.accept(BRIDGE_CRANE_ITEM.get());
                     output.accept(CRANE_STOP_ITEM.get());

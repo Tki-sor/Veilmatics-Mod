@@ -281,11 +281,13 @@ public final class MoonPostEntity extends BlockEntity {
             status = Status.FLYING;
             return;
         }
+        var paid = flight;
         var receiver = TransportBlockEntity.present(server, path.stop());
         if (!land(destination)) {
             status = Status.FULL;
             return;
         }
+        PrismSelectorBlock.receipt(server, worldPosition, paid);
         if (receiver instanceof MoonPostEntity post) post.acknowledge(server);
     }
 

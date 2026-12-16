@@ -1,0 +1,36 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/moon_enamel",
+    "enamel": "veilmatics:block/moon_enamel",
+    "eye": "veilmatics:block/selector_cam",
+    "foil": "veilmatics:block/moon_foil"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        225,
+        0
+      ],
+      "translation": [
+        0,
+        -0.4,
+        0
+      ],
+      "scale": [
+        0.69,
+        0.69,
+        0.69
+      ]
+    }
+  },
+  "elements": [
+    {"from": [4.1, 5.4, 2.75], "to": [5.3, 10.6, 4.15], "faces": {"north": {"uv": [8, 12, 16, 16], "texture": "#enamel"}, "east": {"uv": [0, 0, 8, 4], "texture": "#enamel"}, "south": {"uv": [0, 0, 8, 4], "texture": "#enamel"}, "west": {"uv": [0, 0, 8, 4], "texture": "#enamel"}, "up": {"uv": [0, 0, 11, 1], "texture": "#enamel", "rotation": 90}, "down": {"uv": [0, 3, 16, 4], "texture": "#enamel", "rotation": 90}}},
+    {"from": [10.7, 5.4, 2.75], "to": [11.899999999999999, 10.6, 4.15], "faces": {"north": {"uv": [8, 12, 16, 16], "texture": "#enamel"}, "east": {"uv": [0, 0, 8, 4], "texture": "#enamel"}, "south": {"uv": [0, 0, 8, 4], "texture": "#enamel"}, "west": {"uv": [0, 0, 8, 4], "texture": "#enamel"}, "up": {"uv": [0, 0, 11, 1], "texture": "#enamel", "rotation": 90}, "down": {"uv": [0, 3, 16, 4], "texture": "#enamel", "rotation": 90}}},
+    {"from": [4.5, 4.5, 1.45], "to": [11.5, 11.5, 2.85], "faces": {"north": {"uv": [0, 0, 16, 16], "texture": "#eye"}, "east": {"uv": [0, 1, 16, 6], "texture": "#enamel"}, "south": {"uv": [0, 12, 8, 16], "texture": "#enamel"}, "west": {"uv": [0, 1, 16, 6], "texture": "#enamel"}, "up": {"uv": [0, 0, 16, 2], "texture": "#enamel"}, "down": {"uv": [0, 7, 8, 9], "texture": "#enamel"}}},
+    {"from": [4.4, 4.8, 0.9], "to": [5.9, 6.3, 1.45], "faces": {"north": {"uv": [2, 12, 6, 15], "texture": "#enamel"}, "east": {"uv": [2, 10, 5, 11], "texture": "#enamel"}, "west": {"uv": [2, 10, 5, 11], "texture": "#enamel"}, "up": {"uv": [1, 9, 9, 10], "texture": "#enamel"}, "down": {"uv": [2, 10, 5, 11], "texture": "#enamel"}}},
+    {"from": [10.1, 4.8, 0.9], "to": [11.6, 6.3, 1.45], "faces": {"north": {"uv": [2, 12, 6, 15], "texture": "#enamel"}, "east": {"uv": [2, 10, 5, 11], "texture": "#enamel"}, "west": {"uv": [2, 10, 5, 11], "texture": "#enamel"}, "up": {"uv": [1, 9, 9, 10], "texture": "#enamel"}, "down": {"uv": [2, 10, 5, 11], "texture": "#enamel"}}},
+    {"from": [6.5, 5.0, 1.1], "to": [9.5, 6.05, 1.45], "faces": {"north": {"uv": [0, 9, 12, 12], "texture": "#enamel"}, "east": {"uv": [0, 7, 8, 9], "texture": "#enamel"}, "west": {"uv": [0, 7, 8, 9], "texture": "#enamel"}, "up": {"uv": [8, 12, 16, 16], "texture": "#enamel"}, "down": {"uv": [0, 7, 8, 9], "texture": "#enamel"}}}
+  ]
+}

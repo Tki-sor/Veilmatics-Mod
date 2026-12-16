@@ -30,7 +30,7 @@ import org.jspecify.annotations.Nullable;
 
 /// No block entity, no polling and no global network. Either lens can accept
 /// the arriving wave. The last face touched is retained when fitting the next.
-public final class PrismMirrorBlock extends Block implements PowerProbeItem.LocalReadout {
+public class PrismMirrorBlock extends Block implements PowerProbeItem.LocalReadout {
     public static final EnumProperty<Turn> FOLD = EnumProperty.create("fold", Turn.class);
 
     public enum Turn implements StringRepresentable {
@@ -59,6 +59,7 @@ public final class PrismMirrorBlock extends Block implements PowerProbeItem.Loca
         EAST_NORTH(Direction.EAST, Direction.NORTH),
         EAST_SOUTH(Direction.EAST, Direction.SOUTH);
 
+        private static final Turn[] TURNS = values();
         private final Direction first;
         private final Direction last;
         private final VoxelShape shape;
@@ -76,6 +77,8 @@ public final class PrismMirrorBlock extends Block implements PowerProbeItem.Loca
 
         public Direction first() { return first; }
         public Direction last() { return last; }
+        VoxelShape shape() { return shape; }
+        Turn other() { return join(first, last.getOpposite()); }
 
         public @Nullable Direction exit(Direction port) {
             return port == first ? last : port == last ? first : null;
@@ -87,11 +90,19 @@ public final class PrismMirrorBlock extends Block implements PowerProbeItem.Loca
         }
 
         public static Turn join(Direction a, Direction b) {
-            for (var turn : values()) if (turn.first == a && turn.last == b) return turn;
+            for (var turn : TURNS) if (turn.first == a && turn.last == b) return turn;
             throw new IllegalArgumentException("A right-angle mirror needs two perpendicular sockets");
         }
 
         @Override public String getSerializedName() { return name().toLowerCase(Locale.ROOT); }
+    }
+
+    /// A two-socket mirror has no movable shutter. Its indexed sibling has
+    /// a physical third socket opposite the second; only one wing conducts.
+    public static Turn active(BlockState state) {
+        var pair = state.getValue(FOLD);
+        return state.getBlock() instanceof PrismSelectorBlock
+                && state.getValue(PrismSelectorBlock.SECOND) ? pair.other() : pair;
     }
 
     public PrismMirrorBlock(BlockBehaviour.Properties properties) {

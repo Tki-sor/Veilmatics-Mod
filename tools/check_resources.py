@@ -18,7 +18,7 @@ EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "me
 CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "supply_yoke", "span_mast", "line_winding", "gravity_winch", "weight_frame", "powered_mine", "power_accumulator", "tally_counter", "stock_sensor", "moon_cell_generator",
           "metered_feeder", "electric_motor", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "surge_tank", "riser_glass",
-          "service_deck", "guard_rail", "work_lamp", "yard_light", "yard_lens", "line_semaphore", "call_board", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "bridge_crane", "crane_stop")
+          "service_deck", "guard_rail", "work_lamp", "yard_light", "yard_lens", "line_semaphore", "call_board", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
 PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "fin_bank", "dose_meter", "float_switch", "shuttle_valve",
                       "relay_pump", "lava_ladle", "stock_gate", "landing_head", "pairing_drum", "crane_rail", "bander", "picking_bench")
@@ -542,6 +542,20 @@ def check_blockstates():
     compare("prism_mirror", fold_direction, fold=[
         f"{a}_{b}" for first in axes for last in axes if first != last for a in first for b in last
     ])
+    opposite = {a: b for pair in axes for a, b in (pair, pair[::-1])}
+
+    def turnout(fold, second, indexed, waiting):
+        common, wing = fold.split("_")
+        active = opposite[wing] if second else wing
+        shutter = "selector_ratchet" if indexed else "selector_relay"
+        return fold_direction(f"{common}_{active}") + [
+            rotation("selector_collar", *branches[common]),
+            rotation(shutter + ("_lift" if waiting else ""), *branches[opposite[active]]),
+        ]
+
+    compare("prism_selector", turnout, fold=[
+        f"{a}_{b}" for first in axes for last in axes if first != last for a in first for b in last
+    ], second=boolean, indexed=boolean, waiting=boolean)
     compare("fluid_pipe", lambda joint, span, **faces: [
         rotation("fluid_pipe_span", *(branches["north" if faces["north"] else "east" if faces["east"] else "down"]))
     ] if span else [
@@ -724,6 +738,7 @@ def check_recipes(client_files):
         **{name: (f"veilmatics:{name}", 1) for name in (*CRAFTED_BLOCKS, "geologic_sampler", "power_probe")},
         "belt": ("veilmatics:belt", 6), "power_cable": ("veilmatics:power_cable", 8),
         "moon_post": ("veilmatics:moon_post", 2), "prism_mirror": ("veilmatics:prism_mirror", 3),
+        "prism_selector": ("veilmatics:prism_selector", 1),
         "span_mast": ("veilmatics:span_mast", 2),
         "line_winding": ("veilmatics:line_winding", 2),
         "weight_frame": ("veilmatics:weight_frame", 2),
@@ -760,6 +775,7 @@ def check_recipes(client_files):
                               "veilmatics:etched_crystal": 1}),
         "prism_mirror": Counter({"minecraft:amethyst_shard": 1, "minecraft:glass": 2,
                                   "veilmatics:moon_steel": 2, "veilmatics:etched_crystal": 1}),
+        "prism_selector": Counter({"veilmatics:prism_mirror": 1, "minecraft:comparator": 1, "veilmatics:moon_steel": 2}),
         "bridge_crane": Counter({"veilmatics:electric_motor": 1, "veilmatics:mechanical_lift": 1,
                                  "veilmatics:shaft": 1, "veilmatics:power_cable": 2, "veilmatics:steel_plate": 2}),
         "service_deck": Counter({"veilmatics:shaft": 3, "veilmatics:steel_plate": 2}),

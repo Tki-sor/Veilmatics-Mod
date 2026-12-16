@@ -50,6 +50,7 @@ enum ProcessLayout {
     SHUTTLE("shuttle_bench", ShuttlePlate::slots, ShuttlePlate::new),
     LEVEL("float_bench", FloatPlate::slots, FloatPlate::new),
     ECHO("echo_bench", EchoPlate::slots, EchoPlate::new),
+    BALANCE("pair_rig", BalancePlate::slots, BalancePlate::new),
     TRACE("trace_bench", TracePlate::slots, TracePlate::new),
     BELL("bell_bench", BellPlate::slots, BellPlate::new),
     DRUM("interlock", InterlockPlate::slots, InterlockPlate::new);
@@ -110,6 +111,7 @@ enum ProcessLayout {
             case "pumping/surge_buffer" -> SURGE;
             case "interlock/level" -> LEVEL;
             case "interlock/echo" -> ECHO;
+            case "interlock/balance" -> BALANCE;
             case "interlock/trace" -> TRACE;
             case "interlock/first_out" -> BELL;
             case "interlock/shuttle" -> SHUTTLE;

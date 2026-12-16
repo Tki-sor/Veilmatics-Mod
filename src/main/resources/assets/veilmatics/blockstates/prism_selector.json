@@ -1,0 +1,859 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "fold": "east_north|west_north|up_north|down_north",
+        "second": "false",
+        "indexed": "false",
+        "waiting": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_relay",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "fold": "east_north|west_north|up_north|down_north",
+        "second": "false",
+        "indexed": "false",
+        "waiting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_relay_lift",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "fold": "east_north|west_north|up_north|down_north",
+        "second": "false",
+        "indexed": "true",
+        "waiting": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_ratchet",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "fold": "east_north|west_north|up_north|down_north",
+        "second": "false",
+        "indexed": "true",
+        "waiting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_ratchet_lift",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "fold": "north_east|south_east|up_east|down_east",
+        "second": "false",
+        "indexed": "false",
+        "waiting": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_relay",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "fold": "north_east|south_east|up_east|down_east",
+        "second": "false",
+        "indexed": "false",
+        "waiting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_relay_lift",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "fold": "north_east|south_east|up_east|down_east",
+        "second": "false",
+        "indexed": "true",
+        "waiting": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_ratchet",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "fold": "north_east|south_east|up_east|down_east",
+        "second": "false",
+        "indexed": "true",
+        "waiting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_ratchet_lift",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "fold": "east_south|west_south|up_south|down_south",
+        "second": "false",
+        "indexed": "false",
+        "waiting": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_relay"
+      }
+    },
+    {
+      "when": {
+        "fold": "east_south|west_south|up_south|down_south",
+        "second": "false",
+        "indexed": "false",
+        "waiting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_relay_lift"
+      }
+    },
+    {
+      "when": {
+        "fold": "east_south|west_south|up_south|down_south",
+        "second": "false",
+        "indexed": "true",
+        "waiting": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_ratchet"
+      }
+    },
+    {
+      "when": {
+        "fold": "east_south|west_south|up_south|down_south",
+        "second": "false",
+        "indexed": "true",
+        "waiting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_ratchet_lift"
+      }
+    },
+    {
+      "when": {
+        "fold": "north_west|south_west|up_west|down_west",
+        "second": "false",
+        "indexed": "false",
+        "waiting": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_relay",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "fold": "north_west|south_west|up_west|down_west",
+        "second": "false",
+        "indexed": "false",
+        "waiting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_relay_lift",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "fold": "north_west|south_west|up_west|down_west",
+        "second": "false",
+        "indexed": "true",
+        "waiting": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_ratchet",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "fold": "north_west|south_west|up_west|down_west",
+        "second": "false",
+        "indexed": "true",
+        "waiting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_ratchet_lift",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "fold": "north_up|east_up|south_up|west_up",
+        "second": "false",
+        "indexed": "false",
+        "waiting": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_relay",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "fold": "north_up|east_up|south_up|west_up",
+        "second": "false",
+        "indexed": "false",
+        "waiting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_relay_lift",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "fold": "north_up|east_up|south_up|west_up",
+        "second": "false",
+        "indexed": "true",
+        "waiting": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_ratchet",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "fold": "north_up|east_up|south_up|west_up",
+        "second": "false",
+        "indexed": "true",
+        "waiting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_ratchet_lift",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "fold": "north_down|east_down|south_down|west_down",
+        "second": "false",
+        "indexed": "false",
+        "waiting": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_relay",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "fold": "north_down|east_down|south_down|west_down",
+        "second": "false",
+        "indexed": "false",
+        "waiting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_relay_lift",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "fold": "north_down|east_down|south_down|west_down",
+        "second": "false",
+        "indexed": "true",
+        "waiting": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_ratchet",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "fold": "north_down|east_down|south_down|west_down",
+        "second": "false",
+        "indexed": "true",
+        "waiting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_ratchet_lift",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "fold": "east_north|north_east",
+        "second": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/prism_mirror"
+      }
+    },
+    {
+      "when": {
+        "fold": "west_north|north_west",
+        "second": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/prism_mirror",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "fold": "up_north|north_up",
+        "second": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/prism_mirror_rise"
+      }
+    },
+    {
+      "when": {
+        "fold": "down_north|north_down",
+        "second": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/prism_mirror_fall"
+      }
+    },
+    {
+      "when": {
+        "fold": "south_east|east_south",
+        "second": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/prism_mirror",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "fold": "up_east|east_up",
+        "second": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/prism_mirror_rise",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "fold": "down_east|east_down",
+        "second": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/prism_mirror_fall",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "fold": "west_south|south_west",
+        "second": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/prism_mirror",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "fold": "up_south|south_up",
+        "second": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/prism_mirror_rise",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "fold": "down_south|south_down",
+        "second": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/prism_mirror_fall",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "fold": "up_west|west_up",
+        "second": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/prism_mirror_rise",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "fold": "down_west|west_down",
+        "second": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/prism_mirror_fall",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "fold": "east_north|west_north|up_north|down_north",
+        "second": "true",
+        "indexed": "false",
+        "waiting": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_relay"
+      }
+    },
+    {
+      "when": {
+        "fold": "east_north|west_north|up_north|down_north",
+        "second": "true",
+        "indexed": "false",
+        "waiting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_relay_lift"
+      }
+    },
+    {
+      "when": {
+        "fold": "east_north|west_north|up_north|down_north",
+        "second": "true",
+        "indexed": "true",
+        "waiting": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_ratchet"
+      }
+    },
+    {
+      "when": {
+        "fold": "east_north|west_north|up_north|down_north",
+        "second": "true",
+        "indexed": "true",
+        "waiting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_ratchet_lift"
+      }
+    },
+    {
+      "when": {
+        "fold": "north_east|south_east|up_east|down_east",
+        "second": "true",
+        "indexed": "false",
+        "waiting": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_relay",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "fold": "north_east|south_east|up_east|down_east",
+        "second": "true",
+        "indexed": "false",
+        "waiting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_relay_lift",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "fold": "north_east|south_east|up_east|down_east",
+        "second": "true",
+        "indexed": "true",
+        "waiting": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_ratchet",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "fold": "north_east|south_east|up_east|down_east",
+        "second": "true",
+        "indexed": "true",
+        "waiting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_ratchet_lift",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "fold": "east_south|west_south|up_south|down_south",
+        "second": "true",
+        "indexed": "false",
+        "waiting": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_relay",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "fold": "east_south|west_south|up_south|down_south",
+        "second": "true",
+        "indexed": "false",
+        "waiting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_relay_lift",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "fold": "east_south|west_south|up_south|down_south",
+        "second": "true",
+        "indexed": "true",
+        "waiting": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_ratchet",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "fold": "east_south|west_south|up_south|down_south",
+        "second": "true",
+        "indexed": "true",
+        "waiting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_ratchet_lift",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "fold": "north_west|south_west|up_west|down_west",
+        "second": "true",
+        "indexed": "false",
+        "waiting": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_relay",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "fold": "north_west|south_west|up_west|down_west",
+        "second": "true",
+        "indexed": "false",
+        "waiting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_relay_lift",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "fold": "north_west|south_west|up_west|down_west",
+        "second": "true",
+        "indexed": "true",
+        "waiting": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_ratchet",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "fold": "north_west|south_west|up_west|down_west",
+        "second": "true",
+        "indexed": "true",
+        "waiting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_ratchet_lift",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "fold": "north_up|east_up|south_up|west_up",
+        "second": "true",
+        "indexed": "false",
+        "waiting": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_relay",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "fold": "north_up|east_up|south_up|west_up",
+        "second": "true",
+        "indexed": "false",
+        "waiting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_relay_lift",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "fold": "north_up|east_up|south_up|west_up",
+        "second": "true",
+        "indexed": "true",
+        "waiting": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_ratchet",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "fold": "north_up|east_up|south_up|west_up",
+        "second": "true",
+        "indexed": "true",
+        "waiting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_ratchet_lift",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "fold": "north_down|east_down|south_down|west_down",
+        "second": "true",
+        "indexed": "false",
+        "waiting": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_relay",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "fold": "north_down|east_down|south_down|west_down",
+        "second": "true",
+        "indexed": "false",
+        "waiting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_relay_lift",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "fold": "north_down|east_down|south_down|west_down",
+        "second": "true",
+        "indexed": "true",
+        "waiting": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_ratchet",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "fold": "north_down|east_down|south_down|west_down",
+        "second": "true",
+        "indexed": "true",
+        "waiting": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_ratchet_lift",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "fold": "east_north|south_west",
+        "second": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/prism_mirror",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "fold": "west_north|south_east",
+        "second": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/prism_mirror",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "fold": "up_north|south_down",
+        "second": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/prism_mirror_rise",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "fold": "down_north|south_up",
+        "second": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/prism_mirror_fall",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "fold": "north_east|west_south",
+        "second": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/prism_mirror",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "fold": "up_east|west_down",
+        "second": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/prism_mirror_rise",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "fold": "down_east|west_up",
+        "second": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/prism_mirror_fall",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "fold": "east_south|north_west",
+        "second": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/prism_mirror"
+      }
+    },
+    {
+      "when": {
+        "fold": "up_south|north_down",
+        "second": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/prism_mirror_rise"
+      }
+    },
+    {
+      "when": {
+        "fold": "down_south|north_up",
+        "second": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/prism_mirror_fall"
+      }
+    },
+    {
+      "when": {
+        "fold": "up_west|east_down",
+        "second": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/prism_mirror_rise",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "fold": "down_west|east_up",
+        "second": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/prism_mirror_fall",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "fold": "north_east|north_south|north_west|north_up|north_down"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_collar"
+      }
+    },
+    {
+      "when": {
+        "fold": "east_north|east_south|east_west|east_up|east_down"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_collar",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "fold": "south_north|south_east|south_west|south_up|south_down"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_collar",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "fold": "west_north|west_east|west_south|west_up|west_down"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_collar",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "fold": "up_north|up_east|up_south|up_west|up_down"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_collar",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "fold": "down_north|down_east|down_south|down_west|down_up"
+      },
+      "apply": {
+        "model": "veilmatics:block/selector_collar",
+        "x": 90
+      }
+    }
+  ]
+}

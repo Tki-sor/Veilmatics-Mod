@@ -127,6 +127,7 @@ public final class PlanPlacement {
         var attempt = find(pos, preferred == null || readsStock(state) || crafter || runway || state.is(ContentRegistry.CAM_DRUM.get())
                 || state.is(ContentRegistry.MOON_POST.get()) || state.is(ContentRegistry.PRISM_MIRROR.get())
                 || state.is(ContentRegistry.RATIO_BALANCE.get())
+                || state.is(ContentRegistry.PRISM_SELECTOR.get())
                 || state.is(ContentRegistry.GAP_WATCH.get()) || state.is(ContentRegistry.STOCK_GATE.get()) ? null : state);
         if (attempt == null) return state;
         /// 合成器只锁定原版给出的正面和顶面，红石变化不重置已展示的设计。
@@ -229,6 +230,7 @@ public final class PlanPlacement {
                 || held.is(ContentRegistry.FIN_BANK_ITEM.get()) || held.is(ContentRegistry.RECUPERATOR_ITEM.get())
                 || held.is(ContentRegistry.PIPE_STAND_ITEM.get()) || held.is(ContentRegistry.DOSE_METER_ITEM.get())
                 || held.is(ContentRegistry.MOON_POST_ITEM.get()) || held.is(ContentRegistry.PRISM_MIRROR_ITEM.get())
+                || held.is(ContentRegistry.PRISM_SELECTOR_ITEM.get())
                 || held.is(ContentRegistry.CRANE_STOP_ITEM.get()) || held.is(ContentRegistry.LINE_WINDING_ITEM.get())
                 || held.is(ContentRegistry.LANDING_HEAD_ITEM.get()) || held.is(ContentRegistry.LINE_SEMAPHORE_ITEM.get());
     }
@@ -249,7 +251,8 @@ public final class PlanPlacement {
         if (held.is(ContentRegistry.FLOAT_SWITCH_ITEM.get())) return FloatSwitchBlock.accepts(base);
         if (held.is(ContentRegistry.MOON_POST_ITEM.get()))
             return io.github.tki_sor.veilmatics.server.MoonPostBlock.store(base);
-        if (held.is(ContentRegistry.PRISM_MIRROR_ITEM.get()))
+        if (held.is(ContentRegistry.PRISM_MIRROR_ITEM.get())
+                || held.is(ContentRegistry.PRISM_SELECTOR_ITEM.get()))
             return base.is(ContentRegistry.SERVICE_DECK.get()) || base.is(ContentRegistry.CRANE_RAIL.get());
         if (held.is(ContentRegistry.CRANE_STOP_ITEM.get()))
             return face == Direction.UP && base.is(ContentRegistry.CRANE_RAIL.get());
@@ -397,7 +400,8 @@ public final class PlanPlacement {
     /// 比对安装方向，不把进度、阈值或采样结果视作重装要求。
     private static boolean matches(BlockState actual, BlockState planned) {
         if (!actual.is(planned.getBlock())) return false;
-        if (planned.is(ContentRegistry.MOON_POST.get()) || planned.is(ContentRegistry.PRISM_MIRROR.get()))
+        if (planned.is(ContentRegistry.MOON_POST.get()) || planned.is(ContentRegistry.PRISM_MIRROR.get())
+                || planned.is(ContentRegistry.PRISM_SELECTOR.get()))
             return planned == actual;
         if (planned.is(ContentRegistry.CRANE_RAIL.get()) || planned.is(ContentRegistry.CRANE_STOP.get()))
             return actual.getValue(BlockStateProperties.HORIZONTAL_AXIS) == planned.getValue(BlockStateProperties.HORIZONTAL_AXIS);

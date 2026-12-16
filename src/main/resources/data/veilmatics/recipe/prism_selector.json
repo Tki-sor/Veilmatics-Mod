@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "M": "veilmatics:prism_mirror",
+    "C": "minecraft:comparator",
+    "S": "veilmatics:moon_steel"
+  },
+  "pattern": [
+    " M ",
+    "SCS"
+  ],
+  "result": {
+    "id": "veilmatics:prism_selector",
+    "count": 1
+  }
+}

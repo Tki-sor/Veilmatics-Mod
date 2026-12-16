@@ -43,7 +43,9 @@ public record MoonPath(PrismFlight flight, BlockPos stop, Direction incoming, Re
             if (state == null) return new MoonPath(route, cursor.immutable(), ray, Result.COLD);
             if (state.isAir() || state.is(Blocks.GLASS)) continue;
             if (state.getBlock() instanceof PrismMirrorBlock) {
-                var next = state.getValue(PrismMirrorBlock.FOLD).exit(ray.getOpposite());
+                if (state.getBlock() instanceof PrismSelectorBlock && !level.isAreaLoaded(cursor, 2))
+                    return new MoonPath(route, cursor.immutable(), ray, Result.COLD);
+                var next = PrismMirrorBlock.active(state).exit(ray.getOpposite());
                 if (next == null) return new MoonPath(route, cursor.immutable(), ray, Result.PRISM);
                 if (route.legs() == PrismFlight.MIRRORS)
                     return new MoonPath(route, cursor.immutable(), ray, Result.LIMIT);

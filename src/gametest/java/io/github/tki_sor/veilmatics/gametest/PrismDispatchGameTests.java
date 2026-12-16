@@ -11,6 +11,7 @@ import io.github.tki_sor.veilmatics.server.MoonPostEntity.Status;
 import io.github.tki_sor.veilmatics.server.ParcelItem;
 import io.github.tki_sor.veilmatics.server.PrismMirrorBlock;
 import io.github.tki_sor.veilmatics.server.PrismMirrorBlock.Turn;
+import io.github.tki_sor.veilmatics.server.PrismSelectorBlock;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -41,6 +42,8 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 public final class PrismDispatchGameTests {
     private static final Identifier ID = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "prism_dispatch");
     private static final Identifier RETURN = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "prism_recall");
+    private static final Identifier SIGNAL = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "prism_turnout");
+    private static final Identifier INDEX = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "prism_alternate");
     private static final BlockPos START = new BlockPos(2, 1, 3);
     private static final BlockPos CORNER = START.east(3);
     private static final BlockPos ROOF = CORNER.above(2);
@@ -53,12 +56,14 @@ public final class PrismDispatchGameTests {
         event.register(Registries.TEST_FUNCTION, registry -> {
             registry.register(ID, PrismDispatchGameTests::dispatch);
             registry.register(RETURN, PrismDispatchGameTests::recall);
+            registry.register(SIGNAL, t -> turnout(t, false));
+            registry.register(INDEX, t -> turnout(t, true));
         });
     }
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var template = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test");
-        for (var id : new Identifier[] { ID, RETURN }) {
+        for (var id : new Identifier[] { ID, RETURN, SIGNAL, INDEX }) {
             var data = new TestData<>(event.registerEnvironment(id), template, 370, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
@@ -173,6 +178,63 @@ public final class PrismDispatchGameTests {
                     t.assertValueEqual(drop.countItem(Items.AMETHYST_SHARD), 3, "原样补交");
                     t.assertValueEqual(send.reserveJ(), 14_850, "堵塞重试不重复收费");
                     t.assertValueEqual(cell.countItem(MOON_CELL.get()), 1, "退一空匣");
+                    t.succeed();
+                }
+            }
+        });
+    }
+
+    /// One long southern leg and one short northern leg. A signal selects
+    /// the opposite bay; in ratchet mode the same signal holds the detent.
+    private static void turnout(GameTestHelper t, boolean indexed) {
+        var feed = bin(t, START.west());
+        var cell = bin(t, START.above());
+        var south = receive(t, END, Direction.NORTH);
+        var north = receive(t, ROOF.north(2), Direction.SOUTH);
+        var item = Items.AMETHYST_SHARD;
+        feed.setItem(0, new ItemStack(item, 24));
+        cell.setItem(0, new ItemStack(CHARGED_MOON_CELL.get()));
+        var send = assemble(t);
+        var fork = PRISM_SELECTOR.get().defaultBlockState().setValue(PrismMirrorBlock.FOLD, Turn.DOWN_SOUTH)
+                .setValue(PrismSelectorBlock.INDEXED, indexed);
+        t.setBlock(ROOF, fork);
+        t.onEachTick(new Runnable() {
+            int stage, frozen;
+            @Override public void run() {
+                var state = t.getBlockState(ROOF);
+                var side = PrismMirrorBlock.active(state).last();
+                boolean waiting = state.getValue(PrismSelectorBlock.WAITING);
+                int a = south.countItem(item), b = north.countItem(item);
+                t.assertValueEqual(feed.countItem(item) + a + b + send.cargo().getCount(), 24, "待发、在途和已收逐刻守恒");
+                if (stage == 0 && send.laden()) {
+                    t.assertTrue(side == Direction.SOUTH && !waiting, "首票原向");
+                    // Stop the receiver as well as requesting a turn. A
+                    // blocked first handoff must not be called a receipt.
+                    t.setBlock(END.above(), Blocks.REDSTONE_BLOCK);
+                    t.setBlock(ROOF.above(), Blocks.REDSTONE_BLOCK);
+                    stage++;
+                } else if (stage == 1 && send.status() == Status.LATCHED) {
+                    if (++frozen < 18) return;
+                    t.assertTrue(side == Direction.SOUTH && a + b == 0, "未签收不换向");
+                    t.assertValueEqual(waiting, !indexed, "轮送锁定不误报等待");
+                    t.assertValueEqual(send.reserveJ(), 17_400, "锁定只付首趟长路");
+                    t.setBlock(END.above(), Blocks.AIR);
+                    stage++;
+                } else if (stage == 2 && a == 8) {
+                    t.assertTrue(!waiting && b == 0, "先签收再换向，近仓没有截走首票");
+                    t.assertValueEqual(side, indexed ? Direction.SOUTH : Direction.NORTH, "红石按模式换向或锁住");
+                    if (indexed) t.setBlock(ROOF.above(), Blocks.AIR);
+                    stage++;
+                } else if (stage == 3 && a + b == 16) {
+                    t.assertTrue(side == Direction.NORTH && !waiting, "轮送每次只拨一齿");
+                    t.assertValueEqual(a, indexed ? 16 : 8, "第二票落对仓");
+                    if (!indexed) t.setBlock(ROOF.above(), Blocks.AIR);
+                    stage++;
+                } else if (stage == 4 && a + b == 24) {
+                    t.assertTrue(!send.laden() && feed.isEmpty() && side == Direction.SOUTH, "最后一票签收后回原向");
+                    t.assertTrue(a == 16 && b == 8, "长路两趟，短路一趟");
+                    t.assertValueEqual(send.reserveJ(), 12_500, "2600 + 2600 + 2300 J");
+                    t.assertValueEqual(cell.countItem(MOON_CELL.get()), 1, "只拆一匣");
                     t.succeed();
                 }
             }

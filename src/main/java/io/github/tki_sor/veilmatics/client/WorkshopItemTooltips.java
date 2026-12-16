@@ -114,6 +114,7 @@ public final class WorkshopItemTooltips {
                 about(SERVICE_DECK_ITEM, "casing"),
                 about(MOON_POST_ITEM, "mount", "cell", "hold"),
                 about(PRISM_MIRROR_ITEM, "fit", "range"),
+                about(PRISM_SELECTOR_ITEM, "fit", "index", "hold"),
                 about(CRANE_RAIL_ITEM, "casing", "route"),
                 about(BRIDGE_CRANE_ITEM, "mount", "sample", "power"),
                 about(CRANE_STOP_ITEM, "mount", "order", "output"),

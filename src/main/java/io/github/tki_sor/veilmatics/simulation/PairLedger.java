@@ -62,6 +62,12 @@ public record PairLedger(int quotaA, int quotaB, long a, long b, long sets, long
         return new PairLedger(quotaA, quotaB, left, right, sets, owed);
     }
 
+    /// The pawl must always fall and dwell low between two complete sets.
+    /// Pay one unit with strike() precisely when this returns 2 * BEAT.
+    public int step(int phase) {
+        return phase > 1 ? phase - 1 : owed > 0 ? 2 * BEAT : 0;
+    }
+
     public PairLedger strike() {
         return owed == 0 ? this : new PairLedger(quotaA, quotaB, a, b, sets, owed - 1);
     }
