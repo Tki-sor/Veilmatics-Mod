@@ -2,12 +2,14 @@ package io.github.tki_sor.veilmatics.server.valley;
 
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.*;
 
+import io.github.tki_sor.veilmatics.server.AzimuthTileBlock;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
 import io.github.tki_sor.veilmatics.server.HeliostatBlock;
 import io.github.tki_sor.veilmatics.server.MachinePorts;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import io.github.tki_sor.veilmatics.server.WorkLampBlock;
+import io.github.tki_sor.veilmatics.simulation.AzimuthWalk;
 import io.github.tki_sor.veilmatics.simulation.SolarArc;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
@@ -41,6 +43,16 @@ public final class MirrorWing {
                 var foot = well.offset(dx * d, 0, dz * d);
                 level.setBlockAndUpdate(foot, mirror.setValue(HeliostatBlock.AIM, SolarArc.opposite(ray)));
             }
+        }
+
+        // Every socket, including unused extensions, has one survey mark
+        // outside the petals. Keep drains, inlaid fixtures and utilities.
+        var tile = AZIMUTH_TILE.get().defaultBlockState();
+        for (var mark : AzimuthWalk.RING) {
+            var foot = well.offset(mark.x(), -1, mark.z());
+            var old = level.getBlockState(foot);
+            if (old.is(MILL_FLOOR.get()) || old.is(BAY_PANEL.get()))
+                level.setBlockAndUpdate(foot, AzimuthTileBlock.engraved(tile, mark));
         }
 
         // Recessed lights mark the circular aisle and its two entrances.

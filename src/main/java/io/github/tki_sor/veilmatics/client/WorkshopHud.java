@@ -91,7 +91,7 @@ public final class WorkshopHud {
             button(g,b,hover);
         }
         if (ModuleHud.draw(g,layout)) return;
-        if (layout.plan()) SolarSetout.caption(g);
+        SolarSetout.caption(g);
         var stats = stats(layout);
         int ceiling = stats == null ? layout.base() : stats.panel().y();
         int next = rail.first(layout.plan());

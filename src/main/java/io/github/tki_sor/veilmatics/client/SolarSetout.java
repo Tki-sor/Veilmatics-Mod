@@ -1,5 +1,7 @@
 package io.github.tki_sor.veilmatics.client;
 
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.server.AzimuthTileBlock;
 import io.github.tki_sor.veilmatics.server.HeliostatBlock;
 import io.github.tki_sor.veilmatics.server.SolarField;
 import io.github.tki_sor.veilmatics.server.SunRiserBlock;
@@ -32,22 +34,47 @@ final class SolarSetout {
 
     static boolean part(BlockState state) {
         var block = state.getBlock();
-        return block instanceof HeliostatBlock || block instanceof SunwellBlock || block instanceof SunRiserBlock;
+        return block instanceof HeliostatBlock || block instanceof SunwellBlock || block instanceof SunRiserBlock
+                || block instanceof AzimuthTileBlock;
     }
 
     static void draw(ClientLevel level, BlockPos pos, BlockState state) {
         plate(level, pos, state).draw();
     }
 
+    private static boolean probe() {
+        var mc = Minecraft.getInstance();
+        return mc.player != null && mc.player.isHolding(ContentRegistry.POWER_PROBE.get())
+                && WorkshopPlan.preview().isEmpty() && CameraController.worldPointer();
+    }
+
+    static void inspect(ClientLevel level, BlockPos pos, BlockState state) {
+        if (state.getBlock() instanceof AzimuthTileBlock && probe()) plate(level, pos, state).draw();
+    }
+
     static void caption(GuiGraphicsExtractor g) {
+        if (probe()) {
+            var tile = WorkshopPicking.target();
+            var level = Minecraft.getInstance().level;
+            if (tile != null && level != null && level.hasChunkAt(tile)) {
+                var state = level.getBlockState(tile);
+                if (state.getBlock() instanceof AzimuthTileBlock) caption(g, level, tile, state);
+            }
+            return;
+        }
+        if (!CameraController.planning()) return;
         var path = WorkshopPlan.preview();
         if (path.size() != 1 || WorkshopPlan.confirmed()) return;
         var cell = path.getFirst();
         if (cell.status() != WorkshopPlan.Status.READY || !part(cell.state())) return;
+        caption(g, Minecraft.getInstance().level, cell.pos(), cell.state());
+    }
+
+    private static void caption(GuiGraphicsExtractor g, ClientLevel level, BlockPos pos, BlockState state) {
         var view = PlantProjection.current(g);
         if (view == null) return;
-        var pick = plate(Minecraft.getInstance().level, cell.pos(), cell.state());
-        var anchor = view.project(Vec3.atCenterOf(cell.pos()).add(0, .14, 0));
+        var pick = plate(level, pos, state);
+        var anchor = view.project(Vec3.atCenterOf(pos).add(0, .14, 0));
         if (anchor != null) FactoryLabels.submit(g, anchor.x(), anchor.y(), pick.color, pick.hint, 25);
     }
 
@@ -86,6 +113,26 @@ final class SolarSetout {
     }
 
     private static Plate survey(ClientLevel level, BlockPos pos, BlockState state) {
+        if (state.getBlock() instanceof AzimuthTileBlock) {
+            var test = AzimuthTileBlock.survey(level, pos, state);
+            int color = switch (test.finding()) {
+                case READY -> ALIGNED;
+                case EMPTY -> 0xFF87DFCE;
+                case WAIT, OFF -> WAIT;
+                case FAULT -> WRONG;
+            };
+            var foot = test.seat();
+            var stop = test.stop();
+            boolean broken = test.finding() == AzimuthTileBlock.Finding.FAULT;
+            // A parked or reversed mirror cannot draw a path to the crown.
+            // For a real obstruction terminate the red arrow at that block.
+            var top = foot == null || broken && (stop == null || stop.equals(foot))
+                    ? null : pivot(test.base().above(test.height()));
+            return new Plate(test.base(), test.height(),
+                    test.finding() == AzimuthTileBlock.Finding.EMPTY ? AzimuthTileBlock.mark(state).socket() : 0,
+                    broken ? AzimuthTileBlock.mark(state).socket() : 0,
+                    top, foot == null ? null : pivot(foot), stop == null ? null : Vec3.atCenterOf(stop), color, test.hint());
+        }
         boolean mirror = state.getBlock() instanceof HeliostatBlock;
         BlockPos base = pos;
         int h = 1;

@@ -38,7 +38,7 @@ public final class ModulePlanner {
     private double dragX, dragY;
     @Nullable BlockPos origin, pointer, pinned;
     @Nullable Report source, review, shown;
-    private ModuleForecast.@Nullable Line highlight;
+    private ModuleForecast.@Nullable Bottleneck highlight;
     @Nullable ModuleIssue notice;
     @Nullable BlockPos problem;
     int turns, gap = 1, built;
@@ -55,6 +55,9 @@ public final class ModulePlanner {
         });
         event.register(ModuleShelf.Index.TYPE, (reply, context) -> {
             if (Minecraft.getInstance().gui.screen() instanceof ModuleShelfScreen shelf) shelf.receive(reply);
+        });
+        event.register(io.github.tki_sor.veilmatics.server.ModuleRace.Sheet.TYPE, (report, context) -> {
+            if (Minecraft.getInstance().gui.screen() instanceof ModuleRaceScreen dial) dial.receive(report);
         });
         event.register(ModuleTrial.Log.TYPE, (report, context) -> {
             if (Minecraft.getInstance().gui.screen() instanceof ModuleTrialScreen book) book.receive(report);
@@ -184,12 +187,12 @@ public final class ModulePlanner {
         if (source == cut) restart();
     }
 
-    void highlight(ModuleForecast.@Nullable Line line) {
-        if (source == null || line != null && !source.limits().contains(line)) return;
+    void highlight(ModuleForecast.@Nullable Bottleneck line) {
+        if (source == null || line != null && !source.limits().containsAll(line.stations())) return;
         highlight = line;
     }
 
-    ModuleForecast.@Nullable Line highlight() { return highlight; }
+    ModuleForecast.@Nullable Bottleneck highlight() { return highlight; }
 
     private void invalidate() {
         review = shown = null;

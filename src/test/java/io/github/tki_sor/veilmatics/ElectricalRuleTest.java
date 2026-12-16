@@ -8,6 +8,7 @@ import io.github.tki_sor.veilmatics.simulation.FeederShare;
 import io.github.tki_sor.veilmatics.simulation.FlywheelRule;
 import io.github.tki_sor.veilmatics.simulation.GravityRule;
 import io.github.tki_sor.veilmatics.simulation.SpanLoss;
+import io.github.tki_sor.veilmatics.simulation.AzimuthWalk;
 import io.github.tki_sor.veilmatics.simulation.SolarArc;
 import io.github.tki_sor.veilmatics.simulation.SolarOptics;
 import io.github.tki_sor.veilmatics.simulation.SolarBench;
@@ -109,6 +110,26 @@ public final class ElectricalRuleTest {
         long idle = SolarOptics.exposure(1L << 47, 4, 8, 0);
         check(idle < 0 && SolarOptics.tracks(idle, 7, 5, 4)
                 && !SolarOptics.tracks(idle, 6, 8, 4) && SolarOptics.collected(idle) == 0);
+        long dialSites = 0;
+        var occupied = new java.util.HashSet<Integer>();
+        var last = AzimuthWalk.RING.getLast();
+        for (var tile : AzimuthWalk.RING) {
+            check(AzimuthWalk.at(tile.turn(), tile.index()) == tile);
+            check(occupied.add(tile.x() + 20 * tile.z()));
+            check(Math.max(Math.abs(tile.x() - last.x()), Math.abs(tile.z() - last.z())) == 1);
+            check(tile.socket() != 0 && (dialSites & tile.socket()) == 0);
+            var turn = AzimuthWalk.at(tile.turn() + 1, tile.index());
+            check(turn.x() == -tile.z() && turn.z() == tile.x());
+            check(turn.ray() == (tile.ray() + 2) % 8 && turn.step() == tile.step());
+            for (boolean x : new boolean[]{false, true}) {
+                var flipped = tile.mirror(x);
+                check(flipped.x() == (x ? -tile.x() : tile.x()) && flipped.z() == (x ? tile.z() : -tile.z()));
+                check(flipped.mirror(x) == tile);
+            }
+            dialSites |= tile.socket();
+            last = tile;
+        }
+        check(Long.bitCount(dialSites) == SolarArc.sites(SolarArc.HEIGHT));
         int opened = 0;
         for (int ray = 0; ray < SolarArc.RAYS; ray++) {
             if (SolarOptics.opening(ray, 2, .14) == 1) opened++;

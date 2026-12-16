@@ -387,6 +387,8 @@ public final class PowerCableBlock extends PipeBlock {
                 BlockPos upstream = source;
                 for (Link step = this; step != null; step = step.previous) {
                     grid.record(step.pos, now, owner, unit, unit, unit, 0, step.lower);
+                    // A discrete motor draw is settled here, not via PowerDispatch.
+                    if (step.length == 0) ModuleChronometer.receipt(level, step.pos, null, unit);
                     if (step.state.getBlock() instanceof FeederGovernorBlock)
                         FeederGovernorBlock.paid(level, step.pos, step.state);
                     else if (step.state.getBlock() instanceof ThermalBreakerBlock)

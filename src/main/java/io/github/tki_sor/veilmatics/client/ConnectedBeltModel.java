@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.client;
 
+import io.github.tki_sor.veilmatics.server.SpurArmBlock;
 import io.github.tki_sor.veilmatics.server.WorksCrateBlock;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
@@ -142,6 +143,9 @@ public final class ConnectedBeltModel implements BlockStateModel {
             return same.getValue(TransportBlock.FACING) != side;
         }
         if (same.getBlock() instanceof TransportBlock.Belt) {
+            if (rear && same.getValue(TransportBlock.SLOPE) == Slope.FLAT
+                    && same.getValue(TransportBlock.FACING).getAxis() != side.getAxis()
+                    && SpurArmBlock.sideTo(world.getBlockState(adjacent.above()), side.getOpposite())) return true;
             return same.getValue(TransportBlock.FACING) == side.getOpposite()
                     && same.getValue(TransportBlock.SLOPE) != Slope.UP;
         }

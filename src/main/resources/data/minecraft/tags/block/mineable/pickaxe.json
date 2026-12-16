@@ -123,6 +123,7 @@
     "veilmatics:pipe_stand",
     "veilmatics:mill_floor",
     "veilmatics:bay_panel",
+    "veilmatics:azimuth_tile",
     "veilmatics:pier_column",
     "veilmatics:gallery_truss",
     "veilmatics:gallery_steps",
@@ -130,6 +131,7 @@
     "veilmatics:guard_rail",
     "veilmatics:work_lamp",
     "veilmatics:heron_lamp",
+    "veilmatics:spur_arm",
     "veilmatics:works_crate",
     "veilmatics:inset_lamp"
   ]

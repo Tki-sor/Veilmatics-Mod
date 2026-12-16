@@ -214,6 +214,7 @@ public final class ValleyWorks {
         inv.add(new ItemStack(JIG_TABLE_ITEM.get()));
         inv.add(new ItemStack(WEIGH_PAN_ITEM.get()));
         inv.add(new ItemStack(Items.COMPARATOR));
+        inv.add(new ItemStack(SPUR_ARM_ITEM.get()));
         var start = ValleyGenerator.START;
         player.setRespawnPosition(new ServerPlayer.RespawnConfig(
                 LevelData.RespawnData.of(player.level().dimension(), start, -119, 16), true), false);

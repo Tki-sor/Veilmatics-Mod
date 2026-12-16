@@ -12,6 +12,7 @@ final class StructureModules implements ModuleRule {
     @Override
     public boolean matches(BlockState state) {
         return state.is(ContentRegistry.MILL_FLOOR.get()) || state.is(ContentRegistry.BAY_PANEL.get())
+                || state.is(ContentRegistry.AZIMUTH_TILE.get())
                 || state.is(ContentRegistry.SERVICE_DECK.get()) || state.is(ContentRegistry.GUARD_RAIL.get())
                 || state.is(ContentRegistry.PIER_COLUMN.get()) || state.is(ContentRegistry.GALLERY_TRUSS.get())
                 || state.is(ContentRegistry.GALLERY_STEPS.get())
@@ -26,6 +27,7 @@ final class StructureModules implements ModuleRule {
         var state = source.live();
         if (state.hasBlockEntity() || !state.getFluidState().isEmpty()) return false;
         return state.is(ContentRegistry.MILL_FLOOR.get()) || state.is(ContentRegistry.BAY_PANEL.get())
+                || state.is(ContentRegistry.AZIMUTH_TILE.get())
                 || state.is(ContentRegistry.SERVICE_DECK.get()) || state.is(ContentRegistry.GUARD_RAIL.get())
                 || state.is(ContentRegistry.PIER_COLUMN.get()) || state.is(ContentRegistry.GALLERY_TRUSS.get())
                 || state.is(ContentRegistry.GALLERY_STEPS.get()) || state.is(ContentRegistry.INSET_LAMP.get());
@@ -39,6 +41,8 @@ final class StructureModules implements ModuleRule {
             return ModuleRule.keep(live, WorkLampBlock.FACING, WorkLampBlock.FOLLOW)
                     .setValue(WorkLampBlock.LIT, false);
         if (live.getBlock() instanceof GalleryStepsBlock) return ModuleRule.keep(live, GalleryStepsBlock.FACING);
+        if (live.getBlock() instanceof AzimuthTileBlock)
+            return ModuleRule.keep(live, AzimuthTileBlock.FACING, AzimuthTileBlock.INDEX);
         if (live.getBlock() instanceof BayPanelBlock) return ModuleRule.keep(live, BayPanelBlock.CORNER);
         return ModuleRule.keep(live, BlockStateProperties.HORIZONTAL_AXIS);
     }

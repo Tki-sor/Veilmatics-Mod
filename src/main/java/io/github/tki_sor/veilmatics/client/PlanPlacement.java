@@ -10,6 +10,7 @@ import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import io.github.tki_sor.veilmatics.server.PowerInlet;
 import io.github.tki_sor.veilmatics.server.YardLightBlock;
 import io.github.tki_sor.veilmatics.server.WireBridgeBlock;
+import io.github.tki_sor.veilmatics.server.AzimuthTileBlock;
 import io.github.tki_sor.veilmatics.server.HeliostatBlock;
 import io.github.tki_sor.veilmatics.server.MoonLensBlock;
 import io.github.tki_sor.veilmatics.server.DuskGlassBlock;
@@ -115,6 +116,10 @@ public final class PlanPlacement {
                     ? below.getValue(guide) : direction(player).getOpposite());
         } else if (state.is(ContentRegistry.ROUTE_FLAG.get())) {
             state = RouteFlagBlock.orient(player.level(), pos, state, direction(player).getOpposite());
+        } else if (state.is(ContentRegistry.SPUR_ARM.get())) {
+            var bed = player.level().getBlockState(pos.below());
+            if (!bed.is(ContentRegistry.BELT.get()) || bed.getValue(TransportBlock.SLOPE) != Slope.FLAT) return null;
+            state = state.setValue(TransportBlock.FACING, TransportBlock.output(bed).getClockWise());
         } else if (state.is(ContentRegistry.CRANE_STOP.get())) {
             var rail = Minecraft.getInstance().level.getBlockState(pos.below());
             if (!rail.is(ContentRegistry.CRANE_RAIL.get())) return null;
@@ -128,6 +133,8 @@ public final class PlanPlacement {
             state = mast.orient(player.level(), pos, direction(player).getOpposite(), player.isSecondaryUseActive());
         } else if (state.getBlock() instanceof MoonLensBlock) {
             return MoonLensBlock.align(player.level(), pos, state, direction(player));
+        } else if (state.getBlock() instanceof AzimuthTileBlock) {
+            return AzimuthTileBlock.align(player.level(), pos, state, direction(player));
         } else if (state.getBlock() instanceof HeliostatBlock) {
             return HeliostatBlock.align(player.level(), pos, state, direction(player));
         } else if (state.is(ContentRegistry.DEMAND_WATCH.get())) {
@@ -231,6 +238,7 @@ public final class PlanPlacement {
         return type == Block.class || type == RotatedPillarBlock.class || type == TransparentBlock.class
                 || type == StairBlock.class || type == SlabBlock.class || block == Blocks.GRASS_BLOCK
                 || block == ContentRegistry.SHAFT.get() || block == ContentRegistry.WATER_WHEEL.get()
+                || block instanceof AzimuthTileBlock
                 || block == ContentRegistry.CRANE_RAIL.get()
                 || block == ContentRegistry.PIPE_STAND.get() || block == ContentRegistry.FIN_BANK.get()
                 || block == ContentRegistry.WET_TOWER.get()
@@ -293,6 +301,7 @@ public final class PlanPlacement {
                 || held.is(ContentRegistry.FLOW_PLOTTER_ITEM.get())
                 || held.is(ContentRegistry.MOON_POST_ITEM.get()) || held.is(ContentRegistry.PRISM_MIRROR_ITEM.get())
                 || held.is(ContentRegistry.PRISM_SELECTOR_ITEM.get())
+                || held.is(ContentRegistry.SPUR_ARM_ITEM.get())
                 || held.is(ContentRegistry.CRANE_STOP_ITEM.get()) || held.is(ContentRegistry.LINE_WINDING_ITEM.get())
                 || held.is(ContentRegistry.INDICATOR_ROD_ITEM.get())
                 || held.is(ContentRegistry.FLAP_BOARD_ITEM.get())
@@ -341,6 +350,9 @@ public final class PlanPlacement {
         if (held.is(ContentRegistry.PRISM_MIRROR_ITEM.get())
                 || held.is(ContentRegistry.PRISM_SELECTOR_ITEM.get()))
             return base.is(ContentRegistry.SERVICE_DECK.get()) || base.is(ContentRegistry.CRANE_RAIL.get());
+        if (held.is(ContentRegistry.SPUR_ARM_ITEM.get()))
+            return face == Direction.UP && base.is(ContentRegistry.BELT.get())
+                    && base.getValue(TransportBlock.SLOPE) == Slope.FLAT;
         if (held.is(ContentRegistry.CRANE_STOP_ITEM.get()))
             return face == Direction.UP && base.is(ContentRegistry.CRANE_RAIL.get());
         if (held.is(ContentRegistry.CRANE_RAIL_ITEM.get()))
@@ -533,6 +545,7 @@ public final class PlanPlacement {
                 || planned.is(ContentRegistry.INSET_LAMP.get()) || planned.is(ContentRegistry.WORK_LAMP.get())) {
             return actual.getValue(BlockStateProperties.FACING) == planned.getValue(BlockStateProperties.FACING);
         }
+        if (planned.getBlock() instanceof AzimuthTileBlock) return actual == planned;
         if (planned.is(ContentRegistry.HELIOSTAT.get()))
             return actual.getValue(HeliostatBlock.AIM) == planned.getValue(HeliostatBlock.AIM);
         if (planned.is(ContentRegistry.AMETHYST_COLLECTOR.get())) {

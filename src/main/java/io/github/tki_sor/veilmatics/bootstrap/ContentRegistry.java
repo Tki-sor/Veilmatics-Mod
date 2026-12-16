@@ -104,12 +104,15 @@ import io.github.tki_sor.veilmatics.server.LandingHeadBlock;
 import io.github.tki_sor.veilmatics.server.FinBankBlock;
 import io.github.tki_sor.veilmatics.server.WetTowerBlock;
 import io.github.tki_sor.veilmatics.server.PipeStandBlock;
+import io.github.tki_sor.veilmatics.server.AzimuthTileBlock;
 import io.github.tki_sor.veilmatics.server.BayPanelBlock;
 import io.github.tki_sor.veilmatics.server.PierColumnBlock;
 import io.github.tki_sor.veilmatics.server.GalleryStepsBlock;
 import io.github.tki_sor.veilmatics.server.GalleryTrussBlock;
 import io.github.tki_sor.veilmatics.server.ServiceDeckBlock;
 import io.github.tki_sor.veilmatics.server.CraneRailBlock;
+import io.github.tki_sor.veilmatics.server.SpurArmBlock;
+import io.github.tki_sor.veilmatics.server.SpurArmEntity;
 import io.github.tki_sor.veilmatics.server.CraneStopBlock;
 import io.github.tki_sor.veilmatics.server.CraneStopEntity;
 import io.github.tki_sor.veilmatics.server.PointStandBlock;
@@ -569,6 +572,11 @@ public final class ContentRegistry {
     public static final DeferredBlock<CraneRailBlock> CRANE_RAIL = BLOCKS.registerBlock(
             "crane_rail", CraneRailBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> CRANE_RAIL_ITEM = ITEMS.registerSimpleBlockItem(CRANE_RAIL);
+    public static final DeferredBlock<SpurArmBlock> SPUR_ARM = BLOCKS.registerBlock(
+            "spur_arm", SpurArmBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> SPUR_ARM_ITEM = ITEMS.registerSimpleBlockItem(SPUR_ARM);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SpurArmEntity>> SPUR_ARM_ENTITY =
+            ENTITIES.register("spur_arm", () -> new BlockEntityType<>(SpurArmEntity::new, SPUR_ARM.get()));
     public static final DeferredBlock<CraneStopBlock> CRANE_STOP = BLOCKS.registerBlock(
             "crane_stop", CraneStopBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> CRANE_STOP_ITEM = ITEMS.registerSimpleBlockItem(CRANE_STOP);
@@ -601,6 +609,9 @@ public final class ContentRegistry {
     public static final DeferredBlock<Block> MILL_FLOOR = BLOCKS.registerBlock(
             "mill_floor", Block::new, ContentRegistry::machine);
     public static final DeferredItem<BlockItem> MILL_FLOOR_ITEM = ITEMS.registerSimpleBlockItem(MILL_FLOOR);
+    public static final DeferredBlock<AzimuthTileBlock> AZIMUTH_TILE = BLOCKS.registerBlock(
+            "azimuth_tile", AzimuthTileBlock::new, ContentRegistry::machine);
+    public static final DeferredItem<BlockItem> AZIMUTH_TILE_ITEM = ITEMS.registerSimpleBlockItem(AZIMUTH_TILE);
     public static final DeferredBlock<BayPanelBlock> BAY_PANEL = BLOCKS.registerBlock(
             "bay_panel", BayPanelBlock::new, ContentRegistry::machine);
     public static final DeferredItem<BlockItem> BAY_PANEL_ITEM = ITEMS.registerSimpleBlockItem(BAY_PANEL);

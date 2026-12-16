@@ -189,6 +189,7 @@ public final class ShiftClockEntity extends BlockEntity {
     }
 
     private static void register(ServerLevel server, BlockPos source, @Nullable Item item, int quantity) {
+        ModuleChronometer.receipt(server, source, item, quantity);
         for (int mask = LIVE.faces(server, source); mask != 0; mask &= mask - 1) {
             var face = FluidPipeBlock.SIDES[Integer.numberOfTrailingZeros(mask)];
             var site = source.relative(face);

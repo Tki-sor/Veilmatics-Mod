@@ -56,7 +56,8 @@ final class ModuleDatum {
     }
 
     private static boolean deck(BlockState tile) {
-        return tile.is(MILL_FLOOR.get()) || tile.is(BAY_PANEL.get()) || tile.is(SERVICE_DECK.get()) || tile.is(INSET_LAMP.get());
+        return tile.is(MILL_FLOOR.get()) || tile.is(BAY_PANEL.get()) || tile.is(AZIMUTH_TILE.get())
+                || tile.is(SERVICE_DECK.get()) || tile.is(INSET_LAMP.get());
     }
 
     /// Lazy breadth-first wave shared by all cells in one check. The 24-step

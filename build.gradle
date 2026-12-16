@@ -185,6 +185,8 @@ registerMainTest('jacketFacesTest', 'server.JacketFacesTest', sourceSets.test.ru
 registerMainTest('frontierPauseLayoutTest', 'client.FrontierPauseLayoutTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('cameraControllerTest', 'client.CameraControllerTest', sourceSets.test.runtimeClasspath)
 registerMainTest('mineralOrderTest', 'MineralOrderTest', files(sourceSets.main.output, sourceSets.test.output))
+registerMainTest('moduleSpanTest', 'simulation.ModuleSpanTest', files(sourceSets.main.output, sourceSets.test.output))
+registerMainTest('trialDialTest', 'simulation.TrialDialTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('weighLotTest', 'simulation.WeighLotTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('feedLimitTest', 'simulation.FeedLimitTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('buildRouteTest', 'client.BuildRouteTest', sourceSets.test.runtimeClasspath)

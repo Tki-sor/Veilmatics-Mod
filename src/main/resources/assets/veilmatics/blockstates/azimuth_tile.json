@@ -1,0 +1,184 @@
+{
+  "variants": {
+    "facing=north,index=0": {
+      "model": "veilmatics:block/azimuth_tile_0"
+    },
+    "facing=north,index=1": {
+      "model": "veilmatics:block/azimuth_tile_1"
+    },
+    "facing=north,index=2": {
+      "model": "veilmatics:block/azimuth_tile_2"
+    },
+    "facing=north,index=3": {
+      "model": "veilmatics:block/azimuth_tile_3"
+    },
+    "facing=north,index=4": {
+      "model": "veilmatics:block/azimuth_tile_4"
+    },
+    "facing=north,index=5": {
+      "model": "veilmatics:block/azimuth_tile_5"
+    },
+    "facing=north,index=6": {
+      "model": "veilmatics:block/azimuth_tile_6"
+    },
+    "facing=north,index=7": {
+      "model": "veilmatics:block/azimuth_tile_7"
+    },
+    "facing=north,index=8": {
+      "model": "veilmatics:block/azimuth_tile_8"
+    },
+    "facing=north,index=9": {
+      "model": "veilmatics:block/azimuth_tile_9"
+    },
+    "facing=north,index=10": {
+      "model": "veilmatics:block/azimuth_tile_10"
+    },
+    "facing=north,index=11": {
+      "model": "veilmatics:block/azimuth_tile_11"
+    },
+    "facing=east,index=0": {
+      "model": "veilmatics:block/azimuth_tile_0",
+      "y": 90
+    },
+    "facing=east,index=1": {
+      "model": "veilmatics:block/azimuth_tile_1",
+      "y": 90
+    },
+    "facing=east,index=2": {
+      "model": "veilmatics:block/azimuth_tile_2",
+      "y": 90
+    },
+    "facing=east,index=3": {
+      "model": "veilmatics:block/azimuth_tile_3",
+      "y": 90
+    },
+    "facing=east,index=4": {
+      "model": "veilmatics:block/azimuth_tile_4",
+      "y": 90
+    },
+    "facing=east,index=5": {
+      "model": "veilmatics:block/azimuth_tile_5",
+      "y": 90
+    },
+    "facing=east,index=6": {
+      "model": "veilmatics:block/azimuth_tile_6",
+      "y": 90
+    },
+    "facing=east,index=7": {
+      "model": "veilmatics:block/azimuth_tile_7",
+      "y": 90
+    },
+    "facing=east,index=8": {
+      "model": "veilmatics:block/azimuth_tile_8",
+      "y": 90
+    },
+    "facing=east,index=9": {
+      "model": "veilmatics:block/azimuth_tile_9",
+      "y": 90
+    },
+    "facing=east,index=10": {
+      "model": "veilmatics:block/azimuth_tile_10",
+      "y": 90
+    },
+    "facing=east,index=11": {
+      "model": "veilmatics:block/azimuth_tile_11",
+      "y": 90
+    },
+    "facing=south,index=0": {
+      "model": "veilmatics:block/azimuth_tile_0",
+      "y": 180
+    },
+    "facing=south,index=1": {
+      "model": "veilmatics:block/azimuth_tile_1",
+      "y": 180
+    },
+    "facing=south,index=2": {
+      "model": "veilmatics:block/azimuth_tile_2",
+      "y": 180
+    },
+    "facing=south,index=3": {
+      "model": "veilmatics:block/azimuth_tile_3",
+      "y": 180
+    },
+    "facing=south,index=4": {
+      "model": "veilmatics:block/azimuth_tile_4",
+      "y": 180
+    },
+    "facing=south,index=5": {
+      "model": "veilmatics:block/azimuth_tile_5",
+      "y": 180
+    },
+    "facing=south,index=6": {
+      "model": "veilmatics:block/azimuth_tile_6",
+      "y": 180
+    },
+    "facing=south,index=7": {
+      "model": "veilmatics:block/azimuth_tile_7",
+      "y": 180
+    },
+    "facing=south,index=8": {
+      "model": "veilmatics:block/azimuth_tile_8",
+      "y": 180
+    },
+    "facing=south,index=9": {
+      "model": "veilmatics:block/azimuth_tile_9",
+      "y": 180
+    },
+    "facing=south,index=10": {
+      "model": "veilmatics:block/azimuth_tile_10",
+      "y": 180
+    },
+    "facing=south,index=11": {
+      "model": "veilmatics:block/azimuth_tile_11",
+      "y": 180
+    },
+    "facing=west,index=0": {
+      "model": "veilmatics:block/azimuth_tile_0",
+      "y": 270
+    },
+    "facing=west,index=1": {
+      "model": "veilmatics:block/azimuth_tile_1",
+      "y": 270
+    },
+    "facing=west,index=2": {
+      "model": "veilmatics:block/azimuth_tile_2",
+      "y": 270
+    },
+    "facing=west,index=3": {
+      "model": "veilmatics:block/azimuth_tile_3",
+      "y": 270
+    },
+    "facing=west,index=4": {
+      "model": "veilmatics:block/azimuth_tile_4",
+      "y": 270
+    },
+    "facing=west,index=5": {
+      "model": "veilmatics:block/azimuth_tile_5",
+      "y": 270
+    },
+    "facing=west,index=6": {
+      "model": "veilmatics:block/azimuth_tile_6",
+      "y": 270
+    },
+    "facing=west,index=7": {
+      "model": "veilmatics:block/azimuth_tile_7",
+      "y": 270
+    },
+    "facing=west,index=8": {
+      "model": "veilmatics:block/azimuth_tile_8",
+      "y": 270
+    },
+    "facing=west,index=9": {
+      "model": "veilmatics:block/azimuth_tile_9",
+      "y": 270
+    },
+    "facing=west,index=10": {
+      "model": "veilmatics:block/azimuth_tile_10",
+      "y": 270
+    },
+    "facing=west,index=11": {
+      "model": "veilmatics:block/azimuth_tile_11",
+      "y": 270
+    }
+  }
+}

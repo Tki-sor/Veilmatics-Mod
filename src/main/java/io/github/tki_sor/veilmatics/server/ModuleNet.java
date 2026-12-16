@@ -87,6 +87,8 @@ public final class ModuleNet {
     }
 
     @SubscribeEvent public static void register(RegisterPayloadHandlersEvent event) {
+        event.registrar("1").playToServer(ModuleRace.Ask.TYPE, ModuleRace.Ask.CODEC, ModuleSession::watch)
+                .playToClient(ModuleRace.Sheet.TYPE, ModuleRace.Sheet.CODEC);
         event.registrar("5").playToServer(Request.TYPE, Request.CODEC, ModuleSession::receive)
                 .playToClient(Report.TYPE, Report.CODEC)
                 .playToServer(ModuleTrial.Ask.TYPE, ModuleTrial.Ask.CODEC, ModuleSession::compare)

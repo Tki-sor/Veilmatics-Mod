@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "veilmatics:block/azimuth_tile_10",
+    "bottom": "veilmatics:block/mill_floor",
+    "side": "veilmatics:block/mill_skirt",
+    "particle": "veilmatics:block/mill_floor"
+  }
+}

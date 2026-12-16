@@ -4,14 +4,17 @@ import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.*;
 
 import io.github.tki_sor.veilmatics.server.ModuleDrawing.Part;
 import io.github.tki_sor.veilmatics.server.TransportBlock.Slope;
+import io.github.tki_sor.veilmatics.simulation.AssemblyClock;
 import io.github.tki_sor.veilmatics.simulation.BeltTransfer;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.FeedLimit;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.IntPredicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -26,7 +29,43 @@ public final class ModuleForecast {
     /// limiting marks one contributing throat, not necessarily the only one.
     public record Line(int terminal, int limiting, int materialId, int itemId, int ratedMilli, int ceilingMilli) {}
 
+    /// Fronts which draw the same part from one identifiable press use its
+    /// minutes once. A blocked branch may yield all of the flow to its sibling;
+    /// this describes a combined ceiling, not a promised split per machine.
+    public record Bottleneck(List<Line> stations, int ratedMilli, int ceilingMilli) {
+        public Line first() { return stations.getFirst(); }
+        public boolean shared() { return stations.size() > 1; }
+        public boolean outlet() { return first().itemId() == first().materialId(); }
+    }
+
+    private record Supply(int source, int product, int material) {}
+
+    public static List<Bottleneck> group(List<Line> lines, IntPredicate press) {
+        var sources = new LinkedHashMap<Supply, List<Line>>();
+        for (var line : lines) {
+            // Only a proved single-source cut through a splitter may point
+            // back to a press. Mixed feeds keep their own downstream mark.
+            int key = line.materialId() > 0 && press.test(line.limiting())
+                    ? line.limiting() : -1 - line.terminal();
+            var source = new Supply(key, line.itemId(), line.materialId());
+            sources.computeIfAbsent(source, unused -> new ArrayList<>()).add(line);
+        }
+        var result = new ArrayList<Bottleneck>(sources.size());
+        for (var set : sources.values()) {
+            int rated = 0, best = 0;
+            for (var line : set) {
+                rated += line.ratedMilli();
+                // The most efficient mould bounds the whole stream even
+                // when two compatible variants use different ratios.
+                best = Math.max(best, line.ceilingMilli());
+            }
+            result.add(new Bottleneck(List.copyOf(set), rated, best));
+        }
+        return List.copyOf(result);
+    }
+
     private static final Direction[] SIDES = Direction.values();
+    private static final int ARM_RATE = 60_000 * Electrical.TICKS_PER_SECOND / (PickerArmEntity.HALF * 2);
     private static final int MINUTE = 60_000 * Electrical.TICKS_PER_SECOND;
     private final List<Part> parts;
     private final Map<BlockPos, Integer> at = new HashMap<>();
@@ -43,9 +82,34 @@ public final class ModuleForecast {
             var jig = map.parts.get(i);
             if (!(jig.shape().getBlock() instanceof JigTableBlock) || jig.ports() == null) continue;
             var line = map.assembly(level, i, jig);
+            var discharge = map.slide(i, jig);
+            if (discharge != null && (line == null || discharge.ceilingMilli() < line.ceilingMilli()))
+                line = discharge;
             if (line != null) limits.add(line);
         }
         return List.copyOf(limits);
+    }
+
+    /// The hand-off itself takes a stroke per extra unit. Do not charge
+    /// a store this delay, or assume a belt on an unselected external port.
+    private @Nullable Line slide(int index, Part jig) {
+        var side = jig.ports().side(PRODUCT);
+        if (!side.getAxis().isHorizontal()) return null;
+        var end = at.get(jig.offset().relative(side));
+        if (end == null) return null;
+        var part = parts.get(end);
+        if (!(part.shape().getBlock() instanceof TransportBlock.Belt)
+                || !ConveyorGeometry.takesFromMachine(part.shape(), part.offset(), jig.offset(),
+                TransportBlock.output(part.shape()).getOpposite())) return null;
+        var note = jig.note();
+        int batch = AssemblyModules.batchSize(note);
+        if (batch < 2) return null;
+        var nominal = ModuleDemand.read(jig.shape(), note);
+        if (nominal.itemId() <= 0) return null;
+        int ticks = AssemblyClock.dispatchTicks(AssemblyModules.paired(note), batch, true);
+        int rate = Math.ceilDiv(MINUTE * batch, ticks);
+        return rate >= nominal.milliItemsPerMinute() ? null
+                : new Line(index, end, nominal.itemId(), nominal.itemId(), nominal.milliItemsPerMinute(), rate);
     }
 
     private @Nullable Line assembly(ServerLevel level, int index, Part jig) {
@@ -102,11 +166,18 @@ public final class ModuleForecast {
             if (material != 0 && id != material) { material = 0; break; }
             material = id;
         }
-        return new Line(index, lanes.get(marker).index, material, demand.itemId(),
+        var chosen = lanes.get(marker);
+        boolean exclusive = material != 0 && Integer.bitCount(cut.channels()) == 1;
+        int throat = chosen.split >= 0 && !exclusive ? chosen.split : chosen.index;
+        return new Line(index, throat, material, demand.itemId(),
                 demand.milliItemsPerMinute(), cut.ceiling());
     }
 
-    private record Lane(int index, int rate, Item filter, int pocket) {
+    private record Lane(int index, int rate, Item filter, int pocket, int split) {
+        Lane(int index, int rate, Item filter, int pocket) {
+            this(index, rate, filter, pocket, -1);
+        }
+
         FeedLimit.Channel offer(JigPattern die, int recipe) {
             int slots = pocket < 0 ? recipe : recipe & 1 << pocket;
             if (filter != Items.AIR) {
@@ -155,15 +226,42 @@ public final class ModuleForecast {
 
     private @Nullable Lane lane(int index, Direction side) {
         var first = parts.get(index);
-        int armRate = MINUTE / (PickerArmEntity.HALF * 2);
         Lane bound;
         if (first.shape().getBlock() instanceof PickerArmBlock && sends(first, side.getOpposite())) {
-            bound = new Lane(index, armRate, AssemblyModules.item(first.note(), 0), first.note().number(1, -1));
+            bound = new Lane(index, ARM_RATE, AssemblyModules.item(first.note(), 0), first.note().number(1, -1));
             side = first.ports().side(FEED);
             var entry = at.get(first.offset().relative(side));
             if (entry == null) return bound;
             index = entry;
         } else bound = new Lane(index, Integer.MAX_VALUE, Items.AIR, -1);
+        return trace(index, side, bound, true);
+    }
+
+    /// A plain splitter can be traced through its back only if the vertical
+    /// inlets are empty of alternative transport and inside the same drawing.
+    /// Descend at most once: no recursion through arbitrary factories or loops.
+    private Lane branch(int index, Part splitter, Direction read, Lane lower) {
+        var front = TransportBlock.output(splitter.shape());
+        var rear = front.getOpposite();
+        if (!read.getAxis().isHorizontal() || read == front || !splitter.note().ids().isEmpty()
+                || (splitter.links() & (ModuleRule.bit(rear) | ModuleRule.bit(Direction.UP)
+                | ModuleRule.bit(Direction.DOWN))) != 0) return lower;
+        for (var side : new Direction[]{Direction.UP, Direction.DOWN}) {
+            var other = at.get(splitter.offset().relative(side));
+            if (other != null && mayFeed(parts.get(other), side.getOpposite())) return lower;
+        }
+        var feed = at.get(splitter.offset().relative(rear));
+        if (feed == null) return lower;
+        var head = parts.get(feed).shape();
+        if (!(head.getBlock() instanceof TransportBlock.Belt) || TransportBlock.output(head) != front
+                || ConveyorGeometry.slope(head) != Slope.FLAT) return lower;
+        var press = trace(feed, rear, lower, false);
+        if (press == null || !(parts.get(press.index).shape().getBlock() instanceof MechanicalPressBlock))
+            return lower;
+        return new Lane(press.index, press.rate, press.filter, press.pocket, index);
+    }
+
+    private @Nullable Lane trace(int index, Direction side, Lane bound, boolean branch) {
         for (int count = 0; count < parts.size(); count++) {
             var cell = parts.get(index);
             var state = cell.shape();
@@ -196,6 +294,8 @@ public final class ModuleForecast {
             }
             if (incoming == null) return bound;
             var upstream = parts.get(incoming);
+            if (upstream.shape().getBlock() instanceof TransportBlock.Splitter)
+                return branch ? branch(incoming, upstream, read, bound) : bound;
             if (TransportBlockEntity.storeMouth(upstream.shape())) {
                 // Only the active pull from a store is screened. A side
                 // merger above has already forced an unrestricted estimate.
@@ -208,11 +308,14 @@ public final class ModuleForecast {
             }
             if (upstream.shape().getBlock() instanceof MechanicalPressBlock) {
                 var press = ModuleDemand.read(upstream.shape(), upstream.note());
-                if (press.itemId() > 0) return bound.supplied(incoming, press.milliItemsPerMinute(),
-                        Item.byId(press.itemId()));
+                if (press.itemId() > 0) {
+                    var product = Item.byId(press.itemId());
+                    if (bound.filter != Items.AIR && bound.filter != product) return null;
+                    return bound.supplied(incoming, press.milliItemsPerMinute(), product);
+                }
             }
             if (upstream.shape().getBlock() instanceof PickerArmBlock)
-                return bound.supplied(incoming, armRate, AssemblyModules.item(upstream.note(), 0));
+                return bound.supplied(incoming, ARM_RATE, AssemblyModules.item(upstream.note(), 0));
             side = read;
             index = incoming;
         }

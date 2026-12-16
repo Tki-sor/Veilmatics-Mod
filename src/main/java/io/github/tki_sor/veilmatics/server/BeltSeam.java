@@ -64,6 +64,8 @@ public final class BeltSeam {
             var state = level.getBlockState(next);
             if (state.getBlock() instanceof TransportBlock.Horizontal) {
                 var exit = TransportBlock.output(state);
+                if (SpurArmBlock.opens(level, next, state, toward.getOpposite()))
+                    mask |= 1 << toward.getOpposite().get2DDataValue();
                 if (exit == toward.getOpposite() && ConveyorGeometry.slope(state) != Slope.UP)
                     mask |= 1 << exit.get2DDataValue();
                 if (exit == toward && ConveyorGeometry.slope(state) != Slope.DOWN
@@ -114,6 +116,8 @@ public final class BeltSeam {
         }
         if (state.getBlock() instanceof TransportBlock) {
             if (inlet) {
+                if (SpurArmBlock.opens(level, pos, state, flow))
+                    return new End(step.grade() == Slope.FLAT ? Fault.NONE : Fault.RAMP, track(state) + 32);
                 if (TransportBlock.output(state) != flow) return End.FREE;
                 return new End(ConveyorGeometry.slope(state) == Slope.UP ? Fault.RAMP : Fault.NONE, track(state));
             }

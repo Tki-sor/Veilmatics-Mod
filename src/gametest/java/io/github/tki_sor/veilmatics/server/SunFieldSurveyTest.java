@@ -50,13 +50,27 @@ public final class SunFieldSurveyTest {
         t.setBlock(foot.above(), SUN_RISER.get());
         t.setBlock(foot.above(2), SUN_CROWN.get());
         t.assertValueEqual(SolarField.aim(level, panel, west), 0, "Two levels miss an outer plate");
+        // Read from a tile in the aisle. No changes to the template floor.
+        var apron = receiver.offset(8, -1, 1);
+        var tile = AzimuthTileBlock.align(level, apron, AZIMUTH_TILE.get().defaultBlockState(),
+                net.minecraft.core.Direction.NORTH);
+        var mark = AzimuthTileBlock.mark(tile);
+        t.assertTrue(mark.ray() == east && mark.step() == 6, "One graduation per seat");
+        var elevated = AzimuthTileBlock.survey(level, apron, tile);
+        t.assertTrue(elevated.finding() == AzimuthTileBlock.Finding.WAIT
+                && elevated.height() == 3 && panel.equals(elevated.seat()), "Raise the crown to reach this socket");
         t.setBlock(foot.above(2), SUN_RISER.get());
         t.setBlock(foot.above(3), SUN_CROWN.get());
         t.assertValueEqual(SolarField.aim(level, panel, west), 3 << 4 | 6, "Mark the new seat before placement");
         t.assertValueEqual(SolarField.condition(level, panel), 0, "Direct sky");
         t.assertTrue(SolarField.clear(level, receiver, 3, east, 6), "The empty position is available");
+        t.assertValueEqual(AzimuthTileBlock.survey(level, apron, tile).finding(), AzimuthTileBlock.Finding.EMPTY,
+                "Free dial index");
         t.setBlock(seat, HELIOSTAT.get().defaultBlockState().setValue(HeliostatBlock.AIM, west));
         t.assertValueEqual(SolarField.inspect(level, receiver).plates(), 1, "A real panel matches the preview");
+        var connected = AzimuthTileBlock.survey(level, apron, tile);
+        t.assertTrue(connected.finding() == (SolarField.irradiance(level, receiver) == 0
+                ? AzimuthTileBlock.Finding.WAIT : AzimuthTileBlock.Finding.READY), "Dial reads the installed socket");
         t.setBlock(seat.above(3), Blocks.STONE);
         t.assertValueEqual(SolarField.condition(level, panel), SolarArc.SHADED, "Roof blocks sunlight");
         t.assertValueEqual(SolarField.inspect(level, receiver).plates(), 0, "No use of a shaded dish");
@@ -67,6 +81,8 @@ public final class SunFieldSurveyTest {
         t.assertTrue(t.absolutePos(wall).equals(SolarField.obstruction(level, receiver, 3, east, 6)),
                 "Point at the occluder, not the receiver or the mirror");
         t.assertValueEqual(SolarField.inspect(level, receiver).issues(), SolarArc.BLOCKED, "Broken return path");
+        t.assertTrue(t.absolutePos(wall).equals(AzimuthTileBlock.survey(level, apron, tile).stop()),
+                "Dial identifies the real obstruction");
         var obstruction = SolarField.obstruction(level, receiver, 4, east, 6);
         t.assertTrue(obstruction == null, "Preview raising the crown over the wall; blocked at " + obstruction);
         t.setBlock(foot.above(3), SUN_RISER.get());
@@ -79,6 +95,8 @@ public final class SunFieldSurveyTest {
         t.assertValueEqual(SolarField.aim(level, panel, west), 0, "An intervening unfinished well owns the arm");
         t.assertValueEqual(SolarField.inspect(level, receiver).plates(), 0, "No double counting");
 
+        t.assertTrue(receiver.east(3).equals(AzimuthTileBlock.survey(level, apron, tile).stop()),
+                "A nearer well shadows the plate");
         var cap = receiver.above(4);
         int[] watts = {0, 32, 2_500, 6_000, 8_000, 12_288, 0};
         int[] expected = {0, 5, 8, 11, 14, 14, 0};

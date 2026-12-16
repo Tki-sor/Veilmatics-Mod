@@ -16,12 +16,15 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Rotation;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jspecify.annotations.Nullable;
 
@@ -59,9 +62,35 @@ final class ModuleSession {
     private @Nullable ModuleLogbook latest;
     private int lastRead = -10, lastFile = -10;
 
-    @SubscribeEvent static void logout(PlayerEvent.PlayerLoggedOutEvent e) { WORKERS.remove(e.getEntity()); }
-    @SubscribeEvent static void respawn(PlayerEvent.PlayerRespawnEvent e) { WORKERS.remove(e.getEntity()); }
-    @SubscribeEvent static void moved(PlayerEvent.PlayerChangedDimensionEvent e) { WORKERS.remove(e.getEntity()); }
+    private final ModuleChronometer dial = new ModuleChronometer();
+
+    private static void exit(PlayerEvent e) {
+        var session = WORKERS.remove(e.getEntity());
+        if (session != null) session.dial.close();
+    }
+
+    @SubscribeEvent static void logout(PlayerEvent.PlayerLoggedOutEvent e) { exit(e); }
+    @SubscribeEvent static void respawn(PlayerEvent.PlayerRespawnEvent e) { exit(e); }
+    @SubscribeEvent static void moved(PlayerEvent.PlayerChangedDimensionEvent e) { exit(e); }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    static void finish(LevelTickEvent.Post e) {
+        if (e.getLevel() instanceof ServerLevel level) ModuleChronometer.finishTick(level);
+    }
+
+    static void watch(ModuleRace.Ask ask, IPayloadContext ctx) {
+        if (!(ctx.player() instanceof ServerPlayer actor)) return;
+        var session = WORKERS.computeIfAbsent(actor, unused -> new ModuleSession());
+        var reply = session.watch(actor, ask);
+        if (reply != null) ctx.reply(reply);
+    }
+
+    ModuleRace.@Nullable Sheet watch(ServerPlayer actor, ModuleRace.Ask ask) {
+        int now = actor.tickCount;
+        var book = live != null && ask.ticket() == live.ticket && now - touched >= 0 && now - touched <= SESSION
+                ? live.trial : latest != null && ask.ticket() == latest.ticket && latest.recent(now) ? latest : null;
+        return dial.command(actor, ask, book);
+    }
 
     static void receive(Request ask, IPayloadContext ctx) {
         if (!(ctx.player() instanceof ServerPlayer actor)) return;
@@ -115,7 +144,8 @@ final class ModuleSession {
                         var sheet = page.drawing();
                         var log = new ModuleLogbook(actor, ++ticket, null, sheet);
                         permit = null;
-                    live = Plan.survey(actor, ticket, sheet, log);
+                        dial.close();
+                        live = Plan.survey(actor, ticket, sheet, log);
                         price = null;
                         touched = now;
                         var request = new Request(ask.serial(), Action.CAPTURE.ordinal(), 0, 0,
@@ -165,7 +195,10 @@ final class ModuleSession {
             var invoice = new ModuleWork(actor, origin, plan.sheet, ask).evaluate();
             touched = now;
             if (invoice.result() == ModuleService.Result.READY) permit = new Permit(invoice, now);
-            if (invoice.result() == ModuleService.Result.DONE) live = null;
+            if (invoice.result() == ModuleService.Result.DONE) {
+                dial.close();
+                live = null;
+            }
             return invoice;
         } catch (Refused why) {
             var result = switch (why.issue) {
@@ -197,6 +230,17 @@ final class ModuleSession {
         return book.read(actor, ask);
     }
 
+    /// Offer only a currently authorised template to on-paper estimators.
+    /// There is deliberately no access to the surveyed location or inventory.
+    static @Nullable ModuleDrawing drawing(ServerPlayer actor, long ticket) {
+        var session = WORKERS.get(actor);
+        if (session == null || !available(actor)) return null;
+        var plan = session.live;
+        int age = actor.tickCount - session.touched;
+        return plan != null && plan.ticket == ticket && plan.dimension == actor.level().dimension()
+                && age >= 0 && age <= SESSION ? plan.sheet : null;
+    }
+
     static boolean available(ServerPlayer actor) {
         return WorkshopReach.active(actor) && actor.containerMenu == actor.inventoryMenu && !actor.isSleeping()
                 && actor.isAlive() && !actor.isSpectator() && actor.mayBuild();
@@ -214,6 +258,7 @@ final class ModuleSession {
         var action = ACTIONS[ask.action()];
         permit = null;
         if (action == Action.RELEASE) {
+            dial.close();
             live = null;
             price = null;
             return null;
@@ -224,6 +269,7 @@ final class ModuleSession {
             if (action == Action.CAPTURE) {
                 if (now - lastCut >= 0 && now - lastCut < 5) return null;
                 lastCut = now;
+                dial.close();
                 live = null;
                 price = null;
                 if (ask.turns() != 0 || ask.cases()) return null;
@@ -256,6 +302,7 @@ final class ModuleSession {
                     if (previous == null || previous.creative != site.stock.infinite
                             || !previous.draws.equals(site.stock.cases) || !previous.marks.equals(site.marks))
                         throw new Refused(CHANGED, ask.pin());
+                    dial.close();
                     site.build();
                     plan.trial.built(now, ask.pin(), TURNS[ask.turns()]);
                     latest = plan.trial;

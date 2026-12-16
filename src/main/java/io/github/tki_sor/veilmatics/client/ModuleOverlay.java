@@ -62,8 +62,9 @@ final class ModuleOverlay {
             }
             var tip = m.highlight();
             if (tip != null && color == MINT) {
-                mark(p.offset(sheet.cells().get(tip.terminal()).offset(sheet.span(),turn)), MINT);
-                mark(p.offset(sheet.cells().get(tip.limiting()).offset(sheet.span(),turn)), OPEN);
+                for (var line : tip.stations())
+                    mark(p.offset(sheet.cells().get(line.terminal()).offset(sheet.span(),turn)), MINT);
+                mark(p.offset(sheet.cells().get(tip.first().limiting()).offset(sheet.span(),turn)), OPEN);
             }
         }
         if (m.problem != null) cursor(m.problem, FAULT);

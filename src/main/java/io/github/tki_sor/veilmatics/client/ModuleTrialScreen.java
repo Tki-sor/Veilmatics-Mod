@@ -4,6 +4,7 @@ import static io.github.tki_sor.veilmatics.client.ModulePlanner.text;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.tki_sor.veilmatics.server.ModuleBench;
+import io.github.tki_sor.veilmatics.server.ModuleRace;
 import io.github.tki_sor.veilmatics.server.ModuleTrial;
 import io.github.tki_sor.veilmatics.server.ModuleTrial.Log;
 import io.github.tki_sor.veilmatics.server.ModuleTrial.Station;
@@ -32,6 +33,7 @@ final class ModuleTrialScreen extends Screen implements WorkshopSurface {
     private static final int WHITE = 0xffe6eee9, PALE = 0xff9db4bd, GOLD = 0xffffc079;
     private static final int GREEN = 0xff68e7c5, BLUE = 0xff8ecff2;
     private static final int EXIT = 1, OLDER = 2, NEWER = 3, UP = 4, DOWN = 5;
+    private static final int CLOCK = 10;
     private static int counter;
     private final @Nullable ModuleLedgerScreen parent;
     private final long ticket;
@@ -84,7 +86,16 @@ final class ModuleTrialScreen extends Screen implements WorkshopSurface {
         return log == null ? 1 : Math.max(1, Math.ceilDiv(log.stations().size(), ROWS));
     }
 
+    private boolean eligible(int i) {
+        if (log == null || log.invalid() || log.previous() != previous || age - arrived > 65
+                || i < 0 || i >= log.stations().size()) return false;
+        var unit = log.stations().get(i);
+        return !unit.supply() && ModuleRace.supports(unit.machine())
+                && (log.count() > 0 || unit.origin().stop() != ModuleBench.Stop.DRAWING);
+    }
+
     private boolean enabled(int key) {
+        if (key >= CLOCK) return eligible(key - CLOCK);
         return switch (key) {
             case OLDER -> log != null && previous + 1 < Math.min(log.count(), ModuleTrial.COPIES);
             case NEWER -> previous > 0;
@@ -101,6 +112,9 @@ final class ModuleTrialScreen extends Screen implements WorkshopSurface {
             if (x >= W-26 && x < W-4) return EXIT;
             if (x >= W-111 && x < W-91) return OLDER;
             if (x >= W-51 && x < W-31) return NEWER;
+        } else if (x >= 7 && x < LEFT && y >= TOP && y < TOP + ROWS * LINE && (y - TOP) % LINE < LINE - 1) {
+            int i = page * ROWS + (int) (y - TOP) / LINE;
+            if (eligible(i)) return CLOCK + i;
         } else if (y >= H-24 && y < H-4) {
             if (x >= W-79 && x < W-59) return UP;
             if (x >= W-27 && x < W-6) return DOWN;
@@ -124,6 +138,12 @@ final class ModuleTrialScreen extends Screen implements WorkshopSurface {
 
     private void use(int key) {
         if (!enabled(key)) return;
+        if (key >= CLOCK && log != null) {
+            pending = false;
+            sent = age - 20;
+            Minecraft.getInstance().gui.setScreen(new ModuleRaceScreen(this, log, key - CLOCK));
+            return;
+        }
         switch (key) {
             case OLDER, NEWER -> {
                 previous += key == OLDER ? 1 : -1;
@@ -250,10 +270,20 @@ final class ModuleTrialScreen extends Screen implements WorkshopSurface {
         WorkshopHud.text(g,part(row.machine()),x+30,y+3,LEFT-34,WHITE);
         g.text(font,"#"+(index+1),x+30,y+14,PALE,false);
         int focus = g.mouseX() < x+LEFT ? -1 : Math.min(2,(g.mouseX()-x-LEFT)/COL);
-        if (lit && focus == -1)
-            g.setComponentTooltipForNextFrame(font, List.of(part(row.machine()),
-                    row.origin().stop() == ModuleBench.Stop.DRAWING ? text("shelf.no_survey")
-                            : text("source", coordinates(data.origin().offset(row.offset())))), g.mouseX(),g.mouseY());
+        boolean clock = eligible(index);
+        if (clock) {
+            boolean over = lit && focus == -1;
+            g.fill(x+55,y+13,x+LEFT-3,y+23,over ? 0xff805136 : 0xff413931);
+            WorkshopHud.text(g,text("race.dial"),x+57,y+14,LEFT-61,over ? WHITE : GOLD);
+        }
+        if (lit && focus == -1) {
+            var details = new ArrayList<Component>();
+            details.add(part(row.machine()));
+            details.add(row.origin().stop() == ModuleBench.Stop.DRAWING ? text("shelf.no_survey")
+                    : text("source", coordinates(data.origin().offset(row.offset()))));
+            if (clock) details.add(text("race.open"));
+            g.setComponentTooltipForNextFrame(font,details,g.mouseX(),g.mouseY());
+        }
         for (int column = 0; column < 3; column++) {
             if (column == 2 && (data.count() == 0 || !current)) continue;
             var sample = cell(row,column);
@@ -307,6 +337,9 @@ final class ModuleTrialScreen extends Screen implements WorkshopSurface {
             for (int i=0; i<2; i++)
                 WorkshopHud.text(g,Component.literal(total(data,j,i == 1)),left+3,y+39+11*i,COL-6,WHITE);
         }
+        boolean clocks = false;
+        for (int i = 0; i < ROWS; i++) clocks |= eligible(page * ROWS + i);
+        if (clocks) WorkshopHud.text(g,text("race.names"),x+11,y+25,LEFT-15,GOLD);
         WorkshopHud.text(g,text("trial.draw"),x+11,y+39,LEFT-15,PALE);
         WorkshopHud.text(g,text("trial.feed"),x+11,y+50,LEFT-15,PALE);
         if (g.mouseX() >= x+7 && g.mouseX() < x+W-7 && g.mouseY() >= y+36 && g.mouseY() < y+61)

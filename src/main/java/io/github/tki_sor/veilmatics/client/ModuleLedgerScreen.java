@@ -3,8 +3,10 @@ package io.github.tki_sor.veilmatics.client;
 import static io.github.tki_sor.veilmatics.client.ModulePlanner.text;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import io.github.tki_sor.veilmatics.server.ModuleForecast.Line;
 import io.github.tki_sor.veilmatics.server.ModuleStock;
+import io.github.tki_sor.veilmatics.server.MechanicalPressBlock;
+import io.github.tki_sor.veilmatics.server.ModuleForecast;
+import io.github.tki_sor.veilmatics.server.ModuleForecast.Bottleneck;
 import io.github.tki_sor.veilmatics.server.ModuleNet.Material;
 import io.github.tki_sor.veilmatics.server.ModuleNet.Report;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
@@ -34,7 +36,7 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
     private final Report report;
     private List<Material> parts;
     private int packed, refresh;
-    private record Group(int bound, List<Line> affected) {}
+    private record Group(int bound, int stations, boolean shared, List<Bottleneck> affected) {}
     private boolean rate;
     private int page, pressed = -1;
 
@@ -49,13 +51,15 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
         planner = m;
         report = r;
         // The survey has the original cell order; subsequent quotes only
-        // carry rotated shells. Group caps without claiming a common rate.
+        // carry rotated shells. Group only proven identical material sources.
         survey = m.source == null ? report : m.source;
         feeds = report.products().stream().map(product -> {
             var affected = survey.limits().stream().filter(l -> l.itemId() == product.item()).toList();
+            var cuts = ModuleForecast.group(affected, slot ->
+                    survey.cells().get(slot).shape().getBlock() instanceof MechanicalPressBlock);
             int bound = product.milliPerMinute();
-            for (var line : affected) bound -= line.ratedMilli() - line.ceilingMilli();
-            return new Group(bound, affected);
+            for (var cut : cuts) bound -= cut.ratedMilli() - cut.ceilingMilli();
+            return new Group(bound, affected.size(), cuts.stream().anyMatch(Bottleneck::shared), cuts);
         }).toList();
         var sorted = new ArrayList<>(report.parts());
         if (!report.creative())
@@ -224,7 +228,7 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
                     WorkshopHud.text(g,stack.getHoverName(),x+33,t+6,W-50-font.width(throughput),TEXT);
                     tail(g,throughput,x+W-12,t+6,MINT);
                 } else {
-                    var bounded = text("feed.limit",EngineeringUnits.perMinute(group.bound()/1000d));
+                    var bounded = text(group.shared() ? "feed.pooled" : "feed.limit",EngineeringUnits.perMinute(group.bound()/1000d));
                     var nominal = text("feed.rated",throughput);
                     int wide = Math.max(font.width(bounded), font.width(nominal));
                     WorkshopHud.text(g,stack.getHoverName(),x+33,t+6,W-50-wide,TEXT);
@@ -232,7 +236,7 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
                     tail(g,bounded,x+W-12,t+11,BRASS);
                     g.fill(x+7,t+1,x+9,t+19,BRASS);
                     if (lit) description = List.of(stack.getHoverName(),nominal,bounded,
-                            text("feed.hint",group.affected().size()));
+                            text(group.shared() ? "feed.pool_hint" : "feed.hint", group.stations()));
                 }
             } else {
                 var part = parts.get(row);

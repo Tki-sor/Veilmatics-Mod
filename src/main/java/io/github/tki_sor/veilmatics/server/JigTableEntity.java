@@ -109,6 +109,7 @@ public final class JigTableEntity extends AssemblyBed {
         if (blank() || pieces > Byte.MAX_VALUE) return;
         if (receipts == null) receipts = new MachineOutput();
         receipts.observe(server.getGameTime(), Item.getId(product), pieces, true);
+        if (pieces > 0) ModuleChronometer.receipt(server, worldPosition, product, pieces);
     }
 
     private void continuous() { quota = stocked = shipped = 0; token = 0; }

@@ -7,6 +7,7 @@ import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.ConveyorGeometry;
 import io.github.tki_sor.veilmatics.server.LandingHeadBlock;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock;
+import io.github.tki_sor.veilmatics.server.SpurArmBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlockEntity;
 import io.github.tki_sor.veilmatics.simulation.ConveyorMotion;
@@ -107,7 +108,8 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         models.updateForTopItem(state.item, cargo, ItemDisplayContext.FIXED, level, null, 0);
 
         /// 分流器到交割时才选出口，货物从真实入口移至盘心等待。
-        boolean splitter = entity.getBlockState().is(ContentRegistry.SPLITTER.get());
+        boolean splitter = entity.getBlockState().is(ContentRegistry.SPLITTER.get())
+                || SpurArmBlock.attached(level, entity.getBlockPos(), entity.getBlockState());
         Direction entry = entity.entrySide();
         Direction exit = TransportBlock.output(entity.getBlockState());
         float age = (level.getGameTime() - entity.receivedAt()) + partialTicks;
@@ -118,7 +120,8 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
             var source = entity.getBlockPos().relative(entry);
             if (grade(block, entry) > 0) source = source.above();
             var feeder = level.getBlockState(source);
-            fromSorter = feeder.getBlock() instanceof TransportBlock.Splitter;
+            fromSorter = feeder.getBlock() instanceof TransportBlock.Splitter
+                    || SpurArmBlock.attached(level, source, feeder);
             // Keep custom side outlets legal: only an open throat shows the lower die.
             fromPress = feeder.getBlock() instanceof MechanicalPressBlock
                     && feeder.getValue(MechanicalPressBlock.FACING).getAxis() == entry.getAxis()

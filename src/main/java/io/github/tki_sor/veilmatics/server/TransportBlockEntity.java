@@ -791,12 +791,34 @@ public final class TransportBlockEntity extends BlockEntity {
         Item dispatched = cargo.getItem();
         boolean moved;
         if (getBlockState().getBlock() instanceof TransportBlock.Splitter) moved = split(server, output, sample);
+        else if (flatBelt() && server.getBlockState(worldPosition.above()).getBlock() instanceof SpurArmBlock)
+            moved = withFork(server, output);
         else moved = output == Direction.UP ? raise(server) : push(server, output);
         if (moved) {
             if (drum) selector = indexPlate().delivered(entrySide == output.getCounterClockWise()).packed();
             recordDelivery(server, dispatched);
             publish(server);
         }
+    }
+
+    /// A retrofit does not own the cell's cargo. Only the normal delivery
+    /// path can remove it. A deferred transaction must not get a second try.
+    private boolean withFork(ServerLevel level, Direction through) {
+        var top = worldPosition.above();
+        if (!(present(level, top) instanceof SpurArmEntity arm)
+                || !SpurArmBlock.fits(arm.getBlockState(), getBlockState())
+                || SpurArmBlock.bypass(level, top)) return push(level, through);
+        var side = arm.getBlockState().getValue(SpurArmBlock.FACING);
+        if (!SpurArmBlock.connected(level, top, side)) return push(level, through);
+        boolean branch = arm.branchDue();
+        var result = offer(level, branch ? side : through);
+        if (result == Handoff.REJECTED) {
+            branch = !branch;
+            result = offer(level, branch ? side : through);
+        }
+        if (result != Handoff.ACCEPTED) return false;
+        if (!arm.isRemoved()) arm.delivered(level, branch);
+        return true;
     }
 
     private boolean split(ServerLevel server, Direction front, @Nullable Item sample) {

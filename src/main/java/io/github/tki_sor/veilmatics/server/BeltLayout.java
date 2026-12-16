@@ -88,7 +88,7 @@ public final class BeltLayout {
     /// Preserve the travelling jaw's air space, including the longer
     /// stroke below a marked delivery station. Its actual storage seat
     /// is not airspace. Never query a neighbouring chunk or a container.
-    private static boolean inHoistWay(Level level, BlockPos top) {
+    static boolean inHoistWay(Level level, BlockPos top) {
         var probe = top.mutable();
         for (int d = 1; d < HoistChain.DEEP; ++d) {
             probe.move(Direction.UP);

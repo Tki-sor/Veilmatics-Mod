@@ -93,12 +93,13 @@ public record ModuleBench(int itemId, int watts, int sampleTicks, int items, int
             });
             return NONE;
         }
-        if (machine instanceof ElectricMotorBlock || machine instanceof PowerInlet) {
+        boolean table = machine instanceof RiffleBlock || machine instanceof SwageBlock;
+        if (machine instanceof ElectricMotorBlock || machine instanceof PowerInlet && !table) {
             int watts = PowerCircuit.actualW(level, pos);
             return power(watts, shortfall(level, pos, watts));
         }
         var reading = WorkshopMeter.read(level, pos);
-        if (machine instanceof ElectricWorkshopBlock || machine instanceof AlloyFurnaceBlock
+        if (table || machine instanceof ElectricWorkshopBlock || machine instanceof AlloyFurnaceBlock
                 || machine instanceof RockCondenserBlock || machine instanceof SteamGeneratorBlock) {
             var tank = ProcessBuffer.get(level, pos, false);
             var stop = tank == null ? Stop.UNKNOWN : switch (tank.mode()) {

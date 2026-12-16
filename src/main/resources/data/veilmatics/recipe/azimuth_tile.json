@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "F": "veilmatics:mill_floor",
+    "C": "minecraft:copper_ingot"
+  },
+  "pattern": [
+    "FFF",
+    "FCF",
+    "FFF"
+  ],
+  "result": {
+    "id": "veilmatics:azimuth_tile",
+    "count": 8
+  }
+}

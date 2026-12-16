@@ -259,7 +259,8 @@ final class ModuleHud {
         var bottleneck = m.highlight();
         if (bottleneck != null && !m.busy() && m.review != null && issue == ModuleIssue.CLEAR) {
             hue = GOLD;
-            note = text("feed.overlay", EngineeringUnits.perMinute(bottleneck.ceilingMilli()/1000d));
+            String lane = bottleneck.shared() ? "feed.pool_overlay" : bottleneck.outlet() ? "feed.out_overlay" : "feed.overlay";
+            note = text(lane, EngineeringUnits.perMinute(bottleneck.ceilingMilli()/1000d));
         }
         Component tag = r == null || r.watts() == 0 ? Component.empty()
                 : text("rated", EngineeringUnits.power(r.watts()));

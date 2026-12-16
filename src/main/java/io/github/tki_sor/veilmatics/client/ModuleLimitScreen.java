@@ -3,7 +3,7 @@ package io.github.tki_sor.veilmatics.client;
 import static io.github.tki_sor.veilmatics.client.ModulePlanner.text;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import io.github.tki_sor.veilmatics.server.ModuleForecast.Line;
+import io.github.tki_sor.veilmatics.server.ModuleForecast.Bottleneck;
 import io.github.tki_sor.veilmatics.server.ModuleNet.Report;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import java.util.List;
@@ -28,12 +28,12 @@ final class ModuleLimitScreen extends Screen implements WorkshopSurface {
     private final ModuleLedgerScreen back;
     private final ModulePlanner desk;
     private final Report sheet;
-    private final List<Line> lines;
+    private final List<Bottleneck> lines;
     private final List<BlockPos> offsets;
     private final int step, left, top;
     private int row, pressed = -1;
 
-    ModuleLimitScreen(ModuleLedgerScreen back, ModulePlanner desk, Report sheet, List<Line> lines) {
+    ModuleLimitScreen(ModuleLedgerScreen back, ModulePlanner desk, Report sheet, List<Bottleneck> lines) {
         super(text("feed.title"));
         this.back = back;
         this.desk = desk;
@@ -121,7 +121,8 @@ final class ModuleLimitScreen extends Screen implements WorkshopSurface {
 
     private Component part(int slot) { return sheet.cells().get(slot).shape().getBlock().getName(); }
 
-    private void underlay(GuiGraphicsExtractor g, int x, int y, Line line) {
+    private void underlay(GuiGraphicsExtractor g, int x, int y, Bottleneck cut) {
+        var line = cut.first();
         g.fill(x,y,x+PLOT,y+PLOT,0xff0c171f);
         for (int n=3; n<PLOT; n+=9) {
             g.fill(x+n,y,x+n+1,y+PLOT,GRID);
@@ -137,7 +138,7 @@ final class ModuleLimitScreen extends Screen implements WorkshopSurface {
                     u+(step-16)/2,v+(step-16)/2);
             if (lit && (over == -1 || i == line.terminal() || i == line.limiting())) over = i;
         }
-        flag(g,x,y,line.terminal(),GREEN);
+        for (var station : cut.stations()) flag(g,x,y,station.terminal(),GREEN);
         flag(g,x,y,line.limiting(),GOLD);
         g.text(font,"N",x+5,y+4,GREY,false);
         if (over >= 0) {
@@ -170,7 +171,8 @@ final class ModuleLimitScreen extends Screen implements WorkshopSurface {
     @Override public void extractRenderState(GuiGraphicsExtractor g) {
         int x = (width-W)/2, y = (height-H)/2, hover = hit(g.mouseX(),g.mouseY());
         int right = x+157, w = W-167;
-        var line = lines.get(row);
+        var cut = lines.get(row);
+        var line = cut.first();
         g.fill(0,0,width,height,0x8a040c13);
         g.fill(x+3,y,x+W-3,y+H,INK);
         g.fill(x,y+4,x+3,y+H-4,INK);
@@ -182,25 +184,29 @@ final class ModuleLimitScreen extends Screen implements WorkshopSurface {
         g.text(font,pages,x+W-72-font.width(pages)/2,y+9,WHITE,false);
         g.text(font,"›",x+W-40,y+9,row+1==lines.size() ? RIM : hover==NEXT ? GOLD : WHITE,false);
         g.text(font,"×",x+W-17,y+9,hover==BACK ? GOLD : WHITE,false);
-        underlay(g,x+9,y+26,line);
+        underlay(g,x+9,y+26,cut);
         var stack = Item.byId(line.itemId()).getDefaultInstance();
         g.item(stack,right,y+26);
         caption(g,stack.getHoverName(),right+20,y+30,w-20,WHITE);
-        scale(g,right,y+48,w,"feed.nameplate",line.ratedMilli(),line.ratedMilli(),GREEN);
-        scale(g,right,y+70,w,"feed.auto",line.ceilingMilli(),line.ratedMilli(),GOLD);
-        caption(g,part(line.terminal()),right,y+93,w,GREEN);
+        scale(g,right,y+48,w,"feed.nameplate",cut.ratedMilli(),cut.ratedMilli(),GREEN);
+        String cap = cut.shared() ? "feed.pool" : cut.outlet() ? "feed.dispatch" : "feed.auto";
+        scale(g,right,y+70,w,cap,cut.ceilingMilli(),cut.ratedMilli(),GOLD);
+        var tables = cut.shared() ? text("feed.tables", part(line.terminal()), cut.stations().size()) : part(line.terminal());
+        caption(g,tables,right,y+93,w,GREEN);
         caption(g,part(line.limiting()),right,y+106,w,GOLD);
-        var item = line.materialId()==0 ? text("feed.shared")
+        var item = cut.outlet() ? text("feed.trickle")
+                : line.materialId()==0 ? text("feed.shared")
                 : text("feed.material",Item.byId(line.materialId()).getDefaultInstance().getHoverName());
         caption(g,item,right,y+121,w,GREY);
-        boolean marked = line.equals(desk.highlight());
+        boolean marked = cut.equals(desk.highlight());
         g.fill(right,y+143,x+W-10,y+165,hover==MARK ? 0xff355257 : 0xff223a43);
         g.fill(right,y+163,x+W-10,y+165,marked ? GREY : GOLD);
         var action = text(marked ? "feed.off" : "feed.mark");
         int inset = Math.max(4,(w-font.width(action))/2);
         WorkshopHud.text(g,action,right+inset,y+150,w-inset-3,WHITE);
         g.fill(x+9,y+171,x+W-10,y+172,RIM);
-        caption(g,text("feed.example"),x+11,y+178,W-22,GREY);
+        var hint = cut.shared() ? "feed.pool_tip" : cut.outlet() ? "feed.slide_tip" : "feed.example";
+        caption(g,text(hint),x+11,y+178,W-22,GREY);
         caption(g,text("feed.warning"),x+11,y+192,W-22,GREY);
     }
 }

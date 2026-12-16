@@ -148,14 +148,46 @@ public final class ModuleBuildTest {
         t.assertTrue(entry.copy().stop()==ModuleBench.Stop.AXLE
                 && entry.copy().items()==0,"Matching new press without its own stock");
         t.assertTrue(reading(session,player,id,1).invalid(),"No phantom second placement");
+        var start = wire(ModuleRace.Ask.CODEC, new ModuleRace.Ask(29,id,1,0,0,200,ModuleRace.Op.START.ordinal()));
+        var clock = session.watch(player,start);
+        t.assertTrue(clock != null && clock.status() == ModuleRace.Status.LIVE, "Start matched watch");
+        var empty = wire(ModuleRace.Sheet.CODEC, clock);
+        t.assertTrue(empty.source().present() && empty.copy().present() && !empty.prior().present()
+                && empty.source().pieces() == 0 && empty.source().joules() == 0
+                && !empty.source().wired(), "Do not count deliveries before the window or charge a free axle");
+        t.assertTrue(session.watch(player,start) == null, "No reset spam");
+        var stranger = worker(t,src.south(1));
+        var other = new ModuleSession().watch(stranger,start);
+        t.assertTrue(other != null && other.status() == ModuleRace.Status.STALE, "Per-player tickets");
+        player.tickCount += 6;
+        var mismatch = session.watch(player,new ModuleRace.Ask(30,id,1,0,0,200,ModuleRace.Op.POLL.ordinal()));
+        t.assertTrue(mismatch != null && mismatch.status() == ModuleRace.Status.LOST, "No guessed run number");
+        t.assertTrue(session.watch(player,new ModuleRace.Ask(29,id,1,0,0,200,ModuleRace.Op.STOP.ordinal())) == null, "Exit closes recording");
+        player.tickCount += 6;
+        var stopped = session.watch(player,new ModuleRace.Ask(29,id,1,0,0,200,ModuleRace.Op.POLL.ordinal()));
+        t.assertTrue(stopped != null && stopped.status() == ModuleRace.Status.LOST, "Aborted run cannot resume");
+        t.assertTrue(session.watch(player,new ModuleRace.Ask(30,id,1,0,0,199,ModuleRace.Op.START.ordinal())) == null,
+                "Reject unchecked periods");
+        player.tickCount += 6;
+        var badIndex = session.watch(player,new ModuleRace.Ask(31,id,1,0,1,200,ModuleRace.Op.START.ordinal()));
+        t.assertTrue(badIndex != null && badIndex.status() == ModuleRace.Status.STALE, "Only enrolled stations");
+        player.tickCount += 6;
+        var badStamp = session.watch(player,new ModuleRace.Ask(32,id,2,0,0,200,ModuleRace.Op.START.ordinal()));
+        t.assertTrue(badStamp != null && badStamp.status() == ModuleRace.Status.STALE, "Paid copies only");
+        WorkshopReach.update(stranger.getAttribute(Attributes.BLOCK_INTERACTION_RANGE),false);
         session.handle(player,new ModuleNet.Request(5,ModuleNet.Action.RELEASE.ordinal(),id,0,0,dst,dst));
         t.assertTrue(reading(session,player,id,0).invalid(),"Cut cannot outlive release");
         t.assertValueEqual(reading(session,player,0,0).number(),1,"An explicit request reopens the paid test");
         t.setBlock(to.south(),Blocks.BRICKS);
+        player.tickCount += 6;
+        var changed = session.watch(player,start);
+        t.assertTrue(changed != null && changed.status() == ModuleRace.Status.CHANGED, "No watch on replaced site");
         t.assertValueEqual(reading(session,player,0,0).stations().getFirst().copy().stop(),
                 ModuleBench.Stop.REPLACED,"A replacement does not masquerade as an idle machine");
         player.setPos(Vec3.atBottomCenterOf(src.south(60)));
         var distant = reading(session,player,0,0).stations().getFirst();
+        var forbidden = session.watch(player,start);
+        t.assertTrue(forbidden != null && forbidden.status() == ModuleRace.Status.RANGE, "No watch from outside the area");
         t.assertTrue(distant.origin().stop()==ModuleBench.Stop.OUT_OF_REACH
                 && distant.copy().stop()==ModuleBench.Stop.OUT_OF_REACH,"No remote meter reads");
         player.tickCount += ModuleSession.SESSION + 1;

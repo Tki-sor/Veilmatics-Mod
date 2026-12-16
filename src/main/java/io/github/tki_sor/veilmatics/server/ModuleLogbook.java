@@ -63,6 +63,29 @@ final class ModuleLogbook {
 
     @Nullable BlockPos origin() { return origin; }
 
+    /// Freeze the same pair as the visible page. A completed run is never
+    /// silently reassigned when an additional placement shifts the list.
+    ModuleChronometer.@Nullable Pair endpoints(ModuleRace.Ask ask) {
+        if (ticket != ask.ticket() || count != ask.copies() || ask.station() >= tags.size()
+                || ask.previous() >= Math.max(copies.size(), 1)) return null;
+        var selected = tags.get(ask.station());
+        if (selected.supply || !ModuleRace.supports(selected.machine)) return null;
+        var target = copies.isEmpty() ? null : copies.get(ask.previous());
+        var first = baseline != null && !baseline.equals(target) ? baseline
+                : origin == null ? null : new Copy(origin, Rotation.NONE);
+        return new ModuleChronometer.Pair(track(first, selected), track(target, selected));
+    }
+
+    private ModuleChronometer.@Nullable Track track(@Nullable Copy end, Tag selected) {
+        if (end == null) return null;
+        var meters = new ArrayList<ModuleChronometer.Probe>();
+        for (var tag : tags) {
+            if (!tag.supply) meters.add(new ModuleChronometer.Probe(
+                    end.pin.offset(tag.offset.rotate(end.turn)), tag.machine));
+        }
+        return new ModuleChronometer.Track(end.pin.offset(selected.offset.rotate(end.turn)), List.copyOf(meters));
+    }
+
     void built(int now, BlockPos pin, Rotation turn) {
         if (copies.size() == ModuleTrial.COPIES) copies.removeLast();
         copies.addFirst(new Copy(pin.immutable(), turn));
