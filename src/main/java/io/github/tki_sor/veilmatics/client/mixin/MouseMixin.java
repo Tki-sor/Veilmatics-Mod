@@ -33,6 +33,7 @@ abstract class MouseMixin {
     @Shadow private double accumulatedDX;
     @Shadow private double accumulatedDY;
     @Unique private int veilmatics$consumed;
+    @Unique private boolean veilmatics$dock;
     @Unique private double veilmatics$orbitX, veilmatics$orbitY;
 
     // 原版关闭界面和世界内首次按下都会尝试重新抓取。
@@ -72,10 +73,15 @@ abstract class MouseMixin {
                 CameraController.stopOrbit();
             }
             if (consumed && !middle) WorkshopPlan.endPin(info.button());
-            if (consumed && info.isLeftMouse()) ModulePlanner.mouse(true, true);
+            if (consumed && info.isLeftMouse()) {
+                if (veilmatics$dock) WorkshopDock.release();
+                else ModulePlanner.mouse(true, true);
+                veilmatics$dock = false;
+            }
             if (consumed) callback.cancel();
             return;
         }
+        if (info.isLeftMouse()) veilmatics$dock = false;
         if (PauseLight.covers(mc)) {
             // Match the eventual release even when the fade has finished by then.
             veilmatics$consumed |= mask;
@@ -118,6 +124,7 @@ abstract class MouseMixin {
         } else if (world) {
             WorkshopDock.pin();
         } else if (CameraController.controlsActive() && !CameraController.orbiting() && info.isLeftMouse()) {
+            veilmatics$dock = true;
             WorkshopDock.click(CameraController.cursorX(), CameraController.cursorY());
         }
     }

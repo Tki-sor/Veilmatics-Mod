@@ -29,6 +29,7 @@ public final class FactoryLabels {
     private static boolean hasIdentificationCallback;
     private static @Nullable Rect identification;
     private static @Nullable BlockPos identified;
+    private static boolean reported;
 
     private FactoryLabels() {}
 
@@ -37,9 +38,10 @@ public final class FactoryLabels {
         notes.clear();
         // Jade runs at NORMAL in Post. LOW captions and LOWEST machine overlays
         // only consume measurements from this extraction, never the last world.
+        WorkshopNotices.clear(identification,event.getGuiGraphics().guiWidth());
+        reported = false;
         identified = null;
         identification = null;
-        WorkshopNotices.clear();
         used = 0;
         focus = FactoryPorts.focus(event.getGuiGraphics());
     }
@@ -92,9 +94,14 @@ public final class FactoryLabels {
 
     static void identificationAvailable() { hasIdentificationCallback = true; }
 
-    static void identification(Rect bounds, @Nullable BlockPos pos) {
+    static void identification(Rect bounds, @Nullable BlockPos pos, boolean signalVisible) {
         identification = bounds;
+        reported = signalVisible;
         identified = pos == null ? null : pos.immutable();
+    }
+
+    static boolean reports(BlockPos pos) {
+        return reported && identifies(pos);
     }
 
     static boolean identifies(@Nullable BlockPos pos) {
@@ -103,7 +110,7 @@ public final class FactoryLabels {
 
     static FactorySpace.Header header(int width) {
         return new FactorySpace.Header(width, identification != null || !hasIdentificationCallback && jade(),
-                focus, identification);
+                focus, identification, WorkshopNotices.badges());
     }
 
     static FactorySpace space(WorkshopDock.Layout layout, boolean jade) {
@@ -114,14 +121,14 @@ public final class FactoryLabels {
         int band = Math.max(60, layout.statusHeight() + 2);
         space.reserve(0, h - 23, w, 23);
         space.reserve(w/2 - 112, h - band, 224, band);
-        if (layout.plan()) space.reserve(layout.start(), layout.base(), 182, 24);
         for (var tool : WorkshopDock.VIEW) {
             var b = layout.view(tool);
             if (b != null) space.reserve(b.x(), b.y(), b.w(), b.h());
         }
         WorkshopDock.protectForLabels(space, layout);
         int guide = DemoQuest.left(w);
-        var header = jade ? header(w) : new FactorySpace.Header(w, false, focus);
+        // Effect rows still move the guide when Jade isn't installed.
+        var header = jade ? header(w) : new FactorySpace.Header(w, false, focus, null, WorkshopNotices.badges());
         if (guide < w) {
             int height = DemoQuest.height(w);
             space.reserve(guide, header.guideY(guide), w - guide, height);
@@ -134,7 +141,7 @@ public final class FactoryLabels {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void finish(RenderHudEvent.Post event) {
-        if (used == 0 && notes.isEmpty() && !FactoryPorts.active() && !BeltGhost.shown()) return;
+        if (used == 0 && notes.isEmpty() && !FactoryPorts.active() && !BeltGhost.shown() && !ModulePlanner.active()) return;
         var mc = Minecraft.getInstance();
         if (mc.level == null || mc.gui.screen() != null || mc.gui.hud.isHidden()) return;
         var g = event.getGuiGraphics();
@@ -142,6 +149,7 @@ public final class FactoryLabels {
         var space = space(WorkshopDock.current(w,h), jade());
         var font = Minecraft.getInstance().font;
         g.nextStratum();
+        if (WorkshopDock.visible() && ModulePlanner.active()) ModuleCaption.draw(g, space);
         if (BeltGhost.shown()) BeltGhost.legend(g, space);
         if (WorkshopDock.visible()) FactoryPorts.draw(g, space);
         int shown = 0, limit = Math.clamp(w/120, 2, 6);

@@ -27,6 +27,10 @@ public final class MachineRoleLabels {
     private static final Component PUMP_FULL = Component.translatable("machine_ports.veilmatics.gauge.pump_full");
     private static final Component COLD = Component.translatable("factory.veilmatics.cold_end");
     private static final Component RESIDUE = lamp("residue_jam");
+    private static final Component PRIMARY = lamp("primary_jam");
+    private static final Component SECONDARY = lamp("secondary_jam");
+    private static final Component IRON_CHUTE = lamp("iron_jam");
+    private static final Component COPPER_CHUTE = lamp("copper_jam");
     private static final Component RETURN = lamp("return_jam");
     private static final Component CHARGE = lamp("cell_wait");
     private static final Component NO_ROOM = lamp("charged_jam");
@@ -41,6 +45,12 @@ public final class MachineRoleLabels {
             if (mode == ProcessBuffer.JAMMED) return PUMP_FULL;
         }
         if (checked == Role.COOLING && mode == ProcessBuffer.DRY) return COLD;
+        // Neither machine assigns the generic BYPRODUCT role to waste.
+        // The shaker can route either metal to its main chute; dies are fixed.
+        if (mode == ProcessBuffer.JAMMED && (checked == Role.BYPRODUCT || checked == Role.PRODUCT)) {
+            if (type == PortStencil.RIFFLE) return checked == Role.BYPRODUCT ? SECONDARY : PRIMARY;
+            if (type == PortStencil.SWAGE) return checked == Role.BYPRODUCT ? COPPER_CHUTE : IRON_CHUTE;
+        }
         // A main product can have a completely free exit while a residual
         // fitting blocks the batch. A refused hand-off is not proof of a full chest.
         if (mode == ProcessBuffer.JAMMED && checked == Role.BYPRODUCT) {
@@ -101,6 +111,13 @@ public final class MachineRoleLabels {
     }
 
     public static Component name(PortStencil machine, Role role, int program) {
+        var resource = material(machine, role, program);
+        return resource == null ? name(machine, role) : resource;
+    }
+
+    /// A recipe with reversible or alternative inputs only identifies a
+    /// socket. A generic socket label is not the name of a missing item.
+    static @Nullable Component material(PortStencil machine, Role role, int program) {
         if (machine == PortStencil.INFUSER && role == Role.FEED) {
             if (program == MoonInfuserBlock.FILL_CELL)
                 return Component.translatable("machine_ports.veilmatics.role.empty_cell");
@@ -114,7 +131,7 @@ public final class MachineRoleLabels {
             Item item = workshop.requiredMaterial(program, role);
             if (item != null) return item.getDefaultInstance().getHoverName();
         }
-        return name(machine, role);
+        return null;
     }
 
     public static Component name(PortStencil machine, Role role) {

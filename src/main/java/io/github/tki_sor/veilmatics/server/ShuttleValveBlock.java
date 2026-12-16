@@ -173,6 +173,10 @@ public final class ShuttleValveBlock extends Block implements PowerProbeItem.Loc
     }
 
     @Override public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
+        return setting(state);
+    }
+
+    public static Component setting(BlockState state) {
         String key = "machine_ports.veilmatics.world.";
         boolean energized = state.getValue(POWERED);
         var seat = Component.literal(energized ? "B" : "A");

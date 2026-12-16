@@ -158,9 +158,9 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
         s.cabinLight = LightCoordsUtil.getLightCoords(level, at);
         var payload = station.cargo();
         s.freight = !payload.isEmpty();
-        s.shade.follow(level, pos, dir, camera, s.x / 16d,
+        s.shade.basket(level, pos, dir, camera, s.x / 16d,
                 SuspendedFoot.keel(y - drop, s.angle), SuspendedFoot.underBasket(distance, s.angle),
-                .245, .25, s.freight);
+                s.freight);
         double square = camera.distanceToSqr(Vec3.atCenterOf(at));
         s.detail = square < 30 * 30;
         if (!s.freight) return;

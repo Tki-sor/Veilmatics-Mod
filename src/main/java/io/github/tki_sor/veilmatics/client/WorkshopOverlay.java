@@ -442,8 +442,14 @@ public final class WorkshopOverlay {
             state.getShape(EmptyBlockGetter.INSTANCE, pos).forAllBoxes((x, y, z, u, v, w) ->
                     Gizmos.cuboid(new AABB(x, y, z, u, v, w).move(pos), style));
             beamGuide(pos, state, WorkshopPlan.preview().size() == 1);
+        } else if (state.is(ContentRegistry.STEAM_GENERATOR.get())) {
+            generator(center, state.getValue(BlockStateProperties.HORIZONTAL_FACING), style);
+        } else if (state.is(ContentRegistry.ELECTROLYSIS_CELL.get())) {
+            bath(center, state.getValue(BlockStateProperties.HORIZONTAL_FACING), style);
         } else if (state.is(ContentRegistry.MECHANICAL_PRESS.get())) {
             press(center, state.getValue(BlockStateProperties.HORIZONTAL_FACING), style);
+        } else if (state.is(ContentRegistry.ELECTRIC_MOTOR.get())) {
+            motor(center, state.getValue(BlockStateProperties.HORIZONTAL_FACING), style);
         } else if (state.is(ContentRegistry.MOON_INFUSER.get()) || state.is(ContentRegistry.SLUICE.get())) {
             boolean sluice = state.is(ContentRegistry.SLUICE.get());
             Gizmos.cuboid(new AABB(center.add(-0.43, -0.5, -0.43), center.add(0.43, 0.05, 0.43)), style)
@@ -514,26 +520,72 @@ public final class WorkshopOverlay {
         }
     }
 
-    private static void press(Vec3 center, Direction facing, GizmoStyle style) {
-        Gizmos.cuboid(new AABB(center.add(-0.5, -0.5, -0.5), center.add(0.5, -0.3125, 0.5)), style).setAlwaysOnTop();
-        var side = facing.getClockWise();
-        Vec3 a = center.relative(side, -0.5).relative(facing, -7.0 / 16).add(0, 0.25, 0);
-        Vec3 b = center.relative(side, 0.5).relative(facing, 7.0 / 16).add(0, 0.48, 0);
-        Gizmos.cuboid(new AABB(a, b), style).setAlwaysOnTop();
-        for (int sign = -1; sign <= 1; sign += 2) {
-            Vec3 mid = center.relative(side, sign * 6.0 / 16);
-            Vec3 front = mid.relative(facing, 0.375);
-            Vec3 back = mid.relative(facing, -0.375);
-            Gizmos.rect(front.add(0, -0.3125, 0), front.add(0, 0.25, 0),
-                    back.add(0, 0.25, 0), back.add(0, -0.3125, 0), style).setAlwaysOnTop();
-        }
+    /// Reuse the north-facing model's 16 px coordinates. A few large parts
+    /// are legible in a translucent preview; tracing every bolt isn't.
+    private static void part(Vec3 center, Direction facing, GizmoStyle style,
+                             double x0, double y0, double z0, double x1, double y1, double z1) {
+        var right = facing.getClockWise();
+        var a = center.relative(right, (x0-8)/16).relative(facing, (8-z0)/16).add(0,(y0-8)/16,0);
+        var b = center.relative(right, (x1-8)/16).relative(facing, (8-z1)/16).add(0,(y1-8)/16,0);
+        Gizmos.cuboid(new AABB(a,b), style).setAlwaysOnTop();
+    }
+
+    private static void motor(Vec3 center, Direction facing, GizmoStyle style) {
+        part(center,facing,style, 0,0,2, 5,2,16);
+        part(center,facing,style, 11,0,2, 16,2,16);
+        part(center,facing,style, 2,2,4, 14,13,15);
+        part(center,facing,style, 3,4,2, 13,12,4);
+        part(center,facing,style, 5,5,0, 11,11,2);
         facingArrow(center, facing, style.stroke());
     }
 
+    private static void press(Vec3 center, Direction facing, GizmoStyle style) {
+        part(center,facing,style, 0,0,0, 16,3,16);
+        part(center,facing,style, 1,3,5, 3.75,12.25,11);
+        part(center,facing,style, 12.25,3,5, 15,12.25,11);
+        part(center,facing,style, .48,12.25,4.18, 15.52,15.9,5.98);
+        part(center,facing,style, .48,12.25,10.02, 15.52,15.9,11.82);
+        part(center,facing,style, 6.09,12.37,6.09, 9.91,15.64,9.91);
+        nose(center, facing, style.stroke());
+    }
+
+    private static void bath(Vec3 center, Direction facing, GizmoStyle style) {
+        part(center,facing,style, 0,0,0, 16,2.6,16);
+        part(center,facing,style, 1,2.6,1, 15,10.3,11);
+        part(center,facing,style, .75,2.6,11.47, 15.25,13,14.51);
+        // Two independent shoes leave the sight line into the bath open.
+        for (int axis = 4; axis <= 12; axis += 8) {
+            part(center,facing,style, axis-1.18,12.17,7.05, axis+1.18,15.81,12.41);
+            part(center,facing,style, axis-1.64,13.28,2.54, axis+1.64,15.29,7.05);
+        }
+        nose(center, facing, style.stroke());
+    }
+
+    private static void generator(Vec3 center, Direction facing, GizmoStyle style) {
+        part(center,facing,style, 0,0,0, 16,4,16);
+        part(center,facing,style, .66,4,3.5, 7.34,10.66,12.5);
+        part(center,facing,style, 8.28,4,3.06, 15.72,12.72,12.94);
+        part(center,facing,style, 11.04,12.72,5.29, 12.96,14.04,7.21);
+        part(center,facing,style, 11.04,14.04,5.29, 12.96,15.96,10.54);
+        part(center,facing,style, 3.04,14.04,8.62, 11.04,15.96,10.54);
+        part(center,facing,style, 3.04,10.66,8.62, 4.96,14.04,10.54);
+        nose(center, facing, style.stroke());
+    }
+
+    /// Keep the direction cue on the front lip rather than across a moving
+    /// press head, an open bath or the elbow between the turbine and boiler.
+    private static void nose(Vec3 center, Direction facing, int color) {
+        facingArrow(center, facing, color, .17, .44);
+    }
+
     private static void facingArrow(Vec3 center, Direction facing, int color) {
+        facingArrow(center, facing, color, -.27, .39);
+    }
+
+    private static void facingArrow(Vec3 center, Direction facing, int color, double tail, double nose) {
         Vec3 top = center.add(0, 0.52, 0);
-        Vec3 start = top.relative(facing, -0.27);
-        Vec3 tip = top.relative(facing, 0.39);
+        Vec3 start = top.relative(facing, tail);
+        Vec3 tip = top.relative(facing, nose);
         Gizmos.line(start, tip, 0xb0102432, 5).setAlwaysOnTop();
         Gizmos.arrow(start, tip, color, 3).setAlwaysOnTop();
     }

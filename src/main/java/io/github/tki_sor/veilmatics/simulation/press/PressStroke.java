@@ -69,7 +69,8 @@ public final class PressStroke {
     /// maximum impression. Drive both from the existing paid stroke, never from elapsed world time.
     public static final float WEDGE_SEAT = 3.37f;
     public static float wedgeTip(float extension) {
-        return WEDGE_SEAT + 4.22f * extension;
+        // The bright pilot now occupies the centre; stay on the dark guide.
+        return WEDGE_SEAT + 2.03f * extension;
     }
 
     private static float ease(float t) {

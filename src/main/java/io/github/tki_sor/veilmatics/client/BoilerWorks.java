@@ -11,7 +11,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.LightCoordsUtil;
 
 /// Only the moving rotor and working fluids follow the render clock. The pressure
-/// vessel, bridge pipe, coil ribs and support frame are part of the chunk mesh.
+/// vessel, elbow, rotor casing and support frame are part of the chunk mesh.
 final class BoilerWorks {
     private static final int BRASS=0xFFF7BD71, OXIDE=0xFFAA5C37, SKY=0xFF88ECF2;
     private static final float WHITE=15.5f/16;
@@ -94,24 +94,38 @@ final class BoilerWorks {
                 case ProcessBuffer.PAUSED -> 0xFFE8D6A4;
                 default -> 0xFF334349;
             };
-            box(hearth,3.2f,14.5f,8.1f,4.8f,14.83f,1.42f,colour,colour);
+            // The outboard tip of the pipe union carries the existing status
+            // glass. Keep the short vent puff off the crown and below y=16.
+            box(hearth,13.09f,13.84f,6.25f,13.70f,14.04f,.64f,colour,colour);
             if (!close) return;
-            // The brass slide is visible from the workshop's top-down camera
-            // even when the fire door or turbine face is obscured by a cable.
-            float travel = 8 + 1.82f * (float) Math.cos(state.shaftAngle);
-            box(light,5.25f,14f,8.06f,10.8f,14.38f,.62f,0xFF526B79,0xFF9BBDC1);
-            box(light,travel-.64f,14.01f,8.08f,travel+.64f,14.91f,1.65f,OXIDE,BRASS);
-            box(hearth,travel-.19f,14.9f,8.08f,travel+.19f,15.08f,1.42f,colour,colour);
-            if (!state.active) return;
-            if (state.cooling) {
-                float x=5.33f+(state.time%20f)/20f*4.4f;
-                box(light,x,13.9f,8.14f,x+.72f,14.14f,1.36f,0xFF42BFAE,SKY);
-            } else {
-                float t=(state.time%17f)/17f;
-                float size=.58f*(1-t);
-                float x=12f+t*.63f;
-                box(light,x-size,15.25f+t*.61f,6.14f,x+size,15.43f+t*.56f,size*1.4f,
-                        0xFFC2D1C8,0xFFE2ECDF);
+            if (eye.y() > 10.66f) throughGrate(state.shaftAngle);
+            float t = state.time % 42f;
+            if (!state.active || t >= 6) return;
+            t /= 6;
+            float size = .14f + t * .18f;
+            float x = 13.49f + t * .48f;
+            box(light,x-size,14.09f+1.50f*t,6.25f,x+size,14.50f+1.32f*t,size*1.85f,
+                    0xFFBECECE,0xFFE4ECE9);
+        }
+
+        /// The grille exposes only the top of the same horizontal shaft as
+        /// the flywheel. Clip the fins to its aperture, not a second clock.
+        private void throughGrate(float spin) {
+            float pitch = (float)Math.PI / 4;
+            float phase = -(spin % pitch);
+            if (phase < 0) phase += pitch;
+            for (int i=-1;i<=0;i++) {
+                float a = phase + i * pitch;
+                float lo = Math.max(-.54f,a-.089f);
+                float hi = Math.min( .54f,a+.089f);
+                if (lo >= hi) continue;
+                float x0 = 3.2f*(float)Math.sin(lo), y0 = 3.2f*(float)Math.cos(lo);
+                float x1 = 3.2f*(float)Math.sin(hi), y1 = 3.2f*(float)Math.cos(hi);
+                float nx = (x0+x1)/6.4f, ny = (y0+y1)/6.4f;
+                emit(x0,y0,4.71f,OXIDE,nx,ny,0);
+                emit(x0,y0,7.65f,OXIDE,nx,ny,0);
+                emit(x1,y1,7.65f,BRASS,nx,ny,0);
+                emit(x1,y1,4.71f,BRASS,nx,ny,0);
             }
         }
 

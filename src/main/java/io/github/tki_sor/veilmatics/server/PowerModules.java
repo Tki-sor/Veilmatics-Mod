@@ -10,6 +10,8 @@ import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.press.MotorTravel;
 import io.github.tki_sor.veilmatics.simulation.press.PressRule;
+import java.util.Map;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
@@ -179,6 +181,18 @@ final class PowerModules implements ModuleRule {
     }
 
     private static final long POWER_BITS = 7L << (3 * Role.POWER.ordinal()) | 7L << (3 * Role.POWER_OUT.ordinal());
+
+    /// Before the first site quote, draw only sleeves between parts of this
+    /// drawing. The external network has not been checked; its pads stay hollow.
+    static BlockState diagram(ModuleDrawing.Part wire, Map<BlockPos, ModuleDrawing.Part> parts) {
+        var state = wire.shape();
+        for (var face : FACES) {
+            var next = parts.get(wire.offset().relative(face));
+            if (next != null && connects(next.shape(), next.ports(), face.getOpposite()))
+                state = PowerCableBlock.sleeve(state, face, true);
+        }
+        return state;
+    }
 
     @Override public BlockState place(Site site) {
         var state = site.state();

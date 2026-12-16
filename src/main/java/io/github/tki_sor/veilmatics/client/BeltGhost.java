@@ -51,6 +51,23 @@ final class BeltGhost {
                 .add(0, grade == (input ? Slope.DOWN : Slope.UP) ? 1.03 : .03, 0);
     }
 
+    /// Blueprint cells are not an ordered route. Reuse the same deck,
+    /// grade and arrowhead as the one-line tool, reading *each* stored exit.
+    static void module(BlockPos pos, BlockState state, int rgb, boolean conflict) {
+        var cell = new Cell(pos, state, Status.READY);
+        var exit = TransportBlock.output(state);
+        var right = exit.getClockWise();
+        var back = lip(cell, exit, true);
+        var front = lip(cell, exit, false);
+        Gizmos.rect(back.relative(right, -.45), back.relative(right, .45),
+                front.relative(right, .45), front.relative(right, -.45),
+                GizmoStyle.strokeAndFill(withAlpha(rgb, 215), 1.5f, withAlpha(rgb, 58))).setAlwaysOnTop();
+        if (conflict) return;
+        var root = back.lerp(front, .46);
+        stroke(back.lerp(front, .14), root, IVORY, 3);
+        nib(right, root, back.lerp(front,.85), .235, IVORY);
+    }
+
     static void reversal(BlockPos pos, BlockState after) {
         var cell = new Cell(pos, after, Status.READY);
         var exit = TransportBlock.output(after);

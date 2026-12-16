@@ -62,6 +62,7 @@ final class FactoryPorts {
         @Nullable MachinePorts wiring;
         Reading reading = Reading.NONE;
         boolean pinned;
+        boolean reported;
         int refreshed;
         boolean configuring;
         @Nullable Component product, power, output;
@@ -86,7 +87,7 @@ final class FactoryPorts {
                 station = next;
             }
             int next = (type == PortStencil.ELECTROLYSIS || type == PortStencil.ASSEMBLER
-                    || type == PortStencil.INFUSER)
+                    || type == PortStencil.INFUSER || type == PortStencil.LADLE)
                     && level.getBlockEntity(pos) instanceof ProcessBuffer machine ? machine.recipe() : 0;
             if (next == program) return;
             program = next;
@@ -115,8 +116,24 @@ final class FactoryPorts {
         /// A plate can remain on-screen for thousands of frames. Rebuild the
         /// display only on a change of program, lamp, reading or Jade target.
         Caption describe(int mode, @Nullable Role fault, boolean identified) {
+            boolean shown = FactoryLabels.reports(pos);
+            if (shown != reported) {
+                caption = null;
+                reported = shown;
+            }
             if (caption != null && caption.mode == mode && caption.fault == fault
                     && caption.identified == identified) return caption;
+            if (reported) {
+                // Jade has already painted the name and lamp. Keep the
+                // clickable inspector, its port direction and metered output.
+                Component head = fault == null || wiring == null || !type.roles().contains(fault)
+                        ? line("sockets") : join(MachineRoleLabels.name(type, fault), SIDES.get(wiring.side(fault)));
+                // An output name under a stopped auxiliary port reads as
+                // the missing input. Keep the batch details for inspection.
+                Component work = !pinned ? null : station != null ? station.work(true) : join(product, output);
+                return caption = new Caption(mode, fault, identified, head, work,
+                        pinned ? station != null ? station.draw() : power : null);
+            }
             Component name = level.getBlockState(pos).getBlock().getName();
             if (station != null) {
                 var state = station.status(pinned);
@@ -124,19 +141,13 @@ final class FactoryPorts {
                         station.work(pinned), pinned ? station.draw() : null);
             }
             Component state = press != null ? press.current().label
-                    : mode >= 0 ? MachineRoleLabels.status(type,mode,pinned ? fault : null) : null;
-            Component head = identified && state != null ? state : join(name,state);
+                    : mode >= 0 ? FactoryInspection.reason(type, mode, fault, program) : null;
+            Component head = identified ? state != null ? state : line("sockets") : join(name,state);
             Component lower = product;
             Component meter = null;
             if (pinned) {
                 lower = product == null ? null : join(product,output);
                 meter = power;
-                int index = fault == null ? -1 : type.roles().indexOf(fault);
-                if (index >= 0 && mode == ProcessBuffer.NO_STOCK
-                        && (fault == Role.FEED || fault == Role.REAGENT)) {
-                    var material = labels[index];
-                    head = join(identified ? null : name,line("missing",material));
-                }
             }
             return caption = new Caption(mode,fault,identified,head,lower,meter);
         }
@@ -157,9 +168,7 @@ final class FactoryPorts {
                 return phase.mode;
             }
             if (type == PortStencil.PUMP && level.getBlockEntity(pos) instanceof HydraulicDrive pump) return pump.mode();
-            if (type != PortStencil.ELECTROLYSIS && type != PortStencil.ASSEMBLER
-                    && type != PortStencil.FURNACE && type != PortStencil.STEAM && type != PortStencil.INFUSER
-                    && type != PortStencil.SOLAR && type != PortStencil.THERMO) return -1;
+            if (!FactoryInspection.announces(type)) return -1;
             if (!(level.getBlockEntity(pos) instanceof ProcessBuffer machine)) return -1;
             return machine.mode();
         }
@@ -193,7 +202,10 @@ final class FactoryPorts {
             var wiring = new MachinePorts(target.type, front, msg.overrides());
             if (!wiring.valid()) return;
             target.refreshed = mc.player.tickCount;
-            if (!wiring.equals(target.wiring)) previous = null;
+            if (!wiring.equals(target.wiring)) {
+                previous = null;
+                target.caption = null;
+            }
             target.wiring = wiring;
             target.reading(msg.reading());
         });

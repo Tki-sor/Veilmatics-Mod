@@ -1,0 +1,6 @@
+{
+  "parent": "veilmatics:block/steam_generator",
+  "textures": {
+    "intake": "veilmatics:block/steam_intake_parked"
+  }
+}

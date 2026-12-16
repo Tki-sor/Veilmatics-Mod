@@ -98,7 +98,7 @@ public final class PowerCableBlock extends PipeBlock {
 
     /// The store takes turbine power, never another store's reserve. Use the
     /// same classification for a dry probe, an incremental load and a stroke.
-    private static boolean steamDriven(BlockState state) {
+    static boolean steamDriven(BlockState state) {
         return state.getBlock() instanceof SteamGeneratorBlock
                 || state.getBlock() instanceof PowerPlant plant && plant.steamDriven();
     }

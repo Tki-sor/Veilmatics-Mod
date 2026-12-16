@@ -28,18 +28,58 @@ class WorkshopSurfaces(unittest.TestCase):
                              for k in range(3) if k != axis)
                 self.assertLessEqual(common, 1e-6, f"overlapping {side} faces on {i} and {j}")
 
+    def test_boiler_clears_the_two_flywheels_and_grille(self):
+        # BoilerWorks uses the same local axes as the shell for every yaw.
+        # The rim sweeps +/-0.42 about each end. Only the central axle may
+        # overlap this depth; the plinth must not cut the bottom of the rim.
+        parts = [p for p in elements("steam_generator") if "rotation" not in p]
+        self.assert_no_overlay(parts)
+        for p in parts:
+            a, b = p["from"], p["to"]
+            for z in (2.86, 13.14):
+                if b[2] <= z - .42 or a[2] >= z + .42:
+                    continue
+                if a[0] >= 3.25 and b[0] <= 4.75 and a[1] >= 6.25 and b[1] <= 7.75:
+                    continue  # axle inside the hub
+                dx, dy = max(a[0] - 4, 4 - b[0], 0), max(a[1] - 7, 7 - b[1], 0)
+                self.assertGreaterEqual(dx * dx + dy * dy, 3.38 ** 2, f"rim clipped by {a}")
+            # Sixteen-unit block coordinates. The exposed sector of the
+            # r=3.2 shaft runs from -0.54 to +0.54 radians about vertical.
+            lo, hi = (2.35, 9.74, 4.71), (5.65, 10.2, 7.65)
+            gap = max(max(lo[i] - b[i], a[i] - hi[i]) for i in range(3))
+            self.assertGreaterEqual(gap, 0, f"steam rotor clipped by {a}")
+
     def test_press_slideway_stays_open_in_both_head_assemblies(self):
         frame = elements("mechanical_press")
         # Swept volume includes the two return pins' entire travel, not just the end positions.
-        # The crown is square: its bottom must clear both quarter-turns of the bridge.
-        for start, end in ((3.37, 7.59), (8.41, 12.63)):
-            lo, hi = (start, 15.34, 6.95), (end, 15.68, 9.05)
+        # Both shoulder marks follow the bridge through all four rotations.
+        for start, end in ((3.37, 5.40), (10.60, 12.63)):
+            lo, hi = (start, 14.26, 6.42), (end, 14.98, 9.58)
             for piece in frame + elements("moon_crown"):
                 gap = max(max(lo[i]-piece["to"][i], piece["from"][i]-hi[i]) for i in range(3))
                 self.assertGreaterEqual(gap, -1e-6, f"pin blocked by {piece['from']}")
             self.assertTrue(any(abs(piece["to"][0]-start) < .001 or abs(piece["from"][0]-end) < .001
                                 for piece in frame if piece["to"][1] >= hi[1]),
                             "at rest each pin must seat against a fixed bearing")
+
+    def test_crystal_marks_leave_the_moving_pilot_visible(self):
+        # Include the entire line of sight straight down to the bearing:
+        # an upgrade plate can hide the stroke even if it never intersects it.
+        fixed = elements("mechanical_press") + elements("moon_crown")
+        for piece in fixed:
+            gap = max(piece["from"][0]-9.91, 6.09-piece["to"][0],
+                      piece["from"][2]-9.91, 6.09-piece["to"][2])
+            self.assertTrue(piece["to"][1] <= 12.37 or gap > 0, piece["from"])
+        for state in ("idle", "finished"):
+            caps = [e for e in elements(f"press_head_{state}") if e["from"][1] >= 12.37]
+            self.assertEqual(max(e["to"][1] for e in caps), 15.64)
+            self.assertGreater(min(e["from"][1] for e in caps if e["from"][0] == 6.09) - 2.12, 12.37)
+        for part in elements("moon_crown"):
+            self.assertLessEqual(part["to"][1], 16)
+            self.assertTrue(any(
+                p["to"][1] == part["from"][1] and
+                all(p["from"][k] <= part["from"][k] < part["to"][k] <= p["to"][k] for k in (0, 2))
+                for p in fixed), "a shoulder mark is floating")
 
     def test_press_clears_each_blank_and_both_upgrade_states(self):
         frame = elements("mechanical_press")

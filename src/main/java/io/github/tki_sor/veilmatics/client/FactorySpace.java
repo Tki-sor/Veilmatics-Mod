@@ -54,13 +54,58 @@ final class FactorySpace {
         return l < r && t < b ? new Rect(l,t,r-l,b-t) : null;
     }
 
+    /// Vanilla renders separate benefit and harm rows from right to left.
+    /// Reflow whole 24px frames, not glyphs: a third-party icon still receives
+    /// the same 18px aperture and the same alpha/expiry animation.
+    record Badges(Rect box, int columns, int benefits) {
+        private static int rows(int count, int columns) {
+            return (count + columns - 1) / columns;
+        }
+
+        static Badges fit(int width, boolean workshop, boolean jade, Rect last,
+                          int padding, int good, int other) {
+            if (good + other == 0) return null;
+            int right = width - (workshop ? 30 : 0);
+            // Jade is extracted after effects. Reserve a fixed reading width;
+            // a wider box from the preceding frame can only increase the gap.
+            int left = workshop ? 138 : 0;
+            if (jade) left = Math.max(left, width / 2 + 64);
+            int top = 1 + padding;
+            if (last != null && last.y() < top + 75) left = Math.max(left,last.right()+2);
+            int columns = Math.max(1,(right-left) / 25);
+            int rows = rows(good,columns) + rows(other,columns);
+            if (right-left < 25 || rows > 3) {
+                // On a very narrow HUD, drop below the header before wrapping.
+                right = width;
+                top = Math.max(top, workshop || jade ? 30 : 1);
+                if (last != null && last.y() < top + 75) top = Math.max(top,last.bottom()+2);
+                columns = Math.max(1,(right - (workshop ? 116 : 0)) / 25);
+                rows = rows(good,columns) + rows(other,columns);
+            }
+            int used = Math.min(columns,Math.max(good,other)) * 25;
+            return new Badges(new Rect(right-used,top,used,rows*26-2),columns,rows(good,columns));
+        }
+
+        int x(int index) { return box.right() - (index % columns + 1) * 25; }
+
+        int y(int index, boolean good) {
+            return box.y() + ((good ? 0 : benefits) + index / columns) * 26;
+        }
+    }
+
     /// Real (not queued) vanilla unlocks occupy a single right-hand column.
     /// Keep it below the close button, Jade and the optional task card when it
     /// fits. On a packed screen prefer the header and meters over the card.
     static Rect notifications(int width, int height, int span, int stack, boolean workshop,
                               int bottom, Rect jade, Rect guide) {
+        return notifications(width,height,span,stack,workshop,bottom,jade,guide,null);
+    }
+
+    static Rect notifications(int width, int height, int span, int stack, boolean workshop,
+                              int bottom, Rect jade, Rect guide, Rect badges) {
         int left = width - span;
         int y = workshop ? 30 : 0;
+        if (badges != null && badges.touches(left,y,span,stack,2)) y = badges.bottom()+2;
         if (jade != null && jade.touches(left, y, span, stack, 2)) y = jade.bottom() + 2;
         int safe = Math.max(0, height - bottom - stack);
         if (guide != null && guide.touches(left, y, span, stack, 2) && guide.bottom() + 2 <= safe) {
@@ -72,7 +117,8 @@ final class FactorySpace {
 
     /// Use a conservative fallback only for versions without a live callback.
     /// The player's actual identification box can be anywhere on the screen.
-    record Header(int width, boolean jade, Focus focus, Rect measured) {
+    record Header(int width, boolean jade, Focus focus, Rect measured, Rect badges) {
+        Header(int width, boolean jade, Focus focus, Rect measured) { this(width,jade,focus,measured,null); }
         Header(int width, boolean jade, Focus focus) { this(width, jade, focus, null); }
         Header(int width, boolean jade) { this(width, jade, null); }
         int span() { return measured != null ? measured.w : Math.max(0, Math.min(220, width - 112)); }
@@ -85,6 +131,7 @@ final class FactorySpace {
         }
         int guideY(int guideX) {
             int y = covers(guideX,30,width-guideX,51) ? shelf() : 30;
+            if (badges != null && badges.touches(guideX,y,width-guideX,51,2)) y = badges.bottom()+2;
             return guideX < width && focus != null && focus.meets(guideX, y, width, 18)
                     ? focus.below(y, 18) : y;
         }
@@ -94,6 +141,7 @@ final class FactorySpace {
         }
         int limit(int y, int guideX) {
             int limit = width - 34;
+            if (badges != null && badges.touches(4,y,width-4,18,2)) limit = Math.min(limit,badges.x()-2);
             if (covers(4,y,width-4,18)) limit = Math.min(limit, left()-2);
             int guideY = guideY(guideX);
             if (guideX < width && y+18 > guideY-2 && y < guideY+53) limit = Math.min(limit,guideX-3);

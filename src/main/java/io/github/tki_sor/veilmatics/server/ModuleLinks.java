@@ -142,17 +142,45 @@ final class ModuleLinks {
             if (other == null || other.isAir()) continue;
             var ports = s.ports();
             var b = s.state().getBlock();
-            if (goods(s.state(), ports, side, other, ports(s.level(), to, other))
+            var neighborPorts = ports(s.level(), to, other);
+            if (goods(s.state(), ports, side, other, neighborPorts)
                     || (PipeCut.pipe(s.state()) || ports != null && FluidPipeBlock.hasTerminal(s.state())
                     && FluidPipeBlock.terminal(s.state(), side, ports))
                     && FluidPipeBlock.inlet(s.level(), to, other, side.getOpposite())
-                    || (PowerCableBlock.isConductor(s.state()) || terminal(ports, Role.POWER, side)
-                    || terminal(ports, Role.POWER_OUT, side)) && PowerCableBlock.connects(s.level(), to, side, other)
+                    || feeds(s.state(), ports, side, other, neighborPorts)
+                    || feeds(other, neighborPorts, side.getOpposite(), s.state(), ports)
                     || b instanceof SteamDuctBlock && SteamDuctBlock.socket(s.level(), to, other, side.getOpposite())
                     || b instanceof CraneRailBlock && other.getBlock() instanceof CraneRailBlock)
                 connected |= bit(side);
         }
         return connected;
+    }
+
+    /// A sleeve can touch two sources or two consumers, but the receipt must
+    /// not claim a connection. Compare the faces only; an idle or open switch
+    /// remains wired. No circuit walk, energy draw or search beyond one cell.
+    private static boolean feeds(BlockState from, @Nullable MachinePorts outlet, Direction face,
+                                 BlockState to, @Nullable MachinePorts inlet) {
+        var direction = face.getOpposite();
+        if (from.getBlock() instanceof FlywheelStarterBlock)
+            return to.getBlock() instanceof ElectricMotorBlock && from.getValue(FlywheelStarterBlock.FACING) == face
+                    && PowerCableBlock.consumerPort(to, direction);
+        if (PowerCableBlock.isConductor(from)) {
+            if (!PowerCableBlock.supplyPort(from, direction)
+                    || PowerDisconnectBlock.gate(from) && !PowerDisconnectBlock.allowsSearch(from, direction)) return false;
+        } else {
+            if (!PowerCableBlock.isSource(from)) return false;
+            if (outlet != null ? !terminal(outlet, Role.POWER_OUT, face)
+                    : !PowerCableBlock.supplyPort(from, direction)) return false;
+            if (to.getBlock() instanceof PowerAccumulatorBlock && !PowerCableBlock.steamDriven(from)) return false;
+            if (from.getBlock() instanceof SpanMastBlock && to.getBlock() instanceof SpanMastBlock) return false;
+        }
+        if (to.getBlock() instanceof SupplyYokeBlock)
+            return SupplyYokeBlock.port(to, direction) && to.getValue(SupplyYokeBlock.FACING) != direction;
+        if (PowerDisconnectBlock.gate(to)) return PowerDisconnectBlock.allowsSearch(to, face);
+        if (PowerCableBlock.isConductor(to)) return PowerCableBlock.supplyPort(to, face);
+        if (to.getBlock() instanceof RockCondenserBlock && !(from.getBlock() instanceof PowerCableBlock)) return false;
+        return inlet != null ? terminal(inlet, Role.POWER, direction) : PowerCableBlock.consumerPort(to, direction);
     }
 
     private static boolean terminal(@Nullable MachinePorts ports, Role role, Direction side) {

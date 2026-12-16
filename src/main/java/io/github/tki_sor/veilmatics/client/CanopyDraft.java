@@ -62,7 +62,7 @@ public final class CanopyDraft {
             var draft = job;
             if (draft == null || draft.request != reply.id()) return;
             if (draft.placing && reply.issue() == CLEAR) {
-                WorkshopPlan.clear();
+                WorkshopPlan.completed(draft.plan.cost());
                 return;
             }
             draft.placing = false;
@@ -72,6 +72,8 @@ public final class CanopyDraft {
     }
 
     static boolean active() { return job != null; }
+    static boolean submitted() { return job != null && job.placing; }
+    static boolean editable() { return job != null && !job.placing && job.onLayer(); }
     static void cancel() { job = null; }
     static boolean wide() { return job.cut.radius() == REACH; }
 
@@ -134,6 +136,8 @@ public final class CanopyDraft {
         shown = offer = null;
         ClientPacketDistributor.sendToServer(new Ask(request, hub, cut.flags(), plan.base(), ticket));
     }
+
+    static @Nullable Object quote() { return ready() ? job.shown : null; }
 
     static boolean ready() {
         var d = job;
@@ -227,7 +231,7 @@ public final class CanopyDraft {
 
     static Component title() {
         int side = job.cut.radius() * 2 + 1;
-        return label("apron_title", side, side, ClientEntry.ANCHOR.getTranslatedKeyMessage());
+        return label("apron_title", side, side, WorkshopDock.Tool.PIN.cue());
     }
 
     static Component total() {
@@ -248,8 +252,8 @@ public final class CanopyDraft {
         if (d.sampled == null) return label("apron_check");
         var r = d.sampled;
         return switch (r.issue()) {
-            case CLEAR -> d.outside ? label("apron_frame") : label("apron_ready", ClientEntry.AXIS.getTranslatedKeyMessage(),
-                    ClientEntry.CONFIRM.getTranslatedKeyMessage());
+            case CLEAR -> d.outside ? label("apron_frame") : label("apron_ready", WorkshopDock.Tool.BEND.cue(),
+                    WorkshopDock.Tool.BUILD.cue());
             case STOCK -> label("apron_short", r.missing());
             case EMPTY -> label("apron_complete");
             case SUPPORT -> label("apron_tank");

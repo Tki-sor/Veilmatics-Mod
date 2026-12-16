@@ -1,5 +1,7 @@
 package io.github.tki_sor.veilmatics.client.jei;
 
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+
 import static io.github.tki_sor.veilmatics.client.jei.MachineRecipe.text;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
@@ -11,6 +13,7 @@ import io.github.tki_sor.veilmatics.client.TraceScreen;
 import io.github.tki_sor.veilmatics.client.Fieldbook;
 import io.github.tki_sor.veilmatics.client.ValleyJournal;
 import io.github.tki_sor.veilmatics.client.MachinePortsScreen;
+import io.github.tki_sor.veilmatics.client.WorkshopNotices;
 import io.github.tki_sor.veilmatics.server.PowerProbeItem;
 import io.github.tki_sor.veilmatics.server.ValleyReading;
 import java.util.HashMap;
@@ -48,6 +51,18 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
 
     @Override public void onRuntimeAvailable(IJeiRuntime runtime) {
         MachineBook.runtime(runtime);
+        WorkshopNotices.shelf(() -> {
+            var overlay = runtime.getGuiRuntime().getIngredientListOverlay();
+            if (!overlay.isListDisplayed()) return null;
+            var bounds = overlay.getBounds();
+            // JEI may move its grid below an active toast. Include the
+            // navigation controls above it and a pixel of protective margin.
+            var next = overlay.getNextButton();
+            var back = overlay.getBackButton();
+            if (next.visible()) bounds = union(bounds, next.bounds());
+            if (back.visible()) bounds = union(bounds, back.bounds());
+            return bounds.expandInAllDirections(1);
+        });
         Fieldbook.ingredientKeys(() -> FieldbookLookup.keys(runtime.getKeyMappings()));
         Map<String, Predicate<ValleyReading>> charts = new HashMap<>();
         for (var type : List.of(MachineRecipe.Machine.PRESS, MachineRecipe.Machine.WAREHOUSING)) {
@@ -60,8 +75,14 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
         ValleyJournal.diagrams(charts);
     }
 
+    private static ScreenRectangle union(ScreenRectangle a, ScreenRectangle b) {
+        int x = Math.min(a.left(), b.left()), y = Math.min(a.top(), b.top());
+        return new ScreenRectangle(x, y, Math.max(a.right(), b.right()) - x, Math.max(a.bottom(), b.bottom()) - y);
+    }
+
     @Override public void onRuntimeUnavailable() {
         MachineBook.runtime(null);
+        WorkshopNotices.shelf(null);
         Fieldbook.ingredientKeys(null);
         ValleyJournal.diagrams(Map.of());
     }

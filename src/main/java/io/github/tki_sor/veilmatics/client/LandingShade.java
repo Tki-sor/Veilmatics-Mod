@@ -12,6 +12,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
 
@@ -25,13 +26,28 @@ final class LandingShade implements Shapes.DoubleLineConsumer {
     // A diameter strictly less than one block intersects at most 2 x 2 cells.
     private final float[] faces = new float[4 * STRIDE];
     private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+    private enum Foot { BASKET, CLOSED_GRIP, OPEN_GRIP }
+
     private int used;
+    private boolean turn;
+    private float firstU;
     private double left, right, north, south, top, area, x0, x1, z0, z1;
 
     void clear() { used = 0; }
 
-    void follow(Level level, BlockPos anchor, Direction forward, Vec3 view, double across,
-                double height, double along, double rx, double rz, boolean loaded) {
+    void basket(Level level, BlockPos anchor, Direction forward, Vec3 view, double across,
+                double height, double along, boolean loaded) {
+        follow(level, anchor, forward, view, across, height, along, Foot.BASKET, loaded, 0);
+    }
+
+    void grip(Level level, BlockPos anchor, Direction forward, Vec3 view,
+              double height, double along, double jaw, boolean loaded) {
+        follow(level, anchor, forward, view, 0, height, along,
+                loaded ? Foot.CLOSED_GRIP : Foot.OPEN_GRIP, loaded, jaw);
+    }
+
+    private void follow(Level level, BlockPos anchor, Direction forward, Vec3 view, double across,
+                        double height, double along, Foot foot, boolean loaded, double jaw) {
         if (!CameraController.active()) return;
         double x = anchor.getX() + .5 + forward.getStepZ() * across + forward.getStepX() * along;
         double z = anchor.getZ() + .5 - forward.getStepX() * across + forward.getStepZ() * along;
@@ -39,7 +55,8 @@ final class LandingShade implements Shapes.DoubleLineConsumer {
         double d2 = view.distanceToSqr(x, y, z);
         if (d2 >= 64 * 64) return;
         double distance = Math.sqrt(d2);
-        boolean eastWest = forward.getStepX() != 0;
+        turn = forward.getStepX() != 0;
+        firstU = foot == Foot.OPEN_GRIP ? .5F : 0;
         int base = (int) Math.floor(y);
         int bottom = Math.max(level.getMinY(), base - SuspendedFoot.MAX_DROP);
         int upper = Math.min(Math.min(base, level.getMaxY()), WorkshopCutaway.ceiling());
@@ -57,25 +74,46 @@ final class LandingShade implements Shapes.DoubleLineConsumer {
                     if (state.isAir()) continue;
                     cursor.set(i, k, j);
                     double drop = y - k - 1;
-                    double width = SuspendedFoot.edge(eastWest ? rz : rx, drop);
-                    double depth = SuspendedFoot.edge(eastWest ? rx : rz, drop);
+                    double cross = foot == Foot.BASKET ? SuspendedFoot.basketWidth(drop)
+                            : SuspendedFoot.edge((jaw + 1.5) / 16, drop);
+                    double length = SuspendedFoot.edge(foot == Foot.BASKET ? .275 : .289, drop);
+                    double width = turn ? length : cross;
+                    double depth = turn ? cross : length;
                     left = x - i - width;
                     right = x - i + width;
                     north = z - j - depth;
                     south = z - j + depth;
                     if (left >= 1 || right <= 0 || north >= 1 || south <= 0) continue;
                     top = area = 0;
-                    if (state.isSolidRender()) {
+                    boolean solid = state.isSolidRender();
+                    if (solid) {
                         consume(0, 0, 0, 1, 1, 1);
                     } else {
                         var shape = state.getCollisionShape(level, cursor);
-                        if (!shape.isEmpty()) shape.forAllBoxes(this);
-                        else if (state.getFluidState().is(FluidTags.WATER))
-                            consume(0, 0, 0, 1, state.getFluidState().getHeight(level, cursor), 1);
+                        if (!shape.isEmpty()) {
+                            // No visible bearing on barriers or out-of-cell
+                            // collision volumes such as the top of a fence.
+                            if (state.getRenderShape() == RenderShape.INVISIBLE) break;
+                            shape.forAllBoxes(this);
+                        } else {
+                            var fluid = state.getFluidState();
+                            if (!fluid.isEmpty()) {
+                                // A flowing surface is triangulated from its
+                                // neighbors. Never guess at a horizontal plane.
+                                if (!fluid.isSource() || !fluid.is(FluidTags.WATER)) break;
+                                consume(0, 0, 0, 1, fluid.getHeight(level, cursor), 1);
+                            }
+                        }
                     }
                     if (area <= 0) continue;
+                    if (top > 1) break;
                     double surface = k + top;
                     int density = SuspendedFoot.ink(y - surface, distance, loaded);
+                    if (!solid) {
+                        double patch = (Math.min(right, 1) - Math.max(left, 0))
+                                * (Math.min(south, 1) - Math.max(north, 0));
+                        density = SuspendedFoot.supported(density, area, patch);
+                    }
                     // Never project through an obstruction or draw the underside.
                     if (density < 3 || view.y <= surface) break;
                     faces[used++] = (float) (i - anchor.getX() + x0);
@@ -119,8 +157,11 @@ final class LandingShade implements Shapes.DoubleLineConsumer {
             int color = (int) faces[a + 9] << 24 | 0x071724;
             for (int n = 0; n < 4; n++) {
                 int u = n >> 1, v = (n ^ u) & 1;
+                // The loaded tray and the two open shoes share one
+                // filtered sheet and one batch. Turn the slots with the rail.
+                float x = faces[a + 5 + u], z = faces[a + 7 + v];
                 sink.addVertex(pose, faces[a + u], faces[a + 4], faces[a + 2 + v])
-                        .setColor(color).setUv(faces[a + 5 + u], faces[a + 7 + v])
+                        .setColor(color).setUv(firstU + .5F * (turn ? z : x), turn ? x : z)
                         .setOverlay(OverlayTexture.NO_OVERLAY).setLight(0xf000f0).setNormal(pose, 0, 1, 0);
             }
         }

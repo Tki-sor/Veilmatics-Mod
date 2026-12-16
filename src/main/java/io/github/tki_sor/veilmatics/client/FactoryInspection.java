@@ -1,0 +1,192 @@
+package io.github.tki_sor.veilmatics.client;
+
+import io.github.tki_sor.veilmatics.server.CaseRollerEntity;
+import io.github.tki_sor.veilmatics.server.EqualizingValveBlock;
+import io.github.tki_sor.veilmatics.server.HeadRunnerBlock;
+import io.github.tki_sor.veilmatics.server.HydraulicDrive;
+import io.github.tki_sor.veilmatics.server.LavaLadleBlock;
+import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.server.MechanicalPressBlock;
+import io.github.tki_sor.veilmatics.server.PortStencil;
+import io.github.tki_sor.veilmatics.server.ProcessBuffer;
+import io.github.tki_sor.veilmatics.server.RelayPumpBlock;
+import io.github.tki_sor.veilmatics.server.ShuttleValveBlock;
+import io.github.tki_sor.veilmatics.server.TransportBlockEntity;
+import io.github.tki_sor.veilmatics.server.TwinOutfeedEntity;
+import io.github.tki_sor.veilmatics.server.WeirBlock;
+import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
+import java.lang.ref.WeakReference;
+import java.util.Locale;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import org.jspecify.annotations.Nullable;
+
+/// One local read of the existing public lamp. Never inspect a storage
+/// capability or request private data for a block under the crosshair.
+final class FactoryInspection {
+    record Row(int mode, Component head, @Nullable Component readout) {
+        int color() {
+            return switch (mode) {
+                case ProcessBuffer.RUNNING -> 0x86DDD1;
+                case ProcessBuffer.IDLE, ProcessBuffer.PAUSED -> 0xB6CACE;
+                default -> 0xFFAF7D;
+            };
+        }
+    }
+
+    private @Nullable BlockPos observed;
+    private long time;
+    private WeakReference<ClientLevel> world = new WeakReference<>(null);
+    private PressWatch press = new PressWatch();
+
+    static boolean announces(PortStencil type) {
+        return switch (type) {
+            case STEAM, ELECTROLYSIS, CONDENSER, FURNACE, ASSEMBLER, INFUSER, LADLE, SOLAR,
+                    THERMO, RIFFLE, THROTTLE, SWAGE, DRUM, CRANK, BLAST -> true;
+            default -> false;
+        };
+    }
+
+    static Component reason(PortStencil type, int mode, @Nullable Role fault, int program) {
+        if (type == PortStencil.LADLE && program > 0 && mode != ProcessBuffer.IDLE)
+            return LavaLadleBlock.Phase.read(program).message();
+        if (mode == ProcessBuffer.NO_STOCK) {
+            if (fault == Role.HEAT_IN)
+                return Component.translatable("status.veilmatics.impulse_turbine.empty");
+            if (fault == Role.MEDIUM && (type == PortStencil.THERMO || type == PortStencil.CONDENSER))
+                return Component.translatable("factory.veilmatics.missing", Blocks.LAVA.getName());
+            if (fault == Role.FEED || fault == Role.REAGENT) {
+                var material = MachineRoleLabels.material(type, fault, program);
+                if (material != null) return Component.translatable("factory.veilmatics.missing", material);
+            }
+        }
+        return MachineRoleLabels.status(type, mode, fault);
+    }
+
+    /// These samples carry one half-second delivery. Once it ages out,
+    /// a stationary wheel is no longer evidence of flow.
+    static Row runner(HeadRunnerBlock.Stage stage, int delivered, boolean details) {
+        boolean flow = stage == HeadRunnerBlock.Stage.FLOW || stage == HeadRunnerBlock.Stage.SPILL;
+        if (flow && delivered == 0) stage = HeadRunnerBlock.Stage.IDLE;
+        int mode = switch (stage) {
+            case IDLE, FULL -> ProcessBuffer.IDLE;
+            case HOLD -> ProcessBuffer.PAUSED;
+            case FLOW, SPILL -> ProcessBuffer.RUNNING;
+            default -> ProcessBuffer.DRY;
+        };
+        return new Row(mode, stage.label(), details && mode == ProcessBuffer.RUNNING
+                ? Component.literal(EngineeringUnits.flow(2 * delivered)) : null);
+    }
+
+    static Row weir(WeirBlock.Stage stage, int main, int spill, boolean details) {
+        boolean flow = switch (stage) {
+            case PRIME, OVER, BOTH, TOP -> true;
+            default -> false;
+        };
+        if (flow && main + spill == 0) stage = WeirBlock.Stage.IDLE;
+        int mode = switch (stage) {
+            case OFF -> ProcessBuffer.PAUSED;
+            case IDLE, FULL -> ProcessBuffer.IDLE;
+            case PRIME, OVER, BOTH, TOP -> ProcessBuffer.RUNNING;
+            default -> ProcessBuffer.DRY;
+        };
+        Component rates = null;
+        if (details && mode == ProcessBuffer.RUNNING)
+            rates = Component.translatable("status.veilmatics.spill_weir.main", EngineeringUnits.flow(2 * main))
+                    .append("  ·  ").append(Component.translatable("status.veilmatics.spill_weir.spill",
+                            EngineeringUnits.flow(2 * spill)));
+        return new Row(mode, stage.label(), rates);
+    }
+
+    /// The case dial sends a band (0–15), not its stored charge in joules.
+    /// Report the actual phase and cargo rather than decoding a fictitious meter.
+    static Row roller(CaseRollerEntity.Phase phase, CaseRollerEntity.Job job, int units) {
+        int mode = switch (phase) {
+            case RUN, SENT -> ProcessBuffer.RUNNING;
+            case RETURN, JAM -> ProcessBuffer.JAMMED;
+            case POWER -> ProcessBuffer.UNPOWERED;
+            case PAUSED -> ProcessBuffer.PAUSED;
+            default -> ProcessBuffer.NO_STOCK;
+        };
+        String key = "status.veilmatics.roller.";
+        var task = Component.translatable(key + "job." + job.name().toLowerCase(Locale.ROOT));
+        var head = switch (phase) {
+            case POWER -> MachineRoleLabels.status(PortStencil.ROLLER, mode, Role.POWER);
+            case RUN -> task;
+            default -> Component.translatable(key + phase.name().toLowerCase(Locale.ROOT), task, units);
+        };
+        return new Row(mode, head, null);
+    }
+
+    @Nullable Row read(ClientLevel level, BlockPos pos, BlockState state, boolean details) {
+        var type = PortStencil.of(state);
+        long tick = level.getGameTime();
+        if (type == PortStencil.PRESS) {
+            if (!pos.equals(observed) || !world.refersTo(level) || tick < time || tick - time > 10) {
+                press = new PressWatch();
+                world = new WeakReference<>(level);
+                observed = pos.immutable();
+            }
+            time = tick;
+            var phase = press.observe(state.getValue(MechanicalPressBlock.PROGRESS), tick);
+            return new Row(phase.mode, phase.label, null);
+        }
+        observed = null;
+        // Valve position reports the selected passage, not a claim that
+        // anything is flowing. Both indicators are block-state-only.
+        if (state.getBlock() instanceof ShuttleValveBlock)
+            return new Row(ProcessBuffer.IDLE, ShuttleValveBlock.setting(state), null);
+        if (state.getBlock() instanceof EqualizingValveBlock)
+            return new Row(ProcessBuffer.IDLE, state.getValue(EqualizingValveBlock.MODE).label(), null);
+        if (!state.hasBlockEntity() || !level.hasChunkAt(pos)) return null;
+        if (type == PortStencil.PICKER || type == PortStencil.JIG || type == PortStencil.LOCATOR) {
+            var cell = WorkcellLabels.read(level, pos, FactoryPorts.wiring(pos));
+            if (cell == null) return null;
+            return new Row(cell.mode(), cell.status(details), details ? cell.work(true) : null);
+        }
+        var device = level.getBlockEntity(pos);
+        if (device instanceof HeadRunnerBlock.Spindle shaft) return runner(shaft.stage(), shaft.lastMb(tick), details);
+        if (device instanceof WeirBlock.Flume gate) return weir(gate.stage(), gate.main(tick), gate.spill(tick), details);
+        if (device instanceof CaseRollerEntity cases) return roller(cases.phase(), cases.job(), cases.units());
+        if (device instanceof TwinOutfeedEntity arms) {
+            // The stop flag covers both a paused drive and a refused landing.
+            // Don't attribute an undelivered pair to a full store without proof.
+            int items = Integer.bitCount(arms.loadMask() & 3);
+            boolean waiting = arms.stalled();
+            int mode = items == 0 || waiting ? ProcessBuffer.IDLE : ProcessBuffer.RUNNING;
+            String label = items == 0 ? "hold" : waiting ? "awaiting_pickup" : "active";
+            return new Row(mode, Component.translatable("factory.veilmatics." + label),
+                    details && items > 0 && arms.icon() != Items.AIR
+                            ? arms.icon().getDefaultInstance().getHoverName().copy().append(" × " + items) : null);
+        }
+        if (device instanceof TransportBlockEntity belt && !belt.cargo().isEmpty()) {
+            boolean wait = belt.waitingForOutput(tick);
+            return new Row(wait ? ProcessBuffer.IDLE : ProcessBuffer.RUNNING,
+                    Component.translatable("factory.veilmatics." + (wait ? "awaiting_pickup" : "active")),
+                    details ? belt.cargo().getHoverName() : null);
+        }
+        if (device instanceof HydraulicDrive pump && (type == PortStencil.PUMP || type == PortStencil.RELAY)) {
+            int mode = pump.mode();
+            var status = type == PortStencil.RELAY && mode != ProcessBuffer.IDLE
+                    ? RelayPumpBlock.Phase.byCode(pump.relayPhase()).message()
+                    : MachineRoleLabels.status(type, mode, null);
+            return new Row(mode, status, null);
+        }
+        if (type == null || !announces(type) || !(device instanceof ProcessBuffer vessel)) return null;
+        int mode = vessel.mode();
+        Component extra = null;
+        if (details && state.getBlock() instanceof ProcessBuffer.Host host && host.tankCapacity() > 0) {
+            // Away from the full menu the tank glass is synchronised in
+            // sixteenths. Empty and full are exact; don't imply 1 mB precision.
+            int water = vessel.waterMb(), capacity = host.tankCapacity();
+            String prefix = water > 0 && water < capacity ? "≈" : "";
+            extra = Component.translatable("status.veilmatics.buffer.water",
+                    prefix + EngineeringUnits.volume(water), EngineeringUnits.volume(capacity));
+        }
+        return new Row(mode, reason(type, mode, vessel.faultPort(), vessel.recipe()), extra);
+    }
+}

@@ -58,6 +58,7 @@ public final class BeltTurnDraft {
             if (d == null || d.request != reply.id()) return;
             if (d.placing && reply.fault() == READY) {
                 WorkshopPlan.clear();
+                WorkshopPlan.sign(WorkshopDock.label("turned", d.run.before().size()));
                 return;
             }
             d.placing = false;
@@ -97,6 +98,8 @@ public final class BeltTurnDraft {
         ClientPacketDistributor.sendToServer(new Ask(request, before.getFirst().pos(),
                 BeltLayout.encode(before), run.docks(), token));
     }
+
+    static @Nullable Object quote() { return ready() ? current.shown : null; }
 
     static boolean ready() {
         var d = current;
@@ -204,7 +207,7 @@ public final class BeltTurnDraft {
         if (d.response.fault() != READY) return problem();
         if (CameraController.layer() < d.high) return text("layer", d.high);
         if (!d.visible) return text("frame");
-        return text("apply", ClientEntry.CONFIRM.getTranslatedKeyMessage(),
-                ClientEntry.CLEAR.getTranslatedKeyMessage());
+        return text("apply", WorkshopDock.Tool.BUILD.cue(),
+                WorkshopDock.Tool.CANCEL.cue());
     }
 }

@@ -12,10 +12,6 @@ public final class WorkshopDock {
     enum Tool {
         MODE, DOWN, UP, EXIT, PIN, BEND, LESS, MORE, BUILD, BACK, CANCEL, SLOT, STANCE, PANEL, FLIP, LATCH;
 
-        /// Resolve the two otherwise dead spacing slots identically for
-        /// paint, hover help and dispatch. The picker grid stays unchanged.
-        Tool context() { return context(WorkshopPlan.belt()); }
-
         Tool context(boolean belt) {
             return switch (this) {
                 case LESS -> belt ? FLIP : this;
@@ -41,35 +37,53 @@ public final class WorkshopDock {
             };
         }
 
+        /// Inline prompts must remain actionable even after a shortcut is cleared.
+        Component cue() {
+            var key = binding();
+            if (key != null && !key.isUnbound()) return key.getTranslatedKeyMessage();
+            if (this == PIN) {
+                if (pinning()) return Component.translatable("key.mouse.left");
+                var use = Minecraft.getInstance().options.keyUse;
+                if (!use.isUnbound()) return Component.literal("Ctrl + ").append(use.getTranslatedKeyMessage());
+                return label("pin_mouse");
+            }
+            return label("button_name",caption());
+        }
+
         boolean enabled() {
             var mc = Minecraft.getInstance();
             boolean editable = !WorkshopPlan.confirmed() && !mc.player.isSpectator()
                     && mc.player.getMainHandItem().getItem() instanceof BlockItem;
             boolean started = WorkshopPlan.anchorCount() > 0;
-            if (BeltTurnDraft.submitted() && (this == FLIP || this == BACK || this == CANCEL)) return false;
+            var draft = Draft.current();
+            if (draft != Draft.ROUTE) {
+                if (draft.submitted() && (this == FLIP || this == BACK || this == CANCEL)) return false;
+                editable &= draft.editable();
+            }
             return switch (this) {
                 case PIN -> editable && !BeltTurnDraft.active() && (placing || WorkshopPlan.anchorCount() < BuildRoute.MAX_CELLS)
                         && CameraController.projectionReady();
                 case BEND -> editable && !BeltTurnDraft.active() && !RunwayDraft.active() && (!WorkshopPlan.belt() || BeltDrawing.single()
                         || WorkshopPlan.canBend() || WorkshopPlan.bridgeKey());
-                case FLIP -> editable && WorkshopPlan.belt() && (WorkshopPlan.anchorCount() > 1
+                case FLIP -> editable && WorkshopPlan.belt() && (WorkshopPlan.preview().size() > 1
                         || WorkshopPlan.turnCandidate() || BeltTurnDraft.active());
                 case LATCH -> editable && WorkshopPlan.belt() && started && !BeltTurnDraft.active();
                 case LESS -> editable && (CanopyDraft.active() ? CanopyDraft.wide()
                         : !WorkshopPlan.fixedSpacing() && WorkshopPlan.spacing() > 1);
                 case MORE -> editable && (CanopyDraft.active() ? !CanopyDraft.wide()
                         : !WorkshopPlan.fixedSpacing() && WorkshopPlan.spacing() < BuildRoute.MAX_SPACING);
-                case BUILD -> started && (!RunwayDraft.active() || RunwayDraft.ready())
-                        && (!CanopyDraft.active() || CanopyDraft.ready())
-                        && (!RollDraft.active() || RollDraft.ready())
-                        && (!BeltTurnDraft.active() || BeltTurnDraft.ready())
-                        && !WorkshopPlan.invalidBelt() && !WorkshopPlan.invalidPipe() && !WorkshopPlan.overflow() && !WorkshopPlan.running()
-                        && !WorkshopPlan.waiting() && (!WorkshopPlan.awaitingRefill() || WorkshopPlan.trayAmount() > 0)
-                        && !WorkshopPlan.turned() && CameraController.projectionReady();
+                case BUILD -> (started || editable && WorkshopPlan.belt() && BeltDrawing.single())
+                        && !WorkshopPlan.invalidBelt() && !WorkshopPlan.invalidPipe() && !WorkshopPlan.overflow()
+                        && !WorkshopPlan.running() && !PlacementAck.pending() && !WorkshopPlan.turned()
+                        && CameraController.projectionReady()
+                        && (draft != Draft.ROUTE ? draft.quote() != null
+                                : WorkshopPlan.awaitingRefill() ? WorkshopPlan.trayAmount() > 0
+                                : WorkshopPlan.count(WorkshopPlan.Status.READY) > 0);
                 case BACK -> (started || WorkshopPlan.confirmed()) && !WorkshopPlan.awaitingRefill();
                 case CANCEL -> started || WorkshopPlan.confirmed() || placing || BeltDrawing.manual();
                 case DOWN -> CameraController.layer() > mc.level.getMinY();
                 case UP -> CameraController.layer() < mc.level.getMaxY();
+                case STANCE -> !ModulePlanner.active();
                 case PANEL -> false;
                 default -> true;
             };
@@ -110,7 +124,7 @@ public final class WorkshopDock {
                         : CanopyDraft.active() ? label("apron_axis")
                         : WorkshopPlan.belt() && BeltDrawing.single() ? label("rotate")
                         : WorkshopPlan.bridgeKey() ? label(WorkshopPlan.raised() ? "flatten" : "span")
-                        : Component.literal(WorkshopPlan.xFirst() ? "X>Z" : "Z>X");
+                        : label("axis", WorkshopPlan.xFirst() ? "Z" : "X");
                 case LATCH -> label(WorkshopPlan.latched() ? "release" : "latch");
                 case BUILD -> label(WorkshopPlan.trayAmount() > 0 ? "tray" : WorkshopPlan.confirmed() ? "again" : "build");
                 case BACK -> label(WorkshopPlan.confirmed() ? "edit" : "back");
@@ -126,7 +140,19 @@ public final class WorkshopDock {
     static final Tool[] VIEW = {Tool.MODE, Tool.DOWN, Tool.UP, Tool.EXIT};
     static final Tool[] BUILDERS = {Tool.PIN, Tool.BEND, Tool.LESS, Tool.MORE, Tool.BUILD, Tool.BACK, Tool.CANCEL};
 
-    record Button(Tool tool, int x, int y, int w, int h, int slot) {
+    record Button(Tool tool, int x, int y, int w, int h, int slot, ModuleHud.Tool module) {
+        Button(Tool tool, int x, int y, int w, int h, int slot) {
+            this(tool, x, y, w, h, slot, null);
+        }
+
+        Button forModule(ModuleHud.Tool t) {
+            return new Button(Tool.PANEL, x, y, w, h, -1, t);
+        }
+
+        boolean enabled() {
+            return module != null ? module.enabled(ModulePlanner.current()) : tool.enabled();
+        }
+
         boolean hit(double mx, double my) {
             return mx >= x && mx < x+w && my >= y && my < y+h;
         }
@@ -146,36 +172,112 @@ public final class WorkshopDock {
         int base() { return Math.max(53,height-29-Math.max(59,statusHeight)); }
         int start() { return width/2-91; }
 
+        /// The rail stays left of the 182-pixel survival/status area even
+        /// at 320×180. Its three commit positions never shift with context.
+        int rail() { return Math.clamp(start() - 7, 61, 77); }
+        int stride() { return Math.clamp((height - 64) / 5, 21, 25); }
+        int row(int i) { return 34 + stride()*i + (i == 4 ? 5 : 0); }
+        int edge() { return Math.min(22, (rail() - 27)/2); }
+        int after() { return row(4) + stride() + 3; }
+
+        Button readout(int row) {
+            return panel(4+edge(),row(row),rail()-2*edge(),stride()-1);
+        }
+
+        /// A contextual chip is not a tool. Suppress it *before* registering
+        /// its hover area so it can't mask the ground being aimed at.
+        boolean coversAim(Button b, double x, double y) {
+            return plan && b.tool() == Tool.PANEL && b.module() == null && b.x() > rail()+4
+                    && x >= b.x()-9 && x < b.x()+b.w()+9 && y >= b.y()-9 && y < b.y()+b.h()+9;
+        }
+
+        Button end(Tool tool, int row, boolean right) {
+            return new Button(tool, right ? 4 + rail() - edge() : 4, row(row), edge(), stride()-1, -1);
+        }
+
+        Button commit(Tool tool, int column) {
+            int pitch = (rail()+1)/3;
+            return new Button(tool, 4+column*pitch, row(4), column == 2 ? rail()-pitch*2 : pitch-1, stride()-1, -1);
+        }
+
         Button view(Tool tool) {
             return switch (tool) {
                 case MODE -> new Button(tool, 4, 4, 24, 24, -1);
-                case DOWN, UP -> plan ? new Button(tool, tool == Tool.DOWN ? 4 : 28, 29, 24, 22, -1) : null;
+                case DOWN, UP -> plan ? end(tool, 0, tool == Tool.UP) : null;
                 case EXIT -> new Button(tool, width-28, 4, 24, 24, -1);
                 default -> throw new IllegalArgumentException(tool.name());
             };
         }
 
-        Button build(int i) {
-            int offset = i < 2 ? 1 : i < 4 ? 4 : 8;
-            return new Button(BUILDERS[i], start()+offset+i*24, base(), 24, 24, -1);
+        Button route(Tool tool) {
+            return switch (tool) {
+                case PIN, BEND -> end(tool, 1, tool == Tool.BEND);
+                case FLIP, LATCH, LESS, MORE -> end(tool, 2, tool == Tool.MORE || tool == Tool.LATCH);
+                case BUILD -> commit(tool, 0);
+                case BACK -> commit(tool, 1);
+                case CANCEL -> commit(tool, 2);
+                default -> throw new IllegalArgumentException(tool.name());
+            };
         }
 
         Button panel(int x, int y, int w, int h) {
             return new Button(Tool.PANEL, x, y, w, h, -1);
         }
 
-        Button controls(double x, double y) {
-            for (var tool : VIEW) {
-                var b = view(tool);
-                if (b != null && b.hit(x,y)) return b;
+        /// A cost strip has no action of its own. Move it out of a route's
+        /// way instead of letting its input reservation eat the next pin.
+        Button tally(FactorySpace room, Button strip, int aimX, int aimY) {
+            int mark = room.mark();
+            room.reserve(0,0,rail()+5,height);
+            room.reserve(aimX-9,aimY-9,19,19);
+            var rect = room.place(strip.x()+strip.w()/2,strip.y(),strip.w(),strip.h(),0);
+            room.rollback(mark);
+            return rect == null ? null : panel(rect.x(),rect.y(),rect.w(),rect.h());
+        }
+
+        /// Keep the detail directly beside its command whenever possible.
+        /// At compact scales place it *below*, not across, a quest or Jade.
+        Button tip(FactorySpace room, Button owner, int w, int h) {
+            int x = owner.x()+owner.w()/2, y = owner.y()+owner.h()/2;
+            if (owner.x() < rail()+5 && owner.y() < after()) {
+                int left = rail()+8, top = Math.max(4,y-h/2);
+                if (room.free(new FactorySpace.Rect(left,top,w,h))) return panel(left,top,w,h);
             }
-            if (plan && !ModulePlanner.active() && x >= start() && x < start()+182 && y >= base() && y < base()+24) {
-                for (int i = 0; i < BUILDERS.length; i++) {
-                    var b = build(i);
-                    if (b.hit(x,y)) return b;
+            var rect = room.place(x,y,w,h,3);
+            return rect == null ? null : panel(rect.x(),rect.y(),rect.w(),rect.h());
+        }
+
+        /// Prefer stable strips on the left and top before trimming text.
+        /// Neither a recent build nor an incoming quote can move a key.
+        Button notice(FactorySpace room, int request, int h) {
+            int highest = Math.min(request, width-12);
+            int min = Math.min(82, highest);
+            int low = height - Math.max(63,statusHeight+5) - h;
+            int x = h < 24 ? 55 : rail()+8;
+            for (int w=highest; w>=min; w=Math.max(min,w-12)) {
+                int right = width-w-5;
+                if (after() <= low && w < width/2-7 && room.free(new FactorySpace.Rect(4,after(),w,h)))
+                    return panel(4,after(),w,h);
+                if (room.free(new FactorySpace.Rect(x,5,w,h))) return panel(x,5,w,h);
+                if (room.free(new FactorySpace.Rect(right-26,5,w,h))) return panel(right-26,5,w,h);
+                if (room.free(new FactorySpace.Rect(4,low,w,h))) return panel(4,low,w,h);
+                if (room.free(new FactorySpace.Rect(right,low,w,h))) return panel(right,low,w,h);
+                if (room.free(new FactorySpace.Rect(rail()+8,row(0),w,h))) return panel(rail()+8,row(0),w,h);
+                if (w == highest) {
+                    // In a small viewport the only wide strip may be just
+                    // below Jade. Use the gap before ellipsizing a receipt.
+                    var fit = room.place(x,5,w,h,0);
+                    if (fit != null) return panel(fit.x(),fit.y(),w,h);
                 }
-                return panel(start(),base(),182,24);
+                if (w == min) break;
             }
+            return null;
+        }
+
+        Button controls(double x, double y) {
+            if (!equals(drawn)) return null;
+            for (var b : buttons)
+                if (b.hit(x,y) && !ModuleHud.withdrawn(this,b)) return b;
             return null;
         }
 
@@ -215,11 +317,17 @@ public final class WorkshopDock {
 
     // Hit-test the exact labels shown last frame, even while picking resets the world target.
     private static Layout drawn;
+    private static final java.util.List<Button> buttons = new java.util.ArrayList<>();
     private static final java.util.List<Button> panels = new java.util.ArrayList<>();
 
     static void beginFrame(Layout layout) {
         drawn = layout;
         panels.clear();
+        buttons.clear();
+    }
+
+    static void register(Button b) {
+        buttons.add(b);
     }
 
     static void protect(Button b) {
@@ -228,13 +336,100 @@ public final class WorkshopDock {
 
     static void protectForLabels(FactorySpace space, Layout layout) {
         if (!layout.equals(drawn)) return;
+        for (var b : buttons) space.reserve(b.x(),b.y(),b.w(),b.h());
         for (var b : panels) space.reserve(b.x(),b.y(),b.w(),b.h());
     }
 
-    private static Button pressed;
-    private static long pressedAt;
+    /// Only a press and release on the same painted command can dispatch it.
+    /// The server may re-quote another site under the same Build button.
+    record Press(Layout layout, Button target, Object owner, Object quote) {
+        boolean accepts(Layout current, Button hit, Object active, Object approval) {
+            return layout.equals(current) && target.equals(hit) && owner == active && quote == approval;
+        }
+    }
+
+    /// These tools are mutually exclusive. Only their current, painted
+    /// server quote can authorize a release on the shared check mark.
+    private enum Draft {
+        ROUTE, TURN, ROOF, ROLLS, BEAM;
+
+        static Draft current() {
+            if (BeltTurnDraft.active()) return TURN;
+            if (RunwayDraft.active()) return BEAM;
+            if (CanopyDraft.active()) return ROOF;
+            if (RollDraft.active()) return ROLLS;
+            return ROUTE;
+        }
+
+        boolean editable() {
+            return switch (this) {
+                case BEAM -> RunwayDraft.editable();
+                case ROOF -> CanopyDraft.editable();
+                case ROLLS -> RollDraft.editable();
+                default -> true;
+            };
+        }
+
+        boolean submitted() {
+            return switch (this) {
+                case TURN -> BeltTurnDraft.submitted();
+                case BEAM -> RunwayDraft.submitted();
+                case ROOF -> CanopyDraft.submitted();
+                case ROLLS -> RollDraft.submitted();
+                default -> false;
+            };
+        }
+
+        Object quote() {
+            return switch (this) {
+                case TURN -> BeltTurnDraft.quote();
+                case BEAM -> RunwayDraft.quote();
+                case ROOF -> CanopyDraft.quote();
+                case ROLLS -> RollDraft.quote();
+                default -> null;
+            };
+        }
+    }
+
+    static boolean submitted() { return Draft.current().submitted(); }
+
+    private record Context(boolean planning, boolean combat, ModulePlanner planner, Object source,
+                           Object corner, Object pin, int slot, Object item, int anchors,
+                           boolean locked, boolean single, Draft draft, int layer) {
+        Object quote() { return planner == null ? draft.quote() : planner.review; }
+
+        static Context current() {
+            var p = Minecraft.getInstance().player;
+            var m = ModulePlanner.current();
+            return new Context(CameraController.planning(), WorkshopMode.combat(), m,
+                    m == null ? null : m.source, m == null ? null : m.origin, m == null ? null : m.pinned,
+                    p.getInventory().getSelectedSlot(), p.getMainHandItem().getItem(),
+                    WorkshopPlan.anchorCount(), WorkshopPlan.confirmed(),
+                    BeltDrawing.single(), Draft.current(), CameraController.layer());
+        }
+    }
+
+    private static Press press;
+    private static Context painted;
+    private static Object approval;
+
+    static void beginInput() {
+        var next = Context.current();
+        if (!next.equals(painted)) {
+            press = null;
+            painted = next;
+        }
+        approval = painted.quote();
+    }
+
+    static void interrupt() {
+        press = null;
+        painted = null;
+        approval = null;
+    }
+
     static boolean pressed(Button button) {
-        return button.equals(pressed) && System.nanoTime()-pressedAt < 130_000_000L;
+        return press != null && button.equals(press.target) && button.hit(CameraController.cursorX(), CameraController.cursorY());
     }
 
     static boolean visible() {
@@ -253,20 +448,31 @@ public final class WorkshopDock {
     public static boolean contains(double x, double y) { return hit(x,y) != null; }
 
     public static void click(double x, double y) {
-        if (visible()) {
-            var w = Minecraft.getInstance().getWindow();
-            if (ModuleHud.click(current(w.getGuiScaledWidth(),w.getGuiScaledHeight()),x,y)) return;
-            if (FactoryPorts.click(x,y)) return;
-        }
+        press = null;
+        if (!visible() || FactoryPorts.click(x,y)) return;
         Button b = hit(x,y);
-        if (b == null || !b.tool.context().enabled()) return;
-        if (ModulePlanner.active() && b.tool != Tool.UP && b.tool != Tool.DOWN
-                && b.tool != Tool.EXIT && b.tool != Tool.MODE && b.tool != Tool.SLOT) return;
-        pressed = b;
-        pressedAt = System.nanoTime();
+        if (b == null || !b.enabled() || !Context.current().equals(painted)) return;
+        boolean purchase = b.module == ModuleHud.Tool.BUILD || b.tool == Tool.BUILD;
+        if (purchase && approval != painted.quote()) return;
+        press = new Press(drawn, b, painted, purchase ? approval : null);
+    }
+
+    public static void release() {
+        var held = press;
+        press = null;
+        if (held == null || !visible() || CameraController.orbiting() || !Context.current().equals(painted)) return;
+        Button b = hit(CameraController.cursorX(), CameraController.cursorY());
+        var w = Minecraft.getInstance().getWindow();
+        var layout = current(w.getGuiScaledWidth(),w.getGuiScaledHeight());
+        if (b == null || !b.enabled() || !held.accepts(layout,b,painted,
+                b.module == ModuleHud.Tool.BUILD || b.tool == Tool.BUILD ? painted.quote() : null)) return;
+        if (b.module != null) {
+            b.module.execute(painted.planner);
+            return;
+        }
         if (b.tool == Tool.CANCEL || b.tool == Tool.BUILD || b.tool == Tool.SLOT
                 || b.tool == Tool.MODE || b.tool == Tool.EXIT) placing = false;
-        b.tool.context().execute(b.slot);
+        b.tool.execute(b.slot);
     }
 
     private static boolean placing;

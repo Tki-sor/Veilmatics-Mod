@@ -19,6 +19,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.BlockItem;
@@ -47,6 +48,12 @@ public final class WorkshopPlan {
     private static final List<BlockPos> anchors = new ArrayList<>();
     private static final List<Boolean> axes = new ArrayList<>();
     private static final Set<BlockPos> attempted = new HashSet<>();
+    // A rejected prediction never contributes to the receipt. Retrying
+    // the same locked plan must not count a coordinate twice.
+    private static final Set<BlockPos> acknowledged = new HashSet<>();
+    private static BlockPos sent;
+    private static Component receipt;
+    private static long signedAt;
     private static List<BlockPos> locked = List.of();
     private static List<Cell> blueprint = List.of();
     private static Direction reference;
@@ -307,10 +314,33 @@ public final class WorkshopPlan {
         lockedFacing = null;
         snapshotFacing = null;
         attempted.clear();
+        acknowledged.clear();
+        sent = null;
+    }
+
+    /// Batch replies reach here only after a committed server transaction.
+    static void completed(int newlyBuilt) {
+        clear();
+        if (newlyBuilt > 0) sign(WorkshopDock.label("done", newlyBuilt));
+    }
+
+    static void sign(Component text) {
+        var level = Minecraft.getInstance().level;
+        if (level == null || world != level || !CameraController.planning() || ModulePlanner.active()) return;
+        signedAt = level.getGameTime();
+        receipt = text;
+    }
+
+    static Component receipt() {
+        if (receipt != null && (world == null || world != Minecraft.getInstance().level
+                || world.getGameTime()-signedAt >= 46 || !CameraController.planning() || ModulePlanner.active()))
+            receipt = null;
+        return receipt;
     }
 
     public static void reset() {
         clear();
+        receipt = null;
         BeltDrawing.leave();
         world = null;
         material = ItemStack.EMPTY;
@@ -331,15 +361,17 @@ public final class WorkshopPlan {
         if (WorkshopMode.combat()) return false;
         var held = mc.player.getMainHandItem();
         int selected = mc.player.getInventory().getSelectedSlot();
-        // 生存模式放完最后一块时允许在同一槽补货。
-        if (selected != slot || !(held.isEmpty() && confirmed())
+        // A committed batch can empty this slot before the signed reply.
+        // Keep only that pending draft alive; its timeout is still ticked.
+        boolean signing = selected == slot && held.isEmpty() && WorkshopDock.submitted();
+        if (selected != slot || !(signing || held.isEmpty() && confirmed())
                 && !ItemStack.isSameItemSameComponents(held, material)) {
             clear();
             slot = selected;
             material = held.copyWithCount(1);
         }
         if (!CameraController.controlsActive() || !CameraController.planning()) running = false;
-        return CameraController.controlsActive() && held.getItem() instanceof BlockItem;
+        return CameraController.controlsActive() && (signing || held.getItem() instanceof BlockItem);
     }
 
     private static boolean editing() {
@@ -627,7 +659,7 @@ public final class WorkshopPlan {
     }
 
     public static void undo() {
-        if (BeltTurnDraft.submitted()) return;
+        if (WorkshopDock.submitted()) return;
         if (RollDraft.active() || BeltTurnDraft.active()) { clear(); return; }
         if (CanopyDraft.active()) { CanopyDraft.undo(); shown = false; return; }
         if (RunwayDraft.active()) { RunwayDraft.undo(); shown = false; return; }
@@ -837,6 +869,10 @@ public final class WorkshopPlan {
             if (status == Status.READY || status == Status.SUPPORT_NEEDED || status == Status.PENDING) {
                 supports.put(pos, state);
             }
+            if (pos.equals(sent) && !PlacementAck.pending()) {
+                if (status == Status.BUILT) acknowledged.add(pos);
+                sent = null;
+            }
             var cell = new Cell(pos, state, status);
             snapshot.add(cell);
             if (status != Status.BUILT) {
@@ -880,7 +916,7 @@ public final class WorkshopPlan {
         if (!confirmed() || PlacementAck.pending()) return;
         if (remaining == 0) {
             if (beltPlan) BeltDrawing.completed();
-            clear();
+            completed(acknowledged.size());
         } else if (next == null) {
             running = false;
         } else if (running && cooldown == 0 && !mc.player.isUsingItem() && !mc.options.keyUse.isDown()) {
@@ -888,6 +924,7 @@ public final class WorkshopPlan {
             attempted.add(next.pos());
             cooldown = 4;
             PlanPlacement.place(next.pos(), next.state(), siblings);
+            sent = PlacementAck.position();
         }
     }
 

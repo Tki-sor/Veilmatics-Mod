@@ -67,7 +67,41 @@ final class RopeRigTest {
         System.out.println("Ropeway Loader: 16 orders, " + frames + " tick snapshots");
     }
 
+    private static void shadowAtlas() {
+        try (var in = RopeRigTest.class.getResourceAsStream("/assets/veilmatics/textures/effect/landing.png")) {
+            if (in == null) throw new AssertionError("missing landing stamps");
+            var atlas = javax.imageio.ImageIO.read(in);
+            if (atlas == null || atlas.getWidth() != 32 || atlas.getHeight() != 16)
+                throw new AssertionError("bad landing sheet");
+            for (int y = 0; y < 16; y++) {
+                for (int x = 0; x < 32; x++) {
+                    int alpha = atlas.getRGB(x, y) >>> 24;
+                    if (alpha != atlas.getRGB(x ^ 15, y) >>> 24 || alpha != atlas.getRGB(x, 15 - y) >>> 24)
+                        throw new AssertionError("grip stamp drifts on reversal");
+                    if ((x % 16 == 0 || x % 16 == 15 || y == 0 || y == 15) && alpha != 0)
+                        throw new AssertionError("blur bleeds between stamps");
+                }
+            }
+            if (atlas.getRGB(4, 4) >>> 24 < 230 || atlas.getRGB(8, 8) >>> 24 < 230
+                    || atlas.getRGB(19, 8) >>> 24 < 230 || atlas.getRGB(23, 8) >>> 24 > 32)
+                throw new AssertionError("closed pan or open gripper silhouette");
+        } catch (java.io.IOException e) {
+            throw new AssertionError(e);
+        }
+    }
+
     private static void shadows() {
+        shadowAtlas();
+        for (int i = 0; i <= 4096; i++) {
+            double fraction = i / 4096d;
+            int actual = SuspendedFoot.supported(94, fraction, 1);
+            if (actual < 0 || actual > 94 || actual < SuspendedFoot.supported(94, fraction - 1 / 4096d, 1))
+                throw new AssertionError("unreliable receiving area");
+            if (fraction > 0 && SuspendedFoot.supported(94, fraction, fraction) != 94)
+                throw new AssertionError("seam thins on continuous floor");
+        }
+        if (SuspendedFoot.supported(94, 0, 0) != 0 || SuspendedFoot.supported(94, .05, 1) > 1)
+            throw new AssertionError("open floor or thin railing");
         for (int turn = -120; turn <= 120; turn++) {
             double pitch = turn * .1;
             double x = SuspendedFoot.underBasket(2, pitch);
@@ -80,6 +114,8 @@ final class RopeRigTest {
         for (int i = 0; i < 600; i++) {
             double height = i / 20d;
             double a = SuspendedFoot.edge(.485, height);
+            if (SuspendedFoot.basketWidth(height) > GondolaRig.LANE / 16d)
+                throw new AssertionError("overlapping returns");
             if (a >= .5 || SuspendedFoot.ink(height, 5, false) > SuspendedFoot.ink(height, 5, true)
                     || SuspendedFoot.ink(height, 5, true) < SuspendedFoot.ink(height + .05, 5, true))
                 throw new AssertionError("fading footprint");

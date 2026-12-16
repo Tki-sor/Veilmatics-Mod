@@ -1,12 +1,18 @@
 package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.client.FactorySpace.Rect;
+import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.toasts.AdvancementToast;
 import net.minecraft.client.gui.components.toasts.RecipeToast;
 import net.minecraft.client.gui.components.toasts.Toast;
 import net.minecraft.client.gui.components.toasts.TutorialToast;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import org.jspecify.annotations.Nullable;
 
 /// Only reposition the native unlocks. Never adjust the player's Jade settings,
@@ -21,7 +27,53 @@ public final class WorkshopNotices {
         Toast getToast();
     }
 
+    private static final Identifier BADGE = Identifier.fromNamespaceAndPath("veilmatics","workshop/effect");
+    private static final Identifier BEACON = Identifier.fromNamespaceAndPath("veilmatics","workshop/effect_ambient");
+    private static FactorySpace.Badges effects;
+    private static @Nullable Rect last;
+    private static int effectWidth, effectPadding;
+
+    public static Identifier frame(Identifier original) {
+        if (!original.getNamespace().equals("minecraft")) return original;
+        return switch (original.getPath()) {
+            case "hud/effect_background" -> BADGE;
+            case "hud/effect_background_ambient" -> BEACON;
+            default -> original;
+        };
+    }
+
+    /// Don't call modded visibility handlers twice. If a provider hides an
+    /// icon we'll reserve a little extra room rather than disturb its state.
+    public static void beginEffects(GuiGraphicsExtractor g) {
+        var mc = Minecraft.getInstance();
+        var player = mc.player;
+        if (mc.gui.screen() != null || mc.gui.hud.isHidden() || player == null) return;
+        int good = 0, other = 0;
+        for (var effect : player.getActiveEffects()) {
+            if (!effect.showIcon()) continue;
+            if (effect.getEffect().value().isBeneficial()) good++; else other++;
+        }
+        if (good + other == 0) return;
+        effectWidth = g.guiWidth();
+        effectPadding = mc.isDemo() ? 15 : 0;
+        effects = FactorySpace.Badges.fit(effectWidth,WorkshopDock.visible(),
+                FactoryLabels.jade(),last,effectPadding,good,other);
+    }
+
+    public static int badgeX(int x) {
+        if (effects == null || x >= effectWidth) return x;
+        return effects.x((effectWidth-x)/25 - 1);
+    }
+
+    public static int badgeY(int x, int y) {
+        if (effects == null || x >= effectWidth) return y;
+        return effects.y((effectWidth-x)/25 - 1, y < 27 + effectPadding);
+    }
+
+    static @Nullable Rect badges() { return effects == null ? null : effects.box(); }
+
     private static @Nullable Rect lane;
+    private static int priorWidth;
 
     private WorkshopNotices() {}
 
@@ -29,8 +81,37 @@ public final class WorkshopNotices {
         return toast instanceof RecipeToast || toast instanceof AdvancementToast || toast instanceof TutorialToast;
     }
 
-    static void clear() {
+    private static @Nullable Supplier<@Nullable ScreenRectangle> ingredientShelf;
+
+    /// Runtime binding keeps the vanilla-only client free of references to JEI.
+    public static void shelf(@Nullable Supplier<@Nullable ScreenRectangle> bounds) {
+        ingredientShelf = bounds;
+    }
+
+    /// Defer unlocks only over occupied space. In particular the creative tab
+    /// pager sits ABOVE the inventory, while JEI can start at the top edge.
+    /// Never defer actionable tutorial hints on vanilla menus, or mod warnings.
+    public static boolean blocked(@Nullable Screen screen, Toast toast, int slot) {
+        if (screen == null || !ordinary(toast)) return false;
+        if (screen instanceof WorkshopSurface) return true;
+        if (slot < 0 || toast instanceof TutorialToast) return false;
+        int x = screen.width - toast.width(), y = slot * 32, bottom = y + toast.height();
+        if (screen instanceof AbstractContainerScreen<?> panel) {
+            boolean tabs = panel instanceof CreativeModeInventoryScreen;
+            if (panel.getLeftPos() + panel.getImageWidth() + 4 > x
+                    && panel.getTopPos() - (tabs ? 55 : 4) < bottom
+                    && panel.getTopPos() + panel.getImageHeight() + (tabs ? 30 : 4) > y) return true;
+        }
+        var shelf = ingredientShelf == null ? null : ingredientShelf.get();
+        return shelf != null && shelf.right() > x && shelf.top() < bottom && shelf.bottom() > y;
+    }
+
+    static void clear(@Nullable Rect prior, int width) {
+        // Only geometry is carried for one extraction. Never an entity or a world target.
+        last = priorWidth == width ? prior : null;
+        priorWidth = width;
         lane = null;
+        effects = null;
     }
 
     static void begin(GuiGraphicsExtractor g, boolean workshop) {
@@ -46,7 +127,7 @@ public final class WorkshopNotices {
         var guide = left < w ? new Rect(left, header.guideY(left), w - left, DemoQuest.height(w)) : null;
         boolean rail = workshop && CameraController.planning() && !ModulePlanner.active();
         int band = rail && high + 90 <= h ? 90 : 51;
-        lane = FactorySpace.notifications(w, h, span, high, workshop, band, header.measured(), guide);
+        lane = FactorySpace.notifications(w, h, span, high, workshop, band, header.measured(), guide, badges());
     }
 
     static int limit(int x, int y) {
@@ -55,6 +136,7 @@ public final class WorkshopNotices {
 
     static void reserve(FactorySpace space) {
         if (lane != null) space.reserve(lane);
+        if (effects != null) space.reserve(effects.box());
     }
 
     public static int offset(Toast toast) {

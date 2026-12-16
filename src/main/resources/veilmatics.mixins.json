@@ -27,6 +27,7 @@
     "AdvancementFinishMixin",
     "HintFinishMixin",
     "WorkshopTooltipMixin",
+    "WorkshopItemSourceMixin",
     "WorkshopToastMixin",
     "WorkshopVisibleToastMixin",
     "jei.RecipeSurfaceMixin",

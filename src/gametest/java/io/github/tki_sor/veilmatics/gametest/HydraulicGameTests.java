@@ -96,6 +96,7 @@ public final class HydraulicGameTests {
     private static final Identifier DRIVE = id("hydraulic_meter_reload");
     private static final Identifier GRID = id("hydraulic_closed_mesh");
     private static final Identifier QUENCH = id("hydraulic_quench_switch");
+    private static final Identifier QUENCH_LAMP = id("hydraulic_quench_lamp");
     private static final Identifier VIEW = id("hydraulic_observer_sync");
     private static final Identifier SOCKETS = id("hydraulic_turned_ports");
     private static final BlockPos PIPE = new BlockPos(2, 1, 2);
@@ -133,13 +134,14 @@ public final class HydraulicGameTests {
             registry.register(GRID, HydraulicBenchChecks::manifold);
             registry.register(VIEW, HydraulicGameTests::observers);
             registry.register(QUENCH, HydraulicGameTests::quench);
+            registry.register(QUENCH_LAMP, HydraulicGameTests::quenchLamp);
         });
     }
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(ROLLBACK);
-        for (var test : List.of(ROLLBACK, FACES, PRIORITY, LAVA, CROSS, RESERVE, COMMIT, TEMPER, HEAD, SEAM, MILL, METERS, SURVEY, PANEL, SOCKETS, DRIVE, GRID, VIEW, QUENCH, RELAY, FLOAT, SHUTTLE, RUNNER, WEIR, HIGH, WET, FINS, CAPTURE, TOWER)) {
-            var data = new TestData<>(environment, id("press_test"), test.equals(CAPTURE) ? 560 : test.equals(QUENCH) ? 400 : 200, 0, true);
+        for (var test : List.of(ROLLBACK, FACES, PRIORITY, LAVA, CROSS, RESERVE, COMMIT, TEMPER, HEAD, SEAM, MILL, METERS, SURVEY, PANEL, SOCKETS, DRIVE, GRID, VIEW, QUENCH, QUENCH_LAMP, RELAY, FLOAT, SHUTTLE, RUNNER, WEIR, HIGH, WET, FINS, CAPTURE, TOWER)) {
+            var data = new TestData<>(environment, id("press_test"), test.equals(CAPTURE) || test.equals(QUENCH_LAMP) ? 560 : test.equals(QUENCH) ? 400 : 200, 0, true);
             event.registerTest(test, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, test), data));
         }
     }
@@ -717,6 +719,48 @@ public final class HydraulicGameTests {
             t.setBlock(stream.above(), Blocks.AIR);
             t.setBlock(stream, Blocks.AIR);
             gauge(t, gauge, inside | ready, 250, 1000, 16);
+        }).thenSucceed();
+    }
+
+    /// Walk one unmodified production schedule from dry to a real delivery.
+    /// Identical failed retries must not keep broadcasting the same fault.
+    private static void quenchLamp(GameTestHelper t) {
+        t.setBlock(CELL.north(), Blocks.BARREL);
+        t.setBlock(CELL, ROCK_CONDENSER.get());
+        var unit = t.getBlockEntity(CELL, ProcessBuffer.class);
+        var bin = t.getBlockEntity(CELL.north(), BarrelBlockEntity.class);
+        var steam = CELL.south(2);
+        long[] last = new long[1];
+        t.startSequence().thenExecuteAfter(15, () -> {
+            t.assertTrue(unit.mode() == ProcessBuffer.DRY && unit.faultPort() == MachinePorts.Role.WATER, "needs water");
+            insert(t, tap(t, CELL, WEST), water(), 500, 500);
+        }).thenExecuteAfter(80, () -> {
+            t.assertTrue(unit.mode() == ProcessBuffer.NO_STOCK && unit.faultPort() == MachinePorts.Role.MEDIUM, "needs lava");
+            insert(t, tap(t, CELL, EAST), FluidResource.of(Fluids.LAVA), 1000, 1000);
+        }).thenExecuteAfter(80, () -> {
+            t.assertTrue(unit.mode() == ProcessBuffer.UNPOWERED && unit.faultPort() == MachinePorts.Role.POWER, "no cable");
+            t.setBlock(CELL.south(), POWER_CABLE.get());
+            for (int i = 0; i < bin.getContainerSize(); i++) bin.setItem(i, new ItemStack(Items.STONE, 64));
+        }).thenExecuteAfter(80, () -> {
+            t.assertTrue(unit.mode() == ProcessBuffer.JAMMED && unit.faultPort() == MachinePorts.Role.PRODUCT, "blocked output");
+            bin.clearContent();
+        }).thenExecuteAfter(80, () -> {
+            t.assertTrue(unit.mode() == ProcessBuffer.UNPOWERED && unit.faultPort() == MachinePorts.Role.POWER, "open circuit");
+            last[0] = unit.sampleTick();
+        }).thenExecuteAfter(20, () -> {
+            t.assertTrue(unit.sampleTick() == last[0], "stable lamp should be quiet");
+            t.assertValueEqual(unit.waterMb(), 500, "no leaks on a failed retry");
+            t.setBlock(steam.above(), Blocks.BARREL);
+            t.setBlock(steam, STEAM_GENERATOR.get());
+            t.getBlockEntity(steam.above(), BarrelBlockEntity.class).setItem(0, new ItemStack(Items.COAL));
+            insert(t, tap(t, steam, SOUTH), water(), 1000, 1000);
+        }).thenExecuteAfter(20, () -> {
+            t.assertTrue(unit.faultPort() == null && unit.mode() == ProcessBuffer.IDLE, "charge without a false delivery");
+        }).thenExecuteAfter(60, () -> {
+            t.assertTrue(unit.mode() == ProcessBuffer.RUNNING && unit.faultPort() == null, "first stroke");
+            t.assertValueEqual(bin.countItem(Items.COBBLESTONE), 4, "one batch");
+            t.assertValueEqual(unit.waterMb(), 250, "one debit");
+            t.assertValueEqual(unit.lavaMb(), 1000, "retained heat core");
         }).thenSucceed();
     }
 

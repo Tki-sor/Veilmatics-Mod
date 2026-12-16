@@ -1,0 +1,6 @@
+{
+  "parent": "veilmatics:block/mill_floor",
+  "textures": {
+    "top": "veilmatics:block/mill_floor_rivet"
+  }
+}

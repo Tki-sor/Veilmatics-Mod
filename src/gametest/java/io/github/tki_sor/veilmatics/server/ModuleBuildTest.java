@@ -777,6 +777,67 @@ public final class ModuleBuildTest {
         t.assertTrue(copy != null && copy.isEmpty() && bin.getItem(0).getCount() == 17, "No stock in the replica");
         t.assertTrue(level.getBlockState(src.east()) == press && level.getBlockState(dst.south().above(2)).is(CRANE_RAIL.get()),
                 "Source and overhead left intact");
+        var motor = ELECTRIC_MOTOR.get().defaultBlockState().setValue(ElectricMotorBlock.FACING, NORTH);
+        t.setBlock(from.south(4), motor);
+        var drive = ModuleDrawing.capture(player, src.south(4), src.south(4));
+        var rear = to.south(4).west();
+        t.setBlock(rear, motor.setValue(ElectricMotorBlock.FACING, WEST));
+        var facing = new ModulePlacement(player, drive, dst.south(4), CLOCKWISE_90).marks.getFirst();
+        t.assertTrue(facing.pending() == ModuleRule.bit(WEST) && facing.joined() == 0,
+                "Touching motor inputs are not a power connection");
+        t.setBlock(rear, POWER_CABLE.get());
+        var wired = new ModulePlacement(player, drive, dst.south(4), CLOCKWISE_90).marks.getFirst();
+        t.assertTrue(wired.pending() == 0 && wired.joined() == ModuleRule.bit(WEST),
+                "The fixed motor inlet meets the wire after a quarter turn");
+        t.setBlock(rear, FLYWHEEL_STARTER.get().defaultBlockState().setValue(FlywheelStarterBlock.FACING, EAST));
+        var axle = new ModulePlacement(player, drive, dst.south(4), CLOCKWISE_90).marks.getFirst();
+        t.assertTrue(axle.joined() == ModuleRule.bit(WEST), "The starter's nose also supplies the motor");
+
+        var store = POWER_ACCUMULATOR.get().defaultBlockState().setValue(PowerAccumulatorBlock.FACING,NORTH);
+        t.setBlock(from.south(4), store);
+        var battery = ModuleDrawing.capture(player, src.south(4), src.south(4));
+        var generator = STEAM_GENERATOR.get().defaultBlockState().setValue(SteamGeneratorBlock.FACING,EAST);
+        var nose = to.south(4).east();
+        t.setBlock(rear, motor.setValue(ElectricMotorBlock.FACING, WEST));
+        t.setBlock(nose, generator.setValue(SteamGeneratorBlock.FACING, WEST));
+        var swapped = new ModulePlacement(player, battery, dst.south(4), CLOCKWISE_90).marks.getFirst();
+        t.assertTrue(swapped.joined() == 0 && swapped.pending() == (ModuleRule.bit(EAST) | ModuleRule.bit(WEST)),
+                "An input facing another input and a source facing another source both stay open");
+        t.setBlock(rear, generator);
+        t.setBlock(nose, motor.setValue(ElectricMotorBlock.FACING, EAST));
+        var useful = new ModulePlacement(player, battery, dst.south(4), CLOCKWISE_90).marks.getFirst();
+        t.assertTrue(useful.pending() == 0 && useful.joined() == (ModuleRule.bit(EAST) | ModuleRule.bit(WEST)),
+                "Rotated battery receives on the west and supplies to the east");
+        t.setBlock(rear, store.setValue(PowerAccumulatorBlock.FACING, EAST));
+        t.setBlock(nose, store.setValue(PowerAccumulatorBlock.FACING, EAST));
+        t.assertTrue(new ModulePlacement(player, battery, dst.south(4), CLOCKWISE_90).marks.getFirst().joined() == 0,
+                "Storage cannot charge another storage unit directly");
+        var yoke = SUPPLY_YOKE.get().defaultBlockState();
+        t.setBlock(rear, yoke.setValue(SupplyYokeBlock.FACING, EAST));
+        t.setBlock(nose, yoke.setValue(SupplyYokeBlock.FACING, NORTH));
+        t.assertTrue(new ModulePlacement(player, battery, dst.south(4), CLOCKWISE_90).marks.getFirst().pending() == 0,
+                "Yoke nose feeds the inlet, shoulder takes the output");
+        t.setBlock(rear, yoke.setValue(SupplyYokeBlock.FACING,NORTH));
+        t.setBlock(nose, yoke.setValue(SupplyYokeBlock.FACING,WEST));
+        t.assertTrue(new ModulePlacement(player, battery, dst.south(4), CLOCKWISE_90).marks.getFirst().joined() == 0,
+                "Yokes do not accept reverse flow");
+
+        // An unquoted sketch has two wires and a motor. The third wire sits
+        // outside the cut; it is a future connection, not a connected sleeve.
+        var origin = from.south(4).east();
+        for (int x = 0; x < 3; x++) t.setBlock(origin.east(x), POWER_CABLE.get());
+        t.setBlock(origin.south(), motor.setValue(ElectricMotorBlock.FACING, SOUTH));
+        var start = t.absolutePos(origin);
+        var drawing = command(new ModuleSession(), player, 1, ModuleNet.Action.CAPTURE, 0, 0, 0,
+                start, start.east().south());
+        t.assertTrue(drawing.issue() == ModuleIssue.CLEAR && drawing.cells().size() == 3, "Cable sketch");
+        var elbow = drawing.cells().stream().filter(cell -> cell.key() == 0).findFirst().orElseThrow();
+        var cut = drawing.cells().stream().filter(cell -> cell.pending() == ModuleRule.bit(EAST)).findFirst().orElseThrow();
+        var turned = elbow.shape().rotate(CLOCKWISE_90);
+        t.assertTrue(PowerCableBlock.joined(turned, SOUTH) && PowerCableBlock.joined(turned, WEST)
+                && !PowerCableBlock.joined(turned, NORTH) && !PowerCableBlock.joined(turned, EAST)
+                && PowerCableBlock.joined(cut.shape(), WEST) && !PowerCableBlock.joined(cut.shape(), EAST)
+                && cut.joined() == 0, "Rotate the two internal sleeves but never claim an unquoted outside connection");
         System.out.println("MODULE/TURN shells=4 charged=6 source_ore=17 new_ore=0 rail=kept parcel=12");
         t.succeed();
     }

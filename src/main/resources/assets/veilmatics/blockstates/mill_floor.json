@@ -1,7 +1,10 @@
 {
   "variants": {
-    "": {
-      "model": "veilmatics:block/mill_floor"
-    }
+    "": [
+      { "model": "veilmatics:block/mill_floor" },
+      { "model": "veilmatics:block/mill_floor_brush" },
+      { "model": "veilmatics:block/mill_floor_frost" },
+      { "model": "veilmatics:block/mill_floor_rivet" }
+    ]
   }
 }

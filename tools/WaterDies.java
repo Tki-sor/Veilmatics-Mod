@@ -9,7 +9,7 @@ import javax.imageio.ImageIO;
 /// java tools/WaterDies.java [output-directory]
 final class WaterDies {
     private static final Path DEFAULT = Path.of("src/main/resources/assets/veilmatics/textures/block");
-    private static final String SWATCHES = "0123456789abcdefpqrstughijxyvw";
+    private static final String SWATCHES = "0123456789abcdefpqrstughijyvw";
     private static final int[] PIGMENT = {
         // Cast iron, blue enamel, brushed zinc. The rim and its contact
         // return are short lines, not dark frames around each panel.
@@ -19,8 +19,8 @@ final class WaterDies {
         0x472f28, 0x714433, 0x955835, 0xba7845, 0xd49961, 0xf3ba73,
         // Pressure enamel. Dark teal does not mean the tank is full.
         0x1c4b54, 0x246373, 0x328791, 0x60bbbf, 0x9bdbd9, 0xc7f1e6,
-        // g/h/i/j are glass only, in ARGB. x is a white tint source.
-        0x1c9ddee4, 0x4975b6cc, 0x7caff1ec, 0xb1d8f8ec, 0xffffff,
+        // g/h/i/j are glass only, in ARGB.
+        0x1c9ddee4, 0x4975b6cc, 0x7caff1ec, 0xb1d8f8ec,
         // Four-window overheat and the two pressure-witness bands.
         0xffdf98, 0xc85432, 0xfd743c
     };
@@ -65,6 +65,8 @@ final class WaterDies {
 
         // Lower edge is against the deck. The window stays translucent;
         // water and the moving level line come from the existing renderer.
+        // LiquidMesh samples its white from fluid_pipe, not this sheet.
+        // Keep all four return edges dark, including the last corner texel.
         plate("surge_tank",
             "7788777777766665",
             "5344444444433322",
@@ -81,7 +83,7 @@ final class WaterDies {
             "3576655555556521",
             "2deeeeeeeedddd21",
             "1baabbbbbbbbba10",
-            "100000000000000x");
+            "1000000000000001");
         // Riser in the inventory and at the lowest LOD.
         plate("riser_glass",
             "5776656666577665",

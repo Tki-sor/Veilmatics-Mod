@@ -1,7 +1,6 @@
 package io.github.tki_sor.veilmatics.client.mixin;
 
 import io.github.tki_sor.veilmatics.client.WorkshopNotices;
-import io.github.tki_sor.veilmatics.client.WorkshopSurface;
 import java.util.BitSet;
 import java.util.List;
 import java.util.function.Predicate;
@@ -18,6 +17,7 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 abstract class WorkshopToastMixin implements WorkshopNotices.Stack {
     @Shadow @Final private List<?> visibleToasts;
     @Shadow @Final private BitSet occupiedSlots;
+    @Shadow private int findFreeSlotsIndex(int count) { throw new AssertionError(); }
 
     @Override
     public int veilmatics$ordinaryWidth() {
@@ -41,7 +41,10 @@ abstract class WorkshopToastMixin implements WorkshopNotices.Stack {
     @ModifyArg(method = "update", index = 0, at = @At(value = "INVOKE",
             target = "Ljava/util/Deque;removeIf(Ljava/util/function/Predicate;)Z"))
     private Predicate<? super Toast> veilmatics$afterWork(Predicate<? super Toast> start) {
-        if (!(Minecraft.getInstance().gui.screen() instanceof WorkshopSurface)) return start;
-        return toast -> !WorkshopNotices.ordinary(toast) && start.test(toast);
+        var screen = Minecraft.getInstance().gui.screen();
+        if (screen == null) return start;
+        return toast -> (!WorkshopNotices.ordinary(toast)
+                || !WorkshopNotices.blocked(screen, toast, findFreeSlotsIndex(toast.occcupiedSlotCount())))
+                && start.test(toast);
     }
 }

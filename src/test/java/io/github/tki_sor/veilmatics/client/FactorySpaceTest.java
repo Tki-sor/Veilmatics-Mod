@@ -9,7 +9,49 @@ import java.util.Random;
 public final class FactorySpaceTest {
     private FactorySpaceTest() {}
 
+    private static void statusLanes() {
+        check(FactorySpace.Badges.fit(427,true,true,null,0,0,0) == null);
+        for (int w : new int[]{320, 321, 352, 427, 533, 720}) {
+            var jade = new Rect(w/2-42,0,84,24);
+            var exit = new Rect(w-28,4,24,24);
+            for (int good = 0; good <= 8; good++) for (int bad = 0; bad <= 4; bad++) {
+                if (good + bad == 0) continue;
+                var lane = FactorySpace.Badges.fit(w,true,true,jade,0,good,bad);
+                var reserved = lane.box();
+                check(!reserved.touches(exit,1) && !reserved.touches(jade,1));
+                check(reserved.x()>=0 && reserved.right()<=w && reserved.bottom()<150);
+                var map = new java.util.ArrayList<Rect>();
+                for (int n=0; n<good + bad; ++n) {
+                    int i = n < good ? n : n - good;
+                    var slot = new Rect(lane.x(i),lane.y(i,n < good),24,24);
+                    check(reserved.hits(slot.x(),slot.y()) && reserved.hits(slot.right()-1,slot.bottom()-1));
+                    for (var prior : map) check(!slot.touches(prior,0));
+                    map.add(slot);
+                }
+                var header = new FactorySpace.Header(w,true,null,jade,reserved);
+                var guide = new Rect(w-142,header.guideY(w-142),142,51);
+                check(!reserved.touches(guide,1));
+                var toast = FactorySpace.notifications(w,240,160,64,true,90,jade,null,reserved);
+                if (reserved.bottom()+2+64<=150) check(!reserved.touches(toast,1));
+            }
+        }
+        // A beneficial and a harmful effect take two rows with or without Jade.
+        // Keep the full 47-unit card under both rows, including its bottom line.
+        var effects = FactorySpace.Badges.fit(320,true,false,null,0,1,1).box();
+        var bare = new FactorySpace.Header(320,false,null,null,effects);
+        var plain = new FactorySpace.Header(320,false);
+        check(plain.guideY(135) == 30 && bare.guideY(135) == 53);
+        var labels = new FactorySpace(320,240);
+        labels.reserve(effects);
+        labels.reserve(135,bare.guideY(135),185,47);
+        check(!labels.free(new Rect(147,80,98,18)));
+        check(labels.free(new Rect(147,102,98,18)));
+        var six = FactorySpace.Badges.fit(427,true,true,new Rect(178,0,69,24),0,6,0);
+        check(six.y(5,true)>six.y(0,true) && six.x(0)<427-28);
+    }
+
     public static void main(String[] args) {
+        statusLanes();
         compareWithPixelScan();
         var name = new Rect(107, 0, 106, 26);
         var quest = new Rect(184, 30, 130, 38);

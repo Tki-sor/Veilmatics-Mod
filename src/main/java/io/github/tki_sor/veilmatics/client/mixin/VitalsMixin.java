@@ -1,6 +1,9 @@
 package io.github.tki_sor.veilmatics.client.mixin;
 
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
+import com.llamalad7.mixinextras.sugar.Local;
+import com.llamalad7.mixinextras.sugar.ref.LocalIntRef;
+import io.github.tki_sor.veilmatics.client.WorkshopNotices;
 import io.github.tki_sor.veilmatics.client.WorkshopVitals;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -13,6 +16,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /// Keep NeoForge's separate named layers, camera player, original visibility
@@ -23,6 +27,27 @@ abstract class VitalsMixin {
     @Shadow public int rightHeight;
     @Shadow protected abstract LivingEntity getPlayerVehicleWithHealth();
     @Shadow protected abstract int getVehicleMaxHearts(LivingEntity mount);
+
+    @Inject(method = "extractEffects", at = @At("HEAD"))
+    private void veilmatics$effects(GuiGraphicsExtractor g, CallbackInfo ci) {
+        WorkshopNotices.beginEffects(g);
+    }
+
+    // Move both native frame variants and NeoForge's extractHudIcon callback
+    // together. The first two int locals are the benefit/harm counters.
+    @Inject(method = "extractEffects", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/effect/MobEffectInstance;isAmbient()Z"))
+    private void veilmatics$badge(GuiGraphicsExtractor g, CallbackInfo ci,
+            @Local(ordinal = 2) LocalIntRef x, @Local(ordinal = 3) LocalIntRef y) {
+        y.set(WorkshopNotices.badgeY(x.get(),y.get()));
+        x.set(WorkshopNotices.badgeX(x.get()));
+    }
+
+    @ModifyArg(method = "extractEffects", index = 1, at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIII)V"))
+    private Identifier veilmatics$effectFrame(Identifier original) {
+        return WorkshopNotices.frame(original);
+    }
 
     @Inject(method = "extractHearts", at = @At("HEAD"), cancellable = true)
     private void veilmatics$life(GuiGraphicsExtractor g, Player player, int left, int top,

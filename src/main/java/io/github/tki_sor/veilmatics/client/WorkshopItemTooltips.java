@@ -13,7 +13,6 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.Style;
 import net.minecraft.world.item.Item;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -80,14 +79,7 @@ public final class WorkshopItemTooltips {
     }
 
     private static void add(List<Component> lines, Font font, Component text, int color, int width) {
-        if (font.width(text) <= width) {
-            lines.add(text.copy().withColor(color));
-        } else {
-            // Only our own notes wrap. Native and third-party components retain their layout and styling.
-            for (var line : font.getSplitter().splitLines(text, width, Style.EMPTY)) {
-                lines.add(Component.literal(line.getString(Integer.MAX_VALUE)).withColor(color));
-            }
-        }
+        lines.addAll(WorkshopNotes.lines(font, text, color, width));
     }
 
     private record Guide(String prefix, List<String> details) {}

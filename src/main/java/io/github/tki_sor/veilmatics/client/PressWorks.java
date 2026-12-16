@@ -100,16 +100,16 @@ public final class PressWorks {
             boolean close = distance <= 24 * 24;
             float crown = close ? PressStroke.crown(stroke.progress, extension,
                     stroke.adjacent && now - stroke.start < stroke.ticks) : 0;
-            if (extension < .015f && crown < .005f) continue;
+            boolean cap = close && stroke.progress < PressRule.READY && camera.y > pos.getY() + .85;
+            if (extension < .015f && crown < .005f && !cap) continue;
             if (frame == null) frame = new Frame();
-            // The witness cleats are visible through the top opening, not through the casting.
-            boolean above = close && camera.y > pos.getY() + .96;
+            // The witness moves only while this client sees an actual paid stroke.
             var front = stroke.expected.getValue(MechanicalPressBlock.FACING);
             float filings = distance < 12 * 12 && stroke.contact != Long.MIN_VALUE && now >= stroke.contact
                     && now - stroke.contact < 5 && WorkDust.enabled() ? now - stroke.contact + partial : -1;
             frame.heads.add(new Head((float) (pos.getX() - camera.x), (float) (pos.getY() - camera.y),
                     (float) (pos.getZ() - camera.z), extension, LightCoordsUtil.getLightCoords(level, pos),
-                    stroke.progress, crown, above, front, filings));
+                    stroke.progress, crown, cap, front, filings));
         }
         if (frame != null) event.getRenderState().setRenderData(KEY, frame);
     }
@@ -136,6 +136,7 @@ public final class PressWorks {
             if (filings >= 0)
                 WorkDust.HOT.draw(pose, out, light, x + .5F + .25F * front.getStepX(),
                         y + .29375F, z + .5F + .25F * front.getStepZ(), front, filings);
+            if (above) piston(pose, out);
             if (extension < .015f) return;
             float die = y + PressStroke.dieY(extension) / 16;
             LiquidMesh.solid(SolidView.RELATIVE, pose, out, light, x + .358f, die + .06f, z + .358f,
@@ -145,11 +146,29 @@ public final class PressWorks {
             LiquidMesh.solid(SolidView.RELATIVE, pose, out, light, x + .262f, die, z + .262f,
                     x + .738f, die + .026f, z + .738f, 0xffb1baba, 0xff5c7479, 0xff243543);
             if (above) {
-                float tip = PressStroke.wedgeTip(extension) / 16;
                 float end = PressStroke.WEDGE_SEAT / 16;
+                float tip = PressStroke.wedgeTip(extension) / 16;
                 wedge(pose, out, end, tip);
                 wedge(pose, out, 1 - tip, 1 - end);
             }
+        }
+
+        /// The pilot shares the die's paid stroke, not the world clock. Its
+        /// collar lands above 12.37. Both upgrade marks sit on the shoulders.
+        /// At rest the two parked block models carry the same silhouette.
+        private void piston(PoseStack.Pose pose, VertexConsumer out) {
+            float down = 2.12F * extension;
+            sleeve(pose,out,6.49F,12.37F,14.65F-down,0xffd2e2e3,0xffa3b8c4,0xff48586b);
+            sleeve(pose,out,6.09F,14.65F-down,14.94F-down,0xff345460,0xff233d48,0xff12232b);
+            sleeve(pose,out,6.09F,14.94F-down,15.43F-down,0xffd2e2e3,0xffa3b8c4,0xff48586b);
+            sleeve(pose,out,6.41F,15.43F-down,15.64F-down,0xffecf7ed,0xffb6cad1,0xff849aaa);
+        }
+
+        private void sleeve(PoseStack.Pose pose, VertexConsumer out, float edge, float bottom,
+                            float top, int lit, int side, int shade) {
+            float inset = edge / 16;
+            LiquidMesh.solid(SolidView.RELATIVE,pose,out,light,x+inset,y+bottom/16,z+inset,
+                    x+1-inset,y+top/16,z+1-inset,lit,side,shade);
         }
 
         /// The ingot retains its old crown until contact. Only its excess height is
@@ -173,13 +192,12 @@ public final class PressWorks {
                     x + .5f + hx, y + (seat + crown) / 16, z + .5f + hz, 0xfff5f2df, 0xffbfc9c8, 0xff8597a3);
         }
 
-        /// Two brass wedges slide in the transverse channel above the die. The square moon-steel
-        /// crown, when fitted, straddles this channel; do not paint the wedges over its plate.
+        /// Guide shoes stop short of the centre well, even at full compression.
         private void wedge(PoseStack.Pose pose, VertexConsumer out, float from, float to) {
-            float side = 6.95f / 16;
-            LiquidMesh.solid(SolidView.RELATIVE, pose, out, light, x + (alongZ() ? side : from), y + 15.34f / 16,
-                    z + (alongZ() ? from : side), x + (alongZ() ? 1 - side : to), y + 15.68f / 16,
-                    z + (alongZ() ? to : 1 - side), 0xffffbe6e, 0xffaa5334, 0xff703829);
+            float side = 6.42f / 16;
+            LiquidMesh.solid(SolidView.RELATIVE, pose, out, light, x + (alongZ() ? side : from), y + 14.26f / 16,
+                    z + (alongZ() ? from : side), x + (alongZ() ? 1 - side : to), y + 14.98f / 16,
+                    z + (alongZ() ? to : 1 - side), 0xffd49961, 0xff995d36, 0xff70513c);
         }
     }
 }

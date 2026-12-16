@@ -75,12 +75,35 @@ public final class RockCondenserBlock extends Block implements PowerProbeItem.Lo
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         Phase phase = cycle(level, pos, state, Intent.RUN);
         if (phase == Phase.WORLD) return;
+        indicate(level, pos, state, phase);
         int delay = switch (phase) {
             case PLANNED, READY, POWER -> PowerWindow.TICKS;
             default -> INTERVAL;
         };
         level.scheduleTick(pos, this, delay,
                 phase == Phase.READY ? TickPriority.LOW : TickPriority.NORMAL);
+    }
+
+    /// Reuse the outcome already decided by the production tick. Probes and
+    /// recipe previews never send a signal or ask for an extra inventory read.
+    private static void indicate(ServerLevel level, BlockPos pos, BlockState state, Phase phase) {
+        if (phase == Phase.READY || phase == Phase.UNLOADED) return;
+        var unit = ProcessBuffer.get(level, pos, false);
+        if (unit == null || unit.getBlockState() != state) return;
+        switch (phase) {
+            case MEDIA -> ProcessBuffer.signal(level, pos, ProcessBuffer.DRY, 0, false, Role.WATER);
+            case HEAT -> ProcessBuffer.signal(level, pos, ProcessBuffer.NO_STOCK, 0, false, Role.MEDIUM);
+            case CABLE, POWER -> ProcessBuffer.signal(level, pos, ProcessBuffer.UNPOWERED, 0, false, Role.POWER);
+            case BARREL, FULL -> ProcessBuffer.signal(level, pos, ProcessBuffer.JAMMED, 0, false, Role.PRODUCT);
+            case PAUSED -> ProcessBuffer.signal(level, pos, ProcessBuffer.PAUSED, 0, false);
+            case PLANNED -> {
+                // Clear a recovered fault, but never shorten a real output stroke
+                // or imply a new delivery during the intermediate charging ticks.
+                if (unit.mode() != ProcessBuffer.RUNNING && unit.mode() != ProcessBuffer.IDLE)
+                    ProcessBuffer.signal(level, pos, ProcessBuffer.IDLE, 0, false);
+            }
+            default -> {}
+        }
     }
 
     @Override public boolean hasCore() { return true; }
@@ -107,7 +130,7 @@ public final class RockCondenserBlock extends Block implements PowerProbeItem.Lo
     }
 
     private enum Intent { RUN, PREVIEW, LOCAL }
-    private enum Phase { WORLD, UNLOADED, PAUSED, MEDIA, CABLE, BARREL, FULL, POWER, READY, PLANNED }
+    private enum Phase { WORLD, UNLOADED, PAUSED, MEDIA, HEAT, CABLE, BARREL, FULL, POWER, READY, PLANNED }
 
     private static boolean flowingWater(BlockState state) {
         if (!state.is(Blocks.WATER)) return false;
@@ -124,8 +147,9 @@ public final class RockCondenserBlock extends Block implements PowerProbeItem.Lo
         var rear = pos.relative(ports.side(Role.POWER));
         if (!PowerCableBlock.activePosition(level, rear)
                 || !PowerCableBlock.activePosition(level, pos.relative(ports.side(Role.PRODUCT)))) return Phase.UNLOADED;
-        if ((sources(level, pos, state) & (WATER_READY | LAVA_READY)) != (WATER_READY | LAVA_READY))
-            return Phase.MEDIA;
+        int media = sources(level, pos, state);
+        if ((media & WATER_READY) == 0) return Phase.MEDIA;
+        if ((media & LAVA_READY) == 0) return Phase.HEAT;
         return level.getBlockState(rear).is(ContentRegistry.POWER_CABLE.get()) ? null : Phase.CABLE;
     }
 
@@ -172,6 +196,8 @@ public final class RockCondenserBlock extends Block implements PowerProbeItem.Lo
 
     private static Component report(ServerLevel level, BlockPos pos, BlockState state, Intent intent) {
         Phase phase = cycle(level, pos, state, intent);
+        // Preserve the combined water/lava instructions on the full probe.
+        if (phase == Phase.HEAT) phase = Phase.MEDIA;
         var message = Component.translatable(STATUS + phase.name().toLowerCase(Locale.ROOT));
         if (phase == Phase.PAUSED) StockSensorBlock.appendDirectSignal(level, pos, state.getValue(FACING), message);
         return message;

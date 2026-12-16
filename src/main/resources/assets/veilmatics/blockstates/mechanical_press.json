@@ -28,6 +28,9 @@
     {"when":{"facing":"east","progress":"9"},"apply":{"model":"veilmatics:block/press_head_finished","y":90}},
     {"when":{"facing":"south","progress":"9"},"apply":{"model":"veilmatics:block/press_head_finished","y":180}},
     {"when":{"facing":"west","progress":"9"},"apply":{"model":"veilmatics:block/press_head_finished","y":270}},
-    {"when":{"upgraded":"true"},"apply":{"model":"veilmatics:block/moon_crown"}}
+    {"when":{"facing":"north","upgraded":"true"},"apply":{"model":"veilmatics:block/moon_crown"}},
+    {"when":{"facing":"east","upgraded":"true"},"apply":{"model":"veilmatics:block/moon_crown","y":90}},
+    {"when":{"facing":"south","upgraded":"true"},"apply":{"model":"veilmatics:block/moon_crown","y":180}},
+    {"when":{"facing":"west","upgraded":"true"},"apply":{"model":"veilmatics:block/moon_crown","y":270}}
   ]
 }

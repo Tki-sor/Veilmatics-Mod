@@ -4,13 +4,14 @@
     "particle": "veilmatics:block/works_crate_side",
     "side": "veilmatics:block/works_crate_side",
     "rim": "veilmatics:block/works_crate_cap",
+    "crown": "veilmatics:block/works_crate_crown",
     "face": "veilmatics:block/works_crate_lid",
     "rib": "veilmatics:block/workshop_steel"
   },
   "elements": [
     {"from": [0, 0, 0], "to": [16, 16, 16],
       "faces": {
-        "up": {"texture": "#rim", "uv": [0, 0, 16, 16], "cullface": "up"},
+        "up": {"texture": "#crown", "uv": [0, 0, 16, 16], "cullface": "up"},
         "down": {"texture": "#rim", "uv": [0, 0, 16, 16], "cullface": "down"},
         "east": {"texture": "#side", "uv": [0, 0, 16, 16], "cullface": "east"},
         "south": {"texture": "#side", "uv": [0, 0, 16, 16], "cullface": "south"},

@@ -8,6 +8,7 @@ import io.github.tki_sor.veilmatics.server.ModuleNet.Report;
 import io.github.tki_sor.veilmatics.server.ModuleNet.Request;
 import io.github.tki_sor.veilmatics.server.ModuleShelf;
 import io.github.tki_sor.veilmatics.server.ModuleTrial;
+import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.simulation.ModulePlot;
 import io.github.tki_sor.veilmatics.simulation.ModuleSpan;
 import net.minecraft.client.Minecraft;
@@ -42,6 +43,7 @@ public final class ModulePlanner {
     private ModuleForecast.@Nullable Bottleneck highlight;
     @Nullable ModuleIssue notice;
     @Nullable BlockPos problem;
+    @Nullable Direction faultFlow;
     int turns, gap = 1, built;
     Direction repeat = Direction.SOUTH;
 
@@ -309,6 +311,8 @@ public final class ModulePlanner {
 
     @Nullable BlockPos anchor() {
         if (pinned != null) return pinned;
+        if (source == null && waiting != null && waiting.action() == Action.CAPTURE.ordinal())
+            return waiting.corner();
         return pointer == null || pivot < 0 ? pointer : pointer.subtract(pivotOffset());
     }
     Rotation turn() { return TURNS[turns]; }
@@ -380,6 +384,8 @@ public final class ModulePlanner {
             placedTurns = turns;
             last = report.pin();
             pinned = nextPin();
+            peg = -1;
+            highlight = null;
             invalidate();
             receipt = report;
             signedAt = age;
@@ -390,19 +396,30 @@ public final class ModulePlanner {
         reviewed = age;
         notice = null;
         problem = report.issue() == ModuleIssue.CLEAR ? null : report.problem();
+        faultFlow = null;
+        if (problem != null && report.issue() != ModuleIssue.STOCK) {
+            for (var cell : report.cells()) {
+                if (cell.issue() != report.issue() || !(cell.shape().getBlock() instanceof TransportBlock.Belt)) continue;
+                if (!report.pin().offset(cell.offset(report.span(), turn())).equals(problem)) continue;
+                faultFlow = TransportBlock.output(cell.shape());
+                break;
+            }
+        }
     }
 
     private @Nullable BlockPos last;
     private @Nullable Report receipt;
     private int signedAt;
 
-    /// A successfully built bay must not immediately flash red merely
-    /// because the automatic next bay is blocked. A ready next stamp and
-    /// every manual edit take precedence; no approval is ever carried over.
-    @Nullable Report receipt() {
-        if (receipt != null && (age-signedAt >= 32 || review != null && review.issue() == ModuleIssue.CLEAR))
-            receipt = null;
+    /// A success caption and permission to build another bay are independent.
+    /// A second receipt replaces the first. Never draw a frame at its old pin.
+    @Nullable Report signed() {
+        if (receipt != null && age-signedAt >= 46) receipt = null;
         return receipt;
+    }
+
+    @Nullable Report receipt() {
+        return review != null && review.issue() == ModuleIssue.CLEAR ? null : signed();
     }
 
     boolean repeating() { return last != null && pinned != null; }
@@ -505,7 +522,6 @@ public final class ModulePlanner {
     public static void mouse(boolean left, boolean release) {
         var m = current();
         if (m == null) return;
-        if (left && release) ModuleHud.release();
         boolean drag = m.dragging;
         // Projection and picking must agree for the entire gesture, including
         // a release arriving before the first frame with the tools folded.

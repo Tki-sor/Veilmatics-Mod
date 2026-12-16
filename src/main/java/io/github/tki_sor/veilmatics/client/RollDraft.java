@@ -55,7 +55,7 @@ public final class RollDraft {
             var d = job;
             if (d == null || d.request != reply.id()) return;
             if (d.placing && reply.issue() == CLEAR) {
-                WorkshopPlan.clear();
+                WorkshopPlan.completed(d.layout.cost());
                 return;
             }
             d.placing = false;
@@ -65,6 +65,8 @@ public final class RollDraft {
     }
 
     static boolean active() { return job != null; }
+    static boolean submitted() { return job != null && job.placing; }
+    static boolean editable() { return job != null && !job.placing && job.onLayer(); }
     static void cancel() { job = null; }
     static boolean spaced() { return job != null && job.reserve; }
 
@@ -92,7 +94,7 @@ public final class RollDraft {
     }
 
     static void shift() {
-        if (!job.placing) job = new RollDraft(job.inlet, !job.reserve);
+        if (editable()) job = new RollDraft(job.inlet, !job.reserve);
     }
 
     private boolean onLayer() { return CameraController.layer() == inlet.getY() + 1; }
@@ -104,6 +106,8 @@ public final class RollDraft {
         shown = offer = null;
         ClientPacketDistributor.sendToServer(new RollPermit.Ask(request, inlet, layout.seal(), ticket));
     }
+
+    static @Nullable Object quote() { return ready() ? job.shown : null; }
 
     static boolean ready() {
         var d = job;
@@ -181,8 +185,8 @@ public final class RollDraft {
         var d = job;
         if (!d.onLayer()) return label("roll_layer", d.inlet.getY() + 1);
         var pair = d.layout;
-        var r = ClientEntry.AXIS.getTranslatedKeyMessage();
-        if (pair == null) return label("roll_start", ClientEntry.ANCHOR.getTranslatedKeyMessage());
+        var r = WorkshopDock.Tool.BEND.cue();
+        if (pair == null) return label("roll_start", WorkshopDock.Tool.PIN.cue());
         if (!pair.fits()) {
             if (d.reserve && !pair.clear()) return label("roll_return", r);
             var bad = !pair.rough().legal() ? pair.rough().fit() : pair.finish().fit();
@@ -196,7 +200,7 @@ public final class RollDraft {
         if (pair.cost() == 0) return label("roll_power");
         if (d.sampled == null) return label("roll_check");
         return switch (d.sampled.issue()) {
-            case CLEAR -> d.inView ? label("roll_ready", r, ClientEntry.CONFIRM.getTranslatedKeyMessage())
+            case CLEAR -> d.inView ? label("roll_ready", r, WorkshopDock.Tool.BUILD.cue())
                     : label("roll_frame");
             case STOCK -> label("roll_short", d.sampled.missing());
             default -> Component.translatable(d.sampled.issue().title());

@@ -103,9 +103,9 @@ public final class PressRuleTest {
                     if (step >= 3 && step <= 5 && x == 0)
                         check(Math.abs(top + cap - PressStroke.stockTop(step - 1)) < .001f, "切拍时坯料跳变");
                     float pin = PressStroke.wedgeTip(depth);
-                    check(pin >= PressStroke.WEDGE_SEAT && 16 - 2 * pin >= .8f, "顶楔不能越过支座或在桥心相撞");
+                    check(pin >= PressStroke.WEDGE_SEAT && pin <= 5.401f, "顶楔不能越过支座或侵入压头井");
                     check(depth != 0 || pin == PressStroke.WEDGE_SEAT, "停机复位时不能遗留出楔");
-                    check(depth < .99f || 16 - 2 * pin < 1, "压至最低时两侧仍要接近");
+                    check(depth < .99f || pin >= 5.37f, "压至最低时两侧顶楔应到达导槽内端");
                     if (x >= 1) check(depth <= next + .0001f, "失去动力后不得追加冲程");
                 }
                 check(PressStroke.extension(height, step, 2) == 0, "停转须复位");

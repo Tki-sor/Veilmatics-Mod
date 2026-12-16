@@ -28,6 +28,9 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import io.github.tki_sor.veilmatics.client.WorkshopPlan.Status;
 import org.jspecify.annotations.Nullable;
 import net.minecraft.ChatFormatting;
+import net.minecraft.util.FormattedCharSequence;
+import java.util.List;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
@@ -85,11 +88,15 @@ public final class WorkshopHud {
         var g = event.getGuiGraphics();
         boolean workshop = visible();
         WorkshopNotices.begin(g, workshop);
-        if (!workshop) return;
+        if (!workshop) {
+            WorkshopDock.interrupt();
+            return;
+        }
         var layout = current(g.guiWidth(),g.guiHeight());
         var hover = layout.pick(CameraController.cursorX(), CameraController.cursorY());
         g.nextStratum();
         beginFrame(layout);
+        beginInput();
         var mode = !layout.plan() ? "follow" : CameraController.wholeSite() ? "overview" : "planning";
         var title = hud(mode, CameraController.layer()).copy()
                 .append("   ").append(hud(switch (Math.floorMod(Math.round(CameraController.yaw() / 45.0F), 8)) {
@@ -103,18 +110,33 @@ public final class WorkshopHud {
                     default -> "south";
                 }));
         var rail = FactoryLabels.header(g.guiWidth());
-        if (!rail.narrow() && rail.clearCaption(28, 7, Minecraft.getInstance().font.width(title)+14))
-            chip(g,layout,28,7,title,MINT);
+        int headingX = layout.plan() ? 54 : 28;
+        var receipt = WorkshopPlan.receipt();
+        if (receipt == null && !ModulePlanner.active() && !rail.narrow()
+                && rail.clearCaption(headingX,7,Minecraft.getInstance().font.width(title)+14))
+            chip(g,layout,headingX,7,title,MINT);
         for (var tool : VIEW) {
             var b = layout.view(tool);
-            if (b == null) continue;
+            if (b == null || !tool.enabled()) continue;
+            register(b);
             plate(g,b,PANEL);
             button(g,b,hover);
         }
-        if (ModuleHud.draw(g,layout)) return;
+        if (layout.plan()) {
+            divider(g,layout,30);
+            var m = ModulePlanner.current();
+            boolean selecting = m != null && m.origin != null && m.source == null;
+            int layer = CameraController.layer();
+            value(g,layout,0,selecting ? label("height") : Component.literal("Y"),
+                    Integer.toString(selecting ? Math.abs(layer-m.origin.getY())+1 : layer),MINT);
+        }
+        if (ModuleHud.draw(g,layout)) {
+            hoverTip(g,layout);
+            return;
+        }
         SolarSetout.caption(g);
         var stats = stats(layout);
-        int ceiling = stats == null ? layout.base() : stats.panel().y();
+        int ceiling = stats == null ? layout.height()-Math.max(59,layout.statusHeight()) : stats.panel().y();
         int next = rail.first(layout.plan());
         int summaryY = rail.narrow() ? next : 31;
         if (rail.narrow() && layout.plan()) next += 19;
@@ -137,7 +159,6 @@ public final class WorkshopHud {
             target(g,layout,next,ceiling, FactoryPorts.targets(lockedPos));
         }
         if (layout.plan()) {
-            int y = layout.base();
             var mc = Minecraft.getInstance();
             var stack = mc.player.getMainHandItem();
             // A socket readout is a complete action, even with an empty hand.
@@ -149,13 +170,13 @@ public final class WorkshopHud {
                     if (BeltTurnDraft.active()) summary = BeltTurnDraft.title();
                     else if (RollDraft.active()) summary = RollDraft.title();
                     else if (pins == 0 && io.github.tki_sor.veilmatics.server.RollPermit.holds(stack))
-                        summary = label("roll_start", ClientEntry.ANCHOR.getTranslatedKeyMessage());
+                        summary = label("roll_start", Tool.PIN.cue());
                     else if (CanopyDraft.active()) summary = CanopyDraft.title();
                     else if (pins == 0 && io.github.tki_sor.veilmatics.server.CanopyPermit.holds(stack))
-                        summary = label("apron_start", ClientEntry.ANCHOR.getTranslatedKeyMessage());
+                        summary = label("apron_start", Tool.PIN.cue());
                     else if (RunwayDraft.active()) summary = RunwayDraft.title();
                     else if (pins == 0 && io.github.tki_sor.veilmatics.server.RunwayPermit.rail(stack))
-                        summary = label("beam_start", ClientEntry.ANCHOR.getTranslatedKeyMessage());
+                        summary = label("beam_start", Tool.PIN.cue());
                     else if (pinning()) summary = label("pinning", pins);
                     else if (WorkshopPlan.belt()) {
                         if (WorkshopPlan.draggingBelt()) summary = label("belt_pull");
@@ -167,19 +188,36 @@ public final class WorkshopHud {
                 } else if (!stack.is(ContentRegistry.POWER_PROBE.get())) {
                     summary = itemHint(stack, FactoryPorts.active() ? null : label("choose"));
                 }
-                if (rail.narrow()) {
-                    var level = Component.literal("Y" + CameraController.layer());
-                    summary = summary == null ? level : level.append("  ·  ").append(summary);
-                }
-                int left = rail.narrow() ? 4 : 53;
+                int left = layout.rail()+7;
                 if (summary != null && rail.clearCaption(left, summaryY, mc.font.width(summary)+14))
                     chip(g,layout,left,summaryY,summary,TEXT);
             }
-            for (int i=0; i<BUILDERS.length; i++) {
-                var b = layout.build(i);
-                if (i == 0 || i == 2 || i == 4)
-                    plate(g, layout.panel(b.x(),y,i == 4 ? 72 : 48,24),PANEL);
+            boolean belt = WorkshopPlan.belt();
+            boolean actions = false;
+            for (var role : BUILDERS) {
+                var command = role.context(belt);
+                if (!command.enabled()) continue;
+                var b = layout.route(command);
+                register(b);
+                plate(g,b,PANEL);
                 button(g,b,hover);
+                if (b.y() == layout.row(4)) actions = true;
+            }
+            if (actions) divider(g,layout,layout.row(4)-4);
+            if (building && belt && !WorkshopPlan.preview().isEmpty()) {
+                var tiles = WorkshopPlan.preview();
+                var last = tiles.getLast().state();
+                if (last.is(ContentRegistry.BELT.get())) {
+                    String side = TransportBlock.output(last).getSerializedName();
+                    value(g,layout,1,label("toward"),ModulePlanner.text("side."+side).getString(),MINT);
+                }
+                if (tiles.size() > 1 && !BeltTurnDraft.active())
+                    value(g,layout,2,Component.empty(),label(BeltDrawing.backwards() ? "reversed" : "forward").getString(),TEXT);
+            } else if (building && !WorkshopPlan.confirmed()) {
+                if (CanopyDraft.active()) {
+                    value(g,layout,2,Component.empty(),CanopyDraft.wide() ? "5×5" : "3×3",TEXT);
+                } else if (!WorkshopPlan.fixedSpacing())
+                    value(g,layout,2,label("gap"),Integer.toString(WorkshopPlan.spacing()),TEXT);
             }
             if (stats != null) {
                 var panel = stats.panel();
@@ -188,8 +226,103 @@ public final class WorkshopHud {
                 text(g,stats.total(),panel.x()+5,panel.y()+4,panel.w()-10,TEXT);
                 if (panel.h()>15) text(g,stats.detail(),panel.x()+5,panel.y()+16,panel.w()-10,AMBER);
             }
+            if (receipt != null) notice(g,layout,receipt,MINT,null,MINT);
         }
-        if (hover != null && hover.tool() != Tool.PANEL) tooltip(g,hover);
+        hoverTip(g,layout);
+    }
+
+    static void divider(GuiGraphicsExtractor g, Layout l, int y) {
+        g.fill(5,y,3+l.rail(),y+1,0xBD739095);
+    }
+
+    /// A live, non-clickable readout between its two adjustments. In a
+    /// tiny viewport stack the caption and digits instead of losing digits.
+    static void value(GuiGraphicsExtractor g, Layout l, int row, Component id, String current, int ink) {
+        var panel = l.readout(row);
+        int span = panel.w(), x = panel.x(), y = panel.y();
+        protect(panel);
+        g.fill(x,y+1,x+span,y+panel.h()-1,WorkshopTrim.PANEL);
+        var font = Minecraft.getInstance().font;
+        int n = font.width(current), w = font.width(id), middle = y+panel.h()/2;
+        if (w == 0 || w+n+2 <= span-2) {
+            int left = x+(span-n-(w == 0 ? 0 : w+2))/2;
+            if (w > 0) g.text(font,id,left,middle-4,DIM,false);
+            g.text(font,current,left+(w == 0 ? 0 : w+2),middle-4,ink,false);
+        } else {
+            text(g,id,x+Math.max(1,(span-w)/2),middle-9,span-1,DIM);
+            g.text(font,current,x+(span-n)/2,middle,ink,false);
+        }
+    }
+
+    private static void hoverTip(GuiGraphicsExtractor g, Layout l) {
+        var h = l.pick(CameraController.cursorX(), CameraController.cursorY());
+        if (h == null) return;
+        if (h.module() != null)
+            hint(g,h,h.module().label(ModulePlanner.current()),Component.empty(),MINT);
+        else if (h.tool() != Tool.PANEL) tooltip(g,h);
+        else if (h.equals(l.readout(1))) {
+            var m = ModulePlanner.current();
+            if (m != null && m.source != null)
+                hint(g,h,label("group_count",m.built),label("tip.groups"),MINT);
+        }
+    }
+
+    static void notice(GuiGraphicsExtractor g, Layout l, Component title, int ink, @Nullable Component sub, int tint) {
+        var font = Minecraft.getInstance().font;
+        int h = sub == null ? 18 : 30;
+        int w = Math.max(font.width(title),sub == null ? 0 : font.width(sub))+14;
+        var room = FactoryLabels.space(l,FactoryLabels.jade());
+        room.reserve(4,30,l.rail(),l.after()-32);
+        var focus = FactoryLabels.header(l.width()).focus();
+        if (focus != null) room.reserve(focus.x()-focus.radius(),focus.y()-focus.radius(),
+                2*focus.radius()+1,2*focus.radius()+1);
+        if (CameraController.worldPointer())
+            room.reserve((int)CameraController.cursorX()-9,(int)CameraController.cursorY()-9,19,19);
+        int mark = room.mark();
+        avoidDrawing(g,room);
+        var box = l.notice(room,w,h);
+        if (box == null) {
+            // When the entire site is on screen there may be no edge beyond
+            // it. Keep all HUD reservations and the actual pointer clear.
+            room.rollback(mark);
+            box = l.notice(room,w,h);
+        }
+        if (box == null) return;
+        protect(box);
+        plate(g,box,PANEL);
+        int x = box.x(), y = box.y();
+        g.fill(x+2,y+4,x+3,y+h-4,ink);
+        text(g,title,x+7,y+5,box.w()-12,ink);
+        if (sub != null) text(g,sub,x+7,y+17,box.w()-12,tint);
+    }
+
+    /// Reserve only the current ghost. A previous successful site must
+    /// not push the next receipt into the player's new working area.
+    private static void avoidDrawing(GuiGraphicsExtractor g, FactorySpace room) {
+        var m = ModulePlanner.current();
+        if (m == null || m.anchor() == null || (m.source == null && m.origin == null)) return;
+        var view = PlantProjection.current(g);
+        if (view == null) return;
+        var a = m.anchor();
+        var b = m.origin;
+        if (m.source != null) {
+            var size = m.source.span().turn(m.turns);
+            b = a.offset(size.x(),size.y(),size.z());
+        }
+        int left = Integer.MAX_VALUE, top = Integer.MAX_VALUE, right = Integer.MIN_VALUE, bottom = Integer.MIN_VALUE;
+        for (int i=0; i<8; i++) {
+            var p = view.project((i&1) == 0 ? Math.min(a.getX(),b.getX()) : Math.max(a.getX(),b.getX())+1,
+                    (i&2) == 0 ? Math.min(a.getY(),b.getY()) : Math.max(a.getY(),b.getY())+1,
+                    (i&4) == 0 ? Math.min(a.getZ(),b.getZ()) : Math.max(a.getZ(),b.getZ())+1);
+            if (p == null) continue;
+            left = Math.min(left,p.x()); right = Math.max(right,p.x());
+            top = Math.min(top,p.y()); bottom = Math.max(bottom,p.y());
+        }
+        if (left <= right) room.reserve(left,top,right-left+1,bottom-top+1);
+    }
+
+    private static int noteX(Layout layout) {
+        return layout.plan() ? layout.rail()+7 : 4;
     }
 
     private static void plate(GuiGraphicsExtractor g, Button b, int color) {
@@ -205,6 +338,7 @@ public final class WorkshopHud {
         int w = Math.min(headerRight(layout,y)-x, Minecraft.getInstance().font.width(c)+14);
         if (w < 22) return;
         var box = layout.panel(x,y,w,18);
+        if (layout.coversAim(box,CameraController.cursorX(),CameraController.cursorY())) return;
         protect(box);
         plate(g,box,PANEL);
         g.fill(x+2,y+5,x+3,y+13,color);
@@ -216,8 +350,8 @@ public final class WorkshopHud {
         if (stack.is(ContentRegistry.CHARGED_MOON_CELL.get())) return label("cell_charged");
         boolean drive = stack.is(ContentRegistry.MOON_DRIVE.get());
         if (!drive && !stack.is(ContentRegistry.MOON_STEEL.get())) return fallback;
-        var use = Minecraft.getInstance().options.keyUse.getTranslatedKeyMessage();
-        return label(drive ? "drive" : "retrofit_press", use);
+        var use = Minecraft.getInstance().options.keyUse;
+        return use.isUnbound() ? fallback : label(drive ? "drive" : "retrofit_press", use.getTranslatedKeyMessage());
     }
 
     private static Component direction(BlockState state, boolean reachable) {
@@ -313,21 +447,24 @@ public final class WorkshopHud {
             var state = WorkshopTarget.blockState(mc);
             var facing = WorkcellLabels.companion(mc, WorkshopTarget.blockPosition(mc), state, true);
             if (facing == null && state != null) facing = direction(state, false);
-            chip(g,layout,4,y,facing == null ? name : name.copy().append("   ").append(facing),MINT);
+            chip(g,layout,noteX(layout),y,facing == null ? name : name.copy().append("   ").append(facing),MINT);
             return;
         }
         float max = mob.getMaxHealth(), hp = Math.clamp(mob.getHealth(),0f,max);
         String value = health(hp)+"/"+health(max);
-        int room = headerRight(layout,y)-4;
+        int left = noteX(layout);
+        int room = headerRight(layout,y)-left;
+        if (room < 55) return;
         int number = mc.font.width(value)+5;
         if (number+128 > room) number = 0;
         int title = Math.min(mc.font.width(name),room-52-number);
-        var box = layout.panel(4,y,title+52+number,18);
+        var box = layout.panel(left,y,title+52+number,18);
+        if (layout.coversAim(box,CameraController.cursorX(),CameraController.cursorY())) return;
         protect(box);
         plate(g,box,PANEL);
-        g.fill(6,y+5,7,y+13,MINT);
-        text(g,name,11,y+5,title,MINT);
-        int x = title+17;
+        g.fill(left+2,y+5,left+3,y+13,MINT);
+        text(g,name,left+7,y+5,title,MINT);
+        int x = left+title+13;
         int filled = VitalsScale.fill(32, hp, max);
         g.fill(x,y+7,x+32,y+11,WorkshopTrim.FACE);
         if (filled > 0) g.fill(x,y+7,x+filled,y+11,
@@ -345,7 +482,7 @@ public final class WorkshopHud {
     private static void target(GuiGraphicsExtractor g, Layout layout, int y, int ceiling, boolean inspecting) {
         var mc = Minecraft.getInstance();
         if (mc.crosshairPickEntity != null) {
-            chip(g,layout,4,y,mc.crosshairPickEntity.getDisplayName(),TEXT);
+            chip(g,layout,noteX(layout),y,mc.crosshairPickEntity.getDisplayName(),TEXT);
             return;
         }
         var pos = WorkshopPicking.target();
@@ -359,7 +496,8 @@ public final class WorkshopHud {
         String status = needs ? "target_needs_support" : support ? "support" : reachable ? "reachable" : "blocked";
         var target = hud(status,pos.getX(),pos.getY(),pos.getZ());
         int color = needs ? LILAC : reachable ? MINT : AMBER;
-        int x = 4;
+        int x = noteX(layout);
+        if (headerRight(layout,y)-x < 28) return;
         if (mc.level.getChunkSource().hasChunk(SectionPos.blockToSectionCoord(pos.getX()),
                 SectionPos.blockToSectionCoord(pos.getZ()))) {
             var state = mc.level.getBlockState(pos);
@@ -373,16 +511,16 @@ public final class WorkshopHud {
                 target = hud("blocked", pos.getX(), pos.getY(), pos.getZ());
                 color = AMBER;
             }
-            if (!layout.plan() && reachable && block == ContentRegistry.SPLITTER.get()
+            if (!layout.plan() && reachable && !mc.options.keyUse.isUnbound() && block == ContentRegistry.SPLITTER.get()
                     && mc.player.getMainHandItem().isEmpty() && !mc.player.getOffhandItem().isEmpty()
                     && mc.player.mayBuild() && mc.level.mayInteract(mc.player, pos)) {
                 var use = mc.options.keyUse;
                 var action = use.isDefault() ? label("right_short") : use.getTranslatedKeyMessage();
                 var offhand = mc.player.getOffhandItem();
-                if (!state.getValue(TransportBlock.OCCUPIED)) {
+                if (!state.getValue(TransportBlock.OCCUPIED) && !mc.options.keyShift.isUnbound()) {
                     var sample = offhand.getItem().getDefaultInstance();
                     target = label("splitter_sample", mc.options.keyShift.getTranslatedKeyMessage(), action, sample.getHoverName());
-                } else if (!mc.player.isSecondaryUseActive() && offhand.is(Items.SHEARS)
+                } else if (state.getValue(TransportBlock.OCCUPIED) && !mc.player.isSecondaryUseActive() && offhand.is(Items.SHEARS)
                         && offhand.getComponentsPatch().isEmpty()) {
                     target = label("splitter_recover", action);
                 }
@@ -399,12 +537,13 @@ public final class WorkshopHud {
             if (facing != null && (!FactoryLabels.identifies(pos) || layout.plan())) {
                 var item = block.asItem().getDefaultInstance();
                 var name = item.getHoverName().copy().append("  ").append(facing);
-                var box = layout.panel(4,y,Math.min(headerRight(layout,y)-6,mc.font.width(name)+27),18);
+                var box = layout.panel(x,y,Math.min(headerRight(layout,y)-x-2,mc.font.width(name)+27),18);
+                if (layout.coversAim(box,CameraController.cursorX(),CameraController.cursorY())) return;
                 protect(box);
                 plate(g,box,PANEL);
-                g.item(item,6,y+1);
-                text(g,name,25,y+5,box.w()-26,TEXT);
-                if (box.w()+mc.font.width(target)+20 > headerRight(layout,y)) {
+                g.item(item,x+2,y+1);
+                text(g,name,x+21,y+5,box.w()-26,TEXT);
+                if (x+box.w()+mc.font.width(target)+16 > headerRight(layout,y)) {
                     if (layout.plan() && y+37 >= ceiling) return;
                     y+=19;
                 }
@@ -468,7 +607,7 @@ public final class WorkshopHud {
             warnings.append(hud(id, n).copy().withColor((s == Status.SUPPORT_NEEDED ? LILAC : AMBER) & 0xffffff)).append("  ");
         }
         Component detail = warnings;
-        var key = ClientEntry.CONFIRM.getTranslatedKeyMessage();
+        var key = Tool.BUILD.cue();
         if (BeltTurnDraft.active()) {
             total = BeltTurnDraft.total().copy();
             detail = BeltTurnDraft.hint();
@@ -493,17 +632,21 @@ public final class WorkshopHud {
         else if (warnings.getSiblings().isEmpty() && shaftTurn()) detail = hud("shaft_turn").copy().withColor(AMBER & 0xffffff);
         int w = Math.min(layout.width()-80, Math.max(mc.font.width(total), mc.font.width(detail))+10);
         int h = detail.getString().isEmpty() ? 15 : 27;
-        int y = layout.base()-h-2;
-        if (y < 53) return null;
-        if (y < 90) {
-            w = Math.min(w,headerRight(layout,y)-4);
-            return new Stats(layout.panel(4,y,w,h),total,detail);
+        int y = layout.height()-Math.max(61,layout.statusHeight()+2)-h;
+        int x = Math.max(layout.rail()+7,layout.width()/2-w/2);
+        int fit = Math.min(w,headerRight(layout,y)-x);
+        if (y < 53 || fit < 28) return null;
+        var strip = layout.panel(x,y,fit,h);
+        if (layout.coversAim(strip,CameraController.cursorX(),CameraController.cursorY())) {
+            strip = layout.tally(FactoryLabels.space(layout,FactoryLabels.jade()),strip,
+                    (int)CameraController.cursorX(),(int)CameraController.cursorY());
+            if (strip == null) return null;
         }
-        return new Stats(layout.panel(layout.width()/2-w/2,y,w,h),total,detail);
+        return new Stats(strip,total,detail);
     }
 
     private static void button(GuiGraphicsExtractor g, Button b, Button hover) {
-        var t = b.tool().context();
+        var t = b.tool();
         int x = b.x(), y = b.y(), w = b.w(), h = b.h();
         boolean selected = switch (t) {
             case PIN -> pinning();
@@ -521,21 +664,29 @@ public final class WorkshopHud {
             int face = down ? WorkshopTrim.DEPRESSED : hot ? WorkshopTrim.LIFT : WorkshopTrim.ACTIVE;
             WorkshopTrim.plate(g,b,face,!enabled ? DIM : hot ? focus : MINT);
         }
-        var font = Minecraft.getInstance().font;
-        var key = t.binding() == null ? "" : t.binding().getTranslatedKeyMessage().getString();
-        boolean badge = !key.isEmpty() && font.width(key) <= 7 && w >= 24;
+        String badge = badge(t.binding(),b);
         int lift = down && !WorkshopMotion.reduced() ? 1 : 0;
-        WorkshopGlyph.draw(g,t,x+(w-13)/2-(badge ? 2 : 0),y+(h-13)/2+lift,ink);
-        if (badge) {
-            g.fill(x+w-9,y+1,x+w-1,y+11,0xCE0C1B21);
-            g.text(font,key,x+w-5-font.width(key)/2,y+2,enabled ? 0xFFC5DAD9 : DIM,false);
-        }
+        WorkshopGlyph.draw(g,t,x+(w-13)/2-(badge.isEmpty() ? 0 : 2),y+(h-13)/2+lift,ink);
+        if (!badge.isEmpty()) drawBadge(g,b,badge);
+    }
+
+    static String badge(@Nullable KeyMapping binding, Button b) {
+        if (binding == null || binding.isUnbound() || b.w() < 24) return "";
+        String key = binding.getTranslatedKeyMessage().getString();
+        return Minecraft.getInstance().font.width(key) <= 7 ? key : "";
+    }
+
+    static void drawBadge(GuiGraphicsExtractor g, Button b, String key) {
+        var font = Minecraft.getInstance().font;
+        int corner = b.x()+b.w();
+        g.fill(corner-9,b.y()+1,corner-1,b.y()+11,0xCE0C1B21);
+        g.text(font,key,corner-5-font.width(key)/2,b.y()+2,0xFFC5DAD9,false);
     }
 
     private static void tooltip(GuiGraphicsExtractor g, Button b) {
         var mc = Minecraft.getInstance();
-        var t = b.tool().context();
-        var key = t.binding() == null ? null : t.binding().getTranslatedKeyMessage();
+        var t = b.tool();
+        var key = t.binding() == null || t.binding().isUnbound() ? null : t.binding().getTranslatedKeyMessage();
         Component name = t.caption();
         Component help = label("tip."+t.name().toLowerCase(java.util.Locale.ROOT));
         if (t == Tool.SLOT) {
@@ -543,7 +694,8 @@ public final class WorkshopHud {
             name = stack.isEmpty() ? label("empty") : stack.getHoverName();
             help = WorkshopPlan.refillSource(mc.player.getInventory(), b.slot()) >= 0
                     ? label("tip.refill") : itemHint(stack, help);
-            key = mc.options.keyHotbarSlots[b.slot()].getTranslatedKeyMessage();
+            var binding = mc.options.keyHotbarSlots[b.slot()];
+            if (!binding.isUnbound()) key = binding.getTranslatedKeyMessage();
         } else if (t == Tool.BUILD && WorkshopPlan.trayAmount() > 0) {
             help = WorkshopPlan.trayHint();
         } else if (t == Tool.FLIP && WorkshopPlan.turnCandidate()) {
@@ -556,14 +708,18 @@ public final class WorkshopHud {
                 || t == Tool.PIN || t == Tool.BUILD)) {
             help = label(t == Tool.BEND ? "apron_turn" : t == Tool.PIN ? "apron_cut"
                     : t == Tool.BUILD ? "apron_place" : "apron_size");
+        } else if (t == Tool.BUILD && WorkshopPlan.belt() && !WorkshopPlan.confirmed() && BeltDrawing.single()) {
+            help = label("tip.single");
         } else if (t == Tool.BEND && WorkshopPlan.belt() && BeltDrawing.single()) {
             help = label("tip.rotate");
         } else if (t == Tool.BEND && WorkshopPlan.bridgeKey()) {
             help = label(WorkshopPlan.raised() ? "tip.flatten" : "tip.span");
         } else if (t == Tool.LATCH && WorkshopPlan.latched()) {
-            help = label("tip.release", ClientEntry.ANCHOR.getTranslatedKeyMessage());
+            help = ClientEntry.ANCHOR.isUnbound() ? label("tip.unlatch")
+                    : label("tip.release", ClientEntry.ANCHOR.getTranslatedKeyMessage());
         } else if (t == Tool.PIN) {
-            help = label(WorkshopPlan.belt() ? "tip.pin_belt" : "tip.pin", mc.options.keyUse.getTranslatedKeyMessage());
+            help = mc.options.keyUse.isUnbound() ? label("tip.pin_click")
+                    : label(WorkshopPlan.belt() ? "tip.pin_belt" : "tip.pin",mc.options.keyUse.getTranslatedKeyMessage());
         } else if ((t == Tool.LESS || t == Tool.MORE) && WorkshopPlan.fixedSpacing()) {
             help = label("fixed");
         }
@@ -571,24 +727,60 @@ public final class WorkshopHud {
             help = itemHint(mc.player.getMainHandItem(), label("choose"));
         }
         if (key != null) name = name.copy().append("   [").append(key).append("]");
-        int right = g.guiWidth()-6;
-        if (g.guiHeight() < 240 || b.y() < 52) right = Math.min(right,DemoQuest.left(g.guiWidth())-3);
-        int width = Math.min(right-10, Math.min(212,Math.max(mc.font.width(name),mc.font.width(help))+12));
-        var lines = mc.font.split(help,width-12);
-        int height = 20+lines.size()*11;
-        int x = Math.clamp(b.x()+b.w()/2-width/2, 6, right-width);
-        int y = b.y() < 52 ? b.y()+b.h()+4 : Math.max(4,g.guiHeight()-115-height);
         int accent = t == Tool.STANCE && WorkshopMode.combat() ? AMBER : MINT;
-        if (t == Tool.STANCE && !CameraController.planning())
-            y = Math.max(4,current(g.guiWidth(),g.guiHeight()).base()+20-height);
-        g.nextStratum();
-        var tip = new Button(Tool.PANEL,x,y,width,height,-1);
-        protect(tip);
-        WorkshopTrim.tip(g,tip);
-        text(g,name,x+6,y+5,width-12,accent);
-        for (var line : lines) {
-            g.text(mc.font,line,x+6,y+17,TEXT,false);
-            y += 11;
+        hint(g,b,name,help,accent);
+    }
+
+    private static void hint(GuiGraphicsExtractor g, Button b, Component name, Component help, int accent) {
+        var l = current(g.guiWidth(),g.guiHeight());
+        var room = FactoryLabels.space(l,FactoryLabels.jade());
+        boolean rail = b.x() < l.rail()+5 && b.y() < l.after();
+        if (rail) room.reserve(0,0,l.rail()+6,l.height());
+        int mark = room.mark();
+        avoidDrawing(g,room);
+        // A wide, shallow hint fits below an expanded guide much better
+        // than fitting a paragraph into the slit between guide and tools.
+        var full = Hint.of(name,help,215);
+        if (full.draw(g,l,room,b,accent)) return;
+        var action = full.body.isEmpty() ? full : Hint.of(name,Component.empty(),215);
+        if (action != full && action.draw(g,l,room,b,accent)) return;
+        // Prefer a wrapped name + the real binding over hiding either
+        // behind a quest panel, the projected ghost, toast or hotbar.
+        int slit = Math.clamp(DemoQuest.left(l.width())-l.rail()-11,58,88);
+        var compact = slit < action.width ? Hint.of(name,Component.empty(),slit) : action;
+        if (compact != action && compact.draw(g,l,room,b,accent)) return;
+        if (mark != room.mark()) {
+            room.rollback(mark);
+            if (!action.draw(g,l,room,b,accent) && compact != action) compact.draw(g,l,room,b,accent);
+        }
+    }
+
+    private record Hint(int width, List<FormattedCharSequence> head, List<FormattedCharSequence> body) {
+        static Hint of(Component name, Component help, int cap) {
+            var font = Minecraft.getInstance().font;
+            int detail = font.width(help);
+            int width = Math.min(cap, Math.max(font.width(name),detail)+14);
+            return new Hint(width,font.split(name,width-12),detail == 0 ? List.of() : font.split(help,width-12));
+        }
+
+        boolean draw(GuiGraphicsExtractor g, Layout l, FactorySpace room, Button anchor, int accent) {
+            int h = 10+(head.size()+body.size())*11;
+            var tip = l.tip(room,anchor,width,h);
+            if (tip == null) return false;
+            g.nextStratum();
+            protect(tip);
+            WorkshopTrim.tip(g,tip);
+            var font = Minecraft.getInstance().font;
+            int x = tip.x()+6, y = tip.y()+6;
+            for (var line : head) {
+                g.text(font,line,x,y,accent,false);
+                y += 11;
+            }
+            for (var line : body) {
+                g.text(font,line,x,y,TEXT,false);
+                y += 11;
+            }
+            return true;
         }
     }
 

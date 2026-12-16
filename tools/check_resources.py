@@ -60,6 +60,7 @@ def check_hud():
         "hotbar_offhand_left": (29, 24), "hotbar_offhand_right": (29, 24),
         "hotbar_attack_indicator_progress": (18, 18), "hotbar_attack_indicator_background": (18, 18),
         "numbers": (180, 7), "selected_number": (180, 7),
+        "effect": (24, 24), "effect_ambient": (24, 24),
         "jump_rail": (182, 5), "jump_lock": (182, 5), "jump_charge": (182, 5), "locator_rail": (182, 5),
         "tool": (20, 20), "tool_active": (20, 20), "recipe": (160, 32),
     }
@@ -488,7 +489,7 @@ def check_blockstates():
 
     ram = ("idle", "loaded", "loaded", "lower", "strike", "closed", "closed", "closed", "closed", "finished")
     horizontal("mechanical_press", lambda progress, upgraded: [
-        "mechanical_press", "press_head_" + ram[progress], *([rotation("moon_crown")] if upgraded else []),
+        "mechanical_press", "press_head_" + ram[progress], *(["moon_crown"] if upgraded else []),
     ], progress=range(10), upgraded=boolean)
 
     horizontal("moon_infuser", lambda charge, progress, role, upgraded: [
@@ -838,7 +839,20 @@ def check_blockstates():
         *([rotation("crane_rail_seat", y=90 if axis == "x" else 0)] if low_seat else []),
         *([rotation("crane_rail_seat", y=270 if axis == "x" else 180)] if high_seat else []),
     ], axis=("x", "z"), low_end=boolean, high_end=boolean, low_seat=boolean, high_seat=boolean)
-    compare("mill_floor", lambda: [rotation("mill_floor")])
+    # One unrotated blockstate; the engine chooses a single finish from
+    # the block-position seed. All four share the skirt, underside and item.
+    finishes = ("mill_floor", "mill_floor_brush", "mill_floor_frost", "mill_floor_rivet")
+    require(load(ASSETS / "blockstates/mill_floor.json") == {
+        "variants": {"": [{"model": rotation(face)[0]} for face in finishes]}
+    }, "Floor finishes must be four equally weighted alternatives, not layers")
+    for face in finishes[1:]:
+        require(load(ASSETS / f"models/block/{face}.json") == {
+            "parent": rotation("mill_floor")[0], "textures": {"top": rotation(face)[0]}
+        }, f"Floor finish {face} should replace only the walking surface")
+    require(load(ASSETS / "items/mill_floor.json")["model"]["model"] == rotation("mill_floor")[0],
+            "The inventory should show one stable mill floor")
+    checked.add("mill_floor")
+    count += 1
     compare("azimuth_tile", lambda facing, index: [
         rotation(f"azimuth_tile_{index}", y=DIRECTIONS.index(facing) * 90)
     ], facing=DIRECTIONS, index=range(12))

@@ -2,11 +2,18 @@ package io.github.tki_sor.veilmatics.client;
 
 import static io.github.tki_sor.veilmatics.client.WorkshopDock.*;
 
+import io.github.tki_sor.veilmatics.server.CaseRollerEntity;
+import io.github.tki_sor.veilmatics.server.HeadRunnerBlock;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.server.MoonInfuserBlock;
 import io.github.tki_sor.veilmatics.server.PortStencil;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
+import io.github.tki_sor.veilmatics.server.WeirBlock;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
 
 /** GUI coordinates, independent of the physical framebuffer scale. */
 public final class WorkshopDockTest {
@@ -36,6 +43,40 @@ public final class WorkshopDockTest {
 
     private static void checkPortWarnings() {
         checkPress();
+        check(WorkshopNotes.keepUnits("32 kJ，125 mB/s；约 3.75 B / 4 B").equals(
+                "32\u00a0kJ，125\u00a0mB/s；约 3.75\u00a0B / 4\u00a0B"));
+        check(WorkshopNotes.keepUnits("0.5 s · 4 kW · 3 Belts · 4 Steel").equals(
+                "0.5\u00a0s · 4\u00a0kW · 3 Belts · 4 Steel"));
+        // Jade and the clickable fallback must agree, with no dependency
+        // on a Jade runtime or a registry lookup when the recipe is unknown.
+        check(FactoryInspection.announces(PortStencil.ELECTROLYSIS));
+        check(!FactoryInspection.announces(PortStencil.TANK));
+        check(!FactoryInspection.announces(PortStencil.PICKER));
+        check(FactoryInspection.reason(PortStencil.ELECTROLYSIS, ProcessBuffer.NO_STOCK, Role.FEED, 0)
+                .equals(Component.translatable("factory.veilmatics.feed")));
+        check(FactoryInspection.reason(PortStencil.ELECTROLYSIS, ProcessBuffer.NO_STOCK, Role.REAGENT, 0)
+                .equals(Component.translatable("factory.veilmatics.check_reagent")));
+        check(FactoryInspection.reason(PortStencil.ELECTROLYSIS, ProcessBuffer.JAMMED, Role.BYPRODUCT, 1)
+                .equals(Component.translatable("factory.veilmatics.residue_jam")));
+        check(FactoryInspection.reason(PortStencil.INFUSER, ProcessBuffer.NO_STOCK, Role.FEED, MoonInfuserBlock.FILL_CELL)
+                .equals(Component.translatable("factory.veilmatics.missing",
+                        Component.translatable("machine_ports.veilmatics.role.empty_cell"))));
+        check(FactoryInspection.reason(PortStencil.CRANK, ProcessBuffer.NO_STOCK, Role.HEAT_IN, 0)
+                .equals(Component.translatable("status.veilmatics.impulse_turbine.empty")));
+        check(FactoryInspection.reason(PortStencil.PUMP, ProcessBuffer.UNPOWERED, Role.POWER, 0)
+                .equals(Component.translatable("machine_ports.veilmatics.gauge.no_drive")));
+        // A cached delivery with an expired pulse must not report motion.
+        check(FactoryInspection.runner(HeadRunnerBlock.Stage.FLOW, 0, true).head()
+                .equals(HeadRunnerBlock.Stage.IDLE.label()));
+        check(FactoryInspection.runner(HeadRunnerBlock.Stage.SPILL, 125, true).mode() == ProcessBuffer.RUNNING);
+        for (var stage : new WeirBlock.Stage[]{WeirBlock.Stage.TOP, WeirBlock.Stage.BOTH,
+                WeirBlock.Stage.OVER, WeirBlock.Stage.PRIME}) {
+            check(FactoryInspection.weir(stage, 0, 0, true).head().equals(WeirBlock.Stage.IDLE.label()));
+            check(FactoryInspection.weir(stage, 125, 125, false).readout() == null);
+            check(FactoryInspection.weir(stage, 125, 125, true).readout() != null);
+        }
+        check(FactoryInspection.roller(CaseRollerEntity.Phase.POWER, CaseRollerEntity.Job.SEAL, 8).head()
+                .equals(Component.translatable("factory.veilmatics.power")));
         // Never rely exclusively on the tint for sockets that may sit on
         // the same face. Every live role has a distinct geometric stamp.
         for (var machine : PortStencil.values()) {
@@ -150,33 +191,36 @@ public final class WorkshopDockTest {
                     var dock = new Layout(w,h,plan);
                     beginFrame(dock);
                     checkFormerDial(dock);
+                    checkHints(dock);
+                    if (plan) checkNotices(dock);
+                }
+                Layout layout = new Layout(w,240,plan);
+                beginFrame(layout);
+                for (var tool : VIEW) {
+                    var b = layout.view(tool);
+                    if (!plan && (tool == Tool.DOWN || tool == Tool.UP)) check(b == null);
+                    else {
+                        register(b);
+                        checkButton(layout,b);
+                    }
                 }
                 if (plan) {
                     for (int status : new int[]{39,49,59,69,79,89}) {
-                        Layout small = new Layout(w,180,true,status);
-                        for (int i=0; i<BUILDERS.length; i++) {
-                            var button = small.build(i);
-                            checkButton(small,button);
-                            check(button.y()+button.h() <= small.height()-Math.max(59,status)-5);
+                        for (boolean belt : new boolean[]{false,true}) {
+                            var small = new Layout(w,180,true,status);
+                            beginFrame(small);
+                            for (var tool : BUILDERS) {
+                                var b = small.route(tool.context(belt));
+                                check(small.controls(b.x()+1,b.y()+1) == null);
+                                register(b);
+                                checkButton(small,b);
+                                check(b.x()+b.w() < small.start() && b.y()+b.h() <= small.height()-23);
+                            }
+                            check(small.controls(small.start()+50,small.base()+10) == null);
                         }
                     }
                 }
-                Layout layout = new Layout(w, 240, plan);
-                for (var tool : VIEW) {
-                    var b = layout.view(tool);
-                    if (!plan && (tool == Tool.DOWN || tool == Tool.UP)) {
-                        check(b == null);
-                        var planButton = new Layout(w, 240, true).view(tool);
-                        check(layout.controls(planButton.x()+10,planButton.y()+10) == null);
-                    } else checkButton(layout,b);
-                }
-                for (int i = 0; i < BUILDERS.length; i++) {
-                    var b = layout.build(i);
-                    if (plan) checkButton(layout,b);
-                    else check(layout.controls(b.x()+12,b.y()+12) == null);
-                }
                 check(layout.controls(w/2,120) == null);
-                if (plan) check(layout.controls(layout.start()+50,layout.base()+10).tool() == Tool.PANEL);
                 beginFrame(layout);
                 var status = layout.panel(4,53,100,18);
                 protect(status);
@@ -215,31 +259,74 @@ public final class WorkshopDockTest {
     }
 
     private static void checkModuleTray() {
+        var from = new BlockPos(-3,0,-2);
+        var to = new BlockPos(2,0,0);
+        check(ModuleCaption.dimensions(from,to).equals("6 × 3 × 1"));
+        check(ModuleCaption.dimensions(to,from).equals("6 × 3 × 1"));
+        check(ModuleCaption.dimensions(to,from.above(2)).equals("6 × 3 × 3"));
+        check(ModuleCaption.dimensions(to,to).equals("1 × 1 × 1"));
         for (int width : new int[]{320, 456, 854}) for (int height : new int[]{240, 276, 280, 480}) {
             for (int status : new int[]{39, 63, 78}) {
                 var layout = new Layout(width, height, true, status);
-                // A drag ending on the old left rail keeps its full pick
-                // rectangle. The floating tape never covers the end point.
-                for (int x : new int[]{0, 71, width/2, width-1}) for (int y=0; y<height; y++) {
-                    var tape = ModuleHud.ruler(layout, x, y, 112);
-                    check(!tape.hit(x+.5,y+.5));
-                    check(tape.x() >= 4 && tape.x()+tape.w() <= width-4);
-                    check(tape.y() > 51 && tape.y()+tape.h() <= height-Math.max(59,status));
+                var space = new FactorySpace(width,height);
+                space.reserve(0,0,78,120);
+                space.reserve(width/2-90,0,180,36);
+                space.reserve(0,height-status,width,status);
+                var view = new PlantProjection(width,height,new Vec3(1,4,1),
+                        new Matrix4f().scale(.1f,.1f,.1f).rotateX(.78f));
+                var preferred = ModuleCaption.corner(view,space,from,to);
+                check(preferred != null && preferred.equals(view.project(3,1,1)));
+                check(preferred.equals(ModuleCaption.corner(view,space,to,from)));
+                int initial = space.mark();
+                for (int x : new int[]{0,71,preferred.x(),width-1}) for (int y=0; y<height; y+=3) {
+                    var tape = ModuleCaption.panel(space,preferred,88,x,y,null);
+                    check(tape != null && space.free(tape));
+                    check(!tape.touches(x-6,y-6,13,13,0));
+                    check(space.mark()==initial);
                 }
-                var note = ModuleHud.annotation(layout);
-                check(note.x() >= 4 && note.x() + note.w() < width/2);
-                check(note.y() + note.h() <= height - Math.max(59, status) + 1);
-                for (var tool : ModuleHud.Tool.values()) {
-                    var b = tool.button(layout);
-                    check(b.x() >= 4 && b.y() > 51 && b.x()+b.w() <= 78 && b.y()+b.h() <= note.y());
-                    for (int x=b.x(); x<b.x()+b.w(); x++) for (int y=b.y(); y<b.y()+b.h(); y++) {
-                        check(b.hit(x+.5,y+.5));
-                        for (var other : ModuleHud.Tool.values())
-                            if (tool != other) check(!other.button(layout).hit(x+.5,y+.5));
+                var cell = new BlockPos(0,2,0);
+                var fault = view.project(.5,3.03,.5);
+                for (var axis : new Direction[]{Direction.SOUTH,Direction.EAST}) {
+                    var lane = ModuleCaption.lane(view, fault, cell, axis);
+                    var note = ModuleCaption.panel(space,fault,52,0,0,lane);
+                    check(note != null && space.free(note) && !note.touches(lane,0));
+                    if (width == 854 && height == 480) {
+                        if (axis == Direction.SOUTH) check(note.right() <= lane.x() || note.x() >= lane.right());
+                        else check(note.bottom() <= lane.y() || note.y() >= lane.bottom());
                     }
+                    check(space.mark()==initial);
                 }
+                space.reserve(preferred.x()-2,preferred.y()-2,5,5);
+                var alternate = ModuleCaption.corner(view,space,to,from);
+                check(alternate != null && !alternate.equals(preferred));
+                space.reserve(0,0,width,height);
+                check(ModuleCaption.corner(view,space,from,to)==null);
+                beginFrame(layout);
+                for (var tool : ModuleHud.Tool.values()) {
+                    var b = tool.button(layout).forModule(tool);
+                    check(b.x() >= 4 && b.y() >= 4 && b.x()+b.w() < layout.start() && b.y()+b.h() < layout.height()-22);
+                    register(b);
+                    checkButton(layout,b);
+                }
+                sameSeat(layout,Tool.BUILD,ModuleHud.Tool.BUILD);
+                sameSeat(layout,Tool.BACK,ModuleHud.Tool.BACK);
+                sameSeat(layout,Tool.CANCEL,ModuleHud.Tool.END);
             }
         }
+    }
+
+    private static void sameSeat(Layout l, Tool route, ModuleHud.Tool module) {
+        var original = l.route(route);
+        var replacement = module.button(l).forModule(module);
+        check(original.forModule(module).equals(replacement));
+        Object owner = new Object(), report = new Object();
+        var belt = new Press(l,original,owner,null);
+        var stamp = new Press(l,replacement,owner,report);
+        check(!belt.accepts(l,replacement,owner,null));
+        check(!stamp.accepts(l,replacement,new Object(),report));
+        check(!stamp.accepts(l,replacement,owner,new Object()));
+        check(!stamp.accepts(l,null,owner,report));
+        check(stamp.accepts(l,replacement,owner,report));
     }
 
     private static void checkFormerDial(Layout layout) {
@@ -270,6 +357,69 @@ public final class WorkshopDockTest {
         }
         check(layout.hotbar(mode.x(),mode.y()-0.01,true) == null);
         check(layout.hotbar(mode.x(),layout.height(),true) == null);
+    }
+
+    /// Simultaneous measured Jade panel, a toast, a compact hotbar and
+    /// a blueprint. A second line for reserved ports must remain legible.
+    private static void checkNotices(Layout layout) {
+        int w=layout.width(), h=layout.height();
+        var chip=layout.panel(layout.rail()+7,53,89,18);
+        check(layout.coversAim(chip,chip.x()+77,69));
+        check(!layout.coversAim(chip,chip.x()+77,112));
+        check(!layout.coversAim(layout.readout(1),layout.readout(1).x()+1,layout.row(1)+1));
+        check(!layout.coversAim(layout.commit(Tool.BUILD,0),5,layout.row(4)+3));
+        var room = new FactorySpace(w,h);
+        room.reserve(4,4,49,24);
+        room.reserve(w-28,4,24,24);
+        room.reserve(w/2-28,0,56,30);
+        room.reserve(w-119,34,119,32);
+        room.reserve(4,30,layout.rail(),layout.after()-32);
+        room.reserve(0,h-23,w,23);
+        room.reserve(w/2-112,h-60,224,60);
+        for (int rows : new int[]{15,27}) {
+            var strip = layout.panel(w/2-46,h-61-rows,92,rows);
+            for (int dx : new int[]{-44,0,44}) {
+                int mark = room.mark(), mx=w/2+dx, my=strip.y()+4;
+                var next = layout.tally(room,strip,mx,my);
+                check(next != null && room.mark()==mark && !layout.coversAim(next,mx,my));
+                check(room.free(new FactorySpace.Rect(next.x(),next.y(),next.w(),next.h())));
+            }
+        }
+        for (int offset : new int[]{-60,0,60}) {
+            int mark = room.mark();
+            room.reserve(w/2-44+offset,h/2-29,88,57);
+            for (int lines : new int[]{18,30}) {
+                var notice = layout.notice(room,176,lines);
+                check(notice != null && notice.w() >= 82 && notice.h()==lines);
+                check(room.free(new FactorySpace.Rect(notice.x(),notice.y(),notice.w(),notice.h())));
+                check(notice.equals(layout.notice(room,176,lines)));
+            }
+            room.rollback(mark);
+        }
+    }
+
+    /// Keep a real shortcut readable beside the widest tutorial card.
+    /// With Jade above the card only a 62 px slit is left at 320×180.
+    private static void checkHints(Layout layout) {
+        int w=layout.width(), h=layout.height();
+        for (boolean jade : new boolean[]{false,true}) {
+            int x = w-Math.min(w-140,215)-5;
+            var room = new FactorySpace(w,h);
+            room.reserve(0,0,layout.rail()+6,h);
+            room.reserve(w-28,4,24,24);
+            room.reserve(x,jade ? 60 : 30,w-x,47);
+            if (jade) room.reserve(w/2-104,0,208,58);
+            room.reserve(0,h-23,w,23);
+            room.reserve(w/2-112,h-60,224,60);
+            var mode = layout.view(Tool.MODE);
+            var full = layout.tip(room,mode,215,65);
+            if (h >= 240) check(full != null);
+            int slit = Math.clamp(x-layout.rail()-11,58,88);
+            var tip = full != null ? full : layout.tip(room,mode,slit,43);
+            check(tip != null && tip.x() >= layout.rail()+8);
+            check(room.free(new FactorySpace.Rect(tip.x(),tip.y(),tip.w(),tip.h())));
+            check(!tip.hit(mode.x()+9,mode.y()+9));
+        }
     }
 
     private static void checkButton(Layout layout, Button button) {

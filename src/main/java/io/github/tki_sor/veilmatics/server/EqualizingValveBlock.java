@@ -51,6 +51,10 @@ public final class EqualizingValveBlock extends Block implements PipeFitting.Sup
             };
         }
         boolean flowing() { return ordinal() >= NORTH.ordinal(); }
+        public Component label() {
+            return Component.translatable("status.veilmatics.equalizing_valve." +
+                    (flowing() ? "moving" : getSerializedName()));
+        }
     }
 
     public static final EnumProperty<Direction> FACING = BlockStateProperties.FACING;
@@ -114,8 +118,7 @@ public final class EqualizingValveBlock extends Block implements PipeFitting.Sup
     private record Reading(Mode mode, @Nullable Direction axis, int a, int b) {
         Reading(Mode mode) { this(mode, null, 0, 0); }
         Component text() {
-            var message = Component.translatable("status.veilmatics.equalizing_valve." +
-                    (mode.flowing() ? "moving" : mode.getSerializedName()));
+            var message = mode.label();
             if (axis == null) return message;
             return Component.translatable("status.veilmatics.equalizing_valve.glasses",
                     label(axis.getOpposite()), EngineeringUnits.volume(a),

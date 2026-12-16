@@ -8,12 +8,10 @@ import io.github.tki_sor.veilmatics.client.WorkshopDock.Layout;
 import io.github.tki_sor.veilmatics.server.ModuleIssue;
 import io.github.tki_sor.veilmatics.server.ModuleNet.Report;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
-import io.github.tki_sor.veilmatics.simulation.ModuleSpan;
 import java.util.Locale;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 
@@ -23,22 +21,22 @@ final class ModuleHud {
     private static final int DARK = WorkshopTrim.PANEL, FACE = WorkshopTrim.FACE;
     private static final int TEAL = WorkshopTrim.CYAN, QUIET = WorkshopTrim.MUTED;
     private static final int GOLD = WorkshopTrim.COPPER, WHITE = WorkshopTrim.PAPER, RED = WorkshopTrim.ALERT;
-    private static final int BUTTON = 24;
-    private static Report pressed;
-    private static Layout pressedLayout;
-
     private ModuleHud() {}
 
-    static void firstPage() { pressed = null; }
+    static void firstPage() { WorkshopDock.interrupt(); }
 
     enum Tool {
-        MODULE, TURN, SIDE, LESS, MORE, BILL, BUILD, BACK, END;
+        MODULE, TURN, SIDE, LESS, MORE, BILL, BUILD, BACK, END, SHELF;
 
-        private boolean enabled(ModulePlanner m) {
-            if (this == MODULE) return m == null || !m.busy();
+        boolean enabled(ModulePlanner m) {
+            if (ModulePlanner.measuring()) return false;
+            if (this == MODULE) return m != null ? !m.busy() : WorkshopPlan.anchorCount() == 0
+                    && !WorkshopPlan.confirmed() && !WorkshopPlan.running() && !PlacementAck.pending();
+            if (m == null) return false;
             if (this == END) return true;
-            if (m == null || m.busy()) return false;
-            if (this == BACK || this == BILL) return true;
+            if (m.busy()) return false;
+            if (this == BACK) return m.origin != null || m.source != null;
+            if (this == SHELF || this == BILL) return true;
             if (m.source == null) return false;
             return switch (this) {
                 case LESS -> m.gap > 0;
@@ -48,275 +46,169 @@ final class ModuleHud {
             };
         }
 
-        /// Leave the main floor clear when the preview strides down the
-        /// screen. The trigger never chases the cursor or the moving ghost.
         Button button(Layout l) {
-            boolean compact = compact(l);
-            int slot = switch (this) {
-                case MODULE -> 0;
-                case TURN -> 1;
-                case BILL -> compact ? 2 : 3;
-                case SIDE -> compact ? 3 : 2;
-                case LESS -> 4;
-                case MORE -> 5;
-                case END -> 6;
-                case BACK -> 7;
-                case BUILD -> 8;
+            return switch (this) {
+                case MODULE -> l.panel(29,4,24,24);
+                case SHELF, BILL -> l.end(WorkshopDock.Tool.PANEL,1,this == BILL);
+                case TURN, SIDE -> l.end(WorkshopDock.Tool.PANEL,2,this == SIDE);
+                case LESS, MORE -> l.end(WorkshopDock.Tool.PANEL,3,this == MORE);
+                case BUILD -> l.commit(WorkshopDock.Tool.PANEL,0);
+                case BACK -> l.commit(WorkshopDock.Tool.PANEL,1);
+                case END -> l.commit(WorkshopDock.Tool.PANEL,2);
             };
-            int columns = compact ? 3 : 2;
-            return l.panel(4 + slot % columns * 25, 55 + slot / columns * 25,
-                    this == BUILD && !compact ? 49 : BUTTON, BUTTON);
         }
 
-        private Component label(ModulePlanner m) {
+        void execute(ModulePlanner m) {
+            switch (this) {
+                case MODULE -> ModulePlanner.toggle();
+                case SHELF -> ModuleShelfScreen.open(m);
+                case TURN -> m.rotate();
+                case SIDE -> m.side();
+                case LESS, MORE -> m.pitch(this == LESS ? -1 : 1);
+                case BILL -> ModuleLedgerScreen.open(m);
+                case BUILD -> m.build();
+                case BACK -> m.back();
+                case END -> ModulePlanner.close();
+            }
+        }
+
+        Component label(ModulePlanner m) {
             KeyMapping key = switch (this) {
                 case MODULE -> ClientEntry.MODULE;
                 case TURN -> ClientEntry.AXIS;
                 case LESS -> ClientEntry.DECREASE;
                 case MORE -> ClientEntry.INCREASE;
-                case SIDE, BILL -> null;
+                case SIDE, BILL, SHELF -> null;
                 case BUILD -> ClientEntry.CONFIRM;
                 case BACK -> ClientEntry.UNDO;
                 case END -> ClientEntry.CLEAR;
             };
-            if (this == MODULE && m != null) return text("tool.shelf");
             if (this == BILL && m != null && m.source == null) return text("trial.last");
-            Component title = text("tool." + name().toLowerCase(Locale.ROOT));
-            if (this == TURN && m != null && m.pivot() >= 0)
+            Component title = this == MODULE && m != null ? text("tool.end")
+                    : text("tool." + name().toLowerCase(Locale.ROOT));
+            if (this == TURN && m.pivot() >= 0)
                 title = text(m.repeating() ? "atlas.pivot.row" : "atlas.pivot.turn",
                         m.source.cells().get(m.pivot()).shape().getBlock().getName());
-            if (this == SIDE && m != null) title = title.copy().append(" · ").append(direction(m));
+            if (this == SIDE) title = title.copy().append(" · ").append(direction(m));
             return key != null && !key.isUnbound() ? title.copy().append("   [").append(key.getTranslatedKeyMessage()).append("]") : title;
         }
     }
 
     private static final Tool[] TOOLS = Tool.values();
 
-    private static boolean compact(Layout l) {
-        return l.height() - Math.max(59, l.statusHeight()) < 218;
-    }
-
-    private static Button launcher(Layout l) {
-        return l.panel(l.start()-27, l.base(), BUTTON, BUTTON);
-    }
-
-    static Button annotation(Layout l) {
-        int width = Math.clamp(l.width()/2 - 10, 148, 218);
-        return l.panel(4, compact(l) ? 132 : 182, width, 31);
-    }
-
-    private static Tool over(Layout l, double x, double y) {
-        if (!l.plan() || ModulePlanner.measuring()) return null;
-        if (!ModulePlanner.active()) return launcher(l).hit(x,y) ? Tool.MODULE : null;
-        for (var tool : TOOLS) if (tool.button(l).hit(x,y)) return tool;
-        return null;
-    }
-
-    static boolean click(Layout l, double x, double y) {
-        var t = over(l, x, y);
-        if (t == null) return false;
-        var m = ModulePlanner.current();
-        pressed = null;
-        if (t == Tool.MODULE && m == null) ModulePlanner.toggle();
-        else if (t.enabled(m)) {
-            switch (t) {
-                case MODULE -> ModuleShelfScreen.open(m);
-                case TURN -> m.rotate();
-                case SIDE -> m.side();
-                case LESS, MORE -> m.pitch(t == Tool.LESS ? -1 : 1);
-                case BILL -> ModuleLedgerScreen.open(m);
-                case BUILD -> { pressed = m.review; pressedLayout = l; }
-                case BACK -> m.back();
-                case END -> ModulePlanner.close();
-            }
-        }
-        return true;
-    }
-
-    static void release() {
-        var before = pressed;
-        pressed = null;
-        var m = ModulePlanner.current();
-        if (before == null || m == null || before != m.review || !WorkshopDock.visible()) return;
-        var window = Minecraft.getInstance().getWindow();
-        var l = WorkshopDock.current(window.getGuiScaledWidth(), window.getGuiScaledHeight());
-        if (l.equals(pressedLayout) && over(l, CameraController.cursorX(), CameraController.cursorY()) == Tool.BUILD)
-            m.build();
-    }
-
-    /// Ignore *only* the folding rail from the last drawn frame. View
-    /// controls, the hotbar and other visible panels stay protected.
+    /// A world drag can reach the old rail before it folds on the next frame.
     static boolean withdrawn(Layout l, Button b) {
-        if (!l.plan() || !ModulePlanner.measuring()) return false;
-        if (annotation(l).equals(b)) return true;
-        for (var tool : TOOLS) if (tool.button(l).equals(b)) return true;
-        return false;
-    }
-
-    static Button ruler(Layout l, int mouseX, int mouseY, int textWidth) {
-        int width = Math.clamp(textWidth + 12, 44, l.width() - 8);
-        int top = Math.min(55, l.height() - 70);
-        int bottom = Math.max(top, l.height() - Math.max(59, l.statusHeight()) - 20);
-        int y = mouseY - 29;
-        if (y < top) y = mouseY + 13;
-        int x = Math.clamp(mouseX - width / 2, 4, l.width() - width - 4);
-        if (y > bottom && mouseY < bottom + 25)
-            x = mouseX >= l.width() / 2 ? Math.max(4, mouseX - width - 14)
-                    : Math.min(mouseX + 14, l.width() - width - 4);
-        return l.panel(x, Math.clamp(y, top, bottom), width, 17);
-    }
-
-    private static void tape(GuiGraphicsExtractor g, Layout l, ModulePlanner m) {
-        BlockPos a = m.origin, b = m.pointer;
-        if (a == null || b == null || !CameraController.worldPointer()) return;
-        var label = area(a,b);
-        int color = ModuleSpan.allowed((long)b.getX() - a.getX(), (long)b.getY() - a.getY(),
-                (long)b.getZ() - a.getZ()) ? TEAL : RED;
-        var tag = ruler(l, (int)CameraController.cursorX(), (int)CameraController.cursorY(),
-                Minecraft.getInstance().font.width(label));
-        block(g,tag,DARK,color);
-        write(g,label,tag.x()+6,tag.y()+4,tag.w()-12,color);
+        return l.plan() && b.tool() == WorkshopDock.Tool.PANEL && ModulePlanner.measuring();
     }
 
     static boolean draw(GuiGraphicsExtractor g, Layout l) {
         if (!l.plan()) return false;
         var m = ModulePlanner.current();
-        if (m != null && ModulePlanner.measuring()) {
-            tape(g,l,m);
-            return true;
-        }
-        var hover = over(l, CameraController.cursorX(), CameraController.cursorY());
+        boolean measuring = m != null && ModulePlanner.measuring();
+
         for (var t : TOOLS) {
-            if (t != Tool.MODULE && m == null) break;
-            Button b = m == null ? launcher(l) : t.button(l);
-            protect(b);
-            boolean enabled = t.enabled(m), ready = t == Tool.BUILD && enabled;
-            boolean active = t == Tool.MODULE && m != null || ready;
-            boolean down = ready && t == hover && pressed != null && pressed == m.review;
-            int hue = !enabled ? QUIET : t == Tool.END ? RED : t == hover ? GOLD
-                    : active ? TEAL : t == Tool.SIDE || t == Tool.TURN ? GOLD : WHITE;
-            int face = down ? WorkshopTrim.DEPRESSED : t == hover ? WorkshopTrim.LIFT
+            // Keep the mode visible during a held survey or server round
+            // trip, but don't let it capture a world drag on release.
+            boolean enabled = t.enabled(m);
+            if (!enabled && (t != Tool.MODULE || m == null)) continue;
+            Button b = t.button(l).forModule(t);
+            if (enabled) WorkshopDock.register(b);
+            boolean hot = enabled && b.hit(CameraController.cursorX(), CameraController.cursorY());
+            boolean active = t == Tool.MODULE && m != null || t == Tool.BUILD;
+            boolean down = hot && WorkshopDock.pressed(b);
+            int hue = t == Tool.END ? RED : hot ? GOLD : active ? TEAL : WHITE;
+            int face = down ? WorkshopTrim.DEPRESSED : hot ? WorkshopTrim.LIFT
                     : active ? WorkshopTrim.ACTIVE : DARK;
-            block(g, b, face, t == hover || active ? hue : 0);
+            block(g,b,face,hot || active ? hue : 0);
             int lift = down && !WorkshopMotion.reduced() ? 1 : 0;
-            icon(g, t, b.x()+(b.w()-16)/2, b.y()+4+lift, hue, m);
+            String badge = t == Tool.MODULE ? WorkshopHud.badge(ClientEntry.MODULE,b) : "";
+            icon(g,t,b.x()+(b.w()-16)/2-(badge.isEmpty() ? 0 : 2),b.y()+(b.h()-16)/2+lift,hue,m);
+            if (!badge.isEmpty()) WorkshopHud.drawBadge(g,b,badge);
         }
-        if (m != null) {
-            summary(g, l, m, hover);
-        } else if (hover == Tool.MODULE) {
-            var label = hover.label(null);
-            int width = Math.clamp(Minecraft.getInstance().font.width(label)+12, 80, Math.min(192,l.width()-8));
-            var tip = l.panel(launcher(l).x(), l.base()-20, width, 18);
-            protect(tip);
-            WorkshopTrim.tip(g,tip);
-            write(g,label,tip.x()+6,tip.y()+5,tip.w()-12,TEAL);
+        if (m == null) return false;
+        if (measuring) return true;
+        WorkshopHud.divider(g,l,l.row(4)-4);
+        if (m.source != null) {
+            WorkshopHud.value(g,l,1,WorkshopDock.label("groups"),Integer.toString(m.built),TEAL);
+            WorkshopHud.value(g,l,2,Component.empty(),m.turns*90+"°",GOLD);
+            WorkshopHud.value(g,l,3,WorkshopDock.label("gap"),Integer.toString(m.gap),WHITE);
         }
-        return m != null;
+        summary(g,l,m);
+        return true;
     }
 
     private static Component direction(ModulePlanner m) {
         return text("side." + m.repeat.getSerializedName());
     }
 
-    private static Component area(BlockPos a, BlockPos b) {
-        return Component.literal((Math.abs(a.getX() - b.getX()) + 1) + "×"
-                + (Math.abs(a.getZ() - b.getZ()) + 1) + "   Y" + Math.min(a.getY(),b.getY())
-                + (a.getY() == b.getY() ? "" : "–" + Math.max(a.getY(),b.getY())));
-    }
-
-    private static void summary(GuiGraphicsExtractor g, Layout l, ModulePlanner m, Tool hover) {
-        var zone = annotation(l);
-        int x = zone.x(), y = zone.y(), width = zone.w();
-        protect(zone);
-        var receipt = m.receipt();
-        if (receipt != null) {
-            block(g,zone,DARK,TEAL);
-            write(g,text("accepted",m.built,receipt.cells().size()),x+6,y+5,width-12,WHITE);
-            var detail = hover == null || hover == Tool.BUILD
-                    ? text("coupled",count(receipt,true),count(receipt,false)) : hover.label(m);
-            write(g,detail,x+6,y+17,width-12,TEAL);
-            return;
-        }
-        BlockPos p = m.anchor();
-        var r = m.review != null && !m.review.cells().isEmpty() ? m.review : m.source;
+    /// One replaceable receipt, independent of the next quote. The exact
+    /// span and failing tile are drawn by the world caption, never repeated.
+    private static void summary(GuiGraphicsExtractor g, Layout l, ModulePlanner m) {
+        var receipt = m.signed();
+        var r = m.review == null || m.review.cells().isEmpty() ? m.source : m.review;
         ModuleIssue issue = m.notice != null ? m.notice : m.review != null ? m.review.issue() : ModuleIssue.CLEAR;
         int hue = switch (issue) {
             case CLEAR -> m.busy() ? QUIET : TEAL;
             case RANGE, STOCK -> GOLD;
             default -> RED;
         };
-        block(g,zone,DARK,hue);
-        Component line = text("select", CameraController.layer());
-        Component note = text("first");
-        if (m.origin != null && p != null) {
-            line = area(m.origin, p);
-            note = text("second");
-        }
-        if (r != null) {
-            var span = r.span().turn(m.turns);
-            line = Component.literal(span.width()+"×"+span.depth()+" · Y"+(p == null ? "?" : p.getY())
-                    +" · "+m.turns*90+"°   ").append(direction(m)).append(" +"+m.gap);
-            note = m.pinned == null ? text("pin") : m.review == null ? text("assess")
-                    : text("fits", m.built, count(r,false), count(r,true));
-        }
-        if (m.busy()) note = text("working");
-        else if (issue != ModuleIssue.CLEAR) {
-            note = Component.translatable(issue.title());
+        Component fault = null;
+        if (issue != ModuleIssue.CLEAR && !ModuleCaption.local(g,m,issue)) {
+            fault = Component.translatable(issue.title());
             if (issue == ModuleIssue.STOCK && r != null) {
                 for (var part : r.parts()) {
                     int deficit = part.count() - part.held();
                     if (deficit > 0) {
-                        note = note.copy().append(" · ").append(Item.byId(part.item()).getDefaultInstance().getHoverName()).append(" ×"+deficit);
+                        fault = fault.copy().append(" · ").append(Item.byId(part.item()).getDefaultInstance().getHoverName()).append(" ×"+deficit);
                         break;
                     }
                 }
-            } else if (m.problem != null) note = note.copy().append("  " + m.problem.toShortString());
-            if (m.repeating()) note = text("next_site",note);
+            }
+            if (m.repeating()) fault = text("next_site",fault);
         }
-        var bottleneck = m.highlight();
-        if (bottleneck != null && !m.busy() && m.review != null && issue == ModuleIssue.CLEAR) {
-            hue = GOLD;
-            String lane = bottleneck.shared() ? "feed.pool_overlay" : bottleneck.outlet() ? "feed.out_overlay" : "feed.overlay";
-            note = text(lane, EngineeringUnits.perMinute(bottleneck.ceilingMilli()/1000d));
+        if (receipt != null) {
+            var line = WorkshopDock.label("placed",receipt.cells().size(),count(receipt,true));
+            int reserved = count(receipt,false);
+            Component extra = reserved > 0 ? WorkshopDock.label("open",reserved) : null;
+            if (fault != null) extra = extra == null ? fault : extra.copy().append(" · ").append(fault);
+            WorkshopHud.notice(g,l,line,TEAL,extra,fault == null ? GOLD : hue);
+            return;
         }
-        Component tag = r == null || r.watts() == 0 ? Component.empty()
-                : text("rated", EngineeringUnits.power(r.watts()));
-        var pegged = m.pegged();
-        if (m.pivot() >= 0 && pegged == null && p != null) {
-            var part = m.source.cells().get(m.pivot()).shape().getBlock();
-            var hit = p.offset(m.pivotOffset());
-            line = text("atlas.pivot.name",part.getName(),hit.getY(),m.turns*90);
-            if (m.pinned == null && !m.busy() && issue == ModuleIssue.CLEAR)
-                note = text("atlas.pivot.free");
+        if (fault != null) {
+            WorkshopHud.notice(g,l,fault,hue,null,hue);
+            return;
         }
-        if (pegged != null) {
+        Component line = null;
+        if (m.busy()) line = text("working");
+        else if (m.source == null) line = WorkshopDock.label(m.origin == null ? "corner" : "opposite");
+        else if (m.pegged() != null) {
             var part = m.source.cells().get(m.peg()).shape().getBlock();
-            line = text("atlas.peg",part.getName(),pegged.toShortString());
-            tag = text(m.sourcePeg() ? "atlas.source" : "atlas.site");
+            line = text("atlas.peg",part.getName(),m.pegged().toShortString());
+        } else if (m.pivot() >= 0 && m.anchor() != null) {
+            var part = m.source.cells().get(m.pivot()).shape().getBlock();
+            var hit = m.anchor().offset(m.pivotOffset());
+            line = text("atlas.pivot.name",part.getName(),hit.getY(),m.turns*90);
+        } else if (m.pinned == null) line = WorkshopDock.label("lock_site");
+        else if (m.review == null) line = text("assess");
+        else if (issue == ModuleIssue.CLEAR) {
+            var bottleneck = m.highlight();
+            if (bottleneck != null) {
+                hue = GOLD;
+                String lane = bottleneck.shared() ? "feed.pool_overlay" : bottleneck.outlet() ? "feed.out_overlay" : "feed.overlay";
+                line = text(lane, EngineeringUnits.perMinute(bottleneck.ceilingMilli()/1000d));
+            } else {
+                line = text("coupled",count(r,true),count(r,false));
+                if (r.watts() > 0 && l.width() >= 480)
+                    line = line.copy().append(" · ").append(EngineeringUnits.power(r.watts()));
+            }
         }
-        var font = Minecraft.getInstance().font;
-        int right = font.width(tag);
-        if (pegged == null && right + font.width(line) > width-14 && !tag.getString().isEmpty()) {
-            tag = Component.literal(EngineeringUnits.power(r.watts()));
-            right = font.width(tag);
+        if (line != null) {
+            if (m.kits() && m.source != null) {
+                int sealed = m.review == null ? 0 : m.review.boxed();
+                line = (sealed > 0 ? text("cases.ready",sealed) : text("cases.none")).copy().append(" · ").append(line);
+            }
+            WorkshopHud.notice(g,l,line,hue,null,hue);
         }
-        right = Math.min(width/3, right);
-        write(g, line, x+6, y+5, width-14-right, WHITE);
-        write(g, tag, x+width-6-right, y+5, right, GOLD);
-        if (hover != null && (hover != Tool.BUILD || m.canBuild())) {
-            note = hover.label(m);
-            hue = hover.enabled(m) ? TEAL : QUIET;
-        }
-        int left = x+6;
-        if (m.kits()) {
-            int sealed = m.review == null ? 0 : m.review.boxed();
-            var use = sealed > 0 ? text("cases.ready",sealed) : text("cases.none");
-            int n = Math.min(width/3, font.width(use) + 8);
-            block(g,l.panel(left-1,y+15,n,13),0xff2b4849,0xff547575);
-            write(g,use,left+2,y+17,n-4,TEAL);
-            left += n+4;
-        }
-        write(g,note,left,y+17,x+width-6-left,hue);
     }
 
     static int count(Report r, boolean connected) {
@@ -342,8 +234,8 @@ final class ModuleHud {
     /// from a font: some language packs substitute very different glyphs.
     private static void icon(GuiGraphicsExtractor g, Tool t, int x, int y, int ink, ModulePlanner m) {
         switch (t) {
-            case MODULE -> {
-                if (m != null) {
+            case MODULE, SHELF -> {
+                if (t == Tool.SHELF) {
                     g.fill(x+1,y+2,x+7,y+4,GOLD);
                     g.fill(x+1,y+4,x+14,y+13,GOLD);
                     g.fill(x+2,y+5,x+13,y+12,DARK);

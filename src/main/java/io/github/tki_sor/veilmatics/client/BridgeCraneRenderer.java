@@ -115,8 +115,7 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
             case MOVING -> state.loaded ? 0xFF5CE4CD : 0xFF6BA5B5;
             default -> 0xFFD86343;
         };
-        state.shade.follow(level, pos, face, camera, 0, state.tray / 16d, reach,
-                (state.jaw + 2.8) / 16, state.loaded ? .382 : .334, state.loaded);
+        state.shade.grip(level, pos, face, camera, state.tray / 16d, reach, state.jaw, state.loaded);
         if (!state.loaded || !state.near) return;
         var item = crane.cargo();
         if (item.isEmpty()) return;

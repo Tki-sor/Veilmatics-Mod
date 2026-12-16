@@ -26,6 +26,34 @@ final class FloorDies {
         }
     }
 
+    /// The grain is shallow and disconnected. A lit ridge and its return
+    /// always balance inside the same 4x4 mip cell, even at a flush rivet.
+    private static Die finish(Die top, String... grain) {
+        if (grain.length != 12) throw new IllegalArgumentException("grain height");
+        var copy = new Die(16, 0);
+        for (int y = 0; y < 16; ++y) for (int x = 0; x < 16; ++x) {
+            int rgb = top.image.getRGB(x, y);
+            boolean rim = x < 2 || y < 2 || x > 13 || y > 13;
+            if (!rim && grain[y - 2].length() != 12) throw new IllegalArgumentException("grain width");
+            int step = rim ? 0 : switch (grain[y - 2].charAt(x - 2)) {
+                case '.' -> 0;
+                case '+' -> 4;
+                case '-' -> -4;
+                case 'o' -> 9;
+                case 'x' -> -9;
+                default -> throw new IllegalArgumentException("unknown grain");
+            };
+            copy.image.setRGB(x, y, rgb + step * 0x010101);
+        }
+        for (int v = 0; v < 16; v += 4) for (int u = 0; u < 16; u += 4) {
+            int drift = 0;
+            for (int y = v; y < v + 4; y++) for (int x = u; x < u + 4; x++)
+                drift += copy.image.getRGB(x, y) - top.image.getRGB(x, y);
+            if (drift != 0) throw new IllegalStateException("uneven steel at " + u + "," + v);
+        }
+        return copy;
+    }
+
     private static void slab(Path to) throws IOException {
         var top = new Die(16, 0x4e5e65);
         // No dark double seam. The rolled lip runs along two edges only;
@@ -37,6 +65,45 @@ final class FloorDies {
         top.bar(14,14,2,1,0x45555d);
         top.bar(14,15,1,1,0x45555d);
         top.strike(to,"mill_floor",0,0);
+        finish(top,
+            "..++........",
+            "...--.......",
+            "......+++...",
+            ".......---..",
+            ".++.........",
+            ".--.........",
+            "....+++++...",
+            "....-----...",
+            "..........+.",
+            "..........-.",
+            "..+++.......",
+            "...---......").strike(to,"mill_floor_brush",0,0);
+        finish(top,
+            "......+.....",
+            ".......-....",
+            "...+....++..",
+            "..++.--...+.",
+            "...-.-....-.",
+            ".........-..",
+            "........+...",
+            "......+-.-..",
+            "++.++-......",
+            "--.-........",
+            ".........+..",
+            "........-...").strike(to,"mill_floor_frost",0,0);
+        finish(top,
+            "..........o+",
+            "..........-x",
+            "............",
+            "....+++.....",
+            "....---.....",
+            "............",
+            "............",
+            "......++....",
+            ".......--...",
+            "............",
+            "o+..........",
+            "-x..........").strike(to,"mill_floor_rivet",0,0);
 
         var side = new Die(16, 0x42535b);
         side.bar(0,0,16,2,0x4e5e65);

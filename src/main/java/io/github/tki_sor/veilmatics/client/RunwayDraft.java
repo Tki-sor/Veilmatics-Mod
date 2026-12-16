@@ -51,7 +51,7 @@ public final class RunwayDraft {
             var draft = job;
             if (draft == null || draft.request != answer.id()) return;
             if (draft.placing && answer.issue() == CLEAR) {
-                WorkshopPlan.clear();
+                WorkshopPlan.completed(draft.end - draft.line.built());
                 return;
             }
             draft.placing = false;
@@ -61,6 +61,8 @@ public final class RunwayDraft {
     }
 
     static boolean active() { return job != null; }
+    static boolean submitted() { return job != null && job.placing; }
+    static boolean editable() { return job != null && !job.placing && CameraController.layer() == job.line.motor().getY(); }
     static boolean locked() { return job != null && job.pinned; }
     static void cancel() { job = null; }
 
@@ -74,7 +76,7 @@ public final class RunwayDraft {
 
     static void latch(BlockPos pos) {
         var draft = job;
-        if (draft == null || draft.placing) return;
+        if (!editable()) return;
         if (!draft.pinned) {
             draft.aim(pos);
             if (!draft.valid()) return;
@@ -118,6 +120,9 @@ public final class RunwayDraft {
         ClientPacketDistributor.sendToServer(new Ask(request, line.motor(), line.at(end), line.built(), ticket));
     }
 
+    /// Enter may confirm the live world endpoint. A dock click needs the pinned one.
+    static @Nullable Object quote() { return locked() && ready() ? job.shown : null; }
+
     static boolean ready() {
         var draft = job;
         return draft != null && !draft.placing && draft.valid() && draft.shown != null
@@ -140,12 +145,12 @@ public final class RunwayDraft {
         var draft = job;
         draft.clock++;
         draft.aim(pos);
-        if (!draft.valid()) return List.of();
         int age = draft.clock - draft.sent;
         if (draft.placing && age > 120) {
             WorkshopPlan.clear();
             return List.of();
         }
+        if (!draft.valid()) return List.of();
         if (!draft.placing && ++draft.since >= 2 && age >= 3 && (draft.request == 0
                 || age >= (draft.offer == null ? 100 : draft.offer.issue() == CLEAR ? 78 : 15))) draft.send(0);
         var reply = draft.sampled = draft.offer;
@@ -167,7 +172,7 @@ public final class RunwayDraft {
         if (!locked() && WorkshopDock.pinning()) return WorkshopDock.label("beam_click",
                 job.line.built(), Math.clamp(job.end, job.line.built(), MAX_SPAN));
         return WorkshopDock.label(locked() ? "beam_hold" : "beam", job.line.built(),
-                Math.clamp(job.end, job.line.built(), MAX_SPAN), ClientEntry.ANCHOR.getTranslatedKeyMessage());
+                Math.clamp(job.end, job.line.built(), MAX_SPAN), WorkshopDock.Tool.PIN.cue());
     }
 
     static Component hint() {
@@ -179,10 +184,11 @@ public final class RunwayDraft {
         if (!draft.valid()) return WorkshopDock.label("beam_aim");
         var reply = draft.sampled;
         if (reply == null) return WorkshopDock.label("beam_check");
-        if (reply.issue() == CLEAR && !draft.pinned && !CameraController.worldPointer())
-            return WorkshopDock.label("beam_fix", ClientEntry.ANCHOR.getTranslatedKeyMessage());
+        if (reply.issue() == CLEAR && !draft.pinned
+                && (ClientEntry.CONFIRM.isUnbound() || !CameraController.worldPointer()))
+            return WorkshopDock.label("beam_fix", WorkshopDock.Tool.PIN.cue());
         return switch (reply.issue()) {
-            case CLEAR -> WorkshopDock.label("beam_ready", ClientEntry.CONFIRM.getTranslatedKeyMessage(),
+            case CLEAR -> WorkshopDock.label("beam_ready", WorkshopDock.Tool.BUILD.cue(),
                     draft.end - draft.line.built());
             case STOCK -> WorkshopDock.label("beam_short", reply.missing());
             case SUPPORT -> WorkshopDock.label("beam_blocked");

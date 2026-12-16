@@ -12,6 +12,7 @@ import io.github.tki_sor.veilmatics.server.ModuleNet.Request;
 import io.github.tki_sor.veilmatics.simulation.ModulePlot;
 import io.github.tki_sor.veilmatics.simulation.ModuleSpan;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -343,12 +344,23 @@ final class ModuleSession {
     private static Report report(Request ask, Action action, Plan plan, @Nullable ModulePlacement site, ModuleStock stock) {
         var sheet = plan.sheet;
         var cells = new ArrayList<Ink>(sheet.parts.size());
+        Map<BlockPos, ModuleDrawing.Part> diagram = Map.of();
         for (int i = 0; i < sheet.parts.size(); i++) {
             var part = sheet.parts.get(i);
             var p = part.offset();
             int key = sheet.span.pack(p.getX(), p.getY(), p.getZ());
-            if (site == null) cells.add(new Ink(key, PipeCut.diagram(part), CLEAR, part.open(), 0, 0, Ink.layout(part.ports())));
-            else {
+            if (site == null) {
+                var shape = PipeCut.diagram(part);
+                if (shape.getBlock() instanceof PowerCableBlock) {
+                    // Only source sketches with copper need a position index.
+                    if (diagram.isEmpty()) {
+                        diagram = HashMap.newHashMap(sheet.parts.size());
+                        for (var cell : sheet.parts) diagram.put(cell.offset(), cell);
+                    }
+                    shape = PowerModules.diagram(part, diagram);
+                }
+                cells.add(new Ink(key, shape, CLEAR, part.open(), 0, 0, Ink.layout(part.ports())));
+            } else {
                 var mark = site.marks.get(i);
                 cells.add(new Ink(key, mark.state(), mark.issue(), mark.pending(), mark.joined(), mark.conflict()));
             }

@@ -268,6 +268,7 @@ public final class BeltDrawing {
                     && ConveyorGeometry.slope(state) == step.grade()) {
                 memory = receipt.remember;
                 manual = null;
+                WorkshopPlan.sign(WorkshopDock.label("done", 1));
             }
         }
         receipt = null;
