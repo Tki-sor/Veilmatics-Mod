@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.gametest;
 
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.*;
 import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.*;
+import static io.github.tki_sor.veilmatics.simulation.Electrical.ASSEMBLY_J;
 
 import com.mojang.authlib.GameProfile;
 import java.util.OptionalInt;
@@ -252,6 +253,16 @@ public final class DirectHandoffGameTests {
                 .thenSucceed();
     }
 
+    private static void auditChips(GameTestHelper t, BlockPos station, BarrelBlockEntity chips, boolean quad) {
+        var ledger = new WorkshopLedger(ARCANE_CHIP.get(), quad ? 4 : 1, quad ? 0 : ASSEMBLY_J);
+        t.onEachTick(() -> {
+            var tray = t.getBlockEntity(station, ProcessBuffer.class);
+            int total = chips.countItem(ARCANE_CHIP.get()) + cargo(t, station.north(), ARCANE_CHIP.get())
+                    + tray.staged(PRODUCT, ARCANE_CHIP.get());
+            ledger.audit(t, tray, total);
+        });
+    }
+
     private static void peers(GameTestHelper t) {
         workshop(t);
         var c = CELL_POS;
@@ -274,6 +285,7 @@ public final class DirectHandoffGameTests {
         var chips = store(t, a.north(2));
         belt(t, a.north(), Direction.NORTH);
         charge(t);
+        auditChips(t, a, chips, false);
         t.startSequence().thenExecuteAfter(440, () -> {
             t.assertValueEqual(chips.countItem(ARCANE_CHIP.get()), 4, "四片蚀刻晶片直供装配机");
             t.assertValueEqual(nuggets.countItem(Items.COPPER_NUGGET), 4, "保留原副产桶");
@@ -393,6 +405,7 @@ public final class DirectHandoffGameTests {
         var chips = store(t, a.north(2));
         for (int i = 0; i < chips.getContainerSize(); ++i) chips.setItem(i, new ItemStack(Items.STONE, 64));
         belt(t, a.north(), Direction.NORTH);
+        auditChips(t, a, chips, true);
         t.startSequence().thenExecuteAfter(240, () -> {
             var tray = t.getBlockEntity(a, ProcessBuffer.class);
             t.assertValueEqual(tray.staged(PRODUCT, ARCANE_CHIP.get()), 3, "四联批次仅首粒上带，后三粒留在出料口");

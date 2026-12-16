@@ -5,8 +5,7 @@ import java.lang.management.ManagementFactory;
 import java.util.Arrays;
 
 /// Offline input replay for the two-dimensional placement solver, not an FPS test.
-/// Compile this, FactorySpaceTest and the revision of FactorySpace under investigation
-/// together. No Minecraft runtime and no wall-clock threshold in the test suite.
+/// Compile with FactorySpace, InspectorLayout and their two pure tests. No Minecraft runtime and no wall-clock threshold in the test suite.
 public final class FactorySpaceReplay {
     private static final int[][] WINDOWS = {{320,180}, {320,240}, {384,216}, {427,240},
             {480,270}, {512,288}, {640,360}, {854,480}, {1280,720}};
@@ -35,16 +34,18 @@ public final class FactorySpaceReplay {
                     };
                     for (int wide = 0; wide < 2; wide++) {
                         var area = FactorySpaceTest.obstacles(w, h, (variant & 1) != 0, (variant & 2) != 0);
-                        var key = area.legend(x, y, wide == 1 ? 180 : 90, 6, wide == 1 ? 42 : 18);
+                        int radius = wide == 1 ? 42 : 18;
+                        var pins = InspectorLayoutTest.projection(x,y,6,radius,0);
+                        var key = InspectorLayout.arrange(area,x,y,radius,wide == 1 ? 180 : 90,
+                                1,true,pins,null,-1,-1);
                         if (key == null) {
                             checksum += 17;
                             continue;
                         }
-                        var r = key.rect();
-                        checksum = checksum * 31 + (r.x() + 31L * r.y()) * key.rowHeight() + key.rows();
+                        var r = key.label();
+                        checksum = checksum * 31 + (r.x() + 31L * r.y()) * r.h() + key.keys().length;
                         if (candidates == 0) continue;
-                        area.reserve(r);
-                        var note = area.detail(r.x() + key.columnWidth()/2, r.y()+5, 108, 32, x, y, 23);
+                        var note = area.detail(r.x() + r.w()/2, r.y()+5, 108, 32, x, y, 23);
                         if (note != null) {
                             area.reserve(note);
                             checksum ^= note.y() * 17 + note.x();

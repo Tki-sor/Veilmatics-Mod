@@ -13,6 +13,7 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
@@ -113,8 +114,11 @@ public final class DemoWorkshop {
         }
         level.setBlockAndUpdate(gap.north(), belt.setValue(TransportBlock.FACING, Direction.NORTH));
         BlockPos press = gap.north(3);
-        put(level, press.south(), Blocks.BARREL);
-        put(level, press.north(), Blocks.BARREL);
+        // Keep the wooden supply barrel upstream, a pair of top-opening steel
+        // drawers straddling the ram. They receive the real eight ingots.
+        var drawer = ContentRegistry.WORKS_CRATE.get().defaultBlockState().setValue(BarrelBlock.FACING, Direction.UP);
+        level.setBlockAndUpdate(press.south(), drawer);
+        level.setBlockAndUpdate(press.north(), drawer);
         level.setBlockAndUpdate(press, ContentRegistry.MECHANICAL_PRESS.get().defaultBlockState()
                 .setValue(MechanicalPressBlock.FACING, Direction.NORTH));
         for (int i = 1; i <= 4; i++) {
@@ -175,6 +179,9 @@ public final class DemoWorkshop {
             put(level, GAP.offset(x, 0, -2), Blocks.CUT_COPPER.waxed().unaffected());
             put(level, GAP.offset(x, 1, -2), Blocks.LANTERN);
         }
+        serviceAisle(level, GAP.offset(-5, -1, 1), Direction.EAST, 4);
+        serviceAisle(level, GAP.offset(-1, -1, -5), Direction.SOUTH, 4);
+        serviceAisle(level, GAP.offset(1, -1, -5), Direction.SOUTH, 4);
         BlockPos supply = GAP.offset(-4, 0, 3);
         put(level, supply.west(), Blocks.CRAFTING_TABLE);
         put(level, supply, Blocks.CHEST);
@@ -183,5 +190,19 @@ public final class DemoWorkshop {
         stock.setItem(1, new ItemStack(ContentRegistry.BELT_ITEM.get(), 32));
         stock.setItem(2, new ItemStack(Items.SPRUCE_PLANKS, 32));
         stock.setItem(3, new ItemStack(Items.CUT_COPPER.waxed().unaffected(), 16));
+    }
+
+    /// Keep the working surface flush. Only the ends light up: the gold
+    /// repair square and the items passing over it stay the focus at night.
+    private static void serviceAisle(ServerLevel level, BlockPos start, Direction direction, int length) {
+        var grate = ContentRegistry.SERVICE_DECK.get().defaultBlockState()
+                .setValue(ServiceDeckBlock.AXIS, direction.getAxis());
+        var lamp = ContentRegistry.INSET_LAMP.get().defaultBlockState().setValue(WorkLampBlock.FACING, Direction.UP);
+        for (int i = 0; i < length; i++) {
+            var p = start.relative(direction, i);
+            boolean end = i == 0 || i == length - 1;
+            if (!end) put(level, p.below(), Blocks.POLISHED_DEEPSLATE);
+            level.setBlockAndUpdate(p, end ? lamp : grate);
+        }
     }
 }

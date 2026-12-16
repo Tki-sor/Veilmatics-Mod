@@ -110,6 +110,12 @@ final class FactorySpace {
         if (rect.right() > 0 && rect.bottom() > 0 && rect.x < width && rect.y < height) blocked.add(rect);
     }
 
+    int mark() { return blocked.size(); }
+
+    void rollback(int mark) {
+        while (blocked.size() > mark) blocked.removeLast();
+    }
+
     boolean visible(int x, int y) {
         if (x < 0 || x >= width || y < 0 || y >= height) return false;
         for (int i = 0; i < blocked.size(); i++) if (blocked.get(i).hits(x, y)) return false;
@@ -156,31 +162,47 @@ final class FactorySpace {
             long row = (long)dy * dy + Math.abs(y - top - h/2);
             long rowFloor = row + (dy < gap ? closest + w/2 : 0);
             if (rowFloor >= best) continue;
-            int west = MARGIN, east = width - MARGIN - w;
-            for (int i = 0; i < options; i++) {
-                int left = candidate(i, true, x, w, gap, width);
-                if (left < west || left > east) continue;
-                int dx = distance(x, left, w);
-                if (dx < gap && dy < gap) continue;
-                long score = row + (long)dx * dx + Math.abs(x - left - w/2);
-                if (score >= best) continue;
-                int k = 0;
-                while (k < blocked.size() && !blocked.get(k).touches(left, top, w, h, PAD)) k++;
-                if (k == blocked.size()) {
-                    if (score == floor) return new Rect(left, top, w, h);
-                    best = score;
-                    bx = left;
-                    by = top;
-                    if (score == rowFloor) break;
-                } else {
-                    // If the obstacle runs to a screen edge, the entire
-                    // strip behind it is unavailable on this row.
-                    Rect obstacle = blocked.get(k);
-                    if (west + w + PAD > obstacle.x) west = obstacle.right() + PAD;
-                    if (east < obstacle.right() + PAD) east = obstacle.x - w - PAD;
-                    if (west > east) break;
+            // The horizontal score decreases towards centre on either side.
+            // Start at its minimum (or the protected gap), jumping all the way
+            // out of each overlapping interval. Scan again only if a jump can
+            // have touched an earlier obstacle. No temporary interval lists.
+            int west = dy < gap ? x - gap - w : x - w / 2;
+            int east = dy < gap ? x + gap : west;
+            int right = width - MARGIN - w;
+            west = Math.min(west, right);
+            east = Math.max(east, MARGIN);
+            boolean moved = true;
+            while (moved && (west >= MARGIN || east <= right)) {
+                moved = false;
+                for (int i = 0; i < blocked.size(); i++) {
+                    Rect other = blocked.get(i);
+                    if (top >= other.bottom() + PAD || top + h + PAD <= other.y) continue;
+                    int lo = other.x - w - PAD, hi = other.right() + PAD;
+                    if (west > lo && west < hi) {
+                        west = lo;
+                        moved = i > 0;
+                    }
+                    if (east > lo && east < hi) {
+                        east = hi;
+                        moved = i > 0;
+                    }
                 }
             }
+            int left = west;
+            if (east <= right) {
+                if (west < MARGIN) left = east;
+                else if (east != west) {
+                    long a = penalty(x, west, w), b = penalty(x, east, w);
+                    if (b < a || b == a && preferred(x, east, west, w, gap, options)) left = east;
+                }
+            }
+            if (left < MARGIN) continue;
+            long score = row + penalty(x, left, w);
+            if (score >= best) continue;
+            if (score == floor) return new Rect(left, top, w, h);
+            best = score;
+            bx = left;
+            by = top;
         }
         return bx < 0 ? null : new Rect(bx, by, w, h);
     }
@@ -196,93 +218,19 @@ final class FactorySpace {
         }
     }
 
-    /// A displaced legend may lie beyond another machine. Crossing that machine
-    /// on the way to one of the rows must not replace the destination mid-gesture.
-    /// This only defers a hover change; no world click is intercepted here.
-    static final class Approach {
-        private double lastX = Double.NaN, lastY = Double.NaN;
-        private int hold;
-
-        boolean heading(Legend panel, double x, double y) {
-            double fromX = lastX, fromY = lastY;
-            lastX = x;
-            lastY = y;
-            if (panel == null || !Double.isFinite(fromX) || panel.rect.hits(x, y)
-                    || panel.rect.hits(fromX, fromY)) {
-                hold = 0;
-                return false;
-            }
-            double dx = x - fromX, dy = y - fromY;
-            if (dx * dx + dy * dy < .04) {
-                if (hold == 0) return false;
-                --hold;
-                return true;
-            }
-            hold = 0;
-            Rect r = panel.rect;
-            if (x < r.x && dx <= 0 || x >= r.right() && dx >= 0
-                    || y < r.y && dy <= 0 || y >= r.bottom() && dy >= 0) return false;
-            // Intersect the direction ray with the near edges, allowing a few GUI
-            // units of hand jitter. A turn away or two idle ticks releases it.
-            double tx = x < r.x ? (r.x - x) / dx : x >= r.right() ? (r.right() - x) / dx : 0;
-            double ty = y < r.y ? (r.y - y) / dy : y >= r.bottom() ? (r.bottom() - y) / dy : 0;
-            double at = Math.max(tx, ty);
-            double aimX = x + dx * at, aimY = y + dy * at;
-            if (aimX < r.x-4 || aimX > r.right()+4 || aimY < r.y-4 || aimY > r.bottom()+4) return false;
-            hold = 2;
-            return true;
-        }
+    private static long penalty(int x, int left, int width) {
+        int dx = distance(x, left, width);
+        return (long) dx * dx + Math.abs(x - left - width / 2);
     }
 
-    /// Try a narrow single post before folding the same six rows side-by-side
-    /// above the build controls. Never put an invisible button under a visible HUD.
-    record Legend(Rect rect, int rows, int columnWidth, int rowHeight, int roles) {
-        int at(double x, double y) {
-            if (!rect.hits(x, y)) return -1;
-            int column = (int)(x-rect.x) / columnWidth;
-            int row = (int)(y-rect.y) / rowHeight;
-            int index = column*rows + row;
-            return index < roles ? index : -1;
+    /// Keep the original tie-break (near edge, far edge, centre, viewport,
+    /// then obstacle edges in insertion order). Relevant only for a tie.
+    private boolean preferred(int x, int east, int west, int w, int gap, int options) {
+        for (int i = 0; i < options; i++) {
+            int edge = candidate(i, true, x, w, gap, width);
+            if (edge == east || edge == west) return edge == east;
         }
-        int x(int i) { return rect.x + i/rows * columnWidth; }
-        int y(int i) { return rect.y + i%rows * rowHeight; }
-    }
-
-    Legend legend(int x, int y, int desiredWidth, int roles) {
-        return legend(x, y, desiredWidth, roles, 12);
-    }
-
-    Legend legend(int x, int y, int desiredWidth, int roles, int clearance) {
-        if (roles < 1) return null;
-        clearance = Math.clamp(clearance, 12, 48);
-        int maximum = Math.min(Math.max(54, width/3), 125);
-        int full = Math.clamp(desiredWidth, 44, maximum);
-
-        Legend best = null;
-        long cost = Long.MAX_VALUE;
-        for (int size = full; ; size = size > 68 ? 68 : 48) {
-            for (int columns = 1; columns <= Math.min(3, roles); columns++) {
-                int rows = Math.ceilDiv(roles, columns);
-                int rowHeight = columns == 1 ? 14 : 13;
-                var rect = place(x, y, size*columns, rows*rowHeight, clearance);
-                if (rect == null) continue;
-                int dx = distance(x, rect.x, rect.w), dy = distance(y, rect.y, rect.h);
-                long score = (long)dx*dx + (long)dy*dy + 180L*(columns-1);
-                if (score < cost) {
-                    cost = score;
-                    best = new Legend(rect, rows, size, rowHeight, roles);
-                }
-                if (cost <= (long)clearance * clearance) break;
-            }
-            if (best != null) return best;
-            if (size <= 48) break;
-        }
-        if (clearance > 12) return legend(x,y,desiredWidth,roles,12);
-        // At 320x180 the inspection rail and planning row leave only a 43-unit
-        // aisle beside the hotbar. Keep every item clickable there instead of
-        // hiding the panel or covering health. Hover expands the abbreviated name.
-        var aisle = place(x, y, 42, roles * 12, 12);
-        return aisle == null ? null : new Legend(aisle, roles, 42, 12, roles);
+        return false;
     }
 
     private int candidate(int index, boolean horizontal, int center, int size, int gap, int dimension) {
