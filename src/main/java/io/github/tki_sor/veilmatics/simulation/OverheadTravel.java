@@ -7,6 +7,7 @@ public record OverheadTravel(Phase phase, int column, int span) {
     public enum Phase { HOME, PICK, OUT, LOWER, OPEN, BACK, PARK }
     public static final int MAX_SPAN = 12;
     public static final int PERIOD = 10;
+    public static final int IDLE_TICKS = 20;
     public static final int FULL_J = 500;
     public static final int EMPTY_J = 100;
     public static final OverheadTravel HOME = new OverheadTravel(Phase.HOME, 0, 0);

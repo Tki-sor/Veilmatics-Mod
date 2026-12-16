@@ -5,6 +5,8 @@ package io.github.tki_sor.veilmatics.simulation;
 /// it falls and rises again. Later arrivals cannot dislodge the first call.
 public record FirstOut(int levels, int queue, int stamps) {
     public static final int LINES = 4;
+    /// Four-bit contact marks shared by the physical annunciator and its training strip.
+    public static final int MISSED = 6, DRY = 8, DRIVE = 11, JAM = 13;
     public static final int DARK = 0, WAIT = 1, LEAD = 2, SEEN = 3;
     public static final FirstOut CLEAR = new FirstOut(0, 0, 0);
 

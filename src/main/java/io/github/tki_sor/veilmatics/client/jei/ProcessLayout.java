@@ -42,9 +42,11 @@ enum ProcessLayout {
     ISOLATOR("primer", PrimerPlate::slots, PrimerPlate::new),
     QUARRY("mining", MiningPlate::slots, MiningPlate::new),
     BELT("line", ConveyorPlate::slots, ConveyorPlate::new),
+    HOIST("crane", CranePlate::slots, CranePlate::new),
     RACK("warehouse", WarehousePlate::slots, WarehousePlate::new),
     SHUTTLE("shuttle_bench", ShuttlePlate::slots, ShuttlePlate::new),
     LEVEL("float_bench", FloatPlate::slots, FloatPlate::new),
+    BELL("bell_bench", BellPlate::slots, BellPlate::new),
     DRUM("interlock", InterlockPlate::slots, InterlockPlate::new);
 
     static final String MODULE = "veilmatics.module";
@@ -95,9 +97,11 @@ enum ProcessLayout {
     private ProcessLayout card(MachineRecipe recipe) {
         String path = recipe.id().getPath();
         return switch (path) {
+            case "warehousing/replenishment" -> HOIST;
             case "steam_power/surge_cooling" -> JACKET;
             case "pumping/surge_buffer" -> SURGE;
             case "interlock/level" -> LEVEL;
+            case "interlock/first_out" -> BELL;
             case "interlock/shuttle" -> SHUTTLE;
             case "condensing/prime_lines" -> ISOLATOR;
             case "moon_infusion/moonlight_cell" -> SKY;

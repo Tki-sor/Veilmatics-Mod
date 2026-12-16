@@ -32,7 +32,6 @@ import org.jspecify.annotations.Nullable;
 /// over every waiting amber flag. The bell has a different pitch on each side.
 public final class CallBoardBlock extends BaseEntityBlock implements PowerProbeItem.LocalReadout {
     private static final String STATUS = "status.veilmatics.call_board.";
-    static final int MISSED = 6;
     private static final Direction[] TAPS = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
     private static final float[] NOTES = {.70710677f, .8908987f, 1.059463f, 1.4142135f};
     private static final List<IntegerProperty> WINDOWS = List.of(
@@ -154,7 +153,7 @@ public final class CallBoardBlock extends BaseEntityBlock implements PowerProbeI
 
     private static Component reason(FirstOut reg) {
         int code = reg.stamp(reg.call() - 1);
-        if (code == MISSED) return Component.translatable("status.veilmatics.gap_watch.late");
+        if (code == FirstOut.MISSED) return Component.translatable("status.veilmatics.gap_watch.late");
         if (code > 0) for (var flag : LineSemaphoreBlock.Flag.values()) if (flag.signal() == code) return flag.label();
         return Component.translatable(STATUS + "contact");
     }

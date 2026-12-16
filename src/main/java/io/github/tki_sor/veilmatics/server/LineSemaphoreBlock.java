@@ -5,6 +5,7 @@ import java.util.Locale;
 import java.util.Map;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.simulation.FirstOut;
 import io.github.tki_sor.veilmatics.simulation.press.PressRule;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -50,8 +51,8 @@ public final class LineSemaphoreBlock extends Block implements PowerProbeItem.Lo
 
     public enum Flag implements StringRepresentable {
         DARK(0), IDLE(1), RUN(2), BILLET(3), PLATE(4), STOP(5),
-        SHORT(7), DRY(8), HOT_CORE(9), RESERVE(10), DRIVE(11),
-        QUEUE(12), JAM(13), TAIL(15);
+        SHORT(7), DRY(FirstOut.DRY), HOT_CORE(9), RESERVE(10), DRIVE(FirstOut.DRIVE),
+        QUEUE(12), JAM(FirstOut.JAM), TAIL(15);
 
         private final int signal;
         Flag(int signal) { this.signal = signal; }

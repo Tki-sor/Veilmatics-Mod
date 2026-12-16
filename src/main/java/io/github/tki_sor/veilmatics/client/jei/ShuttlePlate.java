@@ -18,6 +18,7 @@ import io.github.tki_sor.veilmatics.client.jei.MachineRecipe.Port;
 import io.github.tki_sor.veilmatics.client.process.ProcessArt;
 import io.github.tki_sor.veilmatics.simulation.CamScore;
 import io.github.tki_sor.veilmatics.simulation.DoseRegister;
+import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import io.github.tki_sor.veilmatics.simulation.RelayGear;
@@ -44,7 +45,7 @@ final class ShuttlePlate extends ProcessPlate {
     private static final Component FIRST = Component.literal("A"), SECOND = Component.literal("B");
     private ShuttleTrial trial;
     private RelayStrip strip;
-    private Component rate;
+    private Component rate, work;
     private int lastDog;
     private boolean raising;
 
@@ -84,6 +85,7 @@ final class ShuttlePlate extends ProcessPlate {
             trial = new ShuttleTrial(gear, scale, dogs, upgraded());
             preview().cycleTicks(trial.ticks(), now());
             rate = Component.literal(EngineeringUnits.flow(gear.rateMb));
+            work = Component.literal(EngineeringUnits.energy(trial.at(1).workJ()));
             strip = new RelayStrip(trial.ticks(), tick -> {
                 Sample at = trial.tick(tick);
                 Sample was = trial.tick(tick - 4);
@@ -146,6 +148,14 @@ final class ShuttlePlate extends ProcessPlate {
         rig();
     }
 
+    /// The last second is a stationary inspection dwell. Don't charge that second to
+    /// the pump or report it as production time when the playhead reaches the stop.
+    @Override Component inspectionLabel(double phase) {
+        var tape = rig();
+        double activeTicks = Math.min(phase * tape.ticks(), tape.stop());
+        return Component.literal(EngineeringUnits.duration(activeTicks / Electrical.TICKS_PER_SECOND));
+    }
+
     @Override Component stage(double phase) {
         var tape = rig();
         var s = tape.at(phase);
@@ -173,7 +183,9 @@ final class ShuttlePlate extends ProcessPlate {
         reservoir(g, 58, s.secondMb(), feedingB, false);
         ProcessArt.text(g, rate, 22, 83, 35, overKey(PUMP) ? GOLD : WATER);
         ProcessArt.text(g, amount(tape.dose().millibuckets), 63, 83, 37, overKey(METER) ? GOLD : PAPER);
-        ProcessArt.text(g, amount(s.stockMb()), 111, 83, 43, overKey(HOME) ? GOLD : SILVER);
+        boolean done = s.tick() >= tape.stop();
+        ProcessArt.sprite(g, 87, 82, done ? 12 : 36, 0, 10, 10);
+        ProcessArt.text(g, done ? work : amount(s.stockMb()), 116, 83, 37, done || overKey(HOME) ? GOLD : SILVER);
         strip.draw(g, frame.phase(), preview().paused());
     }
 
@@ -291,7 +303,7 @@ final class ShuttlePlate extends ProcessPlate {
                 tip.add(text("shuttle.receipt", amount(last.firstMb()), amount(last.secondMb())));
                 if (tape.gear().packetMb > tape.dose().millibuckets && tape.pegs() == START)
                     tip.add(text("shuttle.miss"));
-                tip.add(text("shuttle.end", EngineeringUnits.duration(tape.stop() / 20.0),
+                tip.add(text("shuttle.end", inspectionLabel(1),
                         EngineeringUnits.energy(last.workJ())));
             }
         }

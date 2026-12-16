@@ -31,7 +31,6 @@ import org.jspecify.annotations.Nullable;
 public final class BridgeCraneEntity extends BlockEntity {
     private static final String PREFIX = "status.veilmatics.crane.";
     private static final int DEFAULT_LOT = 16;
-    private static final int CHECK_IDLE = 20;
     private static final int NO_SLOT = -1;
 
     public enum Status {
@@ -118,7 +117,7 @@ public final class BridgeCraneEntity extends BlockEntity {
         run(level, now);
         if (before != travel || status != previous) changed(level, before.signal() != travel.signal());
         else if (creditJ != held) level.blockEntityChanged(worldPosition);
-        return atHome() && status != Status.WAIT_POWER ? CHECK_IDLE : OverheadTravel.PERIOD;
+        return atHome() && status != Status.WAIT_POWER ? OverheadTravel.IDLE_TICKS : OverheadTravel.PERIOD;
     }
 
     private void run(ServerLevel level, long now) {
