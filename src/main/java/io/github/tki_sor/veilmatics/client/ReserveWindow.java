@@ -10,14 +10,15 @@ final class ReserveWindow {
     private ReserveWindow() {}
 
     static void draw(SolidView eye, PoseStack.Pose pose, VertexConsumer out, int light,
-                     float fill, float mark, boolean detailed) {
+                     float fill, float mark, boolean detailed, boolean joined) {
         if (fill > 0) {
             float top = ReserveGlass.height(fill);
             LiquidMesh.solid(eye,pose,out,light,.134f,.127f,.134f,.866f,top,.866f,
                     0xFF4BDDFC,0xFF177FB6,0xFF10457A);
-            LiquidMesh.solid(eye,pose,out,light,.131f,Math.max(.127f,top-.021f),.131f,.869f,top+.001f,.869f,
+            if (joined) TowerWindow.throat(eye,pose,out,light,top);
+            else LiquidMesh.solid(eye,pose,out,light,.131f,Math.max(.127f,top-.021f),.131f,.869f,top+.001f,.869f,
                     0xFF6CE8FC,0xFF39CBEB,0xFF188DCD);
-            if (detailed && eye.y()>top) {
+            if (!joined && detailed && eye.y()>top) {
                 // A still surface has a brighter wet edge, not an idle flow animation.
                 LiquidMesh.cap(pose,out,light,.16f,top+.002f,.16f,.84f,.84f,0xFF37A9CD);
                 LiquidMesh.cap(pose,out,light,.231f,top+.003f,.273f,.41f,.30f,0xFF74DBE5);

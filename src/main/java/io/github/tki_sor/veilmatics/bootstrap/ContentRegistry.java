@@ -116,6 +116,7 @@ import io.github.tki_sor.veilmatics.server.PointStandEntity;
 import io.github.tki_sor.veilmatics.server.ShuttleDockEntity;
 import io.github.tki_sor.veilmatics.server.ShuttleDockBlock;
 import io.github.tki_sor.veilmatics.server.RopewayStationEntity;
+import io.github.tki_sor.veilmatics.server.RopeMastBlock;
 import io.github.tki_sor.veilmatics.server.RopewayStationBlock;
 import io.github.tki_sor.veilmatics.server.BridgeCraneBlock;
 import io.github.tki_sor.veilmatics.server.MoonPostBlock;
@@ -580,6 +581,9 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> SHUTTLE_DOCK_ITEM = ITEMS.registerSimpleBlockItem(SHUTTLE_DOCK);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ShuttleDockEntity>> SHUTTLE_DOCK_ENTITY =
             ENTITIES.register("shuttle_dock", () -> new BlockEntityType<>(ShuttleDockEntity::new, SHUTTLE_DOCK.get()));
+    public static final DeferredBlock<RopeMastBlock> ROPE_MAST = BLOCKS.registerBlock(
+            "rope_mast", RopeMastBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> ROPE_MAST_ITEM = ITEMS.registerSimpleBlockItem(ROPE_MAST);
     public static final DeferredBlock<RopewayStationBlock> ROPEWAY_STATION = BLOCKS.registerBlock(
             "ropeway_station", RopewayStationBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> ROPEWAY_STATION_ITEM = ITEMS.registerSimpleBlockItem(ROPEWAY_STATION);
@@ -898,6 +902,7 @@ public final class ContentRegistry {
                     output.accept(SHUTTLE_DOCK_ITEM.get());
                     output.accept(POINT_STAND_ITEM.get());
                     output.accept(ROPEWAY_STATION_ITEM.get());
+                    output.accept(ROPE_MAST_ITEM.get());
                     output.accept(BRIDGE_CRANE_ITEM.get());
                     output.accept(CRANE_STOP_ITEM.get());
                     output.accept(GUARD_RAIL_ITEM.get());

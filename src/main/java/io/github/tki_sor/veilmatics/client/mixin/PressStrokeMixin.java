@@ -25,7 +25,7 @@ abstract class PressStrokeMixin {
     private void veilmatics$onPressStep(BlockPos pos, BlockState before, BlockState after, int flags, CallbackInfo ci) {
         if (after.getBlock() instanceof MechanicalPressBlock && before.is(after.getBlock())
                 && !before.getValue(MechanicalPressBlock.PROGRESS).equals(after.getValue(MechanicalPressBlock.PROGRESS))) {
-            PressWorks.step((ClientLevel) (Object) this, pos, after);
+            PressWorks.step((ClientLevel) (Object) this, pos, before, after);
         } else if (after.getBlock() instanceof ElectricMotorBlock && before.is(after.getBlock()) && before != after) {
             MotorWorks.step((ClientLevel) (Object) this, pos, before, after);
         } else if (before != after && (before.getBlock() instanceof SteamDuctBlock

@@ -12,6 +12,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Mirror;
@@ -32,7 +34,7 @@ public final class RopewayStationBlock extends BaseEntityBlock implements PowerI
 
     public RopewayStationBlock(Properties properties) {
         super(properties);
-        registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH));
+        registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH).setValue(RopeMastBlock.CROWN, true));
     }
 
     @Override public boolean acceptsPower(BlockState state, Direction face) {
@@ -40,7 +42,7 @@ public final class RopewayStationBlock extends BaseEntityBlock implements PowerI
     }
 
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING);
+        builder.add(FACING, RopeMastBlock.CROWN);
     }
 
     @Override protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
@@ -49,6 +51,11 @@ public final class RopewayStationBlock extends BaseEntityBlock implements PowerI
 
     @Override public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection());
+    }
+
+    @Override protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks,
+                                               BlockPos pos, Direction side, BlockPos at, BlockState other, RandomSource random) {
+        return side == Direction.UP ? state.setValue(RopeMastBlock.CROWN, !(other.getBlock() instanceof RopeMastBlock)) : state;
     }
 
     @Override protected BlockState rotate(BlockState state, Rotation rotation) {

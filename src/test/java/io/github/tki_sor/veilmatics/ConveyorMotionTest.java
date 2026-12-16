@@ -6,6 +6,7 @@ public final class ConveyorMotionTest {
     private ConveyorMotionTest() {}
 
     public static void main(String[] args) {
+        dieTransfer();
         for (int lane = -18; lane <= 18; lane++) {
             for (int origin = -64; origin <= 64; origin++) {
                 int points = 0;
@@ -102,6 +103,32 @@ public final class ConveyorMotionTest {
                 check(ConveyorMotion.edge(radius, d, 0, -grade) == -tilt);
                 // The previous linear proxy would already have levelled the part.
                 if (phase >= radius && d < radius - 1e-4F) check(Math.abs(tilt) > 0);
+            }
+        }
+    }
+
+    private static void dieTransfer() {
+        for (boolean hub : new boolean[]{false, true}) {
+            check(ConveyorMotion.discharge(0, hub) == -.5F);
+            check(ConveyorMotion.discharge(1, hub) == (hub ? .5F : 1F));
+            for (int axis : new int[]{12, 14}) {
+                float last = -.5F, previousLift = 0;
+                for (int i = 0; i <= 1024; i++) {
+                    float phase = i / 1024F;
+                    float offset = ConveyorMotion.discharge(phase, hub);
+                    check(offset >= last && offset <= (hub ? .5F : 1F));
+                    float scale = .4F + .16F * Math.max(0, -2 * offset);
+                    float radius = scale * axis / 32F;
+                    float rise = ConveyorMotion.ejectLift(offset, radius);
+                    check(rise >= previousLift && rise <= ConveyorMotion.DECK - ConveyorMotion.DIE + 1e-6F);
+                    if (offset + radius >= 0) check(ConveyorMotion.DIE + rise == ConveyorMotion.DECK);
+                    float rest = ConveyorMotion.ejectReturn(offset);
+                    check(rest >= 0 && rest <= 1);
+                    if (offset < 0) check(rest == 1);
+                    if (offset >= .25F) check(rest == 0);
+                    last = offset;
+                    previousLift = rise;
+                }
             }
         }
     }

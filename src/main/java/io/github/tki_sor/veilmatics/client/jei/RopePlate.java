@@ -30,7 +30,10 @@ import net.minecraft.world.item.Items;
 /// The far bullwheel is a two-axis handle, not an on/off slope preset.
 final class RopePlate extends ProcessPlate {
     private static final Identifier PARTS = texture("ropeway_parts");
-    private static final int WEST = 19, AXLE = 47, FOOT = 76;
+    private static final int WEST = 21, AXLE = 42, FOOT = 76;
+    private static final int RADIX = RopeSpan.MAX_MAST + 1;
+    private static final int LEGACY = RADIX * RADIX;
+    private static final double STEP = 3.625;
     private static final int[] LOTS = {1, 4, 8, 16, 32, 64};
     private static final Component[] COUNTS = IntStream.of(LOTS)
             .mapToObj(i -> Component.literal((i <= 16 ? "×" : "▣") + i)).toArray(Component[]::new);
@@ -48,8 +51,8 @@ final class RopePlate extends ProcessPlate {
     static MachineRecipe recipe() {
         return card(Machine.WAREHOUSING, "ropeway", "rig.title", List.of(),
                 List.of(stack(Port.LEFT, ROPEWAY_STATION_ITEM.get(), 2),
-                        new Stack(Port.BOTTOM, List.of(WORKS_CRATE_ITEM.get(), Items.BARREL, PALLET_RACK_ITEM.get()), 4),
-                        stack(Port.TOP, POWER_CABLE_ITEM.get(), 1),
+                        new Stack(Port.BOTTOM, List.of(WORKS_CRATE_ITEM.get(), Items.BARREL, PALLET_RACK_ITEM.get(), TRANSFER_TRAY_ITEM.get()), 4),
+                        new Stack(Port.TOP, List.of(POWER_CABLE_ITEM.get(), ROPE_MAST_ITEM.get()), 1),
                         new Stack(Port.REAR, List.of(SITE_CASE.get(), PARCEL.get()), 1)),
                 List.of(), new ProcessStats(ProcessStats.Power.GRID_IN, FIRST.joules(),
                         FIRST.arrivalTicks(), LAST.arrivalTicks()), text("rig.lesson"), text("rig.replay"));
@@ -76,16 +79,21 @@ final class RopePlate extends ProcessPlate {
     private int run() { return preview().setting(0, START.run()); }
     private int rise() { return preview().setting(1, 24 + START.rise()) - 24; }
     private int lot(int which) { return preview().setting(2 + which, 3); }
-    private int east() { return 58 + Math.round(3.75F * run()); }
-    private int top() { return AXLE - Math.round(rise() * 2 / 3F); }
+    private int mastCode() { return preview().setting(4, 0); }
+    private int near() { return mastCode() % RADIX; }
+    private int far() { return mastCode() / RADIX % RADIX; }
+    private int east() { return 54 + (int) Math.round(STEP * run()); }
+    private int top() { return AXLE - Math.round(rise() * .5F); }
     private int amount(int which) { return LOTS[lot(which)]; }
     private boolean nearPost(double x, double y) { return x >= east() - 14 && x < east() + 19 && Math.abs(y - top()) <= 12; }
 
     private RopeRun order() {
         var line = trial.line();
-        if (line.rise() != rise() || line.run() != run() || trial.forward() != amount(0)
+        if (line.rise() != rise() || line.run() != run() || line.near() != near()
+                || line.far() != far() || line.legacy() != (mastCode() == LEGACY) || trial.forward() != amount(0)
                 || trial.back() != amount(1) || trial.separate() != upgraded()) {
-            trial = new RopeRun(new RopeSpan(run(), rise()), amount(0), amount(1), upgraded());
+            trial = new RopeRun(new RopeSpan(run(), rise(), near(), far(), mastCode() == LEGACY),
+                    amount(0), amount(1), upgraded());
             total = meter(trial.joules());
             elapsed = clock(trial.arrivalTicks());
             comparison = saving(trial);
@@ -103,6 +111,10 @@ final class RopePlate extends ProcessPlate {
     }
 
     @Override int keyAt(double x, double y) {
+        if (y >= 34 && y < 73) {
+            if (x >= 1 && x < 11) return 4;
+            if (x >= 192 && x < 203) return 5;
+        }
         if (y >= 77 && y < 92) {
             if (x >= 2 && x < 46) return 0;
             if (x >= 158 && x < 202) return 1;
@@ -114,17 +126,18 @@ final class RopePlate extends ProcessPlate {
 
     @Override void pressKey(int key) {
         if (key == 0 || key == 1) preview().settingAt(key + 2, (lot(key) + 1) % LOTS.length);
-        if (key == 2 || key == 3) {
-            var span = key == 2 ? START : RopeSurveyor.measured();
+        if (key >= 2 && key <= 5) {
+            var span = key >= 4 ? order().nextMast(key == 5) : key == 2 ? START : RopeSurveyor.measured();
             if (span == null) return;
             preview().settingAt(0, span.run());
             preview().settingAt(1, 24 + span.rise());
+            preview().settingAt(4, span.legacy() ? LEGACY : span.near() + RADIX * span.far());
         }
         retime();
     }
 
     @Override boolean regulator(double x, double y) {
-        return y < 77 && y > 19 && (nearPost(x, y) || x >= 65 && x <= 182 && y >= 31 && y <= 64);
+        return y < 77 && y > 19 && (nearPost(x, y) || x >= 61 && x <= 181 && y >= 31 && y <= 64);
     }
 
     // Relative moves start from the current setting. Use a 2px
@@ -134,15 +147,16 @@ final class RopePlate extends ProcessPlate {
     private Component spool = Component.empty();
     @Override void beginAdjust(double x, double y) {
         wheel = nearPost(x, y);
-        grabX = wheel ? x - run() * 3.75 : 58;
+        grabX = wheel ? x - run() * STEP : 54;
         grabY = wheel ? y + rise() * 2 : AXLE;
         adjust(x, y);
     }
     @Override void adjust(double x, double y) {
-        int reach = Math.clamp((int) Math.round((x - grabX) / 3.75), 2, RopeSpan.MAX_RUN);
+        int reach = Math.clamp((int) Math.round((x - grabX) / STEP), 2, RopeSpan.MAX_RUN);
         int limit = Math.min(RopeSpan.MAX_RISE, reach - 2);
-        int grade = Math.clamp((int) Math.round((grabY - y) / (wheel ? 2.0 : 2 / 3.0)), -limit, limit);
+        int grade = Math.clamp((int) Math.round((grabY - y) / (wheel ? 2.0 : .5)), -limit, limit);
         if (reach == run() && grade == rise()) return;
+        if (mastCode() == LEGACY) preview().settingAt(4, 0);
         preview().settingAt(0, reach);
         preview().settingAt(1, 24 + grade);
         retime();
@@ -177,14 +191,16 @@ final class RopePlate extends ProcessPlate {
         }
         int f = (int) Math.round(flight.outward() / run() * step);
         int mate = step - f;
-        basket(g, WEST + mate - 1, wire(schedule.line(), run() - flight.outward()) - 4, false,
+        basket(g, WEST + mate - 1, wire(schedule.line(), run() - flight.outward()) - 4, false, flight.rearDrop(),
                 flight.secondLoaded() && !flight.returning() ? 1 : -1);
-        basket(g, WEST + f + 1, wire(schedule.line(), flight.outward()) + 3, true,
+        basket(g, WEST + f + 1, wire(schedule.line(), flight.outward()) + 3, true, flight.frontDrop(),
                 flight.firstLoaded() ? 0 : flight.secondLoaded() && flight.returning() ? 1 : -1);
         // The doors mask the cars exactly at their dwell points.
         part(g, WEST - 9, AXLE - 7, 0, 0, 18, 15);
         part(g, east - 9, top - 7, 20, 0, 18, 15);
         part(g, east + 9, top - 5, 23, 17, 9, 9);
+        ratchet(g, 2, near(), overKey(4), GOLD);
+        ratchet(g, 193, far(), overKey(5), MINT);
         if (adjusting()) {
             g.fill(east - 9, top - 9, east + 9, top - 8, MINT);
             g.fill(east - 9, top + 9, east + 9, top + 10, MINT);
@@ -219,13 +235,33 @@ final class RopePlate extends ProcessPlate {
     private int wire(RopeSpan span, double distance) {
         // Preserve the real sag profile, exaggerating its central dip
         // only. The vertical hardware offsets keep the two ropes legible.
-        double bent = span.height(distance) - RopeSpan.EYE;
+        double bent = span.height(distance) - RopeSpan.EYE - span.near();
         double u = Math.clamp((distance - RopeSpan.LEAD) / (run() - 2 * RopeSpan.LEAD), 0, 1);
         double sag = 4 * span.sag() * u * (1 - u);
-        return AXLE - (int) Math.round((bent + sag) * 2 / 3 - sag * 8);
+        return AXLE - Math.round((float) ((bent + sag) * .5 - sag * 8));
     }
 
-    private void basket(GuiGraphicsExtractor g, int x, int y, boolean foreground, int load) {
+    private static void ratchet(GuiGraphicsExtractor g, int x, int count, boolean active, int ink) {
+        g.fill(x, 35, x + 9, 72, INK);
+        for (int i = 0; i < RopeSpan.MAX_MAST; i++) {
+            int y = 54 - i * 6;
+            g.fill(x + 2, y, x + 7, y + 4, count > i ? ink : 0xFF39474C);
+            g.fill(x + 2, y, x + 7, y + 1, count > i ? PAPER : 0xFF536771);
+        }
+        ProcessArt.text(g, MASTS[count], x + 4, 61, 8, active ? PAPER : ink);
+        if (active) g.fill(x, 35, x + 9, 36, PAPER);
+    }
+
+    private static final Component[] MASTS = IntStream.rangeClosed(0, RopeSpan.MAX_MAST)
+            .mapToObj(i -> Component.literal(Integer.toString(i))).toArray(Component[]::new);
+
+    private void basket(GuiGraphicsExtractor g, int x, int y, boolean foreground, double drop, int load) {
+        int hoist = (int) Math.round(drop * 2);
+        if (hoist > 0) {
+            g.fill(x - 1, y - 1, x + 1, y + hoist, INK);
+            g.fill(x, y, x + 1, y + hoist, SILVER);
+            y += hoist;
+        }
         part(g, x - 6, y - 1, foreground ? 54 : 68, 0, 12, 13);
         if (load < 0) return;
         int u = amount(load) > 16 ? 98 : load == 0 ? 82 : 90;
@@ -258,12 +294,23 @@ final class RopePlate extends ProcessPlate {
         if (key == 0 || key == 1) {
             tip.add(text(key == 0 ? "rig.outbound" : "rig.inbound", amount(key), LOTS[(lot(key) + 1) % LOTS.length]));
             tip.add(text("rig.fit.box"));
+        } else if (key == 4 || key == 5) {
+            var next = order().nextMast(key == 5);
+            var span = order().line();
+            tip.add(text(key == 4 ? "rig.mast_near" : "rig.mast_far", key == 4 ? near() : far(),
+                    key == 4 ? next.near() : next.far()));
+            tip.add(text("rig.mast_grade", span.baseRise(), span.rise()));
+            if (next == span) tip.add(text("rig.mast_max"));
+            else bill(tip, new RopeRun(next, amount(0), amount(1), upgraded()));
         } else if (key == 2) {
             tip.add(text("rig.reset"));
             tip.add(text("rig.fit.post"));
         } else if (x >= 102 && x < 157 && y >= 77 && y < 92) {
             var measured = RopeSurveyor.measured();
-            if (measured != null) tip.add(text("rig.recall", measured.run(), measured.rise()));
+            if (measured != null) {
+                tip.add(text("rig.recall", measured.run(), measured.rise()));
+                tip.add(text("rig.mast_pair", measured.near(), measured.far()));
+            }
             tip.add(text("rig.probe"));
         } else if (x < 82 && y > 92) return;
         else if (regulator(x, y)) {

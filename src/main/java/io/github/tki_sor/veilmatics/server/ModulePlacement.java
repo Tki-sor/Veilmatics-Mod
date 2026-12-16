@@ -71,8 +71,9 @@ final class ModulePlacement implements ModuleRule.Draft {
         stock = new ModuleStock(worker, drawing.bill);
         var checked = new ArrayList<Mark>(members.size());
         if (stock.missing > 0) issue = STOCK;
+        var datum = new ModuleDatum(worker);
         for (var member : members.values()) {
-            var mark = inspect(member);
+            var mark = inspect(member, datum);
             checked.add(mark);
             if (mark.issue.ordinal() > issue.ordinal()) {
                 issue = mark.issue;
@@ -102,7 +103,7 @@ final class ModulePlacement implements ModuleRule.Draft {
         return cell == null ? Note.EMPTY : cell.site.note();
     }
 
-    private Mark inspect(Member member) {
+    private Mark inspect(Member member, ModuleDatum datum) {
         var site = member.site;
         var p = site.pos();
         var rule = member.part.rule();
@@ -115,7 +116,7 @@ final class ModulePlacement implements ModuleRule.Draft {
         if (!(rule instanceof PowerModules)) blocked |= PowerModules.terminalConflict(site);
         blocked |= ModuleLinks.conflict(site, ModuleRule.turn(member.part.links(), site.rotation()));
         int joined = ModuleLinks.joined(site, external & ~blocked);
-        var problem = blocked != 0 ? CROSSED : worker.isWithinBlockInteractionRange(p, 0) ? CLEAR : RANGE;
+        var problem = blocked != 0 ? CROSSED : datum.reaches(p) ? CLEAR : RANGE;
         return new Mark(p, state, problem, external & ~(joined | blocked), joined, blocked & 63);
     }
 
@@ -133,11 +134,12 @@ final class ModulePlacement implements ModuleRule.Draft {
         closed = true;
         var before = new ArrayList<BlockSnapshot>(members.size());
         boolean paid = false;
+        var datum = new ModuleDatum(worker);
         try {
             for (var m : members.values()) {
                 var site = m.site;
                 var p = site.pos();
-                if (!MachinePorts.permitted(worker, level, p) || !free(p, site.state()))
+                if (!datum.permitted(p) || !free(p, site.state()))
                     throw new Refused(CHANGED, p);
                 before.add(BlockSnapshot.create(level.dimension(), level, p, Block.UPDATE_ALL));
                 if (!level.setBlock(p, site.state(), Block.UPDATE_SKIP_ALL_SIDEEFFECTS))
@@ -152,9 +154,10 @@ final class ModulePlacement implements ModuleRule.Draft {
             boolean denied = before.size() == 1 ? EventHooks.onBlockPlace(worker, before.getFirst(), Direction.UP)
                     : EventHooks.onMultiBlockPlace(worker, List.copyOf(before), Direction.UP);
             if (denied || !authorised()) throw new Refused(REFUSED, pin);
+            datum = new ModuleDatum(worker);
             for (var m : members.values()) {
                 var site = m.site;
-                if (!MachinePorts.permitted(worker, level, site.pos()) || level.getBlockState(site.pos()) != site.state()
+                if (!datum.permitted(site.pos()) || level.getBlockState(site.pos()) != site.state()
                         || site.ports() != null && !site.ports().stage(level, site.pos(), site.state()))
                     throw new Refused(CHANGED, site.pos());
             }

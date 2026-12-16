@@ -85,6 +85,14 @@ public final class PressRuleTest {
                     float x = n / 64f;
                     float depth = PressStroke.extension(height, step, x);
                     check(depth >= 0 && depth <= 1, "压头越过下模或上止点");
+                    float top = PressStroke.stockTop(step);
+                    float cap = PressStroke.crown(step, depth, x < 1);
+                    check(PressStroke.dieY(depth) >= top + cap, "压头穿过铁坯");
+                    check(cap >= 0 && (x < 1 || cap == 0), "回弹不能增厚坯料");
+                    if (step >= 2 && step <= 5 && x == 1)
+                        check(PressStroke.dieY(depth) - top < .02f, "压头未触料，铁坯已经变形");
+                    if (step >= 3 && step <= 5 && x == 0)
+                        check(Math.abs(top + cap - PressStroke.stockTop(step - 1)) < .001f, "切拍时坯料跳变");
                     float pin = PressStroke.wedgeTip(depth);
                     check(pin >= PressStroke.WEDGE_SEAT && 16 - 2 * pin >= .8f, "顶楔不能越过支座或在桥心相撞");
                     check(depth != 0 || pin == PressStroke.WEDGE_SEAT, "停机复位时不能遗留出楔");
@@ -96,6 +104,7 @@ public final class PressRuleTest {
             }
             check(total == (fast ? 22 : 45) && height == 0, "等待接货时仍在冲压");
         }
+        check(PressStroke.crown(PressRule.HOT_FIRST_STROKE, 0, false) == 0, "热坯直送不重演冷轧");
         check(PressStroke.extension(0, PressRule.HOT_FIRST_STROKE, 1) == 1, "预热坯首步成形");
         check(PressStroke.extension(1, PressRule.EMPTY, .5f) == 0, "清空设备立即停止");
     }

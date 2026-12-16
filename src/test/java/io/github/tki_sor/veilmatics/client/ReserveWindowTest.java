@@ -49,12 +49,32 @@ final class ReserveWindowTest implements VertexConsumer {
                 seat.low = 1;
                 seat.high = 0;
                 seat.onlyMark = false;
-                ReserveWindow.draw(eye,pose,seat,0,level,0, (i&1)==0);
+                ReserveWindow.draw(eye,pose,seat,0,level,0,(i&1)==0,false);
                 if (i == 0) check(seat.count == 0);
                 else {
                     check(seat.count <= 36 && seat.count >= 24);
                     check(seat.high >= ReserveGlass.height(level) && seat.high < ReserveGlass.height(level)+.004f);
                     check(seat.low >= .126f);
+                }
+            }
+            seat.count = 0;
+            seat.low = 1;
+            seat.high = 0;
+            ReserveWindow.draw(eye,pose,seat,0,1,0,true,true);
+            check(seat.high == 1 && seat.low >= .126f);
+            for (int i = 0; i <= 8000; i++) {
+                float fill = i / 8000f;
+                for (int links = 0; links <= (i == 8000 ? 3 : 1); links++) {
+                    seat.count = 0;
+                    seat.low = 1;
+                    seat.high = 0;
+                    TowerWindow.draw(eye,pose,seat,0,fill,false,links);
+                    if (i == 0) check(seat.count == 0);
+                    else {
+                        check(seat.count != 0);
+                        check(seat.low == ((links & TowerWindow.LOWER) != 0 ? 0 : .127f));
+                        check(seat.high == ((links & TowerWindow.UPPER) != 0 ? 1 : ReserveGlass.height(fill)));
+                    }
                 }
             }
             for (int step = 1; step <= 16; step++) {
@@ -63,11 +83,11 @@ final class ReserveWindowTest implements VertexConsumer {
                 seat.high = 0;
                 seat.onlyMark = true;
                 float mark = step/16f;
-                ReserveWindow.draw(eye,pose,seat,0,0,mark,true);
+                ReserveWindow.draw(eye,pose,seat,0,0,mark,true,false);
                 check(seat.count == 48);
                 check(Math.abs((seat.low+seat.high)/2-ReserveGlass.height(mark)) < .00001);
             }
         }
-        System.out.println("Reserve lid: 128008 inventory views and 128 open marker frames");
+        System.out.println("Reserve lid: 128008 inventory views, 128032 riser cuts and 128 open marker frames");
     }
 }

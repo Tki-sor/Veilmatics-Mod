@@ -67,6 +67,7 @@ public final class ConnectedPipeModel implements BlockStateModel {
         for (var state : ContentRegistry.SADDLE_PIPE.get().getStateDefinition().getPossibleStates())
             models.put(state, new Saddle(SaddlePipeBlock.upper(state) == SaddlePipeBlock.X ? x : z,
                     plugs, SaddlePipeBlock.sockets(state)));
+        TowerShell.fit(event);
         var seats = new BlockStateModelPart[6];
         for (var face : FACES) {
             if (face != Direction.DOWN) seats[face.ordinal()] = fittings.bake(pipe -> pipe.reservoir(face));

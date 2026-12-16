@@ -6,6 +6,7 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.ConveyorGeometry;
 import io.github.tki_sor.veilmatics.server.LandingHeadBlock;
+import io.github.tki_sor.veilmatics.server.MechanicalPressBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlockEntity;
 import io.github.tki_sor.veilmatics.simulation.ConveyorMotion;
@@ -56,7 +57,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         int stopSlope;
         Direction stopDirection;
         Direction pusher;
-        float throwDistance, hubY;
+        float throwDistance, hubY, ejectLift, scale;
         boolean push, laidFlat;
         boolean carriage;
         Direction fork;
@@ -78,6 +79,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         state.drum = null;
         state.lot = null;
         state.push = false;
+        state.ejectLift = 0;
         state.carriage = false;
         state.fork = null;
         if (state.ticket != null) state.ticket.clear();
@@ -107,22 +109,29 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         float age = (level.getGameTime() - entity.receivedAt()) + partialTicks;
         float progress = Math.clamp(age / entity.travelTicks(), 0F, 1F);
         var block = entity.getBlockState();
-        boolean fromSorter = false;
+        boolean fromSorter = false, fromPress = false;
         if (progress < 1 && entry.getAxis().isHorizontal()) {
             var source = entity.getBlockPos().relative(entry);
             if (grade(block, entry) > 0) source = source.above();
-            fromSorter = level.getBlockState(source).getBlock() instanceof TransportBlock.Splitter;
+            var feeder = level.getBlockState(source);
+            fromSorter = feeder.getBlock() instanceof TransportBlock.Splitter;
+            // Keep custom side outlets legal: only an open throat shows the lower die.
+            fromPress = feeder.getBlock() instanceof MechanicalPressBlock
+                    && feeder.getValue(MechanicalPressBlock.FACING).getAxis() == entry.getAxis()
+                    && cargo.is(ContentRegistry.IRON_PLATE.get());
         }
-        progress = ConveyorMotion.position(progress, fromSorter, splitter);
+        progress = fromPress ? ConveyorMotion.discharge(progress, splitter)
+                : ConveyorMotion.position(progress, fromSorter, splitter);
+        state.scale = fromPress && progress < 0 ? SCALE - .32F * progress : SCALE;
         state.tiltX = state.tiltZ = 0F;
         var bounds = state.item.getModelBoundingBox();
         state.laidFlat = ConveyorMotion.laidFlat(bounds.maxX - bounds.minX,
                 bounds.maxY - bounds.minY, bounds.maxZ - bounds.minZ);
         // Use the same pose for the bottom contact, ramp lips and end stops.
         // A sprite turned 90 degrees around X rests on maxZ, a sheet on minY.
-        state.thicknessOffset = (float) (state.laidFlat ? -bounds.minY : bounds.maxZ) * SCALE + .004F;
-        float halfX = SCALE * (float) Math.max(-bounds.minX, bounds.maxX);
-        float halfZ = SCALE * (float) (state.laidFlat ? Math.max(-bounds.minZ, bounds.maxZ)
+        state.thicknessOffset = (float) (state.laidFlat ? -bounds.minY : bounds.maxZ) * state.scale + .004F;
+        float halfX = state.scale * (float) Math.max(-bounds.minX, bounds.maxX);
+        float halfZ = state.scale * (float) (state.laidFlat ? Math.max(-bounds.minZ, bounds.maxZ)
                 : Math.max(-bounds.minY, bounds.maxY));
         if (block.getBlock() instanceof LandingHeadBlock) {
             // The landing, not the lift, knows the selected floor after a successful
@@ -150,6 +159,15 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
             }
             return;
         }
+        if (fromPress && progress < .25F) {
+            float radius = entry.getAxis() == Direction.Axis.X ? halfX : halfZ;
+            float height = ConveyorMotion.ejectLift(progress, radius);
+            float release = ConveyorMotion.ejectReturn(progress);
+            state.pusher = entry.getOpposite();
+            state.hubY = ConveyorMotion.DIE + (grade(block, entry) > 0 ? 1 : 0);
+            state.throwDistance = Math.min(.35F, progress + .5F) * release;
+            state.ejectLift = height * release;
+        }
         if (fromSorter && progress < .2F) {
             // Drive only the outlet that actually accepted this item. Adjacent sorters
             // can select different branches in the same tick. No new packet or timer.
@@ -163,6 +181,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
             state.z = .5F + entry.getStepZ() * (.5F - progress);
             int entryGrade = grade(block, entry);
             state.y = ConveyorMotion.DECK + (entryGrade > 0 ? 1F : 0F);
+            if (fromPress) state.y = state.hubY + state.ejectLift;
             if (entryGrade != 0) {
                 float radius = entry.getAxis() == Direction.Axis.X ? halfX : halfZ;
                 if (-progress < radius) incline(state, entry.getOpposite(), radius, -progress, 0, -entryGrade);
@@ -285,6 +304,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         if (state.lot != null) state.lot.draw(poses, collector, state.lightCoords);
         if (state.item.isEmpty()) return;
         if (state.carriage) LiftCarriage.submit(state, poses, collector);
+        if (state.ejectLift > .002F) fingerLift(state, poses, collector);
         if (state.push) shuttle(state, poses, collector);
         if (state.stopLift > 0) detent(state, poses, collector);
         poses.pushPose();
@@ -293,8 +313,29 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         if (state.tiltZ != 0F) poses.rotateDegrees(Axis.ZP, state.tiltZ);
         poses.translate(0, state.thicknessOffset, 0);
         if (!state.laidFlat) poses.rotateDegrees(Axis.XP, 90F);
-        poses.scale(SCALE, SCALE, SCALE);
+        poses.scale(state.scale, state.scale, state.scale);
         state.item.submit(poses, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
+        poses.popPose();
+    }
+
+    /// The two rails under the press open into lifting fingers. Their path comes
+    /// from this accepted delivery. A blocked outlet never pumps the fingers.
+    private static void fingerLift(State state, PoseStack poses, SubmitNodeCollector collector) {
+        float h = state.ejectLift, z = state.throwDistance;
+        int light = state.lightCoords;
+        poses.pushPose();
+        poses.translate(.5F, state.hubY, .5F);
+        poses.rotateDegrees(Axis.YP, -state.pusher.toYRot());
+        poses.translate(0, 0, -1);
+        collector.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, out) -> {
+            for (int i = -1; i <= 1; i += 2) {
+                float x = i * .108F;
+                LiquidMesh.volume(pose, out, light, x - .026F, -.012F, z - .084F, x + .026F, h * .83F, z + .026F,
+                        0xFF839FA4, 0xFF546C76, 0xFF293C4D);
+                LiquidMesh.volume(pose, out, light, x - .038F, h * .83F, z - .108F, x + .038F, h, z + .092F,
+                        0xFFF6C08F, 0xFFAF6744, 0xFF653B2F);
+            }
+        });
         poses.popPose();
     }
 

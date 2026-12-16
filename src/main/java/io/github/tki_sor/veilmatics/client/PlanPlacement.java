@@ -114,6 +114,8 @@ public final class PlanPlacement {
         } else if (state.is(ContentRegistry.CRANE_RAIL.get())) {
             var axis = preferred != null && preferred.isHorizontal() ? preferred : player.getDirection().getAxis();
             state = state.setValue(BlockStateProperties.HORIZONTAL_AXIS, axis);
+        } else if (state.getBlock() instanceof io.github.tki_sor.veilmatics.server.RopeMastBlock section) {
+            return section.preview(player.level(), pos);
         } else if (state.getBlock() instanceof SpanMastBlock mast) {
             state = mast.orient(player.level(), pos, player.getDirection().getOpposite(), player.isSecondaryUseActive());
         } else if (state.getBlock() instanceof MoonLensBlock) {
@@ -259,6 +261,7 @@ public final class PlanPlacement {
     static boolean anchorPart(ItemStack held) {
         return held.is(ContentRegistry.CHART_RECORDER_ITEM.get()) || held.is(ContentRegistry.TAPE_DECK_ITEM.get())
                 || held.is(ContentRegistry.TAPE_SPLICER_ITEM.get()) || held.is(ContentRegistry.WEIGHT_FRAME_ITEM.get())
+                || held.is(ContentRegistry.ROPE_MAST_ITEM.get())
                 || held.is(ContentRegistry.SUN_RISER_ITEM.get()) || held.is(ContentRegistry.SUN_CROWN_ITEM.get())
                 || held.is(ContentRegistry.DUSK_GLASS_ITEM.get())
                 || held.is(ContentRegistry.DEMAND_WATCH_ITEM.get())
@@ -317,6 +320,9 @@ public final class PlanPlacement {
         if (held.is(ContentRegistry.LINE_WINDING_ITEM.get())) return face == Direction.UP && base.is(ContentRegistry.SPAN_MAST.get());
         if (held.is(ContentRegistry.SUN_RISER_ITEM.get()) || held.is(ContentRegistry.SUN_CROWN_ITEM.get()))
             return face == Direction.UP && (base.is(ContentRegistry.SUNWELL.get()) || base.is(ContentRegistry.SUN_RISER.get()));
+        if (held.is(ContentRegistry.ROPE_MAST_ITEM.get()))
+            return face == Direction.UP && (base.is(ContentRegistry.ROPEWAY_STATION.get())
+                    || base.is(ContentRegistry.ROPE_MAST.get()));
         if (held.is(ContentRegistry.WEIGHT_FRAME_ITEM.get()))
             return face == Direction.UP && (base.is(ContentRegistry.GRAVITY_WINCH.get())
                     || base.is(ContentRegistry.WEIGHT_FRAME.get()));

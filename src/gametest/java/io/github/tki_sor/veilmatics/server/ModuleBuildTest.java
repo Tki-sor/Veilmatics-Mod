@@ -32,6 +32,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 @EventBusSubscriber(modid = Veilmatics.MOD_ID)
 public final class ModuleBuildTest {
     private static final Identifier QUOTES = id("module_quotes");
+    private static final Identifier FLOOR = id("module_floor");
     private static final Identifier TURN = id("module_paid_turn");
     private static final Identifier EDGE = id("module_seams");
     private static Identifier id(String name) { return Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, name); }
@@ -39,6 +40,7 @@ public final class ModuleBuildTest {
     @SubscribeEvent public static void functions(RegisterEvent event) {
         event.register(Registries.TEST_FUNCTION, r -> {
             r.register(TURN, ModuleBuildTest::turn);
+            r.register(FLOOR, ModuleBuildTest::floor);
             r.register(QUOTES, ModuleBuildTest::quotes);
             r.register(EDGE, ModuleBuildTest::edge);
         });
@@ -46,7 +48,7 @@ public final class ModuleBuildTest {
 
     @SubscribeEvent public static void register(RegisterGameTestsEvent event) {
         var env = event.registerEnvironment(TURN);
-        for (var key : List.of(TURN, EDGE, QUOTES)) {
+        for (var key : List.of(TURN, EDGE, QUOTES, FLOOR)) {
             var test = new TestData<>(env, id("workshop_test"), 60, 0, true);
             event.registerTest(key, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, key), test));
         }
@@ -198,6 +200,56 @@ public final class ModuleBuildTest {
         t.assertTrue(level.getBlockState(src.east()) == press && level.getBlockState(dst.south().above(2)).is(CRANE_RAIL.get()),
                 "Source and overhead left intact");
         System.out.println("MODULE/TURN shells=4 charged=6 source_ore=17 new_ore=0 rail=kept parcel=12");
+        t.succeed();
+    }
+
+    private static void floor(GameTestHelper t) {
+        var level = t.getLevel();
+        var feet = new BlockPos(1, 2, 1);
+        var start = t.absolutePos(feet);
+        var to = new BlockPos(7, 2, 7);
+        var dst = t.absolutePos(to);
+        var actor = worker(t, start);
+        var state = BELT.get().defaultBlockState().setValue(TransportBlock.FACING, EAST);
+        t.setBlock(feet.east(), state);
+        var drawing = ModuleDrawing.capture(actor, start.east(), start.east());
+        supply(actor, drawing);
+        t.assertFalse(MachinePorts.permitted(actor, level, dst), "Normal reach is shorter than the workshop");
+        t.assertValueEqual(new ModulePlacement(actor, drawing, dst, NONE).issue, ModuleIssue.RANGE, "No remote build tool");
+
+        // Three hairpins. The end tile is exactly 24 steps from the worker;
+        // its visually closer western neighbour is 25 steps away.
+        for (int z = 1; z <= 7; z += 2) {
+            for (int x = 1; x <= 7; x++) t.setBlock(new BlockPos(x, 1, z), MILL_FLOOR.get());
+        }
+        t.setBlock(new BlockPos(7, 1, 2), INSET_LAMP.get());
+        var gap = new BlockPos(1, 1, 4);
+        t.setBlock(gap, BAY_PANEL.get());
+        t.setBlock(new BlockPos(7, 1, 6), SERVICE_DECK.get());
+        var datum = new ModuleDatum(actor);
+        t.assertTrue(datum.reaches(dst) && datum.reaches(dst.above(5)), "Six levels above connected flooring");
+        t.assertFalse(datum.reaches(dst.west()) || datum.reaches(dst.above(6)), "No shortcuts or vertical spill");
+        t.assertFalse(MachinePorts.permitted(actor, level, dst), "Building must not extend machine access");
+        t.setBlock(to.below(), POWER_CABLE.get());
+        t.assertTrue(new ModuleDatum(actor).reaches(dst), "Cable well borders a structural tile");
+        t.setBlock(to.below(), MILL_FLOOR.get());
+        var clear = new ModulePlacement(actor, drawing, dst, CLOCKWISE_90);
+        t.assertValueEqual(clear.issue, ModuleIssue.CLEAR, "Connected workshop");
+        t.setBlock(gap, POWER_CABLE.get());
+        t.assertFalse(new ModuleDatum(actor).reaches(dst), "A cable cannot bridge the two wings");
+        boolean interrupted = false;
+        try {
+            clear.build();
+        } catch (ModuleDrawing.Refused expected) {
+            interrupted = true;
+        }
+        t.assertTrue(interrupted && level.isEmptyBlock(dst) && actor.getInventory().getItem(9).getCount() == 1,
+                "Removing a bridge before payment invalidates the estimate");
+        t.setBlock(gap, SERVICE_DECK.get());
+        new ModulePlacement(actor, drawing, dst, CLOCKWISE_90).build();
+        t.assertTrue(level.getBlockState(dst).getValue(TransportBlock.FACING) == SOUTH
+                && actor.getInventory().getItem(9).isEmpty(), "Reconnect and pay once");
+        System.out.println("MODULE/FLOOR steps=24 height=6 rejected=25 cable=no-bridge broken_link=unpaid");
         t.succeed();
     }
 

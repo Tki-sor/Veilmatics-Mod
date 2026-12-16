@@ -15,7 +15,7 @@ public final class ValleyTerrain {
 
     public static boolean upper(int x, int z) {
         if (z >= 12 && z <= 34) return x >= -5 && x <= 34;
-        if (z < -17 || z > 11 || x > 32) return false;
+        if (z < -17 || z > 11 || x > 34) return false;
         // Recess in the retaining wall for the rising, loaded hanger.
         return x >= (Math.abs(z - ROPE) <= 1 ? HEAD : -6);
     }

@@ -45,6 +45,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         static final int HIDDEN = 0, TANK = 1, BOILER = 2, CELL = 3, ASSEMBLER = 4, FORGE = 5,
                 QUENCH = 6, LADLE = 7, RISER = 8, SOLAR = 9, THERMO = 10, RIFFLE = 11, THROTTLE = 12, DRUM = 13, SWAGE = 14, CRANK = 15;
         int kind;
+        int towerLinks;
         public float level, mark, phase, time, shaftAngle;
         public int mode, recipe, outlets;
         CellMotion.@Nullable Port intake;
@@ -68,11 +69,13 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         if (entity.getBlockPos().getY() > WorkshopCutaway.ceiling()) return;
         if (entity.getBlockState().is(ContentRegistry.RISER_GLASS.get())) {
             state.kind = State.RISER;
+            state.towerLinks = TowerWindow.links(entity, true);
             state.level = (float) entity.waterMb() / TowerHead.COURSE_MB;
             return;
         }
         if (entity.getBlockState().getBlock() instanceof SurgeTankBlock) {
             state.kind = State.TANK;
+            state.towerLinks = TowerWindow.links(entity, false);
             state.level = (float) entity.waterMb() / ProcessWater.RESERVE_MB;
             state.mark = entity.floorBuckets() / 16f;
             return;
@@ -292,13 +295,14 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         if ((!riser && state.kind != State.TANK) || state.level <= 0 && state.mark <= 0) return;
         int light = state.lightCoords;
         float fill = state.level, mark = state.mark;
+        int links = state.towerLinks;
         var pos = state.blockPos;
         var eye = new SolidView(camera.pos.x-pos.getX(), camera.pos.y-pos.getY(), camera.pos.z-pos.getZ());
         boolean close = pos.distToCenterSqr(camera.pos) < 20 * 20;
         out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE),
                 (pose, sink) -> {
-                    if (riser) TowerWindow.draw(eye,pose,sink,light,fill,close);
-                    else ReserveWindow.draw(eye,pose,sink,light,fill,mark,close);
+                    if (riser) TowerWindow.draw(eye,pose,sink,light,fill,close,links);
+                    else ReserveWindow.draw(eye,pose,sink,light,fill,mark,close,(links & TowerWindow.UPPER) != 0);
                 });
     }
 }

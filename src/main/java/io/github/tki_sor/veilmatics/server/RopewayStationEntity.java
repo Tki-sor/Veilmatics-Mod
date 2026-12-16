@@ -26,7 +26,7 @@ import org.jspecify.annotations.Nullable;
 /// outgoing basket until the instant the opposite landing actually accepts it.
 /// Cutting the cable can therefore never be a free delivery to the other end.
 public final class RopewayStationEntity extends BlockEntity {
-    public enum State { OPEN, READY, EMPTY, NO_BAY, BLOCKED, ASLEEP, BROKEN, BRAKED, POWER, MOVING, FULL, ARRIVED }
+    public enum State { OPEN, READY, EMPTY, NO_BAY, BLOCKED, ASLEEP, BROKEN, BRAKED, POWER, MOVING, FULL, ARRIVED, MAST }
     private static final String KEY = "status.veilmatics.ropeway.";
     private record Survey(WeakReference<RopewayStationEntity> post, long until) {}
     private static final Map<Player, Survey> FIRST = new WeakHashMap<>();
@@ -70,20 +70,33 @@ public final class RopewayStationEntity extends BlockEntity {
                 stroke, span.strokes(), bill, action);
     }
 
+    public double swing(long now, float partial) {
+        if (span == null || movedAt < 0 || stroke == 0) return 0;
+        double elapsed = now - movedAt + partial;
+        // A power cut freezes the paid grip, not a suspended car's angle.
+        double quiet = Math.clamp((elapsed - RopeSpan.PERIOD) / 7, 0, 1);
+        return span.rockDegrees(location(now, partial)) * (1 - quiet * quiet * (3 - 2 * quiet));
+    }
+
+    public boolean pairedWith(RopewayStationEntity end) {
+        return joint != 0 && joint == end.joint && drive != end.drive && span != null
+                && face() == end.face().getOpposite() && span.reverse().equals(end.span)
+                && target().equals(end.worldPosition);
+    }
+
     private boolean live(ServerLevel server) {
         return !isRemoved() && level == server && TransportBlockEntity.present(server, worldPosition) == this;
     }
 
     BlockPos target() {
-        return span == null ? worldPosition : worldPosition.relative(face(), span.run()).above(span.rise());
+        return span == null ? worldPosition : worldPosition.relative(face(), span.run()).above(span.baseRise());
     }
 
     @Nullable RopewayStationEntity mate(ServerLevel server) {
         var pos = target();
         if (joint == 0 || !TransportBlockEntity.available(server, pos)) return null;
         if (TransportBlockEntity.present(server, pos) instanceof RopewayStationEntity post
-                && post.joint == joint && post.drive != drive && !post.isRemoved()
-                && post.target().equals(worldPosition)) return post;
+                && !post.isRemoved() && pairedWith(post)) return post;
         return null;
     }
 
@@ -134,9 +147,12 @@ public final class RopewayStationEntity extends BlockEntity {
                 || !basket.isEmpty() || !remote.basket.isEmpty()) return State.BROKEN;
         BlockPos delta = remote.worldPosition.subtract(worldPosition);
         int dx = delta.getX(), dz = delta.getZ(), dy = delta.getY(), run = Math.abs(dx) + Math.abs(dz);
-        if ((dx != 0 && dz != 0) || !RopeSpan.fits(run, dy)) return State.OPEN;
+        int start = RopeMastBlock.height(server, worldPosition);
+        int finish = RopeMastBlock.height(server, remote.worldPosition);
+        int grade = dy + finish - start;
+        if ((dx != 0 && dz != 0) || !RopeSpan.fits(run, grade)) return State.OPEN;
         var direction = dx > 0 ? Direction.EAST : dx < 0 ? Direction.WEST : dz > 0 ? Direction.SOUTH : Direction.NORTH;
-        var path = new RopeSpan(run, dy);
+        var path = new RopeSpan(run, grade, start, finish);
         var obstruction = clear(server, direction, path);
         if (obstruction != null) return obstruction;
         if (!FreightBay.online(server, worldPosition) || !FreightBay.online(server, remote.worldPosition))
@@ -227,6 +243,8 @@ public final class RopewayStationEntity extends BlockEntity {
             return State.BROKEN;
         if (!FreightBay.online(server, worldPosition) || !FreightBay.online(server, remote.worldPosition))
             return State.ASLEEP;
+        if (RopeMastBlock.height(server, worldPosition) != span.near()
+                || RopeMastBlock.height(server, remote.worldPosition) != span.far()) return State.MAST;
         if (server.hasNeighborSignal(worldPosition) || server.hasNeighborSignal(remote.worldPosition))
             return State.BRAKED;
         State obstruction = clear(server, face(), span);
@@ -356,6 +374,9 @@ public final class RopewayStationEntity extends BlockEntity {
         if (span != null) {
             output.putInt("run", span.run());
             output.putInt("rise", span.rise());
+            output.putInt("nearMast", span.near());
+            output.putInt("farMast", span.far());
+            output.putBoolean("lowTension", span.legacy());
             output.putLong("joint", joint);
             output.putBoolean("drive", drive);
             output.putBoolean("lane", otherLane);
@@ -376,7 +397,10 @@ public final class RopewayStationEntity extends BlockEntity {
         couple(null, 0, false);
         state = State.OPEN;
         if (!RopeSpan.fits(run, rise)) return;
-        var path = new RopeSpan(run, rise);
+        int near = input.getIntOr("nearMast", 0);
+        int far = input.getIntOr("farMast", 0);
+        if (!RopeSpan.mast(near) || !RopeSpan.mast(far)) return;
+        var path = new RopeSpan(run, rise, near, far, near == 0 && far == 0 && input.getBooleanOr("lowTension", true));
         couple(path, input.getLongOr("joint", 0), input.getBooleanOr("drive", false));
         otherLane = input.getBooleanOr("lane", false);
         movedAt = input.getLongOr("moved", -1);

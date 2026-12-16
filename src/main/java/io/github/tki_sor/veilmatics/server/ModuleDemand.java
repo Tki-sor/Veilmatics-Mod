@@ -50,6 +50,9 @@ record ModuleDemand(int watts, int milliItemsPerMinute, int itemId) {
             int ticks = JigTableEntity.STEP * (AssemblyModules.paired(note) ? 2 : 4);
             return batch(watts, AssemblyModules.item(note, 0), AssemblyModules.batchSize(note), ticks);
         }
+        // The bed passes a clamped kit to the jig; it is a second load, not a second output.
+        if (block instanceof LocatorTableBlock)
+            return power((int) Electrical.watts(JigTableEntity.STEP_J, JigTableEntity.STEP));
         if (block instanceof PickerArmBlock)
             return power((int) Electrical.watts(PickerArmEntity.STROKE_J, PickerArmEntity.HALF));
         if (block instanceof SteamGeneratorBlock) return power(-Electrical.STEAM_W);

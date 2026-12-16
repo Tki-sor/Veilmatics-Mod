@@ -74,7 +74,7 @@ final class SheetMetal {
 
     void quad(Ink ink, Vector3f a, Vector3f b, Vector3f c, Vector3f d,
               long ab, long bc, long cd, long da) {
-        var normal = new Vector3f(b).sub(a).cross(new Vector3f(c).sub(a));
+        var normal = new Vector3f(b).sub(d).cross(new Vector3f(c).sub(a));
         var side = Direction.getApproximateNearest(normal.x, normal.y, normal.z);
         faces.add(new BakedQuad(a, b, c, d, ab, bc, cd, da, side, ink.material));
     }

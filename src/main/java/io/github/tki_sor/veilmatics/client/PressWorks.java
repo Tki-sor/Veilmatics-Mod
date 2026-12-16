@@ -51,7 +51,7 @@ public final class PressWorks {
         select(null);
     }
 
-    public static void step(ClientLevel level, BlockPos pos, BlockState after) {
+    public static void step(ClientLevel level, BlockPos pos, BlockState before, BlockState after) {
         select(level);
         var previous = MOVING.remove(pos);
         int progress = after.getValue(MechanicalPressBlock.PROGRESS);
@@ -60,10 +60,11 @@ public final class PressWorks {
         float origin = previous == null ? 0 : previous.extension(now, 0);
         int ticks = PressStroke.duration(progress, after.getValue(MechanicalPressBlock.UPGRADED));
         if (MOVING.size() >= 512) MOVING.pollFirstEntry();
-        MOVING.put(pos.immutable(), new Stroke(now, origin, after, progress, ticks));
+        boolean adjacent = before.getValue(MechanicalPressBlock.PROGRESS) + 1 == progress;
+        MOVING.put(pos.immutable(), new Stroke(now, origin, after, progress, ticks, adjacent));
     }
 
-    private record Stroke(long start, float from, BlockState expected, int progress, int ticks) {
+    private record Stroke(long start, float from, BlockState expected, int progress, int ticks, boolean adjacent) {
         float extension(long now, float partial) {
             return PressStroke.extension(from, progress, (now - start + partial) / ticks);
         }
@@ -90,13 +91,17 @@ public final class PressWorks {
             if (pos.getY() > WorkshopCutaway.ceiling() || distance > 40 * 40
                     || !event.getFrustum().isVisible(new AABB(pos))) continue;
             float extension = stroke.extension(now, partial);
-            if (extension < .015f) continue;
+            boolean close = distance <= 24 * 24;
+            float crown = close ? PressStroke.crown(stroke.progress, extension,
+                    stroke.adjacent && now - stroke.start < stroke.ticks) : 0;
+            if (extension < .015f && crown < .005f) continue;
             if (frame == null) frame = new Frame();
             // The witness cleats are visible through the top opening, not through the casting.
-            boolean close = distance <= 24 * 24 && camera.y > pos.getY() + .96;
+            boolean above = close && camera.y > pos.getY() + .96;
             boolean alongZ = stroke.expected.getValue(MechanicalPressBlock.FACING).getAxis() == Direction.Axis.X;
             frame.heads.add(new Head((float) (pos.getX() - camera.x), (float) (pos.getY() - camera.y),
-                    (float) (pos.getZ() - camera.z), extension, LightCoordsUtil.getLightCoords(level, pos), close, alongZ));
+                    (float) (pos.getZ() - camera.z), extension, LightCoordsUtil.getLightCoords(level, pos),
+                    stroke.progress, crown, above, alongZ));
         }
         if (frame != null) event.getRenderState().setRenderData(KEY, frame);
     }
@@ -114,21 +119,45 @@ public final class PressWorks {
         }
     }
 
-    private record Head(float x, float y, float z, float extension, int light, boolean close, boolean alongZ) {
+    private record Head(float x, float y, float z, float extension, int light,
+                        int progress, float crown, boolean above, boolean alongZ) {
         void draw(PoseStack.Pose pose, VertexConsumer out) {
-            float die = y + (10.15f - 5.57f * extension) / 16;
+            if (crown > .005f) squeeze(pose, out);
+            if (extension < .015f) return;
+            float die = y + PressStroke.dieY(extension) / 16;
             LiquidMesh.solid(SolidView.RELATIVE, pose, out, light, x + .358f, die + .06f, z + .358f,
                     x + .642f, y + .716f, z + .642f, 0xfffdedce, 0xffaebcc3, 0xff675768);
             LiquidMesh.solid(SolidView.RELATIVE, pose, out, light, x + .242f, die + .025f, z + .242f,
                     x + .758f, die + .124f, z + .758f, 0xffffc57b, 0xffbd6341, 0xff663838);
             LiquidMesh.solid(SolidView.RELATIVE, pose, out, light, x + .262f, die, z + .262f,
                     x + .738f, die + .026f, z + .738f, 0xffb1baba, 0xff5c7479, 0xff243543);
-            if (close) {
+            if (above) {
                 float tip = PressStroke.wedgeTip(extension) / 16;
                 float end = PressStroke.WEDGE_SEAT / 16;
                 wedge(pose, out, end, tip);
                 wedge(pose, out, 1 - tip, 1 - end);
             }
+        }
+
+        /// The ingot retains its old crown until contact. Only its excess height is
+        /// dynamic: the widened foot and all settled stock stay in the chunk mesh.
+        private void squeeze(PoseStack.Pose pose, VertexConsumer out) {
+            float seat = PressStroke.stockTop(progress);
+            float remaining = Math.clamp(crown / (PressStroke.stockTop(progress - 1) - seat), 0, 1);
+            float width = switch (progress) {
+                case 3 -> 2.35f;
+                case 4 -> 3.70f - .20f * remaining;
+                default -> 4 - .30f * remaining;
+            };
+            float length = switch (progress) {
+                case 3 -> 1.50f;
+                case 4 -> 3.25f - .75f * remaining;
+                default -> 4 - .75f * remaining;
+            };
+            float hx = (alongZ ? length : width) / 16, hz = (alongZ ? width : length) / 16;
+            LiquidMesh.solid(SolidView.RELATIVE, pose, out, light,
+                    x + .5f - hx, y + (seat - .012f) / 16, z + .5f - hz,
+                    x + .5f + hx, y + (seat + crown) / 16, z + .5f + hz, 0xfff5f2df, 0xffbfc9c8, 0xff8597a3);
         }
 
         /// Two brass wedges slide in the transverse channel above the die. The square moon-steel

@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.RopeMastBlock;
 import io.github.tki_sor.veilmatics.server.RopewayStationEntity;
 import io.github.tki_sor.veilmatics.simulation.RopeSpan;
 import net.minecraft.client.core.registries.ClientRegistries;
@@ -30,6 +31,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 /// One basket per real inventory. Only the drive emits the two continuous ropes.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 public final class RopewayStationRenderer implements BlockEntityRenderer<RopewayStationEntity, RopewayStationRenderer.State> {
+    private static final float TRACK = 3.625F;
     private final ItemModelResolver models;
 
     @SubscribeEvent
@@ -46,42 +48,50 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
         final ItemStackRenderState item = new ItemStackRenderState();
         RopeSpan span;
         float yaw, x, y, z, size, arm, ceiling;
+        float mast, angle, drop, takeUp, slope, seat;
         int stationLight, cabinLight;
         int flag;
         boolean clearLine, active, cabin, freight, drive, amber;
-        boolean detail;
+        boolean detail, close, drawLead;
         double cx, cy, cz;
     }
 
     @Override public State createRenderState() { return new State(); }
 
     @Override public AABB getRenderBoundingBox(RopewayStationEntity station) {
-        var here = new AABB(station.getBlockPos());
+        var pos = station.getBlockPos();
+        var here = new AABB(pos);
         var edge = station.span();
-        if (edge == null) return here;
+        if (edge == null) {
+            var level = station.getLevel();
+            return level == null ? here : here.expandTowards(0, RopeMastBlock.height(level, pos), 0);
+        }
         var dir = station.face();
-        return here.expandTowards(dir.getStepX() * edge.run(), edge.rise(), dir.getStepZ() * edge.run())
-                .expandTowards(0, -1, 0);
+        int high = Math.max(edge.near(), edge.baseRise() + edge.far());
+        return here.expandTowards(dir.getStepX() * edge.run(), high, dir.getStepZ() * edge.run())
+                .expandTowards(0, Math.min(0, edge.baseRise()) - 1, 0);
     }
 
     @Override public void extractRenderState(RopewayStationEntity station, State s, float sub,
                                              Vec3 camera, ModelFeatureRenderer.CrumblingOverlay overlay) {
         BlockEntityRenderer.super.extractRenderState(station, s, sub, camera, overlay);
         s.item.clear();
-        s.active = s.cabin = s.clearLine = false;
-        s.size = 0;
+        s.active = s.cabin = s.clearLine = s.drawLead = false;
+        s.size = s.drop = s.angle = s.arm = s.takeUp = 0;
         var level = station.getLevel();
         if (level == null) return;
         var pos = station.getBlockPos();
         var dir = station.face();
+        var head = pos.above(RopeMastBlock.height(level, pos));
+        s.mast = (head.getY() - pos.getY()) * 16;
         s.yaw = -dir.toYRot();
-        s.stationLight = s.lightCoords;
+        s.stationLight = LightCoordsUtil.getLightCoords(level, head);
         s.ceiling = WorkshopCutaway.ceiling() == Integer.MAX_VALUE
                 ? 10000 : (WorkshopCutaway.ceiling() - pos.getY() + 1) * 16;
-        s.active = s.ceiling > 0;
+        s.active = s.ceiling > s.mast;
+        s.close = camera.distanceToSqr(Vec3.atCenterOf(head)) < 21 * 21;
         s.drive = station.drive();
         s.span = station.span();
-        s.arm = 0;
         s.flag = switch (station.state()) {
             case OPEN, EMPTY -> 0xFF587483;
             case MOVING -> 0xFF61E2C5;
@@ -90,36 +100,53 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
             default -> 0xFFD55837;
         };
         if (s.span == null) return;
-        var end = pos.relative(dir, s.span.run()).above(s.span.rise());
+        var end = pos.relative(dir, s.span.run()).above(s.span.baseRise());
         if (!level.hasChunkAt(end) || !(level.getBlockEntity(end) instanceof RopewayStationEntity other)
-                || other.face() != dir.getOpposite() || other.span() == null
-                || other.span().run() != s.span.run() || other.span().rise() != -s.span.rise()) return;
+                || !station.pairedWith(other) || s.mast != 16 * s.span.near()
+                || RopeMastBlock.height(level, end) != s.span.far()) return;
         s.clearLine = s.drive;
-        double distance = s.span.distance(station.location(level.getGameTime(), sub));
+        s.drawLead = true;
+        long now = level.getGameTime();
+        double stroke = station.location(now, sub);
+        double distance = s.span.distance(stroke);
         double y = s.span.height(distance);
+        double drop = s.span.drop(stroke);
         s.z = (float) distance * 16;
         s.y = (float) y * 16;
-        s.x = station.otherLane() ? -3.625f : 3.625f;
+        s.drop = (float) drop * 16;
+        s.angle = (float) station.swing(now, sub);
+        s.x = station.otherLane() ? -TRACK : TRACK;
         s.amber = station.otherLane() != s.drive;
-        s.arm = (float) (distance * 180) * (s.amber ? 1 : -1);
-        var at = pos.relative(dir, (int)Math.round(distance)).above((int)Math.floor(y - .3));
-        if (s.y + .72F >= s.ceiling || !level.hasChunkAt(at)) return;
+        // Each station has both drums. After exchange the same two sheaves
+        // reverse without snapping their spokes back to the start of a trip.
+        double running = station.otherLane() ? s.span.run() - distance : distance;
+        s.arm = (float) Math.toDegrees(16 * running / 2.16) % 360;
+        s.takeUp = (float) Math.sin(Math.PI * running / s.span.run()) * .38F;
+        var at = pos.relative(dir, (int) Math.round(distance)).above((int) Math.floor(y - drop - .3));
+        if (s.y - s.drop + .72F >= s.ceiling || !level.hasChunkAt(at)) return;
         s.cabin = true;
         s.cabinLight = LightCoordsUtil.getLightCoords(level, at);
         var payload = station.cargo();
         s.freight = !payload.isEmpty();
-        double d2 = camera.distanceToSqr(Vec3.atCenterOf(at));
-        s.detail = d2 < 28 * 28;
+        s.detail = camera.distanceToSqr(Vec3.atCenterOf(at)) < 34 * 34;
         if (!s.freight || !s.detail) return;
         models.updateForTopItem(s.item, payload.copyWithCount(1), ItemDisplayContext.FIXED, level, null, 0);
         if (s.item.isEmpty()) return;
         var box = s.item.getModelBoundingBox();
-        double extent = Math.max(box.maxX - box.minX, Math.max(box.maxY - box.minY, box.maxZ - box.minZ));
+        // Tip flat ingot sprites back into the cradle so that a top-down
+        // player does not see a zero-width line. Keep all gear inside the rim.
+        double w = box.maxX - box.minX, h = box.maxY - box.minY, d = box.maxZ - box.minZ;
+        s.slope = d < .45 * Math.max(w, h) ? -33 : -9;
+        double sn = Math.abs(Math.sin(Math.toRadians(s.slope)));
+        double cs = Math.cos(Math.toRadians(s.slope));
+        double height = cs * h + sn * d;
+        double extent = Math.max(w, Math.max(height, cs * d + sn * h));
         if (!Double.isFinite(extent) || extent <= .001) return;
-        s.size = (float) (4.25 / extent);
-        s.cx = -(box.minX + box.maxX) * .5;
-        s.cy = -box.minY;
-        s.cz = -(box.minZ + box.maxZ) * .5;
+        s.size = (float) (4.45 / extent);
+        s.cy = (box.minY + box.maxY) * -.5;
+        s.cx = (box.minX + box.maxX) * -.5;
+        s.cz = (box.minZ + box.maxZ) * -.5;
+        s.seat = (float) (height * s.size * .5 - 9.96);
     }
 
     @Override public void submit(State s, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
@@ -130,30 +157,27 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
         poses.scale(1 / 16F, 1 / 16F, 1 / 16F);
         var metal = RenderTypes.entitySolid(LiquidMesh.SPRITE);
         if (s.active) {
-            out.submitCustomGeometry(poses, metal, (p, mesh) -> {
-                // Driver / follower key is bronze or green, status flag independent.
-                int key = s.drive ? 0xFFCA7D40 : 0xFF50A899;
-                bar(p, mesh, s.stationLight, -1.25F, 14.6F, 7, 1.25F, 15.7F, 7.12F, s.flag, s.flag);
-                bar(p, mesh, s.stationLight, -4.7F, 14.8F, 6, -2.3F, 15.8F, 6.15F, key, 0xFF485466);
-                bar(p, mesh, s.stationLight, 2.3F, 14.8F, 6, 4.7F, 15.8F, 6.15F, s.flag, s.flag);
-            });
-            if (s.span != null) {
-                // Two drums counterrotate. The brake holds the spoke at its paid angle.
-                for (int side = -1; side <= 1; side += 2) {
-                    poses.pushPose();
-                    poses.translate(side * 3.625F, 12.8F, -2.3F);
-                    poses.rotateDegrees(Axis.XP, side * s.arm);
-                    out.submitCustomGeometry(poses, metal, (p, mesh) -> spool(p, mesh, s.stationLight));
-                    poses.popPose();
-                }
+            poses.pushPose();
+            poses.translate(0, s.mast, 0);
+            out.submitCustomGeometry(poses, metal, (p, mesh) -> crown(s,p,mesh));
+            for (int side = -1; side <= 1; side += 2) {
+                poses.pushPose();
+                poses.translate(side * TRACK, 11.34F, -5.57F + s.takeUp);
+                poses.rotateDegrees(Axis.XP, side * s.arm);
+                out.submitCustomGeometry(poses, metal, (p, mesh) -> HaulWheel.draw(p,mesh,s.stationLight,s.close));
+                poses.popPose();
             }
+            poses.popPose();
         }
         if (s.clearLine) out.submitCustomGeometry(poses, metal, (p, mesh) -> wires(s, p, mesh));
         if (s.cabin) {
-            poses.translate(s.x, s.y, s.z);
-            out.submitCustomGeometry(poses, metal, (p, mesh) -> cage(s, p, mesh));
+            poses.translate(s.x, s.y - s.drop, s.z);
+            out.submitCustomGeometry(poses, metal, (p, mesh) -> grip(s,p,mesh));
+            poses.rotateDegrees(Axis.XP, s.angle);
+            out.submitCustomGeometry(poses, metal, (p, mesh) -> cage(s,p,mesh));
             if (s.size > 0) {
-                poses.translate(0, -9.96F, 0);
+                poses.translate(0, s.seat, 0);
+                poses.rotateDegrees(Axis.XP, s.slope);
                 poses.scale(s.size, s.size, s.size);
                 poses.translate(s.cx, s.cy, s.cz);
                 s.item.submit(poses, out, s.cabinLight, OverlayTexture.NO_OVERLAY, 0);
@@ -167,31 +191,90 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
         LiquidMesh.volume(p, mesh, light, x, y, z, X, Y, Z, cap, face, 0xFF263045);
     }
 
-    private static void spool(PoseStack.Pose p, VertexConsumer v, int light) {
-        bar(p,v,light,-2,-.7F,-.7F,2,.7F,.7F,0xFF96AAB0,0xFF36435A);
-        for (float x = -1.8F; x < 2; x += 3) {
-            bar(p,v,light,x,-1.25F,-.65F,x+.5F,1.25F,.65F,0xFFF8CC86,0xFFAD5B34);
-            bar(p,v,light,x,-.65F,-1.25F,x+.5F,.65F,1.25F,0xFFCF8749,0xFF924B2A);
+    /// The two brass slippers ride in a common slot on the top joint.
+    /// Its travel is only 0.38 pixels, so the wheel never enters the cage.
+    private static void crown(State s, PoseStack.Pose p, VertexConsumer v) {
+        int light = s.stationLight;
+        int key = s.drive ? 0xFFB97843 : 0xFF3C998F;
+        int pilot = s.span != null ? LightCoordsUtil.lightCoordsWithEmission(light, 9) : light;
+        bar(p,v,light,-.61F,10.62F,-7.15F,.61F,14.8F,-5.1F,0xFF7B9CA6,0xFF354863);
+        float z = -5.57F + s.takeUp;
+        bar(p,v,light,-7,10.99F,z-.33F,7,11.69F,z+.33F,0xFFBAC5B9,0xFF536675);
+        for (int sign = -1; sign <= 1; sign += 2) {
+            float x = sign * TRACK;
+            float a = sign * 5.54F;
+            bar(p,v,light,a-1,10.04F,-7.4F,a+1,10.52F,-3.6F,0xFF79909C,0xFF344961);
+            bar(p,v,light,a-.76F,10.52F,z-.89F,a+.76F,12.12F,z+.89F,0xFFEDBC79,0xFF8A573E);
+            if (s.drawLead) wire(p,v,light,x,z,13.5F,0,13.5F);
+            if (s.close) {
+                bar(p,v,light,a-.47F,10.94F,z+.89F,a+.47F,11.63F,-2.93F,0xFFAEBCBA,0xFF6A7474);
+                bar(p,v,light,a-.69F,10.73F,-3.53F,a+.69F,11.93F,-2.1F,0xFF637B8F,0xFF2B4257);
+                bar(p,v,light,a-.72F,10.11F,-3.02F,a+.72F,10.81F,-2.29F,0xFF8B9E9B,0xFF45566D);
+            }
+            int colour = sign < 0 ? key : s.flag;
+            bar(p,v,pilot,x-1.37F,14.96F,7.09F,x+1.37F,15.81F,7.24F,colour,colour);
         }
+        bar(p,v,pilot,-1.13F,14.97F,7.745F,1.13F,15.71F,7.86F,s.flag,s.flag);
+    }
+
+    /// The grip remains on the haul wire while the winch lowers the sling.
+    /// Cutaway planes may remove the machine room, but not the lower cage.
+    private static void grip(State s, PoseStack.Pose p, VertexConsumer v) {
+        int light = s.cabinLight;
+        float available = s.ceiling - s.y + s.drop;
+        if (s.drop > .16F) {
+            float stop = Math.min(s.drop, available - .1F);
+            for (int sign = -1; sign <= 1; sign += 2) {
+                float x = sign * .63F;
+                bar(p,v,light,x-.12F,.05F,-.13F,x+.12F,stop,.13F,0xFFC9DAD4,0xFF778F9A);
+            }
+        }
+        if (available > s.drop + .85F)
+            bar(p,v,light,-.98F,s.drop-.48F,-1.33F,.98F,s.drop+.8F,1.33F,0xFFBBC8C4,0xFF415D70);
+        bar(p,v,light,-.91F,-1.13F,-.91F,.91F,.31F,.91F,0xFFFAD58C,0xFF956437);
     }
 
     private static void cage(State s, PoseStack.Pose p, VertexConsumer v) {
         int light = s.cabinLight;
-        int upper = s.amber ? 0xFFFACD79 : 0xFF9BDFCA;
-        int side = s.amber ? 0xFFB66A35 : 0xFF318984;
-        bar(p,v,light,-.95F,-1.2F,-1.6F,.95F,.72F,1.6F,0xFFB1C5C6,0xFF455568);
-        bar(p,v,light,-2.85F,-3.35F,-.42F,2.85F,-2.55F,.42F,upper,side);
-        bar(p,v,light,-.46F,-2.55F,-.45F,.46F,-1.2F,.45F,0xFF879DA8,0xFF364053);
-        bar(p,v,light,-2.96F,-11,-2.96F,2.96F,-10,2.96F,0xFF779399,0xFF39485D);
-        for (int direction = -1; direction <= 1; direction += 2) {
-            float x = direction * 2.62F, z = direction * 2.625F;
-            bar(p,v,light,x-.27F,-10,-.37F,x+.27F,-3.3F,.37F,0xFF8AA4AC,0xFF33495B);
-            bar(p,v,light,-2.92F,-10,z-.32F,2.92F,-8.55F,z+.32F,upper,side);
-            if (!s.detail) continue;
-            bar(p,v,light,x-.35F,-9.35F,-2.34F,x+.35F,-8.6F,2.34F,upper,side);
-            bar(p,v,light,x-.38F,-4.6F,-.5F,x+.38F,-3.36F,.5F,0xFFDECC95,0xFF976139);
+        int upper = s.amber ? 0xFFFFDB8A : 0xFFB0EAD5;
+        int side = s.amber ? 0xFFC77939 : 0xFF338E8D;
+        bar(p,v,light,-.38F,-2.5F,-.38F,.38F,-1.13F,.38F,0xFF8F9C9D,0xFF446170);
+        bar(p,v,light,-2.96F,-3.34F,-.44F,2.96F,-2.5F,.44F,upper,side);
+        bar(p,v,light,-2.98F,-11,-2.98F,2.98F,-10,2.98F,0xFF81969D,0xFF344B63);
+        for (int sign = -1; sign <= 1; sign += 2) {
+            float x = sign * 2.62F, z = sign * 2.67F;
+            bar(p,v,light,x-.35F,-4.28F,-.37F,x+.35F,-3.34F,.37F,0xFF91ABA9,0xFF526576);
+            bar(p,v,light,-2.93F,-10,z-.31F,2.93F,-8.83F,z+.31F,upper,side);
+            if (s.detail) {
+                for (int end = -1; end <= 1; end += 2) brace(p,v,light,x,end);
+                bar(p,v,light,x-.36F,-9.72F,-2.335F,x+.36F,-8.91F,2.335F,0xFFABBFBB,0xFF536674);
+                bar(p,v,light,x-.325F,-4.32F,-.5F,x+.325F,-3.45F,.5F,0xFFFFDA8E,0xFFB9703D);
+                bar(p,v,light,-1.12F,-10.8F,z-.25F,1.12F,-9.8F,z+.25F,0xFFFDE4A2,0xFF596673);
+            } else {
+                bar(p,v,light,x-.28F,-9.99F,-.32F,x+.28F,-4.28F,.32F,0xFF99B2B3,0xFF506578);
+            }
         }
-        if (s.freight && s.size == 0) bar(p,v,light,-1.9F,-10,-2,1.9F,-5.85F,2,0xFFC4B785,0xFF756846);
+        if (s.freight && s.size == 0)
+            bar(p,v,light,-2.15F,-10,-2.11F,2.15F,-5.57F,2.11F,0xFFF7DDA4,0xFF937444);
+    }
+
+    /// Angled struts afford an unobstructed 4.45px window for the item.
+    private static void brace(PoseStack.Pose p, VertexConsumer v, int light, float x, int end) {
+        final float slope = end * (2.1F / (9.08F - 4.14F));
+        final float normal = .92F;
+        for (int face = 2; face < 6; face++) {
+            var q = LiquidMesh.FACES[face];
+            for (int k = 0; k < 4; k++) {
+                int corner = q[k];
+                boolean high = (corner & 2) != 0;
+                float z = end * (high ? .14F : 2.24F) + ((corner & 4) == 0 ? -.235F : .235F);
+                v.addVertex(p,x + ((corner & 1) == 0 ? -.24F : .24F),high ? -4.14F : -9.08F,z)
+                        .setColor(face == 2 || face == 4 ? 0xFF485F73 : 0xFF97AFAE)
+                        .setUv(LiquidMesh.WHITE,LiquidMesh.WHITE)
+                        .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
+                        .setNormal(p,q[4],q[6]*normal*slope,q[6]*normal);
+            }
+        }
     }
 
     private static void wires(State s, PoseStack.Pose pose, VertexConsumer mesh) {
@@ -211,8 +294,8 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
                 if (y0 > s.ceiling) { z0 = cut; y0 = s.ceiling; }
                 else { z1 = cut; y1 = s.ceiling; }
             }
-            wire(pose, mesh, s.stationLight, -3.625F, z0, y0, z1, y1);
-            wire(pose, mesh, s.stationLight, 3.625F, z0, y0, z1, y1);
+            wire(pose, mesh, s.stationLight, -TRACK, z0, y0, z1, y1);
+            wire(pose, mesh, s.stationLight, TRACK, z0, y0, z1, y1);
         }
     }
 
@@ -224,12 +307,12 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
         float normal = (float) (1 / Math.sqrt(1 + slope * slope));
         for (int face = 0; face < 4; face++) {
             var quad = LiquidMesh.FACES[face];
-            int rgb = face == 0 ? 0xFF243449 : face == 1 ? 0xFFADBEB4 : 0xFF49566A;
+            int rgb = face == 0 ? 0xFF243449 : face == 1 ? 0xFFC6D2CA : 0xFF5B6A7D;
             float ny = quad[5] * normal;
             for (int i = 0; i < 4; i++) {
                 int v = quad[i];
-                float y = ((v & 4) == 0 ? y0 : y1) + ((v & 2) == 0 ? -.28F : .28F);
-                mesh.addVertex(pose, x + ((v & 1) == 0 ? -.235F : .235F), y, (v & 4) == 0 ? z0 : z1)
+                float y = ((v & 4) == 0 ? y0 : y1) + ((v & 2) == 0 ? -.335F : .335F);
+                mesh.addVertex(pose, x + ((v & 1) == 0 ? -.315F : .315F), y, (v & 4) == 0 ? z0 : z1)
                         .setColor(rgb).setUv(LiquidMesh.WHITE, LiquidMesh.WHITE)
                         .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
                         .setNormal(pose, quad[4], ny, -slope * ny);

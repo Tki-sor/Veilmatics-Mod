@@ -1,95 +1,33 @@
 {
   "multipart": [
-    {
-      "when": {
-        "facing": "north"
-      },
-      "apply": {
-        "model": "veilmatics:block/mechanical_press"
-      }
-    },
-    {
-      "when": {
-        "facing": "east"
-      },
-      "apply": {
-        "model": "veilmatics:block/mechanical_press",
-        "y": 90
-      }
-    },
-    {
-      "when": {
-        "facing": "south"
-      },
-      "apply": {
-        "model": "veilmatics:block/mechanical_press",
-        "y": 180
-      }
-    },
-    {
-      "when": {
-        "facing": "west"
-      },
-      "apply": {
-        "model": "veilmatics:block/mechanical_press",
-        "y": 270
-      }
-    },
-    {
-      "when": {
-        "progress": "0"
-      },
-      "apply": {
-        "model": "veilmatics:block/press_head_idle"
-      }
-    },
-    {
-      "when": {
-        "progress": "1"
-      },
-      "apply": {
-        "model": "veilmatics:block/press_head_loaded"
-      }
-    },
-    {
-      "when": {
-        "progress": "2"
-      },
-      "apply": {
-        "model": "veilmatics:block/press_head_lower"
-      }
-    },
-    {
-      "when": {
-        "progress": "3|4"
-      },
-      "apply": {
-        "model": "veilmatics:block/press_head_strike"
-      }
-    },
-    {
-      "when": {
-        "progress": "5|6|7|8"
-      },
-      "apply": {
-        "model": "veilmatics:block/press_head_closed"
-      }
-    },
-    {
-      "when": {
-        "progress": "9"
-      },
-      "apply": {
-        "model": "veilmatics:block/press_head_finished"
-      }
-    },
-    {
-      "when": {
-        "upgraded": "true"
-      },
-      "apply": {
-        "model": "veilmatics:block/moon_crown"
-      }
-    }
+    {"when":{"facing":"north"},"apply":{"model":"veilmatics:block/mechanical_press"}},
+    {"when":{"facing":"east"},"apply":{"model":"veilmatics:block/mechanical_press","y":90}},
+    {"when":{"facing":"south"},"apply":{"model":"veilmatics:block/mechanical_press","y":180}},
+    {"when":{"facing":"west"},"apply":{"model":"veilmatics:block/mechanical_press","y":270}},
+    {"when":{"facing":"north","progress":"0"},"apply":{"model":"veilmatics:block/press_head_idle"}},
+    {"when":{"facing":"east","progress":"0"},"apply":{"model":"veilmatics:block/press_head_idle","y":90}},
+    {"when":{"facing":"south","progress":"0"},"apply":{"model":"veilmatics:block/press_head_idle","y":180}},
+    {"when":{"facing":"west","progress":"0"},"apply":{"model":"veilmatics:block/press_head_idle","y":270}},
+    {"when":{"facing":"north","progress":"1|2"},"apply":{"model":"veilmatics:block/press_head_loaded"}},
+    {"when":{"facing":"east","progress":"1|2"},"apply":{"model":"veilmatics:block/press_head_loaded","y":90}},
+    {"when":{"facing":"south","progress":"1|2"},"apply":{"model":"veilmatics:block/press_head_loaded","y":180}},
+    {"when":{"facing":"west","progress":"1|2"},"apply":{"model":"veilmatics:block/press_head_loaded","y":270}},
+    {"when":{"facing":"north","progress":"3"},"apply":{"model":"veilmatics:block/press_head_lower"}},
+    {"when":{"facing":"east","progress":"3"},"apply":{"model":"veilmatics:block/press_head_lower","y":90}},
+    {"when":{"facing":"south","progress":"3"},"apply":{"model":"veilmatics:block/press_head_lower","y":180}},
+    {"when":{"facing":"west","progress":"3"},"apply":{"model":"veilmatics:block/press_head_lower","y":270}},
+    {"when":{"facing":"north","progress":"4"},"apply":{"model":"veilmatics:block/press_head_strike"}},
+    {"when":{"facing":"east","progress":"4"},"apply":{"model":"veilmatics:block/press_head_strike","y":90}},
+    {"when":{"facing":"south","progress":"4"},"apply":{"model":"veilmatics:block/press_head_strike","y":180}},
+    {"when":{"facing":"west","progress":"4"},"apply":{"model":"veilmatics:block/press_head_strike","y":270}},
+    {"when":{"facing":"north","progress":"5|6|7|8"},"apply":{"model":"veilmatics:block/press_head_closed"}},
+    {"when":{"facing":"east","progress":"5|6|7|8"},"apply":{"model":"veilmatics:block/press_head_closed","y":90}},
+    {"when":{"facing":"south","progress":"5|6|7|8"},"apply":{"model":"veilmatics:block/press_head_closed","y":180}},
+    {"when":{"facing":"west","progress":"5|6|7|8"},"apply":{"model":"veilmatics:block/press_head_closed","y":270}},
+    {"when":{"facing":"north","progress":"9"},"apply":{"model":"veilmatics:block/press_head_finished"}},
+    {"when":{"facing":"east","progress":"9"},"apply":{"model":"veilmatics:block/press_head_finished","y":90}},
+    {"when":{"facing":"south","progress":"9"},"apply":{"model":"veilmatics:block/press_head_finished","y":180}},
+    {"when":{"facing":"west","progress":"9"},"apply":{"model":"veilmatics:block/press_head_finished","y":270}},
+    {"when":{"upgraded":"true"},"apply":{"model":"veilmatics:block/moon_crown"}}
   ]
 }

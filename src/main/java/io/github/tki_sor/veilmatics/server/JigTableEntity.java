@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.server;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
+import io.github.tki_sor.veilmatics.simulation.MachineOutput;
 import java.util.Arrays;
 import java.util.Locale;
 import net.minecraft.core.BlockPos;
@@ -39,6 +40,7 @@ public final class JigTableEntity extends AssemblyBed {
     private Phase phase = Phase.BLANK;
     private int issue = -1, charge, slide;
     private int quota, stocked, shipped;
+    private @Nullable MachineOutput receipts;
     private long retry, stamp = -100;
     private int lastDraw;
     private long paidAt = -100;
@@ -88,6 +90,16 @@ public final class JigTableEntity extends AssemblyBed {
     private boolean finished() { return quota > 0 && left() == 0; }
     private int releaseLimit() { return quota == 0 ? batch.getCount() : Math.min(left(), batch.getCount()); }
     private void dispatched(int pieces) { if (quota > 0) shipped += Math.min(left(), pieces); }
+    /// Record what reached an automated outlet, not parts in the locator, a
+    /// previewed batch, a hand retrieval or a full slide that may still jam.
+    @Nullable MachineOutput receipts() { return receipts; }
+
+    private void observe(ServerLevel server, int pieces) {
+        if (blank() || pieces > Byte.MAX_VALUE) return;
+        if (receipts == null) receipts = new MachineOutput();
+        receipts.observe(server.getGameTime(), Item.getId(product), pieces, true);
+    }
+
     private void continuous() { quota = stocked = shipped = 0; token = 0; }
     int signal() { return isLocked() ? 0 : !batch.isEmpty() || finished() || phase == Phase.SENT ? 15 : charge * 12 / WORK_J; }
 
@@ -188,6 +200,7 @@ public final class JigTableEntity extends AssemblyBed {
         if (pattern == null || grid != null && pattern.proof(server, this).isEmpty())
             return Component.translatable(KEY + "unsupported");
         continuous();
+        receipts = null;
         product = target;
         imprint = grid;
         resolve(server);
@@ -306,6 +319,7 @@ public final class JigTableEntity extends AssemblyBed {
             return Component.translatable(KEY + "retrieved", output.getCount(), output.getHoverName());
         }
         continuous();
+        receipts = null;
         product = Items.AIR;
         imprint = null;
         resolve(server);
@@ -334,11 +348,13 @@ public final class JigTableEntity extends AssemblyBed {
             phase = Phase.SENT;
             end.setItem(slot, cargo.copyWithCount(cargo.getCount() + end.getItem(slot).getCount()));
             end.setChanged();
+            observe(server, count);
         } else if (route(server, out, batch)) {
             ItemStack one = batch.split(1);
             var delivered = PickerRoute.offer(server, worldPosition, out, -1, one, true);
             if (delivered != null) {
                 dispatched(1);
+                observe(server, 1);
                 phase = Phase.SENT;
             } else if (!active(server)) Block.popResource(server, worldPosition, one);
             else if (batch.isEmpty()) batch = one;
@@ -417,6 +433,7 @@ public final class JigTableEntity extends AssemblyBed {
         var bed = LocatorTableEntity.aheadOf(server, this);
         if (paired != (bed != null)) {
             paired = bed != null;
+            if (receipts != null) receipts.interrupt();
             show(server);
         }
         if (blank() && batch.isEmpty()) {
@@ -436,6 +453,8 @@ public final class JigTableEntity extends AssemblyBed {
         try {
             turn(server, true);
             if (!active(server)) return;
+            // A receipt on this tick takes precedence over the heartbeat.
+            if (receipts != null || paidAt == now) observe(server, 0);
             slide = batch.getCount();
             if (finished()) phase = Phase.FILLED;
             if (bed != null) bed.advance(server, this);
@@ -554,6 +573,7 @@ public final class JigTableEntity extends AssemblyBed {
 
     @Override protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
+        receipts = null;
         charge = Math.clamp(input.getIntOr("motor", 0), 0, WORK_J);
         product = item(input, "product");
         quota = blank() ? 0 : Math.clamp(input.getIntOr("goal", 0), 0, (1 << 20) - 1);

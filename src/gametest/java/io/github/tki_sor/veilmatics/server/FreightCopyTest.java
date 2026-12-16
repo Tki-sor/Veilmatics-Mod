@@ -30,18 +30,24 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 @EventBusSubscriber(modid = Veilmatics.MOD_ID)
 public final class FreightCopyTest {
     private static final Identifier ID = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "module_freight_copy");
+    private static final Identifier MAST_ID = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "module_freight_risers");
     private static final LiftModules RULE = new LiftModules();
 
     private FreightCopyTest() {}
 
     @SubscribeEvent public static void registerFunctions(RegisterEvent event) {
-        event.register(Registries.TEST_FUNCTION, registry -> registry.register(ID, FreightCopyTest::run));
+        event.register(Registries.TEST_FUNCTION, registry -> {
+            registry.register(ID, t -> run(t, false));
+            registry.register(MAST_ID, t -> run(t, true));
+        });
     }
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var template = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test");
-        var data = new TestData<>(event.registerEnvironment(ID), template, 80, 0, true);
-        event.registerTest(ID, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, ID), data));
+        for (var key : List.of(ID, MAST_ID)) {
+            var data = new TestData<>(event.registerEnvironment(key), template, 80, 0, true);
+            event.registerTest(key, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, key), data));
+        }
     }
 
     private static final class Plan implements ModuleRule.Draft {
@@ -78,7 +84,7 @@ public final class FreightCopyTest {
         }
     }
 
-    private static void run(GameTestHelper t) {
+    private static void run(GameTestHelper t, boolean raised) {
         var l = t.getLevel();
         var a = t.absolutePos(new BlockPos(2, 2, 2));
         var b = a.east(4).above(2);
@@ -90,14 +96,19 @@ public final class FreightCopyTest {
         source.setItem(0, new ItemStack(Items.IRON_INGOT, 23));
         var drive = (RopewayStationEntity) l.getBlockEntity(a);
         var other = (RopewayStationEntity) l.getBlockEntity(b);
+        if (raised) {
+            l.setBlockAndUpdate(a.above(), ROPE_MAST.get().defaultBlockState());
+            t.assertTrue(!RULE.complete(new ModuleRule.Source(l, a, l.getBlockState(a), null, a::equals)),
+                    "omitted headstock was not quoted");
+        }
         t.assertValueEqual(drive.link(l, other), RopewayStationEntity.State.READY, "link before copy");
         drive.advance(l);
         t.assertTrue(drive.cargo().getCount() == 16 && source.getItem(0).getCount() == 7, "real load");
-        var loose = new Plan(t, List.of(a), c);
+        var loose = new Plan(t, raised ? List.of(a, a.above()) : List.of(a), c);
         t.assertTrue(loose.plannedNote(c).number(0) == 0 &&
                 RULE.sockets(loose.planned(c), loose.plannedNote(c)) == (ModuleRule.bit(Direction.SOUTH)
                         | ModuleRule.bit(Direction.NORTH) | ModuleRule.bit(Direction.DOWN)), "external span must be left open");
-        var copy = new Plan(t, List.of(a, b), c);
+        var copy = new Plan(t, raised ? List.of(a, b, a.above()) : List.of(a, b), c);
         var rock = c.south(2).above();
         l.setBlockAndUpdate(rock, Blocks.STONE.defaultBlockState());
         t.assertTrue(!RULE.valid(copy.parts.get(c)), "new cable intersects stone");
@@ -109,6 +120,14 @@ public final class FreightCopyTest {
                 && third.face() == Direction.SOUTH && third.cargo().isEmpty() && last.cargo().isEmpty()
                 && third.signal() == 0 && drive.mate(l) == other && drive.cargo().getCount() == 16,
                 "copy took stock or captured an existing station");
+
+        if (raised) {
+            var head = l.getBlockState(c.above());
+            var span = third.span();
+            t.assertTrue(span != null && span.near() == 1 && span.far() == 0 && span.baseRise() == 2
+                    && !l.getBlockState(c).getValue(RopeMastBlock.CROWN) && head.getValue(RopeMastBlock.CROWN)
+                    && head.getValue(RopewayStationBlock.FACING) == Direction.SOUTH, "mast lost in rotation");
+        }
 
         var motor = a.south(6).above();
         var bar = motor.east();

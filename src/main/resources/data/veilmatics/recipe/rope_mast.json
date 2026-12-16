@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "P": "veilmatics:pier_column",
+    "S": "veilmatics:shaft",
+    "C": "veilmatics:power_cable"
+  },
+  "pattern": [
+    "PSP",
+    " C "
+  ],
+  "result": {
+    "id": "veilmatics:rope_mast",
+    "count": 2
+  }
+}

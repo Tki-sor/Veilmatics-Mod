@@ -1,17 +1,32 @@
 {
   "variants": {
-    "facing=north": {
+    "facing=north,crown=false": {
+      "model": "veilmatics:block/ropeway_station_open"
+    },
+    "facing=east,crown=false": {
+      "model": "veilmatics:block/ropeway_station_open",
+      "y": 90
+    },
+    "facing=south,crown=false": {
+      "model": "veilmatics:block/ropeway_station_open",
+      "y": 180
+    },
+    "facing=west,crown=false": {
+      "model": "veilmatics:block/ropeway_station_open",
+      "y": 270
+    },
+    "facing=north,crown=true": {
       "model": "veilmatics:block/ropeway_station"
     },
-    "facing=east": {
+    "facing=east,crown=true": {
       "model": "veilmatics:block/ropeway_station",
       "y": 90
     },
-    "facing=south": {
+    "facing=south,crown=true": {
       "model": "veilmatics:block/ropeway_station",
       "y": 180
     },
-    "facing=west": {
+    "facing=west,crown=true": {
       "model": "veilmatics:block/ropeway_station",
       "y": 270
     }

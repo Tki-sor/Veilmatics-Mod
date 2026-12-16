@@ -1,0 +1,89 @@
+package io.github.tki_sor.veilmatics.simulation;
+
+import java.util.Random;
+
+/// Independent corners of a moving carrier (including its deck and pin),
+/// and an exhaustive oracle for the cheapest pair of additions to a dock.
+final class RopeRigTest {
+    private RopeRigTest() {}
+
+    static void check() {
+        int lines = 0;
+        for (int run = 2; run <= 32; run++) for (int grade = -24; grade <= 24; grade++) {
+            if (!RopeSpan.fits(run, grade)) continue;
+            var legacy = new RopeSpan(run, grade, 0, 0, true);
+            if (Math.abs(legacy.sag() - Math.min(run, 20) * .025) > 1e-9)
+                throw new AssertionError("old clearance changed");
+            for (int near = 0; near <= 4; near++) for (int far = 0; far <= 4; far++) {
+                var line = new RopeSpan(run, grade, near, far);
+                if (run <= 8 && line.sag() > .04 || line.sag() > .5)
+                    throw new AssertionError("short gondola line needs a trench");
+                var back = line.reverse();
+                if (!line.equals(back.reverse()) || line.strokes() != back.strokes()
+                        || line.baseRise() != -back.baseRise()) throw new AssertionError("return address");
+                int units = line.energyJ(64, 1);
+                int paid = 0;
+                for (int s = 0; s < line.strokes(); s++) paid += line.nextCost(units, s);
+                if (paid != units || units != back.energyJ(1, 64)) throw new AssertionError("pair payment");
+                int n = 8 * line.strokes();
+                double prev = -1;
+                for (int tick = 0; tick <= n; tick++) {
+                    double at = tick / 8.0;
+                    double x = line.distance(at);
+                    if (x < prev || x > run || line.drop(at) < 0 || Math.abs(line.rockDegrees(at)) > 2.85
+                            || Math.abs(line.distance(line.strokes()-at) + x - run) > 1e-8)
+                        throw new AssertionError("winch reversed");
+                    double y = line.height(x) - line.drop(at);
+                    double mirrored = back.height(run-x) - back.drop(line.strokes()-at) + line.baseRise();
+                    if (Math.abs(mirrored - y) > 1e-8 || tick == 0 && Math.abs(y - RopeSpan.EYE) > 1e-8
+                            || tick == n && Math.abs(y - line.baseRise() - RopeSpan.EYE) > 1e-8)
+                        throw new AssertionError("off-centre loading");
+                    if (line.drop(at) > 0 && (x > 1e-10 && x < run - 1e-10 || line.rockDegrees(at) != 0))
+                        throw new AssertionError("crossing before grip reached the eye");
+                    double tilt = Math.toRadians(line.rockDegrees(at));
+                    for (int side = -1; side <= 1; side += 2) {
+                        double z = x + (3.0 * side * Math.cos(tilt) - 11.0 * Math.sin(tilt)) / 16;
+                        double bottom = y - (11.0 * Math.cos(tilt) + 3.0 * side * Math.sin(tilt)) / 16;
+                        int col = (int) Math.floor(z + .5);
+                        if (col > 0 && col < run && (line.floor(col) > bottom || line.ceiling(col) + 1 <= y + 1./16))
+                            throw new AssertionError("grazing " + line + "/" + at + " in " + col);
+                    }
+                    prev = x;
+                }
+                lines++;
+            }
+        }
+
+        var random = new Random(0xED0DA51L);
+        for (int i = 0; i < 2000; i++) {
+            int run = 2 + random.nextInt(31), grade = random.nextInt(2 * run + 1) - run;
+            int near = random.nextInt(5), far = random.nextInt(5);
+            int ridge = 1 + random.nextInt(run - 1);
+            int cliff = (int)Math.floor((double) grade * ridge / run) + random.nextInt(6) - 2;
+            int ceiling = random.nextInt(10) + 1;
+            RopeClearance.Space space = (x,y) -> {
+                if (x == 0 || x == run) return y != ceiling && y != grade + ceiling;
+                return x != ridge || y > cliff && y < cliff + ceiling;
+            };
+            int best = Integer.MAX_VALUE;
+            for (int a = near; a <= 4; a++) for (int b = far; b <= 4; b++) {
+                int rise = grade + b - a;
+                if (!RopeSpan.fits(run, rise)) continue;
+                var option = new RopeSpan(run, rise, a, b);
+                boolean clear = true;
+                for (int q = near + 1; q <= a; q++) clear &= space.free(0,q);
+                for (int q = far + 1; q <= b; q++) clear &= space.free(run,grade+q);
+                for (int q = option.floor(ridge); q <= option.ceiling(ridge); q++) clear &= space.free(ridge,q);
+                if (clear) best = Math.min(best, price(option));
+            }
+            var pick = RopeClearance.rig(run, grade, near, far, space);
+            if (pick.map(RopeRigTest::price).orElse(Integer.MAX_VALUE) != best)
+                throw new AssertionError("riser advice " + pick + ", optimum " + best);
+        }
+        System.out.println(lines + " profiles with lifts, 2,000 two-bank clearance estimates");
+    }
+
+    private static int price(RopeSpan line) {
+        return 10000 * (line.near() + line.far()) + 100 * line.strokes() + Math.abs(line.rise());
+    }
+}

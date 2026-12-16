@@ -19,7 +19,7 @@ import org.jspecify.annotations.Nullable;
 final class LiftModules implements ModuleRule {
     @Override public boolean matches(BlockState state) {
         var block = state.getBlock();
-        return block instanceof RopewayStationBlock || block instanceof BridgeCraneBlock
+        return block instanceof RopewayStationBlock || block instanceof RopeMastBlock || block instanceof BridgeCraneBlock
                 || block instanceof CraneRailBlock || block instanceof CraneStopBlock
                 || block instanceof TransportBlock.Lift || block instanceof LandingHeadBlock;
     }
@@ -33,6 +33,10 @@ final class LiftModules implements ModuleRule {
     @Override public boolean complete(Source source) {
         var block = source.live().getBlock();
         if (block instanceof CraneRailBlock || block instanceof TransportBlock.Lift) return true;
+        if (block instanceof RopeMastBlock) {
+            var foot = RopeMastBlock.foot(source.level(), source.pos());
+            return foot != null && source.inside(foot);
+        }
         var unit = TransportBlockEntity.present(source.level(), source.pos());
         if (block instanceof LandingHeadBlock)
             return unit instanceof TransportBlockEntity gate && (gate.filterKey() != null) == source.live().getValue(LandingHeadBlock.KEYED);
@@ -40,8 +44,13 @@ final class LiftModules implements ModuleRule {
             return source.inside(source.pos().below()) && unit instanceof CraneStopEntity sign && sign.item() != Items.AIR;
         if (block instanceof BridgeCraneBlock)
             return unit instanceof BridgeCraneEntity hoist && hoist.selected() != Items.AIR;
-        return unit instanceof RopewayStationEntity post && (post.span() == null || !source.inside(post.target())
-                || post.mate(source.level()) != null);
+        if (!(unit instanceof RopewayStationEntity post)) return false;
+        int height = RopeMastBlock.height(source.level(), source.pos());
+        for (int h = 1; h <= height; h++) if (!source.inside(source.pos().above(h))) return false;
+        // A cut cable leaves a fresh terminal. A cut through a tower must
+        // be redrawn: the selected sheaves would be at the wrong height.
+        return post.span() == null || !source.inside(post.target())
+                || post.mate(source.level()) != null && post.span().near() == height;
     }
 
     private static int trimmedFeeder(Source source) {
@@ -82,7 +91,7 @@ final class LiftModules implements ModuleRule {
             if (line == null || !source.inside(post.target())) return Note.of(0, 0, 0, feed);
             // Local run and rise are invariant under a quarter turn. New
             // stations negotiate their own link token only after placement.
-            return Note.of(line.run(), line.rise(), post.drive() ? 1 : 0, feed);
+            return Note.of(line.run(), line.rise(), post.drive() ? 1 : 0, feed, line.near(), line.far());
         }
         return Note.EMPTY;
     }
@@ -107,6 +116,7 @@ final class LiftModules implements ModuleRule {
             var face = shell.getValue(TransportBlock.FACING);
             return ModuleRule.bit(face) | ModuleRule.bit(face.getOpposite());
         }
+        if (shell.getBlock() instanceof RopeMastBlock) return 0;
         if (shell.getBlock() instanceof CraneStopBlock) return ModuleRule.bit(Direction.DOWN);
         if (shell.getBlock() instanceof CraneRailBlock) return note.number(0);
         var front = shell.getValue(BridgeCraneBlock.FACING);
@@ -130,6 +140,10 @@ final class LiftModules implements ModuleRule {
             // The old floor may have been forced to bypass. Re-read local
             // power after all shells are placed; the circuit is not copied.
             return state.setValue(LandingHeadBlock.KEYED, site.note().id(0) != null);
+        }
+        if (state.getBlock() instanceof RopeMastBlock || state.getBlock() instanceof RopewayStationBlock) {
+            var next = site.planned(site.pos().above());
+            return state.setValue(RopeMastBlock.CROWN, next == null || !(next.getBlock() instanceof RopeMastBlock));
         }
         if (!(state.getBlock() instanceof CraneRailBlock)) return state;
         var low = state.getValue(CraneRailBlock.AXIS) == Direction.Axis.X ? Direction.WEST : Direction.NORTH;
@@ -159,6 +173,18 @@ final class LiftModules implements ModuleRule {
                     && plainOrder(site.note());
         }
         if (block instanceof RopewayStationBlock) return validLink(site);
+        if (block instanceof RopeMastBlock) {
+            if (!site.note().equals(Note.EMPTY)) return false;
+            var facing = site.state().getValue(RopewayStationBlock.FACING);
+            for (int i = 1; i <= RopeSpan.MAX_MAST; i++) {
+                var below = site.planned(site.pos().below(i));
+                if (below == null || !below.hasProperty(RopewayStationBlock.FACING)
+                        || below.getValue(RopewayStationBlock.FACING) != facing) return false;
+                if (below.getBlock() instanceof RopewayStationBlock) return true;
+                if (!(below.getBlock() instanceof RopeMastBlock)) return false;
+            }
+            return false;
+        }
         if (!clear(site, site.pos().below())) return false;
         if (block instanceof CraneRailBlock) return (site.note().number(0) & ~63) == 0;
         Direction front = site.state().getValue(BridgeCraneBlock.FACING);
@@ -181,20 +207,27 @@ final class LiftModules implements ModuleRule {
 
     private static boolean validLink(Site site) {
         var note = site.note();
-        if (note.numbers().size() != 4 || !note.ids().isEmpty() || (note.number(3) & ~63) != 0) return false;
+        int count = note.numbers().size();
+        if (count != 4 && count != 6 || !note.ids().isEmpty() || (note.number(3) & ~63) != 0) return false;
         int run = note.number(0), rise = note.number(1), role = note.number(2);
-        if (run == 0) return rise == 0 && role == 0;
-        if (!RopeSpan.fits(run, rise)
+        if (run == 0) return rise == 0 && role == 0 && count == 4;
+        int near = note.number(4), far = note.number(5);
+        if (!RopeSpan.fits(run, rise) || !RopeSpan.mast(near) || !RopeSpan.mast(far)
                 || (role != 0 && role != 1)) return false;
+        for (int h = 1; h <= near + 1; h++) {
+            var piece = site.planned(site.pos().above(h));
+            if ((piece != null && piece.getBlock() instanceof RopeMastBlock) != (h <= near)) return false;
+        }
         var front = site.state().getValue(RopewayStationBlock.FACING);
-        var other = site.pos().relative(front, run).above(rise);
+        var other = site.pos().relative(front, run).above(rise + near - far);
         var end = site.planned(other);
         if (end == null || !(end.getBlock() instanceof RopewayStationBlock)
                 || end.getValue(RopewayStationBlock.FACING) != front.getOpposite()
                 || site.plannedNote(other).number(0) != run || site.plannedNote(other).number(1) != -rise
-                || site.plannedNote(other).number(2) != 1 - role) return false;
+                || site.plannedNote(other).number(2) != 1 - role || site.plannedNote(other).number(4) != far
+                || site.plannedNote(other).number(5) != near) return false;
         if (role == 0) return true;
-        var line = new RopeSpan(run, rise);
+        var line = new RopeSpan(run, rise, near, far);
         for (int i = 1; i < run; i++) {
             var pos = site.pos().relative(front, i);
             int top = line.ceiling(i);
@@ -252,10 +285,14 @@ final class LiftModules implements ModuleRule {
         if (unit instanceof RopewayStationEntity post) {
             if (!validLink(site)) return false;
             if (site.note().number(2) == 0) return true;
-            if (post.getBlockState() != site.state()) return false;
-            var other = site.pos().relative(post.face(), site.note().number(0)).above(site.note().number(1));
-            return TransportBlockEntity.present(site.level(), other) instanceof RopewayStationEntity end
-                    && end.getBlockState() == site.planned(other)
+            var note = site.note();
+            var other = site.pos().relative(post.face(), note.number(0))
+                    .above(note.number(1) + note.number(4) - note.number(5));
+            return post.getBlockState() == place(site)
+                    && RopeMastBlock.height(site.level(), site.pos()) == note.number(4)
+                    && TransportBlockEntity.present(site.level(), other) instanceof RopewayStationEntity end
+                    && end.face() == post.face().getOpposite()
+                    && RopeMastBlock.height(site.level(), other) == note.number(5)
                     && post.link(site.level(), end) == RopewayStationEntity.State.READY;
         }
         if (site.state().getBlock() instanceof LandingHeadBlock)

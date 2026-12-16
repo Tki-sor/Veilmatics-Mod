@@ -16,18 +16,53 @@ public final class PressStroke {
         return upgraded ? 2 + ((progress - 1) & 1) : PressRule.STEP_TICKS;
     }
 
+    /// Contact heights, in model pixels. The indexed shapes are the *paid* final
+    /// forms of the billet; the swage can approach but must not pass through one.
+    public static float stockTop(int progress) {
+        return switch (progress) {
+            case 1, 2 -> 6.13f;
+            case 3 -> 5.70f;
+            case 4 -> 4.89f;
+            case 5, 6, 7, 8 -> 4.50f;
+            case PressRule.READY -> 4.55f;
+            default -> 4;
+        };
+    }
+
+    private static final float REST = 9.95f, AIR = .015f;
+    private static final float STROKE = REST - stockTop(PressRule.HOT_FIRST_STROKE) - AIR;
+
+    public static float dieY(float extension) {
+        return REST - STROKE * extension;
+    }
+
     public static float extension(float from, int progress, float steps) {
         if (progress <= PressRule.EMPTY || progress > PressRule.READY || steps >= 2 || steps < 0) return 0;
         float target = switch (progress) {
-            case 1, 8 -> .085f;
-            case 2, 7 -> .32f;
-            case 3, 6 -> .69f;
-            case 4 -> .92f;
+            case 1 -> .215f; // feed and centre
+            case 2, 3, 4 -> (REST - stockTop(progress) - AIR) / STROKE;
             case PressRule.HOT_FIRST_STROKE -> 1;
+            case 6 -> .49f;
+            case 7 -> .16f;
+            case 8 -> .045f;
             default -> 0;
         };
         if (steps >= 1) return target * (1 - ease(steps - 1));
-        return from + (target - from) * ease(steps);
+        // The spring unloads quickly after bottom dead centre, then seats gently.
+        float left = 1 - steps;
+        float phase = progress == PressRule.HOT_FIRST_STROKE + 1 && from > target
+                ? 1 - left * left * left : ease(steps);
+        return from + (target - from) * phase;
+    }
+
+    /// The static mesh is already the accepted new gauge. Show only the excess
+    /// that is still trapped between that mesh and the moving die. Never add it
+    /// back on a return stroke, a reload, or the shortcut from preheated stock.
+    public static float crown(int progress, float extension, boolean compressing) {
+        if (!compressing || progress < 3 || progress > PressRule.HOT_FIRST_STROKE) return 0;
+        float oldHeight = stockTop(progress - 1);
+        float height = Math.min(oldHeight, dieY(extension) - AIR);
+        return Math.max(0, height - stockTop(progress));
     }
 
     /// Model pixels measured from the side of the bridge. The inner faces never meet, even at

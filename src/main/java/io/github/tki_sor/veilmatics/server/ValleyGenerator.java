@@ -5,7 +5,6 @@ import static net.minecraft.world.level.block.Blocks.*;
 
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BiConsumer;
@@ -106,17 +105,10 @@ public final class ValleyGenerator extends ChunkGenerator {
     }
 
     private static void dress(ChunkAccess chunk, int[] heights, int ox, int oz) {
-        var tile = ContentRegistry.MILL_FLOOR.get().defaultBlockState();
-        var hatch = ContentRegistry.BAY_PANEL.get().defaultBlockState();
         for (int i = 0; i < 256; i++) {
             int x = ox + (i & 15), z = oz + (i >> 4), y = heights[i];
             if (upper(x, z) || lower(x, z)) {
-                // Alignment is local to each apron. Quiet squares under the
-                // transport lanes, larger stamped access hatches on each side.
-                boolean broad = x >= 0 && x < 20 && ((z >= -10 && z < -6) || (z >= -2 && z < 2))
-                        || x >= 20 && x < 32 && z >= -16 && z < 10
-                        || x >= -42 && x < -36 && z >= -10 && z < 6;
-                set(chunk, x, y, z, broad ? hatch.setValue(BayPanelBlock.CORNER, BayPanelBlock.grid(x, z)) : tile);
+                set(chunk, x, y, z, ValleyBuildings.apron(x, z));
                 for (int j = 1; j <= 3; j++) set(chunk, x, y - j, z, STONE.defaultBlockState());
                 continue;
             }

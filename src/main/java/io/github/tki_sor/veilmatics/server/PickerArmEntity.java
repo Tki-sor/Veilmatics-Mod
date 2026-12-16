@@ -30,14 +30,15 @@ import org.jspecify.annotations.Nullable;
 /// before the jaws swing; the destination receives it only when they open.
 /// Redstone, a changed port, a full rack or a brownout can hold it mid-cycle.
 public final class PickerArmEntity extends BlockEntity {
-    public enum Phase { WAIT, FEED, TAKEN, SENT, BLOCKED, NO_TRAY, CONFLICT, POWER, STOP }
+    public enum Phase { WAIT, FEED, TAKEN, SENT, BLOCKED, NO_TRAY, CONFLICT, POWER, STOP, AIM }
     public static final int HALF = 10;
     public static final int STROKE_J = 200;
     static final String KEY = "status.veilmatics.picker.";
     private Phase phase = Phase.WAIT;
     private ItemStack held = ItemStack.EMPTY;
     private Item sample = Items.AIR, silhouette = Items.AIR;
-    private Tip from = Tip.HOME, to = Tip.HOME;
+    private Tip from = Tip.HOME, to = Tip.HOME, launch = Tip.HOME;
+    private boolean trimming;
     private int input = -1, output = -1, cursor, credit;
     private long moved = -100, retry;
     private boolean busy;
@@ -52,6 +53,13 @@ public final class PickerArmEntity extends BlockEntity {
     public Item carrying() { return silhouette; }
     public Item pattern() { return sample; }
     public long movedAt() { return moved; }
+    public int travelTicks() { return trimming ? HALF / 2 : HALF; }
+    public boolean trimming() { return trimming; }
+
+    private Tip park() {
+        var back = getBlockState().getValue(PickerArmBlock.FACING).getOpposite();
+        return new Tip(5 * back.getStepX(), 11, 5 * back.getStepZ());
+    }
     public int output() {
         if (phase == Phase.SENT) return 15;
         return (level instanceof ServerLevel ? !held.isEmpty() : silhouette != Items.AIR) ? 8 : 0;
@@ -107,7 +115,8 @@ public final class PickerArmEntity extends BlockEntity {
         player.getInventory().setChanged();
         phase = Phase.WAIT;
         from = to;
-        to = Tip.HOME;
+        to = park();
+        trimming = false;
         moved = server.getGameTime();
         sync(server);
         ComparatorOutput.updateTransport(server, worldPosition, getBlockState().getBlock());
@@ -173,7 +182,8 @@ public final class PickerArmEntity extends BlockEntity {
         phase = Phase.WAIT;
         Pickup next = held.isEmpty() ? choose(server, in, out) : null;
         if (held.isEmpty() && next == null) return;
-        if (!held.isEmpty() && PickerRoute.offer(server, worldPosition, out, output, held, false) == null) {
+        Tip landing = next != null ? next.from() : PickerRoute.offer(server, worldPosition, out, output, held, false);
+        if (landing == null) {
             phase = Phase.BLOCKED;
             return;
         }
@@ -186,6 +196,21 @@ public final class PickerArmEntity extends BlockEntity {
             if (credit >= STROKE_J && active(server)) motor(server, false);
             return;
         }
+        // Another feeder may fill the quoted pocket while the arm is
+        // crossing the table. Keep the real part in the closed jaws and
+        // centre them on the new pocket *before* the actual handoff.
+        // Likewise an empty return cannot teleport to a different pickup.
+        // The flywheel is already paid. Realignment uses that same stroke.
+        if (moved < 0 && held.isEmpty()) to = park();
+        if (!to.equals(landing)) {
+            trimming = true;
+            from = to;
+            to = landing;
+            phase = Phase.AIM;
+            moved = server.getGameTime();
+            retry = moved + travelTicks();
+            return;
+        }
         if (next != null) {
             ItemStack cargo = next.lift(server, worldPosition);
             if (cargo.isEmpty()) return;
@@ -196,7 +221,7 @@ public final class PickerArmEntity extends BlockEntity {
             held = cargo;
             cursor = next.slot() + 1;
             phase = Phase.TAKEN;
-            from = next.from();
+            from = launch = next.from();
             to = next.to();
         } else {
             ItemStack cargo = held;
@@ -209,10 +234,11 @@ public final class PickerArmEntity extends BlockEntity {
                 return;
             }
             phase = Phase.SENT;
-            to = from;
+            to = launch;
             from = dest;
         }
         moved = server.getGameTime();
+        trimming = false;
         credit -= STROKE_J;
     }
 
@@ -237,7 +263,8 @@ public final class PickerArmEntity extends BlockEntity {
         } finally {
             busy = false;
         }
-        wake(server, phase == Phase.WAIT || phase == Phase.FEED || phase == Phase.STOP ? 20 : HALF);
+        wake(server, phase == Phase.AIM ? travelTicks() :
+                phase == Phase.WAIT || phase == Phase.FEED || phase == Phase.STOP ? 20 : HALF);
     }
 
     Component read() {
@@ -288,6 +315,10 @@ public final class PickerArmEntity extends BlockEntity {
         output.putInt("from", from.packed());
         output.putInt("to", to.packed());
         output.putLong("next", retry);
+        output.putLong("at", moved);
+        output.putInt("phase", phase.ordinal());
+        if (!held.isEmpty()) output.putInt("launch", launch.packed());
+        if (trimming) output.putBoolean("trim", true);
         if (sample != Items.AIR) output.store("pattern", Identifier.CODEC, BuiltInRegistries.ITEM.getKey(sample));
     }
 
@@ -296,13 +327,16 @@ public final class PickerArmEntity extends BlockEntity {
         from = Tip.unpack(input.getIntOr("from", Tip.HOME.packed()));
         to = Tip.unpack(input.getIntOr("to", Tip.HOME.packed()));
         sample = input.read("pattern", Identifier.CODEC).flatMap(BuiltInRegistries.ITEM::getOptional).orElse(Items.AIR);
+        moved = input.getLongOr("at", -100);
+        phase = Phase.values()[Math.clamp(input.getIntOr("phase", 0), 0, Phase.values().length - 1)];
+        trimming = input.getBooleanOr("trim", false);
         if (input.getBooleanOr("public_view", false)) {
             silhouette = input.read("show", Identifier.CODEC).flatMap(BuiltInRegistries.ITEM::getOptional).orElse(Items.AIR);
-            phase = Phase.values()[Math.clamp(input.getIntOr("phase", 0), 0, Phase.values().length - 1)];
-            moved = input.getLongOr("at", -100);
             return;
         }
         held = input.read("jaws", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        launch = Tip.unpack(input.getIntOr("launch", from.packed()));
+        if (!held.isEmpty() && moved < 0) moved = 0;
         this.input = Math.clamp(input.getIntOr("pickup", -1), -1, 8);
         output = Math.clamp(input.getIntOr("setdown", -1), -1, 8);
         cursor = Math.clamp(input.getIntOr("cursor", 0), 0, 54);
@@ -321,6 +355,7 @@ public final class PickerArmEntity extends BlockEntity {
         tag.putInt("from", from.packed());
         tag.putInt("to", to.packed());
         tag.putLong("at", moved);
+        if (trimming) tag.putBoolean("trim", true);
         if (!held.isEmpty()) tag.putString("show", BuiltInRegistries.ITEM.getKey(held.getItem()).toString());
         if (sample != Items.AIR) tag.putString("pattern", BuiltInRegistries.ITEM.getKey(sample).toString());
         return tag;

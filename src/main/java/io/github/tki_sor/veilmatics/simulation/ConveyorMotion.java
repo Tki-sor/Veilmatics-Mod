@@ -23,6 +23,28 @@ public final class ConveyorMotion {
         return intoSorter ? .5F - left * left : phase - .5F * left * left;
     }
 
+    /// Carry a released plate from the lower die, not the next belt joint.
+    /// Smooth take-off, normal belt velocity at the far seam, or rest at a hub.
+    public static float discharge(float phase, boolean intoHub) {
+        return phase * phase * ((intoHub ? 3F : 3.5F) - 2 * phase) - .5F;
+    }
+
+    /// Raise the leading edge to deck height before it reaches the seam.
+    /// The old die's clear rails sit just above the bed, at 4.12 model pixels.
+    public static final float DIE = 4.125F / 16F;
+
+    public static float ejectLift(float position, float radius) {
+        float run = Math.clamp(.5F - radius - .025F, .12F, .5F);
+        float t = Math.clamp((position + .5F) / run, 0F, 1F);
+        return (DECK - DIE) * t * t * (3 - 2 * t);
+    }
+
+    /// Retract only when the receiving belt has the plate's centre of mass.
+    public static float ejectReturn(float position) {
+        float t = Math.clamp(4 * position, 0F, 1F);
+        return 1 - t * t * (3 - 2 * t);
+    }
+
     /// Offset from the block centre towards the inlet. Run backwards to get the
     /// projection on the outlet axis. The normal distance to that joint is .5 - offset.
     public static float cornerOffset(float phase) {

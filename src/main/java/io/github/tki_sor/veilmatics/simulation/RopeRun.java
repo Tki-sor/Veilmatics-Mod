@@ -22,8 +22,22 @@ public record RopeRun(RopeSpan line, int forward, int back, boolean separate) {
         return line.energyJ(forward, 0) + line.energyJ(0, back) - line.energyJ(forward, back);
     }
 
+    /// Raising a guide leaves the loading bay and the warehouse on the
+    /// ground. Skip mast lengths that would exceed the winch's grade limit.
+    public RopeSpan nextMast(boolean farEnd) {
+        int current = farEnd ? line.far() : line.near();
+        for (int delta = 1; delta <= RopeSpan.MAX_MAST; delta++) {
+            int lift = (current + delta) % (RopeSpan.MAX_MAST + 1);
+            int left = farEnd ? line.near() : lift;
+            int right = farEnd ? lift : line.far();
+            int grade = line.baseRise() + right - left;
+            if (RopeSpan.fits(line.run(), grade)) return new RopeSpan(line.run(), grade, left, right);
+        }
+        return line;
+    }
+
     public record Flight(double outward, boolean firstLoaded, boolean secondLoaded, boolean docked,
-                         boolean returning, int spentJ) {}
+                         boolean returning, int spentJ, double frontDrop, double rearDrop) {}
 
     public Flight sample(double fraction) {
         int n = line.strokes();
@@ -35,8 +49,10 @@ public record RopeRun(RopeSpan line, int forward, int back, boolean separate) {
                 : line.energyJ(forward, back);
         int paid = returning ? line.energyJ(forward, 0) : 0;
         paid += Math.min((int) leg + 1, n) * work / n;
-        double distance = line.distance(leg);
-        return new Flight(returning ? line.run() - distance : distance,
-                !returning && !docked, (!separate || returning) && !docked, docked, returning, paid);
+        double motion = Math.min(n, leg);
+        double head = returning ? n - motion : motion;
+        return new Flight(line.distance(head),
+                !returning && !docked, (!separate || returning) && !docked, docked, returning, paid,
+                line.drop(head), line.drop(n - head));
     }
 }

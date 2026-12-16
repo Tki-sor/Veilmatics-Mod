@@ -75,6 +75,11 @@ public final class ShaftForkTest {
             int left = test.getBlockState(a).getValue(MechanicalPressBlock.PROGRESS);
             int right = test.getBlockState(b).getValue(MechanicalPressBlock.PROGRESS);
             test.assertTrue(left > 0 && left == right, "Both branches work in parallel");
+            var reader = ModuleBench.read(level, test.absolutePos(a));
+            test.assertTrue(reader.items() == 0 && reader.watts() < 0 && reader.stop() == ModuleBench.Stop.CALIBRATING,
+                    "The press has started a billet, not shipped it or drawn from a second grid");
+            test.assertValueEqual(ModuleBench.read(level, test.absolutePos(motor)).watts(),
+                    2 * Electrical.MOTOR_J, "One electrical start, even with both branches in motion");
             test.assertBlockProperty(motor, ElectricMotorBlock.WORK, 18 - left - right);
             test.setBlock(SITE, linked.setValue(ShaftForkBlock.PAWL, ShaftForkBlock.LEFT));
         });
@@ -82,6 +87,12 @@ public final class ShaftForkTest {
             test.assertValueEqual(pa.countItem(IRON_PLATE.get()), 1, "Driven left billet");
             test.assertValueEqual(pb.countItem(IRON_PLATE.get()), 0, "Right die held");
             int right = test.getBlockState(b).getValue(MechanicalPressBlock.PROGRESS);
+            var running = ModuleBench.read(level, test.absolutePos(a));
+            var held = ModuleBench.read(level, test.absolutePos(b));
+            test.assertTrue(running.items() == 1 && running.milliItemsPerMinute() == 0,
+                    "One delivery is not evidence for a sustained rate");
+            test.assertTrue(held.items() == 0 && held.stop() == ModuleBench.Stop.PAUSED,
+                    "Open clutch, not missing iron or a blocked store");
             test.assertBlockProperty(motor, ElectricMotorBlock.WORK, 9 - right);
             test.setBlock(SITE.above(), Blocks.REDSTONE_BLOCK);
             test.assertBlockProperty(SITE, ShaftForkBlock.POWERED, true);
@@ -89,6 +100,9 @@ public final class ShaftForkTest {
         test.runAfterDelay(92, () -> {
             test.assertValueEqual(pa.countItem(IRON_PLATE.get()), 1, "No duplicate left plate");
             test.assertValueEqual(pb.countItem(IRON_PLATE.get()), 1, "Right die resumed on redstone");
+            var resumed = ModuleBench.read(level, test.absolutePos(b));
+            test.assertTrue(resumed.items() == 1 && resumed.stop() != ModuleBench.Stop.PAUSED,
+                    "Block updates retire the transient clutch alert");
             test.assertBlockProperty(motor, ElectricMotorBlock.WORK, 0);
             test.assertValueEqual(EnergyBuffer.storedJ(level, source, level.getBlockState(source)), 0, "One start consumed");
             test.succeed();

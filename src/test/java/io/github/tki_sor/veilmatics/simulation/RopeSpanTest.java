@@ -6,6 +6,7 @@ public final class RopeSpanTest {
 
     public static void main(String[] args) {
         RailDispatchTest.check();
+        RopeRigTest.check();
         int profiles = 0;
         for (int run = 1; run <= RopeSpan.MAX_RUN + 1; run++) {
             for (int rise = -26; rise <= 26; rise++) {
@@ -15,6 +16,25 @@ public final class RopeSpanTest {
                 profiles++;
                 var span = new RopeSpan(run, rise);
                 var back = span.reverse();
+                for (int near = 0; near <= RopeSpan.MAX_MAST; near++) {
+                    for (int far = 0; far <= RopeSpan.MAX_MAST; far++) {
+                        var tower = new RopeSpan(run, rise, near, far);
+                        var order = new RopeRun(tower, 16, 1, true);
+                        var next = order.nextMast(false);
+                        var right = order.nextMast(true);
+                        if (next.baseRise() != tower.baseRise() || next.far() != far
+                                || right.baseRise() != tower.baseRise() || right.near() != near)
+                            throw new AssertionError("guide moved a warehouse");
+                        var before = order.sample(0);
+                        var mid = order.sample(.5);
+                        var after = order.sample(1);
+                        if (before.frontDrop() != near || before.rearDrop() != far
+                                || mid.frontDrop() != far || mid.rearDrop() != near
+                                || after.frontDrop() != near || after.rearDrop() != far
+                                || after.spentJ() != order.joules())
+                            throw new AssertionError("paired docks");
+                    }
+                }
                 for (int load : new int[]{1, 4, 8, 16, 32, 64}) {
                     checkRun(span, load, 16, true);
                     checkRun(span, load, 16, false);

@@ -120,6 +120,8 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
     }
 
     private void notifyTransition(ServerLevel level, BlockPos pos, int before, int after) {
+        if (after != PressRule.EMPTY || before == PressRule.READY)
+            ModuleBench.press(level, pos, ModuleBench.Stop.RUNNING);
         if (before == PressRule.EMPTY && after != PressRule.EMPTY) WorkshopMeter.press(level, pos, false);
         if (signal(before) != signal(after)) ComparatorOutput.update(level, pos, this);
     }
@@ -129,6 +131,7 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
         WorkshopMeter.removePress(level, pos);
         MachinePorts.removed(level, pos);
         notifyTransition(level, pos, state.getValue(PROGRESS), PressRule.EMPTY);
+        ModuleBench.clearPress(level, pos);
     }
 
     @Override
@@ -151,11 +154,13 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
         var feed = feed(level, pos, state);
         SlotChange input = feed.input;
         if (spentBucket(input)) {
+            ModuleBench.press(level, pos, ModuleBench.Stop.MATERIAL);
             level.scheduleTick(pos, this, 10);
             returnBucket(level, pos, state, feed, true);
             return;
         }
         if (!canTakeBillet(level, pos, front, input)) {
+            ModuleBench.press(level, pos, ModuleBench.Stop.UNKNOWN);
             level.scheduleTick(pos, this, 10);
             return;
         }
@@ -163,18 +168,21 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
         boolean needsOutlet = feed.needsOutlet();
         // 未接通产线的水力冷轧仍可先暂存一张板，接通后则按下游工位的真实余位启停。
         if (!needsOutlet && input != null && plateOutlet(level, pos, state).backedUp()) {
+            ModuleBench.press(level, pos, ModuleBench.Stop.OUTPUT);
             level.scheduleTick(pos, this, 10);
             return;
         }
         if (needsOutlet && (ore && feed.heat == null || level.getBlockState(pos) != state
                 || !plateOutlet(level, pos, state).ready())) {
+            ModuleBench.press(level, pos, ore && feed.heat == null ? ModuleBench.Stop.MATERIAL : ModuleBench.Stop.OUTPUT);
             level.scheduleTick(pos, this, 10);
             return;
         }
         boolean powered = false;
+        Drive source = Drive.NO_INPUT;
         int retry = RETRY_TICKS;
         if (progress != PressRule.READY && (progress != PressRule.EMPTY || feed.hasBillet())) {
-            Drive source = drive(level, pos, front, state, feed, DriveIntent.RUN);
+            source = drive(level, pos, front, state, feed, DriveIntent.RUN);
             powered = source.running();
             if (source == Drive.MOTOR_POWER) retry++;
         }
@@ -189,7 +197,10 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
         int next = PressRule.next(progress, powered, feed.hasBillet(), output != null && output.ready());
         int interval = upgraded ? 2 + progress % 2 : INTERVAL;
         level.scheduleTick(pos, this, next == progress ? retry : interval);
-        if (next == progress) return;
+        if (next == progress) {
+            ModuleBench.press(level, pos, output == null ? ModuleBench.drive(source) : ModuleBench.Stop.OUTPUT);
+            return;
+        }
 
         if (output != null && output.slot == null) {
             deliverPlate(level, pos, state, output);

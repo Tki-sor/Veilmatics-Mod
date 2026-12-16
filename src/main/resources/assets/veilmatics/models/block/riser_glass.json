@@ -3,6 +3,7 @@
   "ambientocclusion": false,
   "textures": {
     "rim": "veilmatics:block/riser_glass",
+    "vial": "veilmatics:block/tower_crystal",
     "pane": "veilmatics:block/riser_glass_pane",
     "particle": "#rim"
   },

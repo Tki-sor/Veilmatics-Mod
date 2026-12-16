@@ -5,9 +5,11 @@ import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.*;
 import com.mojang.authlib.GameProfile;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.EnergyBuffer;
+import io.github.tki_sor.veilmatics.server.RopeMastBlock;
 import io.github.tki_sor.veilmatics.server.RopewayStationEntity;
 import io.github.tki_sor.veilmatics.server.RopewayStationEntity.State;
 import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
+import io.github.tki_sor.veilmatics.simulation.RopeClearance;
 import io.github.tki_sor.veilmatics.simulation.RopeSpan;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -39,6 +41,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 public final class RopewayGameTests {
     private static final Identifier ID = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "ropeway_counterload");
     private static final Identifier CUT = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "ropeway_cut");
+    private static final Identifier MAST = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "ropeway_mast");
     private static final BlockPos A = new BlockPos(2, 2, 5);
     private static final BlockPos B = A.east(6).above(2);
     private static final BlockPos SOURCE = A.north(2);
@@ -51,12 +54,13 @@ public final class RopewayGameTests {
         event.register(Registries.TEST_FUNCTION, registry -> {
             registry.register(ID, t -> run(t, false));
             registry.register(CUT, t -> run(t, true));
+            registry.register(MAST, RopewayGameTests::hoist);
         });
     }
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var template = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test");
-        for (var id : new Identifier[] { ID, CUT }) {
+        for (var id : new Identifier[] { ID, CUT, MAST }) {
             var data = new TestData<>(event.registerEnvironment(id), template, 380, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
@@ -78,6 +82,71 @@ public final class RopewayGameTests {
 
     private static int energy(GameTestHelper t) {
         return EnergyBuffer.storedJ(t.getLevel(), t.absolutePos(SOURCE), t.getBlockState(SOURCE));
+    }
+
+    private static void hoist(GameTestHelper t) {
+        // The template has five usable layers. Keep the extended crown
+        // below the roof, never replace the GameTest boundary itself.
+        var foot = A.below();
+        var bank = B.below();
+        var inlet = SOURCE.below();
+        var arch = ROAD.below();
+        var left = bin(t, foot.west());
+        var right = bin(t, bank.east());
+        var above = bin(t, bank.below());
+        var below = bin(t, foot.below());
+        left.setItem(0, new ItemStack(Items.COPPER_INGOT, 13));
+        right.setItem(0, new ItemStack(Items.IRON_INGOT, 6));
+        t.setBlock(inlet, STEAM_GENERATOR.get().defaultBlockState()
+                .setValue(SteamGeneratorBlock.FACING, Direction.SOUTH).setValue(SteamGeneratorBlock.CHARGE, 7));
+        t.setBlock(foot.north(), POWER_CABLE.get());
+        t.setBlock(foot, ROPEWAY_STATION.get());
+        t.setBlock(bank, ROPEWAY_STATION.get());
+        var worker = new FakePlayer(t.getLevel(), new GameProfile(UUID.randomUUID(), "tower"));
+        var a = t.getBlockEntity(foot, RopewayStationEntity.class);
+        var b = t.getBlockEntity(bank, RopewayStationEntity.class);
+        t.setBlock(arch, Blocks.STONE);
+        select(t, worker, foot);
+        select(t, worker, bank);
+        t.assertTrue(a.span() == null && b.span() == null, "两岸原高度被挡");
+        var advice = RopeClearance.rig(6, 2, 0, 0,
+                (x, y) -> t.getBlockState(foot.east(x).above(y)).isAir()).orElseThrow();
+        t.assertTrue(advice.near() + advice.far() > 0 && advice.near() + advice.far() <= 3, "抬桩消耗有界");
+        for (int i = 1; i <= 2; i++) t.setBlock(foot.above(i), ROPE_MAST.get());
+        t.setBlock(bank.above(), ROPE_MAST.get());
+        select(t, worker, bank.above());
+        var line = new RopeSpan(6, 1, 2, 1);
+        t.assertTrue(line.equals(a.span()) && a.pairedWith(b), "背靠低岸座定位高岸上举臂");
+        t.assertTrue(t.getBlockState(foot.above(2)).getValue(RopeMastBlock.CROWN)
+                && !t.getBlockState(foot.above()).getValue(RopeMastBlock.CROWN)
+                && !t.getBlockState(bank).getValue(RopeMastBlock.CROWN), "每站仅一个绞盘");
+        var output = ROPE_MAST.get().preview(t.getLevel(), t.absolutePos(foot.above(3)));
+        t.assertTrue(output == null, "不能通过继续堆高改变正在使用的索道");
+        t.onEachTick(new Runnable() {
+            int step, age, paid;
+            @Override public void run() {
+                if (step == 0 && a.signal() >= 5) {
+                    t.assertTrue(left.isEmpty() && right.isEmpty(), "两斗已装车");
+                    paid = EnergyBuffer.storedJ(t.getLevel(), t.absolutePos(inlet), t.getBlockState(inlet));
+                    t.setBlock(foot.above(2), Blocks.AIR);
+                    step = 1;
+                } else if (step == 1 && ++age == 28) {
+                    t.assertTrue(a.state() == State.MAST && b.state() == State.MAST, "索塔缺失应立即联锁");
+                    t.assertTrue(a.cargo().getCount() == 13 && b.cargo().getCount() == 6
+                            && EnergyBuffer.storedJ(t.getLevel(), t.absolutePos(inlet), t.getBlockState(inlet)) == paid && above.isEmpty() && below.isEmpty(), "维修时保留在途货与已付冲程");
+                    var part = ROPE_MAST.get().preview(t.getLevel(), t.absolutePos(foot.above(2)));
+                    t.assertTrue(part != null, "允许按原定高度修复");
+                    t.setBlock(foot.above(2), part);
+                    step = 2;
+                } else if (step == 2 && a.state() == State.ARRIVED) {
+                    t.assertTrue(a.cargo().isEmpty() && b.cargo().isEmpty(), "完成落斗后不留重复件");
+                    t.assertTrue(above.countItem(Items.COPPER_INGOT) == 13 && below.countItem(Items.IRON_INGOT) == 6,
+                            "分别落到两岸低机位");
+                    t.assertValueEqual(EnergyBuffer.storedJ(t.getLevel(), t.absolutePos(inlet), t.getBlockState(inlet)), 28000 - line.energyJ(13, 6), "只收一趟跨沟与两座塔的钱");
+                    t.succeed();
+                }
+            }
+        });
     }
 
     private static void run(GameTestHelper t, boolean cut) {

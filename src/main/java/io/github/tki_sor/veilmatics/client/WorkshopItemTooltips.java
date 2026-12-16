@@ -130,6 +130,7 @@ public final class WorkshopItemTooltips {
                 about(POINT_STAND_ITEM, "mount", "sample", "power"),
                 about(SHUTTLE_DOCK_ITEM, "mount", "bill", "power", "filter"),
                 about(ROPEWAY_STATION_ITEM, "mount", "load", "power"),
+                about(ROPE_MAST_ITEM, "mount"),
                 about(BRIDGE_CRANE_ITEM, "mount", "sample", "power", "case"),
                 about(CRANE_STOP_ITEM, "mount", "order", "output"),
                 about(GUARD_RAIL_ITEM, "casing"),

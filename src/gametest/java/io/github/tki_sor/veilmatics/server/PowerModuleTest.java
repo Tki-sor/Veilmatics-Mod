@@ -161,6 +161,11 @@ public final class PowerModuleTest {
             test.assertValueEqual(station.itemId(), Item.getId(tray), "The loaded die sets the product");
             test.assertValueEqual(station.watts(), 1_000, "Continuous jig motor power");
         }
+        var bed = ModuleDemand.read(LOCATOR_TABLE.get().defaultBlockState(), ModuleRule.Note.EMPTY);
+        test.assertTrue(bed.itemId() == 0 && bed.milliItemsPerMinute() == 0 && bed.watts() == 1_000,
+                "The first work position draws power, but passes only a clamped kit");
+        var mated = ModuleDemand.read(jig, AssemblyModules.dial(tray, 2, 1));
+        test.assertValueEqual(bed.watts() + mated.watts(), 2_000, "Two stations work at once at full duty");
         var arm = ModuleDemand.read(PICKER_ARM.get().defaultBlockState(), ModuleRule.Note.EMPTY);
         test.assertTrue(arm.itemId() == 0 && arm.watts() == 400, "An arm handles parts, never produces a second batch");
         var charged = POWER_ACCUMULATOR.get().defaultBlockState().setValue(PowerAccumulatorBlock.CHARGE, 8);
