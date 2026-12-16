@@ -5,7 +5,7 @@
     "rib": "veilmatics:block/shaft_core",
     "iron": "veilmatics:block/workshop_steel",
     "copper": "veilmatics:block/workshop_copper",
-    "bulb": "veilmatics:block/alloy_furnace_front_hot"
+    "bulb": "veilmatics:block/lantern_glass"
   },
   "elements": [
     {"from": [5, 5, 14], "to": [11, 11, 16],
@@ -47,11 +47,11 @@
     },
     {"from": [4, 4, 3.5], "to": [12, 12, 8], "light_emission": 14,
       "faces": {
-        "up": {"texture": "#bulb", "uv": [6, 9, 8, 10]},
-        "down": {"texture": "#bulb", "uv": [7, 9, 9, 10]},
-        "north": {"texture": "#bulb", "uv": [6, 9, 8, 10]},
-        "east": {"texture": "#bulb", "uv": [7, 9, 9, 10]},
-        "west": {"texture": "#bulb", "uv": [7, 9, 9, 10]}
+        "up": {"texture": "#bulb", "uv": [4, 4, 12, 12]},
+        "down": {"texture": "#bulb", "uv": [2, 5, 7, 13]},
+        "north": {"texture": "#bulb", "uv": [4, 4, 12, 12]},
+        "east": {"texture": "#bulb", "uv": [2, 5, 7, 13]},
+        "west": {"texture": "#bulb", "uv": [2, 5, 7, 13]}
       }
     },
     {"from": [3, 3, 3], "to": [4, 4, 8],

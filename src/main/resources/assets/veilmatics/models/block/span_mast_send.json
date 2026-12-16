@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/span_coils",
+    "flag": "veilmatics:block/span_flag",
+    "coil": "veilmatics:block/span_coils"
+  },
+  "elements": [
+    {"from": [5.875,10.25,2.5], "to": [10.125,10.75,7.5],
+      "faces": {"north":{"texture":"#coil","uv":[0,12,8,16]},"east":{"texture":"#coil","uv":[0,12,8,16]},"south":{"texture":"#coil","uv":[0,12,8,16]},"west":{"texture":"#coil","uv":[0,12,8,16]},"up":{"texture":"#flag","uv":[0,0,8,6]}}}
+  ]
+}

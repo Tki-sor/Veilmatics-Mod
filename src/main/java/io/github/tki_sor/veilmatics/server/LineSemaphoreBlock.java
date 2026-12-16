@@ -58,6 +58,7 @@ public final class LineSemaphoreBlock extends Block implements PowerProbeItem.Lo
 
         @Override public String getSerializedName() { return name().toLowerCase(Locale.ROOT); }
         public Component label() { return Component.translatable(STATUS + getSerializedName()); }
+        int signal() { return signal; }
         public boolean alarm() { return signal >= 7; }
     }
 

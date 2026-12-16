@@ -14,7 +14,7 @@ public final class TransferContacts {
         if (amountJ <= 0) return;
         int slot = Math.floorMod(now, TICKS);
         if (now != last) {
-            complete = mask(read(now - 1));
+            complete = read(now - 1);
             long gap = now - last;
             if (gap >= TICKS || gap < 0) {
                 java.util.Arrays.fill(paid, 0);
@@ -47,7 +47,11 @@ public final class TransferContacts {
     /// might not run until later in the same tick. A comparator always reads
     /// through t-1, independent of the relative scheduling of the two blocks.
     public int settled(long now) {
-        return now == last ? complete : mask(read(now - 1));
+        return mask(settledSample(now));
+    }
+
+    public int settledSample(long now) {
+        return now == last ? complete : read(now - 1);
     }
 
     public static int watts(int sample, boolean second) {

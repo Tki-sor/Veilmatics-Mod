@@ -1,25 +1,19 @@
 package io.github.tki_sor.veilmatics.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlockEntity;
 import io.github.tki_sor.veilmatics.simulation.PairIndex;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /// Two quarter-turn dogs follow the same bend as the item. The index plate
 /// advances on successful discharge, not on a timer. Idle units hold still.
 record PairingDrumFace(Direction exit, boolean brass, float turn, PairIndex index, boolean close) {
-    private static final Identifier FIGURES = Identifier.fromNamespaceAndPath(
-            Veilmatics.MOD_ID, "textures/block/pairing_drum_type.png");
     private static final int COPPER = 0xFFF0B778;
     private static final int ENAMEL = 0xFF87D6BA;
 
@@ -60,9 +54,9 @@ record PairingDrumFace(Direction exit, boolean brass, float turn, PairIndex inde
             LiquidMesh.cap(m, out, light, cursor - .33F, 10.07F, 11.58F,
                     cursor + .33F, 12.75F, 0xFFFFE2AB);
         });
-        if (close) collector.submitCustomGeometry(pose, RenderTypes.entitySolid(FIGURES), (m, out) -> {
-            numeral(m, out, light, 4, index.brass(), COPPER);
-            numeral(m, out, light, 12, index.enamel(), ENAMEL);
+        if (close) collector.submitCustomGeometry(pose, RenderTypes.entitySolid(EnamelType.FIGURES), (m, out) -> {
+            EnamelType.print(m, out, light, 4, 12.035F, 14.5F, index.brass(), COPPER);
+            EnamelType.print(m, out, light, 12, 12.035F, 14.5F, index.enamel(), ENAMEL);
         });
         pose.popPose();
     }
@@ -80,25 +74,5 @@ record PairingDrumFace(Direction exit, boolean brass, float turn, PairIndex inde
             if (close) LiquidMesh.cap(m, out, light, -.24F, .8F, 1.6F, .24F, 3.7F, 0xFF232D37);
         });
         pose.popPose();
-    }
-
-    private static void numeral(PoseStack.Pose m, VertexConsumer out, int light, float x, int n, int ink) {
-        if (n < 10) {
-            digit(m, out, light, x - .72F, n == 0 ? 10 : n, ink);
-        } else {
-            digit(m, out, light, x - 1.68F, n / 10, ink);
-            digit(m, out, light, x + .24F, n % 10, ink);
-        }
-    }
-
-    private static void digit(PoseStack.Pose m, VertexConsumer out, int light, float x, int n, int ink) {
-        float u = (n % 4 * 4) / 16F;
-        float v = (n / 4 * 5) / 16F;
-        for (int i = 0; i < 4; i++) {
-            boolean left = i < 2, lower = i == 1 || i == 2;
-            out.addVertex(m, left ? x : x + 1.44F, 12.035F, lower ? 15.7F : 13.3F)
-                    .setColor(ink).setUv(u + (left ? .01F : 2.99F) / 16F, v + (lower ? 4.99F : .01F) / 16F)
-                    .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(m, 0, 1, 0);
-        }
     }
 }

@@ -6,6 +6,7 @@ import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock;
 import io.github.tki_sor.veilmatics.server.MeteredFeederBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
+import io.github.tki_sor.veilmatics.server.CallBoardBlock;
 import io.github.tki_sor.veilmatics.server.LineSemaphoreBlock;
 import io.github.tki_sor.veilmatics.server.WorksCrateBlock;
 import net.minecraft.world.entity.LivingEntity;
@@ -188,6 +189,7 @@ public final class WorkshopHud {
                     state.getValue(HopperBlock.ENABLED) ? CommonComponents.GUI_NO : CommonComponents.GUI_YES);
             return store ? facing : hud("crafter_output", facing);
         }
+        if (block == ContentRegistry.CALL_BOARD.get()) return CallBoardBlock.glance(state);
         if (block == ContentRegistry.CAM_DRUM.get()) {
             var front = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
             return hud("cam_clock", hud(front.getSerializedName()));

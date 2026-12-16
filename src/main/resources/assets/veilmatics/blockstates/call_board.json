@@ -1,0 +1,22 @@
+{
+  "multipart": [
+    {"apply":{"model":"veilmatics:block/call_board"}},
+    {"when":{"north":"0"},"apply":{"model":"veilmatics:block/call_0"}},
+    {"when":{"north":"1"},"apply":{"model":"veilmatics:block/call_1"}},
+    {"when":{"north":"2"},"apply":{"model":"veilmatics:block/call_2"}},
+    {"when":{"north":"3"},"apply":{"model":"veilmatics:block/call_3"}},
+    {"when":{"east":"0"},"apply":{"model":"veilmatics:block/call_0","y":90}},
+    {"when":{"east":"1"},"apply":{"model":"veilmatics:block/call_1","y":90}},
+    {"when":{"east":"2"},"apply":{"model":"veilmatics:block/call_2","y":90}},
+    {"when":{"east":"3"},"apply":{"model":"veilmatics:block/call_3","y":90}},
+    {"when":{"south":"0"},"apply":{"model":"veilmatics:block/call_0","y":180}},
+    {"when":{"south":"1"},"apply":{"model":"veilmatics:block/call_1","y":180}},
+    {"when":{"south":"2"},"apply":{"model":"veilmatics:block/call_2","y":180}},
+    {"when":{"south":"3"},"apply":{"model":"veilmatics:block/call_3","y":180}},
+    {"when":{"west":"0"},"apply":{"model":"veilmatics:block/call_0","y":270}},
+    {"when":{"west":"1"},"apply":{"model":"veilmatics:block/call_1","y":270}},
+    {"when":{"west":"2"},"apply":{"model":"veilmatics:block/call_2","y":270}},
+    {"when":{"west":"3"},"apply":{"model":"veilmatics:block/call_3","y":270}},
+    {"when":{"damped":"true"},"apply":{"model":"veilmatics:block/call_mute"}}
+  ]
+}

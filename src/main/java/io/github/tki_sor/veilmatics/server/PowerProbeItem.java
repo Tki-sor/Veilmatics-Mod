@@ -149,12 +149,14 @@ public final class PowerProbeItem extends Item {
                     default -> "status.veilmatics.press.unloaded";
                 };
                 player.sendOverlayMessage(Component.translatable(key));
+            } else if (secondary && local instanceof WorkLampBlock lamp && player.mayBuild()) {
+                player.sendOverlayMessage(lamp.reverse(server, pos, target));
             } else if (secondary && local instanceof TransportBlock) {
                 var endpoint = TransportBlockEntity.present(server, pos);
                 player.sendOverlayMessage(endpoint instanceof TransportBlockEntity node
                         && node.getType() == ContentRegistry.TRANSPORT.get() && node.getBlockState() == target
                         ? node.observeDeliveries(server) : Component.translatable(STATUS + "unloaded"));
-            } else if (local != null && (!circuit || secondary)) {
+            } else if (local != null && (!circuit || secondary || local instanceof SpanMastBlock)) {
                 player.sendOverlayMessage(local instanceof AmethystCollectorBlock collector
                         ? collector.readStatus(server, pos, target, player) : local.readStatus(server, pos, target));
             } else if (!secondary && cellDriven(server, pos, target, player)) {
@@ -310,6 +312,7 @@ public final class PowerProbeItem extends Item {
                 case STARTER_WAIT -> Component.translatable("status.veilmatics.electric_motor.starter");
                 case STARTER_LOCKED -> Component.translatable("status.veilmatics.flywheel_starter.paused");
                 case BURST_LIMIT -> Component.translatable(STATUS + "burst_limit");
+                case SPAN_LOSS -> Component.translatable("status.veilmatics.electric_motor.span_loss");
                 case SHARED_CELL_BOX -> Component.translatable(STATUS + "shared_cell_box");
                 case STEAM_ONLY -> Component.translatable(STATUS + "steam_only");
                 case REVERSED_INLET -> Component.translatable(STATUS + "reversed_inlet");

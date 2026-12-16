@@ -1,0 +1,13 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/span_coils",
+    "iron": "veilmatics:block/span_metal"
+  },
+  "elements": [
+    {"from": [5.5,0.375,5.5], "to": [10.5,1.5,10.5],
+      "faces": {"north":{"texture":"#iron","uv":[8,12,16,15]},"east":{"texture":"#iron","uv":[8,12,16,15]},"south":{"texture":"#iron","uv":[8,12,16,15]},"west":{"texture":"#iron","uv":[8,12,16,15]},"down":{"texture":"#iron","uv":[8,12,16,15]}}},
+    {"from": [6,0,6], "to": [10,0.375,10],
+      "faces": {"north":{"texture":"#iron","uv":[8,8,16,12]},"east":{"texture":"#iron","uv":[8,8,16,12]},"south":{"texture":"#iron","uv":[8,8,16,12]},"west":{"texture":"#iron","uv":[8,8,16,12]},"down":{"texture":"#iron","uv":[8,8,16,12]}}}
+  ]
+}

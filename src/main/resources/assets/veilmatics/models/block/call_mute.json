@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "steel": "veilmatics:block/call_board",
+    "particle": "#steel"
+  },
+  "elements": [
+    {"name":"Felt","from":[6.84,11.12,4.52],"to":[9.16,13.96,5.96],"faces":{"up":{"uv":[12,14,16,15],"texture":"#steel"},"north":{"uv":[12,5,16,10],"texture":"#steel"},"south":{"uv":[12,5,16,10],"texture":"#steel"},"east":{"uv":[12,5,16,10],"texture":"#steel"},"west":{"uv":[12,5,16,10],"texture":"#steel"}}},
+    {"name":"Hush bar","from":[6,13.95,4.46],"to":[10,14.48,6.4],"faces":{"up":{"uv":[12,14,16,15],"texture":"#steel"},"north":{"uv":[12,10,16,14],"texture":"#steel"},"south":{"uv":[12,10,16,14],"texture":"#steel"},"east":{"uv":[12,10,16,14],"texture":"#steel"},"west":{"uv":[12,10,16,14],"texture":"#steel"},"down":{"uv":[0,13,5,14],"texture":"#steel"}}}
+  ]
+}

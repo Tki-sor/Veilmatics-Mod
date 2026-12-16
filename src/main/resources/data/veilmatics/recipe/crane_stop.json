@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "P": "minecraft:glass",
+    "C": "minecraft:copper_ingot",
+    "S": "veilmatics:stock_sensor",
+    "I": "veilmatics:iron_plate"
+  },
+  "pattern": [
+    " P ",
+    "CSC",
+    " I "
+  ],
+  "result": {
+    "id": "veilmatics:crane_stop",
+    "count": 1
+  }
+}

@@ -21,6 +21,7 @@ import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import io.github.tki_sor.veilmatics.server.SpanMastBlock;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.component.DataComponents;
@@ -66,6 +67,7 @@ public final class PlanPlacement {
                 || state.is(ContentRegistry.POWERED_MINE.get()) || state.is(ContentRegistry.POWER_ACCUMULATOR.get())
                 || state.is(ContentRegistry.MOON_CELL_GENERATOR.get()) || state.is(ContentRegistry.METERED_FEEDER.get())
                 || state.is(ContentRegistry.FLYWHEEL_STARTER.get()) || state.is(ContentRegistry.SUPPLY_YOKE.get())
+                || state.is(ContentRegistry.SPAN_MAST.get())
                 || state.is(ContentRegistry.ELECTRIC_MOTOR.get()) || state.is(ContentRegistry.RIVER_PUMP.get())
                 || state.is(ContentRegistry.RELAY_PUMP.get())
                 || state.is(ContentRegistry.ROCK_CONDENSER.get())
@@ -87,6 +89,10 @@ public final class PlanPlacement {
             state = state.setValue(guide, state.is(ContentRegistry.PALLET_RACK.get())
                     && below.getBlock() instanceof PalletFrameBlock
                     ? below.getValue(guide) : player.getDirection().getOpposite());
+        } else if (state.is(ContentRegistry.CRANE_STOP.get())) {
+            var rail = Minecraft.getInstance().level.getBlockState(pos.below());
+            if (!rail.is(ContentRegistry.CRANE_RAIL.get())) return null;
+            state = state.setValue(BlockStateProperties.HORIZONTAL_AXIS, rail.getValue(BlockStateProperties.HORIZONTAL_AXIS));
         } else if (state.is(ContentRegistry.CRANE_RAIL.get())) {
             var axis = preferred != null && preferred.isHorizontal() ? preferred : player.getDirection().getAxis();
             state = state.setValue(BlockStateProperties.HORIZONTAL_AXIS, axis);
@@ -184,7 +190,7 @@ public final class PlanPlacement {
 
     static boolean powerPart(ItemStack stack) {
         return stack.is(ContentRegistry.POWER_CABLE_ITEM.get()) || inlinePart(stack)
-                || stack.is(ContentRegistry.SUPPLY_YOKE_ITEM.get());
+                || stack.is(ContentRegistry.SUPPLY_YOKE_ITEM.get()) || stack.is(ContentRegistry.SPAN_MAST_ITEM.get());
     }
 
     /// face 是支撑物朝向待放格的那一面，接头判断则从待放格看回支撑物。
@@ -198,19 +204,23 @@ public final class PlanPlacement {
 
     /// Pick a named anchor deliberately; other machines keep the normal clearance rules.
     static boolean anchorPart(ItemStack held) {
-        return held.is(ContentRegistry.FLOAT_SWITCH_ITEM.get()) || held.is(ContentRegistry.CAM_DRUM_ITEM.get())
+        return held.is(ContentRegistry.CALL_BOARD_ITEM.get())
+                || held.is(ContentRegistry.FLOAT_SWITCH_ITEM.get()) || held.is(ContentRegistry.CAM_DRUM_ITEM.get())
                 || held.is(ContentRegistry.PIPE_STAND_ITEM.get()) || held.is(ContentRegistry.DOSE_METER_ITEM.get())
+                || held.is(ContentRegistry.CRANE_STOP_ITEM.get())
                 || held.is(ContentRegistry.LANDING_HEAD_ITEM.get()) || held.is(ContentRegistry.LINE_SEMAPHORE_ITEM.get());
     }
 
     static boolean frameMount(BlockState base, ItemStack held, Direction face) {
         if (held.is(ContentRegistry.FLOAT_SWITCH_ITEM.get())) return FloatSwitchBlock.accepts(base);
+        if (held.is(ContentRegistry.CRANE_STOP_ITEM.get()))
+            return face == Direction.UP && base.is(ContentRegistry.CRANE_RAIL.get());
         if (held.is(ContentRegistry.CRANE_RAIL_ITEM.get()))
             return base.is(ContentRegistry.BRIDGE_CRANE.get())
                     && face == base.getValue(BlockStateProperties.HORIZONTAL_FACING);
         if (held.is(ContentRegistry.LANDING_HEAD_ITEM.get()))
             return face.getAxis().isHorizontal() && base.is(ContentRegistry.MECHANICAL_LIFT.get());
-        if (held.is(ContentRegistry.CAM_DRUM_ITEM.get())) {
+        if (held.is(ContentRegistry.CAM_DRUM_ITEM.get()) || held.is(ContentRegistry.CALL_BOARD_ITEM.get())) {
             if (!face.getAxis().isHorizontal()) return false;
             if (readsStock(base))
                 return face == base.getValue(BlockStateProperties.HORIZONTAL_FACING).getOpposite();
@@ -344,7 +354,7 @@ public final class PlanPlacement {
     /// 比对安装方向，不把进度、阈值或采样结果视作重装要求。
     private static boolean matches(BlockState actual, BlockState planned) {
         if (!actual.is(planned.getBlock())) return false;
-        if (planned.is(ContentRegistry.CRANE_RAIL.get()))
+        if (planned.is(ContentRegistry.CRANE_RAIL.get()) || planned.is(ContentRegistry.CRANE_STOP.get()))
             return actual.getValue(BlockStateProperties.HORIZONTAL_AXIS) == planned.getValue(BlockStateProperties.HORIZONTAL_AXIS);
         if (planned.getBlock() instanceof ShuttleValveBlock) {
             return actual.setValue(ShuttleValveBlock.POWERED, planned.getValue(ShuttleValveBlock.POWERED)) == planned;
@@ -363,6 +373,9 @@ public final class PlanPlacement {
         }
         if (planned.hasProperty(TransportBlock.SLOPE)
                 && actual.getValue(TransportBlock.SLOPE) != planned.getValue(TransportBlock.SLOPE)) return false;
+        if (planned.is(ContentRegistry.SPAN_MAST.get()) && (
+                planned.getValue(SpanMastBlock.RECEIVE) != actual.getValue(SpanMastBlock.RECEIVE)
+                || planned.getValue(SpanMastBlock.DOWN) != actual.getValue(SpanMastBlock.DOWN))) return false;
         if (frontOutputMachine(planned) || readsStock(planned) || planned.is(ContentRegistry.LANDING_HEAD.get())
                 || planned.is(ContentRegistry.CAM_DRUM.get()) || planned.is(ContentRegistry.BRIDGE_CRANE.get())
                 || planned.is(ContentRegistry.BELT.get()) || planned.is(ContentRegistry.PAIRING_DRUM.get())

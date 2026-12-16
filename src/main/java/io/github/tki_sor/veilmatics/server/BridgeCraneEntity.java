@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.server;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.simulation.OverheadTravel;
 import io.github.tki_sor.veilmatics.simulation.OverheadTravel.Phase;
+import java.util.HashSet;
 import java.util.Locale;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -35,7 +36,8 @@ public final class BridgeCraneEntity extends BlockEntity {
 
     public enum Status {
         READY, MOVING, WAIT_POWER, STOPPED, EMPTY, FULL, NO_SOURCE, NO_DESTINATION,
-        NO_RAIL, CONFLICT, TOO_LONG, DETACHED, OBSTACLE, OFFLINE, UNKNOWN;
+        NO_RAIL, CONFLICT, TOO_LONG, DETACHED, OBSTACLE, OFFLINE, UNKNOWN,
+        STOCKED, STATION_CHANGED, STATION_HELD;
         public Component label() {
             return Component.translatable(PREFIX + name().toLowerCase(Locale.ROOT));
         }
@@ -46,6 +48,8 @@ public final class BridgeCraneEntity extends BlockEntity {
     private @Nullable Identifier filter;
     private int limit = DEFAULT_LOT;
     private int creditJ;
+    private int runway;
+    private boolean ordered;
     private long started = -1;
     private Status status = Status.READY;
 
@@ -162,7 +166,7 @@ public final class BridgeCraneEntity extends BlockEntity {
             if (!level.isInWorldBounds(pos.below()) || !level.getBlockState(pos.below()).isAir())
                 return refuse(Status.OBSTACLE);
         }
-        if (!atHome() && span != travel.span()) return refuse(Status.DETACHED);
+        if (!atHome() && span != runway) return refuse(Status.DETACHED);
         if (span == 0) return refuse(Status.NO_RAIL);
         return span;
     }
@@ -190,18 +194,73 @@ public final class BridgeCraneEntity extends BlockEntity {
         return null;
     }
 
-    private record Pick(int slot, int count) {}
+    private record Pick(int slot, int count, int target, boolean posted) {}
 
-    private @Nullable Pick pick(Container source, Container end) {
+    /// A signed column owns its product even when full or held by redstone.
+    /// Try the next matching card, not the unlabelled end bin. On a plain line
+    /// the claimed set is never allocated and the old slot-order policy applies.
+    private @Nullable Pick plan(ServerLevel level, Container source, int span) {
         Item key = selected();
-        status = Status.EMPTY;
-        for (int i = 0; i < source.getContainerSize(); i++) {
-            var unit = source.getItem(i);
-            if (unit.isEmpty() || !unit.getComponentsPatch().isEmpty() || key != null && !unit.is(key)) continue;
-            status = Status.FULL;
-            int room = capacity(end, unit);
-            if (room > 0) return new Pick(i, Math.min(limit, Math.min(room, unit.getCount())));
+        HashSet<Item> claimed = null;
+        Status waiting = Status.EMPTY;
+        for (int i = 1; i <= span; i++) {
+            var pos = worldPosition.relative(direction(), i);
+            var above = pos.above();
+            Item request = null;
+            CraneStopEntity stop = null;
+            if (level.getBlockState(above).getBlock() instanceof CraneStopBlock) {
+                if (!(TransportBlockEntity.present(level, above) instanceof CraneStopEntity marker)
+                        || !level.isAreaLoaded(above, 1)) {
+                    status = Status.OFFLINE;
+                    return null;
+                }
+                request = marker.item();
+                if (request == Items.AIR) {
+                    status = Status.UNKNOWN;
+                    return null;
+                }
+                if (request != null) {
+                    stop = marker;
+                    if (claimed == null) claimed = new HashSet<>();
+                    claimed.add(request);
+                    if (key != null && key != request) continue;
+                }
+            }
+            if (stop == null && i < span) continue;
+            Container bin = null;
+            int room = -1;
+            for (int slot = 0; slot < source.getContainerSize(); slot++) {
+                var unit = source.getItem(slot);
+                if (unit.isEmpty() || !unit.getComponentsPatch().isEmpty() || key != null && !unit.is(key)) continue;
+                if (request != null ? !unit.is(request) : claimed != null && claimed.contains(unit.getItem())) continue;
+                if (bin == null) {
+                    if (stop != null && level.hasNeighborSignal(above)) {
+                        if (waiting == Status.EMPTY) waiting = Status.STATION_HELD;
+                        break;
+                    }
+                    bin = store(level, pos.below(2), Status.NO_DESTINATION);
+                    if (bin == null) {
+                        if (waiting == Status.EMPTY) waiting = status;
+                        break;
+                    }
+                }
+                if (stop != null) {
+                    if (room < 0) room = stop.missing(bin, unit);
+                    if (room == 0) {
+                        if (waiting == Status.EMPTY) waiting = Status.STOCKED;
+                        break;
+                    }
+                }
+                int space = capacity(bin, unit);
+                if (space > 0) {
+                    int n = Math.min(unit.getCount(), Math.min(space, limit));
+                    return new Pick(slot, room < 0 ? n : Math.min(n, room), i, request != null);
+                }
+                if (waiting == Status.EMPTY) waiting = Status.FULL;
+                if (stop != null) break;
+            }
         }
+        status = waiting;
         return null;
     }
 
@@ -220,18 +279,16 @@ public final class BridgeCraneEntity extends BlockEntity {
     /// Re-read everything after paying; no cached stack or slot is a reservation.
     private void pickup(ServerLevel level, int span, long now) {
         var near = worldPosition.below(2);
-        var far = near.relative(direction(), span);
         var source = store(level, near, Status.NO_SOURCE);
-        if (source == null) return;
-        var end = store(level, far, Status.NO_DESTINATION);
-        if (end == null || pick(source, end) == null || !pay(level) || !live(level)) return;
-        if (trace(level) != span || store(level, near, Status.NO_SOURCE) != source
-                || store(level, far, Status.NO_DESTINATION) != end) return;
-        var choice = pick(source, end);
+        if (source == null || plan(level, source, span) == null || !pay(level) || !live(level)) return;
+        if (trace(level) != span || store(level, near, Status.NO_SOURCE) != source) return;
+        var choice = plan(level, source, span);
         if (choice == null) return;
         var actual = source.getItem(choice.slot());
         cargo = actual.copyWithCount(choice.count());
-        advance(OverheadTravel.pick(span), now);
+        runway = span;
+        ordered = choice.posted();
+        advance(OverheadTravel.pick(choice.target()), now);
         // Copy ownership before any comparator callback. These vanilla barrels
         // commit their slot before they notify neighbours.
         source.setItem(choice.slot(), actual.copyWithCount(actual.getCount() - choice.count()));
@@ -254,6 +311,33 @@ public final class BridgeCraneEntity extends BlockEntity {
         var position = worldPosition.relative(direction(), travel.span()).below(2);
         var end = store(level, position, Status.NO_DESTINATION);
         if (end == null) return;
+        // A sign is a destination, not permission to reroute a moving hoist.
+        // If someone edits a card or stocks the bay by hand, hold the entire
+        // load in the tongs until that *same column* can accept the order.
+        var sign = position.above(3);
+        CraneStopEntity stop = null;
+        if (level.getBlockState(sign).getBlock() instanceof CraneStopBlock) {
+            if (!(TransportBlockEntity.present(level, sign) instanceof CraneStopEntity marker)
+                    || !level.isAreaLoaded(sign, 1)) {
+                status = Status.OFFLINE;
+                return;
+            }
+            if (marker.item() != null) stop = marker;
+        }
+        if (ordered != (stop != null) || stop != null && stop.item() != cargo.getItem()) {
+            status = Status.STATION_CHANGED;
+            return;
+        }
+        if (stop != null) {
+            if (level.hasNeighborSignal(sign)) {
+                status = Status.STATION_HELD;
+                return;
+            }
+            if (stop.missing(end, cargo) < cargo.getCount()) {
+                status = Status.STOCKED;
+                return;
+            }
+        }
         int slot = landing(end, cargo);
         if (slot < 0) {
             status = Status.FULL;
@@ -263,11 +347,16 @@ public final class BridgeCraneEntity extends BlockEntity {
         cargo = ItemStack.EMPTY;
         advance(travel.advance(), now);
         end.setItem(slot, toPlace);
+        if (stop != null) CraneStopBlock.received(level, stop);
     }
 
     private void advance(OverheadTravel step, long now) {
         creditJ -= travel.nextCost();
         travel = step;
+        if (atHome()) {
+            ordered = false;
+            runway = 0;
+        }
         started = now;
         status = atHome() ? Status.READY : Status.MOVING;
     }
@@ -299,6 +388,8 @@ public final class BridgeCraneEntity extends BlockEntity {
         output.putString("phase", travel.phase().name());
         output.putInt("step", travel.column());
         output.putInt("span", travel.span());
+        output.putInt("runway", runway);
+        output.putBoolean("ordered", ordered);
         output.putLong("start", started);
         output.putInt("credit_j", creditJ);
         output.putInt("limit", limit);
@@ -317,6 +408,9 @@ public final class BridgeCraneEntity extends BlockEntity {
         try {
             var phase = Phase.valueOf(input.getStringOr("phase", "HOME"));
             travel = new OverheadTravel(phase, input.getIntOr("step", 0), input.getIntOr("span", 0));
+            // Older saves only carried span, which was always the full runway.
+            runway = Math.clamp(input.getIntOr("runway", travel.span()), travel.span(), OverheadTravel.MAX_SPAN);
+            ordered = input.getBooleanOr("ordered", false);
             status = Status.valueOf(input.getStringOr("state", "READY"));
         } catch (IllegalArgumentException badPosition) {
             travel = OverheadTravel.HOME;

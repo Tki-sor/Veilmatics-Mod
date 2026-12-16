@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "veilmatics:power_cable",
+    "S": "veilmatics:steel_plate",
+    "E": "veilmatics:etched_crystal",
+    "P": "minecraft:calcite"
+  },
+  "pattern": [
+    "PCP",
+    "CEC",
+    "SSS"
+  ],
+  "result": {
+    "id": "veilmatics:span_mast",
+    "count": 2
+  }
+}

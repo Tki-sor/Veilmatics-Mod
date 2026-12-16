@@ -3,6 +3,7 @@
   "textures": {
     "particle": "veilmatics:block/workshop_steel",
     "rib": "veilmatics:block/shaft_core",
+    "shutters": "veilmatics:block/lantern_vanes",
     "iron": "veilmatics:block/workshop_steel",
     "copper": "veilmatics:block/workshop_copper"
   },
@@ -123,22 +124,22 @@
     },
     {"from": [4, 4, 3], "to": [12, 6, 3.5],
       "faces": {
-        "north": {"texture": "#iron", "uv": [1, 0, 9, 2]}
+        "north": {"texture": "#shutters", "uv": [0, 12, 16, 16]}
       }
     },
     {"from": [4, 6, 3], "to": [12, 8, 3.5],
       "faces": {
-        "north": {"texture": "#iron", "uv": [1, 0, 9, 2]}
+        "north": {"texture": "#shutters", "uv": [0, 8, 16, 12]}
       }
     },
     {"from": [4, 8, 3], "to": [12, 10, 3.5],
       "faces": {
-        "north": {"texture": "#iron", "uv": [1, 0, 9, 2]}
+        "north": {"texture": "#shutters", "uv": [0, 4, 16, 8]}
       }
     },
     {"from": [4, 10, 3], "to": [12, 12, 3.5],
       "faces": {
-        "north": {"texture": "#iron", "uv": [1, 0, 9, 2]}
+        "north": {"texture": "#shutters", "uv": [0, 0, 16, 4]}
       }
     }
   ]

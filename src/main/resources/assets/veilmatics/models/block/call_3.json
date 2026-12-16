@@ -1,0 +1,13 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "steel": "veilmatics:block/call_board",
+    "particle": "#steel"
+  },
+  "elements": [
+    {"name":"Shutter back","from":[5.22,5.35,0.52],"to":[10.78,7.2,1.95],"faces":{"up":{"uv":[0,0,8,1],"texture":"#steel"},"north":{"uv":[12,10,16,14],"texture":"#steel"},"south":{"uv":[0,10,8,14],"texture":"#steel"},"east":{"uv":[0,0,8,5],"texture":"#steel"},"west":{"uv":[0,0,8,5],"texture":"#steel"},"down":{"uv":[0,13,5,14],"texture":"#steel"}}},
+    {"name":"Index glass","from":[5.84,5.409999999999999,0.25],"to":[10.16,7.11,0.52],"light_emission":8,"faces":{"up":{"uv":[12,14,16,15],"texture":"#steel"},"north":{"uv":[12,5,16,10],"texture":"#steel"},"east":{"uv":[12,5,16,10],"texture":"#steel"},"west":{"uv":[12,5,16,10],"texture":"#steel"},"down":{"uv":[0,13,5,14],"texture":"#steel"}}},
+    {"name":"Brow","from":[5,7.2,0.19],"to":[11,7.8,2.35],"light_emission":8,"faces":{"up":{"uv":[12,14,16,15],"texture":"#steel"},"north":{"uv":[12,5,16,10],"texture":"#steel"},"south":{"uv":[12,5,16,10],"texture":"#steel"},"east":{"uv":[12,5,16,10],"texture":"#steel"},"west":{"uv":[12,5,16,10],"texture":"#steel"}}}
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "model": {
+    "type": "minecraft:composite",
+    "models": [
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/span_mast"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/span_mast_send"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/span_mast_local"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/span_mast_level_0"
+      }
+    ]
+  }
+}

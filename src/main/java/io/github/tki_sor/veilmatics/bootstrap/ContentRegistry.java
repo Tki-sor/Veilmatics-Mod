@@ -13,6 +13,8 @@ import io.github.tki_sor.veilmatics.server.HeatBridgeBlock;
 import io.github.tki_sor.veilmatics.server.PairingDrumBlock;
 import io.github.tki_sor.veilmatics.server.PowerAccumulatorBlock;
 import io.github.tki_sor.veilmatics.server.LineSemaphoreBlock;
+import io.github.tki_sor.veilmatics.server.CallBoardBlock;
+import io.github.tki_sor.veilmatics.server.CallBoardEntity;
 import io.github.tki_sor.veilmatics.server.CamDrumBlock;
 import io.github.tki_sor.veilmatics.server.CamDrumEntity;
 import io.github.tki_sor.veilmatics.server.PunchedStripItem;
@@ -23,6 +25,8 @@ import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import io.github.tki_sor.veilmatics.server.PowerDisconnectBlock;
 import io.github.tki_sor.veilmatics.server.FeederGovernorBlock;
 import io.github.tki_sor.veilmatics.server.SupplyYokeBlock;
+import io.github.tki_sor.veilmatics.server.MastHead;
+import io.github.tki_sor.veilmatics.server.SpanMastBlock;
 import io.github.tki_sor.veilmatics.server.PoweredMineBlock;
 import io.github.tki_sor.veilmatics.server.RidgeTurbineBlock;
 import io.github.tki_sor.veilmatics.server.RiverPumpBlock;
@@ -38,6 +42,8 @@ import io.github.tki_sor.veilmatics.server.LandingHeadBlock;
 import io.github.tki_sor.veilmatics.server.PipeStandBlock;
 import io.github.tki_sor.veilmatics.server.ServiceDeckBlock;
 import io.github.tki_sor.veilmatics.server.CraneRailBlock;
+import io.github.tki_sor.veilmatics.server.CraneStopBlock;
+import io.github.tki_sor.veilmatics.server.CraneStopEntity;
 import io.github.tki_sor.veilmatics.server.BridgeCraneBlock;
 import io.github.tki_sor.veilmatics.server.BridgeCraneEntity;
 import io.github.tki_sor.veilmatics.server.WorkLampBlock;
@@ -209,6 +215,11 @@ public final class ContentRegistry {
     public static final DeferredBlock<SupplyYokeBlock> SUPPLY_YOKE = BLOCKS.registerBlock(
             "supply_yoke", SupplyYokeBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> SUPPLY_YOKE_ITEM = ITEMS.registerSimpleBlockItem(SUPPLY_YOKE);
+    public static final DeferredBlock<SpanMastBlock> SPAN_MAST = BLOCKS.registerBlock(
+            "span_mast", SpanMastBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> SPAN_MAST_ITEM = ITEMS.registerSimpleBlockItem(SPAN_MAST);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MastHead>> MAST_HEAD =
+            ENTITIES.register("mast_head", () -> new BlockEntityType<>(MastHead::new, SPAN_MAST.get()));
 
     public static final DeferredBlock<PoweredMineBlock> POWERED_MINE = BLOCKS.registerBlock(
             "powered_mine", PoweredMineBlock::new, p -> machine(p).noOcclusion());
@@ -290,6 +301,11 @@ public final class ContentRegistry {
     public static final DeferredBlock<CraneRailBlock> CRANE_RAIL = BLOCKS.registerBlock(
             "crane_rail", CraneRailBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> CRANE_RAIL_ITEM = ITEMS.registerSimpleBlockItem(CRANE_RAIL);
+    public static final DeferredBlock<CraneStopBlock> CRANE_STOP = BLOCKS.registerBlock(
+            "crane_stop", CraneStopBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> CRANE_STOP_ITEM = ITEMS.registerSimpleBlockItem(CRANE_STOP);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CraneStopEntity>> CRANE_STOP_ENTITY =
+            ENTITIES.register("crane_stop", () -> new BlockEntityType<>(CraneStopEntity::new, CRANE_STOP.get()));
     public static final DeferredBlock<BridgeCraneBlock> BRIDGE_CRANE = BLOCKS.registerBlock(
             "bridge_crane", BridgeCraneBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> BRIDGE_CRANE_ITEM = ITEMS.registerSimpleBlockItem(BRIDGE_CRANE);
@@ -301,6 +317,11 @@ public final class ContentRegistry {
     public static final DeferredBlock<FenceBlock> GUARD_RAIL = BLOCKS.registerBlock(
             "guard_rail", FenceBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> GUARD_RAIL_ITEM = ITEMS.registerSimpleBlockItem(GUARD_RAIL);
+    public static final DeferredBlock<CallBoardBlock> CALL_BOARD = BLOCKS.registerBlock(
+            "call_board", CallBoardBlock::new, p -> machine(p).noOcclusion().lightLevel(CallBoardBlock::light));
+    public static final DeferredItem<BlockItem> CALL_BOARD_ITEM = ITEMS.registerSimpleBlockItem(CALL_BOARD);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CallBoardEntity>> CALL_FRAME =
+            ENTITIES.register("call_frame", () -> new BlockEntityType<>(CallBoardEntity::new, CALL_BOARD.get()));
     public static final DeferredBlock<CamDrumBlock> CAM_DRUM = BLOCKS.registerBlock(
             "cam_drum", CamDrumBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> CAM_DRUM_ITEM = ITEMS.registerSimpleBlockItem(CAM_DRUM);
@@ -409,9 +430,11 @@ public final class ContentRegistry {
                     output.accept(SERVICE_DECK_ITEM.get());
                     output.accept(CRANE_RAIL_ITEM.get());
                     output.accept(BRIDGE_CRANE_ITEM.get());
+                    output.accept(CRANE_STOP_ITEM.get());
                     output.accept(GUARD_RAIL_ITEM.get());
                     output.accept(WORK_LAMP_ITEM.get());
                     output.accept(LINE_SEMAPHORE_ITEM.get());
+                    output.accept(CALL_BOARD_ITEM.get());
                     output.accept(CAM_DRUM_ITEM.get());
                     output.accept(PUNCHED_STRIP.get());
                     output.accept(INSET_LAMP_ITEM.get());
@@ -428,6 +451,7 @@ public final class ContentRegistry {
                     output.accept(POWER_DISCONNECT_ITEM.get());
                     output.accept(FEEDER_GOVERNOR_ITEM.get());
                     output.accept(SUPPLY_YOKE_ITEM.get());
+                    output.accept(SPAN_MAST_ITEM.get());
                     output.accept(ELECTROLYSIS_CELL_ITEM.get());
                     output.accept(ETCHED_CRYSTAL.get());
                     output.accept(ARCANE_CHIP.get());

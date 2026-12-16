@@ -25,7 +25,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/// The hoist owns the only block entity along a complete runway. Power may
+/// The hoist owns the only travelling inventory on this runway. Power may
 /// enter from either side, the top or behind, but not through the moving car.
 public final class BridgeCraneBlock extends BaseEntityBlock implements PowerInlet, PowerProbeItem.LocalReadout {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;

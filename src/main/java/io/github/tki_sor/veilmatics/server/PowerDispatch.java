@@ -113,6 +113,9 @@ final class PowerDispatch {
         if (available > 0) {
             if (wind) {
                 if (RidgeTurbineBlock.canDraw(level, pos, output)) supplied = available;
+            } else if (SpanMastBlock.supplies(source)) {
+                supplied = SpanMastBlock.deliver(level, pos, source, output, available,
+                        commit, inventoryOwner, reserved);
             } else if (source.getBlock() instanceof PowerAccumulatorBlock) {
                 supplied = PowerAccumulatorBlock.release(level, pos, source, output, available, commit);
             } else {

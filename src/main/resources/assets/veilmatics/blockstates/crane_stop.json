@@ -1,0 +1,10 @@
+{
+  "multipart": [
+    {"when": {"axis": "z"}, "apply": {"model": "veilmatics:block/crane_stop"}},
+    {"when": {"axis": "x"}, "apply": {"model": "veilmatics:block/crane_stop", "y": 90}},
+    {"when": {"axis": "z", "triggered": "false"}, "apply": {"model": "veilmatics:block/crane_stop_idle"}},
+    {"when": {"axis": "x", "triggered": "false"}, "apply": {"model": "veilmatics:block/crane_stop_idle", "y": 90}},
+    {"when": {"axis": "z", "triggered": "true"}, "apply": {"model": "veilmatics:block/crane_stop_receipt"}},
+    {"when": {"axis": "x", "triggered": "true"}, "apply": {"model": "veilmatics:block/crane_stop_receipt", "y": 90}}
+  ]
+}

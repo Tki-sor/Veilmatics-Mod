@@ -4,6 +4,7 @@ import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.FeederShare;
 import io.github.tki_sor.veilmatics.simulation.FlywheelRule;
+import io.github.tki_sor.veilmatics.simulation.SpanLoss;
 import io.github.tki_sor.veilmatics.simulation.TransferContacts;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import java.util.Arrays;
@@ -29,6 +30,7 @@ public final class ElectricalRuleTest {
         governor();
         flywheel();
         transferContacts();
+        overhead();
     }
 
     private static void flywheel() {
@@ -92,6 +94,27 @@ public final class ElectricalRuleTest {
         check(blade.sample(10, 0, true) == 0 && blade.sample(11, 0, true) == .5f);
         check(blade.sample(12, 0, true) == 1 && blade.sample(13, 0, false) == 1);
         check(blade.sample(15, 0, false) == .5f && blade.sample(17, 0, false) == 0);
+    }
+
+    private static void overhead() {
+        check(SpanLoss.request(1, 1, 0) == 0 && SpanLoss.request(1, 33, 0) == 0);
+        check(SpanLoss.ceilingW(20) == 7600 && SpanLoss.output(4000, 32, 0) == 3680);
+        for (int d = SpanLoss.MIN; d <= SpanLoss.MAX; d++) {
+            int debt = 0, sent = 0, received = 0;
+            for (int i = 1; i <= 1600; i++) {
+                int need = (i * 157) % 4000 + 1;
+                int bid = SpanLoss.request(need, d, debt);
+                int got = SpanLoss.output(bid, d, debt);
+                check(got <= need && (got == need || bid == 4000));
+                check(SpanLoss.output(bid - 1, d, debt) < need);
+                int paid = Math.min(bid, i % 503 + 1);
+                sent += paid;
+                received += SpanLoss.output(paid, d, debt);
+                debt = SpanLoss.remainder(paid, d, debt);
+                check((sent - received) * SpanLoss.SCALE + debt == sent * d);
+            }
+            check(SpanLoss.height(true, d, .5f) - SpanLoss.height(false, d, 0) > 1);
+        }
     }
 
     private static void governor() {

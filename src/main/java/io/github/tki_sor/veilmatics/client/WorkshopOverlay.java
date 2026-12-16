@@ -8,6 +8,7 @@ import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import io.github.tki_sor.veilmatics.server.SpanMastBlock;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -167,6 +168,8 @@ public final class WorkshopOverlay {
         });
         if (PlanPlacement.transport(state) || state.is(ContentRegistry.SLUICE.get())) {
             outputArrow(Vec3.atCenterOf(pos), state, 0xffffbf33);
+        } else if (state.is(ContentRegistry.SPAN_MAST.get())) {
+            overhead(pos, state, false);
         } else if (PlanPlacement.frontOutputMachine(state)) {
             facingArrow(Vec3.atCenterOf(pos), state.getValue(BlockStateProperties.HORIZONTAL_FACING), 0xffffbf33);
         }
@@ -207,6 +210,29 @@ public final class WorkshopOverlay {
     }
 
     // 只读预览状态。按模型的 1/16 格尺寸保留主要轮廓，避免每个虚影重建完整模型。
+    /// Sketch only a possible single span, not a line of ghosts in the
+    /// construction queue. A shaft or a wall cuts the guides off immediately.
+    private static void overhead(BlockPos pos, BlockState state, boolean building) {
+        var level = Minecraft.getInstance().level;
+        if (level == null) return;
+        var beam = state.getValue(SpanMastBlock.FACING).getOpposite();
+        var tap = SpanMastBlock.tap(state);
+        boolean receiver = state.getValue(SpanMastBlock.RECEIVE);
+        var core = Vec3.atCenterOf(pos);
+        var socket = core.relative(tap, .78);
+        int colour = receiver ? 0xff8bead2 : 0xffffbb67;
+        Gizmos.arrow(receiver ? core : socket, receiver ? socket : core, colour, 2).setAlwaysOnTop();
+        if (!building) return;
+        var run = SpanMastBlock.survey(level, pos, state, false);
+        double length = run.linked() ? run.length() - .31 : Math.min(run.length() - .48, 2.0);
+        var crossarm = core.add(0, beam.getAxis() == Direction.Axis.X ? .39 : .16, 0);
+        int ink = run.linked() ? 0xda7af6d2 : run.aligned() ? 0xdaf16b53 : 0x9aceb08a;
+        for (int side = -1; side <= 1; side += 2) {
+            var pin = crossarm.relative(beam.getClockWise(), side * .266);
+            Gizmos.line(pin.relative(beam, .31), pin.relative(beam, length), ink, 1.5f);
+        }
+    }
+
     private static void ghost(BlockPos pos, BlockState state, int rgb, boolean endpoint, boolean supportNeeded) {
         var style = GizmoStyle.strokeAndFill((endpoint || supportNeeded ? 0xff000000 : 0xd8000000) | rgb,
                 (endpoint ? 2.7f : 1.45f) + (supportNeeded ? 0.7f : 0), (endpoint ? 0x4c000000 : 0x35000000) | rgb);
@@ -221,6 +247,10 @@ public final class WorkshopOverlay {
             state.getShape(EmptyBlockGetter.INSTANCE, pos).forAllBoxes((x, y, z, u, v, w) ->
                     Gizmos.cuboid(new AABB(x, y, z, u, v, w).move(pos), style).setAlwaysOnTop());
             if (PlanPlacement.transport(state) && !WorkshopPlan.invalidBelt()) outputArrow(center, state, style.stroke());
+        } else if (state.is(ContentRegistry.SPAN_MAST.get())) {
+            state.getShape(EmptyBlockGetter.INSTANCE, pos).forAllBoxes((x, y, z, u, v, w) ->
+                    Gizmos.cuboid(new AABB(x, y, z, u, v, w).move(pos), style).setAlwaysOnTop());
+            overhead(pos, state, WorkshopPlan.preview().size() == 1);
         } else if (state.is(ContentRegistry.MECHANICAL_PRESS.get())) {
             press(center, state.getValue(BlockStateProperties.HORIZONTAL_FACING), style);
         } else if (state.is(ContentRegistry.MOON_INFUSER.get()) || state.is(ContentRegistry.SLUICE.get())) {

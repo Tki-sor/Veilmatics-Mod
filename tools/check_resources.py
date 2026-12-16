@@ -15,10 +15,10 @@ DATA = ROOT / "data/veilmatics"
 ELECTRIC = ("steam_generator", "power_cable", "electrolysis_cell", "arcane_assembler")
 EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "mechanical_press", "shaft",
                 "water_wheel", "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
-CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "supply_yoke", "powered_mine", "power_accumulator", "tally_counter", "stock_sensor", "moon_cell_generator",
+CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "supply_yoke", "span_mast", "powered_mine", "power_accumulator", "tally_counter", "stock_sensor", "moon_cell_generator",
           "metered_feeder", "electric_motor", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge",
           "ridge_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "surge_tank",
-          "service_deck", "guard_rail", "work_lamp", "line_semaphore", "pallet_rack", "stacker", "cam_drum", "bridge_crane")
+          "service_deck", "guard_rail", "work_lamp", "line_semaphore", "call_board", "pallet_rack", "stacker", "cam_drum", "bridge_crane", "crane_stop")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
 PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "dose_meter", "float_switch", "shuttle_valve",
                       "relay_pump", "stock_gate", "landing_head", "pairing_drum", "crane_rail")
@@ -345,6 +345,10 @@ def check_blockstates():
     ], charge=range(9))
     horizontal("electric_motor", lambda work: ["electric_motor" + ("_reserve" if work else "")], work=range(18))
     horizontal("flywheel_starter", lambda stage: ["flywheel_starter"], stage=range(7))
+    horizontal("span_mast", lambda receive, foot, load: [
+        "span_mast", "span_mast_receive" if receive else "span_mast_send",
+        "span_mast_foot" if foot else "span_mast_local", f"span_mast_level_{load}"
+    ], receive=boolean, foot=boolean, load=range(5))
     horizontal("supply_yoke", lambda second, locked, live: ["supply_yoke"],
                second=boolean, locked=boolean, live=range(4))
     yoke = load(ASSETS / "items/supply_yoke.json")["model"]
@@ -416,6 +420,11 @@ def check_blockstates():
         "pallet_rack", *[f"pallet_rack_tier_{i}" for i in range(1, bays + 1)]
     ], bays=range(4))
     horizontal("tally_counter", lambda powered: ["tally_counter"], powered=boolean)
+    compare("call_board", lambda north, east, south, west, damped: [
+        rotation("call_board"),
+        *(rotation(f"call_{stage}", y=90 * i) for i, stage in enumerate((north, east, south, west))),
+        *([rotation("call_mute")] if damped else []),
+    ], north=range(4), east=range(4), south=range(4), west=range(4), damped=boolean)
     horizontal("cam_drum", lambda jade, brass: [
         "cam_drum",
         *(["cam_drum_jade"] if jade else []),
@@ -512,6 +521,10 @@ def check_blockstates():
        flag=("dark", "idle", "run", "billet", "plate", "stop", "short", "dry", "hot_core", "reserve", "drive", "queue", "jam", "tail"),
        watch=("quiet", "fault", "stock", "fluid", "power", "output", "work", "pickup"))
     horizontal("bridge_crane", lambda: ["bridge_crane"])
+    compare("crane_stop", lambda axis, triggered: [
+        rotation("crane_stop", y=90 if axis == "x" else 0),
+        rotation("crane_stop_receipt" if triggered else "crane_stop_idle", y=90 if axis == "x" else 0)
+    ], axis=("x", "z"), triggered=boolean)
     compare("crane_rail", lambda axis, low_end, high_end: [
         rotation("crane_rail", y=90 if axis == "x" else 0),
         *([rotation("crane_rail_stop", y=270 if axis == "x" else 0)] if low_end else []),
@@ -523,10 +536,22 @@ def check_blockstates():
         rotation("guard_rail_post"),
         *(rotation("guard_rail_arm", 0, index * 90) for index, side in enumerate(DIRECTIONS) if sides[side]),
     ], waterlogged=boolean, **{side: boolean for side in DIRECTIONS})
-    compare("work_lamp", lambda facing, lit: [rotation("work_lamp" if lit else "work_lamp_closed", *branches[facing])],
-            facing=branches, lit=boolean)
-    compare("inset_lamp", lambda facing, lit: [rotation("inset_lamp" if lit else "inset_lamp_closed", *branches[facing])],
-            facing=branches, lit=boolean)
+    def lamp(facing, lit, follow, edges=None):
+        pose = branches[facing]
+        if not edges:
+            body = "work_lamp" if edges is None else "inset_lamp"
+            items = [rotation(body if lit else body + "_closed", *pose)]
+        else:
+            items = [rotation("strip_bright" if lit else "strip_shaded", *pose)]
+            for index in range(4):
+                lens = ("join" if lit else "stop") if edges & (1 << index) else "cap"
+                items.append(rotation(f"strip_{lens}_{index}", *pose))
+        if follow:
+            items.append(rotation("lamp_relay" if edges is None else "strip_relay", *pose))
+        return items
+
+    compare("work_lamp", lamp, facing=branches, lit=boolean, follow=boolean)
+    compare("inset_lamp", lamp, facing=branches, lit=boolean, follow=boolean, edges=range(16))
     compare("stock_gate", lambda facing: [rotation("stock_gate")], facing=branches)
     compare("works_crate", lambda facing, open: [rotation("works_crate_open" if open else "works_crate", *branches[facing])],
             facing=branches, open=boolean)
@@ -625,6 +650,7 @@ def check_recipes(client_files):
     expected_output = {
         **{name: (f"veilmatics:{name}", 1) for name in (*CRAFTED_BLOCKS, "geologic_sampler", "power_probe")},
         "belt": ("veilmatics:belt", 6), "power_cable": ("veilmatics:power_cable", 8),
+        "span_mast": ("veilmatics:span_mast", 2),
         "fluid_pipe": ("veilmatics:fluid_pipe", 8),
         "service_deck": ("veilmatics:service_deck", 16),
         "guard_rail": ("veilmatics:guard_rail", 12),
@@ -648,6 +674,8 @@ def check_recipes(client_files):
                             "veilmatics:arcane_chip": 1, "veilmatics:steel_plate": 2}),
         "pallet_rack": Counter({"minecraft:barrel": 2, "veilmatics:shaft": 2,
                                 "veilmatics:iron_plate": 2, "veilmatics:steel_plate": 1}),
+        "crane_stop": Counter({"minecraft:glass": 1, "minecraft:copper_ingot": 2,
+                               "veilmatics:stock_sensor": 1, "veilmatics:iron_plate": 1}),
         "bridge_crane": Counter({"veilmatics:electric_motor": 1, "veilmatics:mechanical_lift": 1,
                                  "veilmatics:shaft": 1, "veilmatics:power_cable": 2, "veilmatics:steel_plate": 2}),
         "service_deck": Counter({"veilmatics:shaft": 3, "veilmatics:steel_plate": 2}),

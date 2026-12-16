@@ -1,0 +1,18 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "steel": "veilmatics:block/call_board",
+    "particle": "#steel"
+  },
+  "elements": [
+    {"name":"Lift bar","from":[7.22,5.35,0.88],"to":[8.78,12.8,1.62],"faces":{"up":{"uv":[8,0,16,5],"texture":"#steel"},"north":{"uv":[8,10,12,14],"texture":"#steel"},"south":{"uv":[8,10,12,14],"texture":"#steel"},"east":{"uv":[8,10,12,14],"texture":"#steel"},"west":{"uv":[8,10,12,14],"texture":"#steel"}}},
+    {"name":"Shutter back","from":[5.22,9.25,0.52],"to":[10.78,14.05,1.95],"faces":{"up":{"uv":[0,0,8,1],"texture":"#steel"},"north":{"uv":[12,10,16,14],"texture":"#steel"},"south":{"uv":[0,10,8,14],"texture":"#steel"},"east":{"uv":[0,0,8,5],"texture":"#steel"},"west":{"uv":[0,0,8,5],"texture":"#steel"},"down":{"uv":[0,13,5,14],"texture":"#steel"}}},
+    {"name":"Index glass","from":[5.84,9.31,0.25],"to":[10.16,13.96,0.52],"light_emission":14,"faces":{"up":{"uv":[8,14,12,15],"texture":"#steel"},"north":{"uv":[8,5,12,10],"texture":"#steel"},"east":{"uv":[8,5,12,10],"texture":"#steel"},"west":{"uv":[8,5,12,10],"texture":"#steel"},"down":{"uv":[0,13,5,14],"texture":"#steel"}}},
+    {"name":"Brow","from":[5,14.05,0.19],"to":[11,14.65,2.35],"light_emission":8,"faces":{"up":{"uv":[8,14,12,15],"texture":"#steel"},"north":{"uv":[8,5,12,10],"texture":"#steel"},"south":{"uv":[8,5,12,10],"texture":"#steel"},"east":{"uv":[8,5,12,10],"texture":"#steel"},"west":{"uv":[8,5,12,10],"texture":"#steel"}}},
+    {"name":"Hammer stem","from":[7.48,10.690000000000001,2.13],"to":[8.52,11.25,4.12],"faces":{"up":{"uv":[0,0,8,1],"texture":"#steel"},"south":{"uv":[12,10,16,14],"texture":"#steel"},"east":{"uv":[12,10,16,14],"texture":"#steel"},"west":{"uv":[12,10,16,14],"texture":"#steel"},"down":{"uv":[0,13,5,14],"texture":"#steel"}}},
+    {"name":"Tapper","from":[7.12,9.68,3.18],"to":[8.88,11.34,4.02],"faces":{"up":{"uv":[8,0,16,2],"texture":"#steel"},"north":{"uv":[12,10,16,14],"texture":"#steel"},"south":{"uv":[12,10,16,14],"texture":"#steel"},"east":{"uv":[12,10,16,14],"texture":"#steel"},"west":{"uv":[12,10,16,14],"texture":"#steel"},"down":{"uv":[0,13,5,14],"texture":"#steel"}}},
+    {"name":"Lifting tab","from":[6,14.65,0.39],"to":[10,15.290000000000001,1.72],"light_emission":13,"faces":{"up":{"uv":[8,14,12,15],"texture":"#steel"},"north":{"uv":[8,5,12,10],"texture":"#steel"},"south":{"uv":[8,5,12,10],"texture":"#steel"},"east":{"uv":[8,5,12,10],"texture":"#steel"},"west":{"uv":[8,5,12,10],"texture":"#steel"}}},
+    {"name":"Reflector","from":[6.1,10.07,1.95],"to":[9.9,13.520000000000001,2.23],"light_emission":12,"faces":{"up":{"uv":[8,14,12,15],"texture":"#steel"},"south":{"uv":[8,5,12,10],"texture":"#steel"},"east":{"uv":[8,5,12,10],"texture":"#steel"},"west":{"uv":[8,5,12,10],"texture":"#steel"},"down":{"uv":[0,13,5,14],"texture":"#steel"}}}
+  ]
+}

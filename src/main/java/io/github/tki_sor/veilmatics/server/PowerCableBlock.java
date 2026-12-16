@@ -46,6 +46,7 @@ public final class PowerCableBlock extends PipeBlock {
     }
 
     static boolean isConsumer(BlockState state) {
+        if (state.getBlock() instanceof SpanMastBlock) return !state.getValue(SpanMastBlock.RECEIVE);
         return state.getBlock() instanceof PowerInlet
                 || state.getBlock() instanceof ElectricWorkshopBlock || state.getBlock() instanceof MoonResonatorBlock
                 || state.getBlock() instanceof PoweredMineBlock || state.getBlock() instanceof AlloyFurnaceBlock
@@ -106,6 +107,8 @@ public final class PowerCableBlock extends PipeBlock {
 
     /// 从负载看相邻的供电口，只认朝向，不试取电。
     static boolean supplyPort(BlockState neighbor, Direction side) {
+        if (neighbor.getBlock() instanceof SpanMastBlock)
+            return SpanMastBlock.supplies(neighbor) && SpanMastBlock.tap(neighbor) == side.getOpposite();
         if (neighbor.getBlock() instanceof PowerAccumulatorBlock) {
             return neighbor.getValue(PowerAccumulatorBlock.FACING) == side.getOpposite();
         }
@@ -139,11 +142,12 @@ public final class PowerCableBlock extends PipeBlock {
 
     static boolean isSource(BlockState state) {
         return state.getBlock() instanceof SteamGeneratorBlock || state.getBlock() instanceof MoonCellGeneratorBlock
-                || state.getBlock() instanceof PowerAccumulatorBlock || state.getBlock() instanceof RidgeTurbineBlock;
+                || state.getBlock() instanceof PowerAccumulatorBlock || state.getBlock() instanceof RidgeTurbineBlock
+                || SpanMastBlock.supplies(state);
     }
 
     static boolean supplyPort(Level level, BlockPos pos, BlockState state, Direction side) {
-        if (isConductor(state)) return supplyPort(state, side);
+        if (isConductor(state) || state.getBlock() instanceof SpanMastBlock) return supplyPort(state, side);
         if (isSource(state)) {
             return MachinePorts.resolved(level, pos, Role.POWER_OUT, state.getValue(SteamGeneratorBlock.FACING))
                     == side.getOpposite();
@@ -225,7 +229,7 @@ public final class PowerCableBlock extends PipeBlock {
     public enum Finding {
         READY, UNAVAILABLE, COOLING, SOURCE_COOLING, LENGTH_LIMIT, NODE_LIMIT,
         NO_FURNACE_CHIP, FURNACE_UNAVAILABLE, NO_RESONATOR_CHIP, OPEN_SWITCH, NO_CONTACT, SHARED_CELL_BOX,
-        STEAM_ONLY, REVERSED_INLET, BURST_LIMIT, WINDING, STARTER_LOCKED, STARTER_WAIT
+        STEAM_ONLY, REVERSED_INLET, BURST_LIMIT, SPAN_LOSS, WINDING, STARTER_LOCKED, STARTER_WAIT
     }
 
     /// hops 只数导体。未供电时只报告这次测量实际遇到的情况。
@@ -234,6 +238,7 @@ public final class PowerCableBlock extends PipeBlock {
     }
 
     private static final Reading BURST_LIMIT = new Reading(null, null, 0, Finding.BURST_LIMIT);
+    private static final Reading SPAN_LOSS = new Reading(null, null, 0, Finding.SPAN_LOSS);
     private static final Reading NO_SOURCE = new Reading(null, null, 0, Finding.UNAVAILABLE);
     private static final Reading COOLING = new Reading(null, null, 0, Finding.COOLING);
     private static final Reading SOURCE_COOLING = new Reading(null, null, 0, Finding.SOURCE_COOLING);
@@ -298,6 +303,19 @@ public final class PowerCableBlock extends PipeBlock {
                       BlockPos owner, @Nullable SlotChange reserved) {
         var flow = new PowerDispatch(level, pos, demand, nominal, true, owner, reserved);
         route(level, Link.load(pos, state), Request.DRAW, null, owner, reserved, flow);
+        return flow.finish();
+    }
+
+    static int crossing(ServerLevel level, BlockPos send, int bid, boolean commit,
+                        BlockPos owner, @Nullable SlotChange reserved) {
+        var state = level.getBlockState(send);
+        if (!(state.getBlock() instanceof SpanMastBlock) || SpanMastBlock.supplies(state)) return 0;
+        var grid = PowerCircuit.of(level, false);
+        if (grid != null) bid = Math.min(bid, grid.available(send, level.getGameTime(), send.asLong(),
+                PowerWindow.LINE_J, PowerWindow.LINE_J, 0));
+        if (bid <= 0) return 0;
+        var flow = new PowerDispatch(level, send, bid, PowerWindow.LINE_J, commit, owner, reserved);
+        route(level, Link.load(send, state), commit ? Request.DRAW : Request.CHECK, null, owner, reserved, flow);
         return flow.finish();
     }
 
@@ -372,10 +390,15 @@ public final class PowerCableBlock extends PipeBlock {
         private Link @Nullable [] standby;
         private int head, size, waiting;
         private boolean busy, fallback;
+        private @Nullable Walk remote;
 
         private static Walk borrow() {
             Walk walk = LOCAL.get();
-            if (walk.busy) return new Walk();
+            if (walk.busy) {
+                if (walk.remote == null) walk.remote = new Walk();
+                walk = walk.remote;
+                if (walk.busy) return new Walk();
+            }
             walk.busy = true;
             return walk;
         }
@@ -520,6 +543,8 @@ public final class PowerCableBlock extends PipeBlock {
                             inventoryOwner, plate);
                 }
                 if (!isConductor(state) && !isSource(state)) continue;
+                if (state.getBlock() instanceof SpanMastBlock
+                        && start.state.getBlock() instanceof SpanMastBlock) continue;
                 // Freeze only possible electrical contacts. Air and ordinary blocks never escape.
                 var pos = probe.immutable();
                 if (tail == start && start.state.getBlock() instanceof RockCondenserBlock && !state.is(cable)) continue;
@@ -596,7 +621,14 @@ public final class PowerCableBlock extends PipeBlock {
                     return tail.supplied(level, pos, state, false);
                 }
                 boolean supplied;
-                if (state.getBlock() instanceof SteamGeneratorBlock) {
+                if (SpanMastBlock.supplies(state) && steamInlet == null) {
+                    if (!partial) {
+                        if (!commit && fallback == NO_SOURCE && SpanMastBlock.tap(state) == output)
+                            fallback = SPAN_LOSS;
+                        continue;
+                    }
+                    supplied = SpanMastBlock.deliver(level, pos, state, output, 2, false, inventoryOwner, plate) > 0;
+                } else if (state.getBlock() instanceof SteamGeneratorBlock) {
                     supplied = commit ? SteamGeneratorBlock.draw(level, pos, output)
                             : SteamGeneratorBlock.canDraw(level, pos, output);
                 } else if (steamInlet != null) {

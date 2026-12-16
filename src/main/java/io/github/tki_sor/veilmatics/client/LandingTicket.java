@@ -34,7 +34,7 @@ final class LandingTicket {
         double dz = bounds.maxZ - bounds.minZ;
         double span = Math.max(dx, Math.max(dy, dz));
         if (!Double.isFinite(span) || !(span > 0.0001)) return;
-        size = (float) (3.5 / (16.0 * span));
+        size = (float) (1 / span);
         x = -.5 * (bounds.minX + bounds.maxX);
         z = -.5 * (bounds.minZ + bounds.maxZ);
         y = -.5 * (bounds.minY + bounds.maxY);
@@ -51,8 +51,17 @@ final class LandingTicket {
         poses.translate(.5F, 11.265625F / 16F, .5F);
         poses.rotateDegrees(Axis.YP, yaw);
         poses.translate(-5.75F / 16F, 0, 4.5F / 16F);
+        drawAt(poses, out, light, 0, 0, 0, 3.5F / 16F);
+        poses.popPose();
+    }
+
+    void drawAt(PoseStack poses, SubmitNodeCollector out, int light, float px, float py, float pz, float width) {
+        if (size <= 0) return;
+        poses.pushPose();
+        poses.translate(px, py, pz);
         if (turn) poses.rotateDegrees(Axis.XP, 90F);
-        poses.scale(size, size, size);
+        float scale = size * width;
+        poses.scale(scale, scale, scale);
         poses.translate(x, y, z);
         sample.submit(poses, out, light, OverlayTexture.NO_OVERLAY, 0);
         poses.popPose();

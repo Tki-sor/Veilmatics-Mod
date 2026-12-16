@@ -1,50 +1,106 @@
 {
-  "variants": {
-    "facing=north,lit=true": {
-      "model": "veilmatics:block/inset_lamp"
-    },
-    "facing=north,lit=false": {
-      "model": "veilmatics:block/inset_lamp_closed"
-    },
-    "facing=east,lit=true": {
-      "model": "veilmatics:block/inset_lamp",
-      "y": 90
-    },
-    "facing=east,lit=false": {
-      "model": "veilmatics:block/inset_lamp_closed",
-      "y": 90
-    },
-    "facing=south,lit=true": {
-      "model": "veilmatics:block/inset_lamp",
-      "y": 180
-    },
-    "facing=south,lit=false": {
-      "model": "veilmatics:block/inset_lamp_closed",
-      "y": 180
-    },
-    "facing=west,lit=true": {
-      "model": "veilmatics:block/inset_lamp",
-      "y": 270
-    },
-    "facing=west,lit=false": {
-      "model": "veilmatics:block/inset_lamp_closed",
-      "y": 270
-    },
-    "facing=up,lit=true": {
-      "model": "veilmatics:block/inset_lamp",
-      "x": 270
-    },
-    "facing=up,lit=false": {
-      "model": "veilmatics:block/inset_lamp_closed",
-      "x": 270
-    },
-    "facing=down,lit=true": {
-      "model": "veilmatics:block/inset_lamp",
-      "x": 90
-    },
-    "facing=down,lit=false": {
-      "model": "veilmatics:block/inset_lamp_closed",
-      "x": 90
-    }
-  }
+  "multipart": [
+    {"when": {"facing": "north", "lit": "true", "edges": "0"}, "apply": {"model": "veilmatics:block/inset_lamp"}},
+    {"when": {"facing": "north", "lit": "true", "edges": "1|2|3|4|5|6|7|8|9|10|11|12|13|14|15"}, "apply": {"model": "veilmatics:block/strip_bright"}},
+    {"when": {"facing": "north", "lit": "false", "edges": "0"}, "apply": {"model": "veilmatics:block/inset_lamp_closed"}},
+    {"when": {"facing": "north", "lit": "false", "edges": "1|2|3|4|5|6|7|8|9|10|11|12|13|14|15"}, "apply": {"model": "veilmatics:block/strip_shaded"}},
+    {"when": {"facing": "north", "edges": "2|4|6|8|10|12|14"}, "apply": {"model": "veilmatics:block/strip_cap_0"}},
+    {"when": {"facing": "north", "edges": "1|3|5|7|9|11|13|15", "lit": "true"}, "apply": {"model": "veilmatics:block/strip_join_0"}},
+    {"when": {"facing": "north", "edges": "1|3|5|7|9|11|13|15", "lit": "false"}, "apply": {"model": "veilmatics:block/strip_stop_0"}},
+    {"when": {"facing": "north", "edges": "1|4|5|8|9|12|13"}, "apply": {"model": "veilmatics:block/strip_cap_1"}},
+    {"when": {"facing": "north", "edges": "2|3|6|7|10|11|14|15", "lit": "true"}, "apply": {"model": "veilmatics:block/strip_join_1"}},
+    {"when": {"facing": "north", "edges": "2|3|6|7|10|11|14|15", "lit": "false"}, "apply": {"model": "veilmatics:block/strip_stop_1"}},
+    {"when": {"facing": "north", "edges": "1|2|3|8|9|10|11"}, "apply": {"model": "veilmatics:block/strip_cap_2"}},
+    {"when": {"facing": "north", "edges": "4|5|6|7|12|13|14|15", "lit": "true"}, "apply": {"model": "veilmatics:block/strip_join_2"}},
+    {"when": {"facing": "north", "edges": "4|5|6|7|12|13|14|15", "lit": "false"}, "apply": {"model": "veilmatics:block/strip_stop_2"}},
+    {"when": {"facing": "north", "edges": "1|2|3|4|5|6|7"}, "apply": {"model": "veilmatics:block/strip_cap_3"}},
+    {"when": {"facing": "north", "edges": "8|9|10|11|12|13|14|15", "lit": "true"}, "apply": {"model": "veilmatics:block/strip_join_3"}},
+    {"when": {"facing": "north", "edges": "8|9|10|11|12|13|14|15", "lit": "false"}, "apply": {"model": "veilmatics:block/strip_stop_3"}},
+    {"when": {"facing": "north", "follow": "true"}, "apply": {"model": "veilmatics:block/strip_relay"}},
+    {"when": {"facing": "east", "lit": "true", "edges": "0"}, "apply": {"model": "veilmatics:block/inset_lamp", "y": 90}},
+    {"when": {"facing": "east", "lit": "true", "edges": "1|2|3|4|5|6|7|8|9|10|11|12|13|14|15"}, "apply": {"model": "veilmatics:block/strip_bright", "y": 90}},
+    {"when": {"facing": "east", "lit": "false", "edges": "0"}, "apply": {"model": "veilmatics:block/inset_lamp_closed", "y": 90}},
+    {"when": {"facing": "east", "lit": "false", "edges": "1|2|3|4|5|6|7|8|9|10|11|12|13|14|15"}, "apply": {"model": "veilmatics:block/strip_shaded", "y": 90}},
+    {"when": {"facing": "east", "edges": "2|4|6|8|10|12|14"}, "apply": {"model": "veilmatics:block/strip_cap_0", "y": 90}},
+    {"when": {"facing": "east", "edges": "1|3|5|7|9|11|13|15", "lit": "true"}, "apply": {"model": "veilmatics:block/strip_join_0", "y": 90}},
+    {"when": {"facing": "east", "edges": "1|3|5|7|9|11|13|15", "lit": "false"}, "apply": {"model": "veilmatics:block/strip_stop_0", "y": 90}},
+    {"when": {"facing": "east", "edges": "1|4|5|8|9|12|13"}, "apply": {"model": "veilmatics:block/strip_cap_1", "y": 90}},
+    {"when": {"facing": "east", "edges": "2|3|6|7|10|11|14|15", "lit": "true"}, "apply": {"model": "veilmatics:block/strip_join_1", "y": 90}},
+    {"when": {"facing": "east", "edges": "2|3|6|7|10|11|14|15", "lit": "false"}, "apply": {"model": "veilmatics:block/strip_stop_1", "y": 90}},
+    {"when": {"facing": "east", "edges": "1|2|3|8|9|10|11"}, "apply": {"model": "veilmatics:block/strip_cap_2", "y": 90}},
+    {"when": {"facing": "east", "edges": "4|5|6|7|12|13|14|15", "lit": "true"}, "apply": {"model": "veilmatics:block/strip_join_2", "y": 90}},
+    {"when": {"facing": "east", "edges": "4|5|6|7|12|13|14|15", "lit": "false"}, "apply": {"model": "veilmatics:block/strip_stop_2", "y": 90}},
+    {"when": {"facing": "east", "edges": "1|2|3|4|5|6|7"}, "apply": {"model": "veilmatics:block/strip_cap_3", "y": 90}},
+    {"when": {"facing": "east", "edges": "8|9|10|11|12|13|14|15", "lit": "true"}, "apply": {"model": "veilmatics:block/strip_join_3", "y": 90}},
+    {"when": {"facing": "east", "edges": "8|9|10|11|12|13|14|15", "lit": "false"}, "apply": {"model": "veilmatics:block/strip_stop_3", "y": 90}},
+    {"when": {"facing": "east", "follow": "true"}, "apply": {"model": "veilmatics:block/strip_relay", "y": 90}},
+    {"when": {"facing": "south", "lit": "true", "edges": "0"}, "apply": {"model": "veilmatics:block/inset_lamp", "y": 180}},
+    {"when": {"facing": "south", "lit": "true", "edges": "1|2|3|4|5|6|7|8|9|10|11|12|13|14|15"}, "apply": {"model": "veilmatics:block/strip_bright", "y": 180}},
+    {"when": {"facing": "south", "lit": "false", "edges": "0"}, "apply": {"model": "veilmatics:block/inset_lamp_closed", "y": 180}},
+    {"when": {"facing": "south", "lit": "false", "edges": "1|2|3|4|5|6|7|8|9|10|11|12|13|14|15"}, "apply": {"model": "veilmatics:block/strip_shaded", "y": 180}},
+    {"when": {"facing": "south", "edges": "2|4|6|8|10|12|14"}, "apply": {"model": "veilmatics:block/strip_cap_0", "y": 180}},
+    {"when": {"facing": "south", "edges": "1|3|5|7|9|11|13|15", "lit": "true"}, "apply": {"model": "veilmatics:block/strip_join_0", "y": 180}},
+    {"when": {"facing": "south", "edges": "1|3|5|7|9|11|13|15", "lit": "false"}, "apply": {"model": "veilmatics:block/strip_stop_0", "y": 180}},
+    {"when": {"facing": "south", "edges": "1|4|5|8|9|12|13"}, "apply": {"model": "veilmatics:block/strip_cap_1", "y": 180}},
+    {"when": {"facing": "south", "edges": "2|3|6|7|10|11|14|15", "lit": "true"}, "apply": {"model": "veilmatics:block/strip_join_1", "y": 180}},
+    {"when": {"facing": "south", "edges": "2|3|6|7|10|11|14|15", "lit": "false"}, "apply": {"model": "veilmatics:block/strip_stop_1", "y": 180}},
+    {"when": {"facing": "south", "edges": "1|2|3|8|9|10|11"}, "apply": {"model": "veilmatics:block/strip_cap_2", "y": 180}},
+    {"when": {"facing": "south", "edges": "4|5|6|7|12|13|14|15", "lit": "true"}, "apply": {"model": "veilmatics:block/strip_join_2", "y": 180}},
+    {"when": {"facing": "south", "edges": "4|5|6|7|12|13|14|15", "lit": "false"}, "apply": {"model": "veilmatics:block/strip_stop_2", "y": 180}},
+    {"when": {"facing": "south", "edges": "1|2|3|4|5|6|7"}, "apply": {"model": "veilmatics:block/strip_cap_3", "y": 180}},
+    {"when": {"facing": "south", "edges": "8|9|10|11|12|13|14|15", "lit": "true"}, "apply": {"model": "veilmatics:block/strip_join_3", "y": 180}},
+    {"when": {"facing": "south", "edges": "8|9|10|11|12|13|14|15", "lit": "false"}, "apply": {"model": "veilmatics:block/strip_stop_3", "y": 180}},
+    {"when": {"facing": "south", "follow": "true"}, "apply": {"model": "veilmatics:block/strip_relay", "y": 180}},
+    {"when": {"facing": "west", "lit": "true", "edges": "0"}, "apply": {"model": "veilmatics:block/inset_lamp", "y": 270}},
+    {"when": {"facing": "west", "lit": "true", "edges": "1|2|3|4|5|6|7|8|9|10|11|12|13|14|15"}, "apply": {"model": "veilmatics:block/strip_bright", "y": 270}},
+    {"when": {"facing": "west", "lit": "false", "edges": "0"}, "apply": {"model": "veilmatics:block/inset_lamp_closed", "y": 270}},
+    {"when": {"facing": "west", "lit": "false", "edges": "1|2|3|4|5|6|7|8|9|10|11|12|13|14|15"}, "apply": {"model": "veilmatics:block/strip_shaded", "y": 270}},
+    {"when": {"facing": "west", "edges": "2|4|6|8|10|12|14"}, "apply": {"model": "veilmatics:block/strip_cap_0", "y": 270}},
+    {"when": {"facing": "west", "edges": "1|3|5|7|9|11|13|15", "lit": "true"}, "apply": {"model": "veilmatics:block/strip_join_0", "y": 270}},
+    {"when": {"facing": "west", "edges": "1|3|5|7|9|11|13|15", "lit": "false"}, "apply": {"model": "veilmatics:block/strip_stop_0", "y": 270}},
+    {"when": {"facing": "west", "edges": "1|4|5|8|9|12|13"}, "apply": {"model": "veilmatics:block/strip_cap_1", "y": 270}},
+    {"when": {"facing": "west", "edges": "2|3|6|7|10|11|14|15", "lit": "true"}, "apply": {"model": "veilmatics:block/strip_join_1", "y": 270}},
+    {"when": {"facing": "west", "edges": "2|3|6|7|10|11|14|15", "lit": "false"}, "apply": {"model": "veilmatics:block/strip_stop_1", "y": 270}},
+    {"when": {"facing": "west", "edges": "1|2|3|8|9|10|11"}, "apply": {"model": "veilmatics:block/strip_cap_2", "y": 270}},
+    {"when": {"facing": "west", "edges": "4|5|6|7|12|13|14|15", "lit": "true"}, "apply": {"model": "veilmatics:block/strip_join_2", "y": 270}},
+    {"when": {"facing": "west", "edges": "4|5|6|7|12|13|14|15", "lit": "false"}, "apply": {"model": "veilmatics:block/strip_stop_2", "y": 270}},
+    {"when": {"facing": "west", "edges": "1|2|3|4|5|6|7"}, "apply": {"model": "veilmatics:block/strip_cap_3", "y": 270}},
+    {"when": {"facing": "west", "edges": "8|9|10|11|12|13|14|15", "lit": "true"}, "apply": {"model": "veilmatics:block/strip_join_3", "y": 270}},
+    {"when": {"facing": "west", "edges": "8|9|10|11|12|13|14|15", "lit": "false"}, "apply": {"model": "veilmatics:block/strip_stop_3", "y": 270}},
+    {"when": {"facing": "west", "follow": "true"}, "apply": {"model": "veilmatics:block/strip_relay", "y": 270}},
+    {"when": {"facing": "up", "lit": "true", "edges": "0"}, "apply": {"model": "veilmatics:block/inset_lamp", "x": 270}},
+    {"when": {"facing": "up", "lit": "true", "edges": "1|2|3|4|5|6|7|8|9|10|11|12|13|14|15"}, "apply": {"model": "veilmatics:block/strip_bright", "x": 270}},
+    {"when": {"facing": "up", "lit": "false", "edges": "0"}, "apply": {"model": "veilmatics:block/inset_lamp_closed", "x": 270}},
+    {"when": {"facing": "up", "lit": "false", "edges": "1|2|3|4|5|6|7|8|9|10|11|12|13|14|15"}, "apply": {"model": "veilmatics:block/strip_shaded", "x": 270}},
+    {"when": {"facing": "up", "edges": "2|4|6|8|10|12|14"}, "apply": {"model": "veilmatics:block/strip_cap_0", "x": 270}},
+    {"when": {"facing": "up", "edges": "1|3|5|7|9|11|13|15", "lit": "true"}, "apply": {"model": "veilmatics:block/strip_join_0", "x": 270}},
+    {"when": {"facing": "up", "edges": "1|3|5|7|9|11|13|15", "lit": "false"}, "apply": {"model": "veilmatics:block/strip_stop_0", "x": 270}},
+    {"when": {"facing": "up", "edges": "1|4|5|8|9|12|13"}, "apply": {"model": "veilmatics:block/strip_cap_1", "x": 270}},
+    {"when": {"facing": "up", "edges": "2|3|6|7|10|11|14|15", "lit": "true"}, "apply": {"model": "veilmatics:block/strip_join_1", "x": 270}},
+    {"when": {"facing": "up", "edges": "2|3|6|7|10|11|14|15", "lit": "false"}, "apply": {"model": "veilmatics:block/strip_stop_1", "x": 270}},
+    {"when": {"facing": "up", "edges": "1|2|3|8|9|10|11"}, "apply": {"model": "veilmatics:block/strip_cap_2", "x": 270}},
+    {"when": {"facing": "up", "edges": "4|5|6|7|12|13|14|15", "lit": "true"}, "apply": {"model": "veilmatics:block/strip_join_2", "x": 270}},
+    {"when": {"facing": "up", "edges": "4|5|6|7|12|13|14|15", "lit": "false"}, "apply": {"model": "veilmatics:block/strip_stop_2", "x": 270}},
+    {"when": {"facing": "up", "edges": "1|2|3|4|5|6|7"}, "apply": {"model": "veilmatics:block/strip_cap_3", "x": 270}},
+    {"when": {"facing": "up", "edges": "8|9|10|11|12|13|14|15", "lit": "true"}, "apply": {"model": "veilmatics:block/strip_join_3", "x": 270}},
+    {"when": {"facing": "up", "edges": "8|9|10|11|12|13|14|15", "lit": "false"}, "apply": {"model": "veilmatics:block/strip_stop_3", "x": 270}},
+    {"when": {"facing": "up", "follow": "true"}, "apply": {"model": "veilmatics:block/strip_relay", "x": 270}},
+    {"when": {"facing": "down", "lit": "true", "edges": "0"}, "apply": {"model": "veilmatics:block/inset_lamp", "x": 90}},
+    {"when": {"facing": "down", "lit": "true", "edges": "1|2|3|4|5|6|7|8|9|10|11|12|13|14|15"}, "apply": {"model": "veilmatics:block/strip_bright", "x": 90}},
+    {"when": {"facing": "down", "lit": "false", "edges": "0"}, "apply": {"model": "veilmatics:block/inset_lamp_closed", "x": 90}},
+    {"when": {"facing": "down", "lit": "false", "edges": "1|2|3|4|5|6|7|8|9|10|11|12|13|14|15"}, "apply": {"model": "veilmatics:block/strip_shaded", "x": 90}},
+    {"when": {"facing": "down", "edges": "2|4|6|8|10|12|14"}, "apply": {"model": "veilmatics:block/strip_cap_0", "x": 90}},
+    {"when": {"facing": "down", "edges": "1|3|5|7|9|11|13|15", "lit": "true"}, "apply": {"model": "veilmatics:block/strip_join_0", "x": 90}},
+    {"when": {"facing": "down", "edges": "1|3|5|7|9|11|13|15", "lit": "false"}, "apply": {"model": "veilmatics:block/strip_stop_0", "x": 90}},
+    {"when": {"facing": "down", "edges": "1|4|5|8|9|12|13"}, "apply": {"model": "veilmatics:block/strip_cap_1", "x": 90}},
+    {"when": {"facing": "down", "edges": "2|3|6|7|10|11|14|15", "lit": "true"}, "apply": {"model": "veilmatics:block/strip_join_1", "x": 90}},
+    {"when": {"facing": "down", "edges": "2|3|6|7|10|11|14|15", "lit": "false"}, "apply": {"model": "veilmatics:block/strip_stop_1", "x": 90}},
+    {"when": {"facing": "down", "edges": "1|2|3|8|9|10|11"}, "apply": {"model": "veilmatics:block/strip_cap_2", "x": 90}},
+    {"when": {"facing": "down", "edges": "4|5|6|7|12|13|14|15", "lit": "true"}, "apply": {"model": "veilmatics:block/strip_join_2", "x": 90}},
+    {"when": {"facing": "down", "edges": "4|5|6|7|12|13|14|15", "lit": "false"}, "apply": {"model": "veilmatics:block/strip_stop_2", "x": 90}},
+    {"when": {"facing": "down", "edges": "1|2|3|4|5|6|7"}, "apply": {"model": "veilmatics:block/strip_cap_3", "x": 90}},
+    {"when": {"facing": "down", "edges": "8|9|10|11|12|13|14|15", "lit": "true"}, "apply": {"model": "veilmatics:block/strip_join_3", "x": 90}},
+    {"when": {"facing": "down", "edges": "8|9|10|11|12|13|14|15", "lit": "false"}, "apply": {"model": "veilmatics:block/strip_stop_3", "x": 90}},
+    {"when": {"facing": "down", "follow": "true"}, "apply": {"model": "veilmatics:block/strip_relay", "x": 90}}
+  ]
 }

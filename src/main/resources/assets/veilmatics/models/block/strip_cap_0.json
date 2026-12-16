@@ -1,0 +1,24 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/strip_cast",
+    "b": "veilmatics:block/strip_cast"
+  },
+  "elements": [
+    {
+      "from": [5, 11, 0],
+      "to": [11, 16, 1.25],
+      "faces": {
+        "north": {
+          "texture": "#b",
+          "uv": [5, 0, 11, 5],
+          "cullface": "north"
+        },
+        "down": {
+          "texture": "#b",
+          "uv": [0, 1, 6, 2]
+        }
+      }
+    }
+  ]
+}

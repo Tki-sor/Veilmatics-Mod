@@ -1,50 +1,22 @@
 {
-  "variants": {
-    "facing=north,lit=true": {
-      "model": "veilmatics:block/work_lamp"
-    },
-    "facing=north,lit=false": {
-      "model": "veilmatics:block/work_lamp_closed"
-    },
-    "facing=east,lit=true": {
-      "model": "veilmatics:block/work_lamp",
-      "y": 90
-    },
-    "facing=east,lit=false": {
-      "model": "veilmatics:block/work_lamp_closed",
-      "y": 90
-    },
-    "facing=south,lit=true": {
-      "model": "veilmatics:block/work_lamp",
-      "y": 180
-    },
-    "facing=south,lit=false": {
-      "model": "veilmatics:block/work_lamp_closed",
-      "y": 180
-    },
-    "facing=west,lit=true": {
-      "model": "veilmatics:block/work_lamp",
-      "y": 270
-    },
-    "facing=west,lit=false": {
-      "model": "veilmatics:block/work_lamp_closed",
-      "y": 270
-    },
-    "facing=up,lit=true": {
-      "model": "veilmatics:block/work_lamp",
-      "x": 270
-    },
-    "facing=up,lit=false": {
-      "model": "veilmatics:block/work_lamp_closed",
-      "x": 270
-    },
-    "facing=down,lit=true": {
-      "model": "veilmatics:block/work_lamp",
-      "x": 90
-    },
-    "facing=down,lit=false": {
-      "model": "veilmatics:block/work_lamp_closed",
-      "x": 90
-    }
-  }
+  "multipart": [
+    {"when": {"facing": "north", "lit": "true"}, "apply": {"model": "veilmatics:block/work_lamp"}},
+    {"when": {"facing": "north", "lit": "false"}, "apply": {"model": "veilmatics:block/work_lamp_closed"}},
+    {"when": {"facing": "north", "follow": "true"}, "apply": {"model": "veilmatics:block/lamp_relay"}},
+    {"when": {"facing": "east", "lit": "true"}, "apply": {"model": "veilmatics:block/work_lamp", "y": 90}},
+    {"when": {"facing": "east", "lit": "false"}, "apply": {"model": "veilmatics:block/work_lamp_closed", "y": 90}},
+    {"when": {"facing": "east", "follow": "true"}, "apply": {"model": "veilmatics:block/lamp_relay", "y": 90}},
+    {"when": {"facing": "south", "lit": "true"}, "apply": {"model": "veilmatics:block/work_lamp", "y": 180}},
+    {"when": {"facing": "south", "lit": "false"}, "apply": {"model": "veilmatics:block/work_lamp_closed", "y": 180}},
+    {"when": {"facing": "south", "follow": "true"}, "apply": {"model": "veilmatics:block/lamp_relay", "y": 180}},
+    {"when": {"facing": "west", "lit": "true"}, "apply": {"model": "veilmatics:block/work_lamp", "y": 270}},
+    {"when": {"facing": "west", "lit": "false"}, "apply": {"model": "veilmatics:block/work_lamp_closed", "y": 270}},
+    {"when": {"facing": "west", "follow": "true"}, "apply": {"model": "veilmatics:block/lamp_relay", "y": 270}},
+    {"when": {"facing": "up", "lit": "true"}, "apply": {"model": "veilmatics:block/work_lamp", "x": 270}},
+    {"when": {"facing": "up", "lit": "false"}, "apply": {"model": "veilmatics:block/work_lamp_closed", "x": 270}},
+    {"when": {"facing": "up", "follow": "true"}, "apply": {"model": "veilmatics:block/lamp_relay", "x": 270}},
+    {"when": {"facing": "down", "lit": "true"}, "apply": {"model": "veilmatics:block/work_lamp", "x": 90}},
+    {"when": {"facing": "down", "lit": "false"}, "apply": {"model": "veilmatics:block/work_lamp_closed", "x": 90}},
+    {"when": {"facing": "down", "follow": "true"}, "apply": {"model": "veilmatics:block/lamp_relay", "x": 90}}
+  ]
 }

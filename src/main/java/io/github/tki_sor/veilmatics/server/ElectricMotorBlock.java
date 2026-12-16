@@ -188,6 +188,7 @@ public final class ElectricMotorBlock extends Block implements PowerProbeItem.Lo
                 return switch (pulse(level, pos, lift ? target : null, null, false)) {
                     case WINDING -> "winding";
                     case STARTER_WAIT -> "starter";
+                    case SPAN_LOSS -> "span_loss";
                     case STARTER_LOCKED -> "paused";
                     case READY -> "ready";
                     default -> "power";
