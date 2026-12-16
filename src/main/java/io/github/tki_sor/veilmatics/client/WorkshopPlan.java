@@ -285,7 +285,7 @@ public final class WorkshopPlan {
 
     /// 单点落锚后保留已选的安装方向，不保留点击权限。
     private static BlockState firstAnchorState(BlockPos pos) {
-        if (!material.is(ContentRegistry.POWER_DISCONNECT_ITEM.get())
+        if (!PlanPlacement.inlinePart(material)
                 && !material.is(ContentRegistry.STOCK_SENSOR_ITEM.get())
                 && !material.is(ContentRegistry.TALLY_COUNTER_ITEM.get())
                 && !material.is(ContentRegistry.STOCK_GATE_ITEM.get())

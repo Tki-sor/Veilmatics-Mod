@@ -1,0 +1,11 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/governor_plate",
+    "jaw": "veilmatics:block/governor_contacts"
+  },
+  "elements": [
+    {"from": [6.93,12.875,7.875], "to": [8.07,14.375,11],
+      "faces": {"north":{"texture":"#jaw","uv":[8,0,10,3]},"east":{"texture":"#jaw","uv":[7,0,15,4]},"south":{"texture":"#jaw","uv":[8,0,10,3]},"west":{"texture":"#jaw","uv":[7,0,15,4]},"up":{"texture":"#jaw","uv":[0,0,5,3]}}}
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/governor_plate",
+    "jaw": "veilmatics:block/governor_contacts",
+    "dark": "veilmatics:block/induction_core"
+  },
+  "elements": [
+    {"from": [2.4,12.9,4.125], "to": [3.6,14,11.875],
+      "faces": {"north":{"texture":"#jaw","uv":[7,0,15,4]},"east":{"texture":"#jaw","uv":[7,0,15,4]},"south":{"texture":"#jaw","uv":[7,0,15,4]},"west":{"texture":"#jaw","uv":[7,0,15,4]},"up":{"texture":"#jaw","uv":[5,0,16,3],"rotation":90},"down":{"texture":"#dark","uv":[2,1,10,3]}}},
+    {"from": [12.4,12.9,4.125], "to": [13.6,14,11.875],
+      "faces": {"north":{"texture":"#jaw","uv":[7,0,15,4]},"east":{"texture":"#jaw","uv":[7,0,15,4]},"south":{"texture":"#jaw","uv":[7,0,15,4]},"west":{"texture":"#jaw","uv":[7,0,15,4]},"up":{"texture":"#jaw","uv":[5,0,16,3],"rotation":90},"down":{"texture":"#dark","uv":[2,1,10,3]}}}
+  ]
+}

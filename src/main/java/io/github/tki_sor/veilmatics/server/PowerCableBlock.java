@@ -82,8 +82,9 @@ public final class PowerCableBlock extends PipeBlock {
         return !(state.getBlock() instanceof RockCondenserBlock) && isConsumer(state) && inputSide(state, face);
     }
 
-    private static boolean isConductor(BlockState state) {
-        return state.getBlock() instanceof PowerCableBlock || state.getBlock() instanceof PowerDisconnectBlock;
+    static boolean isConductor(BlockState state) {
+        return state.getBlock() instanceof PowerCableBlock || state.getBlock() instanceof PowerDisconnectBlock
+                || state.getBlock() instanceof FeederGovernorBlock;
     }
 
     public static boolean isProbeTarget(BlockState state) {
@@ -94,7 +95,8 @@ public final class PowerCableBlock extends PipeBlock {
         if (rear.getBlock() instanceof SteamGeneratorBlock) {
             return rear.getValue(SteamGeneratorBlock.FACING) == inlet.getOpposite();
         }
-        if (rear.getBlock() instanceof PowerDisconnectBlock) return PowerDisconnectBlock.port(rear, inlet);
+        if (rear.getBlock() instanceof PowerDisconnectBlock || rear.getBlock() instanceof FeederGovernorBlock)
+            return PowerDisconnectBlock.port(rear, inlet);
         return rear.getBlock() instanceof PowerCableBlock;
     }
 
@@ -217,7 +219,7 @@ public final class PowerCableBlock extends PipeBlock {
     public enum Finding {
         READY, UNAVAILABLE, COOLING, SOURCE_COOLING, LENGTH_LIMIT, NODE_LIMIT,
         NO_FURNACE_CHIP, FURNACE_UNAVAILABLE, NO_RESONATOR_CHIP, OPEN_SWITCH, NO_CONTACT, SHARED_CELL_BOX,
-        STEAM_ONLY, REVERSED_INLET
+        STEAM_ONLY, REVERSED_INLET, BURST_LIMIT
     }
 
     /// hops 只数导体。未供电时只报告这次测量实际遇到的情况。
@@ -225,6 +227,7 @@ public final class PowerCableBlock extends PipeBlock {
         public boolean cooling() { return finding == Finding.COOLING; }
     }
 
+    private static final Reading BURST_LIMIT = new Reading(null, null, 0, Finding.BURST_LIMIT);
     private static final Reading NO_SOURCE = new Reading(null, null, 0, Finding.UNAVAILABLE);
     private static final Reading COOLING = new Reading(null, null, 0, Finding.COOLING);
     private static final Reading SOURCE_COOLING = new Reading(null, null, 0, Finding.SOURCE_COOLING);
@@ -307,6 +310,7 @@ public final class PowerCableBlock extends PipeBlock {
 
         boolean allowsExit(ServerLevel level, Direction side, @Nullable Direction inlet) {
             if (length == 0) return (inlet == null || inlet == side) && inputSide(level, pos, state, side);
+            if (state.getBlock() instanceof FeederGovernorBlock) return PowerDisconnectBlock.port(state, side);
             return !(state.getBlock() instanceof PowerDisconnectBlock) || PowerDisconnectBlock.allowsSearch(state, side);
         }
 
@@ -321,7 +325,9 @@ public final class PowerCableBlock extends PipeBlock {
                 GridObservers.paid(level, source, this, unit);
                 for (Link step = this; step != null; step = step.previous) {
                     grid.record(step.pos, now, owner, unit, unit, unit, 0);
-                    if (step.length > 0) level.scheduleTick(step.pos, step.state.getBlock(), INTERVAL);
+                    if (step.state.getBlock() instanceof FeederGovernorBlock)
+                        FeederGovernorBlock.paid(level, step.pos, step.state);
+                    else if (step.length > 0) level.scheduleTick(step.pos, step.state.getBlock(), INTERVAL);
                 }
             }
             return new Reading(block, source.immutable(), length, Finding.READY);
@@ -438,7 +444,8 @@ public final class PowerCableBlock extends PipeBlock {
                     && !PowerDisconnectBlock.closed(level, start.pos, start.state)) {
                 return PowerDisconnectBlock.automatic(start.state) ? NO_SOURCE : OPEN_SWITCH;
             }
-            if (level.getBlockTicks().hasScheduledTick(start.pos, start.state.getBlock())) return COOLING;
+            if (!(start.state.getBlock() instanceof FeederGovernorBlock)
+                    && level.getBlockTicks().hasScheduledTick(start.pos, start.state.getBlock())) return COOLING;
         }
         boolean commit = request == Request.DRAW;
         boolean sawOpenSwitch = false;
@@ -472,7 +479,9 @@ public final class PowerCableBlock extends PipeBlock {
                 if (tail == start && start.state.getBlock() instanceof RockCondenserBlock && !state.is(cable)) continue;
                 if (noContact && supplyPort(level, pos, state, side)) noContact = false;
                 boolean disconnect = state.getBlock() instanceof PowerDisconnectBlock;
-                if (state.is(cable) || disconnect) {
+                boolean governor = state.getBlock() instanceof FeederGovernorBlock;
+                if (state.is(cable) || disconnect || governor) {
+                    if (governor && !PowerDisconnectBlock.port(state, side)) continue;
                     if (disconnect && !PowerDisconnectBlock.allowsSearch(state, side)) {
                         /// 只有背口直贴同轴闸时，单向限制才挡住了蓄能器唯一的入口。
                         if (request != Request.PROBE || tail != start || steamInlet != side
@@ -494,7 +503,14 @@ public final class PowerCableBlock extends PipeBlock {
                         }
                         continue;
                     }
-                    if (level.getBlockTicks().hasScheduledTick(pos, state.getBlock())
+                    if (governor) {
+                        if (flow != null) flow.metGovernor();
+                        else if (!partial && FeederGovernorBlock.limit(state) < PowerWindow.LINE_J) {
+                            if (request == Request.PROBE && fallback == NO_SOURCE) fallback = BURST_LIMIT;
+                            continue;
+                        }
+                    }
+                    if (!governor && level.getBlockTicks().hasScheduledTick(pos, state.getBlock())
                             || flow == null && request != Request.PROBE && !PowerCircuit.idle(level, pos)) {
                         if (probingLoad && tail == start && !disconnect) directCableCooling = true;
                         continue;

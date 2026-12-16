@@ -151,11 +151,20 @@ public final class PlanPlacement {
                 || type == StairBlock.class || type == SlabBlock.class || block == Blocks.GRASS_BLOCK
                 || block == ContentRegistry.SHAFT.get() || block == ContentRegistry.WATER_WHEEL.get()
                 || block == ContentRegistry.PIPE_STAND.get()
-                || block == ContentRegistry.POWER_CABLE.get() || block == ContentRegistry.POWER_DISCONNECT.get();
+                || block == ContentRegistry.POWER_CABLE.get() || block == ContentRegistry.POWER_DISCONNECT.get()
+                || block == ContentRegistry.FEEDER_GOVERNOR.get();
+    }
+
+    static boolean inlinePart(BlockState state) {
+        return state.is(ContentRegistry.POWER_DISCONNECT.get()) || state.is(ContentRegistry.FEEDER_GOVERNOR.get());
+    }
+
+    static boolean inlinePart(ItemStack stack) {
+        return stack.is(ContentRegistry.POWER_DISCONNECT_ITEM.get()) || stack.is(ContentRegistry.FEEDER_GOVERNOR_ITEM.get());
     }
 
     static boolean powerPart(ItemStack stack) {
-        return stack.is(ContentRegistry.POWER_CABLE_ITEM.get()) || stack.is(ContentRegistry.POWER_DISCONNECT_ITEM.get());
+        return stack.is(ContentRegistry.POWER_CABLE_ITEM.get()) || inlinePart(stack);
     }
 
     /// face 是支撑物朝向待放格的那一面，接头判断则从待放格看回支撑物。
@@ -316,7 +325,7 @@ public final class PlanPlacement {
         }
         if (planned.is(ContentRegistry.SHAFT.get()) || planned.is(ContentRegistry.SHAFT_CLUTCH.get())
                 || planned.is(ContentRegistry.WATER_WHEEL.get())
-                || planned.is(ContentRegistry.POWER_DISCONNECT.get())) {
+                || inlinePart(planned)) {
             return actual.getValue(BlockStateProperties.AXIS) == planned.getValue(BlockStateProperties.AXIS);
         }
         return true;
@@ -378,7 +387,7 @@ public final class PlanPlacement {
                 if (seat != null && (state == null || matches(seat.state, state))) return seat;
             }
         }
-        boolean looseSwitch = state == null && held.is(ContentRegistry.POWER_DISCONNECT_ITEM.get());
+        boolean looseSwitch = state == null && inlinePart(held);
         boolean sensor = state == null && (held.is(ContentRegistry.STOCK_SENSOR_ITEM.get())
                 || held.is(ContentRegistry.TALLY_COUNTER_ITEM.get()));
         Direction.Axis preferred = state != null && state.hasProperty(BlockStateProperties.AXIS)
@@ -428,7 +437,7 @@ public final class PlanPlacement {
 
     private static @Nullable Attempt against(BlockPos pos, Direction face, @Nullable BlockState projected,
                                               @Nullable BlockState desired, int lift, @Nullable Set<BlockPos> siblings) {
-        if (desired != null && desired.is(ContentRegistry.POWER_DISCONNECT.get())
+        if (desired != null && inlinePart(desired)
                 && desired.getValue(BlockStateProperties.AXIS) != face.getAxis()) return null;
         var mc = Minecraft.getInstance();
         var level = mc.level;
@@ -456,7 +465,7 @@ public final class PlanPlacement {
         if ((stack.is(ContentRegistry.STOCK_SENSOR_ITEM.get()) || stack.is(Items.CRAFTER))
                 && !stockSupport(base)) return null;
         boolean port = conductor && powerPort(base, face, stack);
-        if (conductor && !port && base.is(ContentRegistry.POWER_DISCONNECT.get())) return null;
+        if (conductor && !port && inlinePart(base)) return null;
         boolean bridge = projected == null && stack.is(ContentRegistry.HEAT_BRIDGE_ITEM.get())
                 && bridgeSupport(base, face, player.getDirection().getOpposite());
         boolean shaft = projected == null && shaftMount(stack, base, face);

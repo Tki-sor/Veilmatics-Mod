@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.server.PowerCableBlock.Link;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.FeederShare;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import net.minecraft.core.BlockPos;
@@ -24,6 +25,32 @@ final class PowerDispatch {
     private final boolean commit;
     private @Nullable Long2IntOpenHashMap preview;
     private int received;
+    private boolean metGovernor;
+    private long branch;
+    private int quota;
+    private int governedLength;
+
+    void metGovernor() {
+        metGovernor = true;
+    }
+
+    /// Start at the source. Between it and the first governor, count one
+    /// protected branch, even if the player has nested several governors.
+    /// All are still independent local ceilings. Below the first, preserve
+    /// ordinary machine-to-machine sharing and low-priority storage charging.
+    private void elect(Link link) {
+        governedLength = Integer.MAX_VALUE;
+        if (!metGovernor || priority < 0) return;
+        for (var p = link; p != null && p.length() > 0; p = p.previous()) {
+            if (!FeederGovernorBlock.regulates(p.state())) continue;
+            int limit = FeederGovernorBlock.limit(p.state());
+            governedLength = p.length();
+            branch = p.pos().asLong();
+            quota = grid == null ? Math.min(demand, limit)
+                    : grid.branchJ(p.pos(), now, owner, demand, limit);
+            return;
+        }
+    }
 
     PowerDispatch(ServerLevel level, BlockPos load, int demand, int rating, boolean commit) {
         this.level = level;
@@ -45,14 +72,17 @@ final class PowerDispatch {
         return received;
     }
 
-    private int allowed(BlockPos pos, int limit) {
-        int room = grid == null ? Math.min(limit, rating) : grid.available(pos, now, owner, rating, limit, priority);
+    private int allowed(BlockPos pos, int limit, boolean protectedSpur) {
+        int room = grid == null ? Math.min(limit, rating)
+                : protectedSpur ? grid.available(pos, now, branch, quota, limit, FeederShare.PROTECTED)
+                : grid.available(pos, now, owner, rating, limit, priority);
         return preview == null ? room : Math.max(0, room - preview.get(pos.asLong()));
     }
 
-    private void book(BlockPos pos, int amount) {
+    private void book(BlockPos pos, int amount, boolean protectedSpur) {
         if (commit) {
-            grid.record(pos, now, owner, rating, demand, amount, priority);
+            if (protectedSpur) grid.record(pos, now, branch, quota, quota, amount, FeederShare.PROTECTED);
+            else grid.record(pos, now, owner, rating, demand, amount, priority);
         } else if (amount > 0 && received + amount < demand) {
             if (preview == null) preview = new Long2IntOpenHashMap();
             preview.addTo(pos.asLong(), amount);
@@ -62,9 +92,13 @@ final class PowerDispatch {
     boolean visit(Link link, BlockPos pos, BlockState source, Direction output) {
         boolean wind = source.getBlock() instanceof RidgeTurbineBlock;
         int sourceJ = wind ? windStep() : PowerWindow.LINE_J;
-        int available = Math.min(demand - received, allowed(pos, sourceJ));
-        for (var step = link; step != null && step.length() > 0; step = step.previous())
-            available = Math.min(available, allowed(step.pos(), PowerWindow.LINE_J));
+        elect(link);
+        boolean protectedSource = governedLength != Integer.MAX_VALUE;
+        int available = Math.min(demand - received, allowed(pos, sourceJ, protectedSource));
+        for (var step = link; step != null && step.length() > 0; step = step.previous()) {
+            int capacity = metGovernor ? FeederGovernorBlock.limit(step.state()) : PowerWindow.LINE_J;
+            available = Math.min(available, allowed(step.pos(), capacity, step.length() > governedLength));
+        }
         int supplied = 0;
         if (available > 0) {
             if (wind) {
@@ -80,9 +114,12 @@ final class PowerDispatch {
                 if (wind && supplied > 0) RidgeDrive.delivered(level, pos, false);
                 GridObservers.paid(level, pos, link, supplied);
             }
-            book(pos, supplied);
-            for (var step = link; step != null && step.length() > 0; step = step.previous())
-                book(step.pos(), supplied);
+            book(pos, supplied, protectedSource);
+            for (var step = link; step != null && step.length() > 0; step = step.previous()) {
+                book(step.pos(), supplied, step.length() > governedLength);
+                if (commit && supplied > 0 && step.state().getBlock() instanceof FeederGovernorBlock)
+                    FeederGovernorBlock.paid(level, step.pos(), step.state());
+            }
             received += supplied;
         }
         return received >= demand;

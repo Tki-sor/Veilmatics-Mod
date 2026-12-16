@@ -296,6 +296,7 @@ public final class PowerProbeItem extends Item {
                 case FURNACE_UNAVAILABLE -> Component.translatable("status.veilmatics.alloy_furnace.unavailable");
                 case NO_RESONATOR_CHIP -> Component.translatable(STATUS + "resonator_chip");
                 case OPEN_SWITCH -> Component.translatable(STATUS + "open_switch");
+                case BURST_LIMIT -> Component.translatable(STATUS + "burst_limit");
                 case SHARED_CELL_BOX -> Component.translatable(STATUS + "shared_cell_box");
                 case STEAM_ONLY -> Component.translatable(STATUS + "steam_only");
                 case REVERSED_INLET -> Component.translatable(STATUS + "reversed_inlet");

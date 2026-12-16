@@ -216,7 +216,7 @@ public final class WorkshopOverlay {
                     endpoint || supportNeeded ? 2.7f : 1.9f, (endpoint ? 0x71000000 : 0x55000000) | rgb));
             if (!WorkshopPlan.invalidBelt()) outputArrow(center, state, 0xff000000 | rgb);
         } else if (PlanPlacement.transport(state) || state.is(ContentRegistry.POWER_CABLE.get())
-                || state.is(ContentRegistry.POWER_DISCONNECT.get()) || state.is(ContentRegistry.SHAFT_ELBOW.get())
+                || PlanPlacement.inlinePart(state) || state.is(ContentRegistry.SHAFT_ELBOW.get())
                 || state.is(ContentRegistry.SHAFT_CLUTCH.get())) {
             state.getShape(EmptyBlockGetter.INSTANCE, pos).forAllBoxes((x, y, z, u, v, w) ->
                     Gizmos.cuboid(new AABB(x, y, z, u, v, w).move(pos), style).setAlwaysOnTop());

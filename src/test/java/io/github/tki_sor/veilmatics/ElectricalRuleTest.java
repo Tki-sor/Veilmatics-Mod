@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics;
 
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
+import io.github.tki_sor.veilmatics.simulation.FeederShare;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import java.util.Arrays;
 import java.util.Random;
@@ -23,6 +24,43 @@ public final class ElectricalRuleTest {
         changingDemand();
         mixedDrive();
         movingBoundary();
+        governor();
+    }
+
+    private static void governor() {
+        // A protected tap is *not* an energy store, nor a reservation for its full rated ceiling.
+        check(FeederShare.limitJ(1) == 500 && FeederShare.limitJ(8) == 4000);
+        check(FeederShare.setting(1, true) == 8 && FeederShare.setting(8, false) == 1);
+        for (int kw = 1; kw <= 8; kw++) {
+            for (int watts = 0; watts <= 8000; watts++) {
+                int load = FeederShare.load(watts, kw);
+                check(load == Math.min(4, (int) Math.ceil(watts / (250.0 * kw))));
+                check(FeederShare.signal(load) == Math.min(load * 4, 15));
+            }
+        }
+        var branch = new PowerWindow();
+        branch.record(0, 10, 1000, 1000, 1000, 0);
+        branch.record(0, 20, 1000, 1000, 500, 0);
+        branch.record(0, 30, 2000, 2000, 0, -1);
+        check(branch.branchJ(0, 20, 1000, 4000) == 2000);
+        check(branch.branchJ(1, 20, 1000, 1500) == 1500);
+        check(branch.branchJ(10, 10, 250, 2000) == 1250);
+        check(branch.branchJ(11, 10, 250, 2000) == 250);
+
+        // A fifth 2 kW machine turns up after four peers already spent this window.
+        // It receives its full share at the next boundary, even if it is visited last.
+        var trunk = new PowerWindow();
+        for (int tick = 0; tick <= 90; tick += 10) {
+            for (int i = 0; i < 5; i++) {
+                int priority = i == 4 ? FeederShare.PROTECTED : 0;
+                int value = trunk.available(tick, i, 1000, 4000, priority);
+                check(value == (i == 4 ? (tick == 0 ? 0 : 1000) : (tick == 0 ? 1000 : 750)));
+                trunk.record(tick, i, 1000, 1000, value, priority);
+            }
+            check(trunk.actualJ(tick) == 4000);
+        }
+        check(!trunk.acceptsBurst(99) && !trunk.acceptsBurst(100) && trunk.acceptsBurst(101));
+        check(trunk.available(101, 5, 4000, 4000, 0) == 4000);
     }
 
     private static void steadyBank() {

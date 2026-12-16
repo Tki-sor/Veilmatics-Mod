@@ -13,6 +13,7 @@ import io.github.tki_sor.veilmatics.server.TallyCounterBlock;
 import io.github.tki_sor.veilmatics.server.TallyCounterEntity;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import io.github.tki_sor.veilmatics.server.PowerDisconnectBlock;
+import io.github.tki_sor.veilmatics.server.FeederGovernorBlock;
 import io.github.tki_sor.veilmatics.server.PoweredMineBlock;
 import io.github.tki_sor.veilmatics.server.RidgeTurbineBlock;
 import io.github.tki_sor.veilmatics.server.RiverPumpBlock;
@@ -169,6 +170,9 @@ public final class ContentRegistry {
     public static final DeferredBlock<PowerDisconnectBlock> POWER_DISCONNECT = BLOCKS.registerBlock(
             "power_disconnect", PowerDisconnectBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> POWER_DISCONNECT_ITEM = ITEMS.registerSimpleBlockItem(POWER_DISCONNECT);
+    public static final DeferredBlock<FeederGovernorBlock> FEEDER_GOVERNOR = BLOCKS.registerBlock(
+            "feeder_governor", FeederGovernorBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> FEEDER_GOVERNOR_ITEM = ITEMS.registerSimpleBlockItem(FEEDER_GOVERNOR);
 
     public static final DeferredBlock<PoweredMineBlock> POWERED_MINE = BLOCKS.registerBlock(
             "powered_mine", PoweredMineBlock::new, p -> machine(p).noOcclusion());
@@ -330,6 +334,7 @@ public final class ContentRegistry {
                     output.accept(ROCK_CONDENSER_ITEM.get());
                     output.accept(POWER_CABLE_ITEM.get());
                     output.accept(POWER_DISCONNECT_ITEM.get());
+                    output.accept(FEEDER_GOVERNOR_ITEM.get());
                     output.accept(ELECTROLYSIS_CELL_ITEM.get());
                     output.accept(ETCHED_CRYSTAL.get());
                     output.accept(ARCANE_CHIP.get());

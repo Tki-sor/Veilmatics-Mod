@@ -134,7 +134,7 @@ public final class WorkshopPicking {
                 if (!level.isInWorldBounds(support)) return;
                 var base = level.getBlockState(support);
                 var held = player.getMainHandItem();
-                boolean cable = (base.is(ContentRegistry.POWER_CABLE.get()) || base.is(ContentRegistry.POWER_DISCONNECT.get()))
+                boolean cable = (base.is(ContentRegistry.POWER_CABLE.get()) || PlanPlacement.inlinePart(base))
                         && PlanPlacement.powerPart(held) && PlanPlacement.powerPort(base, Direction.UP, held);
                 boolean tower = base.is(ContentRegistry.SHAFT.get())
                         && base.getValue(BlockStateProperties.AXIS) == Direction.Axis.Y

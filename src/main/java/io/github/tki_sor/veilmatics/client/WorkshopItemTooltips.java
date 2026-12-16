@@ -131,6 +131,7 @@ public final class WorkshopItemTooltips {
                 about(GEOLOGIC_SAMPLER, "sample"),
                 about(ARCANE_ASSEMBLER_ITEM, "lock", "quad"),
                 about(POWER_DISCONNECT_ITEM, "auto"),
+                about(FEEDER_GOVERNOR_ITEM, "setting", "shunt", "load"),
                 about(POWERED_MINE_ITEM, "setup"),
                 about(POWER_ACCUMULATOR_ITEM, "reserve"),
                 about(STOCK_SENSOR_ITEM, "threshold", "casing"),

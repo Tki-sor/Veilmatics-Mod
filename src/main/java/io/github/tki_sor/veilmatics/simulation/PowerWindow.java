@@ -93,6 +93,30 @@ public final class PowerWindow {
         entry.paidJ += deliveredJ;
     }
 
+    /// On its upstream side a whole protected spur submits one bounded bid.
+    /// Include live clients only, not a configured ceiling or a storage refill.
+    /// A repeat visit by this job replaces, rather than duplicates, its own bid.
+    public int branchJ(long now, long owner, int requestJ, int limitJ) {
+        int total = Math.min(requestJ, limitJ);
+        for (int i = 0; i < taps.size() && total < limitJ; i++) {
+            var tap = taps.get(i);
+            if (tap.owner == owner || tap.priority < 0 || now < tap.lastBid || now - tap.lastBid > TICKS) continue;
+            total += Math.max(tap.requestedJ, tap.paid(now));
+        }
+        return Math.min(total, limitJ);
+    }
+
+    /// A single motor draw consumes a full line quantum. Do not let it jump an
+    /// active protected bid at the exact instant the previous payment expires.
+    public boolean acceptsBurst(long now) {
+        for (int i = 0; i < taps.size(); i++) {
+            var tap = taps.get(i);
+            if (tap.paid(now) > 0 || tap.priority > 0 && now >= tap.lastBid && now - tap.lastBid <= TICKS)
+                return false;
+        }
+        return true;
+    }
+
     public int actualJ(long now) {
         int total = 0;
         for (int i = 0; i < taps.size(); i++) total += taps.get(i).paid(now);

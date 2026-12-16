@@ -41,14 +41,16 @@ public final class PowerLead {
                 return End.SOURCE;
             }
             boolean gate = state.getBlock() instanceof PowerDisconnectBlock;
-            if (!(state.getBlock() instanceof PowerCableBlock) && !gate) {
+            boolean governor = state.getBlock() instanceof FeederGovernorBlock;
+            if (!PowerCableBlock.isConductor(state)) {
                 if (count > 1) return End.CABLE;
                 return End.SOCKET;
             }
             if (count > PowerCableBlock.MAX_LENGTH) return End.LIMIT;
-            if (gate && !PowerDisconnectBlock.port(state, heading))
+            if ((gate || governor) && !PowerDisconnectBlock.port(state, heading))
                 return count == 1 ? End.SOCKET : End.CABLE;
             points[count++] = at;
+            if (governor) continue;
             if (gate) {
                 if (state.getValue(PowerDisconnectBlock.OPEN)) return End.OPEN;
                 if (!PowerDisconnectBlock.allowsSearch(state, heading)) return End.REVERSED;
@@ -61,8 +63,7 @@ public final class PowerLead {
                 if (cursor.getY() > ceiling) return End.UNKNOWN;
                 var neighbour = PowerCableBlock.loaded(level, cursor);
                 if (neighbour == null) return End.UNKNOWN;
-                if (!PowerCableBlock.isSource(neighbour) && !(neighbour.getBlock() instanceof PowerCableBlock)
-                        && !(neighbour.getBlock() instanceof PowerDisconnectBlock)) continue;
+                if (!PowerCableBlock.isSource(neighbour) && !PowerCableBlock.isConductor(neighbour)) continue;
                 if (next != null) return End.FORK;
                 next = side;
             }

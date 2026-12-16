@@ -36,6 +36,10 @@ public final class CableConnections {
         if (!event.isNewChunk()) collect(chunk, 0, 0, batch.parts);
     }
 
+    private static boolean readsSignal(net.minecraft.world.level.block.state.BlockState state) {
+        return PowerDisconnectBlock.automatic(state) || state.getBlock() instanceof FeederGovernorBlock;
+    }
+
     /// dx、dz 从被检查区块指向新载入区块。接头只看一格，自动闸刀还需覆盖红石的邻区。
     private static void collect(ChunkAccess chunk, int dx, int dz, Set<BlockPos> parts) {
         var cable = ContentRegistry.POWER_CABLE.get();
@@ -45,7 +49,7 @@ public final class CableConnections {
         for (int i = 0; i < sections.length; i++) {
             var section = sections[i];
             if (section.hasOnlyAir()) continue;
-            boolean switches = section.maybeHas(PowerDisconnectBlock::automatic);
+            boolean switches = section.maybeHas(CableConnections::readsSignal);
             boolean cables = (dx == 0 || dz == 0) && section.maybeHas(state -> state.is(cable));
             if (!switches && !cables) continue;
             boolean interior = dx == 0 && dz == 0 && cables && section.maybeHas(state -> state == isolated);
@@ -59,7 +63,7 @@ public final class CableConnections {
                 for (int y = 0; y < 16; y++) {
                     var state = section.getBlockState(x, y, z);
                     if (wireEdge && state.is(cable) || interior && state == isolated
-                            || switches && PowerDisconnectBlock.automatic(state)) {
+                            || switches && readsSignal(state)) {
                         parts.add(new BlockPos(minX + x, minY + y, minZ + z));
                     }
                 }
@@ -95,6 +99,10 @@ public final class CableConnections {
         for (var pos : batch.parts) {
             var state = PowerCableBlock.loaded(level, pos);
             if (state == null) continue;
+            if (state.getBlock() instanceof FeederGovernorBlock) {
+                FeederGovernorBlock.refresh(level, pos, state);
+                continue;
+            }
             if (state.getBlock() instanceof PowerDisconnectBlock) {
                 PowerDisconnectBlock.refresh(level, pos, state);
                 continue;

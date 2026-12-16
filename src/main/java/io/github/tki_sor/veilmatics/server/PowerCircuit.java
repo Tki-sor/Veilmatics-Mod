@@ -36,6 +36,11 @@ public final class PowerCircuit {
         return window == null ? Math.min(nominalJ, capacityJ) : window.available(now, owner, nominalJ, capacityJ, priority);
     }
 
+    int branchJ(BlockPos node, long now, long owner, int requestJ, int limitJ) {
+        var window = windows.get(node.asLong());
+        return window == null ? Math.min(requestJ, limitJ) : window.branchJ(now, owner, requestJ, limitJ);
+    }
+
     void record(BlockPos node, long now, long owner, int nominalJ, int requestJ, int amount, int priority) {
         long key = node.asLong();
         var window = windows.get(key);
@@ -44,7 +49,9 @@ public final class PowerCircuit {
     }
 
     static boolean idle(ServerLevel level, BlockPos pos) {
-        return actualW(level, pos) == 0;
+        var grid = GRIDS.get(level);
+        var window = grid == null ? null : grid.windows.get(pos.asLong());
+        return window == null || window.acceptsBurst(level.getGameTime());
     }
 
     public static int actualW(ServerLevel level, BlockPos pos) {

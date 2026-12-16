@@ -15,7 +15,7 @@ DATA = ROOT / "data/veilmatics"
 ELECTRIC = ("steam_generator", "power_cable", "electrolysis_cell", "arcane_assembler")
 EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "mechanical_press", "shaft",
                 "water_wheel", "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
-CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "powered_mine", "power_accumulator", "tally_counter", "stock_sensor", "moon_cell_generator",
+CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "powered_mine", "power_accumulator", "tally_counter", "stock_sensor", "moon_cell_generator",
           "metered_feeder", "electric_motor", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge",
           "ridge_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "surge_tank",
           "service_deck", "guard_rail", "work_lamp")
@@ -420,6 +420,19 @@ def check_blockstates():
         rotation("power_disconnect" + ("_automatic" if automatic else "") + ("_open" if open else ""), *switch[axis]),
         *([rotation("power_disconnect_outlet", *outlet[axis, flow])] if flow != "both" else []),
     ], axis=switch, open=boolean, automatic=boolean, flow=("both", "positive", "negative"))
+
+    governor = {"x": (0, 90), "y": (90, 0), "z": (0, 0)}
+    compare("feeder_governor", lambda axis, kw, bypass, load: [
+        rotation("feeder_governor", *governor[axis]),
+        rotation(f"feeder_governor_stop_{kw}", *governor[axis]),
+        *(rotation(f"feeder_governor_vane_{i}", *governor[axis]) for i in range(1, load + 1)),
+        *([rotation("feeder_governor_bypass", *governor[axis])] if bypass else []),
+    ], axis=governor, kw=range(1, 9), load=range(5), bypass=boolean)
+    held = load(ASSETS / "items/feeder_governor.json")["model"]
+    require(held.get("type") == "minecraft:composite" and
+            sorted(item.get("model") for item in held["models"]) ==
+            ["veilmatics:block/feeder_governor", "veilmatics:block/feeder_governor_stop_2"],
+            "Held governor must start idle at 2 kW")
 
     compare("amethyst_collector", lambda intake: [
         rotation("amethyst_collector", x=180 if intake == "up" else 0) if intake in ("up", "down")

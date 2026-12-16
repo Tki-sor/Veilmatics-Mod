@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "veilmatics:power_cable",
+    "D": "veilmatics:power_disconnect",
+    "E": "veilmatics:etched_crystal",
+    "S": "veilmatics:steel_plate",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    " E ",
+    "CDC",
+    "SRS"
+  ],
+  "result": {
+    "id": "veilmatics:feeder_governor",
+    "count": 1
+  }
+}
