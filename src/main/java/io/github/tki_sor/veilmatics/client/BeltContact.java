@@ -91,7 +91,8 @@ final class BeltContact {
         collector.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, out) -> {
             // Flush top faces only. No full 3D frame behind a flat item.
             float x = ConveyorMotion.SHOE_X, z = ConveyorMotion.SHOE_Z;
-            LiquidMesh.cap(pose, out, world, -x, .004F, -z, x, z, 0xff172831);
+            int bed = state.item instanceof DeckCutout icon && icon.stamped() ? 0xff4b646b : 0xff172831;
+            LiquidMesh.cap(pose, out, world, -x, .004F, -z, x, z, bed);
             if (fine) {
                 LiquidMesh.cap(pose, out, world, -.244F, .005F, -.124F, -.203F, .124F, 0xff445963);
                 LiquidMesh.cap(pose, out, world, .203F, .005F, -.124F, .244F, .124F, 0xff445963);

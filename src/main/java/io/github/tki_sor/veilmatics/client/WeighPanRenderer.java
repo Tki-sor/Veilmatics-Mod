@@ -67,19 +67,41 @@ public final class WeighPanRenderer implements BlockEntityRenderer<WeighPanEntit
         state.near = distance < 17 * 17;
         state.count = pan.count();
         state.full = pan.count() >= pan.span();
-        state.load = WorkshopMotion.reduced()
-                ? Math.min(1, pan.count() / (float) pan.span())
-                : pan.compression(level.getGameTime(), partial);
+        state.load = pressure(pan, level.getGameTime(), partial);
         // Seven brass nicks correspond to 1, 2, 4, 8, 16, 32 and 64.
         int lo = Integer.highestOneBit(pan.setting());
         state.notch = Integer.numberOfTrailingZeros(lo) + (pan.setting() - lo) / (float) lo;
         state.icon = pan.silhouette() != Items.AIR && distance < 30 * 30 ? icons.icon(pan.silhouette(), level) : null;
     }
 
+    private static float pressure(WeighPanEntity pan, long now, float partial) {
+        return WorkshopMotion.reduced() ? Math.min(1, pan.count() / (float) pan.span())
+                : pan.compression(now, partial);
+    }
+
+    private static float top(float pressure) { return 7.72F - 2.6F * pressure; }
+
+    private static int shims(int count) {
+        return count <= 1 ? 0 : count < 5 ? 1 : count < 16 ? 2 : 3;
+    }
+
+    private static float clearance(int count) {
+        return count == 0 ? .45F : 2.6F + .56F * shims(count);
+    }
+
+    /// Behind the rim is a sprung weighing plate, not a full-height lid.
+    /// Leave room for the 2.25 px display load and its underlying spacers.
+    static float seat(WeighPanEntity pan, long now, float partial) {
+        float support = clearance(pan.count());
+        float t = WorkshopMotion.reduced() ? 1 : pan.settling(now, partial);
+        if (t < 1) support += (clearance(pan.previousCount()) - support) * (1 - t);
+        return top(pressure(pan, now, partial)) + support;
+    }
+
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
         if (!state.visible) return;
         int light = state.lightCoords;
-        float load = state.load, top = 7.72F - 2.6F * load;
+        float load = state.load, top = top(load);
         boolean full = state.full, near = state.near;
         int count = state.count;
         float stop = 14F - 2F * state.notch;
@@ -120,7 +142,7 @@ public final class WeighPanRenderer implements BlockEntityRenderer<WeighPanEntit
                         0xFFD8AD70,copper,brown);
                 if (count > 1) {
                     float bed = top + .1F;
-                    int layers = count < 5 ? 1 : count < 16 ? 2 : 3;
+                    int layers = shims(count);
                     for (int i = 0; i < layers; i++) {
                         float layer = bed + .56F*i;
                         LiquidMesh.solid(eye,pose,mesh,light,4,layer,2.5F,12,layer+.45F,10,
@@ -137,7 +159,7 @@ public final class WeighPanRenderer implements BlockEntityRenderer<WeighPanEntit
             }
         });
         if (state.icon != null) {
-            float layers = !near || count <= 1 ? 0 : count < 5 ? .56F : count < 16 ? 1.12F : 1.68F;
+            float layers = near ? .56F * shims(count) : 0;
             poses.translate(8, top + layers + .15F, 6.25F);
             CarriedPart.rest(state.icon, poses, out, light, 7.76F, 2.25F);
         }

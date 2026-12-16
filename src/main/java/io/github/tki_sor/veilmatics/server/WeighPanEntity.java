@@ -33,6 +33,7 @@ public final class WeighPanEntity extends BlockEntity implements Container {
     private Item silhouette = Items.AIR;
     private int count, span = DEFAULT, setting = DEFAULT;
     private float start;
+    private int previousCount;
     private long changedAt = -100;
     private boolean sampled;
 
@@ -138,9 +139,17 @@ public final class WeighPanEntity extends BlockEntity implements Container {
     /// Rendering reads a damped mechanical stroke, never the other way around.
     public float compression(long now, float partial) {
         float end = Math.min(1, count / (float) span);
-        if (!sampled || now < changedAt || now - changedAt >= 5) return end;
-        float t = (now - changedAt + partial) * .2F;
-        return start + (end - start) * t * (2 - t);
+        float t = settling(now, partial);
+        return t == 1 ? end : start + (end - start) * t;
+    }
+
+    /// The load shoe and the weighing plate follow the same existing sample.
+    public int previousCount() { return previousCount; }
+
+    public float settling(long now, float partial) {
+        if (!sampled || now < changedAt || now - changedAt >= 5) return 1;
+        float t = Math.clamp((now - changedAt + partial) * .2F, 0, 1);
+        return t * (2 - t);
     }
 
     @Override public ClientboundBlockEntityDataPacket getUpdatePacket() {
@@ -167,6 +176,7 @@ public final class WeighPanEntity extends BlockEntity implements Container {
         int target = Math.clamp(input.getIntOr("end_stop", DEFAULT), 1, MAX);
         if (measured >= 0) {
             long now = level == null ? 0 : level.getGameTime();
+            previousCount = count;
             start = compression(now, 0);
             changedAt = sampled ? now : now - 5;
             sampled = true;

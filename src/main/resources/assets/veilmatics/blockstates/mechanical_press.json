@@ -8,6 +8,7 @@
     {"when":{"facing":"east","progress":"0"},"apply":{"model":"veilmatics:block/press_head_idle","y":90}},
     {"when":{"facing":"south","progress":"0"},"apply":{"model":"veilmatics:block/press_head_idle","y":180}},
     {"when":{"facing":"west","progress":"0"},"apply":{"model":"veilmatics:block/press_head_idle","y":270}},
+    {"when":{"progress":"1|2|3|4|5|6|7|8"},"apply":{"model":"veilmatics:block/press_plunger"}},
     {"when":{"facing":"north","progress":"1|2"},"apply":{"model":"veilmatics:block/press_head_loaded"}},
     {"when":{"facing":"east","progress":"1|2"},"apply":{"model":"veilmatics:block/press_head_loaded","y":90}},
     {"when":{"facing":"south","progress":"1|2"},"apply":{"model":"veilmatics:block/press_head_loaded","y":180}},

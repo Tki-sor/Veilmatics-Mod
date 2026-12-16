@@ -1385,7 +1385,7 @@
   "block.veilmatics.heron_lamp": "货位灯",
   "tooltip.veilmatics.item.heron_lamp.purpose": "照亮货位，抬头看旗子的颜色就知道是否该取货了。",
   "tooltip.veilmatics.item.heron_lamp.mirror": "空手右键可切换为查看正下方、查看前一格下方或仅照明。最深可查看六格，吊车轨道不会挡住视线。",
-  "tooltip.veilmatics.item.heron_lamp.gauge": "可监测工业储箱、转运盘或计件秤。青旗表示有货，红旗表示已满。灯旁的红石比较器显示相同的库存信号。",
+  "tooltip.veilmatics.item.heron_lamp.gauge": "可监测工业储箱、转运盘或计件秤。货越多，青旗伸得越长，满载时变红。灯旁的红石比较器输出库存信号。",
   "status.veilmatics.heron.work": "货位灯仅用于照明",
   "status.veilmatics.heron.below": "正下方",
   "status.veilmatics.heron.reach": "前方一格的下方",

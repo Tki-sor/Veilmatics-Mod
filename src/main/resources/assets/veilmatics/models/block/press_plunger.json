@@ -1,0 +1,10 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/press_cast",
+    "iron": "veilmatics:block/iron_plate"
+  },
+  "elements": [
+    {"from":[6.6,12.37,6.6],"to":[9.4,13.46,9.4],"faces":{"north":{"texture":"#iron","uv":[10,7,15,10]},"south":{"texture":"#iron","uv":[10,7,15,10]},"east":{"texture":"#iron","uv":[10,7,15,10]},"west":{"texture":"#iron","uv":[10,7,15,10]},"up":{"texture":"#iron","uv":[3,2,11,9]}}}
+  ]
+}

@@ -6,7 +6,7 @@
     "vane": "veilmatics:block/heron_vane"
   },
   "elements": [
-    {"from":[12,11,3],"to":[13,14,4],"faces":{"north":{"texture":"#collar","uv":[3,2,4,5]},"south":{"texture":"#collar","uv":[12,2,13,5]},"east":{"texture":"#collar","uv":[12,2,13,5]},"west":{"texture":"#collar","uv":[3,2,4,5]}}},
-    {"from":[10,14,3],"to":[16,16,4],"faces":{"down":{"texture":"#vane","uv":[1,15,7,16]},"up":{"texture":"#vane","uv":[1,13,7,14]},"north":{"texture":"#vane","uv":[1,13,7,15]},"south":{"texture":"#vane","uv":[1,13,7,15]},"east":{"texture":"#vane","uv":[1,13,2,15]},"west":{"texture":"#vane","uv":[1,13,2,15]}},"light_emission":8,"shade":false}
+    {"from":[12,11,2.875],"to":[13.25,14,4.125],"faces":{"north":{"texture":"#collar","uv":[3,2,4,5]},"south":{"texture":"#collar","uv":[12,2,13,5]},"east":{"texture":"#collar","uv":[12,2,13,5]},"west":{"texture":"#collar","uv":[3,2,4,5]}}},
+    {"from":[4.75,14,2.5],"to":[15.25,16,4.5],"faces":{"up":{"texture":"#vane","uv":[1,12,7,14]},"down":{"texture":"#vane","uv":[1,15,7,16]},"north":{"texture":"#vane","uv":[1,13,7,15]},"south":{"texture":"#vane","uv":[1,13,7,15]},"east":{"texture":"#vane","uv":[1,13,2,15]},"west":{"texture":"#vane","uv":[1,13,2,15]}},"light_emission":8,"shade":false}
   ]
 }

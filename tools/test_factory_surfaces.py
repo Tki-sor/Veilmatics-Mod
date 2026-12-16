@@ -81,6 +81,17 @@ class WorkshopSurfaces(unittest.TestCase):
                 all(p["from"][k] <= part["from"][k] < part["to"][k] <= p["to"][k] for k in (0, 2))
                 for p in fixed), "a shoulder mark is floating")
 
+    def test_press_plunger_supports_parked_blanks_inside_the_moving_sleeve(self):
+        parts = json.loads((MODELS.parents[1] / "blockstates/mechanical_press.json").read_text())["multipart"]
+        plunger, = [p for p in parts if p["apply"]["model"] == "veilmatics:block/press_plunger"]
+        self.assertEqual(plunger["when"], {"progress": "1|2|3|4|5|6|7|8"})
+        core, = elements("press_plunger")
+        self.assertEqual(core["from"][1], 12.37)
+        self.assertLess(core["to"][1], 15.64 - 2.12)
+        for k in (0, 2):
+            self.assertGreater(core["from"][k], 6.54)
+            self.assertLess(core["to"][k], 9.46)
+
     def test_press_clears_each_blank_and_both_upgrade_states(self):
         frame = elements("mechanical_press")
         for piece in frame:
@@ -90,7 +101,8 @@ class WorkshopSurfaces(unittest.TestCase):
             for upgraded in (False, True):
                 with self.subTest(state=state, upgraded=upgraded):
                     cap = elements("moon_crown") if upgraded else []
-                    self.assert_no_overlay(frame + elements(f"press_head_{state}") + cap)
+                    core = [] if state in ("idle", "finished") else elements("press_plunger")
+                    self.assert_no_overlay(frame + elements(f"press_head_{state}") + core + cap)
 
     def test_optional_seat_ends_at_pipe_surface(self):
         # Local -Z is rotated toward the pipe by each of the six blockstates.

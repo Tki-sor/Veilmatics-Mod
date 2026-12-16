@@ -43,8 +43,8 @@ final class LandingShade implements Shapes.DoubleLineConsumer {
     }
 
     void grip(Level level, BlockPos anchor, Direction forward, Vec3 view,
-              double height, double along, double jaw, boolean loaded) {
-        follow(level, anchor, forward, view, 0, height, along,
+              double across, double height, double along, double jaw, boolean loaded) {
+        follow(level, anchor, forward, view, across, height, along,
                 loaded ? Foot.CLOSED_GRIP : Foot.OPEN_GRIP, loaded, jaw);
     }
 

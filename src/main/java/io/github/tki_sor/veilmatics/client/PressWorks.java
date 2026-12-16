@@ -72,20 +72,27 @@ public final class PressWorks {
         if (progress == PressRule.EMPTY) return;
         long now = level.getGameTime();
         float origin = previous == null ? 0 : previous.extension(now, 0);
+        int prior = before.getValue(MechanicalPressBlock.PROGRESS);
+        float offset = previous != null ? previous.pilot(now, 0, origin) - origin
+                : prior > PressRule.EMPTY && prior < PressRule.READY ? 1 : 0;
         int ticks = PressStroke.duration(progress, after.getValue(MechanicalPressBlock.UPGRADED));
         if (MOVING.size() >= 512) MOVING.pollFirstEntry();
-        boolean adjacent = before.getValue(MechanicalPressBlock.PROGRESS) + 1 == progress;
+        boolean adjacent = prior + 1 == progress;
         // Only the final squeeze of the billet throws scale. Preserve its
         // time over the spring return; a preheated blank skips this strike.
         double contact = adjacent && progress == PressRule.HOT_FIRST_STROKE
                 ? now + (double) ticks * PressStroke.CONTACT_PHASE
                 : adjacent && previous != null && progress > PressRule.HOT_FIRST_STROKE
                         ? previous.contact : Double.POSITIVE_INFINITY;
-        MOVING.put(pos.immutable(), new Stroke(now, origin, after, progress, ticks, adjacent, contact));
+        MOVING.put(pos.immutable(), new Stroke(now, origin, offset, after, progress, ticks, adjacent, contact));
     }
 
-    private record Stroke(long start, float from, BlockState expected, int progress, int ticks, boolean adjacent,
+    private record Stroke(long start, float from, float offset, BlockState expected, int progress, int ticks, boolean adjacent,
                           double contact) {
+        float pilot(long now, float partial, float depth) {
+            return PressStroke.pilot(progress, offset, depth, (now - start + partial) / ticks);
+        }
+
         float extension(long now, float partial) {
             return PressStroke.extension(from, progress, (now - start + partial) / ticks);
         }
@@ -126,7 +133,7 @@ public final class PressWorks {
             var pilot = now - stroke.start < stroke.ticks ? RunLight.WORK.still() : RunLight.OFF.still();
             frame.heads.add(new Head((float) (pos.getX() - camera.x), (float) (pos.getY() - camera.y),
                     (float) (pos.getZ() - camera.z), extension, LightCoordsUtil.getLightCoords(level, pos),
-                    stroke.progress, crown, cap, close, pilot, front, filings));
+                    stroke.progress, crown, cap ? stroke.pilot(now, partial, extension) : -1, close, pilot, front, filings));
         }
         for (var it = STOPS.entrySet().iterator(); it.hasNext();) {
             var entry = it.next();
@@ -194,7 +201,7 @@ public final class PressWorks {
     }
 
     private record Head(float x, float y, float z, float extension, int light,
-                        int progress, float crown, boolean above, boolean close, RunLight.Lens pilot,
+                        int progress, float crown, float pin, boolean close, RunLight.Lens pilot,
                         Direction front, float filings) {
         private boolean alongZ() { return front.getAxis() == Direction.Axis.X; }
 
@@ -203,7 +210,7 @@ public final class PressWorks {
             if (filings >= 0)
                 WorkDust.HOT.draw(pose, out, light, x + .5F + .25F * front.getStepX(),
                         y + .29375F, z + .5F + .25F * front.getStepZ(), front, filings);
-            if (above) piston(pose, out);
+            if (pin >= 0) piston(pose, out);
             if (extension < .015f) return;
             float die = y + PressStroke.dieY(extension) / 16;
             LiquidMesh.solid(SolidView.RELATIVE, pose, out, light, x + .358f, die + .06f, z + .358f,
@@ -212,7 +219,7 @@ public final class PressWorks {
                     x + .758f, die + .124f, z + .758f, 0xffffc57b, 0xffbd6341, 0xff663838);
             LiquidMesh.solid(SolidView.RELATIVE, pose, out, light, x + .262f, die, z + .262f,
                     x + .738f, die + .026f, z + .738f, 0xffb1baba, 0xff5c7479, 0xff243543);
-            if (above && close) {
+            if (pin >= 0 && close) {
                 float end = PressStroke.WEDGE_SEAT / 16;
                 float tip = PressStroke.wedgeTip(extension) / 16;
                 wedge(pose, out, end, tip);
@@ -222,9 +229,9 @@ public final class PressWorks {
 
         /// The pilot shares the die's paid stroke, not the world clock. Its
         /// collar lands above 12.37. Both upgrade marks sit on the shoulders.
-        /// At rest the two parked block models carry the same silhouette.
+        /// At full drop even the tip still covers the recessed steel core.
         private void piston(PoseStack.Pose pose, VertexConsumer out) {
-            float down = 2.12F * extension;
+            float down = 2.12F * pin;
             float rim = (close ? 14.94F : 14.65F) - down;
             sleeve(pose,out,6.49F,12.37F,14.65F-down,0xffd2e2e3,0xffa3b8c4,0xff48586b);
             if (close) sleeve(pose,out,6.09F,14.65F-down,rim,0xff345460,0xff233d48,0xff12232b);

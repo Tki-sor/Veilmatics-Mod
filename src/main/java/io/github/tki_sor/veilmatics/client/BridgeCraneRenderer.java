@@ -6,6 +6,8 @@ import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.BridgeCraneEntity;
+import io.github.tki_sor.veilmatics.server.WeighPanBlock;
+import io.github.tki_sor.veilmatics.server.WeighPanEntity;
 import io.github.tki_sor.veilmatics.simulation.HoistChain;
 import io.github.tki_sor.veilmatics.simulation.FreightSight;
 import io.github.tki_sor.veilmatics.simulation.OverheadTravel;
@@ -49,7 +51,7 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
         final LandingShade shade = new LandingShade();
         ItemStackRenderState item;
         SolidView eye = SolidView.RELATIVE;
-        float yaw, run, jaw, tray, size, pitch;
+        float yaw, run, jaw, tray, size, pitch, cross, lead;
         int layers, jawLight;
         double x, y, z;
         RunLight.Lens lens = RunLight.OFF.still();
@@ -71,7 +73,7 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
     @Override public AABB getRenderBoundingBox(BridgeCraneEntity crane) {
         var face = crane.direction();
         int length = crane.travel().span();
-        return new AABB(crane.getBlockPos()).expandTowards(face.getStepX() * length, 1 - HoistChain.DEEP, face.getStepZ() * length);
+        return new AABB(crane.getBlockPos()).expandTowards(face.getStepX() * length, -HoistChain.DEEP, face.getStepZ() * length);
     }
 
     @Override
@@ -107,8 +109,25 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
         state.run = reach * 16;
         state.loaded = stroke.loaded();
         state.tray = -6.5F - crane.chain().payout(stroke, t);
+        state.cross = state.lead = 0;
+        float grip = crane.chain().grip(stroke, t);
+        state.jaw = 5.25F - 1.625F * grip;
+        // Only the last bite can reach an inset scale. Never query a berth
+        // in another column or scan the floor while the carriage is travelling.
+        int berth = crane.chain().depth(stroke.phase());
+        float bite = (-state.tray - 6.5F - (berth - HoistChain.SHALLOW) * 16) / 9.25F;
+        if (bite > 0 && level.getBlockEntity(at.below(berth - 1)) instanceof WeighPanEntity pan
+                && !pan.isRemoved() && pan.getBlockState().getBlock() instanceof WeighPanBlock) {
+            var front = pan.getBlockState().getValue(WeighPanBlock.FACE);
+            float guide = Math.min(1, 3 * bite);
+            guide *= guide * (3 - 2 * guide);
+            float offset = 1.75F * guide;
+            state.cross = offset * (front.getStepX() * face.getStepZ() - front.getStepZ() * face.getStepX());
+            state.lead = offset * (front.getStepX() * face.getStepX() + front.getStepZ() * face.getStepZ());
+            state.jaw -= .875F * guide * (1 - grip);
+            state.tray -= bite * (16.25F - WeighPanRenderer.seat(pan, level.getGameTime(), partialTicks));
+        }
         state.jawLight = state.near ? liftLight(level, at, state.lightCoords, state.tray) : state.lightCoords;
-        state.jaw = 5.25F - 1.625F * crane.chain().grip(stroke, t);
         // A paid step may outlive its server tick (sleeping chunk or a late
         // update). The trolley must not advertise motion after its jaws stop.
         RunLight signal = switch (crane.status()) {
@@ -119,7 +138,8 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
             default -> RunLight.OFF;
         };
         state.lens = signal.at(level.getGameTime(), partialTicks, pos);
-        state.shade.grip(level, pos, face, camera, state.tray / 16d, reach, state.jaw, state.loaded);
+        state.shade.grip(level, pos, face, camera, state.cross / 16d, state.tray / 16d,
+                reach + state.lead / 16d, state.jaw, state.loaded);
         if (!state.loaded || !state.near) return;
         int quantity = crane.cargoSize();
         if (quantity == 0) return;
@@ -175,7 +195,7 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
         out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, mesh) ->
                 draw(state, pose, mesh));
         if (state.size > 0) {
-            poses.translate(0, state.tray + 1.1F, 0);
+            poses.translate(state.cross, state.tray + 1.1F, state.lead);
             for (int i = 0; i < state.layers; i++) {
                 poses.pushPose();
                 if (state.lieFlat) poses.rotateDegrees(Axis.XP, 90);
@@ -196,18 +216,27 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
         RunwayGear.draw(s, p, v);
         float jaw = s.jaw;
         for (int sign = -1; sign <= 1; sign += 2) {
-            float dz = 2.5F * sign, x = jaw * sign;
-            LiquidMesh.solid(eye,p,v,light, -jaw-.5F,h+7.625F,dz-.5F,jaw+.5F,h+8.5F,dz+.5F,
+            float dz = 2.5F * sign + s.lead, x = jaw * sign + s.cross;
+            // The cable eyes stay under the drums. The spreader slides over
+            // those eyes toward the centre of the scale, clear of its dial.
+            LiquidMesh.solid(eye,p,v,light, Math.min(-2.75F,s.cross-jaw-.5F),h+7.625F,dz-.5F,
+                    Math.max(2.75F,s.cross+jaw+.5F),h+8.5F,dz+.5F,
                     0xFFFFD58B,0xFFC6773E,0xFF623324);
+            if (s.lead != 0) {
+                float rod = 2.375F*sign;
+                LiquidMesh.solid(eye,p,v,light,rod-.32F,h+7.75F,-2.875F+Math.min(0,s.lead),
+                        rod+.32F,h+8.56F,2.875F+Math.max(0,s.lead),
+                        0xFFBCD5D8,0xFF568399,0xFF223D53);
+            }
             // The empty jaws retract sideways, so they never replay a fake parcel.
             if (s.near) {
                 // The centre of each cheek is open, even from the working aisle.
-                LiquidMesh.solid(eye,p,v,light, x-.5F,h,-3F,x+.5F,h+1.375F,3F,
+                LiquidMesh.solid(eye,p,v,light, x-.5F,h,s.lead-3F,x+.5F,h+1.375F,s.lead+3F,
                         0xFF97BDC3,0xFF365268,0xFF142636);
-                LiquidMesh.solid(eye,p,v,light, x-.5F,h+6.875F,-3F,x+.5F,h+7.625F,3F,
+                LiquidMesh.solid(eye,p,v,light, x-.5F,h+6.875F,s.lead-3F,x+.5F,h+7.625F,s.lead+3F,
                         0xFFADC1C6,0xFF5C7E91,0xFF19354A);
                 for (int side = -1; side <= 1; side += 2) {
-                    float upright = side * 2.5F;
+                    float upright = side * 2.5F + s.lead;
                     LiquidMesh.solid(eye,p,v,light, x-.5F,h+1.375F,upright-.5F,x+.5F,h+6.875F,upright+.5F,
                             0xFF79979F,0xFF4F7487,0xFF213F52);
                     if (s.detail) {
@@ -220,22 +249,22 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
                     }
                 }
             } else {
-                LiquidMesh.solid(eye,p,v,light, x-.5F,h,-3F,x+.5F,h+7.625F,3F,
+                LiquidMesh.solid(eye,p,v,light, x-.5F,h,s.lead-3F,x+.5F,h+7.625F,s.lead+3F,
                         0xFF79979F,0xFF486977,0xFF19354A);
             }
             float foot = x - 1.25F * sign;
-            LiquidMesh.solid(eye,p,v,light, foot-.75F,h,-3F,foot+.75F,h+1F,3F,
+            LiquidMesh.solid(eye,p,v,light, foot-.75F,h,s.lead-3F,foot+.75F,h+1F,s.lead+3F,
                     0xFFC8D6CF,0xFF6B8C97,0xFF243D4C);
             if (!s.near) continue;
             float outer = x + .625F * sign;
-            LiquidMesh.solid(eye,p,v,light, outer-.125F,h+.375F,-2.75F,outer+.125F,h+1.125F,2.75F,
+            LiquidMesh.solid(eye,p,v,light, outer-.125F,h+.375F,s.lead-2.75F,outer+.125F,h+1.125F,s.lead+2.75F,
                     0xFFECB468,0xFFAB652F,0xFF653321);
         }
         if (s.loaded) {
             // A rigid slatted bed keeps plates, tall blocks and narrow rods seated.
-            LiquidMesh.solid(eye,p,v,light, -3.125F,h+.5F,-3F,3.125F,h+1.03125F,3F,
+            LiquidMesh.solid(eye,p,v,light, s.cross-3.125F,h+.5F,s.lead-3F,s.cross+3.125F,h+1.03125F,s.lead+3F,
                     0xFF507780,0xFF36776C,0xFF144246);
-            if (s.size <= 0) LiquidMesh.solid(eye,p,v,light, -2.875F,h+1.0625F,-2.875F,2.875F,h+6.75F,2.875F,
+            if (s.size <= 0) LiquidMesh.solid(eye,p,v,light, s.cross-2.875F,h+1.0625F,s.lead-2.875F,s.cross+2.875F,h+6.75F,s.lead+2.875F,
                     0xFFE3C899,0xFFBB8552,0xFF624136);
         }
     }

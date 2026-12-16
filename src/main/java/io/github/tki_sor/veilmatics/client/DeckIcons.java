@@ -48,10 +48,11 @@ final class DeckIcons {
     }
 
     private @Nullable ItemStackRenderState resolve(ItemStack stack, Level world, @Nullable Object key) {
-        var resolved = new ItemStackRenderState();
+        var resolved = key == null ? new ItemStackRenderState() : new DeckCutout();
         models.updateForTopItem(resolved, stack, ItemDisplayContext.FIXED, world, null, 0);
         if (resolved.isEmpty()) return null;
         if (key != null && !resolved.isAnimated()) {
+            if (resolved instanceof DeckCutout icon) icon.fit();
             if (still.size() == 256) still.pollFirstEntry();
             still.put(key, resolved);
         }

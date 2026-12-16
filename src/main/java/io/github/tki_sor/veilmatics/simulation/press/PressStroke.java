@@ -41,9 +41,8 @@ public final class PressStroke {
     public static final float CONTACT_PHASE = .625f;
     private static final float RELEASE_PHASE = .125f;
 
-    public static float extension(float from, int progress, float steps) {
-        if (progress <= PressRule.EMPTY || progress > PressRule.READY || steps >= 2 || steps < 0) return 0;
-        float target = switch (progress) {
+    private static float target(int progress) {
+        return switch (progress) {
             case 1 -> .215f; // feed and centre
             case 2, 3, 4 -> (REST - stockTop(progress) - AIR) / STROKE;
             case PressRule.HOT_FIRST_STROKE -> 1;
@@ -52,6 +51,19 @@ public final class PressStroke {
             case 8 -> .045f;
             default -> 0;
         };
+    }
+
+    /// The collar follows consecutive strokes. If drive is lost the die
+    /// springs up but the unloaded pin sinks onto the baked inner plunger.
+    public static float pilot(int progress, float offset, float depth, float steps) {
+        if (steps <= 1) return Math.min(1f, depth + offset * (1 - ease(Math.clamp(steps * 2, 0f, 1f))));
+        float start = target(progress);
+        return start + (1 - start) * ease(Math.min(1, steps - 1));
+    }
+
+    public static float extension(float from, int progress, float steps) {
+        if (progress <= PressRule.EMPTY || progress > PressRule.READY || steps >= 2 || steps < 0) return 0;
+        float target = target(progress);
         if (steps >= 1) return target * (1 - ease(steps - 1));
         if (progress == PressRule.HOT_FIRST_STROKE) {
             if (steps >= CONTACT_PHASE) return target;

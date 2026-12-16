@@ -34,8 +34,7 @@ import net.neoforged.neoforge.client.event.ModelEvent;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 
-/// All shells are static chunk geometry. Only 64 bodies, six equipment faces, three
-/// retainers and six reflection strips are baked, regardless of stopcock state.
+/// All shells and fittings are baked once. The same 64 bodies cover every stopcock state.
 /// The recessed faces of a reservoir also get a pre-baked wall penetration.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 @SuppressWarnings("deprecation")
@@ -96,6 +95,10 @@ public final class ConnectedPipeModel implements BlockStateModel {
                                        List<BlockStateModelPart> output) {
         output.add(body);
         if (world == null || pos == null) return;
+        if ((mask & bit(Direction.UP)) != 0 && Integer.bitCount(mask) == 2 && throughDeck(world,pos)) {
+            output.add(fittings.grate);
+            if (state.getValue(FluidPipeBlock.SPAN)) return;
+        }
         if (axis != null && state.getValue(FluidPipeBlock.SPAN)) {
             int phase = axis.getAxis().choose(pos.getX(), pos.getY(), pos.getZ()) & 3;
             if (phase == 0) {
@@ -115,6 +118,22 @@ public final class ConnectedPipeModel implements BlockStateModel {
         }
     }
 
+    /// A riser has floor on all four sides. An elbow can feed one more
+    /// sleeve below a tank. Leave an open trench, a wall or a bare cliff alone.
+    private boolean throughDeck(BlockAndTintGetter world, BlockPos pos) {
+        var cursor = new BlockPos.MutableBlockPos();
+        for (var face : FACES) {
+            if (!face.getAxis().isHorizontal()) continue;
+            var neighbour = world.getBlockState(cursor.setWithOffset(pos, face));
+            if ((mask & bit(face)) != 0) {
+                if (!FluidPipeBlock.coupled(neighbour, face.getOpposite())) return false;
+            } else if (!neighbour.is(ContentRegistry.MILL_FLOOR.get())
+                    && !neighbour.is(ContentRegistry.BAY_PANEL.get())
+                    && !neighbour.is(ContentRegistry.SERVICE_DECK.get())) return false;
+        }
+        return FluidPipeBlock.coupled(world.getBlockState(cursor.setWithOffset(pos, Direction.UP)), Direction.DOWN);
+    }
+
     @Override public void collectParts(RandomSource random, List<BlockStateModelPart> output) { output.add(body); }
     @Override public Material.Baked particleMaterial() { return fittings.atlas; }
     @Override public int materialFlags() { return body.materialFlags() | BakedQuad.FLAG_TRANSLUCENT; }
@@ -132,12 +151,14 @@ public final class ConnectedPipeModel implements BlockStateModel {
     private static final class Fittings {
         private final Material.Baked atlas;
         private final BakedQuad.MaterialInfo solid, glass;
+        private final Part grate;
         private final Part[] glands = new Part[6], clamps = new Part[3], glints = new Part[6];
 
         Fittings(Material.Baked atlas) {
             this.atlas = atlas;
             solid = BakedQuad.MaterialInfo.of(atlas, Transparency.NONE, -1, null, 0, false);
             glass = BakedQuad.MaterialInfo.of(atlas, Transparency.TRANSLUCENT, -1, null, 0, false);
+            grate = bake(PipeShell::grate);
             for (var face : FACES) {
                 glands[face.ordinal()] = bake(s -> s.gland(face));
                 if (positive(face) != face) continue;

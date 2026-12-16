@@ -58,6 +58,12 @@ public final class PipeShellTest {
         GlassDisconnectTest.run();
         ReserveWindowTest.run();
         StandingColumnTest.run();
+        var grate = new PipeShellTest();
+        new PipeShell(grate::face).grate();
+        for (var quad : grate.seen) for (var point : quad) {
+            require(point.y > 6 && point.y < 8, "Grate clips the elbow or deck");
+            require(Math.max(Math.abs(point.x),Math.abs(point.z)) >= RAIL, "Grate clips the glass");
+        }
         int turns = 0;
         for (int mask = 0; mask <= ALL; mask++) {
             new PipeShellTest().checkBody(mask);

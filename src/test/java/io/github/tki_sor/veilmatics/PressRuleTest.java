@@ -94,6 +94,11 @@ public final class PressRuleTest {
                     float x = n / 64f;
                     float depth = PressStroke.extension(height, step, x);
                     check(depth >= 0 && depth <= 1, "压头越过下模或上止点");
+                    float pilot = PressStroke.pilot(step, 0, depth, x);
+                    if (x <= 1) check(pilot == depth, "有动力时顶针必须跟随压头");
+                    if (x >= 1) check(pilot >= next && pilot <= 1, "失压时顶针落回内芯");
+                    if (x == 2) check(pilot == 1, "停机后不应露出空井");
+                    if (step > 1 && x == 0) check(PressStroke.pilot(step, 1, 0, x) == 1, "恢复时顶针从内芯升起");
                     float top = PressStroke.stockTop(step);
                     float cap = PressStroke.crown(step, depth, x < 1);
                     check(PressStroke.dieY(depth) >= top + cap, "压头穿过铁坯");

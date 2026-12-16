@@ -272,9 +272,26 @@ final class StandingColumn {
         }
     }
 
+    /// Discovery alternates the legs of a tee. Group straight sleeves once on
+    /// rebuild, by cross-section first and position along the run last. The
+    /// hydraulic search still starts at the highest head and follows exits.
+    private static int sleeveOrder(Span a, Span b) {
+        if (a.ports != b.ports) return Integer.compare(a.ports, b.ports);
+        int axis = GlassBore.straightAxis(a.ports);
+        if (axis < 0) return 0;
+        for (int i = 1; i <= 3; i++) {
+            var direction = Direction.Axis.VALUES[(axis + i) % 3];
+            int order = Integer.compare(a.pos.get(direction), b.pos.get(direction));
+            if (order != 0) return order;
+        }
+        return 0;
+    }
+
     private static void connect(Line line, ToIntFunction<BlockPos> geometry, Map<Object, Span> index) {
+        boolean branched = false;
         for (int i = 0; i < line.spans.size(); i++) {
             var cell = line.spans.get(i);
+            if (Integer.bitCount(cell.ports) > 2) branched = true;
             for (var side : SIDES) {
                 int id = side.ordinal();
                 if ((cell.ports & 1 << id) == 0 || cell.exits[id] != null) continue;
@@ -299,5 +316,6 @@ final class StandingColumn {
                 other.exits[back] = cell;
             }
         }
+        if (branched) line.spans.sort(StandingColumn::sleeveOrder);
     }
 }

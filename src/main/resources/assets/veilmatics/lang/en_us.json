@@ -1385,7 +1385,7 @@
   "block.veilmatics.heron_lamp": "Cargo Lamp",
   "tooltip.veilmatics.item.heron_lamp.purpose": "Light a loading bay and check the flag color to see when the goods are ready for pickup.",
   "tooltip.veilmatics.item.heron_lamp.mirror": "Right-click with an empty hand to look straight down, one block ahead and down, or just light the area. It can see six blocks down through a Crane Rail.",
-  "tooltip.veilmatics.item.heron_lamp.gauge": "Monitor an Industrial Crate, Transfer Tray, or Counting Scale. A cyan flag means stocked and a red flag means full. A Redstone Comparator beside the lamp repeats the stock signal.",
+  "tooltip.veilmatics.item.heron_lamp.gauge": "Monitor an Industrial Crate, Transfer Tray, or Counting Scale. The cyan flag extends as stock rises and turns red when full. A Redstone Comparator beside the lamp repeats the stock signal.",
   "status.veilmatics.heron.work": "Cargo Lamp: lighting only",
   "status.veilmatics.heron.below": "Directly below",
   "status.veilmatics.heron.reach": "Below the block ahead",

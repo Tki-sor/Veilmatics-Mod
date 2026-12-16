@@ -233,6 +233,31 @@ final class PipeShell {
                 0,-1.70,0,1.70,vector(side.getOpposite()),RIM);
     }
 
+    /// A recessed split grate, open from both sides. The four webs meet
+    /// the glass rails above the bend instead of plating over the hole.
+    void grate() {
+        var up = Direction.UP;
+        var top = plane(up,7.66);
+        var base = plane(up,6.82);
+        var above = vector(up);
+        var below = vector(Direction.DOWN);
+        double edge = 7.98, lip = 6.88, collar = 3.19;
+        for (int i = 0; i < 4; i++, top = top.next(), base = base.next()) {
+            quad(STEEL,above,top.at(-edge,edge),top.at(edge,edge),top.at(lip,lip),top.at(-lip,lip));
+            quad(BLUE,below,base.at(-edge,edge),base.at(edge,edge),base.at(lip,lip),base.at(-lip,lip));
+            strip(base,top,-edge,edge,edge,edge,top.v(),INK);
+            strip(base,top,-lip,lip,lip,lip,top.v().scale(-1),BLUE);
+            quad(i%2 == 0 ? STEEL : BLUE,above,top.at(-1.16,lip),top.at(1.16,lip),
+                    top.at(.83,collar),top.at(-.83,collar));
+            quad(BLUE,below,base.at(-1.16,lip),base.at(1.16,lip),base.at(.83,collar),base.at(-.83,collar));
+            strip(base,top,-1.16,lip,-.83,collar,top.u().scale(-1),INK);
+            strip(base,top,1.16,lip,.83,collar,top.u(),INK);
+        }
+        band(up,6.82,7.91,collar,1.93,INK);
+        shoulder(up,6.82,false,collar,1.93,RAIL,WINDOW,BLUE);
+        shoulder(up,7.91,true,collar,1.93,RAIL,WINDOW,RIM);
+    }
+
     /// Steel clamp with a captive copper retainer. Only eligible world-grid sites receive one.
     void clamp(Direction axis) {
         // Each of the four copper dogs actually reaches the 3 px cradle.

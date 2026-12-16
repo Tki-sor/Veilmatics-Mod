@@ -492,7 +492,9 @@ def check_blockstates():
 
     ram = ("idle", "loaded", "loaded", "lower", "strike", "closed", "closed", "closed", "closed", "finished")
     horizontal("mechanical_press", lambda progress, upgraded: [
-        "mechanical_press", "press_head_" + ram[progress], *(["moon_crown"] if upgraded else []),
+        "mechanical_press", "press_head_" + ram[progress],
+        *([rotation("press_plunger")] if 0 < progress < 9 else []),
+        *(["moon_crown"] if upgraded else []),
     ], progress=range(10), upgraded=boolean)
 
     horizontal("moon_infuser", lambda charge, progress, role, upgraded: [
@@ -918,7 +920,10 @@ def check_blockstates():
         lamp = ["head", face]
         if aim:
             lamp.append("plumb" if aim == 1 else "outboard")
-            lamp.append("blind" if gauge == 16 else "clear" if not gauge else "full" if gauge == 15 else "cargo")
+            if 0 < gauge < 15:
+                lamp.append(("cargo", "cargo_2", "cargo_3", "cargo_4")[gauge // 4])
+            else:
+                lamp.append({0: "clear", 15: "full", 16: "blind"}[gauge])
         return [rotation("heron_" + part, 0, yaw) for part in lamp]
 
     compare("roll_stand", lambda facing, finish: [
