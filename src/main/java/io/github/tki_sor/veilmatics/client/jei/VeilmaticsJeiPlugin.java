@@ -5,6 +5,7 @@ import static io.github.tki_sor.veilmatics.client.jei.MachineRecipe.text;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.client.CamDrumScreen;
+import io.github.tki_sor.veilmatics.client.SpliceScreen;
 import io.github.tki_sor.veilmatics.client.TraceScreen;
 import io.github.tki_sor.veilmatics.client.Fieldbook;
 import io.github.tki_sor.veilmatics.client.MachinePortsScreen;
@@ -35,6 +36,7 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
         registration.addGuiContainerHandler(MachinePortsScreen.class, new MachineLookup());
         registration.addGuiContainerHandler(CamDrumScreen.class, new CamDrumLookup());
         registration.addGuiContainerHandler(TraceScreen.class, new TraceLookup());
+        registration.addGuiContainerHandler(SpliceScreen.class, new TraceLookup.Press());
     }
 
     @Override public void onRuntimeAvailable(IJeiRuntime runtime) {
@@ -66,6 +68,8 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
         registration.addItemStackInfo(List.of(new ItemStack(Items.PAPER),
                 new ItemStack(ContentRegistry.CHART_RECORDER_ITEM.get()), new ItemStack(ContentRegistry.TRACE_ROLL.get()),
                 new ItemStack(ContentRegistry.TAPE_DECK_ITEM.get())), text("trace.instructions"), text("trace.once"));
+        registration.addItemStackInfo(List.of(new ItemStack(ContentRegistry.TAPE_SPLICER_ITEM.get()),
+                new ItemStack(ContentRegistry.TRACE_ROLL.get())), text("echo.intro"), text("echo.safe"));
         fitting(registration, Items.BARREL, "store");
         fitting(registration, Items.COMPARATOR, "dose");
         fitting(registration, Items.IRON_TRAPDOOR, "fin");

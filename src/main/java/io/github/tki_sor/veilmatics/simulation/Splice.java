@@ -73,6 +73,8 @@ public record Splice(Trim a, Trim b, Order order, int lead) {
     }
 
     public int rest() { return RESTS[lead]; }
+    public static int notchCount() { return RESTS.length; }
+    public static int longestRest() { return RESTS[RESTS.length - 1]; }
     public boolean paired() { return a.active && b.active; }
 
     /// The complete instruction fits in 49 bits. Neither chart, target

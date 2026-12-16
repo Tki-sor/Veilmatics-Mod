@@ -33,6 +33,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 /// No network activity while moving a grip, trying a mix or listening to a seam.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 public final class SpliceScreen extends AbstractContainerScreen<SpliceMenu> implements WorkshopSurface {
+    private static final boolean JEI = net.neoforged.fml.ModList.get().isLoaded("jei");
     private static final Identifier SKIN =
             Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "textures/gui/splice_bed.png");
     private static final int VIEW = 276, HEIGHT = 200;
@@ -114,6 +115,9 @@ public final class SpliceScreen extends AbstractContainerScreen<SpliceMenu> impl
         cursor = 0;
         marked = System.nanoTime();
     }
+
+    public TraceRoll trial() { return output.roll(); }
+    public int trialTime() { return playhead(); }
 
     private int playhead() {
         if (paused || !output.ready()) return cursor;
@@ -294,7 +298,16 @@ public final class SpliceScreen extends AbstractContainerScreen<SpliceMenu> impl
         g.pose().pushMatrix();
         g.pose().translate(leftPos, topPos);
         g.blit(GuiPipeline.TEXTURED, SKIN, 0, 0, 0, 0, VIEW, HEIGHT, VIEW, HEIGHT);
-        WorkshopHud.text(g, title, 13, 9, 79, PAPER);
+        boolean trial = JEI && output.ready();
+        WorkshopHud.text(g, title, 13, 9, trial ? 69 : 79, PAPER);
+        if (trial) {
+            int mouse = g.mouseX() - leftPos, row = g.mouseY() - topPos;
+            int tint = mouse >= 9 && mouse < 95 && row >= 4 && row < 19 ? PAPER : GOLD;
+            for (int i = 0; i < 3; i++) {
+                g.fill(85 + i, 11 + i, 86 + i, 16 - i, tint);
+                g.fill(89 + i, 11 + i, 90 + i, 16 - i, tint);
+            }
+        }
         boolean pair = plan.paired();
         var order = pair ? label("order." + plan.order().name().toLowerCase(Locale.ROOT))
                 : !plan.a().active() && !plan.b().active() ? Component.literal("–") : plan.a().active() ? A : B;

@@ -16,7 +16,7 @@ public final class TraceExamples {
         var rig = new InterlockTrace(CamScore.SHUTTLE, true, true, false);
         var tape = new TraceRoll.Writer(0, waterPins(rig.tick(0)));
         for (int i = 1; i < InterlockTrace.TICKS; i++) tape.sample(i, waterPins(rig.tick(i)));
-        return tape.tear(InterlockTrace.TICKS, TraceRoll.End.STOP);
+        return tape.tear(InterlockTrace.TICKS, TraceRoll.End.SAMPLE);
     }
 
     private static int waterPins(InterlockTrace.Sample s) {
@@ -27,7 +27,7 @@ public final class TraceExamples {
         var rig = new BellDrill(BellDrill.Cause.JAM, BellDrill.Limit.LEARN, false, BellDrill.Answers.NONE);
         var tape = new TraceRoll.Writer(0, beltPins(rig.at(0)));
         for (int i = 1; i < BellDrill.TICKS; i++) tape.sample(i, beltPins(rig.at((i + .5) / BellDrill.TICKS)));
-        return tape.tear(BellDrill.TICKS, TraceRoll.End.STOP);
+        return tape.tear(BellDrill.TICKS, TraceRoll.End.SAMPLE);
     }
 
     private static int beltPins(BellDrill.Frame s) {

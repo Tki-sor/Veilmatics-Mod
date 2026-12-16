@@ -145,6 +145,8 @@ final class PowerDispatch {
                 book(step.pos(), supplied, step.length() > governedLength);
                 if (commit && supplied > 0 && step.state().getBlock() instanceof FeederGovernorBlock)
                     FeederGovernorBlock.paid(level, step.pos(), step.state());
+                else if (commit && supplied > 0 && step.state().getBlock() instanceof ThermalBreakerBlock)
+                    ThermalBreakerBlock.paid(level, step.pos(), supplied);
                 else if (commit && supplied > 0 && step.state().getBlock() instanceof SupplyYokeBlock)
                     SupplyYokeBlock.paid(level, step.pos(), step.state(), upstream, supplied);
                 upstream = step.pos();

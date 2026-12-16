@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "B": "minecraft:calcite",
+    "D": "veilmatics:power_disconnect",
+    "C": "minecraft:copper_ingot",
+    "R": "minecraft:redstone",
+    "S": "veilmatics:steel_plate"
+  },
+  "pattern": [
+    " B ",
+    "CDC",
+    "SRS"
+  ],
+  "result": {
+    "id": "veilmatics:thermal_breaker",
+    "count": 1
+  }
+}

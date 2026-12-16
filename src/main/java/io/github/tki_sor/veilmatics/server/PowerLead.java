@@ -43,7 +43,7 @@ public final class PowerLead {
                 points[count++] = at;
                 return End.SOURCE;
             }
-            boolean gate = state.getBlock() instanceof PowerDisconnectBlock;
+            boolean gate = PowerDisconnectBlock.gate(state);
             boolean governor = state.getBlock() instanceof FeederGovernorBlock;
             if (!PowerCableBlock.isConductor(state)) {
                 if (count > 1) return End.CABLE;

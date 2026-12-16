@@ -44,10 +44,12 @@ enum ProcessLayout {
     QUARRY("mining", MiningPlate::slots, MiningPlate::new),
     BELT("line", ConveyorPlate::slots, ConveyorPlate::new),
     HOIST("crane", CranePlate::slots, CranePlate::new),
+    PRISM("prism", PrismPlate::slots, PrismPlate::new),
     RACK("warehouse", WarehousePlate::slots, WarehousePlate::new),
     PACK("banding", BandingPlate::slots, BandingPlate::new),
     SHUTTLE("shuttle_bench", ShuttlePlate::slots, ShuttlePlate::new),
     LEVEL("float_bench", FloatPlate::slots, FloatPlate::new),
+    ECHO("echo_bench", EchoPlate::slots, EchoPlate::new),
     TRACE("trace_bench", TracePlate::slots, TracePlate::new),
     BELL("bell_bench", BellPlate::slots, BellPlate::new),
     DRUM("interlock", InterlockPlate::slots, InterlockPlate::new);
@@ -101,11 +103,13 @@ enum ProcessLayout {
         String path = recipe.id().getPath();
         return switch (path) {
             case "warehousing/replenishment" -> HOIST;
+            case "warehousing/courier" -> PRISM;
             case "warehousing/banding" -> PACK;
             case "steam_power/surge_cooling" -> JACKET;
             case "steam_power/heat_bank" -> RECUPERATOR;
             case "pumping/surge_buffer" -> SURGE;
             case "interlock/level" -> LEVEL;
+            case "interlock/echo" -> ECHO;
             case "interlock/trace" -> TRACE;
             case "interlock/first_out" -> BELL;
             case "interlock/shuttle" -> SHUTTLE;
@@ -129,6 +133,7 @@ enum ProcessLayout {
         var slots = extras.getRecipeSlots().getSlots();
         if (plate instanceof BandingPlate line) line.focus(focuses);
         if (plate instanceof TracePlate chart) chart.focus(focuses);
+        if (plate instanceof EchoPlate echo) echo.focus(focuses);
         var adjustable = slots.stream().filter(plate::adjustable).toList();
         if (!adjustable.isEmpty()) plate.adjustableSlots(adjustable);
         var optional = slots.stream().filter(ProcessLayout::isOptional).toList();

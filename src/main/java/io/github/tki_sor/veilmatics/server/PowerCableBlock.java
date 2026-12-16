@@ -87,7 +87,7 @@ public final class PowerCableBlock extends PipeBlock {
     }
 
     public static boolean isConductor(BlockState state) {
-        return state.getBlock() instanceof PowerCableBlock || state.getBlock() instanceof PowerDisconnectBlock
+        return state.getBlock() instanceof PowerCableBlock || PowerDisconnectBlock.gate(state)
                 || state.getBlock() instanceof FeederGovernorBlock || state.getBlock() instanceof SupplyYokeBlock;
     }
 
@@ -100,7 +100,7 @@ public final class PowerCableBlock extends PipeBlock {
         if (rear.getBlock() instanceof SteamGeneratorBlock) {
             return rear.getValue(SteamGeneratorBlock.FACING) == inlet.getOpposite();
         }
-        if (rear.getBlock() instanceof PowerDisconnectBlock || rear.getBlock() instanceof FeederGovernorBlock)
+        if (PowerDisconnectBlock.gate(rear) || rear.getBlock() instanceof FeederGovernorBlock)
             return PowerDisconnectBlock.port(rear, inlet);
         return rear.getBlock() instanceof PowerCableBlock;
     }
@@ -346,7 +346,7 @@ public final class PowerCableBlock extends PipeBlock {
         boolean allowsExit(ServerLevel level, Direction side, @Nullable Direction inlet) {
             if (length == 0) return (inlet == null || inlet == side) && inputSide(level, pos, state, side);
             if (state.getBlock() instanceof FeederGovernorBlock) return PowerDisconnectBlock.port(state, side);
-            return !(state.getBlock() instanceof PowerDisconnectBlock) || PowerDisconnectBlock.allowsSearch(state, side);
+            return !PowerDisconnectBlock.gate(state) || PowerDisconnectBlock.allowsSearch(state, side);
         }
 
         Reading supplied(ServerLevel level, BlockPos source, BlockState block, boolean commit) {
@@ -363,6 +363,8 @@ public final class PowerCableBlock extends PipeBlock {
                     grid.record(step.pos, now, owner, unit, unit, unit, 0);
                     if (step.state.getBlock() instanceof FeederGovernorBlock)
                         FeederGovernorBlock.paid(level, step.pos, step.state);
+                    else if (step.state.getBlock() instanceof ThermalBreakerBlock)
+                        ThermalBreakerBlock.paid(level, step.pos, unit);
                     else if (step.state.getBlock() instanceof SupplyYokeBlock)
                         SupplyYokeBlock.paid(level, step.pos, step.state, upstream, unit);
                     else if (step.length > 0) level.scheduleTick(step.pos, step.state.getBlock(), INTERVAL);
@@ -499,11 +501,12 @@ public final class PowerCableBlock extends PipeBlock {
         }
         var cable = ContentRegistry.POWER_CABLE.get();
         if (start.length > 0) {
-            if (start.state.getBlock() instanceof PowerDisconnectBlock
+            if (PowerDisconnectBlock.gate(start.state)
                     && !PowerDisconnectBlock.closed(level, start.pos, start.state)) {
                 return PowerDisconnectBlock.automatic(start.state) ? NO_SOURCE : OPEN_SWITCH;
             }
             if (!(start.state.getBlock() instanceof FeederGovernorBlock)
+                    && !(start.state.getBlock() instanceof ThermalBreakerBlock)
                     && !(start.state.getBlock() instanceof SupplyYokeBlock)
                     && level.getBlockTicks().hasScheduledTick(start.pos, start.state.getBlock())) return COOLING;
         }
@@ -552,7 +555,7 @@ public final class PowerCableBlock extends PipeBlock {
                 var pos = probe.immutable();
                 if (tail == start && start.state.getBlock() instanceof RockCondenserBlock && !state.is(cable)) continue;
                 if (noContact && supplyPort(level, pos, state, side)) noContact = false;
-                boolean disconnect = state.getBlock() instanceof PowerDisconnectBlock;
+                boolean disconnect = PowerDisconnectBlock.gate(state);
                 boolean governor = state.getBlock() instanceof FeederGovernorBlock;
                 boolean yoke = state.getBlock() instanceof SupplyYokeBlock;
                 if (state.is(cable) || disconnect || governor || yoke) {
@@ -586,7 +589,8 @@ public final class PowerCableBlock extends PipeBlock {
                             continue;
                         }
                     }
-                    if (!governor && !yoke && level.getBlockTicks().hasScheduledTick(pos, state.getBlock())
+                    if (!governor && !yoke && !(state.getBlock() instanceof ThermalBreakerBlock)
+                            && level.getBlockTicks().hasScheduledTick(pos, state.getBlock())
                             || flow == null && request != Request.PROBE && !PowerCircuit.idle(level, pos)) {
                         if (probingLoad && tail == start && !disconnect) directCableCooling = true;
                         continue;

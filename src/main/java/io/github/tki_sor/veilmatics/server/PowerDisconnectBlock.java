@@ -63,6 +63,11 @@ public final class PowerDisconnectBlock extends RotatedPillarBlock implements Po
         return SHAPES.get(state.getValue(AXIS));
     }
 
+    /// Visible contacts, shared by plain knife switches and thermal cutouts.
+    public static boolean gate(BlockState state) {
+        return state.getBlock() instanceof PowerDisconnectBlock || state.getBlock() instanceof ThermalBreakerBlock;
+    }
+
     static boolean port(BlockState state, Direction side) {
         return state.getValue(AXIS) == side.getAxis();
     }
@@ -78,6 +83,7 @@ public final class PowerDisconnectBlock extends RotatedPillarBlock implements Po
     /// 电从输入端送到输出端；从负载寻源时，进闸和出闸都沿相反方向。
     static boolean allowsSearch(BlockState state, Direction upstream) {
         if (!port(state, upstream)) return false;
+        if (state.getBlock() instanceof ThermalBreakerBlock) return true;
         Direction output = output(state);
         return output == null || output == upstream.getOpposite();
     }
@@ -115,7 +121,7 @@ public final class PowerDisconnectBlock extends RotatedPillarBlock implements Po
     }
 
     static boolean closed(ServerLevel level, BlockPos pos, BlockState state) {
-        return state.getValue(AUTOMATIC) ? Boolean.FALSE.equals(signal(level, pos)) : !state.getValue(OPEN);
+        return automatic(state) ? Boolean.FALSE.equals(signal(level, pos)) : !state.getValue(OPEN);
     }
 
     static void refresh(ServerLevel level, BlockPos pos, BlockState state) {

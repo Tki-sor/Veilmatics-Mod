@@ -1,0 +1,19 @@
+{
+  "model": {
+    "type": "minecraft:composite",
+    "models": [
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/thermal_breaker"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/strip_seated"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/strip_limit_1"
+      }
+    ]
+  }
+}

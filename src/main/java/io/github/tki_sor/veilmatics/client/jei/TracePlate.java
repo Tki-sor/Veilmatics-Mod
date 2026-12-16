@@ -102,8 +102,12 @@ final class TracePlate extends ProcessPlate {
     }
 
     private Component spool() {
-        return source() == TAKEN && preview().chart.end() == TraceRoll.End.SPLICE
-                ? Component.translatable("chart.veilmatics.end.splice") : LABELS[source()];
+        if (source() != TAKEN) return LABELS[source()];
+        return switch (preview().chart.end()) {
+            case SPLICE -> Component.translatable("chart.veilmatics.end.splice");
+            case SAMPLE -> text("echo.drill");
+            default -> LABELS[source()];
+        };
     }
 
     private int source() { return preview().setting(0, WATER); }
@@ -249,7 +253,11 @@ final class TracePlate extends ProcessPlate {
             tip.add(spool());
             tip.add(text(switch (source()) {
                 case JAM -> "trace.belt_info";
-                case TAKEN -> preview().chart.end() == TraceRoll.End.SPLICE ? "trace.cut_info" : "trace.measured_info";
+                case TAKEN -> switch (preview().chart.end()) {
+                    case SPLICE -> "trace.cut_info";
+                    case SAMPLE -> "echo.practice";
+                    default -> "trace.measured_info";
+                };
                 default -> "trace.water_info";
             }));
             tip.add(text("trace.next"));

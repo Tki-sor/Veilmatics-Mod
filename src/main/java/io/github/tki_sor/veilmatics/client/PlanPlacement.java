@@ -186,15 +186,18 @@ public final class PlanPlacement {
                 || block == ContentRegistry.CRANE_RAIL.get()
                 || block == ContentRegistry.PIPE_STAND.get() || block == ContentRegistry.FIN_BANK.get()
                 || block == ContentRegistry.POWER_CABLE.get() || block == ContentRegistry.POWER_DISCONNECT.get()
-                || block == ContentRegistry.FEEDER_GOVERNOR.get() || block == ContentRegistry.SUPPLY_YOKE.get();
+                || block == ContentRegistry.FEEDER_GOVERNOR.get() || block == ContentRegistry.SUPPLY_YOKE.get()
+                || block == ContentRegistry.THERMAL_BREAKER.get();
     }
 
     static boolean inlinePart(BlockState state) {
-        return state.is(ContentRegistry.POWER_DISCONNECT.get()) || state.is(ContentRegistry.FEEDER_GOVERNOR.get());
+        return state.is(ContentRegistry.POWER_DISCONNECT.get()) || state.is(ContentRegistry.FEEDER_GOVERNOR.get())
+                || state.is(ContentRegistry.THERMAL_BREAKER.get());
     }
 
     static boolean inlinePart(ItemStack stack) {
-        return stack.is(ContentRegistry.POWER_DISCONNECT_ITEM.get()) || stack.is(ContentRegistry.FEEDER_GOVERNOR_ITEM.get());
+        return stack.is(ContentRegistry.POWER_DISCONNECT_ITEM.get()) || stack.is(ContentRegistry.FEEDER_GOVERNOR_ITEM.get())
+                || stack.is(ContentRegistry.THERMAL_BREAKER_ITEM.get());
     }
 
     static boolean powerPart(ItemStack stack) {

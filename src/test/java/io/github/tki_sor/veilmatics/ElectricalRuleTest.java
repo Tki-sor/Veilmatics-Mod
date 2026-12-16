@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics;
 
 import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.ThermalStrip;
 import io.github.tki_sor.veilmatics.simulation.YardBeam;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.FeederShare;
@@ -35,7 +36,34 @@ public final class ElectricalRuleTest {
             throw new AssertionError("isolated pilot beam must draw no power");
     }
 
+    private static void thermalStrip() {
+        for (int notch = 0; notch <= ThermalStrip.LAST; notch++) {
+            int held = 0;
+            for (int tick = 0; tick < 10_000; tick += 10) {
+                held = ThermalStrip.paid(ThermalStrip.heat(held, tick - 10L, tick, notch),
+                        ThermalStrip.limitW(notch) / 2);
+                if (ThermalStrip.bands(held) != 0 || ThermalStrip.latched(held, false, true, false))
+                    throw new AssertionError("rated current heated the contacts");
+            }
+        }
+        int held = 0;
+        for (int tick = 0; tick <= 30; tick += 10) {
+            held = ThermalStrip.paid(ThermalStrip.heat(held, tick - 10L, tick, 1), 4_000);
+            if (ThermalStrip.latched(held, false, true, false) != (tick == 30))
+                throw new AssertionError("wrong inrush response");
+        }
+        if (held != 12_000 || ThermalStrip.bands(held) != 4 || ThermalStrip.untilReset(held, 1) != 80
+                || !ThermalStrip.latched(ThermalStrip.heat(held, 30, 109, 1), true, true, true)
+                || ThermalStrip.heat(held, 30, Long.MAX_VALUE, 1) != 0)
+            throw new AssertionError("residual heat or reset margin lost");
+        int cool = ThermalStrip.heat(held, 30, 110, 1);
+        if (cool != 4_000 || ThermalStrip.bands(cool) != 0 || !ThermalStrip.latched(cool, true, false, false)
+                || ThermalStrip.latched(cool, true, false, true) || ThermalStrip.latched(cool, true, true, false))
+            throw new AssertionError("incorrect manual / automatic reset");
+    }
+
     public static void main(String[] args) {
+        thermalStrip();
         yardLight();
         check(Electrical.CABLE_W == 8_000 && Electrical.VOLTAGE * Electrical.CABLE_A == Electrical.CABLE_W);
         check(PowerWindow.LINE_J == 4_000 && PowerWindow.TICKS == 10);

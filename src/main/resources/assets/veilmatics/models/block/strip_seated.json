@@ -1,0 +1,16 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/strip_ceramic",
+    "stone": "veilmatics:block/strip_ceramic",
+    "trip": "veilmatics:block/strip_trip"
+  },
+  "elements": [
+    {"from": [6.15,9.45,4.7], "to": [9.85,11.4,11.3],
+      "faces": {"east":{"texture":"#trip","uv":[0,8,8,12]},"west":{"texture":"#trip","uv":[0,8,8,12]},"up":{"texture":"#trip","uv":[0,8,8,12]}}},
+    {"from": [5.65,10,6.25], "to": [10.35,11.95,9.75],
+      "faces": {"north":{"texture":"#stone","uv":[0,12,8,16]},"east":{"texture":"#stone","uv":[0,12,8,16]},"south":{"texture":"#stone","uv":[0,12,8,16]},"west":{"texture":"#stone","uv":[0,12,8,16]},"up":{"texture":"#trip","uv":[8,8,16,12]}}},
+    {"from": [6.25,11.95,6.85], "to": [9.75,12.3,9.15],
+      "faces": {"north":{"texture":"#trip","uv":[8,8,16,12]},"east":{"texture":"#trip","uv":[8,8,16,12]},"south":{"texture":"#trip","uv":[8,8,16,12]},"west":{"texture":"#trip","uv":[8,8,16,12]},"up":{"texture":"#trip","uv":[8,8,16,12]}}}
+  ]
+}

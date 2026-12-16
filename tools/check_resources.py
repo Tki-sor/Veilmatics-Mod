@@ -15,7 +15,7 @@ DATA = ROOT / "data/veilmatics"
 ELECTRIC = ("steam_generator", "power_cable", "electrolysis_cell", "arcane_assembler")
 EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "mechanical_press", "shaft",
                 "water_wheel", "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
-CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "supply_yoke", "span_mast", "gravity_winch", "weight_frame", "powered_mine", "power_accumulator", "tally_counter", "stock_sensor", "moon_cell_generator",
+CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "supply_yoke", "span_mast", "gravity_winch", "weight_frame", "powered_mine", "power_accumulator", "tally_counter", "stock_sensor", "moon_cell_generator",
           "metered_feeder", "electric_motor", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "surge_tank",
           "service_deck", "guard_rail", "work_lamp", "yard_light", "yard_lens", "line_semaphore", "call_board", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "bridge_crane", "crane_stop")
@@ -489,6 +489,13 @@ def check_blockstates():
     ], axis=switch, open=boolean, automatic=boolean, flow=("both", "positive", "negative"))
 
     governor = {"x": (0, 90), "y": (90, 0), "z": (0, 0)}
+    compare("thermal_breaker", lambda axis, open, rating, heat, retry: [
+        rotation("thermal_breaker", *governor[axis]),
+        rotation("strip_tripped" if open else "strip_seated", *governor[axis]),
+        rotation(f"strip_limit_{rating}", *governor[axis]),
+        *(rotation(f"strip_heat_{i}", *governor[axis]) for i in range(1, heat + 1)),
+        *([rotation("strip_retry", *governor[axis])] if retry else [])
+    ], axis=governor, open=boolean, rating=range(4), heat=range(5), retry=boolean)
     compare("feeder_governor", lambda axis, kw, bypass, load: [
         rotation("feeder_governor", *governor[axis]),
         rotation(f"feeder_governor_stop_{kw}", *governor[axis]),

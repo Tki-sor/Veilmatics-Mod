@@ -148,6 +148,7 @@ public final class WorkshopItemTooltips {
                 about(ARCANE_ASSEMBLER_ITEM, "lock", "quad"),
                 about(POWER_DISCONNECT_ITEM, "auto"),
                 about(FEEDER_GOVERNOR_ITEM, "setting", "shunt", "load"),
+                about(THERMAL_BREAKER_ITEM, "contact", "catch", "reset", "alarm"),
                 about(SUPPLY_YOKE_ITEM, "feed", "select", "lock", "contacts"),
                 about(SPAN_MAST_ITEM, "setup", "tap", "loss", "hold"),
                 about(GRAVITY_WINCH_ITEM, "wind", "power", "shaft", "tap"),

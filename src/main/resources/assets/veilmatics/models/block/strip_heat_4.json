@@ -1,0 +1,13 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/strip_ceramic",
+    "trip": "veilmatics:block/strip_trip"
+  },
+  "elements": [
+    {"light_emission": 8, "from": [11.6,10.6,10.33], "to": [13.6,11.23,11.75],
+      "faces": {"north":{"texture":"#trip","uv":[0,12,8,16]},"east":{"texture":"#trip","uv":[0,12,8,16]},"south":{"texture":"#trip","uv":[0,12,8,16]},"west":{"texture":"#trip","uv":[0,12,8,16]},"up":{"texture":"#trip","uv":[0,12,8,16]}}},
+    {"light_emission": 8, "from": [14,6.25,10.33], "to": [14.15,8.9,11.79],
+      "faces": {"north":{"texture":"#trip","uv":[0,12,8,16]},"east":{"texture":"#trip","uv":[0,12,8,16]},"south":{"texture":"#trip","uv":[0,12,8,16]},"up":{"texture":"#trip","uv":[0,12,8,16]},"down":{"texture":"#trip","uv":[0,12,8,16]}}}
+  ]
+}

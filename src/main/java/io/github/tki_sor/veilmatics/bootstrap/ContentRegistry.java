@@ -35,6 +35,7 @@ import io.github.tki_sor.veilmatics.server.TallyCounterEntity;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import io.github.tki_sor.veilmatics.server.PowerDisconnectBlock;
 import io.github.tki_sor.veilmatics.server.FeederGovernorBlock;
+import io.github.tki_sor.veilmatics.server.ThermalBreakerBlock;
 import io.github.tki_sor.veilmatics.server.SupplyYokeBlock;
 import io.github.tki_sor.veilmatics.server.MastHead;
 import io.github.tki_sor.veilmatics.server.GravityWinchBlock;
@@ -240,6 +241,9 @@ public final class ContentRegistry {
     public static final DeferredBlock<FeederGovernorBlock> FEEDER_GOVERNOR = BLOCKS.registerBlock(
             "feeder_governor", FeederGovernorBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> FEEDER_GOVERNOR_ITEM = ITEMS.registerSimpleBlockItem(FEEDER_GOVERNOR);
+    public static final DeferredBlock<ThermalBreakerBlock> THERMAL_BREAKER = BLOCKS.registerBlock(
+            "thermal_breaker", ThermalBreakerBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> THERMAL_BREAKER_ITEM = ITEMS.registerSimpleBlockItem(THERMAL_BREAKER);
     public static final DeferredBlock<SupplyYokeBlock> SUPPLY_YOKE = BLOCKS.registerBlock(
             "supply_yoke", SupplyYokeBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> SUPPLY_YOKE_ITEM = ITEMS.registerSimpleBlockItem(SUPPLY_YOKE);
@@ -345,7 +349,7 @@ public final class ContentRegistry {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<EnergyBuffer>> ENERGY_BUFFER =
             ENTITIES.register("energy_buffer", () -> new BlockEntityType<>(EnergyBuffer::mount,
                     FLYWHEEL_STARTER.get(), SUPPLY_YOKE.get(), RIVER_PUMP.get(), RELAY_PUMP.get(), WATER_WHEEL.get(), RIDGE_TURBINE.get(),
-                    FOLDWING_TURBINE.get(),
+                    FOLDWING_TURBINE.get(), THERMAL_BREAKER.get(),
                     POWERED_MINE.get(), AMETHYST_COLLECTOR.get(), MOON_CELL_GENERATOR.get(),
                     MOON_RESONATOR.get()));
 
@@ -568,6 +572,7 @@ public final class ContentRegistry {
                     output.accept(POWER_CABLE_ITEM.get());
                     output.accept(POWER_DISCONNECT_ITEM.get());
                     output.accept(FEEDER_GOVERNOR_ITEM.get());
+                    output.accept(THERMAL_BREAKER_ITEM.get());
                     output.accept(SUPPLY_YOKE_ITEM.get());
                     output.accept(SPAN_MAST_ITEM.get());
                     output.accept(GRAVITY_WINCH_ITEM.get());
