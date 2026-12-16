@@ -812,7 +812,7 @@ public final class TransportBlockEntity extends BlockEntity {
         if (!SpurArmBlock.connected(level, top, side)) return push(level, through);
         boolean branch = arm.branchDue();
         var result = offer(level, branch ? side : through);
-        if (result == Handoff.REJECTED) {
+        if (result == Handoff.REJECTED && arm.permitsOverflow()) {
             branch = !branch;
             result = offer(level, branch ? side : through);
         }

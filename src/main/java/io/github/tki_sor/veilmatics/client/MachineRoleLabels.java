@@ -118,6 +118,8 @@ public final class MachineRoleLabels {
     }
 
     public static Component name(PortStencil machine, Role role) {
+        if (machine == PortStencil.TWIN)
+            return Component.translatable("machine_ports.veilmatics.role.twin_" + role.name().toLowerCase(Locale.ROOT));
         if (machine == PortStencil.JIG && role == Role.FEED)
             return Component.translatable("machine_ports.veilmatics.role.jig_align");
         if (machine == PortStencil.LOCATOR && role != Role.POWER)

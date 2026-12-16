@@ -31,10 +31,11 @@ final class AssemblyRecovery {
         long now = level.getGameTime();
         return switch (be) {
             case JigTableEntity table -> empty(table) && table.stowed(now)
-                    && mate(source, false) && noOutsideDrum(source, table);
+                    && mate(source, false) && apron(source, false) && noOutsideDrum(source, table);
             case LocatorTableEntity bed -> empty(bed) && bed.stowed(now) && mate(source, true);
             case TransferTrayEntity tray -> tray.getClass() == TransferTrayEntity.class && empty(tray)
                     && FactoryModules.clearHoist(source);
+            case TwinOutfeedEntity twin -> twin.stowed() && apron(source, true);
             case PickerArmEntity arm -> arm.stowed(now);
             case DemandFeederEntity feeder -> feeder.stowed(now) && pairedFeeder(source, false);
             case StockCarouselEntity wheel -> wheel.stowed(now) && pairedFeeder(source, true);
@@ -69,6 +70,19 @@ final class AssemblyRecovery {
                 : other.getBlock() instanceof LocatorTableBlock;
         return !peer || MachinePorts.resolve(source.level(), next, other)
                 .side(locator ? Role.FEED : Role.PRODUCT) != direction.getOpposite();
+    }
+
+    private static boolean apron(Source source, boolean wing) {
+        var ports = MachinePorts.resolve(source.level(), source.pos(), source.live());
+        var side = ports.side(wing ? Role.FEED : Role.PRODUCT);
+        var next = source.pos().relative(side);
+        if (source.inside(next)) return true;
+        if (!source.level().hasChunkAt(next)) return false;
+        var neighbor = source.level().getBlockState(next);
+        boolean counterpart = wing ? neighbor.getBlock() instanceof JigTableBlock
+                : neighbor.getBlock() instanceof TwinOutfeedBlock;
+        return !counterpart || MachinePorts.resolve(source.level(), next, neighbor)
+                .side(wing ? Role.PRODUCT : Role.FEED) != side.getOpposite();
     }
 
     private static boolean noOutsideDrum(Source source, JigTableEntity table) {

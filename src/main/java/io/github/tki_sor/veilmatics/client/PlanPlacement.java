@@ -120,6 +120,8 @@ public final class PlanPlacement {
             var bed = player.level().getBlockState(pos.below());
             if (!bed.is(ContentRegistry.BELT.get()) || bed.getValue(TransportBlock.SLOPE) != Slope.FLAT) return null;
             state = state.setValue(TransportBlock.FACING, TransportBlock.output(bed).getClockWise());
+        } else if (state.is(ContentRegistry.ROPE_TURN.get())) {
+            state = io.github.tki_sor.veilmatics.server.RopeTurnBlock.aim(player.level(), pos, state, direction(player));
         } else if (state.is(ContentRegistry.CRANE_INDEXER.get())) {
             if (!player.level().getBlockState(pos.below()).is(ContentRegistry.BRIDGE_CRANE.get())) return null;
         } else if (state.is(ContentRegistry.CRANE_STOP.get())) {
@@ -172,7 +174,7 @@ public final class PlanPlacement {
         if (check(pos, state) != Status.READY) return state;
         boolean crafter = state.is(Blocks.CRAFTER);
         boolean runway = state.is(ContentRegistry.CRANE_RAIL.get()) || state.is(ContentRegistry.BRIDGE_CRANE.get())
-                || state.is(ContentRegistry.ROPEWAY_STATION.get());
+                || state.is(ContentRegistry.ROPEWAY_STATION.get()) || state.is(ContentRegistry.ROPE_TURN.get());
         var attempt = find(pos, preferred == null || readsStock(state) || crafter || runway || state.is(ContentRegistry.SADDLE_PIPE.get()) || state.is(ContentRegistry.CAM_DRUM.get())
                 || state.is(ContentRegistry.MOON_POST.get()) || state.is(ContentRegistry.PRISM_MIRROR.get())
                 || state.is(ContentRegistry.RATIO_BALANCE.get()) || state.is(ContentRegistry.WET_TOWER.get())
@@ -572,7 +574,7 @@ public final class PlanPlacement {
                 || planned.is(ContentRegistry.ROUTE_FLAG.get())
                 || planned.is(ContentRegistry.WITNESS_RELAY.get())
                 || planned.is(ContentRegistry.DEVIATION_RELAY.get())
-                || planned.is(ContentRegistry.ROPEWAY_STATION.get())
+                || planned.is(ContentRegistry.ROPEWAY_STATION.get()) || planned.is(ContentRegistry.ROPE_TURN.get())
                 || planned.is(ContentRegistry.BRIDGE_CRANE.get()) || planned.is(ContentRegistry.RECUPERATOR.get())
                 || planned.is(ContentRegistry.LOT_GATE.get())
                 || planned.is(ContentRegistry.BELT.get()) || planned.is(ContentRegistry.PAIRING_DRUM.get())
@@ -618,6 +620,7 @@ public final class PlanPlacement {
                 && !frontOutputMachine(state) && !readsStock(state) && !state.is(ContentRegistry.SLUICE.get())
                 && !state.is(ContentRegistry.HELIOSTAT.get())
                 && !state.is(ContentRegistry.SHAFT_CLUTCH.get()) && !state.is(ContentRegistry.STOCK_GATE.get()) && !elbow
+                && !state.is(ContentRegistry.ROPE_TURN.get())
                 && !state.is(ContentRegistry.BRIDGE_CRANE.get()) && !state.is(ContentRegistry.ROPEWAY_STATION.get())
                 && !state.is(ContentRegistry.AMETHYST_COLLECTOR.get()) && !transport(state) && !crafter && !receiver)
                 || stack.has(DataComponents.CONSUMABLE) || stack.has(DataComponents.BLOCK_ENTITY_DATA)

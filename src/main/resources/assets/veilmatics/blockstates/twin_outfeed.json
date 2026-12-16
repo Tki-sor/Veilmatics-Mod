@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/twin_outfeed"
+    },
+    "facing=east": {
+      "model": "veilmatics:block/twin_outfeed",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/twin_outfeed",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/twin_outfeed",
+      "y": 270
+    }
+  }
+}

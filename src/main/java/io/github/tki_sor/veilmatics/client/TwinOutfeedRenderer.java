@@ -1,0 +1,171 @@
+package io.github.tki_sor.veilmatics.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.TwinOutfeedEntity;
+import net.minecraft.client.core.registries.ClientRegistries;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.client.renderer.item.ItemModelResolver;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.Direction;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.registries.RegisterEvent;
+
+/// A matched pair of telescoping shoes. An occupied shoe stops at its
+/// actual mouth. A diverted piece must physically cross to the free side.
+@EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
+public final class TwinOutfeedRenderer implements BlockEntityRenderer<TwinOutfeedEntity, TwinOutfeedRenderer.State> {
+    private static final int DARK = 0xFF1B2832, STEEL = 0xFF4F6574, LIP = 0xFF8AA3A7;
+    private static final int WARM = 0xFFE5A561, BRASS = 0xFFA76340, BROWN = 0xFF714233;
+    private static final int COOL = 0xFF8BDDBE, PATINA = 0xFF409582;
+    private final ItemModelResolver models;
+
+    @SubscribeEvent
+    public static void register(RegisterEvent event) {
+        event.register(ClientRegistries.BLOCK_ENTITY_RENDERER, ContentRegistry.TWIN_WINGS.getId(),
+                () -> (BlockEntityRendererProvider<TwinOutfeedEntity, State>) TwinOutfeedRenderer::new);
+    }
+
+    private TwinOutfeedRenderer(BlockEntityRendererProvider.Context context) {
+        models = context.itemModelResolver();
+    }
+
+    public static final class State extends BlockEntityRenderState {
+        final ItemStackRenderState icon = new ItemStackRenderState();
+        SolidView eye = SolidView.RELATIVE;
+        boolean visible, near, coupled, blocked, crossing;
+        Direction intake = Direction.SOUTH, left = Direction.WEST, right = Direction.EAST;
+        int load;
+        float stroke;
+    }
+
+    @Override public State createRenderState() { return new State(); }
+
+    @Override public void extractRenderState(TwinOutfeedEntity table, State state, float partial,
+                                             Vec3 camera, ModelFeatureRenderer.CrumblingOverlay overlay) {
+        BlockEntityRenderer.super.extractRenderState(table, state, partial, camera, overlay);
+        state.icon.clear();
+        state.visible = false;
+        var level = table.getLevel();
+        var pos = table.getBlockPos();
+        if (level == null || pos.getY() > WorkshopCutaway.ceiling()) return;
+        double x = camera.x - pos.getX() - .5, y = camera.y - pos.getY() - .5, z = camera.z - pos.getZ() - .5;
+        double distance = x*x + y*y + z*z;
+        if (distance > 32 * 32) return;
+        state.visible = true;
+        state.near = distance < 16 * 16;
+        state.eye = SolidView.facing(x, y, z, 0, -1);
+        state.load = table.loadMask();
+        state.intake = table.guide(0);
+        state.left = table.guide(1);
+        state.right = table.guide(2);
+        state.coupled = table.coupled();
+        state.blocked = table.stalled();
+        state.crossing = table.returning();
+        state.stroke = WorkshopMotion.reduced() ? 1 : table.progress(level.getGameTime(), partial);
+        if (state.load != 0 && table.icon() != Items.AIR)
+            models.updateForTopItem(state.icon, new ItemStack(table.icon()), ItemDisplayContext.FIXED, level, null, 0);
+    }
+
+    private static void socket(Direction face, int shade, int rind, SolidView eye, PoseStack poses,
+                               SubmitNodeCollector out, int light) {
+        float x = 8 + face.getStepX() * 7.15F, z = 8 + face.getStepZ() * 7.15F;
+        float y = face == Direction.UP ? 9.02F : face == Direction.DOWN ? .5F : 6.9F;
+        float w = face.getStepX() == 0 ? 2.38F : .81F, d = face.getStepZ() == 0 ? 2.38F : .81F;
+        out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, mesh) -> {
+            LiquidMesh.solid(eye,pose,mesh,light,x-w,y-.48F,z-d,x+w,y+.43F,z+d,shade,rind,DARK);
+            if (face.getAxis().isVertical())
+                LiquidMesh.solid(eye,pose,mesh,light,x-1.63F,y+.43F,z-1.63F,
+                        x+1.63F,y+.53F,z+1.63F,DARK,STEEL,DARK);
+        });
+    }
+
+    private static void shoe(State state, int bit, PoseStack poses, SubmitNodeCollector out) {
+        boolean carrying = (state.load & bit) != 0;
+        boolean first = bit == 1;
+        var home = state.intake;
+        var guide = first ? state.left : state.right;
+        float hand = first ? -1 : 1;
+        float a = carrying ? state.stroke : 0;
+        float t = a * a * (3 - 2 * a);
+        boolean cross = carrying && state.crossing;
+        if (cross) home = first ? state.right : state.left;
+        float x0 = (cross ? 5.38F : 4.32F) * home.getStepX();
+        float z0 = (cross ? 5.38F : 4.32F) * home.getStepZ();
+        if (!cross) {
+            x0 += hand * 2.75F * (home.getStepY() != 0 ? 1 : home.getStepZ());
+            z0 -= hand * 2.75F * home.getStepX();
+        }
+        float x1 = guide.getStepX() * 5.38F, z1 = guide.getStepZ() * 5.38F;
+        if (guide.getStepY() != 0 || state.left == state.right) {
+            x1 += 2.35F * hand * (guide.getStepX() == 0 ? 1 : 0);
+            z1 += 2.35F * hand * (guide.getStepX() != 0 ? 1 : 0);
+        }
+        float x = 8 + x0 + (x1 - x0) * t, z = 8 + z0 + (z1 - z0) * t;
+        float rise = (1 - t) * Math.max(0, home.getStepY()) + t * Math.max(0, guide.getStepY());
+        float y = 7.46F + 3.42F * rise + 3.7F * t * (1 - t);
+        int light = state.lightCoords;
+        int color = carrying && state.blocked ? 0xFFFF9068 : first ? COOL : WARM;
+        int mid = carrying && state.blocked ? 0xFF9B4733 : first ? PATINA : BRASS;
+        var eye = state.eye;
+        var near = state.near;
+        out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, mesh) -> {
+            if (near) {
+                // Orthogonal slide with a real off-centre fulcrum.
+                float pin = 8 + hand * 2.7F;
+                LiquidMesh.solid(eye,pose,mesh,light,pin-.44F,6.12F,Math.min(8,z)-.5F,
+                        pin+.44F,6.68F,Math.max(8,z)+.5F,LIP,STEEL,DARK);
+                LiquidMesh.solid(eye,pose,mesh,light,Math.min(pin,x)-.5F,6.68F,z-.47F,
+                        Math.max(pin,x)+.5F,7.15F,z+.47F,WARM,BRASS,BROWN);
+                LiquidMesh.solid(eye,pose,mesh,light,x-.56F,7.1F,z-.64F,x+.56F,y+.05F,z+.64F,STEEL,DARK,DARK);
+            }
+            LiquidMesh.solid(eye,pose,mesh,light,x-2.24F,y,z-2.24F,x+2.24F,y+.6F,z+2.24F,STEEL,DARK,DARK);
+            LiquidMesh.solid(eye,pose,mesh,light,x-2.3F,y+.6F,z-2.17F,x+2.3F,y+1.03F,z-1.53F,color,mid,DARK);
+            LiquidMesh.solid(eye,pose,mesh,light,x-2.3F,y+.6F,z+1.53F,x+2.3F,y+1.03F,z+2.17F,color,mid,DARK);
+        });
+        if (!carrying || state.icon.isEmpty()) return;
+        poses.pushPose();
+        poses.translate(x, y+1.82F, z);
+        poses.rotateDegrees(Axis.XP,-90);
+        poses.scale(6.36F,6.36F,2.24F);
+        state.icon.submit(poses, out, light, OverlayTexture.NO_OVERLAY, 0);
+        poses.popPose();
+    }
+
+    @Override public void submit(State state, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
+        if (!state.visible) return;
+        poses.pushPose();
+        poses.scale(.0625F,.0625F,.0625F);
+        if (state.near) {
+            socket(state.intake, LIP, STEEL, state.eye, poses, out, state.lightCoords);
+            if (state.left != state.intake) socket(state.left, COOL, PATINA, state.eye, poses, out, state.lightCoords);
+            if (state.right != state.intake && state.right != state.left)
+                socket(state.right, WARM, BRASS, state.eye, poses, out, state.lightCoords);
+        }
+        shoe(state, 1, poses, out);
+        shoe(state, 2, poses, out);
+        if (state.coupled) {
+            var eye = state.eye;
+            int light = state.lightCoords;
+            out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, mesh) ->
+                    LiquidMesh.solid(eye,pose,mesh,light,4.45F,7.22F,7.4F,11.55F,7.62F,8.6F,
+                            0xFFFFDA93,WARM,BROWN));
+        }
+        poses.popPose();
+    }
+}

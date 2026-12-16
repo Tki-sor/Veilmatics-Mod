@@ -89,6 +89,14 @@ final class ModuleLinks {
     private static boolean goods(BlockState a, @Nullable MachinePorts aPorts, Direction side,
                                  BlockState b, @Nullable MachinePorts bPorts) {
         var back = side.getOpposite();
+        // An outfeed bolts directly to a die, not to an arbitrary goods
+        // source. Do not treat a store abutting its input as an active pull.
+        if (a.getBlock() instanceof TwinOutfeedBlock) {
+            if (aPorts == null || b.getBlock() instanceof TwinOutfeedBlock) return false;
+            if (aPorts.side(Role.FEED) == side) return b.getBlock() instanceof JigTableBlock && exits(b, bPorts, back);
+            return exits(a, aPorts, side) && (enters(b, bPorts, back) || warehouse(b));
+        }
+        if (b.getBlock() instanceof TwinOutfeedBlock) return goods(b, bPorts, back, a, aPorts);
         return exits(a, aPorts, side) && (enters(b, bPorts, back) || warehouse(b))
                 || exits(b, bPorts, back) && (enters(a, aPorts, side) || warehouse(a))
                 || warehouse(a) && reaches(b, bPorts, back) || warehouse(b) && reaches(a, aPorts, side);

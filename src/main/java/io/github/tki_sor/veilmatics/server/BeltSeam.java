@@ -28,7 +28,7 @@ public final class BeltSeam {
         var type = PortStencil.of(state);
         return type != null && switch (type) {
             case PRESS, ELECTROLYSIS, ASSEMBLER, INFUSER, FURNACE, STEAM, SWAGE, RIFFLE, JIG, LOCATOR,
-                    PICKER -> true;
+                    PICKER, TWIN -> true;
             default -> false;
         };
     }
@@ -39,7 +39,9 @@ public final class BeltSeam {
         for (var key : type.roles()) {
             if (ports.side(key) != face) continue;
             role |= switch (key) {
-                case FEED, REAGENT, CELL, FUEL -> IN;
+                // The paired inlet bolts to the die, never to an incoming belt.
+                case FEED -> type == PortStencil.TWIN ? 0 : IN;
+                case REAGENT, CELL, FUEL -> IN;
                 case MEDIUM -> type == PortStencil.ASSEMBLER || type == PortStencil.LOCATOR ? IN : 0;
                 case COOLING -> type == PortStencil.FURNACE ? IN : 0;
                 case PRODUCT, BYPRODUCT -> OUT;

@@ -20,7 +20,8 @@ import org.jspecify.annotations.Nullable;
 final class LiftModules implements ModuleRule {
     @Override public boolean matches(BlockState state) {
         var block = state.getBlock();
-        return block instanceof RopewayStationBlock || block instanceof RopeMastBlock || block instanceof BridgeCraneBlock
+        return block instanceof RopeTurnBlock || block instanceof RopewayStationBlock || block instanceof RopeMastBlock
+                || block instanceof BridgeCraneBlock
                 || block instanceof CraneRailBlock || block instanceof CraneStopBlock || block instanceof CraneIndexerBlock
                 || block instanceof TransportBlock.Lift || block instanceof LandingHeadBlock;
     }
@@ -35,6 +36,12 @@ final class LiftModules implements ModuleRule {
     @Override public boolean complete(Source source) {
         var block = source.live().getBlock();
         if (block instanceof CraneRailBlock || block instanceof TransportBlock.Lift) return true;
+        if (block instanceof RopeTurnBlock) {
+            var face = source.live().getValue(RopeTurnBlock.FACING);
+            return source.inside(source.pos().above()) && source.inside(source.pos().relative(face))
+                    && source.level().getBlockState(source.pos().above()).getBlock() instanceof RopewayStationBlock
+                    && RopeTurnEntity.opposite(source.level(), source.pos(), face);
+        }
         if (block instanceof CraneIndexerBlock) {
             var below = source.pos().below();
             return source.inside(below) && source.level().getBlockState(below).getBlock() instanceof BridgeCraneBlock;
@@ -51,6 +58,8 @@ final class LiftModules implements ModuleRule {
         if (block instanceof BridgeCraneBlock)
             return unit instanceof BridgeCraneEntity hoist && hoist.selected() != Items.AIR;
         if (!(unit instanceof RopewayStationEntity post)) return false;
+        if (source.level().getBlockState(source.pos().below()).getBlock() instanceof RopeTurnBlock
+                && !source.inside(source.pos().below())) return false;
         int height = RopeMastBlock.height(source.level(), source.pos());
         for (int h = 1; h <= height; h++) if (!source.inside(source.pos().above(h))) return false;
         // A cut cable leaves a fresh terminal. A cut through a tower must
@@ -86,6 +95,8 @@ final class LiftModules implements ModuleRule {
             return TransportBlockEntity.present(source.level(), pos) instanceof BridgeCraneEntity crane
                     && crane.parkedForRemoval();
         }
+        if (block instanceof RopeTurnBlock)
+            return TransportBlockEntity.present(source.level(), pos) instanceof RopeTurnEntity tray && tray.empty();
         if (block instanceof CraneIndexerBlock) return !state.getValue(CraneIndexerBlock.TRIP);
         if (block instanceof CraneStopBlock) return !state.getValue(CraneStopBlock.ARRIVAL);
         if (block instanceof RopeMastBlock || block instanceof RopewayStationBlock) {
@@ -172,7 +183,8 @@ final class LiftModules implements ModuleRule {
             var face = shell.getValue(TransportBlock.FACING);
             return ModuleRule.bit(face) | ModuleRule.bit(face.getOpposite());
         }
-        if (shell.getBlock() instanceof RopeMastBlock || shell.getBlock() instanceof CraneIndexerBlock) return 0;
+        if (shell.getBlock() instanceof RopeMastBlock || shell.getBlock() instanceof CraneIndexerBlock
+                || shell.getBlock() instanceof RopeTurnBlock) return 0;
         if (shell.getBlock() instanceof CraneStopBlock) return ModuleRule.bit(Direction.DOWN);
         if (shell.getBlock() instanceof CraneRailBlock) return note.number(0);
         var front = shell.getValue(BridgeCraneBlock.FACING);
@@ -232,6 +244,14 @@ final class LiftModules implements ModuleRule {
             return base != null && base.getBlock() instanceof CraneRailBlock
                     && base.getValue(CraneRailBlock.AXIS) == site.state().getValue(CraneStopBlock.AXIS)
                     && plainOrder(site.note());
+        }
+        if (block instanceof RopeTurnBlock) {
+            var face = site.state().getValue(RopeTurnBlock.FACING);
+            var next = site.planned(site.pos().relative(face));
+            var station = site.planned(site.pos().above());
+            return site.note().equals(Note.EMPTY) && station != null && station.getBlock() instanceof RopewayStationBlock
+                    && next != null && next.getBlock() instanceof RopeTurnBlock
+                    && next.getValue(RopeTurnBlock.FACING) == face.getOpposite();
         }
         if (block instanceof RopewayStationBlock) return validLink(site);
         if (block instanceof RopeMastBlock) {
@@ -301,6 +321,10 @@ final class LiftModules implements ModuleRule {
     @Override public int conflict(Site site) {
         var block = site.state().getBlock();
         if (block instanceof TransportBlock.Lift || block instanceof LandingHeadBlock) return liftConflict(site);
+        if (block instanceof RopewayStationBlock && !site.inside(site.pos().below())) {
+            var bed = PowerCableBlock.loaded(site.level(), site.pos().below());
+            if (bed == null || bed.getBlock() instanceof RopeTurnBlock) return ModuleRule.bit(Direction.DOWN);
+        }
         if (!(block instanceof CraneRailBlock || block instanceof BridgeCraneBlock)) return 0;
         int forbidden = 0;
         for (var side : Direction.Plane.HORIZONTAL) {

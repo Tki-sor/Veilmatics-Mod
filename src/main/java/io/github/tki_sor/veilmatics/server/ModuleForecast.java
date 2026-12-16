@@ -94,19 +94,22 @@ public final class ModuleForecast {
     /// a store this delay, or assume a belt on an unselected external port.
     private @Nullable Line slide(int index, Part jig) {
         var side = jig.ports().side(PRODUCT);
-        if (!side.getAxis().isHorizontal()) return null;
         var end = at.get(jig.offset().relative(side));
         if (end == null) return null;
         var part = parts.get(end);
-        if (!(part.shape().getBlock() instanceof TransportBlock.Belt)
+        boolean wings = part.shape().getBlock() instanceof TwinOutfeedBlock && part.ports() != null
+                && part.ports().side(FEED) == side.getOpposite();
+        if (!wings && (!side.getAxis().isHorizontal() || !(part.shape().getBlock() instanceof TransportBlock.Belt)
                 || !ConveyorGeometry.takesFromMachine(part.shape(), part.offset(), jig.offset(),
-                TransportBlock.output(part.shape()).getOpposite())) return null;
+                TransportBlock.output(part.shape()).getOpposite()))) return null;
         var note = jig.note();
         int batch = AssemblyModules.batchSize(note);
         if (batch < 2) return null;
         var nominal = ModuleDemand.read(jig.shape(), note);
         if (nominal.itemId() <= 0) return null;
-        int ticks = AssemblyClock.dispatchTicks(AssemblyModules.paired(note), batch, true);
+        // Both wings return before the die's next unpaid release stroke.
+        int visits = wings ? Math.ceilDiv(batch, 2) : batch;
+        int ticks = AssemblyClock.dispatchTicks(AssemblyModules.paired(note), visits, true);
         int rate = Math.ceilDiv(MINUTE * batch, ticks);
         return rate >= nominal.milliItemsPerMinute() ? null
                 : new Line(index, end, nominal.itemId(), nominal.itemId(), nominal.milliItemsPerMinute(), rate);
@@ -207,6 +210,8 @@ public final class ModuleForecast {
 
     private static boolean mayFeed(Part part, Direction toward) {
         return part.shape().getBlock() instanceof TransportBlock || sends(part, toward)
+                || part.shape().getBlock() instanceof TwinOutfeedBlock && part.ports() != null
+                && part.ports().side(BYPRODUCT) == toward
                 || part.shape().is(net.minecraft.world.level.block.Blocks.HOPPER);
     }
 

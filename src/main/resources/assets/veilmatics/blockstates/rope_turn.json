@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/rope_turn"
+    },
+    "facing=east": {
+      "model": "veilmatics:block/rope_turn",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/rope_turn",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/rope_turn",
+      "y": 270
+    }
+  }
+}

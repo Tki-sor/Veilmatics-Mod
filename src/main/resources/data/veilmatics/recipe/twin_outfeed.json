@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "T": "veilmatics:transfer_tray",
+    "S": "veilmatics:shaft",
+    "C": "minecraft:copper_ingot",
+    "P": "veilmatics:iron_plate"
+  },
+  "pattern": [
+    "T T",
+    "CSC",
+    "P P"
+  ],
+  "result": {
+    "id": "veilmatics:twin_outfeed",
+    "count": 1
+  }
+}

@@ -39,6 +39,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 public final class SpurArmGameTests {
     private static final Identifier CAM = id("spur_ratchet");
     private static final Identifier STOP = id("spur_bypass");
+    private static final Identifier PAIR = id("spur_pairs");
     private static final Identifier CLIP = id("spur_retrofit");
 
     private SpurArmGameTests() {}
@@ -49,13 +50,14 @@ public final class SpurArmGameTests {
         event.register(Registries.TEST_FUNCTION, registry -> {
             registry.register(CAM, SpurArmGameTests::ratio);
             registry.register(STOP, SpurArmGameTests::bypass);
+            registry.register(PAIR, SpurArmGameTests::pairs);
             registry.register(CLIP, SpurArmGameTests::retrofit);
         });
     }
 
     @SubscribeEvent public static void tests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(CAM);
-        for (var key : List.of(CAM, STOP, CLIP)) {
+        for (var key : List.of(CAM, STOP, CLIP, PAIR)) {
             var data = new TestData<>(environment, id("workshop_test"), 560, 0, true);
             event.registerTest(key, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, key), data));
         }
@@ -141,6 +143,27 @@ public final class SpurArmGameTests {
     private static void fill(BarrelBlockEntity box) {
         for (int i = 0; i < box.getContainerSize(); i++)
             box.setItem(i, new ItemStack(Items.COBBLESTONE, 64));
+    }
+
+    private static void pairs(GameTestHelper test) {
+        var a = line(test, START, Direction.EAST, Direction.SOUTH, false);
+        a.setup(4);
+        fill(a.out);
+        a.supply(12);
+        test.startSequence().thenExecuteAfter(140, () -> {
+            a.total(12);
+            var head = test.getBlockEntity(START.above(), SpurArmEntity.class);
+            test.assertValueEqual(a.main.countItem(Items.IRON_INGOT), 2, "甲线只领第一对");
+            test.assertValueEqual(a.bed(START.south()), 1, "乙线先领一片");
+            test.assertValueEqual(a.bed(START), 1, "另一片留在原带，不因堵塞错送到甲线");
+            test.assertValueEqual(head.teeth(), 3, "第二对实收一件，第四齿待命");
+            var registries = test.getLevel().registryAccess();
+            var saved = BlockEntity.loadStatic(test.absolutePos(START.above()), test.getBlockState(START.above()),
+                    head.saveWithFullMetadata(registries), registries);
+            test.assertTrue(saved instanceof SpurArmEntity copy && copy.branchDue() && copy.teeth() == 3,
+                    "重进时仍补乙线第二片");
+            a.out.clearContent();
+        }).thenExecuteAfter(240, () -> a.verify(6, 6)).thenSucceed();
     }
 
     private static void bypass(GameTestHelper test) {

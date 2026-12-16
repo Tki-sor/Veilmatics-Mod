@@ -120,6 +120,8 @@ import io.github.tki_sor.veilmatics.server.PointStandBlock;
 import io.github.tki_sor.veilmatics.server.PointStandEntity;
 import io.github.tki_sor.veilmatics.server.ShuttleDockEntity;
 import io.github.tki_sor.veilmatics.server.ShuttleDockBlock;
+import io.github.tki_sor.veilmatics.server.RopeTurnBlock;
+import io.github.tki_sor.veilmatics.server.RopeTurnEntity;
 import io.github.tki_sor.veilmatics.server.RopewayStationEntity;
 import io.github.tki_sor.veilmatics.server.RopeMastBlock;
 import io.github.tki_sor.veilmatics.server.RopewayStationBlock;
@@ -156,6 +158,8 @@ import io.github.tki_sor.veilmatics.server.DispatchTableEntity;
 import io.github.tki_sor.veilmatics.server.StackerBlock;
 import io.github.tki_sor.veilmatics.server.StackerEntity;
 import io.github.tki_sor.veilmatics.server.WorksCrateBlock;
+import io.github.tki_sor.veilmatics.server.TwinOutfeedBlock;
+import io.github.tki_sor.veilmatics.server.TwinOutfeedEntity;
 import io.github.tki_sor.veilmatics.server.WeighPanBlock;
 import io.github.tki_sor.veilmatics.server.WeighPanEntity;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
@@ -597,6 +601,11 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> SHUTTLE_DOCK_ITEM = ITEMS.registerSimpleBlockItem(SHUTTLE_DOCK);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ShuttleDockEntity>> SHUTTLE_DOCK_ENTITY =
             ENTITIES.register("shuttle_dock", () -> new BlockEntityType<>(ShuttleDockEntity::new, SHUTTLE_DOCK.get()));
+    public static final DeferredBlock<RopeTurnBlock> ROPE_TURN = BLOCKS.registerBlock(
+            "rope_turn", RopeTurnBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> ROPE_TURN_ITEM = ITEMS.registerSimpleBlockItem(ROPE_TURN);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RopeTurnEntity>> ROPE_TURN_ENTITY =
+            ENTITIES.register("rope_turn", () -> new BlockEntityType<>(RopeTurnEntity::new, ROPE_TURN.get()));
     public static final DeferredBlock<RopeMastBlock> ROPE_MAST = BLOCKS.registerBlock(
             "rope_mast", RopeMastBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> ROPE_MAST_ITEM = ITEMS.registerSimpleBlockItem(ROPE_MAST);
@@ -811,6 +820,12 @@ public final class ContentRegistry {
     public static final DeferredBlock<WorksCrateBlock> WORKS_CRATE = BLOCKS.registerBlock(
             "works_crate", WorksCrateBlock::new, ContentRegistry::machine);
     public static final DeferredItem<BlockItem> WORKS_CRATE_ITEM = ITEMS.registerSimpleBlockItem(WORKS_CRATE);
+    public static final DeferredBlock<TwinOutfeedBlock> TWIN_OUTFEED = BLOCKS.registerBlock(
+            "twin_outfeed", TwinOutfeedBlock::new, properties -> machine(properties).noOcclusion());
+    public static final DeferredItem<BlockItem> TWIN_OUTFEED_ITEM = ITEMS.registerSimpleBlockItem(TWIN_OUTFEED);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<TwinOutfeedEntity>> TWIN_WINGS =
+            ENTITIES.register("twin_wings", () -> new BlockEntityType<>(TwinOutfeedEntity::new, TWIN_OUTFEED.get()));
+
     public static final DeferredBlock<WeighPanBlock> WEIGH_PAN = BLOCKS.registerBlock(
             "weigh_pan", WeighPanBlock::new, properties -> machine(properties).noOcclusion());
     public static final DeferredItem<BlockItem> WEIGH_PAN_ITEM = ITEMS.registerSimpleBlockItem(WEIGH_PAN);

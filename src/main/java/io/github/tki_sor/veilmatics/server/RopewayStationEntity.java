@@ -305,14 +305,24 @@ public final class RopewayStationEntity extends BlockEntity {
     }
 
     private State load(ServerLevel server, RopewayStationEntity remote) {
-        var source = FreightBay.find(server, worldPosition.relative(face().getOpposite()));
-        var destination = FreightBay.find(server, remote.worldPosition.below());
-        if (source == null || destination == null) return State.NO_BAY;
+        // A pair of transshipment tables substitutes for the two rear
+        // chests. Never draw from a building behind an incomplete pair.
+        boolean transfer = server.getBlockState(worldPosition.below()).getBlock() instanceof RopeTurnBlock;
+        var local = transfer ? RopeTurnEntity.at(server, worldPosition.below()) : null;
+        var sender = local == null ? null : local.paired(server);
+        var source = transfer ? null : FreightBay.find(server, worldPosition.relative(face().getOpposite()));
+        if (sender == null && source == null) return State.NO_BAY;
+        var below = remote.worldPosition.below();
+        var receiver = RopeTurnEntity.at(server, below);
+        var destination = receiver == null ? FreightBay.find(server, below) : null;
+        if (receiver == null ? destination == null : receiver.paired(server) == null) return State.NO_BAY;
         State result = State.EMPTY;
-        for (int i = 0; i < source.getContainerSize(); i++) {
-            var stack = source.getItem(i);
+        int slots = sender != null ? 1 : source.getContainerSize();
+        for (int i = 0; i < slots; i++) {
+            var stack = sender != null ? sender.ready(server) : source.getItem(i);
             if (CraneManifest.direct(stack) == null) continue;
-            int amount = Math.min(RopeSpan.BATCH, Math.min(stack.getCount(), FreightBay.capacity(destination, stack)));
+            int room = receiver != null ? receiver.room(server, stack) : FreightBay.capacity(destination, stack);
+            int amount = Math.min(RopeSpan.BATCH, Math.min(stack.getCount(), room));
             if (amount <= 0) {
                 result = State.FULL;
                 continue;
@@ -320,8 +330,11 @@ public final class RopewayStationEntity extends BlockEntity {
             // Publish ownership before a stock change can fire a comparator.
             basket = stack.copyWithCount(amount);
             server.blockEntityChanged(worldPosition);
-            source.setItem(i, stack.copyWithCount(stack.getCount() - amount));
-            source.setChanged();
+            if (sender != null) sender.release(server, amount);
+            else {
+                source.setItem(i, stack.copyWithCount(stack.getCount() - amount));
+                source.setChanged();
+            }
             return State.READY;
         }
         return result;
@@ -329,7 +342,18 @@ public final class RopewayStationEntity extends BlockEntity {
 
     private boolean land(ServerLevel server, RopewayStationEntity remote) {
         if (basket.isEmpty()) return true;
-        var destination = FreightBay.find(server, remote.worldPosition.below());
+        var below = remote.worldPosition.below();
+        var receiver = RopeTurnEntity.at(server, below);
+        if (receiver != null) {
+            if (receiver.paired(server) == null || receiver.room(server, basket) < basket.getCount()) return false;
+            var cargo = basket;
+            basket = ItemStack.EMPTY;
+            server.blockEntityChanged(worldPosition);
+            receiver.land(server, cargo);
+            publish(server);
+            return true;
+        }
+        var destination = FreightBay.find(server, below);
         if (destination == null) return false;
         int slot = FreightBay.landing(destination, basket);
         if (slot < 0) return false;

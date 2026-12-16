@@ -345,6 +345,8 @@ public final class JigTableEntity extends AssemblyBed {
 
     private boolean route(ServerLevel server, Direction out, ItemStack stack) {
         if (!server.hasChunkAt(worldPosition.relative(out))) return false;
+        if (TransportBlockEntity.present(server, worldPosition.relative(out)) instanceof TwinOutfeedEntity tray)
+            return tray.admits(server, out.getOpposite());
         return PickerRoute.offer(server, worldPosition, out, -1, stack.copyWithCount(1), false) != null;
     }
 
@@ -352,8 +354,18 @@ public final class JigTableEntity extends AssemblyBed {
     /// Belts take one unit; an adjacent store can receive the whole batch.
     private void discharge(ServerLevel server, Direction out) {
         phase = Phase.BLOCKED;
-        var end = FreightBay.find(server, worldPosition.relative(out));
         int count = releaseLimit();
+        if (TransportBlockEntity.present(server, worldPosition.relative(out)) instanceof TwinOutfeedEntity tray) {
+            if (count < 1 || !tray.admits(server, out.getOpposite())) return;
+            count = Math.min(2, count);
+            var goods = batch.split(count);
+            dispatched(count);
+            phase = Phase.SENT;
+            tray.catchLot(server, goods);
+            observe(server, count);
+            return;
+        }
+        var end = FreightBay.find(server, worldPosition.relative(out));
         int slot = end == null ? -1 : FreightBay.landing(end, batch.copyWithCount(count));
         if (slot >= 0) {
             ItemStack cargo = batch.split(count);

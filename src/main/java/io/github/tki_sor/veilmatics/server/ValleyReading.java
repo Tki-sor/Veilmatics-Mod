@@ -22,7 +22,8 @@ import org.jspecify.annotations.Nullable;
 /// Only the local owner can ask for it, while the route book is open. Never
 /// hand a world, inventory, mutable position, or ItemStack to the GUI thread.
 public record ValleyReading(long time, Bin quay, Car rope, Bin landing, Cell first,
-                            Cell second, Bin pickup, Bin branch, Car trolley, Bin store, State collector) {
+                            Cell second, Bin pickup, Bin branch, Car trolley, Bin store, State collector,
+                            Approach feed) {
     public enum State {
         OFFLINE, MISSING, READY, WORK, EMPTY, FULL, POWER, DRIVE, STOPPED
     }
@@ -33,6 +34,22 @@ public record ValleyReading(long time, Bin quay, Car rope, Bin landing, Cell fir
     public record Car(State state, float position, int pieces) {}
     public record Dial(State state, int items, int shortfall) {}
     public record Flight(int n, int eighths, boolean waiting) {}
+
+    /// A mirrored line draws from an independent east box. An unrotated
+    /// line can take an ordinary local box *or* share the gorge's landing.
+    /// Report all seven interconnecting beds, not a guessed split rate.
+    public enum Path { EAST, LOCAL, FORK, BACKWARDS, BED, TURN, END }
+
+    public record Approach(Path path, State state, Bin inlet, int cam, int tooth, boolean sideDue,
+                           int gaps, List<Flight> belt) {
+        public boolean fork() { return cam >= 0; }
+        public int broken() { return gaps == 0 ? 0 : Integer.numberOfTrailingZeros(gaps) + 1; }
+        public int queued() {
+            int n = 0;
+            for (var cargo : belt) if (cargo.waiting()) n++;
+            return n;
+        }
+    }
 
     /// A side elevation of the moving parts in the *flow* direction.
     /// Numerical samples only: no inventory, entity or world references escape this thread.
@@ -69,10 +86,56 @@ public record ValleyReading(long time, Bin quay, Car rope, Bin landing, Cell fir
         var trays = TRANSFER_TRAY_ITEM.get();
         // A rotated copy has its table two cells to the east, not the west.
         boolean east = TransportBlockEntity.present(world, EXTRA.east(2)) instanceof LocatorTableEntity;
+        var landing = bin(world, RECEIVER, Items.IRON_INGOT);
         return new ValleyReading(world.getGameTime(), bin(world, INPUT, Items.IRON_INGOT), carriage(world),
-                bin(world, RECEIVER, Items.IRON_INGOT), mill(world, PRESS, false),
+                landing, mill(world, PRESS, false),
                 mill(world, east ? EXTRA.east(11) : PRESS.south(8), east),
-                bin(world, CRANE.below(2), trays), bin(world, EXTRA, trays), hoist(world), bin(world, OUTPUT, trays), collector(world, trays));
+                bin(world, CRANE.below(2), trays), bin(world, EXTRA, trays), hoist(world), bin(world, OUTPUT, trays),
+                collector(world, trays), approach(world, east, landing));
+    }
+
+    private static Approach approach(ServerLevel level, boolean reversed, Bin landing) {
+        var origin = PRESS.west(6);
+        var top = origin.above();
+        if (reversed || !(TransportBlockEntity.present(level, top) instanceof SpurArmEntity fork)) {
+            var inlet = bin(level, reversed ? SECOND_FEED : origin.south(8).west(), Items.IRON_INGOT);
+            return new Approach(reversed ? Path.EAST : Path.LOCAL, inlet.state(), inlet, -1, 0, false, 0, List.of());
+        }
+
+        int gaps = 0;
+        boolean offline = !level.isAreaLoaded(top, 1) || !FreightBay.online(level, origin);
+        var cargo = new ArrayList<Flight>(7);
+        var head = fork.getBlockState();
+        var source = PowerCableBlock.loaded(level, origin);
+        var end = PowerCableBlock.loaded(level, origin.south(8));
+        for (int i = 1; i <= 7; i++) {
+            var at = origin.south(i);
+            var belt = PowerCableBlock.loaded(level, at);
+            if (belt == null || !FreightBay.online(level, at)) offline = true;
+            else if (!SpurArmBlock.goodBed(belt) || TransportBlock.output(belt) != Direction.SOUTH)
+                gaps |= 1 << (i - 1);
+            else sampleFlight(level, at, i, cargo);
+        }
+        Path path = !SpurArmBlock.goodBed(source) || TransportBlock.output(source) != Direction.EAST ? Path.BED
+                : !SpurArmBlock.sideTo(head, Direction.SOUTH) ? Path.BACKWARDS
+                : gaps != 0 ? Path.TURN
+                : !SpurArmBlock.goodBed(end) || TransportBlock.output(end) != Direction.EAST ? Path.END : Path.FORK;
+        State state = offline || source == null || end == null || !FreightBay.online(level, origin.south(8))
+                ? State.OFFLINE : path != Path.FORK ? State.MISSING : SpurArmBlock.bypass(level, top) ? State.STOPPED
+                : cargo.size() == 7 && cargo.getFirst().waiting() ? State.FULL
+                : cargo.isEmpty() ? State.READY : State.WORK;
+        return new Approach(path, state, landing, head.getValue(SpurArmBlock.CAM), fork.teeth(), fork.branchDue(),
+                gaps, List.copyOf(cargo));
+    }
+
+    private static void sampleFlight(ServerLevel world, BlockPos pos, int n, List<Flight> flights) {
+        if (!(TransportBlockEntity.present(world, pos) instanceof TransportBlockEntity section)
+                || !section.getBlockState().getValue(TransportBlock.OCCUPIED)) return;
+        long now = world.getGameTime();
+        long age = now - section.receivedAt();
+        int ticks = Math.max(1, section.travelTicks());
+        int offset = Math.clamp(age, 0, ticks) * 8 / ticks;
+        flights.add(new Flight(n, offset, section.waitingForOutput(now) && age >= ticks + 4));
     }
 
     private static State collector(ServerLevel world, Item product) {
@@ -156,15 +219,9 @@ public record ValleyReading(long time, Bin quay, Car rope, Bin landing, Cell fir
         for (int i = -6; i <= 7; i++) if (i != 0) {
             var p = press.relative(forward, i);
             var state = PowerCableBlock.loaded(world, p);
-            if (state == null || !(state.getBlock() instanceof TransportBlock) || state.getValue(TransportBlock.FACING) != forward) {
+            if (state == null || !(state.getBlock() instanceof TransportBlock) || TransportBlock.output(state) != forward) {
                 gaps |= 1 << (i + 6);
-            } else if (state.getValue(TransportBlock.OCCUPIED)
-                    && TransportBlockEntity.present(world, p) instanceof TransportBlockEntity section) {
-                long age = now - section.receivedAt();
-                int ticks = Math.max(1, section.travelTicks());
-                int offset = Math.clamp(age, 0, ticks) * 8 / ticks;
-                flights.add(new Flight(i, offset, section.waitingForOutput(now) && age >= ticks + 4));
-            }
+            } else if (state.getValue(TransportBlock.OCCUPIED)) sampleFlight(world, p, i, flights);
         }
         var motion = movement(world, now, press, arm, bed, jig, reverse);
         return new Cell(built, reverse, watts, List.copyOf(flights), gaps, drive, hand, die, made, motion);

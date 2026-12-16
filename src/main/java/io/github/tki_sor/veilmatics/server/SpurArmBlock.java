@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.server;
 
+import io.github.tki_sor.veilmatics.simulation.SpurRatchet;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -36,7 +37,7 @@ import org.jspecify.annotations.Nullable;
 /// underneath keeps its own direction, drive, order and cargo.
 public final class SpurArmBlock extends BaseEntityBlock implements PowerProbeItem.LocalReadout {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
-    public static final IntegerProperty CAM = IntegerProperty.create("cam", 0, 3);
+    public static final IntegerProperty CAM = IntegerProperty.create("cam", 0, SpurRatchet.PAIRS);
     static final int STROKE = 1;
     private static final String KEY = "status.veilmatics.spur_arm.";
     private static final Map<Direction, VoxelShape> SHAPES = Shapes.rotateHorizontal(Shapes.or(

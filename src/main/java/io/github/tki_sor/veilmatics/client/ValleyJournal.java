@@ -7,6 +7,7 @@ import io.github.tki_sor.veilmatics.server.ValleyReading.Cell;
 import io.github.tki_sor.veilmatics.server.ValleyReading.State;
 import io.github.tki_sor.veilmatics.server.ValleySession;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
+import io.github.tki_sor.veilmatics.simulation.SpurRatchet;
 import io.github.tki_sor.veilmatics.simulation.press.PressStroke;
 import java.util.Locale;
 import java.util.Map;
@@ -182,6 +183,12 @@ public final class ValleyJournal extends Screen implements WorkshopSurface {
         if (read.first().fit() == State.FULL || read.pickup().state() == State.FULL) return Section.JIG;
         var spare = read.second();
         if (spare.built() && (spare.fit() == State.FULL || read.branch().state() == State.FULL)) return Section.PAIR;
+        if (read.feed().fork()) {
+            var spur = read.feed();
+            if (spur.state() == State.MISSING || spur.state() == State.STOPPED || spur.state() == State.FULL)
+                return Section.EXPAND;
+            if (!spur.belt().isEmpty() && spare.press().state() != State.WORK) return Section.EXPAND;
+        }
         if (read.rope().pieces() > 0) return Section.SPAN;
         if (read.first().press().state() == State.WORK || read.landing().pieces() > 0) return Section.PRESS;
         if (read.first().fit() == State.WORK || read.first().jig().items() > 0) return Section.JIG;
@@ -193,6 +200,8 @@ public final class ValleyJournal extends Screen implements WorkshopSurface {
     }
 
     private @Nullable Section hit(double u, double v) {
+        if (route != null && route.feed().fork() && u - x >= 78 && u - x < 85
+                && v - y >= 55 && v - y < 121) return Section.EXPAND;
         for (var part : Section.values()) if (part.contains(u - x, v - y)) {
             return part.spare() && (route == null || !route.second().built()) ? Section.EXPAND : part;
         }
@@ -282,7 +291,29 @@ public final class ValleyJournal extends Screen implements WorkshopSurface {
         return msg("state." + state.name().toLowerCase(Locale.ROOT));
     }
 
+    private Ticket forkTicket(ValleyReading read) {
+        var spur = read.feed();
+        var state = spur.state();
+        var ink = color(state);
+        if (state == State.OFFLINE)
+            return new Ticket(msg("fork"), name(state), ink, msg("approach_visit"), msg("tip.offline"));
+        var ratio = Component.translatable("status.veilmatics.spur_arm.cam" + spur.cam());
+        var meter = msg("attendant", ratio, spur.belt().size(), spur.queued());
+        var tip = switch (spur.path()) {
+            case BED -> msg("tip.bed");
+            case BACKWARDS -> msg("tip.reverse");
+            case TURN -> msg("tip.section", spur.broken(), spur.broken() - 6);
+            case END -> msg("tip.end");
+            default -> state == State.STOPPED ? msg("tip.bypass") : !read.second().built()
+                    ? msg("tip.bay") : state == State.FULL ? msg("tip.overflow")
+                    : spur.cam() == SpurRatchet.PAIRS ? msg("tip.pairs", spur.sideDue() ? "B" : "A", 2 - spur.tooth() % 2)
+                    : msg("tip.due", spur.sideDue() ? "B" : "A");
+        };
+        return new Ticket(msg("fork"), name(state), ink, meter, tip);
+    }
+
     private Ticket advice(ValleyReading read, Section part) {
+        if (part == Section.EXPAND && read.feed().fork()) return forkTicket(read);
         var mill = part.spare() ? read.second() : read.first();
         var state = switch (part) {
             case SPAN -> read.rope().state();
@@ -334,7 +365,11 @@ public final class ValleyJournal extends Screen implements WorkshopSurface {
                 }
             }
             case EXPAND -> {
-                tally = msg("limits", ClientEntry.MODULE.getTranslatedKeyMessage());
+                var inlet = read.feed().inlet();
+                if (read.second().built() && inlet.state() != State.MISSING) {
+                    state = inlet.state();
+                    tally = msg(read.second().reversed() ? "east_feed" : "local_feed", stock(inlet));
+                } else tally = msg("limits", ClientEntry.MODULE.getTranslatedKeyMessage());
                 detail = read.second().built() ? read.second().reversed() ? "east" : "south" : "rotate";
             }
             default -> {
@@ -478,9 +513,15 @@ public final class ValleyJournal extends Screen implements WorkshopSurface {
             mid(g, "B", 96, 130, 15, BRASS);
             mid(g, msg("reserve").getString(), 168, 130, 125, STEEL);
         }
-        mid(g, ClientEntry.MODULE.getTranslatedKeyMessage().getString(), 44, 114, 59, BRASS);
-        mid(g, msg(read.second().built() && read.second().reversed() ? "inland" : "duplicate").getString(),
-                44, 128, 64, PAPER);
+        if (read.feed().fork()) drawFork(g, read.feed());
+        else {
+            var local = read.feed().inlet();
+            if (read.second().built() && local.state() != State.MISSING)
+                mid(g, msg("feeder", stock(local)).getString(), 44, 114, 59, color(local.state()));
+            else mid(g, ClientEntry.MODULE.getTranslatedKeyMessage().getString(), 44, 114, 59, BRASS);
+            mid(g, msg(read.second().built() ? read.second().reversed() ? "inland" : "northern" : "duplicate").getString(),
+                    44, 128, 64, PAPER);
+        }
 
         var hook = read.trolley();
         int drop = 50 + Math.round(hook.position() * 81);
@@ -497,6 +538,49 @@ public final class ValleyJournal extends Screen implements WorkshopSurface {
         mid(g, stock(read.store()), 281, 125, 23, color(read.store().state()));
         mid(g, msg("hook").getString(), 283, 58, 25, STEEL);
         mid(g, Integer.toString(hook.pieces()), 283, 70, 24, hue);
+    }
+
+    /// The seven marks are a magnified end elevation of the actual link.
+    /// Only measured cargo moves. A broken or flipped bed leaves a red notch.
+    private void drawFork(GuiGraphicsExtractor g, ValleyReading.Approach feed) {
+        boolean visible = feed.state() != State.OFFLINE;
+        boolean ready = visible && feed.state() != State.STOPPED
+                && feed.path() != ValleyReading.Path.BACKWARDS && feed.path() != ValleyReading.Path.BED;
+        int bridge = visible ? ready ? CYAN : BRASS : GRAPHITE;
+        mid(g, "A", 20, 114, 10, ready && feed.sideDue() ? STEEL : BRASS);
+        mid(g, "B", 68, 114, 10, ready && feed.sideDue() ? GREEN : STEEL);
+        String cut = switch (feed.cam()) {
+            case SpurRatchet.PAIRS -> "2+2";
+            case SpurRatchet.THROUGH -> "A>B";
+            default -> (1 << feed.cam()) + ":1";
+        };
+        mid(g, cut, 44, 114, 33, visible ? PAPER : STEEL);
+        rect(g, 14, 126, 60, 11, INK);
+        rect(g, 80, 55, 4, 64, INK);
+        for (int i = 0; i < 7; i++) {
+            int u = 16 + 8 * i, v = 59 + 8 * i;
+            boolean broken = (feed.gaps() & 1 << i) != 0;
+            if (!visible || broken) {
+                int notch = visible ? RED : GRAPHITE;
+                rect(g, u + 2, 130, 3, 2, notch);
+                rect(g, 81, v + 2, 2, 2, notch);
+            } else {
+                rect(g, u, 127, 7, 9, GRAPHITE);
+                rect(g, u, 128, 7, 6, 0xff1a303e);
+                rect(g, u + 1, 135, 5, 1, bridge);
+                rect(g, 81, v, 2, 7, bridge);
+            }
+        }
+        if (visible) for (var flight : feed.belt()) {
+            int at = (flight.n() - 1) * 8 + (flight.eighths() + 1) / 2;
+            int hue = flight.waiting() ? RED : WHITE;
+            rect(g, 16 + at, 129, 4, 4, INK);
+            rect(g, 16 + at, 129, 4, 2, hue);
+            rect(g, 17 + at, 131, 2, 1, flight.waiting() ? BRASS : STEEL);
+            rect(g, 80, 59 + at, 4, 3, hue);
+        }
+        rect(g, 80, 54, 5, 3, bridge);
+        rect(g, 80, 117, 5, 3, bridge);
     }
 
     private void rig(GuiGraphicsExtractor g, Cell site, int top, String id, int travel) {
