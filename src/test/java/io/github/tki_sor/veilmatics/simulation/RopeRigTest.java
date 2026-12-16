@@ -20,6 +20,13 @@ final class RopeRigTest {
                 throw new AssertionError("dispatch easing " + i);
             if (p >= .3 && CableFeed.lane(p) != 1 || p <= .42 && CableFeed.sweep(p) != 0)
                 throw new AssertionError("rear stile or floor obstruction");
+            float position = ConveyorMotion.position(p, true, false);
+            for (float radius : new float[]{.035F, .125F, CableFeed.TRAY / 32}) {
+                float seated = CableFeed.seated(position, radius);
+                if (!(seated >= 0 && seated <= 1) || p == 0 && seated != 1
+                        || position + radius >= 0 && seated != 0)
+                    throw new AssertionError("tray crosses the deck before rising " + position);
+            }
             float w = CableFeed.width(1 - CableFeed.sweep(p));
             if (!(w >= CableFeed.OPENING - .001 && w <= CableFeed.TRAY) || p <= .42 && w >= 5.45)
                 throw new AssertionError("slot clearance");

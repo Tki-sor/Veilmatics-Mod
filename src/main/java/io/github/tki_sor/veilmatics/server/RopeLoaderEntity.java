@@ -34,6 +34,8 @@ public final class RopeLoaderEntity extends RopePortEntity {
     private ItemStack stock = ItemStack.EMPTY;
     private long landed;
     private boolean unloading;
+    private static final int STOP = 1 + TransportBlock.INTERVAL / STROKE;
+    private int refusals;
     private int displayed;
     private long returned;
     private int previous;
@@ -49,6 +51,7 @@ public final class RopeLoaderEntity extends RopePortEntity {
     public Direction face() { return getBlockState().getValue(RopeLoaderBlock.FACING); }
     public Item article() { return silhouette; }
     public int displayed() { return displayed; }
+    public boolean blocked() { return refusals == STOP; }
 
     static @Nullable RopeLoaderEntity at(ServerLevel level, BlockPos pos) {
         return TransportBlockEntity.present(level, pos) instanceof RopeLoaderEntity tray && !tray.isRemoved()
@@ -168,6 +171,16 @@ public final class RopeLoaderEntity extends RopePortEntity {
         if (level instanceof ServerLevel server) wake(server);
     }
 
+    /// A regular belt can occupy the mouth for two four-tick strokes.
+    /// Only publish the edges of a longer refusal; no extra retries.
+    private void waitForBelt(ServerLevel level, boolean refused) {
+        boolean before = blocked();
+        refusals = refused ? Math.min(STOP, refusals + 1) : 0;
+        if (before != blocked())
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        wake(level);
+    }
+
     void step(ServerLevel level) {
         if (empty() || isRemoved()) return;
         long now = level.getGameTime();
@@ -179,12 +192,12 @@ public final class RopeLoaderEntity extends RopePortEntity {
         var out = worldPosition.relative(face());
         if (level.hasNeighborSignal(worldPosition) || !ComparatorOutput.canNotify(level, worldPosition)
                 || !(TransportBlockEntity.present(level, out) instanceof TransportBlockEntity belt)) {
-            wake(level);
+            waitForBelt(level, false);
             return;
         }
         ItemStack one = stock.copyWithCount(1);
         if (!belt.receivePick(level, worldPosition, face(), one, false)) {
-            wake(level);
+            waitForBelt(level, true);
             return;
         }
         // Both sides must be queryable with their new counts if the belt
@@ -225,6 +238,7 @@ public final class RopeLoaderEntity extends RopePortEntity {
     }
 
     private void publish(ServerLevel level) {
+        refusals = 0;
         level.blockEntityChanged(worldPosition);
         var state = getBlockState();
         level.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
@@ -249,6 +263,7 @@ public final class RopeLoaderEntity extends RopePortEntity {
         tag.putInt("on_deck", stock.getCount());
         if (!stock.isEmpty()) {
             tag.putBoolean("unload", unloading);
+            if (blocked()) tag.putBoolean("stop", true);
             long age = level == null ? STROKE : level.getGameTime() - landed;
             if (age >= 0 && age < STROKE) {
                 tag.putLong("placed", landed);
@@ -271,6 +286,7 @@ public final class RopeLoaderEntity extends RopePortEntity {
     @Override protected void loadAdditional(ValueInput input) {
         unloading = input.getBooleanOr("unload", false);
         int view = input.getIntOr("on_deck", -1);
+        refusals = view > 0 && unloading && input.getBooleanOr("stop", false) ? STOP : 0;
         if (view >= 0) {
             previous = displayed;
             boolean decrease = view < displayed;

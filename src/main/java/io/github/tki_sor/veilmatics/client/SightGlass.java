@@ -336,7 +336,8 @@ public final class SightGlass {
             int ports = flags & 63;
             int axis = GlassBore.straightAxis(ports);
             if (axis < 0 || (flags & SaddleGlass.ARCH) != 0 || (flags >>> 19 & 63) != ports) return start;
-            if (widths == 0 && !WaterInk.full(ports, data[start + 4])) return start;
+            // A single free surface can run through level sleeves, never through two half-full risers.
+            if (widths == 0 && axis == 1 && !WaterInk.full(ports, data[start + 4])) return start;
             int pair = widths >>> (5 * Integer.numberOfTrailingZeros(ports));
             if ((pair & 31) != (pair >>> 5 & 31)) return start;
 
@@ -391,7 +392,7 @@ public final class SightGlass {
                 int end = bend == null ? runEnd(i, flags, widths) : i;
                 int rim = 0;
                 if (end != i) {
-                    GlassBore.span(pose,output,light,r,ink,x,y,z,data[end],data[end+1],data[end+2]);
+                    GlassBore.span(pose,output,light,r,surface,ink,x,y,z,data[end],data[end+1],data[end+2]);
                     int side = Integer.numberOfTrailingZeros(ports);
                     if (peak >= 8 && continuousRim(i,end,side)) {
                         LiquidRibbon.joinedRim(pose,output,light,side,r,ink,x,y,z,data[end],data[end+1],data[end+2]);

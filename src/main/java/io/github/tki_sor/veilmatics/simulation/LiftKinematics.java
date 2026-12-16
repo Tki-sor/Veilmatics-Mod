@@ -18,6 +18,18 @@ public final class LiftKinematics {
         return ConveyorMotion.DECK + (LIP - ConveyorMotion.DECK) * (t * t * (3 - 2 * t));
     }
 
+    public static float receive(float progress, boolean incline) {
+        float t = Math.clamp(progress * 2, 0, 1);
+        return LIP - 1 + (1 - LIP + ConveyorMotion.DECK + (incline ? .5F : 0)) * t;
+    }
+
+    /// Clear the lower guide before tipping a tall parcel. Its rear upper
+    /// corner would otherwise hit the low side of an inclined throat.
+    public static float inclination(float progress) {
+        float t = Math.clamp(progress * 4 - 1, 0, 1);
+        return 45 * t * t * (3 - 2 * t);
+    }
+
     /// Only a confirmed side transfer leaves the column. For the first part of
     /// the catch, a sliding fork and the parcel have the same displacement.
     public static float catchOffset(float progress) {

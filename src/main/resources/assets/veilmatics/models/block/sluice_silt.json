@@ -1,17 +1,9 @@
 {
   "parent": "minecraft:block/block",
-  "textures": {
-    "frame": "veilmatics:block/workshop_steel",
-    "rim": "veilmatics:block/workshop_copper",
-    "mark": "veilmatics:block/workshop_teal",
-    "moon": "minecraft:block/amethyst_block",
-    "star": "minecraft:block/sea_lantern",
-    "particle": "veilmatics:block/workshop_steel",
-    "plate": "veilmatics:block/iron_plate"
-  },
+  "textures": {"particle":"veilmatics:block/roll_steel","plate":"veilmatics:block/iron_plate"},
   "elements": [
-    {"from": [4, 12, 4], "to": [6, 13, 7], "faces": {"up": {"texture": "#plate"}, "down": {"texture": "#plate"}, "north": {"texture": "#plate"}, "south": {"texture": "#plate"}, "west": {"texture": "#plate"}, "east": {"texture": "#plate"}}},
-    {"from": [10, 12, 8], "to": [12, 13, 10], "faces": {"up": {"texture": "#plate"}, "down": {"texture": "#plate"}, "north": {"texture": "#plate"}, "south": {"texture": "#plate"}, "west": {"texture": "#plate"}, "east": {"texture": "#plate"}}},
-    {"from": [7, 12, 10], "to": [9, 13, 12], "faces": {"up": {"texture": "#rim"}, "down": {"texture": "#rim"}, "north": {"texture": "#rim"}, "south": {"texture": "#rim"}, "west": {"texture": "#rim"}, "east": {"texture": "#rim"}}}
+    {"from":[2.55,12.35,3.72],"to":[4.25,12.99,6.02],"faces":{"up":{"texture":"#plate","uv":[2,1,14,14]},"north":{"texture":"#plate","uv":[4,10,14,15]},"south":{"texture":"#plate","uv":[4,10,14,15]},"west":{"texture":"#plate","uv":[4,10,14,15]},"east":{"texture":"#plate","uv":[4,10,14,15]}}},
+    {"from":[4.52,12.35,7.3],"to":[6.62,13.1,9.94],"faces":{"up":{"texture":"#plate","uv":[2,1,14,14]},"north":{"texture":"#plate","uv":[4,10,14,15]},"south":{"texture":"#plate","uv":[4,10,14,15]},"west":{"texture":"#plate","uv":[4,10,14,15]},"east":{"texture":"#plate","uv":[4,10,14,15]}}},
+    {"from":[3.36,12.35,10.85],"to":[4.71,12.87,12.15],"faces":{"up":{"texture":"#plate","uv":[2,1,14,14]},"north":{"texture":"#plate","uv":[4,10,14,15]},"south":{"texture":"#plate","uv":[4,10,14,15]},"west":{"texture":"#plate","uv":[4,10,14,15]},"east":{"texture":"#plate","uv":[4,10,14,15]}}}
   ]
 }

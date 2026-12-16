@@ -261,6 +261,7 @@ public final class RopewayGameTests {
                 }
                 if (!opened) {
                     t.assertValueEqual(landing.pieces(), 8, "暂停时不能向传送带发货");
+                    t.assertTrue(!landing.blocked(), "红石暂停不是下游拒收");
                     if (now - loaded >= 16) {
                         t.setBlock(unload.east(), Blocks.AIR);
                         opened = true;
@@ -272,13 +273,21 @@ public final class RopewayGameTests {
                     if (stalled < 0) stalled = now;
                     t.assertTrue(landing.pieces() == 7 && basket == 0,
                             "出口堵塞时，首批剩余 7 件在装卸机内，下一篮在出发前等候");
+                    if (now - stalled <= 8)
+                        t.assertTrue(!landing.blocked(), "皮带正常占用不拦料");
                     if (now - stalled > 50) {
+                        t.assertTrue(landing.blocked(), "连续拒收后只抬卸料口挡板");
+                        t.assertTrue(landing.getUpdateTag(level.registryAccess()).getBooleanOr("stop", false),
+                                "卸料口将拒收状态发送给客户端");
+                        t.assertTrue(!landing.saveWithFullMetadata(level.registryAccess()).contains("stop"),
+                                "卸料口挡板不写入存档");
                         sink.setItem(0, ItemStack.EMPTY);
                         cleared = true;
                     }
                     return;
                 }
                 if (delivered != 11) return;
+                t.assertTrue(!landing.blocked(), "皮带接收后清除旧拒收状态");
                 t.assertTrue(full && shortBatch && restored && loading.empty() && landing.empty(),
                         "首批 8 件，末批 3 件。两头均已清空");
                 t.assertValueEqual(EnergyBuffer.storedJ(level, t.absolutePos(power), t.getBlockState(power)),

@@ -1,0 +1,6 @@
+{
+  "parent": "veilmatics:block/sluice_silt",
+  "textures": {
+    "plate": "veilmatics:block/press_band"
+  }
+}

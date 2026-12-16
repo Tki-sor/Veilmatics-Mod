@@ -1,43 +1,17 @@
 {
   "multipart": [
-    {
-      "apply": {
-        "model": "veilmatics:block/sluice"
-      }
-    },
-    {
-      "when": {
-        "seconds": "10|11|12|13|14|15|16|17|18|19"
-      },
-      "apply": {
-        "model": "veilmatics:block/sluice_silt"
-      }
-    },
-    {
-      "when": {
-        "unpack": "true"
-      },
-      "apply": {
-        "model": "veilmatics:block/sluice_unpack"
-      }
-    },
-    {
-      "when": {
-        "unpack": "false",
-        "sift": "iron"
-      },
-      "apply": {
-        "model": "veilmatics:block/sluice_sift_iron"
-      }
-    },
-    {
-      "when": {
-        "unpack": "false",
-        "sift": "copper"
-      },
-      "apply": {
-        "model": "veilmatics:block/sluice_sift_copper"
-      }
-    }
+    {"apply":{"model":"veilmatics:block/sluice"}},
+    {"when":{"seconds":"0|20"},"apply":{"model":"veilmatics:block/sluice_rake"}},
+    {"when":{"seconds":"1|2|3|4|5"},"apply":{"model":"veilmatics:block/sluice_rake_quarter"}},
+    {"when":{"seconds":"6|7|8|9|10"},"apply":{"model":"veilmatics:block/sluice_rake_half"}},
+    {"when":{"seconds":"11|12|13|14|15"},"apply":{"model":"veilmatics:block/sluice_rake_quarter","y":180}},
+    {"when":{"seconds":"16|17|18|19"},"apply":{"model":"veilmatics:block/sluice_rake","y":180}},
+    {"when":{"unpack":"false","seconds":"10|11|12|13|14|15|16|17|18|19","sift":"none","cycle":"0|1|2"},"apply":{"model":"veilmatics:block/sluice_silt"}},
+    {"when":{"unpack":"false","seconds":"10|11|12|13|14|15|16|17|18|19","sift":"iron"},"apply":{"model":"veilmatics:block/sluice_silt"}},
+    {"when":{"unpack":"false","seconds":"10|11|12|13|14|15|16|17|18|19","sift":"none","cycle":"3"},"apply":{"model":"veilmatics:block/sluice_silt_copper"}},
+    {"when":{"unpack":"false","seconds":"10|11|12|13|14|15|16|17|18|19","sift":"copper"},"apply":{"model":"veilmatics:block/sluice_silt_copper"}},
+    {"when":{"unpack":"true"},"apply":{"model":"veilmatics:block/sluice_unpack"}},
+    {"when":{"unpack":"false","sift":"iron"},"apply":{"model":"veilmatics:block/sluice_sift_iron"}},
+    {"when":{"unpack":"false","sift":"copper"},"apply":{"model":"veilmatics:block/sluice_sift_copper"}}
   ]
 }

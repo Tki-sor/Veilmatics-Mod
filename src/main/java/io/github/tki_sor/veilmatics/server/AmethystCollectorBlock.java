@@ -7,7 +7,10 @@ import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock.Batch;
 import java.util.Locale;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
@@ -30,6 +33,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.ticks.TickPriority;
@@ -142,6 +146,11 @@ public final class AmethystCollectorBlock extends Block implements PowerProbeIte
     }
 
     @Override
+    public Jaw newBlockEntity(BlockPos pos, BlockState state) {
+        return new Jaw(pos, state);
+    }
+
+    @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
         if (level instanceof ServerLevel server && !old.is(this)) server.scheduleTick(pos, this, PowerWindow.TICKS);
     }
@@ -149,6 +158,8 @@ public final class AmethystCollectorBlock extends Block implements PowerProbeIte
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         Phase phase = cycle(level, pos, state, Intent.HARVEST, null);
+        if (TransportBlockEntity.present(level, pos) instanceof Jaw head && head.getBlockState() == state)
+            head.readStroke(level, phase);
         int delay = switch (phase) {
             case PLANNED, READY, POWER -> PowerWindow.TICKS;
             default -> INTERVAL;
@@ -158,6 +169,73 @@ public final class AmethystCollectorBlock extends Block implements PowerProbeIte
     }
 
     private enum Intent { LOCAL, PREVIEW, HARVEST }
+
+    /// A steady draw advances by exactly one window, so the start stays
+    /// constant. Only a changed stroke or a real delivery travels to clients.
+    public static final class Jaw extends EnergyBuffer {
+        public enum Stroke { PARK, DARK, BLOCKED, REACH, LIFT }
+        private static final Stroke[] STROKES = Stroke.values();
+        private Stroke stroke = Stroke.PARK;
+        private long start;
+
+        private Jaw(BlockPos pos, BlockState state) { super(pos, state); }
+
+        private void readStroke(ServerLevel level, Phase phase) {
+            Stroke next = switch (phase) {
+                case READY -> Stroke.LIFT;
+                case PLANNED -> Stroke.REACH;
+                case POWER, PAUSED, UNLOADED -> Stroke.DARK;
+                case OUTLET, FULL -> Stroke.BLOCKED;
+                default -> Stroke.PARK;
+            };
+            long now = level.getGameTime();
+            long anchor = switch (next) {
+                case REACH -> now - (long) joules() * INTERVAL / Electrical.STORAGE_STEP_J;
+                case LIFT -> now;
+                default -> 0;
+            };
+            if (next == stroke && anchor == start) return;
+            boolean settled = next == Stroke.PARK && stroke(now) == Stroke.PARK;
+            stroke = next;
+            start = anchor;
+            if (!settled) {
+                var state = getBlockState();
+                level.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
+            }
+        }
+
+        public Stroke stroke(long now) {
+            if (stroke == Stroke.LIFT && now - start >= PowerWindow.TICKS
+                    || stroke == Stroke.REACH && now - start > INTERVAL) return Stroke.PARK;
+            return stroke;
+        }
+
+        public float phase(long now, float partial) {
+            if (stroke == Stroke.DARK || stroke == Stroke.BLOCKED)
+                return Math.min(1, joules() / (float) Electrical.STORAGE_STEP_J);
+            int ticks = stroke == Stroke.LIFT ? PowerWindow.TICKS : INTERVAL;
+            return Math.clamp((now - start + partial) / ticks, 0f, 1f);
+        }
+
+        @Override protected void loadAdditional(ValueInput input) {
+            super.loadAdditional(input);
+            int index = input.getByteOr("jaw", (byte) 0);
+            stroke = index > 0 && index < STROKES.length ? STROKES[index] : Stroke.PARK;
+            start = input.getLongOr("jaw_start", 0);
+        }
+
+        @Override public ClientboundBlockEntityDataPacket getUpdatePacket() {
+            return ClientboundBlockEntityDataPacket.create(this);
+        }
+
+        @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
+            var tag = new CompoundTag();
+            tag.putByte("jaw", (byte) stroke.ordinal());
+            if (stroke == Stroke.REACH || stroke == Stroke.LIFT) tag.putLong("jaw_start", start);
+            else if (joules() > 0) tag.putInt("joules", joules());
+            return tag;
+        }
+    }
 
     private enum Phase {
         UNLOADED, PAUSED, BASE, GROWING, SMALL, MEDIUM, LARGE, BLOCKED, OUTLET, OUTLET_UNKNOWN, SHARED_UNKNOWN,

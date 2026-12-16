@@ -5,7 +5,9 @@ import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.RopeLoaderEntity;
+import io.github.tki_sor.veilmatics.server.TransportBlockEntity;
 import io.github.tki_sor.veilmatics.simulation.CableFeed;
+import io.github.tki_sor.veilmatics.simulation.ConveyorMotion;
 import io.github.tki_sor.veilmatics.simulation.GondolaRig;
 import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -16,7 +18,8 @@ import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -44,16 +47,18 @@ public final class RopeLoaderRenderer implements BlockEntityRenderer<RopeLoaderE
     public static final class State extends BlockEntityRenderState {
         ItemStackRenderState icon;
         SolidView eye = SolidView.RELATIVE;
-        boolean active, loaded, near, receiver;
+        boolean active, loaded, near, receiver, upright, blocked;
         int goal, count, lane;
         float turn, load, placing;
-        RunLight.Lens needle = RunLight.IDLE.still();
+        float startX, startZ, startYaw, startWidth, startHeight;
+        RunLight.Lens needle = RunLight.IDLE.still(), outlet = RunLight.IDLE.still();
     }
 
     @Override public State createRenderState() { return new State(); }
 
     @Override public AABB getRenderBoundingBox(RopeLoaderEntity table) {
-        return new AABB(table.getBlockPos()).expandTowards(0, .6, 0);
+        var face = table.face();
+        return new AABB(table.getBlockPos()).expandTowards(face.getStepX(), .6, face.getStepZ());
     }
 
     @Override public void extractRenderState(RopeLoaderEntity table, State s, float partial,
@@ -83,12 +88,47 @@ public final class RopeLoaderRenderer implements BlockEntityRenderer<RopeLoaderE
                 ? 1 : table.placing(level.getGameTime(), partial);
         float travelling = table.scale(level.getGameTime(), partial);
         s.load = WorkshopMotion.reduced() ? s.count : travelling;
-        // A batch-size mark is not an error. Only move the colour when a
-        // count change actually moves the pan; never infer a jam from age.
-        s.needle = (Math.abs(travelling - s.count) > .001F ? RunLight.WORK
-                : s.loaded && (s.receiver || s.count >= s.goal) ? RunLight.FULL : RunLight.IDLE).still();
-        if (s.loaded && table.article() != Items.AIR)
-            s.icon = deck.icon(table.article(), level);
+        boolean moving = Math.abs(travelling - s.count) > .001F;
+        s.needle = (moving ? RunLight.WORK : s.count >= s.goal ? RunLight.FULL : RunLight.IDLE).still();
+        s.blocked = table.blocked();
+        s.outlet = s.blocked ? RunLight.BLOCKED.at(level.getGameTime(), partial, pos)
+                : (moving ? RunLight.WORK : RunLight.IDLE).still();
+        if (!s.loaded || table.article() == Items.AIR) return;
+        s.icon = deck.icon(table.article(), level);
+        if (s.icon == null) return;
+        s.upright = CarriedPart.upright(table.article(), s.icon.getModelBoundingBox());
+        if (!s.receiver && s.placing < 1) {
+            var source = pos.relative(face);
+            var entry = level.hasChunkAt(source) && level.getBlockEntity(source) instanceof TransportBlockEntity belt
+                    ? belt.entrySide() : face;
+            intake(s, face, entry);
+        }
+    }
+
+    /// Until the pan accepts a piece it rests behind the belt's end stop.
+    /// Start at that footprint, including the tangent of a curved approach.
+    private static void intake(State s, Direction face, Direction entry) {
+        var box = s.icon.getModelBoundingBox();
+        float w = (float) box.getXsize(), h = (float) box.getYsize(), d = (float) box.getZsize();
+        boolean flat = s.upright || ConveyorMotion.laidFlat(w, h, d);
+        float span = Math.max(w, flat ? d : h);
+        float scale = TransportRenderer.cargoScale(span);
+        s.startWidth = 16 * span * scale;
+        s.startHeight = 16 * (flat ? h : d) * scale;
+        float length = flat ? d : h;
+        boolean bend = entry.getAxis().isHorizontal() && entry.getAxis() != face.getAxis();
+        float radius = .5F * scale * (bend ? (float) Math.hypot(w, length) : length);
+        float stop = ConveyorMotion.terminal(1, radius, bend);
+        if (bend) {
+            float side = entry == face.getClockWise() ? 1 : -1;
+            s.startX = 8 + side * 16 * ConveyorMotion.cornerOffset(stop);
+            s.startZ = 16 * ConveyorMotion.cornerOffset(1 - stop) - 8;
+            s.startYaw = Mth.wrapDegrees(BeltContact.bearing(entry, face.getOpposite(), stop, true, false) - s.turn);
+        } else {
+            s.startX = 8;
+            s.startZ = 16 * (stop - 1);
+            s.startYaw = 0;
+        }
     }
 
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
@@ -100,7 +140,9 @@ public final class RopeLoaderRenderer implements BlockEntityRenderer<RopeLoaderE
         float gauge = 3.75F + value * .52F;
         float marker = 3.75F + state.goal * .52F;
         // The jaw catches the load while it waits for its next basket.
-        float jaw = state.count > 0 && !receiver ? y + 1.15F : y - .36F;
+        float catchUp = state.count > 1 ? Math.max(0, 1 - 6 * state.placing) : 0;
+        float caught = Math.max(catchUp, Math.max(0, 32 * state.placing - 31));
+        float jaw = y - .36F + (state.blocked ? 1.51F : state.loaded && !receiver ? 1.51F * caught : 0);
         var eye = state.eye;
         poses.pushPose();
         poses.translate(.5F,.5F,.5F);
@@ -110,13 +152,13 @@ public final class RopeLoaderRenderer implements BlockEntityRenderer<RopeLoaderE
         out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (p,m) -> {
             final int edge = 0xffafbbb6, plate = 0xff647e89, dark = 0xff304753;
             final int brass = 0xffffd393, cu = 0xffc3794a, umber = 0xff854933;
-            final int mint = 0xffb0edd0, jade = 0xff47b9a2, deep = 0xff236169;
             // Pressed steel weighing pan and its central pushrod
             LiquidMesh.solid(eye,p,m,light,3.1F,y-1.04F,3.11F,12.9F,y,12.88F,edge,plate,dark);
             LiquidMesh.solid(eye,p,m,light,6.84F,1.3F,6.38F,9.16F,y-1.04F,9.62F,plate,dark,dark);
             LiquidMesh.solid(eye,p,m,light,3.11F,y,12.38F,12.89F,y+1.24F,12.89F,brass,cu,umber);
-            LiquidMesh.solid(eye,p,m,light,4.19F,jaw-1.96F,2.23F,11.81F,jaw,3.02F,
-                    receiver ? mint : brass, receiver ? jade : cu, receiver ? deep : umber);
+            var lip = state.outlet;
+            LiquidMesh.solid(eye,p,m,receiver ? lip.light(light) : light,4.19F,jaw-1.96F,2.23F,11.81F,jaw,3.02F,
+                    receiver ? lip.top() : brass, receiver ? lip.side() : cu, receiver ? lip.shade() : umber);
             // One large head travels over both enamel scales. Smaller
             // movable stops on either side mark the same batch from afar.
             for (int i = 0; i < 2; i++) {
@@ -141,8 +183,9 @@ public final class RopeLoaderRenderer implements BlockEntityRenderer<RopeLoaderE
             float t = state.placing;
             if (t == 1 || !receiver && state.count > 1) {
                 poses.pushPose();
-                poses.translate(8,y+.01F,7.91F);
-                CarriedPart.rest(state.icon, poses, out, light, CableFeed.TRAY, 4.12F);
+                poses.translate(8, y+.01F, CableFeed.PAN_Z);
+                if (receiver) poses.rotateDegrees(Axis.YP, 180);
+                CarriedPart.bed(state.icon, poses, out, light, CableFeed.TRAY, CableFeed.HEADROOM, state.upright);
                 poses.popPose();
             }
             if (t < 1 && receiver) {
@@ -152,13 +195,17 @@ public final class RopeLoaderRenderer implements BlockEntityRenderer<RopeLoaderE
                 float side = GondolaRig.LANE * fold;
                 float x = state.lane == 2 ? side : state.lane == 4 ? -side : 0;
                 float z = state.lane == 3 ? side : state.lane == 1 ? -side : 0;
-                poses.translate(8+x, (16 + CableFeed.PLATFORM)*(1-t) + y*t, 7.91F+z);
-                CarriedPart.rest(state.icon, poses, out, light, CableFeed.width(fold), 4.12F);
+                poses.translate(8+x, (16 + CableFeed.PLATFORM)*(1-t) + (y+.01F)*t, CableFeed.PAN_Z+z);
+                poses.rotateDegrees(Axis.YP, 180);
+                CarriedPart.bed(state.icon, poses, out, light, CableFeed.width(fold), CableFeed.HEADROOM, state.upright);
             } else if (t < 1) {
                 // One new piece arrives. Only show a second silhouette if
                 // the physical tray really has at least one older piece.
-                poses.translate(8, 7*(1-t) + y*t + 6*t*(1-t), 7.91F*t);
-                CarriedPart.rest(state.icon, poses, out, light, 5.84F + 2.92F*t, 4.12F);
+                float top = Mth.lerp(t, 16 * (ConveyorMotion.DECK + .008F), y+.01F) + 6*t*(1-t);
+                poses.translate(Mth.lerp(t, state.startX, 8), top, Mth.lerp(t, state.startZ, CableFeed.PAN_Z));
+                if (state.startYaw != 0) poses.rotateDegrees(Axis.YP, state.startYaw * (1-t));
+                CarriedPart.bed(state.icon, poses, out, light, Mth.lerp(t, state.startWidth, CableFeed.TRAY),
+                        Mth.lerp(t, state.startHeight, CableFeed.HEADROOM), state.upright);
             }
         }
         poses.popPose();

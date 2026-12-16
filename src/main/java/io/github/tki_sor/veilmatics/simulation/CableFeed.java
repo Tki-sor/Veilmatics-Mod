@@ -8,6 +8,8 @@ public final class CableFeed {
     public static final int QUIET_TICKS = 40;
     public static final float OPENING = 4.32F;
     public static final float TRAY = 8.76F;
+    public static final float PAN_Z = 7.91F;
+    public static final float HEADROOM = 4.12F;
     public static final float PLATFORM = 3.56F;
 
     private CableFeed() {}
@@ -30,6 +32,14 @@ public final class CableFeed {
 
     public static float pan(float count) {
         return 7.1F - Math.clamp(count, 0, RopeSpan.BATCH) * .124F;
+    }
+
+    /// A belt owns a released piece from the centre of the pan. Lift the
+    /// leading edge to roller height before it crosses the common seam.
+    public static float seated(float position, float halfDepth) {
+        float seam = Math.min(halfDepth, TRAY / 32) + 1F / 32;
+        float t = Math.clamp((-position - seam) / (.5F - seam), 0, 1);
+        return t * t * (3 - 2 * t);
     }
 
     public static float slide(long elapsed, float partial) {

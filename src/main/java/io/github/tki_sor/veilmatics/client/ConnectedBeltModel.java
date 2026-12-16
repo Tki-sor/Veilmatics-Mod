@@ -38,6 +38,7 @@ public final class ConnectedBeltModel implements BlockStateModel {
     private final BlockStateModel source;
     private final Part inspection;
     private final List<Part> variants = new ArrayList<>(8);
+    private final List<Part> liftHeads = new ArrayList<>(8);
 
     @SubscribeEvent
     public static void bake(ModelEvent.ModifyBakingResult event) {
@@ -76,16 +77,22 @@ public final class ConnectedBeltModel implements BlockStateModel {
         var drum = films(event, track, "drum");
         var rail = films(event, track, "idler");
         var shell = new Shell(flat, quads, high, facing.getClockWise(), top, side, rail.bed());
-        inspection = shell.skin(films(event, track, "0"), rail, 0, -.5F);
+        var head = state.getValue(TransportBlock.SLOPE) == Slope.DOWN ? null
+                : new LiftCrown(atlas.getSprite(Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "block/hoist_works")),
+                        facing.getClockWise());
+        inspection = shell.skin(films(event, track, "0"), rail, 0, -.5F, null);
         for (int mask = 0; mask < (high == null ? 8 : 1); mask++) {
             if (mask == 4) {
                 variants.add(variants.getFirst());
+                if (head != null) liftHeads.add(liftHeads.getFirst());
                 continue;
             }
             var deck = films(event, track, mask == 0 ? "slat" : Integer.toString(mask));
             /// A two-sided feed receives a pair of rollers. At a bend, one bearing marks the turn.
-            if ((mask & 3) == 3) variants.add(shell.skin(deck, drum, mask, 0));
-            else variants.add(shell.skin(deck, rail, mask, mask == 0 ? 0 : -.5F));
+            var rim = (mask & 3) == 3 ? drum : rail;
+            float row = rim == drum || mask == 0 ? 0 : -.5F;
+            variants.add(shell.skin(deck, rim, mask, row, null));
+            if (head != null) liftHeads.add(shell.skin(deck, rim, mask, row, head));
         }
     }
 
@@ -102,8 +109,9 @@ public final class ConnectedBeltModel implements BlockStateModel {
 
     private record Shell(BlockStateModel flat, List<BakedQuad> quads, Direction high, Direction right,
                          TextureAtlasSprite top, TextureAtlasSprite side, TextureAtlasSprite end) {
-        Part skin(Films deck, Films rail, int mask, float rowOffset) {
-            var bend = mask == 1 || mask == 2
+        Part skin(Films deck, Films rail, int mask, float rowOffset, @org.jspecify.annotations.Nullable LiftCrown head) {
+            /// A lift column sits on four posts. Keep all four corners of its upper frame.
+            var bend = head == null && (mask == 1 || mask == 2)
                     ? new BeltElbow(mask == 1 ? right : right.getOpposite(), right.getClockWise()) : null;
             var faces = new ArrayList<BakedQuad>(quads.size() + 3);
             var films = new ArrayList<BakedQuad>(4);
@@ -118,13 +126,21 @@ public final class ConnectedBeltModel implements BlockStateModel {
                         : rim ? transform(q, high, rail.bed(), q.direction() == right, rowOffset)
                         : transform(q, high, end, false, 0);
                 int start = faces.size();
-                if (bend == null) faces.add(panel);
+                if (head != null && panel.direction().getAxis().isVertical()) head.cut(panel, faces);
+                else if (bend == null) faces.add(panel);
                 else bend.append(panel, faces);
-                if (face == top) films.addAll(faces.subList(start, faces.size()));
+                if (face == top) {
+                    films.addAll(faces.subList(start, faces.size()));
+                    if (head != null) head.lip(panel, faces);
+                }
                 if (rim) films.add(faces.get(start));
+                if (head != null && q.direction().getAxis().isHorizontal()) {
+                    var inner = head.wall(q);
+                    faces.add(high == null ? inner : shear(inner, high));
+                }
             }
             return new Part(List.copyOf(faces), flat.particleMaterial(), flat.materialFlags(),
-                    new BeltSkin(films, deck.tread(), rail.tread()));
+                    new BeltSkin(films, deck.tread(), rail.tread(), head != null));
         }
 
         /// Keep the upgrade shoe on a closed rail, never under entering stock.
@@ -235,6 +251,9 @@ public final class ConnectedBeltModel implements BlockStateModel {
             if (feeds(world, pos, exit.getClockWise(), false)) mask |= 2;
             if (mask != 0 && feeds(world, pos, exit.getOpposite(), true)) mask |= 4;
         }
+        if (!liftHeads.isEmpty() && world != null && pos != null
+                && world.getBlockState(pos.below()).getBlock() instanceof TransportBlock.Lift)
+            return liftHeads.get(mask);
         if (mask == 0 && world != null && pos != null) {
             boolean x = state.getValue(TransportBlock.FACING).getAxis() == Direction.Axis.X;
             int along = x ? pos.getX() : pos.getZ();

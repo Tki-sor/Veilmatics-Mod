@@ -23,7 +23,10 @@ final class BeltSkin {
     private final float[] coordinates;
     private final SpriteId slats, wheel;
 
-    BeltSkin(List<BakedQuad> sheets, SpriteId slats, SpriteId wheel) {
+    final boolean lift;
+
+    BeltSkin(List<BakedQuad> sheets, SpriteId slats, SpriteId wheel, boolean lift) {
+        this.lift = lift;
         this.slats = slats;
         this.wheel = wheel;
         faces = sheets.toArray(BakedQuad[]::new);

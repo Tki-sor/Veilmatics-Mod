@@ -22,12 +22,13 @@ final class GlassBore {
 
     /// Identically lit glass sleeves share one continuous opaque core. Keep
     /// the highlights on the individual sleeves so their clocks never jump.
-    static void span(PoseStack.Pose pose, VertexConsumer out, int light, float r, WaterInk ink,
+    static void span(PoseStack.Pose pose, VertexConsumer out, int light, float r, float surface, WaterInk ink,
                      float x, float y, float z, float endX, float endY, float endZ) {
         float rx = x == endX ? r : .5f, ry = y == endY ? r : .5f, rz = z == endZ ? r : .5f;
+        if (surface <= -ry) return;
         LiquidMesh.solid(SolidView.RELATIVE, pose, out, light,
                 Math.min(x,endX)-rx, Math.min(y,endY)-ry, Math.min(z,endZ)-rz,
-                Math.max(x,endX)+rx, Math.max(y,endY)+ry, Math.max(z,endZ)+rz,
+                Math.max(x,endX)+rx, Math.max(y,endY)+Math.min(ry,surface), Math.max(z,endZ)+rz,
                 ink.roof(), ink.wall(), ink.base());
     }
 

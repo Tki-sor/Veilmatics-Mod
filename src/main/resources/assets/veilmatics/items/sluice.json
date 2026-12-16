@@ -1,6 +1,15 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "veilmatics:block/sluice"
+    "type": "minecraft:composite",
+    "models": [
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/sluice"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/sluice_rake"
+      }
+    ]
   }
 }

@@ -501,10 +501,21 @@ def check_blockstates():
         *(["moon_infuser_drive"] if upgraded else []),
     ], charge=range(9), progress=range(5), role=("auto", "steel", "charge"), upgraded=boolean)
 
-    compare("sluice", lambda seconds, cycle, unpack, sift: [
-        rotation("sluice"), *([rotation("sluice_silt")] if 10 <= seconds < 20 else []),
-        *([rotation("sluice_unpack")] if unpack else [rotation("sluice_sift_" + sift)] if sift != "none" else []),
-    ], seconds=range(21), cycle=range(4), unpack=boolean, sift=("none", "iron", "copper"))
+    def sluice(seconds, cycle, unpack, sift):
+        # Step 20 is the wake-up after fitting a sieve, not a completed lot.
+        step = 0 if seconds == 20 else (seconds + 4) // 5
+        suffix = ("", "_quarter", "_half", "_quarter", "")[step]
+        models = [rotation("sluice"), rotation("sluice_rake" + suffix, y=180 if step > 2 else 0)]
+        if unpack:
+            return [*models, rotation("sluice_unpack")]
+        if 10 <= seconds < 20:
+            copper = sift == "copper" or sift == "none" and cycle == 3
+            models.append(rotation("sluice_silt_copper" if copper else "sluice_silt"))
+        if sift != "none":
+            models.append(rotation("sluice_sift_" + sift))
+        return models
+
+    compare("sluice", sluice, seconds=range(21), cycle=range(4), unpack=boolean, sift=("none", "iron", "copper"))
 
     def cargo(name, occupied, upgraded=False):
         return [name, *([name + "_cargo"] if occupied else []), *([name + "_drive"] if upgraded else [])]
