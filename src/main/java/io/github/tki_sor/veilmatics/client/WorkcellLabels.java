@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.client;
 
+import io.github.tki_sor.veilmatics.client.FactoryInspection.Row;
 import io.github.tki_sor.veilmatics.server.DemandFeederBlock;
 import io.github.tki_sor.veilmatics.server.DemandFeederEntity;
 import io.github.tki_sor.veilmatics.server.DieDrumBlock;
@@ -22,6 +23,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
@@ -107,13 +109,17 @@ final class WorkcellLabels {
         }
 
         @Override public Component status(boolean pinned) {
+            // A taught hand also waits for an occupied source pocket or a
+            // matching item to reach the end of a belt. Don't claim a shortage.
+            if (stage == PickerArmEntity.Phase.WAIT && pattern != Items.AIR && holding == Items.AIR)
+                return tag("awaiting_sample", name(pattern));
             return Component.translatable("status.veilmatics.picker." + stage.name().toLowerCase(Locale.ROOT));
         }
 
         @Override public @Nullable Component work(boolean pinned) {
             if (holding != Items.AIR) return tag("in_jaws", name(holding));
-            if (pattern == Items.AIR) return null;
-            return stage == PickerArmEntity.Phase.WAIT ? tag("missing", name(pattern)) : tag("grip_filter", name(pattern));
+            if (pattern == Items.AIR || stage == PickerArmEntity.Phase.WAIT) return null;
+            return tag("grip_filter", name(pattern));
         }
     }
 
@@ -228,49 +234,97 @@ final class WorkcellLabels {
                 || state.getBlock() instanceof StockCarouselBlock)
                 || !mc.level.hasChunkAt(pos) || !mc.player.isWithinBlockInteractionRange(pos, 0)) return null;
         var unit = mc.level.getBlockEntity(pos);
-        if (unit instanceof StockCarouselEntity arm) {
-            if (pinned) return arm.read();
-            return switch (arm.stage()) {
-                case EMPTY -> tag("die_rack");
-                case WAIT -> tag("feed");
-                case MOTOR -> tag("power");
-                case PARK -> tag("hold");
-                case STOP -> tag("pause");
-                case STALE -> tag("die_extra");
-                case RETURN, SWING -> arm.read();
-            };
+        if (!pinned) {
+            var row = auxiliary(unit, false);
+            return row == null ? null : row.head();
         }
-        if (unit instanceof DemandFeederEntity feeder) {
-            if (pinned) return feeder.read();
-            return switch (feeder.phase()) {
-                case READY -> tag("die_ready");
-                case SWING -> tag("active");
-                case BRAKE -> tag("die_extra");
-                case DRIVE -> tag("power");
-                case SHORT -> tag("feed");
-                case RACK -> tag("die_rack");
-                case LINE -> tag("die_line");
-                case IDLE -> tag("hold");
-                case HOLD -> tag("pause");
-                case STRAY -> tag("die_extra");
-                case CLOSED, BUSY -> tag("awaiting_pickup");
-                case SENT -> feeder.part() == Items.AIR ? tag("active") : tag("die_next", name(feeder.part()));
-            };
-        }
+        if (unit instanceof StockCarouselEntity arm) return arm.read();
+        if (unit instanceof DemandFeederEntity feeder) return feeder.read();
         if (!(unit instanceof DieDrumEntity drum)) return null;
         String key = "status.veilmatics.die_drum.";
-        if (drum.phase() == DieDrumEntity.Phase.DONE && drum.skipped() != 0)
-            return Component.translatable(key + "skipped", drum.skipped(), drum.length());
         Component stage = switch (drum.phase()) {
-            case EMPTY -> tag("die_empty");
-            case SPARES -> pinned ? Component.translatable(key + "spares") : tag("die_spares");
-            case LOST -> pinned ? Component.translatable(key + "lost") : tag("die_lost");
-            case UNSUPPORTED -> pinned ? Component.translatable(key + "unsupported") : tag("die_check");
-            default -> Component.translatable(key + drum.phase().name().toLowerCase(Locale.ROOT));
+            case SPARES, LOST, NO_TABLE, UNSUPPORTED ->
+                    Component.translatable(key + drum.phase().name().toLowerCase(Locale.ROOT));
+            default -> changer(drum, false).head();
         };
         if (drum.sign() == Items.AIR) return stage;
         var label = stage.copy().append("  ·  ").append(name(drum.sign()));
-        if (pinned) label.append("  " + (drum.line() + 1) + "/" + drum.length());
+        if (drum.line() >= 0 && drum.line() < drum.length()) label.append("  " + (drum.line() + 1) + "/" + drum.length());
         return label;
+    }
+
+    /// Share the same short words in both camera modes. These accessories
+    /// have no inspector of their own. Their display packets do not contain
+    /// the attached order or any storage slots.
+    static @Nullable Row auxiliary(@Nullable BlockEntity unit, boolean details) {
+        if (unit instanceof StockCarouselEntity arm) return rotary(arm, details);
+        if (unit instanceof DemandFeederEntity feeder) return feeder(feeder, details);
+        if (unit instanceof DieDrumEntity drum) return changer(drum, details);
+        return null;
+    }
+
+    private static Row rotary(StockCarouselEntity arm, boolean details) {
+        var cargo = details && arm.mark() != Items.AIR ? name(arm.mark()) : null;
+        String key = "status.veilmatics.stock_carousel.";
+        return switch (arm.stage()) {
+            case PARK -> new Row(ProcessBuffer.IDLE, tag("hold"), null);
+            case WAIT -> new Row(ProcessBuffer.NO_STOCK, tag("feed"), null);
+            case EMPTY -> new Row(ProcessBuffer.NO_STOCK, tag("die_rack"), null);
+            case STOP -> new Row(ProcessBuffer.PAUSED, Component.translatable(key + "stop"), null);
+            case MOTOR -> new Row(ProcessBuffer.UNPOWERED, Component.translatable(key + "motor"),
+                    details ? Component.literal(EngineeringUnits.energy(arm.credit()) + " / "
+                            + EngineeringUnits.energy(StockCarouselEntity.COST_J)) : null);
+            case STALE -> new Row(ProcessBuffer.JAMMED, tag("return_blocked"), cargo);
+            case RETURN, SWING -> new Row(ProcessBuffer.RUNNING,
+                    Component.translatable(key + (arm.stage() == StockCarouselEntity.Stage.RETURN ? "return" : "swing")), cargo);
+        };
+    }
+
+    private static Row feeder(DemandFeederEntity feeder, boolean details) {
+        Component target = null;
+        if (details) {
+            int sets = 1 << feeder.pitch();
+            target = feeder.pocket() < 0 ? tag("feed_sets", sets) : tag("feed_slot", feeder.pocket() + 1, sets);
+        }
+        return switch (feeder.phase()) {
+            case READY -> new Row(ProcessBuffer.IDLE, tag("die_ready"), target);
+            case IDLE -> new Row(ProcessBuffer.IDLE, tag("hold"), target);
+            case HOLD -> new Row(ProcessBuffer.PAUSED, tag("pause"), target);
+            case RACK -> new Row(ProcessBuffer.NO_STOCK, tag("die_rack"), target);
+            case SHORT -> new Row(ProcessBuffer.NO_STOCK,
+                    feeder.part() == Items.AIR ? tag("feed") : tag("missing", name(feeder.part())), target);
+            case LINE -> new Row(ProcessBuffer.JAMMED, tag("die_line"), target);
+            case STRAY -> new Row(ProcessBuffer.JAMMED, tag("die_extra"), target);
+            case CLOSED -> new Row(ProcessBuffer.JAMMED, tag("feed_blocked"), target);
+            case BUSY -> new Row(ProcessBuffer.IDLE, tag("feed_wait"), target);
+            case DRIVE -> new Row(ProcessBuffer.UNPOWERED, tag("rotary_drive"), target);
+            case BRAKE -> new Row(ProcessBuffer.JAMMED, tag("rotary_brake"), target);
+            case SWING -> new Row(ProcessBuffer.RUNNING, tag("active"), target);
+            case SENT -> new Row(ProcessBuffer.RUNNING,
+                    feeder.part() == Items.AIR ? tag("active") : tag("die_next", name(feeder.part())), target);
+        };
+    }
+
+    private static Row changer(DieDrumEntity drum, boolean details) {
+        String key = "status.veilmatics.die_drum.";
+        int mode = switch (drum.phase()) {
+            case TURN, WORK -> ProcessBuffer.RUNNING;
+            case EMPTY, BUSY, DONE -> ProcessBuffer.IDLE;
+            case STOP -> ProcessBuffer.PAUSED;
+            case NO_TABLE, CLEAR, SPARES, LOST, UNSUPPORTED -> ProcessBuffer.JAMMED;
+        };
+        Component line = switch (drum.phase()) {
+            case EMPTY -> tag("die_empty");
+            case NO_TABLE -> tag("die_line");
+            case SPARES -> tag("die_spares");
+            case LOST -> tag("die_lost");
+            case UNSUPPORTED -> tag("die_check");
+            case DONE -> drum.skipped() > 0 ? Component.translatable(key + "skipped", drum.skipped(), drum.length())
+                    : Component.translatable(key + "done");
+            default -> Component.translatable(key + drum.phase().name().toLowerCase(Locale.ROOT));
+        };
+        var order = details && drum.line() >= 0 && drum.line() < drum.length() && drum.sign() != Items.AIR
+                ? name(drum.sign()).copy().append("  " + (drum.line() + 1) + "/" + drum.length()) : null;
+        return new Row(mode, line, order);
     }
 }

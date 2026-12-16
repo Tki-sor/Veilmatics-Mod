@@ -42,9 +42,8 @@ abstract class WorkshopToastMixin implements WorkshopNotices.Stack {
             target = "Ljava/util/Deque;removeIf(Ljava/util/function/Predicate;)Z"))
     private Predicate<? super Toast> veilmatics$afterWork(Predicate<? super Toast> start) {
         var screen = Minecraft.getInstance().gui.screen();
-        if (screen == null) return start;
         return toast -> (!WorkshopNotices.ordinary(toast)
-                || !WorkshopNotices.blocked(screen, toast, findFreeSlotsIndex(toast.occcupiedSlotCount())))
+                || WorkshopNotices.mayStart(screen, toast, findFreeSlotsIndex(toast.occcupiedSlotCount())))
                 && start.test(toast);
     }
 }

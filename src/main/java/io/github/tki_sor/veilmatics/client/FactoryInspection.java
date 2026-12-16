@@ -1,15 +1,19 @@
 package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.server.CaseRollerEntity;
+import io.github.tki_sor.veilmatics.server.Counterweight;
 import io.github.tki_sor.veilmatics.server.EqualizingValveBlock;
 import io.github.tki_sor.veilmatics.server.HeadRunnerBlock;
 import io.github.tki_sor.veilmatics.server.HydraulicDrive;
 import io.github.tki_sor.veilmatics.server.LavaLadleBlock;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock;
+import io.github.tki_sor.veilmatics.server.MoonArmature;
 import io.github.tki_sor.veilmatics.server.PortStencil;
+import io.github.tki_sor.veilmatics.server.PowerAccumulatorBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.RelayPumpBlock;
+import io.github.tki_sor.veilmatics.server.RidgeDrive;
 import io.github.tki_sor.veilmatics.server.ShuttleValveBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlockEntity;
 import io.github.tki_sor.veilmatics.server.TwinOutfeedEntity;
@@ -28,13 +32,11 @@ import org.jspecify.annotations.Nullable;
 /// One local read of the existing public lamp. Never inspect a storage
 /// capability or request private data for a block under the crosshair.
 final class FactoryInspection {
-    record Row(int mode, Component head, @Nullable Component readout) {
-        int color() {
-            return switch (mode) {
-                case ProcessBuffer.RUNNING -> 0x86DDD1;
-                case ProcessBuffer.IDLE, ProcessBuffer.PAUSED -> 0xB6CACE;
-                default -> 0xFFAF7D;
-            };
+    enum Detail { NOTE, FLUID, ENERGY, CARGO }
+
+    record Row(int mode, Component head, @Nullable Component readout, Detail detail) {
+        Row(int mode, Component head, @Nullable Component readout) {
+            this(mode, head, readout, Detail.NOTE);
         }
     }
 
@@ -142,6 +144,9 @@ final class FactoryInspection {
             return new Row(ProcessBuffer.IDLE, ShuttleValveBlock.setting(state), null);
         if (state.getBlock() instanceof EqualizingValveBlock)
             return new Row(ProcessBuffer.IDLE, state.getValue(EqualizingValveBlock.MODE).label(), null);
+        if (type == PortStencil.ACCUMULATOR)
+            return MeterReadouts.battery(state.getValue(PowerAccumulatorBlock.CHARGE),
+                    PowerAccumulatorBlock.target(state), details);
         if (!state.hasBlockEntity() || !level.hasChunkAt(pos)) return null;
         if (type == PortStencil.PICKER || type == PortStencil.JIG || type == PortStencil.LOCATOR) {
             var cell = WorkcellLabels.read(level, pos, FactoryPorts.wiring(pos));
@@ -149,6 +154,10 @@ final class FactoryInspection {
             return new Row(cell.mode(), cell.status(details), details ? cell.work(true) : null);
         }
         var device = level.getBlockEntity(pos);
+        if (device instanceof RidgeDrive hub) return MeterReadouts.rotor(hub.rotor().loaded(tick));
+        if (device instanceof MoonArmature rotor)
+            return MeterReadouts.lunar(rotor.live(tick), rotor.indicatedJ(), details);
+        if (device instanceof Counterweight lift) return MeterReadouts.weight(lift.marker(), details);
         if (device instanceof HeadRunnerBlock.Spindle shaft) return runner(shaft.stage(), shaft.lastMb(tick), details);
         if (device instanceof WeirBlock.Flume gate) return weir(gate.stage(), gate.main(tick), gate.spill(tick), details);
         if (device instanceof CaseRollerEntity cases) return roller(cases.phase(), cases.job(), cases.units());
@@ -161,22 +170,25 @@ final class FactoryInspection {
             String label = items == 0 ? "hold" : waiting ? "awaiting_pickup" : "active";
             return new Row(mode, Component.translatable("factory.veilmatics." + label),
                     details && items > 0 && arms.icon() != Items.AIR
-                            ? arms.icon().getDefaultInstance().getHoverName().copy().append(" × " + items) : null);
+                            ? arms.icon().getDefaultInstance().getHoverName().copy().append(" × " + items) : null, Detail.CARGO);
         }
-        if (device instanceof TransportBlockEntity belt && !belt.cargo().isEmpty()) {
+        if (device instanceof TransportBlockEntity belt) {
+            var item = belt.cargo();
+            if (item.isEmpty()) return null;
             boolean wait = belt.waitingForOutput(tick);
             return new Row(wait ? ProcessBuffer.IDLE : ProcessBuffer.RUNNING,
                     Component.translatable("factory.veilmatics." + (wait ? "awaiting_pickup" : "active")),
-                    details ? belt.cargo().getHoverName() : null);
+                    details ? item.getHoverName() : null, Detail.CARGO);
         }
         if (device instanceof HydraulicDrive pump && (type == PortStencil.PUMP || type == PortStencil.RELAY)) {
             int mode = pump.mode();
             var status = type == PortStencil.RELAY && mode != ProcessBuffer.IDLE
                     ? RelayPumpBlock.Phase.byCode(pump.relayPhase()).message()
                     : MachineRoleLabels.status(type, mode, null);
-            return new Row(mode, status, null);
+            return new Row(mode, status, MeterReadouts.discharge(mode, pump.deliveredMb(tick), details));
         }
-        if (type == null || !announces(type) || !(device instanceof ProcessBuffer vessel)) return null;
+        if (type == null) return WorkcellLabels.auxiliary(device, details);
+        if (!announces(type) || !(device instanceof ProcessBuffer vessel)) return null;
         int mode = vessel.mode();
         Component extra = null;
         if (details && state.getBlock() instanceof ProcessBuffer.Host host && host.tankCapacity() > 0) {
@@ -187,6 +199,6 @@ final class FactoryInspection {
             extra = Component.translatable("status.veilmatics.buffer.water",
                     prefix + EngineeringUnits.volume(water), EngineeringUnits.volume(capacity));
         }
-        return new Row(mode, reason(type, mode, vessel.faultPort(), vessel.recipe()), extra);
+        return new Row(mode, reason(type, mode, vessel.faultPort(), vessel.recipe()), extra, Detail.FLUID);
     }
 }

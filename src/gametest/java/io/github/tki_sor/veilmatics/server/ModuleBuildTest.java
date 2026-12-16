@@ -43,6 +43,7 @@ public final class ModuleBuildTest {
     private static final Identifier FLOOR = id("module_floor");
     private static final Identifier TURN = id("module_paid_turn");
     private static final Identifier EDGE = id("module_seams");
+    private static final Identifier GIRDER = id("module_girder");
     private static Identifier id(String name) { return Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, name); }
 
     @SubscribeEvent public static void functions(RegisterEvent event) {
@@ -58,12 +59,13 @@ public final class ModuleBuildTest {
             r.register(FLOOR, ModuleBuildTest::floor);
             r.register(QUOTES, ModuleBuildTest::quotes);
             r.register(EDGE, ModuleBuildTest::edge);
+            r.register(GIRDER, ModuleBuildTest::girder);
         });
     }
 
     @SubscribeEvent public static void register(RegisterGameTestsEvent event) {
         var env = event.registerEnvironment(TURN);
-        for (var key : List.of(BLUEPRINT, TURN, EDGE, QUOTES, FLOOR, TRIAL, SHELF, SERVICE, GRIPPERS, CASES, SECTION)) {
+        for (var key : List.of(BLUEPRINT, TURN, EDGE, QUOTES, FLOOR, TRIAL, SHELF, SERVICE, GRIPPERS, CASES, SECTION, GIRDER)) {
             var test = new TestData<>(env, id("workshop_test"), 60, 0, true);
             event.registerTest(key, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, key), test));
         }
@@ -640,6 +642,26 @@ public final class ModuleBuildTest {
                 && drawing.rolesOn(SOUTH,NONE)==1<<PRODUCT.ordinal()
                 && drawing.rolesOn(WEST,CLOCKWISE_90)==1<<PRODUCT.ordinal()
                 && drawing.rolesOn(SOUTH,CLOCKWISE_90)==0, "Survey labels follow paid port settings and quarter turns");
+        // Chassis and recipe egress need not point the same way. A saved
+        // machine uses the filed opening even after the original is changed.
+        for (var turn : net.minecraft.world.level.block.Rotation.values()) {
+            t.assertTrue(drawing.shape().rotate(turn).getValue(MechanicalPressBlock.FACING) == turn.rotate(EAST)
+                    && drawing.outlets(turn) == 1 << turn.rotate(SOUTH).ordinal(),
+                    "Do not paint a machine-front arrow over a custom outlet");
+        }
+        var lifted = new ModuleNet.Ink(key, press, ModuleIssue.CLEAR, 0, 0, 0,
+                ModuleNet.Ink.layout(wiring.with(PRODUCT,DOWN)));
+        t.assertValueEqual(lifted.outlets(CLOCKWISE_180), 1 << DOWN.ordinal(), "Vertical outputs stay vertical");
+        var twin = new ModuleNet.Ink(0, TWIN_OUTFEED.get().defaultBlockState(), ModuleIssue.CLEAR, 0, 0, 0,
+                ModuleNet.Ink.layout(new MachinePorts(PortStencil.TWIN,NORTH,0)));
+        t.assertValueEqual(twin.outlets(CLOCKWISE_90), (1<<NORTH.ordinal()) | (1<<SOUTH.ordinal()),
+                "Show both arms of a true splitter");
+        var runner = new ModuleNet.Ink(0, HEAD_RUNNER.get().defaultBlockState(), ModuleIssue.CLEAR, 0, 0, 0,
+                ModuleNet.Ink.layout(new MachinePorts(PortStencil.RUNNER,NORTH,0).with(POWER_OUT,DOWN)));
+        t.assertValueEqual(runner.outlets(CLOCKWISE_90), 1 << DOWN.ordinal(), "Show power, not tailwater");
+        var valve = new ModuleNet.Ink(0, SHUTTLE_VALVE.get().defaultBlockState(), ModuleIssue.CLEAR, 0, 0, 0,
+                ModuleNet.Ink.layout(new MachinePorts(PortStencil.VALVE,NORTH,0)));
+        t.assertValueEqual(valve.outlets(NONE), 0, "Do not invent a one-way arrow on a two-way valve");
         var assembly = new MachinePorts(PortStencil.ASSEMBLER,NORTH,0);
         var common = new ModuleNet.Ink(0,ARCANE_ASSEMBLER.get().defaultBlockState(),
                 ModuleIssue.CLEAR,0,0,0,ModuleNet.Ink.layout(assembly));
@@ -714,6 +736,56 @@ public final class ModuleBuildTest {
         t.assertTrue(removed.result()==ModuleShelf.Result.ERASED && removed.cards().isEmpty()
                 && !level.isEmptyBlock(dst) && !level.isEmptyBlock(src),"Deleting a file does not touch the world");
         System.out.println("MODULE/SHELF private=true rotated=1x4 receipt=paid old_quote=blocked source_ore=17 new_ore=0");
+        t.succeed();
+    }
+
+    /// An arm outside the cut stays behind. Before the quote only the
+    /// selected steel touches; afterwards the destination supplies the rest.
+    private static void girder(GameTestHelper t) {
+        var origin = new BlockPos(2,2,2);
+        var pin = new BlockPos(7,2,4);
+        var src = t.absolutePos(origin);
+        var dst = t.absolutePos(pin);
+        var worker = worker(t,src.east(2));
+        var joist = GALLERY_TRUSS.get().defaultBlockState()
+                .setValue(GalleryTrussBlock.AXIS, net.minecraft.core.Direction.Axis.X);
+        t.setBlock(origin, PIER_COLUMN.get());
+        t.setBlock(origin.above(), PIER_COLUMN.get());
+        t.setBlock(origin.above().east(), joist);
+        t.setBlock(origin.above().west(), joist); // outside the source
+        for (int i=0; i<3; i++) t.setBlock(origin.south().east(i), GUARD_RAIL.get());
+        var end = src.east().south().above();
+        supply(worker,ModuleDrawing.capture(worker,src,end));
+        var session = new ModuleSession();
+        var cut = command(session,worker,1,ModuleNet.Action.CAPTURE,0,0,0,src,end);
+        t.assertTrue(cut.issue() == ModuleIssue.CLEAR && cut.cells().size() == 5, "Two posts, a joist and two rails");
+        var east = net.minecraft.world.level.block.state.properties.BlockStateProperties.EAST;
+        var west = net.minecraft.world.level.block.state.properties.BlockStateProperties.WEST;
+        var joint = cut.cells().stream().filter(i -> i.key() == cut.span().pack(0,1,0)).findFirst().orElseThrow();
+        var endRail = cut.cells().stream().filter(i -> i.key() == cut.span().pack(1,0,1)).findFirst().orElseThrow();
+        t.assertTrue(joint.shape().getValue(east) && !joint.shape().getValue(west)
+                && !endRail.shape().getValue(east) && endRail.shape().getValue(west), "No outside sleeve on a cut");
+        var first = command(session,worker,2,ModuleNet.Action.REVIEW,cut.ticket(),0,1,dst,dst);
+        t.assertValueEqual(first.issue(),ModuleIssue.CLEAR,"Empty bay");
+        for (var cell : first.cells()) {
+            var raw = cut.cells().stream().filter(i -> i.key() == cell.key()).findFirst().orElseThrow();
+            t.assertTrue(cell.shape() == raw.shape().rotate(CLOCKWISE_90),"The first quote must not move a bracket");
+        }
+        t.setBlock(pin.north().above(),joist.rotate(CLOCKWISE_90));
+        t.setBlock(pin.north().west(),GUARD_RAIL.get());
+        var quote = command(session,worker,3,ModuleNet.Action.REVIEW,cut.ticket(),0,1,dst,dst);
+        int changed = 0;
+        for (var cell : quote.cells()) {
+            var before = first.cells().stream().filter(i -> i.key() == cell.key()).findFirst().orElseThrow();
+            if (cell.shape() != before.shape()) changed++;
+            t.assertTrue(t.getLevel().isEmptyBlock(dst.offset(cell.offset(quote.span(),CLOCKWISE_90))),"Preview wrote a block");
+        }
+        t.assertTrue(changed == 2 && quote.parts().equals(first.parts()),"Join only the existing beam and rail for free");
+        var build = command(session,worker,4,ModuleNet.Action.BUILD,cut.ticket(),3,1,dst,dst);
+        t.assertTrue(build.issue() == ModuleIssue.CLEAR && worker.getInventory().isEmpty(),"Pay once for five pieces");
+        for (var cell : quote.cells())
+            t.assertTrue(cell.shape() == t.getLevel().getBlockState(dst.offset(cell.offset(quote.span(),CLOCKWISE_90))),
+                    "The stacked post and both brace joints must match the preview after placement");
         t.succeed();
     }
 

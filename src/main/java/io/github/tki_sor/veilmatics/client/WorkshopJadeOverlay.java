@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import java.lang.ref.WeakReference;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
@@ -12,6 +13,7 @@ import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 import snownee.jade.api.ITooltip;
 import snownee.jade.api.JadeIds;
+import snownee.jade.api.theme.IThemeHelper;
 import snownee.jade.api.theme.TextSetting;
 import snownee.jade.api.theme.Theme;
 import snownee.jade.api.ui.BoxElement;
@@ -58,6 +60,23 @@ final class WorkshopJadeOverlay {
                 || block == ContentRegistry.SERVICE_DECK.get();
     }
 
+    /// A raised camera can see past a crate that stops the player's hand.
+    /// Jade may then fall back to a different block along the player's own
+    /// line of sight. Never retarget it or request data through the obstacle.
+    private static boolean competing(BlockAccessor block) {
+        if (ModulePlanner.active() && floor(block)) return true;
+        if (!WorkshopDock.visible()) return false;
+        var at = block.getPosition();
+        if (SolarSetout.readingOtherTile(at)) return true;
+        var target = WorkshopPicking.target();
+        if (at.equals(target)) return false;
+        if (WorkshopPlan.fittingHost()) return true;
+        if (target == null || WorkshopPicking.reachable() || CameraController.planning()
+                || !CameraController.worldPointer()) return false;
+        var hand = Minecraft.getInstance().gameMode;
+        return hand != null && !hand.isDestroying();
+    }
+
     /// Only wrap the lines we own; in particular, never turn a Jade harvest
     /// icon or another provider's annotated line into flat text.
     private static int line(ITooltip tip, int at, Component value, int color, Identifier id) {
@@ -81,9 +100,26 @@ final class WorkshopJadeOverlay {
             tip.remove(JadeIds.UNIVERSAL_FLUID_STORAGE);
             tip.remove(JadeIds.UNIVERSAL_ITEM_STORAGE);
         }
-        int at = line(tip, Math.min(1, tip.size()), row.head(), row.color(), SIGNAL);
-        if (row.readout() != null && tip.get(JadeIds.UNIVERSAL_FLUID_STORAGE).isEmpty())
-            line(tip, at, row.readout(), COLORS.info(), READOUT);
+        // Jade has resolved the actual theme for this block by now. In
+        // particular a pale accessibility panel must not get pale cyan ink.
+        ColorPalette colors = IThemeHelper.get().theme().text.colors();
+        int ink = switch (row.mode()) {
+            case ProcessBuffer.RUNNING -> colors.success();
+            case ProcessBuffer.IDLE, ProcessBuffer.PAUSED -> colors.info();
+            default -> colors == COLORS ? 0xFFAF7D : colors.warning();
+        };
+        int at = line(tip, Math.min(1, tip.size()), row.head(), ink, SIGNAL);
+        // A precise storage component takes precedence over its corresponding
+        // gauge only. A tank never replaces e.g. a machine's actual delivery.
+        if (row.readout() != null) {
+            boolean covered = switch (row.detail()) {
+                case NOTE -> false;
+                case FLUID -> !tip.get(JadeIds.UNIVERSAL_FLUID_STORAGE).isEmpty();
+                case ENERGY -> !tip.get(JadeIds.UNIVERSAL_ENERGY_STORAGE).isEmpty();
+                case CARGO -> !tip.get(JadeIds.UNIVERSAL_ITEM_STORAGE).isEmpty();
+            };
+            if (!covered) line(tip, at, row.readout(), colors.info(), READOUT);
+        }
         reported = new WeakReference<>(box);
     }
 
@@ -91,7 +127,8 @@ final class WorkshopJadeOverlay {
         FactoryLabels.identificationAvailable();
         registry.addBeforeTooltipCollectCallback((choice, accessor) -> {
             var theme = choice.getValue();
-            if (accessor instanceof BlockAccessor && theme != null && STANDARD.equals(theme.id))
+            if (accessor instanceof BlockAccessor && theme != null && STANDARD.equals(theme.id)
+                    && !theme.lightColorScheme && STANDARD.equals(theme.tooltipStyle.sprite))
                 choice.setValue(panel(theme));
             return true;
         });
@@ -99,14 +136,8 @@ final class WorkshopJadeOverlay {
             reported = null;
             if (accessor instanceof BlockAccessor block && own(block)) label(box, block);
         });
-        // The survey pointer can reach the ground while Jade still sees the
-        // catwalk under the player's crosshair. Do not retarget Jade or ask
-        // the server for remote data. Hide only our own unrelated block label.
         registry.addBeforeRenderCallback((box, animation, graphics, accessor) ->
-                accessor instanceof BlockAccessor block && own(block)
-                && (ModulePlanner.active() && floor(block)
-                    || WorkshopDock.visible() && (SolarSetout.readingOtherTile(block.getPosition())
-                        || WorkshopPlan.fittingHost() && !block.getPosition().equals(WorkshopPicking.target()))));
+                accessor instanceof BlockAccessor block && own(block) && competing(block));
         registry.addAfterRenderCallback((box, animation, graphics, accessor) -> {
             if (animation.showHideAlpha <= 0 || animation.alpha <= 0) return;
             var current = animation.rect;

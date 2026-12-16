@@ -5,6 +5,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
 
+import java.util.List;
+
 import static io.github.tki_sor.veilmatics.client.ClientEntry.*;
 
 /** Render and pointer dispatch share the same scaled GUI geometry. */
@@ -344,8 +346,17 @@ public final class WorkshopDock {
     /// The server may re-quote another site under the same Build button.
     record Press(Layout layout, Button target, Object owner, Object quote) {
         boolean accepts(Layout current, Button hit, Object active, Object approval) {
-            return layout.equals(current) && target.equals(hit) && owner == active && quote == approval;
+            return layout.equals(current) && target.equals(hit) && owner == active && matches(quote,approval);
         }
+    }
+
+    /// Engineered drafts and module reports are opaque quotes. Ordinary
+    /// plans rebuild an immutable preview every tick, so compare every
+    /// tile's position, block state and availability, not the list object.
+    /// An unchanged wait may finish a click. A new tile at the same price
+    /// may not borrow a held confirmation from the old one.
+    private static boolean matches(Object before, Object after) {
+        return before == after || before instanceof List<?> cells && cells.equals(after);
     }
 
     /// These tools are mutually exclusive. Only their current, painted
@@ -386,7 +397,7 @@ public final class WorkshopDock {
                 case BEAM -> RunwayDraft.quote();
                 case ROOF -> CanopyDraft.quote();
                 case ROLLS -> RollDraft.quote();
-                default -> null;
+                case ROUTE -> WorkshopPlan.preview();
             };
         }
     }
@@ -420,6 +431,7 @@ public final class WorkshopDock {
             painted = next;
         }
         approval = painted.quote();
+        if (press != null && press.quote != null && !matches(press.quote,approval)) press = null;
     }
 
     static void interrupt() {
@@ -453,7 +465,7 @@ public final class WorkshopDock {
         Button b = hit(x,y);
         if (b == null || !b.enabled() || !Context.current().equals(painted)) return;
         boolean purchase = b.module == ModuleHud.Tool.BUILD || b.tool == Tool.BUILD;
-        if (purchase && approval != painted.quote()) return;
+        if (purchase && !matches(approval,painted.quote())) return;
         press = new Press(drawn, b, painted, purchase ? approval : null);
     }
 

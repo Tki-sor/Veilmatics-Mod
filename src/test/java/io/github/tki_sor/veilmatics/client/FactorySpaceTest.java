@@ -50,8 +50,33 @@ public final class FactorySpaceTest {
         check(six.y(5,true)>six.y(0,true) && six.x(0)<427-28);
     }
 
+    private static void stackedNotices() {
+        var effects = FactorySpace.Badges.fit(320,true,false,null,0,1,1).box();
+        var card = new Rect(135,53,180,47);
+        int floor = FactorySpace.noticeFloor(true,false,39);
+        var pair = FactorySpace.notifications(320,240,160,64,true,floor,null,card,effects);
+        check(pair.y() == 102 && pair.bottom() <= 180);
+        check(!FactorySpace.waitForLane(pair,null,card,effects));
+        var overflow = FactorySpace.notifications(320,240,160,96,true,floor,null,card,effects);
+        check(FactorySpace.waitForLane(overflow,null,card,effects));
+
+        var many = FactorySpace.Badges.fit(320,true,false,null,0,7,1).box();
+        var lower = new Rect(135,79,180,47);
+        var single = FactorySpace.notifications(320,240,160,32,true,floor,null,lower,many);
+        check(single.y() == 128 && !FactorySpace.waitForLane(single,null,lower,many));
+        int pinned = FactorySpace.noticeFloor(true,true,39);
+        check(pinned == 90 && FactorySpace.noticeFloor(true,true,80) == 111);
+        check(FactorySpace.noticeFloor(false,true,39) == 51);
+        var reserved = FactorySpace.notifications(320,240,160,64,true,pinned,null,card,effects);
+        check(FactorySpace.waitForLane(reserved,null,card,effects));
+        var folded = new Rect(250,53,65,16);
+        var two = FactorySpace.notifications(320,240,160,64,true,pinned,null,folded,effects);
+        check(!FactorySpace.waitForLane(two,null,folded,effects));
+    }
+
     public static void main(String[] args) {
         statusLanes();
+        stackedNotices();
         compareWithPixelScan();
         var name = new Rect(107, 0, 106, 26);
         var quest = new Rect(184, 30, 130, 38);

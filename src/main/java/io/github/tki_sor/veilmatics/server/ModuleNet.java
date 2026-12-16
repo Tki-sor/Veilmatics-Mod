@@ -90,6 +90,28 @@ public final class ModuleNet {
             }
             return roles;
         }
+
+        /// The small flow mark describes a filed machine's output, not its
+        /// casing front. Power takes precedence over tailwater on generators;
+        /// only true splitters have two heads. A valve can flow either way.
+        public int outlets(Rotation turn) {
+            if (layout == 0) return 0;
+            var type = PortStencil.of(shape);
+            if (type == null || type == PortStencil.VALVE) return 0;
+            var roles = type.roles();
+            var main = roles.contains(MachinePorts.Role.POWER_OUT) ? MachinePorts.Role.POWER_OUT
+                    : type == PortStencil.CRANK ? MachinePorts.Role.SHAFT : MachinePorts.Role.PRODUCT;
+            int mark = outputBit(roles.indexOf(main), turn);
+            if (type == PortStencil.WEIR || type == PortStencil.TWIN)
+                mark |= outputBit(roles.indexOf(MachinePorts.Role.BYPRODUCT), turn);
+            return mark;
+        }
+
+        private int outputBit(int index, Rotation turn) {
+            if (index < 0) return 0;
+            return 1 << turn.rotate(FACES[(layout >>> (index * 3)) & 7]).ordinal();
+        }
+
         public BlockPos offset(ModuleSpan span, Rotation turn) {
             return new BlockPos(span.dx(key), span.dy(key), span.dz(key)).rotate(turn);
         }

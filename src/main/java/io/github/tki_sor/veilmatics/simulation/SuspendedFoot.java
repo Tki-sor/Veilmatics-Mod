@@ -40,11 +40,25 @@ public final class SuspendedFoot {
         return (int) Math.round(ink * fraction * fraction * (3 - 2 * fraction));
     }
 
-    public static int ink(double height, double distance, boolean loaded) {
-        if (height < -.04 || height >= MAX_DROP || distance >= 64) return 0;
+    /// One value for the whole shape, before sampling terrain. Start and
+    /// end with zero slope so even slow zooms never hit a sharp cutoff.
+    public static double exposure(double distanceSquared, boolean followHoist, boolean loaded) {
+        int edge = followHoist ? FreightSight.FOLLOW_HOIST : FreightSight.NORMAL_SPAN;
+        if (distanceSquared >= edge * edge) return 0;
+        double full = loaded ? 94 : 67;
+        if (distanceSquared <= (edge - 16) * (edge - 16)) return full;
+        double t = (edge - Math.sqrt(distanceSquared)) / 16;
+        return full * t * t * (3 - 2 * t);
+    }
+
+    public static int atReceiver(double height, double exposure) {
+        if (height < -.04 || height >= MAX_DROP) return 0;
         double fall = 1 / (1 + .055 * Math.max(0, height));
-        double horizon = Math.min(Math.clamp((MAX_DROP - height) * .25, 0, 1),
-                Math.clamp((64 - distance) / 16, 0, 1));
-        return (int) Math.round((loaded ? 94 : 67) * fall * horizon);
+        double horizon = Math.min(1, (MAX_DROP - height) * .25);
+        return (int) Math.round(exposure * fall * horizon);
+    }
+
+    public static int ink(double height, double distance, boolean loaded) {
+        return atReceiver(height, exposure(distance * distance, false, loaded));
     }
 }

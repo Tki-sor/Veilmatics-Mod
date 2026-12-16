@@ -90,8 +90,30 @@ final class RopeRigTest {
         }
     }
 
+    private static void horizon() {
+        for (boolean follow : new boolean[]{false, true}) {
+            int edge = follow ? 52 : 64;
+            for (boolean loaded : new boolean[]{false, true}) {
+                for (double drop : new double[]{0, .5, 5, 24, 27.5}) {
+                    int original = SuspendedFoot.ink(drop, 0, loaded);
+                    int previous = original;
+                    for (int i = 0; i <= edge * 16 + 1; ++i) {
+                        double d = i / 16d;
+                        double exposure = SuspendedFoot.exposure(d * d, follow, loaded);
+                        int value = SuspendedFoot.atReceiver(drop, exposure);
+                        if (value > previous || previous - value > 1 || value < 0
+                                || d <= edge - 16 && value != original || d >= edge - .5 && value != 0)
+                            throw new AssertionError("hoist horizon " + d + "/" + edge + " drop " + drop);
+                        previous = value;
+                    }
+                }
+            }
+        }
+    }
+
     private static void shadows() {
         shadowAtlas();
+        horizon();
         for (int i = 0; i <= 4096; i++) {
             double fraction = i / 4096d;
             int actual = SuspendedFoot.supported(94, fraction, 1);

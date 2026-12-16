@@ -121,13 +121,36 @@ public final class WorkshopNotices {
         if (high <= 0) return;
         int span = stack.veilmatics$ordinaryWidth();
         if (span <= 0) return; // A warning or custom toast owns this stack.
-        int w = g.guiWidth(), h = g.guiHeight();
+        lane = place(g.guiWidth(), g.guiHeight(), span, high, workshop, false);
+    }
+
+    /// Check the next native slot before starting its animation. A queue
+    /// entry still belongs to the game; no timer starts and no hint is lost.
+    public static boolean mayStart(@Nullable Screen screen, Toast toast, int slot) {
+        if (screen != null) return !blocked(screen, toast, slot);
+        // Even on an unusually short display the front of the queue must drain.
+        if (slot <= 0 || toast instanceof TutorialToast || !WorkshopDock.visible()) return true;
+        var mc = Minecraft.getInstance();
+        if (!(mc.gui.toastManager() instanceof Stack stack)) return true;
+        int span = stack.veilmatics$ordinaryWidth();
+        if (span <= 0) return true; // Non-standard stack: keep vanilla scheduling.
+        int high = Math.max(stack.veilmatics$occupiedHeight(), 32 * (slot + toast.occcupiedSlotCount()));
+        var screenSize = mc.getWindow();
+        return place(screenSize.getGuiScaledWidth(), screenSize.getGuiScaledHeight(),
+                Math.max(span,toast.width()), high, true, true) != null;
+    }
+
+    private static @Nullable Rect place(int w, int h, int span, int high, boolean workshop, boolean queued) {
         var header = FactoryLabels.header(w);
         int left = DemoQuest.left(w);
         var guide = left < w ? new Rect(left, header.guideY(left), w - left, DemoQuest.height(w)) : null;
-        boolean rail = workshop && CameraController.planning() && !ModulePlanner.active();
-        int band = rail && high + 90 <= h ? 90 : 51;
-        lane = FactorySpace.notifications(w, h, span, high, workshop, band, header.measured(), guide, badges());
+        var hud = Minecraft.getInstance().gui.hud;
+        boolean pinned = workshop && CameraController.planning() && !ModulePlanner.active()
+                && WorkshopPlan.anchorCount() > 0;
+        int band = FactorySpace.noticeFloor(workshop,pinned,Math.max(hud.leftHeight,hud.rightHeight));
+        var icons = badges();
+        var box = FactorySpace.notifications(w, h, span, high, workshop, band, header.measured(), guide, icons);
+        return queued && FactorySpace.waitForLane(box,header.measured(),guide,icons) ? null : box;
     }
 
     static int limit(int x, int y) {

@@ -80,11 +80,18 @@ final class ModuleOverlay {
                     .levelRenderState.cameraRenderState.cullFrustum;
             Rotation turn = m.turn();
             if (settled) submitted = sheet;
-            for (var ink : sheet.cells()) {
+            for (int i = 0; i < sheet.cells().size(); i++) {
+                var ink = sheet.cells().get(i);
                 var q = p.offset(ink.offset(sheet.span(), turn));
                 if (frustum != null && !frustum.isVisible(new AABB(q).inflate(0.24))) continue;
                 visible = true;
-                ghost(q, ink, turn, settled, m.pinned != null);
+                // Site quotes deliberately omit the frozen port layout. Pair
+                // by survey order and key, never by a changing world lookup.
+                var stamp = i < m.source.cells().size() ? m.source.cells().get(i) : null;
+                int outlets = stamp != null && stamp.key() == ink.key()
+                        && stamp.shape().getBlock() == ink.shape().getBlock() && stamp.layout() != 0
+                        ? stamp.outlets(turn) : WorkshopOverlay.SHOW_CASING;
+                ghost(q, ink, turn, settled, m.pinned != null, outlets);
             }
             var tip = m.highlight();
             if (tip != null && settled && sheet.issue() == ModuleIssue.CLEAR) {
@@ -95,7 +102,7 @@ final class ModuleOverlay {
         }
     }
 
-    private static void ghost(BlockPos pos, Ink cell, Rotation rotation, boolean settled, boolean pinned) {
+    private static void ghost(BlockPos pos, Ink cell, Rotation rotation, boolean settled, boolean pinned, int outlets) {
         boolean conflict = settled && cell.issue() != ModuleIssue.CLEAR
                 && cell.issue() != ModuleIssue.RANGE && cell.issue() != ModuleIssue.STOCK;
         int hue = conflict ? FAULT : cell.issue() == ModuleIssue.RANGE ? OPEN
@@ -103,7 +110,7 @@ final class ModuleOverlay {
         var state = settled ? cell.shape() : cell.shape().rotate(rotation);
         boolean belt = state.getBlock() instanceof TransportBlock.Belt;
         if (belt) BeltGhost.module(pos, state, hue, conflict);
-        else WorkshopOverlay.ghost(pos, state, hue, conflict, false);
+        else WorkshopOverlay.ghost(pos, state, hue, conflict, false, outlets);
         if (conflict) cross(pos);
         int mask = cell.pending() | cell.joined() | cell.conflict();
         if (mask == 0) return;

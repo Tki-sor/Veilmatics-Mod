@@ -4,6 +4,9 @@ package io.github.tki_sor.veilmatics.simulation;
 /// end are directly under the cursor. Measure the closest point on the
 /// working span. This does not inspect or force the other end's chunk.
 public final class FreightSight {
+    public static final int NORMAL_SPAN = 64;
+    public static final int FOLLOW_HOIST = 52;
+
     private FreightSight() {}
 
     public static boolean visible(double x, double y, double z, int dx, int dy, int dz, boolean plan) {
@@ -16,7 +19,7 @@ public final class FreightSight {
         }
         // A 72-block planning boom can see the opposite quay even on
         // ultrawide displays. Keep the ordinary view's 64-block falloff.
-        int limit = plan ? 96 : 64;
+        int limit = plan ? 96 : NORMAL_SPAN;
         return x * x + y * y + z * z < limit * limit;
     }
 

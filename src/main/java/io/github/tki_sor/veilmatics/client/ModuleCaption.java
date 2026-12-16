@@ -26,14 +26,17 @@ final class ModuleCaption {
         if (view == null) return;
         String reason = survey ? null : reason(m.review.issue());
         if (!survey && reason == null) return;
-        var anchor = survey ? corner(view, space, m.origin, end) : fault(view, m, g);
+        var frame = survey ? frame(view, space, m.origin, end) : null;
+        if (survey && frame == null) return;
+        var anchor = frame != null ? frame.corner() : fault(view, m, g);
         if (anchor == null) return;
 
         int ink = survey ? WorkshopTrim.CYAN : WorkshopTrim.ALERT;
         var text = survey ? Component.literal(dimensions(m.origin, end)) : ModulePlanner.text("mark." + reason);
         int width = Math.min(g.guiWidth()/2, Minecraft.getInstance().font.width(text) + 12);
-        Rect avoid = survey ? null : lane(view, anchor, m.problem, m.faultFlow);
-        var panel = panel(space, anchor, width, (int)CameraController.cursorX(), (int)CameraController.cursorY(), avoid);
+        Rect avoid = frame != null ? frame.bounds() : lane(view, anchor, m.problem, m.faultFlow);
+        var panel = panel(space, anchor, width, (int)CameraController.cursorX(), (int)CameraController.cursorY(),
+                avoid, survey);
         if (panel == null) return;
         FactoryLabels.leader(g, space, panel, anchor.x(), anchor.y(), ink);
         int x = panel.x(), y = panel.y();
@@ -66,17 +69,21 @@ final class ModuleCaption {
         return new Rect(anchor.x()-dx-1,anchor.y()-dy-1,2*dx+3,2*dy+3);
     }
 
-    static @Nullable Rect panel(FactorySpace space, Point anchor, int width, int x, int y, @Nullable Rect avoid) {
+    static @Nullable Rect panel(FactorySpace space, Point anchor, int width, int x, int y, Rect avoid,
+                                boolean measuring) {
         // Protect the endpoint without pushing the tag to another corner
         // as the pointer passes near it on a distant or very small drawing.
         int mark = space.mark();
         space.reserve(x-6, y-6, 13, 13);
         int pointer = space.mark();
-        if (avoid != null) space.reserve(avoid);
-        var panel = space.place(anchor.x(), anchor.y(), width, 16, avoid == null ? 7 : 13);
-        if (panel == null && avoid != null) {
+        space.reserve(avoid);
+        int gap = measuring ? 7 : 13;
+        var panel = space.place(anchor.x(), anchor.y(), width, 16, gap);
+        // Prefer the outside of the projected box, not a long leader
+        // reaching across it when a zoomed-in drawing fills the viewport.
+        if (panel == null || measuring && !panel.touches(anchor.x()-20, anchor.y()-20, 41, 41, 0)) {
             space.rollback(pointer);
-            panel = space.place(anchor.x(), anchor.y(), width, 16, 13);
+            panel = space.place(anchor.x(), anchor.y(), width, 16, gap);
         }
         space.rollback(mark);
         return panel;
@@ -104,17 +111,33 @@ final class ModuleCaption {
                 + " × " + (Math.abs(a.getY()-b.getY())+1);
     }
 
-    static @Nullable Point corner(PlantProjection view, FactorySpace space, BlockPos a, BlockPos b) {
+    record Frame(Point corner, Rect bounds) {}
+
+    /// Prefer a completely visible bracket over a corner reduced to a
+    /// sliver next to the HUD or window edge. The eye distance breaks ties
+    /// on each plane. Never invent a screen-clamped corner.
+    static @Nullable Frame frame(PlantProjection view, FactorySpace space, BlockPos a, BlockPos b) {
         Point near = null;
+        int rank = 4;
+        int l = Integer.MAX_VALUE, r = Integer.MIN_VALUE, t = Integer.MAX_VALUE, d = Integer.MIN_VALUE;
         for (int i = 0; i < 8; i++) {
-            if (i == 4 && near != null) break;
             var p = view.project((i&1) == 0 ? Math.min(a.getX(),b.getX()) : Math.max(a.getX(),b.getX())+1,
                     i < 4 ? Math.max(a.getY(),b.getY())+1 : Math.min(a.getY(),b.getY()),
                     (i&2) == 0 ? Math.min(a.getZ(),b.getZ()) : Math.max(a.getZ(),b.getZ())+1);
-            if (p != null && space.visible(p.x(),p.y()) && (near == null || p.distance() < near.distance()))
+            if (p == null) continue;
+            int x = p.x(), y = p.y();
+            l = Math.min(l, x);
+            r = Math.max(r, x);
+            t = Math.min(t, y);
+            d = Math.max(d, y);
+            if (!space.visible(x,y)) continue;
+            int candidate = (i < 4 ? 0 : 1) + (space.clear(x-5, y-5, x+6, y+6) ? 0 : 2);
+            if (near == null || candidate < rank || candidate == rank && p.distance() < near.distance()) {
                 near = p;
+                rank = candidate;
+            }
         }
-        return near;
+        return near == null ? null : new Frame(near, new Rect(l,t,r-l+1,d-t+1));
     }
 
     private static @Nullable String reason(ModuleIssue issue) {

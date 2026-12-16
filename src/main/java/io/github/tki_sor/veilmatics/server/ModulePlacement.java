@@ -107,6 +107,13 @@ final class ModulePlacement implements ModuleRule.Draft {
         return cell == null ? Note.EMPTY : cell.site.note();
     }
 
+    /// Keep descriptive joints out of the installation state and the price
+    /// stamp. Rebuilding a neighbouring fence does not spend or change a part.
+    BlockState outline(Mark mark) {
+        return StructureModules.braced(mark.state)
+                ? StructureModules.diagram(members.get(mark.pos).site) : mark.state;
+    }
+
     private Mark inspect(Member member, ModuleDatum datum) {
         var site = member.site;
         var p = site.pos();

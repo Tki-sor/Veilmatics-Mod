@@ -351,18 +351,19 @@ final class ModuleSession {
             int key = sheet.span.pack(p.getX(), p.getY(), p.getZ());
             if (site == null) {
                 var shape = PipeCut.diagram(part);
-                if (shape.getBlock() instanceof PowerCableBlock) {
-                    // Only source sketches with copper need a position index.
+                boolean wire = shape.getBlock() instanceof PowerCableBlock;
+                if (wire || StructureModules.braced(shape)) {
+                    // Build a single position index only for drawings with sleeves or brace joints.
                     if (diagram.isEmpty()) {
                         diagram = HashMap.newHashMap(sheet.parts.size());
                         for (var cell : sheet.parts) diagram.put(cell.offset(), cell);
                     }
-                    shape = PowerModules.diagram(part, diagram);
+                    shape = wire ? PowerModules.diagram(part, diagram) : StructureModules.diagram(part, diagram);
                 }
                 cells.add(new Ink(key, shape, CLEAR, part.open(), 0, 0, Ink.layout(part.ports())));
             } else {
                 var mark = site.marks.get(i);
-                cells.add(new Ink(key, mark.state(), mark.issue(), mark.pending(), mark.joined(), mark.conflict()));
+                cells.add(new Ink(key, site.outline(mark), mark.issue(), mark.pending(), mark.joined(), mark.conflict()));
             }
         }
         var need = stock.rows.stream().map(ModuleStock.Row::material).toList();

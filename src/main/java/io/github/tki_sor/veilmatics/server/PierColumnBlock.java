@@ -67,7 +67,7 @@ public final class PierColumnBlock extends Block implements SimpleWaterloggedBlo
                 BlockStateProperties.SOUTH, BlockStateProperties.WEST);
     }
 
-    private static BlockState joint(BlockState state, Direction face, @Nullable BlockState beside) {
+    static BlockState joint(BlockState state, Direction face, @Nullable BlockState beside) {
         if (face.getAxis().isVertical()) {
             return state.setValue(face == Direction.UP ? CAP : BASE,
                     beside == null || !(beside.getBlock() instanceof PierColumnBlock));

@@ -16,6 +16,8 @@ import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
 
+import java.util.Arrays;
+
 /// One soft footprint per suspended load. Resolve the receivers on the
 /// client thread; the deferred mesh holds only clipped, local coordinates.
 /// A patch never repeats the sprite on both sides of a ledge.
@@ -24,7 +26,7 @@ final class LandingShade implements Shapes.DoubleLineConsumer {
             Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "textures/effect/landing.png");
     private static final int STRIDE = 10;
     // A diameter strictly less than one block intersects at most 2 x 2 cells.
-    private final float[] faces = new float[4 * STRIDE];
+    private float[] faces = new float[4 * STRIDE];
     private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
     private enum Foot { BASKET, CLOSED_GRIP, OPEN_GRIP }
 
@@ -52,9 +54,12 @@ final class LandingShade implements Shapes.DoubleLineConsumer {
         double x = anchor.getX() + .5 + forward.getStepZ() * across + forward.getStepX() * along;
         double z = anchor.getZ() + .5 - forward.getStepX() * across + forward.getStepZ() * along;
         double y = anchor.getY() + height;
-        double d2 = view.distanceToSqr(x, y, z);
-        if (d2 >= 64 * 64) return;
-        double distance = Math.sqrt(d2);
+        // Follow mode culls the crane at the rail, not at the lower tray.
+        // Use the same point here so extending the cable cannot pop the shadow.
+        boolean followHoist = foot != Foot.BASKET && !CameraController.planning();
+        double square = view.distanceToSqr(x, followHoist ? anchor.getY() : y, z);
+        double exposure = SuspendedFoot.exposure(square, followHoist, loaded);
+        if (exposure < 2.5) return; // Below the minimum 8-bit alpha even on solid ground.
         turn = forward.getStepX() != 0;
         firstU = foot == Foot.OPEN_GRIP ? .5F : 0;
         int base = (int) Math.floor(y);
@@ -85,6 +90,13 @@ final class LandingShade implements Shapes.DoubleLineConsumer {
                     south = z - j + depth;
                     if (left >= 1 || right <= 0 || north >= 1 || south <= 0) continue;
                     top = area = 0;
+                    // A grate is solid underfoot by design, but its slots
+                    // and the gaps between the stair treads pass daylight.
+                    var sheets = GallerySheet.forState(state);
+                    if (sheets != null) {
+                        deck(sheets, anchor, view.y, y, exposure, !state.getFluidState().isEmpty());
+                        break;
+                    }
                     boolean solid = state.isSolidRender();
                     if (solid) {
                         consume(0, 0, 0, 1, 1, 1);
@@ -108,7 +120,7 @@ final class LandingShade implements Shapes.DoubleLineConsumer {
                     if (area <= 0) continue;
                     if (top > 1) break;
                     double surface = k + top;
-                    int density = SuspendedFoot.ink(y - surface, distance, loaded);
+                    int density = SuspendedFoot.atReceiver(y - surface, exposure);
                     if (!solid) {
                         double patch = (Math.min(right, 1) - Math.max(left, 0))
                                 * (Math.min(south, 1) - Math.max(north, 0));
@@ -116,20 +128,48 @@ final class LandingShade implements Shapes.DoubleLineConsumer {
                     }
                     // Never project through an obstruction or draw the underside.
                     if (density < 3 || view.y <= surface) break;
-                    faces[used++] = (float) (i - anchor.getX() + x0);
-                    faces[used++] = (float) (i - anchor.getX() + x1);
-                    faces[used++] = (float) (j - anchor.getZ() + z0);
-                    faces[used++] = (float) (j - anchor.getZ() + z1);
-                    faces[used++] = (float) (surface - anchor.getY() + .004);
-                    faces[used++] = (float) ((x0 - left) / (2 * width));
-                    faces[used++] = (float) ((x1 - left) / (2 * width));
-                    faces[used++] = (float) ((z0 - north) / (2 * depth));
-                    faces[used++] = (float) ((z1 - north) / (2 * depth));
-                    faces[used++] = density;
+                    append(i - anchor.getX(), surface - anchor.getY(), j - anchor.getZ(), density);
                     break;
                 }
             }
         }
+    }
+
+    /// These plates have disjoint top faces. Clip one image to the
+    /// actual metal at both elevations instead of repeating it on each
+    /// bar, darkening the slots, or casting onto the lower floor too.
+    private void deck(GallerySheet[] sheets, BlockPos anchor, double eye, double keel,
+                      double exposure, boolean waterlogged) {
+        for (var sheet : sheets) {
+            if (waterlogged && sheet.y1() < 1) continue;
+            x0 = Math.max(left, sheet.x0());
+            x1 = Math.min(right, sheet.x1());
+            if (x0 >= x1) continue;
+            z0 = Math.max(north, sheet.z0());
+            z1 = Math.min(south, sheet.z1());
+            if (z0 >= z1) continue;
+            double surface = cursor.getY() + sheet.y1();
+            if (eye <= surface) continue;
+            int density = SuspendedFoot.atReceiver(keel - surface, exposure);
+            if (density < 3) continue;
+            append(cursor.getX() - anchor.getX(), surface - anchor.getY(), cursor.getZ() - anchor.getZ(), density);
+        }
+    }
+
+    private void append(int offsetX, double height, int offsetZ, int density) {
+        // Ordinary receivers need at most four quads. Only a slotted
+        // deck can exceed that budget, still in one submission.
+        if (used == faces.length) faces = Arrays.copyOf(faces, used * 2);
+        faces[used++] = (float) (offsetX + x0);
+        faces[used++] = (float) (offsetX + x1);
+        faces[used++] = (float) (offsetZ + z0);
+        faces[used++] = (float) (offsetZ + z1);
+        faces[used++] = (float) (height + .004);
+        faces[used++] = (float) ((x0 - left) / (right - left));
+        faces[used++] = (float) ((x1 - left) / (right - left));
+        faces[used++] = (float) ((z0 - north) / (south - north));
+        faces[used++] = (float) ((z1 - north) / (south - north));
+        faces[used++] = density;
     }
 
     /// Prefer the highest occupied platform within this part of the

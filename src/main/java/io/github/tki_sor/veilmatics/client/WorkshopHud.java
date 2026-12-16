@@ -89,6 +89,7 @@ public final class WorkshopHud {
         boolean workshop = visible();
         WorkshopNotices.begin(g, workshop);
         if (!workshop) {
+            WorkshopTrim.hover(null);
             WorkshopDock.interrupt();
             return;
         }
@@ -127,7 +128,7 @@ public final class WorkshopHud {
             var m = ModulePlanner.current();
             boolean selecting = m != null && m.origin != null && m.source == null;
             int layer = CameraController.layer();
-            value(g,layout,0,selecting ? label("height") : Component.literal("Y"),
+            value(g,layout,0,selecting ? heightCaption(layout) : Component.literal("Y"),
                     Integer.toString(selecting ? Math.abs(layer-m.origin.getY())+1 : layer),MINT);
         }
         if (ModuleHud.draw(g,layout)) {
@@ -217,7 +218,7 @@ public final class WorkshopHud {
                 if (CanopyDraft.active()) {
                     value(g,layout,2,Component.empty(),CanopyDraft.wide() ? "5×5" : "3×3",TEXT);
                 } else if (!WorkshopPlan.fixedSpacing())
-                    value(g,layout,2,label("gap"),Integer.toString(WorkshopPlan.spacing()),TEXT);
+                    value(g,layout,2,label("pitch"),Integer.toString(WorkshopPlan.spacing()),TEXT);
             }
             if (stats != null) {
                 var panel = stats.panel();
@@ -256,15 +257,77 @@ public final class WorkshopHud {
 
     private static void hoverTip(GuiGraphicsExtractor g, Layout l) {
         var h = l.pick(CameraController.cursorX(), CameraController.cursorY());
+        WorkshopTrim.hover(h);
         if (h == null) return;
         if (h.module() != null)
             hint(g,h,h.module().label(ModulePlanner.current()),Component.empty(),MINT);
         else if (h.tool() != Tool.PANEL) tooltip(g,h);
-        else if (h.equals(l.readout(1))) {
-            var m = ModulePlanner.current();
-            if (m != null && m.source != null)
-                hint(g,h,label("group_count",m.built),label("tip.groups"),MINT);
+        else if (l.plan()) parameterTip(g,l,h);
+    }
+
+    private static Component heightCaption(Layout layout) {
+        var name = label("height");
+        return Minecraft.getInstance().font.width(name) < layout.readout(0).w() ? name : label("height_short");
+    }
+
+    /// Readouts stay non-interactive. Show the unit, then the actions
+    /// actually painted next to the value, with the player's own bindings.
+    private static void parameterTip(GuiGraphicsExtractor g, Layout l, Button chip) {
+        var m = ModulePlanner.current();
+        if (chip.equals(l.readout(0))) {
+            int y = CameraController.layer();
+            boolean survey = m != null && m.origin != null && m.source == null;
+            int from = survey ? m.origin.getY() : y;
+            var name = survey ? label("measure",Math.abs(y-from)+1,Math.min(y,from),Math.max(y,from))
+                    : label("level",y);
+            hint(g,chip,name,label(survey ? "tip.measure" : "tip.level"),MINT);
+            return;
         }
+        if (m != null) {
+            if (m.source == null) return;
+            if (chip.equals(l.readout(1))) {
+                hint(g,chip,label("group_count",m.built),label("tip.groups"),MINT);
+            } else if (chip.equals(l.readout(2))) {
+                hint(g,chip,label("bearing",m.turns*90),neighbors(l,chip),AMBER);
+            } else if (chip.equals(l.readout(3))) {
+                hint(g,chip,label("aisle",m.gap),neighbors(l,chip),MINT);
+            }
+        } else if (WorkshopPlan.belt()) {
+            var cells = WorkshopPlan.preview();
+            if (cells.isEmpty()) return;
+            if (chip.equals(l.readout(1))) {
+                var last = cells.getLast().state();
+                if (!last.is(ContentRegistry.BELT.get())) return;
+                var face = TransportBlock.output(last).getSerializedName();
+                var side = Component.translatable("machine_ports.veilmatics.world."+face);
+                hint(g,chip,label("outlet",side),neighbors(l,chip),MINT);
+            } else if (chip.equals(l.readout(2))) {
+                hint(g,chip,label(BeltDrawing.backwards() ? "to_first" : "to_last"),neighbors(l,chip),MINT);
+            }
+        } else if (chip.equals(l.readout(2))) {
+            int step = WorkshopPlan.spacing();
+            var title = CanopyDraft.active() ? label("apron_size")
+                    : step == 1 ? label("continuous") : label("stride",step);
+            hint(g,chip,title,neighbors(l,chip),MINT);
+        }
+    }
+
+    private static Component neighbors(Layout l, Button chip) {
+        var detail = Component.empty();
+        int y = chip.y()+chip.h()/2;
+        for (int x : new int[]{chip.x()-1,chip.x()+chip.w()}) {
+            var neighbor = l.controls(x,y);
+            if (neighbor == null) continue;
+            if (!detail.getSiblings().isEmpty()) detail.append(" · ");
+            if (neighbor.module() != null) detail.append(neighbor.module().label(ModulePlanner.current()));
+            else {
+                detail.append(neighbor.tool().caption());
+                var binding = neighbor.tool().binding();
+                if (binding != null && !binding.isUnbound())
+                    detail.append(" [").append(binding.getTranslatedKeyMessage()).append("]");
+            }
+        }
+        return detail;
     }
 
     static void notice(GuiGraphicsExtractor g, Layout l, Component title, int ink, @Nullable Component sub, int tint) {
@@ -525,7 +588,7 @@ public final class WorkshopHud {
                     target = label("splitter_recover", action);
                 }
             }
-            if (!layout.plan() && reachable && !needs) {
+            if (!layout.plan() && reachable && !needs && !FactoryLabels.reports(pos)) {
                 var phase = WorkcellLabels.companion(mc, pos, state, false);
                 if (phase != null) {
                     chip(g, layout, x, y, FactoryLabels.identifies(pos) ? phase :

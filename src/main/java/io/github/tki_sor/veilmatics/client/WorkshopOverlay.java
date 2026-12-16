@@ -1,7 +1,11 @@
 package io.github.tki_sor.veilmatics.client;
 
-import io.github.tki_sor.veilmatics.server.WorksCrateBlock;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.server.GalleryStepsBlock;
+import io.github.tki_sor.veilmatics.server.GalleryTrussBlock;
+import io.github.tki_sor.veilmatics.server.PickerArmBlock;
+import io.github.tki_sor.veilmatics.server.TransferTrayBlock;
+import io.github.tki_sor.veilmatics.server.ServiceDeckBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock.Slope;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
@@ -28,6 +32,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -40,6 +45,11 @@ public final class WorkshopOverlay {
     private static final GizmoStyle ASSEMBLER_GUIDE = GizmoStyle.strokeAndFill(0xab9ac2ff, 1.35f, 0);
     private static final AABB UPRIGHT = new AABB(5 / 16.0, 0, 5 / 16.0, 11 / 16.0, 1, 11 / 16.0);
     private static List<WorkshopPlan.Cell> submitted;
+
+    /// A regular placement has no copied port map, so show its facing as
+    /// before. A nonnegative mask is authoritative, including no flow mark.
+    static final int SHOW_CASING = -1;
+    private static final Direction[] FACES = Direction.values();
 
     private WorkshopOverlay() {}
 
@@ -393,61 +403,85 @@ public final class WorkshopOverlay {
         Gizmos.cuboid(new AABB(.03,.85,.03,.97,1,.97).move(foot.above(shown)), BARREL_GUIDE);
     }
 
+    /// The outline is the same static voxel profile that picking uses. It
+    /// keeps the air under a deck, the gap between stair treads, or a rack
+    /// open without tessellating models, reading inventories or updating
+    /// blocks in the world. Return the roof height for the direction cue.
+    private static double profile(BlockPos pos, BlockState state, GizmoStyle style, boolean through) {
+        var outline = state.getShape(EmptyBlockGetter.INSTANCE, pos);
+        if (outline.isEmpty() || outline == Shapes.block()) {
+            var box = Gizmos.cuboid(pos, style);
+            if (through) box.setAlwaysOnTop();
+            return 1;
+        }
+        outline.forAllBoxes((x,y,z,u,v,w) -> {
+            var box = Gizmos.cuboid(new AABB(x,y,z,u,v,w).move(pos), style);
+            if (through) box.setAlwaysOnTop();
+        });
+        return outline.max(Direction.Axis.Y);
+    }
+
     static void ghost(BlockPos pos, BlockState state, int rgb, boolean endpoint, boolean supportNeeded) {
+        ghost(pos, state, rgb, endpoint, supportNeeded, SHOW_CASING);
+    }
+
+    static void ghost(BlockPos pos, BlockState state, int rgb, boolean endpoint, boolean supportNeeded,
+                      int outlets) {
+        boolean casing = outlets == SHOW_CASING;
+        double height = 1;
         var style = GizmoStyle.strokeAndFill((endpoint || supportNeeded ? 0xff000000 : 0xd8000000) | rgb,
                 (endpoint ? 2.7f : 1.45f) + (supportNeeded ? 0.7f : 0), (endpoint ? 0x4c000000 : 0x35000000) | rgb);
         Vec3 center = Vec3.atCenterOf(pos);
         if (PipeGhost.shows(state)) PipeGhost.draw(pos, state, style, endpoint);
         else if (state.is(ContentRegistry.WEIGHT_FRAME.get()) || state.is(ContentRegistry.GRAVITY_WINCH.get())) {
-            state.getShape(EmptyBlockGetter.INSTANCE, pos).forAllBoxes((x, y, z, u, v, w) ->
-                    Gizmos.cuboid(new AABB(x, y, z, u, v, w).move(pos), style));
-            if (state.is(ContentRegistry.GRAVITY_WINCH.get()))
+            profile(pos, state, style, false);
+            if (casing && state.is(ContentRegistry.GRAVITY_WINCH.get()))
                 facingArrow(center, state.getValue(BlockStateProperties.HORIZONTAL_FACING), style.stroke());
         } else if (state.is(ContentRegistry.CRANE_RAIL.get()) || state.is(ContentRegistry.BRIDGE_CRANE.get())
                 || state.is(ContentRegistry.CRANE_INDEXER.get())
                 || PlanPlacement.transport(state) || state.is(ContentRegistry.POWER_CABLE.get())
                 || PlanPlacement.inlinePart(state) || state.is(ContentRegistry.SHAFT_ELBOW.get())
                 || state.is(ContentRegistry.SHAFT_CLUTCH.get())) {
-            state.getShape(EmptyBlockGetter.INSTANCE, pos).forAllBoxes((x, y, z, u, v, w) ->
-                    Gizmos.cuboid(new AABB(x, y, z, u, v, w).move(pos), style).setAlwaysOnTop());
+            profile(pos, state, style, true);
             if (PlanPlacement.transport(state) && !WorkshopPlan.invalidBelt()) outputArrow(center, state, style.stroke());
         } else if (OpticalGuide.part(state)) {
-            state.getShape(EmptyBlockGetter.INSTANCE, pos).forAllBoxes((x, y, z, u, v, w) ->
-                    Gizmos.cuboid(new AABB(x, y, z, u, v, w).move(pos), style).setAlwaysOnTop());
+            profile(pos, state, style, true);
             if (WorkshopPlan.preview().size() == 1) OpticalGuide.aim(pos, state);
         } else if (SolarSetout.part(state)) {
-            state.getShape(EmptyBlockGetter.INSTANCE, pos).forAllBoxes((x, y, z, u, v, w) ->
-                    Gizmos.cuboid(new AABB(x, y, z, u, v, w).move(pos), style));
+            height = profile(pos, state, style, false);
             if (WorkshopPlan.preview().size() == 1) SolarSetout.draw(Minecraft.getInstance().level, pos, state);
         } else if (state.is(ContentRegistry.SHAFT_FORK.get())) {
-            state.getShape(EmptyBlockGetter.INSTANCE, pos).forAllBoxes((x, y, z, u, v, w) ->
-                    Gizmos.cuboid(new AABB(x, y, z, u, v, w).move(pos), style));
+            profile(pos, state, style, false);
             Direction nose = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
             facingArrow(center, nose.getClockWise(), style.stroke());
             facingArrow(center, nose.getCounterClockWise(), style.stroke());
         } else if (state.is(ContentRegistry.MOON_CAROUSEL.get())) {
-            state.getShape(EmptyBlockGetter.INSTANCE, pos).forAllBoxes((x, y, z, u, v, w) ->
-                    Gizmos.cuboid(new AABB(x, y, z, u, v, w).move(pos), style));
+            profile(pos, state, style, false);
         } else if (state.is(ContentRegistry.DUSK_GLASS.get()) || state.is(ContentRegistry.DEMAND_WATCH.get())
                 || state.is(ContentRegistry.MOON_LENS.get())) {
-            state.getShape(EmptyBlockGetter.INSTANCE, pos).forAllBoxes((x, y, z, u, v, w) ->
-                    Gizmos.cuboid(new AABB(x, y, z, u, v, w).move(pos), style));
+            profile(pos, state, style, false);
             if (state.is(ContentRegistry.MOON_LENS.get())) moonGuide(pos, state, WorkshopPlan.preview().size() == 1);
             else facingArrow(center, state.getValue(BlockStateProperties.HORIZONTAL_FACING), style.stroke());
         } else if (state.getBlock() instanceof SpanMastBlock) {
-            state.getShape(EmptyBlockGetter.INSTANCE, pos).forAllBoxes((x, y, z, u, v, w) ->
-                    Gizmos.cuboid(new AABB(x, y, z, u, v, w).move(pos), style).setAlwaysOnTop());
+            profile(pos, state, style, true);
             overhead(pos, state, WorkshopPlan.preview().size() == 1);
         } else if (state.getBlock() instanceof YardLightBlock || state.getBlock() instanceof YardLightBlock.Receiver) {
-            state.getShape(EmptyBlockGetter.INSTANCE, pos).forAllBoxes((x, y, z, u, v, w) ->
-                    Gizmos.cuboid(new AABB(x, y, z, u, v, w).move(pos), style));
+            profile(pos, state, style, false);
             beamGuide(pos, state, WorkshopPlan.preview().size() == 1);
+        } else if (state.getBlock() instanceof PickerArmBlock || state.getBlock() instanceof TransferTrayBlock) {
+            height = BenchGhost.draw(center, state, style);
+            if (casing && !state.is(ContentRegistry.TRANSFER_TRAY.get()))
+                nose(center.add(0,height-1,0), state.getValue(BlockStateProperties.HORIZONTAL_FACING), style.stroke());
+        } else if (state.getBlock() instanceof GalleryStepsBlock || state.getBlock() instanceof ServiceDeckBlock) {
+            GalleryGhost.floor(pos, state, style);
+        } else if (state.getBlock() instanceof GalleryTrussBlock) {
+            GalleryGhost.truss(center, state, style);
         } else if (state.is(ContentRegistry.STEAM_GENERATOR.get())) {
-            generator(center, state.getValue(BlockStateProperties.HORIZONTAL_FACING), style);
+            generator(center, state.getValue(BlockStateProperties.HORIZONTAL_FACING), style, casing);
         } else if (state.is(ContentRegistry.ELECTROLYSIS_CELL.get())) {
-            bath(center, state.getValue(BlockStateProperties.HORIZONTAL_FACING), style);
+            bath(center, state.getValue(BlockStateProperties.HORIZONTAL_FACING), style, casing);
         } else if (state.is(ContentRegistry.MECHANICAL_PRESS.get())) {
-            press(center, state.getValue(BlockStateProperties.HORIZONTAL_FACING), style);
+            press(center, state.getValue(BlockStateProperties.HORIZONTAL_FACING), style, casing);
         } else if (state.is(ContentRegistry.ELECTRIC_MOTOR.get())) {
             motor(center, state.getValue(BlockStateProperties.HORIZONTAL_FACING), style);
         } else if (state.is(ContentRegistry.MOON_INFUSER.get()) || state.is(ContentRegistry.SLUICE.get())) {
@@ -466,7 +500,7 @@ public final class WorkshopOverlay {
                                 .setAlwaysOnTop();
                     }
                 }
-                facingArrow(center, state.getValue(BlockStateProperties.HORIZONTAL_FACING), style.stroke());
+                if (casing) facingArrow(center, state.getValue(BlockStateProperties.HORIZONTAL_FACING), style.stroke());
             }
         } else if (state.is(ContentRegistry.SHAFT.get()) || state.is(ContentRegistry.WATER_WHEEL.get())) {
             var axis = state.getValue(BlockStateProperties.AXIS);
@@ -486,17 +520,23 @@ public final class WorkshopOverlay {
                 }
             }
         } else {
-            Gizmos.cuboid(pos, style).setAlwaysOnTop();
-            if (WorksCrateBlock.accepts(state) || state.is(Blocks.CRAFTER) && state.hasProperty(BlockStateProperties.ORIENTATION)) {
-                var front = WorksCrateBlock.accepts(state) ? state.getValue(BlockStateProperties.FACING)
-                        : state.getValue(BlockStateProperties.ORIENTATION).front();
-                if (front.getAxis().isHorizontal()) facingArrow(center, front, style.stroke());
-                else verticalArrow(center, front, style.stroke());
-                return;
+            height = profile(pos, state, style, true);
+            if (casing) {
+                var facing = state.getValueOrElse(BlockStateProperties.HORIZONTAL_FACING, null);
+                if (facing == null) facing = state.getValueOrElse(BlockStateProperties.FACING, null);
+                if (state.is(Blocks.CRAFTER) && state.hasProperty(BlockStateProperties.ORIENTATION))
+                    facing = state.getValue(BlockStateProperties.ORIENTATION).front();
+                if (facing == null) return;
+                if (facing.getAxis().isHorizontal()) facingArrow(center.add(0, height-1, 0), facing, style.stroke());
+                else verticalArrow(center, facing, style.stroke());
             }
-            var facing = state.getValueOrElse(BlockStateProperties.HORIZONTAL_FACING, null);
-            if (facing == null) facing = state.getValueOrElse(BlockStateProperties.FACING, null);
-            if (facing != null) facingArrow(center, facing, style.stroke());
+        }
+        if (outlets > 0) {
+            for (var side : FACES) {
+                if ((outlets & (1 << side.ordinal())) == 0) continue;
+                if (side.getAxis().isHorizontal()) nose(center.add(0, height-1, 0), side, style.stroke());
+                else verticalArrow(center, side, style.stroke());
+            }
         }
     }
 
@@ -522,7 +562,7 @@ public final class WorkshopOverlay {
 
     /// Reuse the north-facing model's 16 px coordinates. A few large parts
     /// are legible in a translucent preview; tracing every bolt isn't.
-    private static void part(Vec3 center, Direction facing, GizmoStyle style,
+    static void part(Vec3 center, Direction facing, GizmoStyle style,
                              double x0, double y0, double z0, double x1, double y1, double z1) {
         var right = facing.getClockWise();
         var a = center.relative(right, (x0-8)/16).relative(facing, (8-z0)/16).add(0,(y0-8)/16,0);
@@ -539,17 +579,17 @@ public final class WorkshopOverlay {
         facingArrow(center, facing, style.stroke());
     }
 
-    private static void press(Vec3 center, Direction facing, GizmoStyle style) {
+    private static void press(Vec3 center, Direction facing, GizmoStyle style, boolean casing) {
         part(center,facing,style, 0,0,0, 16,3,16);
         part(center,facing,style, 1,3,5, 3.75,12.25,11);
         part(center,facing,style, 12.25,3,5, 15,12.25,11);
         part(center,facing,style, .48,12.25,4.18, 15.52,15.9,5.98);
         part(center,facing,style, .48,12.25,10.02, 15.52,15.9,11.82);
         part(center,facing,style, 6.09,12.37,6.09, 9.91,15.64,9.91);
-        nose(center, facing, style.stroke());
+        if (casing) nose(center, facing, style.stroke());
     }
 
-    private static void bath(Vec3 center, Direction facing, GizmoStyle style) {
+    private static void bath(Vec3 center, Direction facing, GizmoStyle style, boolean casing) {
         part(center,facing,style, 0,0,0, 16,2.6,16);
         part(center,facing,style, 1,2.6,1, 15,10.3,11);
         part(center,facing,style, .75,2.6,11.47, 15.25,13,14.51);
@@ -558,10 +598,10 @@ public final class WorkshopOverlay {
             part(center,facing,style, axis-1.18,12.17,7.05, axis+1.18,15.81,12.41);
             part(center,facing,style, axis-1.64,13.28,2.54, axis+1.64,15.29,7.05);
         }
-        nose(center, facing, style.stroke());
+        if (casing) nose(center, facing, style.stroke());
     }
 
-    private static void generator(Vec3 center, Direction facing, GizmoStyle style) {
+    private static void generator(Vec3 center, Direction facing, GizmoStyle style, boolean casing) {
         part(center,facing,style, 0,0,0, 16,4,16);
         part(center,facing,style, .66,4,3.5, 7.34,10.66,12.5);
         part(center,facing,style, 8.28,4,3.06, 15.72,12.72,12.94);
@@ -569,7 +609,7 @@ public final class WorkshopOverlay {
         part(center,facing,style, 11.04,14.04,5.29, 12.96,15.96,10.54);
         part(center,facing,style, 3.04,14.04,8.62, 11.04,15.96,10.54);
         part(center,facing,style, 3.04,10.66,8.62, 4.96,14.04,10.54);
-        nose(center, facing, style.stroke());
+        if (casing) nose(center, facing, style.stroke());
     }
 
     /// Keep the direction cue on the front lip rather than across a moving

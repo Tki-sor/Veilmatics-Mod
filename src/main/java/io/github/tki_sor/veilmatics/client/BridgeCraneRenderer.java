@@ -95,7 +95,7 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
         double dz = camera.z - pos.getZ() - .5 - face.getStepZ() * reach;
         double dy = camera.y - pos.getY();
         double d2 = dx * dx + dy * dy + dz * dz;
-        if (d2 > 52 * 52 && !CameraController.planning()) return;
+        if (d2 > FreightSight.FOLLOW_HOIST * FreightSight.FOLLOW_HOIST && !CameraController.planning()) return;
 
         state.visible = true;
         state.near = d2 < 28 * 28;

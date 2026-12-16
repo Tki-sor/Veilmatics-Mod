@@ -152,7 +152,8 @@ public final class PowerAccumulatorBlock extends BaseEntityBlock implements Powe
         return ModuleRule.keep(live, FACING, TARGET);
     }
 
-    private static int target(BlockState state) {
+    /// Public set point, in complete cells. Not the current amount of charge.
+    public static int target(BlockState state) {
         return state.getValue(TARGET).pulses;
     }
 

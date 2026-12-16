@@ -93,6 +93,20 @@ final class FactorySpace {
         }
     }
 
+    /// The lower route strip exists only after the first pin. Budget the
+    /// tallest real detail row without asking stats() to measure itself here.
+    static int noticeFloor(boolean workshop, boolean pinned, int meterHeight) {
+        if (!workshop) return 51;
+        return pinned ? Math.max(61, meterHeight + 2) + 29 : Math.max(60, meterHeight + 2);
+    }
+
+    /// A newly unlocked recipe or advancement can stay in its native queue
+    /// when its next slot would cover the guide. Never hold the first slot.
+    static boolean waitForLane(Rect lane, Rect jade, Rect guide, Rect badges) {
+        return lane.y < 30 || jade != null && jade.touches(lane, 2)
+                || guide != null && guide.touches(lane, 2) || badges != null && badges.touches(lane, 2);
+    }
+
     /// Real (not queued) vanilla unlocks occupy a single right-hand column.
     /// Keep it below the close button, Jade and the optional task card when it
     /// fits. On a packed screen prefer the header and meters over the card.

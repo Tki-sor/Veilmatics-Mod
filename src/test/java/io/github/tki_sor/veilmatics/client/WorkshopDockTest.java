@@ -15,6 +15,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
+import java.util.List;
+
 /** GUI coordinates, independent of the physical framebuffer scale. */
 public final class WorkshopDockTest {
     private WorkshopDockTest() {}
@@ -43,6 +45,14 @@ public final class WorkshopDockTest {
 
     private static void checkPortWarnings() {
         checkPress();
+        float edge = WorkshopTrim.paperAlpha(0, false);
+        check(edge >= 0.80F && edge < 1 && edge == WorkshopTrim.paperAlpha(-1, false));
+        check(WorkshopTrim.paperAlpha(0, true) == 1 && WorkshopTrim.paperAlpha(100, false) == 1);
+        for (int ms = 1; ms <= 120; ms++) {
+            float opacity = WorkshopTrim.paperAlpha(ms, false);
+            check(opacity >= edge && opacity <= 1 && WorkshopTrim.paperAlpha(ms, true) == 1);
+            edge = opacity;
+        }
         check(WorkshopNotes.keepUnits("32 kJ，125 mB/s；约 3.75 B / 4 B").equals(
                 "32\u00a0kJ，125\u00a0mB/s；约 3.75\u00a0B / 4\u00a0B"));
         check(WorkshopNotes.keepUnits("0.5 s · 4 kW · 3 Belts · 4 Steel").equals(
@@ -77,6 +87,7 @@ public final class WorkshopDockTest {
         }
         check(FactoryInspection.roller(CaseRollerEntity.Phase.POWER, CaseRollerEntity.Job.SEAL, 8).head()
                 .equals(Component.translatable("factory.veilmatics.power")));
+        MeterReadoutTest.run();
         // Never rely exclusively on the tint for sockets that may sit on
         // the same face. Every live role has a distinct geometric stamp.
         for (var machine : PortStencil.values()) {
@@ -265,6 +276,22 @@ public final class WorkshopDockTest {
         check(ModuleCaption.dimensions(to,from).equals("6 × 3 × 1"));
         check(ModuleCaption.dimensions(to,from.above(2)).equals("6 × 3 × 3"));
         check(ModuleCaption.dimensions(to,to).equals("1 × 1 × 1"));
+        // At the right edge the nearest top corner is still technically
+        // visible, but only a sliver of its cap clears the screen.
+        var narrow = new FactorySpace(320,240);
+        var edge = new PlantProjection(320,240,new Vec3(1,4,1),
+                new Matrix4f().translation(.79f,0,0).scale(.1f,.1f,.1f).rotateX(.78f));
+        var sliver = edge.project(3,1,1);
+        check(sliver.x() >= 316 && sliver.x() < 320);
+        var rim = ModuleCaption.frame(edge,narrow,from,to);
+        check(rim != null && rim.corner().x() < 315);
+        var label = ModuleCaption.panel(narrow,rim.corner(),88,0,0,rim.bounds(),true);
+        check(label != null && narrow.free(label) && !label.touches(rim.bounds(),0));
+        narrow.reserve(0,0,315,240);
+        var last = ModuleCaption.frame(edge,narrow,from,to);
+        check(last != null && last.corner().equals(sliver));
+        check(ModuleCaption.panel(narrow,last.corner(),88,0,0,last.bounds(),true) == null);
+        check(narrow.mark() == 1);
         for (int width : new int[]{320, 456, 854}) for (int height : new int[]{240, 276, 280, 480}) {
             for (int status : new int[]{39, 63, 78}) {
                 var layout = new Layout(width, height, true, status);
@@ -274,12 +301,13 @@ public final class WorkshopDockTest {
                 space.reserve(0,height-status,width,status);
                 var view = new PlantProjection(width,height,new Vec3(1,4,1),
                         new Matrix4f().scale(.1f,.1f,.1f).rotateX(.78f));
-                var preferred = ModuleCaption.corner(view,space,from,to);
+                var frame = ModuleCaption.frame(view,space,from,to);
+                var preferred = frame.corner();
                 check(preferred != null && preferred.equals(view.project(3,1,1)));
-                check(preferred.equals(ModuleCaption.corner(view,space,to,from)));
+                check(frame.equals(ModuleCaption.frame(view,space,to,from)));
                 int initial = space.mark();
                 for (int x : new int[]{0,71,preferred.x(),width-1}) for (int y=0; y<height; y+=3) {
-                    var tape = ModuleCaption.panel(space,preferred,88,x,y,null);
+                    var tape = ModuleCaption.panel(space,preferred,88,x,y,frame.bounds(),true);
                     check(tape != null && space.free(tape));
                     check(!tape.touches(x-6,y-6,13,13,0));
                     check(space.mark()==initial);
@@ -288,7 +316,7 @@ public final class WorkshopDockTest {
                 var fault = view.project(.5,3.03,.5);
                 for (var axis : new Direction[]{Direction.SOUTH,Direction.EAST}) {
                     var lane = ModuleCaption.lane(view, fault, cell, axis);
-                    var note = ModuleCaption.panel(space,fault,52,0,0,lane);
+                    var note = ModuleCaption.panel(space,fault,52,0,0,lane,false);
                     check(note != null && space.free(note) && !note.touches(lane,0));
                     if (width == 854 && height == 480) {
                         if (axis == Direction.SOUTH) check(note.right() <= lane.x() || note.x() >= lane.right());
@@ -296,11 +324,15 @@ public final class WorkshopDockTest {
                     }
                     check(space.mark()==initial);
                 }
+                space.reserve(preferred.x()+2,preferred.y()-2,5,5);
+                check(space.visible(preferred.x(),preferred.y()));
+                check(!ModuleCaption.frame(view,space,from,to).corner().equals(preferred));
+                space.rollback(initial);
                 space.reserve(preferred.x()-2,preferred.y()-2,5,5);
-                var alternate = ModuleCaption.corner(view,space,to,from);
+                var alternate = ModuleCaption.frame(view,space,to,from).corner();
                 check(alternate != null && !alternate.equals(preferred));
                 space.reserve(0,0,width,height);
-                check(ModuleCaption.corner(view,space,from,to)==null);
+                check(ModuleCaption.frame(view,space,from,to)==null);
                 beginFrame(layout);
                 for (var tool : ModuleHud.Tool.values()) {
                     var b = tool.button(layout).forModule(tool);
@@ -327,6 +359,18 @@ public final class WorkshopDockTest {
         check(!stamp.accepts(l,replacement,owner,new Object()));
         check(!stamp.accepts(l,null,owner,report));
         check(stamp.accepts(l,replacement,owner,report));
+        if (route == Tool.BUILD) {
+            // Same button, same price, same number of pins, different cell.
+            var p = new BlockPos(4, 2, 7);
+            var line = new Press(l,original,owner,List.of(p));
+            check(line.accepts(l,original,owner,List.of(new BlockPos(4, 2, 7))));
+            check(!line.accepts(l,original,owner,List.of(p.east())));
+            check(!line.accepts(l,original,owner,List.of(p,p.east())));
+            check(!line.accepts(l,original,owner,List.of()));
+            // A paid report is not interchangeable with a new, equal quote.
+            var paid = new Press(l,replacement,owner,p);
+            check(!paid.accepts(l,replacement,owner,new BlockPos(4, 2, 7)));
+        }
     }
 
     private static void checkFormerDial(Layout layout) {

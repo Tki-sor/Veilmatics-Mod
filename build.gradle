@@ -182,7 +182,7 @@ registerMainTest('alloyFurnaceRuleTest', 'AlloyFurnaceRuleTest', files(sourceSet
 registerMainTest('probeProjectionTest', 'client.ProbeProjectionTest', sourceSets.test.runtimeClasspath)
 registerMainTest('workshopPickingTest', 'client.WorkshopPickingTest', sourceSets.test.runtimeClasspath)
 registerMainTest('workshopDockTest', 'client.WorkshopDockTest', sourceSets.test.runtimeClasspath,
-        ['client.FactorySpaceTest', 'client.InspectorLayoutTest'])
+        ['client.FactorySpaceTest', 'client.InspectorLayoutTest', 'client.MeterReadoutTest'])
 registerMainTest('vitalsScaleTest', 'client.VitalsScaleTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('instrumentAreaTest', 'client.InstrumentAreaTest', sourceSets.test.runtimeClasspath)
 registerMainTest('processControlTest', 'client.jei.ProcessControlTest', sourceSets.test.runtimeClasspath)
