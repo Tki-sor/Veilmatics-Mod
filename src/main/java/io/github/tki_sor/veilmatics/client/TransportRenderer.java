@@ -51,6 +51,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         final ItemStackRenderState item = new ItemStackRenderState();
         float x, y, z, tiltX, tiltZ, thicknessOffset;
         float stopLift;
+        @org.jspecify.annotations.Nullable PairingDrumFace drum;
         int stopSlope;
         Direction stopDirection;
         Direction pusher;
@@ -73,6 +74,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         BlockEntityRenderer.super.extractRenderState(entity, state, partialTicks, camera, overlay);
         state.item.clear();
         state.stopLift = 0;
+        state.drum = null;
         state.push = false;
         state.carriage = false;
         state.fork = null;
@@ -88,6 +90,9 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
             }
         }
         var cargo = entity.cargo();
+        if (entity.getBlockState().is(ContentRegistry.PAIRING_DRUM.get())) {
+            state.drum = PairingDrumFace.capture(entity, camera, !cargo.isEmpty(), level.getGameTime(), partialTicks);
+        }
         if (cargo.isEmpty()) return;
         models.updateForTopItem(state.item, cargo, ItemDisplayContext.FIXED, level, null, 0);
 
@@ -162,7 +167,8 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         }
         boolean bend = !splitter && exit.getAxis().isHorizontal() && entry.getAxis().isHorizontal()
                 && entry.getAxis() != exit.getAxis();
-        if (progress >= .5F && entity.getBlockState().is(ContentRegistry.BELT.get())) {
+        if (progress >= .5F && (entity.getBlockState().is(ContentRegistry.BELT.get())
+                || entity.getBlockState().is(ContentRegistry.PAIRING_DRUM.get()))) {
             int rise = grade(entity.getBlockState(), exit);
             var next = entity.getBlockPos().relative(exit);
             if (rise > 0) next = next.above();
@@ -267,6 +273,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
     @Override
     public void submit(State state, PoseStack poses, SubmitNodeCollector collector, CameraRenderState camera) {
         if (state.ticket != null) state.ticket.draw(poses, collector, state.lightCoords);
+        if (state.drum != null) state.drum.draw(poses, collector, state.lightCoords);
         if (state.item.isEmpty()) return;
         if (state.carriage) LiftCarriage.submit(state, poses, collector);
         if (state.push) shuttle(state, poses, collector);

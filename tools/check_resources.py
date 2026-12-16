@@ -20,7 +20,7 @@ CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "powered
           "ridge_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "surge_tank",
           "service_deck", "guard_rail", "work_lamp", "line_semaphore")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
-PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "dose_meter", "relay_pump", "stock_gate", "landing_head")
+PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "dose_meter", "relay_pump", "stock_gate", "landing_head", "pairing_drum")
 BLOCKS = (*CRAFTED_BLOCKS, *PLACEMENT_VARIANTS)
 ITEMS = ("iron_plate", "moon_steel", "steel_plate", "moon_cell", "charged_moon_cell", "moon_drive", "etched_crystal",
          "arcane_chip", "resonant_flux", "geologic_sampler", "power_probe")
@@ -384,6 +384,7 @@ def check_blockstates():
         *cargo("landing_head", occupied), *(["landing_head_bypass"] if powered else []),
         *(["landing_head_key"] if keyed else []),
     ], occupied=boolean, powered=boolean, keyed=boolean)
+    horizontal("pairing_drum", lambda occupied: ["pairing_drum"], occupied=boolean)
     horizontal("splitter", lambda occupied, upgraded: cargo("splitter", occupied, upgraded),
                occupied=boolean, upgraded=boolean)
     horizontal("belt", lambda slope, occupied, upgraded: cargo(

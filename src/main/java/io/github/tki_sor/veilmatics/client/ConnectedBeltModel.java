@@ -133,6 +133,8 @@ public final class ConnectedBeltModel implements BlockStateModel {
     private static boolean feeds(BlockAndTintGetter world, BlockPos pos, Direction side, boolean rear) {
         var adjacent = pos.relative(side);
         var same = world.getBlockState(adjacent);
+        if (same.is(ContentRegistry.PAIRING_DRUM.get()))
+            return same.getValue(TransportBlock.FACING) == side.getOpposite();
         if (same.getBlock() instanceof TransportBlock.Splitter) {
             return same.getValue(TransportBlock.FACING) != side;
         }

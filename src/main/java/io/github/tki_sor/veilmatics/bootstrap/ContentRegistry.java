@@ -8,6 +8,7 @@ import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock;
 import io.github.tki_sor.veilmatics.server.EnergyBuffer;
 import io.github.tki_sor.veilmatics.server.GeologicSamplerItem;
 import io.github.tki_sor.veilmatics.server.HeatBridgeBlock;
+import io.github.tki_sor.veilmatics.server.PairingDrumBlock;
 import io.github.tki_sor.veilmatics.server.PowerAccumulatorBlock;
 import io.github.tki_sor.veilmatics.server.LineSemaphoreBlock;
 import io.github.tki_sor.veilmatics.server.TallyCounterBlock;
@@ -91,6 +92,9 @@ public final class ContentRegistry {
     public static final DeferredBlock<TransportBlock.Belt> BELT = BLOCKS.registerBlock(
             "belt", TransportBlock.Belt::new, p -> p.mapColor(MapColor.METAL).sound(BlockSoundSets.METAL)
                     .strength(2, 5).requiresCorrectToolForDrops().pushReaction(PushReaction.IMMOVEABLE).noOcclusion());
+    public static final DeferredBlock<PairingDrumBlock> PAIRING_DRUM = BLOCKS.registerBlock(
+            "pairing_drum", PairingDrumBlock::new, p -> p.mapColor(MapColor.METAL).sound(BlockSoundSets.METAL)
+                    .strength(2, 5).requiresCorrectToolForDrops().pushReaction(PushReaction.IMMOVEABLE).noOcclusion());
     public static final DeferredBlock<TransportBlock.Splitter> SPLITTER = BLOCKS.registerBlock(
             "splitter", TransportBlock.Splitter::new, p -> p.mapColor(MapColor.METAL).sound(BlockSoundSets.METAL)
                     .strength(2, 5).requiresCorrectToolForDrops().pushReaction(PushReaction.IMMOVEABLE).noOcclusion());
@@ -107,8 +111,10 @@ public final class ContentRegistry {
             DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, Veilmatics.MOD_ID);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<TransportBlockEntity>> TRANSPORT =
             ENTITIES.register("transport", () -> new BlockEntityType<>(TransportBlockEntity::new,
-                    BELT.get(), CHUTE.get(), SPLITTER.get(), MECHANICAL_LIFT.get(), LANDING_HEAD.get()));
+                    BELT.get(), CHUTE.get(), SPLITTER.get(), PAIRING_DRUM.get(),
+                    MECHANICAL_LIFT.get(), LANDING_HEAD.get()));
 
+    public static final DeferredItem<BlockItem> PAIRING_DRUM_ITEM = ITEMS.registerSimpleBlockItem(PAIRING_DRUM);
     public static final DeferredItem<BlockItem> SPLITTER_ITEM = ITEMS.registerSimpleBlockItem(SPLITTER);
     public static final DeferredItem<BlockItem> BELT_ITEM = ITEMS.registerItem(
             "belt", p -> new TransportBlock.BeltItem(BELT.get(), p.useBlockDescriptionPrefix()));
@@ -327,6 +333,7 @@ public final class ContentRegistry {
                     output.accept(BELT_ITEM.get());
                     output.accept(MOON_DRIVE.get());
                     output.accept(SPLITTER_ITEM.get());
+                    output.accept(PAIRING_DRUM_ITEM.get());
                     output.accept(CHUTE_ITEM.get());
                     output.accept(MECHANICAL_LIFT_ITEM.get());
                     output.accept(LANDING_HEAD_ITEM.get());

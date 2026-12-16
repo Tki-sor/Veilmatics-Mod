@@ -83,7 +83,7 @@ public final class PlanPlacement {
         } else if (readsStock(state) || state.is(ContentRegistry.LANDING_HEAD.get())) {
             state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, player.getDirection());
         }
-        if (state.is(ContentRegistry.BELT.get()) || state.is(ContentRegistry.SPLITTER.get())) {
+        if (state.getBlock() instanceof TransportBlock.Horizontal) {
             return state.setValue(BlockStateProperties.HORIZONTAL_FACING, output == null ? player.getDirection() : output);
         }
         if (preferred != null && state.hasProperty(BlockStateProperties.AXIS)) {
@@ -301,7 +301,8 @@ public final class PlanPlacement {
 
     static boolean transport(BlockState state) {
         return state.is(ContentRegistry.BELT.get()) || state.is(ContentRegistry.SPLITTER.get())
-                || state.is(ContentRegistry.LANDING_HEAD.get()) || verticalTransport(state.getBlock());
+                || state.is(ContentRegistry.LANDING_HEAD.get()) || state.is(ContentRegistry.PAIRING_DRUM.get())
+                || verticalTransport(state.getBlock());
     }
 
     /// 比对安装方向，不把进度、阈值或采样结果视作重装要求。
@@ -322,7 +323,7 @@ public final class PlanPlacement {
         if (planned.hasProperty(TransportBlock.SLOPE)
                 && actual.getValue(TransportBlock.SLOPE) != planned.getValue(TransportBlock.SLOPE)) return false;
         if (frontOutputMachine(planned) || readsStock(planned) || planned.is(ContentRegistry.LANDING_HEAD.get())
-                || planned.is(ContentRegistry.BELT.get())
+                || planned.is(ContentRegistry.BELT.get()) || planned.is(ContentRegistry.PAIRING_DRUM.get())
                 || planned.is(ContentRegistry.SPLITTER.get()) || planned.is(ContentRegistry.SHAFT_ELBOW.get())) {
             return actual.getValue(BlockStateProperties.HORIZONTAL_FACING)
                     == planned.getValue(BlockStateProperties.HORIZONTAL_FACING);
@@ -515,7 +516,7 @@ public final class PlanPlacement {
         // Re-clip a pinned contact from the current eye. A nearby floor may not steal the stand.
         var point = mount && seat != null ? seat.point() : supportPoint(support, bounds, face, hub);
         // Aim at the output side of the support. The actual clipped hit must reproduce the preview.
-        if (desired != null && (desired.is(ContentRegistry.BELT.get()) || desired.is(ContentRegistry.SPLITTER.get()))) {
+        if (desired != null && desired.getBlock() instanceof TransportBlock.Horizontal) {
             var facing = desired.getValue(TransportBlock.FACING);
             var slope = desired.getValueOrElse(TransportBlock.SLOPE, Slope.FLAT);
             point = Vec3.atCenterOf(support).with(face.getAxis(), point.get(face.getAxis()))

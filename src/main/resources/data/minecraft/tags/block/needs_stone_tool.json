@@ -24,6 +24,7 @@
     "veilmatics:feeder_governor",
     "veilmatics:stock_sensor",
     "veilmatics:stock_gate",
+    "veilmatics:pairing_drum",
     "veilmatics:moon_cell_generator",
     "veilmatics:metered_feeder",
     "veilmatics:electric_motor",

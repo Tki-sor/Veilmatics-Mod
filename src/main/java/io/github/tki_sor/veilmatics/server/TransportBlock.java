@@ -111,7 +111,8 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
     @Override
     protected boolean shouldRedstoneWireConnectTo(BlockState state, BlockGetter level, BlockPos pos,
                                                   @Nullable Direction direction) {
-        if (this instanceof Splitter || state.is(ContentRegistry.CHUTE.get())) return direction != null;
+        if (this instanceof Splitter || this instanceof PairingDrumBlock || state.is(ContentRegistry.CHUTE.get()))
+            return direction != null;
         return super.shouldRedstoneWireConnectTo(state, level, pos, direction);
     }
 

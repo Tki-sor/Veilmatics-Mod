@@ -205,7 +205,7 @@ public final class WorkshopHud {
             return hud(first.getSerializedName()).copy().append(" · ").append(hud(first.getClockWise().getSerializedName()));
         }
         if (PlanPlacement.frontOutputMachine(state) || block == ContentRegistry.BELT.get()
-                || block == ContentRegistry.SPLITTER.get()) {
+                || block == ContentRegistry.SPLITTER.get() || block == ContentRegistry.PAIRING_DRUM.get()) {
             facing = hud(state.getValue(BlockStateProperties.HORIZONTAL_FACING).getSerializedName());
             if (block == ContentRegistry.BELT.get() && state.getValue(TransportBlock.UPGRADED)) {
                 return facing.copy().append(" ×2");
