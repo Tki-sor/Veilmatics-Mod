@@ -182,6 +182,7 @@ import io.github.tki_sor.veilmatics.server.MoonCarouselBlock;
 import io.github.tki_sor.veilmatics.server.MoonResonatorBlock;
 import io.github.tki_sor.veilmatics.server.SluiceBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
+import io.github.tki_sor.veilmatics.server.WorkshopBlockItem;
 import io.github.tki_sor.veilmatics.server.TransportBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -207,7 +208,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 /** 工业设备、材料与创造模式标签页。 */
 public final class ContentRegistry {
     private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(Veilmatics.MOD_ID);
-    private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(Veilmatics.MOD_ID);
+    private static final DeferredRegister.Items ITEMS = new WorkshopBlockItem.Items(Veilmatics.MOD_ID);
     private static final DeferredRegister.DataComponents COMPONENTS =
             DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, Veilmatics.MOD_ID);
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<FlowChart>> HYDROGRAM =

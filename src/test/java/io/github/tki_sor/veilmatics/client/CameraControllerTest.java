@@ -11,6 +11,7 @@ public final class CameraControllerTest {
     private CameraControllerTest() {}
 
     public static void main(String[] args) {
+        CameraRailTest.check();
         CameraController.reset();
         check(!CameraController.controlsActive(), "没有客户端时不应处理输入");
         check(!CameraController.projectionReady(), "进入前未完成投影");

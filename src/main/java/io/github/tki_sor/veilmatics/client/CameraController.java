@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.client;
 
+import net.minecraft.client.Camera;
 import net.minecraft.client.InputType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
@@ -15,8 +16,11 @@ public final class CameraController {
     private static final float MIN_DISTANCE = 6.0F;
     private static final float MAX_DISTANCE = 32.0F;
     private static final double ZOOM_PER_STEP = Math.log(1.10);
-    private static final double ZOOM_RATE_PER_NANOSECOND = 18.0e-9;
-    private static final double ZOOM_SETTLED = 0.002;
+    private static final CameraRail rail = new CameraRail();
+    private static float visibleYaw, visiblePitch;
+    private static boolean reduced;
+    private static boolean showBody = true;
+    private static long frameTime;
     private static boolean enabled = true;
     private static boolean planning;
     private static boolean projectionReady;
@@ -25,7 +29,9 @@ public final class CameraController {
     private static boolean orbiting;
     private static double distance = DEFAULT_DISTANCE;
     private static double zoomTarget = DEFAULT_DISTANCE;
-    private static long zoomSampledAt;
+    private static long zoomStarted;
+    private static double zoomFrom = DEFAULT_DISTANCE;
+    private static boolean zoomRendered = true;
     private static int lockedLayer;
     private static Vec3 previous = Vec3.ZERO;
     private static Vec3 center = Vec3.ZERO;
@@ -43,16 +49,16 @@ public final class CameraController {
     static boolean inGame() {
         var mc = Minecraft.getInstance();
         return playerCamera(mc) && mc.gui.screen() == null && mc.gui.overlay() == null
-                && mc.isWindowActive() && (enabled || mc.mouseHandler.isMouseGrabbed());
+                && mc.isWindowActive() && (enabled || rail.moving() || mc.mouseHandler.isMouseGrabbed());
     }
 
     /** 背包和菜单保留视角，但将所有输入交还原版。 */
     public static boolean active() {
-        return enabled && playerCamera(Minecraft.getInstance());
+        return (enabled || rail.moving()) && playerCamera(Minecraft.getInstance());
     }
 
     public static boolean controlsActive() {
-        return enabled && inGame();
+        return (enabled || rail.moving()) && inGame();
     }
 
     public static void projectionUpdated() {
@@ -76,15 +82,15 @@ public final class CameraController {
     /// Suppress steering while a transition is converging on the player's
     /// own bearing. This prevents a screen-relative turn feeding back into it.
     public static boolean walkFacing() {
-        return controlsActive() && !planning();
+        return enabled && controlsActive() && !planning();
     }
 
     public static float yaw() {
-        return yaw;
+        return rail.moving() ? visibleYaw : yaw;
     }
 
     public static float pitch() {
-        return pitch;
+        return rail.moving() ? visiblePitch : pitch;
     }
 
     public static float fov() {
@@ -96,6 +102,7 @@ public final class CameraController {
     }
 
     public static void zoom(double steps) {
+        if (Double.isFinite(steps) && steps != 0) resumeFollow();
         zoom(steps, System.nanoTime());
     }
 
@@ -105,7 +112,11 @@ public final class CameraController {
         if (next == zoomTarget) return;
         // Retarget the distance actually displayed, not an unrendered extrapolation of the old goal.
         // While moving, coalesce inputs until the next frame without resetting its elapsed time.
-        if (distance == zoomTarget) zoomSampledAt = now;
+        if (zoomRendered || distance == zoomTarget) {
+            zoomStarted = now;
+            zoomFrom = distance;
+            zoomRendered = false;
+        }
         zoomTarget = next;
     }
 
@@ -114,17 +125,90 @@ public final class CameraController {
     }
 
     static float updateDistance(long now) {
-        if (distance != zoomTarget) {
-            double remaining = (distance - zoomTarget)
-                    * Math.exp(-Math.max(0L, now - zoomSampledAt) * ZOOM_RATE_PER_NANOSECOND);
-            distance = Math.abs(remaining) <= ZOOM_SETTLED ? zoomTarget : zoomTarget + remaining;
-        }
-        zoomSampledAt = now;
+        if (distance != zoomTarget) distance = CameraRail.zoom(zoomFrom, zoomTarget, now - zoomStarted);
+        zoomRendered = true;
         return (float) distance;
     }
 
     private static void setDistance(float value) {
-        distance = zoomTarget = value;
+        zoomRendered = true;
+        zoomFrom = distance = zoomTarget = value;
+    }
+
+    /// Camera.update calculates the lens before the transform. Advance only
+    /// once per frame, so quick key reversals never reuse a stale projection.
+    public static void beginFrame() {
+        var mc = Minecraft.getInstance();
+        if (!playerCamera(mc)) {
+            rail.reset();
+            return;
+        }
+        if (!enabled && !rail.moving()) return;
+        frameTime = System.nanoTime();
+        reduced = WorkshopMotion.reduced();
+        boolean finishing = !enabled && rail.moving();
+        rail.sample(frameTime, reduced);
+        if (finishing && !rail.moving()) {
+            // Return input on the same frame as vanilla alignment. There is
+            // no interval in which the click ray and the image disagree.
+            projectionReady = false;
+            syncMouse();
+        }
+    }
+
+    public static float lens(float vanilla) {
+        return rail.fov(enabled ? fov() : vanilla);
+    }
+
+    public static CameraRail.Shot frame(Camera camera, float partial) {
+        if (!enabled) {
+            // This is the true eye pose (including bed, vehicles and F5),
+            // already evaluated for this frame by vanilla.
+            return rail.align(camera.position(), 0F, camera.yRot(), camera.xRot(), camera.getFov());
+        }
+        if (reduced) distance = zoomTarget;
+        return rail.align(focus(partial), updateDistance(frameTime), yaw, pitch, camera.getFov());
+    }
+
+    public static float reach(float desired, float limit) {
+        return rail.constrain(desired, limit, frameTime, reduced);
+    }
+
+    public static boolean showBody(Camera camera, float partial) {
+        var player = Minecraft.getInstance().player;
+        // Do not drive through the inside of the local avatar's face.
+        showBody = planning || player == null || camera.position().distanceToSqr(player.getEyePosition(partial)) > .5;
+        return showBody;
+    }
+
+    public static boolean bodyVisible() { return showBody; }
+
+    public static void finishFrame(Camera camera) {
+        projectionUpdated();
+        if (!active()) return;
+        visibleYaw = camera.yRot();
+        visiblePitch = camera.xRot();
+    }
+
+    private static void cutTo(long duration) {
+        var mc = Minecraft.getInstance();
+        if (!playerCamera(mc) || mc.gameRenderer == null || WorkshopMotion.reduced()) {
+            rail.reset();
+            return;
+        }
+        var camera = mc.gameRenderer.mainCamera();
+        if (!camera.isInitialized() || camera.entity() != mc.player) {
+            rail.reset();
+            return;
+        }
+        // Capture the last frame that was actually drawn. A new toggle may
+        // interrupt a transition, even twice before another rendered frame.
+        float boom = active() ? rail.radius() : 0;
+        visibleYaw = camera.yRot();
+        visiblePitch = camera.xRot();
+        var focus = camera.position().add(new Vec3(camera.forwardVector()).scale(boom));
+        rail.from(new CameraRail.Shot(focus, boom, visibleYaw, visiblePitch, camera.getFov()),
+                System.nanoTime(), duration);
     }
 
     public static Vec3 focus(float partialTicks) {
@@ -137,12 +221,19 @@ public final class CameraController {
     static void toggle() {
         WorkshopMode.interrupt(Minecraft.getInstance());
         WorkshopMode.reset();
+        cutTo(CameraRail.MODE);
         enabled = !enabled;
+        stopPlan();
         syncMouse();
-        recenter();
     }
 
     static void recenter() {
+        rail.reset();
+        showBody = true;
+        stopPlan();
+    }
+
+    private static void stopPlan() {
         stopOrbit();
         projectionReady = false;
         dragging = false;
@@ -156,11 +247,23 @@ public final class CameraController {
         dragging = false;
         WorkshopMode.interrupt(Minecraft.getInstance());
         WorkshopMode.reset();
+        // A request to plan during the return trip reverses it.
+        cutTo(CameraRail.PLAN);
+        enabled = true;
         planning = !planning;
         if (planning) {
             lockedLayer = Math.clamp(Mth.floor(position.y), level.getMinY(), level.getMaxY());
             previous = center = new Vec3(position.x, lockedLayer, position.z);
         }
+    }
+
+    /// A wheel notch or middle-button grab is a fresh request for the orbit.
+    /// Reverse from *this* frame instead of swapping the endpoint underneath
+    /// an almost finished first-person return.
+    private static void resumeFollow() {
+        if (enabled || !rail.moving()) return;
+        cutTo(CameraRail.MODE);
+        enabled = true;
     }
 
     static void rotateBy(double horizontal, double vertical) {
@@ -169,6 +272,8 @@ public final class CameraController {
         if (nextYaw == 360.0F) nextYaw = 0.0F;
         float nextPitch = (float) Math.clamp(pitch + vertical, 25.0, 80.0);
         if (nextYaw == yaw && nextPitch == pitch) return;
+        resumeFollow();
+        rail.drag(Mth.wrapDegrees(nextYaw - yaw), nextPitch - pitch);
         yaw = nextYaw;
         pitch = nextPitch;
         projectionReady = false;
@@ -178,6 +283,7 @@ public final class CameraController {
 
     public static void startOrbit() {
         if (!worldPointer()) return;
+        resumeFollow();
         var mc = Minecraft.getInstance();
         WorkshopDock.stopPinning();
         WorkshopMode.releaseWorldInput(mc);

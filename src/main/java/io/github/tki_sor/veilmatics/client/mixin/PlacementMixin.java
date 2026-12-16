@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.client.mixin;
 
 import io.github.tki_sor.veilmatics.client.BeltDrawing;
 import io.github.tki_sor.veilmatics.client.CameraController;
+import io.github.tki_sor.veilmatics.client.ClientEntry;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.client.PlanPlacement;
 import io.github.tki_sor.veilmatics.client.WorkshopMode;
@@ -31,6 +32,7 @@ abstract class PlacementMixin {
     @Inject(method = "useItemOn", at = @At("HEAD"), cancellable = true)
     private void veilmatics$guardLayer(LocalPlayer player, InteractionHand hand, BlockHitResult hit,
                                        CallbackInfoReturnable<InteractionResult> cir) {
+        ClientEntry.syncPlacement();
         if (!CameraController.controlsActive() || player.isSpectator()) return;
         // A stale block hit from the last build frame must never send a use-on packet.
         if (WorkshopMode.combat()) {

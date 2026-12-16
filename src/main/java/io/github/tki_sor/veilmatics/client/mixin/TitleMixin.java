@@ -38,6 +38,26 @@ abstract class TitleMixin extends Screen {
         return added;
     }
 
+    /// Screen.init recreates the buttons on resize and when a child closes.
+    /// Native initial focus runs before our row order exists. Restore only a
+    /// live keyboard destination, by translation key rather than pixel or text.
+    @Override
+    protected void rebuildWidgets() {
+        String previous = !minecraft.isDemo() && minecraft.getLastInputType().isKeyboard()
+                && getFocused() instanceof Button old
+                && old.getMessage().getContents() instanceof TranslatableContents text ? text.getKey() : null;
+        super.rebuildWidgets();
+        if (previous == null || !minecraft.getLastInputType().isKeyboard()) return;
+        for (var child : children()) {
+            if (child instanceof Button button && button.isActive() && button.isVisible()
+                    && button.getMessage().getContents() instanceof TranslatableContents text
+                    && previous.equals(text.getKey())) {
+                setFocused(button);
+                break;
+            }
+        }
+    }
+
     // The separate notification screen has its own tick and mouse dispatch in TitleScreen.
     @ModifyReturnValue(method = "realmsNotificationsEnabled", at = @At("RETURN"))
     private boolean veilmatics$notifications(boolean enabled) {

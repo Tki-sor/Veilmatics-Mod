@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.client;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -55,7 +56,8 @@ public record FrontierTitle(int center, int top, int span, int header, int step,
                 case "menu.singleplayer" -> {
                     button.setMessage(Component.translatable("menu.veilmatics.saves"));
                     place(button, 1);
-                    if (title.getFocused() == button) title.setFocused(create);
+                    if (title.getFocused() == button && Minecraft.getInstance().getLastInputType().isKeyboard())
+                        title.setFocused(create);
                 }
                 case "menu.multiplayer" -> place(button, 3);
                 case "menu.options" -> {
@@ -77,6 +79,8 @@ public record FrontierTitle(int center, int top, int span, int header, int step,
         }
         place(create, 0);
         place(workshop, 2);
+        // Let the next row stay visible while passing over the workshop.
+        workshop.setTooltipDelay(Duration.ofMillis(550));
         event.addListener(create);
         event.addListener(workshop);
     }
@@ -91,8 +95,22 @@ public record FrontierTitle(int center, int top, int span, int header, int step,
         FrontierSkin.paint(button, this::choice);
     }
 
+    /// One owner for the whole menu. A gap is a real target (nothing),
+    /// not a request to fall back to the first row. Query the same native
+    /// topmost child as mouseClicked; narration and Tab keep their own path.
+    static boolean lit(GuiGraphicsExtractor g, AbstractWidget button) {
+        var mc = Minecraft.getInstance();
+        if (!button.isActive() || !button.isVisible() || !mc.isWindowActive() || mc.gui.overlay() != null) return false;
+        if (!(mc.gui.screen() instanceof TitleScreen title)) return button.isHighlighted();
+        var input = mc.getLastInputType();
+        if (!input.isMouse()) return input.isKeyboard() && title.getFocused() == button;
+        int x = g.mouseX(), y = g.mouseY();
+        return x >= 0 && y >= 0 && x < title.width && y < title.height
+                && g.containsPointInScissor(x, y) && title.getChildAt(x, y).orElse(null) == button;
+    }
+
     static void tool(GuiGraphicsExtractor g, AbstractWidget icon) {
-        if (!icon.isActive() || !icon.isHighlighted()) return;
+        if (!lit(g, icon)) return;
         int x = icon.getX(), y = icon.getBottom();
         g.fill(x + 3, y - 1, x + 17, y + 1, 0xffffa552);
     }
@@ -101,18 +119,14 @@ public record FrontierTitle(int center, int top, int span, int header, int step,
         var mc = Minecraft.getInstance();
         var font = mc.font;
         int order = button.getTabOrderGroup();
-        boolean primary = order == 0;
-        boolean idle = primary && (mc.getLastInputType().isMouse()
-                ? mc.gui.screen().getChildAt(g.mouseX(), g.mouseY()).isEmpty()
-                : mc.gui.screen().getFocused() == null);
-        boolean selected = button.isActive() && (button.isHighlighted() || idle);
+        boolean selected = lit(g, button);
         int color = !button.isActive() ? 0xff938f89 : selected ? 0xffffaf57
-                : primary ? 0xffffd69d : order < MAIN_ROWS ? 0xfff7ebd1 : 0xffede2ce;
+                : order < MAIN_ROWS ? 0xfff7ebd1 : 0xffede2ce;
         var message = button.getMessage();
         int width = font.width(message);
-        int mid = button.getY() + button.getHeight() / 2 + (FrontierSkin.pressed(button) ? 1 : 0);
+        int mid = button.getY() + button.getHeight() / 2 + (selected && FrontierSkin.pressed(button) ? 1 : 0);
         boolean main = order < MAIN_ROWS;
-        float scale = primary ? 1.3f : main ? 1.1f : 1;
+        float scale = main ? 1.1f : 1;
         // A long translation uses the same native scrolling label in both layouts.
         boolean scroll = width * scale > (main ? MIN_MAIN_WIDTH : MIN_FOOTER_WIDTH) - 22;
         int left = button.getX() + 16;

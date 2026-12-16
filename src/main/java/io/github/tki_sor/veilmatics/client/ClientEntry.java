@@ -44,16 +44,24 @@ public final class ClientEntry {
 
     private ClientEntry() {}
 
-    private static Boolean sentMode;
+    private static WorkshopReach.Mode sentMode;
+    private static net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> sentDimension;
 
     @SubscribeEvent
     public static void syncReach(ClientTickEvent.Post event) {
+        syncPlacement();
+    }
+
+    /// The plan can acquire its first anchor between client ticks. Flush the
+    /// new basis before vanilla sends the corresponding use-on packet.
+    public static void syncPlacement() {
         var mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null || mc.getConnection() == null) return;
-        boolean active = CameraController.active();
-        if (sentMode == null || sentMode != active) {
-            ClientPacketDistributor.sendToServer(new WorkshopReach.Mode(active));
-            sentMode = active;
+        var bearing = CameraController.active() ? PlanPlacement.direction(mc.player) : null;
+        if (sentMode == null || sentMode.bearing() != bearing || sentDimension != mc.level.dimension()) {
+            sentDimension = mc.level.dimension();
+            sentMode = new WorkshopReach.Mode(bearing);
+            ClientPacketDistributor.sendToServer(sentMode);
         }
     }
 
@@ -64,6 +72,8 @@ public final class ClientEntry {
 
     @SubscribeEvent
     public static void register(RegisterKeyMappingsEvent event) {
+        WorkshopReach.predict(player -> player == Minecraft.getInstance().player && CameraController.active()
+                ? PlanPlacement.direction(player) : null);
         event.registerCategory(CATEGORY);
         event.register(TOGGLE);
         event.register(PLAN);

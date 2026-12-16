@@ -11,9 +11,11 @@ import io.github.tki_sor.veilmatics.client.WorkshopDock;
 import io.github.tki_sor.veilmatics.client.WorkshopPlan;
 import io.github.tki_sor.veilmatics.client.WorkshopPicking;
 import io.github.tki_sor.veilmatics.client.WorkshopTarget;
+import net.minecraft.client.InputType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
+import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.world.item.BlockItem;
 import org.spongepowered.asm.mixin.Mixin;
@@ -127,6 +129,19 @@ abstract class MouseMixin {
             KeyMapping.set(InputConstants.Type.MOUSE.getOrCreate(InputConstants.MOUSE_BUTTON_LEFT), false);
             KeyMapping.set(InputConstants.Type.MOUSE.getOrCreate(InputConstants.MOUSE_BUTTON_RIGHT), false);
         }
+    }
+
+    /// Screen changes swallow the first camera delta and controller
+    /// navigation ignores another seven GUI pixels. Neither is suitable for
+    /// a one-pixel menu gap. Only a changed pointer position yields Tab's
+    /// visual ownership; keep the native motion, click and focus paths.
+    @Inject(method = "onMove", at = @At("HEAD"))
+    private void veilmatics$titlePointer(long handle, double x, double y, double dx, double dy, CallbackInfo callback) {
+        var mc = Minecraft.getInstance();
+        if (handle == 0 || handle != mc.getWindow().handle() || !mc.getLastInputType().isKeyboard()
+                || !mc.isWindowActive() || !(mc.gui.screen() instanceof TitleScreen) || mc.isDemo()
+                || mc.gui.overlay() != null || x == xpos && y == ypos) return;
+        mc.setLastInputType(InputType.MOUSE);
     }
 
     @Inject(method = "turnPlayer", at = @At("HEAD"), cancellable = true)

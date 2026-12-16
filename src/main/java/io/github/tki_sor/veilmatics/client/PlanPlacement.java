@@ -21,6 +21,7 @@ import io.github.tki_sor.veilmatics.server.ShaftElbowBlock;
 import io.github.tki_sor.veilmatics.server.ShaftForkBlock;
 import io.github.tki_sor.veilmatics.server.SluiceBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
+import io.github.tki_sor.veilmatics.server.WorkshopBlockItem;
 import io.github.tki_sor.veilmatics.server.IndicatorRodBlock;
 import io.github.tki_sor.veilmatics.server.FlapBoardBlock;
 import io.github.tki_sor.veilmatics.server.ShiftClockBlock;
@@ -591,7 +592,8 @@ public final class PlanPlacement {
         boolean receiver = (WorksCrateBlock.accepts(state) || cauldron) && current.isAir() && vesselReceiver(level, pos, stack);
         boolean elbow = state.is(ContentRegistry.SHAFT_ELBOW.get()) && current.isAir()
                 && WorkshopPlan.aimedSingle(pos, state.getBlock());
-        if ((item.getClass() != BlockItem.class && item.getClass() != TransportBlock.BeltItem.class
+        if ((item.getClass() != BlockItem.class && !(item instanceof WorkshopBlockItem)
+                && item.getClass() != TransportBlock.BeltItem.class
                 && !(cauldron && receiver)) || (!passive(item.getBlock()) && !anchorPart(stack)
                 && !state.is(ContentRegistry.FLUID_PIPE.get())
                 && !frontOutputMachine(state) && !readsStock(state) && !state.is(ContentRegistry.SLUICE.get())
@@ -796,7 +798,8 @@ public final class PlanPlacement {
         if (!context.canPlace()) return null;
         if (projected != null && lift == 1) {
             context = new BlockPlaceContext(player, InteractionHand.MAIN_HAND, stack, hit.withPosition(pos));
-        } else {
+        }
+        if (projected == null || lift != 1 || stack.getItem() instanceof WorkshopBlockItem) {
             context = ((BlockItem) stack.getItem()).updatePlacementContext(context);
         }
         if (context == null || !context.canPlace() || !pos.equals(context.getClickedPos())
