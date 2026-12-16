@@ -61,6 +61,8 @@ final class ModuleLogbook {
         this.lastBuild = actor.tickCount;
     }
 
+    @Nullable BlockPos origin() { return origin; }
+
     void built(int now, BlockPos pin, Rotation turn) {
         if (copies.size() == ModuleTrial.COPIES) copies.removeLast();
         copies.addFirst(new Copy(pin.immutable(), turn));

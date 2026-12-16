@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/gallery_steps"
+    },
+    "facing=east": {
+      "model": "veilmatics:block/gallery_steps",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/gallery_steps",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/gallery_steps",
+      "y": 270
+    }
+  }
+}

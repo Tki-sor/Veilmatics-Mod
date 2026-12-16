@@ -7,6 +7,7 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.RopeMastBlock;
 import io.github.tki_sor.veilmatics.server.RopewayStationEntity;
+import io.github.tki_sor.veilmatics.simulation.FreightSight;
 import io.github.tki_sor.veilmatics.simulation.GondolaRig;
 import io.github.tki_sor.veilmatics.simulation.RopeSpan;
 import net.minecraft.client.core.registries.ClientRegistries;
@@ -61,6 +62,17 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
     }
 
     @Override public State createRenderState() { return new State(); }
+
+    @Override public boolean shouldRender(RopewayStationEntity station, Vec3 camera) {
+        var p = station.getBlockPos();
+        var f = station.face();
+        var line = station.span();
+        int run = line == null ? 0 : line.run();
+        int rise = line == null ? 0 : line.rise();
+        int mast = line == null ? 0 : line.near();
+        return FreightSight.visible(camera.x - p.getX() - .5, camera.y - p.getY() - RopeSpan.EYE - mast,
+                camera.z - p.getZ() - .5, f.getStepX() * run, rise, f.getStepZ() * run, CameraController.planning());
+    }
 
     @Override public AABB getRenderBoundingBox(RopewayStationEntity station) {
         var pos = station.getBlockPos();
@@ -350,11 +362,12 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
         float normal = (float) (1 / Math.sqrt(1 + slope * slope));
         for (int face = 0; face < 4; face++) {
             var quad = LiquidMesh.FACES[face];
-            int rgb = face == 0 ? 0xFF192A42 : face == 1 ? 0xFFE1E7D5 : 0xFF475F79;
+            int fixed = face == 0 ? 0xFF192A42 : face == 1 ? 0xFFE1E7D5 : 0;
             float ny = quad[5] * normal;
             for (int i = 0; i < 4; i++) {
                 int v = quad[i];
                 float gauge = (v & 4) == 0 ? start : end;
+                int rgb = fixed != 0 ? fixed : FreightSight.shoulder(gauge, (v & 2) != 0);
                 float y = ((v & 4) == 0 ? y0 : y1) + ((v & 2) == 0 ? -gauge : gauge);
                 y = Math.min(y, s.ceiling - shift);
                 mesh.addVertex(pose, x + ((v & 1) == 0 ? -gauge : gauge), y, (v & 4) == 0 ? z0 : z1)

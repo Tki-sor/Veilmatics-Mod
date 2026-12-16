@@ -10,6 +10,24 @@ public final class PressRule {
 
     private PressRule() {}
 
+    /// A normal stroke takes five ticks. The upgraded eccentric alternates
+    /// two and three ticks; READY is a real discharge beat, not free motion.
+    public static int stepTicks(int previous, boolean upgraded) {
+        return upgraded ? STEP_TICKS / 2 + (previous & 1) : STEP_TICKS;
+    }
+
+    public static int cycleTicks(boolean upgraded) {
+        return cycleTicks(READY, upgraded);
+    }
+
+    public static int cycleTicks(int strokes, boolean upgraded) {
+        if (strokes < 1 || strokes > READY) throw new IllegalArgumentException("Invalid press strokes: " + strokes);
+        int ticks = stepTicks(EMPTY, upgraded);
+        for (int position = READY - strokes + 1; position <= READY; position++)
+            ticks += stepTicks(position, upgraded);
+        return ticks;
+    }
+
     /**
      * 仅从空闲进入加工时消耗一枚铁锭，仅从待出返回空闲时交付一张铁板。
      * 断轴时保留在制品；已完成的铁板不需要动力即可出料。

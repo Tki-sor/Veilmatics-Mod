@@ -4,7 +4,10 @@ import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.*;
 
 import io.github.tki_sor.veilmatics.server.BayPanelBlock;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
+import io.github.tki_sor.veilmatics.server.GalleryStepsBlock;
+import io.github.tki_sor.veilmatics.server.GalleryTrussBlock;
 import io.github.tki_sor.veilmatics.server.RainTroughBlock;
+import io.github.tki_sor.veilmatics.server.ServiceDeckBlock;
 import io.github.tki_sor.veilmatics.server.WorkLampBlock;
 import io.github.tki_sor.veilmatics.simulation.RainDeck;
 import io.github.tki_sor.veilmatics.simulation.TowerHead;
@@ -13,6 +16,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -45,7 +50,7 @@ public final class RainWing {
             var at = footing(base, bay);
             if (!level.isLoaded(at) || !level.isPositionTickingWithEntitiesLoaded(ChunkPos.pack(at))) return false;
         }
-        BlockPos first = base.offset(16, -1, 13), last = base.offset(33, ROOF, 32);
+        BlockPos first = base.offset(16, -1, 13), last = base.offset(33, ROOF + 2, 32);
         if (!level.isInWorldBounds(first) || !level.isInWorldBounds(last)
                 || !level.getWorldBorder().isWithinBounds(first) || !level.getWorldBorder().isWithinBounds(last))
             return false;
@@ -59,8 +64,8 @@ public final class RainWing {
     /// The warm aisle and pipe inspection grilles share the workshop datum.
     public static void place(ServerLevel level, BlockPos base) {
         if (!ready(level, base)) throw new IllegalStateException("Rain wing not ready");
-        for (var position : BlockPos.betweenClosed(base.offset(WEST, 1, NORTH),
-                base.offset(WEST + WIDTH - 1, ROOF, NORTH + WIDTH - 1))) {
+        for (var position : BlockPos.betweenClosed(base.offset(WEST - 1, 1, NORTH),
+                base.offset(WEST + WIDTH + 3, ROOF + 2, NORTH + WIDTH - 1))) {
             if (!level.getBlockState(position).isAir())
                 throw new IllegalStateException("Rain wing is already occupied");
         }
@@ -86,6 +91,7 @@ public final class RainWing {
         var pipe = FLUID_PIPE.get().defaultBlockState();
         for (var p : line)
             level.setBlockAndUpdate(p, FluidPipeBlock.connections(level, p, pipe, line));
+        gallery(level, base);
         prime(level, base);
     }
 
@@ -114,6 +120,65 @@ public final class RainWing {
                     : x < 0 ? Direction.EAST : Direction.WEST;
             level.setBlockAndUpdate(outlet.offset(x, 0, z), trough.setValue(RainTroughBlock.FACING, down));
         }
+    }
+
+    /// The west girder doubles as the lit roof edge. Its end caps and every
+    /// skylight sensor are outside the 100 active pans, even on the landing.
+    private static void gallery(ServerLevel level, BlockPos base) {
+        int west = WEST - 1, stair = WEST + WIDTH, outer = stair + 2;
+        int end = NORTH + WIDTH - 1;
+        var grate = SERVICE_DECK.get().defaultBlockState().setValue(ServiceDeckBlock.AXIS, Direction.Axis.X);
+        var step = GALLERY_STEPS.get().defaultBlockState().setValue(GalleryStepsBlock.FACING, Direction.NORTH);
+        var truss = GALLERY_TRUSS.get().defaultBlockState();
+        var bearer = truss.setValue(GalleryTrussBlock.AXIS, Direction.Axis.X);
+        var edge = truss.setValue(GalleryTrussBlock.AXIS, Direction.Axis.Z);
+
+        for (int z = NORTH + 2; z <= end - 2; z++)
+            level.setBlockAndUpdate(base.offset(west, ROOF, z), edge);
+        for (int z : new int[] {NORTH + 1, end - 1}) {
+            column(level, base.offset(west, 1, z));
+            nightWatch(level, base.offset(west, ROOF, z), z == NORTH + 1 ? Direction.SOUTH : Direction.NORTH);
+        }
+
+        int landing = end - ROOF;
+        for (int z : new int[] {landing - 3, landing}) {
+            column(level, base.offset(outer, 1, z));
+            for (int x = stair; x < outer; x++)
+                level.setBlockAndUpdate(base.offset(x, ROOF - 1, z), bearer);
+            level.setBlockAndUpdate(base.offset(outer + 1, ROOF, z), bearer);
+            nightWatch(level, base.offset(outer, ROOF, z), Direction.EAST);
+        }
+        for (int x = stair; x < outer; x++) {
+            for (int dy = 1; dy <= ROOF; dy++)
+                level.setBlockAndUpdate(base.offset(x, dy, end - dy + 1), step);
+            for (int z = landing - 3; z <= landing; z++)
+                level.setBlockAndUpdate(base.offset(x, ROOF, z), grate);
+            railing(level, base.offset(x, ROOF + 1, landing - 3));
+        }
+        for (int z = landing - 2; z < landing; z++) {
+            level.setBlockAndUpdate(base.offset(outer, ROOF, z), edge);
+            railing(level, base.offset(outer, ROOF + 1, z));
+        }
+    }
+
+    private static void column(ServerLevel level, BlockPos bottom) {
+        var iron = PIER_COLUMN.get().defaultBlockState();
+        for (int y = 0; y < ROOF; y++) {
+            var at = bottom.above(y);
+            level.setBlockAndUpdate(at, Block.updateFromNeighbourShapes(iron, level, at));
+        }
+    }
+
+    private static void railing(ServerLevel level, BlockPos at) {
+        var rail = GUARD_RAIL.get().defaultBlockState();
+        level.setBlockAndUpdate(at, Block.updateFromNeighbourShapes(rail, level, at));
+    }
+
+    private static void nightWatch(ServerLevel level, BlockPos capital, Direction side) {
+        // The vanilla cell drives the actual shutter, not a forced light state.
+        var lamp = WORK_LAMP.get().defaultBlockState().setValue(WorkLampBlock.FACING, Direction.UP);
+        level.setBlockAndUpdate(capital.above(), lamp);
+        level.setBlockAndUpdate(capital.above().relative(side), Blocks.DAYLIGHT_DETECTOR.defaultBlockState());
     }
 
     private static void paving(ServerLevel level, BlockPos base) {

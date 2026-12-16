@@ -65,7 +65,7 @@ public record KitOrder(Item item, int target) {
             DEMAND_WATCH_ITEM,
             MILL_FLOOR_ITEM, BAY_PANEL_ITEM,
             PIER_COLUMN_ITEM, GALLERY_TRUSS_ITEM,
-            LOCATOR_TABLE_ITEM, ROPE_MAST_ITEM, WEIGH_PAN_ITEM);
+            LOCATOR_TABLE_ITEM, ROPE_MAST_ITEM, WEIGH_PAN_ITEM, GALLERY_STEPS_ITEM);
 
     private static final class Codes {
         static final java.util.Map<Item, Integer> IDS = index();

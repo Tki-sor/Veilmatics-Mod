@@ -100,6 +100,10 @@ public record MachinePorts(@Nullable PortStencil type, Direction front, long ove
         if (type == PortStencil.LOCATOR || type == PortStencil.JIG) {
             level.scheduleTick(pos, state.getBlock(), 1);
             if (type == PortStencil.JIG) {
+                // A table can stay blocked or quota-latched after an exit
+                // moves. Its physical lip must still follow the new face.
+                if (old.side(Role.PRODUCT) != side(Role.PRODUCT))
+                    level.sendBlockUpdated(pos, state, state, net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
                 var prior = pos.relative(old.side(Role.FEED));
                 if (level.hasChunkAt(prior) && level.getBlockState(prior).getBlock() instanceof LocatorTableBlock bed)
                     level.scheduleTick(prior, bed, 1);

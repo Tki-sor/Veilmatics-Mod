@@ -49,6 +49,9 @@ public final class ModulePlanner {
 
     @SubscribeEvent
     static void register(RegisterClientPayloadHandlersEvent event) {
+        event.register(io.github.tki_sor.veilmatics.server.ModuleService.Quote.TYPE, (reply, context) -> {
+            if (Minecraft.getInstance().gui.screen() instanceof ModuleServiceScreen work) work.receive(reply);
+        });
         event.register(ModuleShelf.Index.TYPE, (reply, context) -> {
             if (Minecraft.getInstance().gui.screen() instanceof ModuleShelfScreen shelf) shelf.receive(reply);
         });
@@ -105,6 +108,7 @@ public final class ModulePlanner {
             return;
         }
         m.age++;
+        if (Minecraft.getInstance().gui.screen() instanceof ModuleServiceScreen) return;
         if (!WorkshopDock.visible() || !CameraController.projectionReady()) {
             m.dragging = false;
             m.shown = null;
@@ -152,6 +156,19 @@ public final class ModulePlanner {
         invalidate();
         ModuleHud.firstPage();
         return true;
+    }
+
+    boolean serviceable(Report cut) {
+        return current() == this && !busy() && origin != null && cut == source;
+    }
+
+    void prepareService() {
+        waiting = null;
+        invalidate();
+    }
+
+    void completeService(Report cut) {
+        if (source == cut) restart();
     }
 
     void highlight(ModuleForecast.@Nullable Line line) {

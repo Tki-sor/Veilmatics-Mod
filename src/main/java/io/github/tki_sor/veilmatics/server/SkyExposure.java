@@ -3,7 +3,7 @@ package io.github.tki_sor.veilmatics.server;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
-import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.lighting.LightEngine;
@@ -13,7 +13,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 final class SkyExposure {
     private SkyExposure() {}
 
-    static boolean above(ServerLevel level, BlockPos pos) {
+    static boolean above(Level level, BlockPos pos) {
         if (!level.dimensionType().hasSkyLight()) return false;
         int x = pos.getX(), z = pos.getZ(), sampleY = pos.getY() + 1;
         var chunk = level.getChunkSource().getChunkNow(SectionPos.blockToSectionCoord(x), SectionPos.blockToSectionCoord(z));

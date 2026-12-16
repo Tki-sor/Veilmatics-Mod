@@ -122,6 +122,7 @@ public final class WorkshopItemTooltips {
                 about(BAY_PANEL_ITEM, "joint"),
                 about(PIER_COLUMN_ITEM, "joint"),
                 about(GALLERY_TRUSS_ITEM),
+                about(GALLERY_STEPS_ITEM),
                 about(SERVICE_DECK_ITEM, "casing"),
                 about(MOON_POST_ITEM, "mount", "cell", "hold"),
                 about(PRISM_MIRROR_ITEM, "fit", "range"),

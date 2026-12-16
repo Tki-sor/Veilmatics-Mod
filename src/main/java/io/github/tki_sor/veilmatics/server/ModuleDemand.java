@@ -15,8 +15,7 @@ record ModuleDemand(int watts, int milliItemsPerMinute, int itemId) {
     static final ModuleDemand NONE = new ModuleDemand(0, 0, 0);
 
     static int pressTicks(boolean fast) {
-        int ticks = (PressRule.READY + 1) * PressRule.STEP_TICKS;
-        return fast ? ticks / 2 : ticks;
+        return PressRule.cycleTicks(fast);
     }
 
     private static ModuleDemand power(int watts) {

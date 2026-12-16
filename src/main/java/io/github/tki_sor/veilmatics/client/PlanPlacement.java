@@ -150,6 +150,7 @@ public final class PlanPlacement {
                 || state.is(ContentRegistry.RATIO_BALANCE.get()) || state.is(ContentRegistry.WET_TOWER.get())
                 || state.is(ContentRegistry.WITNESS_RELAY.get())
                 || state.is(ContentRegistry.DEVIATION_RELAY.get())
+                || state.is(ContentRegistry.GALLERY_STEPS.get())
                 || state.is(ContentRegistry.BRIDGE_CRANE.get()) || state.is(ContentRegistry.ROPEWAY_STATION.get())) {
             state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, direction(player));
         }

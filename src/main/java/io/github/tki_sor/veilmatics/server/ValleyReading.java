@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.server;
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.*;
 import static io.github.tki_sor.veilmatics.server.ValleyWorks.*;
 
+import io.github.tki_sor.veilmatics.simulation.GripperMotion;
 import io.github.tki_sor.veilmatics.simulation.OverheadTravel;
 import java.util.ArrayList;
 import java.util.List;
@@ -31,11 +32,16 @@ public record ValleyReading(long time, Bin quay, Car rope, Bin landing, Cell fir
     public record Dial(State state, int items, int shortfall) {}
     public record Flight(int n, int eighths, boolean waiting) {}
 
+    /// A side elevation of the moving parts in the *flow* direction.
+    /// Numerical samples only: no inventory, entity or world references escape this thread.
+    public record Movement(int ram, boolean fast, float reach, float height,
+                           boolean grasping, float clamps, float stamp) {}
+
     /// The second nest shares one berth, whether it faces east or west.
     /// Power excludes the common hoist and the cableway. Count no phantom
     /// extra load for a press receiving work from a metered drive motor.
     public record Cell(boolean built, boolean reversed, int watts, List<Flight> belt, int gaps,
-                       Dial press, Dial arm, Dial locator, Dial jig) {
+                       Dial press, Dial arm, Dial locator, Dial jig, Movement movement) {
         public int missing() {
             return locator.shortfall > 0 ? locator.shortfall : jig.shortfall;
         }
@@ -148,7 +154,38 @@ public record ValleyReading(long time, Bin quay, Car rope, Bin landing, Cell fir
                 flights.add(new Flight(i, offset, section.waitingForOutput(now) && age >= ticks + 4));
             }
         }
-        return new Cell(built, reverse, watts, List.copyOf(flights), gaps, drive, hand, die, made);
+        var motion = movement(world, now, press, arm, bed, jig, reverse);
+        return new Cell(built, reverse, watts, List.copyOf(flights), gaps, drive, hand, die, made, motion);
+    }
+
+    private static Movement movement(ServerLevel world, long now, BlockPos press, BlockPos arm,
+                                     BlockPos bed, BlockPos jig, boolean reverse) {
+        var state = PowerCableBlock.loaded(world, press);
+        boolean mounted = state != null && state.is(MECHANICAL_PRESS.get());
+        int ram = mounted ? state.getValue(MechanicalPressBlock.PROGRESS) : 0;
+        boolean fast = mounted && state.getValue(MechanicalPressBlock.UPGRADED);
+        float reach = -5, height = 11;
+        boolean held = false;
+        if (TransportBlockEntity.present(world, arm) instanceof PickerArmEntity picker) {
+            // carrying() is a client-side display stack only. The server's comparator
+            // distinguishes a genuine load from the one-step "sent" acknowledgement.
+            held = picker.output() == 8;
+            if (picker.movedAt() >= 0 || held) {
+                var a = picker.from();
+                var b = picker.to();
+                float elapsed = (float)(now - picker.movedAt()) / picker.travelTicks();
+                float face = 180 - picker.getBlockState().getValue(PickerArmBlock.FACING).toYRot();
+                var pose = GripperMotion.stroke(a.x(), a.y(), a.z(), b.x(), b.y(), b.z(), face,
+                        elapsed, held, picker.trimming());
+                reach = (float)Math.sin(Math.toRadians(pose.yaw())) * pose.reach() * (reverse ? -1 : 1);
+                height = pose.height();
+            }
+        }
+        float clamps = TransportBlockEntity.present(world, bed) instanceof LocatorTableEntity locator
+                ? locator.closure(now, 0) : 0;
+        float stamp = TransportBlockEntity.present(world, jig) instanceof JigTableEntity die
+                ? die.carriage(now, 0) : 0;
+        return new Movement(ram, fast, reach, height, held, clamps, stamp);
     }
 
     private static boolean unit(ServerLevel level, BlockPos p, Block block) {

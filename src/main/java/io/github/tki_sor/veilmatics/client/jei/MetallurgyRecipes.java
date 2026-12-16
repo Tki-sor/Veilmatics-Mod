@@ -38,8 +38,8 @@ final class MetallurgyRecipes {
     }
 
     private static ProcessStats pressCycle(int strokes) {
-        int cycle = (strokes + 1) * PressRule.STEP_TICKS;
-        return new ProcessStats(Power.PRESS, strokes, cycle, cycle / 2);
+        return new ProcessStats(Power.PRESS, strokes, PressRule.cycleTicks(strokes, false),
+                PressRule.cycleTicks(strokes, true));
     }
 
     static List<MachineRecipe> alloy() {

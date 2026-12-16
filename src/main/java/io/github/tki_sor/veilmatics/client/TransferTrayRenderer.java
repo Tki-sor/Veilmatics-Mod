@@ -53,6 +53,10 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
         boolean near, jig, locating, coupled;
         SolidView eye = SolidView.RELATIVE;
         FittingMotion.Pose head;
+        FittingMotion.Lip lip;
+        ItemStackRenderState finished;
+        float cargoAge;
+        boolean blocked, loaded;
     }
 
     @Override public State createRenderState() { return new State(); }
@@ -65,6 +69,8 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
         state.heights = state.hints = 0;
         state.jig = state.locating = state.coupled = false;
         state.slide = 0;
+        state.lip = null;
+        state.blocked = state.loaded = false;
         if (level == null || pos.getY() > WorkshopCutaway.ceiling()) return;
         state.near = camera.distanceToSqr(pos.getX() + .5, pos.getY() + .25, pos.getZ() + .5) <= 22 * 22;
         state.turn = -tray.getBlockState().getValue(TransferTrayBlock.FACE).toYRot();
@@ -105,6 +111,23 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
                 state.dy = 16 * origin.getStepY() - 2;
                 state.dz = 16 * (origin.getStepX() * front.getStepX() + origin.getStepZ() * front.getStepZ());
                 state.yaw = net.minecraft.util.Mth.wrapDegrees(-jig.heading().toYRot() - state.turn);
+            }
+            var exit = jig.outfeed();
+            if (exit != null) {
+                var front = tray.getBlockState().getValue(TransferTrayBlock.FACE);
+                var right = front.getCounterClockWise();
+                int x = exit.getStepX() * right.getStepX() + exit.getStepZ() * right.getStepZ();
+                int z = exit.getStepX() * front.getStepX() + exit.getStepZ() * front.getStepZ();
+                state.lip = FittingMotion.lip(x, exit.getStepY(), z);
+                state.blocked = jig.phase() == JigTableEntity.Phase.BLOCKED;
+                state.loaded = jig.slide() > 0 && jig.product() != Items.AIR;
+                if (state.loaded && state.near) {
+                    state.cargoAge = level.getGameTime() - jig.stamp() + partial;
+                    if (state.finished == null) state.finished = new ItemStackRenderState();
+                    state.finished.clear();
+                    models.updateForTopItem(state.finished, new ItemStack(jig.product()), ItemDisplayContext.FIXED,
+                            level, null, 0);
+                }
             }
             state.jig = true;
             state.issue = jig.issue();
@@ -159,8 +182,22 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
                         PressBridge.jaws(m, out, light, eye, gap, near, tint));
             } else {
                 var spindle = state.head;
-                collector.submitCustomGeometry(poses, RenderTypes.entitySolid(PressBridge.ATLAS), (m, out) ->
-                        PressBridge.gantry(m, out, light, eye, spindle, near, tint));
+                var lip = state.lip;
+                boolean loaded = state.loaded, blocked = state.blocked;
+                collector.submitCustomGeometry(poses, RenderTypes.entitySolid(PressBridge.ATLAS), (m, out) -> {
+                    PressBridge.gantry(m, out, light, eye, spindle, near, tint);
+                    if (lip != null) PressBridge.lip(m, out, light, eye, lip, near, blocked, loaded);
+                });
+                // No decorative result on a successful direct handoff. A
+                // second piece appears only while still owned by this slide.
+                if (near && loaded && lip != null && !state.finished.isEmpty()) {
+                    poses.pushPose();
+                    float age = state.cargoAge;
+                    poses.translate(lip.cargoX(age), lip.cargoY(age), lip.cargoZ(age));
+                    poses.rotateDegrees(Axis.XP, -90);
+                    stamp(state.finished, poses, collector, light, 2.34F, 1.15F);
+                    poses.popPose();
+                }
             }
         }
         if (state.jig) {
@@ -212,21 +249,26 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
             poses.translate((i % 3 - 1) * 4F, 4.18F + pile * .58F, (i / 3 - 1) * 4F);
             poses.rotateDegrees(Axis.XP, -90);
             if (printed) poses.scale(.54F, .54F, .08F);
-            // Thin shafts, bent pipe fittings and flat tags have very
-            // different FIXED transforms. Centre the baked silhouette, not
-            // the block's invisible 16 px cube, inside a single pocket.
-            var box = state.icons[i].getModelBoundingBox();
-            double width = Math.max(box.getXsize(), box.getYsize());
-            if (Double.isFinite(width) && width > .001 && Double.isFinite(box.getZsize())) {
-                float xy = (float) Math.min(8D, 3.28D / width);
-                float depth = (float) Math.min(3.4D, 1.44D / Math.max(.001D, box.getZsize()));
-                poses.scale(xy, xy, depth);
-                poses.translate((float) (-(box.minX + box.maxX) / 2), (float) (-(box.minY + box.maxY) / 2),
-                        (float) (-(box.minZ + box.maxZ) / 2));
-            } else poses.scale(3.6F, 3.6F, 2.1F);
-            state.icons[i].submit(poses, collector, light, OverlayTexture.NO_OVERLAY, 0);
+            stamp(state.icons[i], poses, collector, light, 3.28F, 1.44F);
             poses.popPose();
         }
         poses.popPose();
+    }
+
+    private static void stamp(ItemStackRenderState icon, PoseStack poses, SubmitNodeCollector collector, int light,
+                              float size, float height) {
+        // Thin shafts, bent pipe fittings and flat tags have very
+        // different FIXED transforms. Centre the baked silhouette, not
+        // the block's invisible 16 px cube, inside a single pocket.
+        var box = icon.getModelBoundingBox();
+        double width = Math.max(box.getXsize(), box.getYsize());
+        if (Double.isFinite(width) && width > .001 && Double.isFinite(box.getZsize())) {
+            float xy = (float) Math.min(8D, size / width);
+            float depth = (float) Math.min(3.4D, height / Math.max(.001D, box.getZsize()));
+            poses.scale(xy, xy, depth);
+            poses.translate((float) (-(box.minX + box.maxX) / 2), (float) (-(box.minY + box.maxY) / 2),
+                    (float) (-(box.minZ + box.maxZ) / 2));
+        } else poses.scale(size, size, height);
+        icon.submit(poses, collector, light, OverlayTexture.NO_OVERLAY, 0);
     }
 }

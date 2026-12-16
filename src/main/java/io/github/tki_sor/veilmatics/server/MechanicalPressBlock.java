@@ -195,7 +195,7 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
                 belt.waitingSide(exit);
         }
         int next = PressRule.next(progress, powered, feed.hasBillet(), output != null && output.ready());
-        int interval = upgraded ? 2 + progress % 2 : INTERVAL;
+        int interval = PressRule.stepTicks(progress, upgraded);
         level.scheduleTick(pos, this, next == progress ? retry : interval);
         if (next == progress) {
             ModuleBench.press(level, pos, output == null ? ModuleBench.drive(source) : ModuleBench.Stop.OUTPUT);

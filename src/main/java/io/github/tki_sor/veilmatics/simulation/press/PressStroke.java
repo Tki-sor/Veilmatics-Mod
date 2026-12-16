@@ -13,7 +13,7 @@ public final class PressStroke {
     }
 
     public static int duration(int progress, boolean upgraded) {
-        return upgraded ? 2 + ((progress - 1) & 1) : PressRule.STEP_TICKS;
+        return PressRule.stepTicks(progress - 1, upgraded);
     }
 
     /// Contact heights, in model pixels. The indexed shapes are the *paid* final

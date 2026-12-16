@@ -6,6 +6,7 @@ import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.BridgeCraneEntity;
+import io.github.tki_sor.veilmatics.simulation.FreightSight;
 import io.github.tki_sor.veilmatics.simulation.OverheadTravel;
 import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -55,6 +56,14 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
 
     @Override public State createRenderState() {
         return new State();
+    }
+
+    @Override public boolean shouldRender(BridgeCraneEntity crane, Vec3 camera) {
+        var p = crane.getBlockPos();
+        var f = crane.direction();
+        int length = crane.travel().span();
+        return FreightSight.visible(camera.x - p.getX() - .5, camera.y - p.getY() - .5, camera.z - p.getZ() - .5,
+                f.getStepX() * length, 0, f.getStepZ() * length, CameraController.planning());
     }
 
     @Override public AABB getRenderBoundingBox(BridgeCraneEntity crane) {

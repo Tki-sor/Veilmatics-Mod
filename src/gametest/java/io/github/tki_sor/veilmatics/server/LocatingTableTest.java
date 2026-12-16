@@ -31,6 +31,7 @@ public final class LocatingTableTest {
     private static final Identifier WING = id("fitting_wing");
     private static final Identifier RESUME = id("fitting_resume");
     private static final Identifier SPEED = id("fitting_pipeline");
+    private static final Identifier LIP = id("fitting_exit");
     private static final BlockPos BED = new BlockPos(6, 2, 5);
     private static final BlockPos SOURCE = BED.west(2).below();
     private static final int INITIAL = Electrical.STORAGE_STEP_J * PowerAccumulatorBlock.CAPACITY;
@@ -46,11 +47,12 @@ public final class LocatingTableTest {
             registry.register(RESUME, LocatingTableTest::resume);
             registry.register(WING, LocatingTableTest::valley);
             registry.register(SPEED, LocatingTableTest::pipeline);
+            registry.register(LIP, LocatingTableTest::lip);
         });
     }
 
     @SubscribeEvent public static void tests(RegisterGameTestsEvent event) {
-        for (var test : List.of(WING, SPEED, RESUME)) {
+        for (var test : List.of(WING, SPEED, RESUME, LIP)) {
             var data = new TestData<>(event.registerEnvironment(test), id("workshop_test"), 540, 0, true);
             event.registerTest(test, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, test), data));
         }
@@ -211,6 +213,48 @@ public final class LocatingTableTest {
                 Items.COPPER_INGOT, SHAFT_ITEM.get()))
             test.assertTrue(target.receive(test.getLevel(), SOUTH, -1, new ItemStack(ingredient), true) >= 0,
                     "Insert into the real die: " + ingredient);
+    }
+
+    /// A blocked conveyor takes the first tray and the slide owes one
+    /// more. Re-aim the real hatch, reload and pass on exactly that piece.
+    private static void lip(GameTestHelper test) {
+        assemble(test, 0);
+        var receiver = BED.east(2);
+        var position = BED.east();
+        var world = test.getLevel();
+        var absolute = test.absolutePos(position);
+        test.setBlock(receiver, BELT.get().defaultBlockState().setValue(TransportBlock.FACING, EAST));
+        test.setBlock(receiver.east(), Blocks.STONE);
+        fill(test, bed(test));
+        test.startSequence().thenExecuteAfter(90, () -> {
+            var jig = jig(test);
+            var line = test.getBlockEntity(receiver, TransportBlockEntity.class);
+            test.assertTrue(line.cargo().is(TRANSFER_TRAY_ITEM.get()), "First unit on the belt");
+            test.assertTrue(jig.phase() == JigTableEntity.Phase.BLOCKED && jig.slide() == 1, "Second waits");
+            var state = jig.getBlockState();
+            var ports = MachinePorts.resolve(world, absolute, state);
+            for (var side : values()) {
+                test.assertTrue(ports.with(MachinePorts.Role.PRODUCT, side).write(world, absolute, state),
+                        "Re-aim real outlet");
+                var tag = jig.getUpdateTag(world.registryAccess());
+                test.assertTrue(tag.getByteOr("outfeed", (byte) -1) == side.ordinal(), "Visible exit " + side);
+                test.assertTrue(tag.getIntOr("pending", 0) == 1 && !tag.contains("slide"),
+                        "Visible sample count, not stack components");
+            }
+            test.assertTrue(ports.with(MachinePorts.Role.PRODUCT, NORTH).write(world, absolute, state), "Keep north");
+            reload(test, position);
+            test.setBlock(position.north(), Blocks.BARREL);
+        }).thenExecuteAfter(45, () -> {
+            var jig = jig(test);
+            var tag = jig.getUpdateTag(world.registryAccess());
+            test.assertTrue(tag.getByteOr("outfeed", (byte) -1) == NORTH.ordinal(), "Retained direction");
+            test.assertValueEqual(stock(test, position.north()).countItem(TRANSFER_TRAY_ITEM.get()), 1,
+                    "Only the pending unit");
+            test.assertValueEqual(test.getBlockEntity(receiver, TransportBlockEntity.class).cargo().getCount(),
+                    1, "First unit remains at its paid destination");
+            test.assertValueEqual(tag.getIntOr("pending", -1), 0, "Clear the loaded shoe");
+            test.assertValueEqual(INITIAL - bank(test), JigTableEntity.WORK_J, "No second stroke");
+        }).thenSucceed();
     }
 
     private static void pipeline(GameTestHelper test) {

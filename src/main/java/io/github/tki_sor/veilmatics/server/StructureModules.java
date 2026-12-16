@@ -14,6 +14,7 @@ final class StructureModules implements ModuleRule {
         return state.is(ContentRegistry.MILL_FLOOR.get()) || state.is(ContentRegistry.BAY_PANEL.get())
                 || state.is(ContentRegistry.SERVICE_DECK.get()) || state.is(ContentRegistry.GUARD_RAIL.get())
                 || state.is(ContentRegistry.PIER_COLUMN.get()) || state.is(ContentRegistry.GALLERY_TRUSS.get())
+                || state.is(ContentRegistry.GALLERY_STEPS.get())
                 || state.is(ContentRegistry.WORK_LAMP.get()) || state.is(ContentRegistry.INSET_LAMP.get());
     }
 
@@ -34,6 +35,7 @@ final class StructureModules implements ModuleRule {
         if (live.getBlock() instanceof WorkLampBlock)
             return ModuleRule.keep(live, WorkLampBlock.FACING, WorkLampBlock.FOLLOW)
                     .setValue(WorkLampBlock.LIT, false);
+        if (live.getBlock() instanceof GalleryStepsBlock) return ModuleRule.keep(live, GalleryStepsBlock.FACING);
         if (live.getBlock() instanceof BayPanelBlock) return ModuleRule.keep(live, BayPanelBlock.CORNER);
         return ModuleRule.keep(live, BlockStateProperties.HORIZONTAL_AXIS);
     }

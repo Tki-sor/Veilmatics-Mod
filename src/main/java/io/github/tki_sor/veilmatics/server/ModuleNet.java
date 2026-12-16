@@ -71,12 +71,14 @@ public final class ModuleNet {
     }
 
     @SubscribeEvent public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("2").playToServer(Request.TYPE, Request.CODEC, ModuleSession::receive)
+        event.registrar("3").playToServer(Request.TYPE, Request.CODEC, ModuleSession::receive)
                 .playToClient(Report.TYPE, Report.CODEC)
                 .playToServer(ModuleTrial.Ask.TYPE, ModuleTrial.Ask.CODEC, ModuleSession::compare)
                 .playToClient(ModuleTrial.Log.TYPE, ModuleTrial.Log.CODEC)
                 .playToServer(ModuleShelf.Ask.TYPE, ModuleShelf.Ask.CODEC, ModuleSession::browse)
-                .playToClient(ModuleShelf.Index.TYPE, ModuleShelf.Index.CODEC);
+                .playToClient(ModuleShelf.Index.TYPE, ModuleShelf.Index.CODEC)
+                .playToServer(ModuleService.Ask.TYPE, ModuleService.Ask.CODEC, ModuleSession::service)
+                .playToClient(ModuleService.Quote.TYPE, ModuleService.Quote.CODEC);
     }
 
     private static void write(ByteBuf out, Report r) {

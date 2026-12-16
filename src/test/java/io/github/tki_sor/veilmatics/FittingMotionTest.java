@@ -44,6 +44,25 @@ final class FittingMotionTest {
             compare(centre, take);
             compare(centre, paired);
         }
+        for (int sign : new int[] {-1, 1}) {
+            for (var lip : new FittingMotion.Lip[] { FittingMotion.lip(sign, 0, 0),
+                    FittingMotion.lip(0, sign, 0), FittingMotion.lip(0, 0, sign) }) {
+                expect(0, lip.cargoX(0));
+                expect(0, lip.cargoZ(0));
+                expect(lip.x(), lip.cargoX(6));
+                expect(lip.z(), lip.cargoZ(6000));
+                expect(lip.y() + .77F, lip.cargoY(6));
+                if (lip.dy() == 0) expect(6.64F, lip.x() * lip.dx() + lip.z() * lip.dz());
+                else if (Math.signum(lip.y() - 4.71F) != lip.dy()) throw new AssertionError(lip);
+                for (int wire = 0; wire <= 60; ++wire) {
+                    float age = wire * .1F;
+                    if (Math.abs(lip.cargoX(age)) > 6.7F || Math.abs(lip.cargoZ(age)) > 6.7F
+                            || lip.cargoY(age) < 5 || lip.cargoY(age) > 7.1F)
+                        throw new AssertionError("slide out of bounds: " + lip);
+                    expect(lip.cargoX(age), lip.x() * lip.cargoZ(age) / lip.z());
+                }
+            }
+        }
         System.out.println("Fitting die: 511 imprints; indexed, recoil, docking and overlapping strokes");
     }
 

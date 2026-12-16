@@ -7,6 +7,41 @@ import java.util.Random;
 final class RopeRigTest {
     private RopeRigTest() {}
 
+    private static void sight() {
+        if (!FreightSight.visible(22, 43, -43, 30, 5, 0, true)) throw new AssertionError("upper strand in long view");
+        if (FreightSight.visible(0, 0, 110, 32, 0, 0, true)) throw new AssertionError("far outside the mill");
+        if (!FreightSight.visible(80, 0, 0, 32, 0, 0, false)) throw new AssertionError("near trolley");
+        if (FreightSight.visible(99, 0, 0, 32, 0, 0, false)) throw new AssertionError("past the far end");
+        var random = new Random(74082);
+        for (int i = 0; i < 20000; i++) {
+            double x = random.nextDouble(-120, 120);
+            double y = random.nextDouble(-120, 120);
+            double z = random.nextDouble(-120, 120);
+            int dx = i % 2 == 0 ? random.nextInt(-32, 33) : 0;
+            int dz = dx == 0 ? random.nextInt(-32, 33) : 0;
+            int dy = random.nextInt(-24, 25);
+            boolean plan = (i & 2) != 0;
+            boolean first = FreightSight.visible(x, y, z, dx, dy, dz, plan);
+            if (first != FreightSight.visible(x-dx, y-dy, z-dz, -dx, -dy, -dz, plan))
+                throw new AssertionError("one half of the pair disappeared first");
+            double best = Double.MAX_VALUE;
+            for (int j = 0; j <= 320; j++) {
+                double u = j / 320.;
+                best = Math.min(best, Math.hypot(Math.hypot(x-dx*u, y-dy*u), z-dz*u));
+            }
+            double limit = plan ? 96 : 64;
+            if (!first && best < limit || first && best > limit + .001)
+                throw new AssertionError("sampled distance " + best);
+        }
+        for (int i = 0; i < 1024; i++) {
+            float r = GondolaRig.thread(i * i * .01);
+            int top = FreightSight.shoulder(r, true);
+            int foot = FreightSight.shoulder(r, false);
+            if ((top >>> 24) != 255 || (foot >>> 24) != 255 || (top & 255) < (foot & 255)
+                    || (top >>> 16 & 255) < (foot >>> 16 & 255)) throw new AssertionError("rope glint wrapped");
+        }
+    }
+
     private static void keeper() {
         float last = 0;
         for (int n = 0; n <= 960; n++) {
@@ -46,6 +81,7 @@ final class RopeRigTest {
 
     static void check() {
         keeper();
+        sight();
         int lines = 0;
         for (int run = 2; run <= 32; run++) for (int grade = -24; grade <= 24; grade++) {
             if (!RopeSpan.fits(run, grade)) continue;

@@ -9,6 +9,15 @@ public final class PressRuleTest {
 
     public static void main(String[] args) {
         pressMotion();
+        check(PressRule.cycleTicks(false) == 50 && PressRule.cycleTicks(true) == 25, "交货也占一拍");
+        int hotStrokes = PressRule.READY + 1 - PressRule.HOT_FIRST_STROKE;
+        check(PressRule.cycleTicks(hotStrokes, false) == 30
+                && PressRule.cycleTicks(hotStrokes, true) == 15, "热坯从第五冲计到出料");
+        for (boolean fast : new boolean[]{true, false}) {
+            int observed = PressRule.stepTicks(PressRule.READY, fast);
+            for (int at = 1; at <= PressRule.READY; at++) observed += PressStroke.duration(at, fast);
+            check(observed == PressRule.cycleTicks(fast), "现场冲次、动画与规划须同拍");
+        }
         check(PressRule.EMPTY == 0 && PressRule.READY == 9, "方块状态和掉落表依赖进度 0 至 9");
         for (int flags = 0; flags < 8; flags++) {
             checkTransitions((flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0);

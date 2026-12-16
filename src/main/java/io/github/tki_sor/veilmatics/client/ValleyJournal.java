@@ -7,6 +7,7 @@ import io.github.tki_sor.veilmatics.server.ValleyReading.Cell;
 import io.github.tki_sor.veilmatics.server.ValleyReading.State;
 import io.github.tki_sor.veilmatics.server.ValleySession;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
+import io.github.tki_sor.veilmatics.simulation.press.PressStroke;
 import java.util.Locale;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -42,6 +43,36 @@ final class ValleyJournal extends Screen implements WorkshopSurface {
     private record Ticket(Component head, Component warning, int ink, Component tally, Component tip) {}
 
     private final KeyMapping key;
+    /// Sampled progress is a completed strike, not a spinning motor. Don't invent
+    /// a strike on opening the chart, when replacing a machine or on a frozen trace.
+    private static final class Ram {
+        private int stroke = -1;
+        private boolean fast, reversed;
+        private long last;
+        private float from;
+
+        private float lift(long now) {
+            if (stroke < 1 || now < last || now - last > 12) return 0;
+            return PressStroke.extension(from, stroke, (float)(now - last) / PressStroke.duration(stroke, fast));
+        }
+
+        int sample(Cell site, long now) {
+            var movement = site.movement();
+            if (stroke == -1 || reversed != site.reversed() || !site.built()) {
+                last = now - 13;
+                from = 0;
+            } else if (stroke != movement.ram()) {
+                from = lift(now);
+                last = now;
+            }
+            stroke = movement.ram();
+            fast = movement.fast();
+            reversed = site.reversed();
+            return Math.round(5 * lift(now));
+        }
+    }
+
+    private final Ram north = new Ram(), south = new Ram();
     private int x, y, next;
     private @Nullable ValleyReading route;
     private @Nullable Section pinned;
@@ -107,10 +138,15 @@ final class ValleyJournal extends Screen implements WorkshopSurface {
         if (read.store().state() == State.FULL || read.trolley().state() == State.FULL) return Section.STORE;
         if (read.trolley().pieces() > 0) return Section.LIFT;
         if (read.first().fit() == State.FULL || read.pickup().state() == State.FULL) return Section.JIG;
+        var spare = read.second();
+        if (spare.built() && (spare.fit() == State.FULL || read.branch().state() == State.FULL)) return Section.PAIR;
         if (read.rope().pieces() > 0) return Section.SPAN;
         if (read.first().press().state() == State.WORK || read.landing().pieces() > 0) return Section.PRESS;
         if (read.first().fit() == State.WORK || read.first().jig().items() > 0) return Section.JIG;
+        if (spare.built() && (spare.fit() == State.WORK || spare.jig().items() > 0)) return Section.PAIR;
+        if (spare.built() && spare.press().state() == State.WORK) return Section.DIE;
         if (!read.first().belt().isEmpty()) return Section.ARM;
+        if (spare.built() && !spare.belt().isEmpty()) return Section.HAND;
         return read.store().pieces() > 0 ? Section.STORE : Section.SPAN;
     }
 
@@ -335,12 +371,17 @@ final class ValleyJournal extends Screen implements WorkshopSurface {
         mid(g, Integer.toString(rope.pieces()), 44, 96, 20, color(rope.state()));
         mid(g, stock(read.landing()), 68, 96, 19, PAPER);
         for (int u : new int[]{31, 55}) rect(g, u, 98, 2, 4, GRAPHITE);
-        rig(g, read.first(), 23, "A");
-        rig(g, read.second(), 84, "B");
-        if (!read.second().built()) {
-            rect(g, 84, 84, 153, 59, 0xb3102132);
+        rig(g, read.first(), 23, "A", north.sample(read.first(), read.time()));
+        int second = south.sample(read.second(), read.time());
+        if (read.second().built()) rig(g, read.second(), 84, "B", second);
+        else {
+            // A future bay is a dimensioned outline, never a live zero-output meter.
+            rect(g, 84, 84, 153, 42, 0xa3102132);
+            rect(g, 85, 126, 151, 16, 0xff0d1b28);
             for (int j = 0; j < 25; j++) rect(g, 87 + j * 6, 125, 3, 1, 0xff527384);
-            mid(g, msg("reserve").getString(), 160, 130, 138, STEEL);
+            for (int j = 0; j < 19; j++) rect(g, 88 + j * 8, 124, 1, j % 6 == 0 ? 5 : 2, STEEL);
+            mid(g, "B", 96, 130, 15, BRASS);
+            mid(g, msg("reserve").getString(), 168, 130, 125, STEEL);
         }
         mid(g, ClientEntry.MODULE.getTranslatedKeyMessage().getString(), 44, 114, 59, BRASS);
         mid(g, msg(read.second().built() && read.second().reversed() ? "inland" : "duplicate").getString(),
@@ -363,7 +404,7 @@ final class ValleyJournal extends Screen implements WorkshopSurface {
         mid(g, Integer.toString(hook.pieces()), 283, 70, 24, hue);
     }
 
-    private void rig(GuiGraphicsExtractor g, Cell site, int top, String id) {
+    private void rig(GuiGraphicsExtractor g, Cell site, int top, String id, int travel) {
         mid(g, id, 96, top + 47, 16, PAPER);
         // At most one actual part per belt cell. Mark a part waiting beyond
         // the end of its travel in copper, never a free-running marquee.
@@ -379,25 +420,39 @@ final class ValleyJournal extends Screen implements WorkshopSurface {
         }
         // Press pull rod, picker knuckle and pair lamps are powered by
         // observed work phases. No generic clock keeps them alive at rest.
-        int travel = site.press().state() == State.WORK ? 5 : 0;
+        var motion = site.movement();
         rect(g, 125, top + 18, 5, 4 + travel, GRAPHITE);
         rect(g, 126, top + 18, 1, 4 + travel, STEEL);
         rect(g, 122, top + 21 + travel, 11, 3, RUST);
         rect(g, 122, top + 21 + travel, 11, 1, BRASS);
         rect(g, 122, top + 23 + travel, 11, 1, color(site.press().state()));
-        int toward = site.arm().state() == State.WORK ? 1 : -1;
-        for (int t = 0; t <= 8; t++) {
-            int u = 186 + toward * t;
-            rect(g, u - 2, top + 24 - t, 5, 4, GRAPHITE);
-            rect(g, u, top + 24 - t, 2, 2, BRASS);
+        // Project the real jaw position on the press-to-jig axis. A westbound
+        // copy uses the same reading direction as the original.
+        int center = 186 + Math.clamp(Math.round(motion.reach() * .77f), -12, 13);
+        int high = Math.clamp(Math.round(motion.height() * .7f), 3, 13);
+        for (int t = 0; t <= 12; t++) {
+            int u = 186 + (center - 186) * t / 12;
+            int v = top + 24 - Math.round(high * t / 12f) - (t < 6 ? t : 12 - t);
+            rect(g, u - 1, v, 4, 4, GRAPHITE);
+            rect(g, u, v, 2, 2, BRASS);
         }
-        int center = 186 + 11 * toward;
-        rect(g, center - 4, top + 16, 9, 3, RUST);
-        rect(g, center - 4, top + 16, 9, 1, BRASS);
-        rect(g, center - 4, top + 18, 2, 5, STEEL);
-        rect(g, center + 3, top + 18, 2, 5, STEEL);
+        int wrist = top + 24 - high;
+        int span = motion.grasping() ? 3 : 4;
+        rect(g, center - 4, wrist, 9, 3, RUST);
+        rect(g, center - 4, wrist, 9, 1, BRASS);
+        rect(g, center - span, wrist + 2, 2, 5, STEEL);
+        rect(g, center + span - 1, wrist + 2, 2, 5, STEEL);
+        if (motion.grasping()) rect(g, center - 2, wrist + 5, 5, 2, WHITE);
         rect(g, 184, top + 23, 5, 5, INK);
         rect(g, 185, top + 24, 3, 3, color(site.arm().state()));
+        int grip = Math.round(3 * motion.clamps());
+        rect(g, 199 + grip, top + 14, 2, 4, BRASS);
+        rect(g, 210 - grip, top + 14, 2, 4, BRASS);
+        int lower = Math.round(5 * motion.stamp());
+        rect(g, 223, top + 12, 5, lower + 1, GRAPHITE);
+        rect(g, 224, top + 12, 1, lower + 1, STEEL);
+        rect(g, 220, top + 13 + lower, 11, 2, RUST);
+        rect(g, 220, top + 13 + lower, 11, 1, BRASS);
         rect(g, 202, top + 19, 7, 2, color(site.locator().state()));
         rect(g, 222, top + 19, 7, 2, color(site.jig().state()));
         mid(g, EngineeringUnits.power(site.watts()), 142, top + 46, 46, PAPER);

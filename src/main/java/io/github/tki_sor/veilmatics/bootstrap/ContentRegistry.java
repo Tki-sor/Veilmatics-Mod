@@ -106,6 +106,7 @@ import io.github.tki_sor.veilmatics.server.WetTowerBlock;
 import io.github.tki_sor.veilmatics.server.PipeStandBlock;
 import io.github.tki_sor.veilmatics.server.BayPanelBlock;
 import io.github.tki_sor.veilmatics.server.PierColumnBlock;
+import io.github.tki_sor.veilmatics.server.GalleryStepsBlock;
 import io.github.tki_sor.veilmatics.server.GalleryTrussBlock;
 import io.github.tki_sor.veilmatics.server.ServiceDeckBlock;
 import io.github.tki_sor.veilmatics.server.CraneRailBlock;
@@ -608,6 +609,9 @@ public final class ContentRegistry {
     public static final DeferredBlock<GalleryTrussBlock> GALLERY_TRUSS = BLOCKS.registerBlock(
             "gallery_truss", GalleryTrussBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> GALLERY_TRUSS_ITEM = ITEMS.registerSimpleBlockItem(GALLERY_TRUSS);
+    public static final DeferredBlock<GalleryStepsBlock> GALLERY_STEPS = BLOCKS.registerBlock(
+            "gallery_steps", GalleryStepsBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> GALLERY_STEPS_ITEM = ITEMS.registerSimpleBlockItem(GALLERY_STEPS);
     public static final DeferredBlock<ServiceDeckBlock> SERVICE_DECK = BLOCKS.registerBlock(
             "service_deck", ServiceDeckBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> SERVICE_DECK_ITEM = ITEMS.registerSimpleBlockItem(SERVICE_DECK);

@@ -8,6 +8,31 @@ public final class FittingMotion {
 
     public record Pose(float x, float z, float depth) {}
 
+    /// The last piece the conveyor has not taken remains on this lip.
+    /// The x flanks are offset beyond the gantry rails. Vertical hatches
+    /// rise above or retract into the near rail, leaving the die visible.
+    public record Lip(float x, float y, float z, int dx, int dy, int dz) {
+        public float cargoX(float age) { return x * ease(age / 6); }
+        public float cargoY(float age) { return 5.64F + (y + .77F - 5.64F) * ease(age / 6); }
+        public float cargoZ(float age) { return z * ease(age / 6); }
+    }
+
+    private static final Lip[] LIPS = {
+            makeLip(-1, 0, 0), makeLip(1, 0, 0), makeLip(0, -1, 0),
+            makeLip(0, 1, 0), makeLip(0, 0, -1), makeLip(0, 0, 1)
+    };
+
+    public static Lip lip(int dx, int dy, int dz) {
+        if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) != 1)
+            throw new IllegalArgumentException("One axis required");
+        return LIPS[(dx != 0 ? 0 : dy != 0 ? 2 : 4) + (dx + dy + dz > 0 ? 1 : 0)];
+    }
+
+    private static Lip makeLip(int dx, int dy, int dz) {
+        return new Lip(dx * 6.64F, dy == 0 ? 4.71F : dy < 0 ? 4.32F : 6.32F,
+                dz < 0 ? -6.64F : 6.64F, dx, dy, dz);
+    }
+
     private static final Pose HOME = new Pose(-4F, -6.25F, 0F);
 
     /// A jig has a set of nine pockets, not necessarily a solid rectangle.

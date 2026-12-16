@@ -32,6 +32,37 @@ final class PressBridge {
         LiquidMesh.volume(m, out, light, -2.9F, 3.98F, 6.73F, 2.9F, 4.18F, 7.38F, tint, tint, 0xFF203040);
     }
 
+    /// A narrow brass discharge shoe, visible from the normal building
+    /// camera. A raised stop means the route is physically blocked. The
+    /// two side shoes sit beyond (not inside) the travelling bearings.
+    static void lip(PoseStack.Pose m, VertexConsumer out, int light, SolidView eye,
+                    FittingMotion.Lip lip, boolean near, boolean blocked, boolean loaded) {
+        float x = lip.x(), y = lip.y(), z = lip.z();
+        int dx = lip.dx(), dy = lip.dy(), dz = lip.dz();
+        box(m, out, light, eye, x - 1.27F, 3.97F, z - 1.27F, x + 1.27F, y, z + 1.27F, STEEL, NAVY);
+        int ink = blocked ? 0xFFFB803D : loaded ? 0xFF83F4CA : 0xFFAF9664;
+        if (!near) {
+            LiquidMesh.volume(m, out, light, x - .87F, y, z - .87F, x + .87F, y + .14F, z + .87F,
+                    ink, ink, 0xFF354558);
+            return;
+        }
+        if (dy != 0) {
+            // Raised lift or sunken chute. Two copper runners point up/down.
+            for (int i = -1; i <= 1; i += 2) {
+                float pin = x + i * 1.45F;
+                box(m, out, light, eye, pin - .18F, 3.98F, z - 1.07F, pin + .18F,
+                        y + .53F, z + 1.07F, BRASS, STEEL);
+            }
+            dz = 1;
+        }
+        float a = x + dx * 1.17F, b = z + dz * 1.17F;
+        float w = dx == 0 ? 1.12F : .18F, h = dz == 0 ? 1.12F : .18F;
+        float stop = y + (blocked ? 1.22F : .14F);
+        box(m, out, light, eye, a - w, y - .1F, b - h, a + w, stop, b + h, BRASS, BRASS);
+        LiquidMesh.volume(m, out, light, a - w, stop, b - h, a + w, stop + .11F, b + h,
+                ink, ink, 0xFF3D424A);
+    }
+
     static void gantry(PoseStack.Pose m, VertexConsumer out, int light, SolidView eye,
                        FittingMotion.Pose head, boolean near, int tint) {
         float x = head.x(), z = head.z();

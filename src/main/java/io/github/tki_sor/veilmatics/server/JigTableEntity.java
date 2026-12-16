@@ -46,6 +46,7 @@ public final class JigTableEntity extends AssemblyBed {
     private long paidAt = -100;
     private long transferred = -100;
     private Direction origin = Direction.SOUTH, heading = Direction.SOUTH;
+    private @Nullable Direction outfeed;
     private boolean paired;
     private boolean busy;
     private long token;
@@ -62,6 +63,9 @@ public final class JigTableEntity extends AssemblyBed {
     public int charge() { return charge; }
     public int issue() { return issue; }
     public int slide() { return slide; }
+    /// Only the exit and public recipe type reach the client, never the
+    /// finished stack's components. A sealed or old table has no marker.
+    public @Nullable Direction outfeed() { return outfeed; }
     public boolean paired() { return paired; }
     public long transferred() { return transferred; }
     public Direction origin() { return origin; }
@@ -603,7 +607,9 @@ public final class JigTableEntity extends AssemblyBed {
         if (input.getIntOr("display", -1) >= 0) {
             for (int i = 0; i < SLOTS; i++) stencil[i] = item(input, "icon" + i);
             issue = Math.clamp(input.getIntOr("issue", -1), -1, SLOTS - 1);
-            slide = input.getIntOr("pending", 0);
+            slide = Math.clamp(input.getIntOr("pending", 0), 0, 99);
+            int exit = input.getByteOr("outfeed", (byte) -1);
+            outfeed = exit >= 0 && exit < 6 ? Direction.from3DDataValue(exit) : null;
             paired = input.getBooleanOr("paired", false);
             phase = Phase.values()[Math.clamp(input.getIntOr("phase", 0), 0, Phase.values().length - 1)];
             return;
@@ -633,6 +639,10 @@ public final class JigTableEntity extends AssemblyBed {
             tag.putInt("sent", shipped);
         }
         tag.putInt("pending", batch.getCount());
+        if (level instanceof ServerLevel server && (!blank() || !batch.isEmpty())) {
+            var side = MachinePorts.resolve(server, worldPosition, getBlockState()).side(Role.PRODUCT);
+            tag.putByte("outfeed", (byte) side.ordinal());
+        }
         tag.putLong("stroke", stamp);
         if (paired) tag.putBoolean("paired", true);
         if (transferred >= 0) {

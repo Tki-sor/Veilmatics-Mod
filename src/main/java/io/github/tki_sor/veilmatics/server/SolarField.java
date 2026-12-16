@@ -6,6 +6,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import org.jspecify.annotations.Nullable;
 
 import static io.github.tki_sor.veilmatics.simulation.SolarArc.*;
 
@@ -34,7 +35,7 @@ public final class SolarField {
         return level.environmentAttributes().getValue(EnvironmentAttributes.SUN_ANGLE, pos);
     }
 
-    static int irradiance(Level level, BlockPos pos) {
+    public static int irradiance(Level level, BlockPos pos) {
         if (level.dimensionType().hasCeiling() || !level.dimensionType().hasSkyLight()) return 0;
         return SolarArc.sunlight(bearing(level, pos), level.getRainLevel(1), level.getThunderLevel(1));
     }
@@ -54,18 +55,36 @@ public final class SolarField {
         return 0;
     }
 
+    /// Shared with the construction overlay. Never update a chunk or ask
+    /// the client to load the far side of a proposed mirror arm.
+    public static int condition(Level level, BlockPos foot) {
+        if (!level.isAreaLoaded(foot, 2)) return OFFLINE;
+        if (level.hasNeighborSignal(foot)) return PARKED;
+        return SkyExposure.above(level, foot) ? 0 : SHADED;
+    }
+
     public static boolean clear(Level level, BlockPos base, int height, int ray, int step) {
-        if (!inFocus(height, ray, step)) return false;
-        for (int i = 1; i <= step; i++) {
+        return inFocus(height, ray, step) && obstruction(level, base, height, ray, step) == null;
+    }
+
+    /// First blocked voxel encountered from the reflector towards the
+    /// aperture. Return the base for a structurally invalid path. Solid
+    /// blocks remain opaque even when the player's cutaway hides them.
+    public static @Nullable BlockPos obstruction(Level level, BlockPos base, int height, int ray, int step) {
+        if (!inFocus(height, ray, step)) return base;
+        var cursor = new BlockPos.MutableBlockPos();
+        for (int i = step; i > 0; --i) {
             int top = high(height, step, i);
             for (int y = Math.max(0, low(height, step, i)); y <= top; y++) {
-                var state = PowerCableBlock.loaded(level, base.offset(i * east(ray), y, i * south(ray)));
+                cursor.setWithOffset(base, i * east(ray), y, i * south(ray));
+                var state = PowerCableBlock.loaded(level, cursor);
                 if (state == null || !(state.isAir() || state.is(Blocks.GLASS)
                         || y == 0 && state.getBlock() instanceof HeliostatBlock
-                        || y == 0 && i == 1 && state.getBlock() instanceof DuskGlassBlock)) return false;
+                        || y == 0 && i == 1 && state.getBlock() instanceof DuskGlassBlock
+                        || y == 0 && i == step && state.canBeReplaced())) return cursor.immutable();
             }
         }
-        return true;
+        return null;
     }
 
     static Map inspect(ServerLevel level, BlockPos pos) {
@@ -81,10 +100,8 @@ public final class SolarField {
                 if (state == null) { issues |= OFFLINE; break; }
                 if (state.getBlock() instanceof SunwellBlock) break;
                 if (d < start(ray) || !(state.getBlock() instanceof HeliostatBlock)) continue;
-                if (state.getValue(HeliostatBlock.AIM) != opposite(ray)) issues |= TURNED;
-                else if (!level.isAreaLoaded(foot, 2)) issues |= OFFLINE;
-                else if (level.hasNeighborSignal(foot)) issues |= PARKED;
-                else if (!SkyExposure.above(level, foot)) issues |= SHADED;
+                int problem = state.getValue(HeliostatBlock.AIM) != opposite(ray) ? TURNED : condition(level, foot);
+                if (problem != 0) issues |= problem;
                 else if (!clear(level, pos, height, ray, d)) issues |= BLOCKED;
                 else active |= bit(ray, d);
             }

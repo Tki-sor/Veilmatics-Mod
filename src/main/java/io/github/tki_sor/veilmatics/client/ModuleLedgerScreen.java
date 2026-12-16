@@ -25,7 +25,7 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
     private static final int PANEL = 0xff101c22, BLUE = 0xff213744, RIM = 0xff41596a;
     private static final int TEXT = 0xffe6eee9, PALE = 0xff9db4bd, BRASS = 0xffffc079, MINT = 0xff68e7c5;
     private static final int MATERIAL = 0, RATE = 1, TRIAL = 2, PREV = 3, NEXT = 4, EXIT = 5;
-    private static final int FEED = 6;
+    private static final int SERVICE = 6, FEED = 7;
     private final ModulePlanner planner;
     private final Report survey;
     private final List<Group> feeds;
@@ -77,6 +77,7 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
     private int hit(double mouseX, double mouseY) {
         double x = mouseX - (width - W)/2, y = mouseY - (height - H)/2;
         if (y >= 4 && y < 22 && x >= W-24 && x < W-4) return EXIT;
+        if (y >= 4 && y < 22 && x >= 102 && x < 177 && planner.serviceable(survey)) return SERVICE;
         if (y >= 24 && y < 42 && x >= 7 && x < W-7) return (int)(x-7)*3/(W-14);
         if (rate && x >= 8 && x < W-8 && y >= 60 && y < 60+ROWS*22 && (y-60)%22 < 21) {
             int row = page*ROWS + (int)(y-60)/22;
@@ -106,6 +107,10 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
         }
         switch (tap) {
             case MATERIAL, RATE -> { rate = tap == RATE; page = 0; }
+            case SERVICE -> {
+                planner.prepareService();
+                Minecraft.getInstance().gui.setScreen(new ModuleServiceScreen(this,planner,survey));
+            }
             case TRIAL -> trial();
             case PREV -> page--;
             case NEXT -> page++;
@@ -138,7 +143,14 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
         g.fill(x+W-4,y+4,x+W,y+H-4,PANEL);
         g.fill(x+5,y,x+51,y+2,BRASS);
         g.fill(x+52,y,x+W-5,y+1,RIM);
-        g.text(font,title,x+10,y+9,TEXT,false);
+        WorkshopHud.text(g,title,x+10,y+9,planner.serviceable(survey) ? 89 : 162,TEXT);
+        if (planner.serviceable(survey)) {
+            var tool = text("service.work");
+            g.fill(x+102,y+4,x+177,y+22,hover==SERVICE ? 0xff31505c : 0xff1f333c);
+            g.fill(x+102,y+20,x+177,y+21,hover==SERVICE ? BRASS : RIM);
+            WorkshopHud.text(g,tool,x+102+Math.max(3,(75-font.width(tool))/2),y+9,70,BRASS);
+            if (hover==SERVICE) g.setTooltipForNextFrame(text("service.tip"),g.mouseX(),g.mouseY());
+        }
         var span = report.span().turn(planner.turns);
         tail(g,Component.literal(span.width()+"×"+span.depth()+"×"+span.height()+"   /   "+report.cells().size()),
                 x+W-31,y+9,PALE);

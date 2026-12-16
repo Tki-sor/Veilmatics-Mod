@@ -31,6 +31,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 
 @EventBusSubscriber(modid = Veilmatics.MOD_ID)
 public final class ModuleBuildTest {
+    private static final Identifier SERVICE = id("module_service");
     private static final Identifier SHELF = id("module_shelf");
     private static final Identifier TRIAL = id("module_trial");
     private static final Identifier QUOTES = id("module_quotes");
@@ -41,6 +42,7 @@ public final class ModuleBuildTest {
 
     @SubscribeEvent public static void functions(RegisterEvent event) {
         event.register(Registries.TEST_FUNCTION, r -> {
+            r.register(SERVICE, ModuleBuildTest::service);
             r.register(SHELF, ModuleBuildTest::shelf);
             r.register(TRIAL, ModuleBuildTest::trial);
             r.register(TURN, ModuleBuildTest::turn);
@@ -52,7 +54,7 @@ public final class ModuleBuildTest {
 
     @SubscribeEvent public static void register(RegisterGameTestsEvent event) {
         var env = event.registerEnvironment(TURN);
-        for (var key : List.of(TURN, EDGE, QUOTES, FLOOR, TRIAL, SHELF)) {
+        for (var key : List.of(TURN, EDGE, QUOTES, FLOOR, TRIAL, SHELF, SERVICE)) {
             var test = new TestData<>(env, id("workshop_test"), 60, 0, true);
             event.registerTest(key, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, key), test));
         }
@@ -211,6 +213,111 @@ public final class ModuleBuildTest {
         t.succeed();
     }
 
+    private static ModuleService.Quote serve(ModuleSession state, FakePlayer player, long ticket,
+                                             ModuleService.Job job, int serial) {
+        player.tickCount += 3;
+        var request = new ModuleService.Ask(player.tickCount, ticket, job, serial);
+        var result = state.service(player, wire(ModuleService.Ask.CODEC, request));
+        if (result == null) throw new AssertionError("Missing service receipt");
+        return wire(ModuleService.Quote.CODEC, result);
+    }
+
+    private static void service(GameTestHelper t) {
+        var line = new BlockPos(2, 2, 2);
+        var world = t.getLevel();
+        var pin = t.absolutePos(line);
+        var player = worker(t, pin.south(2).east(1));
+        var bag = player.getInventory();
+        var old = BELT.get().defaultBlockState().setValue(TransportBlock.FACING, EAST);
+        var split = SPLITTER.get().defaultBlockState().setValue(TransportBlock.FACING,EAST);
+        var press = MECHANICAL_PRESS.get().defaultBlockState().setValue(MechanicalPressBlock.FACING, EAST);
+        t.setBlock(line, old);
+        t.setBlock(line.east(), split);
+        t.setBlock(line.east(2), press);
+        t.setBlock(line.east(3), old.setValue(TransportBlock.UPGRADED, true));
+        t.setBlock(line.east(4), Blocks.BARREL);
+        var bin = (Container)world.getBlockEntity(pin.east(4));
+        var sort = (TransportBlockEntity)world.getBlockEntity(pin.east());
+        var marker = BuiltInRegistries.ITEM.getKey(Items.COPPER_INGOT);
+        t.assertTrue(sort != null && sort.restoreFilter(marker, 16), "Filter on original splitter");
+        var outlet = MachinePorts.resolve(world,pin.east(2),press).with(PRODUCT,UP);
+        t.assertTrue(outlet.write(world,pin.east(2),press), "Side outlet");
+        var state = new ModuleSession();
+        var cut = command(state,player,1,ModuleNet.Action.CAPTURE,0,0,0,pin,pin.east(4));
+        t.assertValueEqual(cut.issue(),ModuleIssue.CLEAR,"Track five actual pieces");
+        var drives = ModuleService.Job.DRIVES;
+        var salvage = ModuleService.Job.RECOVER;
+        var ticket = cut.ticket();
+        var shortage = serve(state,player,ticket,drives,0);
+        t.assertTrue(shortage.result()==ModuleService.Result.SHORT && shortage.count()==3
+                && shortage.fitted()==1 && shortage.parts().size()==2, "Pay for three, exclude one");
+        bag.setItem(10, new ItemStack(MOON_DRIVE.get(), 2));
+        bag.setItem(11, new ItemStack(MOON_STEEL.get(), 1));
+        var order = serve(state, player, ticket, drives, 0);
+        t.assertValueEqual(order.result(), ModuleService.Result.READY, "Drives quote");
+        var switchJob = serve(state,player,ticket,salvage,order.serial());
+        t.assertValueEqual(switchJob.result(),ModuleService.Result.CHANGED,"Cannot repurpose a drive quote");
+        order = serve(state, player, ticket, drives, 0);
+        world.setBlock(pin.east(2), press.setValue(MechanicalPressBlock.PROGRESS,4),2);
+        var jam = serve(state, player, ticket, drives, order.serial());
+        t.assertTrue(jam.result()==ModuleService.Result.BUSY && jam.problem().equals(pin.east(2))
+                && bag.getItem(10).getCount()==2 && world.getBlockState(pin)==old,"New active batch blocks whole retrofit");
+        world.setBlock(pin.east(2), press,2);
+        var spent = serve(state,player,ticket,drives,order.serial());
+        t.assertValueEqual(spent.result(),ModuleService.Result.CHANGED,"Busy line consumed quote");
+        order = serve(state, player, ticket, drives, 0);
+        var applied = serve(state, player, ticket, drives, order.serial());
+        var current = world.getBlockState(pin.east(2));
+        t.assertTrue(applied.result()==ModuleService.Result.DONE && bag.isEmpty()
+                && world.getBlockState(pin)==old.setValue(TransportBlock.UPGRADED,true)
+                && world.getBlockState(pin.east())==split.setValue(TransportBlock.UPGRADED,true)
+                && current==press.setValue(MechanicalPressBlock.UPGRADED,true)
+                && MachinePorts.resolve(world,pin.east(2),current).equals(outlet)
+                && world.getBlockEntity(pin.east())==sort && sort.parcelSize()==16 && marker.equals(sort.filterKey()),
+                "One bill, retain every orientation, filter, and outlet");
+        var again = serve(state,player,ticket,drives,order.serial());
+        t.assertValueEqual(again.result(),ModuleService.Result.REDRAW,"Applied once");
+        var quote = command(state,player,2,ModuleNet.Action.CAPTURE,0,0,0,pin,pin.east(4));
+        ticket = quote.ticket();
+        t.assertValueEqual(serve(state,player,ticket,drives,0).result(), ModuleService.Result.FINISHED,"Skip fitted");
+        var fresh = ModuleDrawing.capture(player,pin,pin.east(4));
+        var ready = serve(state,player,ticket,salvage,0);
+        t.assertValueEqual(ready.result(),ModuleService.Result.READY,"Idle, settleable group");
+        bin.setItem(0,new ItemStack(Items.COPPER_INGOT,18));
+        var full = serve(state,player,ticket,salvage,ready.serial());
+        t.assertTrue(full.result()==ModuleService.Result.BUSY && full.problem().equals(pin.east(4))
+                && bin.getItem(0).getCount()==18 && bag.isEmpty(),"Fresh warehouse delivery stays put");
+        bin.clearContent();
+        for (int i = 0; i < 36; i++) bag.setItem(i,new ItemStack(Items.COBBLESTONE,64));
+        t.assertValueEqual(serve(state,player,ticket,salvage,0).result(),ModuleService.Result.NO_ROOM,"No spill on floor");
+        bag.clearContent();
+        t.setBlock(line.east(4).above(2),CRANE_RAIL.get());
+        t.assertValueEqual(serve(state,player,ticket,salvage,0).result(),ModuleService.Result.BUSY,"Reserve rail pickup");
+        t.setBlock(line.east(4).above(2),Blocks.AIR);
+        t.setBlock(line.east(4).above(),Blocks.TORCH);
+        var protect = serve(state,player,ticket,salvage,0);
+        if (protect.result()==ModuleService.Result.READY) protect = serve(state,player,ticket,salvage,protect.serial());
+        t.assertTrue(protect.result()==ModuleService.Result.ATTACHED && bag.isEmpty()
+                && world.getBlockState(pin.east(4)).is(Blocks.BARREL)
+                && world.getBlockState(pin.east(4).above()).is(Blocks.TORCH)
+                && ModuleDrawing.capture(player,pin,pin.east(4)).parts.equals(fresh.parts),
+                "Preserve unsupported neighbour and rollback exact settings");
+        t.setBlock(line.east(4).above(),Blocks.AIR);
+        bag.setItem(9, new ItemStack(MOON_DRIVE.get(),63));
+        var accepted = serve(state,player,ticket,salvage,0);
+        t.assertValueEqual(accepted.result(),ModuleService.Result.READY,"Complete work order");
+        var done = serve(state,player,ticket,salvage,accepted.serial());
+        t.assertTrue(done.result()==ModuleService.Result.DONE && done.count()==5
+                && new ModuleStock(player,fresh.bill).missing==0 && bag.getItem(9).getCount()==64
+                && bag.countItem(MOON_DRIVE.get())==66 && bag.countItem(MOON_STEEL.get())==1,
+                "Recover original fitted components once into plain partial stacks");
+        for (int n=0;n<5;n++) t.assertTrue(world.isEmptyBlock(pin.east(n)), "No ghost part");
+        t.assertValueEqual(serve(state,player,ticket,salvage,accepted.serial()).result(),
+                ModuleService.Result.REDRAW,"No repeat sale");
+        System.out.println("MODULE/SERVICE upgraded=3 fitted=1 receipts=one-shot veto=stock,busy,rail,torch recovered=5+4");
+        t.succeed();
+    }
+
     private static ModuleShelf.Index browse(ModuleSession session, FakePlayer actor, ModuleShelf.Command command,
             int slot, long revision, long ticket) {
         actor.tickCount += 5;
@@ -283,6 +390,8 @@ public final class ModuleBuildTest {
         t.assertTrue(fetch.result()==ModuleShelf.Result.TAKEN && cut != null && cut.ticket()!=id
                 && cut.turns()==1 && cut.cells().size()==4 && cut.missing()==0, "New survey");
         var fresh = cut.ticket();
+        t.assertValueEqual(serve(session,player,fresh,ModuleService.Job.RECOVER,0).result(),
+                ModuleService.Result.REDRAW,"A filed stencil does not address another worksite");
         var blocked = command(session,player,3,ModuleNet.Action.BUILD,fresh,2,1,dst,dst);
         t.assertTrue(blocked.issue()==ModuleIssue.CHANGED && level.isEmptyBlock(dst)
                 && new ModuleStock(player,group.bill).missing==0,"An old quote is not a purchase order");

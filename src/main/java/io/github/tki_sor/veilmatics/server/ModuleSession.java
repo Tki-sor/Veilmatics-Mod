@@ -115,7 +115,8 @@ final class ModuleSession {
                     else {
                         var sheet = page.drawing();
                         var log = new ModuleLogbook(actor, ++ticket, null, sheet);
-                        live = Plan.survey(actor, ticket, sheet, log);
+                        permit = null;
+                    live = Plan.survey(actor, ticket, sheet, log);
                         price = null;
                         touched = now;
                         var request = new Request(ask.serial(), Action.CAPTURE.ordinal(), 0, 0,
@@ -128,6 +129,53 @@ final class ModuleSession {
             }
         }
         return new ModuleShelf.Index(ask.serial(), result, files.revision(), slot, files.cards(), cut);
+    }
+
+    private record Permit(ModuleService.Quote offer, int tick) {
+        boolean accepts(ModuleService.Ask ask, int now, ServerPlayer worker) {
+            return now - tick >= 0 && now - tick <= 300 && ask.ticket() == offer.ticket()
+                    && ask.job() == offer.job() && ask.accept() == offer.serial()
+                    && offer.creative() == worker.hasInfiniteMaterials();
+        }
+    }
+    private @Nullable Permit permit;
+    private int lastWork = -10;
+
+    static void service(ModuleService.Ask ask, IPayloadContext ctx) {
+        if (!(ctx.player() instanceof ServerPlayer actor)) return;
+        var state = WORKERS.computeIfAbsent(actor, unused -> new ModuleSession());
+        var reply = state.service(actor, ask);
+        if (reply != null) ctx.reply(reply);
+    }
+
+    ModuleService.@Nullable Quote service(ServerPlayer actor, ModuleService.Ask ask) {
+        int now = actor.tickCount;
+        if (ask.serial() <= 0 || ask.accept() < 0 || ask.ticket() <= 0 || now == lastWork) return null;
+        lastWork = now;
+        var held = permit;
+        permit = null;
+        price = null;
+        var plan = live;
+        if (plan == null || ask.ticket() != plan.ticket || plan.dimension != actor.level().dimension()
+                || now - touched < 0 || now - touched > SESSION || plan.trial.origin() == null)
+            return ModuleService.Quote.failure(ask, ModuleService.Result.REDRAW, BlockPos.ZERO);
+        var origin = plan.trial.origin();
+        if (ask.accept() > 0 && (held == null || !held.accepts(ask, now, actor)))
+            return ModuleService.Quote.failure(ask, ModuleService.Result.CHANGED, origin);
+        try {
+            var invoice = new ModuleWork(actor, origin, plan.sheet, ask).evaluate();
+            touched = now;
+            if (invoice.result() == ModuleService.Result.READY) permit = new Permit(invoice, now);
+            if (invoice.result() == ModuleService.Result.DONE) live = null;
+            return invoice;
+        } catch (Refused why) {
+            var result = switch (why.issue) {
+                case RANGE, UNLOADED -> ModuleService.Result.RANGE;
+                case PROTECTED -> ModuleService.Result.DENIED;
+                default -> ModuleService.Result.CHANGED;
+            };
+            return ModuleService.Quote.failure(ask, result, why.where);
+        }
     }
 
     static void compare(ModuleTrial.Ask ask, IPayloadContext ctx) {
@@ -150,7 +198,7 @@ final class ModuleSession {
         return book.read(actor, ask);
     }
 
-    private static boolean available(ServerPlayer actor) {
+    static boolean available(ServerPlayer actor) {
         return WorkshopReach.active(actor) && actor.containerMenu == actor.inventoryMenu && !actor.isSleeping()
                 && actor.isAlive() && !actor.isSpectator() && actor.mayBuild();
     }
@@ -165,6 +213,7 @@ final class ModuleSession {
         if (ask.action() < 0 || ask.action() >= ACTIONS.length || ask.sequence() <= 0
                 || ask.turns() < 0 || ask.turns() > 3) return null;
         var action = ACTIONS[ask.action()];
+        permit = null;
         if (action == Action.RELEASE) {
             live = null;
             price = null;

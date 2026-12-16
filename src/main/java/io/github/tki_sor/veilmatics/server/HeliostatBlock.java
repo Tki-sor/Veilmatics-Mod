@@ -114,9 +114,12 @@ public final class HeliostatBlock extends Block implements EntityBlock, PowerPro
         int target = SolarField.aim(level, pos, ray);
         int d = target & 15, h = target >>> 4;
         var base = pos.offset(d * SolarArc.east(ray), 0, d * SolarArc.south(ray));
-        String status = target == 0 ? "miss" : !level.isAreaLoaded(pos, 2) ? "offline"
-                : level.hasNeighborSignal(pos) ? "parked" : !SkyExposure.above(level, pos) ? "shaded"
-                : !SolarField.clear(level, base, h, SolarArc.opposite(ray), d) ? "blocked" : "focus";
+        String status = target == 0 ? "miss" : switch (SolarField.condition(level, pos)) {
+            case SolarArc.OFFLINE -> "offline";
+            case SolarArc.PARKED -> "parked";
+            case SolarArc.SHADED -> "shaded";
+            default -> SolarField.clear(level, base, h, SolarArc.opposite(ray), d) ? "focus" : "blocked";
+        };
         int light = target == 0 ? 0 : SolarField.irradiance(level, base);
         return Component.translatable(SunwellBlock.STATUS + "mirror", Component.translatable(SunwellBlock.STATUS + "ray." + ray),
                 Component.translatable(SunwellBlock.STATUS + status, EngineeringUnits.power(light * SolarArc.J_PER_MB)));
