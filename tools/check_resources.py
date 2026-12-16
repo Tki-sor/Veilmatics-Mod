@@ -18,7 +18,7 @@ EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "me
 CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "powered_mine", "power_accumulator", "tally_counter", "stock_sensor", "moon_cell_generator",
           "metered_feeder", "electric_motor", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge",
           "ridge_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "surge_tank",
-          "service_deck", "guard_rail", "work_lamp")
+          "service_deck", "guard_rail", "work_lamp", "line_semaphore")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
 PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "dose_meter", "stock_gate", "landing_head")
 BLOCKS = (*CRAFTED_BLOCKS, *PLACEMENT_VARIANTS)
@@ -216,7 +216,7 @@ def check_models(client):
         sprite = ASSETS / f"textures/block/belt_in_{mask}.png"
         require(sprite in sprites, f"Missing connected belt sprite: {sprite}")
     for speed in ("move", "run"):
-        for panel in (0, 1, 2, 3, 5, 6, 7, "drum", "idler"):
+        for panel in (0, 1, 2, 3, 5, 6, 7, "drum", "idler", "slat"):
             belt = ASSETS / f"textures/block/belt_{speed}_{panel}.png"
             require(belt in sprites, f"Missing animated conveyor: {belt}")
     for sprite in sorted(sprites):
@@ -458,6 +458,13 @@ def check_blockstates():
         *([] if seat == "none" else [rotation("pipe_stand_" + seat, *branches[facing])]),
         *([rotation("dose_meter_signal", *branches[facing])] if powered else []),
     ], facing=branches, seat=("none", "span", "band", "fitting", "cap"), powered=boolean)
+    compare("line_semaphore", lambda facing, flag, watch: [
+        rotation("line_semaphore"), rotation("semaphore_socket", *branches[facing]),
+        rotation("semaphore_" + flag),
+        *([] if watch == "quiet" else [rotation("semaphore_armed")]),
+    ], facing=branches,
+       flag=("dark", "idle", "run", "billet", "plate", "stop", "short", "dry", "hot_core", "reserve", "drive", "queue", "jam", "tail"),
+       watch=("quiet", "fault", "stock", "fluid", "power", "output", "work", "pickup"))
     compare("service_deck", lambda axis, waterlogged: [rotation("service_deck", 0, 90 if axis == "x" else 0)],
             axis=("z", "x"), waterlogged=boolean)
     compare("guard_rail", lambda waterlogged, **sides: [

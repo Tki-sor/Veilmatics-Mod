@@ -1,0 +1,13 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "steel": "veilmatics:block/line_semaphore",
+    "particle": "#steel"
+  },
+  "elements": [
+    {"name":"Link","from":[6.55,6.55,0.6],"to":[9.45,9.45,5.45],"faces":{"up":{"uv":[2,0,10,1],"texture":"#steel"},"east":{"uv":[8,9,12,13],"texture":"#steel"},"west":{"uv":[8,9,12,13],"texture":"#steel"},"down":{"uv":[8,9,12,13],"texture":"#steel"}}},
+    {"name":"Stud","from":[6.1,6.1,0.3],"to":[9.9,9.9,1.4],"faces":{"up":{"uv":[12,0,16,2],"texture":"#steel"},"south":{"uv":[12,0,16,5],"texture":"#steel"},"east":{"uv":[12,0,16,5],"texture":"#steel"},"west":{"uv":[12,0,16,5],"texture":"#steel"},"down":{"uv":[12,0,16,5],"texture":"#steel"}}},
+    {"name":"Cap","from":[6.4,6.4,0],"to":[9.6,9.6,0.3],"faces":{"up":{"uv":[12,2,16,5],"texture":"#steel"},"north":{"uv":[12,13,16,16],"texture":"#steel"},"east":{"uv":[12,2,16,5],"texture":"#steel"},"west":{"uv":[12,2,16,5],"texture":"#steel"},"down":{"uv":[12,2,16,5],"texture":"#steel"}}}
+  ]
+}

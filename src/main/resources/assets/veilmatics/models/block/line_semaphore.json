@@ -1,0 +1,22 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "steel": "veilmatics:block/line_semaphore",
+    "particle": "#steel"
+  },
+  "elements": [
+    {"name":"Shoe","from":[3,0,3],"to":[13,1.5,13],"faces":{"up":{"uv":[0,0,12,5],"texture":"#steel"},"north":{"uv":[0,2,12,5],"texture":"#steel"},"south":{"uv":[0,2,12,5],"texture":"#steel"},"east":{"uv":[0,2,12,5],"texture":"#steel"},"west":{"uv":[0,2,12,5],"texture":"#steel"},"down":{"uv":[8,10,12,13],"texture":"#steel"}}},
+    {"name":"Collar","from":[3.75,1.5,3.75],"to":[12.25,3.75,12.25],"faces":{"up":{"uv":[2,0,10,1],"texture":"#steel"},"north":{"uv":[0,0,12,5],"texture":"#steel"},"south":{"uv":[0,0,12,5],"texture":"#steel"},"east":{"uv":[0,0,12,5],"texture":"#steel"},"west":{"uv":[0,0,12,5],"texture":"#steel"}}},
+    {"name":"Drive gear","from":[4.125,3.75,4.125],"to":[11.875,4.5,11.875],"faces":{"up":{"uv":[12,0,16,2],"texture":"#steel"},"north":{"uv":[12,2,16,5],"texture":"#steel"},"south":{"uv":[12,2,16,5],"texture":"#steel"},"east":{"uv":[12,2,16,5],"texture":"#steel"},"west":{"uv":[12,2,16,5],"texture":"#steel"}}},
+    {"name":"Socket pillar","from":[5.75,4.5,5.75],"to":[10.25,10.25,10.25],"faces":{"up":{"uv":[0,0,12,5],"texture":"#steel"},"north":{"uv":[8,9,12,13],"texture":"#steel"},"south":{"uv":[8,9,12,13],"texture":"#steel"},"east":{"uv":[8,9,12,13],"texture":"#steel"},"west":{"uv":[8,9,12,13],"texture":"#steel"}}},
+    {"name":"Contact","from":[5.2,6.5,5.2],"to":[10.8,9.5,10.8],"faces":{"up":{"uv":[2,0,10,1],"texture":"#steel"},"north":{"uv":[0,13,12,16],"texture":"#steel"},"south":{"uv":[0,13,12,16],"texture":"#steel"},"east":{"uv":[0,13,12,16],"texture":"#steel"},"west":{"uv":[0,13,12,16],"texture":"#steel"}}},
+    {"name":"Knuckle","from":[4.75,9.95,4.75],"to":[11.25,10.8,11.25],"faces":{"up":{"uv":[12,0,16,2],"texture":"#steel"},"north":{"uv":[12,0,16,5],"texture":"#steel"},"south":{"uv":[12,0,16,5],"texture":"#steel"},"east":{"uv":[12,0,16,5],"texture":"#steel"},"west":{"uv":[12,0,16,5],"texture":"#steel"},"down":{"uv":[12,2,16,5],"texture":"#steel"}}},
+    {"name":"Bearing","from":[5.8,10.8,5.8],"to":[10.2,11.55,10.2],"faces":{"up":{"uv":[2,0,10,1],"texture":"#steel"},"north":{"uv":[0,0,12,5],"texture":"#steel"},"south":{"uv":[0,0,12,5],"texture":"#steel"},"east":{"uv":[0,0,12,5],"texture":"#steel"},"west":{"uv":[0,0,12,5],"texture":"#steel"}}},
+    {"name":"Pivot","from":[6.6,11.55,6.6],"to":[9.4,14.25,9.4],"faces":{"up":{"uv":[12,0,16,2],"texture":"#steel"},"north":{"uv":[0,13,12,16],"texture":"#steel"},"south":{"uv":[0,13,12,16],"texture":"#steel"},"east":{"uv":[0,13,12,16],"texture":"#steel"},"west":{"uv":[0,13,12,16],"texture":"#steel"}}},
+    {"name":"Bolt","from":[3.5,1.5,3.5],"to":[4.75,1.82,4.75],"faces":{"up":{"uv":[12,0,16,2],"texture":"#steel"},"north":{"uv":[12,2,16,5],"texture":"#steel"},"south":{"uv":[12,2,16,5],"texture":"#steel"},"east":{"uv":[12,2,16,5],"texture":"#steel"},"west":{"uv":[12,2,16,5],"texture":"#steel"}}},
+    {"name":"Bolt","from":[3.5,1.5,11.25],"to":[4.75,1.82,12.5],"faces":{"up":{"uv":[12,0,16,2],"texture":"#steel"},"north":{"uv":[12,2,16,5],"texture":"#steel"},"south":{"uv":[12,2,16,5],"texture":"#steel"},"east":{"uv":[12,2,16,5],"texture":"#steel"},"west":{"uv":[12,2,16,5],"texture":"#steel"}}},
+    {"name":"Bolt","from":[11.25,1.5,3.5],"to":[12.5,1.82,4.75],"faces":{"up":{"uv":[12,0,16,2],"texture":"#steel"},"north":{"uv":[12,2,16,5],"texture":"#steel"},"south":{"uv":[12,2,16,5],"texture":"#steel"},"east":{"uv":[12,2,16,5],"texture":"#steel"},"west":{"uv":[12,2,16,5],"texture":"#steel"}}},
+    {"name":"Bolt","from":[11.25,1.5,11.25],"to":[12.5,1.82,12.5],"faces":{"up":{"uv":[12,0,16,2],"texture":"#steel"},"north":{"uv":[12,2,16,5],"texture":"#steel"},"south":{"uv":[12,2,16,5],"texture":"#steel"},"east":{"uv":[12,2,16,5],"texture":"#steel"},"west":{"uv":[12,2,16,5],"texture":"#steel"}}}
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "multipart": [
+    {"apply":{"model":"veilmatics:block/line_semaphore"}},
+    {"when":{"facing":"north"},"apply":{"model":"veilmatics:block/semaphore_socket"}},
+    {"when":{"facing":"east"},"apply":{"model":"veilmatics:block/semaphore_socket","y":90}},
+    {"when":{"facing":"south"},"apply":{"model":"veilmatics:block/semaphore_socket","y":180}},
+    {"when":{"facing":"west"},"apply":{"model":"veilmatics:block/semaphore_socket","y":270}},
+    {"when":{"facing":"up"},"apply":{"model":"veilmatics:block/semaphore_socket","x":270}},
+    {"when":{"facing":"down"},"apply":{"model":"veilmatics:block/semaphore_socket","x":90}},
+    {"when":{"flag":"dark"},"apply":{"model":"veilmatics:block/semaphore_dark"}},
+    {"when":{"flag":"idle"},"apply":{"model":"veilmatics:block/semaphore_idle"}},
+    {"when":{"flag":"run"},"apply":{"model":"veilmatics:block/semaphore_run"}},
+    {"when":{"flag":"billet"},"apply":{"model":"veilmatics:block/semaphore_billet"}},
+    {"when":{"flag":"plate"},"apply":{"model":"veilmatics:block/semaphore_plate"}},
+    {"when":{"flag":"stop"},"apply":{"model":"veilmatics:block/semaphore_stop"}},
+    {"when":{"flag":"short"},"apply":{"model":"veilmatics:block/semaphore_short"}},
+    {"when":{"flag":"dry"},"apply":{"model":"veilmatics:block/semaphore_dry"}},
+    {"when":{"flag":"hot_core"},"apply":{"model":"veilmatics:block/semaphore_hot_core"}},
+    {"when":{"flag":"reserve"},"apply":{"model":"veilmatics:block/semaphore_reserve"}},
+    {"when":{"flag":"drive"},"apply":{"model":"veilmatics:block/semaphore_drive"}},
+    {"when":{"flag":"queue"},"apply":{"model":"veilmatics:block/semaphore_queue"}},
+    {"when":{"flag":"jam"},"apply":{"model":"veilmatics:block/semaphore_jam"}},
+    {"when":{"flag":"tail"},"apply":{"model":"veilmatics:block/semaphore_tail"}},
+    {"when":{"watch":"fault|stock|fluid|power|output|work|pickup"},"apply":{"model":"veilmatics:block/semaphore_armed"}}
+  ]
+}

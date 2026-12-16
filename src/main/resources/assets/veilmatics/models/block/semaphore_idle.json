@@ -1,0 +1,15 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "steel": "veilmatics:block/line_semaphore",
+    "particle": "#steel"
+  },
+  "elements": [
+    {"name":"east vane","from":[9.4,11.65,6.7],"to":[11.4,13.15,9.3],"light_emission":1,"faces":{"up":{"uv":[8,9,12,11],"texture":"#steel"},"north":{"uv":[8,9,12,13],"texture":"#steel"},"south":{"uv":[8,9,12,13],"texture":"#steel"},"east":{"uv":[2,0,10,1],"texture":"#steel"},"west":{"uv":[8,9,12,13],"texture":"#steel"},"down":{"uv":[8,12,12,13],"texture":"#steel"}}},
+    {"name":"west vane","from":[4.6,11.65,6.7],"to":[6.6,13.15,9.3],"light_emission":1,"faces":{"up":{"uv":[8,9,12,11],"texture":"#steel"},"north":{"uv":[8,9,12,13],"texture":"#steel"},"south":{"uv":[8,9,12,13],"texture":"#steel"},"east":{"uv":[8,9,12,13],"texture":"#steel"},"west":{"uv":[2,0,10,1],"texture":"#steel"},"down":{"uv":[8,12,12,13],"texture":"#steel"}}},
+    {"name":"south vane","from":[6.7,11.65,9.4],"to":[9.3,13.15,11.4],"light_emission":1,"faces":{"up":{"uv":[8,9,12,11],"texture":"#steel"},"north":{"uv":[8,9,12,13],"texture":"#steel"},"south":{"uv":[2,0,10,1],"texture":"#steel"},"east":{"uv":[8,9,12,13],"texture":"#steel"},"west":{"uv":[8,9,12,13],"texture":"#steel"},"down":{"uv":[8,12,12,13],"texture":"#steel"}}},
+    {"name":"north vane","from":[6.7,11.65,4.6],"to":[9.3,13.15,6.6],"light_emission":1,"faces":{"up":{"uv":[8,9,12,11],"texture":"#steel"},"north":{"uv":[2,0,10,1],"texture":"#steel"},"south":{"uv":[8,9,12,13],"texture":"#steel"},"east":{"uv":[8,9,12,13],"texture":"#steel"},"west":{"uv":[8,9,12,13],"texture":"#steel"},"down":{"uv":[8,12,12,13],"texture":"#steel"}}},
+    {"name":"Hub nut","from":[6.25,14.25,6.25],"to":[9.75,15.35,9.75],"light_emission":2,"faces":{"up":{"uv":[12,13,16,16],"texture":"#steel"},"north":{"uv":[12,13,16,16],"texture":"#steel"},"south":{"uv":[12,13,16,16],"texture":"#steel"},"east":{"uv":[12,13,16,16],"texture":"#steel"},"west":{"uv":[12,13,16,16],"texture":"#steel"},"down":{"uv":[12,2,16,5],"texture":"#steel"}}}
+  ]
+}

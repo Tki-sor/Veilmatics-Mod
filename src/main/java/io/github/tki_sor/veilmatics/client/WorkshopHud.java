@@ -5,6 +5,7 @@ import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock;
 import io.github.tki_sor.veilmatics.server.MeteredFeederBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
+import io.github.tki_sor.veilmatics.server.LineSemaphoreBlock;
 import io.github.tki_sor.veilmatics.server.WorksCrateBlock;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.Blocks;
@@ -185,6 +186,16 @@ public final class WorkshopHud {
             if (block == Blocks.HOPPER) return hud("hopper_state", facing,
                     state.getValue(HopperBlock.ENABLED) ? CommonComponents.GUI_NO : CommonComponents.GUI_YES);
             return store ? facing : hud("crafter_output", facing);
+        }
+        if (block == ContentRegistry.LINE_SEMAPHORE.get()) {
+            var contact = state.getValue(LineSemaphoreBlock.FACING);
+            var target = switch (contact) {
+                case UP -> label("upward");
+                case DOWN -> label("downward");
+                default -> hud(contact.getSerializedName());
+            };
+            var flag = state.getValue(LineSemaphoreBlock.FLAG);
+            return flag == LineSemaphoreBlock.Flag.DARK ? hud("stock_reads", target) : flag.label();
         }
         if (block == ContentRegistry.HEAT_BRIDGE.get()) {
             return hud("heat_receiver", hud(state.getValue(BlockStateProperties.HORIZONTAL_FACING).getSerializedName()));

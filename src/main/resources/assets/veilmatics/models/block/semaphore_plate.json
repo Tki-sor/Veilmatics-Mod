@@ -1,0 +1,13 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "steel": "veilmatics:block/line_semaphore",
+    "particle": "#steel"
+  },
+  "elements": [
+    {"name":"Output tray","from":[3.5999999999999996,12,3.5999999999999996],"to":[12.4,12.8,12.4],"faces":{"up":{"uv":[12,0,16,2],"texture":"#steel"},"north":{"uv":[12,0,16,5],"texture":"#steel"},"south":{"uv":[12,0,16,5],"texture":"#steel"},"east":{"uv":[12,0,16,5],"texture":"#steel"},"west":{"uv":[12,0,16,5],"texture":"#steel"},"down":{"uv":[8,10,12,13],"texture":"#steel"}}},
+    {"name":"Plate","from":[4.275,12.8,4.275],"to":[11.725,13.65,11.725],"light_emission":4,"faces":{"up":{"uv":[12,9,16,13],"texture":"#steel"},"north":{"uv":[12,9,16,13],"texture":"#steel"},"south":{"uv":[12,9,16,13],"texture":"#steel"},"east":{"uv":[12,9,16,13],"texture":"#steel"},"west":{"uv":[12,9,16,13],"texture":"#steel"}}},
+    {"name":"Hub nut","from":[6.1,14.25,6.1],"to":[9.9,15.35,9.9],"light_emission":9,"faces":{"up":{"uv":[0,5,4,9],"texture":"#steel"},"north":{"uv":[0,5,4,9],"texture":"#steel"},"south":{"uv":[0,5,4,9],"texture":"#steel"},"east":{"uv":[0,5,4,9],"texture":"#steel"},"west":{"uv":[0,5,4,9],"texture":"#steel"},"down":{"uv":[12,2,16,5],"texture":"#steel"}}}
+  ]
+}

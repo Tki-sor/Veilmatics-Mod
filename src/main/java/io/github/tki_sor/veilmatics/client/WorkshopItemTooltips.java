@@ -137,6 +137,7 @@ public final class WorkshopItemTooltips {
                 about(STOCK_SENSOR_ITEM, "threshold", "casing"),
                 about(STOCK_GATE_ITEM, "amount", "casing"),
                 about(TALLY_COUNTER_ITEM, "batch", "sample", "zero"),
+                about(LINE_SEMAPHORE_ITEM, "post", "watch", "reset"),
                 about(MOON_CELL_GENERATOR_ITEM, "return"),
                 about(POWER_PROBE, "pin", "trace", "casing"),
                 about(METERED_FEEDER_ITEM, "sample"),

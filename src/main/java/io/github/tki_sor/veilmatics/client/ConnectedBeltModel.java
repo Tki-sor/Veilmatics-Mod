@@ -67,8 +67,11 @@ public final class ConnectedBeltModel implements BlockStateModel {
         var drum = atlas.getSprite(Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, track + "drum"));
         var rail = atlas.getSprite(Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, track + "idler"));
         var shell = new Shell(flat, quads, high, facing.getClockWise(), top, side);
-        var straight = atlas.getSprite(Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, track + 0));
-        inspection = shell.skin(straight, rail, -.5F);
+        /// Keep the warm paired edge studs directly above the oiler. Between
+        /// service points only the slats move; the recessed rails stay put.
+        var keyed = atlas.getSprite(Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, track + 0));
+        var straight = atlas.getSprite(Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, track + "slat"));
+        inspection = shell.skin(keyed, rail, -.5F);
         for (int mask = 0; mask < (high == null ? 8 : 1); mask++) {
             if (mask == 4) {
                 variants.add(variants.getFirst());

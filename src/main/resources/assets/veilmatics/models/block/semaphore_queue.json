@@ -1,0 +1,19 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "steel": "veilmatics:block/line_semaphore",
+    "particle": "#steel"
+  },
+  "elements": [
+    {"name":"east vane","from":[9.25,11.29,6.85],"to":[14.15,12.91,9.15],"light_emission":7,"faces":{"up":{"uv":[8,5,12,7],"texture":"#steel"},"north":{"uv":[8,5,12,9],"texture":"#steel"},"south":{"uv":[8,5,12,9],"texture":"#steel"},"east":{"uv":[12,5,16,9],"texture":"#steel"},"west":{"uv":[8,5,12,9],"texture":"#steel"},"down":{"uv":[8,8,12,9],"texture":"#steel"}}},
+    {"name":"west vane","from":[1.8499999999999996,11.29,6.85],"to":[6.75,12.91,9.15],"light_emission":7,"faces":{"up":{"uv":[8,5,12,7],"texture":"#steel"},"north":{"uv":[8,5,12,9],"texture":"#steel"},"south":{"uv":[8,5,12,9],"texture":"#steel"},"east":{"uv":[8,5,12,9],"texture":"#steel"},"west":{"uv":[12,5,16,9],"texture":"#steel"},"down":{"uv":[8,8,12,9],"texture":"#steel"}}},
+    {"name":"south vane","from":[6.85,11.29,9.25],"to":[9.15,12.91,14.15],"light_emission":7,"faces":{"up":{"uv":[8,5,12,7],"texture":"#steel"},"north":{"uv":[8,5,12,9],"texture":"#steel"},"south":{"uv":[12,5,16,9],"texture":"#steel"},"east":{"uv":[8,5,12,9],"texture":"#steel"},"west":{"uv":[8,5,12,9],"texture":"#steel"},"down":{"uv":[8,8,12,9],"texture":"#steel"}}},
+    {"name":"north vane","from":[6.85,11.29,1.8499999999999996],"to":[9.15,12.91,6.75],"light_emission":7,"faces":{"up":{"uv":[8,5,12,7],"texture":"#steel"},"north":{"uv":[12,5,16,9],"texture":"#steel"},"south":{"uv":[8,5,12,9],"texture":"#steel"},"east":{"uv":[8,5,12,9],"texture":"#steel"},"west":{"uv":[8,5,12,9],"texture":"#steel"},"down":{"uv":[8,8,12,9],"texture":"#steel"}}},
+    {"name":"east vane","from":[11.6,12.899999999999999,7.075],"to":[13.25,15,8.925],"light_emission":7,"faces":{"up":{"uv":[12,5,16,7],"texture":"#steel"},"north":{"uv":[12,5,16,9],"texture":"#steel"},"south":{"uv":[12,5,16,9],"texture":"#steel"},"east":{"uv":[12,5,16,9],"texture":"#steel"},"west":{"uv":[12,5,16,9],"texture":"#steel"},"down":{"uv":[12,8,16,9],"texture":"#steel"}}},
+    {"name":"west vane","from":[2.75,12.899999999999999,7.075],"to":[4.4,15,8.925],"light_emission":7,"faces":{"up":{"uv":[12,5,16,7],"texture":"#steel"},"north":{"uv":[12,5,16,9],"texture":"#steel"},"south":{"uv":[12,5,16,9],"texture":"#steel"},"east":{"uv":[12,5,16,9],"texture":"#steel"},"west":{"uv":[12,5,16,9],"texture":"#steel"},"down":{"uv":[12,8,16,9],"texture":"#steel"}}},
+    {"name":"south vane","from":[7.075,12.899999999999999,11.6],"to":[8.925,15,13.25],"light_emission":7,"faces":{"up":{"uv":[12,5,16,7],"texture":"#steel"},"north":{"uv":[12,5,16,9],"texture":"#steel"},"south":{"uv":[12,5,16,9],"texture":"#steel"},"east":{"uv":[12,5,16,9],"texture":"#steel"},"west":{"uv":[12,5,16,9],"texture":"#steel"},"down":{"uv":[12,8,16,9],"texture":"#steel"}}},
+    {"name":"north vane","from":[7.075,12.899999999999999,2.75],"to":[8.925,15,4.4],"light_emission":7,"faces":{"up":{"uv":[12,5,16,7],"texture":"#steel"},"north":{"uv":[12,5,16,9],"texture":"#steel"},"south":{"uv":[12,5,16,9],"texture":"#steel"},"east":{"uv":[12,5,16,9],"texture":"#steel"},"west":{"uv":[12,5,16,9],"texture":"#steel"},"down":{"uv":[12,8,16,9],"texture":"#steel"}}},
+    {"name":"Hub nut","from":[6.1,14.25,6.1],"to":[9.9,15.35,9.9],"light_emission":9,"faces":{"up":{"uv":[0,9,4,13],"texture":"#steel"},"north":{"uv":[0,9,4,13],"texture":"#steel"},"south":{"uv":[0,9,4,13],"texture":"#steel"},"east":{"uv":[0,9,4,13],"texture":"#steel"},"west":{"uv":[0,9,4,13],"texture":"#steel"},"down":{"uv":[12,2,16,5],"texture":"#steel"}}}
+  ]
+}

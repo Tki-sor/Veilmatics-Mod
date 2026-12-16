@@ -1,0 +1,15 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "steel": "veilmatics:block/line_semaphore",
+    "particle": "#steel"
+  },
+  "elements": [
+    {"name":"east vane","from":[9.3,11.2,6.85],"to":[13.35,12.5,9.15],"light_emission":7,"faces":{"up":{"uv":[4,5,8,7],"texture":"#steel"},"north":{"uv":[4,5,8,9],"texture":"#steel"},"south":{"uv":[4,5,8,9],"texture":"#steel"},"east":{"uv":[12,9,16,13],"texture":"#steel"},"west":{"uv":[4,5,8,9],"texture":"#steel"},"down":{"uv":[4,8,8,9],"texture":"#steel"}}},
+    {"name":"west vane","from":[2.6500000000000004,11.2,6.85],"to":[6.7,12.5,9.15],"light_emission":7,"faces":{"up":{"uv":[4,5,8,7],"texture":"#steel"},"north":{"uv":[4,5,8,9],"texture":"#steel"},"south":{"uv":[4,5,8,9],"texture":"#steel"},"east":{"uv":[4,5,8,9],"texture":"#steel"},"west":{"uv":[12,9,16,13],"texture":"#steel"},"down":{"uv":[4,8,8,9],"texture":"#steel"}}},
+    {"name":"south vane","from":[6.85,11.2,9.3],"to":[9.15,12.5,13.35],"light_emission":7,"faces":{"up":{"uv":[4,5,8,7],"texture":"#steel"},"north":{"uv":[4,5,8,9],"texture":"#steel"},"south":{"uv":[12,9,16,13],"texture":"#steel"},"east":{"uv":[4,5,8,9],"texture":"#steel"},"west":{"uv":[4,5,8,9],"texture":"#steel"},"down":{"uv":[4,8,8,9],"texture":"#steel"}}},
+    {"name":"north vane","from":[6.85,11.2,2.6500000000000004],"to":[9.15,12.5,6.7],"light_emission":7,"faces":{"up":{"uv":[4,5,8,7],"texture":"#steel"},"north":{"uv":[12,9,16,13],"texture":"#steel"},"south":{"uv":[4,5,8,9],"texture":"#steel"},"east":{"uv":[4,5,8,9],"texture":"#steel"},"west":{"uv":[4,5,8,9],"texture":"#steel"},"down":{"uv":[4,8,8,9],"texture":"#steel"}}},
+    {"name":"Hub nut","from":[5.85,14.25,5.85],"to":[10.15,15.35,10.15],"light_emission":9,"faces":{"up":{"uv":[4,9,8,13],"texture":"#steel"},"north":{"uv":[4,9,8,13],"texture":"#steel"},"south":{"uv":[4,9,8,13],"texture":"#steel"},"east":{"uv":[4,9,8,13],"texture":"#steel"},"west":{"uv":[4,9,8,13],"texture":"#steel"},"down":{"uv":[12,2,16,5],"texture":"#steel"}}}
+  ]
+}

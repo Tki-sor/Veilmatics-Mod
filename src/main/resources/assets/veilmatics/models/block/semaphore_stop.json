@@ -1,0 +1,13 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "steel": "veilmatics:block/line_semaphore",
+    "particle": "#steel"
+  },
+  "elements": [
+    {"name":"Brake","from":[3.65,11.2,4.75],"to":[5.949999999999999,15.45,11.25],"light_emission":7,"faces":{"up":{"uv":[4,9,8,11],"texture":"#steel"},"north":{"uv":[4,9,8,13],"texture":"#steel"},"south":{"uv":[4,9,8,13],"texture":"#steel"},"east":{"uv":[4,9,8,13],"texture":"#steel"},"west":{"uv":[4,9,8,13],"texture":"#steel"},"down":{"uv":[4,9,8,13],"texture":"#steel"}}},
+    {"name":"Brake","from":[10.05,11.2,4.75],"to":[12.350000000000001,15.45,11.25],"light_emission":7,"faces":{"up":{"uv":[4,9,8,11],"texture":"#steel"},"north":{"uv":[4,9,8,13],"texture":"#steel"},"south":{"uv":[4,9,8,13],"texture":"#steel"},"east":{"uv":[4,9,8,13],"texture":"#steel"},"west":{"uv":[4,9,8,13],"texture":"#steel"},"down":{"uv":[4,9,8,13],"texture":"#steel"}}},
+    {"name":"Hub nut","from":[6.15,14.25,6.15],"to":[9.85,15.35,9.85],"light_emission":3,"faces":{"up":{"uv":[4,9,8,13],"texture":"#steel"},"north":{"uv":[4,9,8,13],"texture":"#steel"},"south":{"uv":[4,9,8,13],"texture":"#steel"},"east":{"uv":[4,9,8,13],"texture":"#steel"},"west":{"uv":[4,9,8,13],"texture":"#steel"},"down":{"uv":[12,2,16,5],"texture":"#steel"}}}
+  ]
+}

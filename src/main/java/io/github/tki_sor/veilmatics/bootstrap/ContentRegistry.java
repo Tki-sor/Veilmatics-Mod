@@ -9,6 +9,7 @@ import io.github.tki_sor.veilmatics.server.EnergyBuffer;
 import io.github.tki_sor.veilmatics.server.GeologicSamplerItem;
 import io.github.tki_sor.veilmatics.server.HeatBridgeBlock;
 import io.github.tki_sor.veilmatics.server.PowerAccumulatorBlock;
+import io.github.tki_sor.veilmatics.server.LineSemaphoreBlock;
 import io.github.tki_sor.veilmatics.server.TallyCounterBlock;
 import io.github.tki_sor.veilmatics.server.TallyCounterEntity;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
@@ -249,6 +250,10 @@ public final class ContentRegistry {
     public static final DeferredBlock<FenceBlock> GUARD_RAIL = BLOCKS.registerBlock(
             "guard_rail", FenceBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> GUARD_RAIL_ITEM = ITEMS.registerSimpleBlockItem(GUARD_RAIL);
+    public static final DeferredBlock<LineSemaphoreBlock> LINE_SEMAPHORE = BLOCKS.registerBlock(
+            "line_semaphore", LineSemaphoreBlock::new,
+            p -> machine(p).noOcclusion().lightLevel(LineSemaphoreBlock::light));
+    public static final DeferredItem<BlockItem> LINE_SEMAPHORE_ITEM = ITEMS.registerSimpleBlockItem(LINE_SEMAPHORE);
     public static final DeferredBlock<WorkLampBlock> WORK_LAMP = BLOCKS.registerBlock(
             "work_lamp", WorkLampBlock::new,
             p -> machine(p).noOcclusion().lightLevel(state -> state.getValue(WorkLampBlock.LIT) ? 14 : 0));
@@ -326,6 +331,7 @@ public final class ContentRegistry {
                     output.accept(SERVICE_DECK_ITEM.get());
                     output.accept(GUARD_RAIL_ITEM.get());
                     output.accept(WORK_LAMP_ITEM.get());
+                    output.accept(LINE_SEMAPHORE_ITEM.get());
                     output.accept(INSET_LAMP_ITEM.get());
                     output.accept(WORKS_CRATE_ITEM.get());
                     output.accept(FLUID_PIPE_ITEM.get());

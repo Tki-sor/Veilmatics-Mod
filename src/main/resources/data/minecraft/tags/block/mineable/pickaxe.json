@@ -19,6 +19,7 @@
     "veilmatics:powered_mine",
     "veilmatics:power_accumulator",
     "veilmatics:tally_counter",
+    "veilmatics:line_semaphore",
     "veilmatics:power_disconnect",
     "veilmatics:feeder_governor",
     "veilmatics:stock_sensor",
