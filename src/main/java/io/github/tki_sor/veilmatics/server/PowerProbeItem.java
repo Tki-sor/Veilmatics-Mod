@@ -77,6 +77,8 @@ public final class PowerProbeItem extends Item {
 
     public static @Nullable Item alternateCasing(ItemStack source) {
         if (source.isEmpty() || !source.getComponentsPatch().isEmpty()) return null;
+        if (source.is(ContentRegistry.RIVER_PUMP_ITEM.get())) return ContentRegistry.RELAY_PUMP_ITEM.get();
+        if (source.is(ContentRegistry.RELAY_PUMP_ITEM.get())) return ContentRegistry.RIVER_PUMP_ITEM.get();
         if (source.is(Items.COMPARATOR)) return ContentRegistry.DOSE_METER_ITEM.get();
         if (source.is(ContentRegistry.DOSE_METER_ITEM.get())) return Items.COMPARATOR;
         if (source.is(ContentRegistry.STOCK_SENSOR_ITEM.get())) return ContentRegistry.STOCK_GATE_ITEM.get();

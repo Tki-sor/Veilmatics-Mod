@@ -9,6 +9,7 @@ import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
 import io.github.tki_sor.veilmatics.server.PipeFitting;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.RiverPumpBlock;
+import io.github.tki_sor.veilmatics.server.RelayPumpBlock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -98,7 +99,7 @@ public final class ConnectedPipeModel implements BlockStateModel {
         for (int connected = mask; connected != 0; connected &= connected - 1) {
             int i = Integer.numberOfTrailingZeros(connected);
             var block = world.getBlockState(pos.relative(FACES[i])).getBlock();
-            if (block instanceof ProcessBuffer.Host || block instanceof RiverPumpBlock)
+            if (block instanceof ProcessBuffer.Host || block instanceof RiverPumpBlock || block instanceof RelayPumpBlock)
                 output.add(fittings.glands[i]);
         }
     }

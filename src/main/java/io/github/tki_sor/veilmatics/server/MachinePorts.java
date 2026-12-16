@@ -101,6 +101,7 @@ public record MachinePorts(@Nullable PortStencil type, Direction front, long ove
         PowerCableBlock.refreshMachinePorts(level,pos,state);
         FluidPipeBlock.refreshMachinePorts(level, pos, state);
         if (state.getBlock() instanceof SurgeTankBlock tank) tank.wake(level, pos);
+        if (state.getBlock() instanceof RelayPumpBlock) RelayPumpBlock.align(level, pos, state);
         return true;
     }
 

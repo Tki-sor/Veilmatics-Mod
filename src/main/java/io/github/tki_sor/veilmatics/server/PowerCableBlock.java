@@ -49,7 +49,8 @@ public final class PowerCableBlock extends PipeBlock {
         return state.getBlock() instanceof ElectricWorkshopBlock || state.getBlock() instanceof MoonResonatorBlock
                 || state.getBlock() instanceof PoweredMineBlock || state.getBlock() instanceof AlloyFurnaceBlock
                 || state.getBlock() instanceof ElectricMotorBlock || state.getBlock() instanceof AmethystCollectorBlock
-                || state.getBlock() instanceof RiverPumpBlock || state.getBlock() instanceof RockCondenserBlock;
+                || state.getBlock() instanceof RiverPumpBlock || state.getBlock() instanceof RelayPumpBlock
+                || state.getBlock() instanceof RockCondenserBlock;
     }
 
     /// face 从设备指向外部。合金炉的前、后、顶留给物料。
@@ -59,6 +60,8 @@ public final class PowerCableBlock extends PipeBlock {
         if (state.getBlock() instanceof PoweredMineBlock) {
             return face != Direction.DOWN && face != state.getValue(PoweredMineBlock.FACING);
         }
+        if (state.getBlock() instanceof RelayPumpBlock)
+            return face == state.getValue(RelayPumpBlock.FACING).getClockWise();
         if (state.getBlock() instanceof RiverPumpBlock) {
             return face.getAxis().isHorizontal() && face.getAxis() != state.getValue(RiverPumpBlock.FACING).getAxis();
         }

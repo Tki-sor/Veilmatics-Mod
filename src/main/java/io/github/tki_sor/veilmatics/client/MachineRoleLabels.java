@@ -126,7 +126,8 @@ public final class MachineRoleLabels {
             else if (machine == PortStencil.CONDENSER) token = "lava";
             else if (machine == PortStencil.PUMP) token = "intake";
             else if (machine == PortStencil.ASSEMBLER) token = "full_cell";
-        } else if (role == Role.PRODUCT && machine == PortStencil.PUMP) token = "delivery";
+        } else if (role == Role.PRODUCT && (machine == PortStencil.PUMP || machine == PortStencil.RELAY)) token = "delivery";
+        else if (role == Role.WATER && machine == PortStencil.RELAY) token = "suction";
         return Component.translatable("machine_ports.veilmatics.role."+token);
     }
 

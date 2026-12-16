@@ -20,7 +20,7 @@ CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "powered
           "ridge_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "surge_tank",
           "service_deck", "guard_rail", "work_lamp", "line_semaphore")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
-PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "dose_meter", "stock_gate", "landing_head")
+PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "dose_meter", "relay_pump", "stock_gate", "landing_head")
 BLOCKS = (*CRAFTED_BLOCKS, *PLACEMENT_VARIANTS)
 ITEMS = ("iron_plate", "moon_steel", "steel_plate", "moon_cell", "charged_moon_cell", "moon_drive", "etched_crystal",
          "arcane_chip", "resonant_flux", "geologic_sampler", "power_probe")
@@ -395,6 +395,7 @@ def check_blockstates():
         *(["powered_mine_rear_yoke"] if rear_bore else []),
         *(["powered_mine_sort_junction"] if sorting else []),
     ], spent=boolean, rear_bore=boolean, sorting=boolean)
+    horizontal("relay_pump", lambda gear: ["relay_pump"], gear=range(3))
     horizontal("tally_counter", lambda powered: ["tally_counter"], powered=boolean)
     horizontal("stock_sensor", lambda powered, smart: [
         "stock_sensor" + ("_smart" if smart else "") + ("_on" if powered else "")

@@ -62,6 +62,7 @@ public final class PlanPlacement {
                 || state.is(ContentRegistry.POWERED_MINE.get()) || state.is(ContentRegistry.POWER_ACCUMULATOR.get())
                 || state.is(ContentRegistry.MOON_CELL_GENERATOR.get()) || state.is(ContentRegistry.METERED_FEEDER.get())
                 || state.is(ContentRegistry.ELECTRIC_MOTOR.get()) || state.is(ContentRegistry.RIVER_PUMP.get())
+                || state.is(ContentRegistry.RELAY_PUMP.get())
                 || state.is(ContentRegistry.ROCK_CONDENSER.get())
                 || state.is(ContentRegistry.HEAT_BRIDGE.get()) || state.is(ContentRegistry.RIDGE_TURBINE.get());
     }

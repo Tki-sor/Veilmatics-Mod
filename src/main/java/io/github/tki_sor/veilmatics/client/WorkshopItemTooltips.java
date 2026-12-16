@@ -143,7 +143,8 @@ public final class WorkshopItemTooltips {
                 about(METERED_FEEDER_ITEM, "sample"),
                 about(ELECTRIC_MOTOR_ITEM),
                 about(AMETHYST_COLLECTOR_ITEM, "setup"),
-                about(RIVER_PUMP_ITEM, "drive"),
+                about(RIVER_PUMP_ITEM, "drive", "relay"),
+                about(RELAY_PUMP_ITEM, "gear", "casing"),
                 about(ROCK_CONDENSER_ITEM, "material"),
                 about(HEAT_BRIDGE_ITEM),
                 about(RIDGE_TURBINE_ITEM, "survey")

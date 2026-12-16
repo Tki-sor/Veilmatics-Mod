@@ -18,6 +18,7 @@ import io.github.tki_sor.veilmatics.server.FeederGovernorBlock;
 import io.github.tki_sor.veilmatics.server.PoweredMineBlock;
 import io.github.tki_sor.veilmatics.server.RidgeTurbineBlock;
 import io.github.tki_sor.veilmatics.server.RiverPumpBlock;
+import io.github.tki_sor.veilmatics.server.RelayPumpBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.SurgeTankBlock;
 import io.github.tki_sor.veilmatics.server.DoseMeter;
@@ -220,6 +221,10 @@ public final class ContentRegistry {
             "amethyst_collector", AmethystCollectorBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> AMETHYST_COLLECTOR_ITEM = ITEMS.registerSimpleBlockItem(AMETHYST_COLLECTOR);
 
+    public static final DeferredBlock<RelayPumpBlock> RELAY_PUMP = BLOCKS.registerBlock(
+            "relay_pump", RelayPumpBlock::new, ContentRegistry::machine);
+    public static final DeferredItem<BlockItem> RELAY_PUMP_ITEM = ITEMS.registerSimpleBlockItem(RELAY_PUMP);
+
     public static final DeferredBlock<RiverPumpBlock> RIVER_PUMP = BLOCKS.registerBlock(
             "river_pump", RiverPumpBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> RIVER_PUMP_ITEM = ITEMS.registerSimpleBlockItem(RIVER_PUMP);
@@ -238,7 +243,7 @@ public final class ContentRegistry {
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<EnergyBuffer>> ENERGY_BUFFER =
             ENTITIES.register("energy_buffer", () -> new BlockEntityType<>(EnergyBuffer::mount,
-                    RIVER_PUMP.get(), WATER_WHEEL.get(), RIDGE_TURBINE.get(), POWERED_MINE.get(), AMETHYST_COLLECTOR.get(), MOON_CELL_GENERATOR.get(),
+                    RIVER_PUMP.get(), RELAY_PUMP.get(), WATER_WHEEL.get(), RIDGE_TURBINE.get(), POWERED_MINE.get(), AMETHYST_COLLECTOR.get(), MOON_CELL_GENERATOR.get(),
                     MOON_RESONATOR.get()));
 
     public static final DeferredBlock<PipeStandBlock> PIPE_STAND = BLOCKS.registerBlock(
@@ -327,6 +332,7 @@ public final class ContentRegistry {
                     output.accept(LANDING_HEAD_ITEM.get());
                     output.accept(STEAM_GENERATOR_ITEM.get());
                     output.accept(RIVER_PUMP_ITEM.get());
+                    output.accept(RELAY_PUMP_ITEM.get());
                     output.accept(PIPE_STAND_ITEM.get());
                     output.accept(SERVICE_DECK_ITEM.get());
                     output.accept(GUARD_RAIL_ITEM.get());

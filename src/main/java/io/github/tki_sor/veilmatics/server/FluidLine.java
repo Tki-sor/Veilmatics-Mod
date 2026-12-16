@@ -73,7 +73,7 @@ final class FluidLine {
                 var next = local ? chunk.getBlockState(cursor) : PowerCableBlock.loaded(level, cursor);
                 if (next == null || next.isAir()) continue;
                 if (!(next.getBlock() instanceof FluidPipeBlock || next.getBlock() instanceof ProcessBuffer.Host
-                        || next.getBlock() instanceof RiverPumpBlock)) continue;
+                        || next.getBlock() instanceof RiverPumpBlock || next.getBlock() instanceof RelayPumpBlock)) continue;
                 if (local ? !level.isInWorldBounds(cursor) || !level.getWorldBorder().isWithinBounds(cursor)
                         : !PowerCableBlock.activePosition(level, cursor)) continue;
                 Direction back = side.getOpposite();
@@ -107,6 +107,8 @@ final class FluidLine {
     private void offer(BlockPos pos, BlockState state, Direction side, int tube) {
         var ports = MachinePorts.resolve(level, pos, state);
         if (state.getBlock() instanceof RiverPumpBlock && ports.side(Role.PRODUCT) == side) waterRoot = true;
+        if (state.getBlock() instanceof RelayPumpBlock
+                && (ports.side(Role.PRODUCT) == side || ports.side(Role.WATER) == side)) waterRoot = true;
         if (!(state.getBlock() instanceof ProcessBuffer.Host host) || host.tankCapacity() <= 0) return;
         boolean core = ports.side(host.tankPort()) != side;
         if (core && (!host.hasCore() || ports.side(Role.MEDIUM) != side)) return;
@@ -139,6 +141,48 @@ final class FluidLine {
     int capacity() { return capacity; }
     int available() { return available; }
     FluidResource medium() { return FluidResource.of(hot ? Fluids.LAVA : Fluids.WATER); }
+
+    /// An upstream relay must find a real buffer, not a prefilled process tank.
+    boolean hasReserve() {
+        for (var sink : sinks) if (sink.reserve) return true;
+        return false;
+    }
+
+    boolean hasReserveWater() {
+        for (var sink : sinks) if (sink.reserve && sink.volume > 0) return true;
+        return false;
+    }
+
+    /// The pipe graph is undirected. After two bounded, complete sweeps, any
+    /// common pipe puts the first pipe of each sweep in the other sweep as well.
+    /// A directly attached tank has only one port; compare that case by site.
+    boolean sharesCircuit(FluidLine other) {
+        if (exhausted || other.exhausted || level != other.level) return true;
+        if (!tubes.isEmpty() && !other.tubes.isEmpty()) return alreadySeen(other.tubes.getFirst().pos);
+        if (sinks.isEmpty() || other.sinks.isEmpty()) return false;
+        if (tubes.isEmpty()) {
+            var root = sinks.getFirst().pos;
+            for (var sink : other.sinks) if (sink.pos.equals(root)) return true;
+        } else {
+            var root = other.sinks.getFirst().pos;
+            for (var sink : sinks) if (sink.pos.equals(root)) return true;
+        }
+        return false;
+    }
+
+    /// Draw and supply are nested in one transaction. A refused recipient
+    /// restores the intake AND its two flow records. Neither glass nor a
+    /// mechanical register can see a preview or a failed stroke.
+    int passTo(FluidLine outlet, int amount) {
+        if (amount <= 0 || available <= 0 || outlet.room <= 0 || hot || outlet.hot
+                || sharesCircuit(outlet) || Transaction.getLifecycle() != Transaction.Lifecycle.NONE) return 0;
+        try (var tx = Transaction.openRoot()) {
+            int moved = draw(Math.min(outlet.room,amount), tx);
+            if (moved == 0 || outlet.supply(moved,tx) != moved) return 0;
+            tx.commit();
+            return moved;
+        }
+    }
 
     int supply(int amount, @Nullable TransactionContext parent) {
         return push(amount, parent, false);

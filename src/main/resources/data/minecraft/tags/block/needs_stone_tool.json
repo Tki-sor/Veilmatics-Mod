@@ -29,6 +29,7 @@
     "veilmatics:electric_motor",
     "veilmatics:amethyst_collector",
     "veilmatics:river_pump",
+    "veilmatics:relay_pump",
     "veilmatics:rock_condenser",
     "veilmatics:heat_bridge",
     "veilmatics:ridge_turbine",

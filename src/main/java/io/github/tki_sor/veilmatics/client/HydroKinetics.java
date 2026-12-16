@@ -11,7 +11,10 @@ import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.RidgeDrive;
 import io.github.tki_sor.veilmatics.server.RidgeTurbineBlock;
 import io.github.tki_sor.veilmatics.server.RiverPumpBlock;
+import io.github.tki_sor.veilmatics.server.RelayPumpBlock;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
+import io.github.tki_sor.veilmatics.server.CellEnvelope;
 import io.github.tki_sor.veilmatics.simulation.WheelMotion;
 import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -43,7 +46,9 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
     }
 
     public static final class State extends BlockEntityRenderState {
-        boolean wheel, wind, live, show, close, far;
+        boolean wheel, wind, live, show, close, far, relay;
+        int gear;
+        Port inlet = Port.REAR, outlet = Port.FRONT;
         float yaw, pitch, turns, head, discharge;
         int lamp, releaseMb;
         SolidView eye = SolidView.RELATIVE;
@@ -92,6 +97,13 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         } else {
             Direction front = block.getValue(RiverPumpBlock.FACING);
             state.yaw = yaw(front);
+            state.relay = block.is(ContentRegistry.RELAY_PUMP.get());
+            if (state.relay) {
+                var pins = drive.couplings();
+                state.gear = block.getValue(RelayPumpBlock.GEAR);
+                state.inlet = CellEnvelope.port(front, Direction.from3DDataValue(pins & 7));
+                state.outlet = CellEnvelope.port(front, Direction.from3DDataValue(pins >>> 3 & 7));
+            }
             state.eye = SolidView.facing(camera.x - pos.getX() - .5, camera.y - pos.getY() - .5,
                     camera.z - pos.getZ() - .5, front.getStepX(), front.getStepZ());
             state.lamp = drive.mode();
@@ -149,7 +161,10 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         } else {
             poses.translate(-8, -8, -8);
             out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE),
-                    (p, sink) -> PumpJack.draw(p, sink, state));
+                    (p, sink) -> {
+                        if (state.relay) RelayWorks.draw(p, sink, state);
+                        else PumpJack.draw(p, sink, state);
+                    });
         }
         poses.popPose();
     }

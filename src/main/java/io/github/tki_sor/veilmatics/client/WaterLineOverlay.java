@@ -7,6 +7,7 @@ import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.IntakeCheck;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.server.RiverPumpBlock;
+import io.github.tki_sor.veilmatics.server.RelayPumpBlock;
 import io.github.tki_sor.veilmatics.server.WaterSweep;
 import io.github.tki_sor.veilmatics.simulation.CircuitTrace;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
@@ -81,7 +82,8 @@ public final class WaterLineOverlay {
         var state = level.getBlockState(pos);
         if (state.getBlock() instanceof FluidPipeBlock)
             return state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(face));
-        return state.getBlock() instanceof ProcessBuffer.Host || state.getBlock() instanceof RiverPumpBlock;
+        return state.getBlock() instanceof ProcessBuffer.Host || state.getBlock() instanceof RiverPumpBlock
+                || state.getBlock() instanceof RelayPumpBlock;
     }
 
     private static @Nullable BlockPos inspected;
@@ -230,7 +232,7 @@ public final class WaterLineOverlay {
         int lava = hotMeter.volume();
         var state = world.getBlockState(target);
         if (!(state.getBlock() instanceof FluidPipeBlock || state.getBlock() instanceof RiverPumpBlock
-                || state.getBlock() instanceof ProcessBuffer.Host)) return;
+                || state.getBlock() instanceof RelayPumpBlock || state.getBlock() instanceof ProcessBuffer.Host)) return;
         boolean bath = state.is(ContentRegistry.ELECTROLYSIS_CELL.get());
         if ((bath || state.is(ContentRegistry.STEAM_GENERATOR.get()))
                 && world.getBlockEntity(target) instanceof ProcessBuffer tank && tank.mode() == ProcessBuffer.DRY) {

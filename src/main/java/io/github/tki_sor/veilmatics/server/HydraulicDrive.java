@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
+import io.github.tki_sor.veilmatics.simulation.RelayGear;
 import io.github.tki_sor.veilmatics.simulation.WheelMotion;
 import org.jspecify.annotations.Nullable;
 import net.minecraft.core.BlockPos;
@@ -34,7 +35,18 @@ public final class HydraulicDrive extends EnergyBuffer {
     private @Nullable FlowLog log;
     int recent(long now) { return log == null ? 0 : log.recent(now, false); }
     private int endPhase, lastStep, mode, discharged;
-    private int releaseMark;
+    private int releaseMark, relayPhase, couplings;
+
+    public int relayPhase() { return relayPhase; }
+    public int couplings() { return couplings; }
+
+    private int turnJ() {
+        return getBlockState().getBlock() instanceof RelayPumpBlock ? RelayGear.TURN_J : Electrical.PUMP_J;
+    }
+
+    private int unitJ() {
+        return getBlockState().getBlock() instanceof RelayPumpBlock ? RelayGear.J_PER_MB : Electrical.PUMP_J_PER_MB;
+    }
 
     /// Pump-only program word: cumulative shaft position plus an edge trigger.
     /// A short stroke can start and finish in one tick, leaving zero in the work buffer.
@@ -52,14 +64,25 @@ public final class HydraulicDrive extends EnergyBuffer {
         released += Math.max(0, before - amountJ);
     }
 
+    static void publishRelay(ServerLevel level, BlockPos pos, BlockState state, RelayPumpBlock.Phase phase) {
+        publish(level,pos,state,phase.mode,phase.ordinal());
+    }
+
     static void publish(ServerLevel level, BlockPos pos, BlockState state, int status) {
+        publish(level,pos,state,status,0);
+    }
+
+    private static void publish(ServerLevel level, BlockPos pos, BlockState state, int status, int relay) {
         if (!(TransportBlockEntity.present(level, pos) instanceof HydraulicDrive drive)
                 || drive.isRemoved() || drive.getBlockState() != state) return;
         int step = Math.min(Electrical.PUMP_J, drive.paid);
         int out = Math.min(Electrical.PUMP_J, drive.released);
         drive.paid = drive.released = 0;
-        if (step == 0 && out == 0 && drive.mode == status && drive.lastStep == 0 && drive.discharged == 0) return;
-        drive.endPhase = (drive.endPhase + step) % Electrical.PUMP_J;
+        if (state.getBlock() instanceof RelayPumpBlock) step = out;
+        if (step == 0 && out == 0 && drive.mode == status && drive.lastStep == 0
+                && drive.discharged == 0 && relay == drive.relayPhase) return;
+        drive.relayPhase = relay;
+        drive.endPhase = (drive.endPhase + step) % drive.turnJ();
         drive.lastStep = step;
         drive.discharged = out;
         drive.mode = status;
@@ -67,7 +90,7 @@ public final class HydraulicDrive extends EnergyBuffer {
         if (out > 0) {
             drive.releaseMark = (drive.releaseMark + 1) & 7;
             if (drive.log == null) drive.log = new FlowLog();
-            drive.log.note(drive.sampleTime, -(out / Electrical.PUMP_J_PER_MB));
+            drive.log.note(drive.sampleTime, -(out / drive.unitJ()));
         }
         level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
     }
@@ -79,12 +102,12 @@ public final class HydraulicDrive extends EnergyBuffer {
 
     public float crank(long now, float partial) {
         float fraction = Math.clamp((now - sampleTime + partial) / PowerWindow.TICKS, 0f, 1f);
-        return (endPhase - (1 - fraction) * lastStep) / Electrical.PUMP_J;
+        return (endPhase - (1 - fraction) * lastStep) / turnJ();
     }
 
     public int deliveredMb(long now) {
         return now >= sampleTime && now - sampleTime < PowerWindow.TICKS
-                ? discharged / Electrical.PUMP_J_PER_MB : 0;
+                ? discharged / unitJ() : 0;
     }
 
     public float discharge(long now, float partial) {
@@ -94,7 +117,9 @@ public final class HydraulicDrive extends EnergyBuffer {
 
     @Override protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
-        endPhase = Math.floorMod(input.getIntOr("rim", joules()), Electrical.PUMP_J);
+        endPhase = Math.floorMod(input.getIntOr("rim", joules()), turnJ());
+        relayPhase = input.getIntOr("relay_phase", 0);
+        couplings = input.getIntOr("relay_ports", 0);
         lastStep = Math.clamp(input.getIntOr("step", 0), 0, Electrical.PUMP_J);
         discharged = Math.clamp(input.getIntOr("out", 0), 0, Electrical.PUMP_J);
         mode = Math.clamp(input.getIntOr("lamp", 0), 0, ProcessBuffer.PAUSED);
@@ -108,7 +133,12 @@ public final class HydraulicDrive extends EnergyBuffer {
     /// Only the public gauge readings belong on the wire. Stopped wheels and steady faults send nothing.
     @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
         var tag = new CompoundTag();
-        if (!(getBlockState().getBlock() instanceof RiverPumpBlock)) return tag;
+        if (getBlockState().getBlock() instanceof RelayPumpBlock && level instanceof ServerLevel server) {
+            var ports = MachinePorts.resolve(server,worldPosition,getBlockState());
+            tag.putInt("relay_phase", relayPhase);
+            tag.putInt("relay_ports", ports.side(MachinePorts.Role.WATER).ordinal()
+                    | (ports.side(MachinePorts.Role.PRODUCT).ordinal() << 3));
+        } else if (!(getBlockState().getBlock() instanceof RiverPumpBlock)) return tag;
         if (joules() != 0) tag.putInt("joules", joules());
         tag.putInt("rim", endPhase);
         if (mode() != 0) tag.putInt("lamp", mode());

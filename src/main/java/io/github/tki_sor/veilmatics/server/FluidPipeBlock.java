@@ -84,6 +84,10 @@ public final class FluidPipeBlock extends PipeBlock implements PowerProbeItem.Lo
     static boolean inlet(Level level, BlockPos pos, BlockState state, Direction face) {
         var block = state.getBlock();
         if (block instanceof FluidPipeBlock) return state.getValue(JOINT).passes(face);
+        if (block instanceof RelayPumpBlock) {
+            var relay = MachinePorts.resolve(level, pos, state);
+            return relay.side(Role.WATER) == face || relay.side(Role.PRODUCT) == face;
+        }
         if (block instanceof RiverPumpBlock)
             return MachinePorts.resolve(level, pos, state).side(Role.PRODUCT) == face;
         if (!(block instanceof ProcessBuffer.Host host) || host.tankCapacity() <= 0) return false;

@@ -47,6 +47,7 @@ public final class MachineSeats {
         if (sprite == null) return;
         var seats = new MachineSeats(new Material.Baked(sprite, false));
         seats.attach(event, ContentRegistry.RIVER_PUMP.get(), Mill.PUMP);
+        seats.attach(event, ContentRegistry.RELAY_PUMP.get(), Mill.RELAY);
         seats.attach(event, ContentRegistry.ELECTROLYSIS_CELL.get(), Mill.CELL);
         seats.attach(event, ContentRegistry.STEAM_GENERATOR.get(), Mill.BOILER);
         seats.attach(event, ContentRegistry.ALLOY_FURNACE.get(), Mill.FURNACE);

@@ -1,0 +1,49 @@
+{
+  "variants": {
+    "facing=north,gear=0": {
+      "model": "veilmatics:block/relay_pump"
+    },
+    "facing=north,gear=1": {
+      "model": "veilmatics:block/relay_pump"
+    },
+    "facing=north,gear=2": {
+      "model": "veilmatics:block/relay_pump"
+    },
+    "facing=east,gear=0": {
+      "model": "veilmatics:block/relay_pump",
+      "y": 90
+    },
+    "facing=east,gear=1": {
+      "model": "veilmatics:block/relay_pump",
+      "y": 90
+    },
+    "facing=east,gear=2": {
+      "model": "veilmatics:block/relay_pump",
+      "y": 90
+    },
+    "facing=south,gear=0": {
+      "model": "veilmatics:block/relay_pump",
+      "y": 180
+    },
+    "facing=south,gear=1": {
+      "model": "veilmatics:block/relay_pump",
+      "y": 180
+    },
+    "facing=south,gear=2": {
+      "model": "veilmatics:block/relay_pump",
+      "y": 180
+    },
+    "facing=west,gear=0": {
+      "model": "veilmatics:block/relay_pump",
+      "y": 270
+    },
+    "facing=west,gear=1": {
+      "model": "veilmatics:block/relay_pump",
+      "y": 270
+    },
+    "facing=west,gear=2": {
+      "model": "veilmatics:block/relay_pump",
+      "y": 270
+    }
+  }
+}

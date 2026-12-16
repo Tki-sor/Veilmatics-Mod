@@ -32,7 +32,8 @@ public enum PortStencil {
     ASSEMBLER("arcane_assembler", port(FEED,SOUTH), port(REAGENT,UP), port(MEDIUM,WEST), port(POWER,WEST),
             port(PRODUCT,NORTH), port(BYPRODUCT,EAST)),
     PRESS("mechanical_press", port(FEED,SOUTH), port(PRODUCT,NORTH)),
-    INFUSER("moon_infuser", port(FEED,SOUTH), port(CELL,WEST), port(PRODUCT,NORTH), port(BYPRODUCT,EAST));
+    INFUSER("moon_infuser", port(FEED,SOUTH), port(CELL,WEST), port(PRODUCT,NORTH), port(BYPRODUCT,EAST)),
+    RELAY("relay_pump", port(WATER,SOUTH), port(PRODUCT,NORTH), port(POWER,EAST));
 
     private record Port(Role role,Direction side) {}
     private static Port port(Role role, Direction side) { return new Port(role,side); }
