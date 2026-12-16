@@ -30,6 +30,8 @@ import io.github.tki_sor.veilmatics.server.RockCondenserBlock;
 import io.github.tki_sor.veilmatics.server.ShaftClutchBlock;
 import io.github.tki_sor.veilmatics.server.ShaftElbowBlock;
 import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
+import io.github.tki_sor.veilmatics.server.StockGateBlock;
+import io.github.tki_sor.veilmatics.server.StockGateEntity;
 import io.github.tki_sor.veilmatics.server.StockSensorBlock;
 import io.github.tki_sor.veilmatics.server.IndustrialGenerator;
 import net.minecraft.world.level.chunk.ChunkGenerator;
@@ -183,6 +185,11 @@ public final class ContentRegistry {
     public static final DeferredBlock<StockSensorBlock> STOCK_SENSOR = BLOCKS.registerBlock(
             "stock_sensor", StockSensorBlock::new, ContentRegistry::machine);
     public static final DeferredItem<BlockItem> STOCK_SENSOR_ITEM = ITEMS.registerSimpleBlockItem(STOCK_SENSOR);
+    public static final DeferredBlock<StockGateBlock> STOCK_GATE = BLOCKS.registerBlock(
+            "stock_gate", StockGateBlock::new, properties -> machine(properties).noOcclusion());
+    public static final DeferredItem<BlockItem> STOCK_GATE_ITEM = ITEMS.registerSimpleBlockItem(STOCK_GATE);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<StockGateEntity>> STOCK_GATE_ENTITY =
+            ENTITIES.register("stock_gate", () -> new BlockEntityType<>(StockGateEntity::new, STOCK_GATE.get()));
 
     public static final DeferredBlock<MoonCellGeneratorBlock> MOON_CELL_GENERATOR = BLOCKS.registerBlock(
             "moon_cell_generator", MoonCellGeneratorBlock::new, ContentRegistry::machine);
@@ -331,6 +338,7 @@ public final class ContentRegistry {
                     output.accept(TALLY_COUNTER_ITEM.get());
                     output.accept(MOON_CELL_GENERATOR_ITEM.get());
                     output.accept(STOCK_SENSOR_ITEM.get());
+                    output.accept(STOCK_GATE_ITEM.get());
                     output.accept(METERED_FEEDER_ITEM.get());
                     output.accept(POWER_PROBE.get());
                 })

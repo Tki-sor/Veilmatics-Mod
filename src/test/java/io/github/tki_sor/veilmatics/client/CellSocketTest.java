@@ -106,6 +106,18 @@ public final class CellSocketTest {
                     require(!intersects(p,5.54f,14,7.24f,4.92f,1.08f,1.67f), "blocked piston " + port);
                     require(!intersects(p,10.98f,5.87f,1.77f,1.98f,5.42f,1.25f), "hidden boiler gauge");
                 }
+                if (mill == SeatCasting.Mill.PUMP) {
+                    // Tight bound for every angle of the slotted yoke and the
+                    // widest (distant) crank rim. Both rotate with the block.
+                    if (p.z() < 9.79f && p.z()+p.d() > 5.99f) {
+                        float x = Math.clamp(PumpJack.X, p.x(), p.x()+p.w());
+                        float y = Math.clamp(PumpJack.Y, p.y(), p.y()+p.h());
+                        require(Math.hypot(x-PumpJack.X, y-PumpJack.Y) > Math.hypot(PumpJack.RAD,1.86f),
+                                "fitting stops the rim " + port);
+                    }
+                    require(!intersects(p,2.47f,7.26f,4.2f,10.29f,5.72f,1.27f), "trapped yoke " + port);
+                    require(!intersects(p,10.67f,3.87f,6.59f,2.87f,9.95f,2.82f), "blocked ram " + port);
+                }
                 if (mill == SeatCasting.Mill.FURNACE) {
                     require(!intersects(p,4.2f,9.16f,0,7.6f,1.30f,16), "stops billet " + port);
                     require(!intersects(p,3.7f,9.13f,.51f,8.6f,2.84f,.77f), "covers gate " + port);
@@ -115,7 +127,15 @@ public final class CellSocketTest {
             }
             views += 4;
         }
-        require(views == 72, "three machines, six inlets, four orientations");
+        require(views == SeatCasting.Mill.values().length * 6 * 4,
+                "every machine, six ports, four orientations");
+        for (int t=-250; t<1001; ++t) {
+            var at = PumpJack.Crank.at(t/1000f);
+            require(Math.abs(Math.hypot(at.x()-PumpJack.X, at.y()-PumpJack.Y)-PumpJack.THROW) < .001,
+                    "changing throw " + t);
+            require(at.x()-.48 > 3 && at.x()+.48 < 7.44, "pin binds in slot " + t);
+            require(at.shoe()-.32 > 3.83 && at.shoe()+.32 < 7.99, "piston crosses seal " + t);
+        }
         var inside = new SeatCasting.Piece(2,2,2,4,4,4,SeatCasting.Finish.IRON,false);
         var around = new SeatCasting.Piece(1,1,1,6,6,6,SeatCasting.Finish.BLACK,false);
         var shells = java.util.List.of(inside, around);
@@ -171,6 +191,7 @@ public final class CellSocketTest {
             }
             require(Math.abs(closest - .04f) < .001f && centred, "flange centre / offset " + face);
         }
-        System.out.println("CellSocket: 72 mill orientations; six faces; cached, centred, recessed and inside the existing footprint; 72 gate settings; eight calibrated inlet doses.");
+        System.out.println("CellSocket: " + (SeatCasting.Mill.values().length * 24)
+                + " mill orientations; six faces; cached, centred, recessed and inside the existing footprint; 72 gate settings; eight calibrated inlet doses.");
     }
 }

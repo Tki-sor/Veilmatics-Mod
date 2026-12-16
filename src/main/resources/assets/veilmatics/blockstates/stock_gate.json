@@ -1,0 +1,22 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/stock_gate"
+    },
+    "facing=east": {
+      "model": "veilmatics:block/stock_gate"
+    },
+    "facing=south": {
+      "model": "veilmatics:block/stock_gate"
+    },
+    "facing=west": {
+      "model": "veilmatics:block/stock_gate"
+    },
+    "facing=up": {
+      "model": "veilmatics:block/stock_gate"
+    },
+    "facing=down": {
+      "model": "veilmatics:block/stock_gate"
+    }
+  }
+}

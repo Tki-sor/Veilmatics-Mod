@@ -82,7 +82,7 @@ public final class HydraulicDrive extends EnergyBuffer {
         return (endPhase - (1 - fraction) * lastStep) / Electrical.PUMP_J;
     }
 
-    int deliveredMb(long now) {
+    public int deliveredMb(long now) {
         return now >= sampleTime && now - sampleTime < PowerWindow.TICKS
                 ? discharged / Electrical.PUMP_J_PER_MB : 0;
     }

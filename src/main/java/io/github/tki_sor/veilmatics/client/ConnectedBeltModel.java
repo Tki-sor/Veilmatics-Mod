@@ -138,7 +138,8 @@ public final class ConnectedBeltModel implements BlockStateModel {
                     && same.getValue(TransportBlock.SLOPE) != Slope.UP;
         }
         /// 平带只从正后方的箱桶取料，接纹不表示仓中有货。
-        if (!same.isAir()) return rear && (WorksCrateBlock.accepts(same) || same.is(Blocks.CHEST));
+        if (!same.isAir()) return rear && (WorksCrateBlock.accepts(same) || same.is(Blocks.CHEST)
+                || same.is(ContentRegistry.STOCK_GATE.get()));
         var below = world.getBlockState(adjacent.below());
         return below.getBlock() instanceof TransportBlock.Belt
                 && below.getValue(TransportBlock.SLOPE) == Slope.UP

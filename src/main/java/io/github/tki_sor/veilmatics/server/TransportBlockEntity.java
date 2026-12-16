@@ -470,6 +470,7 @@ public final class TransportBlockEntity extends BlockEntity {
             if (furnaceReturnSlot(furnace, sample) >= 0) return "stock";
             return sample == null ? "furnace" : "filtered";
         }
+        if (endpoint instanceof StockGateEntity gate) return gate.intake(server, entry.getOpposite(), sample);
         var box = endpoint instanceof ProcessBuffer buffer
                 ? WorkshopHatch.source(server, buffer, entry.getOpposite(), sample) : storage(server, endpoint);
         if (box != null && sample != null) {
@@ -703,6 +704,18 @@ public final class TransportBlockEntity extends BlockEntity {
             if (furnacePort(furnace)) pullFromFurnace(server, furnace, chuteSample);
             return;
         }
+        if (endpoint instanceof StockGateEntity gate) {
+            if (!pickupOpen(server, entry) || yieldToChute(server, entry)) return;
+            var unit = gate.take(server, entry.getOpposite(), chuteSample);
+            if (unit.isEmpty()) {
+                idlePulls = 1;
+                return;
+            }
+            cargo = unit;
+            entrySide = entry;
+            publish(server);
+            return;
+        }
         var source = endpoint instanceof ProcessBuffer buffer
                 ? WorkshopHatch.source(server, buffer, entry.getOpposite(), chuteSample) : storage(server, endpoint);
         if (source == null) return;
@@ -724,11 +737,7 @@ public final class TransportBlockEntity extends BlockEntity {
             idlePulls = 1;
             return;
         }
-        if (entry == Direction.UP) {
-            var hold = chuteHold(server);
-            if (hold == ChuteHold.REDSTONE) idlePulls = CHECK_CHUTE_FIRST;
-            if (hold != null) return;
-        } else if (loadStatus(server) != Handoff.ACCEPTED) return;
+        if (!pickupOpen(server, entry)) return;
         // Only a store feeding the actual next machine through this one
         // segment can choose a different source slot. In-flight cargo never
         // changes, and there is no search along the rest of the route.
@@ -741,16 +750,30 @@ public final class TransportBlockEntity extends BlockEntity {
             selected = source.getItem(slot);
         }
         if (!ComparatorOutput.canSetItem(server, pos, source, slot)) return;
-        if (inletWaiting && rearCompetesWithChute()) {
-            inletWaiting = false;
-            long now = server.getGameTime();
-            if (entrySide == entry && inYieldWindow(now) && waitingChute(server, now)) return;
-        }
+        if (yieldToChute(server, entry)) return;
         cargo = selected.copyWithCount(1);
         entrySide = entry;
         source.setItem(slot, selected.copyWithCount(selected.getCount() - 1));
         if (alternate) lastWarehouseMatch = cargo.is(sample);
         publish(server);
+    }
+
+    private boolean pickupOpen(ServerLevel server, Direction entry) {
+        if (entry == Direction.UP) {
+            var hold = chuteHold(server);
+            if (hold == ChuteHold.REDSTONE) idlePulls = CHECK_CHUTE_FIRST;
+            if (hold != null) return false;
+        } else if (loadStatus(server) != Handoff.ACCEPTED) return false;
+        return true;
+    }
+
+    private boolean yieldToChute(ServerLevel server, Direction entry) {
+        if (inletWaiting && rearCompetesWithChute()) {
+            inletWaiting = false;
+            long now = server.getGameTime();
+            if (entrySide == entry && inYieldWindow(now) && waitingChute(server, now)) return true;
+        }
+        return false;
     }
 
     static boolean furnacePort(AbstractFurnaceBlockEntity furnace) {

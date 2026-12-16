@@ -57,6 +57,7 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
         registration.addItemStackInfo(List.of(collector, new ItemStack(Items.AMETHYST_SHARD)),
                 text("source.amethyst", collector.getHoverName()));
         fitting(registration, Items.BARREL, "store");
+        fitting(registration, ContentRegistry.STOCK_SENSOR_ITEM.get(), "gate");
         fitting(registration, ContentRegistry.WORK_LAMP_ITEM.get(), "light");
         fitting(registration, ContentRegistry.GUARD_RAIL_ITEM.get(), "brace");
     }

@@ -45,7 +45,8 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
     public static final class State extends BlockEntityRenderState {
         boolean wheel, wind, live, show, close, far;
         float yaw, pitch, turns, head, discharge;
-        int lamp;
+        int lamp, releaseMb;
+        SolidView eye = SolidView.RELATIVE;
     }
 
     @Override public State createRenderState() { return new State(); }
@@ -89,11 +90,15 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
             if (rim.needsContact(now)) rim.sample(now, torque(world, pos, axis));
             state.turns = rim.turns(now, partial);
         } else {
-            state.yaw = yaw(block.getValue(RiverPumpBlock.FACING));
+            Direction front = block.getValue(RiverPumpBlock.FACING);
+            state.yaw = yaw(front);
+            state.eye = SolidView.facing(camera.x - pos.getX() - .5, camera.y - pos.getY() - .5,
+                    camera.z - pos.getZ() - .5, front.getStepX(), front.getStepZ());
             state.lamp = drive.mode();
             state.turns = drive.crank(now, partial);
             state.head = Math.clamp((float) drive.joules() / Electrical.PUMP_J, 0f, 1f);
             state.discharge = drive.discharge(now, partial);
+            state.releaseMb = drive.deliveredMb(now);
         }
     }
 
@@ -144,7 +149,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         } else {
             poses.translate(-8, -8, -8);
             out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE),
-                    (p, sink) -> pump(p, sink, state));
+                    (p, sink) -> PumpJack.draw(p, sink, state));
         }
         poses.popPose();
     }
@@ -186,63 +191,5 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
             }
             rotation.rotateDegrees(Axis.ZP, 360f / count);
         }
-    }
-
-    private static void pump(PoseStack.Pose pose, VertexConsumer sink, State s) {
-        int light = s.lightCoords;
-        var rotor = pose.copy();
-        rotor.translate(5.7f, 9.75f, 8);
-        rotor.rotateDegrees(Axis.ZP, 360 * s.turns);
-        // Split flywheel. The off-centre brass weight is legible even with the interface hidden.
-        int count = s.far ? 4 : 8;
-        for (int i = 0; i < count; i++) {
-            if ((i & 1) == 0 || s.far) {
-                LiquidMesh.volume(rotor, sink, light, -.65f, .9f, -1.2f, .65f, 4.1f, 1.2f,
-                        0xffa4cfc6, 0xff518087, 0xff263c48);
-            }
-            float span = s.far ? 2.6f : 1.88f;
-            LiquidMesh.volume(rotor, sink, light, -span, 3.68f, -1.78f, span, 4.87f, 1.78f,
-                    i == 0 ? 0xffffda82 : 0xffdc8952, i == 0 ? 0xffffbb54 : 0xff9d512b, 0xff4a2e26);
-            if (s.close) {
-                LiquidMesh.cap(rotor, sink, light, -span, 4.88f, .98f, span, 1.78f, 0xff994b2a);
-                LiquidMesh.cap(rotor, sink, light, -span, 4.88f, -1.78f, span, -1.31f,
-                        i == 0 ? 0xfffff3c1 : 0xffffc074);
-                LiquidMesh.cap(rotor, sink, light, -1.55f, 4.9f, -.98f, -.98f, .81f, 0xff763821);
-            }
-            rotor.rotateDegrees(Axis.ZP, 360f / count);
-        }
-        // The piston pin follows the vertical component of the eccentric, not a separate animation.
-        float angle = (float) (s.turns * Math.TAU);
-        float pinX = 5.7f + 1.9f * (float)Math.cos(angle);
-        float pinY = 9.75f + 1.9f * (float)Math.sin(angle);
-        LiquidMesh.volume(pose, sink, light, 11.1f, 7.65f, 7, 12.9f, pinY + 1.52f, 9,
-                0xffdae9dc, 0xff829992, 0xff425661);
-        LiquidMesh.volume(pose, sink, light, 10.48f, pinY + .37f, 6.16f, 13.52f, pinY + 1.77f, 9.84f,
-                0xffffdb8a, 0xffbc6734, 0xff663722);
-        LiquidMesh.volume(pose, sink, light, 11.4f, pinY - .55f, 4.43f, 12.6f, pinY + .98f, 7,
-                0xff9dbaae, 0xff5c7d84, 0xff263948);
-        LiquidMesh.volume(pose, sink, light, pinX - .55f, pinY - .51f, 4.18f, 12.4f, pinY + .51f, 5.08f,
-                0xffe5eacd, 0xff7d9392, 0xff435260);
-        if (s.close) LiquidMesh.volume(pose, sink, light, pinX - .59f, pinY - .65f, 3.94f, pinX + .59f, pinY + .65f, 7,
-                0xffffe29b, 0xffeb9f4c, 0xffad582d);
-        float column = Math.max(s.head, s.discharge);
-        if (column > .01f) LiquidMesh.volume(pose, sink, light, 10.41f, 2.9f, 6.32f, 13.59f, 2.9f + 4.6f * column, 9.68f,
-                0xffa5f4f6, 0xff3fbad8, 0xff22728e);
-        if (s.discharge > 0) LiquidMesh.volume(pose, sink, light, 6.72f, 6.72f, 1.18f, 9.28f, 9.28f, 3.9f,
-                0xffcafbf9, 0xff76e0f3, 0xff275f95);
-        int colour = switch (s.lamp) {
-            case ProcessBuffer.RUNNING -> 0xff79efd0;
-            case ProcessBuffer.DRY -> 0xff48a9ff;
-            case ProcessBuffer.UNPOWERED -> 0xffffb041;
-            case ProcessBuffer.JAMMED -> 0xffff6755;
-            case ProcessBuffer.NO_STOCK -> 0xffc3a6fa;
-            default -> 0xff4d6774;
-        };
-        int lamp = s.lamp == ProcessBuffer.RUNNING ? 0xf000f0 : light;
-        LiquidMesh.volume(pose, sink, lamp, 1.95f, 3.57f, 1.96f, 4.78f, 4.37f, 3.48f,
-                colour, colour, 0xff183944);
-        if (s.close && s.lamp == ProcessBuffer.JAMMED)
-            LiquidMesh.volume(pose, sink, light, 10.22f, 9.1f, 2.1f, 13.7f, 10.55f, 2.98f,
-                    0xfffece9c, 0xffd05639, 0xff79321c);
     }
 }

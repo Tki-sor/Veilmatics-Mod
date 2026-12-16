@@ -202,6 +202,8 @@ public final class WorkshopHud {
             if (block == ContentRegistry.SPLITTER.get() && state.getValue(TransportBlock.UPGRADED)) {
                 return facing.copy().append(" ").append(hud("splitter_dwell"));
             }
+        } else if (block == ContentRegistry.STOCK_GATE.get()) {
+            facing = hud("gate_faces", hud(state.getValue(BlockStateProperties.FACING).getSerializedName()));
         } else if (PlanPlacement.readsStock(state)) {
             facing = hud("stock_reads", hud(state.getValue(BlockStateProperties.HORIZONTAL_FACING).getSerializedName()));
         } else if (block == ContentRegistry.MECHANICAL_LIFT.get()) {

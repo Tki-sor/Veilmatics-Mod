@@ -20,6 +20,7 @@
     "veilmatics:tally_counter",
     "veilmatics:power_disconnect",
     "veilmatics:stock_sensor",
+    "veilmatics:stock_gate",
     "veilmatics:moon_cell_generator",
     "veilmatics:metered_feeder",
     "veilmatics:electric_motor",

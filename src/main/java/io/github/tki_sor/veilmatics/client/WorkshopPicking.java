@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.client;
 
+import io.github.tki_sor.veilmatics.server.StockGateBlock;
 import io.github.tki_sor.veilmatics.server.WorksCrateBlock;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.ShaftElbowBlock;
@@ -92,7 +93,15 @@ public final class WorkshopPicking {
                 boolean collector = held.is(ContentRegistry.AMETHYST_COLLECTOR_ITEM.get());
                 boolean vessel = WorksCrateBlock.accepts(held) || PlanPlacement.emptyCauldron(held);
                 boolean bracket = PlanPlacement.anchorPart(held);
-                if (!hit.isInside() && face.getAxis().isHorizontal()
+                if (!hit.isInside() && held.is(ContentRegistry.STOCK_GATE_ITEM.get())
+                        && held.getComponentsPatch().isEmpty() && StockGateBlock.storage(level.getBlockState(target))) {
+                    var socket = target.relative(face);
+                    if (loaded(level, socket) && level.getWorldBorder().isWithinBounds(socket)
+                            && level.getBlockState(socket).isAir()) {
+                        mountedTarget = socket;
+                        exactCap = true;
+                    }
+                } else if (!hit.isInside() && face.getAxis().isHorizontal()
                         && (sensor || tally || bridge || drive || collector || vessel || bracket
                         || PlanPlacement.powerPart(held))) {
                     var base = level.getBlockState(target);
@@ -136,6 +145,7 @@ public final class WorkshopPicking {
                         && (held.is(ContentRegistry.BELT_ITEM.get()) || held.is(ContentRegistry.SPLITTER_ITEM.get()))
                         && held.getComponentsPatch().isEmpty();
                 exactCap = liftExit || PlanPlacement.frameMount(base, held)
+                        || held.is(ContentRegistry.STOCK_GATE_ITEM.get()) && StockGateBlock.storage(base)
                         || PlanPlacement.collectorCap(level, support, base, held, Direction.UP)
                         || PlanPlacement.vesselMount(base, held, Direction.UP);
                 if (cable || tower || exactCap) {

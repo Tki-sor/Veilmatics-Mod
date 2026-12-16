@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.client;
 
+import io.github.tki_sor.veilmatics.server.StockGateBlock;
 import io.github.tki_sor.veilmatics.server.WorksCrateBlock;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.AmethystCollectorBlock;
@@ -75,6 +76,8 @@ public final class PlanPlacement {
         var state = item.getBlock().defaultBlockState();
         if (frontOutputMachine(state) || state.is(ContentRegistry.SHAFT_ELBOW.get())) {
             state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, player.getDirection().getOpposite());
+        } else if (state.is(ContentRegistry.STOCK_GATE.get())) {
+            state = state.setValue(StockGateBlock.SOURCE, player.getDirection());
         } else if (readsStock(state)) {
             state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, player.getDirection());
         }
@@ -86,7 +89,8 @@ public final class PlanPlacement {
         }
         if (check(pos, state) != Status.READY) return state;
         boolean crafter = state.is(Blocks.CRAFTER);
-        var attempt = find(pos, preferred == null || readsStock(state) || crafter ? null : state);
+        var attempt = find(pos, preferred == null || readsStock(state) || crafter
+                || state.is(ContentRegistry.STOCK_GATE.get()) ? null : state);
         if (attempt == null) return state;
         /// 合成器只锁定原版给出的正面和顶面，红石变化不重置已展示的设计。
         if (crafter) return state.setValue(BlockStateProperties.ORIENTATION,
@@ -290,8 +294,8 @@ public final class PlanPlacement {
         if (planned.is(Blocks.CRAFTER)) {
             return actual.getValue(BlockStateProperties.ORIENTATION) == planned.getValue(BlockStateProperties.ORIENTATION);
         }
-        if (WorksCrateBlock.accepts(planned) || planned.is(ContentRegistry.PIPE_STAND.get())
-                || planned.is(ContentRegistry.DOSE_METER.get())
+        if (planned.is(ContentRegistry.STOCK_GATE.get()) || WorksCrateBlock.accepts(planned)
+                || planned.is(ContentRegistry.PIPE_STAND.get()) || planned.is(ContentRegistry.DOSE_METER.get())
                 || planned.is(ContentRegistry.INSET_LAMP.get()) || planned.is(ContentRegistry.WORK_LAMP.get())) {
             return actual.getValue(BlockStateProperties.FACING) == planned.getValue(BlockStateProperties.FACING);
         }
@@ -339,7 +343,7 @@ public final class PlanPlacement {
         if ((item.getClass() != BlockItem.class && item.getClass() != TransportBlock.BeltItem.class
                 && !(cauldron && receiver)) || (!passive(item.getBlock()) && !anchorPart(stack)
                 && !frontOutputMachine(state) && !readsStock(state) && !state.is(ContentRegistry.SLUICE.get())
-                && !state.is(ContentRegistry.SHAFT_CLUTCH.get()) && !elbow
+                && !state.is(ContentRegistry.SHAFT_CLUTCH.get()) && !state.is(ContentRegistry.STOCK_GATE.get()) && !elbow
                 && !state.is(ContentRegistry.AMETHYST_COLLECTOR.get()) && !transport(state) && !crafter && !receiver)
                 || stack.has(DataComponents.CONSUMABLE) || stack.has(DataComponents.BLOCK_ENTITY_DATA)
                 || stack.has(DataComponents.BLOCK_STATE) || !stack.isItemEnabled(level.enabledFeatures())
@@ -353,6 +357,22 @@ public final class PlanPlacement {
     private static @Nullable Attempt find(BlockPos pos, @Nullable BlockState state) {
         var mc = Minecraft.getInstance();
         var held = mc.player.getMainHandItem();
+        if (held.is(ContentRegistry.STOCK_GATE_ITEM.get())) {
+            // Prefer an actual store over the floor; an already-pinned inlet must never swivel.
+            if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK
+                    && !hit.isInside() && pos.equals(hit.getBlockPos().relative(hit.getDirection()))
+                    && loaded(mc.level, hit.getBlockPos()) && StockGateBlock.storage(mc.level.getBlockState(hit.getBlockPos()))) {
+                var direct = against(pos, hit.getDirection(), null, state, 0, null);
+                if (direct != null && (state == null || matches(direct.state, state))) return direct;
+            }
+            for (var outward : FACES) {
+                if (state != null && state.getValue(StockGateBlock.SOURCE) != outward.getOpposite()) continue;
+                var box = pos.relative(outward.getOpposite());
+                if (!loaded(mc.level, box) || !StockGateBlock.storage(mc.level.getBlockState(box))) continue;
+                var seat = against(pos, outward, null, state, 0, null);
+                if (seat != null && (state == null || matches(seat.state, state))) return seat;
+            }
+        }
         boolean looseSwitch = state == null && held.is(ContentRegistry.POWER_DISCONNECT_ITEM.get());
         boolean sensor = state == null && (held.is(ContentRegistry.STOCK_SENSOR_ITEM.get())
                 || held.is(ContentRegistry.TALLY_COUNTER_ITEM.get()));
@@ -462,7 +482,9 @@ public final class PlanPlacement {
         if (!cap && desired != null && desired.is(ContentRegistry.AMETHYST_COLLECTOR.get())
                 && desired.getValue(AmethystCollectorBlock.INTAKE) != Direction.DOWN) return null;
         boolean mount = frameMount(base, stack);
-        if (!mount && !vessel && !port && !bridge && !shaft && !clutchEnd && !cap && !transport(base)
+        boolean gate = projected == null && siblings == null && lift == 0 && stack.is(ContentRegistry.STOCK_GATE_ITEM.get())
+                && stack.getComponentsPatch().isEmpty() && level.getBlockState(pos).isAir() && StockGateBlock.storage(base);
+        if (!gate && !mount && !vessel && !port && !bridge && !shaft && !clutchEnd && !cap && !transport(base)
                 && (base.hasBlockEntity() || !passive(base.getBlock()))) return null;
         boolean cable = base.is(ContentRegistry.POWER_CABLE.get());
         if (cable && projected != null) base = base.setValue(PipeBlock.PROPERTY_BY_DIRECTION.get(face), false);
@@ -522,6 +544,7 @@ public final class PlanPlacement {
         var placement = ((BlockItem) stack.getItem()).getBlock().getStateForPlacement(context);
         if (placement == null || cauldron && !placement.is(Blocks.CAULDRON) || !placement.canSurvive(level, pos)
                 || !level.isUnobstructed(placement, pos, CollisionContext.placementContext(player))) return null;
+        if (gate && placement.getValue(StockGateBlock.SOURCE) != face.getOpposite()) return null;
         if (bridge && !bridgeSupport(base, face, placement.getValue(BlockStateProperties.HORIZONTAL_FACING))) return null;
         if (shaft && placement.getValue(BlockStateProperties.AXIS) != face.getAxis()) return null;
         if (elbow && ShaftElbowBlock.otherPort(placement.getValue(ShaftElbowBlock.FACING), face.getOpposite()) == null)

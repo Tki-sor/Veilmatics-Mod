@@ -46,6 +46,7 @@ public final class MachineSeats {
                 Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "block/fluid_pipe"));
         if (sprite == null) return;
         var seats = new MachineSeats(new Material.Baked(sprite, false));
+        seats.attach(event, ContentRegistry.RIVER_PUMP.get(), Mill.PUMP);
         seats.attach(event, ContentRegistry.ELECTROLYSIS_CELL.get(), Mill.CELL);
         seats.attach(event, ContentRegistry.STEAM_GENERATOR.get(), Mill.BOILER);
         seats.attach(event, ContentRegistry.ALLOY_FURNACE.get(), Mill.FURNACE);

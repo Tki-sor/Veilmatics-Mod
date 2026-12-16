@@ -10,7 +10,7 @@ import static io.github.tki_sor.veilmatics.client.SeatCasting.Finish.*;
 /// a north-facing machine. Keep clear of the turbine, the crank slide and the
 /// pass-through billet; the pipe's retaining flange ends on the other side.
 final class SeatCasting {
-    enum Mill { CELL, BOILER, FURNACE }
+    enum Mill { CELL, BOILER, FURNACE, PUMP }
     enum Finish { IRON, BLACK, BRASS, TEAL }
     record Piece(float x, float y, float z, float w, float h, float d, Finish finish, boolean detail) {
         Piece turn() {
@@ -48,8 +48,39 @@ final class SeatCasting {
         if (mill == Mill.CELL) return CellSocket.pieces(face);
         var cast = new ArrayList<Piece>();
         if (mill == Mill.BOILER) boiler(cast, face);
+        else if (mill == Mill.PUMP) pump(cast, face);
         else furnace(cast, face);
         return List.copyOf(cast);
+    }
+
+    /// The delivery head shares the same check valve in all six configurations.
+    /// The sockets sit outside the swept volume of the eccentric, not on its axle.
+    private static void pump(List<Piece> cast, Port face) {
+        if (face == Port.UP) {
+            // Bridge over the rim, attaching behind the fixed shaft bracket.
+            cast.add(new Piece(5.38f,15.36f,5.38f,5.24f,.6f,5.24f,BLACK,false));
+            cast.add(new Piece(5.91f,14.91f,5.91f,4.18f,.47f,4.18f,BRASS,true));
+            cast.add(new Piece(6.24f,14.77f,7.18f,3.52f,.53f,5.01f,IRON,false));
+            cast.add(new Piece(7.76f,6.71f,10.75f,2.03f,8.09f,2.08f,IRON,false));
+            cast.add(new Piece(7.6f,13.78f,10.59f,2.35f,.45f,2.4f,BRASS,true));
+        } else if (face == Port.FRONT || face == Port.REAR) {
+            cast.add(new Piece(5.21f,5.21f,.04f,5.58f,5.58f,.55f,BLACK,false));
+            cast.add(new Piece(5.63f,5.63f,.56f,4.74f,4.74f,.57f,BRASS,true));
+            cast.add(new Piece(6.39f,6.39f,1.12f,3.22f,3.22f,1.2f,IRON,false));
+            cast.add(new Piece(6.91f,9.43f,1.14f,2.18f,.33f,.55f,TEAL,true));
+            if (face == Port.REAR) cast.replaceAll(Piece::mirrorDepth);
+        } else if (face == Port.LEFT) {
+            // Slide back around the wheel. Only the narrow seal is near its rim.
+            cast.add(new Piece(.04f,5.49f,5.49f,.54f,5.02f,5.02f,BLACK,false));
+            cast.add(new Piece(.12f,6.36f,9.74f,.63f,3.28f,2.81f,BRASS,true));
+            cast.add(new Piece(.37f,6.54f,10.65f,2.92f,2.91f,2.64f,IRON,false));
+            cast.add(new Piece(1.58f,5.52f,10.99f,1.41f,1.39f,1.83f,IRON,false));
+        } else if (face == Port.RIGHT) {
+            cast.add(new Piece(15.37f,5.37f,5.37f,.59f,5.26f,5.26f,BLACK,false));
+            cast.add(new Piece(14.79f,5.94f,5.94f,.61f,4.12f,4.12f,BRASS,true));
+            cast.add(new Piece(14.27f,6.83f,6.72f,.57f,2.34f,2.56f,IRON,false));
+            cast.add(new Piece(14.48f,8.89f,7.24f,.37f,.47f,1.52f,TEAL,true));
+        }
     }
 
     private static void boiler(List<Piece> cast, Port face) {
