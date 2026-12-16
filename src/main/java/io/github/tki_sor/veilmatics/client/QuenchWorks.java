@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -16,7 +17,6 @@ final class QuenchWorks {
     private QuenchWorks() {}
 
     static void submit(VesselRenderer.State s, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
-        if (s.level <= 0 && s.mark <= 0 && !s.active) return;
         var pos = s.blockPos;
         double d2 = pos.distToCenterSqr(camera.pos);
         if (d2 > 56 * 56) return;
@@ -27,6 +27,7 @@ final class QuenchWorks {
         poses.scale(.0625f, .0625f, .0625f);
         out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, sink) -> {
             var view = new Window(eye, pose, sink, s.lightCoords);
+            view.gate(s);
             if (s.level > 0) view.jacket(11.53f + s.level*2.36f, near);
             if (s.mark > 0) view.core(11.53f + s.mark*2.52f, near, s.phase);
             if (s.active && d2 < 32*32) view.strike(s.phase);
@@ -35,6 +36,30 @@ final class QuenchWorks {
     }
 
     private record Window(SolidView eye, PoseStack.Pose pose, VertexConsumer sink, int light) {
+        /// On outdoor builds both sight glasses can be empty even during
+        /// a real delivery. Read the outlet, not either fluid level.
+        private void gate(VesselRenderer.State s) {
+            var side = Port.product(s.outlets);
+            if (side == Port.UP) {
+                LiquidMesh.solid(eye, pose, sink, light, 6.61f,14.21f,6.61f,9.39f,14.64f,9.39f,s.pilot);
+                return;
+            }
+            boolean drop = side == Port.DOWN;
+            float y = drop ? 14.25f : 14.75f;
+            var face = switch (side) {
+                case LEFT -> s.facing.getCounterClockWise();
+                case RIGHT -> s.facing.getClockWise();
+                case REAR -> s.facing.getOpposite();
+                default -> s.facing;
+            };
+            float rim = drop ? 3.50f : 7.15f;
+            float x = 8 + face.getStepX() * rim;
+            float z = 8 + face.getStepZ() * rim;
+            float w = face.getStepX() == 0 ? 2.12f : .46f;
+            float d = face.getStepZ() == 0 ? 2.12f : .46f;
+            LiquidMesh.solid(eye,pose,sink,light,x-w,y-.12f,z-d,x+w,y+.36f,z+d,s.pilot);
+        }
+
         private void water(float x, float z, float u, float v, float y) {
             LiquidMesh.solid(eye, pose, sink, light, x,11.51f,z,u,y,v, SKY,COOL,DEEP);
         }

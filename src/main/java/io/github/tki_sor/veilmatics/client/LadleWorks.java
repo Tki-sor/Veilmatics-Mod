@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -36,12 +37,17 @@ final class LadleWorks {
         poses.translate(0,LadleStroke.PIVOT,0);
         out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose,sink) -> {
             double dy = eye.y()-LadleStroke.PIVOT, dz = eye.z()-8;
+            var local = new SolidView(eye.x()-8, dy, dz);
+            gate(s, local, pose, sink);
+            if (stroke == LadleStroke.PARKED) {
+                new Bowl(local,pose,sink,s.lightCoords).casting(d2 < 27*27);
+                return;
+            }
             float c = (float) Math.cos(stroke.angle()), sn = (float) Math.sin(stroke.angle());
             int hot = LightCoordsUtil.lightCoordsWithEmission(s.lightCoords,11);
             if (stroke.stream() > 0) {
                 float z = -4.05f*c+.18f*sn, h = .18f*c-4.05f*sn;
                 float width = stroke.stream()*.63f;
-                var local = new SolidView(eye.x()-8, dy, dz);
                 LiquidMesh.solid(local, pose,sink,hot,-width,-3.78f,z-.31f,width,h+.06f,z+.06f,FIRE,MELT,DEEP);
                 if (d2 < 22*22) LiquidMesh.solid(local,pose,sink,hot,-width,-3.77f,z-.38f,-width*.37f,h,z-.30f,
                         FIRE,FIRE,DEEP);
@@ -54,6 +60,31 @@ final class LadleWorks {
             if (stroke.farZ() > -LadleStroke.EDGE) cup.surface(stroke,hot);
         });
         poses.popPose();
+    }
+
+    /// The fixed sill and bearing caps stay put as the bowl tips.
+    private static void gate(VesselRenderer.State s, SolidView eye, PoseStack.Pose pose, VertexConsumer sink) {
+        var end = Port.product(s.outlets);
+        float pivot = LadleStroke.PIVOT;
+        if (end.x != 0) {
+            float x = end.x * 5.5f;
+            LiquidMesh.solid(eye,pose,sink,s.lightCoords,x-.65f,14.31f-pivot,-1.39f,
+                    x+.65f,14.71f-pivot,1.39f,s.pilot);
+        } else {
+            float y = switch (end) {
+                case DOWN -> 2;
+                case UP, REAR -> 9.15f;
+                default -> 9.28f;
+            };
+            float z = switch (end) {
+                case DOWN -> -7.64f;
+                case UP -> 4.46f;
+                case REAR -> 5.91f;
+                default -> -5.79f;
+            };
+            LiquidMesh.solid(eye,pose,sink,s.lightCoords,-1.82f,y-pivot-.1f,z-.34f,
+                    1.82f,y-pivot+.36f,z+.34f,s.pilot);
+        }
     }
 
     private record Bowl(SolidView eye, PoseStack.Pose pose, VertexConsumer sink, int light) {

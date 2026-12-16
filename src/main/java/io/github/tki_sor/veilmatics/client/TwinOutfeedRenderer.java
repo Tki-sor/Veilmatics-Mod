@@ -46,10 +46,11 @@ public final class TwinOutfeedRenderer implements BlockEntityRenderer<TwinOutfee
     public static final class State extends BlockEntityRenderState {
         final ItemStackRenderState icon = new ItemStackRenderState();
         SolidView eye = SolidView.RELATIVE;
-        boolean visible, near, coupled, blocked, crossing;
+        boolean visible, near, coupled, crossing;
         Direction intake = Direction.SOUTH, left = Direction.WEST, right = Direction.EAST;
-        int load;
-        float stroke;
+        int load, refused;
+        float stroke, leftReturn, rightReturn;
+        RunLight.Lens lamp, stop;
     }
 
     @Override public State createRenderState() { return new State(); }
@@ -73,9 +74,16 @@ public final class TwinOutfeedRenderer implements BlockEntityRenderer<TwinOutfee
         state.left = table.guide(1);
         state.right = table.guide(2);
         state.coupled = table.coupled();
-        state.blocked = table.stalled();
+        state.refused = table.refusedMask();
         state.crossing = table.returning();
-        state.stroke = WorkshopMotion.reduced() ? 1 : table.progress(level.getGameTime(), partial);
+        long now = level.getGameTime();
+        boolean reduced = WorkshopMotion.reduced();
+        float progress = table.stalled() ? 1 : table.progress(now, partial);
+        state.stroke = reduced ? 1 : progress;
+        state.leftReturn = reduced ? 0 : table.recoil(1, now, partial);
+        state.rightReturn = reduced ? 0 : table.recoil(2, now, partial);
+        state.lamp = (table.braked() ? RunLight.OFF : progress < 1 ? RunLight.WORK : RunLight.IDLE).still();
+        state.stop = state.refused == 0 ? null : RunLight.BLOCKED.at(now, partial, pos);
         if (state.load != 0 && table.icon() != Items.AIR)
             models.updateForTopItem(state.icon, new ItemStack(table.icon()), ItemDisplayContext.FIXED, level, null, 0);
     }
@@ -110,10 +118,13 @@ public final class TwinOutfeedRenderer implements BlockEntityRenderer<TwinOutfee
     private static void shoe(State state, int bit, PoseStack poses, SubmitNodeCollector out) {
         boolean carrying = (state.load & bit) != 0;
         boolean first = bit == 1;
-        var home = state.intake;
+        var intake = state.intake;
+        var home = intake;
         var guide = first ? state.left : state.right;
         float hand = first ? -1 : 1;
-        float a = carrying ? state.stroke : 0;
+        float a = carrying ? state.stroke : first ? state.leftReturn : state.rightReturn;
+        if (!carrying && state.crossing && state.load != 0 && a > 0)
+            guide = first ? state.right : state.left;
         float t = a * a * (3 - 2 * a);
         boolean cross = carrying && state.crossing;
         if (cross) home = first ? state.right : state.left;
@@ -128,23 +139,33 @@ public final class TwinOutfeedRenderer implements BlockEntityRenderer<TwinOutfee
         float rise = (1 - t) * Math.max(0, home.getStepY()) + t * Math.max(0, guide.getStepY());
         float y = deckY(rise) + 3.7F * t * (1 - t);
         int light = state.lightCoords;
-        int color = carrying && state.blocked ? 0xFFFF9068 : first ? COOL : WARM;
-        int mid = carrying && state.blocked ? 0xFF9B4733 : first ? PATINA : BRASS;
+        var lens = (state.refused & bit) != 0 ? state.stop : carrying ? state.lamp : RunLight.OFF.still();
+        int color = first ? 0xff6ca999 : 0xffbc844e;
+        int mid = first ? 0xff3d736e : 0xff824d36;
+        boolean sideways = guide.getAxis() == Direction.Axis.Z;
         var eye = state.eye;
         var near = state.near;
         out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, mesh) -> {
             if (near) {
                 // Orthogonal slide with a real off-centre fulcrum.
-                float pin = 8 + hand * 2.7F;
-                LiquidMesh.solid(eye,pose,mesh,light,pin-.44F,6.12F,Math.min(8,z)-.5F,
-                        pin+.44F,6.68F,Math.max(8,z)+.5F,LIP,STEEL,DARK);
+                float pin = 8 + hand * 2.7F * (intake.getStepY() == 0 ? intake.getStepZ() : 1);
+                float foot = 8 - hand * 2.7F * intake.getStepX();
+                LiquidMesh.solid(eye,pose,mesh,light,pin-.44F,6.12F,Math.min(foot,z)-.5F,
+                        pin+.44F,6.68F,Math.max(foot,z)+.5F,LIP,STEEL,DARK);
                 LiquidMesh.solid(eye,pose,mesh,light,Math.min(pin,x)-.5F,6.68F,z-.47F,
                         Math.max(pin,x)+.5F,7.15F,z+.47F,WARM,BRASS,BROWN);
                 LiquidMesh.solid(eye,pose,mesh,light,x-.56F,7.1F,z-.64F,x+.56F,y+.05F,z+.64F,STEEL,DARK,DARK);
             }
             LiquidMesh.solid(eye,pose,mesh,light,x-2.24F,y,z-2.24F,x+2.24F,y+.6F,z+2.24F,STEEL,DARK,DARK);
-            LiquidMesh.solid(eye,pose,mesh,light,x-2.3F,y+.6F,z-2.17F,x+2.3F,y+1.03F,z-1.53F,color,mid,DARK);
-            LiquidMesh.solid(eye,pose,mesh,light,x-2.3F,y+.6F,z+1.53F,x+2.3F,y+1.03F,z+2.17F,color,mid,DARK);
+            if (sideways) {
+                LiquidMesh.solid(eye,pose,mesh,light,x-2.17F,y+.6F,z-2.3F,x-1.53F,y+1.03F,z+2.3F,color,mid,DARK);
+                LiquidMesh.solid(eye,pose,mesh,lens.light(light),x+1.53F,y+.6F,z-2.3F,x+2.17F,y+1.03F,z+2.3F,
+                        lens.top(),lens.side(),lens.shade());
+            } else {
+                LiquidMesh.solid(eye,pose,mesh,light,x-2.3F,y+.6F,z-2.17F,x+2.3F,y+1.03F,z-1.53F,color,mid,DARK);
+                LiquidMesh.solid(eye,pose,mesh,lens.light(light),x-2.3F,y+.6F,z+1.53F,x+2.3F,y+1.03F,z+2.17F,
+                        lens.top(),lens.side(),lens.shade());
+            }
         });
         if (!carrying || state.icon.isEmpty()) return;
         poses.pushPose();

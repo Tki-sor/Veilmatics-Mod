@@ -18,7 +18,8 @@ final class AssemblyWorks {
     private static final int GOLD = 0xFFFFCC78, COPPER = 0xFFC06E3B, DARK = 0xFF192A3B;
     private static final int STEEL = 0xFF66889A, PEARL = 0xFFD6EADB, INK = 0xFF101E2B;
     private static final int MINT = 0xFF64E1C3, LILAC = 0xFFCBABFF, VIOLET = 0xFF725997;
-    private static final int BLOCKED = 0xFFFF633D;
+    private static final AssemblyMotion.Arm LEFT_REST = AssemblyMotion.arm(false, 0);
+    private static final AssemblyMotion.Arm RIGHT_REST = AssemblyMotion.arm(true, 0);
 
     private AssemblyWorks() {}
 
@@ -27,6 +28,9 @@ final class AssemblyWorks {
         if (distance > 56 * 56) return;
         boolean detail = distance < 18 * 18;
         boolean near = distance < 34 * 34;
+        var eye = SolidView.facing(camera.pos.x() - s.blockPos.getX() - .5,
+                camera.pos.y() - s.blockPos.getY() - .5, camera.pos.z() - s.blockPos.getZ() - .5,
+                s.facing.getStepX(), s.facing.getStepZ());
         poses.pushPose();
         poses.translate(.5f, 0, .5f);
         poses.rotateDegrees(Axis.YP, switch (s.facing) {
@@ -38,23 +42,23 @@ final class AssemblyWorks {
         poses.scale(.0625f, .0625f, .0625f);
         poses.translate(-8, 0, -8);
         out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, sink) -> {
-            var table = new Table(pose, pose.copy(), sink, s.lightCoords);
-            table.indicators(s, near);
-            table.arm(AssemblyMotion.arm(false, s.phase), false, near, detail);
-            table.arm(AssemblyMotion.arm(true, s.phase), true, near, detail);
+            var table = new Table(pose, pose.copy(), sink, s.lightCoords, eye);
+            table.indicators(s);
+            table.arm(s.active ? AssemblyMotion.arm(false, s.phase) : LEFT_REST, false, near, detail);
+            table.arm(s.active ? AssemblyMotion.arm(true, s.phase) : RIGHT_REST, true, near, detail);
             if (s.active && near) table.place(s, detail);
         });
         poses.popPose();
     }
 
-    private record Table(PoseStack.Pose pose, PoseStack.Pose scratch, VertexConsumer sink, int light) {
+    private record Table(PoseStack.Pose pose, PoseStack.Pose scratch, VertexConsumer sink, int light, SolidView eye) {
         /// All positions are centres in the same 16-unit space as the baked shoulders.
         private void box(float x, float y, float z, float w, float h, float d, int top, int sides) {
-            LiquidMesh.volume(pose, sink, light, x-w/2, y-h/2, z-d/2, x+w/2, y+h/2, z+d/2, top, sides, INK);
+            LiquidMesh.solid(eye, pose, sink, light, x-w/2, y-h/2, z-d/2, x+w/2, y+h/2, z+d/2, top, sides, INK);
         }
 
         private void lamp(float x, float y, float z, float w, float h, float d, int rgb, int glow) {
-            LiquidMesh.volume(pose, sink, LightCoordsUtil.lightCoordsWithEmission(light, glow),
+            LiquidMesh.solid(eye, pose, sink, LightCoordsUtil.lightCoordsWithEmission(light, glow),
                     x-w/2, y-h/2, z-d/2, x+w/2, y+h/2, z+d/2, rgb, rgb, DARK);
         }
 
@@ -78,8 +82,8 @@ final class AssemblyWorks {
             link(ex,ez,x,z,10.34f,top,detail);
             box(ex,11.60f,ez,2.09f,3.37f,2.09f,metal,DARK);
             box(x,10.63f,z,1.61f,2.22f,1.78f,top,metal);
-            if (!near) return;
             box(sx,12.52f,sz,1.87f,1.65f,1.87f,metal,DARK);
+            if (!near) return;
             box(ex,13.25f,ez,1.58f,.58f,1.61f,top,metal);
             box(x,(y+9.55f)/2,z,.65f,9.55f-y,.74f,PEARL,STEEL);
             box(x,y+.22f,z,1.35f,.56f,1.11f,top,metal);
@@ -139,31 +143,28 @@ final class AssemblyWorks {
             }
         }
 
-        private void indicators(VesselRenderer.State s, boolean near) {
-            switch (s.mode) {
-                case ProcessBuffer.RUNNING -> {
-                    lamp(8,7.96f,11.45f,3.33f,.34f,.67f,s.quartet ? LILAC : MINT,7);
-                    if (s.boosted) lamp(8,8.03f,12.45f,2.50f,.45f,.52f,MINT,7);
-                }
-                case ProcessBuffer.JAMMED -> {
-                    lamp(8,8.14f,11.51f,3.65f,.79f,.89f,BLOCKED,10);
-                    if (!near) return;
-                    var path = Port.blocked(s.outlets);
-                    for (int i = -1; i <= 1; i++) {
-                        float x = 8 + path.x * 7.17f + (path.x == 0 ? i*1.50f : 0);
-                        float z = 8 + path.z * 7.13f + (path.x != 0 ? i*1.50f : 0);
-                        lamp(x, path.y > 0 ? 12.87f : path.y < 0 ? 6.64f : 7.82f,z,
-                                .78f,path.y != 0 ? .73f : 2.25f,.81f,BLOCKED,9);
-                    }
-                }
-                case ProcessBuffer.UNPOWERED -> {
-                    for (float x = 3; x <= 13; x += 10)
-                        lamp(x,13.94f,12.5f,1.53f,.55f,1.43f,GOLD,9);
-                }
-                case ProcessBuffer.NO_STOCK -> lamp(8,7.93f,11.43f,1.49f,.36f,.64f,STEEL,2);
-                case ProcessBuffer.PAUSED -> {
-                    lamp(7.36f,8,11.5f,.66f,.47f,.92f,PEARL,4);
-                    lamp(8.64f,8,11.5f,.66f,.47f,.92f,PEARL,4);
+        private void lens(float x, float y, float z, float w, float d, RunLight.Lens glass) {
+            LiquidMesh.solid(eye, pose, sink, glass.light(light),
+                    x-w/2, y-.05f, z-d/2, x+w/2, y+.33f, z+d/2,
+                    glass.top(), glass.side(), glass.shade());
+        }
+
+        /// The inlaid strip follows the clutch. A refusal lights the receiving
+        /// edge, not the motor, and stays seated on its rail in all six poses.
+        private void indicators(VesselRenderer.State s) {
+            boolean jam = s.mode == ProcessBuffer.JAMMED;
+            lens(8,7.83f,11.45f,3.76f,.84f,jam ? RunLight.IDLE.still() : s.pilot);
+            if (s.active && s.boosted) lens(8,7.44f,12.71f,2.28f,.52f,s.pilot);
+            if (!jam) return;
+            switch (Port.blocked(s.outlets)) {
+                case FRONT -> lens(8,5.51f,.85f,4.38f,.66f,s.pilot);
+                case REAR -> lens(8,7.44f,15.24f,4.38f,.99f,s.pilot);
+                case LEFT -> lens(.69f,5.88f,6.3f,1.04f,4.38f,s.pilot);
+                case RIGHT -> lens(15.31f,5.88f,6.3f,1.04f,4.38f,s.pilot);
+                case DOWN -> lens(8,5.42f,6.26f,3.72f,1.04f,s.pilot);
+                case UP -> {
+                    lens(3,13.32f,12.5f,1.48f,1.48f,s.pilot);
+                    lens(13,13.32f,12.5f,1.48f,1.48f,s.pilot);
                 }
             }
         }

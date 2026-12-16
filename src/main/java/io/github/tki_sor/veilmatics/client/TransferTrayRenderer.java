@@ -15,12 +15,11 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.world.item.ItemDisplayContext;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -31,7 +30,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 /// A deck is quiet when empty. The material nameplate rides on a deeper stack as the real cell fills.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 public final class TransferTrayRenderer implements BlockEntityRenderer<TransferTrayEntity, TransferTrayRenderer.State> {
-    private final ItemModelResolver models;
+    private final DeckIcons deck;
 
     @SubscribeEvent public static void register(RegisterEvent event) {
         event.register(ClientRegistries.BLOCK_ENTITY_RENDERER, ContentRegistry.JIG_SHUTTLE.getId(),
@@ -42,20 +41,22 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
                 () -> (BlockEntityRendererProvider<TransferTrayEntity, State>) TransferTrayRenderer::new);
     }
 
-    private TransferTrayRenderer(BlockEntityRendererProvider.Context context) { models = context.itemModelResolver(); }
+    private TransferTrayRenderer(BlockEntityRendererProvider.Context context) { deck = new DeckIcons(context.itemModelResolver()); }
 
     public static final class State extends BlockEntityRenderState {
         final ItemStackRenderState[] icons = new ItemStackRenderState[TransferTrayEntity.SLOTS];
-        int heights, hints, issue, tint;
+        int heights, hints, issue, punchSlot;
+        RunLight.Lens drive, outlet;
+        long trayStrokes;
         float turn, carriage, quota;
-        float slide, dx, dy, dz, yaw;
-        boolean near, jig, locating, coupled;
+        float dx, dy, dz, yaw;
+        boolean near, jig, locating, docking;
         SolidView eye = SolidView.RELATIVE;
         FittingMotion.Pose head;
         FittingMotion.Lip lip;
         ItemStackRenderState finished;
-        float cargoAge;
-        boolean blocked, loaded;
+        float cargoAge, fleckAge;
+        boolean blocked;
     }
 
     @Override public State createRenderState() { return new State(); }
@@ -66,194 +67,174 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
         var level = tray.getLevel();
         var pos = tray.getBlockPos();
         state.heights = state.hints = 0;
-        state.jig = state.locating = state.coupled = false;
-        state.slide = 0;
+        state.trayStrokes = 0;
+        state.jig = state.locating = state.docking = false;
         state.lip = null;
-        state.blocked = state.loaded = false;
+        state.finished = null;
+        state.blocked = false;
         if (level == null || pos.getY() > WorkshopCutaway.ceiling()) return;
         state.near = camera.distanceToSqr(pos.getX() + .5, pos.getY() + .25, pos.getZ() + .5) <= 22 * 22;
-        state.turn = -tray.getBlockState().getValue(TransferTrayBlock.FACE).toYRot();
         var jig = tray instanceof JigTableEntity table ? table : null;
         var station = tray instanceof LocatorTableEntity body ? body : null;
-        if (jig != null || station != null) {
-            var normal = tray.getBlockState().getValue(TransferTrayBlock.FACE);
-            var right = normal.getCounterClockWise();
-            double x = 16 * (camera.x - pos.getX() - .5);
-            double z = 16 * (camera.z - pos.getZ() - .5);
-            state.eye = new SolidView(x * right.getStepX() + z * right.getStepZ(),
-                    16 * (camera.y - pos.getY()) - (jig == null ? 6 : 8),
-                    x * normal.getStepX() + z * normal.getStepZ());
-        }
+        if (jig == null && station == null && !tray.occupied()) return;
+        var normal = tray.getBlockState().getValue(TransferTrayBlock.FACE);
+        state.turn = -normal.toYRot();
+        var across = normal.getCounterClockWise();
+        double relX = 16 * (camera.x - pos.getX() - .5);
+        double relZ = 16 * (camera.z - pos.getZ() - .5);
+        state.eye = new SolidView(relX * across.getStepX() + relZ * across.getStepZ(),
+                16 * (camera.y - pos.getY()) - (jig != null ? 8 : station != null ? 6 : 0),
+                relX * normal.getStepX() + relZ * normal.getStepZ());
+        long now = level.getGameTime();
         if (station != null) {
             state.locating = true;
             state.issue = station.issue();
-            state.carriage = station.closure(level.getGameTime(), partial);
-            state.tint = switch (station.phase()) {
-                case CLAMP, SLIDE, DONE -> 0xFF8DE9C7;
-                case EXTRA, UNSAFE, BACKWARDS, OUTLET -> 0xFFE98359;
-                case POWER, PARTS -> 0xFFE9BE79;
-                default -> 0xFF415567;
+            state.carriage = station.closure(now, partial);
+            state.drive = switch (station.phase()) {
+                case CLAMP, HOLD -> station.receivedJ(now) > 0 ? RunLight.WORK.still() : RunLight.IDLE.still();
+                case SLIDE -> fresh(now - station.handedAt()) ? RunLight.WORK.still() : RunLight.IDLE.still();
+                case POWER, PAUSE, APART, NO_DIE -> RunLight.OFF.still();
+                case DONE, OUTLET, UNSAFE, BACKWARDS -> RunLight.FULL.still();
+                case PARTS, EXTRA -> RunLight.IDLE.still();
             };
         }
         if (jig != null) {
-            state.coupled = jig.paired();
-            // The finishing table owns this set from the moment of transfer.
-            // Draw it travelling, never a second, decorative copy of these items.
-            float age = level.getGameTime() - jig.transferred() + partial;
+            state.jig = true;
+            state.issue = jig.issue();
+            float age = now - jig.transferred() + partial;
+            float stamped = now - jig.stamp() + partial;
+            state.cargoAge = stamped;
+            // The new set belongs to the finishing table from the instant of transfer.
             if (age >= 0 && age < 7) {
-                var front = tray.getBlockState().getValue(TransferTrayBlock.FACE);
-                var right = front.getCounterClockWise();
                 var origin = jig.origin();
-                float t = age / 7;
-                state.slide = 1 - t * t * (3 - 2 * t);
-                state.dx = 16 * (origin.getStepX() * right.getStepX() + origin.getStepZ() * right.getStepZ());
-                state.dy = 16 * origin.getStepY() - 2;
-                state.dz = 16 * (origin.getStepX() * front.getStepX() + origin.getStepZ() * front.getStepZ());
-                state.yaw = net.minecraft.util.Mth.wrapDegrees(-jig.heading().toYRot() - state.turn);
+                var dock = FittingMotion.dock(age, origin.getStepY());
+                state.docking = true;
+                state.dx = 16 * along(origin, across) * dock.remaining();
+                state.dy = dock.height();
+                state.dz = 16 * along(origin, normal) * dock.remaining();
+                state.yaw = Mth.wrapDegrees(-jig.heading().toYRot() - state.turn) * dock.remaining();
             }
             var exit = jig.outfeed();
             if (exit != null) {
-                var front = tray.getBlockState().getValue(TransferTrayBlock.FACE);
-                var right = front.getCounterClockWise();
-                int x = exit.getStepX() * right.getStepX() + exit.getStepZ() * right.getStepZ();
-                int z = exit.getStepX() * front.getStepX() + exit.getStepZ() * front.getStepZ();
-                state.lip = FittingMotion.lip(x, exit.getStepY(), z);
+                state.lip = FittingMotion.lip(along(exit, across), exit.getStepY(), along(exit, normal));
                 state.blocked = jig.phase() == JigTableEntity.Phase.BLOCKED;
-                state.loaded = jig.slide() > 0 && jig.product() != Items.AIR;
-                if (state.loaded && state.near) {
-                    state.cargoAge = level.getGameTime() - jig.stamp() + partial;
-                    if (state.finished == null) state.finished = new ItemStackRenderState();
-                    state.finished.clear();
-                    models.updateForTopItem(state.finished, new ItemStack(jig.product()), ItemDisplayContext.FIXED,
-                            level, null, 0);
-                }
+                boolean loaded = jig.slide() > 0 && jig.product() != Items.AIR;
+                state.outlet = state.blocked ? RunLight.BLOCKED.at(now, partial, pos)
+                        : loaded ? RunLight.FULL.still() : RunLight.OFF.still();
+                if (loaded && state.near) state.finished = deck.icon(jig.product(), level);
             }
-            state.jig = true;
-            state.issue = jig.issue();
             int stencil = 0;
             for (int slot = 0; slot < TransferTrayEntity.SLOTS; ++slot) {
                 if (jig.print(slot) != Items.AIR) stencil |= 1 << slot;
             }
-            state.head = FittingMotion.sample(stencil, jig.carriage(level.getGameTime(), partial),
-                    (float) jig.charge() / JigTableEntity.WORK_J,
-                    (level.getGameTime() - jig.stamp() + partial) / JigTableEntity.STEP, age / JigTableEntity.STEP);
+            state.punchSlot = 31 - Integer.numberOfLeadingZeros(stencil);
+            state.head = FittingMotion.sample(stencil, jig.carriage(now, partial),
+                    (float) jig.charge() / JigTableEntity.WORK_J, stamped / JigTableEntity.STEP, age / JigTableEntity.STEP);
+            state.fleckAge = state.near && state.punchSlot >= 0 && stamped >= 0 && stamped < WorkDust.WINDOW
+                    && WorkDust.enabled() ? stamped : -1;
             state.quota = jig.dialGoal() == 0 ? -1 : (float) jig.dialFilled() / jig.dialGoal();
-            state.tint = switch (jig.phase()) {
-                case SENT, WORK, FILLED -> 0xFF83F4CA;
-                case EXTRA, UNSAFE, BLOCKED -> 0xFFE98359;
-                case POWER, PARTS -> 0xFFE9BE79;
-                default -> 0xFF4B7378;
+            state.drive = switch (jig.phase()) {
+                case WORK -> jig.receivedJ(now) > 0 || fresh(age) ? RunLight.WORK.still() : RunLight.IDLE.still();
+                case SENT -> fresh(stamped) ? RunLight.WORK.still() : RunLight.IDLE.still();
+                case FILLED, UNSAFE -> RunLight.FULL.still();
+                case STOP, POWER, BLANK -> RunLight.OFF.still();
+                case EXTRA, PARTS, BLOCKED -> RunLight.IDLE.still();
             };
+        }
+        if (state.near && jig == null && station == null && tray.settling(now)) {
+            state.trayStrokes = TraySprings.snapshot(tray, now, partial);
         }
         for (int i = 0; i < state.icons.length; i++) {
             var sample = tray.mark(i);
-            if (tray.height(i) == 0 || sample == Items.AIR) {
-                if (station != null) sample = station.print(i);
-                else if (jig != null) sample = jig.print(i);
-                if (sample == Items.AIR) continue;
-                state.hints |= 1 << i;
-                if (state.locating || state.coupled) continue;
+            int pile = tray.height(i);
+            if (pile == 0 || sample == Items.AIR) {
+                if (station != null && station.print(i) != Items.AIR || jig != null && jig.print(i) != Items.AIR)
+                    state.hints |= 1 << i;
+                continue;
             }
-            state.heights |= tray.height(i) << (2 * i);
-            if (!state.near) continue;
-            var icon = state.icons[i];
-            if (icon == null) icon = state.icons[i] = new ItemStackRenderState();
-            icon.clear();
-            models.updateForTopItem(icon, new ItemStack(sample), ItemDisplayContext.FIXED, level, null, 0);
+            state.heights |= pile << (2 * i);
+            if (state.near) state.icons[i] = deck.icon(sample, level);
         }
     }
 
+    private static boolean fresh(float ticks) {
+        return ticks >= 0 && ticks < JigTableEntity.STEP;
+    }
+
+    private static int along(Direction direction, Direction axis) {
+        return direction.getStepX() * axis.getStepX() + direction.getStepZ() * axis.getStepZ();
+    }
+
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector collector, CameraRenderState camera) {
+        boolean tray = !state.locating && !state.jig;
         int heights = state.heights, light = state.lightCoords;
-        if (heights == 0 && !state.jig && !state.locating) return;
-        int hints = state.hints;
-        int issue = state.jig || state.locating ? state.issue : -1, tint = state.tint;
+        if (tray && heights == 0) return;
         poses.pushPose();
         poses.translate(.5F, state.jig ? .5F : state.locating ? .375F : 0F, .5F);
         poses.scale(.0625F, .0625F, .0625F);
         poses.rotateDegrees(Axis.YP, state.turn);
-        if (state.locating || state.jig) {
-            var eye = state.eye;
-            boolean near = state.near;
-            if (state.locating) {
-                float gap = 7.18F - .95F * state.carriage;
-                collector.submitCustomGeometry(poses, RenderTypes.entitySolid(PressBridge.ATLAS), (m, out) ->
-                        PressBridge.jaws(m, out, light, eye, gap, near, tint));
-            } else {
-                var spindle = state.head;
-                var lip = state.lip;
-                boolean loaded = state.loaded, blocked = state.blocked;
-                collector.submitCustomGeometry(poses, RenderTypes.entitySolid(PressBridge.ATLAS), (m, out) -> {
-                    PressBridge.gantry(m, out, light, eye, spindle, near, tint);
-                    if (lip != null) PressBridge.lip(m, out, light, eye, lip, near, blocked, loaded);
-                });
-                // No decorative result on a successful direct handoff. A
-                // second piece appears only while still owned by this slide.
-                if (near && loaded && lip != null && !state.finished.isEmpty()) {
-                    poses.pushPose();
-                    float age = state.cargoAge;
-                    poses.translate(lip.cargoX(age), lip.cargoY(age), lip.cargoZ(age));
-                    CarriedPart.hold(state.finished, poses, collector, light, 2.34F, 1.15F, 0);
-                    poses.popPose();
-                }
-            }
-        }
-        if (state.jig) {
-            float quota = state.quota;
-            collector.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (m, out) -> {
-                if (quota >= 0) {
-                    LiquidMesh.volume(m, out, light, -4.92F, 1.13F, 7.96F, 4.92F, 2F, 8.03F,
-                            0xFF3C505C, 0xFF162431, 0xFF12202D);
-                    if (quota > 0) {
-                        int ink = quota == 1 ? 0xFF7DE5C7 : 0xFFEDBA6D;
-                        LiquidMesh.volume(m, out, light, -4.72F, 1.31F, 8.02F, -4.72F + 9.44F * quota, 1.84F, 8.09F,
-                                ink, ink, 0xFF433935);
-                    }
-                }
-                LiquidMesh.volume(m, out, light, -2.42F, 3.99F, 7.06F, 2.42F, 4.22F, 7.72F,
-                        tint, tint, 0xFF354558);
-            });
-        }
-        if (state.slide > 0) {
-            float s = state.slide;
-            poses.translate(s * state.dx, s * state.dy + 6 * s * (1 - s), s * state.dz);
-            poses.rotateDegrees(Axis.YP, s * state.yaw);
-        }
-        collector.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (m, out) -> {
-            for (int i = 0; i < TransferTrayEntity.SLOTS; i++) {
-                int pile = (heights >> (2 * i)) & 3;
-                float x = (i % 3 - 1) * 4, z = (i / 3 - 1) * 4;
-                if (pile == 0) {
-                    if ((hints & (1 << i)) != 0) {
-                        int ink = issue == i ? tint : 0xFF7E9994;
-                        LiquidMesh.volume(m, out, light, x - .93F, 4.01F, z + 1.33F,
-                                x + .93F, 4.21F, z + 1.61F, ink, ink, 0xFF2C3640);
-                    }
-                    continue;
-                }
-                float h = 3.32F + pile * .58F;
-                LiquidMesh.volume(m, out, light, x - 1.76F, 3F, z - 1.76F, x + 1.76F, h, z + 1.76F,
-                        0xFF364C5B, 0xFF254052, 0xFF132A37);
-                int lip = issue == i ? tint : pile == 3 ? 0xFFEBA866 : pile == 2 ? 0xFF68CDB4 : 0xFF578A89;
-                LiquidMesh.volume(m, out, light, x - 1.76F, h - .5F, z + 1.62F, x + 1.76F, h + .04F, z + 1.81F,
-                        lip, lip, 0xFF182C36);
-            }
-        });
-        if (state.near) for (int i = 0; i < state.icons.length; i++) {
-            int pile = (heights >> (2 * i)) & 3;
-            boolean printed = (hints & (1 << i)) != 0;
-            if (pile == 0 && (!printed || state.locating || state.coupled) || state.icons[i] == null || state.icons[i].isEmpty()) continue;
+        var eye = state.eye;
+        boolean near = state.near;
+        if (state.docking) {
             poses.pushPose();
-            float x = (i % 3 - 1) * 4F, z = (i / 3 - 1) * 4F;
-            if (printed) {
-                poses.translate(x, 4.18F, z);
-                CarriedPart.hold(state.icons[i], poses, collector, light, 1.77F, .115F, 0);
-            } else {
-                poses.translate(x, 3.38F + pile * .58F, z);
-                CarriedPart.rest(state.icons[i], poses, collector, light, 3.28F, 1.44F);
-            }
+            poses.translate(state.dx, state.dy, state.dz);
+            poses.rotateDegrees(Axis.YP, state.yaw);
+        }
+        if (tray) {
+            TraySprings.draw(poses, collector, light, eye, heights, state.trayStrokes, near);
+        } else if (heights != 0 || near && state.hints != 0) {
+            int hints = state.hints, issue = state.issue;
+            var deckEye = state.docking ? slidingEye(state) : eye;
+            collector.submitCustomGeometry(poses, RenderTypes.entitySolid(PressBridge.ATLAS), (m, out) ->
+                    PressBridge.pockets(m, out, light, deckEye, heights, hints, issue, near));
+        }
+        float contact = PressBridge.seat(1);
+        if (near) for (int i = 0; i < state.icons.length; i++) {
+            int pile = (heights >> (2 * i)) & 3;
+            if (pile == 0 || state.icons[i] == null) continue;
+            poses.pushPose();
+            float seat = tray ? TraySprings.seat(pile, state.trayStrokes, i) : PressBridge.seat(pile);
+            poses.translate((i % 3 - 1) * 4F, seat, (i / 3 - 1) * 4F);
+            float height = CarriedPart.bed(state.icons[i], poses, collector, light,
+                    tray ? 3.28F : 3.14F, tray ? 1.44F : 1.12F, false);
+            if (state.jig && !state.docking && i == state.punchSlot) contact = seat + height;
             poses.popPose();
         }
+        if (state.docking) poses.popPose();
+        var drive = state.drive;
+        if (state.locating) {
+            float gap = 7.18F - .64F * state.carriage;
+            collector.submitCustomGeometry(poses, RenderTypes.entitySolid(PressBridge.ATLAS), (m, out) ->
+                    PressBridge.jaws(m, out, light, eye, gap, near, drive));
+        } else if (state.jig) {
+            var head = state.head;
+            var lip = state.lip;
+            var outlet = state.outlet;
+            boolean blocked = state.blocked;
+            int slot = state.punchSlot;
+            float surface = contact, quota = state.quota, fleck = state.fleckAge;
+            collector.submitCustomGeometry(poses, RenderTypes.entitySolid(PressBridge.ATLAS), (m, out) -> {
+                PressBridge.gantry(m, out, light, eye, head, near, drive, surface);
+                if (lip != null) PressBridge.lip(m, out, light, eye, lip, near, blocked, outlet);
+                if (quota >= 0) PressBridge.quota(m, out, light, eye, quota);
+                if (fleck >= 0) WorkDust.CRIMP.drawPixels(m, out, light, (slot % 3 - 1) * 4, surface + .12F,
+                        (slot / 3 - 1) * 4, slot >= 6 ? Direction.NORTH : Direction.SOUTH, fleck);
+            });
+            // A refused preflight raises the latch but does not manufacture a piece.
+            if (lip != null && state.finished != null) {
+                poses.pushPose();
+                float age = state.cargoAge;
+                poses.translate(lip.cargoX(age), lip.cargoY(age), lip.cargoZ(age));
+                CarriedPart.rest(state.finished, poses, collector, light, 1.90F, lip.dy() > 0 ? .36F : .72F);
+                poses.popPose();
+            }
+        }
         poses.popPose();
+    }
+
+    private static SolidView slidingEye(State state) {
+        double x = state.eye.x() - state.dx, z = state.eye.z() - state.dz;
+        double r = Math.toRadians(state.yaw), cos = Math.cos(r), sin = Math.sin(r);
+        return new SolidView(x * cos - z * sin, state.eye.y() - state.dy, z * cos + x * sin);
     }
 }

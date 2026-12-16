@@ -8,15 +8,12 @@ import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.simulation.CellMotion;
 import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
 import java.util.HashMap;
-import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemDisplayContext;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
 
@@ -27,11 +24,10 @@ final class CellTray {
         private static final Batch EMPTY = new Batch(null, null, null);
     }
 
-    private final ItemModelResolver models;
+    private final DeckIcons icons;
     private final Map<Integer,Batch> recipes = new HashMap<>();
-    private final Map<Item,ItemStackRenderState> icons = new IdentityHashMap<>();
 
-    CellTray(ItemModelResolver models) { this.models = models; }
+    CellTray(ItemModelResolver models) { icons = new DeckIcons(models); }
 
     private static @Nullable Item one(List<RecipeStack> list, RecipePort side) {
         for (var row : list) if (row.port() == side && row.alternatives().size() == 1)
@@ -48,19 +44,6 @@ final class CellTray {
                         one(row.produced(), RecipePort.RIGHT));
         }
         return Batch.EMPTY;
-    }
-
-    /// The fixed default stacks are shared for the lifetime of this renderer,
-    /// not across a resource reload. Respect animated resource-pack overrides.
-    private @Nullable ItemStackRenderState icon(@Nullable Item item, Level world) {
-        if (item == null) return null;
-        var cached = icons.get(item);
-        if (cached != null) return cached;
-        var resolved = new ItemStackRenderState();
-        models.updateForTopItem(resolved, new ItemStack(item), ItemDisplayContext.FIXED, world, null, 0);
-        if (resolved.isEmpty()) return null;
-        if (!resolved.isAnimated()) icons.put(item, resolved);
-        return resolved;
     }
 
     static RunLight.Lens lens(int mode, long tick, float partial, VesselRenderer.State state) {
@@ -116,7 +99,7 @@ final class CellTray {
         float height = .46f - .17f * slide;
         float support = y - .57f*slide;
         float z = 6.53f;
-        var plate = new Piece(close ? icon(finished ? recipe.product : recipe.feed,world) : null,
+        var plate = new Piece(close ? icons.icon(finished ? recipe.product : recipe.feed,world) : null,
                 8 + main.x*6.89f*exit, support + drop*exit, z + main.z*(main.z < 0 ? 5.4f : 8.32f)*exit,
                 span, height);
         Piece scrap = null;
@@ -128,7 +111,7 @@ final class CellTray {
             float sideStep = by.y != 0 ? -1.64f : by.x == 0 ? -2.12f : 0;
             float rear = by.z < 0 ? -2.86f : by.z > 0 ? 11.3f : by.x != 0 ? .77f : 0;
             float fall = by.y > 0 ? 4.9f : by.y < 0 ? -6.86f : 0;
-            scrap = new Piece(close ? icon(recipe.residue,world) : null,8+sideStep+by.x*7.08f*t,
+            scrap = new Piece(close ? icons.icon(recipe.residue,world) : null,8+sideStep+by.x*7.08f*t,
                     10.39f+fall*t,3.77f+rear*t,by.y != 0 ? 1.19f : 1.52f,.27f);
         }
         return new Frame(support,finished,plate,scrap);

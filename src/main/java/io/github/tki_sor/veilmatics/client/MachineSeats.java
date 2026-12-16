@@ -60,16 +60,18 @@ public final class MachineSeats {
     private void attach(ModelEvent.ModifyBakingResult event, Block machine, Mill mill) {
         var models = event.getBakingResult().blockStateModels();
         var fitted = new EnumMap<Direction, BlockStateModelPart[]>(Direction.class);
+        var leads = new EnumMap<Direction, BlockStateModelPart[]>(Direction.class);
         for (var state : machine.getStateDefinition().getPossibleStates()) {
             var source = models.get(state);
             if (source == null) continue;
             var front = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
-            var parts = fitted.computeIfAbsent(front, dir -> profiles(mill, dir));
-            models.put(state, IntakeShell.wrap(source, parts));
+            var parts = fitted.computeIfAbsent(front, dir -> profiles(mill, dir, false));
+            var terminals = leads.computeIfAbsent(front, dir -> profiles(mill, dir, true));
+            models.put(state, IntakeShell.wrap(source, parts, terminals));
         }
     }
 
-    private BlockStateModelPart[] profiles(Mill mill, Direction front) {
+    private BlockStateModelPart[] profiles(Mill mill, Direction front, boolean cable) {
         int turns = switch (front) {
             case NORTH -> 0;
             case EAST -> 1;
@@ -79,7 +81,8 @@ public final class MachineSeats {
         };
         var parts = new BlockStateModelPart[6];
         for (var side : SIDES) {
-            var pieces = SeatCasting.pieces(mill, CellEnvelope.port(front, side));
+            var port = CellEnvelope.port(front, side);
+            var pieces = cable ? SeatCasting.terminal(mill, port) : SeatCasting.pieces(mill, port);
             if (pieces.isEmpty()) continue;
             var quads = new ArrayList<BakedQuad>();
             for (var p : pieces) {

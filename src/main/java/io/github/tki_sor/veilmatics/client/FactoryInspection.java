@@ -174,12 +174,10 @@ final class FactoryInspection {
         if (device instanceof WeirBlock.Flume gate) return weir(gate.stage(), gate.main(tick), gate.spill(tick), details);
         if (device instanceof CaseRollerEntity cases) return roller(cases.phase(), cases.job(), cases.units());
         if (device instanceof TwinOutfeedEntity arms) {
-            // The stop flag covers both a paused drive and a refused landing.
-            // Don't attribute an undelivered pair to a full store without proof.
             int items = Integer.bitCount(arms.loadMask() & 3);
             boolean waiting = arms.stalled();
             int mode = items == 0 || waiting ? ProcessBuffer.IDLE : ProcessBuffer.RUNNING;
-            String label = items == 0 ? "hold" : waiting ? "awaiting_pickup" : "active";
+            String label = items == 0 ? "hold" : arms.braked() ? "pause" : waiting ? "awaiting_pickup" : "active";
             return new Row(mode, Component.translatable("factory.veilmatics." + label),
                     details && items > 0 && arms.icon() != Items.AIR
                             ? arms.icon().getDefaultInstance().getHoverName().copy().append(" × " + items) : null, Detail.CARGO);

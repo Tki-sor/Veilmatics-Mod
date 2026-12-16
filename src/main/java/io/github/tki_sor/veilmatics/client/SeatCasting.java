@@ -63,6 +63,37 @@ final class SeatCasting {
         return List.copyOf(cast);
     }
 
+    /// The cable ends at the block boundary. Bridge recessed metalwork
+    /// without running a wire through a flywheel, a gauge or the cell bath.
+    static List<Piece> terminal(Mill mill, Port face) {
+        if (face == Port.DOWN || mill == Mill.LADLE || mill == Mill.FURNACE) return List.of();
+        if (mill == Mill.CELL && face == Port.UP) {
+            // Over the rectifier, not under the moving electrodes.
+            return List.of(new Piece(6.25f,15.22f,6.08f,3.5f,.74f,3.84f,BLACK,false),
+                    new Piece(6.81f,14.82f,7.24f,2.38f,.4f,4.31f,IRON,false));
+        }
+        if (mill == Mill.BOILER && (face == Port.FRONT || face == Port.REAR)) {
+            var sleeve = new Piece(5.96f,5.98f,.04f,4.08f,4.04f,1.46f,BLACK,false);
+            var lug = new Piece(7.61f,6.44f,1.5f,2.94f,3.12f,1.89f,IRON,false);
+            return face == Port.FRONT ? List.of(sleeve, lug) : List.of(sleeve.mirrorDepth(), lug.mirrorDepth());
+        }
+        if (mill == Mill.CELL || mill == Mill.BOILER && (face == Port.LEFT || face == Port.RIGHT)) {
+            float inset = switch (face) {
+                case FRONT, REAR -> 1.2f;
+                case LEFT -> mill == Mill.BOILER ? 1 : .59f;
+                default -> mill == Mill.BOILER ? .5f : .59f;
+            };
+            var shoe = new Piece(6.07f,6.06f,.04f,3.86f,3.88f,inset-.04f,BLACK,false);
+            for (int i=0; i<face.ordinal(); i++) shoe = shoe.turn();
+            if (face == Port.REAR)
+                return List.of(shoe,new Piece(6.58f,7.17f,10.8f,2.84f,1.96f,4,IRON,false));
+            return List.of(shoe);
+        }
+        // Pumps and thermal columns share the fixed mounting plate, never
+        // a water spout or a turquoise fill mark.
+        return pieces(mill, face).stream().filter(p -> p.finish != TEAL).toList();
+    }
+
     /// Either medium may arrive here. The boot ends on the inset receiver;
     /// both concentric windows stay clear, even on a shared or rotated port.
     private static void quench(List<Piece> cast, Port face) {
@@ -127,13 +158,12 @@ final class SeatCasting {
 
     private static void boiler(List<Piece> cast, Port face) {
         if (face == Port.UP) {
-            // Straddle the connecting rod (its top is y=15.08). The down leg
-            // is offset onto the back edge of the pressure jacket.
-            cast.add(new Piece(5.38f,15.31f,5.51f,5.24f,.65f,5.28f,BLACK,false));
-            cast.add(new Piece(6.28f,15.18f,6.12f,4.81f,.55f,4.98f,IRON,false));
-            cast.add(new Piece(8.73f,12.83f,9.26f,2.36f,2.73f,1.84f,IRON,false));
-            cast.add(new Piece(8.57f,14.08f,9.15f,2.69f,.56f,2.11f,BRASS,true));
-            cast.add(new Piece(6.17f,15.47f,10.8f,2.26f,.43f,.6f,TEAL,true));
+            // The sloping crossover rises behind this seat. Anchor the
+            // down leg to the front ledge of the stationary pressure shell.
+            cast.add(new Piece(5.82f,15.43f,5.75f,4.36f,.53f,3.09f,BLACK,false));
+            cast.add(new Piece(6.82f,14.52f,5.62f,3.88f,.91f,1.55f,IRON,false));
+            cast.add(new Piece(9.11f,12.72f,5.59f,1.59f,1.80f,1.56f,IRON,false));
+            cast.add(new Piece(8.96f,13.61f,5.42f,1.93f,.44f,1.77f,BRASS,true));
             return;
         }
         if (face == Port.FRONT || face == Port.REAR) {

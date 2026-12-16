@@ -140,6 +140,7 @@ public final class TwinOutfeedTest {
         t.startSequence().thenWaitUntil(() -> t.assertValueEqual(twin.signal(), 15, "Both shoes actually filled"))
                 .thenExecuteAfter(25, () -> {
             t.assertTrue(twin.stalled() && trays(level, p.north()) == 0, "Coupled mode quotes both lanes first");
+            t.assertValueEqual(twin.refusedMask(), 2, "Only the unconnected copper wing reports a jam");
             var reg = level.registryAccess();
             var save = twin.saveWithFullMetadata(reg);
             var restored = (TwinOutfeedEntity)BlockEntity.loadStatic(p, state, save, reg);
@@ -154,10 +155,12 @@ public final class TwinOutfeedTest {
         }).thenExecuteAfter(25, () -> {
             t.assertTrue(twin.signal() == 15 && trays(level, p.north()) + trays(level, p.above()) == 0,
                     "Redstone keeps paid cargo on the shoes");
+            t.assertTrue(twin.braked() && twin.refusedMask() == 0, "Paused shoes are not blocked outlets");
             level.setBlockAndUpdate(p.east(), Blocks.AIR.defaultBlockState());
         }).thenWaitUntil(() -> {
             t.assertTrue(trays(level, p.north()) == 1 && trays(level, p.above()) == 1, "Remapped live outlet applied");
             t.assertTrue(twin.stowed() && spent(level, p) == 2_800, "Brake never charges twice");
+            t.assertTrue(!twin.braked() && twin.refusedMask() == 0, "Ready apron clears both stops");
         }).thenSucceed();
     }
 

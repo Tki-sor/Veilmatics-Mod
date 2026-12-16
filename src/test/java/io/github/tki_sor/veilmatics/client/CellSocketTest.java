@@ -88,7 +88,8 @@ public final class CellSocketTest {
         for (var mill : SeatCasting.Mill.values()) for (var port : Port.values()) {
             var pieces = SeatCasting.pieces(mill, port);
             require(pieces.isEmpty() == (port == Port.DOWN), "flush feet only: " + mill + "/" + port);
-            for (var p : pieces) {
+            var terminal = SeatCasting.terminal(mill, port);
+            for (var casting : java.util.List.of(pieces, terminal)) for (var p : casting) {
                 // Rotated AABBs remain in the host and return exactly to their original pose.
                 var q = p;
                 for (int i=0; i<4; ++i) {
@@ -103,7 +104,7 @@ public final class CellSocketTest {
                 if (mill == SeatCasting.Mill.BOILER) {
                     for (var z : new float[]{ 2.44f, 12.72f })
                         require(!intersects(p,.62f,3.62f,z,6.76f,6.76f,.84f), "blocked flywheel " + port);
-                    require(!intersects(p,5.54f,14,7.24f,4.92f,1.08f,1.67f), "blocked piston " + port);
+                    require(!intersects(p,4.28f,11.65f,8.88f,7.44f,4.35f,1.4f), "blocked crossover " + port);
                     require(!intersects(p,10.98f,5.87f,1.77f,1.98f,5.42f,1.25f), "hidden boiler gauge");
                 }
                 if (mill == SeatCasting.Mill.PUMP) {

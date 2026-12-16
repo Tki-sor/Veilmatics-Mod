@@ -19,6 +19,7 @@ import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.CellMotion;
 import io.github.tki_sor.veilmatics.simulation.AssemblyMotion;
+import io.github.tki_sor.veilmatics.simulation.thermal.AlloyFurnaceRule;
 import net.minecraft.core.Direction;
 import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -29,6 +30,7 @@ import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -56,7 +58,6 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         int kind;
         int towerLinks;
         int blastCourses, crownLight;
-        RunLight.Lens tapLens = RunLight.OFF.still();
         public float level, mark, phase, time, shaftAngle;
         float firing, flicker;
         boolean vent;
@@ -86,6 +87,22 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         if (paid) return RunLight.WORK.still();
         return (reserve && (s.mode == ProcessBuffer.IDLE || s.mode == ProcessBuffer.RUNNING)
                 ? RunLight.IDLE : RunLight.OFF).still();
+    }
+
+    /// A receipt may outlive its stroke on the client. The drive and the lamp
+    /// must stop together, even if no replacement sample arrives at the deadline.
+    private static void materialStroke(ProcessBuffer entity, State state, Level world, float partial, int span) {
+        long now = world.getGameTime();
+        state.mode = entity.mode();
+        state.outlets = entity.outlets();
+        state.time = state.mode == ProcessBuffer.RUNNING ? now - entity.sampleTick() + partial : span;
+        state.active = state.time >= 0 && state.time < span;
+        var lamp = switch (state.mode) {
+            case ProcessBuffer.UNPOWERED, ProcessBuffer.PAUSED -> RunLight.OFF;
+            case ProcessBuffer.JAMMED -> RunLight.BLOCKED;
+            default -> state.active ? RunLight.WORK : RunLight.IDLE;
+        };
+        state.pilot = lamp.at(now, partial, state.blockPos);
     }
 
     @Override public void extractRenderState(ProcessBuffer entity, State state, float partial, Vec3 camera,
@@ -127,48 +144,37 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             return;
         }
         if (block.is(ContentRegistry.BLAST_FOUNDRY.get())) {
+            if (state.blockPos.distToCenterSqr(camera) > 48 * 48) return;
             state.kind = State.BLAST;
             state.facing = block.getValue(BlastFoundryBlock.FACING);
             state.level = (float) entity.waterMb() / ProcessWater.CAPACITY_MB;
-            state.mode = entity.mode();
-            state.time = state.mode == ProcessBuffer.RUNNING
-                    ? (world.getGameTime() - entity.sampleTick()) + partial : 10;
-            state.active = state.time >= 0 && state.time < 10;
+            materialStroke(entity, state, world, partial, PowerWindow.TICKS);
             state.recipe = entity.recipe();
             state.ejecting = state.active && (state.recipe & HotBlast.POURED) != 0;
             state.phase = Math.clamp((float) entity.joules() / HotBlast.WORK_J, 0f, 1f);
-            state.outlets = entity.outlets();
-            BlastWorks.sample(state, world, partial);
+            BlastWorks.sample(state, world);
             return;
         }
         if (block.is(ContentRegistry.RIFFLE_TABLE.get())) {
             state.kind = State.RIFFLE;
             state.facing = block.getValue(RiffleBlock.FACING);
             state.level = (float) entity.waterMb() / ProcessWater.CAPACITY_MB;
-            state.mode = entity.mode();
-            state.time = state.mode == ProcessBuffer.RUNNING
-                    ? (world.getGameTime() - entity.sampleTick()) + partial : 10;
-            state.active = state.time >= 0 && state.time < 10;
+            materialStroke(entity, state, world, partial, PowerWindow.TICKS);
             state.recipe = entity.recipe();
             state.ejecting = state.active && (state.recipe & RiffleBlock.PAID) != 0;
             if (!state.ejecting && (state.recipe & RiffleBlock.PAID) != 0) state.recipe = 0;
             state.phase = Math.clamp((float) entity.joules() / RiffleBlock.WORK_J, 0f, 1f);
             return;
         }
-        if (block.is(ContentRegistry.LAVA_LADLE.get())) {
-            state.kind = State.LADLE;
-            state.facing = block.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING);
-            state.mode = entity.mode();
-            state.active = state.mode == ProcessBuffer.RUNNING;
-            state.phase = state.active ? (world.getGameTime() - entity.sampleTick() + partial) / 12f : 0;
-            return;
-        }
-        if (block.is(ContentRegistry.ROCK_CONDENSER.get())) {
-            state.kind = State.QUENCH;
-            state.level = (float) entity.waterMb() / ProcessWater.CAPACITY_MB;
-            state.mark = (float) entity.lavaMb() / ProcessWater.QUENCH_LAVA_MB;
-            state.active = entity.mode() == ProcessBuffer.RUNNING;
-            state.phase = state.active ? (world.getGameTime() - entity.sampleTick() + partial) / 12f : 0;
+        if (block.is(ContentRegistry.LAVA_LADLE.get()) || block.is(ContentRegistry.ROCK_CONDENSER.get())) {
+            state.kind = block.is(ContentRegistry.LAVA_LADLE.get()) ? State.LADLE : State.QUENCH;
+            state.facing = block.getValue(BlockStateProperties.HORIZONTAL_FACING);
+            materialStroke(entity, state, world, partial, 12);
+            state.phase = state.active ? state.time / 12f : 0;
+            if (state.kind == State.QUENCH) {
+                state.level = (float) entity.waterMb() / ProcessWater.CAPACITY_MB;
+                state.mark = (float) entity.lavaMb() / ProcessWater.QUENCH_LAVA_MB;
+            }
             return;
         }
         if (block.is(ContentRegistry.STEAM_ENGINE.get())) {
@@ -236,9 +242,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             state.phase = block.getValue(AlloyFurnaceBlock.PROGRESS);
             state.mark = block.getValue(AlloyFurnaceBlock.HEAT);
             state.recipe = entity.recipe();
-            state.mode = entity.mode();
-            state.active = state.mode == ProcessBuffer.RUNNING;
-            state.time = (world.getGameTime() - entity.sampleTick()) + partial;
+            materialStroke(entity, state, world, partial, AlloyFurnaceRule.STEP_TICKS);
             state.cooling = entity.accelerated() && state.active;
             received(world, state, camera, partial);
             return;
@@ -258,6 +262,14 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         state.time = (float) (world.getGameTime() % 24_000) + partial;
         long age = world.getGameTime() - entity.sampleTick();
         if (assembly) {
+            state.active &= age >= 0;
+            state.pilot = switch (state.mode) {
+                case ProcessBuffer.JAMMED -> RunLight.BLOCKED.at(world.getGameTime(), partial, state.blockPos);
+                case ProcessBuffer.RUNNING -> state.active && age < PowerWindow.TICKS
+                        ? RunLight.WORK.still() : RunLight.IDLE.still();
+                case ProcessBuffer.UNPOWERED, ProcessBuffer.PAUSED -> RunLight.OFF.still();
+                default -> RunLight.IDLE.still();
+            };
             state.quartet = entity.assemblyTicks() > 0;
             state.phase = AssemblyMotion.phase(state.active, state.boosted, entity.joules(),
                     entity.assemblyTicks(), age, partial);
@@ -297,17 +309,11 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
     /// terminal while the observer is close enough to see its transient impact.
     private static void received(Level world, State state, Vec3 camera, float partial) {
         if (state.level <= 0 || state.blockPos.distToCenterSqr(camera) >= 20 * 20) return;
-        var side = CellEnvelope.connectedPipe(world, state.blockPos, WorkshopCutaway.ceiling());
-        if (side == null) return;
-        var pipe = state.blockPos.relative(side);
-        var outlet = side.getOpposite();
-        float strength = SightGlass.delivery(world, pipe, outlet) - partial / 12f;
-        if (strength <= 0) return;
-        int grade = SightGlass.deliveryBand(world, pipe, outlet);
-        if (grade < 0) return;
-        state.intake = CellEnvelope.port(state.facing, side);
-        state.arrival = strength;
-        state.band = grade;
+        var impact = SightGlass.deliveryInto(world, state.blockPos, WorkshopCutaway.ceiling(), partial);
+        if (impact == null) return;
+        state.intake = CellEnvelope.port(state.facing, impact.side());
+        state.arrival = impact.strength();
+        state.band = impact.band();
     }
 
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {

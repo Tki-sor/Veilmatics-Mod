@@ -36,11 +36,14 @@ public final class TwinOutfeedEntity extends BlockEntity {
     private int mask;
     private boolean second, coupled, moving, blocked, crossing;
     private long caught;
+    private int refused;
 
     // Client-only presentation, never inventory or recipe data.
     private int visible, elbows;
     private Item icon = Items.AIR;
     private long motion;
+    private long handedAt;
+    private int released;
 
     public TwinOutfeedEntity(BlockPos pos, BlockState state) {
         super(ContentRegistry.TWIN_WINGS.get(), pos, state);
@@ -66,6 +69,7 @@ public final class TwinOutfeedEntity extends BlockEntity {
         mask = goods.getCount() == 1 ? second ? 2 : 1 : BOTH;
         if (goods.getCount() == 1) second = !second;
         blocked = crossing = false;
+        refused = 0;
         caught = server.getGameTime();
         server.scheduleTick(worldPosition, getBlockState().getBlock(), STROKE);
         publish(server);
@@ -101,6 +105,7 @@ public final class TwinOutfeedEntity extends BlockEntity {
         cargo = ItemStack.EMPTY;
         mask = 0;
         blocked = false;
+        refused = 0;
         actor.setItemInHand(InteractionHand.MAIN_HAND, lot);
         publish(server);
         return Component.translatable(KEY + "retrieved", lot.getCount(), lot.getHoverName());
@@ -149,6 +154,9 @@ public final class TwinOutfeedEntity extends BlockEntity {
         var right = ports.side(BYPRODUCT);
         var intake = ports.side(FEED);
         boolean a = room(server, left, intake), b = room(server, right, intake);
+        // Reuse the two actual offers. In paired mode an open wing waits for
+        // its neighbour, but does not itself have a blocked discharge.
+        refused = coupled && mask == BOTH && left == right ? BOTH : mask & ((a ? 0 : 1) | (b ? 0 : 2));
         if (mask == BOTH) {
             if (coupled && (!a || !b || left == right)) return;
             if (a) send(server, 1, left);
@@ -172,15 +180,21 @@ public final class TwinOutfeedEntity extends BlockEntity {
             return;
         }
         moving = true;
-        int previous = mask;
+        int previous = mask, priorRefusal = refused;
         try {
-            if (!server.hasNeighborSignal(worldPosition)) discharge(server);
+            boolean paused = server.hasNeighborSignal(worldPosition);
+            if (!paused) discharge(server);
             if (!active(server)) return;
             boolean stuck = previous == mask;
+            if (!stuck || paused) refused = 0;
+            else if (refused == 0) refused = mask; // A quoted handoff failed at commit.
             if (!cargo.isEmpty()) server.scheduleTick(worldPosition, getBlockState().getBlock(), stuck ? OutfeedTrial.RETRY : STROKE);
             if (blocked != stuck || previous != mask) {
                 blocked = stuck;
                 publish(server);
+            } else if (refused != priorRefusal) {
+                var state = getBlockState();
+                server.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
             }
         } finally {
             moving = false;
@@ -232,7 +246,10 @@ public final class TwinOutfeedEntity extends BlockEntity {
                 tag.putString("sample", BuiltInRegistries.ITEM.getKey(cargo.getItem()).toString());
                 tag.putLong("motion", caught);
                 if (crossing) tag.putBoolean("cross", true);
-                if (blocked) tag.putBoolean("stop", true);
+                if (blocked) {
+                    tag.putBoolean("stop", true);
+                    tag.putByte("refused", (byte) refused);
+                }
             }
         }
         return tag;
@@ -243,8 +260,18 @@ public final class TwinOutfeedEntity extends BlockEntity {
         crossing = input.getBooleanOr("cross", false);
         int display = input.getIntOr("wings", -1);
         if (display >= 0) {
-            visible = display & BOTH;
+            int next = display & BOTH;
+            if (next != visible) {
+                released = 0;
+                if (level != null && Integer.bitCount(next) < Integer.bitCount(visible)
+                        && level.getGameTime() - motion >= STROKE - 1) {
+                    released = visible & ~next;
+                    handedAt = level.getGameTime();
+                }
+                visible = next;
+            }
             blocked = input.getBooleanOr("stop", false);
+            refused = blocked ? input.getByteOr("refused", (byte) visible) & visible : 0;
             icon = input.read("sample", Identifier.CODEC).flatMap(BuiltInRegistries.ITEM::getOptional).orElse(Items.AIR);
             elbows = input.getIntOr("elbows", 0);
             motion = input.getLongOr("motion", 0);
@@ -261,6 +288,15 @@ public final class TwinOutfeedEntity extends BlockEntity {
     public int loadMask() { return visible; }
     public boolean returning() { return crossing; }
     public boolean stalled() { return blocked; }
+    public int refusedMask() { return refused; }
+    public boolean braked() { return blocked && refused == 0; }
+
+    /// Return only the empty shoe after a handoff. No article is retained.
+    public float recoil(int wing, long now, float partial) {
+        if ((released & wing) == 0 || now < handedAt) return 0;
+        return Math.max(0, 1 - (now - handedAt + partial) / (STROKE / 2F));
+    }
+
     public Direction guide(int slot) { return Direction.from3DDataValue((elbows >> (slot * 3)) & 7); }
     public float progress(long now, float partial) { return Math.clamp((now - motion + partial) / STROKE, 0F, 1F); }
 }

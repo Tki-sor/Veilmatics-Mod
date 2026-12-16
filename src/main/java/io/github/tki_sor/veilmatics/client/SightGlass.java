@@ -70,28 +70,32 @@ public final class SightGlass {
         StandingColumn.clear();
     }
 
-    /// Brief impact at a real water outlet, for a machine's intake lip. A refill elsewhere
-    /// on the same network, a reversed stroke or an idle pressure head cannot trigger it.
-    public static float delivery(Level level, BlockPos pipe, Direction outlet) {
-        if (world != level || !level.hasChunkAt(pipe)) return 0;
-        var state = level.getBlockState(pipe);
-        if (!FluidPipeBlock.coupled(state, outlet)) return 0;
-        var stroke = ACTIVE.get(state.getBlock() instanceof SaddlePipeBlock
-                ? SaddleGlass.key(pipe, SaddleGlass.geometry(state), outlet) : pipe);
-        return stroke != null && !stroke.hot
-                ? stroke.motion.delivery(level.getGameTime(), outlet.ordinal()) : 0;
-    }
+    record Impact(Direction side, float strength, int band) {}
 
-    /// -1 means no delivery. Positive and zero grades are the outlet's own volume
-    /// bins (GlassDose.band); an inlet or a stationary full branch never splashes.
-    public static int deliveryBand(Level level, BlockPos pipe, Direction outlet) {
-        if (world != level || !level.hasChunkAt(pipe)) return -1;
-        var state = level.getBlockState(pipe);
-        if (!FluidPipeBlock.coupled(state, outlet)) return -1;
-        var stroke = ACTIVE.get(state.getBlock() instanceof SaddlePipeBlock
-                ? SaddleGlass.key(pipe, SaddleGlass.geometry(state), outlet) : pipe);
-        return stroke != null && !stroke.hot
-                ? stroke.motion.deliveryBand(level.getGameTime(), outlet.ordinal()) : -1;
+    /// Cull by actual deliveries before reading neighbours. Both the impulse
+    /// and its volume come from the same arm of the same bore, never from the
+    /// crossing tube above it or a quiet pressure head.
+    static @Nullable Impact deliveryInto(Level level, BlockPos cell, int ceiling, float partial) {
+        if (world != level || ACTIVE.isEmpty()) return null;
+        var cursor = new BlockPos.MutableBlockPos();
+        var upper = new SaddleGlass(cursor); // lookup only, never inserted
+        long now = level.getGameTime();
+        for (var side : SIDES) {
+            cursor.setWithOffset(cell, side);
+            if (cursor.getY() > ceiling) continue;
+            if (!ACTIVE.containsKey(cursor) && (!side.getAxis().isHorizontal() || !ACTIVE.containsKey(upper))) continue;
+            if (!level.hasChunkAt(cursor)) continue;
+            var state = level.getBlockState(cursor);
+            var outlet = side.getOpposite();
+            if (!FluidPipeBlock.coupled(state, outlet)) continue;
+            var key = state.getBlock() instanceof SaddlePipeBlock
+                    ? SaddleGlass.key(cursor, SaddleGlass.geometry(state), outlet) : cursor;
+            var stroke = ACTIVE.get(key);
+            if (stroke == null || stroke.hot) continue;
+            float strength = stroke.motion.delivery(now, outlet.ordinal()) - partial / 12f;
+            if (strength > 0) return new Impact(side, strength, stroke.motion.deliveryBand(now, outlet.ordinal()));
+        }
+        return null;
     }
 
     static int bore(BlockState state) {

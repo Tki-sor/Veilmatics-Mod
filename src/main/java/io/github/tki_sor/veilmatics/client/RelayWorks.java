@@ -59,7 +59,7 @@ final class RelayWorks {
         solid(eye,pose,sink,lens.light(light),6.58f,11.99f,13.46f,9.42f,12.43f,14.11f,
                 lens.top(),lens.side(),lens.shade());
         if (s.close) {
-            badge(pose,sink,s,s.inlet,false);
+            if (s.inlet != s.outlet) badge(pose,sink,s,s.inlet,false);
             badge(pose,sink,s,s.outlet,true);
         }
         if (eye.y() < DECK) return;

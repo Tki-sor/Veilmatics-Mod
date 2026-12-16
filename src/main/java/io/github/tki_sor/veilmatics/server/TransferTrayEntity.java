@@ -32,6 +32,12 @@ public class TransferTrayEntity extends BaseContainerBlockEntity {
     private final Item[] marks = new Item[SLOTS];
     private NonNullList<ItemStack> goods = NonNullList.withSize(SLOTS, ItemStack.EMPTY);
     private int heights;
+    private static final long[] READY = {};
+    private static final int SETTLE = 6;
+
+    /// Client-only: null before tracking, READY until the first change.
+    private long[] contacts;
+    private long lastContact;
 
     public TransferTrayEntity(BlockPos pos, BlockState state) {
         this(ContentRegistry.TRAY_CELLS.get(), pos, state);
@@ -51,7 +57,22 @@ public class TransferTrayEntity extends BaseContainerBlockEntity {
     }
 
     public Item mark(int slot) { return marks[slot]; }
+
     public int height(int slot) { return (heights >> (slot * 2)) & 3; }
+    public boolean occupied() { return heights != 0; }
+    public boolean settling(long now) {
+        return lastContact != 0 && now + 1 - lastContact < SETTLE;
+    }
+
+    /// A plate yields to an arrival and springs back as its upper layer leaves.
+    public float contact(int slot, long now, float partial) {
+        if (contacts == null || contacts == READY) return 0;
+        long at = contacts[slot];
+        long age = now + 1 - Math.abs(at);
+        if (at == 0 || age < 0 || age >= SETTLE) return 0;
+        float rest = 1F - (age + partial) / SETTLE;
+        return at > 0 ? rest : -rest;
+    }
 
     boolean active(ServerLevel server) {
         return level == server && !isRemoved() && !isLocked() && getBlockState().getBlock() instanceof TransferTrayBlock
@@ -67,10 +88,11 @@ public class TransferTrayEntity extends BaseContainerBlockEntity {
             server.scheduleTick(worldPosition, getBlockState().getBlock(), 1);
     }
 
-    private static int pile(ItemStack stack) {
+    private int pile(ItemStack stack) {
         if (stack.isEmpty()) return 0;
-        if (stack.getCount() == 1) return 1;
-        return stack.getCount() >= stack.getMaxStackSize() ? 3 : 2;
+        if (stack.getCount() == 1)
+            return getType() == ContentRegistry.TRAY_CELLS.get() && getMaxStackSize(stack) == 1 ? 3 : 1;
+        return stack.getCount() >= getMaxStackSize(stack) ? 3 : 2;
     }
 
     void publish(ServerLevel server) {
@@ -110,10 +132,24 @@ public class TransferTrayEntity extends BaseContainerBlockEntity {
     @Override protected void loadAdditional(ValueInput input) {
         int display = input.getIntOr("display", -1);
         if (display >= 0) {
-            heights = display;
-            for (int i = 0; i < SLOTS; i++)
-                marks[i] = height(i) == 0 ? Items.AIR : input.read(LABELS[i], Identifier.CODEC)
+            long stamp = level == null ? 0 : level.getGameTime() + 1;
+            for (int i = 0; i < SLOTS; i++) {
+                int tier = (display >> (i * 2)) & 3;
+                var sample = tier == 0 ? Items.AIR : input.read(LABELS[i], Identifier.CODEC)
                         .flatMap(BuiltInRegistries.ITEM::getOptional).orElse(Items.AIR);
+                if (contacts != null && (sample != marks[i] || tier != height(i))) {
+                    if (sample == Items.AIR) {
+                        if (contacts != READY) contacts[i] = 0;
+                    } else {
+                        if (contacts == READY) contacts = new long[SLOTS];
+                        lastContact = stamp;
+                        contacts[i] = marks[i] != sample || tier > height(i) ? stamp : -stamp;
+                    }
+                }
+                marks[i] = sample;
+            }
+            heights = display;
+            if (contacts == null && getType() == ContentRegistry.TRAY_CELLS.get()) contacts = READY;
             return;
         }
         super.loadAdditional(input);

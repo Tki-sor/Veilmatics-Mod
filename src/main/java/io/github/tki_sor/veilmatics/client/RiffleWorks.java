@@ -6,6 +6,7 @@ import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.RiffleBlock;
+import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -13,6 +14,8 @@ import net.minecraft.resources.Identifier;
 
 import static io.github.tki_sor.veilmatics.client.KineticSkin.box;
 import static io.github.tki_sor.veilmatics.client.KineticSkin.cut;
+import static io.github.tki_sor.veilmatics.simulation.MineCycle.MAIN_NUGGETS;
+import static io.github.tki_sor.veilmatics.simulation.MineCycle.SECONDARY_NUGGETS;
 
 /// Inclined wet deck on short links. A paid step drives the eccentric once.
 /// Only the final, metered wash releases a sheet of water and its two cuts.
@@ -37,7 +40,7 @@ final class RiffleWorks {
         var view = SolidView.facing(camera.pos.x - s.blockPos.getX() - .5,
                 camera.pos.y - s.blockPos.getY() - .5, camera.pos.z - s.blockPos.getZ() - .5,
                 s.facing.getStepX(), s.facing.getStepZ());
-        float swing = s.active ? (float) Math.sin(s.time * Math.PI * .2) : 0;
+        float swing = s.active && !WorkshopMotion.reduced() ? (float) Math.sin(s.time * Math.PI * .2) : 0;
         float dx = swing * .32f;
         poses.pushPose();
         poses.translate(.5f, 0, .5f);
@@ -58,15 +61,8 @@ final class RiffleWorks {
                 if (near) LiquidMesh.solid(view, pose, sink, light, 4.03f, Math.max(5.25f, h - .22f),
                         11.79f, 11.97f, h, 11.81f, 0xffb6f7ef, 0xff71dfef, 0xff387ca2);
             }
-            int flag = switch (s.mode) {
-                case ProcessBuffer.JAMMED -> 0xffef5738;
-                case ProcessBuffer.UNPOWERED -> 0xffffa348;
-                case ProcessBuffer.DRY -> 0xff4caeff;
-                case ProcessBuffer.RUNNING -> 0xff57debc;
-                default -> 0xff496072;
-            };
-            LiquidMesh.solid(view, pose, sink, light, 7.5f, 6.4f, .5f, 8.5f, 7.31f, 1.625f,
-                    flag, flag, 0xff293c4e);
+            if (s.mode == ProcessBuffer.JAMMED) stop(s, pose, sink, view);
+            else LiquidMesh.solid(view, pose, sink, light, 7.36f, 6.65f, .54f, 8.64f, 7.47f, 2.31f, s.pilot);
             if (near && s.ejecting && s.time < 3.75f) {
                 float end = 10.3f - Math.min(1.06f, s.time);
                 if (end < 10.29f) for (int i = 0; i < 3; i++) {
@@ -85,6 +81,28 @@ final class RiffleWorks {
         out.submitCustomGeometry(poses, RenderTypes.entitySolid(TRAY),
                 (pose, sink) -> deck(s, pose, sink, eye, light, near));
         poses.popPose();
+    }
+
+    /// The two cuts can share one outlet. Seat the amber catch on the
+    /// corresponding half of that fitting, not on the central run switch.
+    private static void stop(VesselRenderer.State s, PoseStack.Pose pose, VertexConsumer sink, SolidView eye) {
+        var end = Port.blocked(s.outlets);
+        boolean residue = Port.blockedResidue(s.outlets);
+        int light = s.lightCoords;
+        if (end.x != 0) {
+            float x = end.x < 0 ? .47f : 13.47f;
+            float z = residue ? 10.43f : 8.64f;
+            LiquidMesh.solid(eye, pose, sink, light, x, 10.86f, z, x + 2.06f, 11.32f, z + 1.42f, s.pilot);
+        } else if (end == Port.REAR || end == Port.UP) {
+            float x = residue ? 8.65f : 4.41f;
+            float z = end == Port.REAR ? 14.51f : 11.87f;
+            LiquidMesh.solid(eye, pose, sink, light, x, 12.48f, z, x + 2.94f, 13.05f, z + 1.04f, s.pilot);
+        } else {
+            float x = residue ? 9.46f : 1.7f;
+            float y = end == Port.DOWN ? 2.25f : 3.32f;
+            float z = end == Port.DOWN ? 1.45f : .08f;
+            LiquidMesh.solid(eye, pose, sink, light, x, y, z, x + 4.84f, y + .94f, z + .85f, s.pilot);
+        }
     }
 
     private static void deck(VesselRenderer.State s, PoseStack.Pose pose, VertexConsumer sink,
@@ -116,8 +134,8 @@ final class RiffleWorks {
             box(pose, sink, light, eye, 3.5f, .15625f, front, 12.5f, .1875f,
                     Math.min(front + .375f, back), LIGHT, FLOW);
         }
-        grains(pose, sink, eye, light, 5.55f, s.time, white, white == iron ? 6 : 2);
-        grains(pose, sink, eye, light, 10.45f, s.time, !white, white == iron ? 2 : 6);
+        grains(pose, sink, eye, light, 5.55f, s.time, white, white == iron ? MAIN_NUGGETS : SECONDARY_NUGGETS);
+        grains(pose, sink, eye, light, 10.45f, s.time, !white, white == iron ? SECONDARY_NUGGETS : MAIN_NUGGETS);
     }
 
     private static void grains(PoseStack.Pose pose, VertexConsumer sink, SolidView eye, int light,

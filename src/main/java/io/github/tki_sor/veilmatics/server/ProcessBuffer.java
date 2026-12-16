@@ -31,6 +31,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -206,6 +207,15 @@ public final class ProcessBuffer extends EnergyBuffer {
                        boolean accelerated, int outlets, int assemblyTicks, @Nullable Role faultPort) {
         var unit = get(level, pos, false);
         if (unit == null || mode < 0 || mode > PAUSED) return;
+        if (mode == JAMMED) {
+            var state = unit.getBlockState();
+            var block = state.getBlock();
+            if (block instanceof AlloyFurnaceBlock || block instanceof RockCondenserBlock || block instanceof LavaLadleBlock) {
+                var front = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
+                var outlet = MachinePorts.resolved(level, pos, Role.PRODUCT, front);
+                outlets = CellEnvelope.port(front, outlet).pack(CellMotion.Port.RIGHT, false);
+            }
+        }
         if (mode != RUNNING && mode == unit.lamp && unit.program == recipe && unit.boosted == accelerated
                 && unit.outlets == outlets && unit.faultPort == faultPort) return;
         long now = level.getGameTime();

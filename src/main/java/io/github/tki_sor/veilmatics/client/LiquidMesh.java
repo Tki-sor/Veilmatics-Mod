@@ -37,6 +37,12 @@ final class LiquidMesh {
         write(eye.faces(x0,y0,z0,x1,y1,z1),pose,out,light,x0,y0,z0,x1,y1,z1,upper,wall,lower);
     }
 
+    static void solid(SolidView eye, PoseStack.Pose pose, VertexConsumer out, int worldLight,
+                      float x0, float y0, float z0, float x1, float y1, float z1, RunLight.Lens lens) {
+        solid(eye, pose, out, lens.light(worldLight), x0, y0, z0, x1, y1, z1,
+                lens.top(), lens.side(), lens.shade());
+    }
+
     private static void write(int mask, PoseStack.Pose pose, VertexConsumer out, int light,
                               float x0, float y0, float z0, float x1, float y1, float z1, int upper, int wall, int lower) {
         for (int face = 0; face < FACES.length; face++) {

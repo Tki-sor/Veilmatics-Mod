@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
+import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import java.util.List;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
@@ -9,37 +10,43 @@ import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.PipeBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
-/// Add one pre-baked machine seat for each pipe arm that actually ends here. This runs
-/// at chunk rebuild, not per frame. The server has already resolved the machine's port,
-/// so a nearby closed pipe or a tube passing by the machine never gets an extra collar.
-/// Keep the original model intact in the inventory and in context-free previews.
+/// Seat only the pipe or cable arms actually ending here. The server resolved
+/// their ports already; both fittings share one neighbour pass at chunk bake.
 @SuppressWarnings("deprecation")
 final class IntakeShell implements BlockStateModel {
     private static final Direction[] SIDES = Direction.values();
+    private static final BlockStateModelPart[] NONE = new BlockStateModelPart[SIDES.length];
     private final BlockStateModel source;
-    private final @Nullable BlockStateModelPart[] seats;
+    private final @Nullable BlockStateModelPart[] seats, leads;
     private final int mask, flags;
 
     /// World-space faces indexed by Direction.ordinal(). A flush face can omit its seat.
     static BlockStateModel wrap(BlockStateModel original, @Nullable BlockStateModelPart[] parts) {
-        if (parts.length != SIDES.length) throw new IllegalArgumentException("Expected six inlet faces");
-        var shell = new IntakeShell(original, parts);
+        return wrap(original, parts, NONE);
+    }
+
+    static BlockStateModel wrap(BlockStateModel original, @Nullable BlockStateModelPart[] parts,
+                                @Nullable BlockStateModelPart[] leads) {
+        if (parts.length != SIDES.length || leads.length != SIDES.length)
+            throw new IllegalArgumentException("Expected six inlet faces");
+        var shell = new IntakeShell(original, parts, leads);
         return shell.mask == 0 ? original : shell;
     }
 
-    private IntakeShell(BlockStateModel original, @Nullable BlockStateModelPart[] parts) {
+    private IntakeShell(BlockStateModel original, @Nullable BlockStateModelPart[] parts,
+                        @Nullable BlockStateModelPart[] leads) {
         source = original;
-        seats = parts.clone();
+        this.seats = parts;
+        this.leads = leads;
         int bits = 0, materials = 0;
-        for (int i = 0; i < seats.length; i++) {
-            var part = seats[i];
-            if (part != null) {
-                bits |= 1 << i;
-                materials |= part.materialFlags();
-            }
+        for (int i = 0; i < SIDES.length; i++) {
+            if (parts[i] != null || leads[i] != null) bits |= 1 << i;
+            if (parts[i] != null) materials |= parts[i].materialFlags();
+            if (leads[i] != null) materials |= leads[i].materialFlags();
         }
         mask = bits;
         flags = materials;
@@ -57,8 +64,11 @@ final class IntakeShell implements BlockStateModel {
             int index = Integer.numberOfTrailingZeros(bits);
             var side = SIDES[index];
             var neighbour = world.getBlockState(cursor.setWithOffset(pos, side));
-            if (FluidPipeBlock.coupled(neighbour, side.getOpposite()))
+            if (seats[index] != null && FluidPipeBlock.coupled(neighbour, side.getOpposite()))
                 output.add(seats[index]);
+            else if (leads[index] != null && neighbour.getBlock() instanceof PowerCableBlock
+                    && neighbour.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(side.getOpposite())))
+                output.add(leads[index]);
         }
     }
 

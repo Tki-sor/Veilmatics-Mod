@@ -221,6 +221,10 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
             state.eye = SolidView.facing(camera.x - pos.getX() - .5, camera.y - pos.getY() - .5,
                     camera.z - pos.getZ() - .5, front.getStepX(), front.getStepZ());
             state.lamp = drive.mode();
+            if (!state.relay && !state.far && state.lamp == ProcessBuffer.JAMMED) {
+                var side = CellEnvelope.connectedPipe(world, pos, WorkshopCutaway.ceiling());
+                state.outlet = side == null ? Port.DOWN : CellEnvelope.port(front, side);
+            }
             state.turns = drive.crank(now, partial);
             state.head = Math.clamp((float) drive.joules() / Electrical.PUMP_J, 0f, 1f);
             state.discharge = drive.discharge(now, partial);

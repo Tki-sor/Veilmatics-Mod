@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
+import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
 import io.github.tki_sor.veilmatics.simulation.thermal.AlloyStroke;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -22,7 +23,9 @@ final class AlloyWorks {
         boolean lost = s.mode == ProcessBuffer.UNPOWERED;
         boolean close = distance < 21 * 21;
         boolean hasWork = s.phase > 0;
-        if (!hasWork && !s.active && !jam && !lost && (!close || s.level <= 0)) return;
+        var eye = SolidView.facing(camera.pos.x - s.blockPos.getX() - .5,
+                camera.pos.y - s.blockPos.getY() - .5, camera.pos.z - s.blockPos.getZ() - .5,
+                s.facing.getStepX(), s.facing.getStepZ());
         float angle = switch (s.facing) {
             case NORTH -> 0;
             case WEST -> 90;
@@ -36,10 +39,11 @@ final class AlloyWorks {
         poses.scale(.0625f, .0625f, .0625f);
         poses.translate(-8, 0, -8);
         out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, sink) -> {
-            var bed = new Bed(pose, sink, s.lightCoords);
+            var bed = new Bed(eye, pose, sink, s.lightCoords);
             float stroke = AlloyStroke.travel(s.active, s.time);
             if (hasWork) bed.billet((int) s.phase, s.active, stroke, close);
-            if (jam) bed.stop();
+            if (jam) bed.stop(Port.product(s.outlets), s.pilot);
+            else LiquidMesh.solid(eye, pose, sink, s.lightCoords, 13.29f, 11.9f, .71f, 15.36f, 12.42f, 2.34f, s.pilot);
             if (lost) bed.openLink();
             if (s.active) bed.inductor(s.recipe, (int) s.phase, stroke, s.cooling, close);
             if (close && s.level > 0) bed.glass(s.level, s.arrival, s.band);
@@ -47,9 +51,9 @@ final class AlloyWorks {
         poses.popPose();
     }
 
-    private record Bed(PoseStack.Pose pose, VertexConsumer sink, int light) {
+    private record Bed(SolidView eye, PoseStack.Pose pose, VertexConsumer sink, int light) {
         void box(int emission, float x0, float y0, float z0, float x1, float y1, float z1, int face, int side) {
-            LiquidMesh.volume(pose, sink, LightCoordsUtil.lightCoordsWithEmission(light, emission),
+            LiquidMesh.solid(eye, pose, sink, LightCoordsUtil.lightCoordsWithEmission(light, emission),
                     x0, y0, z0, x1, y1, z1, face, side, 0xFF283043);
         }
 
@@ -108,19 +112,27 @@ final class AlloyWorks {
             }
         }
 
-        void stop() {
-            // A raised physical stop across the mouth reads differently from the open contact.
-            box(8, 3.7f, 9.13f, .6f, 12.3f, 11.88f, 1.26f, 0xFFFFB36E, 0xFFB53625);
-            for (int i = 0; i < 3; i++) {
-                float x = 4.5f + 2.62f * i;
-                box(3, x, 9.4f, .51f, x + 1.11f, 11.97f, 1.28f, 0xFF473432, 0xFF382738);
+        /// Keep the parked billet on its own roller. The end stops rise
+        /// just beyond its travel; a side discharge uses the outer guide.
+        void stop(Port side, RunLight.Lens lens) {
+            if (side.x != 0) {
+                float x = side.x < 0 ? .54f : 15.06f;
+                float y = side.x < 0 ? 12.8f : 11.5f;
+                LiquidMesh.solid(eye, pose, sink, light, x, y - .1f, 7.52f, x + .87f, y + .53f, 11.76f, lens);
+            } else if (side.y != 0) {
+                if (side == Port.DOWN)
+                    LiquidMesh.solid(eye, pose, sink, light, 5.65f, 8.81f, 0, 10.35f, 9.18f, .28f, lens);
+                else LiquidMesh.solid(eye, pose, sink, light, 5.65f, 15.4f, 6.96f, 10.35f, 15.85f, 8.04f, lens);
+            } else {
+                float z = side.z < 0 ? 0 : 15.5f;
+                box(0, 3.84f, 8.84f, z, 12.16f, 10.27f, z + .5f, 0xff58717b, 0xff324650);
+                LiquidMesh.solid(eye, pose, sink, light, 5.2f, 10.21f, z, 10.8f, 10.69f, z + .5f, lens);
             }
         }
 
         void openLink() {
-            box(7, 13.3f, 12.44f, 1.08f, 15.3f, 12.88f, 2.51f, 0xFFFFBF61, 0xFF974029);
-            box(9, 13.55f, 12.45f, 4.23f, 15.05f, 14.85f, 5.49f, 0xFFFFED9A, 0xFFD77A38);
-            box(3, 13.42f, 13.74f, 4.14f, 15.15f, 14.16f, 5.6f, 0xFF584E49, 0xFF503C39);
+            box(0, 13.55f, 12.4f, 4.23f, 15.05f, 14.85f, 5.49f, 0xff916a50, 0xff624534);
+            box(0, 13.42f, 13.74f, 4.14f, 15.15f, 14.16f, 5.6f, 0xff40515b, 0xff25343a);
         }
     }
 }

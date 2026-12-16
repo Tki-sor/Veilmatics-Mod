@@ -34,13 +34,7 @@ final class BlastWorks {
 
     /// The hearth is the sole source of timing and work. Do not animate an old
     /// crown for the interval between changing its stack and the next paid beat.
-    static void sample(VesselRenderer.State s, Level level, float partial) {
-        var lamp = switch (s.mode) {
-            case ProcessBuffer.UNPOWERED, ProcessBuffer.PAUSED -> RunLight.OFF;
-            case ProcessBuffer.JAMMED -> RunLight.BLOCKED;
-            default -> s.active ? RunLight.WORK : RunLight.IDLE;
-        };
-        s.tapLens = lamp.at(level.getGameTime(), partial, s.blockPos);
+    static void sample(VesselRenderer.State s, Level level) {
         s.blastCourses = 0;
         int n = s.recipe & 7;
         if (n < 1 || n > HotBlast.MAX || s.blockPos.getY() + n > WorkshopCutaway.ceiling()) return;
@@ -115,19 +109,17 @@ final class BlastWorks {
     private static void pilot(VesselRenderer.State s, PoseStack.Pose pose, VertexConsumer sink,
                               SolidView eye) {
         var side = CellEnvelope.port(s.facing, Direction.from3DDataValue(s.outlets & 7));
-        var lens = s.tapLens;
-        int light = lens.light(s.lightCoords);
+        var lens = s.pilot;
         if (side.y != 0) {
             float y = side.y > 0 ? 14.68f : 1.38f;
-            LiquidMesh.solid(eye, pose, sink, light, 5.62f, y, -.04f, 10.38f, y + .92f, .05f,
-                    lens.top(), lens.side(), lens.shade());
+            LiquidMesh.solid(eye, pose, sink, s.lightCoords, 5.62f, y, -.04f, 10.38f, y + .92f, .05f, lens);
         } else {
-            strip(eye, pose, sink, light, lens, side.x, side.z, 0, 14.65f, 15.55f);
+            strip(eye, pose, sink, s.lightCoords, lens, side.x, side.z, 0, 14.65f, 15.55f);
         }
         if (s.blastCourses == 0 || side.y < 0 && s.mode == ProcessBuffer.JAMMED) return;
         float rim = s.blastCourses - 1;
         float y = (s.blastCourses + 1) * 16f;
-        strip(eye, pose, sink, lens.light(s.crownLight), lens, side.x, side.y == 0 ? side.z : -1,
+        strip(eye, pose, sink, s.crownLight, lens, side.x, side.y == 0 ? side.z : -1,
                 rim, y - 1.16f, y + .018f);
     }
 
@@ -139,8 +131,7 @@ final class BlastWorks {
         float z0 = dz < 0 ? outer : dz > 0 ? 16 - inner : 5.5f;
         float x1 = dx < 0 ? inner : dx > 0 ? 16 - outer : 10.5f;
         float z1 = dz < 0 ? inner : dz > 0 ? 16 - outer : 10.5f;
-        LiquidMesh.solid(eye, pose, sink, light, x0, bottom, z0, x1, top, z1,
-                lens.top(), lens.side(), lens.shade());
+        LiquidMesh.solid(eye, pose, sink, light, x0, bottom, z0, x1, top, z1, lens);
     }
 
     private static void pit(VesselRenderer.State s, PoseStack.Pose pose, VertexConsumer sink,

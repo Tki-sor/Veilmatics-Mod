@@ -80,11 +80,24 @@ final class PumpJack {
         int lamp = lens.light(l);
         solid(eye, pose, sink, lamp, 1.88f, 3.91f, 1.99f, 4.49f, 4.26f, 3.26f,
                 lens.top(), lens.side(), lens.shade());
-        // A mechanical vane stands up when the discharge is backed up; it
-        // doesn't leave scraps in the clear bore when the pump goes dry.
-        if (!s.far && s.lamp == ProcessBuffer.JAMMED)
-            solid(eye, pose, sink, lamp, 8.94f, 6.13f, 2.16f, 9.61f, 7.6f, 3.03f,
-                    lens.top(), lens.side(), lens.shade());
+        if (!s.far && s.lamp == ProcessBuffer.JAMMED) relief(pose, sink, s, lamp);
+    }
+
+    /// The telltale sits on the fitted gland. A flush floor outlet or
+    /// direct bucket fill uses the pump's own check valve instead.
+    private static void relief(PoseStack.Pose pose, VertexConsumer sink, HydroKinetics.State s, int light) {
+        var lens = s.waterLens;
+        int top = lens.top(), side = lens.side(), shade = lens.shade();
+        switch (s.outlet) {
+            case UP -> solid(s.eye, pose, sink, light, 6.88f,15.27f,10.66f,9.22f,15.82f,11.62f,top,side,shade);
+            case LEFT -> solid(s.eye, pose, sink, light, .06f,10.44f,6.82f,.63f,10.96f,9.18f,top,side,shade);
+            case RIGHT -> solid(s.eye, pose, sink, light, 15.34f,10.56f,6.82f,15.94f,11.08f,9.18f,top,side,shade);
+            case FRONT, REAR -> {
+                float z = s.outlet.z < 0 ? .06f : 15.34f;
+                solid(s.eye, pose, sink, light, 6.82f,10.72f,z,9.18f,11.24f,z+.60f,top,side,shade);
+            }
+            case DOWN -> solid(s.eye, pose, sink, light, 8.94f,6.13f,2.16f,9.61f,7.6f,3.03f,top,side,shade);
+        }
     }
 
     private static void wheel(SolidView eye, PoseStack.Pose pose, VertexConsumer sink, int l,

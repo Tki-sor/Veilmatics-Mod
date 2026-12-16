@@ -8,13 +8,32 @@ public final class FittingMotion {
 
     public record Pose(float x, float z, float depth) {}
 
+    /// Lift a set off the lower locator before its leading edge crosses the
+    /// raised die. Its top stays under the crossbar throughout the slide.
+    public record Dock(float remaining, float height) {}
+
+    public static Dock dock(float age, int vertical) {
+        float t = age / 7;
+        if (vertical != 0) {
+            float descent = 1 - ease(t);
+            return new Dock(descent, (16 * vertical - 2) * descent);
+        }
+        return new Dock(1 - ease((t - .14F) / .75F),
+                -2 + 2.8F * ease(t / .24F) - .8F * ease((t - .74F) / .26F));
+    }
+
     /// The last piece the conveyor has not taken remains on this lip.
     /// The x flanks are offset beyond the gantry rails. Vertical hatches
     /// rise above or retract into the near rail, leaving the die visible.
     public record Lip(float x, float y, float z, int dx, int dy, int dz) {
-        public float cargoX(float age) { return x * ease(age / 6); }
-        public float cargoY(float age) { return 5.64F + (y + .77F - 5.64F) * ease(age / 6); }
-        public float cargoZ(float age) { return z * ease(age / 6); }
+        public float cargoX(float age) { return x * ease((age - 1.6F) / 3.5F); }
+        public float cargoZ(float age) { return z * ease((age - 1.6F) / 3.5F); }
+
+        /// The bottom of the load, not its arbitrary model origin.
+        public float cargoY(float age) {
+            float shift = dy > 0 ? (age - 2) / 1.6F : (age - 4.8F) / 1.2F;
+            return 6 + (y + .02F - 6) * ease(shift);
+        }
     }
 
     private static final Lip[] LIPS = {

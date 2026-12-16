@@ -44,6 +44,12 @@ final class FittingMotionTest {
             compare(centre, take);
             compare(centre, paired);
         }
+        for (int i = 0; i <= 70; ++i) {
+            var dock = FittingMotion.dock(i * .1F, 0);
+            if (dock.remaining() * 16 - 5.76F < 8 && dock.height() < -.01F ||
+                    dock.height() + 4.18F + 1.12F >= 6.75F)
+                throw new AssertionError("blank crossed the deck or beam: " + dock);
+        }
         for (int sign : new int[] {-1, 1}) {
             for (var lip : new FittingMotion.Lip[] { FittingMotion.lip(sign, 0, 0),
                     FittingMotion.lip(0, sign, 0), FittingMotion.lip(0, 0, sign) }) {
@@ -51,13 +57,16 @@ final class FittingMotionTest {
                 expect(0, lip.cargoZ(0));
                 expect(lip.x(), lip.cargoX(6));
                 expect(lip.z(), lip.cargoZ(6000));
-                expect(lip.y() + .77F, lip.cargoY(6));
+                expect(lip.y() + .02F, lip.cargoY(6));
+                expect(lip.y() + .02F, lip.cargoY(6000));
                 if (lip.dy() == 0) expect(6.64F, lip.x() * lip.dx() + lip.z() * lip.dz());
                 else if (Math.signum(lip.y() - 4.71F) != lip.dy()) throw new AssertionError(lip);
                 for (int wire = 0; wire <= 60; ++wire) {
                     float age = wire * .1F;
+                    if (Math.abs(lip.cargoZ(age)) < 6.52F && lip.cargoY(age) < 5.97F)
+                        throw new AssertionError("slide crossed a loaded pocket: " + lip);
                     if (Math.abs(lip.cargoX(age)) > 6.7F || Math.abs(lip.cargoZ(age)) > 6.7F
-                            || lip.cargoY(age) < 5 || lip.cargoY(age) > 7.1F)
+                            || lip.cargoY(age) < 4.32F || lip.cargoY(age) > 6.35F)
                         throw new AssertionError("slide out of bounds: " + lip);
                     expect(lip.cargoX(age), lip.x() * lip.cargoZ(age) / lip.z());
                 }
