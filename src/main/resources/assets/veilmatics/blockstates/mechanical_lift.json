@@ -1,17 +1,10 @@
 {
   "multipart": [
-    {
-      "apply": {
-        "model": "veilmatics:block/mechanical_lift"
-      }
-    },
-    {
-      "when": {
-        "occupied": "true"
-      },
-      "apply": {
-        "model": "veilmatics:block/mechanical_lift_cargo"
-      }
-    }
+    {"apply": {"model": "veilmatics:block/mechanical_lift"}},
+    {"when": {"occupied": "true"}, "apply": {"model": "veilmatics:block/mechanical_lift_cargo"}},
+    {"when": {"landings": "1|3|5|7|9|11|13|15"}, "apply": {"model": "veilmatics:block/mechanical_lift_bay"}},
+    {"when": {"landings": "2|3|6|7|10|11|14|15"}, "apply": {"model": "veilmatics:block/mechanical_lift_bay", "y": 90}},
+    {"when": {"landings": "4|5|6|7|12|13|14|15"}, "apply": {"model": "veilmatics:block/mechanical_lift_bay", "y": 180}},
+    {"when": {"landings": "8|9|10|11|12|13|14|15"}, "apply": {"model": "veilmatics:block/mechanical_lift_bay", "y": 270}}
   ]
 }

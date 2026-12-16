@@ -149,6 +149,7 @@ registerMainTest('glassBoreTest', 'client.GlassBoreTest', sourceSets.test.runtim
         ['client.LiquidRibbonTest'])
 registerMainTest('pipeShellTest', 'client.PipeShellTest', sourceSets.test.runtimeClasspath,
         ['client.MitredBoreTest', 'client.GlassDisconnectTest', 'client.ReserveWindowTest', 'client.StandingColumnTest'])
+registerMainTest('landingDispatchTest', 'LandingDispatchTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('conveyorMotionTest', 'ConveyorMotionTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('deliveryPulseTest', 'DeliveryPulseTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('cellMotionTest', 'CellMotionTest', files(sourceSets.main.output, sourceSets.test.output))

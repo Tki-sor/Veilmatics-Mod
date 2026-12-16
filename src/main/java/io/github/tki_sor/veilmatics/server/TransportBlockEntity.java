@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.server;
 
 import com.mojang.serialization.Codec;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.simulation.LandingDispatch;
 import io.github.tki_sor.veilmatics.server.MachinePortsMenu.OutletWait;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.Drive;
 import io.github.tki_sor.veilmatics.simulation.DeliveryPulse;
@@ -499,7 +500,14 @@ public final class TransportBlockEntity extends BlockEntity {
     /// 上方能接货才需查看传动，不让断电掩盖了堵料。
     @Nullable Component liftStop(ServerLevel server, boolean atLimit) {
         if (cargo.isEmpty()) return null;
-        String phase = waitingForOutput(server.getGameTime()) ? outletPhase(server, Direction.UP, atLimit) : "moving";
+        boolean arrived = waitingForOutput(server.getGameTime());
+        if (arrived) {
+            int landing = landingRoute(server);
+            if (landing == LandingDispatch.WAIT)
+                return withCargo(Component.translatable("status.veilmatics.landing.held"));
+            if (landing >= 0) return null;
+        }
+        String phase = arrived ? outletPhase(server, Direction.UP, atLimit) : "moving";
         if (phase.equals("ready")) return null;
         if (phase.equals("missing") || phase.equals("rejected")) phase = atLimit ? "lift_ceiling" : "lift_outlet";
         return withCargo(Component.translatable(STATUS + phase));
@@ -597,6 +605,7 @@ public final class TransportBlockEntity extends BlockEntity {
 
     void advance(ServerLevel server, Direction output) {
         if (isRemoved() || (!cargo.isEmpty() && server.getGameTime() < readyAt)) return;
+        if (cargo.isEmpty() && getBlockState().getBlock() instanceof LandingHeadBlock) return;
         if (cargo.isEmpty() && idlePulls > 0) {
             idlePulls--;
             return;
@@ -655,8 +664,52 @@ public final class TransportBlockEntity extends BlockEntity {
         return false;
     }
 
-    /// 只在向上交货前取力。水轮只读轴与流水，电机供电可能改写箱桶。
+    /// An exact keyed stop wins over a catch-all. Saturation blocks upstream;
+    /// a redstone bypass explicitly frees the parcel for the next floor.
+    private int landingRoute(ServerLevel server) {
+        int mask = getBlockState().getValue(TransportBlock.Lift.LANDINGS);
+        if (mask == 0) return LandingDispatch.RISE;
+        int selected = 0, plain = 0, ready = 0;
+        for (int i = 0; i < 4; i++) {
+            int bit = 1 << i;
+            if ((mask & bit) == 0) continue;
+            Direction side = TransportBlock.Lift.direction(i);
+            BlockPos other = worldPosition.relative(side);
+            if (!available(server, other) || !server.isAreaLoaded(other, 2)) return LandingDispatch.WAIT;
+            var state = server.getBlockState(other);
+            if (!(state.getBlock() instanceof LandingHeadBlock) || state.getValue(TransportBlock.FACING) != side)
+                continue;
+            if (server.hasNeighborSignal(other)) continue;
+            if (!(present(server, other) instanceof TransportBlockEntity head)
+                    || head.getBlockState() != state || head.isRemoved()) return LandingDispatch.WAIT;
+            var key = head.filterItem();
+            if (key == Items.AIR || (key == null && state.getValue(LandingHeadBlock.KEYED)))
+                return LandingDispatch.WAIT;
+            if (key == null) plain |= bit;
+            else if (matchesChuteFilter(key, cargo)) selected |= bit;
+            if (head.cargo.isEmpty() && !state.getValue(TransportBlock.OCCUPIED)) ready |= bit;
+        }
+        return LandingDispatch.route(selected, plain, ready, nextPort);
+    }
+
+    private boolean unloadAtFloor(ServerLevel server, int bay) {
+        Direction side = TransportBlock.Lift.direction(bay);
+        var target = worldPosition.relative(side);
+        if (!(present(server, target) instanceof TransportBlockEntity receiver)
+                || receiver.acceptance(server, this, side, false) != Handoff.ACCEPTED) return false;
+        var drive = TransportBlock.Lift.draw(server, worldPosition, false);
+        if (drive == null || !drive.running() || isRemoved() || cargo.isEmpty()
+                || present(server, target) != receiver || !(receiver.getBlockState().getBlock() instanceof LandingHeadBlock))
+            return false;
+        if (deliver(server, side, false, receiver) != Handoff.ACCEPTED) return false;
+        nextPort = (bay + 1) & 3;
+        return true;
+    }
+
+    /// 提升和侧卸都只在接货端就绪时取力。电机取电可能改写箱桶。
     private boolean raise(ServerLevel server) {
+        int landing = landingRoute(server);
+        if (landing != LandingDispatch.RISE) return landing >= 0 && unloadAtFloor(server, landing);
         var target = worldPosition.above();
         if (!available(server, target)) return false;
         var endpoint = present(server, target);
@@ -823,6 +876,12 @@ public final class TransportBlockEntity extends BlockEntity {
     private boolean fits(ServerLevel server, TransportBlockEntity sender, Direction output, boolean descending) {
         if (isRemoved() || !cargo.isEmpty() || !clear(server)) return false;
         var state = getBlockState();
+        if (state.getBlock() instanceof LandingHeadBlock)
+            return !descending && sender.getBlockState().getBlock() instanceof TransportBlock.Lift
+                    && output == TransportBlock.output(state) && sender.worldPosition.relative(output).equals(worldPosition)
+                    && server.isAreaLoaded(worldPosition, 2) && !server.hasNeighborSignal(worldPosition)
+                    && !(state.getValue(LandingHeadBlock.KEYED) && filter == null)
+                    && matchesChuteFilter(filterItem(), sender.cargo);
         if (!ConveyorGeometry.admits(state, output, descending, output == Direction.UP && directlyAboveLift(sender)))
             return false;
         if (state.getBlock() instanceof TransportBlock.Splitter) return filterItem() != Items.AIR;
@@ -1090,6 +1149,8 @@ public final class TransportBlockEntity extends BlockEntity {
         /// 标脏与通知分开，比较器只在新的占用状态写入后更新。
         server.blockEntityChanged(worldPosition);
         var next = state.setValue(TransportBlock.OCCUPIED, occupied);
+        if (occupied && state.getBlock() instanceof LandingHeadBlock)
+            server.scheduleTick(worldPosition, state.getBlock(), travelTicks);
         if (next != state && server.setBlock(worldPosition, next, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE)) {
             ComparatorOutput.updateTransport(server, worldPosition, state.getBlock());
         }
@@ -1113,9 +1174,10 @@ public final class TransportBlockEntity extends BlockEntity {
         inletWaiting = false;
         wakeInput();
         cargo = input.read("cargo", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
-        nextPort = Math.floorMod(input.getIntOr("next_port", 0), 3);
+        nextPort = Math.floorMod(input.getIntOr("next_port", 0),
+                getBlockState().getBlock() instanceof TransportBlock.Lift ? 4 : 3);
         filter = getBlockState().getBlock() instanceof TransportBlock.Splitter
-                || getBlockState().is(ContentRegistry.CHUTE.get())
+                || getBlockState().getBlock() instanceof LandingHeadBlock || getBlockState().is(ContentRegistry.CHUTE.get())
                 ? input.read("filter", Identifier.CODEC.orElse(Identifier.withDefaultNamespace("air"))).orElse(null)
                 : null;
         lastWarehouseMatch = filter != null && getBlockState().is(ContentRegistry.SPLITTER.get())

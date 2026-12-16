@@ -81,6 +81,8 @@ public final class PowerProbeItem extends Item {
         if (source.is(ContentRegistry.DOSE_METER_ITEM.get())) return Items.COMPARATOR;
         if (source.is(ContentRegistry.STOCK_SENSOR_ITEM.get())) return ContentRegistry.STOCK_GATE_ITEM.get();
         if (source.is(ContentRegistry.STOCK_GATE_ITEM.get())) return ContentRegistry.STOCK_SENSOR_ITEM.get();
+        if (source.is(ContentRegistry.MECHANICAL_LIFT_ITEM.get())) return ContentRegistry.LANDING_HEAD_ITEM.get();
+        if (source.is(ContentRegistry.LANDING_HEAD_ITEM.get())) return ContentRegistry.MECHANICAL_LIFT_ITEM.get();
         if (source.is(Items.BARREL)) return ContentRegistry.WORKS_CRATE_ITEM.get();
         if (source.is(ContentRegistry.WORKS_CRATE_ITEM.get())) return Items.BARREL;
         if (source.is(ContentRegistry.WORK_LAMP_ITEM.get())) return ContentRegistry.INSET_LAMP_ITEM.get();

@@ -25,7 +25,8 @@ public final class ConveyorGeometry {
 
     public static boolean admits(BlockState receiver, Direction flow, boolean descending, boolean liftBelow) {
         Slope slope = slope(receiver);
-        if (descending != (slope == Slope.DOWN)) return false;
+        // Side landings are driven only by their paired lift, never by an ordinary belt.
+        if (receiver.getBlock() instanceof LandingHeadBlock || descending != (slope == Slope.DOWN)) return false;
         Direction exit = TransportBlock.output(receiver);
         if (receiver.getBlock() instanceof TransportBlock.Splitter) return splitterInlet(exit, flow, liftBelow);
         if (flow == Direction.UP && slope == Slope.UP)
@@ -41,6 +42,7 @@ public final class ConveyorGeometry {
     }
 
     public static boolean takesFromMachine(BlockState receiver, BlockPos pos, BlockPos machine, Direction rear) {
+        if (receiver.getBlock() instanceof LandingHeadBlock) return false;
         if (inlet(receiver, pos, rear).equals(machine)) return true;
         return receiver.getBlock() instanceof TransportBlock.Belt && slope(receiver) == Slope.FLAT
                 && (pos.relative(rear.getClockWise()).equals(machine)

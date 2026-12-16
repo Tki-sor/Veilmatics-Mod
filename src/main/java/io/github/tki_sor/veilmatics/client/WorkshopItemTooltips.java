@@ -100,7 +100,8 @@ public final class WorkshopItemTooltips {
         private static final Map<Item, Guide> BY_ITEM = Map.ofEntries(
                 about(BELT_ITEM, RECOVER, "reverse"),
                 about(CHUTE_ITEM, RECOVER),
-                about(MECHANICAL_LIFT_ITEM, "setup"),
+                about(MECHANICAL_LIFT_ITEM, "setup", "casing"),
+                about(LANDING_HEAD_ITEM, "setup", "casing"),
                 about(SPLITTER_ITEM, "sample"),
                 about(SHAFT_CLUTCH_ITEM),
                 about(SHAFT_ELBOW_ITEM),

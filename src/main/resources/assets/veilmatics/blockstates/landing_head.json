@@ -1,0 +1,20 @@
+{
+  "multipart": [
+    {"when": {"facing": "north"}, "apply": {"model": "veilmatics:block/landing_head"}},
+    {"when": {"facing": "north", "occupied": "true"}, "apply": {"model": "veilmatics:block/landing_head_cargo"}},
+    {"when": {"facing": "north", "powered": "true"}, "apply": {"model": "veilmatics:block/landing_head_bypass"}},
+    {"when": {"facing": "north", "keyed": "true"}, "apply": {"model": "veilmatics:block/landing_head_key"}},
+    {"when": {"facing": "east"}, "apply": {"model": "veilmatics:block/landing_head", "y": 90}},
+    {"when": {"facing": "east", "occupied": "true"}, "apply": {"model": "veilmatics:block/landing_head_cargo", "y": 90}},
+    {"when": {"facing": "east", "powered": "true"}, "apply": {"model": "veilmatics:block/landing_head_bypass", "y": 90}},
+    {"when": {"facing": "east", "keyed": "true"}, "apply": {"model": "veilmatics:block/landing_head_key", "y": 90}},
+    {"when": {"facing": "south"}, "apply": {"model": "veilmatics:block/landing_head", "y": 180}},
+    {"when": {"facing": "south", "occupied": "true"}, "apply": {"model": "veilmatics:block/landing_head_cargo", "y": 180}},
+    {"when": {"facing": "south", "powered": "true"}, "apply": {"model": "veilmatics:block/landing_head_bypass", "y": 180}},
+    {"when": {"facing": "south", "keyed": "true"}, "apply": {"model": "veilmatics:block/landing_head_key", "y": 180}},
+    {"when": {"facing": "west"}, "apply": {"model": "veilmatics:block/landing_head", "y": 270}},
+    {"when": {"facing": "west", "occupied": "true"}, "apply": {"model": "veilmatics:block/landing_head_cargo", "y": 270}},
+    {"when": {"facing": "west", "powered": "true"}, "apply": {"model": "veilmatics:block/landing_head_bypass", "y": 270}},
+    {"when": {"facing": "west", "keyed": "true"}, "apply": {"model": "veilmatics:block/landing_head_key", "y": 270}}
+  ]
+}

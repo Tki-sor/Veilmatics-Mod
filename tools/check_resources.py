@@ -20,7 +20,7 @@ CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "powered_mine", "power_accu
           "ridge_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "surge_tank",
           "service_deck", "guard_rail", "work_lamp")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
-PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "dose_meter", "stock_gate")
+PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "dose_meter", "stock_gate", "landing_head")
 BLOCKS = (*CRAFTED_BLOCKS, *PLACEMENT_VARIANTS)
 ITEMS = ("iron_plate", "moon_steel", "steel_plate", "moon_cell", "charged_moon_cell", "moon_drive", "etched_crystal",
          "arcane_chip", "resonant_flux", "geologic_sampler", "power_probe")
@@ -375,8 +375,15 @@ def check_blockstates():
     def cargo(name, occupied, upgraded=False):
         return [name, *([name + "_cargo"] if occupied else []), *([name + "_drive"] if upgraded else [])]
 
-    for name in ("chute", "mechanical_lift"):
-        compare(name, lambda occupied: [rotation(model) for model in cargo(name, occupied)], occupied=boolean)
+    compare("chute", lambda occupied: [rotation(model) for model in cargo("chute", occupied)], occupied=boolean)
+    compare("mechanical_lift", lambda occupied, landings: [
+        *[rotation(model) for model in cargo("mechanical_lift", occupied)],
+        *[rotation("mechanical_lift_bay", y=90 * i) for i in range(4) if landings & (1 << i)],
+    ], occupied=boolean, landings=range(16))
+    horizontal("landing_head", lambda occupied, powered, keyed: [
+        *cargo("landing_head", occupied), *(["landing_head_bypass"] if powered else []),
+        *(["landing_head_key"] if keyed else []),
+    ], occupied=boolean, powered=boolean, keyed=boolean)
     horizontal("splitter", lambda occupied, upgraded: cargo("splitter", occupied, upgraded),
                occupied=boolean, upgraded=boolean)
     horizontal("belt", lambda slope, occupied, upgraded: cargo(

@@ -78,7 +78,7 @@ public final class PlanPlacement {
             state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, player.getDirection().getOpposite());
         } else if (state.is(ContentRegistry.STOCK_GATE.get())) {
             state = state.setValue(StockGateBlock.SOURCE, player.getDirection());
-        } else if (readsStock(state)) {
+        } else if (readsStock(state) || state.is(ContentRegistry.LANDING_HEAD.get())) {
             state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, player.getDirection());
         }
         if (state.is(ContentRegistry.BELT.get()) || state.is(ContentRegistry.SPLITTER.get())) {
@@ -168,10 +168,13 @@ public final class PlanPlacement {
 
     /// Pick a named anchor deliberately; other machines keep the normal clearance rules.
     static boolean anchorPart(ItemStack held) {
-        return held.is(ContentRegistry.PIPE_STAND_ITEM.get()) || held.is(ContentRegistry.DOSE_METER_ITEM.get());
+        return held.is(ContentRegistry.PIPE_STAND_ITEM.get()) || held.is(ContentRegistry.DOSE_METER_ITEM.get())
+                || held.is(ContentRegistry.LANDING_HEAD_ITEM.get());
     }
 
-    static boolean frameMount(BlockState base, ItemStack held) {
+    static boolean frameMount(BlockState base, ItemStack held, Direction face) {
+        if (held.is(ContentRegistry.LANDING_HEAD_ITEM.get()))
+            return face.getAxis().isHorizontal() && base.is(ContentRegistry.MECHANICAL_LIFT.get());
         if (held.is(ContentRegistry.DOSE_METER_ITEM.get()))
             return base.is(ContentRegistry.FLUID_PIPE.get()) || base.is(ContentRegistry.SERVICE_DECK.get());
         return held.is(ContentRegistry.PIPE_STAND_ITEM.get())
@@ -258,7 +261,8 @@ public final class PlanPlacement {
                 return face.getAxis() == base.getValue(BlockStateProperties.HORIZONTAL_FACING).getAxis();
             if (base.is(ContentRegistry.STEAM_GENERATOR.get()))
                 return face == base.getValue(BlockStateProperties.HORIZONTAL_FACING).getOpposite();
-            return (base.is(ContentRegistry.POWERED_MINE.get()) || base.is(ContentRegistry.ROCK_CONDENSER.get()))
+            return (base.is(ContentRegistry.POWERED_MINE.get()) || base.is(ContentRegistry.ROCK_CONDENSER.get())
+                    || base.is(ContentRegistry.LANDING_HEAD.get()))
                     && base.getValue(BlockStateProperties.HORIZONTAL_FACING) == face;
         }
         if (verticalTransport(base.getBlock())) return true;
@@ -285,7 +289,7 @@ public final class PlanPlacement {
 
     static boolean transport(BlockState state) {
         return state.is(ContentRegistry.BELT.get()) || state.is(ContentRegistry.SPLITTER.get())
-                || verticalTransport(state.getBlock());
+                || state.is(ContentRegistry.LANDING_HEAD.get()) || verticalTransport(state.getBlock());
     }
 
     /// 比对安装方向，不把进度、阈值或采样结果视作重装要求。
@@ -304,7 +308,8 @@ public final class PlanPlacement {
         }
         if (planned.hasProperty(TransportBlock.SLOPE)
                 && actual.getValue(TransportBlock.SLOPE) != planned.getValue(TransportBlock.SLOPE)) return false;
-        if (frontOutputMachine(planned) || readsStock(planned) || planned.is(ContentRegistry.BELT.get())
+        if (frontOutputMachine(planned) || readsStock(planned) || planned.is(ContentRegistry.LANDING_HEAD.get())
+                || planned.is(ContentRegistry.BELT.get())
                 || planned.is(ContentRegistry.SPLITTER.get()) || planned.is(ContentRegistry.SHAFT_ELBOW.get())) {
             return actual.getValue(BlockStateProperties.HORIZONTAL_FACING)
                     == planned.getValue(BlockStateProperties.HORIZONTAL_FACING);
@@ -481,7 +486,7 @@ public final class PlanPlacement {
                 && collectorCap(level, support, base, stack, face);
         if (!cap && desired != null && desired.is(ContentRegistry.AMETHYST_COLLECTOR.get())
                 && desired.getValue(AmethystCollectorBlock.INTAKE) != Direction.DOWN) return null;
-        boolean mount = frameMount(base, stack);
+        boolean mount = frameMount(base, stack, face);
         boolean gate = projected == null && siblings == null && lift == 0 && stack.is(ContentRegistry.STOCK_GATE_ITEM.get())
                 && stack.getComponentsPatch().isEmpty() && level.getBlockState(pos).isAir() && StockGateBlock.storage(base);
         if (!gate && !mount && !vessel && !port && !bridge && !shaft && !clutchEnd && !cap && !transport(base)
@@ -545,6 +550,8 @@ public final class PlanPlacement {
         if (placement == null || cauldron && !placement.is(Blocks.CAULDRON) || !placement.canSurvive(level, pos)
                 || !level.isUnobstructed(placement, pos, CollisionContext.placementContext(player))) return null;
         if (gate && placement.getValue(StockGateBlock.SOURCE) != face.getOpposite()) return null;
+        if (mount && placement.is(ContentRegistry.LANDING_HEAD.get())
+                && placement.getValue(TransportBlock.FACING) != face) return null;
         if (bridge && !bridgeSupport(base, face, placement.getValue(BlockStateProperties.HORIZONTAL_FACING))) return null;
         if (shaft && placement.getValue(BlockStateProperties.AXIS) != face.getAxis()) return null;
         if (elbow && ShaftElbowBlock.otherPort(placement.getValue(ShaftElbowBlock.FACING), face.getOpposite()) == null)

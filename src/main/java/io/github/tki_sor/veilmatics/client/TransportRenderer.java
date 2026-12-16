@@ -5,9 +5,11 @@ import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.ConveyorGeometry;
+import io.github.tki_sor.veilmatics.server.LandingHeadBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlockEntity;
 import io.github.tki_sor.veilmatics.simulation.ConveyorMotion;
+import io.github.tki_sor.veilmatics.simulation.LiftKinematics;
 import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -54,6 +56,9 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         Direction pusher;
         float throwDistance, hubY;
         boolean push, laidFlat;
+        boolean carriage;
+        Direction fork;
+        float forkOffset;
     }
 
     @Override
@@ -68,6 +73,8 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         state.item.clear();
         state.stopLift = 0;
         state.push = false;
+        state.carriage = false;
+        state.fork = null;
         var level = entity.getLevel();
         if (level == null || entity.getBlockPos().getY() > WorkshopCutaway.ceiling()) return;
         var cargo = entity.cargo();
@@ -98,6 +105,32 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         float halfX = SCALE * (float) Math.max(-bounds.minX, bounds.maxX);
         float halfZ = SCALE * (float) (state.laidFlat ? Math.max(-bounds.minZ, bounds.maxZ)
                 : Math.max(-bounds.minY, bounds.maxY));
+        if (block.getBlock() instanceof LandingHeadBlock) {
+            // The landing, not the lift, knows the selected floor after a successful
+            // hand-off. Carry the parcel from the actual shaft out over the rollers.
+            var receiver = level.getBlockState(entity.getBlockPos().relative(exit));
+            boolean through = receiver.getBlock() instanceof TransportBlock
+                    && ConveyorGeometry.admits(receiver, exit, false, false);
+            float extent = exit.getAxis() == Direction.Axis.X ? halfX : halfZ;
+            float offset = LiftKinematics.catchOffset(progress);
+            if (!through) {
+                offset = ConveyorMotion.terminal(offset + .5F, extent, false) - .5F;
+                state.stopDirection = exit;
+                state.stopSlope = 0;
+                state.stopLift = ConveyorMotion.rollerLift(age, entity.travelTicks());
+            }
+            state.carriage = true;
+            state.fork = exit;
+            state.forkOffset = offset;
+            state.x = .5F + offset * exit.getStepX();
+            state.y = LiftKinematics.forkHeight(offset);
+            state.z = .5F + offset * exit.getStepZ();
+            if (through && offset > .25F) {
+                int next = grade(receiver, exit.getOpposite());
+                if (next > 0) incline(state, exit, extent, .5F-offset, 0, next);
+            }
+            return;
+        }
         if (fromSorter && progress < .2F) {
             // Drive only the outlet that actually accepted this item. Adjacent sorters
             // can select different branches in the same tick. No new packet or timer.
@@ -156,11 +189,28 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
             default -> beltHeight;
         };
         state.y = center + (edge - center) * offset * 2F;
+        if (exit == Direction.UP) {
+            state.carriage = true;
+            boolean sideStop = block.getValueOrElse(TransportBlock.Lift.LANDINGS, 0) != 0;
+            if (entry == Direction.DOWN) {
+                boolean below = level.getBlockState(entity.getBlockPos().below())
+                        .getValueOrElse(TransportBlock.Lift.LANDINGS, 0) != 0;
+                state.y = LiftKinematics.rise(progress, below, sideStop);
+            } else if (sideStop && progress >= .5F) {
+                state.y = .5F + (LiftKinematics.LIP - .5F) * offset * 2F;
+            }
+            return;
+        }
+        if (side == Direction.DOWN && level.getBlockState(entity.getBlockPos().below())
+                .getValueOrElse(TransportBlock.Lift.LANDINGS, 0) != 0)
+            state.y += (LiftKinematics.LIP - 1F) * offset * 2F;
         if (side == Direction.DOWN && entity.getBlockState().is(ContentRegistry.BELT.get())
                 && grade(entity.getBlockState(), exit) > 0) {
             /// 货物从下方升起，半程时与坡面中心的高度和倾角一致。
             float rise = progress * 2F;
-            state.y = (beltHeight + .5F) * rise;
+            float start = level.getBlockState(entity.getBlockPos().below())
+                    .getValueOrElse(TransportBlock.Lift.LANDINGS, 0) == 0 ? 0 : LiftKinematics.LIP - 1;
+            state.y = start + (beltHeight + .5F - start) * rise;
             state.tiltX = -45F * rise * exit.getStepZ();
             state.tiltZ = 45F * rise * exit.getStepX();
         } else if (side.getAxis().isHorizontal() && exit.getAxis().isHorizontal()) {
@@ -207,6 +257,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
     @Override
     public void submit(State state, PoseStack poses, SubmitNodeCollector collector, CameraRenderState camera) {
         if (state.item.isEmpty()) return;
+        if (state.carriage) LiftCarriage.submit(state, poses, collector);
         if (state.push) shuttle(state, poses, collector);
         if (state.stopLift > 0) detent(state, poses, collector);
         poses.pushPose();

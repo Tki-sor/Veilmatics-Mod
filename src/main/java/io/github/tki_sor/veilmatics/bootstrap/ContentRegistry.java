@@ -20,6 +20,7 @@ import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.SurgeTankBlock;
 import io.github.tki_sor.veilmatics.server.DoseMeter;
 import io.github.tki_sor.veilmatics.server.DoseMeterBlock;
+import io.github.tki_sor.veilmatics.server.LandingHeadBlock;
 import io.github.tki_sor.veilmatics.server.PipeStandBlock;
 import io.github.tki_sor.veilmatics.server.ServiceDeckBlock;
 import io.github.tki_sor.veilmatics.server.WorkLampBlock;
@@ -96,16 +97,20 @@ public final class ContentRegistry {
     public static final DeferredBlock<TransportBlock.Lift> MECHANICAL_LIFT = BLOCKS.registerBlock(
             "mechanical_lift", TransportBlock.Lift::new, p -> p.mapColor(MapColor.METAL).sound(BlockSoundSets.METAL)
                     .strength(2, 5).requiresCorrectToolForDrops().pushReaction(PushReaction.IMMOVEABLE).noOcclusion());
+    public static final DeferredBlock<LandingHeadBlock> LANDING_HEAD = BLOCKS.registerBlock(
+            "landing_head", LandingHeadBlock::new, p -> p.mapColor(MapColor.METAL).sound(BlockSoundSets.METAL)
+                    .strength(2, 5).requiresCorrectToolForDrops().pushReaction(PushReaction.IMMOVEABLE).noOcclusion());
     private static final DeferredRegister<BlockEntityType<?>> ENTITIES =
             DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, Veilmatics.MOD_ID);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<TransportBlockEntity>> TRANSPORT =
             ENTITIES.register("transport", () -> new BlockEntityType<>(TransportBlockEntity::new,
-                    BELT.get(), CHUTE.get(), SPLITTER.get(), MECHANICAL_LIFT.get()));
+                    BELT.get(), CHUTE.get(), SPLITTER.get(), MECHANICAL_LIFT.get(), LANDING_HEAD.get()));
 
     public static final DeferredItem<BlockItem> SPLITTER_ITEM = ITEMS.registerSimpleBlockItem(SPLITTER);
     public static final DeferredItem<BlockItem> BELT_ITEM = ITEMS.registerItem(
             "belt", p -> new TransportBlock.BeltItem(BELT.get(), p.useBlockDescriptionPrefix()));
     public static final DeferredItem<BlockItem> CHUTE_ITEM = ITEMS.registerSimpleBlockItem(CHUTE);
+    public static final DeferredItem<BlockItem> LANDING_HEAD_ITEM = ITEMS.registerSimpleBlockItem(LANDING_HEAD);
     public static final DeferredItem<BlockItem> MECHANICAL_LIFT_ITEM = ITEMS.registerSimpleBlockItem(MECHANICAL_LIFT);
     public static final DeferredItem<BlockItem> SHAFT_ITEM = ITEMS.registerSimpleBlockItem(SHAFT);
     public static final DeferredItem<BlockItem> SHAFT_CLUTCH_ITEM = ITEMS.registerSimpleBlockItem(SHAFT_CLUTCH);
@@ -310,6 +315,7 @@ public final class ContentRegistry {
                     output.accept(SPLITTER_ITEM.get());
                     output.accept(CHUTE_ITEM.get());
                     output.accept(MECHANICAL_LIFT_ITEM.get());
+                    output.accept(LANDING_HEAD_ITEM.get());
                     output.accept(STEAM_GENERATOR_ITEM.get());
                     output.accept(RIVER_PUMP_ITEM.get());
                     output.accept(PIPE_STAND_ITEM.get());

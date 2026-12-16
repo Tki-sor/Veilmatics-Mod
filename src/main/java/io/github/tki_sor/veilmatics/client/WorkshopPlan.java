@@ -242,7 +242,7 @@ public final class WorkshopPlan {
             return false;
         var base = mc.level.getBlockState(hit.getBlockPos());
         if (vessel || bracket) {
-            if (bracket ? !PlanPlacement.frameMount(base, material) : !PlanPlacement.vesselMount(base, material, face))
+            if (bracket ? !PlanPlacement.frameMount(base, material, face) : !PlanPlacement.vesselMount(base, material, face))
                 return false;
             cursorSeat = new MountSeat(base.getBlock(), face, ((BlockItem) material.getItem()).getBlock(),
                     hit.getLocation());
@@ -256,7 +256,7 @@ public final class WorkshopPlan {
         boolean accepts(BlockState base, ItemStack held) {
             if (!(held.getItem() instanceof BlockItem item) || item.getBlock() != part) return false;
             if (PlanPlacement.anchorPart(held))
-                return base.is(support) && PlanPlacement.frameMount(base, held);
+                return base.is(support) && PlanPlacement.frameMount(base, held, face);
             return (face == Direction.UP || base.is(support)) && PlanPlacement.vesselMount(base, held, face);
         }
     }

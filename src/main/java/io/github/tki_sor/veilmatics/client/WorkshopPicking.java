@@ -112,7 +112,7 @@ public final class WorkshopPicking {
                     else if (bridge) contact = PlanPlacement.bridgeSupport(base, face, player.getDirection().getOpposite());
                     else if (collector) contact = PlanPlacement.collectorCap(level, target, base, held, face);
                     else if (vessel) contact = PlanPlacement.vesselMount(base, held, face);
-                    else if (bracket) contact = PlanPlacement.frameMount(base, held);
+                    else if (bracket) contact = PlanPlacement.frameMount(base, held, face);
                     else if (drive) contact = liftShaft || PlanPlacement.shaftEnd(base, face)
                             || PlanPlacement.shaftMount(held, base, face);
                     else contact = PlanPlacement.powerPort(base, face, held);
@@ -144,7 +144,7 @@ public final class WorkshopPicking {
                 boolean liftExit = base.is(ContentRegistry.MECHANICAL_LIFT.get())
                         && (held.is(ContentRegistry.BELT_ITEM.get()) || held.is(ContentRegistry.SPLITTER_ITEM.get()))
                         && held.getComponentsPatch().isEmpty();
-                exactCap = liftExit || PlanPlacement.frameMount(base, held)
+                exactCap = liftExit || PlanPlacement.frameMount(base, held, Direction.UP)
                         || held.is(ContentRegistry.STOCK_GATE_ITEM.get()) && StockGateBlock.storage(base)
                         || PlanPlacement.collectorCap(level, support, base, held, Direction.UP)
                         || PlanPlacement.vesselMount(base, held, Direction.UP);

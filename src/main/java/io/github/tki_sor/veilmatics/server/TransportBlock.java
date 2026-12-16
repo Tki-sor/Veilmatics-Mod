@@ -181,7 +181,7 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
         return player.getMainHandItem().isEmpty() && tool.is(Items.SHEARS) && tool.getComponentsPatch().isEmpty();
     }
 
-    private static boolean canUseTransport(Level level, BlockPos pos, Player player, boolean writing) {
+    static boolean canUseTransport(Level level, BlockPos pos, Player player, boolean writing) {
         if (player.level() != level || player.isSpectator() || (writing && !player.mayBuild())
                 || !player.isWithinBlockInteractionRange(pos, 0.0)) return false;
         if (level instanceof ServerLevel server) {
@@ -209,7 +209,7 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                 Player player, BlockHitResult hit) {
-        if (!takingCargo(player) || !(this instanceof Lift || state.is(ContentRegistry.BELT.get())
+        if (!takingCargo(player) || !(this instanceof Lift || this instanceof LandingHeadBlock || state.is(ContentRegistry.BELT.get())
                 || state.is(ContentRegistry.CHUTE.get()))) return super.useWithoutItem(state, level, pos, player, hit);
         if (level instanceof ServerLevel server) {
             if (!canUseTransport(server, pos, player, true)) return InteractionResult.FAIL;
@@ -419,6 +419,56 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
 
         public Lift(Properties properties) {
             super(properties);
+            registerDefaultState(defaultBlockState().setValue(LANDINGS, 0));
+        }
+
+        /// Only elevator segments with a physical landing inspect neighbours. The mask
+        /// is geometry, not inventory; ordinary shafts keep their original fast path.
+        public static final net.minecraft.world.level.block.state.properties.IntegerProperty LANDINGS =
+                net.minecraft.world.level.block.state.properties.IntegerProperty.create("landings", 0, 15);
+        private static final Direction[] BAY = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
+
+        static Direction direction(int index) { return BAY[index]; }
+
+        private static int contact(int mask, Direction side, @Nullable BlockState neighbor) {
+            if (!side.getAxis().isHorizontal()) return mask;
+            int bit = 1 << ((side.get2DDataValue() + 2) & 3);
+            return neighbor != null && neighbor.getBlock() instanceof LandingHeadBlock
+                    && neighbor.getValue(FACING) == side ? mask | bit : mask & ~bit;
+        }
+
+        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+            super.createBlockStateDefinition(builder);
+            builder.add(LANDINGS);
+        }
+
+        @Override public BlockState previewPlacement(BlockPlaceContext context) {
+            int mask = 0;
+            for (var side : BAY) mask = contact(mask, side, PowerCableBlock.loaded(context.getLevel(),
+                    context.getClickedPos().relative(side)));
+            return defaultBlockState().setValue(LANDINGS, mask);
+        }
+
+        @Override protected BlockState updateShape(BlockState state, net.minecraft.world.level.LevelReader level,
+                                                    net.minecraft.world.level.ScheduledTickAccess ticks, BlockPos pos,
+                                                    Direction side, BlockPos other, BlockState neighbor, RandomSource random) {
+            int before = state.getValue(LANDINGS);
+            int after = contact(before, side, neighbor);
+            return before == after ? state : state.setValue(LANDINGS, after);
+        }
+
+        @Override protected BlockState rotate(BlockState state, Rotation rotation) {
+            int mask = state.getValue(LANDINGS), next = 0;
+            for (int i = 0; i < 4; i++) if ((mask & (1 << i)) != 0)
+                next |= 1 << ((rotation.rotate(BAY[i]).get2DDataValue() + 2) & 3);
+            return state.setValue(LANDINGS, next);
+        }
+
+        @Override protected BlockState mirror(BlockState state, Mirror mirror) {
+            int mask = state.getValue(LANDINGS), next = 0;
+            for (int i = 0; i < 4; i++) if ((mask & (1 << i)) != 0)
+                next |= 1 << ((mirror.mirror(BAY[i]).get2DDataValue() + 2) & 3);
+            return state.setValue(LANDINGS, next);
         }
 
         private static @Nullable BlockPos base(ServerLevel server, BlockPos pos) {
@@ -526,6 +576,7 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
                     || !canUse(event.getLevel(), event.getPos(), player, true)) return;
             var target = PowerCableBlock.loaded(event.getLevel(), event.getPos());
             if (target != null && (target.getBlock() instanceof Splitter
+                    || target.getBlock() instanceof LandingHeadBlock && LandingHeadBlock.sample(player.getOffhandItem())
                     || Belt.removable(target) && Belt.removeGesture(player)
                     || target.is(ContentRegistry.CHUTE.get()) && TransportBlockEntity.chuteSample(player.getOffhandItem())))
                 event.setUseBlock(TriState.TRUE);

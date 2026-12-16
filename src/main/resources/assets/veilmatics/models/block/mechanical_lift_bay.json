@@ -1,0 +1,13 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "hoist": "veilmatics:block/hoist_works",
+    "particle": "#hoist"
+  },
+  "elements": [
+    {"from": [2, 8, 0], "to": [4, 10.5, 2], "faces": {"north": {"uv": [8, 8, 16, 12], "texture": "#hoist"}, "east": {"uv": [0, 8, 8, 12], "texture": "#hoist"}, "west": {"uv": [0, 8, 8, 12], "texture": "#hoist"}, "up": {"uv": [12, 0, 15, 2], "texture": "#hoist"}, "down": {"uv": [0, 10, 8, 12], "texture": "#hoist"}}},
+    {"from": [2.35, 10.5, 0.2], "to": [3.65, 11, 1.9], "faces": {"north": {"uv": [4, 0, 8, 8], "texture": "#hoist"}, "east": {"uv": [4, 0, 8, 8], "texture": "#hoist"}, "south": {"uv": [4, 0, 8, 8], "texture": "#hoist"}, "west": {"uv": [4, 0, 8, 8], "texture": "#hoist"}, "up": {"uv": [4, 0, 7, 2], "texture": "#hoist", "rotation": 90}}},
+    {"from": [12, 8, 0], "to": [14, 10.5, 2], "faces": {"north": {"uv": [8, 8, 16, 12], "texture": "#hoist"}, "east": {"uv": [0, 8, 8, 12], "texture": "#hoist"}, "west": {"uv": [0, 8, 8, 12], "texture": "#hoist"}, "up": {"uv": [12, 0, 15, 2], "texture": "#hoist"}, "down": {"uv": [0, 10, 8, 12], "texture": "#hoist"}}},
+    {"from": [12.35, 10.5, 0.2], "to": [13.65, 11, 1.9], "faces": {"north": {"uv": [4, 0, 8, 8], "texture": "#hoist"}, "east": {"uv": [4, 0, 8, 8], "texture": "#hoist"}, "south": {"uv": [4, 0, 8, 8], "texture": "#hoist"}, "west": {"uv": [4, 0, 8, 8], "texture": "#hoist"}, "up": {"uv": [4, 0, 7, 2], "texture": "#hoist", "rotation": 90}}}
+  ]
+}
