@@ -1,0 +1,117 @@
+package io.github.tki_sor.veilmatics.simulation;
+
+import java.util.Random;
+
+/// The same bytes that are delivered by vanilla block events drive a six-arm
+/// visual state. No Minecraft classes, pretend inventories or renderer needed.
+public final class GlassMotionTest {
+    private GlassMotionTest() {}
+
+    private static void expect(boolean ok) {
+        if (!ok) throw new AssertionError("unexpected glass motion");
+    }
+
+    public static void run() {
+        int[] floors = {1,32,64,125,250,500,750,1_000};
+        for (int v = 1, band = 0; v <= 16_000; v++) {
+            while (band < floors.length - 1 && v >= floors[band + 1]) band++;
+            expect(GlassDose.band(v) == band);
+            for (int face = 0; face < 6; face++)
+                expect(GlassDose.grade(GlassDose.outlet(face,v),face) == band);
+        }
+        int runs = 0;
+        var random = new Random(0x9a51);
+        for (int source = 0; source <= 6; source++) {
+            for (int branches = 1; branches <= 63; branches++) {
+                if ((branches & 1 << source) != 0) continue;
+                for (int rep = 0; rep < 144; rep++) {
+                    int[] doses = new int[7];
+                    int packed = 0;
+                    for (int j = 0; j < 6; j++) {
+                        if ((branches & 1 << j) == 0) continue;
+                        int v = 1 + random.nextInt(1_000);
+                        doses[j] = v;
+                        doses[source] += v;
+                        packed |= GlassDose.outlet(j, v);
+                    }
+                    boolean hot = rep % 3 == 2, reverse = (rep & 1) != 0;
+                    int first = source, covered = 0, count = 0;
+                    var motion = new GlassMotion();
+                    while ((packed & 63) != 0) {
+                        int next = GlassDose.group(packed, first, rep % 72, doses[source]);
+                        int ports = (next & 63) | (hot ? 64 : 0) | (reverse ? 128 : 0);
+                        int flow = next >>> 6;
+                        expect(flow <= 255 && GlassDose.valid(ports,flow));
+                        int connected = (ports & 63) | (first == 6 ? 0 : 1 << first);
+                        expect(connected != 0 && (connected & covered) == 0);
+                        expect(GlassDose.delay(flow,reverse) ==
+                                (reverse ? 3 - Math.min(3,rep%72) : Math.min(3,rep%72)));
+                        for (int j = 0; j < 6; j++) {
+                            if ((connected & 1 << j) != 0) expect(flow >>> 5 == GlassDose.band(doses[j]));
+                        }
+                        covered |= connected;
+                        expect(++count <= 6);
+                        motion.accept(71,ports,flow);
+                        packed &= ~(ports & 63);
+                        first = 6;
+                    }
+                    int expected = GlassTransit.route(source, branches, reverse);
+                    expect(covered == GlassTransit.arms(expected));
+                    if (Integer.bitCount(branches) == 1) expect(count == 1);
+                    var sample = new GlassMotion.Snapshot();
+                    motion.sample(78, .5f, 63, sample);
+                    expect(sample.route() == expected && sample.covers(covered));
+                    for (int j = 0; j < 6; j++) {
+                        boolean present = (covered & 1 << j) != 0;
+                        expect(sample.width(j) == (present ? 31 : 0));
+                        expect(sample.rate(j) == (present ? 1 + GlassDose.band(doses[j])/2 : 0));
+                        expect(sample.brake(j) == 0);
+                        expect((motion.delivery(78,j) > 0) == ((expected & (64 << j)) != 0));
+                    }
+                    motion.sample(200, 0, 63, sample);
+                    expect(!motion.alive(200) && sample.arms() == 0 && sample.rates() == 0);
+                    runs++;
+                }
+            }
+        }
+        expect(!GlassDose.valid(64,6) && !GlassDose.valid(255,7));
+        expect(GlassDose.speed(GlassDose.band(500),40) == GlassDose.speed(GlassDose.band(1_000),80));
+        independentStrokes();
+        System.out.println("Sight-glass dispatch: " + runs + " rooted routes and six independent leases");
+    }
+
+    private static void independentStrokes() {
+        var s = new GlassMotion.Snapshot();
+        var m = new GlassMotion();
+        // East inlet; a 125 mB north leg and 750 mB south leg do not share their grade.
+        m.accept(1, 4, GlassDose.flow(6, 0, 3));
+        m.accept(1, 8, GlassDose.flow(5, 0, 6));
+        m.sample(8, 0, 63, s);
+        expect(s.rate(2) < s.rate(3));
+        expect(m.delivery(8,2) > 0 && m.delivery(8,3) > 0 && m.delivery(8,5) == 0);
+        m.accept(11, 8, GlassDose.flow(5, 0, 6));
+        m.sample(12, 0, 63, s);
+        expect(s.width(2) == 31 && s.width(3) == 31 && !s.covers(63));
+        expect(m.delivery(14,2) == 0 && m.delivery(14,3) > 0);
+        m.sample(24, .25f, 63, s);
+        expect(s.width(2) < s.width(3) && s.brake(2) == 3 && s.brake(3) == 0);
+        m.sample(29, 0, 63, s);
+        expect(s.arms() == 40 && s.width(2) == 0 && s.rate(2) == 0);
+        // Reverse only the south edge. Then send both directions at once:
+        // this must not invent a direction on the contested leg.
+        m.accept(32, 128 | 8, GlassDose.flow(6, 3, 5));
+        m.sample(32, .5f, 63, s);
+        expect((s.route() & 8) != 0 && (s.route() & (8 << 6)) == 0 && s.rate(3) != 0);
+        m.accept(32, 8, GlassDose.flow(6, 0, 5));
+        m.sample(32, .5f, 63, s);
+        expect(GlassTransit.opposing(s.route()) == 8 && s.width(3) > 0 && s.rate(3) == 0);
+        expect(s.rate(5) > 0 && m.delivery(32,3) == 0);
+        m.sample(32, .5f, 32, s);
+        expect(s.arms() == 32);
+        m.sample(33, 0, 63, s);
+        expect(s.arms() == 32); // reattaching without a new delivery never revives a pulse
+        m.accept(3, 4, GlassDose.flow(1, 0, 1));
+        m.sample(7, 0, 63, s);
+        expect(s.arms() == 6 && !m.alive(2)); // clock rewind
+    }
+}

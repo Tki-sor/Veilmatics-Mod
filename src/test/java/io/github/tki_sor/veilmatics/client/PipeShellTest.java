@@ -54,6 +54,7 @@ public final class PipeShellTest {
 
     public static void main(String[] args) {
         require(WINDOW / CASE >= .70 && WINDOW / CASE <= .80 && WINDOW > 1.5 && CASE < RAIL, "Sight width");
+        MitredBoreTest.run();
         int turns = 0;
         for (int mask = 0; mask <= ALL; mask++) {
             new PipeShellTest().checkBody(mask);

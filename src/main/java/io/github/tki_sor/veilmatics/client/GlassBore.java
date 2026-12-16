@@ -13,6 +13,33 @@ final class GlassBore {
 
     private GlassBore() {}
 
+    /// Only the arms which are really moving at full width continue through
+    /// the bore. A decaying leg at a tee must not inherit the live leg's radius.
+    static void pulse(PoseStack.Pose pose, VertexConsumer out, int light, int ports,
+                      float x, float y, float z, float r, int widths, int top, int side, int bottom) {
+        int smaller = 0;
+        int widest = Math.round(r * (31 / GlassHighlight.RADIUS));
+        for (int bits = ports; bits != 0; bits &= bits - 1) {
+            int i = Integer.numberOfTrailingZeros(bits);
+            if ((widths >>> (i*5) & 31) < widest) smaller |= 1 << i;
+        }
+        draw(pose,out,light,ports & ~smaller,x,y,z,r,.5f,top,side,bottom);
+        for (; smaller != 0; smaller &= smaller-1) {
+            int index = Integer.numberOfTrailingZeros(smaller);
+            float leg = (widths >>> (index*5) & 31) * (GlassHighlight.RADIUS / 31);
+            if (leg <= 0) continue;
+            var face = PipeProfile.FACES[index];
+            int a = face.getStepX(), b = face.getStepY(), c = face.getStepZ();
+            LiquidMesh.volume(pose, out, light,
+                    x + (a == 0 ? -leg : a > 0 ? r : -.5f),
+                    y + (b == 0 ? -leg : b > 0 ? r : -.5f),
+                    z + (c == 0 ? -leg : c > 0 ? r : -.5f),
+                    x + (a == 0 ? leg : a > 0 ? .5f : -r),
+                    y + (b == 0 ? leg : b > 0 ? .5f : -r),
+                    z + (c == 0 ? leg : c > 0 ? .5f : -r), top,side,bottom);
+        }
+    }
+
     static void draw(PoseStack.Pose pose, VertexConsumer out, int light, int ports,
                      float x, float y, float z, float r, float surface, int top, int side, int bottom) {
         float foot = y - ((ports & DOWN) == 0 ? r : .5f);
