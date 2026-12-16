@@ -1,0 +1,341 @@
+package io.github.tki_sor.veilmatics.client;
+
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
+import io.github.tki_sor.veilmatics.server.ProcessBuffer;
+import io.github.tki_sor.veilmatics.server.IntakeCheck;
+import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.server.RiverPumpBlock;
+import io.github.tki_sor.veilmatics.server.WaterSweep;
+import io.github.tki_sor.veilmatics.simulation.CircuitTrace;
+import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
+import io.github.tki_sor.veilmatics.simulation.FlowReadings;
+import io.github.tki_sor.veilmatics.simulation.PowerWindow;
+import io.github.tki_sor.veilmatics.simulation.ProcessWater;
+import io.github.tki_sor.veilmatics.simulation.TransferPath;
+import java.lang.ref.WeakReference;
+import java.util.LinkedHashMap;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.block.PipeBlock;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderHudEvent;
+import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
+import org.jspecify.annotations.Nullable;
+
+/// A held probe reveals deliveries that actually crossed the glass. The dim ticks are a history;
+/// the bright meniscus crosses a segment exactly once per received delivery, never while idle.
+@EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
+public final class WaterLineOverlay {
+    private static final int WATER = 0xff80e7fd, HOT = 0xffffae65;
+    private static final Direction[] SIDES = Direction.values();
+    private static final LinkedHashMap<Joint, Reading> history = new LinkedHashMap<>(64, .75f, true);
+    private static final Reading[] visible = new Reading[CircuitTrace.LIMIT];
+    private static final TransferPath path = new TransferPath();
+    private static final FlowReadings.Coverage coverage = new FlowReadings.Coverage();
+    private static final FlowReadings.Section waterMeter = new FlowReadings.Section();
+    private static final FlowReadings.Section hotMeter = new FlowReadings.Section();
+    private static final String NOMINAL = EngineeringUnits.flow(ProcessWater.PUMP_MB * 20.0 / ProcessWater.PUMP_TICKS);
+    private static WeakReference<ClientLevel> seen = new WeakReference<>(null);
+    private static long since, slot;
+    private static final ProbeProjection nodes = new ProbeProjection(.64, PowerLineOverlay::sight);
+    private static int count;
+    private static boolean dirty;
+    private static @Nullable TankDial lastTank;
+    private WaterLineOverlay() {}
+
+    private record Joint(BlockPos from, int face, boolean hot) {
+        boolean local() { return face >= SIDES.length; }
+    }
+
+    private static final class Reading {
+        final Joint joint;
+        final BlockPos to;
+        final FlowReadings.Window window = new FlowReadings.Window();
+        int route;
+        boolean detached;
+        long at;
+        Reading(Joint joint) {
+            this.joint = joint;
+            to = joint.local() ? joint.from : joint.from.relative(SIDES[joint.face]);
+        }
+
+        boolean installed(ClientLevel level) {
+            if (joint.local()) return false;
+            var side = SIDES[joint.face];
+            return connects(level, joint.from, side) && connects(level, to, side.getOpposite());
+        }
+    }
+
+    private static boolean connects(ClientLevel level, BlockPos pos, Direction face) {
+        if (!level.hasChunkAt(pos)) return false;
+        var state = level.getBlockState(pos);
+        if (state.getBlock() instanceof FluidPipeBlock)
+            return state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(face));
+        return state.getBlock() instanceof ProcessBuffer.Host || state.getBlock() instanceof RiverPumpBlock;
+    }
+
+    private static @Nullable BlockPos inspected;
+    private static IntakeCheck.@Nullable Break interruption;
+    private static long inspectedAt;
+
+    private static void clear(ClientLevel level) {
+        inspected = null;
+        lastTank = null;
+        interruption = null;
+        history.clear();
+        coverage.clear();
+        for (int i = 0; i < count; i++) visible[i] = null;
+        count = 0;
+        path.clear();
+        seen = new WeakReference<>(level);
+        since = level == null ? 0 : level.getGameTime();
+        slot = -1;
+        nodes.invalidate();
+    }
+
+    @SubscribeEvent public static void register(RegisterClientPayloadHandlersEvent event) {
+        event.register(WaterSweep.TYPE, (sweep, context) -> {
+            if (!(context.player().level() instanceof ClientLevel level)
+                    || !context.player().isHolding(ContentRegistry.POWER_PROBE.get())) return;
+            if (seen.get() != level) clear(level);
+            long now = level.getGameTime();
+            if (sweep.tick() < now - ProcessWater.PUMP_TICKS || sweep.tick() > now + ProcessWater.PUMP_TICKS) return;
+            var origin = sweep.centre();
+            long interval = sweep.tick() / PowerWindow.TICKS;
+            if (!coverage.receipt(interval, origin.getX(), origin.getY(), origin.getZ(), sweep.tracked())) return;
+            for (long sample : sweep.samples()) {
+                int address = FlowReadings.route(sample);
+                BlockPos start = sweep.centre().offset(CircuitTrace.dx(address), CircuitTrace.dy(address),
+                        CircuitTrace.dz(address));
+                var joint = new Joint(start, CircuitTrace.direction(address), FlowReadings.hot(address));
+                var reading = history.computeIfAbsent(joint, Reading::new);
+                if (history.size() > CircuitTrace.LIMIT) {
+                    var dropped = history.pollFirstEntry();
+                    if (dropped != null) coverage.lost(dropped.getValue().window);
+                }
+                reading.window.record(interval, FlowReadings.amount(sample));
+                reading.at = now;
+                reading.detached = joint.local();
+            }
+            dirty = true;
+        });
+    }
+
+    private static void rebuild(ClientLevel level, long current) {
+        int old = count;
+        count = 0;
+        path.clear();
+        // Most recently delivered first. Preserve the opposite stroke in the
+        // four-second meter, but never leave two moving heads on a single join.
+        for (var it = history.reversed().values().iterator(); it.hasNext();) {
+            var reading = it.next();
+            if (reading.window.read(current) == 0) {
+                it.remove();
+                continue;
+            }
+            // A dismantled edge still delivered liquid in this window. Keep that
+            // amount at its terminals, but never draw the line through a missing pipe.
+            long a = reading.joint.from.asLong(), b = reading.to.asLong();
+            if (!reading.detached && (path.spans(a, b) || !reading.installed(level))) reading.detached = true;
+            reading.route = !reading.detached ? path.add(a, b) : -1;
+            visible[count++] = reading;
+        }
+        for (int i = count; i < old; i++) visible[i] = null;
+        dirty = false;
+        slot = current;
+        nodes.invalidate();
+    }
+
+    /// Recheck a visible joint next frame, rather than keeping a dotted span
+    /// across a cut until the next network sample. Do not forget delivered mB.
+    public static void topologyChanged(ClientLevel level, BlockPos pos) {
+        if (level != seen.get()) return;
+        inspected = null;
+        if (!dirty && count != 0 && path.vertex(pos.asLong()) >= 0) dirty = true;
+    }
+
+    /// F1 suppresses HUD events. Clear the probe immediately on release even while filming.
+    @SubscribeEvent public static void detach(ClientTickEvent.Post event) {
+        if (seen.get() == null && history.isEmpty()) return;
+        var mc = Minecraft.getInstance();
+        if (mc.level == null || seen.get() != mc.level || mc.player == null
+                || !mc.player.isHolding(ContentRegistry.POWER_PROBE.get())) clear(null);
+    }
+
+    @SubscribeEvent public static void draw(RenderHudEvent.Post event) {
+        var mc = Minecraft.getInstance();
+        var world = mc.level;
+        if (world == null || mc.player == null || !mc.player.isHolding(ContentRegistry.POWER_PROBE.get())) {
+            if (seen.get() != null || !history.isEmpty()) clear(null);
+            return;
+        }
+        if (seen.get() != world || world.getGameTime() < since) clear(world);
+        var g = event.getGuiGraphics();
+        var view = PlantProjection.current(g);
+        if (view == null) return;
+        long now = world.getGameTime();
+        long current = coverage.slot(now / PowerWindow.TICKS);
+        if (dirty || slot != current) rebuild(world, current);
+        var target = PowerLineOverlay.target(mc);
+        boolean focused = target != null && path.select(target.asLong());
+        int height = WorkshopCutaway.ceiling();
+        nodes.begin(view, height, now, path.vertices());
+        boolean far = CameraController.distance() > 21;
+        float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        waterMeter.begin(current);
+        hotMeter.begin(current);
+        for (int i = 0; i < count; i++) {
+            var edge = visible[i];
+            var joint = edge.joint;
+            // Count committed flow before view clipping: a buried supply or an off-screen
+            // neighbour still delivered to the selected machine. Only their lines are hidden.
+            if (target != null) {
+                var meter = joint.hot ? hotMeter : waterMeter;
+                if (joint.from.equals(target)) meter.include(edge.window, joint.face == FlowReadings.TAP_IN);
+                else if (edge.to.equals(target)) meter.include(edge.window, true);
+            }
+            if (edge.route < 0 || Math.max(joint.from.getY(), edge.to.getY()) > height) continue;
+            int step = focused ? path.step(edge.route) : 0;
+            if (focused && step == 0) continue;
+            int source = path.source(edge.route), sink = path.sink(edge.route);
+            var a = nodes.screen(view, source, joint.from);
+            var b = nodes.screen(view, sink, edge.to);
+            if (a == null || b == null || !nodes.visible(world, source, joint.from)
+                    || !nodes.visible(world, sink, edge.to)) continue;
+            float elapsed = (now - edge.at + partial) / PowerWindow.TICKS;
+            mark(g, a, b, step, elapsed, joint.hot, far);
+        }
+        if (target == null || target.getY() > height || !world.hasChunkAt(target)) return;
+        int vertex = path.vertex(target.asLong());
+        var point = vertex < 0 ? project(view, target) : nodes.screen(view, vertex, target);
+        if (point == null) return;
+        boolean inSight = vertex < 0 ? PowerLineOverlay.sight(world, view.eye(), target)
+                : nodes.visible(world, vertex, target);
+        if (!inSight) return;
+        boolean full = coverage.complete(current, target.getX(), target.getY(), target.getZ());
+        int water = waterMeter.volume();
+        int lava = hotMeter.volume();
+        var state = world.getBlockState(target);
+        if (!(state.getBlock() instanceof FluidPipeBlock || state.getBlock() instanceof RiverPumpBlock
+                || state.getBlock() instanceof ProcessBuffer.Host)) return;
+        boolean bath = state.is(ContentRegistry.ELECTROLYSIS_CELL.get());
+        if ((bath || state.is(ContentRegistry.STEAM_GENERATOR.get()))
+                && world.getBlockEntity(target) instanceof ProcessBuffer tank && tank.mode() == ProcessBuffer.DRY) {
+            // A stalled intake has no new flow sample. Locate its visible break instead of
+            // replaying an old delivery. Boiler cooling uses another socket, not this inlet.
+            int minimum = bath ? ProcessWater.ELECTROLYSIS_MB : ProcessWater.STEAM_MB;
+            if (tank.waterMb() < minimum && (bath || tank.faultPort() == Role.WATER)) {
+                diagnose(g, world, view, target, point, tank.waterMb(), minimum, now);
+                return;
+            }
+        }
+        inspected = null;
+        if (state.is(ContentRegistry.SURGE_TANK.get())) {
+            if (water != 0 || full) tank(g, point, waterMeter.received(), waterMeter.released(), full);
+        } else if (water != 0) {
+            label(g, point, water, false, full, state.getBlock() instanceof RiverPumpBlock);
+        }
+        if (lava != 0) label(g, point, lava, true, full, false);
+        if (water == 0 && lava == 0 && state.getBlock() instanceof FluidPipeBlock) {
+            boolean wet = StandingColumn.charged(world, now, target);
+            String key = !full ? "listen" : wet ? "head" : "quiet";
+            FactoryLabels.submit(g, point.x(), point.y(), wet ? WATER : 0xffadc5ca,
+                    Component.translatable("factory.veilmatics.flow." + key), 23);
+        }
+    }
+
+    private static void diagnose(GuiGraphicsExtractor g, ClientLevel level, PlantProjection view, BlockPos target,
+                                 PlantProjection.Point machine, int amount, int minimum, long now) {
+        if (!target.equals(inspected) || now < inspectedAt || now - inspectedAt >= 5) {
+            inspected = target.immutable();
+            inspectedAt = now;
+            interruption = IntakeCheck.inspect(level, target);
+        }
+        int alert = 0xFFFF9B6A;
+        FactoryLabels.submit(g, machine.x(), machine.y(), alert, Component.translatable(
+                "factory.veilmatics.flow.short", EngineeringUnits.volume(amount),
+                EngineeringUnits.volume(minimum)), 34);
+        var fault = interruption;
+        if (fault == null || fault.at().getY() > WorkshopCutaway.ceiling()) return;
+        var p = project(view, fault.at());
+        boolean clear = p != null && PowerLineOverlay.sight(level, view.eye(), fault.at());
+        if (clear) {
+            int x = p.x(), y = p.y();
+            for (int i = -1; i <= 1; i += 2) {
+                FactoryLabels.trace(g, x + 5*i - 1, y - 4, x + 5*i + 1, y + 5, alert);
+                FactoryLabels.trace(g, x + 4*i - 1, y - 4, x + 4*i + 2, y - 3, alert);
+                FactoryLabels.trace(g, x + 4*i - 1, y + 4, x + 4*i + 2, y + 5, alert);
+            }
+        } else {
+            // The socket can be underneath an opaque feed belt or a floor. Point at the machine
+            // itself, naming the correct service level rather than drawing through the ceiling.
+            p = machine;
+        }
+        FactoryLabels.submit(g, p.x(), p.y(), alert, Component.translatable(
+                "factory.veilmatics.flow." + (fault.capped() ? "cap" : "gap"), fault.at().getY()), 33);
+    }
+
+    private static PlantProjection.Point project(PlantProjection view, BlockPos pos) {
+        return view.project(pos.getX() + .5, pos.getY() + .64, pos.getZ() + .5);
+    }
+
+    private record TankDial(int in, int out, boolean full, Component caption) {}
+
+    /// Only pipe receipts. Hand fills and the cooling reserve belong to the tank menu.
+    /// Keep a single line, with one common unit, even when flow reverses several times.
+    private static void tank(GuiGraphicsExtractor g, PlantProjection.Point p, int in, int out, boolean full) {
+        var dial = lastTank;
+        if (dial == null || dial.in != in || dial.out != out || dial.full != full) {
+            double seconds = full ? ProcessWater.PUMP_TICKS / (double) Electrical.TICKS_PER_SECOND : 1;
+            var caption = Component.translatable("factory.veilmatics.flow." + (full ? "tank_rate" : "tank_sample"),
+                    !full && in == 0 ? "–" : EngineeringUnits.number(in / seconds),
+                    !full && out == 0 ? "–" : EngineeringUnits.number(out / seconds));
+            dial = new TankDial(in, out, full, caption);
+            lastTank = dial;
+        }
+        FactoryLabels.submit(g, p.x(), p.y(), WATER, dial.caption, 24);
+    }
+
+    private static void label(GuiGraphicsExtractor g, PlantProjection.Point p, int amount, boolean hot, boolean full, boolean pump) {
+        String medium = hot ? "block.minecraft.lava" : "block.minecraft.water";
+        String unit = full ? EngineeringUnits.flow(amount * 20.0 / ProcessWater.PUMP_TICKS)
+                : EngineeringUnits.volume(amount);
+        var text = full && pump ? Component.translatable("factory.veilmatics.flow.pump", unit, NOMINAL)
+                : Component.translatable("factory.veilmatics.flow." + (full ? "rate" : "sample"),
+                        Component.translatable(medium), unit);
+        if (!full) FactoryLabels.submit(g, p.x(), p.y(), hot ? HOT : WATER, text, 24);
+        else FactoryLabels.submitMeter(g, p.x(), p.y(), hot ? HOT : WATER, text, 24,
+                (hot ? hotMeter : waterMeter).strip());
+    }
+
+    private static void mark(GuiGraphicsExtractor g, PlantProjection.Point a, PlantProjection.Point b,
+                             int step, float progress, boolean hot, boolean far) {
+        int dx = b.x() - a.x(), dy = b.y() - a.y();
+        int length = Math.max(Math.abs(dx), Math.abs(dy));
+        if (length == 0) return;
+        // Sparse dashes remain visible when the current pulse is over, without simulating motion.
+        int ink = hot ? 0xfffc9863 : step > 0 ? 0xff6be4be : WATER;
+        int width = step != 0 && !far ? 2 : 1;
+        int tint = (ink & 0xffffff) | (step == 0 ? 0x80000000 : 0xd0000000);
+        int dashes = Math.min(7, Math.ceilDiv(length, far ? 5 : 4));
+        for (int i = 0; i < dashes; i++) {
+            int x = a.x() + i * dx / dashes, y = a.y() + i * dy / dashes;
+            FactoryLabels.trace(g, x, y, x + width, y + width, tint);
+        }
+        if (progress < 0 || progress >= 1) return;
+        int x = a.x() + Math.round(dx * progress), y = a.y() + Math.round(dy * progress);
+        int radius = far ? 1 : 2;
+        FactoryLabels.trace(g, x-radius, y-radius, x+radius+1, y+radius+1, hot ? 0xff9f4b1a : 0xff185669);
+        FactoryLabels.trace(g, x-1, y-1, x+1, y+1, hot ? 0xffffeda5 : 0xffd2fffc);
+    }
+}

@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.gametest;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.WorkshopMeter;
 import io.github.tki_sor.veilmatics.server.AlloyFurnaceBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import net.minecraft.core.BlockPos;
@@ -16,6 +17,7 @@ import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -86,6 +88,13 @@ public final class AlloyFurnaceGameTests {
         test.startSequence()
                 .thenWaitUntil(() -> test.assertValueEqual(output.countItem(steel), 1, "首张钢板没有到达东侧出口"))
                 .thenWaitUntil(80, () -> test.assertValueEqual(output.countItem(steel), 2, "连续交付的间隔应为 80 刻"))
+                .thenExecute(() -> {
+                    var row = WorkshopMeter.read(test.getLevel(), test.absolutePos(POS));
+                    test.assertValueEqual(row.itemId(), Item.getId(steel), "输出钢板，不是进料铁板");
+                    test.assertValueEqual(row.watts(), -1, "燃料冶炼无电表");
+                    test.assertValueEqual(row.items(), 1, "正好四秒前的上一张板已移出窗口");
+                    test.assertValueEqual(row.sampleTicks(), 80, "连续两炉样本已满");
+                })
                 .thenWaitUntil(() -> test.assertValueEqual(output.countItem(steel), 4, "一份煤应产四张钢板"))
                 .thenExecuteAfter(30, () -> {
                     test.assertContainerEmpty(POS.above());

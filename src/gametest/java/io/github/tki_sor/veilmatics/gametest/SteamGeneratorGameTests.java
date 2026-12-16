@@ -7,6 +7,8 @@ import static io.github.tki_sor.veilmatics.server.SteamGeneratorBlock.CHARGE;
 import static io.github.tki_sor.veilmatics.server.SteamGeneratorBlock.FACING;
 
 import com.mojang.authlib.GameProfile;
+import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
@@ -211,6 +213,10 @@ public final class SteamGeneratorGameTests {
     }
 
     private static void status(GameTestHelper test, String phase, int charge) {
+        status(test, phase, phase, charge);
+    }
+
+    private static void status(GameTestHelper test, String phase, String action, int charge) {
         var reader = new Player(test.getLevel(), new GameProfile(UUID.randomUUID(), "SteamReader")) {
             Component overlay;
             @Override public GameType gameMode() { return GameType.SURVIVAL; }
@@ -218,9 +224,14 @@ public final class SteamGeneratorGameTests {
         };
         test.useBlock(COOLED, reader);
         String prefix = "status.veilmatics.steam_generator.";
-        test.assertValueEqual(reader.overlay, Component.translatable(prefix + "summary",
-                Component.translatable(prefix + phase), charge, Items.COAL.getDefaultInstance().getHoverName()),
-                "发电状态、余电与默认用煤：" + phase);
+        test.assertValueEqual(reader.overlay, Component.translatable(prefix + action),
+                "空手右击只显示当前发电事项：" + action);
+        var readout = STEAM_GENERATOR.get().readStatus(test.getLevel(), test.absolutePos(COOLED),
+                test.getBlockState(COOLED));
+        test.assertValueEqual(readout, Component.translatable(prefix + "summary",
+                Component.translatable(prefix + phase), EngineeringUnits.energy(charge * Electrical.STORAGE_STEP_J),
+                Items.COAL.getDefaultInstance().getHoverName()),
+                "测电笔本机读数保留发电状态、余电与默认用煤：" + phase);
     }
 
     private static void pool(GameTestHelper test) {
@@ -240,7 +251,7 @@ public final class SteamGeneratorGameTests {
         status(test, "no_water", 0);
         expect(test, COOLED, Direction.EAST, false, "机底水不能替代启动水桶");
         water.setItem(26, new ItemStack(Items.WATER_BUCKET));
-        status(test, "recycling", 0);
+        status(test, "recycling", "action_recycling", 0);
         expect(test, COOLED, Direction.NORTH, false, "回水不改变正面输出");
         test.assertValueEqual(fuel.countItem(Items.COAL), 1, "预览和侧面均不点火");
 
@@ -301,7 +312,7 @@ public final class SteamGeneratorGameTests {
             status(test, "no_water", 7);
             test.assertFalse(PowerCableBlock.draw(level, load), "预览后取走循环水时保留余电");
             water.setItem(0, shelf.removeItem(0, 1));
-            status(test, "recycling", 7);
+            status(test, "recycling", "action_recycling", 7);
             test.setBlock(COOLED.north(), Blocks.AIR);
             test.assertFalse(PowerCableBlock.draw(level, load), "断缆不扣电");
             test.setBlock(COOLED.north(), POWER_CABLE.get());
@@ -318,7 +329,7 @@ public final class SteamGeneratorGameTests {
         line.thenExecuteAfter(10, () -> {
             status(test, "no_water", 0);
             barrel(test, COOLED.south()).setItem(0, shelf.removeItem(0, 1));
-            status(test, "ready", 0);
+            status(test, "ready", "action_ready", 0);
             expect(test, COOLED, Direction.NORTH, true, "普通模式下一炉恢复耗水");
             test.assertContainerContainsSingle(COOLED.south(), Items.BUCKET);
             test.assertContainerContainsSingle(COOLED.south(2), ETCHED_CRYSTAL.get());

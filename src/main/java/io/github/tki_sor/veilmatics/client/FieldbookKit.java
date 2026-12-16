@@ -65,6 +65,8 @@ enum FieldbookKit {
     private record Stock(Map<Item,Integer> plain,Map<Item,Integer> modified) {
         /// 先留安装用普通件。按物品匹配的工作台格才计入带额外组件的材料。
         int forCraft(Item item,int slots,int installed) {
+            // 同一包东西：先拿储箱占安装位，余下的木桶才可做机器。不能反过来拿储箱合成。
+            if (item==Items.BARREL) installed=Math.max(0,installed-plain.getOrDefault(WORKS_CRATE_ITEM.get(),0));
             int spare=Math.max(0,plain.getOrDefault(item,0)-installed);
             return spare+Math.min(slots,modified.getOrDefault(item,0));
         }
@@ -115,7 +117,7 @@ enum FieldbookKit {
         var spare=new HashMap<Item,Integer>();
         ingredients.forEach((item,n)->spare.put(item,item==Items.OAK_PLANKS
                 ? stock.forPlanks(n) : stock.forCraft(item,n,blocks.getOrDefault(item,0))));
-        return new Line(needs(blocks,stock.plain()),needs(ingredients,spare));
+        return new Line(fixtures(blocks,stock.plain()),needs(ingredients,spare));
     }
 
     Pack read(Inventory inventory) {
@@ -146,7 +148,31 @@ enum FieldbookKit {
             }
         }
         inputs.forEach((item,n)->build.merge(item,n,Integer::sum));
-        return new Pack(hasMachine,needs(build,available),needs(inputs,plain));
+        var supply=this==MINE ? steamSupply(plain) : needs(inputs,plain);
+        return new Pack(hasMachine,fixtures(build,available),supply);
+    }
+
+    /// 给已有井试产的一段铜缆示例。矿井前桶已经在位，电源的两桶另算。
+    private static List<Need> steamSupply(Map<Item,Integer> plain) {
+        var kit=new LinkedHashMap<Item,Integer>();
+        kit.put(STEAM_GENERATOR_ITEM.get(),1);
+        kit.put(POWER_CABLE_ITEM.get(),1);
+        kit.put(Items.BARREL,2);
+        kit.put(Items.WATER_BUCKET,1);
+        kit.put(Items.COAL,1);
+
+        var fuelAlternatives=new HashMap<>(plain);
+        fuelAlternatives.merge(Items.COAL,plain.getOrDefault(Items.CHARCOAL,0),Integer::sum);
+        return fixtures(kit,fuelAlternatives);
+    }
+
+    /// 图上的木桶表示可摆放的仓位，合成表内则必须用原版木桶。
+    private static List<Need> fixtures(Map<Item,Integer> parts,Map<Item,Integer> carried) {
+        int crates=carried.getOrDefault(WORKS_CRATE_ITEM.get(),0);
+        if (crates==0) return needs(parts,carried);
+        var storage=new HashMap<>(carried);
+        storage.merge(Items.BARREL,crates,Integer::sum);
+        return needs(parts,storage);
     }
 
     private static List<Need> needs(Map<Item,Integer> parts,Map<Item,Integer> carried) {

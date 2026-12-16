@@ -1,9 +1,11 @@
 package io.github.tki_sor.veilmatics.gametest;
 
+import com.mojang.authlib.GameProfile;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlockEntity;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -17,14 +19,19 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.block.entity.CrafterBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
@@ -40,6 +47,8 @@ public final class ConveyorGameTests {
     private static final Identifier PLACEMENT = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "conveyor_placement");
     private static final Identifier DRIVE = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "conveyor_drive");
     private static final Identifier RETROFIT = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "conveyor_retrofit");
+    private static final Identifier RAMP_HOPPER = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "ramp_hopper_turn");
+    private static final Identifier HOPPER_PLACEMENT = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "ramp_hopper_placement");
     private static final Identifier TEMPLATE = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "press_test");
 
     private ConveyorGameTests() {}
@@ -56,13 +65,15 @@ public final class ConveyorGameTests {
             registry.register(HEAD_ON, ConveyorGameTests::headOn);
             registry.register(DRIVE, ConveyorGameTests::drive);
             registry.register(RETROFIT, ConveyorGameTests::retrofit);
+            registry.register(RAMP_HOPPER, ConveyorGameTests::rampHopper);
+            registry.register(HOPPER_PLACEMENT, ConveyorGameTests::placeRampHopper);
         });
     }
 
     @SubscribeEvent
     public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(LINE);
-        for (Identifier id : new Identifier[]{LINE, RAMPS, SPLIT, PLACEMENT, BREAK, DROP, HEAD_ON, DRIVE, RETROFIT}) {
+        for (Identifier id : new Identifier[]{LINE, RAMPS, SPLIT, PLACEMENT, BREAK, DROP, HEAD_ON, DRIVE, RETROFIT, RAMP_HOPPER, HOPPER_PLACEMENT}) {
             var data = new TestData<>(environment, TEMPLATE, 600, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
@@ -287,6 +298,90 @@ public final class ConveyorGameTests {
                     test.assertItemEntityNotPresent(ContentRegistry.MOON_DRIVE.get());
                 })
                 .thenSucceed();
+    }
+
+    private static void rampHopper(GameTestHelper test) {
+        var east = new BlockPos(2,1,3);
+        var eastHopper = east.east().above();
+        var eastInput = east.west();
+        var eastOutput = eastHopper.north();
+        var south = new BlockPos(4,1,3);
+        var southHopper = south.south().above();
+        var southInput = south.north();
+        var southOutput = southHopper.south();
+
+        test.setBlock(eastInput, Blocks.BARREL);
+        test.getBlockEntity(eastInput, BarrelBlockEntity.class).setItem(0, new ItemStack(Items.IRON_NUGGET, 2));
+        test.setBlock(eastOutput, Blocks.BARREL);
+        test.setBlock(southInput, Blocks.BARREL);
+        test.getBlockEntity(southInput, BarrelBlockEntity.class).setItem(0, new ItemStack(Items.COPPER_NUGGET, 2));
+        test.setBlock(southOutput, Blocks.CRAFTER);
+
+        var rise = ContentRegistry.BELT.get().defaultBlockState().setValue(TransportBlock.SLOPE, TransportBlock.Slope.UP);
+        var hopper = Blocks.HOPPER.defaultBlockState();
+        test.setBlock(east, rise.setValue(TransportBlock.FACING, Direction.EAST));
+        test.setBlock(south, rise.setValue(TransportBlock.FACING, Direction.SOUTH));
+        test.setBlock(eastHopper, hopper.setValue(HopperBlock.FACING, Direction.WEST));
+        test.setBlock(southHopper, hopper.setValue(HopperBlock.FACING, Direction.SOUTH));
+
+        var store = test.getBlockEntity(eastOutput, BarrelBlockEntity.class);
+        var crafter = test.getBlockEntity(southOutput, CrafterBlockEntity.class);
+        test.startSequence()
+                .thenWaitUntil(() -> test.assertBlockProperty(east, TransportBlock.OCCUPIED, true))
+                .thenExecuteAfter(32, () -> {
+                    test.assertBlockPresent(Blocks.AIR, east.above());
+                    test.assertBlockPresent(Blocks.AIR, south.above());
+                    test.assertBlockProperty(east, TransportBlock.OCCUPIED, true);
+                    test.assertContainerEmpty(eastHopper);
+                    test.assertContainerEmpty(eastOutput);
+                    test.setBlock(eastHopper, hopper.setValue(HopperBlock.FACING, Direction.NORTH));
+                })
+                .thenWaitUntil(() -> {
+                    test.assertValueEqual(store.countItem(Items.IRON_NUGGET), 2, "转向后送进侧边木桶");
+                    test.assertValueEqual(crafter.countItem(Items.COPPER_NUGGET), 2, "同向横漏斗送进原版合成器");
+                })
+                .thenExecuteAfter(32, () -> {
+                    test.assertContainerEmpty(eastInput);
+                    test.assertContainerEmpty(eastHopper);
+                    test.assertContainerEmpty(southInput);
+                    test.assertContainerEmpty(southHopper);
+                    test.assertBlockProperty(east, TransportBlock.OCCUPIED, false);
+                    test.assertBlockProperty(south, TransportBlock.OCCUPIED, false);
+                    test.assertValueEqual(store.countItem(Items.IRON_NUGGET), 2, "无逆流或重复投料");
+                    test.assertValueEqual(crafter.countItem(Items.COPPER_NUGGET), 2, "原版合成器不自动触发");
+                })
+                .thenSucceed();
+    }
+
+    private static void placeRampHopper(GameTestHelper test) {
+        var ramp = new BlockPos(2, 1, 3);
+        var outlet = ramp.east().above();
+        var storage = outlet.north();
+        test.setBlock(ramp, ContentRegistry.BELT.get().defaultBlockState()
+                .setValue(TransportBlock.FACING, Direction.EAST).setValue(TransportBlock.SLOPE, TransportBlock.Slope.UP));
+        test.setBlock(ramp.west(), Blocks.BARREL);
+        test.setBlock(storage, Blocks.BARREL);
+
+        var server = test.getLevel();
+        var player = new FakePlayer(server, new GameProfile(UUID.randomUUID(), "ramp-hopper-test"));
+        player.setPos(Vec3.atBottomCenterOf(test.absolutePos(outlet.south(2))));
+        player.setShiftKeyDown(true);
+        player.setItemInHand(InteractionHand.MAIN_HAND, Items.HOPPER.getDefaultInstance());
+        var barrelPos = test.absolutePos(storage);
+        var center = Vec3.atCenterOf(barrelPos).add(0, 0, 0.499);
+        var hit = server.clip(new ClipContext(player.getEyePosition(), center,
+                ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
+        test.assertTrue(hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(barrelPos)
+                && hit.getDirection() == Direction.SOUTH, "准星从玩家站位命中桶侧");
+        var result = player.gameMode.useItemOn(player, server, player.getMainHandItem(), InteractionHand.MAIN_HAND, hit);
+        test.assertTrue(result.consumesAction(), "潜行点收货桶侧面的原生放置");
+        test.assertBlockPresent(Blocks.HOPPER, outlet);
+        test.assertBlockProperty(outlet, HopperBlock.FACING, Direction.NORTH);
+        test.assertTrue(player.getMainHandItem().isEmpty(), "只消耗实际放下的一个漏斗");
+
+        test.getBlockEntity(ramp.west(), BarrelBlockEntity.class).setItem(0, Items.IRON_NUGGET.getDefaultInstance());
+        var output = test.getBlockEntity(storage, BarrelBlockEntity.class);
+        test.succeedWhen(() -> test.assertValueEqual(output.countItem(Items.IRON_NUGGET), 1, "手放的漏斗正常接货"));
     }
 
     private static void ramps(GameTestHelper test) {

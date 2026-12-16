@@ -1,0 +1,426 @@
+package io.github.tki_sor.veilmatics.client;
+
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.ElectricMotorBlock;
+import io.github.tki_sor.veilmatics.server.MachinePorts;
+import io.github.tki_sor.veilmatics.simulation.press.MotorTravel;
+import io.github.tki_sor.veilmatics.server.PowerCableBlock;
+import io.github.tki_sor.veilmatics.server.PowerLead;
+import io.github.tki_sor.veilmatics.server.PowerDisconnectBlock;
+import io.github.tki_sor.veilmatics.server.PowerSweep;
+import io.github.tki_sor.veilmatics.simulation.TransferPath;
+import io.github.tki_sor.veilmatics.simulation.CircuitTrace;
+import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
+import io.github.tki_sor.veilmatics.simulation.PowerWindow;
+import java.lang.ref.WeakReference;
+import java.util.Arrays;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderHudEvent;
+import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
+import org.jspecify.annotations.Nullable;
+
+/// The inspection pen reveals delivered energy, not a guess based on connected cable geometry.
+@EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
+public final class PowerLineOverlay {
+    private static final Direction[] DIRECTIONS = Direction.values();
+    private static final int AMBER = 0xFFFFB963;
+    private static final int RED = 0xFFFF8866;
+
+    private static WeakReference<ClientLevel> seen = new WeakReference<>(null);
+    private static final Segment[] lines = new Segment[CircuitTrace.LIMIT];
+    private static int count;
+    private static final ColdLead cold = new ColdLead();
+    private static final TransferPath route = new TransferPath();
+    private static final CircuitTrace.Trend history = new CircuitTrace.Trend();
+    private static long serial;
+    private static long last;
+    private static final ProbeProjection nodes = new ProbeProjection(.62, PowerLineOverlay::sight);
+    private static final BlockPos.MutableBlockPos check = new BlockPos.MutableBlockPos();
+
+    private PowerLineOverlay() {}
+
+    private static final class Segment {
+        final BlockPos a, b;
+        final int watts;
+        final int link;
+        boolean visible, inspected;
+
+        Segment(BlockPos origin, int sample) {
+            a = origin.offset(CircuitTrace.dx(sample), CircuitTrace.dy(sample), CircuitTrace.dz(sample));
+            b = CircuitTrace.deficient(sample) ? a : a.relative(DIRECTIONS[CircuitTrace.direction(sample)]);
+            watts = CircuitTrace.watts(sample);
+            link = route.add(a.asLong(), b.asLong(), watts);
+        }
+    }
+
+    @SubscribeEvent
+    public static void register(RegisterClientPayloadHandlersEvent event) {
+        event.register(PowerSweep.TYPE, (sweep, context) -> {
+            if (!(context.player().level() instanceof ClientLevel level)
+                    || !context.player().isHolding(ContentRegistry.POWER_PROBE.get())) return;
+            if (level != seen.get() || sweep.samples().length == 0) history.clear();
+            seen = new WeakReference<>(level);
+            serial++;
+            last = level.getGameTime();
+            nodes.invalidate();
+            int previous = count;
+            count = 0;
+            route.clear();
+            for (int sample : sweep.samples()) lines[count++] = new Segment(sweep.origin(), sample);
+            if (previous > count) Arrays.fill(lines, count, previous, null);
+        });
+    }
+
+    /// Closing the HUD can suppress drawing for an arbitrary number of ticks.
+    /// Re-equipping the probe starts a new reading, not a flash of the last circuit.
+    @SubscribeEvent
+    public static void detach(ClientTickEvent.Post event) {
+        if (count == 0 && seen.get() == null) return;
+        var mc = Minecraft.getInstance();
+        if (mc.level != null && mc.level == seen.get() && mc.player != null
+                && mc.player.isHolding(ContentRegistry.POWER_PROBE.get())) return;
+        seen.clear();
+        history.clear();
+        Arrays.fill(lines, 0, count, null);
+        count = 0;
+        route.clear();
+        nodes.invalidate();
+    }
+
+    @SubscribeEvent
+    public static void draw(RenderHudEvent.Post event) {
+        var mc = Minecraft.getInstance();
+        var level = mc.level;
+        if (level == null || mc.player == null || !mc.player.isHolding(ContentRegistry.POWER_PROBE.get())) return;
+        long now = level.getGameTime();
+        boolean active = count > 0 && level == seen.get() && now >= last && now - last <= PowerWindow.TICKS + 4;
+        var chosen = target(mc);
+        int ceiling = WorkshopCutaway.ceiling();
+        var state = chosen != null && chosen.getY() <= ceiling && level.hasChunkAt(chosen)
+                ? level.getBlockState(chosen) : null;
+        boolean motor = state != null && state.getBlock() instanceof ElectricMotorBlock;
+        if (!active && !motor) return;
+        var g = event.getGuiGraphics();
+        var view = PlantProjection.current(g);
+        if (view == null) return;
+        int work = motor ? state.getValue(ElectricMotorBlock.WORK) : -1;
+        if (!active) {
+            idleMotor(g, view, level, chosen, work);
+            return;
+        }
+        boolean refresh = nodes.begin(view, ceiling, now, route.vertices());
+        int missing = 0;
+        boolean focused = chosen != null && route.select(chosen.asLong());
+        boolean selectedVisible = false;
+        BlockPos saturated = null;
+        int bottleneckDistance = Integer.MAX_VALUE;
+        boolean isolated = false;
+        if (chosen != null && !focused) {
+            for (int i = 0; i < count; i++) {
+                if (lines[i].link < 0 && lines[i].a.equals(chosen)) {
+                    isolated = cold.inspect(level, chosen, ceiling, now,
+                            motor ? state.getValue(ElectricMotorBlock.FACING).getOpposite() : null);
+                    break;
+                }
+            }
+        }
+        double distance = CameraController.distance();
+        boolean distant = distance > 21;
+        double beat = (now % 12 + mc.getDeltaTracker().getGameTimeDeltaPartialTick(false)) / 12;
+        for (int i = 0; i < count; i++) {
+            var edge = lines[i];
+            if (edge.link < 0) {
+                // Deficits have no route vertex. Invalidate even when this pass hides the
+                // marker (off-screen, different floor, or an isolated branch in focus).
+                if (refresh) edge.inspected = false;
+                boolean outlet = edge.a.equals(chosen);
+                // A lift may retry before the observation window closes.
+                // One successful recharge supersedes that earlier refusal.
+                if (outlet && motor && focused) continue;
+                if (outlet) missing += edge.watts;
+                else if (isolated) continue;
+                if (edge.a.getY() > ceiling) continue;
+                var point = point(view, edge.a);
+                if (point == null) continue;
+                if (!edge.inspected) {
+                    edge.visible = sight(level, view.eye(), edge.a);
+                    edge.inspected = true;
+                }
+                if (edge.visible) {
+                    if (outlet) selectedVisible = true;
+                    broken(g, point, outlet || !distant);
+                }
+                continue;
+            }
+            if (isolated || Math.max(edge.a.getY(), edge.b.getY()) > ceiling) continue;
+            int step = focused ? route.step(edge.link) : 0;
+            if (focused && step == 0) continue;
+            int source = route.source(edge.link), sink = route.sink(edge.link);
+            var a = nodes.screen(view, source, edge.a);
+            var b = nodes.screen(view, sink, edge.b);
+            if (a == null || b == null || !nodes.visible(level, source, edge.a)
+                    || !nodes.visible(level, sink, edge.b)) continue;
+            if (step < 0 && -step < bottleneckDistance && route.sourceThroughput(edge.link) >= Electrical.CABLE_W
+                    && ratedLine(level, edge.a)) {
+                saturated = edge.a;
+                bottleneckDistance = -step;
+            }
+            drawLine(g, a, b, beat, edge.watts, step != 0, distant);
+        }
+        if (chosen == null || chosen.getY() > ceiling || !level.hasChunkAt(chosen)) return;
+        // Even with the next joint under a catwalk or just off-screen, the
+        // visible terminal's meter must still include the charge it received.
+        long address = chosen.asLong();
+        int vertex = route.vertex(address);
+        if (vertex < 0 && !selectedVisible) {
+            if (motor) idleMotor(g, view, level, chosen, work);
+            return;
+        }
+        var target = vertex < 0 ? point(view, chosen) : nodes.screen(view, vertex, chosen);
+        if (target == null || vertex >= 0 && !nodes.visible(level, vertex, chosen)) return;
+        int taken = route.received(address), sent = route.delivered(address);
+        if (motor) {
+            FactoryLabels.submit(g, target.x(), target.y(), missing > 0 ? RED : AMBER,
+                    (taken > 0 ? Recharge.CHARGED : Recharge.WAITING).label(work), 25);
+            if (isolated) cold.draw(g, level, view, target, refresh);
+            return;
+        }
+        int watts = Math.max(taken, sent);
+        boolean rated = ratedLine(level, chosen);
+        boolean warning = missing > 0 || rated && watts >= Electrical.CABLE_W;
+        int samples = history.read(address, serial, last, watts);
+        var text = reading(taken, sent, missing, rated);
+        if (distant) FactoryLabels.submit(g, target.x(), target.y(), warning ? RED : AMBER, text, 25);
+        else FactoryLabels.submitMeter(g, target.x(), target.y(), warning ? RED : AMBER, text, 25, samples);
+        if (isolated) cold.draw(g, level, view, target, refresh);
+        if (missing > 0 && saturated != null) {
+            var limit = nodes.screen(view, route.vertex(saturated.asLong()), saturated);
+            if (limit != null) FactoryLabels.submit(g, limit.x(), limit.y(), RED,
+                    Component.translatable("meter.veilmatics.loaded"), 22);
+        }
+    }
+
+    /// The motor stores indexed mechanical travel, not a steady 8 kW load.
+    /// Show joules only on a real charge or refusal. The public work counter
+    /// stays readable between strokes, even on a quiet isolated line.
+    private enum Recharge {
+        RESERVE("reserve"), CHARGED("charged"), WAITING("waiting");
+
+        private final Component[] labels = new Component[MotorTravel.STEPS];
+        private final String key;
+
+        Recharge(String status) {
+            key = "meter.veilmatics.motor." + status;
+        }
+
+        Component label(int work) {
+            if (labels[work] == null) labels[work] = Component.translatable(key,
+                    work, MotorTravel.STEPS, EngineeringUnits.energy(Electrical.MOTOR_J));
+            return labels[work];
+        }
+    }
+
+    private static void idleMotor(GuiGraphicsExtractor g, PlantProjection view, ClientLevel level,
+                                  BlockPos selected, int work) {
+        var point = point(view, selected);
+        if (point != null && sight(level, view.eye(), selected))
+            FactoryLabels.submit(g, point.x(), point.y(), 0xFFE7D7AF, Recharge.RESERVE.label(work), 25);
+    }
+
+    /// A grey, stationary continuity test is deliberately distinct from moving,
+    /// paid energy. Do it only for a selected, measured shortfall on a known socket.
+    private static final class ColdLead {
+        private final PowerLead lead = new PowerLead();
+        private @Nullable BlockPos load;
+        private @Nullable Direction socket;
+        private long sampled, sweep;
+        private int ceiling;
+        private int length, visible;
+        private boolean checkView;
+        private Component caption = Component.empty();
+
+        private boolean inspect(ClientLevel level, BlockPos selected, int top, long now, @Nullable Direction inlet) {
+            if (inlet == null) {
+                var ports = FactoryPorts.wiring(selected);
+                if (ports == null || ports.type() == null || !ports.type().roles().contains(MachinePorts.Role.POWER)) return false;
+                inlet = ports.side(MachinePorts.Role.POWER);
+            }
+            if (!selected.equals(load) || inlet != socket || serial != sweep || ceiling != top
+                    || now < sampled || now - sampled >= 4) {
+                load = selected;
+                ceiling = top;
+                sweep = serial;
+                sampled = now;
+                socket = inlet;
+                var end = lead.trace(level, selected, inlet, top);
+                length = lead.size();
+                checkView = true;
+                boolean fed = false;
+                for (int i = 1; i < length; i++) {
+                    if (route.throughput(lead.point(i).asLong()) == 0) continue;
+                    length = i + 1;
+                    fed = true;
+                    break;
+                }
+                if (!fed && end == PowerLead.End.UNKNOWN) length = 0;
+                else caption = Component.translatable("meter.veilmatics.lead."
+                        + (fed ? "fed" : end.name().toLowerCase(java.util.Locale.ROOT)));
+            }
+            return length > 0;
+        }
+
+        private void draw(GuiGraphicsExtractor g, ClientLevel level, PlantProjection view,
+                          PlantProjection.Point start, boolean refresh) {
+            if (checkView || refresh) {
+                checkView = false;
+                visible = 1;
+                while (visible < length && sight(level, view.eye(), lead.point(visible))) ++visible;
+            }
+            var cursor = start;
+            for (int i = 1; i < visible; i++) {
+                var pos = lead.point(i);
+                var end = point(view, pos);
+                if (end == null) return;
+                dashes(g, cursor, end);
+                cursor = end;
+            }
+            if (visible != length) return;
+            if (length == 1 && socket != null && load != null) {
+                var face = view.project(load.getX() + .5 + .52 * socket.getStepX(),
+                        load.getY() + .5 + .52 * socket.getStepY(), load.getZ() + .5 + .52 * socket.getStepZ());
+                if (face == null) return;
+                cursor = face;
+            }
+            int x = cursor.x(), y = cursor.y();
+            FactoryLabels.trace(g, x - 4, y - 4, x + 5, y + 5, 0xE21E2024);
+            FactoryLabels.trace(g, x - 3, y - 1, x + 4, y + 2, RED);
+            FactoryLabels.submit(g, x, y, RED, caption, 26);
+        }
+
+        private static void dashes(GuiGraphicsExtractor g, PlantProjection.Point a, PlantProjection.Point b) {
+            int dx = b.x()-a.x(), dy = b.y()-a.y();
+            int n = Math.clamp(Math.ceilDiv(Math.max(Math.abs(dx), Math.abs(dy)), 6), 1, 12);
+            for (int i = 0; i < n; ++i) {
+                int x = a.x()+dx*i/n, y = a.y()+dy*i/n;
+                FactoryLabels.trace(g, x-1, y-1, x+2, y+2, 0xD7292425);
+                FactoryLabels.trace(g, x, y, x+2, y+2, 0xFFDFC7A9);
+            }
+        }
+    }
+
+    private static boolean ratedLine(ClientLevel level, BlockPos pos) {
+        var block = level.getBlockState(pos).getBlock();
+        return block instanceof PowerCableBlock || block instanceof PowerDisconnectBlock
+                || block == ContentRegistry.STEAM_GENERATOR.get() || block == ContentRegistry.MOON_CELL_GENERATOR.get();
+    }
+
+    private static int priorTaken, priorSent, priorMissing;
+    private static boolean priorRated;
+    private static @Nullable Component label;
+
+    /// Avoid formatting engineering units and assembling components on every camera frame.
+    private static Component reading(int taken, int sent, int missing, boolean rated) {
+        if (label == null || taken != priorTaken || sent != priorSent || missing != priorMissing || rated != priorRated) {
+            priorTaken = taken;
+            priorSent = sent;
+            priorMissing = missing;
+            priorRated = rated;
+            int watts = Math.max(taken, sent);
+            if (missing > 0) label = Component.translatable("meter.veilmatics.deficit",
+                    EngineeringUnits.power(taken), EngineeringUnits.power(taken + missing));
+            else if (!rated && sent > 0 && taken > 0)
+                label = Component.literal("↓ " + EngineeringUnits.power(taken) + "  ↑ " + EngineeringUnits.power(sent));
+            else if (rated) label = Component.literal(EngineeringUnits.power(watts) + " / " + EngineeringUnits.power(Electrical.CABLE_W));
+            else label = Component.literal(EngineeringUnits.power(watts));
+        }
+        return label;
+    }
+
+    /// A split lightning mark stays distinct from the moving bars even without colour.
+    private static void broken(GuiGraphicsExtractor g, PlantProjection.Point p, boolean detail) {
+        int x = p.x(), y = p.y() - 3;
+        FactoryLabels.trace(g, x - 4, y - 5, x + 5, y + 6, 0xE5281916);
+        FactoryLabels.trace(g, x, y - 4, x + 3, y - 2, RED);
+        FactoryLabels.trace(g, x - 1, y - 2, x + 1, y, RED);
+        FactoryLabels.trace(g, x - 3, y, x + 3, y + 1, 0xFFFFE3BA);
+        FactoryLabels.trace(g, x, y + 1, x + 2, y + 3, RED);
+        FactoryLabels.trace(g, x - 2, y + 3, x + 1, y + 5, RED);
+        if (detail) FactoryLabels.trace(g, x - 4, y + 6, x + 5, y + 7, RED);
+    }
+
+    static @Nullable BlockPos target(Minecraft mc) {
+        var pinned = WorkshopTarget.blockPosition(mc);
+        if (pinned != null) return pinned;
+        if (CameraController.controlsActive()) return WorkshopPicking.target();
+        if (mc.hitResult instanceof BlockHitResult block && block.getType() == HitResult.Type.BLOCK)
+            return block.getBlockPos();
+        return null;
+    }
+
+    private static PlantProjection.@Nullable Point point(PlantProjection view, BlockPos pos) {
+        return view.project(pos.getX() + .5, pos.getY() + .62, pos.getZ() + .5);
+    }
+
+    /// Full blocks obscure a circuit on the floor below. Leave sight glasses and half-height
+    /// conveyors transparent; cut-away levels obey the same ceiling as the workshop camera.
+    static boolean sight(ClientLevel level, Vec3 eye, BlockPos target) {
+        double dx = eye.x - target.getX() - .5;
+        double dy = eye.y - target.getY() - .62;
+        double dz = eye.z - target.getZ() - .5;
+        int count = Math.min(90, (int) Math.ceil(1.75 * Math.max(Math.abs(dx), Math.max(Math.abs(dy), Math.abs(dz)))));
+        var player = CameraController.controlsActive() ? Minecraft.getInstance().player : null;
+        for (int i = 1; i < count; i++) {
+            double f = i / (double) count;
+            double x = target.getX() + .5 + dx * f, y = target.getY() + .62 + dy * f, z = target.getZ() + .5 + dz * f;
+            check.set(x, y, z);
+            if (check.getY() > WorkshopCutaway.ceiling()) break;
+            if (!level.hasChunkAt(check)) return false;
+            if (!target.equals(check) && level.getBlockState(check).isSolidRender()) return false;
+            if (player != null && player.getBoundingBox().contains(x, y, z))
+                return false;
+        }
+        return true;
+    }
+
+    private static void drawLine(GuiGraphicsExtractor g, PlantProjection.Point a, PlantProjection.Point b,
+                                 double phase, int watts, boolean hot, boolean distant) {
+        int dx = b.x() - a.x(), dy = b.y() - a.y();
+        int length = Math.max(Math.abs(dx), Math.abs(dy));
+        if (length < 1) return;
+        int ink = hot ? 0xFFFFD999 : watts >= Electrical.CABLE_W ? 0xFFF0784E : 0xC6D38642;
+        int width = hot && !distant ? 2 : 1;
+        int samples = Math.min(20, Math.ceilDiv(length, distant ? 3 : 2));
+        for (int i = 0; i < samples; i++) {
+            int x = a.x() + i * dx / samples;
+            int y = a.y() + i * dy / samples;
+            FactoryLabels.trace(g, x, y, x + width, y + width, ink);
+        }
+        int x = a.x() + (int) Math.round(phase * dx);
+        int y = a.y() + (int) Math.round(phase * dy);
+        int radius = !distant && (hot || watts > Electrical.CABLE_W / 2) ? 2 : 1;
+        if (hot && length >= 10) {
+            int vx = (int) Math.round(2.3 * dx / length);
+            int vy = (int) Math.round(2.3 * dy / length);
+            int left = x - vx - vy, top = y - vy + vx;
+            FactoryLabels.trace(g, left, top, left + 2, top + 2, 0xFFFFEDAE);
+            int right = x - vx + vy, bottom = y - vy - vx;
+            FactoryLabels.trace(g, right, bottom, right + 2, bottom + 2, 0xFFFFEDAE);
+        }
+        FactoryLabels.trace(g, x - radius, y - radius, x + radius + 1, y + radius + 1, 0xFFB55732);
+        FactoryLabels.trace(g, x - 1, y - 1, x + 1, y + 1, 0xFFFFEDAE);
+    }
+}

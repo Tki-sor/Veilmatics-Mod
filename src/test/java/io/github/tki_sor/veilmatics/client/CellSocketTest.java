@@ -1,0 +1,176 @@
+package io.github.tki_sor.veilmatics.client;
+
+import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
+
+/// The sleeve is inset in the host. No shared depth plane with the neighbour's
+/// flange and no intrusion into either moving electrode.
+public final class CellSocketTest {
+    private static void require(boolean valid, String what) {
+        if (!valid) throw new AssertionError(what);
+    }
+
+    private static boolean overlap(float a, float width, float b, float size) {
+        return a + width > b + .0001f && b + size > a + .0001f;
+    }
+
+    private static void shutters() {
+        for (var main : Port.values()) for (var residue : Port.values()) for (int side = 0; side < 2; side++) {
+            int outlets = main.pack(residue, side != 0);
+            var expected = side == 0 ? main : residue;
+            var parts = CellShutter.parts(outlets);
+            require(parts == CellShutter.parts(expected.pack(expected, side != 0)), "cached stop at " + expected);
+            int stripes = 0;
+            int pins = 0;
+            for (var p : CellShutter.trip(outlets)) {
+                require(p.x() >= 6 && p.x()+p.w() <= 10 && p.z() > 12.73f && p.z()+p.d() < 14,
+                        "trip confined to the rear rectifier");
+                if (p.face()==CellShutter.Face.IVORY) {
+                    require(p.y()+p.h() > 15.7f && p.y()+p.h() < 16, "trip above a full-height lane");
+                    pins++;
+                }
+            }
+            require(pins==side+1, "obstruction reads from opposite side");
+            for (var p : parts) {
+                float right = p.x()+p.w(), back = p.z()+p.d(), top = p.y()+p.h();
+                require(p.x() > 0 && p.z() > 0 && p.y() > 10 && right < 16 && back < 16 && top < 16,
+                        "gate stays above belt in old block");
+                require(p.w() > 0 && p.h() > 0 && p.d() > 0, "positive gate extent");
+                if (p.face() == CellShutter.Face.IVORY) {
+                    stripes++;
+                    require(top > 15.7f, "strip near the roof of the neighbouring store");
+                    require(switch (expected) {
+                        case FRONT, DOWN -> back < 2;
+                        case REAR, UP -> p.z() > 14;
+                        case LEFT -> right < 2;
+                        case RIGHT -> p.x() > 14;
+                    }, "shutter at " + expected);
+                }
+                for (var inlet : Port.values()) for (var q : CellSocket.pieces(inlet)) {
+                    require(!(overlap(p.x(), p.w(), q.x(), q.w()) && overlap(p.y(), p.h(), q.y(), q.h())
+                            && overlap(p.z(), p.d(), q.z(), q.d())), "stop intersects feed " + expected + "/" + inlet);
+                }
+            }
+            require(stripes == side + 1, "distinguish product and return even on the same side");
+        }
+    }
+
+    private static void jets() {
+        float lastRadius = 0;
+        for (int band = 0; band < 8; band++) {
+            var jet = CellJet.dose(band);
+            require(jet.radius() > lastRadius, "actual delivery grades increase the bore");
+            lastRadius = jet.radius();
+            require((jet.drops() > 0) == (band < 3), "small doses are discrete");
+            for (var face : Port.values()) {
+                var spout = CellSocket.spout(face);
+                require(spout.x()-lastRadius > 1.55f && spout.x()+lastRadius < 14.45f
+                        && spout.z()-lastRadius > 1.45f && spout.z()+lastRadius < 10.62f, "inside bath");
+                require(jet.ripple() <= 1, "splash within glass");
+            }
+            for (int i = 0; i <= 120; i++) {
+                float t = i / 120f;
+                float head = jet.leading(t, 0);
+                require(head >= jet.trailing(t), "the tail cannot overtake the leading front");
+                if (head < 1) require(jet.impact(t,false) == 0, "do not splash in mid-air");
+            }
+            require(jet.impact(.1f,true) > 0, "submerged spout needs no fall");
+            require(jet.impact(1,false) == 1 && jet.trailing(1) == 1, "impact finishes in twelve ticks");
+        }
+    }
+
+    private static boolean intersects(SeatCasting.Piece p, float x, float y, float z,
+                                      float w, float h, float d) {
+        return overlap(p.x(),p.w(),x,w) && overlap(p.y(),p.h(),y,h) && overlap(p.z(),p.d(),z,d);
+    }
+
+    private static void seats() {
+        int views = 0;
+        for (var mill : SeatCasting.Mill.values()) for (var port : Port.values()) {
+            var pieces = SeatCasting.pieces(mill, port);
+            require(pieces.isEmpty() == (port == Port.DOWN), "flush feet only: " + mill + "/" + port);
+            for (var p : pieces) {
+                // Rotated AABBs remain in the host and return exactly to their original pose.
+                var q = p;
+                for (int i=0; i<4; ++i) {
+                    require(q.x() > 0 && q.y() > 0 && q.z() > 0 &&
+                            q.x()+q.w() < 16 && q.y()+q.h() < 16 && q.z()+q.d() < 16,
+                            "receiver crosses into a neighbour: " + mill + "/" + port);
+                    require(q.w()>0 && q.h()>0 && q.d()>0, "positive seat volume");
+                    q = q.turn();
+                }
+                require(Math.abs(p.x()-q.x()) < .001f && Math.abs(p.z()-q.z()) < .001f &&
+                        p.w()==q.w() && p.d()==q.d(), "rotation drift");
+                if (mill == SeatCasting.Mill.BOILER) {
+                    for (var z : new float[]{ 2.44f, 12.72f })
+                        require(!intersects(p,.62f,3.62f,z,6.76f,6.76f,.84f), "blocked flywheel " + port);
+                    require(!intersects(p,5.54f,14,7.24f,4.92f,1.08f,1.67f), "blocked piston " + port);
+                    require(!intersects(p,10.98f,5.87f,1.77f,1.98f,5.42f,1.25f), "hidden boiler gauge");
+                }
+                if (mill == SeatCasting.Mill.FURNACE) {
+                    require(!intersects(p,4.2f,9.16f,0,7.6f,1.30f,16), "stops billet " + port);
+                    require(!intersects(p,3.7f,9.13f,.51f,8.6f,2.84f,.77f), "covers gate " + port);
+                    for (var z : new float[]{ 6.8f, 10.66f })
+                        require(!intersects(p,5.23f,10.65f,z,5.54f,4.91f,1.69f), "hits coil " + port);
+                }
+            }
+            views += 4;
+        }
+        require(views == 72, "three machines, six inlets, four orientations");
+        var inside = new SeatCasting.Piece(2,2,2,4,4,4,SeatCasting.Finish.IRON,false);
+        var around = new SeatCasting.Piece(1,1,1,6,6,6,SeatCasting.Finish.BLACK,false);
+        var shells = java.util.List.of(inside, around);
+        for (int plane=0; plane<6; plane++) {
+            require(inside.covered(plane, shells), "discard buried plane " + plane);
+            require(!around.covered(plane, shells), "keep visible plane " + plane);
+        }
+    }
+
+    public static void main(String[] args) {
+        seats();
+        jets();
+        shutters();
+        for (var face : Port.values()) {
+            var pieces = CellSocket.pieces(face);
+            require(pieces == CellSocket.pieces(face), "cached " + face);
+            var spout = CellSocket.spout(face);
+            require(spout.x() - spout.radiusX() > 1.55f && spout.x() + spout.radiusX() < 14.45f
+                    && spout.z() - spout.radiusZ() > 1.45f && spout.z() + spout.radiusZ() < 10.62f,
+                    "glint inside glazing " + face);
+            if (face.x != 0) {
+                require(Math.abs(spout.x() - 8) - .3f > 5.42f, "clear of rakes");
+            }
+            if (face == Port.DOWN) {
+                require(pieces.isEmpty(), "plinth is flush");
+                continue;
+            }
+            float closest = 16;
+            boolean centred = false;
+            for (var p : pieces) {
+                float right = p.x() + p.w(), top = p.y() + p.h(), back = p.z() + p.d();
+                require(0 < p.w() && 0 < p.h() && 0 < p.d(), "positive extent " + face);
+                require(p.x() > 0 && p.y() > 0 && p.z() > 0
+                        && right < 16 && top < 16 && back < 16, "one block " + face);
+                if (face == Port.UP) {
+                    require(p.x() > 6.05f && right < 9.95f, "clear of both electrodes");
+                }
+                if (p.detail()) continue;
+                float clearance = switch (face) {
+                    case FRONT -> p.z();
+                    case REAR -> 16 - back;
+                    case LEFT -> p.x();
+                    case RIGHT -> 16 - right;
+                    case UP -> 16 - top;
+                    case DOWN -> throw new AssertionError();
+                };
+                closest = Math.min(closest, clearance);
+                boolean crossX = p.x() <= 8 && right >= 8;
+                boolean crossZ = p.z() <= 8 && back >= 8;
+                boolean crossY = p.y() <= 8 && top >= 8;
+                if (clearance < .05f) centred |= (face.x != 0 || crossX)
+                        && (face.y != 0 || crossY) && (face.z != 0 || crossZ);
+            }
+            require(Math.abs(closest - .04f) < .001f && centred, "flange centre / offset " + face);
+        }
+        System.out.println("CellSocket: 72 mill orientations; six faces; cached, centred, recessed and inside the existing footprint; 72 gate settings; eight calibrated inlet doses.");
+    }
+}

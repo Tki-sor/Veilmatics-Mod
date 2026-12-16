@@ -1,0 +1,158 @@
+package io.github.tki_sor.veilmatics.client;
+
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.server.MoonInfuserBlock;
+import io.github.tki_sor.veilmatics.server.PortStencil;
+import io.github.tki_sor.veilmatics.server.ProcessBuffer;
+import java.util.Locale;
+import org.jspecify.annotations.Nullable;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Item;
+
+public final class MachineRoleLabels {
+    private MachineRoleLabels() {}
+
+    private static final Component[] MODES = {
+            lamp("hold"), lamp("active"), lamp("feed"), lamp("water"),
+            lamp("power"), lamp("full"), lamp("pause")
+    };
+    private static Component lamp(String key) {
+        return Component.translatable("factory.veilmatics." + key);
+    }
+
+    private static final Component NO_DRIVE = Component.translatable("machine_ports.veilmatics.gauge.no_drive");
+    private static final Component PUMP_FULL = Component.translatable("machine_ports.veilmatics.gauge.pump_full");
+    private static final Component COLD = Component.translatable("factory.veilmatics.cold_end");
+    private static final Component RESIDUE = lamp("residue_jam");
+    private static final Component RETURN = lamp("return_jam");
+    private static final Component CHARGE = lamp("cell_wait");
+    private static final Component NO_ROOM = lamp("charged_jam");
+    private static final Component FUEL = lamp("check_fuel");
+    private static final Component REAGENT = lamp("check_reagent");
+
+    static Component status(PortStencil type, int mode, @Nullable Role checked) {
+        if (type == PortStencil.PUMP) {
+            // A disconnected shaft and an unpowered cable can coincide. The
+            // pump uses either source. It does not know which one was intended.
+            if (mode == ProcessBuffer.UNPOWERED) return NO_DRIVE;
+            if (mode == ProcessBuffer.JAMMED) return PUMP_FULL;
+        }
+        if (checked == Role.COOLING && mode == ProcessBuffer.DRY) return COLD;
+        // A main product can have a completely free exit while a residual
+        // fitting blocks the batch. A refused hand-off is not proof of a full chest.
+        if (mode == ProcessBuffer.JAMMED && checked == Role.BYPRODUCT) {
+            if (type == PortStencil.ELECTROLYSIS) return RESIDUE;
+            if (type == PortStencil.ASSEMBLER || type == PortStencil.INFUSER) return RETURN;
+        }
+        // Shared barrels return empties through CELL when making steel,
+        // but a full charged cell through FEED while capturing moonlight.
+        if (type == PortStencil.INFUSER && mode == ProcessBuffer.JAMMED) {
+            if (checked == Role.CELL) return RETURN;
+            if (checked == Role.FEED) return NO_ROOM;
+        }
+        if (mode == ProcessBuffer.NO_STOCK) {
+            if (checked == Role.MEDIUM && type == PortStencil.ASSEMBLER) return CHARGE;
+            if (checked == Role.FUEL) return FUEL;
+            if (checked == Role.REAGENT) return REAGENT;
+        }
+        return mode < 0 || mode >= MODES.length ? MODES[0] : MODES[mode];
+    }
+
+    /// Prefer a socket confirmed by the attempted batch. Older or unmetered
+    /// devices only identify the affected family; never guess a stock count.
+    static boolean fault(PortStencil machine, int mode, Role key, @Nullable Role checked) {
+        if (checked != null) return checked == key;
+        return switch (mode) {
+            case ProcessBuffer.NO_STOCK -> key == Role.FEED || key == Role.FUEL || key == Role.REAGENT;
+            case ProcessBuffer.DRY -> key == Role.WATER || key == Role.MEDIUM;
+            case ProcessBuffer.UNPOWERED -> key == Role.POWER || machine == PortStencil.PUMP && key == Role.SHAFT;
+            case ProcessBuffer.JAMMED -> key == Role.PRODUCT || key == Role.BYPRODUCT;
+            default -> false;
+        };
+    }
+
+    /// Only jump from a warning to an unambiguous socket. The pump can take
+    /// either drive; a missing prime and missing coolant are also distinct.
+    static @Nullable Role focused(PortStencil machine, int mode, @Nullable Role reported) {
+        if (mode != ProcessBuffer.NO_STOCK && mode != ProcessBuffer.DRY
+                && mode != ProcessBuffer.UNPOWERED && mode != ProcessBuffer.JAMMED) return null;
+        if (reported != null) return machine.roles().contains(reported) ? reported : null;
+        return switch (mode) {
+            case ProcessBuffer.UNPOWERED -> switch (machine) {
+                case ELECTROLYSIS, ASSEMBLER, FURNACE -> Role.POWER;
+                default -> null;
+            };
+            case ProcessBuffer.DRY -> machine == PortStencil.ELECTROLYSIS ? Role.MEDIUM : null;
+            case ProcessBuffer.JAMMED -> machine == PortStencil.FURNACE ? Role.PRODUCT : null;
+            default -> null;
+        };
+    }
+
+    public static Component name(Item machine, Role role) {
+        var id = BuiltInRegistries.ITEM.getKey(machine);
+        for (var type : PortStencil.values()) if (type.id().equals(id)) return name(type,role);
+        return name((PortStencil)null,role);
+    }
+
+    public static Component name(PortStencil machine, Role role, int program) {
+        if (machine == PortStencil.INFUSER && role == Role.FEED) {
+            if (program == MoonInfuserBlock.FILL_CELL)
+                return Component.translatable("machine_ports.veilmatics.role.empty_cell");
+            if (program == MoonInfuserBlock.MAKE_STEEL || program == MoonInfuserBlock.DRAW_CELL)
+                return Component.translatable("item.veilmatics.iron_plate");
+        }
+        if (program > 0 && (role == Role.FEED || role == Role.REAGENT)
+                && (machine == PortStencil.ASSEMBLER || machine == PortStencil.ELECTROLYSIS)) {
+            var workshop = machine == PortStencil.ELECTROLYSIS
+                    ? ContentRegistry.ELECTROLYSIS_CELL.get() : ContentRegistry.ARCANE_ASSEMBLER.get();
+            Item item = workshop.requiredMaterial(program, role);
+            if (item != null) return item.getDefaultInstance().getHoverName();
+        }
+        return name(machine, role);
+    }
+
+    public static Component name(PortStencil machine, Role role) {
+        String token = role.name().toLowerCase(Locale.ROOT);
+        if (machine == PortStencil.MOON && role == Role.FUEL
+                || (machine == PortStencil.INFUSER || machine == PortStencil.ASSEMBLER)
+                && role == Role.BYPRODUCT) token = "return_cell";
+        else if ((machine == PortStencil.MOON || machine == PortStencil.INFUSER) && role == Role.CELL)
+            token = "full_cell";
+        else if (role == Role.MEDIUM) {
+            if (machine == PortStencil.ELECTROLYSIS) token = "water";
+            else if (machine == PortStencil.CONDENSER) token = "lava";
+            else if (machine == PortStencil.PUMP) token = "intake";
+            else if (machine == PortStencil.ASSEMBLER) token = "full_cell";
+        } else if (role == Role.PRODUCT && machine == PortStencil.PUMP) token = "delivery";
+        return Component.translatable("machine_ports.veilmatics.role."+token);
+    }
+
+    public static Component relative(Direction side) {
+        return Component.translatable("machine_ports.veilmatics.face."+side.getName());
+    }
+
+    static Role symbol(PortStencil machine, Role role) {
+        // The generator stores its empty-cell chute in the historical FUEL socket.
+        // Keep that save key; the player should see an outlet, never a fuel inlet.
+        if (machine == PortStencil.MOON && role == Role.FUEL) return Role.BYPRODUCT;
+        return machine == PortStencil.ASSEMBLER && role == Role.MEDIUM ? Role.CELL : role;
+    }
+
+    public static int color(PortStencil machine, Role role) {
+        if (machine == PortStencil.CONDENSER && role == Role.MEDIUM) return 0xFFFF9052;
+        return color(symbol(machine, role));
+    }
+
+    public static int color(Role role) {
+        return switch (role) {
+            case WATER, COOLING, MEDIUM -> 0xFF71CDE4;
+            case POWER, POWER_OUT, HEAT_IN, HEAT_OUT, SHAFT, FUEL -> 0xFFF2AB59;
+            case CELL -> 0xFFC7BAFF;
+            case PRODUCT, BYPRODUCT -> 0xFF72DEBA;
+            default -> 0xFFE3C98D;
+        };
+    }
+}

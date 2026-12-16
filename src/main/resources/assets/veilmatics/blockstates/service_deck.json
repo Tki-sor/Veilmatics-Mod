@@ -1,0 +1,11 @@
+{
+  "variants": {
+    "axis=z": {
+      "model": "veilmatics:block/service_deck"
+    },
+    "axis=x": {
+      "model": "veilmatics:block/service_deck",
+      "y": 90
+    }
+  }
+}

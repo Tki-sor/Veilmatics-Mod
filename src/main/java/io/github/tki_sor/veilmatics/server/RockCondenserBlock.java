@@ -1,6 +1,10 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.PowerWindow;
+import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock.Batch;
 import java.util.Locale;
 import net.minecraft.core.BlockPos;
@@ -31,7 +35,7 @@ import net.minecraft.world.ticks.TickPriority;
 import org.jspecify.annotations.Nullable;
 
 /// 流水和熔岩锅隔机相对。每批耗电，不挖地形，也不置换两侧介质。
-public final class RockCondenserBlock extends Block implements PowerProbeItem.LocalReadout {
+public final class RockCondenserBlock extends Block implements PowerProbeItem.LocalReadout, ProcessBuffer.Host {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     private static final int INTERVAL = 80;
     private static final int STONES = 4;
@@ -64,16 +68,42 @@ public final class RockCondenserBlock extends Block implements PowerProbeItem.Lo
 
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
-        if (level instanceof ServerLevel server && !old.is(this)) server.scheduleTick(pos, this, INTERVAL);
+        if (level instanceof ServerLevel server && !old.is(this)) server.scheduleTick(pos, this, PowerWindow.TICKS);
     }
 
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         Phase phase = cycle(level, pos, state, Intent.RUN);
         if (phase == Phase.WORLD) return;
-        /// 取电失败才错开一刻，避免反复撞上同线 40 刻工位留下的电源冷却。
-        level.scheduleTick(pos, this, phase == Phase.POWER ? INTERVAL + 1 : INTERVAL,
+        int delay = switch (phase) {
+            case PLANNED, READY, POWER -> PowerWindow.TICKS;
+            default -> INTERVAL;
+        };
+        level.scheduleTick(pos, this, delay,
                 phase == Phase.READY ? TickPriority.LOW : TickPriority.NORMAL);
+    }
+
+    @Override public boolean hasCore() { return true; }
+
+    public static final int WATER_INSIDE = 1, LAVA_INSIDE = 2, WATER_READY = 4, LAVA_READY = 8;
+    public static int sources(ServerLevel level, BlockPos pos, BlockState state) {
+        var ports = MachinePorts.resolve(level, pos, state);
+        var wet = PowerCableBlock.loaded(level, pos.relative(ports.side(Role.WATER)));
+        var hot = PowerCableBlock.loaded(level, pos.relative(ports.side(Role.MEDIUM)));
+        // Legacy outdoor setups placed the pot and stream on either side.
+        boolean invert = wet != null && wet.is(Blocks.LAVA_CAULDRON) && hot != null && flowingWater(hot);
+        int mask = 0;
+        if (invert || wet != null && flowingWater(wet)) mask |= WATER_READY;
+        else {
+            mask |= WATER_INSIDE;
+            if (ProcessBuffer.water(level, pos) >= ProcessWater.QUENCH_MB) mask |= WATER_READY;
+        }
+        if (invert || hot != null && hot.is(Blocks.LAVA_CAULDRON)) mask |= LAVA_READY;
+        else {
+            mask |= LAVA_INSIDE;
+            if (ProcessBuffer.lava(level, pos) >= ProcessWater.QUENCH_LAVA_MB) mask |= LAVA_READY;
+        }
+        return mask;
     }
 
     private enum Intent { RUN, PREVIEW, LOCAL }
@@ -90,23 +120,18 @@ public final class RockCondenserBlock extends Block implements PowerProbeItem.Lo
         if (!PowerCableBlock.activePosition(level, pos) || PowerCableBlock.loaded(level, pos) != state
                 || !level.isAreaLoaded(pos, 2)) return Phase.UNLOADED;
         if (level.hasNeighborSignal(pos)) return Phase.PAUSED;
-        Direction front = state.getValue(FACING);
-        var left = pos.relative(front.getCounterClockWise());
-        var right = pos.relative(front.getClockWise());
-        var rear = pos.relative(front.getOpposite());
-        if (!PowerCableBlock.activePosition(level, left) || !PowerCableBlock.activePosition(level, right)
-                || !PowerCableBlock.activePosition(level, rear) || !PowerCableBlock.activePosition(level, pos.relative(front)))
-            return Phase.UNLOADED;
-        var a = level.getBlockState(left);
-        var b = level.getBlockState(right);
-        if (!(a.is(Blocks.LAVA_CAULDRON) && flowingWater(b) || b.is(Blocks.LAVA_CAULDRON) && flowingWater(a)))
+        var ports = MachinePorts.resolve(level, pos, state);
+        var rear = pos.relative(ports.side(Role.POWER));
+        if (!PowerCableBlock.activePosition(level, rear)
+                || !PowerCableBlock.activePosition(level, pos.relative(ports.side(Role.PRODUCT)))) return Phase.UNLOADED;
+        if ((sources(level, pos, state) & (WATER_READY | LAVA_READY)) != (WATER_READY | LAVA_READY))
             return Phase.MEDIA;
         return level.getBlockState(rear).is(ContentRegistry.POWER_CABLE.get()) ? null : Phase.CABLE;
     }
 
     private static @Nullable BarrelBlockEntity barrel(ServerLevel level, BlockPos outlet) {
         BlockState port = level.getBlockState(outlet);
-        if (!port.is(Blocks.BARREL)) return null;
+        if (!WorksCrateBlock.accepts(port)) return null;
         var inventory = MechanicalPressBlock.inventoryAtActivePort(level, outlet, port);
         return inventory instanceof BarrelBlockEntity box && box.getClass() == BarrelBlockEntity.class
                 && box.getLevel() == level && box.getBlockPos().equals(outlet) ? box : null;
@@ -115,24 +140,31 @@ public final class RockCondenserBlock extends Block implements PowerProbeItem.Lo
     private static Phase cycle(ServerLevel level, BlockPos pos, BlockState state, Intent intent) {
         Phase fault = obstruction(level, pos, state);
         if (fault != null) return fault;
-        var outlet = pos.relative(state.getValue(FACING));
+        var outlet = pos.relative(MachinePorts.resolve(level, pos, state).side(Role.PRODUCT));
         var box = barrel(level, outlet);
         if (box == null) return Phase.BARREL;
         var batch = new Batch(level);
         if (!batch.reserve(box, Items.COBBLESTONE, STONES)) return Phase.FULL;
         if (!ComparatorOutput.canNotify(level, outlet)) return Phase.UNLOADED;
         if (intent == Intent.LOCAL) return Phase.PLANNED;
-        if (intent == Intent.PREVIEW) return PowerCableBlock.canDraw(level, pos) ? Phase.READY : Phase.POWER;
+        if (intent == Intent.PREVIEW) return GridWork.available(level, pos, state, Electrical.STORAGE_STEP_J, INTERVAL) ? Phase.READY : Phase.POWER;
 
         /// 取电可能同步触发相邻设备，只复核本批预留的至多四槽。
         var before = batch.snapshot();
-        if (!PowerCableBlock.draw(level, pos)) return Phase.POWER;
+        var work = GridWork.advance(level, pos, state, Electrical.STORAGE_STEP_J, INTERVAL);
+        if (work != GridWork.READY) return work == GridWork.LIMITED ? Phase.POWER : Phase.PLANNED;
         fault = obstruction(level, pos, state);
         if (fault != null) return fault;
         if (barrel(level, outlet) != box) return Phase.BARREL;
         if (!ComparatorOutput.canNotify(level, outlet)) return Phase.UNLOADED;
         if (!batch.matches(before)) return Phase.FULL;
-        batch.deliverSingleOutput();
+        boolean draw = (sources(level, pos, state) & WATER_INSIDE) != 0;
+        try (var debit = draw ? ProcessBuffer.reserveWater(level, pos, ProcessWater.QUENCH_MB) : null) {
+            if (draw && debit == null) return Phase.MEDIA;
+            batch.deliverSingleOutput();
+            if (debit != null) debit.commit();
+            GridWork.spend(level, pos, state, Electrical.STORAGE_STEP_J);
+        }
         return Phase.READY;
     }
 
@@ -146,11 +178,15 @@ public final class RockCondenserBlock extends Block implements PowerProbeItem.Lo
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                            Player player, InteractionHand hand, BlockHitResult hit) {
+        if ((ProcessBuffer.bucket(stack) || stack.is(Items.LAVA_BUCKET)))
+            return ProcessBuffer.interact(stack, state, level, pos, player, hand, hit.getDirection());
         return stack.isEmpty() ? InteractionResult.TRY_WITH_EMPTY_HAND : InteractionResult.PASS;
     }
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        if (!player.isSecondaryUseActive() && player instanceof net.minecraft.server.level.ServerPlayer actor &&
+                MachinePortsMenu.open(actor, pos)) return InteractionResult.SUCCESS;
         if (level instanceof ServerLevel server) player.sendOverlayMessage(report(server, pos, state, Intent.PREVIEW));
         return InteractionResult.SUCCESS;
     }
@@ -158,5 +194,10 @@ public final class RockCondenserBlock extends Block implements PowerProbeItem.Lo
     @Override
     public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
         return report(level, pos, state, Intent.LOCAL);
+    }
+
+    @Override
+    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean moved) {
+        MachinePorts.removed(level, pos);
     }
 }

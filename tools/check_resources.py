@@ -15,9 +15,13 @@ DATA = ROOT / "data/veilmatics"
 ELECTRIC = ("steam_generator", "power_cable", "electrolysis_cell", "arcane_assembler")
 EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "mechanical_press", "shaft",
                 "water_wheel", "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
-BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "powered_mine", "power_accumulator", "stock_sensor", "moon_cell_generator",
+CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "powered_mine", "power_accumulator", "stock_sensor", "moon_cell_generator",
           "metered_feeder", "electric_motor", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge",
-          "ridge_turbine", "shaft_clutch", "shaft_elbow")
+          "ridge_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "surge_tank",
+          "service_deck", "guard_rail", "work_lamp")
+# Alternate placement forms keep the full block, loot and item contract, not a new recipe.
+PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand")
+BLOCKS = (*CRAFTED_BLOCKS, *PLACEMENT_VARIANTS)
 ITEMS = ("iron_plate", "moon_steel", "steel_plate", "moon_cell", "charged_moon_cell", "moon_drive", "etched_crystal",
          "arcane_chip", "resonant_flux", "geologic_sampler", "power_probe")
 DIRECTIONS = ("north", "east", "south", "west")
@@ -47,7 +51,17 @@ def check_sprite(path):
     require(len(header) == 33 and header.startswith(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"),
             f"Invalid PNG header: {path}")
     width, height = struct.unpack_from(">II", header, 16)
-    require((width, height) == (16, 16), f"Expected 16x16, got {width}x{height}: {path}")
+    if path.stem.startswith(("belt_move_", "belt_run_")):
+        frames = 8 if path.stem.startswith("belt_move_") else 4
+        require((width, height) == (16, frames * 16), f"Wrong conveyor cadence: {path}")
+        animation = load(path.with_suffix(".png.mcmeta")).get("animation")
+        require(animation == {"frametime": 1, "interpolate": False}, f"Wrong conveyor metadata: {path}")
+    elif path.stem == "lunarium_focus":
+        require((width, height) == (16, 160), f"Expected one 10-tick optical sweep: {path}")
+        animation = load(path.with_suffix(".png.mcmeta")).get("animation")
+        require(animation == {"frametime": 1, "interpolate": False}, f"Wrong optical cadence: {path}")
+    else:
+        require((width, height) == (16, 16), f"Expected 16x16, got {width}x{height}: {path}")
 
 
 def applies(part, state):
@@ -153,6 +167,46 @@ def check_model_assets(client=None):
     return models, sprites
 
 
+def check_cell_clearances():
+    """Keep the rotating six-face socket, the fixed frame and the item-only rakes separate."""
+    models = ASSETS / "models/block"
+    cell_id = "veilmatics:block/electrolysis_cell"
+    locked = load(models / "electrolysis_cell_locked.json")
+    require(locked.get("parent") == cell_id and "elements" not in locked,
+            "A locked electrolyser must share the same inlet and electrode clearances")
+    held = load(ASSETS / "items/electrolysis_cell.json")["model"]
+    require(held.get("type") == "minecraft:composite" and
+            Counter(part.get("model") for part in held["models"]) == Counter([cell_id, "veilmatics:block/cell_parked"]),
+            "The inventory electrolyser must show exactly one body and one parked pair")
+    body = load(models / "electrolysis_cell.json")["elements"]
+    parked = load(models / "cell_parked.json")["elements"]
+    require(body and parked, "The electrolyser needs a frame and visible item electrodes")
+
+    # Match the top pipe's swinging envelope in CellSocket.profile. Mark the *empty*
+    # channel, not a list of particular boxes, so the bushing design can change freely.
+    inlet = ((6.12, 9.88), (11.61, 15.96), (2.59, 8.91))
+    planes = {}
+    for index, element in enumerate(body + parked):
+        require("rotation" not in element, "Update cell clearance checks before adding oblique parts")
+        box = tuple(zip(element["from"], element["to"], strict=True))
+        require(len(box) == 3 and all(0 <= low < high <= 16 for low, high in box),
+                f"Electrolyser part {index} outside its single-block footprint")
+        require(any(b <= c or a >= d for (a, b), (c, d) in zip(box, inlet)),
+                f"Electrolyser part {index} blocks the top inlet")
+        # Touching edges are fine. Two outward faces on the same plane can flicker
+        # in the rotating camera even when the overlap is smaller than a texel.
+        for axis, normals in enumerate((("west", "east"), ("down", "up"), ("north", "south"))):
+            for end, normal in enumerate(normals):
+                if normal not in element["faces"]:
+                    continue
+                rect = box[:axis] + box[axis + 1:]
+                plane = planes.setdefault((normal, box[axis][end]), [])
+                for previous, other in plane:
+                    require(any(b <= c or a >= d for (a, b), (c, d) in zip(rect, other)),
+                            f"Coplanar {normal} faces on electrolyser parts {previous}, {index}")
+                plane.append((index, rect))
+
+
 def check_models(client):
     models, sprites = check_model_assets(client)
     # Include unreferenced local sprites and the belt variants selected at mesh-build time.
@@ -161,6 +215,10 @@ def check_models(client):
     for mask in (1, 2, 3, 5, 6, 7):
         sprite = ASSETS / f"textures/block/belt_in_{mask}.png"
         require(sprite in sprites, f"Missing connected belt sprite: {sprite}")
+    for speed in ("move", "run"):
+        for panel in (0, 1, 2, 3, 5, 6, 7, "drum", "idler"):
+            belt = ASSETS / f"textures/block/belt_{speed}_{panel}.png"
+            require(belt in sprites, f"Missing animated conveyor: {belt}")
     for sprite in sorted(sprites):
         check_sprite(sprite)
     expected = {*BLOCKS, *ITEMS}
@@ -168,7 +226,33 @@ def check_models(client):
     require(item_models == expected, f"Missing or unexpected item definitions: {sorted(item_models ^ expected)}")
     for name in sorted(expected):
         require("model" in load(ASSETS / f"items/{name}.json"), f"Missing item model: {name}")
+    # In-world UVs move at the transport cadence. The inventory sample has no powered drive.
+    held = load(ASSETS / "items/belt.json")["model"]["model"]
+    require(held == "veilmatics:item/belt", "Belt inventory model may not borrow the live block")
+    static = set(load(ASSETS / "models/item/belt.json")["textures"].values())
+    require({"veilmatics:block/belt_side", "veilmatics:block/belt_top"} <= static,
+            "The belt sample must show its deck and drum")
+    for face in static:
+        require(not (ASSETS / ("textures/" + face.split(":")[1] + ".png.mcmeta")).exists(),
+                f"Idle conveyor sample uses an animated face: {face}")
     states = check_blockstates()
+    check_cell_clearances()
+
+    # Only a paid, unfinished steel plate draws an animated beam. A full outlet
+    # can leave the last plate waiting indefinitely; it does not keep working.
+    for name in ("moon_infuser", *(f"moon_stage_{i}" for i in range(1, 5))):
+        model = load(ASSETS / f"models/block/{name}.json")
+        beams = [e for e in model["elements"] if any(
+            model["textures"].get(face["texture"].removeprefix("#")) == "veilmatics:block/lunarium_focus"
+            for face in e["faces"].values())]
+        require(bool(beams) == (name in {"moon_stage_1", "moon_stage_2", "moon_stage_3"}),
+                f"Check infusion beam visibility: {name}")
+    wells = set()
+    for i in range(1, 9):
+        well, = load(ASSETS / f"models/block/moon_light_{i}.json")["elements"]
+        require(well.get("light_emission", 0) > 0, f"Dark moonlight sector {i}")
+        wells.add(tuple(a + b for a, b in zip(well["from"], well["to"])))
+    require(len(wells) == 8, "Each moonlight charge needs its own sector")
 
     # The sloped deck spans the whole block, meeting the flat belt at each end.
     for slope, angle in (("up", 45), ("down", -45)):
@@ -261,14 +345,14 @@ def check_blockstates():
         *(["heat_bridge_steam_stamp"] if heat and steam_heat else []),
     ], heat=range(5), steam_heat=boolean)
 
-    ram = ("idle", "loaded", "lower", "strike", "closed", "closed", "strike", "lower", "loaded", "finished")
+    ram = ("idle", "loaded", "lower", "strike", "strike", "closed", "closed", "closed", "closed", "finished")
     horizontal("mechanical_press", lambda progress, upgraded: [
         "mechanical_press", rotation("press_head_" + ram[progress]), *([rotation("moon_crown")] if upgraded else []),
     ], progress=range(10), upgraded=boolean)
 
     horizontal("moon_infuser", lambda charge, progress, role, upgraded: [
-        "moon_infuser", *(rotation(f"moon_light_{i}") for i in range(1, charge + 1)),
-        *([rotation(f"moon_stage_{progress}")] if progress else []),
+        "moon_infuser", *(f"moon_light_{i}" for i in range(1, charge + 1)),
+        *([f"moon_stage_{progress}"] if progress else []),
         *(["moon_infuser_" + role + "_role"] if role != "auto" else []),
         *(["moon_infuser_drive"] if upgraded else []),
     ], charge=range(9), progress=range(5), role=("auto", "steel", "charge"), upgraded=boolean)
@@ -323,6 +407,33 @@ def check_blockstates():
         rotation("amethyst_collector", x=180 if intake == "up" else 0) if intake in ("up", "down")
         else rotation("amethyst_collector_wall", y=90 * DIRECTIONS.index(intake))
     ], intake=(*DIRECTIONS, "up", "down"))
+    branches = {"north": (0, 0), "east": (0, 90), "south": (0, 180), "west": (0, 270),
+                "up": (270, 0), "down": (90, 0)}
+    compare("fluid_pipe", lambda joint, span, **faces: [
+        rotation("fluid_pipe_span", *(branches["north" if faces["north"] else "east" if faces["east"] else "down"]))
+    ] if span else [
+        rotation("fluid_pipe"),
+        *(rotation("fluid_pipe_arm" if faces[side] else "fluid_pipe_stop", *angles)
+          for side, angles in branches.items())
+    ], span=boolean, joint=("auto", "sealed", "along_x", "along_y", "along_z", *(f"skip_{side}" for side in branches)),
+            **{side: boolean for side in branches})
+    compare("surge_tank", lambda: [rotation("surge_tank")])
+    compare("pipe_stand", lambda facing, seat, waterlogged: [
+        rotation("pipe_stand", *branches[facing]),
+        *([] if seat == "none" else [rotation("pipe_stand_" + seat, *branches[facing])]),
+    ], facing=branches, seat=("none", "span", "band", "fitting", "cap"), waterlogged=boolean)
+    compare("service_deck", lambda axis, waterlogged: [rotation("service_deck", 0, 90 if axis == "x" else 0)],
+            axis=("z", "x"), waterlogged=boolean)
+    compare("guard_rail", lambda waterlogged, **sides: [
+        rotation("guard_rail_post"),
+        *(rotation("guard_rail_arm", 0, index * 90) for index, side in enumerate(DIRECTIONS) if sides[side]),
+    ], waterlogged=boolean, **{side: boolean for side in DIRECTIONS})
+    compare("work_lamp", lambda facing, lit: [rotation("work_lamp" if lit else "work_lamp_closed", *branches[facing])],
+            facing=branches, lit=boolean)
+    compare("inset_lamp", lambda facing, lit: [rotation("inset_lamp" if lit else "inset_lamp_closed", *branches[facing])],
+            facing=branches, lit=boolean)
+    compare("works_crate", lambda facing, open: [rotation("works_crate_open" if open else "works_crate", *branches[facing])],
+            facing=branches, open=boolean)
     check_cable()
     checked.add("power_cable")
     count += 64
@@ -375,6 +486,15 @@ def item_ref(item, client_files, where):
         require((ROOT / path).is_file(), f"Missing ingredient or output {item} in {where}")
 
 
+def check_placement_variants(recipes):
+    for name in PLACEMENT_VARIANTS:
+        require(name not in CRAFTED_BLOCKS, f"Crafted block marked as a placement variant: {name}")
+        require(name not in recipes, f"Placement variant has its own crafting route: {name}")
+    forbidden = {f"veilmatics:{name}" for name in PLACEMENT_VARIANTS}
+    for name, data in recipes.items():
+        require(data["result"]["id"] not in forbidden, f"Crafting skips the placement form: {name}")
+
+
 def check_recipes(client_files):
     # Machine products cannot be crafted around their production steps.
     routes = [
@@ -393,12 +513,17 @@ def check_recipes(client_files):
     recipes = {path.stem: load(path) for path in (DATA / "recipe").glob("*.json")}
     unlocks = {path.stem: load(path) for path in (DATA / "advancement/recipes").glob("*.json")}
     require(recipes.keys() == unlocks.keys(), f"Recipes and unlocks must match: {sorted(recipes.keys() ^ unlocks.keys())}")
-    shaped = {*BLOCKS, "shaft_from_plates", "moon_cell", "moon_drive", "geologic_sampler", "power_probe",
+    check_placement_variants(recipes)
+    shaped = {*CRAFTED_BLOCKS, "shaft_from_plates", "moon_cell", "moon_drive", "geologic_sampler", "power_probe",
               "scaffolding_from_shafts", "chute_from_steel", "comparator_from_arcane_chip", "daylight_detector_from_crystals"}
     require(shaped <= recipes.keys(), f"Missing shaped recipes: {sorted(shaped - recipes.keys())}")
     expected_output = {
-        **{name: (f"veilmatics:{name}", 1) for name in (*BLOCKS, "geologic_sampler", "power_probe")},
+        **{name: (f"veilmatics:{name}", 1) for name in (*CRAFTED_BLOCKS, "geologic_sampler", "power_probe")},
         "belt": ("veilmatics:belt", 6), "power_cable": ("veilmatics:power_cable", 8),
+        "fluid_pipe": ("veilmatics:fluid_pipe", 8),
+        "service_deck": ("veilmatics:service_deck", 16),
+        "guard_rail": ("veilmatics:guard_rail", 12),
+        "work_lamp": ("veilmatics:work_lamp", 4),
         "chute": ("veilmatics:chute", 4), "chute_from_steel": ("veilmatics:chute", 8),
         "shaft": ("veilmatics:shaft", 4), "shaft_from_plates": ("veilmatics:shaft", 8),
         "mechanical_lift": ("veilmatics:mechanical_lift", 2),
@@ -414,6 +539,10 @@ def check_recipes(client_files):
     require(expected_output.keys() <= recipes.keys(),
             f"Missing production recipes: {sorted(expected_output.keys() - recipes.keys())}")
     bills = {
+        "service_deck": Counter({"veilmatics:shaft": 3, "veilmatics:steel_plate": 2}),
+        "guard_rail": Counter({"veilmatics:shaft": 3, "veilmatics:steel_plate": 1, "minecraft:copper_ingot": 2}),
+        "work_lamp": Counter({"minecraft:copper_ingot": 1, "minecraft:glass": 2, "minecraft:redstone_torch": 1,
+                              "veilmatics:etched_crystal": 1}),
         "shaft_elbow": Counter({"veilmatics:shaft": 2, "veilmatics:steel_plate": 1, "veilmatics:moon_drive": 1}),
         "shaft_clutch": Counter({"veilmatics:shaft": 2, "veilmatics:steel_plate": 1, "veilmatics:moon_drive": 1,
                                 "minecraft:redstone": 1}),
@@ -604,9 +733,9 @@ def check_language():
                 *(f"frontier.veilmatics.{page}.{row}" for page, row in product(range(38), range(4)))}
     required.add("key.category.veilmatics.camera")
     required.update(f"frontier.veilmatics.ahead.{page}" for page in range(13, 17))
-    required.update(f"key.veilmatics.{key}" for key in ("toggle", "plan", "left", "right"))
+    required.update(f"key.veilmatics.{key}" for key in ("toggle", "plan", "anchor", "axis", "confirm", "mode"))
     hud_args = {"planning": 1, "follow": 1, "empty": 0, "reachable": 3, "blocked": 3,
-                "support": 3, "modes": 2, "view": 2, "pan": 4, "hotbar": 0}
+                "support": 3, "modes": 2, "start": 1, "pan": 4, "hotbar": 0}
     for name, count in hud_args.items():
         key = f"hud.veilmatics.{name}"
         require(key in en and en[key].count("%s") == count, f"Check HUD arguments: {key}")
@@ -620,8 +749,15 @@ def check_language():
         format_keys[key] = arguments(en[key], key)
         require(format_keys[key] == arguments(zh[key], key), f"Check translation arguments: {key}")
     contracts = {
+        "jei.veilmatics.lookup": {1, 2},
+        "machine_ports.veilmatics.quench.stored": {1, 2, 3},
+        **{f"machine_ports.veilmatics.quench.{name}": {1}
+           for name in ("need_lava", "need_water", "batches")},
+        "tooltip.veilmatics.item.belt.travel": {1, 2},
         **{f"status.veilmatics.moon.{phase}": {1, 2}
            for phase in ("cell_power", "cell_return", "wait", "world", "roof")},
+        **{f"status.veilmatics.moon.{mode}cell_barrel{step}": {1} for mode in ("", "fill_")
+           for step in ("", "_wait", "_full", "_ready")},
         "status.veilmatics.alloy_furnace.summary": {1, 2, 3},
         "status.veilmatics.moon_resonator.status": {1, 2},
         "status.veilmatics.steam_generator.summary": {1, 2, 3},

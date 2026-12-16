@@ -1,12 +1,14 @@
 package io.github.tki_sor.veilmatics;
 
 import io.github.tki_sor.veilmatics.simulation.press.PressRule;
+import io.github.tki_sor.veilmatics.simulation.press.PressStroke;
 
 /** M1 纯规则测试。只模拟物料计数和进度，不依赖游戏进程或 JVM 的 -ea 参数。 */
 public final class PressRuleTest {
     private PressRuleTest() {}
 
     public static void main(String[] args) {
+        pressMotion();
         check(PressRule.EMPTY == 0 && PressRule.READY == 9, "方块状态和掉落表依赖进度 0 至 9");
         for (int flags = 0; flags < 8; flags++) {
             checkTransitions((flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0);
@@ -66,6 +68,36 @@ public final class PressRuleTest {
         Line finished = cleared.run(50, true, true);
         check(finished.equals(new Line(0, 0, 8)), "八锭未能产出八板");
         check(finished.run(50, true, true).equals(finished), "空料后出现重复产出");
+    }
+
+    private static void pressMotion() {
+        for (boolean fast : new boolean[]{false, true}) {
+            float height = 0;
+            int total = 0;
+            for (int step = 1; step <= PressRule.READY; step++) {
+                int duration = PressStroke.duration(step, fast);
+                total += duration;
+                check(duration == (fast ? 2 + (step - 1) % 2 : 5), "行程必须跟随实际服务端计划刻");
+                float next = PressStroke.extension(height, step, 1);
+                check(PressStroke.extension(height, step, 0) == height, "切拍时压头不能闪回原点");
+                check(step <= PressRule.HOT_FIRST_STROKE ? next > height : next < height, "压头只能往复一次");
+                for (int n = 0; n <= 128; n++) {
+                    float x = n / 64f;
+                    float depth = PressStroke.extension(height, step, x);
+                    check(depth >= 0 && depth <= 1, "压头越过下模或上止点");
+                    float pin = PressStroke.wedgeTip(depth);
+                    check(pin >= PressStroke.WEDGE_SEAT && 16 - 2 * pin >= .8f, "顶楔不能越过支座或在桥心相撞");
+                    check(depth != 0 || pin == PressStroke.WEDGE_SEAT, "停机复位时不能遗留出楔");
+                    check(depth < .99f || 16 - 2 * pin < 1, "压至最低时两侧仍要接近");
+                    if (x >= 1) check(depth <= next + .0001f, "失去动力后不得追加冲程");
+                }
+                check(PressStroke.extension(height, step, 2) == 0, "停转须复位");
+                height = next;
+            }
+            check(total == (fast ? 22 : 45) && height == 0, "等待接货时仍在冲压");
+        }
+        check(PressStroke.extension(0, PressRule.HOT_FIRST_STROKE, 1) == 1, "预热坯首步成形");
+        check(PressStroke.extension(1, PressRule.EMPTY, .5f) == 0, "清空设备立即停止");
     }
 
     private static void check(boolean condition, String message) {

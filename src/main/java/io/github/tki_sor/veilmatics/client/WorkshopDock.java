@@ -193,6 +193,11 @@ public final class WorkshopDock {
         panels.add(b);
     }
 
+    static void protectForLabels(FactorySpace space, Layout layout) {
+        if (!layout.equals(drawn)) return;
+        for (var b : panels) space.reserve(b.x(),b.y(),b.w(),b.h());
+    }
+
     private static Button pressed;
     private static long pressedAt;
     static boolean pressed(Button button) {
@@ -208,13 +213,14 @@ public final class WorkshopDock {
         if (!visible()) return null;
         var window = Minecraft.getInstance().getWindow();
         var layout = current(window.getGuiScaledWidth(),window.getGuiScaledHeight());
-        if (DemoQuest.contains(x,y)) return layout.panel((int)x,(int)y,1,1);
+        if (DemoQuest.contains(x,y) || FactoryPorts.contains(x,y)) return layout.panel((int)x,(int)y,1,1);
         return layout.pick(x,y);
     }
 
     public static boolean contains(double x, double y) { return hit(x,y) != null; }
 
     public static void click(double x, double y) {
+        if (visible() && FactoryPorts.click(x,y)) return;
         Button b = hit(x,y);
         if (b == null || !b.tool.enabled()) return;
         pressed = b;

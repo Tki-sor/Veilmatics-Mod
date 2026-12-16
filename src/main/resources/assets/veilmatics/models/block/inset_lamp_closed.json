@@ -1,0 +1,64 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/workshop_steel",
+    "side": "veilmatics:block/workshop_steel",
+    "rim": "veilmatics:block/workshop_steel",
+    "face": "veilmatics:block/inset_lamp_closed",
+    "rib": "veilmatics:block/workshop_steel"
+  },
+  "elements": [
+    {"from": [0, 0, 0], "to": [16, 16, 16],
+      "faces": {
+        "up": {"texture": "#rim", "uv": [0, 0, 16, 16], "cullface": "up"},
+        "down": {"texture": "#rim", "uv": [0, 0, 16, 16], "cullface": "down"},
+        "east": {"texture": "#side", "uv": [0, 0, 16, 16], "cullface": "east"},
+        "south": {"texture": "#side", "uv": [0, 0, 16, 16], "cullface": "south"},
+        "west": {"texture": "#side", "uv": [0, 0, 16, 16], "cullface": "west"}
+      }
+    },
+    {"from": [0, 0, 0], "to": [16, 3, 1.125],
+      "faces": {
+        "north": {"texture": "#face", "uv": [0, 13, 16, 16], "cullface": "north"},
+        "up": {"texture": "#rib", "uv": [1, 1, 15, 2]}
+      }
+    },
+    {"from": [0, 13, 0], "to": [16, 16, 1.125],
+      "faces": {
+        "north": {"texture": "#face", "uv": [0, 0, 16, 3], "cullface": "north"},
+        "down": {"texture": "#rib", "uv": [1, 1, 15, 2]}
+      }
+    },
+    {"from": [0, 3, 0], "to": [3, 13, 1.125],
+      "faces": {
+        "north": {"texture": "#face", "uv": [13, 3, 16, 13], "cullface": "north"},
+        "east": {"texture": "#rib", "uv": [1, 1, 2, 15]}
+      }
+    },
+    {"from": [13, 3, 0], "to": [16, 13, 1.125],
+      "faces": {
+        "north": {"texture": "#face", "uv": [0, 3, 3, 13], "cullface": "north"},
+        "west": {"texture": "#rib", "uv": [1, 1, 2, 15]}
+      }
+    },
+    {"from": [3, 3, 1.125], "to": [13, 13, 2.125],
+      "faces": {
+        "north": {"texture": "#face", "uv": [3, 3, 13, 13], "cullface": "north"}
+      }
+    },
+    {"from": [5.75, 3, 0.25], "to": [6.5, 13, 1.125],
+      "faces": {
+        "north": {"texture": "#rib", "uv": [3, 3, 4, 13], "cullface": "north"},
+        "east": {"texture": "#rib", "uv": [2, 3, 3, 13]},
+        "west": {"texture": "#rib", "uv": [2, 3, 3, 13]}
+      }
+    },
+    {"from": [9.5, 3, 0.25], "to": [10.25, 13, 1.125],
+      "faces": {
+        "north": {"texture": "#rib", "uv": [3, 3, 4, 13], "cullface": "north"},
+        "east": {"texture": "#rib", "uv": [2, 3, 3, 13]},
+        "west": {"texture": "#rib", "uv": [2, 3, 3, 13]}
+      }
+    }
+  ]
+}

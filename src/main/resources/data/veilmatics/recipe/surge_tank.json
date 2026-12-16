@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "G": "minecraft:glass",
+    "P": "veilmatics:iron_plate"
+  },
+  "pattern": [
+    "PCP",
+    "G G",
+    "PCP"
+  ],
+  "result": {
+    "id": "veilmatics:surge_tank",
+    "count": 1
+  }
+}

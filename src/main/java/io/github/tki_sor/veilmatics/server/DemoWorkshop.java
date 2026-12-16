@@ -13,6 +13,7 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
@@ -29,7 +30,7 @@ public final class DemoWorkshop {
     public static final BlockPos GAP = new BlockPos(0, -60, 0);
     public static final BlockPos INPUT = GAP.north(2);
     public static final BlockPos PRESS = GAP.north(3);
-    public static final BlockPos OUTPUT = GAP.north(4);
+    public static final BlockPos OUTPUT = GAP.north(6);
     public static final String TARGET_TAG = "veilmatics_training";
 
     private DemoWorkshop() {}
@@ -90,7 +91,7 @@ public final class DemoWorkshop {
         level.setBlockAndUpdate(pos, block.defaultBlockState());
     }
 
-    /** GameTest 与实际关卡调用相同的布线，不填充压机或接收桶。 */
+    /** GameTest 与实际关卡调用相同的布线，不填充压机或接收箱。 */
     public static void productionLine(ServerLevel level, BlockPos gap) {
         put(level, gap.below(), Blocks.GOLD_BLOCK);
         var belt = ContentRegistry.BELT.get().defaultBlockState();
@@ -111,10 +112,17 @@ public final class DemoWorkshop {
                 level.setBlockAndUpdate(p, i == 3 ? east.setValue(TransportBlock.SLOPE, TransportBlock.Slope.DOWN) : east);
             }
         }
-        level.setBlockAndUpdate(gap.north(), belt.setValue(TransportBlock.FACING, Direction.NORTH));
-        BlockPos press = gap.north(3);
-        put(level, press.south(), Blocks.BARREL);
-        put(level, press.north(), Blocks.BARREL);
+        var north = belt.setValue(TransportBlock.FACING, Direction.NORTH);
+        var press = gap.north(3);
+        // Expose both sides of the press. A billet crosses the workshop floor
+        // on the same belt that meets the ram; the plate appears on its far
+        // side before reaching the store. Neither transfer uses a hidden bin.
+        for (int i = 1; i <= 2; i++) {
+            level.setBlockAndUpdate(press.south(i), north);
+            level.setBlockAndUpdate(press.north(i), north);
+        }
+        level.setBlockAndUpdate(press.north(3), ContentRegistry.WORKS_CRATE.get().defaultBlockState()
+                .setValue(BarrelBlock.FACING, Direction.UP));
         level.setBlockAndUpdate(press, ContentRegistry.MECHANICAL_PRESS.get().defaultBlockState()
                 .setValue(MechanicalPressBlock.FACING, Direction.NORTH));
         for (int i = 1; i <= 4; i++) {
@@ -175,6 +183,9 @@ public final class DemoWorkshop {
             put(level, GAP.offset(x, 0, -2), Blocks.CUT_COPPER.waxed().unaffected());
             put(level, GAP.offset(x, 1, -2), Blocks.LANTERN);
         }
+        serviceAisle(level, GAP.offset(-5, -1, 1), Direction.EAST, 4);
+        serviceAisle(level, GAP.offset(-1, -1, -5), Direction.SOUTH, 4);
+        serviceAisle(level, GAP.offset(1, -1, -5), Direction.SOUTH, 4);
         BlockPos supply = GAP.offset(-4, 0, 3);
         put(level, supply.west(), Blocks.CRAFTING_TABLE);
         put(level, supply, Blocks.CHEST);
@@ -183,5 +194,19 @@ public final class DemoWorkshop {
         stock.setItem(1, new ItemStack(ContentRegistry.BELT_ITEM.get(), 32));
         stock.setItem(2, new ItemStack(Items.SPRUCE_PLANKS, 32));
         stock.setItem(3, new ItemStack(Items.CUT_COPPER.waxed().unaffected(), 16));
+    }
+
+    /// Keep the working surface flush. Only the ends light up: the gold
+    /// repair square and the items passing over it stay the focus at night.
+    private static void serviceAisle(ServerLevel level, BlockPos start, Direction direction, int length) {
+        var grate = ContentRegistry.SERVICE_DECK.get().defaultBlockState()
+                .setValue(ServiceDeckBlock.AXIS, direction.getAxis());
+        var lamp = ContentRegistry.INSET_LAMP.get().defaultBlockState().setValue(WorkLampBlock.FACING, Direction.UP);
+        for (int i = 0; i < length; i++) {
+            var p = start.relative(direction, i);
+            boolean end = i == 0 || i == length - 1;
+            if (!end) put(level, p.below(), Blocks.POLISHED_DEEPSLATE);
+            level.setBlockAndUpdate(p, end ? lamp : grate);
+        }
     }
 }

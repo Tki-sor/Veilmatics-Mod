@@ -1,0 +1,146 @@
+package io.github.tki_sor.veilmatics.client;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.PowerProbeItem;
+import io.github.tki_sor.veilmatics.simulation.BeltTransfer;
+import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
+import net.minecraft.world.item.Item;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
+import net.neoforged.neoforge.registries.DeferredItem;
+
+import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.*;
+
+@EventBusSubscriber(value = Dist.CLIENT, modid = Veilmatics.MOD_ID)
+public final class WorkshopItemTooltips {
+    private static final String KEY = "tooltip.veilmatics.item.";
+    private static final String RECOVER = "tooltip.veilmatics.transport_recover";
+    private static final int PURPOSE = 0xe0d8c5;
+    private static final int DETAIL = 0xc0b9ad;
+    private static final int PROMPT = 0xa0aab5;
+
+    private WorkshopItemTooltips() {}
+
+    @SubscribeEvent
+    public static void append(ItemTooltipEvent event) {
+        // Creative tab search may gather tooltip text with no player. Avoid indexing setup notes there.
+        if (!(event.getEntity() instanceof LocalPlayer) || event.getDisplay().hideTooltip()) return;
+        var guide = Entries.BY_ITEM.get(event.getItemStack().getItem());
+        if (guide == null) return;
+        var mc = Minecraft.getInstance();
+        var lines = event.getToolTip();
+        int width = Math.clamp(mc.getWindow().getGuiScaledWidth() / 2, 120, 220);
+        add(lines, mc.font, Component.translatable(guide.prefix + ".purpose"), PURPOSE, width);
+        if (guide.details.isEmpty()) return;
+        if (!(InputConstants.isKeyDown(InputConstants.KEY_LSHIFT) || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT))) {
+            lines.add(Component.translatable(KEY + "shift").withColor(PROMPT));
+            return;
+        }
+        var sneak = mc.options.keyShift.getTranslatedKeyMessage();
+        var use = mc.options.keyUse.getTranslatedKeyMessage();
+        if (event.getItemStack().is(BELT_ITEM.get()))
+            add(lines, mc.font, Component.translatable(KEY + "belt.travel", beltStep(false), beltStep(true)), DETAIL, width);
+        for (var key : guide.details) {
+            Component text = Component.translatable(key.indexOf('.') < 0 ? guide.prefix + "." + key : key, sneak, use);
+            add(lines, mc.font, text, DETAIL, width);
+        }
+    }
+
+    @SubscribeEvent
+    public static void casingPreview(ScreenEvent.Render.Foreground event) {
+        if (!(event.getScreen() instanceof InventoryScreen pack)) return;
+        var player = Minecraft.getInstance().player;
+        if (player == null || !player.inventoryMenu.getCarried().is(POWER_PROBE.get())) return;
+        var fit = PowerProbeItem.fittingFor(player, pack.getRawHoveredSlot());
+        if (fit == null) return;
+        var g = event.getGuiGraphics();
+        var hint = Component.translatable("tooltip.veilmatics.casing_preview",
+                fit.getHoverName().copy().withColor(0x8cdcc5), fit.getCount()).withColor(PURPOSE);
+        // Tooltip adornments must describe the previewed item, not the old
+        // shell under the pointer (a vanilla barrel may become a mod crate).
+        g.setComponentTooltipForNextFrame(Minecraft.getInstance().font, List.of(hint),
+                g.mouseX(), g.mouseY(), fit, null);
+    }
+
+    private static String beltStep(boolean fast) {
+        return EngineeringUnits.duration(Electrical.seconds(BeltTransfer.stepTicks(fast)));
+    }
+
+    private static void add(List<Component> lines, Font font, Component text, int color, int width) {
+        if (font.width(text) <= width) {
+            lines.add(text.copy().withColor(color));
+        } else {
+            // Only our own notes wrap. Native and third-party components retain their layout and styling.
+            for (var line : font.getSplitter().splitLines(text, width, Style.EMPTY)) {
+                lines.add(Component.literal(line.getString(Integer.MAX_VALUE)).withColor(color));
+            }
+        }
+    }
+
+    private record Guide(String prefix, List<String> details) {}
+
+    private static Map.Entry<Item, Guide> about(DeferredItem<?> item, String... details) {
+        return Map.entry(item.get(), new Guide(KEY + item.getId().getPath(), List.of(details)));
+    }
+
+    private static final class Entries {
+        private static final Map<Item, Guide> BY_ITEM = Map.ofEntries(
+                about(BELT_ITEM, RECOVER, "reverse"),
+                about(CHUTE_ITEM, RECOVER),
+                about(MECHANICAL_LIFT_ITEM, "setup"),
+                about(SPLITTER_ITEM, "sample"),
+                about(SHAFT_CLUTCH_ITEM),
+                about(SHAFT_ELBOW_ITEM),
+                about(PIPE_STAND_ITEM, "casing"),
+                about(SERVICE_DECK_ITEM),
+                about(GUARD_RAIL_ITEM, "casing"),
+                about(WORK_LAMP_ITEM, "daylight", "casing"),
+                about(INSET_LAMP_ITEM, "casing"),
+                about(WORKS_CRATE_ITEM, "casing"),
+                about(WATER_WHEEL_ITEM),
+                about(MECHANICAL_PRESS_ITEM),
+                about(MOON_INFUSER_ITEM, "mode"),
+                about(MOON_STEEL),
+                about(ALLOY_FURNACE_ITEM, "electric", "quench"),
+                about(MOON_DRIVE, "quad"),
+                about(MOON_CELL),
+                about(CHARGED_MOON_CELL),
+                about(MOON_RESONATOR_ITEM, "tune"),
+                about(SLUICE_ITEM, "sample"),
+                about(STEAM_GENERATOR_ITEM, "recover"),
+                about(POWER_CABLE_ITEM),
+                about(ELECTROLYSIS_CELL_ITEM, "setup"),
+                about(ETCHED_CRYSTAL),
+                about(ARCANE_CHIP),
+                about(RESONANT_FLUX),
+                about(GEOLOGIC_SAMPLER, "sample"),
+                about(ARCANE_ASSEMBLER_ITEM, "lock", "quad"),
+                about(POWER_DISCONNECT_ITEM, "auto"),
+                about(POWERED_MINE_ITEM, "setup"),
+                about(POWER_ACCUMULATOR_ITEM, "reserve"),
+                about(STOCK_SENSOR_ITEM, "threshold"),
+                about(MOON_CELL_GENERATOR_ITEM, "return"),
+                about(POWER_PROBE, "pin", "trace", "casing"),
+                about(METERED_FEEDER_ITEM, "sample"),
+                about(ELECTRIC_MOTOR_ITEM),
+                about(AMETHYST_COLLECTOR_ITEM, "setup"),
+                about(RIVER_PUMP_ITEM, "drive"),
+                about(ROCK_CONDENSER_ITEM, "material"),
+                about(HEAT_BRIDGE_ITEM),
+                about(RIDGE_TURBINE_ITEM, "survey")
+        );
+    }
+}

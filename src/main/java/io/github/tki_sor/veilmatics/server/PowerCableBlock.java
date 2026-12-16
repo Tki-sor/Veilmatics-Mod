@@ -1,9 +1,11 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.SlotChange;
-import java.util.ArrayDeque;
-import java.util.HashSet;
+import io.github.tki_sor.veilmatics.simulation.PowerWindow;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import java.util.Arrays;
 import java.util.Set;
 import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
@@ -118,6 +120,51 @@ public final class PowerCableBlock extends PipeBlock {
         return isConsumer(neighbor) && inputSide(neighbor, side.getOpposite()) || supplyPort(neighbor, side);
     }
 
+    private static boolean inputSide(Level level, BlockPos pos, BlockState state, Direction face) {
+        if (!isConsumer(state)) return inputSide(state, face);
+        Direction socket = MachinePorts.resolved(level, pos, Role.POWER, null);
+        return socket == null ? inputSide(state, face) : socket == face;
+    }
+
+    static boolean joined(BlockState state, Direction side) {
+        return state.getValue(PROPERTY_BY_DIRECTION.get(side));
+    }
+
+    static boolean isSource(BlockState state) {
+        return state.getBlock() instanceof SteamGeneratorBlock || state.getBlock() instanceof MoonCellGeneratorBlock
+                || state.getBlock() instanceof PowerAccumulatorBlock || state.getBlock() instanceof RidgeTurbineBlock;
+    }
+
+    static boolean supplyPort(Level level, BlockPos pos, BlockState state, Direction side) {
+        if (isConductor(state)) return supplyPort(state, side);
+        if (isSource(state)) {
+            return MachinePorts.resolved(level, pos, Role.POWER_OUT, state.getValue(SteamGeneratorBlock.FACING))
+                    == side.getOpposite();
+        }
+        return false;
+    }
+
+    private static boolean connects(Level level, BlockPos pos, Direction side, BlockState neighbor) {
+        if (neighbor.getBlock() instanceof PowerAccumulatorBlock
+                && MachinePorts.resolved(level, pos, Role.POWER, neighbor.getValue(PowerAccumulatorBlock.FACING)
+                        .getOpposite()) == side.getOpposite()) return true;
+        return isConsumer(neighbor) && inputSide(level, pos, neighbor, side.getOpposite())
+                || supplyPort(level, pos, neighbor, side);
+    }
+
+    /// Change only the socket touching this machine; do not probe unloaded neighbours.
+    public static void refreshMachinePorts(ServerLevel level, BlockPos pos, BlockState machine) {
+        if (!level.hasChunkAt(pos) || level.getBlockState(pos) != machine) return;
+        for (var side : SIDES) {
+            var cablePos = pos.relative(side);
+            var cable = loaded(level, cablePos);
+            if (cable == null || !(cable.getBlock() instanceof PowerCableBlock)) continue;
+            var socket = side.getOpposite();
+            var next = cable.setValue(PROPERTY_BY_DIRECTION.get(socket), connects(level, pos, socket, machine));
+            if (next != cable) level.setBlock(cablePos, next, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        }
+    }
+
     static @Nullable BlockState loaded(Level level, BlockPos pos) {
         var chunk = level.getChunkSource().getChunkNow(SectionPos.blockToSectionCoord(pos.getX()),
                 SectionPos.blockToSectionCoord(pos.getZ()));
@@ -129,7 +176,7 @@ public final class PowerCableBlock extends PipeBlock {
         for (var side : SIDES) {
             var other = pos.relative(side);
             var neighbor = planned.contains(other) ? state : loaded(level, other);
-            if (neighbor != null) state = state.setValue(PROPERTY_BY_DIRECTION.get(side), connects(side, neighbor));
+            if (neighbor != null) state = state.setValue(PROPERTY_BY_DIRECTION.get(side), connects(level, other, side, neighbor));
         }
         return state;
     }
@@ -142,7 +189,8 @@ public final class PowerCableBlock extends PipeBlock {
     @Override
     protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos pos,
                                      Direction side, BlockPos other, BlockState neighbor, RandomSource random) {
-        return state.setValue(PROPERTY_BY_DIRECTION.get(side), connects(side, neighbor));
+        return state.setValue(PROPERTY_BY_DIRECTION.get(side), level instanceof Level world
+                ? connects(world, other, side, neighbor) : connects(side, neighbor));
     }
 
     @Override
@@ -205,7 +253,7 @@ public final class PowerCableBlock extends PipeBlock {
         if (target == null || !isProbeTarget(target)) return null;
         if (isConductor(target)) return route(level, new Link(pos, null, 1, target), Request.PROBE, null, pos);
         Direction inlet = target.getBlock() instanceof PowerAccumulatorBlock
-                ? target.getValue(PowerAccumulatorBlock.FACING).getOpposite() : null;
+                ? MachinePorts.resolved(level, pos, Role.POWER, target.getValue(PowerAccumulatorBlock.FACING).getOpposite()) : null;
         return route(level, Link.load(pos, target), Request.PROBE, inlet, pos);
     }
 
@@ -242,20 +290,38 @@ public final class PowerCableBlock extends PipeBlock {
         return route(level, start, request, inlet, consumer).source() != null;
     }
 
-    private record Link(BlockPos pos, @Nullable Link previous, int length, BlockState state) {
+    /// Each active machine asks only for the work it can advance in this time slice.
+    public static int transfer(ServerLevel level, BlockPos consumer, @Nullable Direction inlet,
+                               int requestJ, int nominalJ, boolean commit) {
+        if (requestJ <= 0 || nominalJ <= 0 || !activePosition(level, consumer)) return 0;
+        var start = Link.load(consumer, level.getBlockState(consumer));
+        var flow = new PowerDispatch(level, consumer, requestJ, nominalJ, commit);
+        route(level, start, commit ? Request.DRAW : Request.CHECK, inlet, consumer, null, flow);
+        return flow.finish();
+    }
+
+    record Link(BlockPos pos, @Nullable Link previous, int length, BlockState state) {
         static Link load(BlockPos pos, BlockState state) {
             return new Link(pos, null, 0, state);
         }
 
-        boolean allowsExit(Direction side, @Nullable Direction inlet) {
-            if (length == 0) return (inlet == null || inlet == side) && inputSide(state, side);
+        boolean allowsExit(ServerLevel level, Direction side, @Nullable Direction inlet) {
+            if (length == 0) return (inlet == null || inlet == side) && inputSide(level, pos, state, side);
             return !(state.getBlock() instanceof PowerDisconnectBlock) || PowerDisconnectBlock.allowsSearch(state, side);
         }
 
         Reading supplied(ServerLevel level, BlockPos source, BlockState block, boolean commit) {
             if (commit) {
-                for (Link step = this; step != null && step.length > 0; step = step.previous) {
-                    level.scheduleTick(step.pos, step.state.getBlock(), INTERVAL);
+                Link base = this;
+                while (base.previous != null) base = base.previous;
+                var grid = PowerCircuit.of(level, true);
+                long now = level.getGameTime(), owner = base.pos.asLong();
+                int unit = PowerWindow.LINE_J;
+                grid.record(source, now, owner, unit, unit, unit, 0);
+                GridObservers.paid(level, source, this, unit);
+                for (Link step = this; step != null; step = step.previous) {
+                    grid.record(step.pos, now, owner, unit, unit, unit, 0);
+                    if (step.length > 0) level.scheduleTick(step.pos, step.state.getBlock(), INTERVAL);
                 }
             }
             return new Reading(block, source.immutable(), length, Finding.READY);
@@ -268,24 +334,65 @@ public final class PowerCableBlock extends PipeBlock {
                 || state.getBlock() instanceof RidgeTurbineBlock)) {
             return false;
         }
-        return supplyPort(state, side) && level.getBlockTicks().hasScheduledTick(pos, state.getBlock());
+        return supplyPort(level, pos, state, side) && level.getBlockTicks().hasScheduledTick(pos, state.getBlock());
+    }
+
+    /// Bounded scratch space for one breadth-first traversal. No route, world or block
+    /// state survives the call. A nested dispatch (e.g. a neighbour update) gets its own
+    /// queue, so it cannot steal the path of the machine currently drawing power.
+    private static final class Walk implements AutoCloseable {
+        private static final ThreadLocal<Walk> LOCAL = ThreadLocal.withInitial(Walk::new);
+        private final LongOpenHashSet seen = new LongOpenHashSet(MAX_CABLES);
+        private final Link[] queue = new Link[MAX_CABLES];
+        private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        private int head, size;
+        private boolean busy;
+
+        private static Walk borrow() {
+            Walk walk = LOCAL.get();
+            if (walk.busy) return new Walk();
+            walk.busy = true;
+            return walk;
+        }
+
+        private void enqueue(Link step) {
+            seen.add(step.pos.asLong());
+            queue[size++] = step;
+        }
+
+        private @Nullable Link poll() {
+            return head == size ? null : queue[head++];
+        }
+
+        @Override
+        public void close() {
+            Arrays.fill(queue, 0, size, null);
+            seen.clear();
+            head = size = 0;
+            busy = false;
+        }
     }
 
     /// 同一段铜缆上先用风。未试过的其它接头仍按原顺序处理，不提前加入搜索队列。
-    private static Reading localWind(ServerLevel level, Link cable, int from, BlockPos start, Set<BlockPos> seen,
-                                     Request request, BlockState[] remaining) {
+    private static Reading localWind(ServerLevel level, Link cable, int from, BlockPos start, LongOpenHashSet seen,
+                                     Request request, BlockState[] remaining, @Nullable PowerDispatch flow) {
         Reading fallback = NO_SOURCE;
         for (int i = from; i < SIDES.length; i++) {
             Direction side = SIDES[i];
             if (!side.getAxis().isHorizontal()) continue;
             BlockPos pos = cable.pos.relative(side);
-            if (pos.equals(start) || seen.contains(pos) || !activePosition(level, pos)) continue;
+            if (pos.equals(start) || seen.contains(pos.asLong()) || !activePosition(level, pos)) continue;
             BlockState state = level.getBlockState(pos);
             if (!(state.getBlock() instanceof RidgeTurbineBlock)) {
                 remaining[i] = state;
                 continue;
             }
-            if (!supplyPort(state, side)) continue;
+            if (!supplyPort(level, pos, state, side)) continue;
+            if (flow != null) {
+                if (flow.visit(cable, pos, state, side.getOpposite())) return cable.supplied(level, pos, state, false);
+                continue;
+            }
+            if (!PowerCircuit.idle(level, pos)) continue;
             boolean commit = request == Request.DRAW;
             boolean supplied = commit ? RidgeTurbineBlock.draw(level, pos, side.getOpposite())
                     : RidgeTurbineBlock.canDraw(level, pos, side.getOpposite());
@@ -303,6 +410,19 @@ public final class PowerCableBlock extends PipeBlock {
     /// 先查起点的邻格，遇到可走的导体才建队。探针点中的导体也占一个节点。
     private static Reading route(ServerLevel level, Link start, Request request, @Nullable Direction steamInlet,
                                  BlockPos inventoryOwner, @Nullable SlotChange plate) {
+        return route(level, start, request, steamInlet, inventoryOwner, plate, null);
+    }
+
+    private static Reading route(ServerLevel level, Link start, Request request, @Nullable Direction steamInlet,
+                                 BlockPos inventoryOwner, @Nullable SlotChange plate, @Nullable PowerDispatch flow) {
+        try (Walk walk = Walk.borrow()) {
+            return traverse(level, start, request, steamInlet, inventoryOwner, plate, flow, walk);
+        }
+    }
+
+    private static Reading traverse(ServerLevel level, Link start, Request request, @Nullable Direction steamInlet,
+                                    BlockPos inventoryOwner, @Nullable SlotChange plate, @Nullable PowerDispatch flow,
+                                    Walk walk) {
         if (start.state.getBlock() instanceof AlloyFurnaceBlock) {
             var heater = AlloyFurnaceBlock.heater(level, start.pos);
             if (heater == AlloyFurnaceBlock.Heater.UNAVAILABLE) return FURNACE_UNAVAILABLE;
@@ -320,8 +440,6 @@ public final class PowerCableBlock extends PipeBlock {
             }
             if (level.getBlockTicks().hasScheduledTick(start.pos, start.state.getBlock())) return COOLING;
         }
-        Set<BlockPos> seen = Set.of();
-        ArrayDeque<Link> queue = null;
         boolean commit = request == Request.DRAW;
         boolean sawOpenSwitch = false;
         boolean sawSharedCellBox = false;
@@ -329,6 +447,7 @@ public final class PowerCableBlock extends PipeBlock {
         boolean directAccumulatorCooling = false;
         boolean directCableCooling = false;
         boolean probingLoad = request == Request.PROBE && isConsumer(start.state);
+        boolean partial = request == Request.PROBE && !(start.state.getBlock() instanceof ElectricMotorBlock);
         boolean noContact = probingLoad;
         Reading fallback = NO_SOURCE;
         Link tail = start;
@@ -336,19 +455,22 @@ public final class PowerCableBlock extends PipeBlock {
             BlockState[] remaining = null;
             for (int i = 0; i < SIDES.length; i++) {
                 Direction side = SIDES[i];
-                if (!tail.allowsExit(side, steamInlet)) continue;
-                var pos = tail.pos.relative(side);
-                if (pos.equals(start.pos) || seen.contains(pos)) continue;
+                if (!tail.allowsExit(level, side, steamInlet)) continue;
+                var probe = walk.cursor.setWithOffset(tail.pos, side);
+                if (probe.equals(start.pos) || walk.seen.contains(probe.asLong())) continue;
                 BlockState state;
                 if (remaining != null && side.getAxis().isHorizontal()) {
                     state = remaining[i];
                     if (state == null) continue;
-                } else if (!activePosition(level, pos)) {
+                } else if (!activePosition(level, probe)) {
                     noContact = false;
                     continue;
-                } else state = level.getBlockState(pos);
+                } else state = level.getBlockState(probe);
+                if (!isConductor(state) && !isSource(state)) continue;
+                // Freeze only possible electrical contacts. Air and ordinary blocks never escape.
+                var pos = probe.immutable();
                 if (tail == start && start.state.getBlock() instanceof RockCondenserBlock && !state.is(cable)) continue;
-                if (noContact && supplyPort(state, side)) noContact = false;
+                if (noContact && supplyPort(level, pos, state, side)) noContact = false;
                 boolean disconnect = state.getBlock() instanceof PowerDisconnectBlock;
                 if (state.is(cable) || disconnect) {
                     if (disconnect && !PowerDisconnectBlock.allowsSearch(state, side)) {
@@ -366,49 +488,61 @@ public final class PowerCableBlock extends PipeBlock {
                         sawOpenSwitch = true;
                         continue;
                     }
-                    if (tail.length >= MAX_LENGTH || start.length + seen.size() >= MAX_CABLES) {
+                    if (tail.length >= MAX_LENGTH || start.length + walk.size >= MAX_CABLES) {
                         if (request == Request.PROBE && fallback == NO_SOURCE && (!disconnect || probingManual)) {
                             fallback = tail.length >= MAX_LENGTH ? LENGTH_LIMIT : NODE_LIMIT;
                         }
                         continue;
                     }
-                    if (level.getBlockTicks().hasScheduledTick(pos, state.getBlock())) {
+                    if (level.getBlockTicks().hasScheduledTick(pos, state.getBlock())
+                            || flow == null && request != Request.PROBE && !PowerCircuit.idle(level, pos)) {
                         if (probingLoad && tail == start && !disconnect) directCableCooling = true;
                         continue;
                     }
                     if (disconnect && !probingManual && !PowerDisconnectBlock.closed(level, pos, state)) continue;
-                    if (queue == null) {
-                        queue = new ArrayDeque<>();
-                        seen = new HashSet<>();
-                    }
-                    seen.add(pos);
-                    queue.addLast(new Link(pos, tail, tail.length + 1, state));
+                    walk.enqueue(new Link(pos, tail, tail.length + 1, state));
                     continue;
                 }
 
                 /// 蓄能器背口只充电，不必为一次误向取电访问放电时钟。
-                if (commit && !supplyPort(state, side)) continue;
+                if ((commit || flow != null) && !supplyPort(level, pos, state, side)) continue;
                 if (remaining == null && steamInlet == null && tail.state.is(cable) && i + 1 < SIDES.length
-                        && !(state.getBlock() instanceof RidgeTurbineBlock) && supplyPort(state, side)
+                        && !(state.getBlock() instanceof RidgeTurbineBlock) && supplyPort(level, pos, state, side)
                         && level.dimension() == Level.OVERWORLD && RidgeTurbineBlock.highEnough(level, tail.pos)) {
                     remaining = new BlockState[SIDES.length];
-                    var wind = localWind(level, tail, i + 1, start.pos, seen, request, remaining);
+                    var wind = localWind(level, tail, i + 1, start.pos, walk.seen, request, remaining, flow);
                     if (wind.source() != null) return wind;
                     if (wind == SOURCE_COOLING) fallback = wind;
                 }
                 Direction output = side.getOpposite();
+                if (flow != null) {
+                    if (steamInlet == null || !(start.state.getBlock() instanceof PowerAccumulatorBlock)
+                            || state.getBlock() instanceof SteamGeneratorBlock) {
+                        if (flow.visit(tail, pos, state, output)) return tail.supplied(level, pos, state, false);
+                    }
+                    continue;
+                }
+                if (request != Request.PROBE && !PowerCircuit.idle(level, pos)) continue;
+                /// The motor needs a whole stroke. A meter on a cable or incremental
+                /// load must still find the last joules when the comparator reads zero.
+                if (partial && (state.getBlock() instanceof SteamGeneratorBlock
+                        || steamInlet == null && state.getBlock() instanceof MoonCellGeneratorBlock)
+                        && supplyPort(level, pos, state, side)
+                        && PowerDispatch.terminalJ(level, pos, state) > 0 && PowerDispatch.terminalOpen(level, pos)) {
+                    return tail.supplied(level, pos, state, false);
+                }
                 boolean supplied;
                 if (state.getBlock() instanceof SteamGeneratorBlock) {
                     supplied = commit ? SteamGeneratorBlock.draw(level, pos, output)
                             : SteamGeneratorBlock.canDraw(level, pos, output);
                 } else if (steamInlet != null) {
                     /// 测蓄能器背口时只辨认朝向，不向其他电源试取电。
-                    if (request == Request.PROBE && !sawNonSteamPort && supplyPort(state, side))
+                    if (request == Request.PROBE && !sawNonSteamPort && supplyPort(level, pos, state, side))
                         sawNonSteamPort = true;
                     continue;
                 } else if (state.getBlock() instanceof PowerAccumulatorBlock) {
-                    if (probingLoad && tail == start) {
-                        var finding = PowerAccumulatorBlock.inspectOutput(level, pos, state, output);
+                    if (partial || probingLoad && tail == start) {
+                        var finding = PowerAccumulatorBlock.inspectOutput(level, pos, state, output, partial);
                         if (finding == Finding.SOURCE_COOLING) directAccumulatorCooling = true;
                         supplied = finding == Finding.READY;
                     } else {
@@ -437,7 +571,7 @@ public final class PowerCableBlock extends PipeBlock {
                 }
                 return tail.supplied(level, pos, state, commit);
             }
-            tail = queue == null ? null : queue.pollFirst();
+            tail = walk.poll();
         }
         if (fallback != NO_SOURCE) return fallback;
         if (sawSharedCellBox) return SHARED_CELL_BOX;

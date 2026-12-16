@@ -1,0 +1,74 @@
+package io.github.tki_sor.veilmatics.server;
+
+import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.*;
+import static net.minecraft.core.Direction.*;
+
+import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.block.state.BlockState;
+import org.jspecify.annotations.Nullable;
+
+/// Factory settings viewed from the north. No side is reserved and several
+/// functions may share a fitting; only a missing machine role is invalid.
+public enum PortStencil {
+    STEAM("steam_generator", port(FUEL,UP), port(WATER,SOUTH), port(COOLING,DOWN), port(POWER_OUT,NORTH)),
+    ELECTROLYSIS("electrolysis_cell", port(FEED,SOUTH), port(REAGENT,UP), port(MEDIUM,DOWN), port(POWER,WEST),
+            port(PRODUCT,NORTH), port(BYPRODUCT,EAST)),
+    PUMP("river_pump", port(FEED,SOUTH), port(PRODUCT,NORTH), port(MEDIUM,DOWN), port(SHAFT,WEST), port(POWER,EAST)),
+    CONDENSER("rock_condenser", port(PRODUCT,NORTH), port(POWER,SOUTH), port(WATER,WEST), port(MEDIUM,EAST)),
+    FURNACE("alloy_furnace", port(FEED,SOUTH), port(PRODUCT,NORTH), port(FUEL,UP), port(COOLING,DOWN),
+            port(WATER,EAST), port(POWER,WEST)),
+    TANK("surge_tank", port(WATER,DOWN)),
+    RIDGE("ridge_turbine", port(POWER_OUT,NORTH)),
+    ACCUMULATOR("power_accumulator", port(POWER_OUT,NORTH), port(POWER,SOUTH)),
+    MOON("moon_cell_generator", port(FUEL,UP), port(CELL,SOUTH), port(POWER_OUT,NORTH)),
+    ASSEMBLER("arcane_assembler", port(FEED,SOUTH), port(REAGENT,UP), port(MEDIUM,WEST), port(POWER,WEST),
+            port(PRODUCT,NORTH), port(BYPRODUCT,EAST)),
+    PRESS("mechanical_press", port(FEED,SOUTH), port(PRODUCT,NORTH)),
+    INFUSER("moon_infuser", port(FEED,SOUTH), port(CELL,WEST), port(PRODUCT,NORTH), port(BYPRODUCT,EAST));
+
+    private record Port(Role role,Direction side) {}
+    private static Port port(Role role, Direction side) { return new Port(role,side); }
+    private static final Map<Identifier,PortStencil> BY_ID = new HashMap<>();
+    static {
+        for (var type : values()) BY_ID.put(type.id,type);
+    }
+
+    private final Identifier id;
+    private final Map<Role,Direction> standard = new EnumMap<>(Role.class);
+    private final List<Role> roles;
+
+    PortStencil(String name, Port... ports) {
+        id = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID,name);
+        var order = new java.util.ArrayList<Role>();
+        for (var port : ports) {
+            order.add(port.role);
+            standard.put(port.role,port.side);
+        }
+        roles = List.copyOf(order);
+    }
+
+    public static @Nullable PortStencil of(BlockState state) {
+        return BY_ID.get(BuiltInRegistries.BLOCK.getKey(state.getBlock()));
+    }
+
+    public Identifier id() { return id; }
+    public List<Role> roles() { return roles; }
+    public Direction standard(Role role, Direction front) {
+        var direction = standard.getOrDefault(role,NORTH);
+        if (direction.getAxis().isVertical()) return direction;
+        return switch (direction) {
+            case WEST -> front.getCounterClockWise();
+            case EAST -> front.getClockWise();
+            case SOUTH -> front.getOpposite();
+            default -> front;
+        };
+    }
+}

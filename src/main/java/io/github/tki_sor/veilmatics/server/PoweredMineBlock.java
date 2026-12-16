@@ -3,6 +3,8 @@ package io.github.tki_sor.veilmatics.server;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.DeepLodeReserves.Observation;
 import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock.Batch;
+import io.github.tki_sor.veilmatics.simulation.MineCycle;
+import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import java.util.Locale;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -41,16 +43,16 @@ import net.minecraft.world.ticks.TickPriority;
 import org.jspecify.annotations.Nullable;
 
 /// 矿种和储量跟随选中的井柱。电源和出料始终接在井头。
-public final class PoweredMineBlock extends Block implements PowerProbeItem.LocalReadout {
+public final class PoweredMineBlock extends Block implements PowerProbeItem.LocalReadout, EnergyBuffer.Host {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final BooleanProperty REAR_BORE = BooleanProperty.create("rear_bore");
     public static final BooleanProperty SORTING = BooleanProperty.create("sorting");
     public static final EnumProperty<SortingRoute> SORTING_ROUTE = EnumProperty.create("sorting_route", SortingRoute.class);
     private static final BooleanProperty SPENT = BooleanProperty.create("spent");
-    private static final int INTERVAL = 80;
-    private static final int SHAFT_COUNT = 2;
-    private static final int MAIN_NUGGETS = 6;
-    private static final int SECONDARY_NUGGETS = 2;
+    private static final int INTERVAL = MineCycle.TICKS;
+    private static final int SHAFT_COUNT = MineCycle.SHAFT_COUNT;
+    private static final int MAIN_NUGGETS = MineCycle.MAIN_NUGGETS;
+    private static final int SECONDARY_NUGGETS = MineCycle.SECONDARY_NUGGETS;
     private static final String STATUS = "status.veilmatics.powered_mine.";
     private static final String SITE = "message.veilmatics.geologic_sampler.site.";
 
@@ -197,7 +199,7 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
             if (port.getValue(HopperBlock.FACING) != Direction.DOWN) return Component.translatable(STATUS + "hopper_direction");
             return Component.translatable(SITE + "hopper", head.getY(), direction);
         }
-        if (!port.isAir() && !port.is(Blocks.BARREL)) return Component.translatable(SITE + "barrel", direction);
+        if (!port.isAir() && !WorksCrateBlock.accepts(port)) return Component.translatable(SITE + "barrel", direction);
         return Component.translatable(SITE + "clear", head.getY(), direction);
     }
 
@@ -227,7 +229,7 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
 
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
-        if (level instanceof ServerLevel server && !old.is(this)) server.scheduleTick(pos, this, INTERVAL);
+        if (level instanceof ServerLevel server && !old.is(this)) server.scheduleTick(pos, this, PowerWindow.TICKS);
     }
 
     @Override
@@ -244,17 +246,26 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
             level.updateNeighbourForOutputSignal(pos, this);
         }
         if (plan == Idle.WORLD || plan == Idle.BARREN || spent) return;
+        if (!(plan instanceof Idle)) {
+            var live = level.getBlockState(pos);
+            if (!live.is(this)) return;
+            var work = GridWork.advance(level, pos, live, MineCycle.ENERGY_J, INTERVAL);
+            if (work != GridWork.READY) {
+                level.scheduleTick(pos, this, PowerWindow.TICKS);
+                return;
+            }
+        }
         boolean supplied = switch (plan) {
             case BarrelBatch batch -> batch.deliver(level, pos, inspection);
             case DirectDrop drop -> drop.deliver(level, pos, inspection);
             case Idle idle -> false;
         };
+        if (supplied) GridWork.spend(level, pos, state, MineCycle.ENERGY_J);
         if (supplied && plan instanceof BarrelBatch batch) {
             if (batch.sorted == null) FrontierOrders.mineDelivered(level);
             else FrontierOrders.sortedDelivered(level);
         }
-        /// 就绪却未能交付时错开一刻，避免和同线的 40 刻工位每轮同时取电。
-        int delay = !(plan instanceof Idle) && !supplied ? INTERVAL + 1 : INTERVAL;
+        int delay = plan instanceof Idle ? INTERVAL : PowerWindow.TICKS;
         level.scheduleTick(pos, this, delay, supplied ? TickPriority.LOW : TickPriority.NORMAL);
     }
 
@@ -295,7 +306,7 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
         private static boolean sameBarrel(ServerLevel level, BlockPos outlet, Container expected) {
             if (!available(level, outlet)) return false;
             var state = PowerCableBlock.loaded(level, outlet);
-            if (state == null || !state.is(Blocks.BARREL)) return false;
+            if (state == null || !WorksCrateBlock.accepts(state)) return false;
             var barrel = TransportBlockEntity.present(level, outlet);
             return barrel != null && barrel.getBlockState() == state && barrel.getLevel() == level
                     && barrel.getBlockPos().equals(outlet) && TransportBlockEntity.storage(level, barrel) == expected;
@@ -349,7 +360,7 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
         boolean deliver(ServerLevel level, BlockPos pos, Inspection inspection) {
             var bore = inspection.bore;
             return DeepLodeReserves.extractObserved(level, bore, inspection.observation, material, amount, () -> {
-                if (!current(level, pos, bore) || !PowerCableBlock.draw(level, pos) || !current(level, pos, bore)) return false;
+                if (!current(level, pos, bore)) return false;
                 if (sorted != null) {
                     return ComparatorOutput.canNotify(level, pos.relative(front))
                             && ComparatorOutput.canNotify(level, pos.above()) && deliverSorted();
@@ -387,7 +398,7 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
         boolean deliver(ServerLevel level, BlockPos pos, Inspection inspection) {
             var bore = inspection.bore;
             return DeepLodeReserves.extractObserved(level, bore, inspection.observation, material, parcel.getCount(), () -> {
-                if (!current(level, pos, bore) || !PowerCableBlock.draw(level, pos) || !current(level, pos, bore)) return false;
+                if (!current(level, pos, bore)) return false;
                 /// 空槽能接整批。原生投料返回未收的部分，只有全收才扣矿。
                 return HopperBlockEntity.addItem(null, hopper, parcel, front.getOpposite()).isEmpty();
             });
@@ -443,7 +454,7 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
             var blocked = drop.blocked(level, outlet, port);
             return blocked == null ? drop : blocked;
         }
-        if (!port.is(Blocks.BARREL)) return sorting ? Idle.SORT_FRONT : Idle.OUTLET;
+        if (!WorksCrateBlock.accepts(port)) return sorting ? Idle.SORT_FRONT : Idle.OUTLET;
         var barrel = MechanicalPressBlock.inventoryAtActivePort(level, outlet, port);
         if (barrel == null) return sorting ? Idle.SORT_FRONT : Idle.OUTLET;
         var output = new Batch(level);
@@ -454,7 +465,7 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
             if (!level.isInWorldBounds(upper)) return Idle.SORT_TOP;
             if (!available(level, upper)) return Idle.UNLOADED;
             var topPort = level.getBlockState(upper);
-            if (!topPort.is(Blocks.BARREL)) return Idle.SORT_TOP;
+            if (!WorksCrateBlock.accepts(topPort)) return Idle.SORT_TOP;
             var top = MechanicalPressBlock.inventoryAtActivePort(level, upper, topPort);
             if (top == null || top == barrel || top.getClass() != BarrelBlockEntity.class) return Idle.SORT_TOP;
             sorted = SortedOutput.of(state.getValue(SORTING_ROUTE), lode.material(), amount);
@@ -494,7 +505,7 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
     private static boolean hasOtherNugget(ServerLevel level, BlockPos port, Player player, Item other) {
         if (!player.isAlive() || !canOperate(level, port, player)) return false;
         var state = PowerCableBlock.loaded(level, port);
-        if (state == null || !state.is(Blocks.BARREL)) return false;
+        if (state == null || !WorksCrateBlock.accepts(state)) return false;
         return MechanicalPressBlock.inventoryAtActivePort(level, port, state) instanceof BarrelBlockEntity barrel
                 && barrel.getClass() == BarrelBlockEntity.class && barrel.getLevel() == level
                 && barrel.getBlockPos().equals(port) && barrel.canOpen(player)
@@ -523,7 +534,7 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
     }
 
     private static boolean barrelSample(ItemStack stack) {
-        return stack.is(Items.BARREL) && stack.getComponentsPatch().isEmpty();
+        return WorksCrateBlock.accepts(stack) && stack.getComponentsPatch().isEmpty();
     }
 
     /// 井和升级压机共用的那一只桶只转桶口，保留原方块实体。
@@ -533,8 +544,10 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
         var press = PowerCableBlock.loaded(level, port.relative(front));
         var outlet = PowerCableBlock.loaded(level, port);
         if (press == null || !press.is(ContentRegistry.MECHANICAL_PRESS.get())
-                || !press.getValue(MechanicalPressBlock.UPGRADED) || press.getValue(MechanicalPressBlock.FACING) != front
-                || outlet == null || !outlet.is(Blocks.BARREL) || outlet.getValue(BarrelBlock.OPEN)
+                || !press.getValue(MechanicalPressBlock.UPGRADED)
+                || MechanicalPressBlock.intake(level, port.relative(front), press.getValue(MechanicalPressBlock.FACING))
+                        != front.getOpposite()
+                || outlet == null || !WorksCrateBlock.accepts(outlet) || outlet.getValue(BarrelBlock.OPEN)
                 || !stoppedMainBore(level, pos, state)
                 || !(MechanicalPressBlock.inventoryAtActivePort(level, port, outlet) instanceof BarrelBlockEntity barrel)
                 || barrel.getClass() != BarrelBlockEntity.class || barrel.getLevel() != level
@@ -702,7 +715,7 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
                 yield Component.translatable(STATUS + idleKey(level, pos, state, idle, player));
             }
             case BarrelBatch batch -> {
-                if (checkPower && !PowerCableBlock.canDraw(level, pos)) yield Component.translatable(STATUS + "power");
+                if (checkPower && !GridWork.available(level, pos, state, MineCycle.ENERGY_J, INTERVAL)) yield Component.translatable(STATUS + "power");
                 var sorted = batch.sorted;
                 if (sorted == null)
                     yield Component.translatable(STATUS + (checkPower ? "ready" : "planned"),
@@ -711,7 +724,7 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
                         sorted.frontItem.getDefaultInstance().getHoverName(), sorted.frontCount,
                         sorted.topItem.getDefaultInstance().getHoverName(), sorted.topCount);
             }
-            case DirectDrop drop -> checkPower && !PowerCableBlock.canDraw(level, pos)
+            case DirectDrop drop -> checkPower && !GridWork.available(level, pos, state, MineCycle.ENERGY_J, INTERVAL)
                     ? Component.translatable(STATUS + "power")
                     : Component.translatable(STATUS + (checkPower ? "hopper_ready" : "hopper_planned"),
                             drop.parcel.getHoverName(), drop.parcel.getCount());

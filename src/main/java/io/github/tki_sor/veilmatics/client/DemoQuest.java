@@ -20,6 +20,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.*;
@@ -39,6 +40,10 @@ public final class DemoQuest {
 
     static int left(int width) {
         return panel != null && visible() ? panel.x() : Fieldbook.left(width);
+    }
+
+    static int height(int width) {
+        return panel != null && visible() ? panel.h() : Fieldbook.cardHeight(width);
     }
 
     static boolean contains(double x, double y) {
@@ -159,7 +164,7 @@ public final class DemoQuest {
         return Component.translatable("demo.veilmatics." + id, args);
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOW)
     public static void draw(RenderHudEvent.Post event) {
         if (!visible()) return;
         var mc = Minecraft.getInstance();
@@ -184,7 +189,7 @@ public final class DemoQuest {
         int w = collapsed ? Math.max(54, font.width(toggle) + 30) : Math.max(146, Math.max(font.width(hint) + 14,
                 font.width(title) + font.width(toggle) + 48));
         w = Math.min(w, g.guiWidth() - 140);
-        int x = g.guiWidth() - w - 5, y = 30, right = x + w;
+        int x = g.guiWidth() - w - 5, y = FactoryLabels.header(g.guiWidth()).guideY(x), right = x + w;
         int bottom = y + (collapsed ? 16 : 47);
         panel = new WorkshopDock.Button(WorkshopDock.Tool.PANEL,x,y,w,bottom-y,-1);
         g.nextStratum();

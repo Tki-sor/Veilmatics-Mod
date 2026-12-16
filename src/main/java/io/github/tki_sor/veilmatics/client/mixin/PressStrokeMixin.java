@@ -1,0 +1,32 @@
+package io.github.tki_sor.veilmatics.client.mixin;
+
+import io.github.tki_sor.veilmatics.client.PressWorks;
+import io.github.tki_sor.veilmatics.client.SightGlass;
+import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
+import io.github.tki_sor.veilmatics.client.MotorWorks;
+import io.github.tki_sor.veilmatics.server.ElectricMotorBlock;
+import io.github.tki_sor.veilmatics.server.MechanicalPressBlock;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+@Mixin(ClientLevel.class)
+abstract class PressStrokeMixin {
+    /// Reuse the normal block update. No new block entity, ticker, packets or radius search.
+    @Inject(method = "sendBlockUpdated", at = @At("RETURN"))
+    private void veilmatics$onPressStep(BlockPos pos, BlockState before, BlockState after, int flags, CallbackInfo ci) {
+        if (after.getBlock() instanceof MechanicalPressBlock && before.is(after.getBlock())
+                && !before.getValue(MechanicalPressBlock.PROGRESS).equals(after.getValue(MechanicalPressBlock.PROGRESS))) {
+            PressWorks.step((ClientLevel) (Object) this, pos, after);
+        } else if (after.getBlock() instanceof ElectricMotorBlock && before.is(after.getBlock()) && before != after) {
+            MotorWorks.step((ClientLevel) (Object) this, pos, before, after);
+        } else if (before != after && (before.getBlock() instanceof FluidPipeBlock
+                || after.getBlock() instanceof FluidPipeBlock)) {
+            SightGlass.revise((ClientLevel) (Object) this, pos, before, after);
+        }
+    }
+}

@@ -1,0 +1,54 @@
+package io.github.tki_sor.veilmatics.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.Identifier;
+
+/// Small solid volumes behind translucent glass. Single atlas sample leaves the pixel art edges crisp.
+final class LiquidMesh {
+    static final Identifier SPRITE = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "textures/block/fluid_pipe.png");
+    static final float WHITE = 15.5f / 16;
+    private static final int[][] FACES = {
+            {0, 1, 5, 4, 0,-1, 0}, {2, 6, 7, 3, 0, 1, 0},
+            {0, 4, 6, 2,-1, 0, 0}, {1, 3, 7, 5, 1, 0, 0},
+            {0, 2, 3, 1, 0, 0,-1}, {4, 5, 7, 6, 0, 0, 1}
+    };
+    private LiquidMesh() {}
+
+    /// A single coloured face on a moving part, rather than six coincident boxes per accent.
+    static void cap(PoseStack.Pose pose, VertexConsumer out, int light,
+                    float x0, float y, float z0, float x1, float z1, int colour) {
+        for (int i = 0; i < 4; i++) {
+            out.addVertex(pose, i < 2 ? x0 : x1, y, i == 1 || i == 2 ? z1 : z0)
+                    .setColor(colour).setUv(WHITE, WHITE).setOverlay(OverlayTexture.NO_OVERLAY)
+                    .setLight(light).setNormal(pose, 0, 1, 0);
+        }
+    }
+
+    static void volume(PoseStack.Pose pose, VertexConsumer out, int light,
+                       float x0, float y0, float z0, float x1, float y1, float z1, int upper, int wall, int lower) {
+        write(63,pose,out,light,x0,y0,z0,x1,y1,z1,upper,wall,lower);
+    }
+
+    static void solid(SolidView eye, PoseStack.Pose pose, VertexConsumer out, int light,
+                      float x0, float y0, float z0, float x1, float y1, float z1, int upper, int wall, int lower) {
+        write(eye.faces(x0,y0,z0,x1,y1,z1),pose,out,light,x0,y0,z0,x1,y1,z1,upper,wall,lower);
+    }
+
+    private static void write(int mask, PoseStack.Pose pose, VertexConsumer out, int light,
+                              float x0, float y0, float z0, float x1, float y1, float z1, int upper, int wall, int lower) {
+        for (int face = 0; face < FACES.length; face++) {
+            if ((mask & 1 << face) == 0) continue;
+            int[] points = FACES[face];
+            int colour = face == 1 ? upper : face == 0 ? lower : wall;
+            for (int i = 0; i < 4; i++) {
+                int v = points[i];
+                out.addVertex(pose, (v & 1) == 0 ? x0 : x1, (v & 2) == 0 ? y0 : y1, (v & 4) == 0 ? z0 : z1)
+                        .setColor(colour).setUv(WHITE, WHITE).setOverlay(OverlayTexture.NO_OVERLAY)
+                        .setLight(light).setNormal(pose, points[4], points[5], points[6]);
+            }
+        }
+    }
+}

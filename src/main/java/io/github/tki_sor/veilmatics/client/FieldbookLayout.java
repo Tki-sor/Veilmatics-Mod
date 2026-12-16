@@ -14,14 +14,14 @@ import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.*;
 /// 俯视图北朝上，坐标分别以装配机或河道泵为原点。
 final class FieldbookLayout {
     private static final String[][] FLOORS={
-            {".....v<<<<", "....xvx.M^", "...SAoRONo", "...#~#..I.", "....#....."},
+            {".....v<<<<", "....xvx.M^", "...SAoRONo", "....p...I.", "....p....."},
             {"..........", "...xxxx...", ".bGxP.P.#.", "...xEn....", "....C....."}
     };
     private static final String[][] PUMP={
             {"w>v", "Yxv", "efb", "..g", "..x"},
             {"...", ".x.", ".x.", ".xK", ".xx"}
     };
-    private static final int OUTLET=0xffffc567, BARREL=0xffbd8956, WATER=0xff3d91dc;
+    private static final int OUTLET=0xffffc567, BARREL=0xffbd8956;
 
     private FieldbookLayout() {}
 
@@ -36,7 +36,8 @@ final class FieldbookLayout {
             for (var row:FLOORS[floor]) {
                 for (int col=0;col<row.length();col++) {
                     char c=row.charAt(col);
-                    if (c=='.' || c=='~' || c=='#') continue;
+                    // The inlet run is optional: a single bucket can prime the cell instead.
+                    if (c=='.' || c=='p' || c=='#') continue;
                     parts.merge(barrel(c) ? Items.BARREL : item(c),1,Integer::sum);
                     if (hasTopBarrel(floor,c)) parts.merge(Items.BARREL,1,Integer::sum);
                 }
@@ -54,7 +55,7 @@ final class FieldbookLayout {
         legend(g,key,y+35,'A',"frontier.veilmatics.layout.front");
         if (floor==0) {
             legend(g,key,y+53,'<',"frontier.veilmatics.layout.belt");
-            legend(g,key,y+71,'~',"block.minecraft.water");
+            legend(g,key,y+71,'p',"frontier.veilmatics.layout.inlet");
         } else {
             var font=Minecraft.getInstance().font;
             g.text(font,"Y="+(floor+1),key,y+58,0xffaccbd9,false);
@@ -94,7 +95,7 @@ final class FieldbookLayout {
                 var hint=Component.literal("("+(col-originX)+", "+floor+", "+(row-originZ)+")  ").append(tileName(c));
                 Direction dir=direction(c);
                 if (dir!=null) hint.append(" · ").append(Component.translatable("hud.veilmatics."+dir.getName()));
-                String note=null;
+                String note=c=='p' || c=='E' ? "layout.inlet_hint" : null;
                 if (c=='o' || c=='O') note="cell."+(c=='o' ? "empty" : "full");
                 if (pump) {
                     String role=switch (c) {
@@ -125,7 +126,6 @@ final class FieldbookLayout {
     }
 
     private static Component tileName(char c) {
-        if (c=='~') return Component.translatable("block.minecraft.water");
         var name=item(c).getDefaultInstance().getHoverName();
         return barrel(c) ? Component.translatable("block.minecraft.barrel").append(" · ").append(name) : name;
     }
@@ -161,14 +161,16 @@ final class FieldbookLayout {
     }
 
     private static void tile(GuiGraphicsExtractor g,char c,int x,int y) {
-        g.fill(x,y,x+17,y+17,c=='.' ? 0xff172e40 : c=='~' ? WATER : 0xff234257);
-        if (c=='.' || c=='~') return;
+        g.fill(x,y,x+17,y+17,c=='.' ? 0xff172e40 : c=='p' ? 0xff163d52 : 0xff234257);
+        if (c=='.') return;
         Direction dir=direction(c);
         if (c=='^' || c=='<' || c=='v' || c=='>') {
             FieldbookDiagrams.arrow(g,x+8,y+8,dir.getStepX(),dir.getStepZ());
+            if (g.mouseX()>=x && g.mouseX()<x+18 && g.mouseY()>=y && g.mouseY()<y+18)
+                Fieldbook.mark(item(c).getDefaultInstance(),x,y);
             return;
         }
-        g.item(item(c).getDefaultInstance(),x+1,y+1);
+        Fieldbook.icon(g,item(c).getDefaultInstance(),x+1,y+1);
         if (barrel(c)) g.outline(x,y,18,18,BARREL);
         if (dir==Direction.NORTH) g.fill(x+2,y,x+16,y+2,OUTLET);
         if (dir==Direction.EAST) g.fill(x+16,y+2,x+18,y+16,OUTLET);
@@ -185,6 +187,7 @@ final class FieldbookLayout {
             case 'Y' -> RIVER_PUMP_ITEM.get();
             case 'f' -> METERED_FEEDER_ITEM.get();
             case 'E' -> ELECTROLYSIS_CELL_ITEM.get();
+            case 'p' -> FLUID_PIPE_ITEM.get();
             case 'x' -> POWER_CABLE_ITEM.get();
             case '^','<','v','>' -> BELT_ITEM.get();
             case 'S' -> STEEL_PLATE.get();
