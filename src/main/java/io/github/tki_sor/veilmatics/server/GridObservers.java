@@ -17,6 +17,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
@@ -30,7 +31,7 @@ public final class GridObservers {
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
         event.registrar("1").playToClient(PowerSweep.TYPE, PowerSweep.CODEC);
-        event.registrar("1").playToClient(WaterSweep.TYPE, WaterSweep.CODEC);
+        event.registrar("2").playToClient(WaterSweep.TYPE, WaterSweep.CODEC);
     }
 
     private static final class Observer {
@@ -40,6 +41,7 @@ public final class GridObservers {
         BlockPos centre;
         ChunkTrackingView chunks;
         boolean wasVisible;
+        private int tracked;
         long tick;
 
         Observer(ServerPlayer player, long tick) {
@@ -49,21 +51,33 @@ public final class GridObservers {
 
         private void begin(ServerPlayer target, long tick) {
             this.tick = tick;
-            centre = target.blockPosition().immutable();
-            chunks = target.getChunkTrackingView();
+            var pos = target.blockPosition();
+            var view = target.getChunkTrackingView();
+            if (centre == null || (centre.getX() >> 4) != (pos.getX() >> 4)
+                    || (centre.getZ() >> 4) != (pos.getZ() >> 4) || !view.equals(chunks)) {
+                tracked = 0;
+                for (int dz = -2; dz <= 2; dz++) for (int dx = -2; dx <= 2; dx++) {
+                    if (view.contains((pos.getX() >> 4) + dx, (pos.getZ() >> 4) + dz))
+                        tracked |= FlowReadings.Coverage.bit(dx, dz);
+                }
+            }
+            centre = pos.immutable();
+            chunks = view;
             batch.clear();
             water.clear();
         }
 
         private void flush(ServerPlayer target, long now) {
-            if ((wasVisible || batch.size() > 0 || water.size() > 0) && centre.closerThan(target.blockPosition(), 10)
+            if (centre.closerThan(target.blockPosition(), 10)
                     && target.getChunkTrackingView().equals(chunks)) {
                 if (wasVisible || batch.size() > 0) {
                     PacketDistributor.sendToPlayer(target, new PowerSweep(centre, batch.snapshot()));
                     wasVisible = batch.size() > 0;
                 }
-                if (water.size() > 0)
-                    PacketDistributor.sendToPlayer(target, new WaterSweep(centre, now, water.snapshot()));
+                // A dry half-second still needs a receipt. Only players actually holding
+                // a probe receive it, twice per second, with no visit to the pipe network.
+                PacketDistributor.sendToPlayer(target, new WaterSweep(centre, now,
+                        water.clipped() ? 0 : tracked, water.snapshot()));
             }
             begin(target, now);
         }
@@ -82,10 +96,19 @@ public final class GridObservers {
     }
 
     @SubscribeEvent
+    public static void unload(LevelEvent.Unload event) {
+        if (event.getLevel() instanceof ServerLevel level) {
+            GlassPulse.expire(level, Long.MAX_VALUE);
+            ACTIVE.remove(level);
+        }
+    }
+
+    @SubscribeEvent
     public static void observe(LevelTickEvent.Post event) {
         if (!(event.getLevel() instanceof ServerLevel level)) return;
         long now = level.getGameTime();
         if (now % PowerWindow.TICKS != 0) return;
+        GlassPulse.expire(level, now);
         var viewers = ACTIVE.get(level);
         for (var player : level.players()) {
             if (!player.isAlive() || !player.isHolding(ContentRegistry.POWER_PROBE.get())) continue;

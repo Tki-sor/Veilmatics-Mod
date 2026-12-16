@@ -31,6 +31,7 @@
     "veilmatics:shaft_elbow",
     "veilmatics:fluid_pipe",
     "veilmatics:surge_tank",
+    "veilmatics:pipe_stand",
     "veilmatics:service_deck",
     "veilmatics:guard_rail",
     "veilmatics:work_lamp"

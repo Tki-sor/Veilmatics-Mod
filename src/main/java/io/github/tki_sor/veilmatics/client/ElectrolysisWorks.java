@@ -24,6 +24,9 @@ final class ElectrolysisWorks {
         double range = state.blockPos.distToCenterSqr(camera.pos);
         if (range > 56 * 56) return;
         boolean close = range < 20 * 20, mid = range < 36 * 36;
+        var eye = SolidView.facing(camera.pos.x - state.blockPos.getX() - .5,
+                camera.pos.y - state.blockPos.getY() - .5, camera.pos.z - state.blockPos.getZ() - .5,
+                state.facing.getStepX(), state.facing.getStepZ());
         poses.pushPose();
         poses.translate(.5f, 0, .5f);
         poses.rotateDegrees(Axis.YP, switch (state.facing) {
@@ -35,9 +38,14 @@ final class ElectrolysisWorks {
         poses.scale(.0625f, .0625f, .0625f);
         poses.translate(-8, 0, -8);
         out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, sink) -> {
-            var bath = new Bath(pose, sink, state.lightCoords);
+            var bath = new Bath(pose, sink, state.lightCoords, eye);
             bath.signal(state.mode, state.boosted);
             if (mid) {
+                if (state.intake != null) {
+                    bath.socket(state.intake, close);
+                    if (close && state.arrival > 0 && state.level > 0)
+                        bath.inlet(state.intake, state.level, state.arrival);
+                }
                 bath.rakes(state.phase, state.level, close);
                 if (state.active) bath.work(state, close);
                 if (state.mode == ProcessBuffer.JAMMED) bath.backup(Port.blocked(state.outlets), close);
@@ -46,18 +54,58 @@ final class ElectrolysisWorks {
         });
         if (close && state.level > 0) {
             out.submitCustomGeometry(poses, RenderTypes.entityTranslucentCull(LiquidMesh.SPRITE), (pose, sink) ->
-                    new Bath(pose, sink, state.lightCoords).water(state.level, true));
+                    new Bath(pose, sink, state.lightCoords, eye).water(state.level, true));
         }
         poses.popPose();
     }
 
-    private record Bath(PoseStack.Pose pose, VertexConsumer sink, int light) {
+    private record Bath(PoseStack.Pose pose, VertexConsumer sink, int light, SolidView eye) {
         private void solid(float x, float y, float z, float w, float h, float d, int top, int side) {
-            LiquidMesh.volume(pose,sink,light,x,y,z,x+w,y+h,z+d,top,side,DARK);
+            LiquidMesh.solid(eye,pose,sink,light,x,y,z,x+w,y+h,z+d,top,side,DARK);
         }
         private void lamp(float x, float y, float z, float w, float h, float d, int color, int emission) {
             int lit = LightCoordsUtil.lightCoordsWithEmission(light, emission);
-            LiquidMesh.volume(pose,sink,lit,x,y,z,x+w,y+h,z+d,color,color,DARK);
+            LiquidMesh.solid(eye,pose,sink,lit,x,y,z,x+w,y+h,z+d,color,color,DARK);
+        }
+
+        private void socket(Port side, boolean close) {
+            for (var part : CellSocket.pieces(side)) {
+                if (part.detail() && !close) continue;
+                int top = switch (part.finish()) {
+                    case BLACK -> DARK;
+                    case IRON -> 0xFF698198;
+                    case BRASS -> BRASS;
+                    case TEAL -> 0xFF8BDAD9;
+                };
+                int wall = switch (part.finish()) {
+                    case BLACK -> 0xFF131D29;
+                    case IRON -> 0xFF37536A;
+                    case BRASS -> COPPER;
+                    case TEAL -> 0xFF348B89;
+                };
+                solid(part.x(),part.y(),part.z(),part.w(),part.h(),part.d(),top,wall);
+            }
+        }
+
+        /// The water inlet and the production stroke are independent. Only an observed,
+        /// committed delivery can disturb the meniscus, even while the cell is idle.
+        private void inlet(Port side, float level, float strength) {
+            float surface = CellMotion.surface(level);
+            var nozzle = CellSocket.spout(side);
+            float x = nozzle.x(), z = nozzle.z(), tip = nozzle.lip();
+            if (surface + .21f < tip) {
+                float half = .12f + .18f * strength;
+                solid(x-half,surface,z-half,2*half,tip-surface,2*half,0xFFAAE9EF,0xFF58C4D5);
+            }
+            float swell = .38f + .62f * (1 - strength);
+            float rx = swell * nozzle.radiusX(), rz = swell * nozzle.radiusZ();
+            float width = .24f * strength;
+            if (width < .035f) return;
+            // A broken glint, not a persistent flowing texture on stationary water.
+            float y = surface + .061f;
+            LiquidMesh.cap(pose,sink,light,x-rx,y,z-rz,x+rx,z-rz+width,0xFFC6FAF6);
+            LiquidMesh.cap(pose,sink,light,x-rx*.52f,y,z+rz-width,x+rx*.77f,z+rz,0xFF92E6EB);
+            LiquidMesh.cap(pose,sink,light,x+rx-width,y,z-rz*.33f,x+rx,z+rz*.55f,0xFFA8F5F4);
         }
 
         private void water(float level, boolean translucent) {
@@ -131,10 +179,6 @@ final class ElectrolysisWorks {
                 }
             }
             if (!close || level <= 0) return;
-            if (p < .13f && surface < 8.8f) {
-                float t = CellMotion.eased(p,0,.13f);
-                lamp(2.85f,surface,2.66f,.50f,(9.16f-surface)*(1-t),.56f,0xFF7EEBFA,2);
-            }
             if (current > .05f) for (int i = 0; i < 7; i++) {
                 float f = (p * 5 + i / 7f) % 1;
                 float px = (i % 2 == 0 ? 5.2f : 10.65f) + (i % 3) * .2f;

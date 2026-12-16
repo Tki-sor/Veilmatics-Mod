@@ -6,7 +6,9 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import org.jspecify.annotations.Nullable;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -24,12 +26,19 @@ public final class FactoryLabels {
     private record Note(int x, int y, int color, Component label, int priority, boolean meter, int samples) {}
 
     private static FactorySpace.Focus focus;
+    private static boolean hasIdentificationCallback;
+    private static @Nullable Rect identification;
+    private static @Nullable BlockPos identified;
 
     private FactoryLabels() {}
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void clear(RenderHudEvent.Pre event) {
         notes.clear();
+        // Jade runs at NORMAL in Post. LOW captions and LOWEST machine overlays
+        // only consume measurements from this extraction, never the last world.
+        identified = null;
+        identification = null;
         used = 0;
         focus = FactoryPorts.focus(event.getGuiGraphics());
     }
@@ -80,8 +89,20 @@ public final class FactoryLabels {
 
     static boolean jade() { return ModList.get().isLoaded("jade"); }
 
+    static void identificationAvailable() { hasIdentificationCallback = true; }
+
+    static void identification(Rect bounds, @Nullable BlockPos pos) {
+        identification = bounds;
+        identified = pos == null ? null : pos.immutable();
+    }
+
+    static boolean identifies(@Nullable BlockPos pos) {
+        return pos != null && pos.equals(identified);
+    }
+
     static FactorySpace.Header header(int width) {
-        return new FactorySpace.Header(width, jade(), focus);
+        return new FactorySpace.Header(width, identification != null || !hasIdentificationCallback && jade(),
+                focus, identification);
     }
 
     static FactorySpace space(WorkshopDock.Layout layout, boolean jade) {
@@ -99,13 +120,13 @@ public final class FactoryLabels {
         }
         WorkshopDock.protectForLabels(space, layout);
         int guide = DemoQuest.left(w);
-        var header = new FactorySpace.Header(w, jade, focus);
+        var header = jade ? header(w) : new FactorySpace.Header(w, false, focus);
         if (guide < w) {
             int height = DemoQuest.height(w);
             space.reserve(guide, header.guideY(guide), w - guide, height);
         }
-        // Only reserve the default identification lane; never change Jade's config.
-        if (jade) space.reserve(header.left(), 0, header.span(), 58);
+        if (header.measured() != null) space.reserve(header.measured());
+        else if (header.jade()) space.reserve(header.left(), 0, header.span(), 58);
         return space;
     }
 

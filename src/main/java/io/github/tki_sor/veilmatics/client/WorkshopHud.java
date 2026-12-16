@@ -23,6 +23,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderHudEvent;
@@ -45,7 +46,7 @@ public final class WorkshopHud {
         }
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOW)
     public static void render(RenderHudEvent.Post event) {
         if (!visible()) return;
         var g = event.getGuiGraphics();
@@ -87,8 +88,7 @@ public final class WorkshopHud {
         } else if (locked != null && (!layout.plan() || next+18 < ceiling)) {
             var state = FactoryPorts.state(lockedPos);
             if (state != null) {
-                boolean identified = FactoryLabels.jade() && !layout.plan() && lockedPos != null
-                        && lockedPos.equals(WorkshopPicking.target());
+                boolean identified = FactoryLabels.identifies(lockedPos);
                 var line = identified ? state.copy().append("  ·  ").append(lockedPos.toShortString())
                         : stateLine(locked, state, headerRight(layout, next)-18);
                 chip(g, layout, 4, next, line, FactoryPorts.hue(lockedPos, MINT));
@@ -307,12 +307,12 @@ public final class WorkshopHud {
             var condition = FactoryPorts.state(pos);
             if (condition != null && !layout.plan() && reachable && !needs) {
                 var statusLine = stateLine(state.getBlock().getName(), condition, headerRight(layout, y)-18);
-                if (FactoryLabels.jade()) statusLine = condition.copy().append("  ·  ").append(pos.toShortString());
+                if (FactoryLabels.identifies(pos)) statusLine = condition.copy().append("  ·  ").append(pos.toShortString());
                 chip(g,layout,4,y,statusLine, FactoryPorts.hue(pos,MINT));
                 return;
             }
             Component facing = direction(state, reachable);
-            if (facing != null && (!FactoryLabels.jade() || layout.plan())) {
+            if (facing != null && (!FactoryLabels.identifies(pos) || layout.plan())) {
                 var item = block.asItem().getDefaultInstance();
                 var name = item.getHoverName().copy().append("  ").append(facing);
                 var box = layout.panel(4,y,Math.min(headerRight(layout,y)-6,mc.font.width(name)+27),18);

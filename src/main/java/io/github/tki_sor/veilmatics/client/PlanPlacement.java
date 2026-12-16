@@ -144,6 +144,7 @@ public final class PlanPlacement {
         return type == Block.class || type == RotatedPillarBlock.class || type == TransparentBlock.class
                 || type == StairBlock.class || type == SlabBlock.class || block == Blocks.GRASS_BLOCK
                 || block == ContentRegistry.SHAFT.get() || block == ContentRegistry.WATER_WHEEL.get()
+                || block == ContentRegistry.PIPE_STAND.get()
                 || block == ContentRegistry.POWER_CABLE.get() || block == ContentRegistry.POWER_DISCONNECT.get();
     }
 
@@ -273,6 +274,9 @@ public final class PlanPlacement {
         if (!actual.is(planned.getBlock())) return false;
         if (planned.is(Blocks.CRAFTER)) {
             return actual.getValue(BlockStateProperties.ORIENTATION) == planned.getValue(BlockStateProperties.ORIENTATION);
+        }
+        if (planned.is(ContentRegistry.PIPE_STAND.get())) {
+            return actual.getValue(BlockStateProperties.FACING) == planned.getValue(BlockStateProperties.FACING);
         }
         if (planned.is(Blocks.BARREL)) {
             return actual.getValue(BlockStateProperties.FACING) == planned.getValue(BlockStateProperties.FACING);
@@ -432,7 +436,9 @@ public final class PlanPlacement {
                 && collectorCap(level, support, base, stack, face);
         if (!cap && desired != null && desired.is(ContentRegistry.AMETHYST_COLLECTOR.get())
                 && desired.getValue(AmethystCollectorBlock.INTAKE) != Direction.DOWN) return null;
-        if (!vessel && !port && !bridge && !shaft && !clutchEnd && !cap && !transport(base)
+        boolean mount = stack.is(ContentRegistry.PIPE_STAND_ITEM.get())
+                && (base.is(ContentRegistry.FLUID_PIPE.get()) || base.is(ContentRegistry.SERVICE_DECK.get()));
+        if (!mount && !vessel && !port && !bridge && !shaft && !clutchEnd && !cap && !transport(base)
                 && (base.hasBlockEntity() || !passive(base.getBlock()))) return null;
         boolean cable = base.is(ContentRegistry.POWER_CABLE.get());
         if (cable && projected != null) base = base.setValue(PipeBlock.PROPERTY_BY_DIRECTION.get(face), false);

@@ -16,6 +16,7 @@ import io.github.tki_sor.veilmatics.server.RidgeTurbineBlock;
 import io.github.tki_sor.veilmatics.server.RiverPumpBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.SurgeTankBlock;
+import io.github.tki_sor.veilmatics.server.PipeStandBlock;
 import io.github.tki_sor.veilmatics.server.ServiceDeckBlock;
 import io.github.tki_sor.veilmatics.server.WorkLampBlock;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
@@ -211,6 +212,9 @@ public final class ContentRegistry {
                     RIVER_PUMP.get(), WATER_WHEEL.get(), RIDGE_TURBINE.get(), POWERED_MINE.get(), AMETHYST_COLLECTOR.get(), MOON_CELL_GENERATOR.get(),
                     MOON_RESONATOR.get()));
 
+    public static final DeferredBlock<PipeStandBlock> PIPE_STAND = BLOCKS.registerBlock(
+            "pipe_stand", PipeStandBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> PIPE_STAND_ITEM = ITEMS.registerSimpleBlockItem(PIPE_STAND);
     public static final DeferredBlock<ServiceDeckBlock> SERVICE_DECK = BLOCKS.registerBlock(
             "service_deck", ServiceDeckBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> SERVICE_DECK_ITEM = ITEMS.registerSimpleBlockItem(SERVICE_DECK);
@@ -276,6 +280,7 @@ public final class ContentRegistry {
                     output.accept(MECHANICAL_LIFT_ITEM.get());
                     output.accept(STEAM_GENERATOR_ITEM.get());
                     output.accept(RIVER_PUMP_ITEM.get());
+                    output.accept(PIPE_STAND_ITEM.get());
                     output.accept(SERVICE_DECK_ITEM.get());
                     output.accept(GUARD_RAIL_ITEM.get());
                     output.accept(WORK_LAMP_ITEM.get());

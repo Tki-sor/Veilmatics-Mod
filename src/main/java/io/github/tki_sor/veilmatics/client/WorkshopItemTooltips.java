@@ -85,6 +85,7 @@ public final class WorkshopItemTooltips {
                 about(SPLITTER_ITEM, "sample"),
                 about(SHAFT_CLUTCH_ITEM),
                 about(SHAFT_ELBOW_ITEM),
+                about(PIPE_STAND_ITEM),
                 about(SERVICE_DECK_ITEM),
                 about(GUARD_RAIL_ITEM),
                 about(WORK_LAMP_ITEM, "daylight"),
