@@ -75,6 +75,18 @@ class ResourceValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Wrong splitter drops"):
             check.check_drops("splitter", {"upgraded": "true"}, "veilmatics:moon_drive")
 
+    @patch.object(check, "PLACEMENT_VARIANTS", ("sample_cover",))
+    def test_placement_variant_cannot_skip_original_material(self):
+        normal = {"work_lamp": {"result": {"id": "veilmatics:work_lamp"}}}
+        check.check_placement_variants(normal)
+        with self.assertRaisesRegex(ValueError, "placement form"):
+            check.check_placement_variants({**normal, "another_name": {"result": {"id": "veilmatics:sample_cover"}}})
+        with self.assertRaisesRegex(ValueError, "own crafting route"):
+            check.check_placement_variants({"sample_cover": normal["work_lamp"]})
+        with patch.object(check, "CRAFTED_BLOCKS", ("sample_cover",)):
+            with self.assertRaisesRegex(ValueError, "marked as a placement variant"):
+                check.check_placement_variants({})
+
     def test_argument_positions_not_word_order_or_repetition(self):
         self.assertEqual(check.arguments("[%3$s] / [%3$s]", "guide"), {3})
         self.assertEqual(check.arguments("%s %s %%", "guide"), {1, 2})

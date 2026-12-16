@@ -1,0 +1,201 @@
+package io.github.tki_sor.veilmatics.client;
+
+import static io.github.tki_sor.veilmatics.client.PipeProfile.*;
+import static io.github.tki_sor.veilmatics.client.PipeShell.Finish.*;
+
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.Vec3;
+
+/// Geometry recipes run only at atlas reload. Longitudinal profiles rather than piles
+/// of cuboids keep the interior free of caps, even through a pair of 45° mitres.
+final class PipeShell {
+    /// Paint chips on the existing 16×16 fluid_pipe sheet; common with the handheld fitting.
+    enum Finish {
+        INK(8,0), BLUE(9,0), STEEL(11,0), RIM(10,0), EDGE(9,4),
+        RUST(8,5), COPPER(8,1), AMBER(9,1), BRASS(11,1), STUD(15,0),
+        WINDOW_TOP(1,1,true), WINDOW_SIDE(6,1,true), DARK_GLASS(3,1,true),
+        GLASS_LIP(2,0,true);
+
+        final int u, v;
+        final boolean translucent;
+        Finish(int u, int v) { this(u, v, false); }
+        Finish(int u, int v, boolean translucent) { this.u = u; this.v = v; this.translucent = translucent; }
+    }
+
+    @FunctionalInterface
+    interface Faces {
+        void add(Finish finish, Vec3 a, Vec3 b, Vec3 c, Vec3 d);
+    }
+
+    private final Faces output;
+    PipeShell(Faces output) { this.output = output; }
+
+    private void quad(Finish paint, Vec3 normal, Vec3 a, Vec3 b, Vec3 c, Vec3 d) {
+        if (b.subtract(a).cross(c.subtract(a)).dot(normal) > 0) output.add(paint, a,b,c,d);
+        else output.add(paint, d,c,b,a);
+    }
+
+    private void strip(Ring a, Ring b, double u0, double v0, double u1, double v1,
+                       Vec3 normal, Finish paint) {
+        quad(paint, normal, a.at(u0,v0), a.at(u1,v1), b.at(u1,v1), b.at(u0,v0));
+    }
+
+    private static Finish rail(Vec3 normal) {
+        if (normal.y > .55) return RIM;
+        if (normal.y < -.55) return BLUE;
+        return STEEL;
+    }
+
+    /// One quarter runs from the start of a pane to the start of the next. Its folded
+    /// return faces the inside: through an empty tube the rear rails stay legible.
+    private void sleeve(Ring a, Ring b) {
+        for (int q = 0; q < 4; q++, a = a.next(), b = b.next()) {
+            Vec3 u = a.u().add(b.u()), v = a.v().add(b.v());
+            Vec3 bevel = u.add(v);
+            strip(a,b, -WINDOW,CASE, -1.39,CASE, v, DARK_GLASS);
+            strip(a,b, -1.39,CASE, 1.37,CASE, v, v.y > .75 ? WINDOW_TOP : WINDOW_SIDE);
+            strip(a,b, 1.37,CASE, WINDOW,CASE, v, GLASS_LIP);
+            strip(a,b, WINDOW,CASE, WINDOW,RAIL, u.scale(-1), INK);
+            strip(a,b, WINDOW,RAIL, 1.84,RAIL, v, v.y > .75 ? EDGE : rail(v));
+            strip(a,b, 1.84,RAIL, RAIL,1.84, bevel, rail(bevel));
+            strip(a,b, RAIL,1.84, RAIL,WINDOW, u, rail(u));
+            strip(a,b, RAIL,WINDOW, CASE,WINDOW, v.scale(-1), INK);
+            strip(a,b, CASE,WINDOW, WINDOW,CASE, bevel.scale(-1), BLUE);
+        }
+    }
+
+    void body(int mask) {
+        int count = Integer.bitCount(mask);
+        var bend = bend(mask);
+        if (bend != null) {
+            for (int i = 0; i < 3; i++) sleeve(bend.section(i), bend.section(i+1));
+        } else if (count == 2) {
+            var axis = positive(FACES[Integer.numberOfTrailingZeros(mask)]);
+            sleeve(plane(axis,-8), plane(axis,8));
+        } else if (count == 1) {
+            var side = FACES[Integer.numberOfTrailingZeros(mask)];
+            sleeve(plane(side,-1.75), plane(side,8));
+            plug(side.getOpposite());
+        } else {
+            for (var face : FACES) socket(face, (mask & bit(face)) != 0);
+        }
+    }
+
+    private static Vec3 rim(Ring ring, int p, double r, double w) {
+        return switch (p & 7) {
+            case 0 -> ring.at(-w, r);
+            case 1 -> ring.at( w, r);
+            case 2 -> ring.at( r, w);
+            case 3 -> ring.at( r,-w);
+            case 4 -> ring.at( w,-r);
+            case 5 -> ring.at(-w,-r);
+            case 6 -> ring.at(-r,-w);
+            default -> ring.at(-r,w);
+        };
+    }
+
+    private void band(Direction side, double a, double b, double r, double flat, Finish paint) {
+        var start = plane(side,a);
+        var end = plane(side,b);
+        for (int i = 0; i < 8; i++) {
+            var p = rim(start,i,r,flat);
+            var q = rim(start,i+1,r,flat);
+            var normal = p.add(q).scale(.5).subtract(start.centre());
+            quad(paint, normal, p, q, rim(end,i+1,r,flat), rim(end,i,r,flat));
+        }
+    }
+
+    private void shoulder(Direction side, double axial, boolean forward, double r, double w,
+                          double hole, double clear, Finish finish) {
+        var face = plane(side, axial);
+        var normal = vector(forward ? side : side.getOpposite());
+        for (int i = 0; i < 8; i++)
+            quad(finish, normal, rim(face,i,r,w), rim(face,i+1,r,w),
+                    rim(face,i+1,hole,clear), rim(face,i,hole,clear));
+    }
+
+    private void plate(Direction side, double depth, double r, Finish paint) {
+        var face = plane(side, depth);
+        quad(paint, vector(side), face.at(-r,-r), face.at(r,-r), face.at(r,r), face.at(-r,r));
+    }
+
+    private void plug(Direction side) {
+        band(side,1.25,1.9,2.52,1.76,BLUE);
+        shoulder(side,1.25,false,2.52,1.76,2,1.52,INK);
+        band(side,1.9,2.34,2.52,1.76,COPPER);
+        shoulder(side,2.34,true,2.52,1.76,1.82,1.40,AMBER);
+        plate(side,2.29,1.84,INK);
+        plate(side,2.35,1.11,RIM);
+        plate(side,2.42,.53,BLUE);
+    }
+
+    private void socket(Direction side, boolean open) {
+        var face = plane(side,2.75);
+        // The square lands meet exactly along all twelve edges of one shared manifold.
+        for (int i = 0; i < 4; i++, face = face.next()) {
+            quad(RIM, vector(side), face.at(-2.75,2.75),face.at(2.75,2.75),
+                    face.at(2.48,2.48),face.at(-2.48,2.48));
+            quad(open ? STEEL : BLUE, vector(side), face.at(-2.48,2.48),face.at(2.48,2.48),
+                    face.at(1.85,1.85),face.at(-1.85,1.85));
+        }
+        if (open) {
+            sleeve(plane(side,2.75), plane(side,8));
+            band(side,2.75,3.55,2.50,1.76,COPPER);
+            shoulder(side,3.55,true,2.50,1.76,2.04,1.54,AMBER);
+        } else {
+            plate(side,2.75,1.85,WINDOW_SIDE);
+            for (int i = 0; i < 4; i++, face = face.next()) {
+                var trim = face.along(vector(side), .045);
+                quad(i == 0 ? BRASS : COPPER, vector(side),trim.at(-2.23,2.23),trim.at(2.23,2.23),
+                        trim.at(1.86,1.86),trim.at(-1.86,1.86));
+            }
+        }
+    }
+
+    void gland(Direction side) {
+        band(side,5.82,6.5,2.54,1.8,STEEL);
+        shoulder(side,5.82,false,2.54,1.8,2.0,1.53,RIM);
+        band(side,6.5,6.85,3.5,1.92,COPPER);
+        shoulder(side,6.5,false,3.5,1.92,2.54,1.8,AMBER);
+        band(side,6.85,7.48,3.5,1.92,BRASS);
+        shoulder(side,7.48,true,3.5,1.92,3.12,1.8,RUST);
+        band(side,7.48,8,3.12,1.8,INK);
+        var front = plane(side,6.46);
+        for (int i = 0; i < 4; i++, front = front.next()) {
+            var normal = vector(side.getOpposite());
+            quad(RUST,normal,front.at(-.44,2.64),front.at(.44,2.64),front.at(.44,3.40),front.at(-.44,3.40));
+            var stud = front.along(normal,.045);
+            quad(STUD,normal,stud.at(-.31,2.78),stud.at(.24,2.78),stud.at(.24,3.31),stud.at(-.31,3.31));
+        }
+    }
+
+    /// Steel clamp with a captive copper retainer. Only eligible world-grid sites receive one.
+    void clamp(Direction axis) {
+        band(axis,-.68,.68,2.55,1.82,INK);
+        for (boolean positive : new boolean[]{false,true}) {
+            shoulder(axis,positive ? .68 : -.68,positive,2.55,1.82,2.02,1.54,STEEL);
+            shoulder(axis,positive ? .39 : -.39,positive,2.83,1.88,2.55,1.82,RIM);
+        }
+        band(axis,-.39,.39,2.83,1.88,STEEL);
+        var face = plane(axis,0);
+        for (int q = 0; q < 4; q++, face = face.next()) {
+            var axisVector = vector(axis);
+            var lip = face.along(face.v(),2.87);
+            var cap = lip.along(face.v(),.13);
+            strip(lip.along(axisVector,-.49),lip.along(axisVector,.49),-.49,0,.49,0,face.v(),RUST);
+            strip(cap.along(axisVector,-.32),cap.along(axisVector,.32),-.32,0,.32,0,face.v(),BRASS);
+        }
+    }
+
+    void glint(Direction axis) {
+        var face = plane(axis,0);
+        for (int i=0;i<4;i++,face=face.next()) {
+            var glass = face.along(face.v(),2.025);
+            var dir = vector(axis);
+            var left = glass.along(dir,-1);
+            var right = glass.along(dir,.1);
+            quad(GLASS_LIP,face.v(),left.at(-1.34,0),left.along(dir,.32).at(-1.34,0),
+                    right.along(dir,.32).at(1.28,0),right.at(1.28,0));
+        }
+    }
+}
