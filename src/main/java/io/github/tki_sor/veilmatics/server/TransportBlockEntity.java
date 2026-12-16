@@ -100,7 +100,13 @@ public final class TransportBlockEntity extends BlockEntity {
         return Component.translatable(STATUS + "sample.result", sample.latest - sample.previous, now - sample.latest);
     }
 
-    private void recordDelivery(ServerLevel server) {
+    // -1: discover once, 0: no attached counter. Never persisted; meters reconnect on load.
+    private byte tallyMask = -1;
+
+    void noticeCounter() { tallyMask = -1; }
+
+    private void recordDelivery(ServerLevel server, Item item) {
+        if (tallyMask != 0) tallyMask = TallyCounterEntity.delivered(server, worldPosition, tallyMask, item);
         if (telemetry != null && !telemetry.delivered(server.getGameTime())) telemetry = null;
         var sample = observation;
         if (sample == null) return;
@@ -441,6 +447,7 @@ public final class TransportBlockEntity extends BlockEntity {
     boolean takeBillet(ServerLevel server, BlockPos press) {
         if (intakeReason(server, press) != Billet.READY) return false;
         cargo = ItemStack.EMPTY;
+        recordDelivery(server, Items.IRON_INGOT);
         publish(server);
         return true;
     }
@@ -606,11 +613,12 @@ public final class TransportBlockEntity extends BlockEntity {
             return;
         }
         if (output == Direction.DOWN && chuteHold(server) != null) return;
+        Item dispatched = cargo.getItem();
         boolean moved;
         if (getBlockState().getBlock() instanceof TransportBlock.Splitter) moved = split(server, output, sample);
         else moved = output == Direction.UP ? raise(server) : push(server, output);
         if (moved) {
-            recordDelivery(server);
+            recordDelivery(server, dispatched);
             publish(server);
         }
     }

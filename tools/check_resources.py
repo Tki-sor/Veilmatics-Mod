@@ -15,12 +15,12 @@ DATA = ROOT / "data/veilmatics"
 ELECTRIC = ("steam_generator", "power_cable", "electrolysis_cell", "arcane_assembler")
 EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "mechanical_press", "shaft",
                 "water_wheel", "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
-CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "powered_mine", "power_accumulator", "stock_sensor", "moon_cell_generator",
+CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "powered_mine", "power_accumulator", "tally_counter", "stock_sensor", "moon_cell_generator",
           "metered_feeder", "electric_motor", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge",
           "ridge_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "surge_tank",
           "service_deck", "guard_rail", "work_lamp")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
-PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand")
+PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "dose_meter")
 BLOCKS = (*CRAFTED_BLOCKS, *PLACEMENT_VARIANTS)
 ITEMS = ("iron_plate", "moon_steel", "steel_plate", "moon_cell", "charged_moon_cell", "moon_drive", "etched_crystal",
          "arcane_chip", "resonant_flux", "geologic_sampler", "power_probe")
@@ -388,6 +388,7 @@ def check_blockstates():
         *(["powered_mine_rear_yoke"] if rear_bore else []),
         *(["powered_mine_sort_junction"] if sorting else []),
     ], spent=boolean, rear_bore=boolean, sorting=boolean)
+    horizontal("tally_counter", lambda powered: ["tally_counter"], powered=boolean)
     horizontal("stock_sensor", lambda powered, smart: [
         "stock_sensor" + ("_smart" if smart else "") + ("_on" if powered else "")
     ], powered=boolean, smart=boolean)
@@ -432,6 +433,11 @@ def check_blockstates():
         rotation("pipe_stand", *branches[facing]),
         *([] if seat == "none" else [rotation("pipe_stand_" + seat, *branches[facing])]),
     ], facing=branches, seat=("none", "span", "band", "fitting", "cap"), waterlogged=boolean)
+    compare("dose_meter", lambda facing, seat, powered: [
+        rotation("dose_meter", *branches[facing]),
+        *([] if seat == "none" else [rotation("pipe_stand_" + seat, *branches[facing])]),
+        *([rotation("dose_meter_signal", *branches[facing])] if powered else []),
+    ], facing=branches, seat=("none", "span", "band", "fitting", "cap"), powered=boolean)
     compare("service_deck", lambda axis, waterlogged: [rotation("service_deck", 0, 90 if axis == "x" else 0)],
             axis=("z", "x"), waterlogged=boolean)
     compare("guard_rail", lambda waterlogged, **sides: [

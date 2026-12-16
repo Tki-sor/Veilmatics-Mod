@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "G": "minecraft:glass",
+    "I": "veilmatics:iron_plate",
+    "S": "veilmatics:shaft",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    "CGC",
+    "ISI",
+    " R "
+  ],
+  "result": {
+    "id": "veilmatics:tally_counter",
+    "count": 1
+  }
+}

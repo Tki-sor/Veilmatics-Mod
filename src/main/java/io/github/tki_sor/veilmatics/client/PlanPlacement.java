@@ -64,9 +64,9 @@ public final class PlanPlacement {
                 || state.is(ContentRegistry.HEAT_BRIDGE.get()) || state.is(ContentRegistry.RIDGE_TURBINE.get());
     }
 
-    /// 探头的朝向是读桶面，红石从背面输出。
+    /// 计件表和库存传感器朝向被读取的设备，红石从背面输出。
     static boolean readsStock(BlockState state) {
-        return state.is(ContentRegistry.STOCK_SENSOR.get());
+        return state.is(ContentRegistry.STOCK_SENSOR.get()) || state.is(ContentRegistry.TALLY_COUNTER.get());
     }
 
     static @Nullable BlockState preview(BlockPos pos, Direction.@Nullable Axis preferred, @Nullable Direction output) {
@@ -162,8 +162,14 @@ public final class PlanPlacement {
                 && PowerCableBlock.connects(face.getOpposite(), base);
     }
 
-    /// 只让手持独立支架时吸附薄壁，其他建筑仍按原来的支撑和避障规则放置。
+    /// Pick a named anchor deliberately; other machines keep the normal clearance rules.
+    static boolean anchorPart(ItemStack held) {
+        return held.is(ContentRegistry.PIPE_STAND_ITEM.get()) || held.is(ContentRegistry.DOSE_METER_ITEM.get());
+    }
+
     static boolean frameMount(BlockState base, ItemStack held) {
+        if (held.is(ContentRegistry.DOSE_METER_ITEM.get()))
+            return base.is(ContentRegistry.FLUID_PIPE.get()) || base.is(ContentRegistry.SERVICE_DECK.get());
         return held.is(ContentRegistry.PIPE_STAND_ITEM.get())
                 && (base.is(ContentRegistry.FLUID_PIPE.get()) || base.is(ContentRegistry.PIPE_STAND.get())
                 || base.is(ContentRegistry.SERVICE_DECK.get()));
@@ -285,6 +291,7 @@ public final class PlanPlacement {
             return actual.getValue(BlockStateProperties.ORIENTATION) == planned.getValue(BlockStateProperties.ORIENTATION);
         }
         if (WorksCrateBlock.accepts(planned) || planned.is(ContentRegistry.PIPE_STAND.get())
+                || planned.is(ContentRegistry.DOSE_METER.get())
                 || planned.is(ContentRegistry.INSET_LAMP.get()) || planned.is(ContentRegistry.WORK_LAMP.get())) {
             return actual.getValue(BlockStateProperties.FACING) == planned.getValue(BlockStateProperties.FACING);
         }
@@ -330,7 +337,7 @@ public final class PlanPlacement {
         boolean elbow = state.is(ContentRegistry.SHAFT_ELBOW.get()) && current.isAir()
                 && WorkshopPlan.aimedSingle(pos, state.getBlock());
         if ((item.getClass() != BlockItem.class && item.getClass() != TransportBlock.BeltItem.class
-                && !(cauldron && receiver)) || (!passive(item.getBlock())
+                && !(cauldron && receiver)) || (!passive(item.getBlock()) && !anchorPart(stack)
                 && !frontOutputMachine(state) && !readsStock(state) && !state.is(ContentRegistry.SLUICE.get())
                 && !state.is(ContentRegistry.SHAFT_CLUTCH.get()) && !elbow
                 && !state.is(ContentRegistry.AMETHYST_COLLECTOR.get()) && !transport(state) && !crafter && !receiver)
@@ -347,7 +354,8 @@ public final class PlanPlacement {
         var mc = Minecraft.getInstance();
         var held = mc.player.getMainHandItem();
         boolean looseSwitch = state == null && held.is(ContentRegistry.POWER_DISCONNECT_ITEM.get());
-        boolean sensor = state == null && held.is(ContentRegistry.STOCK_SENSOR_ITEM.get());
+        boolean sensor = state == null && (held.is(ContentRegistry.STOCK_SENSOR_ITEM.get())
+                || held.is(ContentRegistry.TALLY_COUNTER_ITEM.get()));
         Direction.Axis preferred = state != null && state.hasProperty(BlockStateProperties.AXIS)
                 ? state.getValue(BlockStateProperties.AXIS) : Direction.Axis.Y;
         if ((looseSwitch || sensor) && mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK
@@ -403,7 +411,7 @@ public final class PlanPlacement {
         var stack = player.getMainHandItem();
         boolean cauldron = emptyCauldron(stack);
         boolean vessel = WorksCrateBlock.accepts(stack) || cauldron;
-        boolean bracket = stack.is(ContentRegistry.PIPE_STAND_ITEM.get());
+        boolean bracket = anchorPart(stack);
         var seat = vessel || bracket ? WorkshopPlan.mountSeat(pos) : null;
         if (vessel && seat == null) return null;
         if (seat != null && (projected != null || siblings != null || lift != 0 || seat.face() != face)) return null;

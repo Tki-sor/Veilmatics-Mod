@@ -69,7 +69,7 @@ public final class PipeStandBlock extends Block implements SimpleWaterloggedBloc
                 .setValue(WATERLOGGED, level.getFluidState(pos).is(Fluids.WATER)));
     }
 
-    private static Seat shoe(BlockGetter world, BlockPos pos, BlockState pipe) {
+    static Seat shoe(BlockGetter world, BlockPos pos, BlockState pipe) {
         return switch (PipeFitting.metal(world, pos, pipe)) {
             case NONE -> Seat.NONE;
             case SPAN -> Seat.SPAN;

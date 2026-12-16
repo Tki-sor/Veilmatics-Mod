@@ -1,0 +1,18 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/fluid_pipe",
+    "case": "veilmatics:block/fluid_pipe"
+  },
+  "elements": [
+    {"from": [11.79,10.5,6.68], "to": [13,12,7.14], "light_emission": 12,
+      "faces": {
+        "south": {"uv":[15.25,0.25,15.75,0.75],"texture":"#case"},
+        "up": {"uv":[11.25,1.25,11.75,1.75],"texture":"#case"},
+        "down": {"uv":[8.25,1.25,8.75,1.75],"texture":"#case"},
+        "west": {"uv":[9.25,1.25,9.75,1.75],"texture":"#case"},
+        "east": {"uv":[9.25,1.25,9.75,1.75],"texture":"#case"}
+      }
+    }
+  ]
+}

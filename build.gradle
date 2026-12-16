@@ -112,7 +112,7 @@ tasks.named('jar', Jar) {
 }
 
 // These checks have main methods and do not need a test framework.
-def registerMainTest = { String taskName, String className, FileCollection testClasspath ->
+def registerMainTest = { String taskName, String className, FileCollection testClasspath, List<String> invoked = [] ->
     def verification = tasks.register(taskName, JavaExec) {
         group = 'verification'
         description = "Run ${className} without launching the game."
@@ -123,7 +123,11 @@ def registerMainTest = { String taskName, String className, FileCollection testC
         enableAssertions = true
     }
     tasks.named('test', Test) {
-        exclude "**/${className.replace('.', '/')}*.class"
+        // Adjacent helpers are called by this main method. Keep Gradle 9's discovery
+        // guard active for unexpected classes instead of treating those helpers as tests.
+        ([className] + invoked).each { verified ->
+            exclude "**/${verified.replace('.', '/')}*.class"
+        }
         dependsOn(verification)
     }
 }
@@ -136,12 +140,15 @@ registerMainTest('electricalRuleTest', 'ElectricalRuleTest', files(sourceSets.ma
 registerMainTest('windStrokeTest', 'WindStrokeTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('motorTravelTest', 'MotorTravelTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('circuitTraceTest', 'CircuitTraceTest', files(sourceSets.main.output, sourceSets.test.output))
-registerMainTest('flowReadingsTest', 'FlowReadingsTest', files(sourceSets.main.output, sourceSets.test.output))
+registerMainTest('flowReadingsTest', 'FlowReadingsTest', files(sourceSets.main.output, sourceSets.test.output),
+        ['simulation.GlassMotionTest'])
 registerMainTest('strokeDialTest', 'StrokeDialTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('reserveGlassTest', 'ReserveGlassTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('wheelMotionTest', 'WheelMotionTest', files(sourceSets.main.output, sourceSets.test.output))
-registerMainTest('glassBoreTest', 'client.GlassBoreTest', sourceSets.test.runtimeClasspath)
-registerMainTest('pipeShellTest', 'client.PipeShellTest', sourceSets.test.runtimeClasspath)
+registerMainTest('glassBoreTest', 'client.GlassBoreTest', sourceSets.test.runtimeClasspath,
+        ['client.LiquidRibbonTest'])
+registerMainTest('pipeShellTest', 'client.PipeShellTest', sourceSets.test.runtimeClasspath,
+        ['client.MitredBoreTest', 'client.GlassDisconnectTest', 'client.ReserveWindowTest', 'client.StandingColumnTest'])
 registerMainTest('conveyorMotionTest', 'ConveyorMotionTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('deliveryPulseTest', 'DeliveryPulseTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('cellMotionTest', 'CellMotionTest', files(sourceSets.main.output, sourceSets.test.output))
@@ -151,7 +158,8 @@ registerMainTest('alloyStrokeTest', 'AlloyStrokeTest', files(sourceSets.main.out
 registerMainTest('alloyFurnaceRuleTest', 'AlloyFurnaceRuleTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('probeProjectionTest', 'client.ProbeProjectionTest', sourceSets.test.runtimeClasspath)
 registerMainTest('workshopPickingTest', 'client.WorkshopPickingTest', sourceSets.test.runtimeClasspath)
-registerMainTest('workshopDockTest', 'client.WorkshopDockTest', sourceSets.test.runtimeClasspath)
+registerMainTest('workshopDockTest', 'client.WorkshopDockTest', sourceSets.test.runtimeClasspath,
+        ['client.FactorySpaceTest', 'client.InspectorLayoutTest'])
 registerMainTest('instrumentAreaTest', 'client.InstrumentAreaTest', sourceSets.test.runtimeClasspath)
 registerMainTest('processControlTest', 'client.jei.ProcessControlTest', sourceSets.test.runtimeClasspath)
 registerMainTest('jacketFacesTest', 'server.JacketFacesTest', sourceSets.test.runtimeClasspath)

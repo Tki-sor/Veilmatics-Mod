@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.client;
 import io.github.tki_sor.veilmatics.server.WorksCrateBlock;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.ShaftElbowBlock;
+import io.github.tki_sor.veilmatics.server.TransportBlock;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -85,17 +86,20 @@ public final class WorkshopPicking {
                 var face = hit.getDirection();
                 var held = player.getMainHandItem();
                 boolean sensor = held.is(ContentRegistry.STOCK_SENSOR_ITEM.get());
+                boolean tally = held.is(ContentRegistry.TALLY_COUNTER_ITEM.get());
                 boolean bridge = held.is(ContentRegistry.HEAT_BRIDGE_ITEM.get());
                 boolean drive = drivePart(held, face, player.getDirection());
                 boolean collector = held.is(ContentRegistry.AMETHYST_COLLECTOR_ITEM.get());
                 boolean vessel = WorksCrateBlock.accepts(held) || PlanPlacement.emptyCauldron(held);
-                boolean bracket = held.is(ContentRegistry.PIPE_STAND_ITEM.get());
+                boolean bracket = PlanPlacement.anchorPart(held);
                 if (!hit.isInside() && face.getAxis().isHorizontal()
-                        && (sensor || bridge || drive || collector || vessel || bracket || PlanPlacement.powerPart(held))) {
+                        && (sensor || tally || bridge || drive || collector || vessel || bracket
+                        || PlanPlacement.powerPart(held))) {
                     var base = level.getBlockState(target);
                     boolean liftShaft = drive && PlanPlacement.liftShaft(level, target, base, held, face);
                     boolean contact;
                     if (sensor) contact = PlanPlacement.stockSupport(base);
+                    else if (tally) contact = base.getBlock() instanceof TransportBlock;
                     else if (bridge) contact = PlanPlacement.bridgeSupport(base, face, player.getDirection().getOpposite());
                     else if (collector) contact = PlanPlacement.collectorCap(level, target, base, held, face);
                     else if (vessel) contact = PlanPlacement.vesselMount(base, held, face);

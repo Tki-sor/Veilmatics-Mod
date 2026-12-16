@@ -234,7 +234,7 @@ public final class WorkshopPlan {
         if (WorkshopPicking.drivePart(material, hit.getDirection(), mc.player.getDirection()))
             return target.equals(hit.getBlockPos().relative(hit.getDirection()));
         boolean vessel = WorksCrateBlock.accepts(material) || PlanPlacement.emptyCauldron(material);
-        boolean bracket = material.is(ContentRegistry.PIPE_STAND_ITEM.get());
+        boolean bracket = PlanPlacement.anchorPart(material);
         if (!material.is(ContentRegistry.AMETHYST_COLLECTOR_ITEM.get()) && !vessel && !bracket) return false;
         var face = hit.getDirection();
         if (!WorkshopPicking.reachable() || !target.equals(hit.getBlockPos().relative(face))
@@ -255,7 +255,7 @@ public final class WorkshopPlan {
     record MountSeat(Block support, Direction face, Block part, Vec3 point) {
         boolean accepts(BlockState base, ItemStack held) {
             if (!(held.getItem() instanceof BlockItem item) || item.getBlock() != part) return false;
-            if (part == ContentRegistry.PIPE_STAND.get())
+            if (PlanPlacement.anchorPart(held))
                 return base.is(support) && PlanPlacement.frameMount(base, held);
             return (face == Direction.UP || base.is(support)) && PlanPlacement.vesselMount(base, held, face);
         }
@@ -287,6 +287,7 @@ public final class WorkshopPlan {
     private static BlockState firstAnchorState(BlockPos pos) {
         if (!material.is(ContentRegistry.POWER_DISCONNECT_ITEM.get())
                 && !material.is(ContentRegistry.STOCK_SENSOR_ITEM.get())
+                && !material.is(ContentRegistry.TALLY_COUNTER_ITEM.get())
                 && !material.is(ContentRegistry.HEAT_BRIDGE_ITEM.get())
                 && !material.is(Items.CRAFTER)) return cursorState;
         var held = Minecraft.getInstance().player.getMainHandItem();

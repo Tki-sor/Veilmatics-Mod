@@ -9,6 +9,8 @@ import io.github.tki_sor.veilmatics.server.EnergyBuffer;
 import io.github.tki_sor.veilmatics.server.GeologicSamplerItem;
 import io.github.tki_sor.veilmatics.server.HeatBridgeBlock;
 import io.github.tki_sor.veilmatics.server.PowerAccumulatorBlock;
+import io.github.tki_sor.veilmatics.server.TallyCounterBlock;
+import io.github.tki_sor.veilmatics.server.TallyCounterEntity;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import io.github.tki_sor.veilmatics.server.PowerDisconnectBlock;
 import io.github.tki_sor.veilmatics.server.PoweredMineBlock;
@@ -16,6 +18,8 @@ import io.github.tki_sor.veilmatics.server.RidgeTurbineBlock;
 import io.github.tki_sor.veilmatics.server.RiverPumpBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.SurgeTankBlock;
+import io.github.tki_sor.veilmatics.server.DoseMeter;
+import io.github.tki_sor.veilmatics.server.DoseMeterBlock;
 import io.github.tki_sor.veilmatics.server.PipeStandBlock;
 import io.github.tki_sor.veilmatics.server.ServiceDeckBlock;
 import io.github.tki_sor.veilmatics.server.WorkLampBlock;
@@ -163,6 +167,12 @@ public final class ContentRegistry {
             "powered_mine", PoweredMineBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> POWERED_MINE_ITEM = ITEMS.registerSimpleBlockItem(POWERED_MINE);
 
+    public static final DeferredBlock<TallyCounterBlock> TALLY_COUNTER = BLOCKS.registerBlock(
+            "tally_counter", TallyCounterBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> TALLY_COUNTER_ITEM = ITEMS.registerSimpleBlockItem(TALLY_COUNTER);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<TallyCounterEntity>> TALLY_MOVEMENT =
+            ENTITIES.register("tally_movement", () -> new BlockEntityType<>(TallyCounterEntity::new, TALLY_COUNTER.get()));
+
     public static final DeferredBlock<PowerAccumulatorBlock> POWER_ACCUMULATOR = BLOCKS.registerBlock(
             "power_accumulator", PowerAccumulatorBlock::new, ContentRegistry::machine);
     public static final DeferredItem<BlockItem> POWER_ACCUMULATOR_ITEM = ITEMS.registerSimpleBlockItem(POWER_ACCUMULATOR);
@@ -239,6 +249,11 @@ public final class ContentRegistry {
     public static final DeferredBlock<FluidPipeBlock> FLUID_PIPE = BLOCKS.registerBlock(
             "fluid_pipe", FluidPipeBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> FLUID_PIPE_ITEM = ITEMS.registerSimpleBlockItem(FLUID_PIPE);
+    public static final DeferredBlock<DoseMeterBlock> DOSE_METER = BLOCKS.registerBlock(
+            "dose_meter", DoseMeterBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> DOSE_METER_ITEM = ITEMS.registerSimpleBlockItem(DOSE_METER);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DoseMeter>> DOSE_REGISTER =
+            ENTITIES.register("dose_meter", () -> new BlockEntityType<>(DoseMeter::new, DOSE_METER.get()));
     public static final DeferredBlock<SurgeTankBlock> SURGE_TANK = BLOCKS.registerBlock(
             "surge_tank", SurgeTankBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> SURGE_TANK_ITEM = ITEMS.registerSimpleBlockItem(SURGE_TANK);
@@ -297,6 +312,7 @@ public final class ContentRegistry {
                     output.accept(INSET_LAMP_ITEM.get());
                     output.accept(WORKS_CRATE_ITEM.get());
                     output.accept(FLUID_PIPE_ITEM.get());
+                    output.accept(DOSE_METER_ITEM.get());
                     output.accept(SURGE_TANK_ITEM.get());
                     output.accept(ROCK_CONDENSER_ITEM.get());
                     output.accept(POWER_CABLE_ITEM.get());
@@ -312,6 +328,7 @@ public final class ContentRegistry {
                     output.accept(GEOLOGIC_SAMPLER.get());
                     output.accept(POWERED_MINE_ITEM.get());
                     output.accept(POWER_ACCUMULATOR_ITEM.get());
+                    output.accept(TALLY_COUNTER_ITEM.get());
                     output.accept(MOON_CELL_GENERATOR_ITEM.get());
                     output.accept(STOCK_SENSOR_ITEM.get());
                     output.accept(METERED_FEEDER_ITEM.get());

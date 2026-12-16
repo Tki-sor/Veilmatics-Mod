@@ -286,6 +286,7 @@ final class FluidLine {
                             GlassPulse.face(level, inlet, tube.from.getOpposite(), !reverse, load[i], hot);
                     }
                 }
+                DoseMeter.record(level, tube.pos, hot, load[i]);
                 GlassPulse.commit(level, tube.pos, tube.from, exits[i], load[i], tube.depth, reverse, hot);
             }
         }
