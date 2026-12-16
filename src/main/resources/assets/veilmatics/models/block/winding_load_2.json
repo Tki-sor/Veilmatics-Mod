@@ -1,0 +1,19 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/winding_fins",
+    "f": "veilmatics:block/winding_fins"
+  },
+  "elements": [
+    {"light_emission": 8, "from": [6.22,10.875,10.75], "to": [6.88,11.18,12.64],
+      "faces": {"north":{"texture":"#f","uv":[8,12,16,16]},"east":{"texture":"#f","uv":[8,12,16,16]},"south":{"texture":"#f","uv":[8,12,16,16]},"west":{"texture":"#f","uv":[8,12,16,16]},"up":{"texture":"#f","uv":[8,12,16,16]}}},
+    {"light_emission": 8, "from": [7.18,10.875,10.75], "to": [7.84,11.18,12.64],
+      "faces": {"north":{"texture":"#f","uv":[8,12,16,16]},"east":{"texture":"#f","uv":[8,12,16,16]},"south":{"texture":"#f","uv":[8,12,16,16]},"west":{"texture":"#f","uv":[8,12,16,16]},"up":{"texture":"#f","uv":[8,12,16,16]}}},
+    {"from": [8.14,10.875,10.75], "to": [8.8,11.18,12.64],
+      "faces": {"north":{"texture":"#f","uv":[8,0,16,8]},"east":{"texture":"#f","uv":[8,0,16,8]},"south":{"texture":"#f","uv":[8,0,16,8]},"west":{"texture":"#f","uv":[8,0,16,8]},"up":{"texture":"#f","uv":[8,0,16,8]}}},
+    {"from": [9.1,10.875,10.75], "to": [9.76,11.18,12.64],
+      "faces": {"north":{"texture":"#f","uv":[8,0,16,8]},"east":{"texture":"#f","uv":[8,0,16,8]},"south":{"texture":"#f","uv":[8,0,16,8]},"west":{"texture":"#f","uv":[8,0,16,8]},"up":{"texture":"#f","uv":[8,0,16,8]}}},
+    {"from": [6.08,2.725,12.75], "to": [9.92,4.05,14.72],
+      "faces": {"east":{"texture":"#f","uv":[0,12,8,16]},"south":{"texture":"#f","uv":[8,12,16,16]},"west":{"texture":"#f","uv":[0,12,8,16]},"up":{"texture":"#f","uv":[0,12,8,16]},"down":{"texture":"#f","uv":[0,12,8,16]}}}
+  ]
+}

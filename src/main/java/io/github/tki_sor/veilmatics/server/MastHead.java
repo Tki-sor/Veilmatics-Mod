@@ -15,6 +15,7 @@ import org.jspecify.annotations.Nullable;
 /// small deliveries cannot round their way around the distance penalty.
 public final class MastHead extends BlockEntity {
     private int debt;
+    private int windingDebt;
     private boolean drawing;
     private long measuredAt = Long.MIN_VALUE;
     private int measuredLength;
@@ -46,11 +47,12 @@ public final class MastHead extends BlockEntity {
 
     void leave() { drawing = false; }
 
-    int debt() { return debt; }
+    int debt(boolean boosted) { return boosted ? windingDebt : debt; }
 
-    void owe(int next) {
-        if (next == debt) return;
-        debt = next;
+    void owe(boolean boosted, int next) {
+        if (next == debt(boosted)) return;
+        if (boosted) windingDebt = next;
+        else debt = next;
         setChanged();
     }
 
@@ -74,11 +76,13 @@ public final class MastHead extends BlockEntity {
 
     @Override protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
+        windingDebt = Math.clamp(input.getIntOr("winding_debt", 0), 0, SpanLoss.BOOST_SCALE - 1);
         debt = Math.clamp(input.getIntOr("line_debt", 0), 0, SpanLoss.SCALE - 1);
     }
 
     @Override protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
+        if (windingDebt != 0) output.putInt("winding_debt", windingDebt);
         if (debt != 0) output.putInt("line_debt", debt);
     }
 }

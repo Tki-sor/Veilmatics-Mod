@@ -15,7 +15,7 @@ DATA = ROOT / "data/veilmatics"
 ELECTRIC = ("steam_generator", "power_cable", "electrolysis_cell", "arcane_assembler")
 EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "mechanical_press", "shaft",
                 "water_wheel", "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
-CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "supply_yoke", "span_mast", "gravity_winch", "weight_frame", "powered_mine", "power_accumulator", "tally_counter", "stock_sensor", "moon_cell_generator",
+CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "supply_yoke", "span_mast", "line_winding", "gravity_winch", "weight_frame", "powered_mine", "power_accumulator", "tally_counter", "stock_sensor", "moon_cell_generator",
           "metered_feeder", "electric_motor", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "surge_tank", "riser_glass",
           "service_deck", "guard_rail", "work_lamp", "yard_light", "yard_lens", "line_semaphore", "call_board", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "bridge_crane", "crane_stop")
@@ -24,7 +24,7 @@ PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "fin_bank", "do
                       "relay_pump", "lava_ladle", "stock_gate", "landing_head", "pairing_drum", "crane_rail", "bander", "picking_bench")
 BLOCKS = (*CRAFTED_BLOCKS, *PLACEMENT_VARIANTS)
 ITEMS = ("iron_plate", "moon_steel", "steel_plate", "moon_cell", "charged_moon_cell", "moon_drive", "etched_crystal",
-         "arcane_chip", "resonant_flux", "geologic_sampler", "power_probe", "trace_roll", "punched_strip", "parcel")
+         "arcane_chip", "resonant_flux", "geologic_sampler", "power_probe", "trace_roll", "punched_strip", "parcel", "site_docket")
 DIRECTIONS = ("north", "east", "south", "west")
 
 
@@ -360,6 +360,11 @@ def check_blockstates():
         rotation("weight_frame"), *([rotation("weight_frame_head")] if head else []),
         *([rotation("weight_frame_free" if released else "weight_frame_catch")] if pinned else []),
     ], head=boolean, pinned=boolean, released=boolean)
+    horizontal("line_winding", lambda receive, foot, assist, load: [
+        "line_winding", "winding_linked" if assist else "winding_split",
+        "winding_crown" if foot else "winding_front", "winding_drop" if receive else "winding_feed",
+        f"winding_load_{load}"
+    ], receive=boolean, foot=boolean, assist=boolean, load=range(5))
     horizontal("span_mast", lambda receive, foot, load: [
         "span_mast", "span_mast_receive" if receive else "span_mast_send",
         "span_mast_foot" if foot else "span_mast_local", f"span_mast_level_{load}"
@@ -720,6 +725,7 @@ def check_recipes(client_files):
         "belt": ("veilmatics:belt", 6), "power_cable": ("veilmatics:power_cable", 8),
         "moon_post": ("veilmatics:moon_post", 2), "prism_mirror": ("veilmatics:prism_mirror", 3),
         "span_mast": ("veilmatics:span_mast", 2),
+        "line_winding": ("veilmatics:line_winding", 2),
         "weight_frame": ("veilmatics:weight_frame", 2),
         "fluid_pipe": ("veilmatics:fluid_pipe", 8),
         "service_deck": ("veilmatics:service_deck", 16),

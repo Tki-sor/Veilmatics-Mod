@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "P": "minecraft:calcite",
+    "D": "veilmatics:arcane_chip",
+    "C": "veilmatics:power_cable",
+    "R": "veilmatics:moon_steel",
+    "S": "veilmatics:steel_plate"
+  },
+  "pattern": [
+    "PCP",
+    "CDC",
+    "SRS"
+  ],
+  "result": {
+    "id": "veilmatics:line_winding",
+    "count": 2
+  }
+}

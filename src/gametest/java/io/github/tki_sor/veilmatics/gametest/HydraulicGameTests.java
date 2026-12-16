@@ -78,6 +78,7 @@ public final class HydraulicGameTests {
     private static final Identifier SEAM = id("hydraulic_span_refit");
     private static final Identifier SHUTTLE = id("hydraulic_shuttle");
     private static final Identifier FINS = id("hydraulic_exhaust");
+    private static final Identifier TOWER = id("hydraulic_header_stack");
     private static final Identifier CAPTURE = id("hydraulic_recuperator");
     private static final Identifier FLOAT = id("hydraulic_float_switch");
     private static final Identifier RELAY = id("hydraulic_relay_metered");
@@ -108,6 +109,7 @@ public final class HydraulicGameTests {
             registry.register(MILL, HydraulicGameTests::mill);
             registry.register(SHUTTLE, HydraulicGameTests::shuttle);
             registry.register(FINS, HydraulicGameTests::fins);
+            registry.register(TOWER, HydraulicGameTests::tower);
             registry.register(CAPTURE, HydraulicGameTests::recuperate);
             registry.register(FLOAT, HydraulicGameTests::floats);
             registry.register(RELAY, HydraulicGameTests::relay);
@@ -124,7 +126,7 @@ public final class HydraulicGameTests {
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(ROLLBACK);
-        for (var test : List.of(ROLLBACK, FACES, PRIORITY, LAVA, RESERVE, COMMIT, TEMPER, HEAD, SEAM, MILL, METERS, SURVEY, PANEL, SOCKETS, DRIVE, GRID, VIEW, QUENCH, RELAY, FLOAT, SHUTTLE, FINS, CAPTURE)) {
+        for (var test : List.of(ROLLBACK, FACES, PRIORITY, LAVA, RESERVE, COMMIT, TEMPER, HEAD, SEAM, MILL, METERS, SURVEY, PANEL, SOCKETS, DRIVE, GRID, VIEW, QUENCH, RELAY, FLOAT, SHUTTLE, FINS, CAPTURE, TOWER)) {
             var data = new TestData<>(environment, id("press_test"), test.equals(CAPTURE) ? 560 : test.equals(QUENCH) ? 400 : 200, 0, true);
             event.registerTest(test, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, test), data));
         }
@@ -655,6 +657,64 @@ public final class HydraulicGameTests {
         t.assertValueEqual(menu.lavaMb(), lava, "retained heat");
         var bin = t.getBlockEntity(CELL.north(), BarrelBlockEntity.class);
         t.assertValueEqual(bin.countItem(Items.COBBLESTONE), stones, "four stones per delivery");
+    }
+
+    /// Existing neighbours retain the same bottom port. The capacity and rate
+    /// change with actual connected wet cells, not with the number ever built.
+    private static void tower(GameTestHelper t) {
+        setup(t);
+        var tank = RESERVOIR;
+        var level = t.getLevel();
+        var root = t.absolutePos(tank);
+        var port = tap(t, tank, DOWN);
+        var medium = water();
+        t.assertValueEqual(port.getCapacityAsLong(0, medium), 16000L, "单罐");
+        for (int i = 1; i <= 4; ++i) {
+            t.setBlock(tank.above(i), RISER_GLASS.get());
+            t.assertValueEqual(port.getCapacityAsLong(0, medium), 16000L + 8000L * i, "旧接口动态加仓");
+            for (var face : Direction.values())
+                t.assertTrue(level.getCapability(Capabilities.Fluid.BLOCK, root.above(i), face) == null,
+                        "各层密封，不能从侧面绕过底部闸口");
+        }
+        try (var tx = Transaction.openRoot()) {
+            t.assertValueEqual(port.insert(0, medium, 50000, tx), 48000, "模拟灌满");
+            t.assertValueEqual(port.extract(0, medium, 8166, tx), 8166, "模拟取回一节多");
+        }
+        for (int i = 0; i <= 4; ++i) t.assertValueEqual(stored(t, tank.above(i)), 0, "五仓一起回滚");
+        t.assertTrue(ProcessBuffer.adjustValve(level, root, 16), "保留底仓");
+        insert(t, port, medium, 50000, 48000);
+        t.assertValueEqual(port.getAmountAsLong(0), 48000L, "达到全塔容量");
+        t.assertValueEqual(stored(t, tank), 16000, "冷端只读实际底罐");
+        for (int i = 1; i <= 4; i++) t.assertValueEqual(stored(t, tank.above(i)), 8000, "节仓灌满");
+        t.startSequence().thenExecuteAfter(13, () -> {
+            t.assertValueEqual(stored(t, CELL), 1000, "四个湿仓半秒内释放一桶");
+            t.assertValueEqual(stored(t, tank.above(4)), 7000, "先抽最顶层");
+            t.assertValueEqual(port.getAmountAsLong(0), 47000L, "入槽前后守恒");
+            t.setBlock(tank.east(), Blocks.REDSTONE_BLOCK);
+            try (var tx = Transaction.openRoot()) {
+                t.assertValueEqual(port.extract(0, medium, 50000, tx), 0, "封底全塔锁水");
+            }
+            t.setBlock(tank.east(), Blocks.AIR);
+            t.setBlock(tank.above(2), Blocks.AIR);
+            t.assertValueEqual(port.getAmountAsLong(0), 24000L, "拆第二节，底部只能用一节");
+            t.assertValueEqual(stored(t, tank.above(3)), 8000, "脱离的第三节没有凭空消失");
+            t.assertValueEqual(stored(t, tank.above(4)), 7000, "脱离的顶层保持原值");
+            try (var tx = Transaction.openRoot()) {
+                t.assertValueEqual(port.extract(0, medium, 50000, tx), 8000, "底部仍保留十六桶");
+                tx.commit();
+            }
+            t.setBlock(tank.above(2), RISER_GLASS.get());
+        }).thenExecuteAfter(4, () -> {
+            t.assertValueEqual(port.getAmountAsLong(0), 31000L, "移除仓的八桶未重复，原顶层回流");
+            t.assertValueEqual(stored(t, tank.above(1)), 8000, "第一节重新灌满");
+            t.assertValueEqual(stored(t, tank.above(2)), 7000, "第二节接回余量");
+            t.assertValueEqual(stored(t, tank.above(3)) + stored(t, tank.above(4)), 0, "上方水已下落");
+            var line = tap(t, PIPE, SOUTH);
+            try (var tx = Transaction.openRoot()) {
+                t.assertValueEqual(line.extract(0, medium, 35000, tx), 15000, "管网接受实际塔余量");
+            }
+            t.assertValueEqual(port.getAmountAsLong(0), 31000L, "撤回管网抽水");
+        }).thenSucceed();
     }
 
     /// Five genuine burns. The first four fill the cells; the fifth remains

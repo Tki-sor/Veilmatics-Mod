@@ -47,7 +47,7 @@
       "faces": {"north":{"texture":"#iron","uv":[8,12,16,15]},"east":{"texture":"#iron","uv":[8,12,16,15]},"south":{"texture":"#iron","uv":[8,12,16,15]},"west":{"texture":"#iron","uv":[8,12,16,15]},"up":{"texture":"#iron","uv":[8,12,16,15]},"down":{"texture":"#iron","uv":[8,0,16,4]}}},
     {"from": [2.5,13.625,8.25], "to": [5,14.875,13.375],
       "faces": {"north":{"texture":"#iron","uv":[8,8,16,12]},"east":{"texture":"#coil","uv":[0,12,8,16]},"south":{"texture":"#iron","uv":[8,8,16,12]},"west":{"texture":"#coil","uv":[0,12,8,16]},"up":{"texture":"#coil","uv":[0,8,16,12]},"down":{"texture":"#coil","uv":[0,12,8,16]}}},
-    {"from": [3,14.875,9.25], "to": [4.5,15.625,11.75],
+    {"from": [3,14.875,9.25], "to": [4.5,16,11.75],
       "faces": {"north":{"texture":"#iron","uv":[8,12,16,15]},"east":{"texture":"#iron","uv":[8,12,16,15]},"south":{"texture":"#iron","uv":[8,12,16,15]},"west":{"texture":"#iron","uv":[8,12,16,15]},"up":{"texture":"#coil","uv":[8,12,16,16]}}},
     {"from": [11.125,9.875,9.125], "to": [13.375,14.125,11.875],
       "faces": {"north":{"texture":"#iron","uv":[8,12,16,15]},"east":{"texture":"#iron","uv":[8,12,16,15]},"south":{"texture":"#iron","uv":[8,12,16,15]},"west":{"texture":"#iron","uv":[8,12,16,15]}}},
@@ -59,7 +59,7 @@
       "faces": {"north":{"texture":"#iron","uv":[8,12,16,15]},"east":{"texture":"#iron","uv":[8,12,16,15]},"south":{"texture":"#iron","uv":[8,12,16,15]},"west":{"texture":"#iron","uv":[8,12,16,15]},"up":{"texture":"#iron","uv":[8,12,16,15]},"down":{"texture":"#iron","uv":[8,0,16,4]}}},
     {"from": [11,13.625,8.25], "to": [13.5,14.875,13.375],
       "faces": {"north":{"texture":"#iron","uv":[8,8,16,12]},"east":{"texture":"#coil","uv":[0,12,8,16]},"south":{"texture":"#iron","uv":[8,8,16,12]},"west":{"texture":"#coil","uv":[0,12,8,16]},"up":{"texture":"#coil","uv":[0,8,16,12]},"down":{"texture":"#coil","uv":[0,12,8,16]}}},
-    {"from": [11.5,14.875,9.25], "to": [13,15.625,11.75],
+    {"from": [11.5,14.875,9.25], "to": [13,16,11.75],
       "faces": {"north":{"texture":"#iron","uv":[8,12,16,15]},"east":{"texture":"#iron","uv":[8,12,16,15]},"south":{"texture":"#iron","uv":[8,12,16,15]},"west":{"texture":"#iron","uv":[8,12,16,15]},"up":{"texture":"#coil","uv":[8,12,16,16]}}}
   ]
 }

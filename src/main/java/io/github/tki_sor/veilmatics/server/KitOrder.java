@@ -14,6 +14,9 @@ import org.jspecify.annotations.Nullable;
 public record KitOrder(Item item, int target) {
     private static final int TOKEN = 0x4B000000;
     private static final int AMOUNT = (1 << 20) - 1;
+    // Device positions are also the persistent code on printed site dockets.
+    // Append only, never reuse a code. A ticket has four bits for this field.
+    static final int LINES = 12;
     private static final List<Supplier<? extends Item>> PRODUCTS = List.of(
             ELECTROLYSIS_CELL_ITEM, RIVER_PUMP_ITEM, STEAM_GENERATOR_ITEM, SURGE_TANK_ITEM,
             ARCANE_ASSEMBLER_ITEM, MOON_RESONATOR_ITEM, FLUID_PIPE_ITEM, POWER_CABLE_ITEM,

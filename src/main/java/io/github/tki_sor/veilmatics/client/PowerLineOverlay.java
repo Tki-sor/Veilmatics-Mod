@@ -354,7 +354,7 @@ public final class PowerLineOverlay {
         return block instanceof PowerCableBlock || block instanceof PowerDisconnectBlock
                 || block == ContentRegistry.THERMAL_BREAKER.get()
                 || block == ContentRegistry.FEEDER_GOVERNOR.get() || block == ContentRegistry.SUPPLY_YOKE.get()
-                || block == ContentRegistry.SPAN_MAST.get() || block == ContentRegistry.GRAVITY_WINCH.get()
+                || block == ContentRegistry.SPAN_MAST.get() || block == ContentRegistry.LINE_WINDING.get() || block == ContentRegistry.GRAVITY_WINCH.get()
                 || block == ContentRegistry.STEAM_GENERATOR.get() || block == ContentRegistry.MOON_CELL_GENERATOR.get();
     }
 

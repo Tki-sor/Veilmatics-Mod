@@ -1,0 +1,27 @@
+{
+  "model": {
+    "type": "minecraft:composite",
+    "models": [
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/line_winding"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/winding_split"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/winding_front"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/winding_feed"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/winding_load_0"
+      }
+    ]
+  }
+}

@@ -1,0 +1,141 @@
+package io.github.tki_sor.veilmatics.server;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.netty.buffer.ByteBuf;
+import io.netty.handler.codec.DecoderException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.tooltip.TooltipComponent;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+
+/// An ordinary piece of paper carries a count of each requested device.
+/// No names, coordinates, container references, player ids or capabilities.
+@EventBusSubscriber(modid = Veilmatics.MOD_ID)
+public final class KitDocketItem extends Item {
+    public record Bill(List<KitOrder> rows) {
+        public Bill {
+            rows = List.copyOf(rows);
+            if (rows.isEmpty() || rows.size() > KitOrder.LINES) throw new IllegalArgumentException("Docket length");
+            int last = -1;
+            for (var row : rows) {
+                int token = row.button();
+                int id = token >>> 20 & 15;
+                if (token < 0 || id <= last) throw new IllegalArgumentException("Invalid or repeated machine");
+                last = id;
+            }
+        }
+
+        private List<Integer> pack() {
+            return rows.stream().map(KitOrder::button).toList();
+        }
+
+        private static Bill unpack(List<Integer> words) {
+            var rows = new ArrayList<KitOrder>(words.size());
+            for (int word : words) {
+                var order = KitOrder.parse(word);
+                if (order == null) throw new IllegalArgumentException("Invalid machine code");
+                rows.add(order);
+            }
+            return new Bill(rows);
+        }
+
+        private static DataResult<Bill> persistent(List<Integer> words) {
+            try {
+                return DataResult.success(unpack(words));
+            } catch (IllegalArgumentException ex) {
+                return DataResult.error(ex::getMessage);
+            }
+        }
+
+        private static Bill network(List<Integer> words) {
+            try {
+                return unpack(words);
+            } catch (IllegalArgumentException ex) {
+                throw new DecoderException("Invalid docket", ex);
+            }
+        }
+
+        public static final Codec<Bill> CODEC = Codec.INT.listOf(1, KitOrder.LINES)
+                .comapFlatMap(Bill::persistent, Bill::pack);
+        public static final StreamCodec<ByteBuf, Bill> STREAM = ByteBufCodecs.VAR_INT
+                .apply(ByteBufCodecs.list(KitOrder.LINES)).map(Bill::network, Bill::pack);
+    }
+
+    public record Print(int menuId, Bill bill) implements CustomPacketPayload {
+        private static final Type<Print> TYPE =
+                new Type<>(Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "stamp_plan"));
+        @Override public Type<Print> type() { return TYPE; }
+    }
+
+    public record Read(Bill bill) implements CustomPacketPayload, TooltipComponent {
+        public static final Type<Read> TYPE =
+                new Type<>(Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "read_plan"));
+        @Override public Type<Read> type() { return TYPE; }
+    }
+
+    public KitDocketItem(Properties properties) { super(properties); }
+
+    @SubscribeEvent public static void register(RegisterPayloadHandlersEvent event) {
+        event.registrar("1")
+                .playToServer(Print.TYPE, StreamCodec.composite(ByteBufCodecs.VAR_INT,
+                        Print::menuId, Bill.STREAM, Print::bill, Print::new), (job, context) -> {
+                    if (context.player() instanceof ServerPlayer worker)
+                        PickingEntity.print(worker, job.menuId(), job.bill());
+                })
+                .playToClient(Read.TYPE, Bill.STREAM.map(Read::new, Read::bill));
+    }
+
+    public static boolean hasSheet(Player player) {
+        return PaperCopy.sheet(player.getInventory()) >= 0;
+    }
+
+    public static boolean fits(Player player) {
+        var inventory = player.getInventory();
+        if (inventory.getFreeSlot() >= 0) return true;
+        int slot = PaperCopy.sheet(inventory);
+        return slot >= 0 && !player.hasInfiniteMaterials() && inventory.getItem(slot).getCount() == 1;
+    }
+
+    static ItemStack issue(Bill bill) {
+        var note = new ItemStack(ContentRegistry.SITE_DOCKET.get());
+        note.set(ContentRegistry.EQUIPMENT_BILL.get(), bill);
+        return note;
+    }
+
+    @Override public Optional<TooltipComponent> getTooltipImage(ItemStack stack) {
+        return Optional.ofNullable(stack.get(ContentRegistry.EQUIPMENT_BILL.get())).map(Read::new);
+    }
+
+    @Override public InteractionResult use(Level level, Player player, InteractionHand hand) {
+        if (player instanceof ServerPlayer worker) {
+            var stack = worker.getItemInHand(hand);
+            var bill = stack.get(ContentRegistry.EQUIPMENT_BILL.get());
+            if (bill == null || !stack.is(this)) {
+                worker.sendOverlayMessage(Component.translatable("screen.veilmatics.kit.unmarked"));
+                return InteractionResult.FAIL;
+            }
+            PacketDistributor.sendToPlayer(worker, new Read(bill));
+            worker.sendOverlayMessage(Component.translatable("screen.veilmatics.kit.adopt", bill.rows().size()));
+        }
+        return InteractionResult.SUCCESS;
+    }
+}

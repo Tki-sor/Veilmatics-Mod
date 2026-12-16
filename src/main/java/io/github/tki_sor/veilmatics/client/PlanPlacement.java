@@ -68,7 +68,7 @@ public final class PlanPlacement {
                 || state.is(ContentRegistry.POWERED_MINE.get()) || state.is(ContentRegistry.POWER_ACCUMULATOR.get())
                 || state.is(ContentRegistry.MOON_CELL_GENERATOR.get()) || state.is(ContentRegistry.METERED_FEEDER.get())
                 || state.is(ContentRegistry.FLYWHEEL_STARTER.get()) || state.is(ContentRegistry.SUPPLY_YOKE.get())
-                || state.is(ContentRegistry.SPAN_MAST.get()) || state.is(ContentRegistry.GRAVITY_WINCH.get())
+                || state.getBlock() instanceof SpanMastBlock || state.is(ContentRegistry.GRAVITY_WINCH.get())
                 || state.is(ContentRegistry.ELECTRIC_MOTOR.get()) || state.is(ContentRegistry.RIVER_PUMP.get())
                 || state.is(ContentRegistry.RELAY_PUMP.get())
                 || state.is(ContentRegistry.LAVA_LADLE.get())
@@ -100,6 +100,8 @@ public final class PlanPlacement {
         } else if (state.is(ContentRegistry.CRANE_RAIL.get())) {
             var axis = preferred != null && preferred.isHorizontal() ? preferred : player.getDirection().getAxis();
             state = state.setValue(BlockStateProperties.HORIZONTAL_AXIS, axis);
+        } else if (state.getBlock() instanceof SpanMastBlock mast) {
+            state = mast.orient(player.level(), pos, player.getDirection().getOpposite(), player.isSecondaryUseActive());
         } else if (state.getBlock() instanceof YardLightBlock || state.getBlock() instanceof YardLightBlock.Receiver) {
             state = YardLightBlock.orient(player.level(), pos, state, player.getDirection().getOpposite());
         } else if (frontOutputMachine(state) || state.is(ContentRegistry.SHAFT_ELBOW.get())
@@ -227,7 +229,7 @@ public final class PlanPlacement {
                 || held.is(ContentRegistry.FIN_BANK_ITEM.get()) || held.is(ContentRegistry.RECUPERATOR_ITEM.get())
                 || held.is(ContentRegistry.PIPE_STAND_ITEM.get()) || held.is(ContentRegistry.DOSE_METER_ITEM.get())
                 || held.is(ContentRegistry.MOON_POST_ITEM.get()) || held.is(ContentRegistry.PRISM_MIRROR_ITEM.get())
-                || held.is(ContentRegistry.CRANE_STOP_ITEM.get())
+                || held.is(ContentRegistry.CRANE_STOP_ITEM.get()) || held.is(ContentRegistry.LINE_WINDING_ITEM.get())
                 || held.is(ContentRegistry.LANDING_HEAD_ITEM.get()) || held.is(ContentRegistry.LINE_SEMAPHORE_ITEM.get());
     }
 
@@ -240,6 +242,7 @@ public final class PlanPlacement {
         if (held.is(ContentRegistry.FIN_BANK_ITEM.get()))
             return base.is(ContentRegistry.SURGE_TANK.get()) || base.is(ContentRegistry.FIN_BANK.get())
                     && face == base.getValue(BlockStateProperties.FACING).getOpposite();
+        if (held.is(ContentRegistry.LINE_WINDING_ITEM.get())) return face == Direction.UP && base.is(ContentRegistry.SPAN_MAST.get());
         if (held.is(ContentRegistry.WEIGHT_FRAME_ITEM.get()))
             return face == Direction.UP && (base.is(ContentRegistry.GRAVITY_WINCH.get())
                     || base.is(ContentRegistry.WEIGHT_FRAME.get()));
@@ -416,7 +419,7 @@ public final class PlanPlacement {
         }
         if (planned.hasProperty(TransportBlock.SLOPE)
                 && actual.getValue(TransportBlock.SLOPE) != planned.getValue(TransportBlock.SLOPE)) return false;
-        if (planned.is(ContentRegistry.SPAN_MAST.get()) && (
+        if (planned.getBlock() instanceof SpanMastBlock && (
                 planned.getValue(SpanMastBlock.RECEIVE) != actual.getValue(SpanMastBlock.RECEIVE)
                 || planned.getValue(SpanMastBlock.DOWN) != actual.getValue(SpanMastBlock.DOWN))) return false;
         if (frontOutputMachine(planned) || readsStock(planned) || planned.is(ContentRegistry.LANDING_HEAD.get())

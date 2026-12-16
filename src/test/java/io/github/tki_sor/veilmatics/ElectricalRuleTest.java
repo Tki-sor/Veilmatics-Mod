@@ -62,7 +62,33 @@ public final class ElectricalRuleTest {
             throw new AssertionError("incorrect manual / automatic reset");
     }
 
+    private static void twinWinding() {
+        check(SpanLoss.combinedW(64) == 15_200);
+        check(SpanLoss.request(1, 65, 0, true) == 0 && SpanLoss.request(1, 33, 0, false) == 0);
+        // Vary the load between a relay's pilot current and a whole motor burst.
+        long paid;
+        long delivered;
+        for (int run = 2; run <= SpanLoss.BOOST_MAX; run++) {
+            int carry = 0;
+            paid = delivered = 0;
+            for (int i = 0; i < 4_000; i++) {
+                int wanted = (i * 7919 + run * 37) % 4_000 + 1;
+                int bid = SpanLoss.request(wanted, run, carry, true);
+                check(bid > 0 && bid <= PowerWindow.LINE_J);
+                int net = SpanLoss.output(bid, run, carry, true);
+                check(net <= wanted && (net == wanted || bid == PowerWindow.LINE_J));
+                check(SpanLoss.output(bid - 1, run, carry, true) < wanted);
+                carry = SpanLoss.remainder(bid, run, carry, true);
+                paid += bid;
+                delivered += net;
+                check(carry >= 0 && carry < 1_600);
+                check((paid - delivered) * 1_600 + carry == paid * (run + 16));
+            }
+        }
+    }
+
     public static void main(String[] args) {
+        twinWinding();
         thermalStrip();
         yardLight();
         check(Electrical.CABLE_W == 8_000 && Electrical.VOLTAGE * Electrical.CABLE_A == Electrical.CABLE_W);

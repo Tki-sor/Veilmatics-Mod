@@ -231,11 +231,33 @@ public final class PickingEntity extends BlockEntity {
         sync(server);
     }
 
+    /// Signing a paper list is independent of the permanent physical sample.
+    /// It cannot prepare a batch, alter any crate or act through a stale menu.
+    static void print(ServerPlayer worker, int id, KitDocketItem.Bill bill) {
+        if (!(worker.containerMenu instanceof DeskGrid desk) || desk.containerId != id
+                || !desk.stillValid(worker) || !desk.readyForPrint(worker)) return;
+        if (!PaperCopy.issue(worker, KitDocketItem.issue(bill))) return;
+        desk.nextPrint = worker.tickCount + 8;
+        desk.broadcastChanges();
+        var bench = desk.bench;
+        bench.lastStroke = worker.level().getGameTime();
+        bench.sync(worker.level());
+        worker.level().playSound(null, bench.worldPosition, net.minecraft.sounds.SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT,
+                net.minecraft.sounds.SoundSource.BLOCKS, 0.5F, 0.9F);
+    }
+
     /// Vanilla's result slot, permission checks, recipe book and close
     /// handling all remain in force. Item ownership moves, never copies.
     private static final class DeskGrid extends CraftingMenu {
         final PickingEntity bench;
         private long edition;
+        private int nextPrint;
+
+        private boolean readyForPrint(ServerPlayer worker) {
+            return worker == owner() && worker.tickCount >= nextPrint && edition == bench.edition
+                    && !bench.busy && !bench.called && !bench.onTable()
+                    && craftSlots.isEmpty() && getCarried().isEmpty();
+        }
 
         DeskGrid(int id, Inventory inv, PickingEntity bench, ServerLevel server) {
             super(id, inv, ContainerLevelAccess.create(server, bench.worldPosition));

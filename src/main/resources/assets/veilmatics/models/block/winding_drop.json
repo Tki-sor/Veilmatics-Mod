@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/winding_fins",
+    "f": "veilmatics:block/winding_fins",
+    "note": "veilmatics:block/span_flag"
+  },
+  "elements": [
+    {"from": [6.46,10.62,2.64], "to": [9.54,11.1,5.27],
+      "faces": {"north":{"texture":"#f","uv":[8,12,16,16]},"east":{"texture":"#f","uv":[0,12,8,16]},"south":{"texture":"#f","uv":[0,12,8,16]},"west":{"texture":"#f","uv":[0,12,8,16]},"up":{"texture":"#note","uv":[8,0,16,6]}}}
+  ]
+}

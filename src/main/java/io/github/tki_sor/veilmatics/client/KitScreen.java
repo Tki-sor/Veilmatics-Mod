@@ -3,6 +3,9 @@ package io.github.tki_sor.veilmatics.client;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.client.planner.ProductionPlanner;
 import io.github.tki_sor.veilmatics.server.KitOrder;
+import io.github.tki_sor.veilmatics.server.KitDocketItem;
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import io.github.tki_sor.veilmatics.server.KitShort;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -41,7 +44,7 @@ public final class KitScreen extends CraftingScreen implements WorkshopSurface {
     private static final String KIT = "screen.veilmatics.kit.";
     private final List<KitOrder> bill = ProductionPlanner.equipment();
     private final Inventory pack;
-    private int selected, pressed, pending;
+    private int selected, pressed, pending, stamp;
     private @Nullable KitShort slip;
 
     private Item lastResult = Items.AIR;
@@ -142,7 +145,9 @@ public final class KitScreen extends CraftingScreen implements WorkshopSurface {
     }
 
     private int action(double x, double y) {
-        if (x < 88 || x >= 173 || y < 4 || y >= 24 || !canRequest()) return 0;
+        if (!canRequest()) return 0;
+        if (x >= 90 && x < 165 && y >= 55 && y < 71) return 4;
+        if (x < 88 || x >= 173 || y < 4 || y >= 24) return 0;
         if (x < 101) return bill.size() == 1 ? 0 : 1;
         if (x >= 160) return bill.size() == 1 ? 0 : 3;
         return 2;
@@ -161,6 +166,14 @@ public final class KitScreen extends CraftingScreen implements WorkshopSurface {
         int key = pressed;
         pressed = 0;
         if (key != action(event.x() - leftPos, event.y() - topPos)) return true;
+        if (key == 4) {
+            if (stamp == 0 && minecraft.player != null && KitDocketItem.hasSheet(minecraft.player)
+                    && KitDocketItem.fits(minecraft.player)) {
+                ClientPacketDistributor.sendToServer(new KitDocketItem.Print(menu.containerId, new KitDocketItem.Bill(bill)));
+                stamp = 9;
+            }
+            return true;
+        }
         pending = 0;
         slip = null;
         if (key != 2) {
@@ -174,9 +187,29 @@ public final class KitScreen extends CraftingScreen implements WorkshopSurface {
 
     @Override public void containerTick() {
         super.containerTick();
+        if (stamp > 0) stamp--;
         if ((slip != null || pending != 0) && !canRequest()) {
             slip = null;
             pending = 0;
+        }
+    }
+
+    private void stamp(GuiGraphicsExtractor g, boolean hover) {
+        boolean down = stamp > 4 || hover && pressed == 4;
+        int y = down ? 57 : 55;
+        int edge = hover ? 0xFFE9AE72 : 0xFF557174;
+        g.fill(90, y + 1, 165, 71, 0xFF091619);
+        g.fill(91, y, 164, 69, hover ? 0xFF415357 : 0xFF2B3F44);
+        g.fill(91, y, 164, y + 1, edge);
+        g.fill(154, y + 4, 161, y + 5, edge);
+        g.fill(154, y + 7, 161, y + 8, edge);
+        g.item(ContentRegistry.SITE_DOCKET.get().getDefaultInstance(), 95, y - 1);
+        WorkshopHud.text(g, Component.translatable(KIT + "stamp"), 115, y + 3, 36, hover ? PAPER : MINT);
+        if (hover && minecraft.player != null) {
+            String need = !KitDocketItem.hasSheet(minecraft.player) ? "paper"
+                    : !KitDocketItem.fits(minecraft.player) ? "space" : "cost";
+            g.setComponentTooltipForNextFrame(font, List.of(Component.translatable(KIT + "sheet", bill.size()),
+                    Component.translatable(KIT + need)), g.mouseX(), g.mouseY());
         }
     }
 
@@ -201,7 +234,8 @@ public final class KitScreen extends CraftingScreen implements WorkshopSurface {
         g.item(entry.item().getDefaultInstance(), 104, 6);
         WorkshopHud.text(g, need == 0 ? Component.translatable(KIT + "ready") : Component.literal("×" + need),
                 124, 10, 32, ink);
-        if (hover != 0) {
+        stamp(g, hover == 4);
+        if (hover > 0 && hover < 4) {
             int i = Math.floorMod(selected + hover - 2, bill.size());
             var target = bill.get(i);
             var name = target.item().getDefaultInstance().getHoverName();

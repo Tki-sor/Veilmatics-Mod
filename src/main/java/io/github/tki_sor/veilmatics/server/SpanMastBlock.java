@@ -35,7 +35,8 @@ import org.jspecify.annotations.Nullable;
 /// A single straight, unspliced overhead crossing. Its local copper tap
 /// points away from the span or down the pole. The far network is asked to
 /// pay only when the receiving workshop actually requests a delivery.
-public final class SpanMastBlock extends BaseEntityBlock implements PowerInlet, PowerProbeItem.LocalReadout {
+public sealed class SpanMastBlock extends BaseEntityBlock implements PowerInlet, PowerProbeItem.LocalReadout
+        permits WindingBlock {
     private static final String STATUS = "status.veilmatics.span_mast.";
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final BooleanProperty RECEIVE = BooleanProperty.create("receive");
@@ -70,19 +71,22 @@ public final class SpanMastBlock extends BaseEntityBlock implements PowerInlet, 
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        var pos = context.getClickedPos();
-        var level = context.getLevel();
-        var facing = context.getHorizontalDirection().getOpposite();
+        return orient(context.getLevel(), context.getClickedPos(), context.getHorizontalDirection().getOpposite(),
+                context.isSecondaryUseActive());
+    }
+
+    /// The command camera and normal placement share the same mate search.
+    public BlockState orient(Level level, BlockPos pos, Direction facing, boolean manual) {
         var below = PowerCableBlock.loaded(level, pos.below());
         var open = defaultBlockState().setValue(FACING, facing)
                 .setValue(DOWN, below != null && below.getBlock() instanceof PowerCableBlock);
-        if (context.isSecondaryUseActive()) return open;
-        if (survey(level, pos, open, false).aligned()) return match(level, pos, open);
+        if (manual) return open;
+        if (placement(level, pos, open).aligned()) return match(level, pos, open);
         BlockState candidate = null;
         for (var side : Direction.Plane.HORIZONTAL) {
             if (side == facing) continue;
             var trial = open.setValue(FACING, side);
-            if (!survey(level, pos, trial, false).aligned()) continue;
+            if (!placement(level, pos, trial).aligned()) continue;
             if (candidate != null) return open;
             candidate = trial;
         }
@@ -90,7 +94,7 @@ public final class SpanMastBlock extends BaseEntityBlock implements PowerInlet, 
     }
 
     private static BlockState match(Level level, BlockPos pos, BlockState state) {
-        var run = survey(level, pos, state, false);
+        var run = placement(level, pos, state);
         return state.setValue(RECEIVE, run.cause == Cause.SAME);
     }
 
@@ -105,7 +109,8 @@ public final class SpanMastBlock extends BaseEntityBlock implements PowerInlet, 
     }
 
     public static Direction tap(BlockState state) {
-        return state.getValue(DOWN) ? Direction.DOWN : state.getValue(FACING);
+        if (!state.getValue(DOWN)) return state.getValue(FACING);
+        return state.getBlock() instanceof WindingBlock ? Direction.UP : Direction.DOWN;
     }
 
     @Override public boolean acceptsPower(BlockState state, Direction face) {
@@ -116,21 +121,43 @@ public final class SpanMastBlock extends BaseEntityBlock implements PowerInlet, 
         return state.getBlock() instanceof SpanMastBlock && state.getValue(RECEIVE);
     }
 
-    public enum Cause { CLEAR, EMPTY, BLOCKED, FACING, SAME, CLOSE, UNLOADED }
+    public enum Cause { CLEAR, EMPTY, BLOCKED, FACING, SAME, CLOSE, UNLOADED, NO_MATE, OBSTRUCTED, BASE }
 
-    public record Run(Cause cause, int length) {
+    public enum Bus { PLAIN, SEPARATE, PARALLEL }
+
+    public record Run(Cause cause, int length, Bus bus) {
+        public Run(Cause cause, int length) { this(cause, length, Bus.PLAIN); }
+
         public boolean aligned() { return cause == Cause.CLEAR || cause == Cause.SAME; }
         public boolean linked() { return cause == Cause.CLEAR; }
+        public boolean elevated() { return bus != Bus.PLAIN; }
     }
 
-    /// The first non-air block decides the result. Never look beyond a wall, a
-    /// mismatched mast or a non-ticking chunk. Only loaded chunks are queried.
+    /// Setting down the second bare mast may already use the far winding to
+    /// aim across a long reach. Until the second winding is fitted neither
+    /// the renderer nor the electrical graph will connect such a span.
+    private static Run placement(Level level, BlockPos pos, BlockState state) {
+        return inspect(level, pos, state, false, true);
+    }
+
     public static Run survey(Level level, BlockPos pos, BlockState state, boolean active) {
+        return inspect(level, pos, state, active, false);
+    }
+
+    private static Run inspect(Level level, BlockPos pos, BlockState state, boolean active, boolean fitting) {
+        boolean upper = state.getBlock() instanceof WindingBlock;
+        var base = upper ? pos.below() : pos;
+        var crown = upper ? state : PowerCableBlock.loaded(level, pos.above());
+        var lower = upper ? PowerCableBlock.loaded(level, base) : state;
+        boolean paired = WindingBlock.fitted(lower, crown);
+        if (upper && !paired) return new Run(Cause.BASE, 0);
         var beam = state.getValue(FACING).getOpposite();
-        var cursor = pos.mutable();
+        var cursor = base.mutable();
         int chunkX = Integer.MIN_VALUE, chunkZ = Integer.MIN_VALUE;
         net.minecraft.world.level.chunk.LevelChunk chunk = null;
-        for (int d = 1; d <= SpanLoss.MAX; d++) {
+        int end = paired || fitting ? SpanLoss.BOOST_MAX : SpanLoss.MAX;
+        int obstruction = 0;
+        for (int d = 1; d <= end; d++) {
             cursor.move(beam);
             int x = cursor.getX() >> 4, z = cursor.getZ() >> 4;
             if (x != chunkX || z != chunkZ) {
@@ -141,13 +168,35 @@ public final class SpanMastBlock extends BaseEntityBlock implements PowerInlet, 
                         && !PowerCableBlock.activePosition(server, cursor)) return new Run(Cause.UNLOADED, d);
             }
             var target = chunk.getBlockState(cursor);
-            if (target.isAir()) continue;
-            if (!(target.getBlock() instanceof SpanMastBlock)) return new Run(Cause.BLOCKED, d);
+            if (target.isAir()) {
+                if ((paired || fitting) && obstruction == 0) {
+                    cursor.move(Direction.UP);
+                    if (!chunk.getBlockState(cursor).isAir()) obstruction = d;
+                    cursor.move(Direction.DOWN);
+                    if (obstruction > 0) {
+                        if (upper || d > SpanLoss.MAX) return new Run(Cause.OBSTRUCTED, obstruction);
+                        end = SpanLoss.MAX;
+                    }
+                }
+                continue;
+            }
+            if (!WindingBlock.base(target)) return new Run(Cause.BLOCKED, d);
             if (d < SpanLoss.MIN) return new Run(Cause.CLOSE, d);
             if (target.getValue(FACING) != beam) return new Run(Cause.FACING, d);
-            return new Run(target.getValue(RECEIVE) == state.getValue(RECEIVE) ? Cause.SAME : Cause.CLEAR, d);
+            Cause result = target.getValue(RECEIVE) == state.getValue(RECEIVE) ? Cause.SAME : Cause.CLEAR;
+            if (obstruction == 0 && (paired || fitting)) {
+                cursor.move(Direction.UP);
+                var top = chunk.getBlockState(cursor);
+                if (WindingBlock.fitted(target, top)) {
+                    if (!paired) return new Run(result, d);
+                    boolean assist = crown.getValue(WindingBlock.LINK) && top.getValue(WindingBlock.LINK);
+                    return new Run(result, d, assist ? Bus.PARALLEL : Bus.SEPARATE);
+                }
+            }
+            if (upper || d > SpanLoss.MAX) return new Run(Cause.NO_MATE, d);
+            return new Run(result, d);
         }
-        return new Run(Cause.EMPTY, SpanLoss.MAX);
+        return new Run(Cause.EMPTY, end);
     }
 
     private static boolean available(ServerLevel level, BlockPos pos) {
@@ -155,29 +204,41 @@ public final class SpanMastBlock extends BaseEntityBlock implements PowerInlet, 
                 && !level.hasNeighborSignal(pos);
     }
 
-    /// Only one overhead span per delivery. The sending mast is a new, bounded
-    /// routing root and cannot start another span. The reservation still belongs
-    /// to the original machine to protect its input and return containers.
+    /// No relay chaining: each source search stops at the first upstream
+    /// overhead head. A parallel bank tries its own tap before the other; the
+    /// donor uses its own copper quota and the same protected inventory.
     static int deliver(ServerLevel level, BlockPos pos, BlockState state, Direction output, int wanted,
                        boolean commit, BlockPos owner, @Nullable SlotChange reserved) {
         if (wanted <= 0 || !supplies(state) || output != tap(state) || !available(level, pos)) return 0;
         var run = survey(level, pos, state, true);
-        if (!run.linked()) return 0;
+        if (!run.linked() || !(TransportBlockEntity.present(level, pos) instanceof MastHead drop)) return 0;
         var send = pos.relative(state.getValue(FACING).getOpposite(), run.length);
-        if (!available(level, send) || !(TransportBlockEntity.present(level, pos) instanceof MastHead drop)
+        int out = pull(level, send, run, wanted, commit, owner, reserved);
+        if (run.bus == Bus.PARALLEL && out < wanted) {
+            var other = state.getBlock() instanceof WindingBlock ? send.below() : send.above();
+            // Re-fetch the contact: a generator may have toggled a relay.
+            if (PowerCableBlock.loaded(level, pos) == state && available(level, pos))
+                out += pull(level, other, run, wanted - out, commit, owner, reserved);
+        }
+        if (commit && out > 0 && !drop.isRemoved()) drop.paid(level, out);
+        return out;
+    }
+
+    private static int pull(ServerLevel level, BlockPos send, Run run, int wanted,
+                            boolean commit, BlockPos owner, @Nullable SlotChange reserved) {
+        if (!available(level, send)
                 || !(TransportBlockEntity.present(level, send) instanceof MastHead feed) || !feed.enter()) return 0;
         try {
-            int debt = feed.debt();
-            int bid = SpanLoss.request(wanted, run.length, debt);
+            boolean raised = run.elevated();
+            int debt = feed.debt(raised);
+            int bid = SpanLoss.request(wanted, run.length, debt, raised);
             int paid = PowerCableBlock.crossing(level, send, bid, commit, owner, reserved);
             if (paid <= 0) return 0;
-            int out = SpanLoss.output(paid, run.length, debt);
             if (commit) {
-                feed.owe(SpanLoss.remainder(paid, run.length, debt));
+                feed.owe(raised, SpanLoss.remainder(paid, run.length, debt, raised));
                 feed.paid(level, paid);
-                if (out > 0) drop.paid(level, out);
             }
-            return out;
+            return SpanLoss.output(paid, run.length, debt, raised);
         } finally {
             feed.leave();
         }
@@ -211,7 +272,10 @@ public final class SpanMastBlock extends BaseEntityBlock implements PowerInlet, 
         if (!run.linked()) return Component.translatable(STATUS + run.cause.name().toLowerCase(java.util.Locale.ROOT),
                 mode, run.length);
         var mate = pos.relative(state.getValue(FACING).getOpposite(), run.length);
-        if (!available(level, pos) || !available(level, mate)) return Component.translatable(STATUS + "hold", mode);
+        if (!available(level, pos) || !available(level, mate) && (run.bus != Bus.PARALLEL
+                || !available(level, state.getBlock() instanceof WindingBlock ? mate.below() : mate.above())))
+            return Component.translatable(STATUS + "hold", mode);
+        if (run.elevated()) return WindingBlock.performance(level, pos, state, mate, run);
         boolean drop = state.getValue(RECEIVE);
         int input = PowerCircuit.actualW(level, drop ? mate : pos);
         int output = PowerCircuit.actualW(level, drop ? pos : mate);
@@ -236,10 +300,15 @@ public final class SpanMastBlock extends BaseEntityBlock implements PowerInlet, 
         if (level instanceof ServerLevel server) {
             if (!PowerCableBlock.activePosition(server, pos) || PowerCableBlock.loaded(server, pos) != state)
                 return InteractionResult.FAIL;
-            var next = player.isSecondaryUseActive() ? state.cycle(DOWN) : state.cycle(RECEIVE);
+            var next = player.isSecondaryUseActive() ? state.cycle(DOWN)
+                    : this instanceof WindingBlock ? state.cycle(WindingBlock.LINK) : state.cycle(RECEIVE);
             if (!server.setBlockAndUpdate(pos, next)) return InteractionResult.FAIL;
             var current = server.getBlockState(pos);
-            if (current.is(this)) player.sendOverlayMessage(player.isSecondaryUseActive()
+            if (current.is(this) && this instanceof WindingBlock) {
+                var key = player.isSecondaryUseActive() ? current.getValue(DOWN) ? "top" : "front"
+                        : current.getValue(WindingBlock.LINK) ? "armed" : "isolated";
+                player.sendOverlayMessage(Component.translatable("status.veilmatics.line_winding." + key));
+            } else if (current.is(this)) player.sendOverlayMessage(player.isSecondaryUseActive()
                     ? Component.translatable(STATUS + (current.getValue(DOWN) ? "foot" : "front"))
                     : readStatus(server, pos, current));
         }

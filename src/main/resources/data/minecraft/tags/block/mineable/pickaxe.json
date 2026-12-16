@@ -47,6 +47,7 @@
     "veilmatics:flywheel_starter",
     "veilmatics:supply_yoke",
     "veilmatics:span_mast",
+    "veilmatics:line_winding",
     "veilmatics:gravity_winch",
     "veilmatics:thermal_breaker",
     "veilmatics:yard_light",

@@ -44,6 +44,7 @@ import io.github.tki_sor.veilmatics.server.GravityWinchBlock;
 import io.github.tki_sor.veilmatics.server.WeightFrameBlock;
 import io.github.tki_sor.veilmatics.server.Counterweight;
 import io.github.tki_sor.veilmatics.server.SpanMastBlock;
+import io.github.tki_sor.veilmatics.server.WindingBlock;
 import io.github.tki_sor.veilmatics.server.PoweredMineBlock;
 import io.github.tki_sor.veilmatics.server.RidgeTurbineBlock;
 import io.github.tki_sor.veilmatics.server.RiverPumpBlock;
@@ -92,6 +93,7 @@ import io.github.tki_sor.veilmatics.server.MechanicalPressBlock;
 import io.github.tki_sor.veilmatics.server.MeteredFeederBlock;
 import io.github.tki_sor.veilmatics.server.PowerProbeItem;
 import io.github.tki_sor.veilmatics.server.ParcelItem;
+import io.github.tki_sor.veilmatics.server.KitDocketItem;
 import io.github.tki_sor.veilmatics.server.PickingBenchBlock;
 import io.github.tki_sor.veilmatics.server.PickingEntity;
 import io.github.tki_sor.veilmatics.server.BandingBlock;
@@ -253,8 +255,11 @@ public final class ContentRegistry {
     public static final DeferredBlock<SpanMastBlock> SPAN_MAST = BLOCKS.registerBlock(
             "span_mast", SpanMastBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> SPAN_MAST_ITEM = ITEMS.registerSimpleBlockItem(SPAN_MAST);
+    public static final DeferredBlock<WindingBlock> LINE_WINDING = BLOCKS.registerBlock(
+            "line_winding", WindingBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> LINE_WINDING_ITEM = ITEMS.registerSimpleBlockItem(LINE_WINDING);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MastHead>> MAST_HEAD =
-            ENTITIES.register("mast_head", () -> new BlockEntityType<>(MastHead::new, SPAN_MAST.get()));
+            ENTITIES.register("mast_head", () -> new BlockEntityType<>(MastHead::new, SPAN_MAST.get(), LINE_WINDING.get()));
 
     public static final DeferredBlock<GravityWinchBlock> GRAVITY_WINCH = BLOCKS.registerBlock(
             "gravity_winch", GravityWinchBlock::new, p -> machine(p).noOcclusion());
@@ -294,6 +299,12 @@ public final class ContentRegistry {
     public static final DeferredBlock<MoonCellGeneratorBlock> MOON_CELL_GENERATOR = BLOCKS.registerBlock(
             "moon_cell_generator", MoonCellGeneratorBlock::new, ContentRegistry::machine);
     public static final DeferredItem<BlockItem> MOON_CELL_GENERATOR_ITEM = ITEMS.registerSimpleBlockItem(MOON_CELL_GENERATOR);
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<KitDocketItem.Bill>> EQUIPMENT_BILL =
+            COMPONENTS.registerComponentType("equipment_bill", p -> p.persistent(KitDocketItem.Bill.CODEC)
+                    .networkSynchronized(KitDocketItem.Bill.STREAM));
+    public static final DeferredItem<KitDocketItem> SITE_DOCKET =
+            ITEMS.registerItem("site_docket", KitDocketItem::new, p -> p.stacksTo(1));
 
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<ParcelItem.Lot>> PARCEL_LOT =
             COMPONENTS.registerComponentType("parcel_lot", p -> p.persistent(ParcelItem.Lot.CODEC)
@@ -527,6 +538,7 @@ public final class ContentRegistry {
                     output.accept(MECHANICAL_PRESS_ITEM.get());
                     output.accept(BANDER_ITEM.get());
                     output.accept(PICKING_BENCH_ITEM.get());
+                    output.accept(SITE_DOCKET.get());
                     output.accept(IRON_PLATE.get());
                     output.accept(MOON_INFUSER_ITEM.get());
                     output.accept(MOON_STEEL.get());
@@ -588,6 +600,7 @@ public final class ContentRegistry {
                     output.accept(THERMAL_BREAKER_ITEM.get());
                     output.accept(SUPPLY_YOKE_ITEM.get());
                     output.accept(SPAN_MAST_ITEM.get());
+                    output.accept(LINE_WINDING_ITEM.get());
                     output.accept(GRAVITY_WINCH_ITEM.get());
                     output.accept(WEIGHT_FRAME_ITEM.get());
                     output.accept(ELECTROLYSIS_CELL_ITEM.get());

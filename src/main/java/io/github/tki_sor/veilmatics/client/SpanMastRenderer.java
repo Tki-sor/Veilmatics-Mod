@@ -47,12 +47,14 @@ public final class SpanMastRenderer implements BlockEntityRenderer<MastHead, Spa
 
     @Override public State createRenderState() { return new State(); }
 
+    @Override public int getViewDistance() { return SpanLoss.BOOST_MAX + 32; }
+
     @Override public AABB getRenderBoundingBox(MastHead unit) {
         var state = unit.getBlockState();
         var box = new AABB(unit.getBlockPos());
         if (!state.hasProperty(SpanMastBlock.RECEIVE) || state.getValue(SpanMastBlock.RECEIVE)) return box;
         var line = state.getValue(SpanMastBlock.FACING).getOpposite();
-        return box.expandTowards(line.getStepX() * SpanLoss.MAX, 0, line.getStepZ() * SpanLoss.MAX);
+        return box.expandTowards(line.getStepX() * SpanLoss.BOOST_MAX, 0, line.getStepZ() * SpanLoss.BOOST_MAX);
     }
 
     @Override public void extractRenderState(MastHead unit, State state, float partial, Vec3 eye,

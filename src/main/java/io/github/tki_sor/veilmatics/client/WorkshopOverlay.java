@@ -210,7 +210,7 @@ public final class WorkshopOverlay {
             outputArrow(Vec3.atCenterOf(pos), state, 0xffffbf33);
         } else if (OpticalGuide.part(state)) {
             if (WorkshopPlan.preview().isEmpty()) OpticalGuide.hover(pos, state);
-        } else if (state.is(ContentRegistry.SPAN_MAST.get())) {
+        } else if (state.getBlock() instanceof SpanMastBlock) {
             overhead(pos, state, false);
         } else if (state.getBlock() instanceof YardLightBlock || state.getBlock() instanceof YardLightBlock.Receiver) {
             beamGuide(pos, state, false);
@@ -347,7 +347,7 @@ public final class WorkshopOverlay {
             state.getShape(EmptyBlockGetter.INSTANCE, pos).forAllBoxes((x, y, z, u, v, w) ->
                     Gizmos.cuboid(new AABB(x, y, z, u, v, w).move(pos), style).setAlwaysOnTop());
             if (WorkshopPlan.preview().size() == 1) OpticalGuide.aim(pos, state);
-        } else if (state.is(ContentRegistry.SPAN_MAST.get())) {
+        } else if (state.getBlock() instanceof SpanMastBlock) {
             state.getShape(EmptyBlockGetter.INSTANCE, pos).forAllBoxes((x, y, z, u, v, w) ->
                     Gizmos.cuboid(new AABB(x, y, z, u, v, w).move(pos), style).setAlwaysOnTop());
             overhead(pos, state, WorkshopPlan.preview().size() == 1);

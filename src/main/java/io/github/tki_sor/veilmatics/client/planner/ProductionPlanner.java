@@ -130,6 +130,12 @@ public final class ProductionPlanner extends WorkshopBoard {
         return !orders.isEmpty();
     }
 
+    /// Only called when the player personally unfolds a stamped sheet.
+    public static void adopt(io.github.tki_sor.veilmatics.server.KitDocketItem.Bill bill) {
+        var connection = Minecraft.getInstance().getConnection();
+        if (connection != null) BILLS.put(connection, bill.rows());
+    }
+
     public static List<KitOrder> equipment() {
         var connection = Minecraft.getInstance().getConnection();
         return connection == null ? List.of() : BILLS.getOrDefault(connection, List.of());
