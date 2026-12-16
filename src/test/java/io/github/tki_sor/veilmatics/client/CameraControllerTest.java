@@ -33,6 +33,7 @@ public final class CameraControllerTest {
         WorkshopGaitTest.run();
         orbitAngles();
         planning();
+        siteView();
         zoom();
         modes();
         System.out.println("CameraControllerTest OK");
@@ -116,6 +117,41 @@ public final class CameraControllerTest {
         check(CameraController.distance() == 32 && CameraController.yaw() == 270, "切回作坊时保留视角");
         CameraController.reset();
         check(CameraController.distance() == 15 && CameraController.yaw() == 0, "退出世界后复位");
+    }
+
+    private static void siteView() {
+        var level = LevelHeightAccessor.create(-64, 384);
+        var start = new Vec3(17.125, 74, -6.25);
+        for (int chunks = 1; chunks <= 32; chunks++)
+            check(CameraController.planLimit(chunks) == Math.clamp(12 * chunks, 32, 72), "加载半径约束总览");
+        for (int leave = 0; leave < 3; leave++) {
+            CameraController.reset();
+            CameraController.rotateBy(207.25, 3.75);
+            CameraController.zoom(-1.5, 0);
+            float close = CameraController.updateDistance(500_000_000L);
+            CameraController.togglePlan(start, level);
+            CameraController.zoom(-200, 1_000_000_000L);
+            check(CameraController.updateDistance(2_000_000_000L) == 72 && CameraController.wholeSite(), "全厂进入画面");
+            check(CameraController.focus(1).equals(start), "总览不移动施工原点");
+            check(WorkshopPicking.layerPoint(start.add(0, 72, 0), new Vec3(0,-1,0), 74).equals(start), "远景仍命中原施工平面");
+            check(!WorkshopPicking.inReach(start.add(0, 72, 0), start, 5.5), "抬高相机不延长触及范围");
+            if (leave == 0) CameraController.togglePlan(start, level);
+            if (leave == 1) CameraController.recenter();
+            if (leave == 2) { CameraController.toggle(); CameraController.toggle(); }
+            check(!CameraController.wholeSite() && CameraController.distance() == close
+                    && CameraController.yaw() == 207.25 && CameraController.pitch() == 58.75, "回到原来机位");
+        }
+        CameraController.togglePlan(start, level);
+        CameraController.zoom(-999, 0);
+        CameraController.togglePlan(start, level);
+        check(CameraController.updateDistance(1_000_000_000) < 32, "未画出的全景不会在跟随时迟到");
+        CameraController.togglePlan(start, level);
+        CameraController.zoom(-999, 0);
+        CameraController.updateDistance(1_000_000_000);
+        CameraController.zoom(11, 2_000_000_000L);
+        CameraController.togglePlan(start, level);
+        check(CameraController.distance() < 32 && CameraController.distance() > 24, "滚回近景后保留新距离");
+        CameraController.reset();
     }
 
     private static void zoom() {

@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -45,8 +46,8 @@ public final class BeltOrder {
             }
             if (!level.isClientSide()) {
                 BeltSeam.Sockets ports = (p, state, face) -> BeltSeam.socket(MachinePorts.resolve(level, p, state), face);
-                if (!agrees(inlet, BeltSeam.inspect(level, run.getFirst(), true, ports))
-                        || !agrees(outlet, BeltSeam.inspect(level, run.getLast(), false, ports))) return null;
+                if (!agrees(inlet, BeltSeam.inspect(level, run.getFirst(), true, ports, inlet == BeltSeam.ORIGINAL))
+                        || !agrees(outlet, BeltSeam.inspect(level, run.getLast(), false, ports, outlet == BeltSeam.ORIGINAL))) return null;
             }
             return run.get(index);
         }
@@ -113,8 +114,21 @@ public final class BeltOrder {
         return next.plan();
     }
 
+    static boolean missing(BlockPlaceContext context) {
+        if (context.getHand() != InteractionHand.MAIN_HAND
+                || !(context.getPlayer() instanceof ServerPlayer player) || !WorkshopReach.active(player)) return false;
+        // A dropped, superseded or late manifest is not permission to reinterpret
+        // the click as player yaw. Vanilla first-person placement is unchanged.
+        player.sendOverlayMessage(Component.translatable("belt.veilmatics.stale"));
+        return true;
+    }
+
     static @Nullable BlockState approved(Run plan, BlockPlaceContext context) {
         var player = context.getPlayer();
+        // The item must not override the approved facing or inject a saved
+        // buffer after BlockItem has checked the paid state.
+        var stack = context.getItemInHand();
+        if (stack.has(DataComponents.BLOCK_STATE) || stack.has(DataComponents.BLOCK_ENTITY_DATA)) return null;
         var picked = plan.resolve(context.getLevel(), context.getClickedPos());
         if (picked == null || player instanceof ServerPlayer sp && (!WorkshopReach.active(sp)
                 || !MachinePorts.permitted(sp, sp.level(), context.getClickedPos())

@@ -17,6 +17,12 @@ public final class BuildRouteTest {
     public static void main(String[] args) {
         crossings();
         materialDirection();
+        var held = new BeltTip(new BlockPos(11, 77, -5), 418.25, 248.5);
+        check(held.holds(77, 212, 101, true), "中键抓取指针不改变带尾");
+        check(held.holds(77, 418.65, 248.1, false), "释放中键时的亚像素回差不加一段");
+        check(!held.holds(77, 420, 248, false), "主动移动指针恢复续铺");
+        check(!held.holds(78, 418.25, 248.5, true), "主动换层立即放开，不借旧层命中");
+        check(!held.holds(77, Double.NaN, 0, false), "无效投影不得锁格");
         BlockPos o = BlockPos.ZERO;
         var curve = BuildRoute.trace(List.of(o, o.east(4).north(3)), true, 1).cells();
         var eye = Vec3.atCenterOf(o.north(2).above());
@@ -55,7 +61,16 @@ public final class BuildRouteTest {
                 && BeltRoute.slope(descent.cells(), 2) == Slope.DOWN, "连续下坡");
         var rampCorner = BeltRoute.trace(List.of(o, o.east().north().above()), List.of(), true);
         check(rampCorner.valid() && rampCorner.cells().get(1).equals(o.east().above()), "拐角留平带");
-        check(!BeltRoute.trace(List.of(o, o.east().north().above(2)), List.of(), true).valid(), "坡长不足");
+        var tooSteep = BeltRoute.trace(List.of(o.west(3), o, o.east().above(2), o.east(3).above(2)),
+                List.of(), true);
+        check(!tooSteep.valid() && tooSteep.cells().get(3).equals(o)
+                && tooSteep.issue().reason() == BeltLayout.Fault.RAMP
+                && tooSteep.issue().index() == 3, "坡长不足锁在原落脚点");
+        check(tooSteep.cells().reversed().get(tooSteep.issue(true).index()).equals(o), "反转后标记同一格");
+        var crossed = BeltRoute.trace(List.of(o, o.east(), o.east().south(), o.south(), o, o.west()),
+                List.of(), true);
+        check(crossed.issue().index() == 4 && crossed.issue(true).index() == 1
+                && crossed.issue().reason() == BeltLayout.Fault.DUPLICATE, "同层压线，圈出重叠点");
         check(!BeltRoute.trace(List.of(o.above(), o.east(), o.east(2).above()), List.of(), true).valid(), "谷底重叠");
         check(BeltRoute.trace(List.of(o, o.east(128)), List.of(), true).overflow(), "传送带上限");
         check(BuildRoute.trace(List.of(), true, 1).cells().isEmpty(), "空路径");

@@ -13,7 +13,13 @@ public final class OverheadTravelTest {
     public static void main(String[] args) {
         orders();
         opticalRoutes();
-        for (int span = 1; span <= OverheadTravel.MAX_SPAN; span++) roundTrip(span);
+        for (int span = 1; span <= OverheadTravel.MAX_SPAN; span++) {
+            roundTrip(span);
+            for (int origin = 1; origin < span; origin++) {
+                collectAt(origin, span, true);
+                collectAt(origin, span, false);
+            }
+        }
         for (int i : new int[]{-1, 0, OverheadTravel.MAX_SPAN + 1}) {
             try {
                 OverheadTravel.pick(i);
@@ -89,6 +95,37 @@ public final class OverheadTravelTest {
         if (Math.abs(value - expected) > .00001F || !Float.isFinite(value)) {
             throw new AssertionError(value + " != " + expected);
         }
+    }
+
+    /// A pickup starts and ends on an actual rail, with a second brake
+    /// before closing the tongs. Never interpolate from the motor on reload.
+    private static void collectAt(int origin, int span, boolean cancel) {
+        int paid = 0;
+        var car = OverheadTravel.approach(origin);
+        int passes = 0;
+        while (car.phase() != Phase.HOME) {
+            if (++passes > 40) throw new AssertionError("runaway " + car);
+            var prior = car;
+            if (prior.phase() == Phase.DESCEND) {
+                if (!cancel) paid += prior.nextCost();
+                car = cancel ? prior.cancel() : prior.collect(span);
+            } else {
+                paid += prior.nextCost();
+                car = prior.advance();
+            }
+            close(prior.reach(1), car.reach(0));
+            close(prior.lowered(1), car.lowered(0));
+            if (cancel && car.loaded()) throw new AssertionError("empty return carries a lot");
+            if (car.loaded() && car.reach(0) < origin) throw new AssertionError("pickup moved backwards");
+            for (int frame = 0; frame <= 64; frame++) {
+                float u = frame / 64F;
+                float x = car.reach(u);
+                if (x < 0 || x > span || x != car.column() && car.lowered(u) > 0)
+                    throw new AssertionError(car + " moving with a lowered sling");
+            }
+        }
+        int cost = cancel ? 200 * origin : 100 * (origin + span) + 500 * (span - origin + 1);
+        if (paid != cost) throw new AssertionError("wanted " + cost + " got " + paid);
     }
 
     private static void roundTrip(int span) {

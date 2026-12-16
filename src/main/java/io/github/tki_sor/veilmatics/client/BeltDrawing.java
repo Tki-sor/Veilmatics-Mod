@@ -12,6 +12,7 @@ import io.github.tki_sor.veilmatics.server.BeltOrder;
 import io.github.tki_sor.veilmatics.server.BeltSeam;
 import io.github.tki_sor.veilmatics.server.ConveyorGeometry;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -37,7 +38,9 @@ import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlers
 public final class BeltDrawing {
     private BeltDrawing() {}
 
-    private static Direction memory, manual;
+    private static Direction memory, manual, offer;
+    private static BlockPos offeredAt;
+    private static WeakReference<ClientLevel> session = new WeakReference<>(null);
     private static boolean backwards;
     private static Issue issue = Issue.CLEAR;
     private static List<Step> tiles = List.of();
@@ -47,11 +50,12 @@ public final class BeltDrawing {
     private static int serial, lastQuery = Integer.MIN_VALUE;
     private static final LinkedHashMap<Face,Port> PORTS = new LinkedHashMap<>();
     private record Face(BlockPos machine, Direction side) {}
-    private record Port(BlockState state, int ticket, int expires, int socket) {}
+    private record Port(BlockState state, int ticket, int retry, int expires, int socket) {}
     private record Receipt(int sequence, Step placed, Direction remember) {}
     private static Receipt receipt;
 
     static void clear() {
+        offeredAt = null;
         manual = null;
         backwards = false;
         unlock();
@@ -61,7 +65,7 @@ public final class BeltDrawing {
 
     static void leave() {
         clear();
-        memory = null;
+        // Returning to first person cancels the drawing, not the last paid heading.
         PORTS.clear();
         lastQuery = Integer.MIN_VALUE;
         receipt = null;
@@ -88,13 +92,29 @@ public final class BeltDrawing {
         if (tiles.size() > 1) backwards = !backwards;
     }
 
+    private static void checkWorld(ClientLevel level) {
+        if (level != session.get()) {
+            memory = null;
+            offeredAt = null;
+            session = new WeakReference<>(level);
+        }
+    }
+
     static BlockState single(ClientLevel level, BlockPos pos) {
+        checkWorld(level);
         if (memory == null) memory = Direction.fromYRot(CameraController.yaw());
         if (manual == null && BeltLayout.present(level, pos)) {
             var old = level.getBlockState(pos);
             if (old.is(ContentRegistry.BELT.get())) return Step.read(pos, old, true).state();
         }
-        Direction face = manual != null ? manual : BeltSeam.suggest(level, pos, memory, BeltDrawing::socket);
+        Direction face = manual;
+        if (face == null) {
+            // A second valid neighbour arriving over the network must not
+            // undo the suggestion already visible on this exact tile.
+            face = BeltSeam.suggest(level, pos, memory, pos.equals(offeredAt) ? offer : memory, BeltDrawing::socket);
+            offeredAt = pos.immutable();
+            offer = face;
+        }
         return ContentRegistry.BELT.get().defaultBlockState().setValue(TransportBlock.FACING, face);
     }
 
@@ -108,17 +128,18 @@ public final class BeltDrawing {
         var key = new Face(machine.immutable(), side);
         int tick = player.tickCount;
         var previous = PORTS.get(key);
-        if (previous != null && previous.state == state && tick <= previous.expires) return previous.socket;
+        boolean same = previous != null && previous.state == state;
+        int keep = same && tick <= previous.expires ? previous.socket : BeltSeam.UNKNOWN;
+        if (same && tick <= previous.retry) return keep;
         if (tick != lastQuery) {
             lastQuery = tick;
-            int keep = previous != null && previous.state == state && tick - previous.expires <= 2
-                    ? previous.socket : BeltSeam.UNKNOWN;
-            PORTS.put(key, new Port(state, ++serial, tick + 6, keep));
+            // Sending a query is not evidence of a usable port. Only a reply
+            // renews the lease, even when the player keeps hovering a hidden side.
+            PORTS.put(key, new Port(state, ++serial, tick + 6, same ? previous.expires : tick, keep));
             if (PORTS.size() > 16) PORTS.pollFirstEntry();
             ClientPacketDistributor.sendToServer(new BeltOrder.Check(machine, side, serial));
-            return keep;
         }
-        return BeltSeam.UNKNOWN;
+        return keep;
     }
 
     @SubscribeEvent
@@ -127,7 +148,8 @@ public final class BeltDrawing {
             for (var line : PORTS.entrySet()) {
                 var old = line.getValue();
                 if (old.ticket != reply.serial()) continue;
-                line.setValue(new Port(old.state, old.ticket, ctx.player().tickCount + 12, reply.socket()));
+                int tick = ctx.player().tickCount;
+                line.setValue(new Port(old.state, old.ticket, tick + 10, tick + 20, reply.socket()));
                 return;
             }
         });
@@ -137,12 +159,14 @@ public final class BeltDrawing {
         return expected != BeltSeam.UNKNOWN && found != BeltSeam.UNKNOWN && expected != found;
     }
 
-    static Issue inspect(ClientLevel level, List<Cell> cells, boolean steep) {
+    static Issue inspect(ClientLevel level, List<Cell> cells, Issue shape) {
         issue = Issue.CLEAR;
         if (cells.isEmpty()) {
             tiles = List.of();
             return issue;
         }
+        checkWorld(level);
+        if (!frozen.isEmpty() && frozen.size() != cells.size()) return issue = new Issue(Fault.STALE, 0);
         var route = new ArrayList<Step>(cells.size());
         for (var c : cells) {
             var live = BeltLayout.present(level, c.pos()) ? level.getBlockState(c.pos()) : null;
@@ -151,9 +175,9 @@ public final class BeltDrawing {
                     built, built && live.getValue(TransportBlock.UPGRADED)));
         }
         tiles = List.copyOf(route);
+        if (shape.index() >= 0) return issue = shape;
         issue = BeltLayout.geometry(tiles);
         if (issue != Issue.CLEAR) return issue;
-        if (steep) return issue = new Issue(Fault.RAMP, tiles.size()-1);
         for (int i = 0; i < route.size(); i++) {
             var step = route.get(i);
             var fault = BeltLayout.fit(level, step);
@@ -163,15 +187,16 @@ public final class BeltDrawing {
             }
         }
         int last = route.size()-1;
-        var from = BeltSeam.inspect(level, route.getFirst(), true, BeltDrawing::socket);
-        var to = BeltSeam.inspect(level, route.getLast(), false, BeltDrawing::socket);
-        inlet = from.stamp();
-        outlet = to.stamp();
+        var original = frozen.isEmpty() ? route : frozen;
+        var from = BeltSeam.inspect(level, route.getFirst(), true, BeltDrawing::socket, original.getFirst().built());
+        var to = BeltSeam.inspect(level, route.getLast(), false, BeltDrawing::socket, original.getLast().built());
+        inlet = frozen.isEmpty() || from.stamp() != BeltSeam.UNKNOWN ? from.stamp() : lockedIn;
+        outlet = frozen.isEmpty() || to.stamp() != BeltSeam.UNKNOWN ? to.stamp() : lockedOut;
         if (from.fault() != Fault.NONE) return issue = new Issue(from.fault(), 0);
         if (to.fault() != Fault.NONE) return issue = new Issue(to.fault(), last);
         if (!frozen.isEmpty()) {
-            if (!route.getFirst().built() && changed(lockedIn, inlet)) return issue = new Issue(Fault.STALE, 0);
-            if (!route.getLast().built() && changed(lockedOut, outlet)) return issue = new Issue(Fault.STALE, last);
+            if (changed(lockedIn, inlet)) return issue = new Issue(Fault.STALE, 0);
+            if (changed(lockedOut, outlet)) return issue = new Issue(Fault.STALE, last);
         }
         return issue;
     }

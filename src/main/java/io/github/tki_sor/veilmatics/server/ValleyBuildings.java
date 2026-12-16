@@ -22,7 +22,7 @@ final class ValleyBuildings {
     /// enters simulation. Decline the whole job rather than flattening it.
     static boolean clear(ServerLevel level) {
         var at = new BlockPos.MutableBlockPos();
-        for (int x = -43; x <= 34; x++) for (int z = -17; z <= 34; z++) {
+        for (int x = -43; x <= 36; x++) for (int z = -17; z <= 34; z++) {
             if (!upper(x, z) && !lower(x, z)) continue;
             int y = lower(x, z) ? LOWER : DATUM;
             if (level.getBlockState(at.set(x, y, z)) != apron(x, z)
@@ -72,7 +72,7 @@ final class ValleyBuildings {
                 if (z == 4 && x < -1 || z == -12 && x >= 0 && x <= 12) ground = deck;
                 if ((x == -3 || x == 19 || x == 32) && (z == -10 || z == 0 || z == 10)
                         || (z == -11 || z == 7) && (x == 1 || x == 8 || x == 15 || x == 24)
-                        || x == -1 && (z == -8 || z == -4) || x == 18 && (z == 2 || z == 7)) ground = lens;
+                        || x == -1 && (z == -8 || z == -4) || x == 18 && z == 7 || x == 33 && (z == 1 || z == 3)) ground = lens;
             }
             if (ground == null) continue;
             var pos = new BlockPos(x, west ? LOWER : DATUM, z);
@@ -141,7 +141,7 @@ final class ValleyBuildings {
         }
         // Dock lights sit off the line of sight to the moving hanger.
         for (var at : new BlockPos[] {new BlockPos(-33, LOWER + 1, -4), BASE.offset(-1, 1, -8),
-                BASE.offset(18, 1, -3), BASE.offset(18, 1, 5)}) {
+                BASE.offset(18, 1, -3), BASE.offset(18, 1, 6)}) {
             pier(level, at, 3);
             lamp(level, at.above(3), UP);
         }

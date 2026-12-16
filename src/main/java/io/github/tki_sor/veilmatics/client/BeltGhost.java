@@ -10,7 +10,9 @@ import java.util.List;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
 import net.minecraft.network.chat.Component;
@@ -25,15 +27,17 @@ final class BeltGhost {
     private static final int ERROR = 0xffff775e;
     private static final int SHADE = 0xe0132430;
 
-    private static List<Cell> inked;
-
     private BeltGhost() {}
 
-    static void begin() { inked = null; }
-
     static boolean shown() {
-        return inked == WorkshopPlan.preview() && WorkshopPlan.belt() && !WorkshopMode.combat() && !WorkshopPlan.preview().isEmpty()
-                && WorkshopDock.visible() && CameraController.projectionReady();
+        // HUD extraction may precede this frame's gizmo pass. Check the same live
+        // snapshot, not identity with the previous frame's disposable list.
+        if (!WorkshopPlan.belt() || WorkshopMode.combat() || ModulePlanner.active()
+                || Minecraft.getInstance().isPaused() || !WorkshopDock.visible()
+                || !CameraController.projectionReady()) return false;
+        var cells = WorkshopPlan.preview();
+        return !cells.isEmpty() && cells.getFirst().state().is(
+                io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.BELT.get());
     }
 
     private static Vec3 top(Cell tile) {
@@ -46,8 +50,19 @@ final class BeltGhost {
                 .add(0, grade == (input ? Slope.DOWN : Slope.UP) ? 1.03 : .03, 0);
     }
 
+    static void reversal(BlockPos pos, BlockState after) {
+        var cell = new Cell(pos, after, Status.READY);
+        var exit = TransportBlock.output(after);
+        var back = lip(cell, exit, true);
+        var front = lip(cell, exit, false);
+        var tip = back.lerp(front, .93);
+        var root = back.lerp(front, .53);
+        stroke(back.lerp(front, .07), tip, IVORY, 3);
+        stroke(root.relative(exit.getClockWise(), .23), tip, SEA, 4);
+        stroke(root.relative(exit.getCounterClockWise(), .23), tip, SEA, 4);
+    }
+
     static void draw(List<Cell> run, int i, int rgb) {
-        inked = run;
         var tile = run.get(i);
         boolean first = i == 0, last = i == run.size() - 1;
         boolean bad = tile.status() == Status.BLOCKED;
@@ -94,8 +109,10 @@ final class BeltGhost {
     private static int withAlpha(int rgb, int alpha) { return rgb & 0xffffff | alpha << 24; }
 
     private static void stroke(Vec3 a, Vec3 b, int color, float width) {
-        Gizmos.line(a, b, SHADE, width + 2).setAlwaysOnTop();
+        // Draw the core first: gizmos share a depth-writing line layer.
+        // At equal depth the first sample wins, so the rim may not cover it.
         Gizmos.line(a, b, color, width).setAlwaysOnTop();
+        Gizmos.line(a, b, SHADE, width + 2).setAlwaysOnTop();
     }
 
     private static Component word(String key) { return Component.translatable("belt.veilmatics." + key); }

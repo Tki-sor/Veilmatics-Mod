@@ -15,6 +15,8 @@ public final class CameraController {
     private static final double ORBIT_SENSITIVITY = 0.25;
     private static final float MIN_DISTANCE = 6.0F;
     private static final float MAX_DISTANCE = 32.0F;
+    private static final float SITE_DISTANCE = 72.0F;
+    private static float returnDistance = DEFAULT_DISTANCE;
     private static final double ZOOM_PER_STEP = Math.log(1.10);
     private static final CameraRail rail = new CameraRail();
     private static float visibleYaw, visiblePitch;
@@ -101,6 +103,23 @@ public final class CameraController {
         return (float) distance;
     }
 
+    /// The camera can survey a factory, but the hands stay with the player.
+    /// Leave a quarter of the visible radius beyond the plane under the
+    /// cursor. Never request another chunk or change server reach for this.
+    static float planLimit(int chunks) {
+        return Math.clamp(chunks * 12f, MAX_DISTANCE, SITE_DISTANCE);
+    }
+
+    private static float zoomLimit() {
+        if (!planning) return MAX_DISTANCE;
+        var mc = Minecraft.getInstance();
+        return mc == null ? SITE_DISTANCE : planLimit(mc.options.getEffectiveRenderDistance());
+    }
+
+    static boolean wholeSite() {
+        return planning && distance > MAX_DISTANCE;
+    }
+
     public static void zoom(double steps) {
         if (Double.isFinite(steps) && steps != 0) resumeFollow();
         zoom(steps, System.nanoTime());
@@ -108,7 +127,10 @@ public final class CameraController {
 
     static void zoom(double steps, long now) {
         if (!Double.isFinite(steps) || steps == 0) return;
-        double next = Math.clamp(zoomTarget * Math.exp(-steps * ZOOM_PER_STEP), MIN_DISTANCE, MAX_DISTANCE);
+        aim(Math.clamp(zoomTarget * Math.exp(-steps * ZOOM_PER_STEP), MIN_DISTANCE, zoomLimit()), now);
+    }
+
+    private static void aim(double next, long now) {
         if (next == zoomTarget) return;
         // Retarget the distance actually displayed, not an unrendered extrapolation of the old goal.
         // While moving, coalesce inputs until the next frame without resetting its elapsed time.
@@ -145,6 +167,10 @@ public final class CameraController {
         }
         if (!enabled && !rail.moving()) return;
         frameTime = System.nanoTime();
+        if (planning && zoomTarget > MAX_DISTANCE) {
+            // Display settings or the server view distance can change in Plan.
+            aim(Math.min(zoomTarget, zoomLimit()), frameTime);
+        }
         reduced = WorkshopMotion.reduced();
         boolean finishing = !enabled && rail.moving();
         rail.sample(frameTime, reduced);
@@ -228,12 +254,21 @@ public final class CameraController {
     }
 
     static void recenter() {
-        rail.reset();
+        if (planning) cutTo(CameraRail.PLAN);
+        else rail.reset();
         showBody = true;
         stopPlan();
     }
 
+    private static void restoreFollowRange() {
+        // cutTo has already captured the *visible* radius. The shorter
+        // destination is the other end of that same interruptible transition.
+        if (zoomTarget > MAX_DISTANCE) setDistance(returnDistance);
+        else if (distance > MAX_DISTANCE) setDistance((float) zoomTarget);
+    }
+
     private static void stopPlan() {
+        if (planning) restoreFollowRange();
         stopOrbit();
         projectionReady = false;
         dragging = false;
@@ -250,9 +285,16 @@ public final class CameraController {
         // A request to plan during the return trip reverses it.
         cutTo(CameraRail.PLAN);
         enabled = true;
+        if (planning) restoreFollowRange();
+        else returnDistance = (float) zoomTarget;
         planning = !planning;
         if (planning) {
-            lockedLayer = Math.clamp(Mth.floor(position.y), level.getMinY(), level.getMaxY());
+            // Only the world beneath an active editor can restore a pinned
+            // belt. A new scene must not load a stack or read an old route.
+            int layer = Mth.floor(position.y);
+            var mc = Minecraft.getInstance();
+            if (mc != null && mc.level == level) layer = WorkshopPlan.resumeLayer(layer);
+            lockedLayer = Math.clamp(layer, level.getMinY(), level.getMaxY());
             previous = center = new Vec3(position.x, lockedLayer, position.z);
         }
     }
@@ -287,6 +329,7 @@ public final class CameraController {
         var mc = Minecraft.getInstance();
         WorkshopDock.stopPinning();
         WorkshopMode.releaseWorldInput(mc);
+        WorkshopPlan.holdTip();
         orbiting = true;
         mc.mouseHandler.grabMouse();
     }
@@ -345,6 +388,7 @@ public final class CameraController {
         var window = mc.getWindow();
         int w = window.getGuiScaledWidth(), h = window.getGuiScaledHeight();
         double x = cursorX(), y = cursorY();
+        WorkshopPlan.holdTip();
         if (projectionReady && camera.isInitialized()) {
             var inverse = WorkshopPicking.inverseProjection(camera);
             var origin = camera.position();
@@ -410,6 +454,8 @@ public final class CameraController {
     static void reset() {
         WorkshopMode.reset();
         pointerOwned = false;
+        // A world change is not a view transition across levels.
+        planning = false;
         enabled = true;
         yaw = 0.0F;
         pitch = DEFAULT_PITCH;

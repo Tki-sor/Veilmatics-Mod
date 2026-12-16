@@ -23,6 +23,7 @@ import net.minecraft.gizmos.Gizmos;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
@@ -47,7 +48,6 @@ public final class WorkshopOverlay {
     public static void draw(RenderFrameEvent.Pre event) {
         submitted = null;
         ModuleOverlay.begin();
-        BeltGhost.begin();
         var mc = Minecraft.getInstance();
         var frame = mc.gameRenderer.gameRenderState();
         if (!frame.shouldRenderLevel || mc.isPaused() || mc.gui.hud.isHidden()
@@ -217,7 +217,14 @@ public final class WorkshopOverlay {
         });
         if (PlanPlacement.transport(state) || state.is(ContentRegistry.SLUICE.get())) {
             var mc = Minecraft.getInstance();
-            if (!state.is(ContentRegistry.BELT.get()) || CameraController.planning()
+            var stack = mc.player.getMainHandItem();
+            if (state.is(ContentRegistry.BELT.get()) && !state.getValue(TransportBlock.OCCUPIED)
+                    && stack.is(Items.COMPASS) && stack.getComponentsPatch().isEmpty()
+                    && !mc.player.isSecondaryUseActive() && !WorkshopMode.combat()
+                    && mc.player.isWithinBlockInteractionRange(pos, 0)) {
+                // This is a deliberate, single-tile edit, not the route reversal key.
+                BeltGhost.reversal(pos, TransportBlock.Belt.reversed(state));
+            } else if (!state.is(ContentRegistry.BELT.get()) || CameraController.planning()
                     || pos.equals(WorkshopTarget.blockPosition(mc))
                     || mc.player.getMainHandItem().is(ContentRegistry.POWER_PROBE.get())
                     || mc.player.getOffhandItem().is(ContentRegistry.POWER_PROBE.get())) {

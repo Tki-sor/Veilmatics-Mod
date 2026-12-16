@@ -11,6 +11,7 @@ import net.minecraft.world.level.block.state.BlockState;
 /// Dock answers concern only a face, never the recipe, filter or contents behind it.
 public final class BeltSeam {
     public static final int UNKNOWN = -1, CLOSED = 0, IN = 1, OUT = 2;
+    static final int ORIGINAL = 8;
     private static final int OPEN = 4;
     private BeltSeam() {}
 
@@ -54,7 +55,8 @@ public final class BeltSeam {
 
     /// One arrow pointing into the new cell extends it. A receiving socket can
     /// likewise pull the arrow towards it. Two different suggestions cancel out.
-    public static Direction suggest(Level level, BlockPos pos, Direction remembered, Sockets sockets) {
+    public static Direction suggest(Level level, BlockPos pos, Direction remembered,
+                                    Direction current, Sockets sockets) {
         int mask = 0;
         for (var toward : Direction.Plane.HORIZONTAL) {
             var next = pos.relative(toward);
@@ -79,16 +81,23 @@ public final class BeltSeam {
                 int port = sockets.at(next, state, toward.getOpposite());
                 if (port == IN) mask |= 1 << toward.get2DDataValue();
                 if (port == OUT) mask |= 1 << toward.getOpposite().get2DDataValue();
-                if (port == (IN | OUT)) return remembered;
+                if (port == (IN | OUT)) return current;
             }
         }
-        return Integer.bitCount(mask) == 1 ? Direction.from2DDataValue(Integer.numberOfTrailingZeros(mask)) : remembered;
+        if (mask == 0) return remembered;
+        return Integer.bitCount(mask) == 1 ? Direction.from2DDataValue(Integer.numberOfTrailingZeros(mask)) : current;
     }
 
     /// A pre-existing rear belt facing across this lane may simply pass by.
     /// Do not confuse an adjacent parallel line with a required connection.
     public static End inspect(Level level, Step step, boolean inlet, Sockets sockets) {
-        if (step.built()) return End.FREE;
+        return inspect(level, step, inlet, sockets, step.built());
+    }
+
+    /// Ignore the back of a belt that already existed before the player started.
+    /// A newly paid endpoint is still part of this order even after its first ACK.
+    public static End inspect(Level level, Step step, boolean inlet, Sockets sockets, boolean original) {
+        if (original && step.built()) return new End(Fault.NONE, ORIGINAL);
         var pos = inlet ? step.inlet() : step.outlet();
         if (!BeltLayout.present(level, pos)) return End.PENDING;
         var state = level.getBlockState(pos);

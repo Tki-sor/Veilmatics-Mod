@@ -14,6 +14,7 @@ import io.github.tki_sor.veilmatics.server.ParcelItem;
 import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
 import io.github.tki_sor.veilmatics.simulation.OverheadTravel;
 import java.util.UUID;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -43,6 +44,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 public final class CraneOrderGameTests {
     private static final Identifier ID = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "crane_replenish");
     private static final Identifier LOTS = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "crane_band_receipt");
+    private static final Identifier COLLECT = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "crane_collection");
     private static final BlockPos MOTOR = new BlockPos(3, 2, 5);
     private static final BlockPos BOILER = MOTOR.west(2);
     private static final BlockPos A = MOTOR.east(2).above();
@@ -52,6 +54,7 @@ public final class CraneOrderGameTests {
 
     @SubscribeEvent public static void registerFunctions(RegisterEvent event) {
         event.register(Registries.TEST_FUNCTION, registry -> {
+            registry.register(COLLECT, CraneOrderGameTests::collect);
             registry.register(ID, CraneOrderGameTests::line);
             registry.register(LOTS, CraneOrderGameTests::lots);
         });
@@ -59,8 +62,8 @@ public final class CraneOrderGameTests {
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var template = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test");
-        for (var id : new Identifier[] { ID, LOTS }) {
-            var data = new TestData<>(event.registerEnvironment(id), template, 650, 0, true);
+        for (var id : new Identifier[] { ID, LOTS, COLLECT }) {
+            var data = new TestData<>(event.registerEnvironment(id), template, id == COLLECT ? 980 : 650, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
     }
@@ -143,6 +146,107 @@ public final class CraneOrderGameTests {
                     t.assertValueEqual(signals, 20, "每次签收半秒，拒收不发信号");
                     int rest = EnergyBuffer.storedJ(t.getLevel(), t.absolutePos(BOILER), t.getBlockState(BOILER));
                     t.assertValueEqual(rest, 28_000 - 2 * 1_700, "整捆与散料两趟实付");
+                    t.succeed();
+                }
+            }
+        });
+    }
+
+    private static void reverse(GameTestHelper t, BlockPos plate) {
+        var player = new FakePlayer(t.getLevel(), new GameProfile(UUID.randomUUID(), "stop"));
+        var pos = t.absolutePos(plate);
+        player.setPos(Vec3.atBottomCenterOf(pos.south(2).below()));
+        player.setShiftKeyDown(true);
+        var probe = new ItemStack(POWER_PROBE.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND, probe);
+        var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.SOUTH, pos, false);
+        boolean before = t.getBlockState(plate).getValue(CraneStopBlock.SOURCE);
+        var result = player.gameMode.useItemOn(player, t.getLevel(), probe, InteractionHand.MAIN_HAND, hit);
+        t.assertTrue(result.consumesAction() && t.getBlockState(plate).getValue(CraneStopBlock.SOURCE) != before,
+                "测电笔潜行切换发货，原牌原样品");
+    }
+
+    private static void reload(GameTestHelper t) {
+        var world = t.getLevel();
+        var pos = t.absolutePos(MOTOR);
+        var old = t.getBlockEntity(MOTOR, BridgeCraneEntity.class);
+        var registry = world.registryAccess();
+        var back = BlockEntity.loadStatic(pos, t.getBlockState(MOTOR), old.saveWithFullMetadata(registry), registry);
+        t.assertTrue(back instanceof BridgeCraneEntity, "保存并恢复运行中的行车");
+        world.removeBlockEntity(pos);
+        world.setBlockEntity(back);
+        var fresh = t.getBlockEntity(MOTOR, BridgeCraneEntity.class);
+        t.assertTrue(old.travel().equals(fresh.travel()) && ItemStack.matches(old.cargo(), fresh.cargo())
+                && old.started() == fresh.started(), "方向、实际货物和已付行程必须保留");
+    }
+
+    /// Both feeds stay live. The second is allowed to dispatch one copper
+    /// article per trip. Interrupt one empty approach and one loaded trip.
+    private static void collect(GameTestHelper t) {
+        var start = crate(t, 0);
+        var mid = crate(t, 2);
+        var tail = crate(t, 4);
+        start.setItem(0, new ItemStack(Items.IRON_INGOT, 17));
+        mid.setItem(0, new ItemStack(Items.IRON_INGOT, 6));
+        mid.setItem(1, new ItemStack(Items.COPPER_INGOT, 2));
+        for (int i = 1; i <= 4; i++)
+            t.setBlock(MOTOR.east(i), CRANE_RAIL.get().defaultBlockState().setValue(CraneRailBlock.AXIS, Direction.Axis.X));
+        t.setBlock(A, CRANE_STOP.get().defaultBlockState().setValue(CraneStopBlock.AXIS, Direction.Axis.X));
+        card(t, A, 1);
+        reverse(t, A);
+        t.setBlock(BOILER, STEAM_GENERATOR.get().defaultBlockState()
+                .setValue(SteamGeneratorBlock.FACING, Direction.EAST).setValue(SteamGeneratorBlock.CHARGE, 7));
+        t.setBlock(MOTOR.west(), POWER_CABLE.get());
+        t.setBlock(MOTOR, BRIDGE_CRANE.get().defaultBlockState().setValue(BridgeCraneBlock.FACING, Direction.EAST));
+        t.onEachTick(new Runnable() {
+            int stage, pulses, waitTicks;
+
+            @Override public void run() {
+                var crane = t.getBlockEntity(MOTOR, BridgeCraneEntity.class);
+                var flight = crane.travel();
+                var phase = flight.phase();
+                var held = crane.cargo();
+                int sent = tail.countItem(Items.COPPER_INGOT);
+                int iron = tail.countItem(Items.IRON_INGOT);
+                t.assertValueEqual(sent + mid.countItem(Items.COPPER_INGOT)
+                        + (held.is(Items.COPPER_INGOT) ? held.getCount() : 0), 2, "中途仓＋夹具＋末仓逐刻核铜");
+                t.assertValueEqual(iron + start.countItem(Items.IRON_INGOT)
+                        + (held.is(Items.IRON_INGOT) ? held.getCount() : 0), 17, "首站逐刻核铁");
+                t.assertValueEqual(mid.countItem(Items.IRON_INGOT), 6, "青牌只取铜，不接收首站铁");
+                if (t.getBlockState(A).getValue(CraneStopBlock.ARRIVAL)) {
+                    pulses++;
+                    t.assertTrue(held.is(Items.COPPER_INGOT) && held.getCount() == 1, "出仓后才举牌，不预收");
+                }
+                if (stage == 0 && phase == OverheadTravel.Phase.SEEK) {
+                    t.assertValueEqual(iron, 16, "首仓仍有存货也要轮收");
+                    t.assertTrue(held.isEmpty() && mid.countItem(Items.COPPER_INGOT) == 2, "不提前预扣");
+                    reload(t);
+                    stage++;
+                } else if (stage == 1 && phase == OverheadTravel.Phase.DESCEND) {
+                    t.setBlock(A.above(), Blocks.REDSTONE_BLOCK);
+                    stage++;
+                } else if (stage == 2 && phase == OverheadTravel.Phase.BACK) {
+                    t.assertTrue(sent == 0 && held.isEmpty() && pulses == 0, "临时锁牌空返，不提货不签收");
+                    t.setBlock(A.above(), Blocks.AIR);
+                    stage++;
+                } else if (stage == 3 && phase == OverheadTravel.Phase.PICK && held.is(Items.COPPER_INGOT)) {
+                    t.assertTrue(flight.origin() == 2 && flight.column() == 2 && iron == 17, "轮回首仓再取中间站");
+                    reload(t);
+                    for (int slot = 1; slot < tail.getContainerSize(); slot++)
+                        tail.setItem(slot, new ItemStack(Items.STONE, 64));
+                    stage++;
+                } else if (stage == 4 && crane.status() == BridgeCraneEntity.Status.FULL) {
+                    t.assertTrue(held.is(Items.COPPER_INGOT) && sent == 0, "装满后夹具不松开");
+                    if (waitTicks++ == 0) reload(t);
+                    if (waitTicks == 25) {
+                        tail.setItem(1, ItemStack.EMPTY);
+                        stage++;
+                    }
+                } else if (stage == 5 && sent == 2 && phase == OverheadTravel.Phase.HOME) {
+                    t.assertValueEqual(pulses, 20, "两次出库恰各报十刻");
+                    int left = EnergyBuffer.storedJ(t.getLevel(), t.absolutePos(BOILER), t.getBlockState(BOILER));
+                    // 2x full-route, aborted 2+2 empty, 2x (2 empty + lift + 2 full + 4 empty)
+                    t.assertValueEqual(left, 28_000 - 2 * 2_900 - 400 - 2 * 2_100, "空跑与取货按段计价，重载不重付");
                     t.succeed();
                 }
             }

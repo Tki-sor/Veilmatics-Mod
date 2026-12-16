@@ -69,7 +69,8 @@ public final class WorkshopHud {
         var hover = layout.pick(CameraController.cursorX(), CameraController.cursorY());
         g.nextStratum();
         beginFrame(layout);
-        var title = hud(layout.plan() ? "planning" : "follow", CameraController.layer()).copy()
+        var mode = !layout.plan() ? "follow" : CameraController.wholeSite() ? "overview" : "planning";
+        var title = hud(mode, CameraController.layer()).copy()
                 .append("   ").append(hud(switch (Math.floorMod(Math.round(CameraController.yaw() / 45.0F), 8)) {
                     case 1 -> "southwest";
                     case 2 -> "west";

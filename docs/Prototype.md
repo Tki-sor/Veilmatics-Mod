@@ -2,7 +2,7 @@
 
 Veilmatics 0.1.0-alpha.8 · Minecraft Java 版 26.4 · NeoForge 26.4.0.31-beta · Java 25
 
-把模组 JAR 放进测试实例的 `mods` 目录。想体验从采集到扩产的流程，进入[虚境生存世界](Expedition.md)。想快速熟悉操作，可从主菜单进入[试玩作坊](Demo.md)。当前使用固定俯角的透视相机，世界、碰撞和重力都保持三维。
+把模组 JAR 放进测试实例的 `mods` 目录。想体验从采集到扩产的流程，进入[虚境生存世界](Expedition.md)。想快速熟悉操作，可从主菜单进入[试玩作坊](Demo.md)。作坊使用可旋转、可调俯角的透视相机，世界、碰撞和重力都保持三维。详见[镜头、脚步与施工朝向](WorkshopSteering.md)。
 
 <a id="modes"></a>
 

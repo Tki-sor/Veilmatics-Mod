@@ -14,6 +14,9 @@ public final class ValleyTerrain {
     private ValleyTerrain() {}
 
     public static boolean upper(int x, int z) {
+        // Extra verge behind the east receiving crate. Leave room to stand
+        // and restock it, not a loader hanging out over the old cut.
+        if (x > 34 && x <= 36 && z >= 0 && z <= 4) return true;
         if (z >= 12 && z <= 34) return x >= -5 && x <= 34;
         if (z < -17 || z > 11 || x > 34) return false;
         // Recess in the retaining wall for the rising, loaded hanger.

@@ -34,6 +34,8 @@ public final class ValleyWorks {
     public static final BlockPos INPUT = LOW.west();
     private static final BlockPos QUAY_BOILER = BASE.offset(-35, 1 - RISE, -9);
     private static final BlockPos MILL_BOILER = BASE.offset(13, 1, -2);
+    private static final BlockPos EAST_BOILER = BASE.offset(24, 1, -3);
+    public static final BlockPos SECOND_FEED = BASE.offset(35, 1, 2);
     public static final BlockPos RECEIVER = HIGH.below();
     public static final BlockPos PRESS = BASE.offset(6, 1, ROPE);
     public static final BlockPos LOCATOR = BASE.offset(15, 1, ROPE);
@@ -49,6 +51,7 @@ public final class ValleyWorks {
     static boolean ready(ServerLevel level) {
         if (!FreightBay.online(level, LOW) || !FreightBay.online(level, HIGH)
                 || !FreightBay.online(level, QUAY_BOILER) || !FreightBay.online(level, MILL_BOILER)
+                || !FreightBay.online(level, EAST_BOILER) || !FreightBay.online(level, SECOND_FEED)
                 || !FreightBay.online(level, LOCATOR) || !FreightBay.online(level, CRANE)
                 || !RainWing.ready(level, BASE)) return false;
         for (int x = -3; x <= 2; x++) for (int z = -2; z <= 2; z++)
@@ -66,6 +69,7 @@ public final class ValleyWorks {
         crossing(level);
         mill(level);
         feed(level);
+        spareBay(level);
         stores(level);
         outfit(player);
         return true;
@@ -134,6 +138,25 @@ public final class ValleyWorks {
         // An isolated bus from the solar store awaits the second motor.
         for (int z = 12; z >= 6; z--) wire(level, BASE.offset(5, -1, z));
         for (int y = -1; y <= 1; y++) wire(level, BASE.offset(6, y, 6));
+    }
+
+    /// The empty pad takes either a parallel copy down the hill or a
+    /// half-turn from the east. Only the common, high crane is installed:
+    /// no products, patterns, equipment or progress come free with the bay.
+    private static void spareBay(ServerLevel level) {
+        level.setBlockAndUpdate(CRANE.south(8).above(), CRANE_STOP.get().defaultBlockState()
+                .setValue(CraneStopBlock.AXIS, Direction.Axis.Z).setValue(CraneStopBlock.SOURCE, true));
+        crate(level, SECOND_FEED, WEST);
+        steam(level, EAST_BOILER, WEST);
+        // Independent feeder, not a backfeed into the first mill. 16 cable
+        // cells from the terminal to the farthest berth under the jib.
+        for (int x = 25; x <= 28; x++) wire(level, BASE.offset(x, 1, -3));
+        level.setBlockAndUpdate(BASE.offset(28, 1, -2), POWER_DISCONNECT.get().defaultBlockState()
+                .setValue(BlockStateProperties.AXIS, Direction.Axis.Z));
+        for (int y = 0; y >= -1; y--) wire(level, BASE.offset(25, y, -3));
+        for (int x = 24; x >= 20; x--) wire(level, BASE.offset(x, -1, -3));
+        for (int z = -2; z <= 2; z++) wire(level, BASE.offset(20, -1, z));
+        for (int x = 20; x >= 18; x--) wire(level, BASE.offset(x, 0, 2));
     }
 
     private static void wire(ServerLevel level, BlockPos pos) {

@@ -253,7 +253,7 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
         @Override
         protected @Nullable BlockState getPlacementState(BlockPlaceContext context) {
             var plan = BeltOrder.consume(context);
-            if (plan == null) return super.getPlacementState(context);
+            if (plan == null) return BeltOrder.missing(context) ? null : super.getPlacementState(context);
             var approved = BeltOrder.approved(plan, context);
             return approved != null && canPlace(context, approved) ? approved : null;
         }
@@ -363,11 +363,24 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
             return true;
         }
 
+        /// Flip only the marked span. Grade and heading are a pair: a rising
+        /// ramp to the east is the same piece as a falling ramp to the west.
+        public static BlockState reversed(BlockState state) {
+            var grade = switch (state.getValue(SLOPE)) {
+                case UP -> Slope.DOWN;
+                case DOWN -> Slope.UP;
+                case FLAT -> Slope.FLAT;
+            };
+            return state.setValue(FACING, state.getValue(FACING).getOpposite()).setValue(SLOPE, grade);
+        }
+
         private static InteractionResult reverse(Level level, BlockPos pos, BlockState state, Player player) {
-            var facing = state.getValue(FACING).getOpposite();
+            var next = reversed(state);
+            var facing = next.getValue(FACING);
             boolean pickup = state.getValue(OCCUPIED);
             if (!canUseTransport(level, pos, player, true) || (pickup && !player.getOffhandItem().isEmpty())
-                    || player.getDirection() != facing || player.isSecondaryUseActive()) return InteractionResult.FAIL;
+                    || player.isSecondaryUseActive()
+                    || (!WorkshopReach.active(player) && player.getDirection() != facing)) return InteractionResult.FAIL;
             if (level instanceof ServerLevel server) {
                 var node = residentBelt(server, pos, state);
                 var held = player.getMainHandItem();
@@ -379,13 +392,6 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
                     player.sendOverlayMessage(Component.translatable("status.veilmatics.transport.moving"));
                     return InteractionResult.FAIL;
                 }
-                /// 箭头和升降方向一起反转，坡的高端仍在原地。
-                var slope = switch (state.getValue(SLOPE)) {
-                    case UP -> Slope.DOWN;
-                    case DOWN -> Slope.UP;
-                    case FLAT -> Slope.FLAT;
-                };
-                var next = state.setValue(FACING, facing).setValue(SLOPE, slope);
                 int flags = UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE;
                 if (!server.setBlock(pos, next, flags) || settledBelt(server, pos, next) != node)
                     return InteractionResult.FAIL;

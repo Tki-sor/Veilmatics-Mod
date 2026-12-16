@@ -99,12 +99,20 @@ public final class PauseLight {
         var badge = new Badge(parts.sprites().get(button.isActive(), hot),
                 button.getX() + button.getWidth() / 2, button.getY() + button.getHeight() / 2,
                 parts.width(), parts.height(), button.getBottom(), button.getAlpha(), hot && button.isActive());
-        badges.add(badge);
+        // The loader aligns its artwork one pixel above the widget's
+        // centre. Retain that offset after its local pose has been popped.
+        int dx = Math.round(g.pose().m20());
+        int dy = Math.round(g.pose().m21());
+        badges.add(dx == 0 && dy == 0 ? badge : badge.offset(dx, dy));
         badge.draw(g);
         return true;
     }
 
     private record Badge(Identifier sprite, int x, int y, int w, int h, int bottom, float alpha, boolean hot) {
+        Badge offset(int dx, int dy) {
+            return new Badge(sprite, x + dx, y + dy, w, h, bottom + dy, alpha, hot);
+        }
+
         void draw(GuiGraphicsExtractor g) {
             int lift = MenuTravel.lift(light);
             if (hot) g.fill(x - 7, bottom - 1 + lift, x + 7, bottom + 1 + lift, MenuTravel.ink(0xffffa552, light));

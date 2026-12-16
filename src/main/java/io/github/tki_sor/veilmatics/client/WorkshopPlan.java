@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.client;
 
+import io.github.tki_sor.veilmatics.server.BeltLayout.Issue;
 import io.github.tki_sor.veilmatics.server.WorksCrateBlock;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.AmethystCollectorBlock;
@@ -59,11 +60,12 @@ public final class WorkshopPlan {
     private static boolean xFirst = true;
     private static int spacing = 1;
     private static boolean overflow;
-    private static boolean invalidBelt;
+    private static Issue beltShape = Issue.CLEAR;
     private static PipeTrail pipeTrail;
     private static PipeTrail.Conflict pipeFault = PipeTrail.Conflict.NONE;
     private static int pipeCrossings;
     private static BlockPos lastTarget;
+    private static BeltTip tip;
     private static BlockState cursorState;
     private static BlockState pinnedState;
     private static MountSeat cursorSeat;
@@ -90,7 +92,7 @@ public final class WorkshopPlan {
     static PipeTrail.Conflict pipeFault() { return pipeFault; }
     static int pipeCrossings() { return pipeCrossings; }
     static int pipeArms(BlockPos pos) { return pipeTrail == null ? 0 : pipeTrail.arms(pos); }
-    public static boolean invalidBelt() { return invalidBelt || belt() && BeltDrawing.issue().index() >= 0; }
+    public static boolean invalidBelt() { return beltShape.index() >= 0 || belt() && BeltDrawing.issue().index() >= 0; }
     public static int spacing() { return fixedSpacing() ? 1 : spacing; }
     public static boolean xFirst() { return xFirst; }
     public static boolean overflow() { return overflow; }
@@ -111,7 +113,7 @@ public final class WorkshopPlan {
     /// Only a confirmed route can request an exact number of replacement
     /// parts. Other routes and other materials remain under manual control.
     static int trayAmount() {
-        if (!awaitingRefill() || running || turned() || invalidBelt || invalidPipe() || overflow
+        if (!awaitingRefill() || running || turned() || beltShape.index() >= 0 || invalidPipe() || overflow
                 || material.isEmpty() || SiteCaseItem.token(material) < 0) return 0;
         var mc = Minecraft.getInstance();
         if (world != mc.level || mc.player.isSpectator() || mc.player.hasInfiniteMaterials()
@@ -177,13 +179,14 @@ public final class WorkshopPlan {
 
     public static void clear() {
         BeltDrawing.clear();
+        tip = null;
         anchors.clear();
         reference = null;
         axes.clear();
         unlock();
         cells = List.of();
         overflow = false;
-        invalidBelt = false;
+        beltShape = Issue.CLEAR;
         pipeTrail = null;
         pipeFault = PipeTrail.Conflict.NONE;
         pipeCrossings = 0;
@@ -317,9 +320,41 @@ public final class WorkshopPlan {
                 : anchors.size() <= 1 && (!CameraController.worldPointer() || pos.equals(lastTarget));
     }
 
-    // Moving to Confirm crosses unrelated world cells. Only pinned points belong to the dock design.
+    /// Camera input never counts as extending a track. Grabbing the mouse
+    /// may warp it to the window centre and then back in the same game tick.
+    static void holdTip() {
+        if (!belt() || anchors.isEmpty() || confirmed() || !CameraController.planning()) return;
+        var end = lastTarget != null ? lastTarget : anchors.getLast();
+        if (end.getY() == CameraController.layer()) {
+            tip = new BeltTip(end, CameraController.cursorX(), CameraController.cursorY());
+        }
+    }
+
+    /// Returning from a walk is not a new pin. A player may have crossed
+    /// the bridge on a different floor. Resume on the editing plane and
+    /// take a fresh pointer origin without ever granting a stale use hit.
+    static int resumeLayer(int feet) {
+        if (!belt() || anchors.isEmpty() || world != Minecraft.getInstance().level) return feet;
+        var end = tip != null ? tip.end() : anchors.getLast();
+        lastTarget = end;
+        tip = new BeltTip(end, CameraController.cursorX(), CameraController.cursorY());
+        return end.getY();
+    }
+
     private static BlockPos endpoint() {
-        return !CameraController.worldPointer() && !anchors.isEmpty() ? anchors.getLast() : cursor();
+        if (tip != null) {
+            if (!anchors.isEmpty() && tip.holds(CameraController.layer(),
+                    CameraController.cursorX(), CameraController.cursorY(), CameraController.orbiting())) {
+                if (CameraController.orbiting() || CameraController.worldPointer()) return tip.end();
+            }
+            tip = null;
+        }
+        // A trip to the dock may cross unrelated world cells. Only the
+        // pinned points belong to the design confirmed from a dock button.
+        if (!CameraController.worldPointer() && !anchors.isEmpty()) return anchors.getLast();
+        var end = cursor();
+        if (belt() && end != null) holdTip();
+        return end;
     }
 
     /// 单点落锚后保留已选的安装方向，不保留点击权限。
@@ -342,6 +377,7 @@ public final class WorkshopPlan {
 
     public static void addAnchor() {
         if (!editing() || anchors.size() >= BuildRoute.MAX_CELLS) return;
+        tip = null;
         if (CameraController.worldPointer()) WorkshopPicking.update(Minecraft.getInstance());
         var pos = cursor();
         if (pos == null || !anchors.isEmpty() && anchors.getLast().equals(pos)) return;
@@ -352,6 +388,7 @@ public final class WorkshopPlan {
             pinnedSeat = cursorSeat;
         }
         anchors.add(pos.immutable());
+        holdTip();
         shown = false;
     }
 
@@ -378,6 +415,7 @@ public final class WorkshopPlan {
 
     public static void undo() {
         if (awaitingRefill()) return;
+        tip = null;
         shown = false;
         if (confirmed()) {
             unlock();
@@ -398,12 +436,12 @@ public final class WorkshopPlan {
         if (belt()) {
             var route = BeltRoute.trace(points, axes, xFirst);
             overflow = route.overflow();
-            invalidBelt = !overflow && !route.valid();
+            beltShape = route.issue(BeltDrawing.backwards());
             return BeltDrawing.backwards() ? route.cells().reversed() : route.cells();
         }
         pipeTrail = material.is(ContentRegistry.FLUID_PIPE_ITEM.get()) ? PipeTrail.trace(points, axes, xFirst) : null;
         var route = pipeTrail != null ? pipeTrail.route() : BuildRoute.trace(points, axes, xFirst, spacing());
-        invalidBelt = false;
+        beltShape = Issue.CLEAR;
         overflow = route.overflow();
         return route.cells();
     }
@@ -449,7 +487,7 @@ public final class WorkshopPlan {
                 shown = false;
                 return;
             }
-            if (overflow || invalidBelt || path.isEmpty() || !path.equals(cells.stream().map(Cell::pos).toList())) return;
+            if (overflow || beltShape.index() >= 0 || path.isEmpty() || !path.equals(cells.stream().map(Cell::pos).toList())) return;
             if (belt()) {
                 if (anchors.isEmpty()) {
                     reference = snapshotFacing;
@@ -486,11 +524,13 @@ public final class WorkshopPlan {
             lastTarget = null;
             cursorState = null;
             cursorSeat = null;
-            invalidBelt = false;
+            beltShape = Issue.CLEAR;
             pipeFault = PipeTrail.Conflict.NONE;
             pipeCrossings = 0;
             overflow = false;
-            cells = follow(mc);
+            // A suspended order owns its own frozen route. Never interpret
+            // the single tile under a walking player as that order.
+            cells = confirmed() && belt() ? List.of() : follow(mc);
             if (belt()) cells = checkedBelt(mc, cells);
             return;
         }
@@ -524,11 +564,11 @@ public final class WorkshopPlan {
             var state = pipes != null ? pipes.at(i) : confirmed() ? blueprint.get(i).state() : path.size() == 1
                     ? (singleState != null ? singleState : PlanPlacement.preview(pos, null, null))
                     : PlanPlacement.preview(pos, axis(pos, path.get(i == 0 ? 1 : i - 1)),
-                            belt() && !invalidBelt && !overflow ? BeltRoute.output(path, i) : null);
-            if (!confirmed() && beltPlan && !invalidBelt && !overflow && path.size() > 1) {
+                            beltPlan && !overflow ? BeltRoute.output(path, i) : null);
+            if (!confirmed() && beltPlan && !overflow && path.size() > 1) {
                 state = state.setValue(TransportBlock.SLOPE, BeltRoute.slope(path, i));
             }
-            if (beltPlan && !invalidBelt && !overflow && i > 0 && i == path.size() - 1
+            if (beltPlan && beltShape.index() < 0 && !overflow && i > 0 && i == path.size() - 1
                     && state.getValue(TransportBlock.SLOPE) == TransportBlock.Slope.FLAT) {
                 var source = snapshot.getLast();
                 if (!confirmed()) state = terminalBelt(mc.level, source, pos, state);
@@ -537,7 +577,7 @@ public final class WorkshopPlan {
                         != source.state.getValue(TransportBlock.FACING).getAxis()) junction = i;
             }
             if (!cables.isEmpty()) state = PowerCableBlock.connections(mc.level, pos, state, cables);
-            var status = invalidBelt || pipes != null && pipes.blocked(i) ? Status.BLOCKED
+            var status = beltShape.index() == i || pipes != null && pipes.blocked(i) ? Status.BLOCKED
                     : PlanPlacement.status(pos, state, supports);
             if (pos.equals(PlacementAck.position())) status = Status.PENDING;
             else if (status != Status.BUILT && (i == junction || attempted.contains(pos))) status = Status.BLOCKED;
@@ -558,7 +598,7 @@ public final class WorkshopPlan {
         }
         // 下坡通常由低处反向搭建。只把已有预算的虚影作为预测支撑，实际施工仍逐格重新验射线。
         // An elevated pipe can also grow backwards from a fitted stand or a terminal.
-        if ((beltPlan || pipes != null && !invalidPipe()) && !invalidBelt && !overflow && !supports.isEmpty()) {
+        if ((beltPlan || pipes != null && !invalidPipe()) && beltShape.index() < 0 && !overflow && !supports.isEmpty()) {
             for (int i = snapshot.size() - 1; i >= 0; i--) {
                 var cell = snapshot.get(i);
                 if (i == junction || cell.status() != Status.BLOCKED || attempted.contains(cell.pos())) continue;
@@ -583,7 +623,10 @@ public final class WorkshopPlan {
         // Several ticks can run between frames. ACK and inventory changes do not move the displayed design.
         if (!confirmed() && shown && !sameDesign(snapshot)) shown = false;
         cells = beltPlan ? checkedBelt(mc, snapshot) : List.copyOf(snapshot);
-        if (invalidBelt()) running = false;
+        if (invalidBelt()) {
+            running = false;
+            return;
+        }
         if (!confirmed() || PlacementAck.pending()) return;
         if (remaining == 0) {
             if (beltPlan) BeltDrawing.completed();
@@ -599,7 +642,7 @@ public final class WorkshopPlan {
     }
 
     private static List<Cell> checkedBelt(Minecraft mc, List<Cell> snapshot) {
-        var issue = BeltDrawing.inspect(mc.level, snapshot, invalidBelt);
+        var issue = BeltDrawing.inspect(mc.level, snapshot, beltShape);
         if (issue.index() < 0) return List.copyOf(snapshot);
         var failed = new ArrayList<>(snapshot);
         var cell = snapshot.get(issue.index());
