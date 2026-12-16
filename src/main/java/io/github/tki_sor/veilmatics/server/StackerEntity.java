@@ -146,11 +146,22 @@ public final class StackerEntity extends BlockEntity {
         wake(server, 1);
     }
 
+    /// Check the admission plates before taking custody. This is independent
+    /// of the 54-slot search and lets a blocked belt keep offering other routes.
+    private boolean hasReceivingFloor(ServerLevel server, ItemStack goods) {
+        for (int i = 1; i <= FLOORS; i++) {
+            PalletRackEntity bay = rack(server, i);
+            if (bay == null) return false;
+            if (bay.canPlaceItem(0, goods)) return true;
+        }
+        return false;
+    }
+
     String inlet(ServerLevel server, ItemStack goods) {
         if (!connected(server)) return "unloaded";
         if (server.hasNeighborSignal(worldPosition)) return "rack_pause";
         if (rack(server, 1) == null) return "rack_missing";
-        if (goods.getCount() != 1) return "rejected";
+        if (goods.getCount() != 1 || !hasReceivingFloor(server, goods)) return "rejected";
         if (!receiving.isEmpty() && !ItemStack.isSameItemSameComponents(receiving, goods)) return "occupied";
         return receiving.getCount() < Math.min(LOT, goods.getMaxStackSize()) ? "ready" : "occupied";
     }
@@ -207,23 +218,27 @@ public final class StackerEntity extends BlockEntity {
 
     private void begin(ServerLevel server, int tiers) {
         var goods = !fork.isEmpty() ? fork : receiving;
-        int place = 0, fetch = 0;
+        int place = 0, fetch = 0, nearest = 0, best = 0;
         boolean order = requested(server);
         if (goods.isEmpty() && !order) return;
         for (int i = 1; i <= tiers; i++) {
             PalletRackEntity tray = rack(server, i);
             if (tray == null) break;
-            if (place == 0 && !goods.isEmpty() && tray.freeSlot(goods) >= 0) place = i;
-            if (order && tray.pickSlot(wanted()) >= 0) {
-                if (fetch == 0) fetch = i;
-                // An inbound load can pay for the return leg even if another
-                // bay is closer. Never shift through a disconnected floor.
-                if (!goods.isEmpty() && tray.freeSlot(goods) >= 0) {
-                    place = fetch = i;
-                    break;
-                }
+            boolean collects = order && tray.pickSlot(wanted()) >= 0;
+            if (collects && nearest == 0) nearest = fetch = i;
+            if (goods.isEmpty()) {
+                if (collects) break;
+                continue;
             }
-            if ((place != 0 || goods.isEmpty()) && (!order || fetch != 0)) break;
+            // A signed bay gets first refusal. Among equivalent destinations,
+            // pair two moves on one stroke, then prefer the shorter journey.
+            int rank = (tray.tag() == Items.AIR ? 1 : 3) + (collects ? 1 : 0);
+            if (rank > best && tray.freeSlot(goods) >= 0) {
+                best = rank;
+                place = i;
+                fetch = collects ? i : nearest;
+            }
+            if (best == 4 || best == 3 && !order) break;
         }
         if (fetch != 0 && fetch != place && fork.isEmpty() && (!putFirst || place == 0)) {
             job = Operation.FETCH;

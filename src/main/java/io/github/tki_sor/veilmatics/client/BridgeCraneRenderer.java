@@ -46,7 +46,8 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
     public static final class State extends BlockEntityRenderState {
         final ItemStackRenderState item = new ItemStackRenderState();
         SolidView eye = SolidView.RELATIVE;
-        float yaw, run, jaw, tray, size;
+        float yaw, run, jaw, tray, size, pitch;
+        int layers;
         double x, y, z;
         int lens;
         boolean visible, near, detail, loaded, lieFlat;
@@ -117,7 +118,13 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
         state.lieFlat = depth < span * .24 && height >= depth;
         state.y = state.lieFlat ? -(bounds.minY + bounds.maxY) * .5 : -bounds.minY;
         state.z = state.lieFlat ? -bounds.maxZ : -(bounds.minZ + bounds.maxZ) * .5;
-        state.size = (float) (6.25 / span);
+        state.size = (float) (6d / span);
+        // Show a short stack through the two open cheeks. Use the model's *real*
+        // depth, not a generic "thin item" flag: blocks remain a single load.
+        double heightPx = (state.lieFlat ? depth : height) * state.size;
+        state.pitch = (float) heightPx + .125F;
+        int fit = Math.max(1, (int) (6.375F / state.pitch));
+        state.layers = !state.detail ? 1 : Math.min(fit, Math.min(5, item.getCount()));
     }
 
     @Override
@@ -132,10 +139,15 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
                 draw(state, pose, mesh));
         if (state.size > 0) {
             poses.translate(0, state.tray + 1.1F, 0);
-            if (state.lieFlat) poses.rotateDegrees(Axis.XP, 90);
-            poses.scale(state.size, state.size, state.size);
-            poses.translate(state.x, state.y, state.z);
-            state.item.submit(poses, out, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
+            for (int i = 0; i < state.layers; i++) {
+                poses.pushPose();
+                if (state.lieFlat) poses.rotateDegrees(Axis.XP, 90);
+                poses.scale(state.size, state.size, state.size);
+                poses.translate(state.x, state.y, state.z);
+                state.item.submit(poses, out, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
+                poses.popPose();
+                poses.translate(0F, state.pitch, 0F);
+            }
         }
         poses.popPose();
     }
@@ -157,8 +169,29 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
             LiquidMesh.solid(eye,p,v,light, -jaw-.5F,h+7.625F,dz-.5F,jaw+.5F,h+8.5F,dz+.5F,
                     0xFFFFD58B,0xFFC6773E,0xFF623324);
             // The empty jaws retract sideways, so they never replay a fake parcel.
-            LiquidMesh.solid(eye,p,v,light, x-.5F,h,-3F,x+.5F,h+7.625F,3F,
-                    0xFF79979F,0xFF486977,0xFF19354A);
+            if (s.near) {
+                // The centre of each cheek is open, even from the working aisle.
+                LiquidMesh.solid(eye,p,v,light, x-.5F,h,-3F,x+.5F,h+1.375F,3F,
+                        0xFF97BDC3,0xFF365268,0xFF142636);
+                LiquidMesh.solid(eye,p,v,light, x-.5F,h+6.875F,-3F,x+.5F,h+7.625F,3F,
+                        0xFFADC1C6,0xFF5C7E91,0xFF19354A);
+                for (int side = -1; side <= 1; side += 2) {
+                    float upright = side * 2.5F;
+                    LiquidMesh.solid(eye,p,v,light, x-.5F,h+1.375F,upright-.5F,x+.5F,h+6.875F,upright+.5F,
+                            0xFF79979F,0xFF4F7487,0xFF213F52);
+                    if (s.detail) {
+                        float brass = x + sign * .625F;
+                        LiquidMesh.solid(eye,p,v,light, brass-.125F,h+5.75F,upright-.75F,brass+.125F,h+7.25F,upright+.75F,
+                                0xFFF5CD89,0xFFBD7440,0xFF6F3A29);
+                        float notch = brass + sign * .25F;
+                        LiquidMesh.solid(eye,p,v,light, notch-.125F,h+6.25F,upright-.25F,notch+.125F,h+6.75F,upright+.25F,
+                                0xFFCCE0DE,0xFF303D44,0xFF132633);
+                    }
+                }
+            } else {
+                LiquidMesh.solid(eye,p,v,light, x-.5F,h,-3F,x+.5F,h+7.625F,3F,
+                        0xFF79979F,0xFF486977,0xFF19354A);
+            }
             float foot = x - 1.25F * sign;
             LiquidMesh.solid(eye,p,v,light, foot-.75F,h,-3F,foot+.75F,h+1F,3F,
                     0xFFC8D6CF,0xFF6B8C97,0xFF243D4C);
@@ -167,7 +200,7 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
             LiquidMesh.solid(eye,p,v,light, -2.625F,5.5F,z-.125F,2.625F,7.5F,z+.125F,
                     s.lens,s.lens,0xFF263F4C);
             float outer = x + .625F * sign;
-            LiquidMesh.solid(eye,p,v,light, outer-.125F,h+1.25F,-2.75F,outer+.125F,h+2.25F,2.75F,
+            LiquidMesh.solid(eye,p,v,light, outer-.125F,h+.375F,-2.75F,outer+.125F,h+1.125F,2.75F,
                     0xFFECB468,0xFFAB652F,0xFF653321);
             if (s.detail) {
                 // Wheel shoes advance with real carriage position, including a stalled mid-span stop.

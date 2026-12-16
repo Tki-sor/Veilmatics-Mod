@@ -3,7 +3,12 @@ package io.github.tki_sor.veilmatics.server;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.resources.Identifier;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.ContainerHelper;
@@ -13,12 +18,13 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import org.jspecify.annotations.Nullable;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import org.jspecify.annotations.Nullable;
 
 /// Two real 27-slot containers worth of capacity; no manifest to reconcile.
 /// Players can open each floor with the standard six-row menu. The enclosed
@@ -26,6 +32,7 @@ import net.minecraft.world.level.storage.ValueOutput;
 public final class PalletRackEntity extends BaseContainerBlockEntity implements WorldlyContainer {
     public static final int SLOTS = 54;
     private static final int[] CLOSED = {};
+    private Item tag = Items.AIR;
     private NonNullList<ItemStack> goods = NonNullList.withSize(SLOTS, ItemStack.EMPTY);
 
     public PalletRackEntity(BlockPos pos, BlockState state) {
@@ -44,10 +51,31 @@ public final class PalletRackEntity extends BaseContainerBlockEntity implements 
     @Override public boolean canPlaceItemThroughFace(int slot, ItemStack item, Direction face) { return false; }
     @Override public boolean canTakeItemThroughFace(int slot, ItemStack item, Direction face) { return false; }
 
+    /// The brass tag is an admission rule, not an inventory snapshot. A
+    /// retagged bay must still let the old material out (including by hand).
+    public Item tag() { return tag; }
+
+    boolean label(ServerLevel server, Item material) {
+        if (level != server || isRemoved() || isLocked() || !server.hasChunkAt(worldPosition)
+                || server.getBlockEntity(worldPosition) != this) return false;
+        if (tag != material) {
+            tag = material;
+            super.setChanged();
+            BlockState state = getBlockState();
+            server.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
+        }
+        return true;
+    }
+
+    @Override
+    public boolean canPlaceItem(int slot, ItemStack cargo) {
+        return slot >= 0 && slot < SLOTS && !isLocked() && (tag == Items.AIR || cargo.is(tag));
+    }
+
     /// Prefer filling a matching stack. Do not reserve a particular slot:
     /// a player can still move or lock stock while the fork is in transit.
     int freeSlot(ItemStack cargo) {
-        if (isLocked()) return -1;
+        if (!canPlaceItem(0, cargo)) return -1;
         int vacant = -1;
         for (int slot = 0; slot < SLOTS; slot++) {
             var stored = goods.get(slot);
@@ -117,6 +145,7 @@ public final class PalletRackEntity extends BaseContainerBlockEntity implements 
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
+        tag = input.read("bay_tag", Identifier.CODEC).flatMap(BuiltInRegistries.ITEM::getOptional).orElse(Items.AIR);
         goods = NonNullList.withSize(SLOTS, ItemStack.EMPTY);
         ContainerHelper.loadAllItems(input, goods);
     }
@@ -124,6 +153,18 @@ public final class PalletRackEntity extends BaseContainerBlockEntity implements 
     @Override
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
+        if (tag != Items.AIR) output.store("bay_tag", Identifier.CODEC, BuiltInRegistries.ITEM.getKey(tag));
         ContainerHelper.saveAllItems(output, goods);
+    }
+
+    @Override public ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
+        var view = new CompoundTag();
+        // A blank sign must also have a non-empty payload when clearing it.
+        view.putString("bay_tag", BuiltInRegistries.ITEM.getKey(tag).toString());
+        return view;
     }
 }

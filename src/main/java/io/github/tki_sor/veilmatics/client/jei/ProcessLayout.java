@@ -43,6 +43,7 @@ enum ProcessLayout {
     QUARRY("mining", MiningPlate::slots, MiningPlate::new),
     BELT("line", ConveyorPlate::slots, ConveyorPlate::new),
     RACK("warehouse", WarehousePlate::slots, WarehousePlate::new),
+    LEVEL("float_bench", FloatPlate::slots, FloatPlate::new),
     DRUM("interlock", InterlockPlate::slots, InterlockPlate::new);
 
     static final String MODULE = "veilmatics.module";
@@ -95,6 +96,7 @@ enum ProcessLayout {
         return switch (path) {
             case "steam_power/surge_cooling" -> JACKET;
             case "pumping/surge_buffer" -> SURGE;
+            case "interlock/level" -> LEVEL;
             case "condensing/prime_lines" -> ISOLATOR;
             case "moon_infusion/moonlight_cell" -> SKY;
             default -> this;

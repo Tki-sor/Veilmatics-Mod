@@ -12,9 +12,20 @@
     "steel": "veilmatics:block/pallet_rack_steel",
     "beam": "veilmatics:block/pallet_rack_beam",
     "shelf": "veilmatics:block/pallet_rack_shelf",
+    "tag": "veilmatics:block/pallet_rack_ticket",
     "load": "veilmatics:block/pallet_rack_load"
   },
   "elements": [
+    {
+      "from": [4, 11, 3.25],
+      "to": [12, 15, 4.5],
+      "faces": {
+        "north": { "texture": "#tag", "uv": [0, 4, 16, 12] },
+        "south": { "texture": "#shelf", "uv": [4, 3, 12, 7] },
+        "east": { "texture": "#tag", "uv": [0, 4, 2, 12] },
+        "west": { "texture": "#tag", "uv": [14, 4, 16, 12] }
+      }
+    },
     {
       "from": [0, 0, 0],
       "to": [2, 16, 2],

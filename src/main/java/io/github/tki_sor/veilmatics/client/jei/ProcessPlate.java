@@ -121,6 +121,7 @@ abstract class ProcessPlate implements ISlottedRecipeWidget, IJeiGuiEventListene
     Switch switchAt(double x, double y) { return Switch.NONE; }
     boolean readout(double x, double y) { return false; }
     boolean regulator(double x, double y) { return false; }
+    void beginAdjust(double x, double y) { adjust(x, y); }
     void adjust(double x, double y) {}
     void operate(Switch key) { playback.flip(key, now()); }
     Component displayTitle() { return recipe.title(); }
@@ -268,7 +269,7 @@ abstract class ProcessPlate implements ISlottedRecipeWidget, IJeiGuiEventListene
             return false;
         pressed = target;
         if (pressed == Action.SEEK) playback.seek(track.fraction(x, y), now());
-        if (pressed == Action.ADJUST) adjust(x, y);
+        if (pressed == Action.ADJUST) beginAdjust(x, y);
         return true;
     }
 
