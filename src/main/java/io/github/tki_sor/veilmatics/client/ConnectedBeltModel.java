@@ -4,6 +4,7 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock.Slope;
+import io.github.tki_sor.veilmatics.simulation.ConveyorMotion;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.model.geom.builders.UVPair;
@@ -31,6 +32,7 @@ import org.joml.Vector3fc;
 @SuppressWarnings("deprecation")
 public final class ConnectedBeltModel implements BlockStateModel {
     private final BlockStateModel source;
+    private final Part inspection;
     private final List<Part> variants = new ArrayList<>(8);
 
     @SubscribeEvent
@@ -62,21 +64,35 @@ public final class ConnectedBeltModel implements BlockStateModel {
         var side = atlas.getSprite(Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "block/belt_side"));
         String track = state.getValue(TransportBlock.UPGRADED) ? "block/belt_run_" : "block/belt_move_";
         var drum = atlas.getSprite(Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, track + "drum"));
-        var right = facing.getClockWise();
+        var rail = atlas.getSprite(Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, track + "idler"));
+        var shell = new Shell(flat, quads, high, facing.getClockWise(), top, side);
+        var straight = atlas.getSprite(Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, track + 0));
+        inspection = shell.skin(straight, rail, -.5F);
         for (int mask = 0; mask < (high == null ? 8 : 1); mask++) {
             if (mask == 4) {
                 variants.add(variants.getFirst());
                 continue;
             }
-            var deck = atlas.getSprite(Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, track + mask));
+            var deck = mask == 0 ? straight : atlas.getSprite(Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, track + mask));
+            /// A two-sided feed receives a pair of rollers. At a bend, one bearing marks the turn.
+            if ((mask & 3) == 3) variants.add(shell.skin(deck, drum, 0));
+            else variants.add(shell.skin(deck, rail, mask == 0 ? 0 : -.5F));
+        }
+    }
+
+    /// The side UVs occupy rows 8..14. Pack the oiler in 0..6 of the same animation
+    /// so all straight rails, inclines and corners share a single ticking sprite.
+    private record Shell(BlockStateModel flat, List<BakedQuad> quads, Direction high, Direction right,
+                         TextureAtlasSprite top, TextureAtlasSprite side) {
+        Part skin(TextureAtlasSprite deck, TextureAtlasSprite rail, float rowOffset) {
             var faces = quads.stream().map(q -> {
                 var face = q.materialInfo().sprite();
-                if (face == top) return transform(q, high, deck, false);
+                if (face == top) return transform(q, high, deck, false, 0);
                 if (face == side && q.direction().getAxis() == right.getAxis())
-                    return transform(q, high, drum, q.direction() == right);
+                    return transform(q, high, rail, q.direction() == right, rowOffset);
                 return high == null ? q : shear(q, high);
             }).toList();
-            variants.add(new Part(faces, flat.particleMaterial(), flat.materialFlags()));
+            return new Part(faces, flat.particleMaterial(), flat.materialFlags());
         }
     }
 
@@ -92,22 +108,22 @@ public final class ConnectedBeltModel implements BlockStateModel {
                 q.packedUV0(), q.packedUV1(), q.packedUV2(), q.packedUV3(), q.direction(), q.materialInfo());
     }
 
-    private static BakedQuad transform(BakedQuad q, Direction high, TextureAtlasSprite sprite, boolean reverse) {
+    private static BakedQuad transform(BakedQuad q, Direction high, TextureAtlasSprite sprite, boolean reverse, float rowOffset) {
         var m = q.materialInfo();
         if (sprite == null || sprite == m.sprite()) return high == null ? q : shear(q, high);
         var replacement = new BakedQuad.MaterialInfo(sprite, m.layer(), m.itemRenderType(), m.itemGlintRenderType(),
                 m.itemGlintSpecialRenderType(), m.tintIndex(), m.shadeDirectionOverride(), m.lightEmission(), m.ambientOcclusion());
         var mapped = new BakedQuad(q.position0(), q.position1(), q.position2(), q.position3(),
-                uv(q.packedUV0(), m.sprite(), sprite, reverse), uv(q.packedUV1(), m.sprite(), sprite, reverse),
-                uv(q.packedUV2(), m.sprite(), sprite, reverse), uv(q.packedUV3(), m.sprite(), sprite, reverse),
+                uv(q.packedUV0(), m.sprite(), sprite, reverse, rowOffset), uv(q.packedUV1(), m.sprite(), sprite, reverse, rowOffset),
+                uv(q.packedUV2(), m.sprite(), sprite, reverse, rowOffset), uv(q.packedUV3(), m.sprite(), sprite, reverse, rowOffset),
                 q.direction(), replacement);
         return high == null ? mapped : shear(mapped, high);
     }
 
-    private static long uv(long packed, TextureAtlasSprite old, TextureAtlasSprite sprite, boolean reverse) {
+    private static long uv(long packed, TextureAtlasSprite old, TextureAtlasSprite sprite, boolean reverse, float rowOffset) {
         float u = (UVPair.unpackU(packed) - old.getU0()) / (old.getU1() - old.getU0());
         float v = (UVPair.unpackV(packed) - old.getV0()) / (old.getV1() - old.getV0());
-        return UVPair.pack(sprite.getU(reverse ? 1 - u : u), sprite.getV(v));
+        return UVPair.pack(sprite.getU(reverse ? 1 - u : u), sprite.getV(v + rowOffset));
     }
 
     private static boolean feeds(BlockAndTintGetter world, BlockPos pos, Direction side, boolean rear) {
@@ -137,6 +153,15 @@ public final class ConnectedBeltModel implements BlockStateModel {
             if (feeds(world, pos, exit.getCounterClockWise(), false)) mask |= 1;
             if (feeds(world, pos, exit.getClockWise(), false)) mask |= 2;
             if (mask != 0 && feeds(world, pos, exit.getOpposite(), true)) mask |= 4;
+        }
+        if (mask == 0 && world != null && pos != null) {
+            boolean x = state.getValue(TransportBlock.FACING).getAxis() == Direction.Axis.X;
+            int along = x ? pos.getX() : pos.getZ();
+            int lane = x ? pos.getZ() : pos.getX();
+            if (ConveyorMotion.serviceBearing(along, lane)) {
+                output.add(inspection);
+                return;
+            }
         }
         output.add(variants.get(mask));
     }

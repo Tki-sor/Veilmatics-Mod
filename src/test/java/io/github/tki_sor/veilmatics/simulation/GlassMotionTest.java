@@ -66,7 +66,10 @@ public final class GlassMotionTest {
                         expect(sample.width(j) == (present ? 31 : 0));
                         expect(sample.rate(j) == (present ? 1 + GlassDose.band(doses[j])/2 : 0));
                         expect(sample.brake(j) == 0);
-                        expect((motion.delivery(78,j) > 0) == ((expected & (64 << j)) != 0));
+                        boolean receives = (expected & (64 << j)) != 0;
+                        expect((motion.delivery(78,j) > 0) == receives);
+                        expect(motion.deliveryBand(78,j) == (receives ? GlassDose.band(doses[j]) : -1));
+                        expect(motion.deliveryBand(88,j) == -1);
                     }
                     motion.sample(200, 0, 63, sample);
                     expect(!motion.alive(200) && sample.arms() == 0 && sample.rates() == 0);
@@ -77,7 +80,34 @@ public final class GlassMotionTest {
         expect(!GlassDose.valid(64,6) && !GlassDose.valid(255,7));
         expect(GlassDose.speed(GlassDose.band(500),40) == GlassDose.speed(GlassDose.band(1_000),80));
         independentStrokes();
+        disconnected();
         System.out.println("Sight-glass dispatch: " + runs + " rooted routes and six independent leases");
+    }
+
+    private static void disconnected() {
+        int runs = 0;
+        var snap = new GlassMotion.Snapshot();
+        for (int inlet = 0; inlet < 6; inlet++) for (int mask = 1; mask <= 63; mask++) {
+            if ((mask & 1 << inlet) != 0) continue;
+            for (int reverse = 0; reverse < 2; reverse++) for (int cut = 0; cut <= 63; cut++) {
+                var m = new GlassMotion();
+                m.accept(1, mask | reverse << 7, GlassDose.flow(inlet, 0, 3));
+                int before = GlassTransit.route(inlet, mask, reverse != 0);
+                int remaining = (cut & (1 << inlet)) != 0 || (mask & ~cut) == 0
+                        ? 0 : GlassTransit.route(inlet, mask & ~cut, reverse != 0);
+                int removed = GlassTransit.arms(before) & ~GlassTransit.arms(remaining);
+                expect(m.unplug(cut, 8) == removed);
+                expect(m.unplug(cut, 8) == 0); // reorder per-neighbour block updates
+                m.sample(9, 0, 63, snap);
+                expect(snap.route() == remaining);
+                for (int i = 0; i < 6; i++) {
+                    boolean delivered = (remaining & (64 << i)) != 0;
+                    expect((m.deliveryBand(9, i) == 3) == delivered);
+                }
+                runs++;
+            }
+        }
+        System.out.println("Glass arm disconnection: " + runs + " branch selections, including all reversals");
     }
 
     private static void independentStrokes() {

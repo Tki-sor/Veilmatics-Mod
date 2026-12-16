@@ -216,7 +216,7 @@ def check_models(client):
         sprite = ASSETS / f"textures/block/belt_in_{mask}.png"
         require(sprite in sprites, f"Missing connected belt sprite: {sprite}")
     for speed in ("move", "run"):
-        for panel in (0, 1, 2, 3, 5, 6, 7, "drum"):
+        for panel in (0, 1, 2, 3, 5, 6, 7, "drum", "idler"):
             belt = ASSETS / f"textures/block/belt_{speed}_{panel}.png"
             require(belt in sprites, f"Missing animated conveyor: {belt}")
     for sprite in sorted(sprites):
