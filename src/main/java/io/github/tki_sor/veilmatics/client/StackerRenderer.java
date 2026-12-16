@@ -83,8 +83,7 @@ public final class StackerRenderer implements BlockEntityRenderer<StackerEntity,
             age = Math.clamp((passed + partial) / StackerTiming.STEP_TICKS, 0F, 1F);
         }
         // Short easing shoulders; the centre of a long run is almost linear.
-        float t = age < .1F ? age * age / .18F : age > .9F
-                ? 1 - (1 - age) * (1 - age) / .18F : (age - .05F) / .9F;
+        float t = StackerTiming.travel(age);
         state.position = 6.5F + 16F * (crane.from() + (crane.floor() - crane.from()) * t);
         var pos = crane.getBlockPos();
         double range = camera.distanceToSqr(pos.getX() + .5, pos.getY() + state.position / 16, pos.getZ() + .5);

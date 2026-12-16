@@ -29,6 +29,7 @@ final class ProcessStamps {
             case CONDENSING -> new Mark(11);
             case MINING -> new Mark(12);
             case CONVEYING -> new Mark(13);
+            case WAREHOUSING -> new Mark("warehouse_mark");
             case INTERLOCK -> new Mark("interlock_mark");
         };
     }

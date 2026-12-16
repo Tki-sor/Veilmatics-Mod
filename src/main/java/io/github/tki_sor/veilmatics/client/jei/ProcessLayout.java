@@ -42,6 +42,7 @@ enum ProcessLayout {
     ISOLATOR("primer", PrimerPlate::slots, PrimerPlate::new),
     QUARRY("mining", MiningPlate::slots, MiningPlate::new),
     BELT("line", ConveyorPlate::slots, ConveyorPlate::new),
+    RACK("warehouse", WarehousePlate::slots, WarehousePlate::new),
     DRUM("interlock", InterlockPlate::slots, InterlockPlate::new);
 
     static final String MODULE = "veilmatics.module";
@@ -84,6 +85,7 @@ enum ProcessLayout {
             case CONDENSING -> ROCK;
             case MINING -> QUARRY;
             case CONVEYING -> BELT;
+            case WAREHOUSING -> RACK;
             case INTERLOCK -> DRUM;
         };
     }

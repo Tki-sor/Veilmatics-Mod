@@ -85,6 +85,13 @@ final class ProcessPreview {
         upgraded = alternate;
     }
 
+    /// Change the distance of a trial without quantizing it to a percentage
+    /// of some other stroke. Preserve the playhead fraction and paused state.
+    void cycleTicks(int ticks, long now) {
+        if (ticks <= 0) throw new IllegalArgumentException("Empty cycle");
+        regulate(100, ticks, now);
+    }
+
     void load(int percent, long now) { regulate(percent, 0, now); }
 
     /// A part stroke moves proportionally less water. A part-loaded generator takes longer

@@ -10,6 +10,13 @@ public final class StackerTiming {
     public static final int STEP_TICKS = 10;
     public static final int STEP_J = 200;
 
+    /// The same gentle start and brake on the workshop carriage and in the cross-section.
+    public static float travel(float age) {
+        age = Math.clamp(age, 0F, 1F);
+        return age < .1F ? age * age / .18F : age > .9F
+                ? 1 - (1 - age) * (1 - age) / .18F : (age - .05F) / .9F;
+    }
+
     public static int roundTripTicks(int floor) {
         return 2 * STEP_TICKS * Math.clamp(floor, 1, FLOORS);
     }
