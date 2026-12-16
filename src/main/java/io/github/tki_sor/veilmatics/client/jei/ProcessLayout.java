@@ -53,10 +53,12 @@ enum ProcessLayout {
     SHUTTLE("shuttle_bench", ShuttlePlate::slots, ShuttlePlate::new),
     LEVEL("float_bench", FloatPlate::slots, FloatPlate::new),
     ECHO("echo_bench", EchoPlate::slots, EchoPlate::new),
+    LOT("lot_bench", LotPlate::slots, LotPlate::new),
     SHIFT("shift_bench", ShiftPlate::slots, ShiftPlate::new),
     BALANCE("pair_rig", BalancePlate::slots, BalancePlate::new),
     TRACE("trace_bench", TracePlate::slots, TracePlate::new),
     BELL("bell_bench", BellPlate::slots, BellPlate::new),
+    SUN("sundial", SolarPlate::slots, SolarPlate::new),
     DRUM("interlock", InterlockPlate::slots, InterlockPlate::new);
 
     static final String MODULE = "veilmatics.module";
@@ -100,6 +102,7 @@ enum ProcessLayout {
             case MINING -> QUARRY;
             case CONVEYING -> BELT;
             case WAREHOUSING -> RACK;
+            case POWER_GRID -> SUN;
             case INTERLOCK -> DRUM;
         };
     }
@@ -118,6 +121,7 @@ enum ProcessLayout {
             case "pumping/rain_catchment" -> CANOPY;
             case "interlock/level" -> LEVEL;
             case "interlock/echo" -> ECHO;
+            case "interlock/lot_gate" -> LOT;
             case "interlock/shift" -> SHIFT;
             case "interlock/balance" -> BALANCE;
             case "interlock/trace" -> TRACE;
@@ -143,6 +147,7 @@ enum ProcessLayout {
         var slots = extras.getRecipeSlots().getSlots();
         if (plate instanceof StowagePlate bench) bench.focus(focuses);
         if (plate instanceof BandingPlate line) line.focus(focuses);
+        if (plate instanceof LotPlate lot) lot.focus(focuses);
         if (plate instanceof ShiftPlate clock) clock.focus(focuses);
         if (plate instanceof TracePlate chart) chart.focus(focuses);
         if (plate instanceof EchoPlate echo) echo.focus(focuses);

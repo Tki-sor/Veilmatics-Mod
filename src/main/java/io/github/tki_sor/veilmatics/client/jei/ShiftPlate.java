@@ -36,6 +36,7 @@ import net.minecraft.world.item.ItemStack;
 /// contacts then become shortcuts to the previous and next incident.
 final class ShiftPlate extends ProcessPlate {
     private static final int CLOCK = 1, LEFT = 2, RIGHT = 3, BOTH = ShiftFilm.DRY | ShiftFilm.JAM;
+    private static final int TOP_UP = 4;
     private static final int QUICK = 6, SECOND = Electrical.TICKS_PER_SECOND;
     private static final String PAPER_SLOT = "veilmatics.shift";
     private static final Component[] TITLES = {text("watch.count"), text("watch.goal"),
@@ -153,6 +154,7 @@ final class ShiftPlate extends ProcessPlate {
     @Override Component displayTitle() { return text(signed() ? "watch.real_title" : "watch.title"); }
 
     @Override int keyAt(double x, double y) {
+        if (x >= 131 && x < 164 && y >= 22 && y < 48) return TOP_UP;
         if (x >= 3 && x < 56 && y >= 74 && y < 94) return x < 29 ? LEFT : RIGHT;
         return Math.hypot(x - 29, y - 47) <= 25 ? CLOCK : -1;
     }
@@ -162,6 +164,14 @@ final class ShiftPlate extends ProcessPlate {
     }
 
     @Override void pressKey(int key) {
+        if (key == TOP_UP) {
+            var report = film();
+            MachineBook.open(Machine.INTERLOCK.recipeId("lot_gate"), target -> {
+                if (target instanceof LotPlate gate) gate.fromShift(preview(),
+                        report.target(), report.counted(report.age()));
+            });
+            return;
+        }
         if (key == CLOCK) {
             preview().settingAt(1, speed() == QUICK ? 1 : QUICK);
             preview().cycleTicks(ShiftBook.PERIOD / speed(), now());
@@ -223,6 +233,10 @@ final class ShiftPlate extends ProcessPlate {
             ProcessArt.text(g, quantity, x, 35, 26, tint);
             g.fill(x - 14, 39, x + 14, 40, 0x5407141a);
         }
+        int shade = overKey(TOP_UP) ? PAPER : GOLD;
+        g.fill(157, 44, 162, 45, shade);
+        g.fill(160, 43, 161, 46, shade);
+        if (overKey(TOP_UP)) g.fill(132, 46, 163, 47, shade);
         ProcessArt.text(g, upgraded() ? paid[n] : pieces[n], 129, 53, 129, 0xff4a3427);
         int high = record.peak(upgraded());
         int full = record.stampedThrough(record.age());
@@ -294,6 +308,12 @@ final class ShiftPlate extends ProcessPlate {
 
     @Override void describeProcess(ITooltipBuilder tip, double x, double y) {
         int key = keyAt(x, y);
+        if (key == TOP_UP) {
+            var report = film();
+            tip.add(text("lot.forward", Math.max(0, report.target() - report.counted(report.age()))));
+            tip.add(text("lot.final"));
+            return;
+        }
         if (key == CLOCK) {
             tip.add(text("watch.hands"));
             tip.add(text("watch.speed", speed()));

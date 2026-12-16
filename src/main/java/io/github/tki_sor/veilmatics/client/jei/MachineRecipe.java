@@ -40,6 +40,7 @@ record MachineRecipe(Identifier id, Component title, List<Stack> inputs, List<St
         MINING("mining", ContentRegistry.POWERED_MINE_ITEM::get),
         CONVEYING("conveying", ContentRegistry.BELT_ITEM::get),
         WAREHOUSING("warehousing", ContentRegistry.STACKER_ITEM::get),
+        POWER_GRID("power_grid", ContentRegistry.SUNWELL_ITEM::get),
         INTERLOCK("interlock", ContentRegistry.CAM_DRUM_ITEM::get);
 
         private final String path;

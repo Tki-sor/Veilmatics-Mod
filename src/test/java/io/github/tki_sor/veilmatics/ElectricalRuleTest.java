@@ -9,6 +9,7 @@ import io.github.tki_sor.veilmatics.simulation.FlywheelRule;
 import io.github.tki_sor.veilmatics.simulation.GravityRule;
 import io.github.tki_sor.veilmatics.simulation.SpanLoss;
 import io.github.tki_sor.veilmatics.simulation.SolarArc;
+import io.github.tki_sor.veilmatics.simulation.SolarBench;
 import io.github.tki_sor.veilmatics.simulation.ThermalSand;
 import io.github.tki_sor.veilmatics.simulation.TransferContacts;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
@@ -17,6 +18,42 @@ import java.util.Random;
 
 public final class ElectricalRuleTest {
     private ElectricalRuleTest() {}
+
+    private static void sundial() {
+        long previous = 0;
+        for (int h = 1; h <= SolarArc.HEIGHT; ++h) {
+            long valid = SolarBench.available(h);
+            if ((previous & valid) != previous || Long.bitCount(valid) != SolarArc.sites(h))
+                throw new AssertionError("missing mirror arc");
+            previous = valid;
+        }
+        long all = 0;
+        for (int east = -9; east <= 9; ++east)
+            for (int south = -9; south <= 9; ++south) {
+                long slot = SolarBench.socket(east, south);
+                if (slot == 0) continue;
+                if ((all & slot) != 0 || SolarBench.tier(slot) <= 0) throw new AssertionError("duplicate");
+                all |= slot;
+                for (int dx = -2; dx <= 2; ++dx)
+                    for (int dy = -2; dy <= 2; ++dy) {
+                        double px = SolarBench.X + 5 * east + dx + .5;
+                        double py = SolarBench.Y + 5 * south + dy + .5;
+                        if (SolarBench.underPointer(px, py) != slot || SolarBench.rim(px, py))
+                            throw new AssertionError("overlapping dial");
+                    }
+            }
+        if (all != previous || SolarBench.watts(all, 4, SolarBench.light(.5, false)) != 8000
+                || SolarBench.watts(all, 4, SolarBench.light(.5, true)) != 3072
+                || SolarBench.watts(all, 1, SolarBench.light(.5, false)) != 2048
+                || SolarBench.watts(all, 2, SolarBench.light(0, false)) != 0)
+            throw new AssertionError("receiver rating");
+        for (int deg = 0; deg < 360; ++deg) {
+            double x = SolarBench.X + .5 - SolarBench.ORBIT * Math.sin(Math.toRadians(deg));
+            double y = SolarBench.Y + .5 + SolarBench.ORBIT * Math.cos(Math.toRadians(deg));
+            if (!SolarBench.rim(x, y) || Math.abs(SolarBench.phaseAt(x, y) - deg / 360d) > 1.0E-8)
+                throw new AssertionError("celestial scrubber");
+        }
+    }
 
     private static void thermalSand() {
         int grains = 0, saved = 0, boiled = 0;
@@ -169,6 +206,7 @@ public final class ElectricalRuleTest {
         thermalStrip();
         yardLight();
         mirrorField();
+        sundial();
         thermalSand();
         check(Electrical.CABLE_W == 8_000 && Electrical.VOLTAGE * Electrical.CABLE_A == Electrical.CABLE_W);
         check(PowerWindow.LINE_J == 4_000 && PowerWindow.TICKS == 10);

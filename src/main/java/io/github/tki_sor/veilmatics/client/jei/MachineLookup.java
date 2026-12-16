@@ -176,6 +176,12 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
             } else if (machine == Machine.CONDENSING) {
                 int inside = menu.programCode() & (RockCondenserBlock.WATER_INSIDE | RockCondenserBlock.LAVA_INSIDE);
                 if (MachineBook.open(machine.recipeId("cobblestone"), page -> page.selectSupplies(inside))) return;
+            } else if (machine == Machine.POWER_GRID) {
+                int code = menu.programCode();
+                long mirrors = menu.mirrorSites();
+                if (MachineBook.open(machine.recipeId("field"), page -> {
+                    if (page instanceof SolarPlate sun) sun.seed(code, mirrors);
+                })) return;
             } else if (machine == Machine.STEAM_POWER && menu.mode() == ProcessBuffer.RUNNING) {
                 boolean condense = menu.recipe() == 1;
                 if (MachineBook.open(machine.recipeId("boil_bucket"), page -> page.selectUpgrade(condense))) return;

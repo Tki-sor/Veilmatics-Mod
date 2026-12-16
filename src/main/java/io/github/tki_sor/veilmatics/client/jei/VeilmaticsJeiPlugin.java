@@ -72,6 +72,8 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
                 new ItemStack(ContentRegistry.TRACE_ROLL.get())), text("echo.intro"), text("echo.safe"));
         registration.addItemStackInfo(List.of(new ItemStack(ContentRegistry.RATIO_BALANCE_ITEM.get())),
                 text("balance.tags"), text("balance.brakes"), text("balance.spare"));
+        registration.addItemStackInfo(List.of(new ItemStack(ContentRegistry.LOT_GATE_ITEM.get())),
+                text("lot.input"), text("lot.info"), text("lot.rule"), text("lot.count"));
         registration.addItemStackInfo(List.of(new ItemStack(ContentRegistry.SHIFT_CLOCK_ITEM.get()),
                 new ItemStack(ContentRegistry.SHIFT_CARD.get()), new ItemStack(ContentRegistry.FLAP_BOARD_ITEM.get())),
                 text("watch.clock"), text("watch.tags"), text("watch.real"));
@@ -108,7 +110,7 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
         for (var machine : MachineRecipe.Machine.values()) {
             // Each interlock drawing indexes its own retained mechanisms. There is
             // no single crafting station, and no parts are consumed by a trace.
-            if (machine != MachineRecipe.Machine.INTERLOCK)
+            if (machine != MachineRecipe.Machine.INTERLOCK && machine != MachineRecipe.Machine.POWER_GRID)
                 registration.addCraftingStation(machine.type, machine.blockItem());
         }
     }
