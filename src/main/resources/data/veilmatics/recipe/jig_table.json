@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "T": "veilmatics:transfer_tray",
+    "P": "veilmatics:iron_plate",
+    "B": "veilmatics:power_cable",
+    "C": "minecraft:piston",
+    "A": "veilmatics:arcane_chip",
+    "S": "veilmatics:shaft"
+  },
+  "pattern": [
+    "STS",
+    "PCP",
+    "BAB"
+  ],
+  "result": {
+    "id": "veilmatics:jig_table",
+    "count": 1
+  }
+}

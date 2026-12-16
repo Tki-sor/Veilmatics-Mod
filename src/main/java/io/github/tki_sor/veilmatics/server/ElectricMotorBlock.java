@@ -160,13 +160,36 @@ public final class ElectricMotorBlock extends Block implements PowerProbeItem.Lo
     private static String phase(ServerLevel level, BlockPos pos, BlockState state, boolean inspectPower) {
         if (!PowerCableBlock.activePosition(level, pos) || !level.isAreaLoaded(pos, 2)) return "unloaded";
         if (level.hasNeighborSignal(pos)) return "paused";
-        Direction front = state.getValue(FACING);
-        int turn = 0;
-        BlockPos target = pos;
-        for (int distance = 1; distance <= PressRule.MAX_SHAFTS + 1; distance++) {
+        return phase(level, pos, state, inspectPower, pos, state.getValue(FACING), 0);
+    }
+
+    private static boolean missingBranch(String issue) {
+        return issue.equals("shaft") || issue.equals("press") || issue.equals("clutch")
+                || issue.equals("paused") || issue.equals("unloaded");
+    }
+
+    private static String phase(ServerLevel level, BlockPos pos, BlockState state, boolean inspectPower,
+                                BlockPos target, Direction front, int fork) {
+        int turn = fork;
+        for (int distance = 1 + fork; distance <= PressRule.MAX_SHAFTS + 1; distance++) {
             target = target.relative(front);
             if (!PowerCableBlock.activePosition(level, target)) return "unloaded";
             BlockState part = level.getBlockState(target);
+            if (part.getBlock() instanceof ShaftForkBlock) {
+                if (turn != 0 || distance > PressRule.MAX_SHAFTS
+                        || part.getValue(ShaftForkBlock.FACING) != front) return "shaft";
+                var live = ShaftForkBlock.live(level, target, part);
+                if (live == null) return "unloaded";
+                String blocked = "clutch";
+                for (int i = 0; i < 2; ++i) {
+                    Direction arm = i == 0 ? front.getCounterClockWise() : front.getClockWise();
+                    if (!ShaftForkBlock.engaged(live, arm)) continue;
+                    String output = phase(level, pos, state, inspectPower, target, arm, distance);
+                    if (!missingBranch(output)) return output;
+                    if (i == 0 || !output.equals("shaft")) blocked = output;
+                }
+                return blocked;
+            }
             if (part.is(ContentRegistry.SHAFT_ELBOW.get())) {
                 Direction exit = ShaftElbowBlock.turn(part, front, distance, turn);
                 if (exit == null) return "shaft";
@@ -179,7 +202,7 @@ public final class ElectricMotorBlock extends Block implements PowerProbeItem.Lo
             boolean lift = part.is(ContentRegistry.MECHANICAL_LIFT.get())
                     && (!level.isInWorldBounds(target.below())
                     || !level.getBlockState(target.below()).is(ContentRegistry.MECHANICAL_LIFT.get()));
-            if (distance > turn + 1 && (press || lift)) {
+            if ((fork != 0 || distance > turn + 1) && (press || lift)) {
                 if (!level.isAreaLoaded(target, 2)) return "unloaded";
                 if (level.hasNeighborSignal(target)) return "paused";
                 int cost = lift ? 1 : strokeCost(part.getValue(MechanicalPressBlock.UPGRADED));

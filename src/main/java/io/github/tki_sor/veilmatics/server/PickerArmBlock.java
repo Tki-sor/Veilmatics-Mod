@@ -127,7 +127,7 @@ public final class PickerArmBlock extends BaseEntityBlock implements PowerInlet,
         var ports = MachinePorts.resolve(server, pos, arm.getBlockState());
         boolean feeds = pos.relative(ports.side(Role.FEED)).equals(tray.getBlockPos());
         boolean fills = pos.relative(ports.side(Role.PRODUCT)).equals(tray.getBlockPos());
-        if (feeds == fills) {
+        if (feeds == fills || feeds && tray instanceof JigTableEntity) {
             player.sendOverlayMessage(Component.translatable(PickerArmEntity.KEY + "wrong_tray"));
             return true;
         }

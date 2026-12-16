@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.server.PalletFrameBlock;
+import io.github.tki_sor.veilmatics.server.RouteFlagBlock;
 import io.github.tki_sor.veilmatics.server.StockGateBlock;
 import io.github.tki_sor.veilmatics.server.WorksCrateBlock;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
@@ -16,6 +17,7 @@ import io.github.tki_sor.veilmatics.server.ShuttleValveBlock;
 import io.github.tki_sor.veilmatics.server.FloatSwitchBlock;
 import io.github.tki_sor.veilmatics.server.PoweredMineBlock;
 import io.github.tki_sor.veilmatics.server.ShaftElbowBlock;
+import io.github.tki_sor.veilmatics.server.ShaftForkBlock;
 import io.github.tki_sor.veilmatics.server.SluiceBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.FlapBoardBlock;
@@ -100,6 +102,8 @@ public final class PlanPlacement {
             state = state.setValue(guide, state.is(ContentRegistry.PALLET_RACK.get())
                     && below.getBlock() instanceof PalletFrameBlock
                     ? below.getValue(guide) : player.getDirection().getOpposite());
+        } else if (state.is(ContentRegistry.ROUTE_FLAG.get())) {
+            state = RouteFlagBlock.orient(player.level(), pos, state, player.getDirection().getOpposite());
         } else if (state.is(ContentRegistry.CRANE_STOP.get())) {
             var rail = Minecraft.getInstance().level.getBlockState(pos.below());
             if (!rail.is(ContentRegistry.CRANE_RAIL.get())) return null;
@@ -113,6 +117,8 @@ public final class PlanPlacement {
             return HeliostatBlock.align(player.level(), pos, state, player.getDirection());
         } else if (state.getBlock() instanceof DuskGlassBlock) {
             return DuskGlassBlock.align(player.level(), pos, state, player.getDirection());
+        } else if (state.getBlock() instanceof ShaftForkBlock) {
+            return ShaftForkBlock.align(player.level(), pos, state, player.getDirection().getOpposite());
         } else if (state.getBlock() instanceof WireBridgeBlock) {
             return WireBridgeBlock.align(player.level(), pos, state);
         } else if (state.getBlock() instanceof YardLightBlock || state.getBlock() instanceof YardLightBlock.Receiver) {
@@ -143,6 +149,7 @@ public final class PlanPlacement {
                 || state.is(ContentRegistry.MOON_POST.get()) || state.is(ContentRegistry.PRISM_MIRROR.get())
                 || state.is(ContentRegistry.RATIO_BALANCE.get())
                 || state.is(ContentRegistry.WITNESS_RELAY.get())
+                || state.is(ContentRegistry.ROUTE_FLAG.get())
                 || state.is(ContentRegistry.PRISM_SELECTOR.get())
                 || state.is(ContentRegistry.GAP_WATCH.get()) || state.is(ContentRegistry.STOCK_GATE.get()) ? null : state);
         if (attempt == null) return state;
@@ -244,9 +251,11 @@ public final class PlanPlacement {
                 || held.is(ContentRegistry.TAPE_SPLICER_ITEM.get()) || held.is(ContentRegistry.WEIGHT_FRAME_ITEM.get())
                 || held.is(ContentRegistry.SUN_RISER_ITEM.get()) || held.is(ContentRegistry.SUN_CROWN_ITEM.get())
                 || held.is(ContentRegistry.DUSK_GLASS_ITEM.get())
+                || held.is(ContentRegistry.SHAFT_FORK_ITEM.get())
                 || held.is(ContentRegistry.CALL_BOARD_ITEM.get()) || held.is(ContentRegistry.GAP_WATCH_ITEM.get())
                 || held.is(ContentRegistry.RATIO_BALANCE_ITEM.get())
                 || held.is(ContentRegistry.WITNESS_RELAY_ITEM.get())
+                || held.is(ContentRegistry.ROUTE_FLAG_ITEM.get())
                 || held.is(ContentRegistry.FLOAT_SWITCH_ITEM.get()) || held.is(ContentRegistry.CAM_DRUM_ITEM.get())
                 || held.is(ContentRegistry.RISER_GLASS_ITEM.get())
                 || held.is(ContentRegistry.RAIN_CROWN_ITEM.get()) || held.is(ContentRegistry.RAIN_TROUGH_ITEM.get())
@@ -261,6 +270,9 @@ public final class PlanPlacement {
     }
 
     static boolean frameMount(BlockState base, ItemStack held, Direction face) {
+        if (held.is(ContentRegistry.SHAFT_FORK_ITEM.get()))
+            return shaftEnd(base, face) || base.is(ContentRegistry.ELECTRIC_MOTOR.get())
+                    && face == base.getValue(BlockStateProperties.HORIZONTAL_FACING);
         if (held.is(ContentRegistry.DUSK_GLASS_ITEM.get()))
             return face.getAxis().isHorizontal() && base.is(ContentRegistry.SUNWELL.get());
         if (held.is(ContentRegistry.RAIN_TROUGH_ITEM.get()))
@@ -314,6 +326,7 @@ public final class PlanPlacement {
         }
         if (held.is(ContentRegistry.FLAP_BOARD_ITEM.get())) return FlapBoardBlock.accepts(base);
         if (held.is(ContentRegistry.SHIFT_CLOCK_ITEM.get())) return ShiftClockBlock.accepts(base);
+        if (held.is(ContentRegistry.ROUTE_FLAG_ITEM.get())) return face == Direction.UP && RouteFlagBlock.mount(base);
         if (held.is(ContentRegistry.LINE_SEMAPHORE_ITEM.get())) return LineSemaphoreBlock.accepts(base);
         if (held.is(ContentRegistry.DOSE_METER_ITEM.get()))
             return base.is(ContentRegistry.FLUID_PIPE.get()) || base.is(ContentRegistry.SERVICE_DECK.get())
@@ -367,6 +380,8 @@ public final class PlanPlacement {
             return false;
         if (base.is(ContentRegistry.SHAFT_ELBOW.get()))
             return ShaftElbowBlock.otherPort(base.getValue(ShaftElbowBlock.FACING), face) != null;
+        if (base.getBlock() instanceof ShaftForkBlock)
+            return face != base.getValue(ShaftForkBlock.FACING);
         if (base.is(ContentRegistry.ELECTRIC_MOTOR.get()))
             return face == base.getValue(BlockStateProperties.HORIZONTAL_FACING);
         return (base.is(ContentRegistry.MECHANICAL_PRESS.get())
@@ -474,8 +489,10 @@ public final class PlanPlacement {
                 || planned.getValue(SpanMastBlock.DOWN) != actual.getValue(SpanMastBlock.DOWN))) return false;
         if (frontOutputMachine(planned) || readsStock(planned) || planned.is(ContentRegistry.LANDING_HEAD.get())
                 || planned.is(ContentRegistry.DUSK_GLASS.get())
+                || planned.is(ContentRegistry.SHAFT_FORK.get())
                 || planned.is(ContentRegistry.CAM_DRUM.get()) || planned.is(ContentRegistry.GAP_WATCH.get())
                 || planned.is(ContentRegistry.RATIO_BALANCE.get())
+                || planned.is(ContentRegistry.ROUTE_FLAG.get())
                 || planned.is(ContentRegistry.WITNESS_RELAY.get())
                 || planned.is(ContentRegistry.ROPEWAY_STATION.get())
                 || planned.is(ContentRegistry.BRIDGE_CRANE.get()) || planned.is(ContentRegistry.RECUPERATOR.get())
@@ -676,6 +693,7 @@ public final class PlanPlacement {
         var bounds = shape.bounds().move(support);
         var eye = player.getEyePosition();
         boolean hub = cable || tube && (span || base.is(ContentRegistry.SADDLE_PIPE.get()))
+                || base.is(ContentRegistry.SHAFT_FORK.get())
                 || base.is(ContentRegistry.SHAFT_ELBOW.get())
                 || mount && (base.is(ContentRegistry.FLUID_PIPE.get()) || base.getBlock() instanceof ShuttleValveBlock);
         // Re-clip a pinned contact from the current eye. A nearby floor may not steal the stand.

@@ -34,7 +34,7 @@ public final class PickerRoute {
             int across = (slot % 3 - 1) * 4;
             int along = (slot / 3 - 1) * 4;
             return new Tip(side.getStepX() * 16 + right.getStepX() * across + near.getStepX() * along,
-                    6, side.getStepZ() * 16 + right.getStepZ() * across + near.getStepZ() * along);
+                    TransferTrayBlock.surface(tray.getBlockState()) + 2, side.getStepZ() * 16 + right.getStepZ() * across + near.getStepZ() * along);
         }
         int radius = belt ? 12 : 7;
         return new Tip(side.getStepX() * radius, belt ? 6 : 10, side.getStepZ() * radius);
@@ -79,6 +79,10 @@ public final class PickerRoute {
         if (end instanceof TransportBlockEntity belt)
             return pocket < 0 && belt.receivePick(level, arm, side, one, commit)
                     ? point(side, null, -1, true) : null;
+        if (end instanceof JigTableEntity jig) {
+            int cell = jig.receive(level, pocket, one, commit);
+            return cell < 0 ? null : point(side, jig, cell, false);
+        }
         var store = FreightBay.find(level, target);
         if (store == null) return null;
         int slot = landing(store, pocket, one);

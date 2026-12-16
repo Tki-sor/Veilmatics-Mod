@@ -1,0 +1,14 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/fork_iron",
+    "f": "veilmatics:block/fork_iron",
+    "c": "veilmatics:block/sun_ceramic"
+  },
+  "elements": [
+    {"from": [12.7,11.5,5.55], "to": [14.549999999999999,12.45,10.45],
+      "faces": {"north":{"texture":"#f","uv":[0,12,8,16]},"east":{"texture":"#f","uv":[0,12,8,16]},"south":{"texture":"#f","uv":[0,12,8,16]},"west":{"texture":"#f","uv":[0,12,8,16]},"up":{"texture":"#f","uv":[8,8,16,12]},"down":{"texture":"#c","uv":[0,8,8,12]}}},
+    {"from": [12.825,12.45,6.125], "to": [14.424999999999999,12.85,9.875],
+      "faces": {"north":{"texture":"#f","uv":[8,8,16,12]},"east":{"texture":"#f","uv":[8,8,16,12]},"south":{"texture":"#f","uv":[8,8,16,12]},"west":{"texture":"#f","uv":[8,8,16,12]},"up":{"texture":"#f","uv":[8,8,16,12]}}}
+  ]
+}

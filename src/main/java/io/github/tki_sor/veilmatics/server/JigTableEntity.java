@@ -1,0 +1,367 @@
+package io.github.tki_sor.veilmatics.server;
+
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
+import java.util.Arrays;
+import java.util.Locale;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.HolderGetter;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.WorldlyContainer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import org.jspecify.annotations.Nullable;
+
+/// One physical tray plus a one-batch output slide. Only a finished stroke
+/// consumes the parts. Output blocked after that instant stays here on disk.
+public final class JigTableEntity extends TransferTrayEntity implements WorldlyContainer {
+    public enum Phase { BLANK, PARTS, EXTRA, UNSAFE, STOP, BLOCKED, WORK, POWER, SENT }
+    public static final int STEP = 10, STEP_J = 500, WORK_J = 4 * STEP_J;
+    private static final String KEY = "status.veilmatics.jig.";
+    private static final int[] CLOSED = {};
+    private Item product = Items.AIR;
+    private Item @Nullable [] imprint;
+    private final Item[] stencil = new Item[SLOTS];
+    private @Nullable JigPattern die;
+    private ItemStack batch = ItemStack.EMPTY;
+    private Phase phase = Phase.BLANK;
+    private int issue = -1, charge, slide;
+    private long retry, stamp = -100;
+    private int lastDraw;
+    private long paidAt = -100;
+    private boolean busy;
+
+    public JigTableEntity(BlockPos pos, BlockState state) {
+        super(ContentRegistry.JIG_SHUTTLE.get(), pos, state);
+        Arrays.fill(stencil, Items.AIR);
+    }
+
+    public Phase phase() { return phase; }
+    public Item print(int slot) { return stencil[slot]; }
+    public Item product() { return product; }
+    public long stamp() { return stamp; }
+    public int charge() { return charge; }
+    public int issue() { return issue; }
+    public int slide() { return slide; }
+    public float carriage(long now, float partial) {
+        long age = now - stamp;
+        if (age >= 0 && age < STEP && charge == 0) {
+            float stampPhase = (age + partial) / STEP;
+            return stampPhase < .4F ? .75F + .625F * stampPhase : (1 - stampPhase) / .6F;
+        }
+        float lag = Math.clamp(1 - (now - paidAt + partial) / STEP, 0F, 1F);
+        return Math.clamp((charge - lastDraw * lag) / WORK_J, 0F, 1F);
+    }
+    boolean blank() { return product == Items.AIR; }
+    int signal() { return isLocked() ? 0 : !batch.isEmpty() || phase == Phase.SENT ? 15 : charge * 12 / WORK_J; }
+
+    // A passive hopper must never pull the input grid back out through
+    // the discharge port. Operators can still use all nine real positions.
+    @Override public int[] getSlotsForFace(Direction face) { return CLOSED; }
+    @Override public boolean canPlaceItemThroughFace(int slot, ItemStack item, Direction face) { return false; }
+    @Override public boolean canTakeItemThroughFace(int slot, ItemStack item, Direction face) { return false; }
+
+    private void resolve(ServerLevel server) {
+        die = blank() ? null : JigPattern.find(server, product, imprint);
+        for (int i = 0; i < SLOTS; i++) stencil[i] = die == null ? Items.AIR : die.icon(i);
+    }
+
+    @Override public boolean canPlaceItem(int index, ItemStack stack) {
+        if (index < 0 || index >= SLOTS || isLocked()) return false;
+        if (blank()) return true;
+        if (!(level instanceof ServerLevel)) return stencil[index] != Items.AIR;
+        return die != null && die.fits(index, stack);
+    }
+
+    /// Trained arms address one exact pocket. Untrained arms and belts
+    /// fill the least-stocked compatible pocket first (C–P–C, not C×64).
+    int receive(ServerLevel server, int chosen, ItemStack one, boolean commit) {
+        if (busy || !active(server) || die == null || !die.current(server)
+                || chosen >= SLOTS || one.getCount() != 1 || !one.getComponentsPatch().isEmpty()) return -1;
+        int slot = -1, least = one.getMaxStackSize();
+        for (int i = 0; i < SLOTS; i++) {
+            if (chosen >= 0 && i != chosen || !die.fits(i, one)) continue;
+            var old = getItem(i);
+            if (old.getCount() >= least || !old.isEmpty() && !ItemStack.isSameItemSameComponents(old, one)) continue;
+            least = old.getCount();
+            slot = i;
+        }
+        if (commit && slot >= 0) {
+            setItem(slot, one.copyWithCount(least + 1));
+            setChanged();
+        }
+        return slot;
+    }
+
+    @Override public void onLoad() {
+        super.onLoad();
+        if (level instanceof ServerLevel server) {
+            resolve(server);
+            wake(server, 1);
+        }
+    }
+
+    void wake(ServerLevel server, int ticks) {
+        if (!busy && !isRemoved()) server.scheduleTick(worldPosition, getBlockState().getBlock(), ticks);
+    }
+
+    private void show(ServerLevel server) {
+        BlockState state = getBlockState();
+        server.blockEntityChanged(worldPosition);
+        server.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
+    }
+
+    private Component program(ServerLevel server, Item target, Item @Nullable [] grid) {
+        if (busy || !batch.isEmpty()) return read();
+        var pattern = target == Items.AIR ? null : JigPattern.find(server, target, grid);
+        if (pattern == null || grid != null && pattern.proof(server, this).isEmpty())
+            return Component.translatable(KEY + "unsupported");
+        product = target;
+        imprint = grid;
+        resolve(server);
+        issue = pattern.notReady(this);
+        phase = issue < 0 ? Phase.POWER : getItem(issue).isEmpty() ? Phase.PARTS : Phase.EXTRA;
+        show(server);
+        wake(server, 1);
+        return Component.translatable(KEY + "set", pattern.amount(), target.getDefaultInstance().getHoverName());
+    }
+
+    Component setSample(ServerLevel server, ItemStack sample) {
+        return program(server, sample.getComponentsPatch().isEmpty() ? sample.getItem() : Items.AIR, null);
+    }
+
+    Component capture(ServerLevel server) {
+        Item[] grid = new Item[SLOTS];
+        for (int i = 0; i < SLOTS; i++) grid[i] = getItem(i).isEmpty() ? Items.AIR : getItem(i).getItem();
+        return program(server, JigPattern.survey(server, this), grid);
+    }
+
+    Component release(ServerLevel server, ServerPlayer player) {
+        if (busy) return read();
+        if (!batch.isEmpty()) {
+            var output = batch;
+            batch = ItemStack.EMPTY;
+            slide = 0;
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, output);
+            player.getInventory().setChanged();
+            phase = Phase.SENT;
+            show(server);
+            wake(server, STEP);
+            return Component.translatable(KEY + "retrieved", output.getCount(), output.getHoverName());
+        }
+        product = Items.AIR;
+        imprint = null;
+        resolve(server);
+        phase = Phase.BLANK;
+        issue = -1;
+        show(server);
+        return read();
+    }
+
+    private boolean route(ServerLevel server, Direction out, ItemStack stack) {
+        if (!server.hasChunkAt(worldPosition.relative(out))) return false;
+        return PickerRoute.offer(server, worldPosition, out, -1, stack.copyWithCount(1), false) != null;
+    }
+
+    /// Withdraw from the slide before invoking a target's inventory callbacks.
+    /// Belts take one unit; an adjacent store can receive the whole batch.
+    private void discharge(ServerLevel server, Direction out) {
+        phase = Phase.BLOCKED;
+        var end = FreightBay.find(server, worldPosition.relative(out));
+        int slot = end == null ? -1 : FreightBay.landing(end, batch);
+        if (slot >= 0) {
+            ItemStack cargo = batch;
+            batch = ItemStack.EMPTY;
+            phase = Phase.SENT;
+            end.setItem(slot, cargo.copyWithCount(cargo.getCount() + end.getItem(slot).getCount()));
+            end.setChanged();
+        } else if (route(server, out, batch)) {
+            ItemStack one = batch.split(1);
+            var delivered = PickerRoute.offer(server, worldPosition, out, -1, one, true);
+            if (delivered != null) phase = Phase.SENT;
+            else if (!active(server)) Block.popResource(server, worldPosition, one);
+            else if (batch.isEmpty()) batch = one;
+            else batch.grow(1);
+        }
+    }
+
+    private void turn(ServerLevel server, boolean mayDraw) {
+        issue = -1;
+        if (server.hasNeighborSignal(worldPosition)) {
+            phase = Phase.STOP;
+            return;
+        }
+        var ports = MachinePorts.resolve(server, worldPosition, getBlockState());
+        Direction out = ports.side(Role.PRODUCT);
+        if (!batch.isEmpty()) {
+            discharge(server, out);
+            return;
+        }
+        if (blank()) {
+            phase = Phase.BLANK;
+            return;
+        }
+        if (die == null || !die.current(server)) resolve(server);
+        phase = Phase.UNSAFE;
+        if (die == null) return;
+        issue = die.notReady(this);
+        if (issue >= 0) {
+            phase = getItem(issue).isEmpty() ? Phase.PARTS : Phase.EXTRA;
+            return;
+        }
+        var result = die.proof(server, this);
+        if (result.isEmpty()) return;
+        if (!route(server, out, result)) {
+            phase = Phase.BLOCKED;
+            return;
+        }
+        if (charge < WORK_J) {
+            phase = Phase.POWER;
+            if (!mayDraw) return;
+            int due = Math.min(WORK_J - charge, STEP_J);
+            int paid = PowerCableBlock.transfer(server, worldPosition, ports.side(Role.POWER), due, STEP_J, true);
+            charge += paid;
+            if (paid > 0) {
+                phase = Phase.WORK;
+                paidAt = server.getGameTime();
+                lastDraw = paid;
+            }
+            if (charge >= WORK_J && active(server)) turn(server, false);
+            return;
+        }
+        // No callbacks between the last recipe check, taking the contents
+        // and filling the slide. A neighbour may change on the notification.
+        for (int i = 0; i < SLOTS; i++) {
+            var part = getItem(i);
+            if (!part.isEmpty()) part.shrink(1);
+        }
+        batch = result;
+        charge -= WORK_J;
+        stamp = server.getGameTime();
+        setChanged();
+        if (active(server)) {
+            server.playSound(null, worldPosition, SoundEvents.ITEM_FRAME_ADD_ITEM, SoundSource.BLOCKS, .32F, 1.28F);
+            discharge(server, out);
+        }
+    }
+
+    void step(ServerLevel server) {
+        if (busy) return;
+        publish(server);
+        if (!active(server) || blank() && batch.isEmpty()) return;
+        long now = server.getGameTime();
+        if (now < retry) {
+            wake(server, Math.clamp(retry - now, 1, STEP));
+            return;
+        }
+        long oldStamp = stamp;
+        int old = signal(), stored = charge, before = batch.getCount(), priorIssue = issue;
+        Phase prior = phase;
+        busy = true;
+        retry = now + STEP;
+        try {
+            turn(server, true);
+            if (!active(server)) return;
+            slide = batch.getCount();
+            if (oldStamp != stamp) publish(server);
+            if (oldStamp != stamp || prior != phase || stored != charge || before != slide || priorIssue != issue)
+                show(server);
+            if (old != signal()) ComparatorOutput.updateTransport(server, worldPosition, getBlockState().getBlock());
+        } finally {
+            busy = false;
+        }
+        wake(server, phase == Phase.PARTS || phase == Phase.EXTRA || phase == Phase.STOP ? STEP * 3 : STEP);
+    }
+
+    Component read() {
+        if (isLocked()) return Component.translatable("status.veilmatics.power_probe.unloaded");
+        if (blank()) return Component.translatable(KEY + "blank");
+        var message = Component.translatable(KEY + "product", product.getDefaultInstance().getHoverName());
+        if (phase == Phase.PARTS && issue >= 0) {
+            message.append(Component.translatable(KEY + "parts", issue + 1, stencil[issue].getDefaultInstance().getHoverName()));
+        } else if (phase == Phase.EXTRA && issue >= 0) {
+            message.append(Component.translatable(KEY + "extra", issue + 1));
+        } else message.append(Component.translatable(KEY + phase.name().toLowerCase(Locale.ROOT)));
+        if (!batch.isEmpty()) message.append(" × " + batch.getCount());
+        if (charge > 0) message.append(" · " + EngineeringUnits.energy(charge) + " / " + EngineeringUnits.energy(WORK_J));
+        return message;
+    }
+
+    @Override public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        if (!batch.isEmpty() && level instanceof ServerLevel server) {
+            var cargo = batch;
+            batch = ItemStack.EMPTY;
+            Block.popResource(server, pos, cargo);
+        }
+        super.preRemoveSideEffects(pos, state);
+    }
+
+    private static Item item(ValueInput in, String name) {
+        return in.read(name, Identifier.CODEC).flatMap(BuiltInRegistries.ITEM::getOptional).orElse(Items.AIR);
+    }
+
+    @Override protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        output.putInt("motor", charge);
+        output.store("slide", ItemStack.OPTIONAL_CODEC, batch);
+        if (!blank()) output.putString("product", BuiltInRegistries.ITEM.getKey(product).toString());
+        if (imprint != null) {
+            output.putBoolean("custom", true);
+            for (int i = 0; i < SLOTS; i++) if (imprint[i] != Items.AIR)
+                output.putString("exact" + i, BuiltInRegistries.ITEM.getKey(imprint[i]).toString());
+        }
+    }
+
+    @Override protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        charge = Math.clamp(input.getIntOr("motor", 0), 0, WORK_J);
+        product = item(input, "product");
+        if (input.getIntOr("display", -1) >= 0) {
+            for (int i = 0; i < SLOTS; i++) stencil[i] = item(input, "icon" + i);
+            issue = Math.clamp(input.getIntOr("issue", -1), -1, SLOTS - 1);
+            slide = input.getIntOr("pending", 0);
+            stamp = input.getLongOr("stroke", -100);
+            paidAt = input.getLongOr("paid", -100);
+            lastDraw = input.getIntOr("draw", 0);
+            phase = Phase.values()[Math.clamp(input.getIntOr("phase", 0), 0, Phase.values().length - 1)];
+            return;
+        }
+        batch = input.read("slide", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        slide = batch.getCount();
+        imprint = null;
+        if (input.getBooleanOr("custom", false)) {
+            imprint = new Item[SLOTS];
+            for (int i = 0; i < SLOTS; i++) imprint[i] = item(input, "exact" + i);
+        }
+    }
+
+    @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
+        var tag = super.getUpdateTag(registries);
+        if (isLocked()) return tag;
+        if (!blank()) tag.putString("product", BuiltInRegistries.ITEM.getKey(product).toString());
+        for (int i = 0; i < SLOTS; i++) if (stencil[i] != Items.AIR)
+            tag.putString("icon" + i, BuiltInRegistries.ITEM.getKey(stencil[i]).toString());
+        tag.putInt("motor", charge);
+        tag.putInt("phase", phase.ordinal());
+        tag.putInt("issue", issue);
+        tag.putInt("pending", batch.getCount());
+        tag.putLong("stroke", stamp);
+        tag.putLong("paid", paidAt);
+        tag.putInt("draw", lastDraw);
+        return tag;
+    }
+}

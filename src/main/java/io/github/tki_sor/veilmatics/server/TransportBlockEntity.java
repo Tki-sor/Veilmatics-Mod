@@ -325,6 +325,9 @@ public final class TransportBlockEntity extends BlockEntity {
 
     /// 先确认大箱两半都已就绪，再按原版顺序访问槽位。
     static @Nullable Container storage(ServerLevel server, @Nullable BlockEntity endpoint) {
+        // The jig's nine exposed positions are assembly inputs, not a
+        // general stockpile for the first belt on the output socket.
+        if (endpoint instanceof JigTableEntity) return null;
         if (endpoint instanceof TransferTrayEntity tray) return tray.active(server) ? tray : null;
         if (!(endpoint instanceof RandomizableContainerBlockEntity box) || box.getLootTable() != null) return null;
         var state = box.getBlockState();
@@ -638,6 +641,7 @@ public final class TransportBlockEntity extends BlockEntity {
             return hold == null ? "ready" : hold.key;
         }
         if (descending) return "missing";
+        if (endpoint instanceof JigTableEntity jig) return jig.receive(server, -1, cargo, false) >= 0 ? "ready" : "full";
         if (endpoint instanceof BandingEntity press) return press.inlet(server, cargo);
         if (endpoint instanceof StackerEntity crane) return crane.inlet(server, cargo);
         if (endpoint instanceof ProcessBuffer tank && (tank.getBlockState().getBlock() instanceof MoonInfuserBlock
@@ -1168,6 +1172,14 @@ public final class TransportBlockEntity extends BlockEntity {
             cargo = ItemStack.EMPTY;
             next.publish(server);
             return Handoff.ACCEPTED;
+        }
+        if (endpoint instanceof JigTableEntity jig) {
+            if (descending || jig.receive(server, -1, cargo, false) < 0) return Handoff.REJECTED;
+            var delivery = cargo;
+            cargo = ItemStack.EMPTY;
+            if (jig.receive(server, -1, delivery, true) >= 0) return Handoff.ACCEPTED;
+            cargo = delivery;
+            return Handoff.REJECTED;
         }
         if (endpoint instanceof BandingEntity press) {
             if (descending || !press.receive(server, cargo)) return Handoff.REJECTED;

@@ -562,6 +562,7 @@ public final class Fieldbook {
             if (item==ContentRegistry.ELECTRIC_MOTOR_ITEM.get()
                     || item==ContentRegistry.FLYWHEEL_STARTER_ITEM.get()) return MOTOR;
             if (item==ContentRegistry.MECHANICAL_LIFT_ITEM.get() || item==ContentRegistry.MOON_RESONATOR_ITEM.get()
+                    || item==ContentRegistry.SHAFT_FORK_ITEM.get()
                     || item==ContentRegistry.SHAFT_CLUTCH_ITEM.get() || item==ContentRegistry.SHAFT_ELBOW_ITEM.get()) return LIFT;
             if (item==ContentRegistry.ROCK_CONDENSER_ITEM.get()) return END;
             if (item==ContentRegistry.RIVER_PUMP_ITEM.get()) return STEAM;

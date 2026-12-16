@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "R": "minecraft:redstone",
+    "C": "minecraft:copper_ingot",
+    "S": "veilmatics:shaft",
+    "I": "veilmatics:iron_plate",
+    "E": "veilmatics:line_semaphore"
+  },
+  "pattern": [
+    "CEC",
+    "ISI",
+    " R "
+  ],
+  "result": {
+    "id": "veilmatics:route_flag",
+    "count": 1
+  }
+}

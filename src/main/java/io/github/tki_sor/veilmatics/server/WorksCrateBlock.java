@@ -32,7 +32,7 @@ public final class WorksCrateBlock extends BarrelBlock {
     /// Storage surface for machines which use generic containers. Barrel-only
     /// mechanics (facing, loot tables, furnace reserve) keep the strict check.
     public static boolean dock(BlockState state) {
-        return accepts(state) || state.getBlock() instanceof TransferTrayBlock;
+        return accepts(state) || state.getBlock() instanceof TransferTrayBlock && !(state.getBlock() instanceof JigTableBlock);
     }
 
     /// Keep automation's narrow whitelist. Other BarrelBlock subclasses can

@@ -353,6 +353,12 @@ public final class WorkshopOverlay {
             state.getShape(EmptyBlockGetter.INSTANCE, pos).forAllBoxes((x, y, z, u, v, w) ->
                     Gizmos.cuboid(new AABB(x, y, z, u, v, w).move(pos), style));
             if (WorkshopPlan.preview().size() == 1) SolarSetout.draw(Minecraft.getInstance().level, pos, state);
+        } else if (state.is(ContentRegistry.SHAFT_FORK.get())) {
+            state.getShape(EmptyBlockGetter.INSTANCE, pos).forAllBoxes((x, y, z, u, v, w) ->
+                    Gizmos.cuboid(new AABB(x, y, z, u, v, w).move(pos), style));
+            Direction nose = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
+            facingArrow(center, nose.getClockWise(), style.stroke());
+            facingArrow(center, nose.getCounterClockWise(), style.stroke());
         } else if (state.is(ContentRegistry.DUSK_GLASS.get())) {
             state.getShape(EmptyBlockGetter.INSTANCE, pos).forAllBoxes((x, y, z, u, v, w) ->
                     Gizmos.cuboid(new AABB(x, y, z, u, v, w).move(pos), style));

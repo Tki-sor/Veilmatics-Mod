@@ -124,6 +124,7 @@ public final class WorkshopPicking {
                         else target = next;
                         exactCap = collector || vessel || bracket || liftShaft || held.is(ContentRegistry.WATER_WHEEL_ITEM.get())
                                 || held.is(ContentRegistry.SHAFT_ELBOW_ITEM.get())
+                                || base.is(ContentRegistry.SHAFT_FORK.get())
                                 || base.is(ContentRegistry.SHAFT_ELBOW.get());
                     }
                 }

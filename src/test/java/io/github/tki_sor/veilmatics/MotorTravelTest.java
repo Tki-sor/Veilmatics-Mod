@@ -14,6 +14,9 @@ public final class MotorTravelTest {
                 int n = MotorTravel.spent(a, b);
                 boolean valid = a >= 0 && a < MotorTravel.STEPS && b >= 0 && b < MotorTravel.STEPS;
                 int gap = a >= b ? a - b : MotorTravel.STEPS + a - b;
+                int paired = MotorTravel.spent(a, b, true);
+                if (paired != (valid && gap > 0 && gap <= 4 ? gap : 0)) throw new AssertionError("fork " + a + "/" + b);
+                if (paired > 2) near(MotorTravel.duration(paired), PressRule.STEP_TICKS);
                 if (n != (valid && gap > 0 && gap <= 2 ? gap : 0)) throw new AssertionError(a + "→" + b);
                 ++cases;
             }

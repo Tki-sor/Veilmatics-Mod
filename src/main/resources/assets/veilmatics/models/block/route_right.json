@@ -1,0 +1,11 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "steel": "veilmatics:block/route_flag",
+    "particle": "#steel"
+  },
+  "elements": [
+    {"name":"split safety light","from":[8.01,14.12,6.52],"to":[9.47,15.34,9.48],"light_emission":8,"faces":{"up":{"uv":[12,4,16,5],"texture":"#steel"},"north":{"uv":[12,4,16,8],"texture":"#steel"},"south":{"uv":[12,4,16,8],"texture":"#steel"},"east":{"uv":[12,4,16,8],"texture":"#steel"},"west":{"uv":[12,4,16,8],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}}
+  ]
+}

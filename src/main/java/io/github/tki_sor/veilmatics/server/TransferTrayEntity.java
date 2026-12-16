@@ -26,7 +26,7 @@ import net.minecraft.world.level.storage.ValueOutput;
 /// Nine open stock positions. Only the material silhouette and one of three
 /// pile heights leave the server: never a crate's contents, a signed order,
 /// a name, an individual parcel manifest, or arbitrary item components.
-public final class TransferTrayEntity extends BaseContainerBlockEntity {
+public class TransferTrayEntity extends BaseContainerBlockEntity {
     public static final int SLOTS = 9;
     private static final String[] LABELS = {"a", "b", "c", "d", "e", "f", "g", "h", "i"};
     private final Item[] marks = new Item[SLOTS];
@@ -34,7 +34,11 @@ public final class TransferTrayEntity extends BaseContainerBlockEntity {
     private int heights;
 
     public TransferTrayEntity(BlockPos pos, BlockState state) {
-        super(ContentRegistry.TRAY_CELLS.get(), pos, state);
+        this(ContentRegistry.TRAY_CELLS.get(), pos, state);
+    }
+
+    TransferTrayEntity(net.minecraft.world.level.block.entity.BlockEntityType<?> type, BlockPos pos, BlockState state) {
+        super(type, pos, state);
         java.util.Arrays.fill(marks, Items.AIR);
     }
 

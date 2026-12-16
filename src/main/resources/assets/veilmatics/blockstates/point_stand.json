@@ -1,0 +1,64 @@
+{
+  "variants": {
+    "facing=north,left=false,alarm=false": {
+      "model": "veilmatics:block/point_amber"
+    },
+    "facing=north,left=false,alarm=true": {
+      "model": "veilmatics:block/point_amber_fault"
+    },
+    "facing=north,left=true,alarm=false": {
+      "model": "veilmatics:block/point_cyan"
+    },
+    "facing=north,left=true,alarm=true": {
+      "model": "veilmatics:block/point_cyan_fault"
+    },
+    "facing=east,left=false,alarm=false": {
+      "model": "veilmatics:block/point_amber",
+      "y": 90
+    },
+    "facing=east,left=false,alarm=true": {
+      "model": "veilmatics:block/point_amber_fault",
+      "y": 90
+    },
+    "facing=east,left=true,alarm=false": {
+      "model": "veilmatics:block/point_cyan",
+      "y": 90
+    },
+    "facing=east,left=true,alarm=true": {
+      "model": "veilmatics:block/point_cyan_fault",
+      "y": 90
+    },
+    "facing=south,left=false,alarm=false": {
+      "model": "veilmatics:block/point_amber",
+      "y": 180
+    },
+    "facing=south,left=false,alarm=true": {
+      "model": "veilmatics:block/point_amber_fault",
+      "y": 180
+    },
+    "facing=south,left=true,alarm=false": {
+      "model": "veilmatics:block/point_cyan",
+      "y": 180
+    },
+    "facing=south,left=true,alarm=true": {
+      "model": "veilmatics:block/point_cyan_fault",
+      "y": 180
+    },
+    "facing=west,left=false,alarm=false": {
+      "model": "veilmatics:block/point_amber",
+      "y": 270
+    },
+    "facing=west,left=false,alarm=true": {
+      "model": "veilmatics:block/point_amber_fault",
+      "y": 270
+    },
+    "facing=west,left=true,alarm=false": {
+      "model": "veilmatics:block/point_cyan",
+      "y": 270
+    },
+    "facing=west,left=true,alarm=true": {
+      "model": "veilmatics:block/point_cyan_fault",
+      "y": 270
+    }
+  }
+}

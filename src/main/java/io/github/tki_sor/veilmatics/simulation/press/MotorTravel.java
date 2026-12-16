@@ -10,13 +10,19 @@ public final class MotorTravel {
 
     /// Zero means placement, a repeated snapshot or an unverified state jump.
     public static int spent(int before, int after) {
+        return spent(before, after, false);
+    }
+
+    /// Two subscribed outlets may consume two indexed strokes before
+    /// the next block-state sync. Never widen the limit on plain shafts.
+    public static int spent(int before, int after, boolean paired) {
         if (before < 0 || after < 0 || before >= STEPS || after >= STEPS) return 0;
         int n = Math.floorMod(before - after, STEPS);
-        return n <= 2 ? n : 0;
+        return n <= (paired ? 4 : 2) ? n : 0;
     }
 
     public static float duration(int spent) {
-        return spent * (PressRule.STEP_TICKS * .5f);
+        return Math.min(2, spent) * (PressRule.STEP_TICKS * .5f);
     }
 
     /// Use remaining work as the index, not wall time or frame count. Rolling

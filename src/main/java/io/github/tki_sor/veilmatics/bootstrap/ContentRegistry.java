@@ -14,6 +14,8 @@ import io.github.tki_sor.veilmatics.server.RecuperatorBlock;
 import io.github.tki_sor.veilmatics.server.LotGateBlock;
 import io.github.tki_sor.veilmatics.server.PairingDrumBlock;
 import io.github.tki_sor.veilmatics.server.PowerAccumulatorBlock;
+import io.github.tki_sor.veilmatics.server.RouteFlagBlock;
+import io.github.tki_sor.veilmatics.server.RouteFlagEntity;
 import io.github.tki_sor.veilmatics.server.LineSemaphoreBlock;
 import io.github.tki_sor.veilmatics.server.CallBoardBlock;
 import io.github.tki_sor.veilmatics.server.CallBoardEntity;
@@ -81,6 +83,8 @@ import io.github.tki_sor.veilmatics.server.ServiceDeckBlock;
 import io.github.tki_sor.veilmatics.server.CraneRailBlock;
 import io.github.tki_sor.veilmatics.server.CraneStopBlock;
 import io.github.tki_sor.veilmatics.server.CraneStopEntity;
+import io.github.tki_sor.veilmatics.server.PointStandBlock;
+import io.github.tki_sor.veilmatics.server.PointStandEntity;
 import io.github.tki_sor.veilmatics.server.ShuttleDockEntity;
 import io.github.tki_sor.veilmatics.server.ShuttleDockBlock;
 import io.github.tki_sor.veilmatics.server.RopewayStationEntity;
@@ -98,6 +102,8 @@ import io.github.tki_sor.veilmatics.server.PalletRackBlock;
 import io.github.tki_sor.veilmatics.server.PalletRackEntity;
 import io.github.tki_sor.veilmatics.server.CaseRollerBlock;
 import io.github.tki_sor.veilmatics.server.CaseRollerEntity;
+import io.github.tki_sor.veilmatics.server.JigTableBlock;
+import io.github.tki_sor.veilmatics.server.JigTableEntity;
 import io.github.tki_sor.veilmatics.server.TransferTrayBlock;
 import io.github.tki_sor.veilmatics.server.TransferTrayEntity;
 import io.github.tki_sor.veilmatics.server.PickerArmBlock;
@@ -112,6 +118,7 @@ import io.github.tki_sor.veilmatics.server.SaddlePipeBlock;
 import io.github.tki_sor.veilmatics.server.RockCondenserBlock;
 import io.github.tki_sor.veilmatics.server.ShaftClutchBlock;
 import io.github.tki_sor.veilmatics.server.ShaftElbowBlock;
+import io.github.tki_sor.veilmatics.server.ShaftForkBlock;
 import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
 import io.github.tki_sor.veilmatics.server.StockGateBlock;
 import io.github.tki_sor.veilmatics.server.StockGateEntity;
@@ -181,6 +188,8 @@ public final class ContentRegistry {
             "shaft_clutch", ShaftClutchBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredBlock<ShaftElbowBlock> SHAFT_ELBOW = BLOCKS.registerBlock(
             "shaft_elbow", ShaftElbowBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredBlock<ShaftForkBlock> SHAFT_FORK = BLOCKS.registerBlock(
+            "shaft_fork", ShaftForkBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredBlock<RotatedPillarBlock> WATER_WHEEL = BLOCKS.registerBlock(
             "water_wheel", DriveBlock::waterWheel, p -> p.mapColor(MapColor.WOOD).sound(BlockSoundSets.WOOD)
                     .strength(2.0F, 3.0F).noOcclusion());
@@ -227,6 +236,7 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> SHAFT_ITEM = ITEMS.registerSimpleBlockItem(SHAFT);
     public static final DeferredItem<BlockItem> SHAFT_CLUTCH_ITEM = ITEMS.registerSimpleBlockItem(SHAFT_CLUTCH);
     public static final DeferredItem<BlockItem> SHAFT_ELBOW_ITEM = ITEMS.registerSimpleBlockItem(SHAFT_ELBOW);
+    public static final DeferredItem<BlockItem> SHAFT_FORK_ITEM = ITEMS.registerSimpleBlockItem(SHAFT_FORK);
     public static final DeferredItem<BlockItem> WATER_WHEEL_ITEM = ITEMS.registerSimpleBlockItem(WATER_WHEEL);
     public static final DeferredItem<BlockItem> MECHANICAL_PRESS_ITEM = ITEMS.registerSimpleBlockItem(MECHANICAL_PRESS);
     public static final DeferredItem<Item> IRON_PLATE = ITEMS.registerSimpleItem("iron_plate");
@@ -459,6 +469,12 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> CRANE_STOP_ITEM = ITEMS.registerSimpleBlockItem(CRANE_STOP);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CraneStopEntity>> CRANE_STOP_ENTITY =
             ENTITIES.register("crane_stop", () -> new BlockEntityType<>(CraneStopEntity::new, CRANE_STOP.get()));
+    public static final DeferredBlock<PointStandBlock> POINT_STAND = BLOCKS.registerBlock(
+            "point_stand", PointStandBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> POINT_STAND_ITEM = ITEMS.registerSimpleBlockItem(POINT_STAND);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PointStandEntity>> POINT_STAND_ENTITY =
+            ENTITIES.register("point_stand", () -> new BlockEntityType<>(PointStandEntity::new, POINT_STAND.get()));
+
     public static final DeferredBlock<ShuttleDockBlock> SHUTTLE_DOCK = BLOCKS.registerBlock(
             "shuttle_dock", ShuttleDockBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> SHUTTLE_DOCK_ITEM = ITEMS.registerSimpleBlockItem(SHUTTLE_DOCK);
@@ -536,6 +552,11 @@ public final class ContentRegistry {
             ITEMS.registerItem("punched_strip", PunchedStripItem::new, p -> p.stacksTo(16));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CamDrumEntity>> CAM_DRIVE =
             ENTITIES.register("cam_drive", () -> new BlockEntityType<>(CamDrumEntity::new, CAM_DRUM.get()));
+    public static final DeferredBlock<RouteFlagBlock> ROUTE_FLAG = BLOCKS.registerBlock(
+            "route_flag", RouteFlagBlock::new, p -> machine(p).noOcclusion().lightLevel(RouteFlagBlock::light));
+    public static final DeferredItem<BlockItem> ROUTE_FLAG_ITEM = ITEMS.registerSimpleBlockItem(ROUTE_FLAG);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RouteFlagEntity>> ROUTE_INDICATOR =
+            ENTITIES.register("route_indicator", () -> new BlockEntityType<>(RouteFlagEntity::new, ROUTE_FLAG.get()));
     public static final DeferredBlock<LineSemaphoreBlock> LINE_SEMAPHORE = BLOCKS.registerBlock(
             "line_semaphore", LineSemaphoreBlock::new,
             p -> machine(p).noOcclusion().lightLevel(LineSemaphoreBlock::light));
@@ -572,6 +593,12 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> CASE_ROLLER_ITEM = ITEMS.registerSimpleBlockItem(CASE_ROLLER);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CaseRollerEntity>> ROLLER_DRUM =
             ENTITIES.register("roller_drum", () -> new BlockEntityType<>(CaseRollerEntity::new, CASE_ROLLER.get()));
+    public static final DeferredBlock<JigTableBlock> JIG_TABLE = BLOCKS.registerBlock(
+            "jig_table", JigTableBlock::new, properties -> machine(properties).noOcclusion());
+    public static final DeferredItem<BlockItem> JIG_TABLE_ITEM = ITEMS.registerSimpleBlockItem(JIG_TABLE);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<JigTableEntity>> JIG_SHUTTLE =
+            ENTITIES.register("jig_shuttle", () -> new BlockEntityType<>(JigTableEntity::new, JIG_TABLE.get()));
+
     public static final DeferredBlock<TransferTrayBlock> TRANSFER_TRAY = BLOCKS.registerBlock(
             "transfer_tray", TransferTrayBlock::new, properties -> machine(properties).noOcclusion());
     public static final DeferredItem<BlockItem> TRANSFER_TRAY_ITEM = ITEMS.registerSimpleBlockItem(TRANSFER_TRAY);
@@ -662,6 +689,7 @@ public final class ContentRegistry {
                     output.accept(SHAFT_ITEM.get());
                     output.accept(SHAFT_CLUTCH_ITEM.get());
                     output.accept(SHAFT_ELBOW_ITEM.get());
+                    output.accept(SHAFT_FORK_ITEM.get());
                     output.accept(MECHANICAL_PRESS_ITEM.get());
                     output.accept(BANDER_ITEM.get());
                     output.accept(PICKING_BENCH_ITEM.get());
@@ -697,6 +725,7 @@ public final class ContentRegistry {
                     output.accept(PRISM_SELECTOR_ITEM.get());
                     output.accept(CRANE_RAIL_ITEM.get());
                     output.accept(SHUTTLE_DOCK_ITEM.get());
+                    output.accept(POINT_STAND_ITEM.get());
                     output.accept(ROPEWAY_STATION_ITEM.get());
                     output.accept(BRIDGE_CRANE_ITEM.get());
                     output.accept(CRANE_STOP_ITEM.get());
@@ -704,6 +733,7 @@ public final class ContentRegistry {
                     output.accept(WORK_LAMP_ITEM.get());
                     output.accept(YARD_LIGHT_ITEM.get());
                     output.accept(YARD_LENS_ITEM.get());
+                    output.accept(ROUTE_FLAG_ITEM.get());
                     output.accept(LINE_SEMAPHORE_ITEM.get());
                     output.accept(CHART_RECORDER_ITEM.get());
                     output.accept(SHIFT_CARD.get());
@@ -725,6 +755,7 @@ public final class ContentRegistry {
                     output.accept(CASE_ROLLER_ITEM.get());
                     output.accept(TRANSFER_TRAY_ITEM.get());
                     output.accept(PICKER_ARM_ITEM.get());
+                    output.accept(JIG_TABLE_ITEM.get());
                     output.accept(STACKER_ITEM.get());
                     output.accept(FLUID_PIPE_ITEM.get());
                     output.accept(SADDLE_PIPE_ITEM.get());

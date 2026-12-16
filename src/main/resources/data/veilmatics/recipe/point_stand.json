@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "E": "veilmatics:etched_crystal",
+    "L": "minecraft:lever",
+    "S": "veilmatics:steel_plate",
+    "C": "minecraft:rail",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    " L ",
+    "RER",
+    "CSC"
+  ],
+  "result": {
+    "id": "veilmatics:point_stand",
+    "count": 1
+  }
+}

@@ -18,8 +18,8 @@ EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "me
 CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "wire_bridge", "supply_yoke", "span_mast", "line_winding", "gravity_winch", "weight_frame",
            "sunwell", "sun_riser", "sun_crown", "heliostat", "dusk_glass", "powered_mine", "power_accumulator", "tally_counter", "stock_sensor", "moon_cell_generator",
           "metered_feeder", "electric_motor", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator",
-          "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "saddle_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
-          "service_deck", "guard_rail", "work_lamp", "yard_light", "yard_lens", "line_semaphore", "call_board", "flap_board", "shift_clock", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "witness_relay", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "dispatch_table", "case_roller", "transfer_tray", "picker_arm", "lot_gate", "shuttle_dock", "ropeway_station")
+          "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "shaft_fork", "fluid_pipe", "saddle_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
+          "service_deck", "guard_rail", "work_lamp", "yard_light", "yard_lens", "line_semaphore", "call_board", "flap_board", "shift_clock", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "witness_relay", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "dispatch_table", "case_roller", "transfer_tray", "picker_arm", "lot_gate", "shuttle_dock", "ropeway_station", "point_stand", "jig_table", "route_flag")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
 PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "fin_bank", "dose_meter", "float_switch", "shuttle_valve",
                       "relay_pump", "lava_ladle", "stock_gate", "landing_head", "pairing_drum", "crane_rail", "bander", "picking_bench")
@@ -350,6 +350,11 @@ def check_blockstates():
         angles = {"x": (0, 90), "y": (90, 0), "z": (0, 0)}
         compare(name, lambda axis: [rotation(name, *angles[axis])], axis=angles)
 
+    horizontal("shaft_fork", lambda pawl, powered: [
+        "shaft_fork", *("shaft_fork_claw_" + str(i) for i in (1, 2) if (pawl in (0, i)) != powered)
+    ], pawl=range(3), powered=boolean)
+    require(load(ASSETS / "items/shaft_fork.json")["model"]["model"] == "veilmatics:block/shaft_fork_carried",
+            "Both shoulder dogs must show in the transfer case item")
     for name in ("ridge_turbine", "foldwing_turbine", "river_pump", "rock_condenser", "shaft_elbow"):
         horizontal(name, lambda: [name])
     for name, recipes in (("electrolysis_cell", 5), ("arcane_assembler", 9)):
@@ -363,6 +368,7 @@ def check_blockstates():
     ], charge=range(9))
     horizontal("electric_motor", lambda work: ["electric_motor" + ("_reserve" if work else "")], work=range(18))
     horizontal("flywheel_starter", lambda stage: ["flywheel_starter"], stage=range(7))
+    horizontal("jig_table", lambda: ["jig_table"])
     horizontal("picker_arm", lambda: ["picker_arm"])
     horizontal("transfer_tray", lambda: ["transfer_tray"])
     horizontal("case_roller", lambda: ["case_roller"])
@@ -486,6 +492,11 @@ def check_blockstates():
         *([rotation("splicer_a")] if spools & 1 else []),
         *([rotation("splicer_b")] if spools & 2 else []),
     ], spools=range(4))
+    horizontal("route_flag", lambda arms, watch: [
+        "route_flag",
+        *(["route_left"] if arms & 1 else []),
+        *(["route_right"] if arms & 2 else []),
+    ], arms=range(4), watch=("quiet", "fault", "stock", "fluid", "power", "output", "work", "pickup"))
     horizontal("witness_relay", lambda flag: [
         "witness_relay",
         *(["witness_open"] if flag == 1 else []),
@@ -666,6 +677,9 @@ def check_blockstates():
     ], facing=branches,
        flag=("dark", "idle", "run", "billet", "plate", "stop", "short", "dry", "hot_core", "reserve", "drive", "queue", "jam", "tail"),
        watch=("quiet", "fault", "stock", "fluid", "power", "output", "work", "pickup"))
+    horizontal("point_stand", lambda left, alarm: [
+        "point_" + ("cyan" if left else "amber") + ("_fault" if alarm else "")
+    ], left=boolean, alarm=boolean)
     horizontal("shuttle_dock", lambda: ["shuttle_dock"])
     horizontal("ropeway_station", lambda: ["ropeway_station"])
     horizontal("bridge_crane", lambda: ["bridge_crane"])
@@ -849,6 +863,8 @@ def check_recipes(client_files):
         "prism_mirror": Counter({"minecraft:amethyst_shard": 1, "minecraft:glass": 2,
                                   "veilmatics:moon_steel": 2, "veilmatics:etched_crystal": 1}),
         "prism_selector": Counter({"veilmatics:prism_mirror": 1, "minecraft:comparator": 1, "veilmatics:moon_steel": 2}),
+        "point_stand": Counter({"minecraft:lever": 1, "minecraft:redstone": 2, "veilmatics:etched_crystal": 1,
+                                "minecraft:rail": 2, "veilmatics:steel_plate": 1}),
         "shuttle_dock": Counter({"veilmatics:electric_motor": 1, "minecraft:rail": 2,
                                  "minecraft:hopper": 2, "veilmatics:steel_plate": 2, "veilmatics:shaft": 1}),
         "ropeway_station": Counter({"veilmatics:electric_motor": 1, "veilmatics:mechanical_lift": 2,
@@ -860,6 +876,8 @@ def check_recipes(client_files):
         "work_lamp": Counter({"minecraft:copper_ingot": 1, "minecraft:glass": 2, "minecraft:redstone_torch": 1,
                               "veilmatics:etched_crystal": 1}),
         "shaft_elbow": Counter({"veilmatics:shaft": 2, "veilmatics:steel_plate": 1, "veilmatics:moon_drive": 1}),
+        "shaft_fork": Counter({"veilmatics:shaft": 2, "veilmatics:steel_plate": 1, "veilmatics:shaft_clutch": 1,
+                               "minecraft:redstone": 1}),
         "shaft_clutch": Counter({"veilmatics:shaft": 2, "veilmatics:steel_plate": 1, "veilmatics:moon_drive": 1,
                                 "minecraft:redstone": 1}),
         "rock_condenser": Counter({"veilmatics:steel_plate": 2, "veilmatics:etched_crystal": 1,

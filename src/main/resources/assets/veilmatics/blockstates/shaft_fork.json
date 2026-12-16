@@ -1,0 +1,24 @@
+{
+  "multipart": [
+    {"when":{"facing":"north"},"apply":{"model":"veilmatics:block/shaft_fork","y":0}},
+    {"when":{"facing":"north","pawl":"0|1","powered":"false"},"apply":{"model":"veilmatics:block/shaft_fork_claw_1","y":0}},
+    {"when":{"facing":"north","pawl":"2","powered":"true"},"apply":{"model":"veilmatics:block/shaft_fork_claw_1","y":0}},
+    {"when":{"facing":"north","pawl":"0|2","powered":"false"},"apply":{"model":"veilmatics:block/shaft_fork_claw_2","y":0}},
+    {"when":{"facing":"north","pawl":"1","powered":"true"},"apply":{"model":"veilmatics:block/shaft_fork_claw_2","y":0}},
+    {"when":{"facing":"east"},"apply":{"model":"veilmatics:block/shaft_fork","y":90}},
+    {"when":{"facing":"east","pawl":"0|1","powered":"false"},"apply":{"model":"veilmatics:block/shaft_fork_claw_1","y":90}},
+    {"when":{"facing":"east","pawl":"2","powered":"true"},"apply":{"model":"veilmatics:block/shaft_fork_claw_1","y":90}},
+    {"when":{"facing":"east","pawl":"0|2","powered":"false"},"apply":{"model":"veilmatics:block/shaft_fork_claw_2","y":90}},
+    {"when":{"facing":"east","pawl":"1","powered":"true"},"apply":{"model":"veilmatics:block/shaft_fork_claw_2","y":90}},
+    {"when":{"facing":"south"},"apply":{"model":"veilmatics:block/shaft_fork","y":180}},
+    {"when":{"facing":"south","pawl":"0|1","powered":"false"},"apply":{"model":"veilmatics:block/shaft_fork_claw_1","y":180}},
+    {"when":{"facing":"south","pawl":"2","powered":"true"},"apply":{"model":"veilmatics:block/shaft_fork_claw_1","y":180}},
+    {"when":{"facing":"south","pawl":"0|2","powered":"false"},"apply":{"model":"veilmatics:block/shaft_fork_claw_2","y":180}},
+    {"when":{"facing":"south","pawl":"1","powered":"true"},"apply":{"model":"veilmatics:block/shaft_fork_claw_2","y":180}},
+    {"when":{"facing":"west"},"apply":{"model":"veilmatics:block/shaft_fork","y":270}},
+    {"when":{"facing":"west","pawl":"0|1","powered":"false"},"apply":{"model":"veilmatics:block/shaft_fork_claw_1","y":270}},
+    {"when":{"facing":"west","pawl":"2","powered":"true"},"apply":{"model":"veilmatics:block/shaft_fork_claw_1","y":270}},
+    {"when":{"facing":"west","pawl":"0|2","powered":"false"},"apply":{"model":"veilmatics:block/shaft_fork_claw_2","y":270}},
+    {"when":{"facing":"west","pawl":"1","powered":"true"},"apply":{"model":"veilmatics:block/shaft_fork_claw_2","y":270}}
+  ]
+}

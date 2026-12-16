@@ -7,6 +7,7 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.ElectricMotorBlock;
 import io.github.tki_sor.veilmatics.server.ShaftClutchBlock;
+import io.github.tki_sor.veilmatics.server.ShaftForkBlock;
 import io.github.tki_sor.veilmatics.server.ShaftElbowBlock;
 import io.github.tki_sor.veilmatics.simulation.press.MotorTravel;
 import io.github.tki_sor.veilmatics.simulation.press.PressRule;
@@ -57,13 +58,16 @@ public final class MotorWorks {
         select(level);
         var facing = after.getValue(ElectricMotorBlock.FACING);
         int initial = before.getValue(ElectricMotorBlock.WORK);
-        int paid = MotorTravel.spent(initial, after.getValue(ElectricMotorBlock.WORK));
+        // Two successful strokes can coalesce into one block update.
+        // A gap larger than two is only legal on the paired spindle.
+        int paid = MotorTravel.spent(initial, after.getValue(ElectricMotorBlock.WORK), true);
         var previous = MOVING.remove(pos);
         if (paid == 0 || before.getValue(ElectricMotorBlock.FACING) != facing) return;
         long now = level.getGameTime();
         float engagement = previous == null ? 0 : previous.engagement(now, 0);
         var turn = new Turn(now, initial, paid, after, engagement);
         turn.trace(level, pos, facing);
+        if (paid > 2 && !turn.paired) return;
         if (MOVING.size() >= 256) MOVING.pollFirstEntry();
         MOVING.put(pos.immutable(), turn);
     }
@@ -74,6 +78,7 @@ public final class MotorWorks {
         final long start;
         final int before, steps;
         final BlockState motor;
+        boolean paired;
         final float from;
         final ArrayList<Coupling> couplings = new ArrayList<>(3);
 
@@ -89,6 +94,21 @@ public final class MotorWorks {
             return MotorTravel.engagement(from, steps, now - start + partial);
         }
 
+        private void clutchTrain(ClientLevel level, BlockPos at, Direction side, int length) {
+            for (int i = length + 1; i <= PressRule.MAX_SHAFTS; ++i) {
+                at = at.relative(side);
+                if (!level.hasChunkAt(at)) break;
+                var state = level.getBlockState(at);
+                boolean clutch = state.getBlock() instanceof ShaftClutchBlock;
+                if (!clutch && !state.is(ContentRegistry.SHAFT.get())
+                        || state.getValue(RotatedPillarBlock.AXIS) != side.getAxis()) break;
+                couplings.add(new Coupling(at, state, side, true));
+                if (clutch && (!level.hasChunkAt(at.offset(1, 0, 1)) || !level.hasChunkAt(at.offset(1, 0, -1))
+                        || !level.hasChunkAt(at.offset(-1, 0, 1)) || !level.hasChunkAt(at.offset(-1, 0, -1))
+                        || level.hasNeighborSignal(at))) break;
+            }
+        }
+
         /// A paid stroke can cross one bevel gear. Never read outside loaded shaft blocks.
         void trace(ClientLevel level, BlockPos motorAt, Direction axis) {
             var pos = motorAt;
@@ -97,6 +117,19 @@ public final class MotorWorks {
                 pos = pos.relative(axis);
                 if (!level.hasChunkAt(pos)) break;
                 var part = level.getBlockState(pos);
+                if (part.getBlock() instanceof ShaftForkBlock) {
+                    if (gear || part.getValue(ShaftForkBlock.FACING) != axis) break;
+                    var left = axis.getCounterClockWise();
+                    var right = axis.getClockWise();
+                    boolean a = ShaftForkBlock.engaged(part, left);
+                    boolean b = ShaftForkBlock.engaged(part, right);
+                    if (!a && !b) break;
+                    paired = a && b;
+                    couplings.add(new Coupling(pos, part, axis, true));
+                    if (a) clutchTrain(level, pos, left, n);
+                    if (b) clutchTrain(level, pos, right, n);
+                    break;
+                }
                 if (part.getBlock() instanceof ShaftElbowBlock) {
                     if (gear || n == 1) break;
                     var exit = ShaftElbowBlock.otherPort(part.getValue(ShaftElbowBlock.FACING), axis.getOpposite());
@@ -141,7 +174,8 @@ public final class MotorWorks {
                 var link = turn.couplings.get(i);
                 if (!level.hasChunkAt(link.pos) || level.getBlockState(link.pos) != link.state) break;
                 if (link.state.getBlock() instanceof ShaftElbowBlock) continue;
-                var kind = link.state.getBlock() instanceof ShaftClutchBlock ? Kind.CLUTCH : Kind.COLLAR;
+                var kind = link.state.getBlock() instanceof ShaftClutchBlock ? Kind.CLUTCH
+                        : link.state.getBlock() instanceof ShaftForkBlock ? Kind.CROWN : Kind.COLLAR;
                 frame.add(event, link.pos, link.axis, kind, link.gear ? -angle : angle, amount, 0);
             }
         }
@@ -154,7 +188,7 @@ public final class MotorWorks {
                 RenderTypes.entitySolid(LiquidMesh.SPRITE), frame::draw);
     }
 
-    private enum Kind { MOTOR, COLLAR, CLUTCH }
+    private enum Kind { MOTOR, COLLAR, CLUTCH, CROWN }
 
     private static final class Frame {
         final ArrayList<Part> parts = new ArrayList<>();
@@ -188,6 +222,22 @@ public final class MotorWorks {
             pin.translate(x, y, z);
             if (yaw != 0) pin.rotateDegrees(Axis.YP, yaw);
             pin.scale(1f/16, 1f/16, 1f/16);
+            if (kind == Kind.CROWN) {
+                // A brass crown rises through the gap in the two pawls.
+                // The ceramic centre pin is baked into the foundation.
+                pin.rotateDegrees(Axis.YP, angle);
+                int teeth = close ? 8 : 4;
+                float rise = 3.7f + amount * 2.65f;
+                for (int i = 0; i < teeth; ++i) {
+                    boolean lead = i == 0;
+                    LiquidMesh.volume(pin, out, light, -.66f, 3.65f, 2.29f, .66f, rise, 3.85f,
+                            lead ? 0xffb8fff5 : 0xffffd17c, lead ? 0xff2aa99c : 0xffcc813d, 0xff5f4136);
+                    if (close) LiquidMesh.cap(pin, out, light, -.58f, rise + .015f, 3.25f, .62f, 3.77f,
+                            lead ? 0xfff2fbd9 : 0xffffefb3);
+                    pin.rotateDegrees(Axis.YP, 360f / teeth);
+                }
+                return;
+            }
             if (kind == Kind.MOTOR && close) {
                 /// The follower lifts out of its channel only under torque. The front
                 /// tell-tale remains brass while stopped with reserve in the motor.

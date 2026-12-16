@@ -30,7 +30,7 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 
 /// Low freight interface. The physical three-by-three deck is the same
 /// inventory as the vanilla menu, in reading order from its brass lip.
-public final class TransferTrayBlock extends BaseEntityBlock {
+public class TransferTrayBlock extends BaseEntityBlock {
     public static final EnumProperty<Direction> FACE = BlockStateProperties.HORIZONTAL_FACING;
 
     private static final VoxelShape DECK = Block.box(0, 0, 0, 16, 4, 16);
@@ -78,10 +78,14 @@ public final class TransferTrayBlock extends BaseEntityBlock {
         if (server.getBlockEntity(pos) instanceof TransferTrayEntity tray) tray.publish(server);
     }
 
+    public static int surface(BlockState state) {
+        return state.getBlock() instanceof JigTableBlock ? 12 : 4;
+    }
+
     static int slot(BlockState state, BlockPos pos, BlockHitResult hit) {
         if (hit.getDirection() != Direction.UP || !hit.getBlockPos().equals(pos)) return -1;
         var point = hit.getLocation();
-        if (Math.abs(point.y() - pos.getY() - .25D) > .005D) return -1;
+        if (Math.abs(point.y() - pos.getY() - surface(state) / 16D) > .005D) return -1;
         double x = point.x() - pos.getX() - .5D;
         double z = point.z() - pos.getZ() - .5D;
         var face = state.getValue(FACE);

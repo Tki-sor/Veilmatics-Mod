@@ -553,12 +553,27 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
 
     private static Shaft trace(ServerLevel level, BlockPos pos, Direction side, boolean inspectingPress) {
         int turn = 0;
+        boolean fork = false;
         BlockPos cursor = pos;
         for (int distance = 1; distance <= PressRule.MAX_SHAFTS + 1; distance++) {
             cursor = cursor.relative(side);
             if (!PowerCableBlock.activePosition(level, cursor))
                 return inspectingPress && distance > 1 && inWorld(level, cursor) ? Shaft.UNKNOWN : Shaft.NONE;
             BlockState state = level.getBlockState(cursor);
+            if (state.getBlock() instanceof ShaftForkBlock) {
+                Direction exit = side.getOpposite();
+                if (turn != 0 || distance > PressRule.MAX_SHAFTS || !ShaftForkBlock.outlet(state, exit))
+                    return Shaft.CROOKED;
+                var live = ShaftForkBlock.live(level, cursor, state);
+                if (live == null) return Shaft.UNKNOWN;
+                if (!ShaftForkBlock.engaged(live, exit)) return Shaft.OPEN;
+                // The case includes both bearings. Either end may couple
+                // directly, but its crown already counts as the bend.
+                turn = distance;
+                fork = true;
+                side = state.getValue(ShaftForkBlock.FACING).getOpposite();
+                continue;
+            }
             if (state.is(ContentRegistry.SHAFT_ELBOW.get())) {
                 Direction exit = ShaftElbowBlock.turn(state, side, distance, turn);
                 if (exit == null) return Shaft.CROOKED;
@@ -567,9 +582,9 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
                 continue;
             }
             if (state.is(ContentRegistry.ELECTRIC_MOTOR.get()))
-                return distance == turn + 1 ? Shaft.NONE : new Shaft(Drive.NO_SHAFT, cursor, state, side.getOpposite());
+                return !fork && distance == turn + 1 ? Shaft.NONE : new Shaft(Drive.NO_SHAFT, cursor, state, side.getOpposite());
             if (state.is(ContentRegistry.WATER_WHEEL.get())) {
-                if (distance == turn + 1) return Shaft.NONE;
+                if (fork || distance == turn + 1) return Shaft.NONE;
                 if (state.getValue(BlockStateProperties.AXIS) != side.getAxis()) return Shaft.CROOKED;
                 return waterWheel(level, cursor, side.getAxis(), inspectingPress);
             }

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:shaft",
+    "C": "veilmatics:shaft_clutch",
+    "I": "veilmatics:steel_plate",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    " R ",
+    "SCS",
+    " I "
+  ],
+  "result": {
+    "id": "veilmatics:shaft_fork",
+    "count": 1
+  }
+}
