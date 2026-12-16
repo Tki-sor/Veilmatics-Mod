@@ -1,5 +1,7 @@
 package io.github.tki_sor.veilmatics.client;
 
+import io.github.tki_sor.veilmatics.client.SeatCasting.Finish;
+import io.github.tki_sor.veilmatics.client.SeatCasting.Piece;
 import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -9,9 +11,6 @@ import java.util.Map;
 /// A machine-side shoe for the 7 px glass-line flange. All six orientations are
 /// prepared once. The pipe owns the gasket up to the block boundary, never beyond it.
 final class CellSocket {
-    enum Finish { IRON, BLACK, BRASS, TEAL }
-    record Piece(float x, float y, float z, float w, float h, float d, Finish finish, boolean detail) {}
-
     /// Rim positions are inside the glass but clear of the moving rake and wafer tray.
     /// The shoulder-facing glint is short across the tank and longer along its wall.
     record Spout(float x, float z, float lip, float radiusX, float radiusZ) {}

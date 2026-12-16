@@ -33,7 +33,8 @@ import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 
 /// All shells are static chunk geometry. Only 64 bodies, six equipment faces, three
-/// retainers and three reflection strips are baked, regardless of stopcock state.
+/// retainers and six reflection strips are baked, regardless of stopcock state.
+/// The recessed faces of a reservoir also get a pre-baked wall penetration.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 @SuppressWarnings("deprecation")
 public final class ConnectedPipeModel implements BlockStateModel {
@@ -54,6 +55,14 @@ public final class ConnectedPipeModel implements BlockStateModel {
             int mask = ports(state);
             if (bodies[mask] == null) bodies[mask] = new ConnectedPipeModel(mask, fittings);
             models.put(state, bodies[mask]);
+        }
+        var seats = new BlockStateModelPart[6];
+        for (var face : FACES) {
+            if (face != Direction.DOWN) seats[face.ordinal()] = fittings.bake(pipe -> pipe.reservoir(face));
+        }
+        for (var state : ContentRegistry.SURGE_TANK.get().getStateDefinition().getPossibleStates()) {
+            var original = models.get(state);
+            if (original != null) models.put(state, IntakeShell.wrap(original, seats));
         }
     }
 
@@ -77,7 +86,11 @@ public final class ConnectedPipeModel implements BlockStateModel {
         if (world == null || pos == null) return;
         if (axis != null && state.getValue(FluidPipeBlock.SPAN)) {
             int phase = axis.getAxis().choose(pos.getX(), pos.getY(), pos.getZ()) & 3;
-            if (phase == 0) output.add(fittings.glints[axis.getAxis().ordinal()]);
+            if (phase == 0) {
+                int line = pos.getX() + pos.getY() + pos.getZ();
+                int variant = ((line >> 1) ^ (line >> 2)) & 1;
+                output.add(fittings.glints[axis.getAxis().ordinal() * 2 + variant]);
+            }
             if (phase == 2 && PipeFitting.metal(world, pos, state) == PipeFitting.BAND)
                 output.add(fittings.clamps[axis.getAxis().ordinal()]);
             return;
@@ -97,7 +110,7 @@ public final class ConnectedPipeModel implements BlockStateModel {
     private static final class Fittings {
         private final Material.Baked atlas;
         private final BakedQuad.MaterialInfo solid, glass;
-        private final Part[] glands = new Part[6], clamps = new Part[3], glints = new Part[3];
+        private final Part[] glands = new Part[6], clamps = new Part[3], glints = new Part[6];
 
         Fittings(Material.Baked atlas) {
             this.atlas = atlas;
@@ -108,7 +121,8 @@ public final class ConnectedPipeModel implements BlockStateModel {
                 if (positive(face) != face) continue;
                 int slot = face.getAxis().ordinal();
                 clamps[slot] = bake(s -> s.clamp(face));
-                glints[slot] = bake(s -> s.glint(face));
+                glints[slot * 2] = bake(s -> s.glint(face, false));
+                glints[slot * 2 + 1] = bake(s -> s.glint(face, true));
             }
         }
 

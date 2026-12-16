@@ -99,14 +99,14 @@ final class LiquidRibbonTest implements VertexConsumer {
                         float head = ((tick%(2*ticks))+partial)/ticks + odd;
                         if (head >= 2) head -= 2;
                         clear();
-                        GlassHighlight.draw(pose,this,0,flags | odd<<25,x,y,z,FULL,ONE*speed,0,tick,partial);
+                        GlassHighlight.draw(pose,this,0,flags | odd<<25,x,y,z,FULL,ONE*speed,0,0,tick,partial);
                         float lo = Math.max(0,head-size), hi = Math.min(1,head);
                         check(Math.abs(Math.max(0,hi-lo)-length) < EPS,"stripe gap at centre or boundary");
                         check(length <= EPS || Math.abs(minimum-lo)+Math.abs(maximum-hi)<EPS,"stripe reversed");
                         total += length;
                         clear();
                         int opposed = GlassHighlight.flags(ports,route|reversed,false);
-                        GlassHighlight.draw(pose,this,0,opposed,x,y,z,FULL,ONE*speed,0,tick,partial);
+                        GlassHighlight.draw(pose,this,0,opposed,x,y,z,FULL,ONE*speed,0,0,tick,partial);
                         check(vertices == 0,"conflicting direction");
                         samples++;
                     }
@@ -129,7 +129,7 @@ final class LiquidRibbonTest implements VertexConsumer {
                 int flags = GlassHighlight.flags(active,route,false);
                 for (int pass=0; pass<2; pass++) {
                     clear();
-                    GlassHighlight.draw(pose,this,0,flags,x,y,z,FULL,ONE,0,pass==0 ? 9 : 27,0);
+                    GlassHighlight.draw(pose,this,0,flags,x,y,z,FULL,ONE,0,0,pass==0 ? 9 : 27,0);
                     int certain = pass==0 ? in & ~out : out & ~in;
                     check(seen == (certain&ports),"stale or ambiguous outlet");
                     samples++;
@@ -153,7 +153,7 @@ final class LiquidRibbonTest implements VertexConsumer {
                     int route = GlassTransit.route(bend.first().ordinal(),PipeProfile.bit(bend.last()),i>=256);
                     int flags = GlassHighlight.flags(ports,route,(i&1)!=0) | ports<<19;
                     clear();
-                    GlassHighlight.draw(pose,this,0,flags,x,y,z,FULL,ONE*(1+i%4),ONE*(i%8),i,.25f);
+                    GlassHighlight.draw(pose,this,0,flags,x,y,z,FULL,ONE*(1+i%4),ONE*(i%8),0,i,.25f);
                     check(vertices>0 && vertices%4 == 0,"missing near film");
                     samples++;
                 }

@@ -255,6 +255,10 @@ public final class AlloyFurnaceBlock extends Block implements PowerProbeItem.Loc
         // Only the paid stroke moves the workpiece. Never tell the client that
         // a quench happened until the water AND the plate have changed hands.
         if (PowerCableBlock.loaded(level, pos) == updated) {
+            // A chip, a heat bridge and a water bucket can all affect the same billet.
+            // Count only the finished plate, after its actual transfer has succeeded.
+            if (buffer != null) WorkshopMeter.observe(buffer, level.getGameTime(),
+                    ContentRegistry.STEEL_PLATE.get(), next.progress() == 0 ? 1 : 0, powered);
             ProcessBuffer.signal(level, pos, ProcessBuffer.RUNNING, powered ? 1 : recovered ? 2 : 0,
                     next.progress() == 0 && (piped || water != null));
         }

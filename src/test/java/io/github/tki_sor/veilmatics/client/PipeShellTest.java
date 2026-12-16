@@ -56,6 +56,7 @@ public final class PipeShellTest {
         require(WINDOW / CASE >= .70 && WINDOW / CASE <= .80 && WINDOW > 1.5 && CASE < RAIL, "Sight width");
         MitredBoreTest.run();
         GlassDisconnectTest.run();
+        ReserveWindowTest.run();
         int turns = 0;
         for (int mask = 0; mask <= ALL; mask++) {
             new PipeShellTest().checkBody(mask);
@@ -63,12 +64,24 @@ public final class PipeShellTest {
         }
         require(turns == 12, "Every horizontal and vertical bend");
         for (var dir : FACES) {
+            var socket = new PipeShellTest();
+            new PipeShell(socket::face).reservoir(dir);
+            require(socket.edges[dir.ordinal()] == (dir == Direction.DOWN ? 0 : 8),
+                    "Reservoir face must mate to the octagonal pipe shoe");
             var gland = new PipeShellTest();
             new PipeShell(gland::face).gland(dir);
             require(gland.edges[dir.ordinal()] == 8, "Machine sleeve missing");
             if (positive(dir) == dir) {
-                new PipeShell(new PipeShellTest()::face).clamp(dir);
-                new PipeShell(new PipeShellTest()::face).glint(dir);
+                var clamp = new PipeShellTest();
+                new PipeShell(clamp::face).clamp(dir);
+                for (var side : FACES) {
+                    if (side.getAxis() == dir.getAxis()) continue;
+                    double reach = clamp.seen.stream().flatMap(Set::stream)
+                            .mapToDouble(v -> v.dot(vector(side))).max().orElseThrow();
+                    require(reach == 3, "Clamp must reach the supporting cradle exactly");
+                }
+                new PipeShell(new PipeShellTest()::face).glint(dir,false);
+                new PipeShell(new PipeShellTest()::face).glint(dir,true);
             }
         }
         System.out.println("64 masks, 12 mitred bends, 6 glands, 3 clamp axes: " + checked + " faces checked");

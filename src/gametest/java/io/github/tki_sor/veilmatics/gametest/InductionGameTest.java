@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.gametest;
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.*;
 
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.WorkshopMeter;
 import io.github.tki_sor.veilmatics.server.AlloyFurnaceBlock;
 import io.github.tki_sor.veilmatics.server.EnergyBuffer;
 import io.github.tki_sor.veilmatics.server.PowerCircuit;
@@ -17,6 +18,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestData;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -92,10 +94,18 @@ public final class InductionGameTest {
                 3 * Electrical.STORAGE_STEP_J, "未消耗余电 + 炉中功 + 成品电耗守恒");
     }
 
+    private static void meter(GameTestHelper test, int watts, int items) {
+        var row = WorkshopMeter.read(test.getLevel(), test.absolutePos(UNIT));
+        test.assertValueEqual(row.itemId(), Item.getId(STEEL_PLATE.get()), "感应加热的成品");
+        test.assertValueEqual(row.watts(), watts, "只读最近一次电路实付，不以炉内余功估算");
+        test.assertValueEqual(row.items(), items, "只记完成交付的钢板");
+    }
+
     private static void line(GameTestHelper t) {
         var m = build(t, 2, false);
         t.startSequence().thenExecuteAfter(13, () -> {
             ledger(t, 500, 0);
+            meter(t, 1_000, 0);
             t.assertValueEqual(PowerCircuit.actualW(t.getLevel(), t.absolutePos(UNIT)), 1_000, "风冷负荷");
             t.assertValueEqual(m.inlet.countItem(IRON_PLATE.get()), 1, "开工只接收一张铁板");
         }).thenExecuteAfter(60, () -> {
@@ -107,10 +117,12 @@ public final class InductionGameTest {
             m.bath.setItem(1, new ItemStack(Items.WATER_BUCKET));
         }).thenExecuteAfter(30, () -> {
             ledger(t, 3_000, 1);
+            meter(t, 2_000, 1);
             t.assertValueEqual(PowerCircuit.actualW(t.getLevel(), t.absolutePos(UNIT)), 2_000, "浸淬负荷");
             t.assertValueEqual(m.bath.countItem(Items.WATER_BUCKET), 1, "交付前不扣水");
         }).thenExecuteAfter(10, () -> {
             ledger(t, 0, 2);
+            meter(t, 2_000, 2);
             t.assertValueEqual(m.outlet.countItem(STEEL_PLATE.get()), 2, "浸淬两秒一张");
             t.assertValueEqual(m.bath.countItem(Items.BUCKET), 1, "退空桶");
             t.assertValueEqual(m.coil.countItem(ARCANE_CHIP.get()), 1, "保留线圈");
@@ -127,6 +139,7 @@ public final class InductionGameTest {
         }).thenExecuteAfter(30, () -> {
             ledger(t, 1_500, 0);
             t.assertBlockProperty(UNIT, AlloyFurnaceBlock.PROGRESS, 3);
+            meter(t, 0, 0);
             t.assertValueEqual(m.coil.countItem(Items.COAL), 1, "默认关闭备用");
             t.setBlock(UNIT.west(), POWER_CABLE.get());
             for (int i = 0; i < m.outlet.getContainerSize(); i++) m.outlet.setItem(i, new ItemStack(Items.STONE, 64));
@@ -154,6 +167,7 @@ public final class InductionGameTest {
             ledger(t, 1_000, 0);
             t.assertValueEqual(m.outlet.countItem(STEEL_PLATE.get()), 1, "燃料续接同一张坯料");
             t.assertValueEqual(m.coil.countItem(Items.COAL), 0, "只烧一份煤");
+            meter(t, -1, 1);
             t.assertBlockProperty(UNIT, AlloyFurnaceBlock.HEAT, 3);
             t.setBlock(UNIT.west(), POWER_CABLE.get());
         }).thenExecuteAfter(30, () -> {

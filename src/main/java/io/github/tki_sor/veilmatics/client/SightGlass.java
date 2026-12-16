@@ -200,7 +200,7 @@ public final class SightGlass {
             float z = (float) (pos.getZ() + .5 - camera.z);
             int odd = (pos.getX() ^ pos.getY() ^ pos.getZ()) & 1;
             frame.add(x,y,z,ports,sample.arms(),sample.route(),sample.fullness(),light,stroke.hot,
-                    sample.widths(),sample.rates(),sample.brakes(),odd);
+                    sample.widths(),sample.rates(),sample.brakes(),odd,sample.offsets());
         }
         for (var span : resting) {
             var pos = span.pos();
@@ -214,7 +214,7 @@ public final class SightGlass {
             }
             frame.add((float) (pos.getX() + .5 - camera.x), (float) (pos.getY() + .5 - camera.y),
                     (float) (pos.getZ() + .5 - camera.z), span.ports(), span.ports(), 0, span.surface(),
-                    LightCoordsUtil.getLightCoords(level, pos), false,0,0,0,0);
+                    LightCoordsUtil.getLightCoords(level, pos), false,0,0,0,0,0);
         }
         if (frame.count != 0) event.getRenderState().setRenderData(KEY, frame);
     }
@@ -230,6 +230,7 @@ public final class SightGlass {
         private final long tick;
         private final float partial;
         private float[] data;
+        private long @Nullable [] phaseShifts;
         private int count;
         Frame(int capacity, long tick, float partial) {
             this.tick = tick;
@@ -237,8 +238,16 @@ public final class SightGlass {
             data = new float[capacity * WIDTH];
         }
         void add(float x, float y, float z, int shape, int ports, int route, float fill, int light,
-                 boolean hot, int widths, int rates, int brakes, int odd) {
-            if (count + WIDTH > data.length) data = Arrays.copyOf(data, data.length * 2);
+                 boolean hot, int widths, int rates, int brakes, int odd, long shift) {
+            if (count + WIDTH > data.length) {
+                data = Arrays.copyOf(data, data.length * 2);
+                if (phaseShifts != null) phaseShifts = Arrays.copyOf(phaseShifts, data.length / WIDTH);
+            }
+            // No array in a stable, dry or resting network.
+            if (shift != 0) {
+                if (phaseShifts == null) phaseShifts = new long[data.length / WIDTH];
+                phaseShifts[count / WIDTH] = shift;
+            }
             data[count++] = x;
             data[count++] = y;
             data[count++] = z;
@@ -278,7 +287,8 @@ public final class SightGlass {
                 if (!still && x*x + y*y + z*z <= 34*34) {
                     int rates = Float.floatToRawIntBits(data[i + 7]);
                     int brakes = Float.floatToRawIntBits(data[i + 8]);
-                    GlassHighlight.draw(pose,output,light,flags,x,y,z,widths,rates,brakes,tick,partial);
+                    long shift = phaseShifts == null ? 0 : phaseShifts[i / WIDTH];
+                    GlassHighlight.draw(pose,output,light,flags,x,y,z,widths,rates,brakes,shift,tick,partial);
                 }
             }
         }

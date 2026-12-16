@@ -5,6 +5,7 @@ import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.*;
 import com.mojang.authlib.GameProfile;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.PowerProbeItem;
+import io.github.tki_sor.veilmatics.server.StockSensorBlock;
 import io.github.tki_sor.veilmatics.server.WorkLampBlock;
 import io.github.tki_sor.veilmatics.server.WorksCrateBlock;
 import java.util.List;
@@ -52,6 +53,7 @@ public final class CasingGameTests {
     private static final Identifier SWITCH = id("casing_switch");
     private static final Identifier CRATE = id("casing_crate");
     private static final Identifier LIGHT = id("casing_light");
+    private static final Identifier SHORTAGE = id("casing_shortage_beacon");
     private static final BlockPos SITE = new BlockPos(4, 2, 4);
 
     private CasingGameTests() {}
@@ -65,13 +67,14 @@ public final class CasingGameTests {
             registry.register(SWITCH, CasingGameTests::switchStack);
             registry.register(CRATE, CasingGameTests::crate);
             registry.register(LIGHT, CasingGameTests::light);
+            registry.register(SHORTAGE, CasingGameTests::shortageBeacon);
         });
     }
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(SWITCH);
         var data = new TestData<>(environment, id("workshop_test"), 120, 0, true);
-        for (var test : List.of(SWITCH, CRATE, LIGHT)) {
+        for (var test : List.of(SWITCH, CRATE, LIGHT, SHORTAGE)) {
             event.registerTest(test, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, test), data));
         }
     }
@@ -169,6 +172,64 @@ public final class CasingGameTests {
                     t.assertTrue(hopper.isEmpty(), "交货后没有残件");
                     t.assertTrue(ItemStack.matches(restored.getItem(26), sample), "不覆盖留样");
                 }).thenSucceed();
+    }
+
+    /// The shutter is wired directly to a stock sensor, not to a mock:
+    /// light the aisle below 16 raw iron, dark when supplied. Run a wooden
+    /// control in parallel, then withdraw exactly one item from each store.
+    private static void shortageBeacon(GameTestHelper t) {
+        var steel = SITE.north();
+        var oak = SITE.south();
+        var stores = List.of(steel, oak);
+        for (var store : stores) {
+            t.setBlock(store, store.equals(steel) ? WORKS_CRATE.get() : Blocks.BARREL);
+            var bin = t.getBlockEntity(store, BarrelBlockEntity.class);
+            bin.setItem(0, new ItemStack(Items.RAW_IRON, 15));
+            // A full stack of another ore must not light the "enough" contact.
+            bin.setItem(1, new ItemStack(Items.RAW_COPPER, 64));
+            t.setBlock(store.above(), Blocks.HOPPER);
+            t.setBlock(store.east(), STOCK_SENSOR.get().defaultBlockState()
+                    .setValue(StockSensorBlock.FACING, Direction.WEST));
+            t.setBlock(store.east(2), INSET_LAMP.get().defaultBlockState()
+                    .setValue(WorkLampBlock.FACING, Direction.UP));
+        }
+        t.startSequence().thenExecuteAfter(25, () -> {
+            for (var store : stores) {
+                checkBeacon(t, store, 15);
+                var inlet = t.getBlockEntity(store.above(), HopperBlockEntity.class);
+                inlet.setItem(0, new ItemStack(Items.RAW_IRON, 1));
+                inlet.setChanged();
+            }
+        }).thenExecuteAfter(30, () -> {
+            for (var store : stores) {
+                checkBeacon(t, store, 16);
+                t.assertTrue(t.getBlockEntity(store.above(), HopperBlockEntity.class).isEmpty(), "最后一件送达");
+                t.setBlock(store.below(2), Blocks.STONE);
+                t.setBlock(store.below(), Blocks.HOPPER);
+                var outlet = t.getBlockEntity(store.below(), HopperBlockEntity.class);
+                for (int i = 0; i < outlet.getContainerSize(); i++) {
+                    outlet.setItem(i, new ItemStack(Items.RAW_IRON, i == 0 ? 63 : 64));
+                }
+                outlet.setChanged();
+            }
+        }).thenExecuteAfter(35, () -> {
+            for (var store : stores) {
+                checkBeacon(t, store, 15);
+                var outlet = t.getBlockEntity(store.below(), HopperBlockEntity.class);
+                t.assertValueEqual(outlet.countItem(Items.RAW_IRON), 320, "出仓一件，交给下方漏斗");
+            }
+        }).thenSucceed();
+    }
+
+    private static void checkBeacon(GameTestHelper t, BlockPos store, int expected) {
+        var bin = t.getBlockEntity(store, BarrelBlockEntity.class);
+        t.assertValueEqual(bin.countItem(Items.RAW_IRON), expected, "逐件核对粗铁");
+        t.assertValueEqual(bin.countItem(Items.RAW_COPPER), 64, "铜料没有被取走");
+        t.assertBlockProperty(store.east(), StockSensorBlock.POWERED, expected >= 16);
+        var indicator = store.east(2);
+        t.assertBlockProperty(indicator, WorkLampBlock.LIT, expected < 16);
+        t.assertValueEqual(t.getBlockState(indicator).getLightEmission(t.getLevel(), t.absolutePos(indicator)),
+                expected < 16 ? 11 : 0, "缺料才点亮通道嵌灯");
     }
 
     private static void light(GameTestHelper t) {

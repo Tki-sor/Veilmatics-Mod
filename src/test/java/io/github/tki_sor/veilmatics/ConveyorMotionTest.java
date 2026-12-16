@@ -6,6 +6,19 @@ public final class ConveyorMotionTest {
     private ConveyorMotionTest() {}
 
     public static void main(String[] args) {
+        for (int lane = -18; lane <= 18; lane++) {
+            for (int origin = -64; origin <= 64; origin++) {
+                int points = 0;
+                for (int step = 0; step < 4; step++) {
+                    if (!ConveyorMotion.serviceBearing(origin + step, lane)) continue;
+                    check(!ConveyorMotion.serviceBearing(origin + step, lane + 1));
+                    check(ConveyorMotion.serviceBearing(origin + step + 2, lane + 1));
+                    check(ConveyorMotion.serviceBearing(origin + step - 16, lane));
+                    points++;
+                }
+                check(points == 1);
+            }
+        }
         check(ConveyorMotion.laidFlat(14, 2.1, 12)); // iron and steel plates
         check(ConveyorMotion.laidFlat(.875, .13125, .75));
         check(!ConveyorMotion.laidFlat(12, 12, 1)); // generated ingot sprite

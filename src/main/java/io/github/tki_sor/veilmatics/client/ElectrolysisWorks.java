@@ -44,9 +44,8 @@ final class ElectrolysisWorks {
                 bath.signal(state.mode, state.boosted);
             if (mid) {
                 if (state.intake != null) {
-                    bath.socket(state.intake, close);
-                    if (close && state.arrival > 0 && state.level > 0)
-                        bath.inlet(state.intake, state.level, state.arrival);
+                    if (close && state.arrival > 0 && state.band >= 0 && state.level > 0)
+                        bath.inlet(state.intake, state.level, state.arrival, CellJet.dose(state.band));
                 }
                 bath.rakes(state.phase, state.level, close);
                 if (state.active) bath.work(state, close);
@@ -70,38 +69,35 @@ final class ElectrolysisWorks {
             LiquidMesh.solid(eye,pose,sink,lit,x,y,z,x+w,y+h,z+d,color,color,DARK);
         }
 
-        private void socket(Port side, boolean close) {
-            for (var part : CellSocket.pieces(side)) {
-                if (part.detail() && !close) continue;
-                int top = switch (part.finish()) {
-                    case BLACK -> DARK;
-                    case IRON -> 0xFF698198;
-                    case BRASS -> BRASS;
-                    case TEAL -> 0xFF8BDAD9;
-                };
-                int wall = switch (part.finish()) {
-                    case BLACK -> 0xFF131D29;
-                    case IRON -> 0xFF37536A;
-                    case BRASS -> COPPER;
-                    case TEAL -> 0xFF348B89;
-                };
-                solid(part.x(),part.y(),part.z(),part.w(),part.h(),part.d(),top,wall);
-            }
-        }
-
         /// The water inlet and the production stroke are independent. Only an observed,
         /// committed delivery can disturb the meniscus, even while the cell is idle.
-        private void inlet(Port side, float level, float strength) {
+        private void inlet(Port side, float level, float strength, CellJet jet) {
             float surface = CellMotion.surface(level);
             var nozzle = CellSocket.spout(side);
-            float x = nozzle.x(), z = nozzle.z(), tip = nozzle.lip();
-            if (surface + .21f < tip) {
-                float half = .12f + .18f * strength;
-                solid(x-half,surface,z-half,2*half,tip-surface,2*half,0xFFAAE9EF,0xFF58C4D5);
+            float x = nozzle.x(), z = nozzle.z(), tip = nozzle.lip(), gap = tip-surface;
+            float age = 1-strength, r = jet.radius();
+            boolean submerged = gap < .38f;
+            if (!submerged && jet.drops() > 0) {
+                for (int i = 0; i < jet.drops(); i++) {
+                    float f = jet.leading(age,i);
+                    if (f <= 0 || f >= 1) continue;
+                    float h = Math.min(gap*.86f, r*(2 + f));
+                    float y = tip-h - (gap-h)*f;
+                    solid(x-r,y,z-r,2*r,h,2*r,0xFFCAF5F4,0xFF64C6DC);
+                }
+            } else if (!submerged) {
+                float front = tip-gap*jet.leading(age,0), back = tip-gap*jet.trailing(age);
+                if (back-front > .025f) {
+                    solid(x-r,front,z-r,2*r,back-front,2*r,0xFFAAE9EF,0xFF53BBCF);
+                    if (r > .25f && back-front > .08f)
+                        solid(x-r*.5f,front+.015f,z-r-.025f,r*.52f,back-front-.03f,.035f,0xFFCCF9FA,0xFFA2E8EC);
+                }
             }
-            float swell = .38f + .62f * (1 - strength);
+            float impact = jet.impact(age,submerged);
+            if (impact == 0) return;
+            float swell = (.40f + .60f * impact) * jet.ripple();
             float rx = swell * nozzle.radiusX(), rz = swell * nozzle.radiusZ();
-            float width = .24f * strength;
+            float width = (.126f + .37f*r) * (1-impact);
             if (width < .035f) return;
             // A broken glint, not a persistent flowing texture on stationary water.
             float y = surface + .061f;

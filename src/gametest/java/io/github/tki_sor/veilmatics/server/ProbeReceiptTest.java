@@ -15,12 +15,15 @@ public final class ProbeReceiptTest {
 
     public static void walk(GameTestHelper test) {
         int retained = 0, removed = 0, seam = 0;
-        for (int x : new int[]{-33, -32, -31, -1, 0, 1, 15, 16, 17}) {
+        // The .31 tracking mask pads by two chunks. From the very last
+        // block of a chunk, the dropped edge lies beyond our 30 block probe.
+        // Start six blocks before the border as well, on both sides of zero.
+        for (int x : new int[]{-33, -32, -31, -11, -6, -1, 0, 1, 5, 10, 15, 16, 17}) {
             var centre = new BlockPos(x, 77, -x - 1);
             var previous = ChunkTrackingView.of(ChunkPos.containing(centre), 2);
             int initial = GridObservers.footprint(centre, previous);
             test.assertValueEqual(GridObservers.footprint(centre, ChunkTrackingView.EMPTY), 0, "退出后无观测区");
-            for (int offset : new int[]{-8, 8}) {
+            for (int offset : new int[]{-6, 6}) {
                 var current = ChunkTrackingView.of(ChunkPos.containing(centre.offset(offset, 0, -offset)), 1);
                 int shared = initial & GridObservers.footprint(centre, current);
                 for (int dx = -30; dx <= 30; dx++) {
@@ -46,7 +49,9 @@ public final class ProbeReceiptTest {
                 }
             }
         }
-        test.assertTrue(retained > 0 && removed > 0 && seam > 0, "同屏、离屏、跨界三组都有实测");
+        test.assertTrue(retained > 0, "同屏组必须有样本");
+        test.assertTrue(removed > 0, "离屏组必须有样本");
+        test.assertTrue(seam > 0, "跨界组必须有样本");
     }
 
     private static boolean visible(BlockPos at, ChunkTrackingView target) {
