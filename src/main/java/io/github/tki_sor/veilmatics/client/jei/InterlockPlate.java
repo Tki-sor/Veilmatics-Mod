@@ -13,6 +13,7 @@ import static io.github.tki_sor.veilmatics.client.process.ProcessArt.WATER;
 import static mezz.jei.api.recipe.RecipeIngredientRole.CRAFTING_STATION;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.client.CamClip;
 import io.github.tki_sor.veilmatics.client.jei.MachineRecipe.Machine;
 import io.github.tki_sor.veilmatics.client.jei.MachineRecipe.Port;
 import io.github.tki_sor.veilmatics.client.process.ProcessArt;
@@ -30,7 +31,7 @@ import net.minecraft.network.chat.Component;
 /// A reversible wiring bench, not a production recipe. The two lamps are normally
 /// on: a raised cam closes its contact, which cuts the light on the same side.
 final class InterlockPlate extends ProcessPlate {
-    private static final int CUT = 24, STRIKE = 25, CLEAR = 26, JADE = 27, BRASS = 28;
+    private static final int CUT = 24, STRIKE = 25, CLEAR = 26, JADE = 27, BRASS = 28, CLIP = 29;
     private static final int[] X = {7, 48, 89, 176};
     private static final int[] SIDE = {CamScore.LEFT, CamScore.RIGHT};
     private static final Component HOLD = text("interlock.hold"), PULSE = text("interlock.pulse");
@@ -77,6 +78,8 @@ final class InterlockPlate extends ProcessPlate {
         fluid = water(recipe);
     }
 
+    void seed(CamScore drawing) { preview().settingAt(0, drawing.word()); }
+
     private InterlockTrace trace() {
         int word = preview().setting(0, CamScore.SHUTTLE.word());
         boolean cut = preview().setting(1, 0) != 0;
@@ -90,6 +93,7 @@ final class InterlockPlate extends ProcessPlate {
     @Override int keyAt(double x, double y) {
         if (y >= 21 && y <= 40) {
             if (x >= 25 && x < 44) return CUT;
+            if (x >= 67 && x < 85) return CLIP;
             if (x >= 111 && x < 150) return STRIKE;
             if (x >= 151 && x < 169) return CLEAR;
         }
@@ -105,6 +109,8 @@ final class InterlockPlate extends ProcessPlate {
         var score = trace().score;
         if (key == CUT) {
             preview().settingAt(1, run.cut ? 0 : 1);
+        } else if (key == CLIP) {
+            CamClip.copy(score);
         } else if (key == CLEAR) {
             preview().settingAt(0, CamScore.SHUTTLE.word());
             preview().settingAt(1, 0);
@@ -147,6 +153,7 @@ final class InterlockPlate extends ProcessPlate {
         feed(g, t, s);
         meter(g, s);
         shaft(g, s);
+        CamClip.draw(g, 68, 24, trial.score, overKey(CLIP));
         for (int i = 0; i < 2; i++) {
             boolean lit = s.lit(SIDE[i]);
             int y = i == 0 ? 59 : 76;
@@ -232,6 +239,9 @@ final class InterlockPlate extends ProcessPlate {
         if (key == CUT) {
             tip.add(text(run.cut ? "interlock.restore" : fluid ? "interlock.dry" : "interlock.jam"));
             tip.add(text("interlock.none"));
+        } else if (key == CLIP) {
+            tip.add(text(CamClip.matches(drawing) ? "interlock.clip_same" : "interlock.clip"));
+            tip.add(text("interlock.clip_read"));
         } else if (key == STRIKE) {
             tip.add(text(drawing.pulsed() ? "interlock.short" : "interlock.long"));
         } else if (key == CLEAR) {

@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.bootstrap;
 
+import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import io.github.tki_sor.veilmatics.server.AlloyFurnaceBlock;
 import io.github.tki_sor.veilmatics.server.AmethystCollectorBlock;
@@ -14,6 +15,8 @@ import io.github.tki_sor.veilmatics.server.PowerAccumulatorBlock;
 import io.github.tki_sor.veilmatics.server.LineSemaphoreBlock;
 import io.github.tki_sor.veilmatics.server.CamDrumBlock;
 import io.github.tki_sor.veilmatics.server.CamDrumEntity;
+import io.github.tki_sor.veilmatics.server.PunchedStripItem;
+import io.github.tki_sor.veilmatics.simulation.CamScore;
 import io.github.tki_sor.veilmatics.server.TallyCounterBlock;
 import io.github.tki_sor.veilmatics.server.TallyCounterEntity;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
@@ -64,7 +67,9 @@ import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.neoforge.registries.DeferredHolder;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
@@ -84,6 +89,12 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 public final class ContentRegistry {
     private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(Veilmatics.MOD_ID);
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(Veilmatics.MOD_ID);
+    private static final DeferredRegister.DataComponents COMPONENTS =
+            DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, Veilmatics.MOD_ID);
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<CamScore>> CAM_PATTERN =
+            COMPONENTS.registerComponentType("cam_pattern", b -> b
+                    .persistent(Codec.intRange(0, CamScore.MASK).xmap(CamScore::new, CamScore::word))
+                    .networkSynchronized(ByteBufCodecs.VAR_INT.map(CamScore::new, CamScore::word)));
     private static final DeferredRegister<CreativeModeTab> TABS =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, Veilmatics.MOD_ID);
 
@@ -288,6 +299,8 @@ public final class ContentRegistry {
     public static final DeferredBlock<CamDrumBlock> CAM_DRUM = BLOCKS.registerBlock(
             "cam_drum", CamDrumBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> CAM_DRUM_ITEM = ITEMS.registerSimpleBlockItem(CAM_DRUM);
+    public static final DeferredItem<PunchedStripItem> PUNCHED_STRIP =
+            ITEMS.registerItem("punched_strip", PunchedStripItem::new, p -> p.stacksTo(16));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CamDrumEntity>> CAM_DRIVE =
             ENTITIES.register("cam_drive", () -> new BlockEntityType<>(CamDrumEntity::new, CAM_DRUM.get()));
     public static final DeferredBlock<LineSemaphoreBlock> LINE_SEMAPHORE = BLOCKS.registerBlock(
@@ -392,6 +405,7 @@ public final class ContentRegistry {
                     output.accept(WORK_LAMP_ITEM.get());
                     output.accept(LINE_SEMAPHORE_ITEM.get());
                     output.accept(CAM_DRUM_ITEM.get());
+                    output.accept(PUNCHED_STRIP.get());
                     output.accept(INSET_LAMP_ITEM.get());
                     output.accept(WORKS_CRATE_ITEM.get());
                     output.accept(PALLET_RACK_ITEM.get());
@@ -427,6 +441,7 @@ public final class ContentRegistry {
 
         modBus.addListener(WorksCrateBlock::registerBarrel);
         BLOCKS.register(modBus);
+        COMPONENTS.register(modBus);
         ITEMS.register(modBus);
         ENTITIES.register(modBus);
         modBus.addListener(ProcessBuffer::capabilities);

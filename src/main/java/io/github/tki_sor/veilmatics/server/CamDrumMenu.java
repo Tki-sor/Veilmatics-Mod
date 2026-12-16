@@ -24,12 +24,12 @@ import org.jspecify.annotations.Nullable;
 @EventBusSubscriber(modid = Veilmatics.MOD_ID)
 public final class CamDrumMenu extends AbstractContainerMenu {
     public static final MenuType<CamDrumMenu> TYPE =
-            IMenuTypeExtension.create((id, inventory, buffer) -> new CamDrumMenu(id, null, null));
+            IMenuTypeExtension.create((id, inventory, buffer) -> new CamDrumMenu(id, null, null, null));
     static final int SERIAL_MASK = 1023;
     private static final int PUT = 1 << 30, STEP = 1, PARK = 2;
-    private static final int PEGS = 0, BUILD = 1, METER = 2, SERIAL = 3;
+    private static final int PEGS = 0, BUILD = 1, METER = 2, STRIP = 3, EDGE = 4, SERIAL = 5;
     private static final Direction[] SIDES = Direction.values();
-    private final SimpleContainerData data = new SimpleContainerData(4);
+    private final SimpleContainerData data = new SimpleContainerData(6);
     private final @Nullable ServerPlayer owner;
     private final @Nullable CamDrumEntity unit;
     private final BlockPos site;
@@ -39,15 +39,24 @@ public final class CamDrumMenu extends AbstractContainerMenu {
     }
 
     static boolean open(ServerPlayer player, CamDrumEntity unit) {
-        return player.openMenu(new SimpleMenuProvider((id, inv, who) -> new CamDrumMenu(id, player, unit),
+        return open(player, unit, null);
+    }
+
+    static boolean open(ServerPlayer player, CamDrumEntity unit, @Nullable CamScore strip) {
+        return player.openMenu(new SimpleMenuProvider((id, inv, who) -> new CamDrumMenu(id, player, unit, strip),
                 unit.getBlockState().getBlock().getName())).isPresent();
     }
 
-    private CamDrumMenu(int id, @Nullable ServerPlayer owner, @Nullable CamDrumEntity unit) {
+    private CamDrumMenu(int id, @Nullable ServerPlayer owner, @Nullable CamDrumEntity unit,
+                        @Nullable CamScore strip) {
         super(TYPE, id);
         this.owner = owner;
         this.unit = unit;
         site = unit == null ? BlockPos.ZERO : unit.getBlockPos().immutable();
+        if (strip != null) {
+            data.set(STRIP, strip.word() & 0xffff);
+            data.set(EDGE, (strip.word() >>> 16) + 1);
+        }
         collect();
         addDataSlots(data);
     }
@@ -80,6 +89,13 @@ public final class CamDrumMenu extends AbstractContainerMenu {
     }
 
     public CamScore score() { return new CamScore((data.get(PEGS) & 0xffff) | ((data.get(BUILD) & 15) << 16)); }
+    /// Only present when this menu opened with a physical strip. Never installed
+    /// automatically, and never sent back as a mutation on closing the menu.
+    public @Nullable CamScore strip() {
+        return data.get(EDGE) == 0 ? null
+                : new CamScore((data.get(STRIP) & 0xffff) | ((data.get(EDGE) - 1) << 16));
+    }
+
     public int revision() { return data.get(SERIAL) - 1; }
     public boolean writable() { return (data.get(BUILD) & 128) != 0; }
     public Direction front() { return SIDES[(data.get(BUILD) >>> 4) & 7]; }

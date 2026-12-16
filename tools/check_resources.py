@@ -24,7 +24,7 @@ PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "dose_meter", "
                       "stock_gate", "landing_head", "pairing_drum", "crane_rail")
 BLOCKS = (*CRAFTED_BLOCKS, *PLACEMENT_VARIANTS)
 ITEMS = ("iron_plate", "moon_steel", "steel_plate", "moon_cell", "charged_moon_cell", "moon_drive", "etched_crystal",
-         "arcane_chip", "resonant_flux", "geologic_sampler", "power_probe")
+         "arcane_chip", "resonant_flux", "geologic_sampler", "power_probe", "punched_strip")
 DIRECTIONS = ("north", "east", "south", "west")
 
 

@@ -4,6 +4,7 @@ import static io.github.tki_sor.veilmatics.client.jei.MachineRecipe.text;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.client.CamDrumScreen;
 import io.github.tki_sor.veilmatics.client.Fieldbook;
 import io.github.tki_sor.veilmatics.client.MachinePortsScreen;
 import io.github.tki_sor.veilmatics.server.PowerProbeItem;
@@ -31,6 +32,7 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
     @Override public void registerGuiHandlers(IGuiHandlerRegistration registration) {
         registration.addGlobalGuiHandler(new FieldbookLookup());
         registration.addGuiContainerHandler(MachinePortsScreen.class, new MachineLookup());
+        registration.addGuiContainerHandler(CamDrumScreen.class, new CamDrumLookup());
     }
 
     @Override public void onRuntimeAvailable(IJeiRuntime runtime) {
@@ -56,6 +58,9 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
         var collector = new ItemStack(ContentRegistry.AMETHYST_COLLECTOR_ITEM.get());
         registration.addItemStackInfo(List.of(collector, new ItemStack(Items.AMETHYST_SHARD)),
                 text("source.amethyst", collector.getHoverName()));
+        registration.addItemStackInfo(List.of(new ItemStack(Items.PAPER),
+                        new ItemStack(ContentRegistry.CAM_DRUM_ITEM.get()), new ItemStack(ContentRegistry.PUNCHED_STRIP.get())),
+                text("interlock.punch"), text("interlock.readback"));
         fitting(registration, Items.BARREL, "store");
         fitting(registration, Items.COMPARATOR, "dose");
         fitting(registration, ContentRegistry.RIVER_PUMP_ITEM.get(), "relay");

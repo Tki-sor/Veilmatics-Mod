@@ -31,7 +31,7 @@ public final class CamDrumScreen extends AbstractContainerScreen<CamDrumMenu> im
             DULL = 0xff5b737b, PAPER = 0xffffeac1, VIOLET = 0xffdfb4e3, ALERT = 0xffff8b6a;
     private static final int RACK = 8, UPPER = 16, LOWER = 24,
             MODE = 32, INVERT = 33, CLEAR = 34, RELOAD = 35, HOME = 36, CRANK = 37, APPLY = 38,
-            NUDGE_LEFT = 39, NUDGE_RIGHT = 40, IN = 41, OUT = 42, EAST = 43, WEST = 44;
+            NUDGE_LEFT = 39, NUDGE_RIGHT = 40, IN = 41, OUT = 42, EAST = 43, WEST = 44, CLIP = 45;
     private static final int X = 43, PITCH = 20;
 
     private CamScore base = CamScore.SHUTTLE;
@@ -59,6 +59,9 @@ public final class CamDrumScreen extends AbstractContainerScreen<CamDrumMenu> im
         return Component.translatable("factory.veilmatics.side." + side.getSerializedName());
     }
 
+    /// The read-only trial bench may start with this draft, not just the installed gearing.
+    public CamScore draft() { return drawing; }
+
     private boolean changed() { return !drawing.equals(base); }
     private boolean stale() { return revision != menu.revision(); }
     private boolean editable() { return revision >= 0 && menu.writable() && waiting == 0; }
@@ -73,7 +76,13 @@ public final class CamDrumScreen extends AbstractContainerScreen<CamDrumMenu> im
 
     private void refresh() {
         if (menu.revision() < 0 || !stale()) return;
-        if (revision < 0 || !changed() || menu.score().equals(drawing)) reload();
+        if (revision < 0) {
+            reload();
+            // The one-time seed arrives before the menu's serial. It must not be reapplied
+            // on GUI scale changes, book returns, manual rereads or another player's edit.
+            var seed = menu.strip();
+            if (seed != null) update(seed);
+        } else if (!changed() || menu.score().equals(drawing)) reload();
         else waiting = 0;
     }
 
@@ -92,6 +101,7 @@ public final class CamDrumScreen extends AbstractContainerScreen<CamDrumMenu> im
 
     private static int hit(double x, double y) {
         if (x < 0 || y < 0 || x >= 246 || y >= 154) return -1;
+        if (x >= 114 && x < 132 && y >= 3 && y < 20) return CLIP;
         if (y >= 23 && y < 35) return x < 110 ? IN : x > 136 ? OUT : -1;
         if (x >= X && x < X + PITCH * CamScore.STEPS) {
             int index = (int) (x - X) / PITCH;
@@ -109,6 +119,7 @@ public final class CamDrumScreen extends AbstractContainerScreen<CamDrumMenu> im
     }
 
     private boolean available(int id) {
+        if (id == CLIP) return revision >= 0 && waiting == 0;
         if (id == RELOAD) return revision >= 0 && (changed() || stale()) && waiting == 0;
         if (!editable()) return false;
         return switch (id) {
@@ -138,6 +149,13 @@ public final class CamDrumScreen extends AbstractContainerScreen<CamDrumMenu> im
 
     private void act(int id, boolean reverse) {
         switch (id) {
+            case CLIP -> {
+                if (!reverse) CamClip.copy(drawing);
+                else if (editable() && !stale()) {
+                    update(CamClip.swap(drawing));
+                    preview = -1;
+                }
+            }
             case RELOAD -> reload();
             case MODE -> update(drawing.togglePulse());
             case INVERT -> update(drawing.complement());
@@ -170,7 +188,7 @@ public final class CamDrumScreen extends AbstractContainerScreen<CamDrumMenu> im
         int id = hit(event.x() - leftPos, event.y() - topPos);
         if (id == -1 || !event.isLeftMouse() && !event.isRightMouse()) return super.mouseClicked(event, twice);
         if (!available(id)) return true;
-        if (event.isRightMouse() && !(id >= UPPER && id < MODE || id == NUDGE_LEFT || id == NUDGE_RIGHT)) return true;
+        if (event.isRightMouse() && !(id >= UPPER && id < MODE || id == NUDGE_LEFT || id == NUDGE_RIGHT || id == CLIP)) return true;
         act(id, event.isRightMouse());
         hoveredAt = System.nanoTime();
         return true;
@@ -289,7 +307,8 @@ public final class CamDrumScreen extends AbstractContainerScreen<CamDrumMenu> im
         g.pose().pushMatrix();
         g.pose().translate(leftPos, topPos);
         sheet(g, 0, 0, 0, 0, 246, 154);
-        WorkshopHud.text(g, title, 14, 8, 101, PAPER);
+        WorkshopHud.text(g, title, 14, 8, 99, PAPER);
+        CamClip.draw(g, 115, 5, drawing, hover == CLIP);
         if (revision >= 0) {
             var state = stateLabel();
             int wide = Math.min(font.width(state), 101);
@@ -314,6 +333,16 @@ public final class CamDrumScreen extends AbstractContainerScreen<CamDrumMenu> im
         }
         g.pose().popMatrix();
         if (hover >= 0 && painting == 0 && revision >= 0 && System.nanoTime() - hoveredAt > 380_000_000L) {
+            if (hover == CLIP) {
+                var held = CamClip.pattern();
+                if (held == null || !editable() || stale())
+                    g.setComponentTooltipForNextFrame(font, List.of(word("clip.take")), g.mouseX(), g.mouseY());
+                else
+                    g.setComponentTooltipForNextFrame(font, List.of(
+                            word(CamClip.matches(drawing) ? "clip.same" : "clip.held", held.span()),
+                            word("clip.take"), word("clip.swap")), g.mouseX(), g.mouseY());
+                return;
+            }
             var text = tip(hover);
             g.setComponentTooltipForNextFrame(font, List.of(text), g.mouseX(), g.mouseY());
         }

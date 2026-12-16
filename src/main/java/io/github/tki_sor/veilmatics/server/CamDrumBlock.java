@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.server;
 
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.simulation.CamScore;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
@@ -7,9 +8,14 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -88,6 +94,43 @@ public final class CamDrumBlock extends BaseEntityBlock implements PowerProbeIte
             server.scheduleTick(pos, this, 1);
             if (previous.is(this)) notifyPowered(server, pos, previous);
         }
+    }
+
+    @Override protected InteractionResult useItemOn(ItemStack held, BlockState state, Level level, BlockPos pos,
+                                                      Player player, InteractionHand hand, BlockHitResult hit) {
+        boolean strip = held.is(ContentRegistry.PUNCHED_STRIP.get());
+        if (!strip && !(held.is(Items.PAPER) && held.getComponentsPatch().isEmpty()))
+            return super.useItemOn(held, state, level, pos, player, hand, hit);
+        if (!(level instanceof ServerLevel server)) return InteractionResult.SUCCESS;
+        if (!(player instanceof ServerPlayer actor) || !actor.isAlive() || actor.level() != server
+                || !actor.isWithinBlockInteractionRange(pos, 0) || !PowerCableBlock.activePosition(server, pos)
+                || !(TransportBlockEntity.present(server, pos) instanceof CamDrumEntity drum)
+                || !MachinePorts.permitted(actor, server, pos)) return InteractionResult.FAIL;
+        ItemStack actual = actor.getItemInHand(hand);
+        if (actual.isEmpty() || !ItemStack.isSameItemSameComponents(actual, held)) return InteractionResult.FAIL;
+        if (strip) {
+            // This never touches the drive. The receiving player must explicitly fit the
+            // drawing in a normal owner-bound menu, with the usual revision check.
+            return CamDrumMenu.open(actor, drum, PunchedStripItem.read(actual))
+                    ? InteractionResult.SUCCESS : InteractionResult.FAIL;
+        }
+
+        var copy = PunchedStripItem.punch(drum.score());
+        if (actual.getCount() == 1 && !actor.hasInfiniteMaterials()) {
+            actor.setItemInHand(hand, copy);
+        } else {
+            // Never consume paper if the completed single strip cannot be stowed.
+            var inventory = actor.getInventory();
+            if ((inventory.getFreeSlot() == -1 && inventory.getSlotWithRemainingSpace(copy) == -1)
+                    || !actor.addItem(copy)) {
+                actor.sendOverlayMessage(Component.translatable("cam_drum.veilmatics.no_room"));
+                return InteractionResult.FAIL;
+            }
+            actual.consume(1, actor);
+        }
+        server.playSound(null, pos, SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, SoundSource.BLOCKS, .6f, 1.3f);
+        actor.sendOverlayMessage(Component.translatable("cam_drum.veilmatics.copied", drum.score().span()));
+        return InteractionResult.SUCCESS;
     }
 
     @Override protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,

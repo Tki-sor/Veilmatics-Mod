@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.client.jei;
 
+import io.github.tki_sor.veilmatics.simulation.CamScore;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -14,6 +15,7 @@ public final class ProcessJournal {
     private static final Map<Object, Leaf> pages = new WeakHashMap<>();
     private static @Nullable Leaf current;
     private static List<Identifier> opening = List.of();
+    private static @Nullable CamScore pattern;
 
     private ProcessJournal() {}
 
@@ -29,8 +31,18 @@ public final class ProcessJournal {
         }
     }
 
+    static void fromDrum(CamScore drawing, Runnable show) {
+        var outer = pattern;
+        pattern = drawing;
+        try {
+            show.run();
+        } finally {
+            pattern = outer;
+        }
+    }
+
     public static void turn(Object lookup) {
-        current = pages.computeIfAbsent(lookup, ignored -> new Leaf(opening));
+        current = pages.computeIfAbsent(lookup, ignored -> new Leaf(opening, pattern));
     }
 
     public static void close() {
@@ -45,6 +57,7 @@ public final class ProcessJournal {
         var id = page.recipe.id();
         var previous = current.previews.putIfAbsent(id, page.preview());
         if (previous != null) page.restore(previous);
+        else if (current.pattern != null && page instanceof InterlockPlate bench) bench.seed(current.pattern);
         else if (current.boosted.contains(id)) page.selectUpgrade(true);
     }
 
@@ -52,6 +65,11 @@ public final class ProcessJournal {
         final List<Identifier> boosted;
         final Map<Identifier, ProcessPreview> previews = new HashMap<>();
 
-        Leaf(List<Identifier> boosted) { this.boosted = boosted; }
+        final @Nullable CamScore pattern;
+
+        Leaf(List<Identifier> boosted, @Nullable CamScore pattern) {
+            this.boosted = boosted;
+            this.pattern = pattern;
+        }
     }
 }
