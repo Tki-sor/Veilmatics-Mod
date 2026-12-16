@@ -44,8 +44,10 @@ public final class StackerEntity extends BlockEntity {
     private int pickSize = LOT;
     private long movedAt = Long.MIN_VALUE;
     private Item sample = Items.AIR;
+    private int sampleBand;
     private int batch = LOT;
     private Item ticket = Items.AIR;
+    private int ticketBand;
     private long requestUntil = Long.MIN_VALUE;
 
     // Public silhouettes on the client. Never send custom components or the
@@ -66,6 +68,7 @@ public final class StackerEntity extends BlockEntity {
     public Item lifted() { return lifted; }
     public Item outgoing() { return outgoing; }
     public Item sample() { return sample; }
+    public int sampleBand() { return sampleBand; }
     public int batch() { return batch; }
 
     private boolean connected(ServerLevel server) {
@@ -109,17 +112,21 @@ public final class StackerEntity extends BlockEntity {
     }
 
     void sample(ServerLevel server, ItemStack item) {
-        if (item.isEmpty() || !item.getComponentsPatch().isEmpty() || !connected(server)) return;
-        setOrder(server, item.getItem(), Math.clamp(item.getCount(), 1, LOT));
+        if (item.isEmpty() || !connected(server)) return;
+        var band = ParcelItem.manifest(item);
+        if (band != null) setOrder(server, band.material().value(), 1, band.count());
+        else if (item.getComponentsPatch().isEmpty() && !item.is(ContentRegistry.PARCEL.get()))
+            setOrder(server, item.getItem(), Math.clamp(item.getCount(), 1, LOT), 0);
     }
 
     void resetSample(ServerLevel server) {
-        if (connected(server)) setOrder(server, Items.AIR, LOT);
+        if (connected(server)) setOrder(server, Items.AIR, LOT, 0);
     }
 
-    private void setOrder(ServerLevel server, Item kind, int count) {
-        if (kind == sample && count == batch) return;
+    private void setOrder(ServerLevel server, Item kind, int count, int band) {
+        if (kind == sample && count == batch && band == sampleBand) return;
         sample = kind;
+        sampleBand = band;
         batch = count;
         // A pick already on the rails honours its ticket, not the new order.
         requestUntil = Long.MIN_VALUE;
@@ -181,7 +188,7 @@ public final class StackerEntity extends BlockEntity {
         if (server.hasNeighborSignal(worldPosition)) return "rack_pause";
         if (!shipping.isEmpty()) return fits(shipping, filter) ? "stock" : "filtered";
         if (rack(server, 1) == null) return "rack_missing";
-        return filter != null && sample != Items.AIR && filter != sample ? "filtered" : "machine";
+        return filter != null && (sampleBand != 0 || sample != Items.AIR && filter != sample) ? "filtered" : "machine";
     }
 
     private static boolean fits(ItemStack stack, @Nullable Item filter) {
@@ -201,8 +208,9 @@ public final class StackerEntity extends BlockEntity {
         if (state.equals("machine") && job != Operation.FETCH && job != Operation.LOWER) {
             long now = server.getGameTime();
             Item wanted = filter != null ? filter : sample;
-            if (requestUntil < now || ticket == wanted) {
+            if (requestUntil < now || ticket == wanted && ticketBand == sampleBand) {
                 ticket = wanted;
+                ticketBand = sampleBand;
                 requestUntil = now + 40;
                 wake(server, STEP_TICKS);
             }
@@ -224,7 +232,7 @@ public final class StackerEntity extends BlockEntity {
         for (int i = 1; i <= tiers; i++) {
             PalletRackEntity tray = rack(server, i);
             if (tray == null) break;
-            boolean collects = order && tray.pickSlot(wanted()) >= 0;
+            boolean collects = order && tray.pickSlot(wanted(), ticketBand) >= 0;
             if (collects && nearest == 0) nearest = fetch = i;
             if (goods.isEmpty()) {
                 if (collects) break;
@@ -266,7 +274,7 @@ public final class StackerEntity extends BlockEntity {
             job = Operation.RETRACT;
         } else {
             if (fetch || requested(server)) {
-                int slot = bay.pickSlot(wanted());
+                int slot = bay.pickSlot(wanted(), ticketBand);
                 if (slot >= 0) {
                     fork = bay.removeItem(slot, fetch ? pickSize : batch);
                     requestUntil = Long.MIN_VALUE;
@@ -371,7 +379,7 @@ public final class StackerEntity extends BlockEntity {
         if (!connected(server)) return Component.translatable("status.veilmatics.power_probe.unloaded");
         int count = tiers(server);
         var note = sample == Items.AIR ? Component.translatable(KEY + "any")
-                : sample.getDefaultInstance().getHoverName();
+                : ParcelItem.description(sample, sampleBand);
         var phase = server.hasNeighborSignal(worldPosition) ? Signal.PAUSED
                 : count == 0 && job == Operation.HOME ? Signal.NO_RACK : signal;
         var status = switch (phase) {
@@ -416,8 +424,11 @@ public final class StackerEntity extends BlockEntity {
         output.putBoolean("put_first", putFirst);
         output.putLong("moved", movedAt);
         if (sample != Items.AIR) output.store("sample", Identifier.CODEC, BuiltInRegistries.ITEM.getKey(sample));
-        if (job == Operation.FETCH && ticket != Items.AIR)
+        if (sampleBand != 0) output.putInt("sample_band", sampleBand);
+        if (job == Operation.FETCH && ticket != Items.AIR) {
             output.store("ticket", Identifier.CODEC, BuiltInRegistries.ITEM.getKey(ticket));
+            if (ticketBand != 0) output.putInt("ticket_band", ticketBand);
+        }
     }
 
     private static Item readItem(ValueInput input, String key) {
@@ -429,6 +440,7 @@ public final class StackerEntity extends BlockEntity {
         floor = Math.clamp(input.getIntOr("floor", 0), 0, FLOORS);
         batch = Math.clamp(input.getIntOr("lot", LOT), 1, LOT);
         sample = readItem(input, "sample");
+        sampleBand = input.getIntOr("sample_band", 0);
         movedAt = input.getLongOr("moved", Long.MIN_VALUE);
         if (input.getBooleanOr("display", false)) {
             from = Math.clamp(input.getIntOr("from", floor), 0, FLOORS);
@@ -446,6 +458,7 @@ public final class StackerEntity extends BlockEntity {
         target = Math.clamp(input.getIntOr("target", 0), 0, FLOORS);
         putFirst = input.getBooleanOr("put_first", true);
         ticket = readItem(input, "ticket");
+        ticketBand = input.getIntOr("ticket_band", 0);
         pickSize = Math.clamp(input.getIntOr("ticket_size", LOT), 1, LOT);
         requestUntil = Long.MIN_VALUE;
         from = floor;
@@ -470,6 +483,7 @@ public final class StackerEntity extends BlockEntity {
         tag.putLong("moved", movedAt);
         tag.putInt("lot", batch);
         if (sample != Items.AIR) tag.putString("sample", BuiltInRegistries.ITEM.getKey(sample).toString());
+        if (sampleBand != 0) tag.putInt("sample_band", sampleBand);
         if (!receiving.isEmpty()) tag.putString("incoming", BuiltInRegistries.ITEM.getKey(receiving.getItem()).toString());
         if (!fork.isEmpty()) tag.putString("lifted", BuiltInRegistries.ITEM.getKey(fork.getItem()).toString());
         if (!shipping.isEmpty()) tag.putString("outgoing", BuiltInRegistries.ITEM.getKey(shipping.getItem()).toString());

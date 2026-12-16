@@ -13,6 +13,7 @@ import io.github.tki_sor.veilmatics.server.PipeStandBlock;
 import io.github.tki_sor.veilmatics.server.DoseMeter;
 import io.github.tki_sor.veilmatics.server.DoseMeterBlock;
 import io.github.tki_sor.veilmatics.server.PortPlan;
+import io.github.tki_sor.veilmatics.server.FinBankBlock;
 import io.github.tki_sor.veilmatics.server.FloatSwitch;
 import io.github.tki_sor.veilmatics.server.FloatSwitchBlock;
 import io.github.tki_sor.veilmatics.server.FloatSwitchMenu;
@@ -75,6 +76,7 @@ public final class HydraulicGameTests {
     private static final Identifier HEAD = id("hydraulic_reserve_head");
     private static final Identifier SEAM = id("hydraulic_span_refit");
     private static final Identifier SHUTTLE = id("hydraulic_shuttle");
+    private static final Identifier FINS = id("hydraulic_exhaust");
     private static final Identifier FLOAT = id("hydraulic_float_switch");
     private static final Identifier RELAY = id("hydraulic_relay_metered");
     private static final Identifier MILL = id("hydraulic_pump_rest");
@@ -103,6 +105,7 @@ public final class HydraulicGameTests {
             registry.register(SEAM, HydraulicGameTests::seam);
             registry.register(MILL, HydraulicGameTests::mill);
             registry.register(SHUTTLE, HydraulicGameTests::shuttle);
+            registry.register(FINS, HydraulicGameTests::fins);
             registry.register(FLOAT, HydraulicGameTests::floats);
             registry.register(RELAY, HydraulicGameTests::relay);
             registry.register(METERS, HydraulicGameTests::meters);
@@ -118,7 +121,7 @@ public final class HydraulicGameTests {
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(ROLLBACK);
-        for (var test : List.of(ROLLBACK, FACES, PRIORITY, LAVA, RESERVE, COMMIT, TEMPER, HEAD, SEAM, MILL, METERS, SURVEY, PANEL, SOCKETS, DRIVE, GRID, VIEW, QUENCH, RELAY, FLOAT, SHUTTLE)) {
+        for (var test : List.of(ROLLBACK, FACES, PRIORITY, LAVA, RESERVE, COMMIT, TEMPER, HEAD, SEAM, MILL, METERS, SURVEY, PANEL, SOCKETS, DRIVE, GRID, VIEW, QUENCH, RELAY, FLOAT, SHUTTLE, FINS)) {
             var data = new TestData<>(environment, id("press_test"), test.equals(QUENCH) ? 400 : 200, 0, true);
             event.registerTest(test, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, test), data));
         }
@@ -649,6 +652,65 @@ public final class HydraulicGameTests {
         t.assertValueEqual(menu.lavaMb(), lava, "retained heat");
         var bin = t.getBlockEntity(CELL.north(), BarrelBlockEntity.class);
         t.assertValueEqual(bin.countItem(Items.COBBLESTONE), stones, "four stones per delivery");
+    }
+
+    /// The east fin bank is the only heat path. Alter its *third* segment
+    /// between gauge reads to prove that remote obstructions settle their own interval.
+    private static void fins(GameTestHelper t) {
+        var origin = CELL.west();
+        var world = t.getLevel();
+        var site = t.absolutePos(origin);
+        var bank = FIN_BANK.get().defaultBlockState().setValue(FinBankBlock.FACING, WEST);
+        t.setBlock(origin, SURGE_TANK.get());
+        insert(t, tap(t, origin, DOWN), water(), 1000, 1000);
+        for (var face : Direction.values()) if (face != EAST) t.setBlock(origin.relative(face), Blocks.STONE);
+        for (int i = 1; i <= 4; ++i) t.setBlock(origin.east(i), bank);
+        var tech = operator(t, site);
+        t.assertTrue(MachinePortsMenu.open(tech, site), "reservoir panel");
+        var menu = (MachinePortsMenu) tech.containerMenu;
+        var wall = origin.east(3).above();
+        var gap = origin.east(2);
+        var end = site.east(4);
+        final class ThermalBill {
+            long tick = world.getGameTime();
+            int left = 16_000;
+            void read(int oldWatts, int ducts) {
+                long now = world.getGameTime();
+                left = (int)Math.max(0, left - (now - tick) * oldWatts / 20);
+                tick = now;
+                menu.broadcastChanges();
+                t.assertValueEqual(menu.jacketHeatJ(), left, "settle the old rate up to the change");
+                t.assertValueEqual(menu.waterMb(), 1000, "sealed circuit loses no water");
+                t.assertValueEqual(menu.jacketDucts(), ducts, "through-vents");
+                t.assertValueEqual(menu.jacketVentMask(), 0, "no air against the tank");
+                t.assertValueEqual(menu.jacketFinMask(), 1 << EAST.ordinal(), "root socket");
+            }
+        }
+        var bill = new ThermalBill();
+        HydraulicBenchChecks.boil(t, site);
+        bill.read(0, 8);
+        t.startSequence().thenExecuteAfter(20, () -> {
+            t.assertValueEqual(world.getBlockState(end).getValue(FinBankBlock.DRAFT), 2, "two lit ribs");
+            t.setBlock(wall, Blocks.STONE);
+            bill.read(4000, 7);
+        }).thenExecuteAfter(20, () -> {
+            t.assertValueEqual(world.getBlockState(end.west()).getValue(FinBankBlock.DRAFT), 1, "one lit rib");
+            t.setBlock(gap, Blocks.AIR);
+            bill.read(3500, 2);
+        }).thenExecuteAfter(20, () -> {
+            t.assertValueEqual(world.getBlockState(end).getValue(FinBankBlock.DRAFT), 0, "orphan dark");
+            t.setBlock(gap, bank.setValue(FinBankBlock.FACING, EAST));
+            bill.read(1000, 2);
+            t.setBlock(gap, bank);
+            t.setBlock(wall, Blocks.AIR);
+            bill.read(0, 8);
+        }).thenExecuteAfter(44, () -> {
+            bill.read(4000, 8);
+            t.assertValueEqual(menu.jacketHeatJ(), 0, "standby");
+        }).thenExecuteAfter(3, () -> {
+            t.assertValueEqual(world.getBlockState(end).getValue(FinBankBlock.DRAFT), 0, "cold end");
+            HydraulicBenchChecks.boil(t, site);
+        }).thenSucceed();
     }
 
     private static void observers(GameTestHelper t) {

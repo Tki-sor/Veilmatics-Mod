@@ -577,9 +577,8 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
                     || !canUse(event.getLevel(), event.getPos(), player, true)) return;
             var target = PowerCableBlock.loaded(event.getLevel(), event.getPos());
             if (target != null && (target.getBlock() instanceof Splitter
-                    || (target.getBlock() instanceof LandingHeadBlock || target.getBlock() instanceof BridgeCraneBlock
-                    || target.getBlock() instanceof CraneStopBlock)
-                    && LandingHeadBlock.sample(player.getOffhandItem())
+                    || target.getBlock() instanceof LandingHeadBlock && LandingHeadBlock.sample(player.getOffhandItem())
+                    || target.getBlock() instanceof BridgeCraneBlock || target.getBlock() instanceof CraneStopBlock
                     || Belt.removable(target) && Belt.removeGesture(player)
                     || target.is(ContentRegistry.CHUTE.get()) && TransportBlockEntity.chuteSample(player.getOffhandItem())))
                 event.setUseBlock(TriState.TRUE);
@@ -612,7 +611,9 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
                 }
                 if (setting) {
                     var sample = player.getOffhandItem();
-                    if (node.filterItem() != (sample.isEmpty() ? null : sample.getItem())) {
+                    if (sample.is(ContentRegistry.PARCEL.get()) && !ParcelItem.authorized(sample))
+                        return InteractionResult.FAIL;
+                    if (!node.sameSplitTag(sample)) {
                         if (node.getBlockState() != state || PowerCableBlock.loaded(server, pos) != state)
                             return InteractionResult.FAIL;
                         if (state.getValue(OCCUPIED) || !node.cargo().isEmpty()) {
@@ -644,7 +645,7 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
             var sample = node.filterItem();
             if (sample == null) return node.withCargo(unfiltered(node, server, true));
             if (sample == Items.AIR) return node.withCargo(Component.translatable(STATUS + "invalid"));
-            boolean front = cargo.is(sample);
+            boolean front = node.splitMatch(cargo, sample);
             boolean ready = node.waitingForOutput(server.getGameTime());
             if (ready && !front) return node.readSideOutlets(server, output(node.getBlockState()));
             var rule = Component.translatable(STATUS + (front ? "probe.front" : "probe.sides"));
@@ -658,9 +659,9 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
             if (sample == Items.AIR) return Component.translatable(STATUS + "invalid");
             String key = "filtered";
             if (!setting && node.waitingForOutput(server.getGameTime())) {
-                key = node.cargo().is(sample) ? "wait_front" : "wait_side";
+                key = node.splitMatch(node.cargo(), sample) ? "wait_front" : "wait_side";
             }
-            return Component.translatable(STATUS + key, sample.getDefaultInstance().getHoverName());
+            return Component.translatable(STATUS + key, node.splitLabel(sample));
         }
     }
 

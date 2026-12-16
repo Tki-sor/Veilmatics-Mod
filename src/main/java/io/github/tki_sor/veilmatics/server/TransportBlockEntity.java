@@ -60,6 +60,7 @@ public final class TransportBlockEntity extends BlockEntity {
     /// 仅跳过主动取货轮次。上游仍可随时推入，重载后从正常轮次开始。
     private int idlePulls;
     private @Nullable Identifier filter;
+    private int filterBand;
     /// 只记分流器从后方大箱取出的组别。首次取料仍按原版槽序。
     private @Nullable Boolean lastWarehouseMatch;
     private Direction entrySide = Direction.UP;
@@ -142,10 +143,28 @@ public final class TransportBlockEntity extends BlockEntity {
         return cargo.copy();
     }
 
+    boolean sameSplitTag(ItemStack sample) {
+        var band = ParcelItem.manifest(sample);
+        if (band == null) return filterBand == 0 && filterItem() == (sample.isEmpty() ? null : sample.getItem());
+        return filterItem() == band.material().value() && filterBand == band.count();
+    }
+
+    boolean splitMatch(ItemStack stack, Item sample) {
+        return filterBand == 0 ? ParcelItem.carries(stack, sample) : ParcelItem.exact(stack, sample, filterBand);
+    }
+
+    Component splitLabel(Item sample) {
+        return ParcelItem.description(sample, filterBand);
+    }
+
     void setFilter(ItemStack sample) {
-        var selected = sample.isEmpty() ? null : BuiltInRegistries.ITEM.getKey(sample.getItem());
-        if (!Objects.equals(selected, filter)) lastWarehouseMatch = null;
+        var band = getBlockState().getBlock() instanceof TransportBlock.Splitter ? ParcelItem.manifest(sample) : null;
+        Item kind = band != null ? band.material().value() : sample.getItem();
+        var selected = sample.isEmpty() ? null : BuiltInRegistries.ITEM.getKey(kind);
+        int pieces = band == null ? 0 : band.count();
+        if (!Objects.equals(selected, filter) || filterBand != pieces) lastWarehouseMatch = null;
         filter = selected;
+        filterBand = pieces;
         wakeInput();
         if (level instanceof ServerLevel server) server.blockEntityChanged(worldPosition);
     }
@@ -653,7 +672,7 @@ public final class TransportBlockEntity extends BlockEntity {
     }
 
     private boolean split(ServerLevel server, Direction front, @Nullable Item sample) {
-        if (sample != null) return cargo.is(sample) ? push(server, front) : rotate(server, front, true);
+        if (sample != null) return splitMatch(cargo, sample) ? push(server, front) : rotate(server, front, true);
         return switch (splitMode(server)) {
             case ROUND_ROBIN -> rotate(server, front, false);
             case FRONT_FIRST -> switch (offer(server, front)) {
@@ -800,7 +819,7 @@ public final class TransportBlockEntity extends BlockEntity {
         for (int i = 0; i < source.getContainerSize(); i++) {
             ItemStack stack = source.getItem(i);
             if (stack.isEmpty() || !matchesChuteFilter(chuteSample, stack)) continue;
-            boolean preferred = !alternate || lastWarehouseMatch == null || stack.is(sample) != lastWarehouseMatch;
+            boolean preferred = !alternate || lastWarehouseMatch == null || splitMatch(stack, sample) != lastWarehouseMatch;
             if (slot < 0 || preferred) {
                 slot = i;
                 selected = stack;
@@ -828,7 +847,7 @@ public final class TransportBlockEntity extends BlockEntity {
         cargo = selected.copyWithCount(1);
         entrySide = entry;
         source.setItem(slot, selected.copyWithCount(selected.getCount() - 1));
-        if (alternate) lastWarehouseMatch = cargo.is(sample);
+        if (alternate) lastWarehouseMatch = splitMatch(cargo, sample);
         publish(server);
     }
 
@@ -1265,6 +1284,8 @@ public final class TransportBlockEntity extends BlockEntity {
                 || getBlockState().getBlock() instanceof LandingHeadBlock || getBlockState().is(ContentRegistry.CHUTE.get())
                 ? input.read("filter", Identifier.CODEC.orElse(Identifier.withDefaultNamespace("air"))).orElse(null)
                 : null;
+        filterBand = filter != null && getBlockState().getBlock() instanceof TransportBlock.Splitter
+                ? input.getIntOr("filter_band", 0) : 0;
         lastWarehouseMatch = filter != null && getBlockState().is(ContentRegistry.SPLITTER.get())
                 ? input.read("last_warehouse_match", Codec.BOOL).orElse(null) : null;
         readyAt = input.getLongOr("ready_at", 0);
@@ -1279,6 +1300,7 @@ public final class TransportBlockEntity extends BlockEntity {
         if (getBlockState().getBlock() instanceof PairingDrumBlock) output.putInt("pair_index", selector);
         else output.putInt("next_port", selector);
         if (filter != null) output.store("filter", Identifier.CODEC, filter);
+        if (filterBand != 0) output.putInt("filter_band", filterBand);
         if (lastWarehouseMatch != null) output.store("last_warehouse_match", Codec.BOOL, lastWarehouseMatch);
         output.putLong("ready_at", readyAt);
         if (travelTicks != TransportBlock.INTERVAL) output.putInt("travel_ticks", travelTicks);

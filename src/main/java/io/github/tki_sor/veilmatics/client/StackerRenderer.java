@@ -55,7 +55,7 @@ public final class StackerRenderer implements BlockEntityRenderer<StackerEntity,
         Direction facing;
         StackerEntity.Signal lamp;
         float position;
-        boolean close, loaded;
+        boolean close, loaded, banded;
     }
 
     @Override public State createRenderState() { return new State(); }
@@ -89,6 +89,7 @@ public final class StackerRenderer implements BlockEntityRenderer<StackerEntity,
         double range = camera.distanceToSqr(pos.getX() + .5, pos.getY() + state.position / 16, pos.getZ() + .5);
         state.close = range < 24 * 24;
         state.loaded = crane.lifted() != Items.AIR;
+        state.banded = crane.sampleBand() > 0;
         resolve(state.pallet, crane.lifted(), crane, range < 36 * 36);
         resolve(state.handIn, crane.incoming(), crane, state.close);
         resolve(state.handOut, crane.outgoing(), crane, state.close);
@@ -127,6 +128,10 @@ public final class StackerRenderer implements BlockEntityRenderer<StackerEntity,
                             0xFFFFD196, 0xFFCC7241, 0xFF462831);
             }
             if (!state.close) return;
+            // Two copper straps frame the material swatch only for exact lot orders.
+            if (state.banded) for (float x = 5.35F; x < 11; x += 4.65F)
+                LiquidMesh.volume(m, out, light, x, 8, 3.08F, x + .62F, 12, 3.52F,
+                        0xFFFFD49C, 0xFFCF8851, 0xFF632D28);
             if (y > 6.6F) for (float x = 2.35F; x < 14; x += 10.9F)
                 LiquidMesh.volume(m, out, light, x, 6.5F, 1.17F, x + .42F, y, 2.18F,
                         0xFF96ABBA, 0xFF51667A, 0xFF1C2939);

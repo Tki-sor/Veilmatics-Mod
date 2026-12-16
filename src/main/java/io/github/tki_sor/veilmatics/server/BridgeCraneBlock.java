@@ -88,11 +88,11 @@ public final class BridgeCraneBlock extends BaseEntityBlock implements PowerInle
         if (level instanceof ServerLevel server) {
             if (!(TransportBlockEntity.present(server, pos) instanceof BridgeCraneEntity crane)
                     || crane.getBlockState() != state) return InteractionResult.FAIL;
-            var sample = player.getOffhandItem();
-            if (setting && !sample.getComponentsPatch().isEmpty()) {
+            var sample = CraneManifest.sample(player.getOffhandItem());
+            if (sample == null && setting) {
                 player.sendOverlayMessage(Component.translatable("status.veilmatics.crane.plain"));
             } else {
-                if (setting) crane.sample(server, sample);
+                if (setting && sample != null) crane.sample(server, sample);
                 player.sendOverlayMessage(crane.readout());
             }
         }

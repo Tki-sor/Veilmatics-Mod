@@ -36,7 +36,7 @@ public final class BridgeCraneEntity extends BlockEntity {
     public enum Status {
         READY, MOVING, WAIT_POWER, STOPPED, EMPTY, FULL, NO_SOURCE, NO_DESTINATION,
         NO_RAIL, CONFLICT, TOO_LONG, DETACHED, OBSTACLE, OFFLINE, UNKNOWN,
-        STOCKED, STATION_CHANGED, STATION_HELD;
+        STOCKED, STATION_CHANGED, STATION_HELD, WHOLE_LOT;
         public Component label() {
             return Component.translatable(PREFIX + name().toLowerCase(Locale.ROOT));
         }
@@ -230,8 +230,9 @@ public final class BridgeCraneEntity extends BlockEntity {
             int room = -1;
             for (int slot = 0; slot < source.getContainerSize(); slot++) {
                 var unit = source.getItem(slot);
-                if (unit.isEmpty() || !unit.getComponentsPatch().isEmpty() || key != null && !unit.is(key)) continue;
-                if (request != null ? !unit.is(request) : claimed != null && claimed.contains(unit.getItem())) continue;
+                Item article = CraneManifest.article(unit);
+                if (article == null || key != null && key != article) continue;
+                if (request != null ? article != request : claimed != null && claimed.contains(article)) continue;
                 if (bin == null) {
                     if (stop != null && level.hasNeighborSignal(above)) {
                         if (waiting == Status.EMPTY) waiting = Status.STATION_HELD;
@@ -244,10 +245,16 @@ public final class BridgeCraneEntity extends BlockEntity {
                     }
                 }
                 if (stop != null) {
-                    if (room < 0) room = stop.missing(bin, unit);
+                    if (room < 0) room = stop.missing(bin, article);
                     if (room == 0) {
                         if (waiting == Status.EMPTY) waiting = Status.STOCKED;
                         break;
+                    }
+                    // Don't split a sealed bundle or strand it on the hook.
+                    // A later slot may hold a smaller lot or loose goods.
+                    if (unit.getItem() != article && CraneManifest.units(unit) > room) {
+                        if (waiting == Status.EMPTY) waiting = Status.WHOLE_LOT;
+                        continue;
                     }
                 }
                 int space = capacity(bin, unit);
@@ -256,7 +263,7 @@ public final class BridgeCraneEntity extends BlockEntity {
                     return new Pick(slot, room < 0 ? n : Math.min(n, room), i, request != null);
                 }
                 if (waiting == Status.EMPTY) waiting = Status.FULL;
-                if (stop != null) break;
+                // Loose stock may still stack into an otherwise full warehouse.
             }
         }
         status = waiting;
@@ -323,7 +330,12 @@ public final class BridgeCraneEntity extends BlockEntity {
             }
             if (marker.item() != null) stop = marker;
         }
-        if (ordered != (stop != null) || stop != null && stop.item() != cargo.getItem()) {
+        Item article = CraneManifest.article(cargo);
+        if (article == null) {
+            status = Status.UNKNOWN;
+            return;
+        }
+        if (ordered != (stop != null) || stop != null && stop.item() != article) {
             status = Status.STATION_CHANGED;
             return;
         }
@@ -332,7 +344,7 @@ public final class BridgeCraneEntity extends BlockEntity {
                 status = Status.STATION_HELD;
                 return;
             }
-            if (stop.missing(end, cargo) < cargo.getCount()) {
+            if (stop.missing(end, article) < CraneManifest.units(cargo)) {
                 status = Status.STOCKED;
                 return;
             }

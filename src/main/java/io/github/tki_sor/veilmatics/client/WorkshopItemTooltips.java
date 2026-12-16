@@ -124,7 +124,7 @@ public final class WorkshopItemTooltips {
                 about(WATER_WHEEL_ITEM),
                 about(MECHANICAL_PRESS_ITEM, "casing"),
                 about(BANDER_ITEM, "flow", "select", "take", "casing"),
-                about(PARCEL, "wrap"),
+                about(PARCEL, "wrap", "tag"),
                 about(MOON_INFUSER_ITEM, "mode"),
                 about(MOON_STEEL),
                 about(ALLOY_FURNACE_ITEM, "electric", "quench"),

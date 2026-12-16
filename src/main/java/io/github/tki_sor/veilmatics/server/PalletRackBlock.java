@@ -66,13 +66,16 @@ public final class PalletRackBlock extends PalletFrameBlock {
         if (!player.mayBuild() || player.isSpectator() || !player.isWithinBlockInteractionRange(pos, 0.0)
                 || !level.mayInteract(player, pos)) return InteractionResult.FAIL;
         if (level instanceof ServerLevel server) {
+            var label = ParcelItem.manifest(sample);
+            if (label == null && sample.is(ContentRegistry.PARCEL.get())) return InteractionResult.FAIL;
+            var material = label != null ? label.material().value() : sample.isEmpty() ? Items.AIR : sample.getItem();
             if (!(server.getBlockEntity(pos) instanceof PalletRackEntity rack)
-                    || !rack.label(server, sample.isEmpty() ? Items.AIR : sample.getItem())) return InteractionResult.FAIL;
+                    || !rack.label(server, material)) return InteractionResult.FAIL;
             server.playSound(null, pos, sample.isEmpty() ? SoundEvents.ITEM_FRAME_REMOVE_ITEM
                     : SoundEvents.ITEM_FRAME_ADD_ITEM, SoundSource.BLOCKS, .45F, 1.1F);
             player.sendOverlayMessage(sample.isEmpty() ? Component.translatable("status.veilmatics.rack.open")
                     : Component.translatable("status.veilmatics.rack.pinned",
-                            sample.getItem().getDefaultInstance().getHoverName()));
+                            material.getDefaultInstance().getHoverName()));
         }
         return InteractionResult.SUCCESS;
     }

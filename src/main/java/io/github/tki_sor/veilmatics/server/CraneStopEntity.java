@@ -44,13 +44,13 @@ public final class CraneStopEntity extends BlockEntity {
         server.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
     }
 
-    /// Count the exact goods we are allowed to move, not similarly named
-    /// enchanted, packaged or labelled stacks. Stop as soon as demand is met.
-    int missing(Container bin, ItemStack parcel) {
+    /// A copper request covers loose ingots and the actual contents of
+    /// authorized bundles. Stop scanning as soon as demand is met.
+    int missing(Container bin, Item article) {
         int left = goal;
         for (int i = 0; left > 0 && i < bin.getContainerSize(); i++) {
             var held = bin.getItem(i);
-            if (ItemStack.isSameItemSameComponents(held, parcel)) left -= held.getCount();
+            if (CraneManifest.article(held) == article) left -= CraneManifest.units(held);
         }
         return Math.max(0, left);
     }

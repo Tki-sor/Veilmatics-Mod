@@ -98,11 +98,11 @@ public final class CraneStopBlock extends BaseEntityBlock implements PowerProbeI
         if (level instanceof ServerLevel server) {
             if (!(TransportBlockEntity.present(server, pos) instanceof CraneStopEntity stop)
                     || stop.getBlockState() != state) return InteractionResult.FAIL;
-            var sample = player.getOffhandItem();
-            if (write && !sample.getComponentsPatch().isEmpty()) {
+            var sample = CraneManifest.sample(player.getOffhandItem());
+            if (sample == null && write) {
                 player.sendOverlayMessage(Component.translatable("status.veilmatics.crane.plain"));
             } else {
-                if (write) stop.configure(server, sample);
+                if (write && sample != null) stop.configure(server, sample);
                 player.sendOverlayMessage(readStatus(server, pos, state));
             }
         }

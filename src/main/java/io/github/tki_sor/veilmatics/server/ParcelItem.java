@@ -74,7 +74,32 @@ public final class ParcelItem extends Item {
     /// Automated handling rejects modified labels; players can still unwrap
     /// their own named parcel by hand without granting any additional goods.
     public static boolean authorized(ItemStack parcel) {
-        return parcel.getComponentsPatch().size() == 1 && lot(parcel) != null;
+        return manifest(parcel) != null;
+    }
+
+    /// A depot may read a material and its strap size. It never needs a copy
+    /// of the parcel or a second, unpacked inventory to make that decision.
+    public static @Nullable Lot manifest(ItemStack stack) {
+        return stack.is(ContentRegistry.PARCEL.get()) && stack.getComponentsPatch().size() == 1
+                ? lot(stack) : null;
+    }
+
+    /// Material tags admit both single units and unaltered lots. The previous
+    /// bare parcel key still recognises any valid bundle in an existing save.
+    public static boolean carries(ItemStack stack, Item material) {
+        if (!stack.is(ContentRegistry.PARCEL.get())) return stack.is(material);
+        Lot lot = manifest(stack);
+        return lot != null && (lot.material.value() == material || material == ContentRegistry.PARCEL.get());
+    }
+
+    static boolean exact(ItemStack stack, Item material, int pieces) {
+        Lot lot = manifest(stack);
+        return lot != null && lot.material.value() == material && lot.count == pieces;
+    }
+
+    static Component description(Item material, int pieces) {
+        Component title = material.getDefaultInstance().getHoverName();
+        return pieces == 0 ? title : Component.translatable("item.veilmatics.parcel.filled", title, pieces);
     }
 
     @Override public Component getName(ItemStack stack) {

@@ -69,7 +69,7 @@ public final class PalletRackEntity extends BaseContainerBlockEntity implements 
 
     @Override
     public boolean canPlaceItem(int slot, ItemStack cargo) {
-        return slot >= 0 && slot < SLOTS && !isLocked() && (tag == Items.AIR || cargo.is(tag));
+        return slot >= 0 && slot < SLOTS && !isLocked() && (tag == Items.AIR || ParcelItem.carries(cargo, tag));
     }
 
     /// Prefer filling a matching stack. Do not reserve a particular slot:
@@ -87,12 +87,14 @@ public final class PalletRackEntity extends BaseContainerBlockEntity implements 
         return vacant;
     }
 
-    int pickSlot(@Nullable Item sample) {
+    int pickSlot(@Nullable Item sample, int pieces) {
         if (isLocked()) return -1;
         for (int slot = 0; slot < SLOTS; slot++) {
             var stored = goods.get(slot);
-            if (!stored.isEmpty() && (sample == null || stored.is(sample) && stored.getComponentsPatch().isEmpty()))
-                return slot;
+            if (stored.isEmpty()) continue;
+            // A loose order must never send a sealed load to a bare machine.
+            if (sample == null || (pieces == 0 ? stored.is(sample) && stored.getComponentsPatch().isEmpty()
+                    : ParcelItem.exact(stored, sample, pieces))) return slot;
         }
         return -1;
     }
