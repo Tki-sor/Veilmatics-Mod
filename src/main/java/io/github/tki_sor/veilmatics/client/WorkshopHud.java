@@ -108,11 +108,19 @@ public final class WorkshopHud {
             int y = layout.base();
             var mc = Minecraft.getInstance();
             var stack = mc.player.getMainHandItem();
-            var info = pinning() ? label("pinning",WorkshopPlan.anchorCount())
-                    : label("spacing",WorkshopPlan.spacing(),WorkshopPlan.anchorCount());
-            var summary = stack.getItem() instanceof BlockItem ? info : itemHint(stack, label("choose"));
-            if (summaryY+18 < ceiling) {
-                if (rail.narrow()) summary = Component.literal("Y" + CameraController.layer() + "  ·  ").append(summary);
+            // Inspection is a valid plan-view action. The selected route already
+            // has its own label; compact screens still need the current Y layer.
+            boolean probing = stack.is(ContentRegistry.POWER_PROBE.get());
+            if (summaryY+18 < ceiling && (!probing || rail.narrow())) {
+                Component summary;
+                if (probing) {
+                    summary = Component.literal("Y" + CameraController.layer());
+                } else {
+                    var info = pinning() ? label("pinning",WorkshopPlan.anchorCount())
+                            : label("spacing",WorkshopPlan.spacing(),WorkshopPlan.anchorCount());
+                    summary = stack.getItem() instanceof BlockItem ? info : itemHint(stack, label("choose"));
+                    if (rail.narrow()) summary = Component.literal("Y" + CameraController.layer() + "  ·  ").append(summary);
+                }
                 int left = rail.narrow() ? 4 : 53;
                 if (rail.clearCaption(left, summaryY, mc.font.width(summary)+14)) {
                     chip(g,layout,left,summaryY,summary,TEXT);

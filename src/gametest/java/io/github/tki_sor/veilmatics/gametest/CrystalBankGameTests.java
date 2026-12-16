@@ -210,6 +210,7 @@ public final class CrystalBankGameTests {
             var face = BlockStateProperties.HORIZONTAL_FACING;
             if (state.hasProperty(face)) {
                 var out = slot.side(state.getValue(face));
+                test.assertValueEqual(slot.face(),out,"放样朝向提示");
                 state = state.setValue(face,out);
                 test.assertValueEqual(slot.inspect(state.setValue(face,out.getOpposite())),Fit.TURN,"反向输送");
             }
@@ -217,13 +218,22 @@ public final class CrystalBankGameTests {
                 var axis = BlockStateProperties.AXIS;
                 var along = Direction.fromAxisAndDirection(state.getValue(axis),AxisDirection.POSITIVE);
                 state = state.setValue(axis,slot.side(along).getAxis());
+                test.assertValueEqual(slot.axis(),state.getValue(axis),"传动校轴");
+                test.assertValueEqual(slot.inspect(state.setValue(axis,Axis.Y)),Fit.TURN,"错轴提示");
             }
             if (state.hasProperty(ServiceDeckBlock.AXIS))
                 state = state.setValue(ServiceDeckBlock.AXIS,slot.side(EAST).getAxis());
             if (state.hasProperty(FluidPipeBlock.JOINT)) {
                 var shut = state.setValue(FluidPipeBlock.JOINT,FluidPipeBlock.Joint.SEALED);
                 test.assertValueEqual(slot.inspect(shut),Fit.CLOSED,"封口未连接");
+                var arm = slot.blockedFace(shut);
+                test.assertTrue(arm != null && net.minecraft.world.level.block.PipeBlock.PROPERTY_BY_DIRECTION
+                        .entrySet().stream().anyMatch(e -> slot.side(e.getKey()) == arm && slot.part().state().getValue(e.getValue())),
+                        "封口提示必须指向图纸用到的世界侧");
+                test.assertTrue(slot.blockedFace(state) == null,"畅通管段无封口提示");
             }
+            if (state.hasProperty(TransportBlock.SLOPE))
+                test.assertValueEqual(slot.inspect(state.setValue(TransportBlock.SLOPE,TransportBlock.Slope.UP)),Fit.TURN,"误摆斜段");
             if (state.hasProperty(TransportBlock.UPGRADED) && state.getValue(TransportBlock.UPGRADED))
                 test.assertValueEqual(slot.inspect(state.setValue(TransportBlock.UPGRADED,false)),Fit.UPGRADE,"慢带识别");
             test.assertValueEqual(slot.inspect(state),Fit.PRESENT,"图纸匹配");

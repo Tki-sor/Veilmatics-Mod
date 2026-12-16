@@ -49,6 +49,7 @@ public final class GlassBoreTest {
             }
         }
         checkMark(capture, pose);
+        checkJunctions(capture, pose);
         System.out.println("Glass: " + runs + " level/port combinations; straight 72 -> 24; all 63 full bodies "
                 + before + " -> " + after + " vertices");
     }
@@ -94,6 +95,41 @@ public final class GlassBoreTest {
             }
         }
         System.out.println("Sight-glass marks: six directions x 64 spans x 256 frames; " + total + " vertices");
+    }
+
+    /// A real tee can receive two opposing transfers and lose another branch between
+    /// extraction and the next frame. Decode the geometry instead of reading packed flags.
+    private static void checkJunctions(Capture capture, PoseStack.Pose pose) {
+        var sides = Direction.values();
+        int samples = 0;
+        for (int in = 0; in < 64; in++) for (int out = 0; out < 64; out++) {
+            int route = GlassTransit.route(6, out, false) | GlassTransit.route(6, in, true);
+            for (int ports = 0; ports < 64; ports++) {
+                int active = GlassTransit.arms(route) & ports;
+                int flags = GlassHighlight.flags(active, route, (ports & 1) != 0);
+                for (int pass = 0; pass < 2; pass++) {
+                    float phase = pass == 0 ? .25f : .75f;
+                    float tip = pass == 0 ? .25f + GlassHighlight.WIDTH : .25f;
+                    capture.clear();
+                    GlassHighlight.draw(pose, capture, 0, flags, 0,0,0, 3f/32, phase);
+                    int seen = 0;
+                    for (var box : capture.boxes) {
+                        int arm = 0;
+                        for (var side : sides) {
+                            if (box.edge(side) <= .125f) continue;
+                            check(box.edge(side) == tip && arm == 0, flags, phase);
+                            arm = 1 << side.ordinal();
+                        }
+                        check(arm != 0 && (seen & arm) == 0, flags, phase);
+                        seen |= arm;
+                    }
+                    int certain = pass == 0 ? in & ~out : out & ~in;
+                    check(seen == (certain & ports), flags, phase);
+                    samples++;
+                }
+            }
+        }
+        System.out.println("Sight-glass junctions: " + samples + " inlet/outlet/attachment samples");
     }
 
     private static void check(boolean valid, int mask, float surface) {
