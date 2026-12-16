@@ -5,6 +5,7 @@ public final class FrontierPauseLayoutTest {
     private FrontierPauseLayoutTest() {}
 
     public static void main(String[] args) {
+        reverseWhilePaused();
         // UI scale 4 -> 5 previously crossed 324 logical pixels on this framebuffer.
         sweepScales(2560, 1500, 3, 6);
         sweepScales(2048, 1195, 3, 5);
@@ -58,6 +59,41 @@ public final class FrontierPauseLayoutTest {
             check(layout.rowY(row) + layout.rowHeight() < nextTop, "each native mouse/focus region is distinct");
         }
         check(layout.iconY() + iconHeight <= height - 6, "icons inside viewport with a bottom gap");
+    }
+
+    private static void reverseWhilePaused() {
+        var t = new MenuTravel();
+        long start = -5_000_000_000L; // A relative clock may start before zero.
+        t.aim(true, start, false);
+        check(t.light(start) == 0 && !t.leaving(start), "enter starts dark without blocking the menu");
+        long halfway = start + MenuTravel.OPEN_NS / 2;
+        check(t.light(halfway) == .5f && MenuTravel.lift(t.light(halfway)) == 2, "half open");
+        t.aim(false, halfway, false);
+        check(t.light(halfway) == .5f && t.leaving(halfway), "close without snapping; guard the next click");
+        long quarter = halfway + MenuTravel.CLOSE_NS / 4;
+        float light = t.light(quarter);
+        check(light > .1f && light < .25f, "a shorter return from half-open");
+        t.aim(true, quarter, false);
+        check(t.light(quarter) == light && !t.leaving(quarter), "reverse in-place without stale guard");
+        long end = quarter + MenuTravel.OPEN_NS;
+        check(t.light(end) == 1 && MenuTravel.lift(t.light(end)) == 0, "crisp rest");
+        t.aim(false, end, false);
+        end += MenuTravel.CLOSE_NS;
+        check(t.light(end) == 0 && !t.leaving(end), "nothing delayed past exit");
+        for (int i = 0; i < 100; ++i) {
+            long frame = end + i * 5_000_000L;
+            float before = t.light(frame);
+            t.aim((i & 1) == 0, frame, false);
+            check(t.light(frame) == before, "fast Esc reverses from its exact level");
+        }
+        end += 600_000_000L;
+        t.aim(true, end, true);
+        check(t.light(end) == 1, "reduced motion opens immediately");
+        t.aim(false, end + 1, true);
+        check(t.light(end + 1) == 0 && !t.leaving(end + 1), "reduced motion closes immediately");
+        check(MenuTravel.ink(0x941b1414, .5f) == 0x4a1b1414, "do not change hue");
+        check(MenuTravel.nudge(0, true) == 0 && MenuTravel.nudge(0, false) == 3
+                && MenuTravel.nudge(MenuTravel.PAGE_NS, false) == 0, "tab offset follows its own clock");
     }
 
     private static void check(boolean condition, String message) {

@@ -132,7 +132,7 @@ public final class FactoryLabels {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void finish(RenderHudEvent.Post event) {
-        if (used == 0 && notes.isEmpty() && !FactoryPorts.active()) return;
+        if (used == 0 && notes.isEmpty() && !FactoryPorts.active() && !BeltGhost.shown()) return;
         var mc = Minecraft.getInstance();
         if (mc.level == null || mc.gui.screen() != null || mc.gui.hud.isHidden()) return;
         var g = event.getGuiGraphics();
@@ -140,6 +140,7 @@ public final class FactoryLabels {
         var space = space(WorkshopDock.current(w,h), jade());
         var font = Minecraft.getInstance().font;
         g.nextStratum();
+        if (BeltGhost.shown()) BeltGhost.legend(g, space);
         if (WorkshopDock.visible()) FactoryPorts.draw(g, space);
         int shown = 0, limit = Math.clamp(w/120, 2, 6);
         for (var note : notes) {

@@ -32,6 +32,8 @@ public final class ValleyWorks {
     public static final BlockPos LOW = BASE.offset(QUAY, 2 - RISE, ROPE);
     public static final BlockPos HIGH = BASE.offset(HEAD, 2, ROPE);
     public static final BlockPos INPUT = LOW.west();
+    private static final BlockPos QUAY_BOILER = BASE.offset(-35, 1 - RISE, -9);
+    private static final BlockPos MILL_BOILER = BASE.offset(13, 1, -2);
     public static final BlockPos RECEIVER = HIGH.below();
     public static final BlockPos PRESS = BASE.offset(6, 1, ROPE);
     public static final BlockPos LOCATOR = BASE.offset(15, 1, ROPE);
@@ -40,13 +42,17 @@ public final class ValleyWorks {
 
     private ValleyWorks() {}
 
-    /// Both ends and the four receiver tanks must be available for real
-    /// block-entity transactions. Do not create a permanent chunk ticket.
+    /// A terrain ticket is not a live block entity. In particular the boiler on
+    /// the low bank is in chunk -3, while its rope terminal is in chunk -2.
+    /// Use the exact, non-loading lookup used by ProcessBuffer.Port.usable
+    /// before the first write; do not keep the works loaded after arrival.
     static boolean ready(ServerLevel level) {
         if (!FreightBay.online(level, LOW) || !FreightBay.online(level, HIGH)
+                || !FreightBay.online(level, QUAY_BOILER) || !FreightBay.online(level, MILL_BOILER)
+                || !FreightBay.online(level, LOCATOR) || !FreightBay.online(level, CRANE)
                 || !RainWing.ready(level, BASE)) return false;
         for (int x = -3; x <= 2; x++) for (int z = -2; z <= 2; z++)
-            if (!level.hasChunkAt(BASE.offset(x * 16, 0, z * 16))) return false;
+            if (level.getChunkSource().getChunkNow(x, z) == null) return false;
         return true;
     }
 
@@ -68,8 +74,7 @@ public final class ValleyWorks {
     private static void crossing(ServerLevel level) {
         // The drive is on the low bank. Nothing in the sample line is
         // powered across the valley or paid for by an invisible controller.
-        var boiler = BASE.offset(-35, 1 - RISE, -9);
-        steam(level, boiler, NORTH);
+        steam(level, QUAY_BOILER, NORTH);
         for (int x = -34; x <= QUAY; x++) wire(level, BASE.offset(x, 1 - RISE, -9));
         for (int z = -9; z < ROPE; z++) wire(level, BASE.offset(QUAY, 2 - RISE, z));
 
@@ -111,7 +116,7 @@ public final class ValleyWorks {
     private static void feed(ServerLevel level) {
         // One common, visible 8 kW boiler. Longest cable is 15 segments,
         // via the inspection trench and the exposed crane riser.
-        steam(level, BASE.offset(13, 1, -2), WEST);
+        steam(level, MILL_BOILER, WEST);
         for (int x = 6; x <= 18; x++) wire(level, BASE.offset(x, -1, -2));
         wire(level, BASE.offset(14, 1, -2));
         for (int x : new int[] {6, 15}) {

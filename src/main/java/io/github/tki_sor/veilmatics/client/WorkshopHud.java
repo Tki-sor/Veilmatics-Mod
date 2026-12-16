@@ -430,7 +430,7 @@ public final class WorkshopHud {
         }
         Component detail = warnings;
         var key = ClientEntry.CONFIRM.getTranslatedKeyMessage();
-        if (WorkshopPlan.invalidBelt()) detail = label("belt");
+        if (WorkshopPlan.invalidBelt()) detail = BeltDrawing.problem();
         else if (WorkshopPlan.overflow()) detail = hud("limit", BuildRoute.MAX_CELLS);
         else if (WorkshopPlan.invalidPipe())
             detail = hud("pipe_" + WorkshopPlan.pipeFault().name().toLowerCase(java.util.Locale.ROOT))
@@ -491,6 +491,8 @@ public final class WorkshopHud {
             key = mc.options.keyHotbarSlots[b.slot()].getTranslatedKeyMessage();
         } else if (t == Tool.BUILD && WorkshopPlan.trayAmount() > 0) {
             help = WorkshopPlan.trayHint();
+        } else if (t == Tool.BEND && WorkshopPlan.belt() && BeltDrawing.single()) {
+            help = label("tip.rotate");
         } else if (t == Tool.PIN) {
             help = label("tip.pin", mc.options.keyUse.getTranslatedKeyMessage());
         } else if ((t == Tool.LESS || t == Tool.MORE) && WorkshopPlan.fixedSpacing()) {

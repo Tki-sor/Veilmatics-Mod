@@ -88,8 +88,16 @@ public final class ValleySession {
         }
         // Consume before the first write. Never retry or restock a partial yard.
         welcome = null;
-        if (!ValleyWorks.welcome(player))
-            player.sendSystemMessage(Component.translatable("demo.veilmatics.valley.closed"));
+        try {
+            if (!ValleyWorks.welcome(player))
+                player.sendSystemMessage(Component.translatable("demo.veilmatics.valley.closed"));
+        } catch (IllegalStateException failed) {
+            // A capability provided by another mod can still reject an operation.
+            // Never tear down the integrated server, replay a partial supply order
+            // or erase what the player can inspect and repair.
+            com.mojang.logging.LogUtils.getLogger().error("Could not finish the valley handover", failed);
+            player.sendSystemMessage(Component.translatable("demo.veilmatics.valley.interrupted"));
+        }
     }
 
     @SubscribeEvent

@@ -59,6 +59,7 @@ public final class PlacementAck {
 
     public static void acknowledged(ClientLevel level, int sequence) {
         tracker.acknowledged(level, sequence);
+        BeltDrawing.acknowledge(level, sequence);
     }
 
     static boolean pending() {

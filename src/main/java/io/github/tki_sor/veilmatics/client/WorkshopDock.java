@@ -43,7 +43,7 @@ public final class WorkshopDock {
                         && !WorkshopPlan.waiting() && (!WorkshopPlan.awaitingRefill() || WorkshopPlan.trayAmount() > 0)
                         && !WorkshopPlan.turned() && CameraController.projectionReady();
                 case BACK -> (started || WorkshopPlan.confirmed()) && !WorkshopPlan.awaitingRefill();
-                case CANCEL -> started || WorkshopPlan.confirmed() || placing;
+                case CANCEL -> started || WorkshopPlan.confirmed() || placing || BeltDrawing.manual();
                 case DOWN -> CameraController.layer() > mc.level.getMinY();
                 case UP -> CameraController.layer() < mc.level.getMaxY();
                 case PANEL -> false;
@@ -78,7 +78,8 @@ public final class WorkshopDock {
             return switch (this) {
                 case STANCE -> label(WorkshopMode.combat() ? "stance_attack" : "stance_build");
                 case MODE -> label(CameraController.planning() ? "track" : "plan");
-                case BEND -> Component.literal(WorkshopPlan.xFirst() ? "X>Z" : "Z>X");
+                case BEND -> WorkshopPlan.belt() && BeltDrawing.single() ? label("rotate")
+                        : Component.literal(WorkshopPlan.xFirst() ? "X>Z" : "Z>X");
                 case BUILD -> label(WorkshopPlan.trayAmount() > 0 ? "tray" : WorkshopPlan.confirmed() ? "again" : "build");
                 case BACK -> label(WorkshopPlan.confirmed() ? "edit" : "back");
                 default -> label(name().toLowerCase(java.util.Locale.ROOT));

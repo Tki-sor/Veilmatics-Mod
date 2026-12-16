@@ -251,6 +251,14 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
         }
 
         @Override
+        protected @Nullable BlockState getPlacementState(BlockPlaceContext context) {
+            var plan = BeltOrder.consume(context);
+            if (plan == null) return super.getPlacementState(context);
+            var approved = BeltOrder.approved(plan, context);
+            return approved != null && canPlace(context, approved) ? approved : null;
+        }
+
+        @Override
         public BlockPlaceContext updatePlacementContext(BlockPlaceContext context) {
             Direction face = context.getClickedFace();
             BlockPos lower = context.getClickedPos();

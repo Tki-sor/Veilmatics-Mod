@@ -6,6 +6,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
 import io.github.tki_sor.veilmatics.client.CameraController;
 import io.github.tki_sor.veilmatics.client.ModulePlanner;
+import io.github.tki_sor.veilmatics.client.PauseLight;
 import io.github.tki_sor.veilmatics.client.WorkshopDock;
 import io.github.tki_sor.veilmatics.client.WorkshopPlan;
 import io.github.tki_sor.veilmatics.client.WorkshopPicking;
@@ -69,6 +70,12 @@ abstract class MouseMixin {
             }
             if (consumed && info.isLeftMouse()) ModulePlanner.mouse(true, true);
             if (consumed) callback.cancel();
+            return;
+        }
+        if (PauseLight.covers(mc)) {
+            // Match the eventual release even when the fade has finished by then.
+            veilmatics$consumed |= mask;
+            callback.cancel();
             return;
         }
         if (!CameraController.active() || mc.gui.screen() != null || mc.gui.overlay() != null) return;

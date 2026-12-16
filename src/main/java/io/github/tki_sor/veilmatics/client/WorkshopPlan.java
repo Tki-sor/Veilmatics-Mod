@@ -75,7 +75,7 @@ public final class WorkshopPlan {
 
     public static List<Cell> preview() { return cells; }
     public static int anchorCount() { return anchors.size(); }
-    private static boolean belt() {
+    static boolean belt() {
         return material.getItem() instanceof BlockItem item && item.getBlock() == ContentRegistry.BELT.get();
     }
 
@@ -90,7 +90,7 @@ public final class WorkshopPlan {
     static PipeTrail.Conflict pipeFault() { return pipeFault; }
     static int pipeCrossings() { return pipeCrossings; }
     static int pipeArms(BlockPos pos) { return pipeTrail == null ? 0 : pipeTrail.arms(pos); }
-    public static boolean invalidBelt() { return invalidBelt; }
+    public static boolean invalidBelt() { return invalidBelt || belt() && BeltDrawing.issue().index() >= 0; }
     public static int spacing() { return fixedSpacing() ? 1 : spacing; }
     public static boolean xFirst() { return xFirst; }
     public static boolean overflow() { return overflow; }
@@ -158,7 +158,7 @@ public final class WorkshopPlan {
     }
 
     public static void markShown() {
-        if (snapshotFacing != null && !anchors.isEmpty() && CameraController.planning()
+        if (snapshotFacing != null && (!anchors.isEmpty() || belt() && BeltDrawing.single()) && CameraController.planning()
                 && CameraController.projectionReady() && snapshotLayer == CameraController.layer()) shown = true;
     }
 
@@ -176,6 +176,7 @@ public final class WorkshopPlan {
     }
 
     public static void clear() {
+        BeltDrawing.clear();
         anchors.clear();
         reference = null;
         axes.clear();
@@ -192,6 +193,7 @@ public final class WorkshopPlan {
     }
 
     private static void unlock() {
+        BeltDrawing.unlock();
         running = false;
         shown = false;
         locked = List.of();
@@ -203,6 +205,7 @@ public final class WorkshopPlan {
 
     public static void reset() {
         clear();
+        BeltDrawing.leave();
         world = null;
         material = ItemStack.EMPTY;
         xFirst = true;
@@ -250,7 +253,8 @@ public final class WorkshopPlan {
                 var context = new BlockPlaceContext(mc.player, InteractionHand.MAIN_HAND, mc.player.getMainHandItem(), hit);
                 var adjusted = item.updatePlacementContext(context);
                 if (adjusted != null && target.equals(adjusted.getClickedPos())) {
-                    cursorState = item.getBlock() instanceof TransportBlock.Horizontal track
+                    cursorState = belt() ? BeltDrawing.single(mc.level, target)
+                            : item.getBlock() instanceof TransportBlock.Horizontal track
                             ? track.previewPlacement(adjusted) : item.getBlock().getStateForPlacement(adjusted);
                 }
             }
@@ -320,6 +324,7 @@ public final class WorkshopPlan {
 
     /// 单点落锚后保留已选的安装方向，不保留点击权限。
     private static BlockState firstAnchorState(BlockPos pos) {
+        if (belt()) return BeltDrawing.single(Minecraft.getInstance().level, pos);
         if (!PlanPlacement.inlinePart(material)
                 && !material.is(ContentRegistry.STOCK_SENSOR_ITEM.get())
                 && !material.is(ContentRegistry.TALLY_COUNTER_ITEM.get())
@@ -351,8 +356,17 @@ public final class WorkshopPlan {
     }
 
     public static void toggleAxis() {
-        if (!editing()) return;
-        xFirst = !xFirst;
+        if (!sync(Minecraft.getInstance()) || confirmed()) return;
+        if (belt() && BeltDrawing.single()) {
+            BeltDrawing.rotate();
+            if (!anchors.isEmpty()) pinnedState = BeltDrawing.single(Minecraft.getInstance().level, anchors.getFirst());
+        } else if (CameraController.planning()) xFirst = !xFirst;
+        shown = false;
+    }
+
+    public static void reverseBelt() {
+        if (!editing() || !belt() || cells.size() < 2) return;
+        BeltDrawing.reverse();
         shown = false;
     }
 
@@ -385,7 +399,7 @@ public final class WorkshopPlan {
             var route = BeltRoute.trace(points, axes, xFirst);
             overflow = route.overflow();
             invalidBelt = !overflow && !route.valid();
-            return route.cells();
+            return BeltDrawing.backwards() ? route.cells().reversed() : route.cells();
         }
         pipeTrail = material.is(ContentRegistry.FLUID_PIPE_ITEM.get()) ? PipeTrail.trace(points, axes, xFirst) : null;
         var route = pipeTrail != null ? pipeTrail.route() : BuildRoute.trace(points, axes, xFirst, spacing());
@@ -421,7 +435,8 @@ public final class WorkshopPlan {
             }
             return;
         }
-        if (!sync(mc) || !CameraController.planning() || running || anchors.isEmpty()
+        if (!sync(mc) || !CameraController.planning() || running || invalidBelt()
+                || anchors.isEmpty() && !(belt() && BeltDrawing.single())
                 || !shown || mc.gui.hud.isHidden() || mc.isPaused() || !CameraController.projectionReady() || snapshotLayer != CameraController.layer()
                 || snapshotFacing != PlanPlacement.direction(mc.player) || turned() || invalidPipe() || PlacementAck.pending()) return;
         if (!confirmed()) {
@@ -435,6 +450,14 @@ public final class WorkshopPlan {
                 return;
             }
             if (overflow || invalidBelt || path.isEmpty() || !path.equals(cells.stream().map(Cell::pos).toList())) return;
+            if (belt()) {
+                if (anchors.isEmpty()) {
+                    reference = snapshotFacing;
+                    pinnedState = cells.getFirst().state();
+                    anchors.add(path.getFirst());
+                }
+                BeltDrawing.lock();
+            }
             locked = path;
             blueprint = cells;
             if (!belt() && cells.getFirst().state().hasProperty(BlockStateProperties.HORIZONTAL_FACING)) {
@@ -468,6 +491,7 @@ public final class WorkshopPlan {
             pipeCrossings = 0;
             overflow = false;
             cells = follow(mc);
+            if (belt()) cells = checkedBelt(mc, cells);
             return;
         }
         if (turned() || timedOut()) running = false;
@@ -491,6 +515,8 @@ public final class WorkshopPlan {
                 ? Set.copyOf(path) : Set.of();
         // 单点保留点击时的完整带型。第二个点开始，统一由整条路线决定朝向和坡度。
         var singleState = anchors.isEmpty() ? cursorState : pinnedState;
+        if (beltPlan && !confirmed() && path.size() == 1 && (singleState == null || anchors.isEmpty()))
+            singleState = BeltDrawing.single(mc.level, path.getFirst());
         Cell next = null;
         int remaining = 0, last = -1, junction = -1;
         for (int i = 0; i < path.size(); i++) {
@@ -556,9 +582,11 @@ public final class WorkshopPlan {
         }
         // Several ticks can run between frames. ACK and inventory changes do not move the displayed design.
         if (!confirmed() && shown && !sameDesign(snapshot)) shown = false;
-        cells = List.copyOf(snapshot);
+        cells = beltPlan ? checkedBelt(mc, snapshot) : List.copyOf(snapshot);
+        if (invalidBelt()) running = false;
         if (!confirmed() || PlacementAck.pending()) return;
         if (remaining == 0) {
+            if (beltPlan) BeltDrawing.completed();
             clear();
         } else if (next == null) {
             running = false;
@@ -568,6 +596,15 @@ public final class WorkshopPlan {
             cooldown = 4;
             PlanPlacement.place(next.pos(), next.state(), siblings);
         }
+    }
+
+    private static List<Cell> checkedBelt(Minecraft mc, List<Cell> snapshot) {
+        var issue = BeltDrawing.inspect(mc.level, snapshot, invalidBelt);
+        if (issue.index() < 0) return List.copyOf(snapshot);
+        var failed = new ArrayList<>(snapshot);
+        var cell = snapshot.get(issue.index());
+        failed.set(issue.index(), new Cell(cell.pos(), cell.state(), Status.BLOCKED));
+        return List.copyOf(failed);
     }
 
     private static boolean sameDesign(List<Cell> snapshot) {
@@ -595,7 +632,7 @@ public final class WorkshopPlan {
         var adjusted = item.updatePlacementContext(context);
         if (adjusted == null) return List.of();
         var pos = adjusted.getClickedPos().immutable();
-        var state = item.getBlock().getStateForPlacement(adjusted);
+        var state = belt() ? BeltDrawing.single(mc.level, pos) : item.getBlock().getStateForPlacement(adjusted);
         if (state == null) {
             var blocked = item.getBlock() instanceof TransportBlock.Horizontal track
                     ? track.previewPlacement(adjusted) : item.getBlock().defaultBlockState();

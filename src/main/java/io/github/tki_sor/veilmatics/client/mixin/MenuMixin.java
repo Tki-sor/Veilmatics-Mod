@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.client.mixin;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import io.github.tki_sor.veilmatics.client.FrontierSkin;
 import io.github.tki_sor.veilmatics.client.SettingsTabs;
+import io.github.tki_sor.veilmatics.client.PauseLight;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.PauseScreen;
@@ -40,7 +41,7 @@ abstract class MenuMixin {
         Screen screen = (Screen) (Object) this;
         if (!FrontierSkin.themed(screen)) return;
         if (screen instanceof PauseScreen) {
-            g.fill(0, 0, screen.width, screen.height, 0x941b1414);
+            PauseLight.shade(g, screen);
         } else if (!SettingsTabs.background(screen, g)) {
             FrontierSkin.background(g, screen.width, screen.height);
         }

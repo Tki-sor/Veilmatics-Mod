@@ -31,6 +31,7 @@ public final class ClientEntry {
     static final KeyMapping MODULE = key("module", InputConstants.KEY_M);
     static final KeyMapping ANCHOR = key("anchor", InputConstants.KEY_G);
     static final KeyMapping AXIS = key("axis", InputConstants.KEY_R);
+    static final KeyMapping REVERSE = key("reverse", InputConstants.KEY_Y);
     static final KeyMapping DECREASE = key("decrease", InputConstants.KEY_LBRACKET);
     static final KeyMapping INCREASE = key("increase", InputConstants.KEY_RBRACKET);
     static final KeyMapping UNDO = key("undo", InputConstants.KEY_BACKSPACE);
@@ -70,6 +71,7 @@ public final class ClientEntry {
         event.register(MODULE);
         event.register(ANCHOR);
         event.register(AXIS);
+        event.register(REVERSE);
         event.register(DECREASE);
         event.register(INCREASE);
         event.register(UNDO);
@@ -100,6 +102,7 @@ public final class ClientEntry {
         boolean module = pressed(MODULE);
         boolean anchor = pressed(ANCHOR);
         boolean axis = pressed(AXIS);
+        boolean reverse = pressed(REVERSE);
         boolean decrease = pressed(DECREASE);
         boolean increase = pressed(INCREASE);
         boolean undo = pressed(UNDO);
@@ -122,6 +125,7 @@ public final class ClientEntry {
             else if (undo) WorkshopPlan.undo();
             else {
                 if (axis) WorkshopPlan.toggleAxis();
+                if (reverse) WorkshopPlan.reverseBelt();
                 if (decrease != increase) WorkshopPlan.adjustSpacing(increase ? 1 : -1);
                 if (CameraController.projectionReady()) {
                     if (anchor) WorkshopPlan.addAnchor();
@@ -132,6 +136,9 @@ public final class ClientEntry {
             int x = (keys.keyLeft.isDown() ? 1 : 0) - (keys.keyRight.isDown() ? 1 : 0);
             int y = (keys.keyUp.isDown() ? 1 : 0) - (keys.keyDown.isDown() ? 1 : 0);
             CameraController.pan(new Vec2(x, y));
+        } else if (!WorkshopMode.combat() && WorkshopPlan.belt()) {
+            if (clear) WorkshopPlan.clear();
+            else if (axis) WorkshopPlan.toggleAxis();
         }
     }
 

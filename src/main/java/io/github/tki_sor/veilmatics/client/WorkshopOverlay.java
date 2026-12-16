@@ -47,6 +47,7 @@ public final class WorkshopOverlay {
     public static void draw(RenderFrameEvent.Pre event) {
         submitted = null;
         ModuleOverlay.begin();
+        BeltGhost.begin();
         var mc = Minecraft.getInstance();
         var frame = mc.gameRenderer.gameRenderState();
         if (!frame.shouldRenderLevel || mc.isPaused() || mc.gui.hud.isHidden()
@@ -80,7 +81,8 @@ public final class WorkshopOverlay {
             if (belt && cell.status() == WorkshopPlan.Status.READY) rgb = 0x68ffed;
             boolean endpoint = index == 0 || index == path.size() - 1;
             if (frustum.isVisible(new AABB(cell.pos()).expandTowards(0, 0.5, 0))) {
-                ghost(cell.pos(), cell.state(), rgb, endpoint, cell.status() == WorkshopPlan.Status.SUPPORT_NEEDED);
+                if (belt) BeltGhost.draw(path, index, rgb);
+                else ghost(cell.pos(), cell.state(), rgb, endpoint, cell.status() == WorkshopPlan.Status.SUPPORT_NEEDED);
                 visible = true;
             }
             Vec3 node = Vec3.atCenterOf(cell.pos()).add(0, 0.78, 0);
@@ -214,7 +216,13 @@ public final class WorkshopOverlay {
             Gizmos.line(from, to, 0xffffbf33, 3.2f).setAlwaysOnTop();
         });
         if (PlanPlacement.transport(state) || state.is(ContentRegistry.SLUICE.get())) {
-            outputArrow(Vec3.atCenterOf(pos), state, 0xffffbf33);
+            var mc = Minecraft.getInstance();
+            if (!state.is(ContentRegistry.BELT.get()) || CameraController.planning()
+                    || pos.equals(WorkshopTarget.blockPosition(mc))
+                    || mc.player.getMainHandItem().is(ContentRegistry.POWER_PROBE.get())
+                    || mc.player.getOffhandItem().is(ContentRegistry.POWER_PROBE.get())) {
+                outputArrow(Vec3.atCenterOf(pos), state, 0xffffbf33);
+            }
         } else if (OpticalGuide.part(state)) {
             if (WorkshopPlan.preview().isEmpty()) OpticalGuide.hover(pos, state);
         } else if (state.getBlock() instanceof SpanMastBlock) {
@@ -250,16 +258,6 @@ public final class WorkshopOverlay {
     }
 
     // 碰撞阶梯只用于拾取。以两端实际交接高度连接成一张连续带面。
-    private static void beltSurface(Vec3 center, BlockState state, GizmoStyle style) {
-        var facing = state.getValue(TransportBlock.FACING);
-        var right = facing.getClockWise();
-        var slope = state.getValue(TransportBlock.SLOPE);
-        var entry = center.relative(facing, -0.5).add(0, slope == Slope.DOWN ? 1 : 0, 0);
-        var exit = center.relative(facing, 0.5).add(0, slope == Slope.UP ? 1 : 0, 0);
-        Gizmos.rect(entry.relative(right, -0.5), entry.relative(right, 0.5),
-                exit.relative(right, 0.5), exit.relative(right, -0.5), style).setAlwaysOnTop();
-    }
-
     // 只读预览状态。按模型的 1/16 格尺寸保留主要轮廓，避免每个虚影重建完整模型。
     /// Sketch only a possible single span, not a line of ghosts in the
     /// construction queue. A shaft or a wall cuts the guides off immediately.
@@ -367,11 +365,7 @@ public final class WorkshopOverlay {
                 (endpoint ? 2.7f : 1.45f) + (supportNeeded ? 0.7f : 0), (endpoint ? 0x4c000000 : 0x35000000) | rgb);
         Vec3 center = Vec3.atCenterOf(pos);
         if (PipeGhost.shows(state)) PipeGhost.draw(pos, state, style, endpoint);
-        else if (state.is(ContentRegistry.BELT.get())) {
-            beltSurface(center, state, GizmoStyle.strokeAndFill(style.stroke(),
-                    endpoint || supportNeeded ? 2.7f : 1.9f, (endpoint ? 0x71000000 : 0x55000000) | rgb));
-            if (!WorkshopPlan.invalidBelt()) outputArrow(center, state, 0xff000000 | rgb);
-        } else if (state.is(ContentRegistry.WEIGHT_FRAME.get()) || state.is(ContentRegistry.GRAVITY_WINCH.get())) {
+        else if (state.is(ContentRegistry.WEIGHT_FRAME.get()) || state.is(ContentRegistry.GRAVITY_WINCH.get())) {
             state.getShape(EmptyBlockGetter.INSTANCE, pos).forAllBoxes((x, y, z, u, v, w) ->
                     Gizmos.cuboid(new AABB(x, y, z, u, v, w).move(pos), style));
             if (state.is(ContentRegistry.GRAVITY_WINCH.get()))

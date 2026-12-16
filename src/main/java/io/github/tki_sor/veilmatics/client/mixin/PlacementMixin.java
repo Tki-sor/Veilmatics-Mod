@@ -1,6 +1,8 @@
 package io.github.tki_sor.veilmatics.client.mixin;
 
+import io.github.tki_sor.veilmatics.client.BeltDrawing;
 import io.github.tki_sor.veilmatics.client.CameraController;
+import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.client.PlanPlacement;
 import io.github.tki_sor.veilmatics.client.WorkshopMode;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
@@ -35,15 +37,23 @@ abstract class PlacementMixin {
             cir.setReturnValue(InteractionResult.PASS);
             return;
         }
-        if (!CameraController.planning()) return;
         var stack = player.getItemInHand(hand);
         if (!(stack.getItem() instanceof BlockItem item)) return;
+        boolean belt = item instanceof TransportBlock.BeltItem && hand == InteractionHand.MAIN_HAND;
+        if (!belt && !CameraController.planning()) return;
 
         var context = new BlockPlaceContext(player, hand, stack, hit);
         if (!context.canPlace()) return;
         var placement = item.updatePlacementContext(context);
-        if (placement == null || placement.getClickedPos().getY() == CameraController.layer()) return;
-        if (PlanPlacement.authorized(hand, hit, placement.getClickedPos())) return;
+        if (placement == null) return;
+        if (!CameraController.planning() || placement.getClickedPos().getY() == CameraController.layer()
+                || PlanPlacement.authorized(hand, hit, placement.getClickedPos())) {
+            if (belt && !BeltDrawing.submit(hand, hit, placement)) {
+                player.sendOverlayMessage(BeltDrawing.problem());
+                cir.setReturnValue(InteractionResult.FAIL);
+            }
+            return;
+        }
 
         player.sendOverlayMessage(Component.translatable("hud.veilmatics.outside_layer"));
         cir.setReturnValue(InteractionResult.FAIL);

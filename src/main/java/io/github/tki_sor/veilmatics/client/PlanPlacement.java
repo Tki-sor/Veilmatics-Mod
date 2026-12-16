@@ -801,7 +801,10 @@ public final class PlanPlacement {
         }
         if (context == null || !context.canPlace() || !pos.equals(context.getClickedPos())
                 || !player.mayUseItemAt(pos, face, stack)) return null;
-        var placement = ((BlockItem) stack.getItem()).getBlock().getStateForPlacement(context);
+        // A belt manifest carries its own exact compass and grade. A clicked rib or
+        // a walking player's yaw cannot override it while testing the support.
+        var placement = desired != null && desired.is(ContentRegistry.BELT.get()) ? desired
+                : ((BlockItem) stack.getItem()).getBlock().getStateForPlacement(context);
         if (placement == null || cauldron && !placement.is(Blocks.CAULDRON) || !placement.canSurvive(level, pos)
                 || !level.isUnobstructed(placement, pos, CollisionContext.placementContext(player))) return null;
         if (gate && placement.getValue(StockGateBlock.SOURCE) != face.getOpposite()) return null;

@@ -13,6 +13,7 @@
     "FrontierReadyMixin",
     "TitleMixin",
     "FrontierPauseMixin",
+    "MenuHandoffMixin",
     "PeripheralTextMixin",
     "PackWidthMixin",
     "SettingsMixin",

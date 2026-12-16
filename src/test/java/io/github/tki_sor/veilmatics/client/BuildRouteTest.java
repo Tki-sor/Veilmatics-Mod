@@ -2,6 +2,8 @@ package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.client.WorkshopPlan.Cell;
 import io.github.tki_sor.veilmatics.client.WorkshopPlan.Status;
+import io.github.tki_sor.veilmatics.server.BeltLayout;
+import io.github.tki_sor.veilmatics.server.BeltLayout.Step;
 import io.github.tki_sor.veilmatics.server.TransportBlock.Slope;
 import java.util.ArrayList;
 import java.util.List;
@@ -14,6 +16,7 @@ public final class BuildRouteTest {
 
     public static void main(String[] args) {
         crossings();
+        materialDirection();
         BlockPos o = BlockPos.ZERO;
         var curve = BuildRoute.trace(List.of(o, o.east(4).north(3)), true, 1).cells();
         var eye = Vec3.atCenterOf(o.north(2).above());
@@ -162,6 +165,59 @@ public final class BuildRouteTest {
                 }
             }
         }
+    }
+
+    private static void materialDirection() {
+        var start = new BlockPos(-17, 7, 15);
+        for (int x = -6; x <= 6; x++) for (int z = -6; z <= 6; z++) {
+            if (x == 0 && z == 0) continue;
+            for (int y = -3; y <= 3; y++) for (boolean xFirst : new boolean[]{false, true}) {
+                var route = BeltRoute.trace(List.of(start, start.offset(x, y, z)), List.of(), xFirst);
+                if (!route.valid()) continue;
+                var forward = manifest(route.cells());
+                var reverse = manifest(route.cells().reversed());
+                for (int i = 0; i < forward.size(); i++) {
+                    var one = forward.get(i);
+                    var other = reverse.get(forward.size()-1-i);
+                    check(one.pos().equals(other.pos()), "反转必须使用同一条世界路线");
+                    check(switch (one.grade()) {
+                        case FLAT -> other.grade() == Slope.FLAT;
+                        case UP -> other.grade() == Slope.DOWN;
+                        case DOWN -> other.grade() == Slope.UP;
+                    }, "坡面保持，货流反向");
+                    if (i != 0) check(forward.get(i-1).exit() == other.exit().getOpposite(), "逆行从原来入口运出");
+                }
+            }
+        }
+        var cross = List.of(start, start.east(2), start.east(2).south(3).above(2),
+                start.west(1).south(3).above(2), start.west(1).north().above(2));
+        var high = BeltRoute.trace(cross, List.of(), true);
+        check(high.valid(), "高架穿越地面线");
+        manifest(high.cells());
+        manifest(high.cells().reversed());
+        check(BeltLayout.LIMIT == BuildRoute.MAX_CELLS, "服务端和编辑器上限一致");
+        check(BeltLayout.decode(start, new byte[129]).isEmpty(), "越长申请被拒");
+        for (int bad : new int[]{12, 32, 64, 127, 255})
+            check(BeltLayout.decode(start, new byte[]{(byte) bad}).isEmpty(), "未知坡度、无偿升级或越界标志");
+        var east = new Step(start, Direction.EAST, Slope.FLAT, false, false);
+        for (var wrong : List.of(new Step(start.east(), Direction.WEST, Slope.FLAT, false, false),
+                new Step(start.east(2), Direction.EAST, Slope.FLAT, false, false),
+                new Step(start.east(), Direction.NORTH, Slope.UP, false, false))) {
+            check(BeltLayout.geometry(List.of(east, wrong)).index() == 1, "指定故障格，不更改其余方向");
+        }
+    }
+
+    private static List<Step> manifest(List<BlockPos> cells) {
+        var run = new ArrayList<Step>();
+        for (int i = 0; i < cells.size(); i++) {
+            run.add(new Step(cells.get(i), BeltRoute.output(cells, i), BeltRoute.slope(cells, i),
+                    i % 2 == 0, i % 4 == 0));
+        }
+        var error = BeltLayout.geometry(run);
+        check(error == BeltLayout.Issue.CLEAR, "客户端预览与服务端衔接检测一致：" + error);
+        var received = BeltLayout.decode(run.getFirst().pos(), BeltLayout.encode(run));
+        check(received.equals(run), "保留每格朝向、坡度、旧带与原带速");
+        return received;
     }
 
     private static void check(boolean condition, String message) {

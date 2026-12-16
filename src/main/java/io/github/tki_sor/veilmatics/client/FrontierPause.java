@@ -16,7 +16,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 
 /** Keep Minecraft's actions, narration, permissions and draft report state. */
-public record FrontierPause(int center, int header, int height, Component title) {
+public record FrontierPause(int center, int header, int width, int height, Component title, List<Label> labels) {
+    public record Label(Component message, int x, int y, boolean enabled) {}
     private static final int WIDTH = FrontierPauseLayout.WIDTH;
     private static final float TEXT_SCALE = FrontierPauseLayout.TEXT_SCALE;
     private static final int ICON_GAP = 10;
@@ -66,13 +67,20 @@ public record FrontierPause(int center, int header, int height, Component title)
         int indent = Math.min(WIDTH / 2 - 20, Math.round(widest * TEXT_SCALE / 2));
         // A custom server title must not dictate the font size of the local actions.
         if (n == 6) choices.add(5, actions.get(3));
+        var labels = new ArrayList<Label>();
         for (int i = 0; i < choices.size(); i++) {
             AbstractWidget action = choices.get(i);
             place(action, layout.left(), layout.rowY(i), WIDTH, i);
             action.setHeight(layout.rowHeight());
             // Very long server titles keep the original scrolling label.
             if (mc.font.width(action.getMessage()) * TEXT_SCALE <= WIDTH / 2 + indent - 8) {
-                FrontierSkin.paint(action, (g, w) -> choice(g, w, center - indent));
+                var label = new Label(action.getMessage(), center - indent, action.getY() + action.getHeight() / 2, action.active);
+                labels.add(label);
+                FrontierSkin.paint(action, (g, w) -> {
+                    boolean lit = w.active && w.isHighlighted();
+                    if (lit) PauseLight.select(label.y());
+                    choice(g, label, w.active, lit);
+                });
             }
         }
         int iconLeft = center - span / 2;
@@ -82,7 +90,7 @@ public record FrontierPause(int center, int header, int height, Component title)
             FrontierSkin.back(icon, FrontierTitle::tool);
             iconLeft += icon.getWidth() + ICON_GAP;
         }
-        return new FrontierPause(center, layout.header(), screen.height, screen.getTitle());
+        return new FrontierPause(center, layout.header(), screen.width, screen.height, screen.getTitle(), List.copyOf(labels));
     }
 
     private static boolean omit(SpriteIconButton icon) {
@@ -103,30 +111,47 @@ public record FrontierPause(int center, int header, int height, Component title)
     }
 
     public void draw(GuiGraphicsExtractor g) {
+        PauseLight.remember(this);
+        panel(g);
+    }
+
+    void afterglow(GuiGraphicsExtractor g, int lit) {
+        panel(g);
+        for (var label : labels) choice(g, label, label.enabled(), lit == label.y());
+    }
+
+    private static int ink(int color) {
+        return MenuTravel.ink(color, PauseLight.light());
+    }
+
+    private void panel(GuiGraphicsExtractor g) {
+        if (PauseLight.light() < .02f) return;
         var font = Minecraft.getInstance().font;
         int edge = center + WIDTH / 2;
-        g.fill(0, 0, edge, height, 0xa41c171a);
+        g.fill(0, 0, edge, height, ink(0xa41c171a));
         for (int i = 0; i < 24; i++) {
-            g.fill(edge + 3 * i, 0, edge + 3 * (i + 1), height, (157 - 6 * i) << 24 | 0x1c171a);
+            g.fill(edge + 3 * i, 0, edge + 3 * (i + 1), height, ink((157 - 6 * i) << 24 | 0x1c171a));
         }
-        lamp(g, center, header - 12);
+        int offset = MenuTravel.lift(PauseLight.light());
+        lamp(g, center, header - 12 + offset);
         // Crop only an unusually long translation; do not change its logical font size.
         String label = font.plainSubstrByWidth(title.getString(), (int) ((WIDTH - 12) / TEXT_SCALE));
         g.pose().pushMatrix();
-        g.pose().translate(center - TEXT_SCALE * font.width(label) / 2, header);
+        g.pose().translate(center - TEXT_SCALE * font.width(label) / 2, header + offset);
         g.pose().scale(TEXT_SCALE, TEXT_SCALE);
-        g.text(font, label, 0, 0, AMBER, false);
+        g.text(font, label, 0, 0, ink(AMBER), false);
         g.pose().popMatrix();
     }
 
-    private static void choice(GuiGraphicsExtractor g, AbstractWidget widget, int text) {
-        int y = widget.getY() + widget.getHeight() / 2;
-        boolean lit = widget.active && widget.isHighlighted();
+    private static void choice(GuiGraphicsExtractor g, Label label, boolean active, boolean lit) {
+        if (PauseLight.light() < .02f) return;
+        int text = label.x();
+        int y = label.y() + MenuTravel.lift(PauseLight.light());
         stop(g, text - 14, y, lit);
         g.pose().pushMatrix();
         g.pose().translate(text + (lit ? 3 : 0), y - 4 * TEXT_SCALE);
         g.pose().scale(TEXT_SCALE, TEXT_SCALE);
-        g.text(Minecraft.getInstance().font, widget.getMessage(), 0, 0, !widget.active ? 0xffa29686 : lit ? AMBER : PAPER);
+        g.text(Minecraft.getInstance().font, label.message(), 0, 0, ink(!active ? 0xffa29686 : lit ? AMBER : PAPER));
         g.pose().popMatrix();
     }
 
@@ -135,15 +160,15 @@ public record FrontierPause(int center, int header, int height, Component title)
         g.pose().pushMatrix();
         g.pose().translate(x, y);
         g.pose().scale(0.75f);
-        g.fill(-3, -2, 3, 2, 0xff21191b);
-        g.fill(-2, -3, 2, 3, 0xff21191b);
-        g.fill(-2, -2, 2, 2, lit ? 0xffbb7546 : 0xff755844);
-        g.fill(-2, -2, 1, -1, lit ? PAPER : 0xffb18b64);
+        g.fill(-3, -2, 3, 2, ink(0xff21191b));
+        g.fill(-2, -3, 2, 3, ink(0xff21191b));
+        g.fill(-2, -2, 2, 2, ink(lit ? 0xffbb7546 : 0xff755844));
+        g.fill(-2, -2, 1, -1, ink(lit ? PAPER : 0xffb18b64));
         if (lit) {
-            g.fill(-1, -2, 7, 1, 0xffe2b77d);
-            g.fill(4, -4, 10, 3, 0xff7a3c22);
-            g.fill(4, -4, 9, 1, AMBER);
-            g.fill(5, -4, 8, -3, PAPER);
+            g.fill(-1, -2, 7, 1, ink(0xffe2b77d));
+            g.fill(4, -4, 10, 3, ink(0xff7a3c22));
+            g.fill(4, -4, 9, 1, ink(AMBER));
+            g.fill(5, -4, 8, -3, ink(PAPER));
         }
         g.pose().popMatrix();
     }
@@ -153,30 +178,30 @@ public record FrontierPause(int center, int header, int height, Component title)
         float scale = FrontierPauseLayout.LAMP_SCALE;
         int unit = 2;
         int cord = Math.round(unit * scale), cordEnd = y - Math.round(7 * unit * scale);
-        g.fill(x - cord, 0, x + cord, cordEnd, 0xff120f12);
-        g.fill(x, 0, x + 1, cordEnd, 0xff473939);
+        g.fill(x - cord, 0, x + cord, cordEnd, ink(0xff120f12));
+        g.fill(x, 0, x + 1, cordEnd, ink(0xff473939));
         g.pose().pushMatrix();
         g.pose().translate(x, y);
         g.pose().scale(scale);
         for (int i = 0; i < 16; i++) {
             int radius = 23 + i * 5;
             int line = i * (unit + 1);
-            g.fill(-radius, line, radius, line + unit + 1, (48 - i * 3) << 24 | 0xff9b44);
+            g.fill(-radius, line, radius, line + unit + 1, ink((48 - i * 3) << 24 | 0xff9b44));
         }
-        g.fill(-4 * unit, -10 * unit, 4 * unit, -4 * unit, 0xff181519);
-        g.fill(-3 * unit, -10 * unit + 1, 3 * unit - 1, -5 * unit, 0xff654637);
-        g.fill(-2 * unit, -10 * unit + 1, -unit, -5 * unit, 0xffba8052);
+        g.fill(-4 * unit, -10 * unit, 4 * unit, -4 * unit, ink(0xff181519));
+        g.fill(-3 * unit, -10 * unit + 1, 3 * unit - 1, -5 * unit, ink(0xff654637));
+        g.fill(-2 * unit, -10 * unit + 1, -unit, -5 * unit, ink(0xffba8052));
         for (int i = 0; i < 5; i++) {
             int radius = (10 + 3 * i) * unit / 2, row = -(6 - i) * unit - 1;
-            g.fill(-radius, row, radius, row + unit, 0xff211c20);
-            g.fill(-radius + unit, row, radius / 2, row + unit, 0xff584239);
-            g.fill(-radius + 2 * unit, row, -radius / 2, row + 1, 0xff966446);
+            g.fill(-radius, row, radius, row + unit, ink(0xff211c20));
+            g.fill(-radius + unit, row, radius / 2, row + unit, ink(0xff584239));
+            g.fill(-radius + 2 * unit, row, -radius / 2, row + 1, ink(0xff966446));
         }
-        g.fill(-12 * unit, -unit - 1, 12 * unit, 1, 0xff21191b);
-        g.fill(-11 * unit, 0, 11 * unit, unit, 0xffd16a34);
-        g.fill(-9 * unit, 0, 9 * unit, unit, AMBER);
-        g.fill(-4 * unit, 0, 4 * unit, 2 * unit + 1, 0xffffda83);
-        g.fill(-3 * unit, 1, 3 * unit, unit + 1, 0xfffff2ca);
+        g.fill(-12 * unit, -unit - 1, 12 * unit, 1, ink(0xff21191b));
+        g.fill(-11 * unit, 0, 11 * unit, unit, ink(0xffd16a34));
+        g.fill(-9 * unit, 0, 9 * unit, unit, ink(AMBER));
+        g.fill(-4 * unit, 0, 4 * unit, 2 * unit + 1, ink(0xffffda83));
+        g.fill(-3 * unit, 1, 3 * unit, unit + 1, ink(0xfffff2ca));
         g.pose().popMatrix();
     }
 }
