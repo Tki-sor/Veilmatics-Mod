@@ -403,6 +403,7 @@ public final class HydraulicGameTests {
             var gauge = (MachinePortsMenu) first.containerMenu;
             insert(t, tap(t, CELL, DOWN), water(), 8000, 8000);
             t.assertTrue(gauge.clickMenuButton(first, gauge.requestFloor(8)), "hold 8 B");
+            HydraulicWatchCheck.sweep(t);
             HydraulicWatchCheck.same(t, tank, 8000, 8, -1);
 
             // The second observer arrives after the original valve edit.

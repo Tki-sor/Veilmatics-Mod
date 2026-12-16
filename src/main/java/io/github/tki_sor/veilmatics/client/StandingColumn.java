@@ -51,6 +51,12 @@ final class StandingColumn {
         dirty |= !head.equals(SOURCES.put(head.tank(), head));
     }
 
+    /// A change can affect the upper wet limit even outside the camera. Sources
+    /// already mark themselves dirty; ordinary pipe and chunk changes are coalesced.
+    static void changed() {
+        if (!SOURCES.isEmpty() || !WET.isEmpty()) dirty = true;
+    }
+
     static boolean charged(Level level, long now, BlockPos pipe) {
         sample(level, now);
         return WET.containsKey(pipe);
@@ -58,7 +64,8 @@ final class StandingColumn {
 
     static java.util.Collection<Span> sample(Level level, long now) {
         if (SOURCES.isEmpty() && WET.isEmpty()) return List.of();
-        if (now == sampledAt || !dirty && sampledAt != Long.MIN_VALUE && now > sampledAt && now - sampledAt < 6)
+        // The long fallback is only for missed third-party terrain replacements.
+        if (!dirty && sampledAt != Long.MIN_VALUE && now >= sampledAt && now - sampledAt < 120)
             return WET.values();
         sampledAt = now;
         dirty = false;

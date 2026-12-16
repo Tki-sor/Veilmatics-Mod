@@ -167,6 +167,46 @@ def check_model_assets(client=None):
     return models, sprites
 
 
+def check_cell_clearances():
+    """Keep the rotating six-face socket, the fixed frame and the item-only rakes separate."""
+    models = ASSETS / "models/block"
+    cell_id = "veilmatics:block/electrolysis_cell"
+    locked = load(models / "electrolysis_cell_locked.json")
+    require(locked.get("parent") == cell_id and "elements" not in locked,
+            "A locked electrolyser must share the same inlet and electrode clearances")
+    held = load(ASSETS / "items/electrolysis_cell.json")["model"]
+    require(held.get("type") == "minecraft:composite" and
+            Counter(part.get("model") for part in held["models"]) == Counter([cell_id, "veilmatics:block/cell_parked"]),
+            "The inventory electrolyser must show exactly one body and one parked pair")
+    body = load(models / "electrolysis_cell.json")["elements"]
+    parked = load(models / "cell_parked.json")["elements"]
+    require(body and parked, "The electrolyser needs a frame and visible item electrodes")
+
+    # Match the top pipe's swinging envelope in CellSocket.profile. Mark the *empty*
+    # channel, not a list of particular boxes, so the bushing design can change freely.
+    inlet = ((6.12, 9.88), (11.61, 15.96), (2.59, 8.91))
+    planes = {}
+    for index, element in enumerate(body + parked):
+        require("rotation" not in element, "Update cell clearance checks before adding oblique parts")
+        box = tuple(zip(element["from"], element["to"], strict=True))
+        require(len(box) == 3 and all(0 <= low < high <= 16 for low, high in box),
+                f"Electrolyser part {index} outside its single-block footprint")
+        require(any(b <= c or a >= d for (a, b), (c, d) in zip(box, inlet)),
+                f"Electrolyser part {index} blocks the top inlet")
+        # Touching edges are fine. Two outward faces on the same plane can flicker
+        # in the rotating camera even when the overlap is smaller than a texel.
+        for axis, normals in enumerate((("west", "east"), ("down", "up"), ("north", "south"))):
+            for end, normal in enumerate(normals):
+                if normal not in element["faces"]:
+                    continue
+                rect = box[:axis] + box[axis + 1:]
+                plane = planes.setdefault((normal, box[axis][end]), [])
+                for previous, other in plane:
+                    require(any(b <= c or a >= d for (a, b), (c, d) in zip(rect, other)),
+                            f"Coplanar {normal} faces on electrolyser parts {previous}, {index}")
+                plane.append((index, rect))
+
+
 def check_models(client):
     models, sprites = check_model_assets(client)
     # Include unreferenced local sprites and the belt variants selected at mesh-build time.
@@ -196,6 +236,7 @@ def check_models(client):
         require(not (ASSETS / ("textures/" + face.split(":")[1] + ".png.mcmeta")).exists(),
                 f"Idle conveyor sample uses an animated face: {face}")
     states = check_blockstates()
+    check_cell_clearances()
 
     # Only a paid, unfinished steel plate draws an animated beam. A full outlet
     # can leave the last plate waiting indefinitely; it does not keep working.

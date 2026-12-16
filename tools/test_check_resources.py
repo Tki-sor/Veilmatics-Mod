@@ -54,6 +54,39 @@ class ResourceValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Circular model parent"):
             check.check_model_assets()
 
+    def test_inlet_and_electrodes_keep_the_existing_footprint(self):
+        models = self.assets / "models/block"
+        cell = "veilmatics:block/electrolysis_cell"
+        self.write_json(models / "electrolysis_cell_locked.json", {"parent": cell})
+        sample = {"type": "minecraft:composite", "models": [
+            {"model": cell}, {"model": "veilmatics:block/cell_parked"},
+        ]}
+        item = self.assets / "items/electrolysis_cell.json"
+        self.write_json(item, {"model": sample})
+        self.write_json(models / "cell_parked.json", {"elements": [
+            {"from": [3, 6, 4], "to": [4, 12, 5], "faces": {"east": {}}},
+        ]})
+
+        def frame(extra):
+            self.write_json(models / "electrolysis_cell.json", {"elements": [
+                {"from": [2, 13, 4], "to": [6, 15, 8], "faces": {"up": {}}}, extra,
+            ]})
+            check.check_cell_clearances()
+
+        # Facing the same way and touching along an edge is safe.
+        rail = {"from": [2, 13, 8], "to": [6, 15, 9], "faces": {"up": {}}}
+        frame(rail)
+        with self.assertRaisesRegex(ValueError, "Coplanar up"):
+            frame({**rail, "from": [2, 13, 7.99]})
+        with self.assertRaisesRegex(ValueError, "top inlet"):
+            frame({**rail, "to": [6.2, 15, 9]})
+        with self.assertRaisesRegex(ValueError, "single-block"):
+            frame({**rail, "to": [6, 16.01, 9]})
+        sample["models"].pop()
+        self.write_json(item, {"model": sample})
+        with self.assertRaisesRegex(ValueError, "parked pair"):
+            frame(rail)
+
     def test_rejects_drive_drop_on_unupgraded_splitter(self):
         path = self.data / "loot_table/blocks/splitter.json"
         drive_gate = {

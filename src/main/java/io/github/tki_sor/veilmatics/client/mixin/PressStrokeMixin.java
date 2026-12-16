@@ -1,6 +1,8 @@
 package io.github.tki_sor.veilmatics.client.mixin;
 
 import io.github.tki_sor.veilmatics.client.PressWorks;
+import io.github.tki_sor.veilmatics.client.SightGlass;
+import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
 import io.github.tki_sor.veilmatics.client.MotorWorks;
 import io.github.tki_sor.veilmatics.server.ElectricMotorBlock;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock;
@@ -22,6 +24,9 @@ abstract class PressStrokeMixin {
             PressWorks.step((ClientLevel) (Object) this, pos, after);
         } else if (after.getBlock() instanceof ElectricMotorBlock && before.is(after.getBlock()) && before != after) {
             MotorWorks.step((ClientLevel) (Object) this, pos, before, after);
+        } else if (before != after && (before.getBlock() instanceof FluidPipeBlock
+                || after.getBlock() instanceof FluidPipeBlock)) {
+            SightGlass.revise((ClientLevel) (Object) this, pos, before, after);
         }
     }
 }

@@ -81,26 +81,18 @@ public final class WorkshopHud {
         if (rail.narrow() && layout.plan()) next += 19;
         Component locked = WorkshopTarget.name();
         var lockedPos = WorkshopTarget.blockPosition(Minecraft.getInstance());
-        var inspecting = FactoryPorts.pointHint();
-        if (inspecting != null && (!layout.plan() || next+18 < ceiling)) {
-            chip(g,layout,4,next,inspecting,TEXT);
-            next += 19;
-        } else if (locked != null && (!layout.plan() || next+18 < ceiling)) {
-            var state = FactoryPorts.state(lockedPos);
-            if (state != null) {
-                boolean identified = FactoryLabels.identifies(lockedPos);
-                var line = identified ? state.copy().append("  ·  ").append(lockedPos.toShortString())
-                        : stateLine(locked, state, headerRight(layout, next)-18);
-                chip(g, layout, 4, next, line, FactoryPorts.hue(lockedPos, MINT));
-            } else selection(g,layout,next,label("selected",locked));
+        if (locked != null && !FactoryPorts.targets(lockedPos) && (!layout.plan() || next+18 < ceiling)) {
+            selection(g,layout,next,label("selected",locked));
             next += 19;
         } else if (rail.narrow() && !layout.plan() && !FactoryPorts.active()) {
             chip(g,layout,4,next,title,MINT);
             next += 19;
         }
-        // The pinned machine is described once. Looking at a different block
-        // still gives its coordinates, which matter for aligning a fresh line.
-        if (inspecting == null && (!layout.plan() || next+18 < ceiling)
+        // The instrument next to the machine is the sole status display.
+        // Do not replace its reading with the terrain behind a floating key.
+        boolean building = layout.plan() && Minecraft.getInstance().player.getMainHandItem().getItem() instanceof BlockItem;
+        if ((!FactoryPorts.active() || building) && !FactoryPorts.targets(WorkshopPicking.target())
+                && (!layout.plan() || next+18 < ceiling)
                 && (lockedPos == null || !lockedPos.equals(WorkshopPicking.target()))) {
             target(g,layout,next,ceiling, FactoryPorts.targets(lockedPos));
         }
@@ -304,13 +296,6 @@ public final class WorkshopHud {
                     target = label("splitter_recover", action);
                 }
             }
-            var condition = FactoryPorts.state(pos);
-            if (condition != null && !layout.plan() && reachable && !needs) {
-                var statusLine = stateLine(state.getBlock().getName(), condition, headerRight(layout, y)-18);
-                if (FactoryLabels.identifies(pos)) statusLine = condition.copy().append("  ·  ").append(pos.toShortString());
-                chip(g,layout,4,y,statusLine, FactoryPorts.hue(pos,MINT));
-                return;
-            }
             Component facing = direction(state, reachable);
             if (facing != null && (!FactoryLabels.identifies(pos) || layout.plan())) {
                 var item = block.asItem().getDefaultInstance();
@@ -467,17 +452,6 @@ public final class WorkshopHud {
             g.text(mc.font,line,x+6,y+17,TEXT,false);
             y += 11;
         }
-    }
-
-    /// A localised machine name can exceed the entire inspection rail. A
-    /// warning is more useful than the last few words of an equipment name.
-    private static Component stateLine(Component name, Component status, int available) {
-        var font = Minecraft.getInstance().font;
-        var suffix = Component.literal("  ·  ").append(status);
-        int room = available - font.width(suffix);
-        if (font.width(name) <= room) return name.copy().append(suffix);
-        if (room < 20) return status;
-        return Component.literal(clipped(name, room)).append(suffix);
     }
 
     private static String clipped(Component label, int width) {

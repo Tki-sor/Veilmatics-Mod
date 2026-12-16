@@ -40,6 +40,7 @@ public final class WaterLineOverlay {
     private static final LinkedHashMap<Joint, Reading> history = new LinkedHashMap<>(64, .75f, true);
     private static final Reading[] visible = new Reading[CircuitTrace.LIMIT];
     private static final TransferPath path = new TransferPath();
+    private static final FlowReadings.Coverage coverage = new FlowReadings.Coverage();
     private static final FlowReadings.Section waterMeter = new FlowReadings.Section();
     private static final FlowReadings.Section hotMeter = new FlowReadings.Section();
     private static final String NOMINAL = EngineeringUnits.flow(ProcessWater.PUMP_MB * 20.0 / ProcessWater.PUMP_TICKS);
@@ -57,6 +58,7 @@ public final class WaterLineOverlay {
         final BlockPos to;
         final FlowReadings.Window window = new FlowReadings.Window();
         int route;
+        boolean detached;
         long at;
         Reading(Joint joint) {
             this.joint = joint;
@@ -85,6 +87,7 @@ public final class WaterLineOverlay {
         inspected = null;
         interruption = null;
         history.clear();
+        coverage.clear();
         for (int i = 0; i < count; i++) visible[i] = null;
         count = 0;
         path.clear();
@@ -101,15 +104,22 @@ public final class WaterLineOverlay {
             if (seen.get() != level) clear(level);
             long now = level.getGameTime();
             if (sweep.tick() < now - ProcessWater.PUMP_TICKS || sweep.tick() > now + ProcessWater.PUMP_TICKS) return;
+            var origin = sweep.centre();
+            long interval = sweep.tick() / PowerWindow.TICKS;
+            if (!coverage.receipt(interval, origin.getX(), origin.getY(), origin.getZ(), sweep.tracked())) return;
             for (long sample : sweep.samples()) {
                 int address = FlowReadings.route(sample);
                 BlockPos start = sweep.centre().offset(CircuitTrace.dx(address), CircuitTrace.dy(address),
                         CircuitTrace.dz(address));
                 var joint = new Joint(start, SIDES[CircuitTrace.direction(address)], FlowReadings.hot(address));
                 var reading = history.computeIfAbsent(joint, Reading::new);
-                if (history.size() > CircuitTrace.LIMIT) history.pollFirstEntry();
-                reading.window.record(sweep.tick() / PowerWindow.TICKS, FlowReadings.amount(sample));
+                if (history.size() > CircuitTrace.LIMIT) {
+                    var dropped = history.pollFirstEntry();
+                    if (dropped != null) coverage.lost(dropped.getValue().window);
+                }
+                reading.window.record(interval, FlowReadings.amount(sample));
                 reading.at = now;
+                reading.detached = false;
             }
             dirty = true;
         });
@@ -119,19 +129,33 @@ public final class WaterLineOverlay {
         int old = count;
         count = 0;
         path.clear();
-        for (var it = history.values().iterator(); it.hasNext();) {
+        // Most recently delivered first. Preserve the opposite stroke in the
+        // four-second meter, but never leave two moving heads on a single join.
+        for (var it = history.reversed().values().iterator(); it.hasNext();) {
             var reading = it.next();
-            if (reading.window.read(current) == 0 || !reading.installed(level)) {
+            if (reading.window.read(current) == 0) {
                 it.remove();
                 continue;
             }
-            reading.route = path.add(reading.joint.from.asLong(), reading.to.asLong());
+            // A dismantled edge still delivered liquid in this window. Keep that
+            // amount at its terminals, but never draw the line through a missing pipe.
+            long a = reading.joint.from.asLong(), b = reading.to.asLong();
+            if (!reading.detached && (path.spans(a, b) || !reading.installed(level))) reading.detached = true;
+            reading.route = !reading.detached ? path.add(a, b) : -1;
             visible[count++] = reading;
         }
         for (int i = count; i < old; i++) visible[i] = null;
         dirty = false;
         slot = current;
         nodes.invalidate();
+    }
+
+    /// Recheck a visible joint next frame, rather than keeping a dotted span
+    /// across a cut until the next network sample. Do not forget delivered mB.
+    public static void topologyChanged(ClientLevel level, BlockPos pos) {
+        if (level != seen.get()) return;
+        inspected = null;
+        if (!dirty && count != 0 && path.vertex(pos.asLong()) >= 0) dirty = true;
     }
 
     /// F1 suppresses HUD events. Clear the probe immediately on release even while filming.
@@ -154,7 +178,7 @@ public final class WaterLineOverlay {
         var view = PlantProjection.current(g);
         if (view == null) return;
         long now = world.getGameTime();
-        long current = now / PowerWindow.TICKS;
+        long current = coverage.slot(now / PowerWindow.TICKS);
         if (dirty || slot != current) rebuild(world, current);
         var target = PowerLineOverlay.target(mc);
         boolean focused = target != null && path.select(target.asLong());
@@ -167,8 +191,6 @@ public final class WaterLineOverlay {
         for (int i = 0; i < count; i++) {
             var edge = visible[i];
             var joint = edge.joint;
-            int step = focused ? path.step(edge.route) : 0;
-            if (focused && step == 0) continue;
             // Count committed flow before view clipping: a buried supply or an off-screen
             // neighbour still delivered to the selected machine. Only their lines are hidden.
             if (target != null) {
@@ -176,7 +198,9 @@ public final class WaterLineOverlay {
                 if (edge.to.equals(target)) meter.include(edge.window, true);
                 else if (joint.from.equals(target)) meter.include(edge.window, false);
             }
-            if (Math.max(joint.from.getY(), edge.to.getY()) > height) continue;
+            if (edge.route < 0 || Math.max(joint.from.getY(), edge.to.getY()) > height) continue;
+            int step = focused ? path.step(edge.route) : 0;
+            if (focused && step == 0) continue;
             int source = path.source(edge.route), sink = path.sink(edge.route);
             var a = nodes.screen(view, source, joint.from);
             var b = nodes.screen(view, sink, edge.to);
@@ -192,10 +216,12 @@ public final class WaterLineOverlay {
         boolean inSight = vertex < 0 ? PowerLineOverlay.sight(world, view.eye(), target)
                 : nodes.visible(world, vertex, target);
         if (!inSight) return;
-        boolean full = now - since >= ProcessWater.PUMP_TICKS + PowerWindow.TICKS;
+        boolean full = coverage.complete(current, target.getX(), target.getY(), target.getZ());
         int water = waterMeter.volume();
         int lava = hotMeter.volume();
         var state = world.getBlockState(target);
+        if (!(state.getBlock() instanceof FluidPipeBlock || state.getBlock() instanceof RiverPumpBlock
+                || state.getBlock() instanceof ProcessBuffer.Host)) return;
         boolean bath = state.is(ContentRegistry.ELECTROLYSIS_CELL.get());
         if ((bath || state.is(ContentRegistry.STEAM_GENERATOR.get()))
                 && world.getBlockEntity(target) instanceof ProcessBuffer tank && tank.mode() == ProcessBuffer.DRY) {
@@ -212,7 +238,7 @@ public final class WaterLineOverlay {
         if (lava != 0) label(g, point, lava, true, full, false);
         if (water == 0 && lava == 0 && state.getBlock() instanceof FluidPipeBlock) {
             boolean wet = StandingColumn.charged(world, now, target);
-            String key = wet ? "head" : full ? "quiet" : "listen";
+            String key = !full ? "listen" : wet ? "head" : "quiet";
             FactoryLabels.submit(g, point.x(), point.y(), wet ? WATER : 0xffadc5ca,
                     Component.translatable("factory.veilmatics.flow." + key), 23);
         }
