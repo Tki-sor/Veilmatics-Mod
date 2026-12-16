@@ -28,21 +28,35 @@ import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
 import org.jspecify.annotations.Nullable;
 
 /// The iron billet and finished sheet are baked into the authoritative block states.
-/// Only moving tooling is transient. Joining a stopped mill never invents a stroke.
+/// A blocked beam can arrive with its chunk. Only local progress changes move the ram.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 public final class PressWorks {
     private static final ContextKey<Frame> KEY = new ContextKey<>(
             Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "press_works"));
     private static final LinkedHashMap<BlockPos, Stroke> MOVING = new LinkedHashMap<>();
+    private static final LinkedHashMap<BlockPos, Direction> STOPS = new LinkedHashMap<>();
     // A powered stroke can be the last update before a portal. With no moving
     // presses in the destination we never enter extract's normal cleanup path.
     private static WeakReference<Level> current = new WeakReference<>(null);
+
+    static {
+        MechanicalPressBlock.receiveStops((level, pos, code) -> {
+            select(level);
+            if (code == 0) STOPS.remove(pos);
+            else STOPS.put(pos.immutable(), Direction.from3DDataValue(code - 1));
+        });
+    }
+
+    static @Nullable Direction stoppedAt(Level level, BlockPos pos) {
+        return current.refersTo(level) ? STOPS.get(pos) : null;
+    }
 
     private PressWorks() {}
 
     private static void select(@Nullable Level level) {
         if (level == null || current.get() != level) {
             MOVING.clear();
+            STOPS.clear();
             current = new WeakReference<>(level);
         }
     }
@@ -78,7 +92,7 @@ public final class PressWorks {
     }
 
     @SubscribeEvent public static void extract(ExtractLevelRenderStateEvent event) {
-        if (MOVING.isEmpty()) return;
+        if (MOVING.isEmpty() && STOPS.isEmpty()) return;
         var level = event.getLevel();
         select(level);
         long now = level.getGameTime();
@@ -90,7 +104,7 @@ public final class PressWorks {
             var pos = entry.getKey();
             var stroke = entry.getValue();
             if (now < stroke.start || now - stroke.start >= stroke.ticks * 2L
-                    || !level.hasChunkAt(pos) || level.getBlockState(pos) != stroke.expected) {
+                    || level.getBlockState(pos) != stroke.expected) {
                 it.remove();
                 continue;
             }
@@ -114,6 +128,28 @@ public final class PressWorks {
                     (float) (pos.getZ() - camera.z), extension, LightCoordsUtil.getLightCoords(level, pos),
                     stroke.progress, crown, cap, close, pilot, front, filings));
         }
+        for (var it = STOPS.entrySet().iterator(); it.hasNext();) {
+            var entry = it.next();
+            var pos = entry.getKey();
+            var chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+            if (chunk == null) {
+                it.remove();
+                continue;
+            }
+            if (pos.getY() > WorkshopCutaway.ceiling() || pos.distToCenterSqr(camera) > 40 * 40
+                    || !event.getFrustum().isVisible(new AABB(pos))) continue;
+            var block = chunk.getBlockState(pos);
+            if (!(block.getBlock() instanceof MechanicalPressBlock)) {
+                it.remove();
+                continue;
+            }
+            if (frame == null) frame = new Frame();
+            var lens = RunLight.BLOCKED.at(now, partial, pos);
+            frame.stops.add(new Stop((float) (pos.getX() + .5 - camera.x), (float) (pos.getY() - camera.y),
+                    (float) (pos.getZ() + .5 - camera.z), block.getValue(MechanicalPressBlock.FACING), entry.getValue(),
+                    block.getValue(MechanicalPressBlock.PROGRESS) == PressRule.READY,
+                    lens.light(LightCoordsUtil.getLightCoords(level, pos)), lens.top()));
+        }
         if (frame != null) event.getRenderState().setRenderData(KEY, frame);
     }
 
@@ -125,8 +161,35 @@ public final class PressWorks {
 
     private static final class Frame {
         final ArrayList<Head> heads = new ArrayList<>();
+        final ArrayList<Stop> stops = new ArrayList<>();
         void draw(PoseStack.Pose pose, VertexConsumer out) {
             for (var head : heads) head.draw(pose, out);
+            for (var stop : stops) stop.draw(pose, out);
+        }
+    }
+
+    /// The receiver can hide the entire bed. Use the recessed beam lip or
+    /// the bearing on the blocked side; vertical sockets use the paired stops.
+    private record Stop(float x, float y, float z, Direction front, Direction outlet,
+                        boolean sheet, int light, int colour) {
+        void draw(PoseStack.Pose pose, VertexConsumer out) {
+            if (outlet == Direction.DOWN) {
+                for (int sign = -1; sign <= 1; sign += 2)
+                    strip(pose, out, front, 5, 4.56F * sign, sheet ? 5.44F : 4.59F, .4F, 1.35F);
+            } else if (outlet == Direction.UP) {
+                strip(pose, out, front, 0, -6.08F, 15.98F, .6F, .66F);
+                strip(pose, out, front, 0, 6.08F, 15.98F, .6F, .66F);
+            } else if (outlet.getAxis() == front.getAxis()) {
+                strip(pose, out, outlet, 2.92F, 0, 15.08F, 2.45F, .61F);
+            } else strip(pose, out, outlet, 6.08F, 0, 15.98F, .66F, .6F);
+        }
+
+        private void strip(PoseStack.Pose pose, VertexConsumer out, Direction side, float along, float across,
+                           float top, float width, float depth) {
+            float dx = side.getStepX(), dz = side.getStepZ();
+            float u = x + (dx * along - dz * across) / 16, v = z + (dz * along + dx * across) / 16;
+            float w = (dx == 0 ? width : depth) / 16, h = (dz == 0 ? width : depth) / 16;
+            LiquidMesh.cap(pose, out, light, u - w, y + top / 16, v - h, u + w, v + h, colour);
         }
     }
 

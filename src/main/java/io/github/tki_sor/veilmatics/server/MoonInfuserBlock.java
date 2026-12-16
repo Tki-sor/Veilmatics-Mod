@@ -9,6 +9,7 @@ import static io.github.tki_sor.veilmatics.server.MechanicalPressBlock.findOutpu
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.simulation.MoonCycle;
+import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.SlotChange;
 import java.util.Locale;
@@ -168,7 +169,7 @@ public final class MoonInfuserBlock extends Block implements PowerProbeItem.Loca
                 | (state.getValue(UPGRADED) ? 128 : 0) | state.getValue(ROLE).ordinal() << 8;
     }
 
-    private static void indicate(ServerLevel level, BlockPos pos, BlockState state, Step step) {
+    private static void indicate(ServerLevel level, BlockPos pos, BlockState state, MachinePorts ports, Step step) {
         int lamp = switch (step.phase) {
             case "last", "paused", "unloaded" -> ProcessBuffer.PAUSED;
             case "full", "cell_return", "cell_full", "cell_barrel_full" -> ProcessBuffer.JAMMED;
@@ -195,7 +196,9 @@ public final class MoonInfuserBlock extends Block implements PowerProbeItem.Loca
             case "queued", "working", "ready", "full", "feed" -> MAKE_STEEL;
             default -> 0;
         };
-        ProcessBuffer.signal(level, pos, lamp, recipe, state.getValue(UPGRADED),
+        int outlet = lamp == ProcessBuffer.JAMMED && port != null
+                ? CellEnvelope.port(ports.front(), ports.side(port)).pack(Port.RIGHT, false) : Port.DEFAULT;
+        ProcessBuffer.signal(level, pos, lamp, recipe, state.getValue(UPGRADED), outlet, 0,
                 lamp == ProcessBuffer.JAMMED || lamp == ProcessBuffer.NO_STOCK ? port : null);
     }
 
@@ -210,8 +213,9 @@ public final class MoonInfuserBlock extends Block implements PowerProbeItem.Loca
         }
         int optics = gathering(level, pos, state);
         Step step;
+        var ports = MachinePorts.resolve(level, pos, state);
         try {
-            step = preview(level, pos, state, optics >= 0);
+            step = preview(level, pos, state, ports, optics >= 0);
         } finally {
             if (cradle != null) cradle.checkingOutputs = false;
         }
@@ -224,7 +228,7 @@ public final class MoonInfuserBlock extends Block implements PowerProbeItem.Loca
         }
         if (cradle != null && !cradle.isRemoved() && cradle.getBlockState() == next) {
             if (step.exchange != null && cradle.hatch != null) cradle.hatch.flush(level);
-            indicate(level, pos, state, step);
+            indicate(level, pos, state, ports, step);
         }
     }
 
@@ -250,8 +254,7 @@ public final class MoonInfuserBlock extends Block implements PowerProbeItem.Loca
         }
     }
 
-    private static Step preview(ServerLevel level, BlockPos pos, BlockState state, boolean gathered) {
-        var ports = MachinePorts.resolve(level, pos, state);
+    private static Step preview(ServerLevel level, BlockPos pos, BlockState state, MachinePorts ports, boolean gathered) {
         BlockPos outlet = pos.relative(ports.side(PRODUCT));
         int progress = state.getValue(PROGRESS);
         int charge = state.getValue(CHARGE);
@@ -527,7 +530,7 @@ public final class MoonInfuserBlock extends Block implements PowerProbeItem.Loca
 
     private static Component phase(ServerLevel level, BlockPos pos, BlockState state) {
         var ports = MachinePorts.resolve(level, pos, state);
-        Step step = preview(level, pos, state, gathering(level, pos, state) >= 0);
+        Step step = preview(level, pos, state, ports, gathering(level, pos, state) >= 0);
         String phase = step.phase;
         if (phase.equals("working") && level.isAreaLoaded(pos, 2) && level.hasNeighborSignal(pos)) {
             phase = "last";

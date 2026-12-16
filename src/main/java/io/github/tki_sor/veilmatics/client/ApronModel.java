@@ -59,12 +59,13 @@ public final class ApronModel implements BlockStateModel {
         this.dies = dies;
         this.tile = profile(state);
         base = tile.down() == MOUTH ? dies.throat : dies.sheet;
-        mouth = tile.down() == MOUTH ? dies.grates[state.getValue(RainCrownBlock.PHASE).ordinal()] : null;
+        mouth = tile.down() == MOUTH ? dies.grate(state) : null;
     }
 
     private static Tile profile(BlockState state) {
         if (state.getBlock() instanceof RainCrownBlock)
-            return state.getValue(RainCrownBlock.PHASE) == Phase.RAIN ? WET : DRY;
+            return state.getValue(RainCrownBlock.PHASE) == Phase.RAIN
+                    && state.getValue(RainCrownBlock.FLOW) > 0 ? WET : DRY;
         if (!(state.getBlock() instanceof RainTroughBlock)) return VOID;
         int slot = state.getValue(RainTroughBlock.FACING).get2DDataValue() ^ 2;
         return GUTTER[slot * 24 + state.getValue(RainTroughBlock.ROUTE) * 8 + state.getValue(RainTroughBlock.JOINS)];
@@ -99,10 +100,6 @@ public final class ApronModel implements BlockStateModel {
         if (mouth != null) {
             size = Size.SUMP.ordinal();
             out.add(mouth);
-            for (int i = 0; i < 4; i++) {
-                out.add(dies.arch[i]);
-                if (tile == WET) out.add(dies.funnel[i]);
-            }
         } else {
             size = Math.max(Math.max(n.size().ordinal(), e.size().ordinal()),
                     Math.max(s.size().ordinal(), w.size().ordinal()));
@@ -114,6 +111,10 @@ public final class ApronModel implements BlockStateModel {
                 | (south == VOID ? 4 : 0) | (west == VOID ? 8 : 0);
         for (int i = 0; i < 4; i++) {
             var edge = switch (i) { case 0 -> n; case 1 -> e; case 2 -> s; default -> w; };
+            if (mouth != null) {
+                out.add(dies.arch[i]);
+                if (edge.cut() == Cut.RECEIVING) out.add(dies.funnel[i]);
+            }
             out.add(dies.sectors[size][i][index(edge.size(), edge.cut())]);
             if ((open & (1 << i)) == 0) continue;
             boolean left = (open & 1 << ((i + 3) & 3)) != 0;
@@ -134,14 +135,25 @@ public final class ApronModel implements BlockStateModel {
         final Part[][][] sectors = new Part[4][4][3 * CUTS];
         final Part[][] center = new Part[3][5], rims = new Part[4][4];
         final Part[] inside = new Part[4], outside = new Part[4], arch = new Part[4], funnel = new Part[4];
-        final Part[] grates = new Part[Phase.values().length];
+        final Part[] grates = new Part[Phase.values().length], shutters = new Part[16];
         final Part sheet, throat;
         final int flags;
+
+        Part grate(BlockState state) {
+            var phase = state.getValue(RainCrownBlock.PHASE);
+            return phase == Phase.RAIN ? shutters[state.getValue(RainCrownBlock.FLOW)] : grates[phase.ordinal()];
+        }
 
         Dies(SheetMetal press, Ink water) {
             sheet = press.press(0, m -> ApronPress.base(m,false));
             throat = press.press(0, m -> ApronPress.base(m,true));
-            for (Phase p : Phase.values()) grates[p.ordinal()] = press.press(0, m -> ApronPress.crown(m,p));
+            for (Phase p : Phase.values())
+                if (p != Phase.RAIN) grates[p.ordinal()] = press.press(0, m -> ApronPress.crown(m,p,0));
+            shutters[0] = grates[Phase.DRY.ordinal()];
+            for (int i = 1; i < shutters.length; i++) {
+                int flow = i;
+                shutters[i] = press.press(0, m -> ApronPress.crown(m,Phase.RAIN,flow));
+            }
             for (int i = 0; i < 4; i++) {
                 for (int j = 0; j < 4; j++) {
                     boolean left = (j & 1) != 0, right = (j & 2) != 0;

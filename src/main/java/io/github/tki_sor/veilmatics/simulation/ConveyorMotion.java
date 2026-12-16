@@ -97,17 +97,36 @@ public final class ConveyorMotion {
                 && (2 * height <= Math.min(width, depth) || depth > Math.max(width, height));
     }
 
-    public static float terminal(float progress, float halfWidth, boolean corner) {
-        float clearance = Math.clamp(halfWidth + 1F / 32F, .06F, .30F);
-        float limit = corner ? (float) (Math.acos(2 * clearance) * 2 / Math.PI) : 1 - clearance;
-        return Math.min(progress, limit);
+    public static final float SHOE_X = .223F;
+    public static final float SHOE_Z = .156F;
+
+    public static float terminal(float radius) {
+        return 1 - Math.min(.34F, Math.max(radius, SHOE_Z) + 1F / 32F);
+    }
+
+    /// Finish the turn instead of parking diagonally across the inlet.
+    /// Keep the tangent at mid-turn, then square up at rest against the stop.
+    public static float squareUp(float phase) {
+        float t = Math.max(0, 2 * phase - 1);
+        return phase + (1 - phase) * t * t;
+    }
+
+    /// Past 45° the shoe is wider than any load and its leading lip
+    /// sweeps inwards. Preserve the open curve up to the halfway point.
+    public static float dockOffset(float in, float out, float halfLength) {
+        float reach = Math.max(halfLength, SHOE_Z) * (1 - 2 * in) + SHOE_X * (1 - 2 * out);
+        float stop = terminal(reach) - .5F;
+        return coast(out, stop, Math.min(.12F, stop - cornerOffset(.5F)));
     }
 
     /// Ease the last fraction of a cell into an end stop. Keep the leading
     /// edge on this belt even at the outside of a bend. In particular, do
     /// not leave the penultimate frame at the seam and pull it back one tick later.
     public static float coast(float progress, float stop) {
-        float shoulder = Math.min(.12F, Math.min(stop - .5F, 1F - stop));
+        return coast(progress, stop, Math.min(.12F, Math.min(stop - .5F, 1F - stop)));
+    }
+
+    private static float coast(float progress, float stop, float shoulder) {
         float over = progress - (stop - shoulder);
         if (over <= 0) return progress;
         if (progress >= stop + shoulder) return stop;

@@ -27,6 +27,7 @@ final class StandingColumnTest implements ToIntFunction<BlockPos> {
             t.riser();
             t.overlength();
             t.cyclic();
+            t.streamed();
             t.wide();
             System.out.println("Reserve: " + t.checks
                     + " independent wet maps; 2,048 cached spans and 119 level changes without topology reads");
@@ -203,6 +204,28 @@ final class StandingColumnTest implements ToIntFunction<BlockPos> {
                 check();
             }
         }
+    }
+
+    private void streamed() {
+        reset();
+        var tank = new BlockPos(-1, 35, -9);
+        var chunk = ChunkPos.containing(tank);
+        line(tank, 8);
+        line(tank.south(18), 8);
+        expect(check() == 16);
+        StandingColumn.unloaded(chunk);
+        stock.remove(tank);
+        expect(check() == 8);
+        StandingColumn.changed(chunk);
+        expect(check() == 8); // new tank block, no discharge data yet
+        root(tank, 16_000);
+        expect(check() == 16);
+        int edge = map.remove(tank.east());
+        StandingColumn.unloaded(ChunkPos.containing(tank.east()));
+        expect(check() == 8);
+        map.put(tank.east(), edge);
+        StandingColumn.changed(ChunkPos.containing(tank.east()));
+        expect(check() == 16);
     }
 
     private void wide() {

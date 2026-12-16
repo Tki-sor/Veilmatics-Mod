@@ -1,10 +1,13 @@
 package io.github.tki_sor.veilmatics.client;
 
+import io.github.tki_sor.veilmatics.simulation.RopeSpan;
+
 /// No game or renderer needed: observe the same die from all four block facings.
 public final class SolidViewTest {
     public static void main(String[] args) {
         rotor();
         strand();
+        cables();
         sheave();
         long samples=0, strips=0;
         for (int turn=0; turn<4; turn++) {
@@ -32,6 +35,35 @@ public final class SolidViewTest {
         }
         if(samples!=19652 || strips>samples*3) throw new AssertionError(samples+"/"+strips);
         System.out.println("Opaque box views: "+samples+", submitted "+strips+"/"+(samples*6)+" faces");
+    }
+
+    private static void cables() {
+        int sections = 0;
+        for (int run = 2; run <= RopeSpan.MAX_RUN; run++) {
+            for (int rise = -RopeSpan.MAX_RISE; rise <= RopeSpan.MAX_RISE; rise++) {
+                if (!RopeSpan.fits(run, rise)) continue;
+                for (int mast = -1; mast <= RopeSpan.MAX_MAST; mast++) {
+                    boolean legacy = mast < 0;
+                    var span = new RopeSpan(run, rise, Math.max(0, mast), 0, legacy);
+                    var route = RopeProfile.of(span);
+                    if (!legacy && route != RopeProfile.of(new RopeSpan(run, rise, mast, RopeSpan.MAX_MAST)))
+                        throw new AssertionError("remote footing changed the cable path");
+                    int steps = 7 + run / 3;
+                    if (route.segments() != steps + 2 || route.z(0) != 0 || route.y(0) != span.height(0)*16)
+                        throw new AssertionError("winch lead " + span);
+                    for (int i = 0; i <= steps + 1; i++) {
+                        double d = i > steps ? run : RopeSpan.LEAD + i * (run - 2*RopeSpan.LEAD) / steps;
+                        float z = (float) d*16, y = (float) span.height(d)*16;
+                        float slope = (y - route.y(i)) / (z - route.z(i));
+                        if (z <= route.z(i) || route.z(i+1) != z || route.y(i+1) != y
+                                || route.slope(i) != slope || route.normal(i) != (float)(1/Math.sqrt(1 + slope*slope)))
+                            throw new AssertionError("cable section " + span + " #" + i);
+                        sections++;
+                    }
+                }
+            }
+        }
+        System.out.println("Cable profiles: " + sections + " sections with exact seats and normals");
     }
 
     /// Before, within and past an inclined rope, clipped at the far end.

@@ -121,8 +121,11 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
         s.span = station.span();
         s.flag = RunLight.OFF.still();
         if (s.span == null) return;
-        var end = pos.relative(dir, s.span.run()).above(s.span.baseRise());
-        if (!level.hasChunkAt(end) || !(level.getBlockEntity(end) instanceof RopewayStationEntity other)
+        var end = station.target();
+        // ClientLevel.hasChunk always says yes, even beyond the view radius.
+        var chunks = level.getChunkSource();
+        var terminal = chunks.getChunkNow(end.getX() >> 4, end.getZ() >> 4);
+        if (terminal == null || !(terminal.getBlockEntity(end) instanceof RopewayStationEntity other)
                 || !station.pairedWith(other) || s.mast != 16 * s.span.near()
                 || RopeMastBlock.height(level, end) != s.span.far()) return;
         s.clearLine = s.drive;
@@ -155,7 +158,7 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
         s.arm = (float) Math.toDegrees(16 * running / GondolaRig.DRUM) % 360;
         s.takeUp = (float) Math.sin(Math.PI * running / s.span.run()) * GondolaRig.SLACK;
         var at = pos.relative(dir, (int) Math.round(distance)).above((int) Math.floor(y - drop - .3));
-        if (s.y - s.drop + .72F >= s.ceiling || !level.hasChunkAt(at)) return;
+        if (s.y - s.drop + .72F >= s.ceiling || !chunks.hasChunk(at.getX() >> 4, at.getZ() >> 4)) return;
         s.cabin = true;
         s.cabinLight = LightCoordsUtil.getLightCoords(level, at);
         int quantity = station.basketSize();
@@ -285,7 +288,8 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
             bar(eye,p,v,light,a-.76F,9.88F,-7.4F,a+.76F,10.38F,-3.31F,0xFF79909C,0xFF344961);
             bar(eye,p,v,light,a-.66F,10.38F,z-.88F,a+.66F,12.16F,z+.88F,0xFFEDBC79,0xFF8A573E);
             if (!s.close) bar(eye,p,v,light,x-.7F,9.29F,z-1.92F,x+.7F,13.45F,z+1.92F,0xFF95AAB4,0xFF846546);
-            if (s.drawLead) wire(s,p,v,light,light,x,z,13.5F,0,13.5F,s.mast);
+            if (s.drawLead) wire(s,p,v,light,light,x,z,13.5F,0,13.5F,s.mast,
+                    thickness(s,x,13.5F+s.mast,z),thickness(s,x,13.5F+s.mast,0),0,1);
             if (s.close) {
                 // A polished ram disappears into the stationary damper.
                 // Its two copper collars close up as the car reaches midspan.
@@ -376,26 +380,38 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
     }
 
     private static void wires(State s, PoseStack.Pose pose, VertexConsumer mesh) {
-        RopeSpan span = s.span;
-        int n = 7 + span.run() / 3;
-        double previous = 0;
-        for (int i = 0; i <= n + 1; i++) {
-            double d = i > n ? span.run() : RopeSpan.LEAD + i * (span.run() - 2 * RopeSpan.LEAD) / n;
-            float z0 = (float) previous * 16;
-            float z1 = (float) d * 16;
-            float y0 = (float) span.height(previous) * 16;
-            float y1 = (float) span.height(d) * 16;
-            previous = d;
+        var route = RopeProfile.of(s.span);
+        float previous = -1, left = 0, right = 0;
+        int from = 0;
+        for (int i = 0; i < route.segments(); i++) {
+            float z0 = route.z(i), z1 = route.z(i + 1);
+            float y0 = route.y(i), y1 = route.y(i + 1);
             if (y0 > s.ceiling && y1 > s.ceiling) continue;
+            float slope = route.slope(i), normal = route.normal(i);
             if (y0 > s.ceiling || y1 > s.ceiling) {
                 float cut = z0 + (z1 - z0) * ((s.ceiling - y0) / (y1 - y0));
                 if (y0 > s.ceiling) { z0 = cut; y0 = s.ceiling; }
                 else { z1 = cut; y1 = s.ceiling; }
+                if (z0 >= z1) continue;
+                slope = (y1 - y0) / Math.max(.001F, z1 - z0);
+                normal = RopeProfile.inverseLength(slope);
             }
-            if (z0 >= z1) continue;
-            int from = spanLight(s, z0), to = spanLight(s, z1);
-            wire(s, pose, mesh, from, to, -TRACK, z0, y0, z1, y1, 0);
-            wire(s, pose, mesh, from, to, TRACK, z0, y0, z1, y1, 0);
+            // At a shared knot even the distant silhouette has identical
+            // width and lighting on both sides of the seam.
+            if (z0 != previous) {
+                left = thickness(s, -TRACK, y0, z0);
+                right = thickness(s, TRACK, y0, z0);
+                from = spanLight(s, z0);
+            }
+            int to = spanLight(s, z1);
+            float nextLeft = thickness(s, -TRACK, y1, z1);
+            float nextRight = thickness(s, TRACK, y1, z1);
+            wire(s, pose, mesh, from, to, -TRACK, z0, y0, z1, y1, 0, left, nextLeft, slope, normal);
+            wire(s, pose, mesh, from, to, TRACK, z0, y0, z1, y1, 0, right, nextRight, slope, normal);
+            from = to;
+            previous = z1;
+            left = nextLeft;
+            right = nextRight;
         }
     }
 
@@ -414,13 +430,11 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
     }
 
     private static void wire(State s, PoseStack.Pose pose, VertexConsumer mesh, int from, int to,
-                             float x, float z0, float y0, float z1, float y1, float shift) {
-        float start = thickness(s, x, y0 + shift, z0), end = thickness(s, x, y1 + shift, z1);
+                             float x, float z0, float y0, float z1, float y1, float shift,
+                             float start, float end, float slope, float normal) {
         double t = (s.eye.z() - z0) / (z1 - z0);
         int faces = SolidView.strand(s.eye.x() - x, s.eye.y() - shift, t,
                 y0, y1, start, end, s.ceiling - shift);
-        float slope = (y1 - y0) / Math.max(.001F, z1 - z0);
-        float normal = (float) (1 / Math.sqrt(1 + slope * slope));
         for (; faces != 0; faces &= faces - 1) {
             int face = Integer.numberOfTrailingZeros(faces);
             var quad = LiquidMesh.FACES[face];

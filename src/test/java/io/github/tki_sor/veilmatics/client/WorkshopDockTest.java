@@ -34,6 +34,10 @@ public final class WorkshopDockTest {
         check(watch.observe(4, 25) == PressWatch.Phase.STILL);
         check(watch.observe(9, 30) == PressWatch.Phase.PLATE);
         check(watch.observe(9, 3000) == PressWatch.Phase.PLATE);
+        check(watch.current().mode == ProcessBuffer.IDLE);
+        check(watch.observe(9, 3000, true) == PressWatch.Phase.JAM);
+        check(MachineRoleLabels.focused(PortStencil.PRESS, watch.current().mode, Role.PRODUCT) == Role.PRODUCT);
+        check(watch.observe(9, 3001, false) == PressWatch.Phase.PLATE);
         check(watch.observe(0, 3002) == PressWatch.Phase.EMPTY);
         check(watch.observe(0, 5000) == PressWatch.Phase.EMPTY);
         check(watch.observe(5, 5002) == PressWatch.Phase.STROKE);

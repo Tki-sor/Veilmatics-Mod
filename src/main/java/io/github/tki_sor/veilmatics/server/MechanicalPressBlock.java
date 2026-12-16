@@ -53,6 +53,21 @@ import org.jspecify.annotations.Nullable;
 
 /// 侧轴优先用水力。进度即机内的一份物料，达到末步后出料不再取力。
 public final class MechanicalPressBlock extends Block implements PowerProbeItem.LocalReadout {
+    static final int CATCH = 1;
+
+    @FunctionalInterface public interface StopListener {
+        void update(Level level, BlockPos pos, int code);
+    }
+
+    private static @Nullable StopListener stops;
+    public static void receiveStops(StopListener listener) { stops = listener; }
+
+    @Override protected boolean triggerEvent(BlockState state, Level level, BlockPos pos, int event, int data) {
+        if (event != CATCH) return super.triggerEvent(state, level, pos, event, data);
+        if (level.isClientSide() && stops != null && data >= 0 && data <= 6) stops.update(level, pos, data);
+        return true;
+    }
+
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final IntegerProperty PROGRESS =
             IntegerProperty.create("progress", PressRule.EMPTY, PressRule.READY);
@@ -167,16 +182,18 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
         boolean ore = rawIron(input);
         boolean needsOutlet = feed.needsOutlet();
         // 未接通产线的水力冷轧仍可先暂存一张板，接通后则按下游工位的真实余位启停。
-        if (!needsOutlet && input != null && plateOutlet(level, pos, state).backedUp()) {
-            ModuleBench.press(level, pos, ModuleBench.Stop.OUTPUT);
-            level.scheduleTick(pos, this, 10);
-            return;
-        }
-        if (needsOutlet && (ore && feed.heat == null || level.getBlockState(pos) != state
-                || !plateOutlet(level, pos, state).ready())) {
+        if (needsOutlet && (ore && feed.heat == null || level.getBlockState(pos) != state)) {
             ModuleBench.press(level, pos, ore && feed.heat == null ? ModuleBench.Stop.MATERIAL : ModuleBench.Stop.OUTPUT);
             level.scheduleTick(pos, this, 10);
             return;
+        }
+        if (needsOutlet || input != null) {
+            var outlet = plateOutlet(level, pos, state);
+            if (needsOutlet ? !outlet.ready() : outlet.backedUp()) {
+                outlet.refused(level, pos, state);
+                level.scheduleTick(pos, this, 10);
+                return;
+            }
         }
         boolean powered = false;
         Drive source = Drive.NO_INPUT;
@@ -198,7 +215,12 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
         int interval = PressRule.stepTicks(progress, upgraded);
         level.scheduleTick(pos, this, next == progress ? retry : interval);
         if (next == progress) {
-            ModuleBench.press(level, pos, output == null ? ModuleBench.drive(source) : ModuleBench.Stop.OUTPUT);
+            if (output != null) output.refused(level, pos, state);
+            else {
+                boolean backPressure = source == Drive.MOTOR_BLOCKED || source == Drive.HOPPER_WAIT;
+                ModuleBench.press(level, pos, ModuleBench.drive(source),
+                        backPressure ? discharge(level, pos, state) : null);
+            }
             return;
         }
 
@@ -410,7 +432,8 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
         MOTOR_WINDING("motor_winding"),
         MOTOR_PAUSED("motor_paused"), MOTOR_BLOCKED("motor_blocked"), MOTOR_STANDBY("motor_standby"),
         PRESS_PAUSED("press_paused"), HOPPER_WAIT("hopper_wait"),
-        NO_INPUT("no_input"), ORE_HEAT("ore_heat"), INTAKE_PAUSED("paused"), UNLOADED("unloaded");
+        NO_INPUT("no_input"), ORE_HEAT("ore_heat"), INTAKE_PAUSED("paused"), UNLOADED("unloaded"),
+        MOTOR_OPEN("motor_blocked");
 
         final String message;
         Drive(String message) { this.message = message; }
@@ -472,6 +495,7 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
             var outlet = plateOutlet(level, pos, press);
             if (outlet == PlateOutlet.HOPPER_WAIT) return Drive.HOPPER_WAIT;
             if (outlet == PlateOutlet.UNLOADED) return Drive.UNLOADED;
+            if (outlet == PlateOutlet.MISSING) return Drive.MOTOR_OPEN;
             if (!outlet.ready()) return Drive.MOTOR_BLOCKED;
             SlotChange plate = inventoryOwner == null ? outlet.emptyBarrelSlot() : null;
             boolean upgraded = press.getValue(UPGRADED);
@@ -973,7 +997,8 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
         }
         var output = plateOutlet(level, pos, state);
         if (output.ready()) code |= 256;
-        else if (output.backedUp() || output == PlateOutlet.HOPPER_WAIT) code |= 2048;
+        else if (output.backedUp() || output == PlateOutlet.HOPPER_WAIT
+                || stage == PressRule.READY && output == PlateOutlet.FULL) code |= 2048;
         if (level.isAreaLoaded(pos, 2) && level.hasNeighborSignal(pos)) code |= 512;
         return code;
     }
@@ -1047,6 +1072,14 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
         private static final PlateOutlet HOPPER_WAIT = new PlateOutlet(null, null, "hopper_wait");
 
         boolean ready() { return slot != null || hopper != null || line != null || station != null; }
+
+        /// A plate parked for manual pickup has not been refused by a receiver.
+        void refused(ServerLevel level, BlockPos pos, BlockState state) {
+            if (this == UNLOADED) ModuleBench.press(level, pos, ModuleBench.Stop.UNKNOWN);
+            else if (this == MISSING) ModuleBench.press(level, pos, state.getValue(PROGRESS) == PressRule.READY
+                    ? ModuleBench.Stop.IDLE : ModuleBench.Stop.OUTPUT);
+            else ModuleBench.press(level, pos, ModuleBench.Stop.OUTPUT, discharge(level, pos, state));
+        }
 
         boolean backedUp() {
             return this == BELT_WAIT || this == WRONG_FACE || this == WRONG_RECIPE || this == PAUSED || this == BUSY;

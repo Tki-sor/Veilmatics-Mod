@@ -19,6 +19,11 @@ public final class RopeSpanTest {
                 for (int near = 0; near <= RopeSpan.MAX_MAST; near++) {
                     for (int far = 0; far <= RopeSpan.MAX_MAST; far++) {
                         var tower = new RopeSpan(run, rise, near, far);
+                        if (!tower.reverses(tower.reverse()) || tower.reverses(null)
+                                || tower.reverses(back) != (near == 0 && far == 0)
+                                || tower.reverses(tower) != (rise == 0 && near == far)
+                                || tower.reverses(new RopeSpan(run, -rise, 0, 0, true)))
+                            throw new AssertionError("terminal pair " + tower);
                         var order = new RopeRun(tower, 16, 1, true);
                         var next = order.nextMast(false);
                         var right = order.nextMast(true);

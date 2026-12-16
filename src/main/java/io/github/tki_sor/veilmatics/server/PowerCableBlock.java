@@ -196,7 +196,7 @@ public final class PowerCableBlock extends PipeBlock {
         }
     }
 
-    static @Nullable BlockState loaded(Level level, BlockPos pos) {
+    public static @Nullable BlockState loaded(Level level, BlockPos pos) {
         var chunk = level.getChunkSource().getChunkNow(SectionPos.blockToSectionCoord(pos.getX()),
                 SectionPos.blockToSectionCoord(pos.getZ()));
         return chunk == null ? null : chunk.getBlockState(pos);

@@ -5,6 +5,7 @@ import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.client.process.ProcessArt;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
 import io.github.tki_sor.veilmatics.server.PenstockBlock;
+import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import io.github.tki_sor.veilmatics.server.WeirBlock;
 import io.github.tki_sor.veilmatics.server.HeadRunnerBlock;
 import io.github.tki_sor.veilmatics.server.SaddlePipeBlock;
@@ -96,8 +97,8 @@ public final class WaterLineOverlay {
 
     /// 0 = detached; -1 is a second HUD vertex at the same physical location.
     private static int socket(ClientLevel level, BlockPos pos, Direction face) {
-        if (!level.hasChunkAt(pos)) return 0;
-        var state = level.getBlockState(pos);
+        var state = PowerCableBlock.loaded(level, pos);
+        if (state == null) return 0;
         if (state.getBlock() instanceof SaddlePipeBlock) {
             if (!FluidPipeBlock.coupled(state, face)) return 0;
             return SaddlePipeBlock.passage(face) == SaddlePipeBlock.upper(state) ? 1 : -1;
@@ -195,6 +196,12 @@ public final class WaterLineOverlay {
                 || path.vertex(CircuitTrace.lowerLane(pos.asLong())) >= 0)) dirty = true;
     }
 
+    static void streamed(ClientLevel level, boolean leaving) {
+        if (level != seen.get()) return;
+        inspected = null;
+        if (leaving && count != 0) dirty = true;
+    }
+
     /// F1 suppresses HUD events. Clear the probe immediately on release even while filming.
     @SubscribeEvent public static void detach(ClientTickEvent.Post event) {
         if (seen.get() == null && history.isEmpty()) return;
@@ -218,7 +225,7 @@ public final class WaterLineOverlay {
         long current = coverage.slot(now / PowerWindow.TICKS);
         if (dirty || slot != current) rebuild(world, current);
         var target = PowerLineOverlay.target(mc);
-        var state = target == null || !world.hasChunkAt(target) ? null : world.getBlockState(target);
+        var state = target == null ? null : PowerCableBlock.loaded(world, target);
         int over = state != null && state.getBlock() instanceof SaddlePipeBlock ? SaddlePipeBlock.upper(state) : 0;
         boolean focused = target != null && (over == 0 ? path.select(target.asLong())
                 : path.selectBoth(target.asLong(), CircuitTrace.lowerLane(target.asLong())));
@@ -316,6 +323,8 @@ public final class WaterLineOverlay {
                 EngineeringUnits.volume(minimum)), 34);
         var fault = interruption;
         if (fault == null || fault.at().getY() > WorkshopCutaway.ceiling()) return;
+        var fitting = PowerCableBlock.loaded(level, fault.at());
+        if (fitting == null) return;
         var p = project(view, fault.at());
         boolean clear = p != null && PowerLineOverlay.sight(level, view.eye(), fault.at());
         if (clear) {
@@ -330,7 +339,7 @@ public final class WaterLineOverlay {
             // itself, naming the correct service level rather than drawing through the ceiling.
             p = machine;
         }
-        boolean selector = level.hasChunkAt(fault.at()) && level.getBlockState(fault.at()).getBlock() instanceof ShuttleValveBlock;
+        boolean selector = fitting.getBlock() instanceof ShuttleValveBlock;
         FactoryLabels.submit(g, p.x(), p.y(), alert, Component.translatable(
                 "factory.veilmatics.flow." + (selector ? "valve" : fault.capped() ? "cap" : "gap"), fault.at().getY()), 33);
     }

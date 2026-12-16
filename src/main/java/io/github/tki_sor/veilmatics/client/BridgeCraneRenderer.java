@@ -90,13 +90,13 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
         var face = crane.direction();
         float reach = stroke.reach(t);
         var at = pos.relative(face, Math.round(reach)).below();
-        if (!level.hasChunkAt(at)) return;
         double dx = camera.x - pos.getX() - .5 - face.getStepX() * reach;
         double dz = camera.z - pos.getZ() - .5 - face.getStepZ() * reach;
         double dy = camera.y - pos.getY();
         double d2 = dx * dx + dy * dy + dz * dz;
         if (d2 > FreightSight.FOLLOW_HOIST * FreightSight.FOLLOW_HOIST && !CameraController.planning()) return;
 
+        if (!level.getChunkSource().hasChunk(at.getX() >> 4, at.getZ() >> 4)) return;
         state.visible = true;
         state.near = d2 < 28 * 28;
         state.detail = d2 < 15 * 15;

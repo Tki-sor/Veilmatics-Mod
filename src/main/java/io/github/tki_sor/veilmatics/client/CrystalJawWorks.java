@@ -55,10 +55,7 @@ final class CrystalJawWorks {
                 : .85f + 1.7f * ease(s.discharge * 6) - 2.55f * ease((s.discharge - .75f) * 4);
         for (int sign = -1; sign <= 1; sign += 2) {
             float x = sign * 5.97f;
-            if (s.pitch == 90)
-                solid(eye, m, out, light, x - .83f, 2.48f, -3.88f, x + .83f, 4.68f, -3.48f, s.hoistLens);
-            else
-                solid(eye, m, out, light, x - .82f, 4.37f, -3.84f, x + .82f, 5.37f, -.45f, s.hoistLens);
+            shoulder(m, out, s, sign * 6.65f);
             if (s.far && drop == 0) continue;
             if (drop > .04f)
                 solid(eye, m, out, light, x - .73f, foot + 1.35f, -1.05f, x + .73f, -5.68f, 1.05f,
@@ -75,6 +72,21 @@ final class CrystalJawWorks {
                     0xffd6ccfb, 0xffb297e1, 0xff674788);
             solid(eye, m, out, light, chip - .44f, y + 1.74f, -.43f, chip + .44f, y + 2.36f, .43f,
                     0xffe2daf9, 0xffb297e1, 0xff8765ba);
+        }
+    }
+
+    /// Wrap the lens onto the outer cheek. The receiver covers the roof;
+    /// a flush light on the wall mount would also sit behind the steel vent.
+    private static void shoulder(PoseStack.Pose m, VertexConsumer out, HydroKinetics.State s, float x) {
+        var lens = s.hoistLens;
+        if (s.pitch == 90) {
+            solid(s.eye, m, out, lens.light(s.lightCoords), x - 1.12f, .75f, -4.26f, x + 1.12f, 4.06f, -2.66f,
+                    lens.side(), lens.top(), lens.shade());
+        } else if (s.pitch == 180) {
+            solid(s.eye, m, out, lens.light(s.lightCoords), x - 1.12f, -3.46f, -4.26f, x + 1.12f, -.5f, -2.66f,
+                    lens.shade(), lens.side(), lens.top());
+        } else {
+            solid(s.eye, m, out, s.lightCoords, x - 1.12f, 4.04f, -3.75f, x + 1.12f, 5.46f, -.5f, lens);
         }
     }
 }

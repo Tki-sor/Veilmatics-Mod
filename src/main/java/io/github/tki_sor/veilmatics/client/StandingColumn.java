@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.simulation.TowerHead;
+import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import io.github.tki_sor.veilmatics.server.SurgeTankBlock;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import io.github.tki_sor.veilmatics.simulation.ReserveGlass;
@@ -181,6 +182,14 @@ final class StandingColumn {
         if (!rebuild && CHUNKS.contains(chunk.pack())) rebuild = true;
     }
 
+    /// A returning tank must publish its current charge before it can wet the line again.
+    static void unloaded(ChunkPos chunk) {
+        if (!rebuild && !CHUNKS.contains(chunk.pack())) return;
+        SOURCES.keySet().removeIf(chunk::contains);
+        if (SOURCES.isEmpty()) clear();
+        else rebuild = true;
+    }
+
     static @Nullable Span at(Object pipe) { return WET.get(pipe); }
 
     static boolean charged(Level level, long now, BlockPos pipe) {
@@ -189,8 +198,8 @@ final class StandingColumn {
     }
 
     private static int read(Level level, BlockPos pos) {
-        if (!level.hasChunkAt(pos)) return 0;
-        var state = level.getBlockState(pos);
+        var state = PowerCableBlock.loaded(level, pos);
+        if (state == null) return 0;
         if (state.getBlock() instanceof SurgeTankBlock) return RESERVE;
         return SightGlass.bore(state);
     }

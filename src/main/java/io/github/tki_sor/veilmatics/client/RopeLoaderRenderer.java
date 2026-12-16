@@ -5,7 +5,6 @@ import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.RopeLoaderEntity;
-import io.github.tki_sor.veilmatics.server.TransportBlockEntity;
 import io.github.tki_sor.veilmatics.simulation.CableFeed;
 import io.github.tki_sor.veilmatics.simulation.ConveyorMotion;
 import io.github.tki_sor.veilmatics.simulation.GondolaRig;
@@ -18,7 +17,6 @@ import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
@@ -50,7 +48,7 @@ public final class RopeLoaderRenderer implements BlockEntityRenderer<RopeLoaderE
         boolean active, loaded, near, receiver, upright, blocked;
         int goal, count, lane;
         float turn, load, placing;
-        float startX, startZ, startYaw, startWidth, startHeight;
+        float startZ, startWidth, startHeight;
         RunLight.Lens needle = RunLight.IDLE.still(), outlet = RunLight.IDLE.still();
     }
 
@@ -97,17 +95,11 @@ public final class RopeLoaderRenderer implements BlockEntityRenderer<RopeLoaderE
         s.icon = deck.icon(table.article(), level);
         if (s.icon == null) return;
         s.upright = CarriedPart.upright(table.article(), s.icon.getModelBoundingBox());
-        if (!s.receiver && s.placing < 1) {
-            var source = pos.relative(face);
-            var entry = level.hasChunkAt(source) && level.getBlockEntity(source) instanceof TransportBlockEntity belt
-                    ? belt.entrySide() : face;
-            intake(s, face, entry);
-        }
+        if (!s.receiver && s.placing < 1) intake(s);
     }
 
-    /// Until the pan accepts a piece it rests behind the belt's end stop.
-    /// Start at that footprint, including the tangent of a curved approach.
-    private static void intake(State s, Direction face, Direction entry) {
+    /// Both straight and turning conveyors seat the parcel square to the pan.
+    private static void intake(State s) {
         var box = s.icon.getModelBoundingBox();
         float w = (float) box.getXsize(), h = (float) box.getYsize(), d = (float) box.getZsize();
         boolean flat = s.upright || ConveyorMotion.laidFlat(w, h, d);
@@ -115,20 +107,7 @@ public final class RopeLoaderRenderer implements BlockEntityRenderer<RopeLoaderE
         float scale = TransportRenderer.cargoScale(span);
         s.startWidth = 16 * span * scale;
         s.startHeight = 16 * (flat ? h : d) * scale;
-        float length = flat ? d : h;
-        boolean bend = entry.getAxis().isHorizontal() && entry.getAxis() != face.getAxis();
-        float radius = .5F * scale * (bend ? (float) Math.hypot(w, length) : length);
-        float stop = ConveyorMotion.terminal(1, radius, bend);
-        if (bend) {
-            float side = entry == face.getClockWise() ? 1 : -1;
-            s.startX = 8 + side * 16 * ConveyorMotion.cornerOffset(stop);
-            s.startZ = 16 * ConveyorMotion.cornerOffset(1 - stop) - 8;
-            s.startYaw = Mth.wrapDegrees(BeltContact.bearing(entry, face.getOpposite(), stop, true, false) - s.turn);
-        } else {
-            s.startX = 8;
-            s.startZ = 16 * (stop - 1);
-            s.startYaw = 0;
-        }
+        s.startZ = 16 * (ConveyorMotion.terminal(.5F * scale * (flat ? d : h)) - 1);
     }
 
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
@@ -202,8 +181,7 @@ public final class RopeLoaderRenderer implements BlockEntityRenderer<RopeLoaderE
                 // One new piece arrives. Only show a second silhouette if
                 // the physical tray really has at least one older piece.
                 float top = Mth.lerp(t, 16 * (ConveyorMotion.DECK + .008F), y+.01F) + 6*t*(1-t);
-                poses.translate(Mth.lerp(t, state.startX, 8), top, Mth.lerp(t, state.startZ, CableFeed.PAN_Z));
-                if (state.startYaw != 0) poses.rotateDegrees(Axis.YP, state.startYaw * (1-t));
+                poses.translate(8, top, Mth.lerp(t, state.startZ, CableFeed.PAN_Z));
                 CarriedPart.bed(state.icon, poses, out, light, Mth.lerp(t, state.startWidth, CableFeed.TRAY),
                         Mth.lerp(t, state.startHeight, CableFeed.HEADROOM), state.upright);
             }

@@ -5,6 +5,7 @@ import io.github.tki_sor.veilmatics.server.PairingDrumBlock;
 import io.github.tki_sor.veilmatics.server.PickerArmEntity;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlockEntity;
+import io.github.tki_sor.veilmatics.simulation.ConveyorMotion;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
@@ -89,7 +90,8 @@ final class BeltContact {
         boolean fine = state.fine;
         collector.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, out) -> {
             // Flush top faces only. No full 3D frame behind a flat item.
-            LiquidMesh.cap(pose, out, world, -.223F, .004F, -.156F, .223F, .156F, 0xff172831);
+            float x = ConveyorMotion.SHOE_X, z = ConveyorMotion.SHOE_Z;
+            LiquidMesh.cap(pose, out, world, -x, .004F, -z, x, z, 0xff172831);
             if (fine) {
                 LiquidMesh.cap(pose, out, world, -.244F, .005F, -.124F, -.203F, .124F, 0xff445963);
                 LiquidMesh.cap(pose, out, world, .203F, .005F, -.124F, .244F, .124F, 0xff445963);

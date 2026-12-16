@@ -79,7 +79,7 @@ public final class CanopyDraft {
 
     static boolean start(ClientLevel level, BlockPos pos) {
         if (!CanopyPermit.holds(Minecraft.getInstance().player.getMainHandItem())
-                || !level.hasChunkAt(pos) || !level.getBlockState(pos).is(ContentRegistry.RAIN_CROWN.get())) return false;
+                || !WorkshopPicking.loaded(level, pos) || !level.getBlockState(pos).is(ContentRegistry.RAIN_CROWN.get())) return false;
         job = new CanopyDraft(pos);
         return true;
     }

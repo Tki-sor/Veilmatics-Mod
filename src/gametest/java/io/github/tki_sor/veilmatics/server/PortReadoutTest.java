@@ -9,6 +9,7 @@ import static io.github.tki_sor.veilmatics.server.PortStencil.ELECTROLYSIS;
 import com.mojang.authlib.GameProfile;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.PortReadout.Probe;
+import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -101,6 +102,8 @@ public final class PortReadoutTest {
         test.tickBlock(SITE);
         var buffer = test.getBlockEntity(SITE, ProcessBuffer.class);
         assertPort(test, buffer, ProcessBuffer.JAMMED, feed, PortStencil.INFUSER, MoonInfuserBlock.FILL_CELL);
+        test.assertValueEqual(Port.blocked(buffer.getUpdateTag(level.registryAccess())
+                .getByteOr("outlets", (byte) Port.DEFAULT)), Port.LEFT, "充匣堵塞应显示在西侧共桶");
         test.assertValueEqual(block.readStatus(level, pos, level.getBlockState(pos)),
                 Component.translatable("status.veilmatics.moon.status", MoonInfuserBlock.moonChargeCapacity(), 0,
                         Component.translatable("status.veilmatics.moon.role.charge").append(" · ")
@@ -132,6 +135,8 @@ public final class PortReadoutTest {
         for (int i = 0; i < swap.getContainerSize(); i++) swap.setItem(i, new ItemStack(full, 2));
         test.tickBlock(SITE);
         assertPort(test, buffer, ProcessBuffer.JAMMED, cell, PortStencil.INFUSER, MoonInfuserBlock.DRAW_CELL);
+        test.assertValueEqual(Port.blocked(buffer.getUpdateTag(level.registryAccess())
+                .getByteOr("outlets", (byte) Port.DEFAULT)), Port.RIGHT, "退匣堵塞应显示在东侧共桶");
         test.assertValueEqual(block.readStatus(level, pos, level.getBlockState(pos)),
                 Component.translatable("status.veilmatics.moon.status", 0, 0,
                         Component.translatable("status.veilmatics.moon.role.steel").append(" · ")

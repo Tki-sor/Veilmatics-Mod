@@ -7,6 +7,7 @@ import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.AmethystCollectorBlock;
 import io.github.tki_sor.veilmatics.server.EnergyBuffer;
 import io.github.tki_sor.veilmatics.server.FlywheelStarterBlock;
+import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import io.github.tki_sor.veilmatics.server.SupplyYokeBlock;
 import io.github.tki_sor.veilmatics.server.HydraulicDrive;
 import io.github.tki_sor.veilmatics.server.MineHead;
@@ -297,14 +298,19 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         for (var side : FACES) {
             if (side.getAxis() == axis) continue;
             var point = pos.relative(side);
-            if (!level.hasChunkAt(point)) continue;
-            var flow = level.getFluidState(point);
+            var contact = PowerCableBlock.loaded(level, point);
+            if (contact == null) continue;
+            var flow = contact.getFluidState();
             if (flow.getType() != Fluids.WATER || flow.isSource()) continue;
             // getFlow samples the adjacent horizontal cells. At the streamed edge
             // use the wet contact alone rather than ask for an unloaded neighbour.
-            var velocity = level.hasChunkAt(point.north()) && level.hasChunkAt(point.south())
-                    && level.hasChunkAt(point.east()) && level.hasChunkAt(point.west())
-                    ? flow.getFlow(level, point) : Vec3.ZERO;
+            var chunks = level.getChunkSource();
+            int x = point.getX(), z = point.getZ();
+            boolean ready = ((x & 15) != 0 || chunks.hasChunk((x - 1) >> 4, z >> 4))
+                    && ((x & 15) != 15 || chunks.hasChunk((x + 1) >> 4, z >> 4))
+                    && ((z & 15) != 0 || chunks.hasChunk(x >> 4, (z - 1) >> 4))
+                    && ((z & 15) != 15 || chunks.hasChunk(x >> 4, (z + 1) >> 4));
+            var velocity = ready ? flow.getFlow(level, point) : Vec3.ZERO;
             return WheelMotion.impulse(axis == Direction.Axis.X, side.getStepX(), side.getStepY(), side.getStepZ(),
                     velocity.x, velocity.y, velocity.z);
         }

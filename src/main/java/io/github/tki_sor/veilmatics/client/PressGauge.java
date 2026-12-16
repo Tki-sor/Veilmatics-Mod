@@ -26,7 +26,7 @@ final class PressGauge {
         boolean clear = (state & 256) != 0;
         boolean held = (state & 512) != 0;
         boolean cold = (state & 1024) != 0;
-        boolean blocked = !clear && (stage == PressRule.READY || (state & 2048) != 0);
+        boolean blocked = !clear && (state & 2048) != 0;
         var client = Minecraft.getInstance();
         if (client.level == null) return;
         long at = client.level.getGameTime();
@@ -45,10 +45,10 @@ final class PressGauge {
                 : stalled ? "paused" : stage != 0 ? "stroke"
                 : held ? "locked" : cold ? "cold" : batch == 0 ? "idle" : "staged";
         int ink = blocked || stalled || cold || stage == 0 && held ? BRASS
-                : staticStock || stage == 0 && batch == 0 ? PAPER : ON;
+                : staticStock || stage == PressRule.READY || stage == 0 && batch == 0 ? PAPER : ON;
         g.fill(x,y,x+109,y+64,0xFF0A141A);
         g.fill(x,y,x+2,y+64,ink);
-        var tag = staticStock ? phase.label : Component.translatable("machine_ports.veilmatics.press."+label);
+        var tag = staticStock && !blocked ? phase.label : Component.translatable("machine_ports.veilmatics.press."+label);
         int end = x + 103;
         var total = stage + "/" + PressRule.READY;
         g.text(font, total, end-font.width(total), y+5, PAPER, false);

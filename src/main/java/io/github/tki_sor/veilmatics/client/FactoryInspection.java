@@ -139,7 +139,7 @@ final class FactoryInspection {
                 observed = pos.immutable();
             }
             time = tick;
-            var phase = press.observe(state.getValue(MechanicalPressBlock.PROGRESS), tick);
+            var phase = press.observe(state.getValue(MechanicalPressBlock.PROGRESS), tick, PressWorks.stoppedAt(level, pos) != null);
             return new Row(phase.mode, phase.label, null);
         }
         observed = null;

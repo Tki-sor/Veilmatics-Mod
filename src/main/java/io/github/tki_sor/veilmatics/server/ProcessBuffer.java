@@ -233,6 +233,10 @@ public final class ProcessBuffer extends EnergyBuffer {
     /// Only the first blocked socket is exposed. No stack, filter or stock count.
     public @Nullable Role faultPort() { return faultPort; }
     public int recipe() { return program; }
+    static boolean tracksRefusal(BlockState state) {
+        return state.getBlock() instanceof ElectricWorkshopBlock || state.getBlock() instanceof MoonInfuserBlock;
+    }
+
     static boolean thermalOutlet(BlockState state) {
         var block = state.getBlock();
         return block instanceof AlloyFurnaceBlock || block instanceof RockCondenserBlock || block instanceof LavaLadleBlock;
@@ -839,7 +843,7 @@ public final class ProcessBuffer extends EnergyBuffer {
     private int visibleMode() {
         int current = mode();
         if (current != JAMMED || faultPort == null || !(level instanceof ServerLevel server)
-                || !(getBlockState().getBlock() instanceof ElectricWorkshopBlock)) return current;
+                || !tracksRefusal(getBlockState())) return current;
         var ports = MachinePorts.resolve(server, worldPosition, getBlockState());
         var now = CellEnvelope.port(ports.front(), ports.side(faultPort));
         return now == CellMotion.Port.blocked(outlets) ? JAMMED : IDLE;

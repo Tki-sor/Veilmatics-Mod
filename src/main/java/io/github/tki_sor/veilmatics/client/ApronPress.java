@@ -122,7 +122,7 @@ final class ApronPress {
         s.face(BRASS, 6.84f, 5.15f,3.25f, 10.85f,3.55f);
     }
 
-    static void crown(SheetMetal s, Phase phase) {
+    static void crown(SheetMetal s, Phase phase, int flow) {
         boolean shut = phase == Phase.PAUSE || phase == Phase.SHUT;
         s.face(BLACK, BED, 4.375f,4.375f, 11.625f,11.625f);
         if (shut || phase == Phase.FROST || phase == Phase.FULL) {
@@ -136,14 +136,20 @@ final class ApronPress {
             return;
         }
         if (phase == Phase.RAIN) {
-            // Four banks converge towards the open drain; nothing travels
-            // out of the well, even when the crown alone has caught rain.
             s.face(DEEP,WET-.05f, 4.375f,4.375f, 11.625f,11.625f);
             s.face(BLACK,WET, 6.5f,6.5f, 9.5f,9.5f);
+            float lip = 6f + (15 - flow) * (3f / 32);
+            slat(s,5.25f,lip);
+            slat(s,16-lip,10.75f);
+        } else {
+            slat(s,5.75f,6.5f);
+            slat(s,9.5f,10.25f);
         }
-        for (float x : new float[] { 5.75f, 7.625f, 9.5f }) {
-            s.raised(INK,GREY, 5.125f,5.75f, x,4.25f, x+.75f,11.75f);
-            s.face(NAVY,5.125f, x+.75f,4.25f, x,11.75f);
-        }
+        slat(s,7.625f,8.375f);
+    }
+
+    private static void slat(SheetMetal s, float left, float right) {
+        s.raised(INK,GREY, 5.125f,5.75f, left,4.25f, right,11.75f);
+        s.face(NAVY,5.125f, right,4.25f, left,11.75f);
     }
 }

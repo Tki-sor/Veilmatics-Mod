@@ -15,7 +15,8 @@ final class PressWatch {
         BILLET(ProcessBuffer.IDLE, "factory.veilmatics.billet"),
         STROKE(ProcessBuffer.RUNNING, "machine_ports.veilmatics.press.stroke"),
         STILL(ProcessBuffer.PAUSED, "factory.veilmatics.pause"),
-        PLATE(ProcessBuffer.RUNNING, "factory.veilmatics.awaiting_pickup");
+        PLATE(ProcessBuffer.IDLE, "factory.veilmatics.awaiting_pickup"),
+        JAM(ProcessBuffer.JAMMED, "machine_ports.veilmatics.press.blocked");
 
         final int mode;
         final Component label;
@@ -34,7 +35,15 @@ final class PressWatch {
     }
 
     Phase observe(int stage, long now) {
-        if (previous != stage || now < changed) {
+        return observe(stage, now, false);
+    }
+
+    Phase observe(int stage, long now, boolean refused) {
+        if (refused) {
+            phase = Phase.JAM;
+            previous = stage;
+            changed = now;
+        } else if (previous != stage || now < changed || phase == Phase.JAM) {
             boolean advanced = previous >= PressRule.EMPTY && stage > previous && now >= changed;
             phase = switch (stage) {
                 case PressRule.EMPTY -> Phase.EMPTY;

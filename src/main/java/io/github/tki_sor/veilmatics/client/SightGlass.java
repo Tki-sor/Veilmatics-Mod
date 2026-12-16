@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
+import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import io.github.tki_sor.veilmatics.server.SaddlePipeBlock;
 import io.github.tki_sor.veilmatics.server.ShuttleValveBlock;
 import io.github.tki_sor.veilmatics.server.GlassPulse;
@@ -88,8 +89,8 @@ public final class SightGlass {
             if (cursor.getY() > ceiling) continue;
             var stroke = ACTIVE.get(cursor);
             if (stroke == null && (!side.getAxis().isHorizontal() || !ACTIVE.containsKey(upper))) continue;
-            if (!level.hasChunkAt(cursor)) continue;
-            var state = level.getBlockState(cursor);
+            var state = PowerCableBlock.loaded(level, cursor);
+            if (state == null) continue;
             var outlet = side.getOpposite();
             boolean valve = state.getBlock() instanceof ShuttleValveBlock;
             if (valve) {
@@ -162,6 +163,7 @@ public final class SightGlass {
         if (event.getLevel() instanceof ClientLevel level) {
             var chunk = event.getChunk().getPos();
             Minecraft.getInstance().execute(() -> {
+                WaterLineOverlay.streamed(level, false);
                 if (world == level) StandingColumn.changed(chunk);
             });
         }
@@ -171,8 +173,9 @@ public final class SightGlass {
         if (!(event.getLevel() instanceof ClientLevel level)) return;
         var chunk = event.getChunk().getPos();
         Minecraft.getInstance().execute(() -> {
+            WaterLineOverlay.streamed(level, true);
             if (world != level) return;
-            StandingColumn.changed(chunk);
+            StandingColumn.unloaded(chunk);
             if (ACTIVE.isEmpty()) return;
             var gone = new ArrayList<BlockPos>();
             for (var stroke : ACTIVE.values()) if (chunk.contains(stroke.pos)) gone.add(stroke.pos);
@@ -221,11 +224,11 @@ public final class SightGlass {
                 continue;
             }
             if (pos.getY() > ceiling || !event.getFrustum().isVisible(stroke.bounds)) continue;
-            if (!level.hasChunkAt(pos)) {
+            var state = PowerCableBlock.loaded(level, pos);
+            if (state == null) {
                 iterator.remove();
                 continue;
             }
-            var state = level.getBlockState(pos);
             int ports = SaddleGlass.connected(bore(state), key);
             if (ports == 0) {
                 iterator.remove();
@@ -263,7 +266,7 @@ public final class SightGlass {
         for (var span : resting) {
             var pos = span.pos();
             if (pos.getY() > ceiling || ACTIVE.containsKey(span.key())
-                    || !event.getFrustum().isVisible(span.bounds()) || !level.hasChunkAt(pos)) continue;
+                    || !event.getFrustum().isVisible(span.bounds()) || !WorkshopPicking.loaded(level, pos)) continue;
             if (frame == null) frame = new Frame(capacity, time, partial);
             frame.still((float) (pos.getX() + .5 - camera.x), (float) (pos.getY() + .5 - camera.y),
                     (float) (pos.getZ() + .5 - camera.z), LightCoordsUtil.getLightCoords(level, pos), span);

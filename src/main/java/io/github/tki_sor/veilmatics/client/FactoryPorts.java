@@ -163,7 +163,7 @@ final class FactoryPorts {
             if (press != null) {
                 var before = press.current();
                 var stage = level.getBlockState(pos).getValue(MechanicalPressBlock.PROGRESS);
-                var phase = press.observe(stage, level.getGameTime());
+                var phase = press.observe(stage, level.getGameTime(), PressWorks.stoppedAt(level, pos) != null);
                 if (phase != before) caption = null;
                 return phase.mode;
             }
@@ -175,6 +175,7 @@ final class FactoryPorts {
 
         @Nullable Role faultPort(int mode) {
             if (station != null) return station.fault();
+            if (press != null) return mode == ProcessBuffer.JAMMED ? Role.PRODUCT : null;
             if (mode != ProcessBuffer.NO_STOCK && mode != ProcessBuffer.JAMMED && mode != ProcessBuffer.DRY)
                 return null;
             return level.getBlockEntity(pos) instanceof ProcessBuffer unit ? unit.faultPort() : null;

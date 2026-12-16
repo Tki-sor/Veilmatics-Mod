@@ -15,6 +15,8 @@ import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
 import io.github.tki_sor.veilmatics.server.CellEnvelope;
+import io.github.tki_sor.veilmatics.server.MoonInfuserBlock;
+import io.github.tki_sor.veilmatics.simulation.MoonCycle;
 import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.CellMotion;
@@ -57,7 +59,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
 
     public static final class State extends BlockEntityRenderState {
         static final int HIDDEN = 0, TANK = 1, BOILER = 2, CELL = 3, ASSEMBLER = 4, FORGE = 5,
-                QUENCH = 6, LADLE = 7, RISER = 8, SOLAR = 9, THERMO = 10, RIFFLE = 11, THROTTLE = 12, DRUM = 13, SWAGE = 14, CRANK = 15, BLAST = 16;
+                QUENCH = 6, LADLE = 7, RISER = 8, SOLAR = 9, THERMO = 10, RIFFLE = 11, THROTTLE = 12, DRUM = 13, SWAGE = 14, CRANK = 15, BLAST = 16, INFUSER = 17;
         int kind;
         int towerLinks;
         int blastCourses, crownLight;
@@ -239,6 +241,15 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             state.shaftAngle = state.active ? age * (360f / PowerWindow.TICKS) : 0;
             return;
         }
+        if (block.getBlock() instanceof MoonInfuserBlock) {
+            state.kind = State.INFUSER;
+            state.facing = block.getValue(MoonInfuserBlock.FACING);
+            state.phase = block.getValue(MoonInfuserBlock.PROGRESS);
+            state.mark = block.getValue(MoonInfuserBlock.CHARGE);
+            state.recipe = entity.recipe();
+            materialStroke(entity, state, world, partial, MoonCycle.STEP);
+            return;
+        }
         if (block.getBlock() instanceof AlloyFurnaceBlock) {
             state.kind = State.FORGE;
             state.facing = block.getValue(AlloyFurnaceBlock.FACING);
@@ -360,6 +371,10 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         }
         if (state.kind == State.SOLAR) {
             SunDrum.submit(state, poses, out, camera);
+            return;
+        }
+        if (state.kind == State.INFUSER) {
+            InfusionWorks.submit(state, poses, out, camera);
             return;
         }
         if (state.kind == State.FORGE) {

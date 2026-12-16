@@ -6,6 +6,7 @@ public final class ConveyorMotionTest {
     private ConveyorMotionTest() {}
 
     public static void main(String[] args) {
+        dockedTurn();
         dieTransfer();
         trialRoute();
         for (int lane = -18; lane <= 18; lane++) {
@@ -68,11 +69,8 @@ public final class ConveyorMotionTest {
         for (int mm = 25; mm <= 250; mm++) {
             float r = mm / 1000F;
             checkRampAtCorner(r);
-            float stop = ConveyorMotion.terminal(1, r, false);
-            float bend = ConveyorMotion.terminal(1, r, true);
+            float stop = ConveyorMotion.terminal(r);
             check(stop >= .5 && 1 - stop > r);
-            check(bend >= .5 && .5 * Math.cos(bend * Math.PI / 2) > r);
-            check(ConveyorMotion.terminal(.48F, r, true) == .48F);
             for (int incoming = -1; incoming <= 1; incoming++) {
                 for (int outgoing = -1; outgoing <= 1; outgoing++) {
                     float seam = ConveyorMotion.edge(r, 0, incoming, outgoing);
@@ -94,6 +92,25 @@ public final class ConveyorMotionTest {
                     }
                 }
             }
+        }
+    }
+
+    private static void dockedTurn() {
+        for (float z : new float[]{.04F, .16F, 6.75F / 32}) {
+            float previous = ConveyorMotion.cornerOffset(.5F);
+            for (int i = 0; i <= 128; ++i) {
+                float t = ConveyorMotion.squareUp(.5F + i / 256F);
+                float in = ConveyorMotion.cornerOffset(t);
+                float out = ConveyorMotion.cornerOffset(1 - t);
+                float dock = ConveyorMotion.dockOffset(in, out, z);
+                float sin = 1 - 2 * in, cos = 1 - 2 * out;
+                check(dock >= previous && dock <= out + 1e-6F);
+                check(dock + z * sin + 6.75F / 32 * cos <= .47F);
+                check(dock + .156F * sin + .223F * cos <= .47F);
+                check(dock + .124F * sin + .246F * cos <= .47F);
+                previous = dock;
+            }
+            check(previous == ConveyorMotion.terminal(z) - .5F);
         }
     }
 

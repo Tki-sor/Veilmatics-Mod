@@ -225,7 +225,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
             float extent = exit.getAxis() == Direction.Axis.X ? halfX : halfZ;
             float offset = LiftKinematics.catchOffset(progress);
             if (!through) {
-                float contact = ConveyorMotion.terminal(1F, extent, false);
+                float contact = ConveyorMotion.terminal(extent);
                 offset = ConveyorMotion.coast(offset + .5F, contact) - .5F;
                 state.stopDirection = exit;
                 state.stopSlope = 0;
@@ -297,6 +297,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
             state.guide = SplitterFace.capture(entity, camera, level.getGameTime(), partialTicks, age);
         if (bend) progress = ConveyorMotion.turn(progress);
         float pickup = 0;
+        boolean dock = false;
         boolean moving = age < entity.travelTicks();
         boolean belt = block.is(ContentRegistry.BELT.get()) && !splitter;
         if (progress >= .5F && (belt
@@ -311,14 +312,18 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
             if (state.lot != null && state.lot.order().paused()) {
                 progress = ConveyorMotion.coast(progress, Math.max(.5F, .88F - halfZ));
             } else if (!(receiver.getBlock() instanceof TransportBlock) || !ConveyorGeometry.admits(receiver, exit, down, false)) {
-                float extent = bend ? (float) Math.hypot(halfX, halfZ) : halfZ;
                 boolean jaw = belt && rise <= 0 && !down && receiver.getBlock() instanceof PickerArmBlock;
-                // The jaws meet the load four pixels before the seam, even
-                // on a quarter circle (cos(2π/6) = 1/2).
-                if (jaw) pickup = Math.min(1, 2 * progress - 1);
-                float stop = jaw ? (bend ? 2F / 3F : .75F) : ConveyorMotion.terminal(1F, extent, bend);
-                progress = ConveyorMotion.coast(progress, stop);
-                moving &= progress < stop;
+                if (bend && !jaw) {
+                    dock = true;
+                    progress = ConveyorMotion.squareUp(progress);
+                } else {
+                    // The jaws meet the load four pixels before the seam,
+                    // even on a quarter circle (cos(2π/6) = 1/2).
+                    if (jaw) pickup = Math.min(1, 2 * progress - 1);
+                    float stop = jaw ? (bend ? 2F / 3F : .75F) : ConveyorMotion.terminal(halfZ);
+                    progress = ConveyorMotion.coast(progress, stop);
+                    moving &= progress < stop;
+                }
                 state.stopDirection = exit;
                 state.stopSlope = rise;
                 state.stopLift = ConveyorMotion.rollerLift(age, entity.travelTicks());
@@ -342,8 +347,10 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         if (block.is(ContentRegistry.BELT.get())) {
             double range = entity.getBlockPos().distToCenterSqr(camera);
             state.fine = range < 16 * 16;
-            if (moving && age >= 0 && range < 26 * 26)
-                state.rollers = BeltSkin.moving(level, entity.getBlockPos(), block);
+            if (moving && age >= 0 && range < 26 * 26) {
+                var skin = BeltSkin.moving(level, entity.getBlockPos(), block);
+                if (skin != null) state.rollers = skin.from(entry);
+            }
             boolean mouth = state.rollers != null ? state.rollers.lift : raised
                     || block.getValue(TransportBlock.SLOPE) != TransportBlock.Slope.DOWN
                     && level.getBlockState(entity.getBlockPos().below()).getBlock() instanceof TransportBlock.Lift;
@@ -376,9 +383,11 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
             float b = ConveyorMotion.cornerOffset(1F - progress);
             // At a ramp the parcel must rock on the actual lip of the curve, not
             // on a straight track travelling at the same fraction of a step.
-            offset = progress < .5F ? a : b;
+            float along = progress < .5F ? a : b;
             float other = progress < .5F ? b : a;
-            radius = halfZ * (1 - 2 * other) + halfX * (1 - 2 * offset);
+            radius = halfZ * (1 - 2 * other) + halfX * (1 - 2 * along);
+            if (dock) b = ConveyorMotion.dockOffset(a, b, halfZ);
+            offset = dock ? b : along;
             state.x = .5F + entry.getStepX() * a + exit.getStepX() * b;
             state.z = .5F + entry.getStepZ() * a + exit.getStepZ() * b;
         }

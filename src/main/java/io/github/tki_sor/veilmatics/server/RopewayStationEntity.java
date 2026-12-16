@@ -107,17 +107,23 @@ public final class RopewayStationEntity extends BlockEntity {
     }
 
     public boolean pairedWith(RopewayStationEntity end) {
-        return joint != 0 && joint == end.joint && drive != end.drive && span != null
-                && face() == end.face().getOpposite() && span.reverse().equals(end.span)
-                && target().equals(end.worldPosition);
+        if (joint == 0 || joint != end.joint || drive == end.drive || span == null || !span.reverses(end.span))
+            return false;
+        var dir = face();
+        return dir == end.face().getOpposite()
+                && end.worldPosition.getX() == worldPosition.getX() + dir.getStepX() * span.run()
+                && end.worldPosition.getY() == worldPosition.getY() + span.baseRise()
+                && end.worldPosition.getZ() == worldPosition.getZ() + dir.getStepZ() * span.run();
     }
 
     private boolean live(ServerLevel server) {
         return !isRemoved() && level == server && TransportBlockEntity.present(server, worldPosition) == this;
     }
 
-    BlockPos target() {
-        return span == null ? worldPosition : worldPosition.relative(face(), span.run()).above(span.baseRise());
+    public BlockPos target() {
+        if (span == null) return worldPosition;
+        var dir = face();
+        return worldPosition.offset(dir.getStepX() * span.run(), span.baseRise(), dir.getStepZ() * span.run());
     }
 
     @Nullable RopewayStationEntity mate(ServerLevel server) {

@@ -40,6 +40,12 @@ public record RopeSpan(int run, int rise, int near, int far, boolean legacy) {
     /// the eye while the other car finishes hoisting through its longer lift.
     public int liftSteps() { return Math.max(near, far); }
 
+    /// Pair the two winches without constructing another span on each frame.
+    public boolean reverses(RopeSpan other) {
+        return other != null && other.run == run && other.rise == -rise
+                && other.near == far && other.far == near && other.legacy == legacy;
+    }
+
     public int strokes() {
         return 2 + (int) Math.ceil(Math.hypot(run, rise) * .5) + 2 * liftSteps();
     }

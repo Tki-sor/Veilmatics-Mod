@@ -97,6 +97,8 @@ public record MachinePorts(@Nullable PortStencil type, Direction front, long ove
         PowerCableBlock.refreshMachinePorts(level,pos,state);
         FluidPipeBlock.refreshMachinePorts(level, pos, state);
         SteamDuctBlock.renew(level, pos, state);
+        if (type == PortStencil.PRESS && old.side(Role.PRODUCT) != side(Role.PRODUCT))
+            ModuleBench.clearPress(level, pos, true);
         if (refreshOutlet(level, pos, state, old))
             level.sendBlockUpdated(pos, state, state, net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
         if (type == PortStencil.LOCATOR || type == PortStencil.JIG) {
@@ -124,7 +126,7 @@ public record MachinePorts(@Nullable PortStencil type, Direction front, long ove
         if (type == PortStencil.ROLLER)
             return level.getBlockEntity(pos) instanceof CaseRollerEntity roller && roller.releaseStop(this);
         if (ProcessBuffer.thermalOutlet(state)) return old.side(Role.PRODUCT) != side(Role.PRODUCT);
-        if (!(state.getBlock() instanceof ElectricWorkshopBlock)
+        if (!ProcessBuffer.tracksRefusal(state)
                 || !(level.getBlockEntity(pos) instanceof ProcessBuffer unit) || unit.mode() != ProcessBuffer.JAMMED)
             return false;
         Role refused = unit.faultPort();

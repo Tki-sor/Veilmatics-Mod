@@ -27,8 +27,8 @@ public final class IntakeCheck {
         Direction forward = null;
         for (var side : SIDES) {
             var pos = machine.relative(side);
-            if (!level.hasChunkAt(pos)) continue;
-            var part = level.getBlockState(pos);
+            var part = PowerCableBlock.loaded(level, pos);
+            if (part == null) return null;
             if (FluidPipeBlock.coupled(part, side.getOpposite())) {
                 if (forward != null) return null;
                 forward = side;
@@ -37,8 +37,8 @@ public final class IntakeCheck {
         if (forward == null) return null;
         var pos = machine.relative(forward);
         for (int length = 0; length < FluidLine.MAX_PIPES; ++length) {
-            if (!level.hasChunkAt(pos)) return null;
-            var part = level.getBlockState(pos);
+            var part = PowerCableBlock.loaded(level, pos);
+            if (part == null) return null;
             if (part.getBlock() instanceof SaddlePipeBlock) {
                 if (!FluidPipeBlock.coupled(part, forward.getOpposite())) return null;
                 if (!coupled(part, forward)) return inspectEnd(level, pos, part, forward);
@@ -70,8 +70,8 @@ public final class IntakeCheck {
 
     private static @Nullable Break inspectEnd(Level level, BlockPos pos, BlockState part, Direction forward) {
         var at = pos.relative(forward);
-        if (!level.hasChunkAt(at)) return null;
-        var adjacent = level.getBlockState(at);
+        var adjacent = PowerCableBlock.loaded(level, at);
+        if (adjacent == null) return null;
         boolean open = part.getBlock() instanceof SaddlePipeBlock || part.getValue(FluidPipeBlock.JOINT).passes(forward);
         if (adjacent.getBlock() instanceof SaddlePipeBlock) {
             return !open && forward.getAxis().isHorizontal() ? new Break(pos, pos, forward, true) : null;
@@ -83,8 +83,8 @@ public final class IntakeCheck {
         }
         if (!open || !adjacent.isAir()) return null;
         var beyond = at.relative(forward);
-        if (!level.hasChunkAt(beyond)) return null;
-        var far = level.getBlockState(beyond);
+        var far = PowerCableBlock.loaded(level, beyond);
+        if (far == null) return null;
         // Both open ends must lie on the same axis, with glass continuing beyond the gap.
         if (!FluidPipeBlock.coupled(far, forward)) return null;
         if (far.getBlock() instanceof FluidPipeBlock && !far.getValue(FluidPipeBlock.JOINT).passes(forward.getOpposite()))

@@ -140,7 +140,7 @@ public final class ConnectedBeltModel implements BlockStateModel {
                 }
             }
             return new Part(List.copyOf(faces), flat.particleMaterial(), flat.materialFlags(),
-                    new BeltSkin(films, deck.tread(), rail.tread(), head != null));
+                    BeltSkin.bake(films, deck.tread(), rail.tread(), head != null, right, mask));
         }
 
         /// Keep the upgrade shoe on a closed rail, never under entering stock.

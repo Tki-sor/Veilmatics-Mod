@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.builders.UVPair;
@@ -13,6 +14,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
+import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 
 /// Pre-cut rubber and bearing apertures for one oriented, connected bed.
@@ -24,8 +26,62 @@ final class BeltSkin {
     private final SpriteId slats, wheel;
 
     final boolean lift;
+    private final BeltSkin @Nullable [] inlets;
 
-    BeltSkin(List<BakedQuad> sheets, SpriteId slats, SpriteId wheel, boolean lift) {
+    /// A junction has independent drive aprons. Only the accepted inlet
+    /// and the common outfeed move. Crop their single overlay at bake time;
+    /// a waiting neighbor keeps its static tread and bearing.
+    static BeltSkin bake(List<BakedQuad> sheets, SpriteId slats, SpriteId wheel, boolean lift,
+                         Direction right, int mask) {
+        if (lift || Integer.bitCount(mask) < 2) return new BeltSkin(sheets, slats, wheel, lift, null);
+        var inlets = new BeltSkin[Direction.values().length];
+        if ((mask & 1) != 0) inlets[right.getOpposite().ordinal()] =
+                new BeltSkin(apron(sheets, right, mask, 1), slats, wheel, false, null);
+        if ((mask & 2) != 0) inlets[right.ordinal()] =
+                new BeltSkin(apron(sheets, right, mask, 2), slats, wheel, false, null);
+        return new BeltSkin(apron(sheets, right, mask, 4), slats, wheel, false, inlets);
+    }
+
+    BeltSkin from(Direction entry) {
+        if (inlets == null) return this;
+        var lane = inlets[entry.ordinal()];
+        return lane == null ? this : lane;
+    }
+
+    /// On the 16-pixel die the outer four columns are side drives; the
+    /// last four rows are the tail. Keep corners of the original atlas UV.
+    private static List<BakedQuad> apron(List<BakedQuad> sheets, Direction right, int mask, int inlet) {
+        var result = new ArrayList<BakedQuad>(sheets.size());
+        for (var q : sheets) {
+            if (q.direction() != Direction.UP) {
+                int side = q.direction() == right ? 2 : 1;
+                if ((mask & side) == 0 || inlet == side) result.add(q);
+                continue;
+            }
+            var p = new Vector3f[4];
+            var uv = new long[4];
+            for (int i = 0; i < 4; i++) {
+                var corner = q.position(i);
+                float x = corner.x() - .5F, z = corner.z() - .5F;
+                int dx = right.getStepX(), dz = right.getStepZ();
+                boolean left = x * dx + z * dz < 0;
+                float u = inlet == (left ? 1 : 2) ? 0 : .25F;
+                float v = inlet != 4 && z * dx - x * dz > 0 ? .25F : 0;
+                float shift = left ? u : -u;
+                p[i] = new Vector3f(corner).add(shift * dx + v * dz, 0, shift * dz - v * dx);
+                long a = q.packedUV(i), b = q.packedUV(i ^ 2);
+                float s = UVPair.unpackU(a), t = UVPair.unpackV(a);
+                uv[i] = UVPair.pack(s + (UVPair.unpackU(b) - s) * u, t + (UVPair.unpackV(b) - t) * v);
+            }
+            result.add(new BakedQuad(p[0], p[1], p[2], p[3], uv[0], uv[1], uv[2], uv[3],
+                    q.direction(), q.materialInfo()));
+        }
+        return result;
+    }
+
+    private BeltSkin(List<BakedQuad> sheets, SpriteId slats, SpriteId wheel, boolean lift,
+                     BeltSkin @Nullable [] inlets) {
+        this.inlets = inlets;
         this.lift = lift;
         this.slats = slats;
         this.wheel = wheel;
