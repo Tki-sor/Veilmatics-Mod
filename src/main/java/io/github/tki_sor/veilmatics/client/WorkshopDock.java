@@ -49,13 +49,14 @@ public final class WorkshopDock {
             return switch (this) {
                 case PIN -> editable && (placing || WorkshopPlan.anchorCount() < BuildRoute.MAX_CELLS)
                         && CameraController.projectionReady();
-                case BEND -> editable && (!WorkshopPlan.belt() || BeltDrawing.single()
+                case BEND -> editable && !RunwayDraft.active() && (!WorkshopPlan.belt() || BeltDrawing.single()
                         || WorkshopPlan.canBend() || WorkshopPlan.bridgeKey());
                 case FLIP -> editable && WorkshopPlan.belt() && WorkshopPlan.anchorCount() > 1;
                 case LATCH -> editable && WorkshopPlan.belt() && started;
                 case LESS -> editable && !WorkshopPlan.fixedSpacing() && WorkshopPlan.spacing() > 1;
                 case MORE -> editable && !WorkshopPlan.fixedSpacing() && WorkshopPlan.spacing() < BuildRoute.MAX_SPACING;
-                case BUILD -> started && !WorkshopPlan.invalidBelt() && !WorkshopPlan.invalidPipe() && !WorkshopPlan.overflow() && !WorkshopPlan.running()
+                case BUILD -> started && (!RunwayDraft.active() || RunwayDraft.ready())
+                        && !WorkshopPlan.invalidBelt() && !WorkshopPlan.invalidPipe() && !WorkshopPlan.overflow() && !WorkshopPlan.running()
                         && !WorkshopPlan.waiting() && (!WorkshopPlan.awaitingRefill() || WorkshopPlan.trayAmount() > 0)
                         && !WorkshopPlan.turned() && CameraController.projectionReady();
                 case BACK -> (started || WorkshopPlan.confirmed()) && !WorkshopPlan.awaitingRefill();

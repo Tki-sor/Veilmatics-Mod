@@ -88,18 +88,19 @@ public final class WorkshopOverlay {
             }
             Vec3 node = Vec3.atCenterOf(cell.pos()).add(0, 0.78, 0);
             boolean pipe = PipeGhost.shows(cell.state());
-            if (!belt && !pipe && previous != null && !previous.equals(node) && !PlanPlacement.verticalTransport(cell.state().getBlock())
+            if (!RunwayDraft.active() && !belt && !pipe && previous != null && !previous.equals(node) && !PlanPlacement.verticalTransport(cell.state().getBlock())
                     && !WorkshopPlan.invalidBelt()) {
                 Gizmos.line(previous, node, 0xbb102432, 5).setAlwaysOnTop();
                 Gizmos.arrow(previous, node, 0xff000000 | rgb, 2.5f).setAlwaysOnTop();
             }
-            if (!belt && !pipe && endpoint && path.size() > 1) {
+            if (!RunwayDraft.active() && !belt && !pipe && endpoint && path.size() > 1) {
                 Gizmos.point(node, 0xffffffff, 10).setAlwaysOnTop();
                 Gizmos.point(node, 0xff000000 | rgb, 7).setAlwaysOnTop();
             }
             previous = node;
             index++;
         }
+        RunwayDraft.draw();
         if (visible && CameraController.planning()) {
             submitted = path;
             if (path.size() == 1 && WorkshopPlan.anchorCount() == 1 && !WorkshopPlan.confirmed()) {
@@ -205,6 +206,7 @@ public final class WorkshopOverlay {
     }
 
     private static void highlight(BlockPos pos, BlockState state) {
+        if (RainGuide.draw(pos, state)) return;
         var shape = state.getShape(EmptyBlockGetter.INSTANCE, pos);
         var fill = GizmoStyle.fill(0x30ffbf33);
         shape.forAllBoxes((x, y, z, u, v, w) ->
@@ -378,7 +380,8 @@ public final class WorkshopOverlay {
                     Gizmos.cuboid(new AABB(x, y, z, u, v, w).move(pos), style));
             if (state.is(ContentRegistry.GRAVITY_WINCH.get()))
                 facingArrow(center, state.getValue(BlockStateProperties.HORIZONTAL_FACING), style.stroke());
-        } else if (PlanPlacement.transport(state) || state.is(ContentRegistry.POWER_CABLE.get())
+        } else if (state.is(ContentRegistry.CRANE_RAIL.get()) || state.is(ContentRegistry.BRIDGE_CRANE.get())
+                || PlanPlacement.transport(state) || state.is(ContentRegistry.POWER_CABLE.get())
                 || PlanPlacement.inlinePart(state) || state.is(ContentRegistry.SHAFT_ELBOW.get())
                 || state.is(ContentRegistry.SHAFT_CLUTCH.get())) {
             state.getShape(EmptyBlockGetter.INSTANCE, pos).forAllBoxes((x, y, z, u, v, w) ->

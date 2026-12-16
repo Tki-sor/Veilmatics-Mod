@@ -53,6 +53,8 @@ public final class WaterModuleGameTests {
     private static final WaterModules RULE = new WaterModules();
     private static final Identifier TURN = id("hydraulic_drawing");
     private static final Identifier CUT = id("hydraulic_cut");
+    private static final Identifier SEAM = id("hydraulic_rain_seam");
+    private static final Identifier ROOF = id("hydraulic_rain_trace");
     private static final Identifier BRIDGE = id("hydraulic_bare_return");
     private static final Identifier STEPS = id("hydraulic_walkway");
     private static final Identifier STACK = id("hydraulic_tower_purchase");
@@ -62,6 +64,8 @@ public final class WaterModuleGameTests {
         event.register(Registries.TEST_FUNCTION, registry -> {
             registry.register(TURN, WaterModuleGameTests::turn);
             registry.register(CUT, WaterModuleGameTests::cut);
+            registry.register(SEAM, WaterModuleGameTests::seam);
+            registry.register(ROOF, RoofServiceCheck::verify);
             registry.register(BRIDGE, WaterModuleGameTests::returns);
             registry.register(STEPS, WaterModuleGameTests::steps);
             registry.register(STACK, WaterModuleGameTests::stack);
@@ -70,7 +74,7 @@ public final class WaterModuleGameTests {
 
     @SubscribeEvent public static void register(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(TURN);
-        for (var key : List.of(TURN,CUT,STACK,STEPS,BRIDGE)) {
+        for (var key : List.of(TURN,CUT,STACK,STEPS,BRIDGE,ROOF,SEAM)) {
             var data = new TestData<>(environment, id("workshop_test"), 100, 0, true);
             event.registerTest(key, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, key), data));
         }
@@ -288,6 +292,47 @@ public final class WaterModuleGameTests {
                 t.assertTrue(walker.position().distanceTo(Vec3.atBottomCenterOf(dest)) < 0.001,
                         "无跳跃往返栈桥 " + up + " " + sign + " " + walker.position());
             }
+        }
+        t.succeed();
+    }
+
+    /// Two adjacent *complete* circuits are legal. A single arrow across the
+    /// drawing boundary, including an arrow on the old roof, is not.
+    private static void seam(GameTestHelper t) {
+        var level = t.getLevel();
+        var p = t.absolutePos(new BlockPos(5, 2, 5));
+        var trough = RAIN_TROUGH.get().defaultBlockState();
+        var crown = RAIN_CROWN.get().defaultBlockState();
+        var blueprint = trough.setValue(RainTroughBlock.FACING, NORTH);
+        for (var turn : Rotation.values()) {
+            var out = turn.rotate(NORTH);
+            var flank = out.getClockWise();
+            var facing = RULE.rotate(blueprint, turn);
+            var drawing = new Plan();
+            drawing.states.put(p, facing);
+            var part = new Site(level, p, facing, ModuleRule.Note.EMPTY, turn, null, drawing);
+            var q = p.relative(out);
+            var neighbour = p.relative(flank);
+            var parallel = trough.setValue(RainTroughBlock.FACING, out);
+            level.setBlockAndUpdate(neighbour, parallel);
+            level.setBlockAndUpdate(q.above(), crown);
+            t.assertValueEqual(RULE.conflict(part), 0, "separate roofs / high drain " + turn);
+            level.setBlockAndUpdate(q, crown);
+            t.assertValueEqual(RULE.conflict(part), bit(out), "foreign drain " + turn);
+            level.setBlockAndUpdate(q, parallel);
+            level.setBlockAndUpdate(neighbour, trough.setValue(RainTroughBlock.FACING, flank.getOpposite()));
+            t.assertValueEqual(RULE.conflict(part), bit(out) | bit(flank), "both directions " + turn);
+            level.removeBlock(q, false);
+            drawing.states.put(q, crown);
+            t.assertValueEqual(RULE.conflict(part), bit(flank), "internal drain / external elbow " + turn);
+            drawing.states.put(p, crown);
+            drawing.states.put(p.below(), SURGE_TANK.get().defaultBlockState());
+            var cap = new Site(level, p, crown, ModuleRule.Note.EMPTY, turn, null, drawing);
+            t.assertTrue(RULE.valid(cap), "own tank");
+            t.assertValueEqual(RULE.conflict(cap), bit(flank), "new drain captures existing stream " + turn);
+            t.assertTrue(level.isEmptyBlock(p), "checking a seam must not buy a part");
+            level.removeBlock(neighbour, false);
+            level.removeBlock(q.above(), false);
         }
         t.succeed();
     }

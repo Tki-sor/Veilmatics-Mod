@@ -26,7 +26,7 @@ import net.minecraft.world.item.Items;
 /// does not speed that press up. The operator can reroute each inlet and
 /// compare one and two workstations without touching a real inventory.
 final class PairedDiePlate extends ProcessPlate {
-    private static final int PLATES = 0, COPPER = 1, CELLS = 2;
+    private static final int PLATES = 0, COPPER = 1, CELLS = 2, OUTLET = 3;
     private static final String[] STATIONS = {"arm", "bed", "die"};
     private static final String[] MATERIALS = {"ingots", "sheets", "shaft"};
     private static final int[] KEYS = {4, 71, 133}, WIDTH = {65, 60, 67};
@@ -67,10 +67,12 @@ final class PairedDiePlate extends ProcessPlate {
 
     TrayRun run() {
         var p = preview();
-        return TrayRun.of(p.setting(PLATES, 0), p.setting(COPPER, 0) > 0, p.setting(CELLS, 1) > 0);
+        return TrayRun.of(p.setting(PLATES, 0), p.setting(COPPER, 0) > 0, p.setting(CELLS, 1) > 0, p.setting(OUTLET, 0) > 0);
     }
 
     @Override int keyAt(double x, double y) {
+        // The selector sits below the genuine JEI result, never over its slot.
+        if (x >= 154 && x < 201 && y >= 70 && y < 89) return OUTLET;
         if (y >= 92 && y < 110) for (int i = 0; i < KEYS.length; i++)
             if (x >= KEYS[i] && x < KEYS[i] + WIDTH[i]) return i;
         return -1;
@@ -83,6 +85,7 @@ final class PairedDiePlate extends ProcessPlate {
             case PLATES -> p.settingAt(key, TrayRun.of(row.source().ordinal() + 1, false, true).source().ordinal());
             case COPPER -> p.settingAt(key, row.fastCopper() ? 0 : 1);
             case CELLS -> p.settingAt(key, row.paired() ? 0 : 1);
+            case OUTLET -> p.settingAt(key, row.toBelt() ? 0 : 1);
             default -> { return; }
         }
         // A paused comparison keeps the same position and pause state.
@@ -133,6 +136,15 @@ final class PairedDiePlate extends ProcessPlate {
                 tip.add(label("compare", r.capacity()));
                 tip.add(label("toggle.cell"));
             }
+            case OUTLET -> {
+                tip.add(label(r.toBelt() ? "to.belt" : "to.store"));
+                if (r.toBelt()) {
+                    int gate = AssemblyClock.dispatchTicks(r.paired(), TrayRun.BATCH, true);
+                    tip.add(label("spacing", EngineeringUnits.duration(Electrical.seconds(AssemblyClock.STEP_TICKS)),
+                            60 * Electrical.TICKS_PER_SECOND * TrayRun.BATCH / gate));
+                }
+                tip.add(label("switch.out"));
+            }
             default -> {
                 if (x < 74 && y < 90) {
                     tip.add(label("demand", r.trays(), r.trays(), EngineeringUnits.number(r.trays() / 2.0)));
@@ -161,7 +173,10 @@ final class PairedDiePlate extends ProcessPlate {
         var r = view.line();
         TrayCutaway.draw(g, r, frame.phase());
         text(g, view.rate(), 177, 27, 47, MINT);
-        text(g, view.period(), 177, 76, 40, PAPER);
+        boolean slide = r.bottleneck() == TrayRun.Limit.SLIDE;
+        if (overKey(OUTLET)) g.fill(154, 70, 201, 89, 0xFF355253);
+        TrayCutaway.destination(g, r.toBelt(), slide ? GOLD : overKey(OUTLET) ? PAPER : MINT);
+        text(g, view.period(), 184, 76, 30, slide ? GOLD : PAPER);
         text(g, r.paired() ? STEP : OFF, 94, 77, 29, r.paired() ? SILVER : 0xFF6F828A);
         text(g, r.paired() ? STEP : BOTH, 134, 77, 31, SILVER);
         var why = r.bottleneck();

@@ -11,6 +11,13 @@ public final class AssemblyClock {
 
     private AssemblyClock() {}
 
+    /// An open warehouse takes the whole stack during the last paid stroke.
+    /// An adjacent belt takes one item there and one per unpaid step after it.
+    /// No fresh blank fits the die until the last remaining unit has left.
+    public static int dispatchTicks(boolean paired, int batch, boolean toBelt) {
+        return cycleTicks(paired) + (toBelt ? Math.max(0, batch - 1) * STEP_TICKS : 0);
+    }
+
     public static int cycleTicks(boolean paired) {
         return STEP_TICKS * (BATCH_J / STEP_J) / (paired ? 2 : 1);
     }

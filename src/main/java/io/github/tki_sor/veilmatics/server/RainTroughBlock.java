@@ -64,27 +64,54 @@ public final class RainTroughBlock extends Block implements PowerProbeItem.Local
         level.setBlock(pos, state.setValue(ROUTE, route).setValue(JOINS, inlets), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
     }
 
-    /// Track the whole path's envelope. A pipe that detours beyond the roof
-    /// then re-enters near the outlet does not receive a second collection area.
-    static @Nullable BlockPos drain(ServerLevel level, BlockPos origin) {
+    public enum End { CROWN, GAP, LOOP, LIMIT, UNSEEN }
+
+    /// A run describes the actual spouts, not a flow measurement. Fewer
+    /// than 26 horizontal hops fit in a single long, even on a long spiral.
+    public record Run(End end, BlockPos at, long turns, int length) {
+        public Direction step(int index) {
+            java.util.Objects.checkIndex(index, length);
+            return Direction.from2DDataValue((int)(turns >>> (2 * index)) & 3);
+        }
+    }
+
+    /// Track the full envelope; returning to the crown by way of a distant
+    /// detour must not earn another roof. Until that check rejects a run,
+    /// the bounding box is at most SIDE across, so positions modulo SIDE
+    /// are unique. A single bitset therefore detects loops even at x/z < 0.
+    public static Run trace(Level level, BlockPos origin) {
         var at = origin;
         int left = origin.getX(), right = left, near = origin.getZ(), far = near;
-        for (int i = 0; i < RainDeck.AREA; i++) {
+        int seen = 0, length = 0;
+        long turns = 0;
+        while (true) {
+            int bit = 1 << (Math.floorMod(at.getX(), RainDeck.SIDE)
+                    + Math.floorMod(at.getZ(), RainDeck.SIDE) * RainDeck.SIDE);
+            if ((seen & bit) != 0) return new Run(End.LOOP, at, turns, length);
+            seen |= bit;
             var state = PowerCableBlock.loaded(level, at);
-            if (state == null) return null;
+            if (state == null) return new Run(End.UNSEEN, at, turns, length);
             if (state.getBlock() instanceof RainCrownBlock) {
-                return at.getX() - left <= RainDeck.REACH && right - at.getX() <= RainDeck.REACH
-                        && at.getZ() - near <= RainDeck.REACH && far - at.getZ() <= RainDeck.REACH ? at : null;
+                boolean legal = at.getX() - left <= RainDeck.REACH && right - at.getX() <= RainDeck.REACH
+                        && at.getZ() - near <= RainDeck.REACH && far - at.getZ() <= RainDeck.REACH;
+                return new Run(legal ? End.CROWN : End.LIMIT, at, turns, length);
             }
-            if (!(state.getBlock() instanceof RainTroughBlock)) return null;
-            at = at.relative(state.getValue(FACING));
+            if (!(state.getBlock() instanceof RainTroughBlock)) return new Run(End.GAP, at, turns, length);
+            var side = state.getValue(FACING);
+            turns |= (long)side.get2DDataValue() << (2 * length++);
+            at = at.relative(side);
             left = Math.min(left, at.getX());
             right = Math.max(right, at.getX());
             near = Math.min(near, at.getZ());
             far = Math.max(far, at.getZ());
-            if (right - left >= RainDeck.SIDE || far - near >= RainDeck.SIDE) return null;
+            if (right - left >= RainDeck.SIDE || far - near >= RainDeck.SIDE)
+                return new Run(End.LIMIT, at, turns, length);
         }
-        return null;
+    }
+
+    static @Nullable BlockPos drain(ServerLevel level, BlockPos origin) {
+        var run = trace(level, origin);
+        return run.end == End.CROWN ? run.at : null;
     }
 
     /// Any outlet edit propagates back through the branch as a dry edge.
@@ -121,9 +148,16 @@ public final class RainTroughBlock extends Block implements PowerProbeItem.Local
         return InteractionResult.SUCCESS;
     }
     @Override public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
-        var outlet = drain(level, pos);
-        if (outlet == null) return Component.translatable(RainCrownBlock.KEY + "broken", RainDeck.REACH);
-        var crown = level.getBlockState(outlet);
-        return ((RainCrownBlock) crown.getBlock()).readStatus(level, outlet, crown);
+        var run = trace(level, pos);
+        return switch (run.end) {
+            case CROWN -> {
+                var crown = level.getBlockState(run.at);
+                yield ((RainCrownBlock)crown.getBlock()).readStatus(level, run.at, crown);
+            }
+            case LOOP -> Component.translatable(RainCrownBlock.KEY + "loop");
+            case UNSEEN -> Component.translatable(RainCrownBlock.KEY + "unseen");
+            case GAP -> Component.translatable(RainCrownBlock.KEY + "gap", run.length);
+            case LIMIT -> Component.translatable(RainCrownBlock.KEY + "broken", RainDeck.REACH);
+        };
     }
 }

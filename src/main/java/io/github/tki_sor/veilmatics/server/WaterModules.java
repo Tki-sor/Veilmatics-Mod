@@ -124,6 +124,7 @@ final class WaterModules implements ModuleRule {
     @Override public int conflict(Site s) {
         int blocked = PipeCut.conflict(s);
         var unit = s.state().getBlock();
+        if (unit instanceof RainTroughBlock || unit instanceof RainCrownBlock) return blocked | spill(s);
         if (!(unit instanceof SurgeTankBlock || unit instanceof RiserGlassBlock)) return blocked;
         // An orphaned upper course keeps its contents after losing its foot.
         // Restoring that stack must be deliberate, never a side effect of
@@ -133,6 +134,29 @@ final class WaterModules implements ModuleRule {
         var overhead = PowerCableBlock.loaded(s.level(), cap);
         if (overhead == null || overhead.getBlock() instanceof RiserGlassBlock
                 || overhead.getBlock() instanceof RainCrownBlock) blocked |= bit(Direction.UP);
+        return blocked;
+    }
+
+    /// A sheet beside another sheet does not share rain. Only an arrow
+    /// crossing the edge joins them. Check both ends: adding a plain crown
+    /// can silently divert an existing elbow even though the crown has no
+    /// outlet of its own. Let the player turn the last gutter by hand.
+    private static int spill(Site s) {
+        int blocked = 0;
+        var outlet = s.state().getBlock() instanceof RainTroughBlock ? s.state().getValue(RainTroughBlock.FACING) : null;
+        for (var side : Direction.Plane.HORIZONTAL) {
+            var next = s.pos().relative(side);
+            if (s.inside(next)) continue;
+            var adjacent = PowerCableBlock.loaded(s.level(), next);
+            if (adjacent == null) {
+                blocked |= bit(side);
+                continue;
+            }
+            boolean trough = adjacent.getBlock() instanceof RainTroughBlock;
+            if (outlet == side && (trough || adjacent.getBlock() instanceof RainCrownBlock)
+                    || trough && adjacent.getValue(RainTroughBlock.FACING) == side.getOpposite())
+                blocked |= bit(side);
+        }
         return blocked;
     }
 

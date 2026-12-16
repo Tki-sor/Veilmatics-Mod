@@ -124,7 +124,10 @@ public final class WorkshopHud {
                 Component summary = null;
                 if (building) {
                     int pins = WorkshopPlan.anchorCount();
-                    if (pinning()) summary = label("pinning", pins);
+                    if (RunwayDraft.active()) summary = RunwayDraft.title();
+                    else if (pins == 0 && io.github.tki_sor.veilmatics.server.RunwayPermit.rail(stack))
+                        summary = label("beam_start", ClientEntry.ANCHOR.getTranslatedKeyMessage());
+                    else if (pinning()) summary = label("pinning", pins);
                     else if (WorkshopPlan.belt()) {
                         if (WorkshopPlan.draggingBelt()) summary = label("belt_pull");
                         else if (WorkshopPlan.latched()) summary = label("belt_end", pins);
@@ -439,7 +442,8 @@ public final class WorkshopHud {
         }
         Component detail = warnings;
         var key = ClientEntry.CONFIRM.getTranslatedKeyMessage();
-        if (WorkshopPlan.invalidBelt()) detail = BeltDrawing.problem();
+        if (RunwayDraft.active()) detail = RunwayDraft.hint();
+        else if (WorkshopPlan.invalidBelt()) detail = BeltDrawing.problem();
         else if (WorkshopPlan.overflow()) detail = hud("limit", BuildRoute.MAX_CELLS);
         else if (WorkshopPlan.invalidPipe())
             detail = hud("pipe_" + WorkshopPlan.pipeFault().name().toLowerCase(java.util.Locale.ROOT))

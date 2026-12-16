@@ -4,9 +4,9 @@ import io.github.tki_sor.veilmatics.simulation.press.PressRule;
 
 /// One dedicated inlet per material. FeedLimit is the same pocket cut as
 /// the build tool, here with the actual shaped transfer tray: N N / PSP.
-/// This is a steady ceiling with an empty dispatch crate, not an inventory
+/// This is a steady ceiling with an open crate or belt, not an inventory
 /// measurement. A busy upstream press and its power are outside the cell.
-public record TrayRun(Source source, boolean fastCopper, boolean paired,
+public record TrayRun(Source source, boolean fastCopper, boolean paired, boolean toBelt,
                       int plates, int copper, int shafts, int capacity,
                       Limit bottleneck, int trays, int periodTicks) {
     private static final int MINUTE = 60 * Electrical.TICKS_PER_SECOND;
@@ -14,23 +14,28 @@ public record TrayRun(Source source, boolean fastCopper, boolean paired,
     public static final int BATCH = 2;
     private static final int STAGE = AssemblyClock.cycleTicks(true);
     private static final Source[] SOURCES = Source.values();
-    private static final TrayRun[] CASES = new TrayRun[SOURCES.length * 4];
+    private static final TrayRun[] CASES = new TrayRun[SOURCES.length * 8];
 
     public enum Source { PRESS, DRIVE, RACK, DIRECT }
-    public enum Limit { PRESS, PICKER, COPPER, SINGLE, PAIR }
+    public enum Limit { PRESS, PICKER, COPPER, SINGLE, PAIR, SLIDE }
 
     static {
-        for (var src : SOURCES) for (int switches = 0; switches < 4; switches++) {
-            CASES[src.ordinal() * 4 + switches] = build(src, (switches & 1) != 0, (switches & 2) != 0);
+        for (var src : SOURCES) for (int switches = 0; switches < 8; switches++) {
+            CASES[src.ordinal() * 8 + switches] = build(src, (switches & 1) != 0,
+                    (switches & 2) != 0, (switches & 4) != 0);
         }
     }
 
     public static TrayRun of(int input, boolean fastCopper, boolean paired) {
-        int row = Math.floorMod(input, SOURCES.length);
-        return CASES[4 * row + (fastCopper ? 1 : 0) + (paired ? 2 : 0)];
+        return of(input, fastCopper, paired, false);
     }
 
-    private static TrayRun build(Source source, boolean fastCopper, boolean paired) {
+    public static TrayRun of(int input, boolean fastCopper, boolean paired, boolean toBelt) {
+        int row = Math.floorMod(input, SOURCES.length);
+        return CASES[8 * row + (fastCopper ? 1 : 0) + (paired ? 2 : 0) + (toBelt ? 4 : 0)];
+    }
+
+    private static TrayRun build(Source source, boolean fastCopper, boolean paired, boolean toBelt) {
         int cold = BeltTransfer.itemsPerMinute(false);
         int hand = MINUTE / (2 * AssemblyClock.ARM_HALF_TICKS);
         int iron = switch (source) {
@@ -50,7 +55,12 @@ public record TrayRun(Source source, boolean fastCopper, boolean paired,
             default -> paired ? Limit.PAIR : Limit.SINGLE;
         };
         int rate = cap.ceiling() / 1_000;
-        return new TrayRun(source, fastCopper, paired, iron, copper, cold, nominal,
+        int dispatch = MINUTE * BATCH / AssemblyClock.dispatchTicks(paired, BATCH, toBelt);
+        if (dispatch < rate) {
+            rate = dispatch;
+            why = Limit.SLIDE;
+        }
+        return new TrayRun(source, fastCopper, paired, toBelt, iron, copper, cold, nominal,
                 why, rate, Math.ceilDiv(MINUTE * BATCH, rate));
     }
 

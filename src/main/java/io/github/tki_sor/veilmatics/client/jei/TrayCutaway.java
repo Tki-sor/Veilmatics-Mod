@@ -57,7 +57,16 @@ final class TrayCutaway {
         // The previous order exits as soon as the press releases. No
         // moving goods remain on a stopped slide during a long wait.
         double sent = (tick + 2 * line.periodTicks() - 2 * WINDOW) % line.periodTicks();
-        if (sent < 8) finished(g, 144 + (int) (sent * 4), 57);
+        if (sent < 8) {
+            int first = 144 + (int) (sent * 4);
+            finished(g, first, 57);
+            if (!line.toBelt()) finished(g, first, 53);
+        }
+        if (line.toBelt() && sent < AssemblyClock.STEP_TICKS + 8) {
+            // The second tray waits on the paid slide until the next dispatch.
+            double release = Math.max(0, sent - AssemblyClock.STEP_TICKS);
+            finished(g, 144 + (int) (release * 4), 53 + (int) Math.min(release, 4));
+        }
         var paid = tool.stamping() ? .5 + .5 * tool.die()
                 : !line.paired() && tool.aligning() ? .5 * tool.locator() : 0;
         var head = FittingMotion.sample(SET, (float) paid, line.paired() ? .5F : 0F, (float) sent / 5, -1);
@@ -71,6 +80,29 @@ final class TrayCutaway {
         g.fill(x - 5, y + 3, x + 5, y + 4, SILVER);
         light(g, 92, line.paired() && tool.aligning());
         light(g, 132, tool.stamping() || !line.paired() && tool.aligning());
+    }
+
+    /// Silhouettes of the crate and the single-file rollers. Copper
+    /// runners use the same dark, three-tone shell as the two supports.
+    static void destination(GuiGraphicsExtractor g, boolean belt, int ink) {
+        if (belt) {
+            g.fill(156, 79, 168, 84, INK);
+            g.fill(156, 79, 168, 80, ink);
+            for (int x = 157; x <= 165; x += 4) {
+                g.fill(x, 81, x + 2, 83, STEEL);
+                g.fill(x, 81, x + 2, 82, SILVER);
+            }
+            finished(g, 162, 74);
+        } else {
+            g.fill(156, 74, 168, 85, INK);
+            g.fill(157, 75, 167, 84, STEEL);
+            g.fill(158, 77, 166, 83, SHADOW);
+            g.fill(158, 75, 166, 76, SILVER);
+            g.fill(159, 81, 165, 82, ink);
+            g.fill(160, 76, 164, 78, BRASS);
+            g.fill(160, 76, 164, 77, GOLD);
+        }
+        g.fill(156, 87, 199, 88, ink);
     }
 
     private static void light(GuiGraphicsExtractor g, int x, boolean working) {
