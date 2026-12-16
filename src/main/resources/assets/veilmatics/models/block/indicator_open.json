@@ -1,0 +1,18 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "steel": "veilmatics:block/indicator_rod",
+    "particle": "#steel"
+  },
+  "elements": [
+    {"name":"disengaged clasp","from":[3.91,6.12,3.91],"to":[5.79,9.88,5.79],"light_emission":5,"faces":{"up":{"uv":[8,12,12,16],"texture":"#steel"},"north":{"uv":[8,12,12,16],"texture":"#steel"},"south":{"uv":[8,12,12,16],"texture":"#steel"},"east":{"uv":[8,12,12,16],"texture":"#steel"},"west":{"uv":[8,12,12,16],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"warning stud","from":[4.07,12,4.07],"to":[5.63,12.35,5.63],"light_emission":7,"faces":{"up":{"uv":[8,12,12,16],"texture":"#steel"},"north":{"uv":[8,12,12,16],"texture":"#steel"},"south":{"uv":[8,12,12,16],"texture":"#steel"},"east":{"uv":[8,12,12,16],"texture":"#steel"},"west":{"uv":[8,12,12,16],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"disengaged clasp","from":[3.91,6.12,10.21],"to":[5.79,9.88,12.09],"light_emission":5,"faces":{"up":{"uv":[8,12,12,16],"texture":"#steel"},"north":{"uv":[8,12,12,16],"texture":"#steel"},"south":{"uv":[8,12,12,16],"texture":"#steel"},"east":{"uv":[8,12,12,16],"texture":"#steel"},"west":{"uv":[8,12,12,16],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"warning stud","from":[4.07,12,10.37],"to":[5.63,12.35,11.93],"light_emission":7,"faces":{"up":{"uv":[8,12,12,16],"texture":"#steel"},"north":{"uv":[8,12,12,16],"texture":"#steel"},"south":{"uv":[8,12,12,16],"texture":"#steel"},"east":{"uv":[8,12,12,16],"texture":"#steel"},"west":{"uv":[8,12,12,16],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"disengaged clasp","from":[10.21,6.12,3.91],"to":[12.09,9.88,5.79],"light_emission":5,"faces":{"up":{"uv":[8,12,12,16],"texture":"#steel"},"north":{"uv":[8,12,12,16],"texture":"#steel"},"south":{"uv":[8,12,12,16],"texture":"#steel"},"east":{"uv":[8,12,12,16],"texture":"#steel"},"west":{"uv":[8,12,12,16],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"warning stud","from":[10.37,12,4.07],"to":[11.93,12.35,5.63],"light_emission":7,"faces":{"up":{"uv":[8,12,12,16],"texture":"#steel"},"north":{"uv":[8,12,12,16],"texture":"#steel"},"south":{"uv":[8,12,12,16],"texture":"#steel"},"east":{"uv":[8,12,12,16],"texture":"#steel"},"west":{"uv":[8,12,12,16],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"disengaged clasp","from":[10.21,6.12,10.21],"to":[12.09,9.88,12.09],"light_emission":5,"faces":{"up":{"uv":[8,12,12,16],"texture":"#steel"},"north":{"uv":[8,12,12,16],"texture":"#steel"},"south":{"uv":[8,12,12,16],"texture":"#steel"},"east":{"uv":[8,12,12,16],"texture":"#steel"},"west":{"uv":[8,12,12,16],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"warning stud","from":[10.37,12,10.37],"to":[11.93,12.35,11.93],"light_emission":7,"faces":{"up":{"uv":[8,12,12,16],"texture":"#steel"},"north":{"uv":[8,12,12,16],"texture":"#steel"},"south":{"uv":[8,12,12,16],"texture":"#steel"},"east":{"uv":[8,12,12,16],"texture":"#steel"},"west":{"uv":[8,12,12,16],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}}
+  ]
+}

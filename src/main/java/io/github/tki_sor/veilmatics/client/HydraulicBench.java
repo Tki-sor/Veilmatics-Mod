@@ -13,6 +13,7 @@ import io.github.tki_sor.veilmatics.server.MachinePortsMenu;
 import io.github.tki_sor.veilmatics.server.PortStencil;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.simulation.CondensingJacket;
+import io.github.tki_sor.veilmatics.simulation.WetCurtain;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.ReserveValve;
 import io.github.tki_sor.veilmatics.simulation.SteamMotion;
@@ -182,7 +183,7 @@ final class HydraulicBench {
         }
 
         int in = m.intakeMb(), out = m.deliveryMb();
-        String mode = m.paused() ? "closed" : out == 0 && in == 0 ? "standby"
+        String mode = m.paused() ? "closed" : m.jacketSprayMask() != 0 ? "spraying" : out == 0 && in == 0 ? "standby"
                 : in == out ? "topup" : in > out ? "filling" : "support";
         g.fill(102,29,236,46,SHADOW);
         text(g,line(mode),133,33,59,m.paused() ? RED : MINT);
@@ -190,7 +191,9 @@ final class HydraulicBench {
         readout(g,"available",volume(room),51,room > 0 ? MINT : amber);
         readout(g,"intake",flow(in / 4.0),68,WATER);
         readout(g,"outflow",flow(out / 4.0),82,MINT);
-        if (over(101,64,135,31)) tip = List.of(line("admit"),line("flow4",volume(out)));
+        if (over(101,64,135,31)) tip = m.jacketMistMask() != 0
+                ? List.of(line("admit"),line("flow4",volume(out)),mistBill(m),line("mist_paid"))
+                : List.of(line("admit"),line("flow4",volume(out)));
 
         // Heat remains in the jacket after drawdown. Never clamp the numeric
         // reading to the new capacity: opening the shutters is still useful.
@@ -203,23 +206,56 @@ final class HydraulicBench {
             int q = 107 + i*11;
             boolean open = (m.jacketVentMask() & (1 << i)) != 0;
             g.fill(q,132,q+9,144,SHADOW);
+            if ((m.jacketMistMask() & 1 << i) != 0) {
+                boolean shut = (m.jacketClosedMask() & 1 << i) != 0;
+                boolean paid = (m.jacketSprayMask() & 1 << i) != 0;
+                boolean fast = (m.jacketFlushMask() & 1 << i) != 0;
+                g.fill(q+1,133,q+8,135,shut ? RED : fast ? GOLD : COPPER);
+                g.fill(q+1,141,q+8,143,shut ? STEEL : WATER);
+                for (int x = q+2; x < q+8; x+=2)
+                    g.fill(x,136,x+1,140,shut ? STEEL : paid ? MINT : BLUE);
+                continue;
+            }
             boolean fins = (m.jacketFinMask() & (1 << i)) != 0;
             for (int row = 0; row < 3; ++row) {
                 if (fins) g.fill(q+1+row*3,133,q+2+row*3,143,hot.heatJ() == 0 ? COPPER : GOLD);
                 else g.fill(q+1,133+row*4,q+8,135+row*4,open ? MINT : STEEL);
             }
         }
-        text(g,lit(power(hot.rejectionW())),203,134,57,SILVER);
+        boolean mist = m.jacketMistMask() != 0;
+        boolean window = mist && m.jacketMeasured() && m.jacketReleasedJ() != 0;
+        text(g,lit(power(window ? m.jacketReleasedJ()/4d : hot.rejectionW())),203,134,57,window ? WATER : SILVER);
         var note = !hot.primed() ? line("heat_low") : hot.rejectionW() == 0 ? line("heat_novent")
                 : hot.waitTicks() > 0 ? line("hot",duration(hot.waitTicks()/20d))
                 : line("heat_hold",hot.batchesReady());
-        if (hot.primed() && m.regenerators() > 0 && hot.canAccept() && m.freePlates() > 0)
+        int spare = WetCurtain.spare(total,valve.floorMb());
+        if (mist && hot.primed()) {
+            if (m.jacketClosedMask() == m.jacketMistMask()) note = line("mist_closed");
+            else if (spare == 0) note = line("mist_empty");
+            else if (m.jacketWaterUsed() > 0)
+                note = line(m.jacketMeasured() ? "mist_now" : "mist_warm",volume(m.jacketWaterUsed()));
+            else note = line("mist_wait");
+        }
+        if ((!mist || m.jacketWaterUsed() == 0) && hot.primed()
+                && m.regenerators() > 0 && hot.canAccept() && m.freePlates() > 0)
             note = line("capture", m.hotPlates(), m.regenerators() * 4);
         text(g, note,169,148,135,hot.waitTicks() > 0 ? GOLD : SILVER);
         if (over(102,100,134,62)) tip = List.of(line("heat_rack",energy(hot.heatJ()),energy(hot.capacityJ())),
                 m.jacketFinMask() == 0 ? line("cooling",power(hot.rejectionW()))
                         : line("fins", hot.openFaces(), hot.ducts(), power(hot.rejectionW())),
                 line("jacket",power(hot.continuousW())));
+        if (mist && over(102,100,134,62)) {
+            var lines = new java.util.ArrayList<Component>();
+            lines.add(line("heat_rack",energy(hot.heatJ()),energy(hot.capacityJ())));
+            lines.add(line("mist_hint",Integer.bitCount(m.jacketMistMask()),Integer.bitCount(m.jacketFlushMask()),
+                    Integer.bitCount(m.jacketClosedMask())));
+            lines.add(mistBill(m));
+            if (m.jacketMeasured()) lines.add(line("mist_average",power(m.jacketReleasedJ()/4d),power(hot.rejectionW())));
+            else lines.add(line("mist_level",power(hot.rejectionW())));
+            lines.add(line("mist_usable",volume(spare)));
+            lines.add(line("mist_port"));
+            tip = lines;
+        }
         if (over(102,100,134,62) && m.regenerators() > 0) {
             var lines = new java.util.ArrayList<>(tip);
             lines.add(line("capacity", m.hotPlates(), m.regenerators() * 4,
@@ -227,6 +263,10 @@ final class HydraulicBench {
             lines.add(line("recoup"));
             tip = lines;
         }
+    }
+
+    private static Component mistBill(MachinePortsMenu m) {
+        return line(m.jacketMeasured() ? "mist_spend" : "mist_initial",volume(m.jacketWaterUsed()),energy(m.jacketReleasedJ()));
     }
 
     private void gauge(GuiGraphicsExtractor g, MachinePortsMenu m, int top, int height, int dose) {

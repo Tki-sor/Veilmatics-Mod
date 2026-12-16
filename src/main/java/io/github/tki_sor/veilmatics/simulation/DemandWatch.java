@@ -20,9 +20,22 @@ public final class DemandWatch {
     public int comparator() { return (15 * watts + MAX - 1) / MAX; }
     public boolean shed() { return shed; }
 
-    public void turn() {
-        notch = notch % 4 + 1;
+    public void turn() { setNotch(notch % 4 + 1); }
+
+    public void setNotch(int value) {
+        if (value < 1 || value > 4 || notch == value) return;
+        notch = value;
         run = 0;
+    }
+
+    // Two possible pickup positions and six return positions. Keep the
+    // ratchet entering an excerpt: starting it at zero can invert every
+    // contact on a ten-second strip sitting inside the deadband.
+    int ratchet() { return shed ? ON + run : run; }
+
+    void startStrip(int setting, int entry) {
+        restore(setting, 0, entry >= ON);
+        run = shed ? entry - ON : entry;
     }
 
     public void clearPeak() { peak = watts; }

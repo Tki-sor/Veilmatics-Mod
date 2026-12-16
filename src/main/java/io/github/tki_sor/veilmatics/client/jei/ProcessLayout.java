@@ -51,6 +51,7 @@ enum ProcessLayout {
     PRISM("prism", PrismPlate::slots, PrismPlate::new),
     RACK("warehouse", WarehousePlate::slots, WarehousePlate::new),
     PICKER("swing_picker", PickerPlate::slots, PickerPlate::new),
+    DIE_TABLE("die_table", JigPlate::slots, JigPlate::new),
     CASES("case_exchange", StowagePlate::slots, StowagePlate::new),
     PACK("banding", BandingPlate::slots, BandingPlate::new),
     SHUTTLE("shuttle_bench", ShuttlePlate::slots, ShuttlePlate::new),
@@ -124,6 +125,7 @@ enum ProcessLayout {
             case "warehousing/rail_yard" -> RAIL_YARD;
             case "warehousing/courier" -> PRISM;
             case "warehousing/swing_picker" -> PICKER;
+            case "warehousing/die_table" -> DIE_TABLE;
             case "warehousing/case_exchange" -> CASES;
             case "warehousing/banding" -> PACK;
             case "steam_power/surge_cooling" -> JACKET;

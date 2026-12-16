@@ -131,6 +131,9 @@ public final class ProcessBuffer extends EnergyBuffer {
     }
 
     @Override public void setRemoved() {
+        // onLoad can follow the first scheduled discharge of a just-placed
+        // tank. Clear on removal, never after that first real payment.
+        curtains = null;
         if (level instanceof ServerLevel server) FloatSwitch.wake(server, worldPosition);
         if (level != null && level.isClientSide() && getBlockState().getBlock() instanceof SurgeTankBlock)
             GlassPulse.discharge(level, worldPosition, -1, 0);
@@ -547,7 +550,6 @@ public final class ProcessBuffer extends EnergyBuffer {
 
     @Override public void onLoad() {
         super.onLoad();
-        curtains = null;
         if (level instanceof ServerLevel server) FloatSwitch.wake(server, worldPosition);
         showDischarge();
         if (level instanceof ServerLevel server && getBlockState().getBlock() instanceof SurgeTankBlock tank) {

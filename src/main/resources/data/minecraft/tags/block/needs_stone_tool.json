@@ -35,6 +35,7 @@
     "veilmatics:witness_relay",
     "veilmatics:ratio_balance",
     "veilmatics:lot_gate",
+    "veilmatics:indicator_rod",
     "veilmatics:flap_board",
     "veilmatics:shift_clock",
     "veilmatics:tape_deck",

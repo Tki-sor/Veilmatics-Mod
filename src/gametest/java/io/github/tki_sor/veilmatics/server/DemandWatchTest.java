@@ -56,12 +56,28 @@ public final class DemandWatchTest {
         test.setBlock(gauge, DEMAND_WATCH.get().defaultBlockState().setValue(DemandWatchBlock.OUTPUT, Direction.EAST));
         test.setBlock(gauge.east(), SHAFT_FORK.get());
         test.setBlock(gauge.west(), SHAFT_FORK.get());
-        var face = ((DemandDial) level.getBlockEntity(test.absolutePos(gauge))).watch();
+        var unit = (DemandDial) level.getBlockEntity(test.absolutePos(gauge));
+        var face = unit.watch();
         for (int i=0; i<4; ++i) test.runAfterDelay(6+10*i, () ->
             test.assertValueEqual(PowerCableBlock.transfer(level, end, Direction.SOUTH, 3000, 3000, true), 3000, "Draw 3 kJ"));
         test.runAfterDelay(37, () -> {
             test.assertValueEqual(face.watts(), 6000, "6 kW on the cable");
             test.assertValueEqual(face.comparator(), 12, "Dial output");
+            var tape = unit.print(level);
+            test.assertTrue(tape != null && tape.valid() && tape.replay().shed(), "Real demand punches");
+            test.assertTrue(!tape.turn().replay().shed(), "A higher pin clears the startup on paper");
+            var paper = DemandSlipItem.copy(tape);
+            test.assertTrue(tape.equals(DemandSlipItem.read(paper.copy())), "Stack copy keeps actual demand");
+            var bytes = io.netty.buffer.Unpooled.buffer();
+            try {
+                DemandSlipItem.STREAM.encode(bytes, tape);
+                test.assertTrue(tape.equals(DemandSlipItem.STREAM.decode(bytes)), "Load trace stream");
+            } finally {
+                bytes.release();
+            }
+            var encoded = DemandSlipItem.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE, tape).getOrThrow();
+            test.assertTrue(tape.equals(DemandSlipItem.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, encoded)
+                    .getOrThrow()), "Load trace save");
             test.assertBlockProperty(gauge.east(), ShaftForkBlock.POWERED, true);
             test.assertBlockProperty(gauge.west(), ShaftForkBlock.POWERED, false);
         });
@@ -74,6 +90,11 @@ public final class DemandWatchTest {
             test.assertBlockProperty(gauge.east(), ShaftForkBlock.POWERED, false);
             test.assertValueEqual(EnergyBuffer.storedJ(level, source, level.getBlockState(source)), 0, "No free delivery");
             test.assertValueEqual(face.peak(), 6000, "Peak retained across auto reset");
+            unit.setNotch(level, 3);
+            test.assertTrue(unit.print(level) != null, "Writing the same pin leaves the chart intact");
+            unit.setNotch(level, 4);
+            test.assertTrue(unit.print(level) == null && face.threshold() == 8000 && face.peak() == 6000,
+                    "A new pin starts its own trace without importing power");
             test.succeed();
         });
     }

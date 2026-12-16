@@ -27,7 +27,10 @@ import io.github.tki_sor.veilmatics.server.RatioBalanceBlock;
 import io.github.tki_sor.veilmatics.server.RatioBalanceEntity;
 import io.github.tki_sor.veilmatics.server.ShiftClockBlock;
 import io.github.tki_sor.veilmatics.server.ShiftCardItem;
+import io.github.tki_sor.veilmatics.server.DemandSlipItem;
+import io.github.tki_sor.veilmatics.simulation.DemandTape;
 import io.github.tki_sor.veilmatics.server.ShiftClockEntity;
+import io.github.tki_sor.veilmatics.server.IndicatorRodBlock;
 import io.github.tki_sor.veilmatics.server.FlapBoardBlock;
 import io.github.tki_sor.veilmatics.server.FlapBoardEntity;
 import io.github.tki_sor.veilmatics.server.WitnessRelayBlock;
@@ -174,6 +177,9 @@ public final class ContentRegistry {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<ShiftCardItem.Card>> SHIFT_REPORT =
             COMPONENTS.registerComponentType("shift_report", b -> b
                     .persistent(ShiftCardItem.CODEC).networkSynchronized(ShiftCardItem.STREAM));
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<DemandTape>> DEMAND_TAPE =
+            COMPONENTS.registerComponentType("demand_tape", b -> b
+                    .persistent(DemandSlipItem.CODEC).networkSynchronized(DemandSlipItem.STREAM));
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<TraceRoll>> CONTACT_CHART =
             COMPONENTS.registerComponentType("contact_chart", b -> b
                     .persistent(TraceRollItem.CODEC).networkSynchronized(TraceRollItem.STREAM));
@@ -527,6 +533,9 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> SHIFT_CLOCK_ITEM = ITEMS.registerSimpleBlockItem(SHIFT_CLOCK);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ShiftClockEntity>> SHIFT_ESCAPEMENT =
             ENTITIES.register("shift_escapement", () -> new BlockEntityType<>(ShiftClockEntity::new, SHIFT_CLOCK.get()));
+    public static final DeferredBlock<IndicatorRodBlock> INDICATOR_ROD = BLOCKS.registerBlock(
+            "indicator_rod", IndicatorRodBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> INDICATOR_ROD_ITEM = ITEMS.registerSimpleBlockItem(INDICATOR_ROD);
     public static final DeferredBlock<FlapBoardBlock> FLAP_BOARD = BLOCKS.registerBlock(
             "flap_board", FlapBoardBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> FLAP_BOARD_ITEM = ITEMS.registerSimpleBlockItem(FLAP_BOARD);
@@ -549,6 +558,8 @@ public final class ContentRegistry {
             ENTITIES.register("pen_bank", () -> new BlockEntityType<>(ChartRecorderEntity::new, CHART_RECORDER.get()));
     public static final DeferredItem<ShiftCardItem> SHIFT_CARD =
             ITEMS.registerItem("shift_card", ShiftCardItem::new, p -> p.stacksTo(1));
+    public static final DeferredItem<DemandSlipItem> DEMAND_SLIP =
+            ITEMS.registerItem("demand_slip", DemandSlipItem::new, p -> p.stacksTo(1));
     public static final DeferredItem<TraceRollItem> TRACE_ROLL =
             ITEMS.registerItem("trace_roll", TraceRollItem::new, p -> p.stacksTo(1));
     public static final DeferredBlock<GapWatchBlock> GAP_WATCH = BLOCKS.registerBlock(
@@ -753,6 +764,7 @@ public final class ContentRegistry {
                     output.accept(TAPE_SPLICER_ITEM.get());
                     output.accept(RATIO_BALANCE_ITEM.get());
                     output.accept(SHIFT_CLOCK_ITEM.get());
+                    output.accept(INDICATOR_ROD_ITEM.get());
                     output.accept(FLAP_BOARD_ITEM.get());
                     output.accept(WITNESS_RELAY_ITEM.get());
                     output.accept(TAPE_DECK_ITEM.get());
@@ -784,6 +796,7 @@ public final class ContentRegistry {
                     output.accept(POWER_DISCONNECT_ITEM.get());
                     output.accept(FEEDER_GOVERNOR_ITEM.get());
                     output.accept(DEMAND_WATCH_ITEM.get());
+                    output.accept(DEMAND_SLIP.get());
                     output.accept(THERMAL_BREAKER_ITEM.get());
                     output.accept(WIRE_BRIDGE_ITEM.get());
                     output.accept(SUPPLY_YOKE_ITEM.get());

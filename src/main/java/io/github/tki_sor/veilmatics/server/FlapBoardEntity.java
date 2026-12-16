@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.server;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
+import io.github.tki_sor.veilmatics.simulation.WetCurtain;
 import io.github.tki_sor.veilmatics.simulation.ShiftBook;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderGetter;
@@ -22,7 +23,7 @@ public final class FlapBoardEntity extends BlockEntity {
     private static final int LIMIT = 4;
     private static final int REFRESH = Electrical.TICKS_PER_SECOND / 2;
 
-    private enum Feed { NONE, CLOCK, WATER, TALLY, DOSE, GATE, JOB, LOT, JIG, ROUTE, PAIR }
+    private enum Feed { NONE, CLOCK, WATER, TALLY, DOSE, GATE, JOB, LOT, JIG, ROUTE, PAIR, DEMAND, CURTAIN }
     private static final Feed[] FEEDS = Feed.values();
 
     /// The face has five wheels, five scale lamps and a fifteen-notch bar.
@@ -69,6 +70,7 @@ public final class FlapBoardEntity extends BlockEntity {
         }
 
         Component message() {
+            if (feed == Feed.CURTAIN && value < 0) return FlapBoardBlock.text("warming");
             if (feed == Feed.NONE) return FlapBoardBlock.text("empty");
             var label = feed.name().toLowerCase(java.util.Locale.ROOT) + "." + page;
             return FlapBoardBlock.text(label, value);
@@ -122,6 +124,34 @@ public final class FlapBoardEntity extends BlockEntity {
             if (linked == null || !FlapBoardBlock.accepts(linked)) return Reading.OFF;
             state = linked;
             if (state.is(ContentRegistry.FLAP_BOARD.get())) continue;
+            if (state.is(ContentRegistry.INDICATOR_ROD.get())) {
+                var run = IndicatorRodBlock.follow(server, cursor, state);
+                if (!run.ready()) return Reading.OFF;
+                cursor = run.position();
+                state = run.source();
+            }
+            // Spray receipts belong to this exact tank port, never to the
+            // whole tank or to its other towers. The cooler has no entity.
+            if (state.is(ContentRegistry.WET_TOWER.get())) {
+                var meter = WetTowerBlock.meter(server, cursor, state);
+                if (meter.status() == WetCurtain.Status.UNBOUND) return Reading.OFF;
+                if (page >= 2 && !meter.fullWindow()) return new Reading(Feed.CURTAIN, page, -1, 0, false);
+                int seconds = WetCurtain.WINDOW_TICKS / Electrical.TICKS_PER_SECOND;
+                int value = switch (page) {
+                    case 1 -> meter.heatJ();
+                    // 50 mB in four seconds is 12.5 mB/s; display the exact
+                    // integer minute rate rather than rounding down to 12.
+                    case 2 -> meter.waterMb() * 60 / seconds;
+                    case 3 -> meter.heatJ() / seconds;
+                    default -> meter.waterMb();
+                };
+                boolean alarm = switch (meter.status()) {
+                    case BLOCKED, DRY, CLOSED -> true;
+                    default -> false;
+                };
+                return new Reading(Feed.CURTAIN, page, value,
+                        15 * meter.heatJ() / (WetCurtain.POWER_W * seconds), alarm);
+            }
             var host = TransportBlockEntity.present(server, cursor);
             if (host == null || host.isRemoved() || host.getBlockState().getBlock() != state.getBlock())
                 return Reading.OFF;
@@ -195,6 +225,22 @@ public final class FlapBoardEntity extends BlockEntity {
                 default -> lot.shipped();
             };
             return new Reading(Feed.LOT, page, value, lot.signal(), lot.paused());
+        }
+        if (host instanceof DemandDial dial) {
+            var at = host.getBlockPos().below();
+            var core = PowerCableBlock.activePosition(server, at) ? PowerCableBlock.loaded(server, at) : null;
+            boolean linked = core != null && PowerCableBlock.isConductor(core);
+            // A retained needle and a setting remain legible with the
+            // cable disconnected; do not invent zero measured consumption.
+            if (!linked && (page == 0 || page == 3)) return Reading.OFF;
+            var watch = dial.watch();
+            int value = switch (page) {
+                case 1 -> watch.peak();
+                case 2 -> watch.threshold();
+                case 3 -> Math.max(0, watch.threshold() - watch.watts());
+                default -> watch.watts();
+            };
+            return new Reading(Feed.DEMAND, page, value, linked ? watch.comparator() : 0, !linked || watch.shed());
         }
         if (host instanceof JigTableEntity jig) {
             int opening = jig.dialOpening(), goal = jig.dialGoal(), filled = jig.dialFilled();

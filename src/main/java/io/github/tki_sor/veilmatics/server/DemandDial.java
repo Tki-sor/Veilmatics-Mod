@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.simulation.DemandWatch;
+import io.github.tki_sor.veilmatics.simulation.DemandTape;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -25,6 +26,7 @@ public final class DemandDial extends BlockEntity {
     private static final Map<ServerLevel, Long2ObjectOpenHashMap<Object>> MOUNTS = new WeakHashMap<>();
     private final Object mount = new Object();
     private final DemandWatch watch = new DemandWatch();
+    private DemandTape.Spool spool;
     private long movement = Long.MIN_VALUE;
     private int previous;
 
@@ -59,6 +61,7 @@ public final class DemandDial extends BlockEntity {
     }
 
     private void detach() {
+        spool = null;
         if (!(level instanceof ServerLevel server)) return;
         var clips = MOUNTS.get(server);
         if (clips != null && clips.remove(worldPosition.asLong(), mount) && clips.isEmpty()) MOUNTS.remove(server);
@@ -82,7 +85,10 @@ public final class DemandDial extends BlockEntity {
         long old = watch.face();
         int analog = watch.comparator();
         int held = watch.peak();
-        watch.sample(core != null && PowerCableBlock.isConductor(core) ? PowerCircuit.actualW(level, below) : -1);
+        int watts = core != null && PowerCableBlock.isConductor(core) ? PowerCircuit.actualW(level, below) : -1;
+        if (spool == null && watts >= 0) spool = new DemandTape.Spool();
+        if (spool != null) spool.take(level.getGameTime(), watch, watts);
+        watch.sample(watts);
         var state = getBlockState();
         boolean edge = state.getValue(DemandWatchBlock.TRIPPED) != watch.shed();
         if (old == watch.face() && !edge) return;
@@ -99,8 +105,26 @@ public final class DemandDial extends BlockEntity {
     }
 
     void tap(ServerLevel level, boolean reset) {
-        if (reset) watch.clearPeak();
-        else watch.turn();
+        if (reset) {
+            watch.clearPeak();
+            publish(level, true);
+        } else setNotch(level, watch.notch() % 4 + 1);
+    }
+
+    void setNotch(ServerLevel level, int notch) {
+        if (notch == watch.notch()) return;
+        watch.setNotch(notch);
+        if (spool != null) spool.clear();
+        publish(level, false);
+    }
+
+    @org.jspecify.annotations.Nullable DemandTape print(ServerLevel level) {
+        var core = PowerCableBlock.loaded(level, worldPosition.below());
+        return core != null && PowerCableBlock.isConductor(core)
+                && spool != null && spool.available(level.getGameTime()) ? spool.cut() : null;
+    }
+
+    private void publish(ServerLevel level, boolean reset) {
         setChanged();
         var state = getBlockState();
         level.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);

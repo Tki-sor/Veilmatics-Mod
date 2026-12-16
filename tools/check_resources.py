@@ -19,13 +19,13 @@ CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal
            "sunwell", "sun_riser", "sun_crown", "heliostat", "dusk_glass", "powered_mine", "power_accumulator", "tally_counter", "stock_sensor", "moon_cell_generator",
           "metered_feeder", "electric_motor", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "shaft_fork", "fluid_pipe", "saddle_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
-          "service_deck", "guard_rail", "work_lamp", "yard_light", "yard_lens", "line_semaphore", "call_board", "flap_board", "shift_clock", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "witness_relay", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "dispatch_table", "case_roller", "transfer_tray", "picker_arm", "lot_gate", "shuttle_dock", "ropeway_station", "point_stand", "jig_table", "route_flag")
+          "service_deck", "guard_rail", "work_lamp", "yard_light", "yard_lens", "line_semaphore", "call_board", "indicator_rod", "flap_board", "shift_clock", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "witness_relay", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "dispatch_table", "case_roller", "transfer_tray", "picker_arm", "lot_gate", "shuttle_dock", "ropeway_station", "point_stand", "jig_table", "route_flag")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
 PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "fin_bank", "dose_meter", "float_switch", "shuttle_valve",
                       "relay_pump", "lava_ladle", "stock_gate", "landing_head", "pairing_drum", "crane_rail", "bander", "picking_bench")
 BLOCKS = (*CRAFTED_BLOCKS, *PLACEMENT_VARIANTS)
 ITEMS = ("iron_plate", "moon_steel", "steel_plate", "moon_cell", "charged_moon_cell", "moon_drive", "etched_crystal",
-         "arcane_chip", "resonant_flux", "geologic_sampler", "power_probe", "shift_card", "trace_roll", "punched_strip", "parcel", "site_docket", "site_case")
+         "arcane_chip", "resonant_flux", "geologic_sampler", "power_probe", "demand_slip", "shift_card", "trace_roll", "punched_strip", "parcel", "site_docket", "site_case")
 DIRECTIONS = ("north", "east", "south", "west")
 
 
@@ -666,6 +666,12 @@ def check_blockstates():
         *([] if seat in ("none", "throat") else [rotation("pipe_stand_" + seat, *branches[facing])]),
         *([rotation("dose_meter_signal", *branches[facing])] if powered else []),
     ], facing=branches, seat=("none", "span", "band", "fitting", "cap", "valve", "throat"), powered=boolean)
+    compare("indicator_rod", lambda facing, enabled, **ends: [
+        rotation("indicator_rod"), rotation("indicator_in", *branches[facing]),
+        *([] if enabled else [rotation("indicator_open")]),
+        *(rotation("indicator_out", *branches[side]) for side, joined in ends.items()
+          if side != facing and joined),
+    ], facing=branches, enabled=boolean, **{side: boolean for side in branches})
     compare("flap_board", lambda facing, back, page: [
         rotation("flap_board", y=branches[back][1]),
         (rotation("flap_bail", y=branches[back][1]) if facing == "up" else
@@ -822,6 +828,7 @@ def check_recipes(client_files):
         "belt": ("veilmatics:belt", 6), "power_cable": ("veilmatics:power_cable", 8),
         "moon_post": ("veilmatics:moon_post", 2), "prism_mirror": ("veilmatics:prism_mirror", 3),
         "prism_selector": ("veilmatics:prism_selector", 1),
+        "indicator_rod": ("veilmatics:indicator_rod", 8),
         "flap_board": ("veilmatics:flap_board", 2),
         "span_mast": ("veilmatics:span_mast", 2),
         "wire_bridge": ("veilmatics:wire_bridge", 2),

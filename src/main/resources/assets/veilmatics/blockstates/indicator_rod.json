@@ -1,0 +1,18 @@
+{
+  "multipart": [
+    {"apply":{"model":"veilmatics:block/indicator_rod"}},
+    {"when":{"enabled":"false"},"apply":{"model":"veilmatics:block/indicator_open"}},
+    {"when":{"facing":"north"},"apply":{"model":"veilmatics:block/indicator_in","x":0,"y":0}},
+    {"when":{"north":"true","facing":"east|south|west|up|down"},"apply":{"model":"veilmatics:block/indicator_out","x":0,"y":0}},
+    {"when":{"facing":"east"},"apply":{"model":"veilmatics:block/indicator_in","x":0,"y":90}},
+    {"when":{"east":"true","facing":"north|south|west|up|down"},"apply":{"model":"veilmatics:block/indicator_out","x":0,"y":90}},
+    {"when":{"facing":"south"},"apply":{"model":"veilmatics:block/indicator_in","x":0,"y":180}},
+    {"when":{"south":"true","facing":"north|east|west|up|down"},"apply":{"model":"veilmatics:block/indicator_out","x":0,"y":180}},
+    {"when":{"facing":"west"},"apply":{"model":"veilmatics:block/indicator_in","x":0,"y":270}},
+    {"when":{"west":"true","facing":"north|east|south|up|down"},"apply":{"model":"veilmatics:block/indicator_out","x":0,"y":270}},
+    {"when":{"facing":"up"},"apply":{"model":"veilmatics:block/indicator_in","x":270,"y":0}},
+    {"when":{"up":"true","facing":"north|east|south|west|down"},"apply":{"model":"veilmatics:block/indicator_out","x":270,"y":0}},
+    {"when":{"facing":"down"},"apply":{"model":"veilmatics:block/indicator_in","x":90,"y":0}},
+    {"when":{"down":"true","facing":"north|east|south|west|up"},"apply":{"model":"veilmatics:block/indicator_out","x":90,"y":0}}
+  ]
+}

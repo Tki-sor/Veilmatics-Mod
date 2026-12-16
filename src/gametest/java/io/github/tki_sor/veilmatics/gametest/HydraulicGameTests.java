@@ -879,6 +879,9 @@ public final class HydraulicGameTests {
         t.assertTrue(ProcessBuffer.adjustValve(level, top, 16), "keep full base");
         HydraulicBenchChecks.charge(t, site);
         HydraulicBenchChecks.charge(t, top);
+        var tech = operator(t, site);
+        t.assertTrue(MachinePortsMenu.open(tech, site), "wet jacket menu opened");
+        var menu = (MachinePortsMenu) tech.containerMenu;
         t.startSequence().thenExecuteAfter(5, () -> {
             HydraulicBenchChecks.heat(t, site, 12000);
             t.assertTrue(t.getBlockState(spray).getValue(WetTowerBlock.WET), "active curtain");
@@ -893,6 +896,12 @@ public final class HydraulicGameTests {
             t.assertValueEqual(live.waterMb(), 100, "paid water on the correct face");
             t.assertValueEqual(live.heatJ(), 8000, "two strokes on the correct face");
             t.assertFalse(live.fullWindow(), "first four seconds not yet sampled");
+            menu.broadcastChanges();
+            t.assertValueEqual(menu.jacketMistMask(), 1 << WEST.ordinal(), "west seat only");
+            t.assertValueEqual(menu.jacketSprayMask(), 1 << WEST.ordinal(), "west seat is spraying");
+            t.assertValueEqual(menu.jacketWaterUsed(), 100, "real consumption on open instrument");
+            t.assertValueEqual(menu.jacketReleasedJ(), 8000, "real heat on open instrument");
+            t.assertFalse(menu.jacketMeasured(), "no rate extrapolation");
             var dry = WetTowerBlock.meter(level, top.east(), t.getBlockState(upper.east()));
             t.assertValueEqual(dry.heatJ(), 2400, "actual heat, not rated power");
             t.assertValueEqual(dry.waterMb(), 30, "partial shot");
@@ -903,6 +912,10 @@ public final class HydraulicGameTests {
             var live = WetTowerBlock.meter(level, site.west(), t.getBlockState(spray));
             t.assertTrue(live.fullWindow(), "continuous four-second window");
             t.assertValueEqual(live.waterMb(), 150, "first shot has aged out");
+            menu.broadcastChanges();
+            t.assertTrue(menu.jacketMeasured(), "steady instrument window");
+            t.assertValueEqual(menu.jacketWaterUsed(), live.waterMb(), "rolling total at the menu");
+            t.assertValueEqual(menu.jacketReleasedJ(), live.heatJ(), "rolling load at the menu");
             t.assertFalse(t.getBlockState(spray).getValue(WetTowerBlock.WET), "dry after final shot");
             HydraulicBenchChecks.charge(t, site);
         }).thenExecuteAfter(21, () -> {
@@ -911,16 +924,23 @@ public final class HydraulicGameTests {
             t.assertTrue(ProcessBuffer.adjustValve(level, site, 0), "release floor");
         }).thenExecuteAfter(22, () -> {
             HydraulicBenchChecks.heat(t, site, 16000);
+            menu.broadcastChanges();
+            t.assertValueEqual(menu.jacketClosedMask(), 1 << WEST.ordinal(), "redstone cutoff at the correct outlet");
             t.setBlock(spray.above(), Blocks.GLASS);
             t.setBlock(spray.north(), Blocks.AIR);
         }).thenExecuteAfter(22, () -> {
             HydraulicBenchChecks.heat(t, site, 16000);
             t.assertValueEqual(stored(t, tank), 2000, "cut-off, blocked and reserved all conserve water");
+            menu.broadcastChanges();
+            t.assertValueEqual(menu.jacketClosedMask(), 1 << WEST.ordinal(), "roof over fan");
             t.setBlock(spray.above(), Blocks.AIR);
         }).thenExecuteAfter(26, () -> {
             int used = 2000 - stored(t, tank);
             t.assertTrue(used == 50 || used == 100, "air restored, hot jacket rearmed");
             HydraulicBenchChecks.heat(t, site, 16000 - used * 80);
+            menu.broadcastChanges();
+            t.assertValueEqual(menu.jacketClosedMask(), 0, "free exhaust");
+            t.assertValueEqual(menu.jacketWaterUsed(), used, "older cycle not double-billed");
             HydraulicBenchChecks.heat(t, top, 13600);
         }).thenSucceed();
     }

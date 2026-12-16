@@ -7,6 +7,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
@@ -104,6 +106,33 @@ public final class DemandWatchBlock extends Block implements EntityBlock, PowerP
         var orientation = ExperimentalRedstoneUtils.initialOrientation(level, side, null);
         level.neighborChanged(pin, state.getBlock(), orientation);
         if (level.isAreaLoaded(pin, 1)) level.updateNeighborsAtExceptFromFacing(pin, state.getBlock(), side.getOpposite(), orientation);
+    }
+
+    @Override protected InteractionResult useItemOn(ItemStack held, BlockState state, Level level, BlockPos pos,
+                                                     Player player, InteractionHand hand, BlockHitResult hit) {
+        if (!PaperCopy.plain(held) && !(held.getItem() instanceof DemandSlipItem))
+            return super.useItemOn(held, state, level, pos, player, hand, hit);
+        if (!(level instanceof ServerLevel server)) return InteractionResult.SUCCESS;
+        if (!(player instanceof ServerPlayer viewer) || !MachinePorts.permitted(viewer, server, pos)
+                || !level.isAreaLoaded(pos, 2)
+                || !(TransportBlockEntity.present(server, pos) instanceof DemandDial dial)) return InteractionResult.FAIL;
+        var sheet = viewer.getItemInHand(hand);
+        var traced = DemandSlipItem.read(sheet);
+        if (traced != null) {
+            // Never import a synthetic output state or a foreign peak.
+            dial.setNotch(server, traced.pin());
+            viewer.sendOverlayMessage(readStatus(server, pos, state));
+            return InteractionResult.SUCCESS;
+        }
+        var tape = dial.print(server);
+        if (tape == null) viewer.sendOverlayMessage(Component.translatable(KEY + "wait"));
+        else if (sheet.getItem() instanceof DemandSlipItem && viewer.hasInfiniteMaterials()) {
+            viewer.setItemInHand(hand, DemandSlipItem.copy(tape));
+            viewer.sendOverlayMessage(DemandSlipItem.caption(tape));
+        } else if (PaperCopy.issue(viewer, hand, DemandSlipItem.copy(tape)))
+            viewer.sendOverlayMessage(DemandSlipItem.caption(tape));
+        else viewer.sendOverlayMessage(Component.translatable(KEY + (PaperCopy.plain(sheet) ? "full" : "blank")));
+        return InteractionResult.SUCCESS;
     }
 
     @Override protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,

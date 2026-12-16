@@ -20,6 +20,7 @@ import io.github.tki_sor.veilmatics.server.ShaftElbowBlock;
 import io.github.tki_sor.veilmatics.server.ShaftForkBlock;
 import io.github.tki_sor.veilmatics.server.SluiceBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
+import io.github.tki_sor.veilmatics.server.IndicatorRodBlock;
 import io.github.tki_sor.veilmatics.server.FlapBoardBlock;
 import io.github.tki_sor.veilmatics.server.ShiftClockBlock;
 import io.github.tki_sor.veilmatics.server.LineSemaphoreBlock;
@@ -269,6 +270,7 @@ public final class PlanPlacement {
                 || held.is(ContentRegistry.MOON_POST_ITEM.get()) || held.is(ContentRegistry.PRISM_MIRROR_ITEM.get())
                 || held.is(ContentRegistry.PRISM_SELECTOR_ITEM.get())
                 || held.is(ContentRegistry.CRANE_STOP_ITEM.get()) || held.is(ContentRegistry.LINE_WINDING_ITEM.get())
+                || held.is(ContentRegistry.INDICATOR_ROD_ITEM.get())
                 || held.is(ContentRegistry.FLAP_BOARD_ITEM.get())
                 || held.is(ContentRegistry.SHIFT_CLOCK_ITEM.get())
                 || held.is(ContentRegistry.LANDING_HEAD_ITEM.get()) || held.is(ContentRegistry.LINE_SEMAPHORE_ITEM.get());
@@ -333,6 +335,7 @@ public final class PlanPlacement {
             return (base.is(ContentRegistry.CAM_DRUM.get()) || base.is(ContentRegistry.GAP_WATCH.get()))
                     && face.getAxis() != base.getValue(BlockStateProperties.HORIZONTAL_FACING).getAxis();
         }
+        if (held.is(ContentRegistry.INDICATOR_ROD_ITEM.get())) return IndicatorRodBlock.accepts(base);
         if (held.is(ContentRegistry.FLAP_BOARD_ITEM.get())) return FlapBoardBlock.accepts(base);
         if (held.is(ContentRegistry.SHIFT_CLOCK_ITEM.get())) return ShiftClockBlock.accepts(base);
         if (held.is(ContentRegistry.ROUTE_FLAG_ITEM.get())) return face == Direction.UP && RouteFlagBlock.mount(base);
@@ -480,6 +483,7 @@ public final class PlanPlacement {
         if (planned.is(ContentRegistry.STOCK_GATE.get()) || WorksCrateBlock.accepts(planned)
                 || planned.is(ContentRegistry.FIN_BANK.get())
                 || planned.is(ContentRegistry.PIPE_STAND.get()) || planned.is(ContentRegistry.DOSE_METER.get())
+                || planned.is(ContentRegistry.INDICATOR_ROD.get())
                 || planned.is(ContentRegistry.FLAP_BOARD.get())
                 || planned.is(ContentRegistry.SHIFT_CLOCK.get())
                 || planned.is(ContentRegistry.FLOAT_SWITCH.get()) || planned.is(ContentRegistry.LINE_SEMAPHORE.get())

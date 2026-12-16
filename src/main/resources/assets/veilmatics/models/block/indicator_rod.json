@@ -1,0 +1,19 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "steel": "veilmatics:block/indicator_rod",
+    "particle": "#steel"
+  },
+  "elements": [
+    {"name":"differential","from":[4.5,4.5,4.5],"to":[11.5,11.5,11.5],"faces":{"up":{"uv":[0,0,10,8],"texture":"#steel"},"north":{"uv":[0,0,10,8],"texture":"#steel"},"south":{"uv":[0,0,10,8],"texture":"#steel"},"east":{"uv":[0,0,10,8],"texture":"#steel"},"west":{"uv":[0,0,10,8],"texture":"#steel"},"down":{"uv":[0,0,10,8],"texture":"#steel"}}},
+    {"name":"corner dog","from":[4.03,4.19,4.03],"to":[5.67,11.81,5.67],"faces":{"up":{"uv":[12,0,16,3],"texture":"#steel"},"north":{"uv":[12,0,16,4],"texture":"#steel"},"south":{"uv":[12,0,16,4],"texture":"#steel"},"east":{"uv":[12,0,16,4],"texture":"#steel"},"west":{"uv":[12,0,16,4],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"gear end","from":[4.15,11.81,4.15],"to":[5.55,12,5.55],"faces":{"up":{"uv":[12,6,16,8],"texture":"#steel"},"north":{"uv":[12,5,16,7],"texture":"#steel"},"south":{"uv":[12,5,16,7],"texture":"#steel"},"east":{"uv":[12,5,16,7],"texture":"#steel"},"west":{"uv":[12,5,16,7],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"corner dog","from":[4.03,4.19,10.33],"to":[5.67,11.81,11.97],"faces":{"up":{"uv":[12,0,16,3],"texture":"#steel"},"north":{"uv":[12,0,16,4],"texture":"#steel"},"south":{"uv":[12,0,16,4],"texture":"#steel"},"east":{"uv":[12,0,16,4],"texture":"#steel"},"west":{"uv":[12,0,16,4],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"gear end","from":[4.15,11.81,10.45],"to":[5.55,12,11.85],"faces":{"up":{"uv":[12,6,16,8],"texture":"#steel"},"north":{"uv":[12,5,16,7],"texture":"#steel"},"south":{"uv":[12,5,16,7],"texture":"#steel"},"east":{"uv":[12,5,16,7],"texture":"#steel"},"west":{"uv":[12,5,16,7],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"corner dog","from":[10.33,4.19,4.03],"to":[11.97,11.81,5.67],"faces":{"up":{"uv":[12,0,16,3],"texture":"#steel"},"north":{"uv":[12,0,16,4],"texture":"#steel"},"south":{"uv":[12,0,16,4],"texture":"#steel"},"east":{"uv":[12,0,16,4],"texture":"#steel"},"west":{"uv":[12,0,16,4],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"gear end","from":[10.45,11.81,4.15],"to":[11.85,12,5.55],"faces":{"up":{"uv":[12,6,16,8],"texture":"#steel"},"north":{"uv":[12,5,16,7],"texture":"#steel"},"south":{"uv":[12,5,16,7],"texture":"#steel"},"east":{"uv":[12,5,16,7],"texture":"#steel"},"west":{"uv":[12,5,16,7],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"corner dog","from":[10.33,4.19,10.33],"to":[11.97,11.81,11.97],"faces":{"up":{"uv":[12,0,16,3],"texture":"#steel"},"north":{"uv":[12,0,16,4],"texture":"#steel"},"south":{"uv":[12,0,16,4],"texture":"#steel"},"east":{"uv":[12,0,16,4],"texture":"#steel"},"west":{"uv":[12,0,16,4],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"gear end","from":[10.45,11.81,10.45],"to":[11.85,12,11.85],"faces":{"up":{"uv":[12,6,16,8],"texture":"#steel"},"north":{"uv":[12,5,16,7],"texture":"#steel"},"south":{"uv":[12,5,16,7],"texture":"#steel"},"east":{"uv":[12,5,16,7],"texture":"#steel"},"west":{"uv":[12,5,16,7],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}}
+  ]
+}

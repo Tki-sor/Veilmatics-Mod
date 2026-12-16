@@ -8,6 +8,7 @@ import io.github.tki_sor.veilmatics.server.MeteredFeederBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.CallBoardBlock;
 import io.github.tki_sor.veilmatics.server.TapeSplicerBlock;
+import io.github.tki_sor.veilmatics.server.IndicatorRodBlock;
 import io.github.tki_sor.veilmatics.server.RouteFlagBlock;
 import io.github.tki_sor.veilmatics.server.WitnessRelayBlock;
 import io.github.tki_sor.veilmatics.server.RatioBalanceBlock;
@@ -209,6 +210,7 @@ public final class WorkshopHud {
             var front = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
             return hud("cam_clock", hud(front.getSerializedName()));
         }
+        if (block == ContentRegistry.INDICATOR_ROD.get()) return IndicatorRodBlock.glance(state);
         if (block == ContentRegistry.ROUTE_FLAG.get()) return RouteFlagBlock.glance(state);
         if (block == ContentRegistry.LINE_SEMAPHORE.get()) {
             var contact = state.getValue(LineSemaphoreBlock.FACING);

@@ -1,0 +1,18 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "steel": "veilmatics:block/indicator_rod",
+    "particle": "#steel"
+  },
+  "elements": [
+    {"name":"face plate","from":[5.66,5.66,3.65],"to":[10.34,10.34,4.51],"faces":{"up":{"uv":[12,0,16,3],"texture":"#steel"},"north":{"uv":[12,0,16,4],"texture":"#steel"},"south":{"uv":[12,0,16,4],"texture":"#steel"},"east":{"uv":[12,0,16,4],"texture":"#steel"},"west":{"uv":[12,0,16,4],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"mirror ring","from":[5.92,6.06,3.06],"to":[10.08,9.94,3.67],"light_emission":4,"faces":{"up":{"uv":[0,12,4,14],"texture":"#steel"},"north":{"uv":[0,12,4,16],"texture":"#steel"},"south":{"uv":[0,12,4,16],"texture":"#steel"},"east":{"uv":[0,12,4,16],"texture":"#steel"},"west":{"uv":[0,12,4,16],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"drive wire","from":[6.26,7.25,0.87],"to":[7.37,8.75,3.09],"faces":{"up":{"uv":[12,4,16,8],"texture":"#steel"},"north":{"uv":[12,6,16,8],"texture":"#steel"},"south":{"uv":[12,6,16,8],"texture":"#steel"},"east":{"uv":[12,6,16,8],"texture":"#steel"},"west":{"uv":[12,6,16,8],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"drive wire","from":[8.63,7.25,0.87],"to":[9.74,8.75,3.09],"faces":{"up":{"uv":[12,4,16,8],"texture":"#steel"},"north":{"uv":[12,6,16,8],"texture":"#steel"},"south":{"uv":[12,6,16,8],"texture":"#steel"},"east":{"uv":[12,6,16,8],"texture":"#steel"},"west":{"uv":[12,6,16,8],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"bush","from":[6.09,6.54,0.34],"to":[9.91,9.46,1],"faces":{"up":{"uv":[12,0,16,3],"texture":"#steel"},"north":{"uv":[12,0,16,4],"texture":"#steel"},"south":{"uv":[12,0,16,4],"texture":"#steel"},"east":{"uv":[12,0,16,4],"texture":"#steel"},"west":{"uv":[12,0,16,4],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"wick","from":[6.34,6.79,0],"to":[9.66,9.21,0.34],"faces":{"up":{"uv":[12,10,16,12],"texture":"#steel"},"north":{"uv":[12,11,14,12],"texture":"#steel"},"south":{"uv":[12,11,14,12],"texture":"#steel"},"east":{"uv":[12,11,14,12],"texture":"#steel"},"west":{"uv":[12,11,14,12],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"origin stud","from":[7.22,9.46,0.4],"to":[8.78,9.95,1],"light_emission":4,"faces":{"up":{"uv":[0,12,4,13],"texture":"#steel"},"north":{"uv":[0,12,4,16],"texture":"#steel"},"south":{"uv":[0,12,4,16],"texture":"#steel"},"east":{"uv":[0,12,4,16],"texture":"#steel"},"west":{"uv":[0,12,4,16],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"lower stud","from":[7.22,6.05,0.4],"to":[8.78,6.54,1],"light_emission":4,"faces":{"up":{"uv":[0,12,4,13],"texture":"#steel"},"north":{"uv":[0,12,4,16],"texture":"#steel"},"south":{"uv":[0,12,4,16],"texture":"#steel"},"east":{"uv":[0,12,4,16],"texture":"#steel"},"west":{"uv":[0,12,4,16],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}}
+  ]
+}

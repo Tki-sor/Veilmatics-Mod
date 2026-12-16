@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.WetCurtain;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -43,7 +44,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     private static final int TAKE = 0xF100, RECEIPT = PROCESS + 1;
     private static final int POCKET_NOTE = RECEIPT + WorkshopHatch.SLOT_COUNT;
     private static final int COURSES = POCKET_NOTE + WorkshopHatch.SLOT_COUNT, COLUMN = COURSES + 1;
-    private final SimpleContainerData data = new SimpleContainerData(COLUMN + 1);
+    private static final int CURTAINS = COLUMN + 1, EVAPORATED = CURTAINS + 1, REJECTED = EVAPORATED + 1;
+    private final SimpleContainerData data = new SimpleContainerData(REJECTED + 1);
     private final int[] revisions = new int[WorkshopHatch.SLOT_COUNT];
     private @Nullable WorkshopHatch shown;
     private final @Nullable ServerPlayer owner;
@@ -242,6 +244,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                 // Tanks have no recipe: six low bits mark exchanger positions, then their shared air paths.
                 data.set(PROGRAM, buffer.finRoots() | (jacket.ducts() << 6));
                 data.set(AIR, readJacket(level, site));
+                collectCurtains(level, buffer);
                 data.set(SIGNAL, data.get(SIGNAL) | (RecuperatorBlock.reserve(level, site) << 1));
             }
             if (state.getBlock() instanceof SteamGeneratorBlock)
@@ -418,6 +421,44 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         }
         return JacketFaces.pack(air, dock);
     }
+
+    /// The jacket already looked at all six neighbours. Only its seated,
+    /// horizontal evaporators need a meter. Four seats × 4 kJ × 4 shots
+    /// fit an unsigned menu short; there is no idle telemetry packet.
+    private void collectCurtains(ServerLevel level, ProcessBuffer tank) {
+        int seats = tank.wetSeats(), flags = 0, spent = 0, rejected = 0;
+        boolean sampled = true;
+        if (seats != 0) for (Direction face : Direction.Plane.HORIZONTAL) {
+            if ((seats & 1 << face.ordinal()) == 0) continue;
+            var pos = site.relative(face);
+            var part = PowerCableBlock.loaded(level, pos);
+            if (part == null || !WetTowerBlock.seated(part, face.getOpposite())) continue;
+            var meter = WetTowerBlock.meter(level, pos, part);
+            if (meter.status() == WetCurtain.Status.UNBOUND) continue;
+            int bit = 1 << (face.ordinal() - 2);
+            flags |= bit;
+            if (meter.status() == WetCurtain.Status.ACTIVE) flags |= bit << 4;
+            if (part.getValue(WetTowerBlock.FLUSH)) flags |= bit << 8;
+            if (meter.status() == WetCurtain.Status.CLOSED || meter.status() == WetCurtain.Status.BLOCKED) flags |= bit << 12;
+            sampled &= meter.fullWindow();
+            spent += meter.waterMb();
+            rejected += meter.heatJ();
+        }
+        data.set(CURTAINS, flags);
+        data.set(EVAPORATED, sampled && flags != 0 ? spent | 1 << 10 : spent);
+        data.set(REJECTED, rejected);
+    }
+
+    private int mask(int shift) {
+        return machine() == PortStencil.TANK ? (data.get(CURTAINS) >>> shift & 15) << 2 : 0;
+    }
+    public int jacketMistMask() { return mask(0); }
+    public int jacketSprayMask() { return mask(4); }
+    public int jacketFlushMask() { return mask(8); }
+    public int jacketClosedMask() { return mask(12); }
+    public boolean jacketMeasured() { return (data.get(EVAPORATED) & 1024) != 0; }
+    public int jacketWaterUsed() { return data.get(EVAPORATED) & 1023; }
+    public int jacketReleasedJ() { return data.get(REJECTED) & 0xFFFF; }
 
     public int jacketVentMask() { return data.get(AIR) & 63; }
     public int jacketFinMask() { return machine() == PortStencil.TANK ? programCode() & 63 : 0; }

@@ -14,6 +14,7 @@ import io.github.tki_sor.veilmatics.simulation.AfterglowTrial;
 import io.github.tki_sor.veilmatics.simulation.FeederTrial;
 import io.github.tki_sor.veilmatics.simulation.ThermalSand;
 import io.github.tki_sor.veilmatics.simulation.DemandWatch;
+import io.github.tki_sor.veilmatics.simulation.DemandTape;
 import io.github.tki_sor.veilmatics.simulation.TransferContacts;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import java.util.Arrays;
@@ -149,6 +150,70 @@ public final class ElectricalRuleTest {
             throw new AssertionError("remove cable");
         meter.restore(4,5001,false);
         if (meter.watts()!=0 || meter.threshold()!=8000 || meter.peak()!=5001) throw new AssertionError("reload watch");
+    }
+
+    private static void demandTape() {
+        var reels = new DemandTape.Spool();
+        var dial = new DemandWatch();
+        var jitter = new java.util.Random(83167);
+        boolean[] contacts = new boolean[DemandTape.LIMIT];
+        int[] loads = new int[DemandTape.LIMIT];
+        int count = 0;
+        for (int i = 0; i < 8000; i++) {
+            long tick = (long)i * DemandTape.PERIOD;
+            if (i % 79 == 0) {
+                dial.turn();
+                count = 0;
+            }
+            int sample = i % 87 == 0 ? -1 : jitter.nextInt(DemandWatch.MAX + 1);
+            reels.take(tick, dial, sample);
+            dial.sample(sample);
+            if (sample < 0) {
+                count = 0;
+                check(!reels.available(tick));
+                continue;
+            }
+            count = Math.min(count + 1, loads.length);
+            contacts[i % loads.length] = dial.shed();
+            loads[i % loads.length] = sample;
+            check(reels.available(tick));
+            check(reels.available(tick + DemandTape.PERIOD));
+            check(!reels.available(tick + DemandTape.PERIOD + 1));
+            var strip = reels.cut();
+            check(strip.valid() && strip.loads().size() == count && strip.source() == dial.notch());
+            var copy = strip.start(strip.pin());
+            for (int j=0; j<count; j++) {
+                int index = (i + 1 + j - count) % loads.length;
+                int w = strip.loads().get(j);
+                check(loads[index] == w);
+                copy.sample(w);
+                check(copy.shed() == contacts[index]);
+            }
+            copy = strip.replay();
+            int next = jitter.nextInt(DemandWatch.MAX + 1);
+            var direct = strip.start(strip.pin());
+            for (int w : strip.loads()) direct.sample(w);
+            direct.setNotch(strip.pin());
+            direct.sample(next);
+            copy.sample(next);
+            check(copy.shed() == direct.shed());
+            check(strip.turn().turn().turn().turn().equals(strip));
+        }
+
+        // A strip beginning on the sixth return beat drops the relay
+        // immediately. Tuning another pin starts a full return instead.
+        var returning = new DemandTape(3, 7, 3, java.util.List.of(0));
+        check(!returning.replay().shed() && returning.turn().replay().shed());
+        var rising = new DemandTape(3, 1, 3, java.util.List.of(8000));
+        check(rising.replay().shed() && !rising.turn().replay().shed());
+        check(!new DemandTape(1, 8, 1, java.util.List.of(0)).valid());
+        check(!new DemandTape(1, 0, 5, java.util.List.of(0)).valid());
+        check(!new DemandTape(2, 0, 1, java.util.List.of(8001)).valid());
+        check(!new DemandTape(1, 0, 1, java.util.List.of()).valid());
+        check(!new DemandTape(1, 0, 1, java.util.Collections.nCopies(21, 8000)).valid());
+        reels.take(42, dial, 1000);
+        reels.take(42 + 2*DemandTape.PERIOD, dial, 4202);
+        check(reels.cut().loads().equals(java.util.List.of(4202)));
     }
 
     private static void thermalSand() {
@@ -307,6 +372,7 @@ public final class ElectricalRuleTest {
         sundial();
         thermalSand();
         demandWatch();
+        demandTape();
         check(Electrical.CABLE_W == 8_000 && Electrical.VOLTAGE * Electrical.CABLE_A == Electrical.CABLE_W);
         check(PowerWindow.LINE_J == 4_000 && PowerWindow.TICKS == 10);
         check(Electrical.workshopWatts(false) == 2_000 && Electrical.workshopWatts(true) == 4_000);
