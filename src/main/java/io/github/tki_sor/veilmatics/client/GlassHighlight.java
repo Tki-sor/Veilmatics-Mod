@@ -3,17 +3,13 @@ package io.github.tki_sor.veilmatics.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.tki_sor.veilmatics.simulation.GlassTransit;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 
-/// A moving glint belongs to a continuous length of liquid, not to an individual block.
-/// Each of a voxel's six neighbours has the opposite parity, including across a corner.
-/// This synchronises the two halves of a moving mark without sending any route offsets.
+/// Transport marks have a wavelength of two cells. Adjacent cells have opposite
+/// parity so a mark does not restart on the other side of a seam or a chunk.
 final class GlassHighlight {
-    private static final Direction[] SIDES = Direction.values();
-    private static final int PORTS = 63;
     static final int HEAT = 1 << 12;
-    static final float WIDTH = 3f / 32;
+    static final float RADIUS = 3f / 32;
+    private static final int[] TICKS = {0,36,26,19,14};
 
     private GlassHighlight() {}
 
@@ -22,55 +18,35 @@ final class GlassHighlight {
                 | GlassTransit.opposing(route) << 13;
     }
 
-    /// The same marker travels through two blocks every 32 ticks. Keep an exact
-    /// sub-tick fraction on long-running worlds and on either side of a chunk edge.
-    static float phase(long tick, float partial, BlockPos pos) {
-        int odd = (pos.getX() ^ pos.getY() ^ pos.getZ()) & 1;
-        return (((tick & 31) ^ (odd << 4)) + partial) / 16f;
+    /// Use the sub-tick clock only after wrapping. The last eight ticks brake
+    /// the highlight to a stop as pressure falls. The melt travels more slowly.
+    static float phase(long tick, float partial, int odd, int rate, int brake, boolean hot) {
+        int step = TICKS[rate] + (hot ? 7 : 0);
+        float slip = brake > 0 ? (brake + partial) * (brake + partial) / 16 : 0;
+        float head = (Math.floorMod(tick, 2*step) + partial - slip) / step + odd;
+        return head >= 2 ? head - 2 : head < 0 ? head + 2 : head;
     }
 
     static void draw(PoseStack.Pose pose, VertexConsumer output, int light, int flags,
-                     float x, float y, float z, float r, float phase) {
-        if (phase <= 0 || phase >= 1 + WIDTH) return;
-        int arms = (flags & PORTS) & ~(flags >>> 13);
-        if (arms == 0) return;
-        int incoming = arms & (flags >>> 6);
-        int outgoing = arms & ~incoming;
-        float tail = Math.max(0, phase - WIDTH) - .5f;
-        float head = Math.min(1, phase) - .5f;
-        if (tail >= head) return;
+                     float x, float y, float z, int widths, int rates, int brakes, long tick, float partial) {
+        int shape = flags >>> 19 & 63;
+        int incoming = flags >>> 6 & 63;
+        int odd = flags >>> 25 & 1;
         boolean hot = (flags & HEAT) != 0;
-        int hi = hot ? 0xFFFFF194 : 0xFFB3FBFF;
-        int mid = hot ? 0xFFFFB93E : 0xFF4EE1FF;
-        int lo = hot ? 0xFFF3611A : 0xFF158DDE;
-        if (Integer.bitCount(outgoing) == 1) {
-            var side = SIDES[Integer.numberOfTrailingZeros(outgoing)];
-            if (incoming == 1 << side.getOpposite().ordinal()) {
-                // A straight passage has no central ferrule. Never blink out at its midpoint.
-                arm(pose, output, light, side, x,y,z, r + .004f, tail,head, hi,mid,lo);
-                return;
-            }
-        }
-        // Keep bends and splitters outside the copper collar. Suppress only disputed arms.
-        while (arms != 0) {
+        float distance = x*x + y*y + z*z;
+        if (distance >= 34*34) return;
+        int arms = (flags & 63) & ~(flags >>> 13);
+        for (; arms != 0; arms &= arms - 1) {
             int i = Integer.numberOfTrailingZeros(arms);
-            arms &= arms - 1;
-            boolean enter = (incoming & (1 << i)) != 0;
-            float a = Math.max(r, enter ? -head : tail);
-            float b = enter ? -tail : head;
-            if (b > a) arm(pose, output, light, SIDES[i], x,y,z, r + .004f, a,b, hi,mid,lo);
+            int speed = rates >>> (3*i) & 7;
+            if (speed == 0) continue;
+            int width = widths >>> (5*i) & 31;
+            if (width < 8) continue;
+            int brake = brakes >>> (3*i) & 7;
+            float head = phase(tick,partial,odd,speed,brake,hot);
+            boolean entering = (incoming & 1 << i) != 0;
+            LiquidRibbon.draw(pose,output,light,shape,i,entering,x,y,z,
+                    width * (RADIUS / 31),distance,hot,head,speed);
         }
-    }
-
-    private static void arm(PoseStack.Pose pose, VertexConsumer output, int light, Direction side,
-                            float x, float y, float z, float r, float a, float b, int hi, int mid, int lo) {
-        int dx = side.getStepX(), dy = side.getStepY(), dz = side.getStepZ();
-        LiquidMesh.volume(pose, output, light,
-                x + (dx == 0 ? -r : dx > 0 ? a : -b),
-                y + (dy == 0 ? -r : dy > 0 ? a : -b),
-                z + (dz == 0 ? -r : dz > 0 ? a : -b),
-                x + (dx == 0 ? r : dx > 0 ? b : -a),
-                y + (dy == 0 ? r : dy > 0 ? b : -a),
-                z + (dz == 0 ? r : dz > 0 ? b : -a), hi, mid, lo);
     }
 }

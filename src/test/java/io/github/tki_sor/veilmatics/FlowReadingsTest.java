@@ -11,6 +11,7 @@ public final class FlowReadingsTest {
 
     public static void main(String[] args) {
         glass();
+        io.github.tki_sor.veilmatics.simulation.GlassMotionTest.run();
         branchMeter();
         int mapped = 0;
         for (int x = -31; x <= 31; x++) for (int y = -16; y < 16; y++)
