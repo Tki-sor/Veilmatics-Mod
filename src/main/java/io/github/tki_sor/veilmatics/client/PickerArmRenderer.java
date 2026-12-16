@@ -43,7 +43,7 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
     private static final KineticSkin PIN = cut(0, 0, 8, 8), RING = cut(8, 0, 16, 8);
     private static final KineticSkin NAVY = cut(0, 8, 8, 12), STEEL = cut(0, 12, 8, 16);
     private static final KineticSkin ENAMEL = cut(8, 8, 16, 11), BRASS = cut(8, 12, 16, 15);
-    static final float GRIP_SPAN = 2.65F, GRIP_HEIGHT = 1.65F;
+    static final float OPEN_SPAN = 3.7F, GRIP_SPAN = 2.65F, GRIP_HEIGHT = 1.65F, RAMP_HEIGHT = 1.125F;
     private static final Tip[] LEVEL_DECK = deck(8), RAMP_DECK = deck(12);
     private final DeckIcons icons;
 
@@ -57,7 +57,7 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
     public static final class State extends BlockEntityRenderState {
         @Nullable ItemStackRenderState cargo, sample;
         GripperMotion.Pose pose, opposing;
-        float front, contactAge, cargoTilt;
+        float front, contactAge, cargoTilt, cargoSpan, cargoHeight, swivel;
         Tip pickup, release;
         RunLight.Lens lamp, wrist;
         Direction facing;
@@ -127,14 +127,20 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
         // A rejection before pickup does not strand anything in the jaws.
         state.wrist = signal == RunLight.BLOCKED && !closed ? RunLight.IDLE.still() : state.lamp;
         state.cargo = state.near && closed ? icons.icon(arm.carrying(), level) : null;
+        state.swivel = 0;
         if (state.cargo != null) {
+            state.cargoSpan = GRIP_SPAN;
             state.upright = CarriedPart.upright(arm.carrying(), state.cargo.getModelBoundingBox());
             state.cargoTilt = 12;
-            if (a != arm.from())
-                state.cargoTilt = Mth.lerp(Math.clamp((elapsed - .12F) * 4, 0F, 1F), a.y() == 8 ? 0 : -45, 12);
+            if (a != arm.from() && !arm.trimming() && transit) {
+                state.swivel = GripperMotion.counterTurn(a.x(), a.z(), state.pose.yaw(), elapsed);
+                state.cargoSpan = Mth.lerp(state.pose.jaw(), OPEN_SPAN, GRIP_SPAN);
+                state.cargoTilt = Mth.lerp(Math.clamp((elapsed - .12F) * 4, 0F, 1F), a.y() == 8 ? 0 : 45, 12);
+            }
             if (b != arm.to())
                 state.cargoTilt = Mth.lerp(Math.clamp((elapsed - .63F) * 4, 0F, 1F), state.cargoTilt,
                         b.y() == 8 ? 0 : -45);
+            state.cargoHeight = Mth.lerp(Math.max(0, Math.abs(state.cargoTilt) - 12) / 33, GRIP_HEIGHT, RAMP_HEIGHT);
         }
         state.sample = state.detailed && arm.pattern() != Items.AIR ? icons.icon(arm.pattern(), level) : null;
     }
@@ -237,15 +243,15 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
             poses.pushPose();
             poses.rotateDegrees(Axis.YP, second.yaw());
             slide(poses, collector, light, state.other, second, lift, false, state.near, state.detailed, null);
-            wrist(poses, collector, light, state.other, second, state.near, state.detailed, null);
+            wrist(poses, collector, light, state.other, second, 0, state.near, state.detailed, null);
             poses.popPose();
             poses.rotateDegrees(Axis.YP, state.pose.yaw());
             slide(poses, collector, light, state.rotary, state.pose, lift, true, state.near, state.detailed, state.wrist);
         }
-        wrist(poses, collector, light, state.rotary, state.pose, state.near, state.detailed,
+        wrist(poses, collector, light, state.rotary, state.pose, state.swivel, state.near, state.detailed,
                 second == null ? state.wrist : null);
         if (state.cargo != null) CarriedPart.hold(state.cargo, poses, collector, light,
-                GRIP_SPAN, GRIP_HEIGHT, state.cargoTilt, state.upright);
+                state.cargoSpan, state.cargoHeight, state.cargoTilt, state.upright);
         poses.popPose();
     }
 
@@ -334,16 +340,18 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
     }
 
     private static void wrist(PoseStack poses, SubmitNodeCollector collector, int light, SolidView rotor,
-                              GripperMotion.Pose pose, boolean near, boolean detailed, RunLight.@Nullable Lens lamp) {
+                              GripperMotion.Pose pose, float swivel, boolean near, boolean detailed, RunLight.@Nullable Lens lamp) {
         float r = pose.reach(), y = pose.height();
         poses.translate(0, y, r);
+        if (swivel != 0) poses.rotateDegrees(Axis.YP, swivel);
         float gap = 2.39F - .67F * pose.jaw();
-        SolidView eye = new SolidView(rotor.x(), rotor.y() - y, rotor.z() - r);
+        SolidView eye = swivel != 0 ? viewpoint(rotor.x(), rotor.y() - y, rotor.z() - r, swivel)
+                : new SolidView(rotor.x(), rotor.y() - y, rotor.z() - r);
         collector.submitCustomGeometry(poses, RenderTypes.entitySolid(SKIN), (m, out) -> {
             box(m, out, light, eye, -2.43F, 1.92F, -1.06F, 2.43F, 3.54F, 1.07F, NAVY, NAVY);
             if (near) {
                 JointMetal.cut(m, out, light, eye, true, 0, GripperMotion.WRIST, 0, 1.14F, 1.43F, RING, NAVY);
-                box(m, out, light, eye, -1.56F, 2.13F, 1.04F, 1.56F, 3.37F, 1.47F, BRASS, BRASS);
+                box(m, out, light, eye, -1.56F, 2.13F, -1.15F, 1.56F, 3.37F, 1.15F, BRASS, BRASS);
             }
             float top = near ? 4.17F : 3.56F;
             if (lamp != null && eye.y() > top)

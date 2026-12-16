@@ -8,6 +8,7 @@ import io.github.tki_sor.veilmatics.server.ConveyorGeometry;
 import io.github.tki_sor.veilmatics.server.LandingHeadBlock;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock;
 import io.github.tki_sor.veilmatics.server.PickerArmBlock;
+import io.github.tki_sor.veilmatics.server.PickerArmEntity;
 import io.github.tki_sor.veilmatics.server.BeltCrown;
 import io.github.tki_sor.veilmatics.server.SpurArmBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
@@ -200,14 +201,10 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         float pan = progress < 0 && Float.isFinite(loaderY) ? -2 * progress : 0;
         if (pan > 0 && span > .001F)
             scale = Mth.lerp(pan, scale, Math.min(9F, CableFeed.TRAY / span) / 16F);
-        if (grip > 0 && span > .001F)
-            scale = Mth.lerp(grip, scale, Math.min(9F, PickerArmRenderer.GRIP_SPAN / (16 * span)));
         state.span = span > .001F ? span * scale : SCALE;
         state.height = (flat ? height : depth) * scale;
         if (pan > 0)
             state.height = Mth.lerp(pan, state.height, Math.min(state.height, CableFeed.HEADROOM / 16F));
-        if (grip > 0)
-            state.height = Mth.lerp(grip, state.height, Math.min(state.height, PickerArmRenderer.GRIP_HEIGHT / 16F));
         if (seat > 0) {
             state.span = Mth.lerp(seat, state.span, TwinOutfeedRenderer.LOAD_WIDTH / 16F);
             state.height = Mth.lerp(seat, state.height, TwinOutfeedRenderer.LOAD_HEIGHT / 16F);
@@ -299,6 +296,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         if (block.is(ContentRegistry.SPLITTER.get()))
             state.guide = SplitterFace.capture(entity, camera, level.getGameTime(), partialTicks, age);
         if (bend) progress = ConveyorMotion.turn(progress);
+        float pickup = 0;
         boolean moving = age < entity.travelTicks();
         boolean belt = block.is(ContentRegistry.BELT.get()) && !splitter;
         if (progress >= .5F && (belt
@@ -314,7 +312,11 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
                 progress = ConveyorMotion.coast(progress, Math.max(.5F, .88F - halfZ));
             } else if (!(receiver.getBlock() instanceof TransportBlock) || !ConveyorGeometry.admits(receiver, exit, down, false)) {
                 float extent = bend ? (float) Math.hypot(halfX, halfZ) : halfZ;
-                float stop = ConveyorMotion.terminal(1F, extent, bend);
+                boolean jaw = belt && rise <= 0 && !down && receiver.getBlock() instanceof PickerArmBlock;
+                // The jaws meet the load four pixels before the seam, even
+                // on a quarter circle (cos(2π/6) = 1/2).
+                if (jaw) pickup = Math.min(1, 2 * progress - 1);
+                float stop = jaw ? (bend ? 2F / 3F : .75F) : ConveyorMotion.terminal(1F, extent, bend);
                 progress = ConveyorMotion.coast(progress, stop);
                 moving &= progress < stop;
                 state.stopDirection = exit;
@@ -323,9 +325,14 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
                 if (state.stopLift > 0) {
                     if (state.drum != null) state.brake = state.drum.lamp();
                     else if (state.lot != null) state.brake = state.lot.lamp();
-                    else if (belt && level.getChunkSource().hasChunk(next.getX() >> 4, next.getZ() >> 4))
-                        state.brake = BeltContact.pressure(level.getGameTime(), partialTicks, entity.getBlockPos(),
-                                age, entity.travelTicks());
+                    else if (belt && level.getChunkSource().hasChunk(next.getX() >> 4, next.getZ() >> 4)) {
+                        if (jaw && age - entity.travelTicks() < 2 * PickerArmEntity.HALF)
+                            state.brake = RunLight.IDLE.still(); // Give the arm its return stroke.
+                        else if (jaw && level.getBlockEntity(next) instanceof PickerArmEntity arm)
+                            state.brake = BeltContact.pickup(arm, entity.getBlockPos(), level.getGameTime(), partialTicks);
+                        else state.brake = BeltContact.pressure(level.getGameTime(), partialTicks,
+                                entity.getBlockPos(), age, entity.travelTicks());
+                    }
                 }
             }
         }
@@ -417,15 +424,8 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
             incline(state, side, radius, distance, grade, next);
         }
         if (seat > 0) wing(state, entry, seat, lateral);
-        if (grip > 0) {
-            // Start directly between the fingers, not back at the seam.
-            state.y += grip * Math.max(0, 1F / 16F - .008F - state.height * .5F);
-            if (bend || splitter) {
-                state.x = Mth.lerp(grip, state.x, .5F + .25F * entry.getStepX());
-                state.z = Mth.lerp(grip, state.z, .5F + .25F * entry.getStepZ());
-                state.bearing += grip * Mth.wrapDegrees(-entry.getOpposite().toYRot() - state.bearing);
-            }
-        }
+        if (grip > 0) BeltContact.grasp(state, entry, grip, false, bend || splitter);
+        if (pickup > 0) BeltContact.grasp(state, exit, pickup * pickup * (3 - 2 * pickup), true, bend);
     }
 
     private static void wing(State state, Direction entry, float seat, float lateral) {

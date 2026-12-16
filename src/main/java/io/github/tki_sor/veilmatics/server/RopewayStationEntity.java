@@ -38,6 +38,7 @@ public final class RopewayStationEntity extends BlockEntity {
     private ItemStack basket = ItemStack.EMPTY;
     private long dockedAt = -1;
     private int trayCount;
+    private boolean holdingBay;
 
     public long dockedAt() { return dockedAt; }
     public int trayCount() { return trayCount; }
@@ -72,6 +73,10 @@ public final class RopewayStationEntity extends BlockEntity {
     public boolean transmitting(long now) {
         return state == State.MOVING && stroke != 0 && movedAt >= 0 && now >= movedAt && now - movedAt < RopeSpan.PERIOD;
     }
+    /// Physical receiving end of a refused *departure*. Both ends report
+    /// FULL, but only the bay which actually declined the load holds a stop.
+    public boolean holdingBay() { return state == State.FULL && holdingBay; }
+
     public boolean awaitingLanding() {
         return state == State.FULL && !basket.isEmpty() && span != null && stroke == span.strokes();
     }
@@ -200,6 +205,7 @@ public final class RopewayStationEntity extends BlockEntity {
         joint = token;
         drive = powered;
         span = path;
+        holdingBay = false;
         stroke = wallet = bill = rated = 0;
         movedAt = -1;
         otherLane = false;
@@ -254,9 +260,12 @@ public final class RopewayStationEntity extends BlockEntity {
         }
 
         int before = signal();
+        boolean localStop = holdingBay, remoteStop = remote.holdingBay;
         State next = driveLine(server, remote);
         if (live(server) && mate(server) == remote) {
-            report(server, remote, next, next == State.MOVING || before != signal());
+            if (next != State.FULL || bill != 0) holdingBay = remote.holdingBay = false;
+            boolean changedEnd = localStop != holdingBay || remoteStop != remote.holdingBay;
+            report(server, remote, next, next == State.MOVING || before != signal() || changedEnd);
         }
         schedule(server);
     }
@@ -280,7 +289,11 @@ public final class RopewayStationEntity extends BlockEntity {
             State b = remote.load(server, this);
             if (!live(server) || mate(server) != remote) return State.BROKEN;
             if (basket.isEmpty() && remote.basket.isEmpty()) {
-                if (a == State.FULL || b == State.FULL) return State.FULL;
+                if (a == State.FULL || b == State.FULL) {
+                    holdingBay = b == State.FULL;
+                    remote.holdingBay = a == State.FULL;
+                    return State.FULL;
+                }
                 return a == State.EMPTY || b == State.EMPTY ? State.EMPTY : State.NO_BAY;
             }
             bill = remote.bill = span.energyJ(units(), remote.units());
@@ -460,6 +473,7 @@ public final class RopewayStationEntity extends BlockEntity {
         couple(path, input.getLongOr("joint", 0), input.getBooleanOr("drive", false));
         otherLane = input.getBooleanOr("lane", false);
         movedAt = input.getLongOr("moved", -1);
+        holdingBay = input.getBooleanOr("bay_hold", false);
         bill = Math.clamp(input.getIntOr("bill", 0), 0, 16384);
         rated = Math.ceilDiv(bill, path.strokes());
         stroke = Math.clamp(input.getIntOr("stroke", 0), 0, path.strokes());
@@ -478,6 +492,7 @@ public final class RopewayStationEntity extends BlockEntity {
     @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
         var tag = saveCustomOnly(registries);
         // These are render cues, not another inventory or a saved order.
+        if (holdingBay()) tag.putBoolean("bay_hold", true);
         if (!basket.isEmpty() && dockedAt >= 0 && level != null
                 && level.getGameTime() - dockedAt < RopeLoaderEntity.STROKE) {
             tag.putLong("tray_pickup", dockedAt);

@@ -400,9 +400,10 @@ def check_blockstates():
         horizontal(name, lambda charge: [
             name if not charge else name + "_charged" + (f"_{charge}" if charge > 1 else "")
         ], charge=range(capacity))
-    horizontal("power_accumulator", lambda charge: [
-        "power_accumulator" + (f"_{charge}" if charge else "")
-    ], charge=range(9))
+    horizontal("power_accumulator", lambda charge, charge_target: [
+        "power_accumulator" + (f"_{charge}" if charge else ""),
+        f"power_accumulator_stop_{charge_target}"
+    ], charge=range(9), charge_target=(2, 4, 8))
     horizontal("electric_motor", lambda work: ["electric_motor" + ("_reserve" if work else "")], work=range(18))
     horizontal("flywheel_starter", lambda stage: ["flywheel_starter"], stage=range(7))
     horizontal("stock_carousel", lambda: ["stock_carousel"])

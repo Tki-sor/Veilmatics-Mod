@@ -428,6 +428,8 @@ public final class RopewayGameTests {
                 } else if (stage == 3 && a.state() == State.FULL) {
                     t.assertValueEqual(low.countItem(Items.QUARTZ), 10, "高站满仓不影响下行到货");
                     t.assertTrue(b.cargo().isEmpty() && a.cargo().getCount() == 16, "只清已收货斗");
+                    t.assertTrue(a.awaitingLanding() && !b.awaitingLanding() && !a.holdingBay() && !b.holdingBay(),
+                            "到站滞留与发车前满仓分开表示");
                     t.assertValueEqual(energy(t), 28_000 - PROFILE.energyJ(16, 10), "双斗共一份上坡差额");
                     high.clearContent();
                     stage = 4;
@@ -436,6 +438,29 @@ public final class RopewayGameTests {
                     t.assertValueEqual(high.countItem(Items.COPPER_INGOT), 16, "第一趟整斗入库");
                     t.assertValueEqual(energy(t), 28_000 - PROFILE.energyJ(16,10) - PROFILE.energyJ(7,0), "空斗回程");
                     t.assertTrue(!a.otherLane() && !b.otherLane(), "两趟轮换归位");
+                    frozen = energy(t);
+                    for (var bin : new net.minecraft.world.Container[]{high, low})
+                        for (int i = 0; i < bin.getContainerSize(); i++) bin.setItem(i, new ItemStack(Items.STONE, 64));
+                    front.setItem(0, new ItemStack(Items.COPPER_INGOT, 1));
+                    stage = 5;
+                } else if (stage == 5 && a.state() == State.FULL) {
+                    t.assertTrue(!a.holdingBay() && b.holdingBay(), "发车前只有拒收铜锭的高站提示满仓");
+                    var registry = t.getLevel().registryAccess();
+                    t.assertTrue(b.getUpdateTag(registry).getBooleanOr("bay_hold", false)
+                            && !b.saveWithFullMetadata(registry).contains("bay_hold"), "仅给客户端标出满仓侧");
+                    back.setItem(1, new ItemStack(Items.QUARTZ, 1));
+                    stage = 6;
+                } else if (stage == 6 && a.holdingBay()) {
+                    t.assertTrue(b.holdingBay(), "另一方向也拒收时两岸都亮灯");
+                    front.setItem(0, ItemStack.EMPTY);
+                    stage = 7;
+                } else if (stage == 7 && !b.holdingBay()) {
+                    t.assertTrue(a.holdingBay(), "高站不再需要收货，低站仍拒收");
+                    back.setItem(1, ItemStack.EMPTY);
+                    stage = 8;
+                } else if (stage == 8 && a.state() == State.EMPTY) {
+                    t.assertTrue(!a.holdingBay() && !b.holdingBay(), "停止申请后两侧均复位");
+                    t.assertValueEqual(energy(t), frozen, "未发车未耗电");
                     t.succeed();
                 }
             }

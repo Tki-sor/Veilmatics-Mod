@@ -28,6 +28,13 @@ public final class GripperMotion {
         return u * u * (3F - 2F * u);
     }
 
+    /// At pickup the jaws face the feeder. Counter-rotate the wrist as
+    /// the arm swings away so cargo keeps its heading on an inline route.
+    public static float counterTurn(float x, float z, float yaw, float t) {
+        float source = (float) Math.toDegrees(Math.atan2(x, z));
+        return Math.copySign(180F * (1 - sweep(t)), yaw - source);
+    }
+
     /// Angles are measured towards +X from +Z. An empty return retraces
     /// the loaded arc, including the ambiguous straight-through case.
     public static Pose stroke(float ax, float ay, float az, float bx, float by, float bz, float facing,

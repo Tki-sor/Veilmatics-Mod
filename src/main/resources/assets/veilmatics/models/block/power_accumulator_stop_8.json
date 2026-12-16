@@ -1,0 +1,27 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/workshop_steel",
+    "brass": "veilmatics:block/electric_socket"
+  },
+  "elements": [
+    {
+      "from": [13.25,15,9.5], "to": [15,15.875,11],
+      "faces": {
+        "up": {"texture":"#brass","uv":[8,2,10,3]},
+        "north": {"texture":"#brass","uv":[12,9,13,10]},
+        "west": {"texture":"#brass","uv":[6,5,7,6]},
+        "east": {"texture":"#brass","uv":[6,5,7,6]}
+      }
+    },
+    {
+      "from": [13.75,15,8.75], "to": [14.5,15.625,9.5],
+      "faces": {
+        "up": {"texture":"#brass","uv":[7,4,8,5]},
+        "north": {"texture":"#brass","uv":[12,9,13,10]},
+        "west": {"texture":"#brass","uv":[6,5,7,6]},
+        "east": {"texture":"#brass","uv":[6,5,7,6]}
+      }
+    }
+  ]
+}

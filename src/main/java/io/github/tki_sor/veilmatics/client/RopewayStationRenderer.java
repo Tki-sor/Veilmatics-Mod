@@ -129,14 +129,13 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
         if (s.drive) s.terminalLight = LightCoordsUtil.getLightCoords(level, end.above(s.span.far()));
         s.drawLead = true;
         long now = level.getGameTime();
-        // A failed exchange belongs to the *receiving* mouth. If a load
-        // is refused before departure the common status contains no side,
-        // so keep both indicators steady rather than invent a fault site.
+        // Only the real receiving end changes colour. A refused departure
+        // is a steady hold; a loaded car stranded above the bay pulses.
         RunLight signal = switch (station.state()) {
             case EMPTY, READY, ARRIVED -> RunLight.IDLE;
             case MOVING -> station.transmitting(now) ? RunLight.WORK : RunLight.IDLE;
             case FULL -> other.awaitingLanding() ? RunLight.BLOCKED
-                    : station.awaitingLanding() ? RunLight.IDLE : RunLight.FULL;
+                    : station.holdingBay() ? RunLight.FULL : RunLight.IDLE;
             default -> RunLight.OFF;
         };
         s.flag = signal.at(now, sub, pos);

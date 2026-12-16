@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import io.github.tki_sor.veilmatics.server.PairingDrumBlock;
+import io.github.tki_sor.veilmatics.server.PickerArmEntity;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlockEntity;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -26,12 +27,44 @@ final class BeltContact {
         return yaw + progress * (incoming.getClockWise() == exit ? -90F : 90F);
     }
 
+    /// Match the wrist in world space. A sloped load rests *normal*
+    /// to the belt, so part of its height becomes a horizontal offset.
+    static void grasp(TransportRenderer.State s, Direction side, float weight, boolean pickup, boolean bend) {
+        boolean ramp = s.tiltX != 0 || s.tiltZ != 0;
+        float span = (pickup ? PickerArmRenderer.OPEN_SPAN : PickerArmRenderer.GRIP_SPAN) / 16;
+        float limit = (ramp ? PickerArmRenderer.RAMP_HEIGHT : PickerArmRenderer.GRIP_HEIGHT) / 16;
+        float height = Math.min(limit, s.height * span / s.span);
+        s.height = Mth.lerp(weight, s.height, height);
+        s.span = Mth.lerp(weight, s.span, span);
+        float up = (s.shoe == null ? .004F : .008F) + height / 2;
+        if (ramp) {
+            up *= .70710678F;
+            s.x -= weight * up * side.getStepX();
+            s.z -= weight * up * side.getStepZ();
+        }
+        s.y += weight * (1F / 16 - up);
+        if (bend) {
+            s.x = Mth.lerp(weight, s.x, .5F + .25F * side.getStepX());
+            s.z = Mth.lerp(weight, s.z, .5F + .25F * side.getStepZ());
+            s.bearing += weight * Mth.wrapDegrees(-(pickup ? side : side.getOpposite()).toYRot() - s.bearing);
+        }
+    }
+
     /// A missed delivery can be normal at a timed inlet. Require a whole
     /// standard retry on the same load. Only the end stop signals the jam:
     /// the queue behind it has no other lamps to pulse or world to inspect.
     static RunLight.Lens pressure(long tick, float partial, BlockPos at, float age, int duration) {
         return age - duration < TransportBlock.INTERVAL ? RunLight.IDLE.still()
                 : RunLight.BLOCKED.at(tick, partial, at);
+    }
+
+    /// A held motor is dark. A wrist correcting its aim is not a full outlet.
+    static RunLight.Lens pickup(PickerArmEntity arm, BlockPos at, long tick, float partial) {
+        return switch (arm.phase()) {
+            case POWER, STOP -> RunLight.OFF.still();
+            case AIM, TAKEN, SENT -> RunLight.IDLE.still();
+            default -> RunLight.BLOCKED.at(tick, partial, at);
+        };
     }
 
     /// An occupied gate can be held intentionally. A drum samples its

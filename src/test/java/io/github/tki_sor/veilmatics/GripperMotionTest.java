@@ -85,6 +85,18 @@ public final class GripperMotionTest {
 
     static void verify() {
         twinHeads();
+        for (int quarter = 0; quarter < 4; quarter++) {
+            var from = turn(quarter, 0, 8, -12);
+            var to = turn(quarter, 0, 12, 12);
+            for (int tick = 0; tick <= 20; tick++) {
+                float t = tick / 20F;
+                var pose = frame(from, to, t, true, false);
+                float turn = GripperMotion.counterTurn(from.x, from.z, pose.yaw(), t);
+                double angle = Math.toRadians(pose.yaw() + turn);
+                near(to.x / 12F, Math.sin(angle));
+                near(to.z / 12F, Math.cos(angle));
+            }
+        }
         var marks = new ArrayList<Point>();
         for (int side = -1; side <= 1; side += 2) {
             marks.add(new Point(0, side > 0 ? 16 : 0, 0));
