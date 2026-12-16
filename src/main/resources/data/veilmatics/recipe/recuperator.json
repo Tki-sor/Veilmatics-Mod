@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "B": "veilmatics:heat_bridge",
+    "T": "minecraft:calcite",
+    "P": "veilmatics:fluid_pipe"
+  },
+  "pattern": [
+    "CTC",
+    "PBP",
+    "CTC"
+  ],
+  "result": {
+    "id": "veilmatics:recuperator",
+    "count": 1
+  }
+}

@@ -24,7 +24,7 @@ public final class RidgeDrive extends EnergyBuffer {
 
     static void delivered(ServerLevel level, BlockPos pos, boolean stroke) {
         if (level.getBlockEntity(pos) instanceof RidgeDrive drive
-                && drive.rotor.drive(level.getGameTime(), level.isRaining(), stroke)) {
+                && drive.rotor.drive(level.getGameTime(), level.isRaining(), stroke, RidgeTurbineBlock.wide(drive.getBlockState()))) {
             var state = drive.getBlockState();
             level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
         }

@@ -333,10 +333,27 @@ public final class ProcessBuffer extends EnergyBuffer {
         var tank = get(level, pos, false);
         if (tank == null || !(tank.getBlockState().getBlock() instanceof SurgeTankBlock)
                 || !tank.jacket(level).canAccept()) return false;
+        // A committed charge goes to one capsule or to the jacket, never both.
+        if (RecuperatorBlock.pickUp(level, pos)) return true;
         tank.heat += CondensingJacket.HEAT_PER_BATCH_J;
         if (tank.heat == CondensingJacket.HEAT_PER_BATCH_J && tank.finRoots != 0) tank.jacket(level);
         tank.publish();
         return true;
+    }
+
+    /// A full jacket can drain another complete batch if a cold capsule arrives.
+    /// Settle all previous passive air losses first; never round a partial charge up.
+    static void scavenge(ServerLevel level, BlockPos pos) {
+        var source = PowerCableBlock.loaded(level, pos);
+        if (source == null || !(source.getBlock() instanceof SurgeTankBlock)
+                || !PowerCableBlock.activePosition(level, pos)) return;
+        var tank = get(level, pos, false);
+        if (tank == null || !tank.thermal()) return;
+        var before = tank.jacket(level);
+        if (!before.primed() || before.heatJ() < CondensingJacket.HEAT_PER_BATCH_J
+                || !RecuperatorBlock.pickUp(level, pos)) return;
+        tank.heat -= CondensingJacket.HEAT_PER_BATCH_J;
+        tank.publish();
     }
 
     @Override public void onLoad() {

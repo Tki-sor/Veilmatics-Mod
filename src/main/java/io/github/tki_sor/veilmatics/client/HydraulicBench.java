@@ -188,11 +188,20 @@ final class HydraulicBench {
         var note = !hot.primed() ? line("heat_low") : hot.rejectionW() == 0 ? line("heat_novent")
                 : hot.waitTicks() > 0 ? line("hot",duration(hot.waitTicks()/20d))
                 : line("heat_hold",hot.batchesReady());
+        if (hot.primed() && m.regenerators() > 0 && hot.canAccept() && m.freePlates() > 0)
+            note = line("capture", m.hotPlates(), m.regenerators() * 4);
         text(g, note,169,148,135,hot.waitTicks() > 0 ? GOLD : SILVER);
         if (over(102,100,134,62)) tip = List.of(line("heat_rack",energy(hot.heatJ()),energy(hot.capacityJ())),
                 m.jacketFinMask() == 0 ? line("cooling",power(hot.rejectionW()))
                         : line("fins", hot.openFaces(), hot.ducts(), power(hot.rejectionW())),
                 line("jacket",power(hot.continuousW())));
+        if (over(102,100,134,62) && m.regenerators() > 0) {
+            var lines = new java.util.ArrayList<>(tip);
+            lines.add(line("capacity", m.hotPlates(), m.regenerators() * 4,
+                    energy(m.hotPlates() * CondensingJacket.HEAT_PER_BATCH_J), m.freePlates()));
+            lines.add(line("recoup"));
+            tip = lines;
+        }
     }
 
     private void gauge(GuiGraphicsExtractor g, MachinePortsMenu m, int top, int height, int dose) {

@@ -28,7 +28,7 @@ import org.jspecify.annotations.Nullable;
 
 /// 从合金炉出料或蒸汽机耗水点火中回收余热。
 public final class HeatBridgeBlock extends Block implements PowerProbeItem.LocalReadout {
-    private static final int CAPACITY = 4;
+    static final int CAPACITY = 4;
     private static final int UPDATE = UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE;
     private static final String STATUS = "status.veilmatics.heat_bridge.";
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
@@ -142,6 +142,10 @@ public final class HeatBridgeBlock extends Block implements PowerProbeItem.Local
             }
             BlockState bridge = level.getBlockState(pos);
             Direction flow = release ? side.getOpposite() : side;
+            if (wanted == Phase.WARM && bridge.getBlock() instanceof RecuperatorBlock) {
+                if (RecuperatorBlock.ready(level, pos, bridge, flow)) return new Link(pos, bridge);
+                continue;
+            }
             if (!(bridge.getBlock() instanceof HeatBridgeBlock) || bridge.getValue(FACING) != flow) continue;
             if (release != (bridge.getValue(HEAT) == CAPACITY)
                     && !(allowStored && bridge.getValue(HEAT) > 0 && !bridge.getValue(STEAM_HEAT))) continue;
@@ -207,12 +211,15 @@ public final class HeatBridgeBlock extends Block implements PowerProbeItem.Local
 
         boolean begin(ServerLevel level, BlockPos receiver, BlockState next) {
             if (!full()) return false;
-            BlockState empty = state.setValue(HEAT, 0).setValue(STEAM_HEAT, false);
+            boolean condenser = state.getBlock() instanceof RecuperatorBlock;
+            BlockState empty = condenser ? RecuperatorBlock.discharged(state)
+                    : state.setValue(HEAT, 0).setValue(STEAM_HEAT, false);
             if (level.getBlockState(pos) != state || !level.setBlock(pos, empty, UPDATE)) return false;
             if (!level.setBlock(receiver, next, UPDATE)) {
                 if (level.getBlockState(pos) == empty) level.setBlock(pos, state, UPDATE);
                 return false;
             }
+            if (condenser) RecuperatorBlock.wake(level, pos, empty);
             return true;
         }
     }

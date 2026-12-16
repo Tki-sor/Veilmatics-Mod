@@ -97,7 +97,7 @@ final class FactoryPorts {
             caption = null;
             product = next.itemId() <= 0 ? null : Item.byId(next.itemId()).getDefaultInstance().getHoverName();
             power = next.watts() < 0 ? null : line(switch (type) {
-                case STEAM, RIDGE, MOON -> "delivering";
+                case STEAM, RIDGE, FOLDWING, MOON -> "delivering";
                 default -> "drawing";
             }, EngineeringUnits.power(next.watts()));
             // A finished plate every three seconds must not alternate between

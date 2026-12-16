@@ -112,6 +112,8 @@ public final class WorkshopItemTooltips {
                 about(FIN_BANK_ITEM, "air", "casing"),
                 about(PIPE_STAND_ITEM, "casing"),
                 about(SERVICE_DECK_ITEM, "casing"),
+                about(MOON_POST_ITEM, "mount", "cell", "hold"),
+                about(PRISM_MIRROR_ITEM, "fit", "range"),
                 about(CRANE_RAIL_ITEM, "casing", "route"),
                 about(BRIDGE_CRANE_ITEM, "mount", "sample", "power"),
                 about(CRANE_STOP_ITEM, "mount", "order", "output"),
@@ -170,7 +172,8 @@ public final class WorkshopItemTooltips {
                 about(RELAY_PUMP_ITEM, "gear", "casing"),
                 about(ROCK_CONDENSER_ITEM, "material"),
                 about(HEAT_BRIDGE_ITEM),
-                about(RIDGE_TURBINE_ITEM, "survey")
+                about(RIDGE_TURBINE_ITEM, "survey"),
+                about(FOLDWING_TURBINE_ITEM, "sweep", "survey", "power")
         );
     }
 }

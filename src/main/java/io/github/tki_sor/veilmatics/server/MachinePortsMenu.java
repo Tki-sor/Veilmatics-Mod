@@ -235,6 +235,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                 // Tanks have no recipe: six low bits mark exchanger positions, then their shared air paths.
                 data.set(PROGRAM, buffer.finRoots() | (jacket.ducts() << 6));
                 data.set(AIR, readJacket(level, site));
+                data.set(SIGNAL, data.get(SIGNAL) | (RecuperatorBlock.reserve(level, site) << 1));
             }
             if (state.getBlock() instanceof SteamGeneratorBlock)
                 data.set(PROGRAM, buffer == null ? 0 : buffer.boilerFeed(level.getGameTime()));
@@ -417,7 +418,10 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     }
     public int intakeMb() { return machine() == PortStencil.RELAY ? deliveryMb() : read(INTAKE); }
     public int deliveryMb() { return read(DELIVERY); }
-    public boolean paused() { return data.get(SIGNAL) != 0; }
+    public boolean paused() { return (data.get(SIGNAL) & 1) != 0; }
+    public int regenerators() { return (data.get(SIGNAL) >> 1) & 7; }
+    public int hotPlates() { return (data.get(SIGNAL) >> 4) & 31; }
+    public int freePlates() { return (data.get(SIGNAL) >> 9) & 31; }
     public int requestFloor(int buckets) {
         if (machine() != PortStencil.TANK || buckets < 0 || buckets > 16) return -1;
         return data.get(SERIAL) << 16 | (FLOOR_REQUEST + buckets);

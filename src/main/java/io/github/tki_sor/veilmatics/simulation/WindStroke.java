@@ -9,30 +9,50 @@ public final class WindStroke {
     private static final int TURN = 1920;
     private static final int DRY = TURN / (Electrical.windCycleTicks(false) / 4);
     private static final int WET = TURN / (Electrical.windCycleTicks(true) / 4);
+    private static final int SPROCKET = 48;
     private long tick = -1;
-    private int angle, span, speed = DRY;
+    private int angle, span, speed = DRY, teeth;
+    private boolean wide;
 
     public boolean drive(long now, boolean raining, boolean stroke) {
+        return drive(now, raining, stroke, false);
+    }
+
+    public boolean drive(long now, boolean raining, boolean stroke, boolean wide) {
         if (now < 0) return false;
-        int duration = stroke ? Electrical.windCycleTicks(raining) : PowerWindow.TICKS;
+        int duration = stroke ? Electrical.windCycleTicks(raining, wide) : PowerWindow.TICKS;
         if (tick == now && span >= duration) return false;
-        angle = at(now, 0);
-        tick = now;
+        advance(now);
+        this.wide = wide;
         span = duration;
-        speed = raining ? WET : DRY;
+        speed = (raining ? WET : DRY) / (wide ? 2 : 1);
         return true;
     }
 
     public boolean brake(long now) {
         if (!loaded(now)) return false;
-        angle = at(now, 0);
-        tick = now;
+        advance(now);
         span = 0;
         return true;
     }
 
+    private void advance(long now) {
+        angle = at(now, 0);
+        teeth = Math.round(extension(now, 0) * SPROCKET);
+        tick = now;
+    }
+
     public boolean loaded(long now) {
         return tick >= 0 && now >= tick && now - tick < span;
+    }
+
+    /// Three telescoping foils, six drive ticks out and twelve under spring
+    /// return. The rack holds through the coast so closely spaced steps join.
+    public float extension(long now, float partial) {
+        if (!wide || tick < 0) return 0;
+        float elapsed = Math.clamp(now - tick, 0L, span + COAST + 12L) + Math.clamp(partial, 0f, 1f);
+        float latch = Math.min(SPROCKET, teeth + Math.min(elapsed, span) * 8);
+        return Math.max(0, latch - Math.max(0, elapsed - span - COAST) * 4) / SPROCKET;
     }
 
     public float turns(long now, float partial) {
@@ -47,10 +67,11 @@ public final class WindStroke {
         return (angle + Math.round(travel * speed)) % TURN;
     }
 
-    /// Origin in 1/1920 revolutions, duration in ticks, and one weather bit.
-    /// No world or hidden inventory information is sent to observers.
+    /// Original 20 bits keep their meaning. Wide runners also transmit their
+    /// rack position at the last hand-off. No new ticking block entity.
     public int packet() {
-        return angle | span << 11 | (speed == WET ? 1 << 19 : 0);
+        return angle | span << 11 | (speed * (wide ? 2 : 1) == WET ? 1 << 19 : 0)
+                | (wide ? 1 << 20 | teeth << 21 : 0);
     }
 
     public long epoch() { return tick; }
@@ -58,7 +79,9 @@ public final class WindStroke {
     public void restore(long epoch, int packet) {
         tick = Math.max(-1L, epoch);
         angle = (packet & 2047) % TURN;
-        span = Math.min(Electrical.windCycleTicks(false), packet >> 11 & 255);
-        speed = (packet & 1 << 19) != 0 ? WET : DRY;
+        wide = (packet & 1 << 20) != 0;
+        teeth = wide ? Math.min(SPROCKET, packet >>> 21 & 63) : 0;
+        span = Math.min(Electrical.windCycleTicks(false, wide), packet >> 11 & 255);
+        speed = ((packet & 1 << 19) != 0 ? WET : DRY) / (wide ? 2 : 1);
     }
 }

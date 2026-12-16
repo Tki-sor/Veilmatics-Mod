@@ -1,0 +1,13 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "rim": "veilmatics:block/fin_seam",
+    "dial": "veilmatics:block/plate_witness",
+    "particle": "#rim"
+  },
+  "elements": [
+    {"from":[3.66,12.549999999999999,8.97],"to":[12.34,12.77,10.37],"light_emission":8,"faces":{"north":{"texture":"#rim","uv":[6.12,9.12,6.88,9.88]},"south":{"texture":"#rim","uv":[8.12,11.12,8.88,11.88]},"up":{"texture":"#dial","uv":[0,6,16,12]},"west":{"texture":"#rim","uv":[9.12,8.12,9.88,8.88]},"east":{"texture":"#rim","uv":[9.12,8.12,9.88,8.88]}}},
+    {"from":[1.8,6.86,9.01],"to":[2,11.77,10.28],"light_emission":7,"faces":{"north":{"texture":"#rim","uv":[6.12,9.12,6.88,9.88]},"south":{"texture":"#rim","uv":[8.12,11.12,8.88,11.88]},"up":{"texture":"#rim","uv":[9.12,8.12,9.88,8.88]},"down":{"texture":"#rim","uv":[8.12,12.12,8.88,12.88]},"west":{"texture":"#dial","uv":[1,6,15,12],"rotation":90},"east":{"texture":"#dial","uv":[1,6,15,12],"rotation":90}}},
+    {"from":[14,6.86,9.01],"to":[14.2,11.77,10.28],"light_emission":7,"faces":{"north":{"texture":"#rim","uv":[6.12,9.12,6.88,9.88]},"south":{"texture":"#rim","uv":[8.12,11.12,8.88,11.88]},"up":{"texture":"#rim","uv":[9.12,8.12,9.88,8.88]},"down":{"texture":"#rim","uv":[8.12,12.12,8.88,12.88]},"west":{"texture":"#dial","uv":[1,6,15,12],"rotation":90},"east":{"texture":"#dial","uv":[1,6,15,12],"rotation":90}}}
+  ]
+}

@@ -110,7 +110,8 @@ final class PowerDispatch {
     boolean visit(Link link, BlockPos pos, BlockState source, Direction output) {
         boolean wind = source.getBlock() instanceof RidgeTurbineBlock;
         if (windOnly && !wind && !SpanMastBlock.supplies(source)) return false;
-        int sourceJ = wind ? windStep() : PowerWindow.LINE_J;
+        int sourceJ = wind ? Electrical.windStepJ(now, level.isRaining(), RidgeTurbineBlock.wide(source))
+                : PowerWindow.LINE_J;
         elect(link);
         boolean protectedSource = governedLength != Integer.MAX_VALUE;
         int available = Math.min(demand - received, allowed(pos, sourceJ, protectedSource));
@@ -151,13 +152,6 @@ final class PowerDispatch {
             received += supplied;
         }
         return received >= demand;
-    }
-
-    /// 4 kJ every 8 s, or 6 s in rain. Remainders are assigned to real half-second steps.
-    private int windStep() {
-        int count = Electrical.windCycleTicks(level.isRaining()) / PowerWindow.TICKS;
-        int index = (int) ((now / PowerWindow.TICKS) % count);
-        return Electrical.STORAGE_STEP_J * (index + 1) / count - Electrical.STORAGE_STEP_J * index / count;
     }
 
     /// A step that has already left the boiler / moon cell can be delivered even

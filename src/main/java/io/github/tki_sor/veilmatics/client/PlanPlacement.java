@@ -71,7 +71,8 @@ public final class PlanPlacement {
                 || state.is(ContentRegistry.ELECTRIC_MOTOR.get()) || state.is(ContentRegistry.RIVER_PUMP.get())
                 || state.is(ContentRegistry.RELAY_PUMP.get())
                 || state.is(ContentRegistry.ROCK_CONDENSER.get())
-                || state.is(ContentRegistry.HEAT_BRIDGE.get()) || state.is(ContentRegistry.RIDGE_TURBINE.get());
+                || state.is(ContentRegistry.HEAT_BRIDGE.get()) || state.is(ContentRegistry.RIDGE_TURBINE.get())
+                || state.is(ContentRegistry.FOLDWING_TURBINE.get());
     }
 
     /// 计件表和库存传感器朝向被读取的设备，红石从背面输出。
@@ -208,13 +209,16 @@ public final class PlanPlacement {
         return held.is(ContentRegistry.CHART_RECORDER_ITEM.get()) || held.is(ContentRegistry.TAPE_DECK_ITEM.get()) || held.is(ContentRegistry.WEIGHT_FRAME_ITEM.get())
                 || held.is(ContentRegistry.CALL_BOARD_ITEM.get()) || held.is(ContentRegistry.GAP_WATCH_ITEM.get())
                 || held.is(ContentRegistry.FLOAT_SWITCH_ITEM.get()) || held.is(ContentRegistry.CAM_DRUM_ITEM.get())
-                || held.is(ContentRegistry.FIN_BANK_ITEM.get())
+                || held.is(ContentRegistry.FIN_BANK_ITEM.get()) || held.is(ContentRegistry.RECUPERATOR_ITEM.get())
                 || held.is(ContentRegistry.PIPE_STAND_ITEM.get()) || held.is(ContentRegistry.DOSE_METER_ITEM.get())
                 || held.is(ContentRegistry.CRANE_STOP_ITEM.get())
                 || held.is(ContentRegistry.LANDING_HEAD_ITEM.get()) || held.is(ContentRegistry.LINE_SEMAPHORE_ITEM.get());
     }
 
     static boolean frameMount(BlockState base, ItemStack held, Direction face) {
+        if (held.is(ContentRegistry.RECUPERATOR_ITEM.get()))
+            return face.getAxis().isHorizontal() && (base.is(ContentRegistry.SURGE_TANK.get())
+                    || io.github.tki_sor.veilmatics.server.RecuperatorBlock.receiver(base, face));
         if (held.is(ContentRegistry.FIN_BANK_ITEM.get()))
             return base.is(ContentRegistry.SURGE_TANK.get()) || base.is(ContentRegistry.FIN_BANK.get())
                     && face == base.getValue(BlockStateProperties.FACING).getOpposite();
@@ -390,7 +394,7 @@ public final class PlanPlacement {
                 || planned.getValue(SpanMastBlock.DOWN) != actual.getValue(SpanMastBlock.DOWN))) return false;
         if (frontOutputMachine(planned) || readsStock(planned) || planned.is(ContentRegistry.LANDING_HEAD.get())
                 || planned.is(ContentRegistry.CAM_DRUM.get()) || planned.is(ContentRegistry.GAP_WATCH.get())
-                || planned.is(ContentRegistry.BRIDGE_CRANE.get())
+                || planned.is(ContentRegistry.BRIDGE_CRANE.get()) || planned.is(ContentRegistry.RECUPERATOR.get())
                 || planned.is(ContentRegistry.BELT.get()) || planned.is(ContentRegistry.PAIRING_DRUM.get())
                 || planned.is(ContentRegistry.SPLITTER.get()) || planned.is(ContentRegistry.SHAFT_ELBOW.get())) {
             return actual.getValue(BlockStateProperties.HORIZONTAL_FACING)

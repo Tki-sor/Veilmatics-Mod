@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "A": "minecraft:amethyst_shard",
+    "G": "minecraft:glass",
+    "M": "veilmatics:moon_steel",
+    "C": "veilmatics:arcane_chip",
+    "S": "veilmatics:steel_plate",
+    "X": "veilmatics:etched_crystal"
+  },
+  "pattern": [
+    "AGA",
+    "MCM",
+    "SXS"
+  ],
+  "result": {
+    "id": "veilmatics:moon_post",
+    "count": 2
+  }
+}

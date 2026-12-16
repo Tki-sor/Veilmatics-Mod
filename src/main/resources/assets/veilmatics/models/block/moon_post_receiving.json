@@ -1,0 +1,6 @@
+{
+  "parent": "veilmatics:block/moon_post",
+  "textures": {
+    "eye": "veilmatics:block/moon_receive"
+  }
+}

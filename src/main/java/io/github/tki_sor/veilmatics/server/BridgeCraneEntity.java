@@ -20,7 +20,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -31,7 +30,6 @@ import org.jspecify.annotations.Nullable;
 public final class BridgeCraneEntity extends BlockEntity {
     private static final String PREFIX = "status.veilmatics.crane.";
     private static final int DEFAULT_LOT = 16;
-    private static final int NO_SLOT = -1;
 
     public enum Status {
         READY, MOVING, WAIT_POWER, STOPPED, EMPTY, FULL, NO_SOURCE, NO_DESTINATION,
@@ -175,22 +173,10 @@ public final class BridgeCraneEntity extends BlockEntity {
         return 0;
     }
 
-    /// Accept a single production container, not an arbitrary machine. Never
-    /// unpack a loot table, open a locked store or touch an unloaded chunk.
     private @Nullable Container store(ServerLevel level, BlockPos pos, Status missing) {
-        if (!TransportBlockEntity.available(level, pos) || !ComparatorOutput.canNotify(level, pos)) {
-            status = Status.OFFLINE;
-            return null;
-        }
-        var state = level.getBlockState(pos);
-        var target = TransportBlockEntity.present(level, pos);
-        if (target instanceof BaseContainerBlockEntity box && target.getBlockState() == state
-                && pos.equals(box.getBlockPos()) && box.getLevel() == level && !box.isLocked()) {
-            if (box instanceof PalletRackEntity && state.is(ContentRegistry.PALLET_RACK.get())) return box;
-            if (WorksCrateBlock.accepts(state) && TransportBlockEntity.storage(level, target) == box) return box;
-        }
-        status = missing;
-        return null;
+        var bay = FreightBay.find(level, pos);
+        if (bay == null) status = FreightBay.online(level, pos) ? missing : Status.OFFLINE;
+        return bay;
     }
 
     private record Pick(int slot, int count, int target, boolean posted) {}
@@ -257,7 +243,7 @@ public final class BridgeCraneEntity extends BlockEntity {
                         continue;
                     }
                 }
-                int space = capacity(bin, unit);
+                int space = FreightBay.capacity(bin, unit);
                 if (space > 0) {
                     int n = Math.min(unit.getCount(), Math.min(space, limit));
                     return new Pick(slot, room < 0 ? n : Math.min(n, room), i, request != null);
@@ -268,17 +254,6 @@ public final class BridgeCraneEntity extends BlockEntity {
         }
         status = waiting;
         return null;
-    }
-
-    private static int capacity(Container end, ItemStack sample) {
-        int free = 0;
-        for (int i = 0; i < end.getContainerSize(); i++) {
-            var stored = end.getItem(i);
-            if (stored.isEmpty() && end.canPlaceItem(i, sample)) return end.getMaxStackSize(sample);
-            if (ItemStack.isSameItemSameComponents(stored, sample) && end.canPlaceItem(i, sample))
-                free = Math.max(free, end.getMaxStackSize(sample) - stored.getCount());
-        }
-        return free;
     }
 
     /// A boiler can draw fuel from one of the stores while we request power.
@@ -298,19 +273,6 @@ public final class BridgeCraneEntity extends BlockEntity {
         // Copy ownership before any comparator callback. These vanilla barrels
         // commit their slot before they notify neighbours.
         source.setItem(choice.slot(), actual.copyWithCount(actual.getCount() - choice.count()));
-    }
-
-    private static int landing(Container destination, ItemStack parcel) {
-        int free = NO_SLOT;
-        for (int i = 0; i < destination.getContainerSize(); i++) {
-            if (!destination.canPlaceItem(i, parcel)) continue;
-            var current = destination.getItem(i);
-            if (current.getCount() + parcel.getCount() > destination.getMaxStackSize(parcel)) continue;
-            if (current.isEmpty()) {
-                if (free == NO_SLOT) free = i;
-            } else if (ItemStack.isSameItemSameComponents(parcel, current)) return i;
-        }
-        return free;
     }
 
     private void drop(ServerLevel level, long now) {
@@ -349,7 +311,7 @@ public final class BridgeCraneEntity extends BlockEntity {
                 return;
             }
         }
-        int slot = landing(end, cargo);
+        int slot = FreightBay.landing(end, cargo);
         if (slot < 0) {
             status = Status.FULL;
             return;

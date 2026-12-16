@@ -10,6 +10,7 @@ import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock;
 import io.github.tki_sor.veilmatics.server.EnergyBuffer;
 import io.github.tki_sor.veilmatics.server.GeologicSamplerItem;
 import io.github.tki_sor.veilmatics.server.HeatBridgeBlock;
+import io.github.tki_sor.veilmatics.server.RecuperatorBlock;
 import io.github.tki_sor.veilmatics.server.PairingDrumBlock;
 import io.github.tki_sor.veilmatics.server.PowerAccumulatorBlock;
 import io.github.tki_sor.veilmatics.server.LineSemaphoreBlock;
@@ -57,6 +58,9 @@ import io.github.tki_sor.veilmatics.server.CraneRailBlock;
 import io.github.tki_sor.veilmatics.server.CraneStopBlock;
 import io.github.tki_sor.veilmatics.server.CraneStopEntity;
 import io.github.tki_sor.veilmatics.server.BridgeCraneBlock;
+import io.github.tki_sor.veilmatics.server.MoonPostBlock;
+import io.github.tki_sor.veilmatics.server.MoonPostEntity;
+import io.github.tki_sor.veilmatics.server.PrismMirrorBlock;
 import io.github.tki_sor.veilmatics.server.BridgeCraneEntity;
 import io.github.tki_sor.veilmatics.server.WorkLampBlock;
 import io.github.tki_sor.veilmatics.server.InsetLampBlock;
@@ -316,14 +320,22 @@ public final class ContentRegistry {
     public static final DeferredBlock<HeatBridgeBlock> HEAT_BRIDGE = BLOCKS.registerBlock(
             "heat_bridge", HeatBridgeBlock::new, ContentRegistry::machine);
     public static final DeferredItem<BlockItem> HEAT_BRIDGE_ITEM = ITEMS.registerSimpleBlockItem(HEAT_BRIDGE);
+    public static final DeferredBlock<RecuperatorBlock> RECUPERATOR = BLOCKS.registerBlock(
+            "recuperator", RecuperatorBlock::new, p -> machine(p).noOcclusion().lightLevel(RecuperatorBlock::light));
+    public static final DeferredItem<BlockItem> RECUPERATOR_ITEM = ITEMS.registerSimpleBlockItem(RECUPERATOR);
 
     public static final DeferredBlock<RidgeTurbineBlock> RIDGE_TURBINE = BLOCKS.registerBlock(
             "ridge_turbine", RidgeTurbineBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> RIDGE_TURBINE_ITEM = ITEMS.registerSimpleBlockItem(RIDGE_TURBINE);
 
+    public static final DeferredBlock<RidgeTurbineBlock> FOLDWING_TURBINE = BLOCKS.registerBlock(
+            "foldwing_turbine", p -> new RidgeTurbineBlock(p, true), p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> FOLDWING_TURBINE_ITEM = ITEMS.registerSimpleBlockItem(FOLDWING_TURBINE);
+
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<EnergyBuffer>> ENERGY_BUFFER =
             ENTITIES.register("energy_buffer", () -> new BlockEntityType<>(EnergyBuffer::mount,
                     FLYWHEEL_STARTER.get(), SUPPLY_YOKE.get(), RIVER_PUMP.get(), RELAY_PUMP.get(), WATER_WHEEL.get(), RIDGE_TURBINE.get(),
+                    FOLDWING_TURBINE.get(),
                     POWERED_MINE.get(), AMETHYST_COLLECTOR.get(), MOON_CELL_GENERATOR.get(),
                     MOON_RESONATOR.get()));
 
@@ -333,6 +345,14 @@ public final class ContentRegistry {
     public static final DeferredBlock<PipeStandBlock> PIPE_STAND = BLOCKS.registerBlock(
             "pipe_stand", PipeStandBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> PIPE_STAND_ITEM = ITEMS.registerSimpleBlockItem(PIPE_STAND);
+    public static final DeferredBlock<MoonPostBlock> MOON_POST = BLOCKS.registerBlock(
+            "moon_post", MoonPostBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> MOON_POST_ITEM = ITEMS.registerSimpleBlockItem(MOON_POST);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MoonPostEntity>> MOON_POST_ENTITY =
+            ENTITIES.register("moon_post", () -> new BlockEntityType<>(MoonPostEntity::new, MOON_POST.get()));
+    public static final DeferredBlock<PrismMirrorBlock> PRISM_MIRROR = BLOCKS.registerBlock(
+            "prism_mirror", PrismMirrorBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> PRISM_MIRROR_ITEM = ITEMS.registerSimpleBlockItem(PRISM_MIRROR);
     public static final DeferredBlock<CraneRailBlock> CRANE_RAIL = BLOCKS.registerBlock(
             "crane_rail", CraneRailBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> CRANE_RAIL_ITEM = ITEMS.registerSimpleBlockItem(CRANE_RAIL);
@@ -469,6 +489,7 @@ public final class ContentRegistry {
                     output.accept(MOON_STEEL.get());
                     output.accept(ALLOY_FURNACE_ITEM.get());
                     output.accept(HEAT_BRIDGE_ITEM.get());
+                    output.accept(RECUPERATOR_ITEM.get());
                     output.accept(STEEL_PLATE.get());
                     output.accept(MOON_CELL.get());
                     output.accept(CHARGED_MOON_CELL.get());
@@ -487,6 +508,8 @@ public final class ContentRegistry {
                     output.accept(PIPE_STAND_ITEM.get());
                     output.accept(FIN_BANK_ITEM.get());
                     output.accept(SERVICE_DECK_ITEM.get());
+                    output.accept(MOON_POST_ITEM.get());
+                    output.accept(PRISM_MIRROR_ITEM.get());
                     output.accept(CRANE_RAIL_ITEM.get());
                     output.accept(BRIDGE_CRANE_ITEM.get());
                     output.accept(CRANE_STOP_ITEM.get());
@@ -525,6 +548,7 @@ public final class ContentRegistry {
                     output.accept(ELECTRIC_MOTOR_ITEM.get());
                     output.accept(FLYWHEEL_STARTER_ITEM.get());
                     output.accept(RIDGE_TURBINE_ITEM.get());
+                    output.accept(FOLDWING_TURBINE_ITEM.get());
                     output.accept(ARCANE_ASSEMBLER_ITEM.get());
                     output.accept(GEOLOGIC_SAMPLER.get());
                     output.accept(POWERED_MINE_ITEM.get());

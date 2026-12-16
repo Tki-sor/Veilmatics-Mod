@@ -1,0 +1,94 @@
+{
+  "variants": {
+    "fold=north_east": {
+      "model": "veilmatics:block/prism_mirror"
+    },
+    "fold=north_west": {
+      "model": "veilmatics:block/prism_mirror",
+      "y": 270
+    },
+    "fold=north_up": {
+      "model": "veilmatics:block/prism_mirror_rise"
+    },
+    "fold=north_down": {
+      "model": "veilmatics:block/prism_mirror_fall"
+    },
+    "fold=east_north": {
+      "model": "veilmatics:block/prism_mirror"
+    },
+    "fold=east_south": {
+      "model": "veilmatics:block/prism_mirror",
+      "y": 90
+    },
+    "fold=east_up": {
+      "model": "veilmatics:block/prism_mirror_rise",
+      "y": 90
+    },
+    "fold=east_down": {
+      "model": "veilmatics:block/prism_mirror_fall",
+      "y": 90
+    },
+    "fold=south_east": {
+      "model": "veilmatics:block/prism_mirror",
+      "y": 90
+    },
+    "fold=south_west": {
+      "model": "veilmatics:block/prism_mirror",
+      "y": 180
+    },
+    "fold=south_up": {
+      "model": "veilmatics:block/prism_mirror_rise",
+      "y": 180
+    },
+    "fold=south_down": {
+      "model": "veilmatics:block/prism_mirror_fall",
+      "y": 180
+    },
+    "fold=west_north": {
+      "model": "veilmatics:block/prism_mirror",
+      "y": 270
+    },
+    "fold=west_south": {
+      "model": "veilmatics:block/prism_mirror",
+      "y": 180
+    },
+    "fold=west_up": {
+      "model": "veilmatics:block/prism_mirror_rise",
+      "y": 270
+    },
+    "fold=west_down": {
+      "model": "veilmatics:block/prism_mirror_fall",
+      "y": 270
+    },
+    "fold=up_north": {
+      "model": "veilmatics:block/prism_mirror_rise"
+    },
+    "fold=up_east": {
+      "model": "veilmatics:block/prism_mirror_rise",
+      "y": 90
+    },
+    "fold=up_south": {
+      "model": "veilmatics:block/prism_mirror_rise",
+      "y": 180
+    },
+    "fold=up_west": {
+      "model": "veilmatics:block/prism_mirror_rise",
+      "y": 270
+    },
+    "fold=down_north": {
+      "model": "veilmatics:block/prism_mirror_fall"
+    },
+    "fold=down_east": {
+      "model": "veilmatics:block/prism_mirror_fall",
+      "y": 90
+    },
+    "fold=down_south": {
+      "model": "veilmatics:block/prism_mirror_fall",
+      "y": 180
+    },
+    "fold=down_west": {
+      "model": "veilmatics:block/prism_mirror_fall",
+      "y": 270
+    }
+  }
+}

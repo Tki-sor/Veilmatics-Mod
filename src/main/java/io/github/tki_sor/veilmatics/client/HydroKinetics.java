@@ -31,6 +31,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -49,7 +50,8 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
 
     public static final class State extends BlockEntityRenderState {
         boolean wheel, wind, starter, yoke, live, show, close, far, relay;
-        boolean prioritiseSecond, reserveLocked;
+        boolean prioritiseSecond, reserveLocked, wide;
+        float extension;
         float contactA, contactB;
         int gear;
         Port inlet = Port.REAR, outlet = Port.FRONT;
@@ -59,6 +61,11 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
     }
 
     @Override public State createRenderState() { return new State(); }
+
+    @Override public AABB getRenderBoundingBox(EnergyBuffer entity) {
+        var cell = new AABB(entity.getBlockPos());
+        return RidgeTurbineBlock.wide(entity.getBlockState()) ? cell.inflate(1) : cell;
+    }
 
     @Override public boolean shouldRender(EnergyBuffer entity, Vec3 camera) {
         return (entity instanceof HydraulicDrive || entity instanceof RidgeDrive
@@ -105,7 +112,17 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
             return;
         }
         if (entity instanceof RidgeDrive hub) {
-            state.yaw = yaw(block.getValue(RidgeTurbineBlock.FACING));
+            Direction front = block.getValue(RidgeTurbineBlock.FACING);
+            state.yaw = yaw(front);
+            state.wide = RidgeTurbineBlock.wide(block);
+            if (state.wide) {
+                var eye = SolidView.facing(camera.x - pos.getX() - .5, camera.y - pos.getY() - .5,
+                        camera.z - pos.getZ() - .5, front.getStepX(), front.getStepZ());
+                state.eye = new SolidView(eye.x() - 8, eye.y() - 8, eye.z() - 8);
+                state.extension = hub.rotor().extension(now, partial);
+                if (state.extension > 0 && (pos.getY() >= WorkshopCutaway.ceiling()
+                        || !RidgeTurbineBlock.airGap(world, pos, front))) state.extension = 0;
+            }
             state.turns = hub.rotor().turns(now, partial);
             state.live = hub.rotor().loaded(now);
             return;
@@ -184,6 +201,10 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         } else if (state.starter) {
             out.submitCustomGeometry(poses, RenderTypes.entitySolid(FlywheelWorks.SHEET),
                     (p, sink) -> FlywheelWorks.draw(p, sink, state));
+        } else if (state.wind && state.wide) {
+            poses.last().rotateDegrees(Axis.ZP, 360 * state.turns);
+            out.submitCustomGeometry(poses, RenderTypes.entitySolid(SailRotor.SHEET),
+                    (p, sink) -> SailRotor.draw(p, sink, state));
         } else if (state.wind) {
             poses.last().rotateDegrees(Axis.ZP, 360 * state.turns);
             out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE),

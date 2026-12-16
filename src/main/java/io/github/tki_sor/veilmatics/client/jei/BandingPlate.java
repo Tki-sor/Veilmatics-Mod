@@ -25,6 +25,7 @@ import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.builder.ITooltipBuilder;
 import mezz.jei.api.gui.ingredient.IRecipeSlotDrawable;
 import mezz.jei.api.recipe.IFocusGroup;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -206,6 +207,13 @@ final class BandingPlate extends ProcessPlate {
         ProcessArt.text(g, railTime, 102, 53, 34, SILVER);
         if (overKey(STOCK)) g.fill(181, 50, 200, 72, 0x4951D9C0);
         g.item(raw, 183, 53);
+        g.itemDecorations(Minecraft.getInstance().font, raw, 183, 53);
+        // Reuse the actual goods here too. The little race legend must not
+        // keep showing copper when JEI focused, for example, an amethyst lot.
+        g.fill(4, 83, 20, 99, INK);
+        g.fill(4, 102, 20, 118, INK);
+        g.item(raw, 4, 83);
+        g.item(wrapped, 4, 102);
         int x = IN + Math.round((OUT - IN) * trial.position(t));
         boolean belted = t >= TICKS && t < trial.sealed() - TICKS;
         // The drop is physically squeezed between the jaws. Its pigment

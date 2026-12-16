@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "G": "minecraft:glass",
+    "A": "minecraft:amethyst_shard",
+    "X": "veilmatics:etched_crystal",
+    "M": "veilmatics:moon_steel"
+  },
+  "pattern": [
+    "GAG",
+    "MXM"
+  ],
+  "result": {
+    "id": "veilmatics:prism_mirror",
+    "count": 3
+  }
+}

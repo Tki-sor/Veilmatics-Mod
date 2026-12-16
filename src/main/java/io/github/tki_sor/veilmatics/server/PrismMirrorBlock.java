@@ -1,0 +1,148 @@
+package io.github.tki_sor.veilmatics.server;
+
+import java.util.Locale;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jspecify.annotations.Nullable;
+
+/// No block entity, no polling and no global network. Either lens can accept
+/// the arriving wave. The last face touched is retained when fitting the next.
+public final class PrismMirrorBlock extends Block implements PowerProbeItem.LocalReadout {
+    public static final EnumProperty<Turn> FOLD = EnumProperty.create("fold", Turn.class);
+
+    public enum Turn implements StringRepresentable {
+        DOWN_NORTH(Direction.DOWN, Direction.NORTH),
+        DOWN_SOUTH(Direction.DOWN, Direction.SOUTH),
+        DOWN_WEST(Direction.DOWN, Direction.WEST),
+        DOWN_EAST(Direction.DOWN, Direction.EAST),
+        UP_NORTH(Direction.UP, Direction.NORTH),
+        UP_SOUTH(Direction.UP, Direction.SOUTH),
+        UP_WEST(Direction.UP, Direction.WEST),
+        UP_EAST(Direction.UP, Direction.EAST),
+        NORTH_DOWN(Direction.NORTH, Direction.DOWN),
+        NORTH_UP(Direction.NORTH, Direction.UP),
+        NORTH_WEST(Direction.NORTH, Direction.WEST),
+        NORTH_EAST(Direction.NORTH, Direction.EAST),
+        SOUTH_DOWN(Direction.SOUTH, Direction.DOWN),
+        SOUTH_UP(Direction.SOUTH, Direction.UP),
+        SOUTH_WEST(Direction.SOUTH, Direction.WEST),
+        SOUTH_EAST(Direction.SOUTH, Direction.EAST),
+        WEST_DOWN(Direction.WEST, Direction.DOWN),
+        WEST_UP(Direction.WEST, Direction.UP),
+        WEST_NORTH(Direction.WEST, Direction.NORTH),
+        WEST_SOUTH(Direction.WEST, Direction.SOUTH),
+        EAST_DOWN(Direction.EAST, Direction.DOWN),
+        EAST_UP(Direction.EAST, Direction.UP),
+        EAST_NORTH(Direction.EAST, Direction.NORTH),
+        EAST_SOUTH(Direction.EAST, Direction.SOUTH);
+
+        private final Direction first;
+        private final Direction last;
+        private final VoxelShape shape;
+
+        Turn(Direction first, Direction last) {
+            this.first = first;
+            this.last = last;
+            this.shape = Shapes.or(box(3, 3, 3, 13, 13, 13), lens(first), lens(last));
+        }
+
+        private static VoxelShape lens(Direction face) {
+            int x = face.getStepX(), y = face.getStepY(), z = face.getStepZ();
+            return box(4 + 3 * x, 4 + 3 * y, 4 + 3 * z, 12 + 3 * x, 12 + 3 * y, 12 + 3 * z);
+        }
+
+        public Direction first() { return first; }
+        public Direction last() { return last; }
+
+        public @Nullable Direction exit(Direction port) {
+            return port == first ? last : port == last ? first : null;
+        }
+
+        public Turn fit(Direction face) {
+            if (face == last) return this;
+            return join(face.getAxis() == last.getAxis() ? first : last, face);
+        }
+
+        public static Turn join(Direction a, Direction b) {
+            for (var turn : values()) if (turn.first == a && turn.last == b) return turn;
+            throw new IllegalArgumentException("A right-angle mirror needs two perpendicular sockets");
+        }
+
+        @Override public String getSerializedName() { return name().toLowerCase(Locale.ROOT); }
+    }
+
+    public PrismMirrorBlock(BlockBehaviour.Properties properties) {
+        super(properties);
+        registerDefaultState(defaultBlockState().setValue(FOLD, Turn.NORTH_EAST));
+    }
+
+    @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(FOLD);
+    }
+
+    @Override public BlockState getStateForPlacement(BlockPlaceContext context) {
+        var first = context.getClickedFace().getOpposite();
+        var next = context.getHorizontalDirection();
+        if (first.getAxis() == next.getAxis()) next = Direction.UP;
+        return defaultBlockState().setValue(FOLD, Turn.join(first, next));
+    }
+
+    @Override protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return state.getValue(FOLD).shape;
+    }
+
+    @Override protected BlockState rotate(BlockState state, Rotation rotation) {
+        var turn = state.getValue(FOLD);
+        return state.setValue(FOLD, Turn.join(rotation.rotate(turn.first()), rotation.rotate(turn.last())));
+    }
+
+    @Override protected BlockState mirror(BlockState state, Mirror mirror) {
+        var turn = state.getValue(FOLD);
+        return state.setValue(FOLD, Turn.join(mirror.mirror(turn.first()), mirror.mirror(turn.last())));
+    }
+
+    static Component side(Direction face) {
+        return Component.translatable("machine_ports.veilmatics.world." + face.getSerializedName());
+    }
+
+    @Override public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
+        var turn = state.getValue(FOLD);
+        return Component.translatable("status.veilmatics.prism.mirror", side(turn.first()), side(turn.last()));
+    }
+
+    @Override protected InteractionResult useItemOn(ItemStack held, BlockState state, Level level, BlockPos pos,
+                                                    Player player, InteractionHand hand, BlockHitResult hit) {
+        if (hand != InteractionHand.MAIN_HAND || !held.isEmpty()) return InteractionResult.PASS;
+        if (!TransportBlock.canUseTransport(level, pos, player, true) || !pos.equals(hit.getBlockPos()))
+            return InteractionResult.FAIL;
+        if (level instanceof ServerLevel server) {
+            if (PowerCableBlock.loaded(server, pos) != state || !level.isAreaLoaded(pos, 2))
+                return InteractionResult.FAIL;
+            var fitted = state.setValue(FOLD, state.getValue(FOLD).fit(hit.getDirection()));
+            if (state != fitted && !level.setBlock(pos, fitted, UPDATE_ALL)) return InteractionResult.FAIL;
+            player.sendOverlayMessage(readStatus(server, pos, fitted));
+        }
+        return InteractionResult.SUCCESS;
+    }
+}

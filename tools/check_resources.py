@@ -16,9 +16,9 @@ ELECTRIC = ("steam_generator", "power_cable", "electrolysis_cell", "arcane_assem
 EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "mechanical_press", "shaft",
                 "water_wheel", "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
 CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "supply_yoke", "span_mast", "gravity_winch", "weight_frame", "powered_mine", "power_accumulator", "tally_counter", "stock_sensor", "moon_cell_generator",
-          "metered_feeder", "electric_motor", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge",
-          "ridge_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "surge_tank",
-          "service_deck", "guard_rail", "work_lamp", "line_semaphore", "call_board", "tape_deck", "chart_recorder", "gap_watch", "pallet_rack", "stacker", "cam_drum", "bridge_crane", "crane_stop")
+          "metered_feeder", "electric_motor", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator",
+          "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "surge_tank",
+          "service_deck", "guard_rail", "work_lamp", "line_semaphore", "call_board", "tape_deck", "chart_recorder", "gap_watch", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "bridge_crane", "crane_stop")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
 PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "fin_bank", "dose_meter", "float_switch", "shuttle_valve",
                       "relay_pump", "stock_gate", "landing_head", "pairing_drum", "crane_rail", "bander")
@@ -336,7 +336,7 @@ def check_blockstates():
         angles = {"x": (0, 90), "y": (90, 0), "z": (0, 0)}
         compare(name, lambda axis: [rotation(name, *angles[axis])], axis=angles)
 
-    for name in ("ridge_turbine", "river_pump", "rock_condenser", "shaft_elbow"):
+    for name in ("ridge_turbine", "foldwing_turbine", "river_pump", "rock_condenser", "shaft_elbow"):
         horizontal(name, lambda: [name])
     for name, recipes in (("electrolysis_cell", 5), ("arcane_assembler", 9)):
         horizontal(name, lambda recipe: [name + ("_locked" if recipe else "")], recipe=range(recipes))
@@ -377,6 +377,11 @@ def check_blockstates():
     horizontal("moon_resonator", lambda progress: [
         "moon_resonator" + ("_" + resonance[progress // 10] if progress else "")
     ], progress=range(40))
+    horizontal("recuperator", lambda heat, shuttle: [
+        "recuperator",
+        *(f"thermal_cell_{i}" for i in range(1, heat + 1)),
+        "thermal_carriage_" + str(shuttle),
+    ], heat=range(5), shuttle=range(4))
     horizontal("heat_bridge", lambda heat, steam_heat: [
         "heat_bridge" + (f"_{heat}" if heat else ""),
         *(["heat_bridge_steam_stamp"] if heat and steam_heat else []),
@@ -489,6 +494,23 @@ def check_blockstates():
     ], intake=(*DIRECTIONS, "up", "down"))
     branches = {"north": (0, 0), "east": (0, 90), "south": (0, 180), "west": (0, 270),
                 "up": (270, 0), "down": (90, 0)}
+    compare("moon_post", lambda facing, receiving: [
+        rotation("moon_post_receiving" if receiving else "moon_post", *branches[facing]),
+    ], facing=branches, receiving=boolean)
+
+    def fold_direction(fold):
+        a, b = fold.split("_")
+        if a in ("up", "down"):
+            a, b = b, a
+        if b in ("up", "down"):
+            return [rotation("prism_mirror_rise" if b == "up" else "prism_mirror_fall", *branches[a])]
+        port = a if (DIRECTIONS.index(a) + 1) % 4 == DIRECTIONS.index(b) else b
+        return [rotation("prism_mirror", *branches[port])]
+
+    axes = (("north", "south"), ("east", "west"), ("up", "down"))
+    compare("prism_mirror", fold_direction, fold=[
+        f"{a}_{b}" for first in axes for last in axes if first != last for a in first for b in last
+    ])
     compare("fluid_pipe", lambda joint, span, **faces: [
         rotation("fluid_pipe_span", *(branches["north" if faces["north"] else "east" if faces["east"] else "down"]))
     ] if span else [
@@ -669,6 +691,7 @@ def check_recipes(client_files):
     expected_output = {
         **{name: (f"veilmatics:{name}", 1) for name in (*CRAFTED_BLOCKS, "geologic_sampler", "power_probe")},
         "belt": ("veilmatics:belt", 6), "power_cable": ("veilmatics:power_cable", 8),
+        "moon_post": ("veilmatics:moon_post", 2), "prism_mirror": ("veilmatics:prism_mirror", 3),
         "span_mast": ("veilmatics:span_mast", 2),
         "weight_frame": ("veilmatics:weight_frame", 2),
         "fluid_pipe": ("veilmatics:fluid_pipe", 8),
@@ -690,12 +713,19 @@ def check_recipes(client_files):
     require(expected_output.keys() <= recipes.keys(),
             f"Missing production recipes: {sorted(expected_output.keys() - recipes.keys())}")
     bills = {
+        "recuperator": Counter({"veilmatics:heat_bridge": 1, "veilmatics:fluid_pipe": 2,
+                                 "minecraft:copper_ingot": 4, "minecraft:calcite": 2}),
         "stacker": Counter({"veilmatics:mechanical_lift": 2, "veilmatics:shaft": 2,
                             "veilmatics:arcane_chip": 1, "veilmatics:steel_plate": 2}),
         "pallet_rack": Counter({"minecraft:barrel": 2, "veilmatics:shaft": 2,
                                 "veilmatics:iron_plate": 2, "veilmatics:steel_plate": 1}),
         "crane_stop": Counter({"minecraft:glass": 1, "minecraft:copper_ingot": 2,
                                "veilmatics:stock_sensor": 1, "veilmatics:iron_plate": 1}),
+        "moon_post": Counter({"veilmatics:arcane_chip": 1, "veilmatics:moon_steel": 2,
+                              "veilmatics:steel_plate": 2, "minecraft:glass": 1, "minecraft:amethyst_shard": 2,
+                              "veilmatics:etched_crystal": 1}),
+        "prism_mirror": Counter({"minecraft:amethyst_shard": 1, "minecraft:glass": 2,
+                                  "veilmatics:moon_steel": 2, "veilmatics:etched_crystal": 1}),
         "bridge_crane": Counter({"veilmatics:electric_motor": 1, "veilmatics:mechanical_lift": 1,
                                  "veilmatics:shaft": 1, "veilmatics:power_cable": 2, "veilmatics:steel_plate": 2}),
         "service_deck": Counter({"veilmatics:shaft": 3, "veilmatics:steel_plate": 2}),

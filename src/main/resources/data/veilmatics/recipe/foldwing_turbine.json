@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "R": "veilmatics:ridge_turbine",
+    "S": "veilmatics:steel_plate",
+    "E": "veilmatics:etched_crystal",
+    "P": "veilmatics:shaft"
+  },
+  "pattern": [
+    " S ",
+    "RER",
+    "SPS"
+  ],
+  "result": {
+    "id": "veilmatics:foldwing_turbine",
+    "count": 1
+  }
+}

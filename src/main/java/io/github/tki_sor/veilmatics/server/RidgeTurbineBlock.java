@@ -38,12 +38,13 @@ import org.jspecify.annotations.Nullable;
 /// 山脊单口电源。只有实际供电才安排一次冷却，不积攒空闲时间。
 public final class RidgeTurbineBlock extends Block implements PowerProbeItem.LocalReadout, EnergyBuffer.Host {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
+    private final boolean broad;
     private static final String STATUS = "status.veilmatics.ridge_turbine.";
     private static final int HEAD_HEIGHT = 28;
     private static final int RIDGE_HEIGHT = 24;
 
-    /// The back disc is swept by the three blades; the empty shoulders of
-    /// the nacelle are left open. The entire sweep fits inside a single block.
+    /// The fixed nacelle and folded blades fit inside a single block. Unpaid
+    /// airspace around a moving tip remains unoccupied and replaceable.
     private static final java.util.Map<Direction, VoxelShape> BODY = Shapes.rotateHorizontal(Shapes.or(
             box(4, 0, 4, 12, 3, 12), box(5, 3, 5, 11, 7, 11),
             box(3, 5, 2, 13, 12, 10), box(6, 6, 0, 10, 10, 2),
@@ -63,7 +64,12 @@ public final class RidgeTurbineBlock extends Block implements PowerProbeItem.Loc
     }
 
     public RidgeTurbineBlock(BlockBehaviour.Properties properties) {
+        this(properties, false);
+    }
+
+    public RidgeTurbineBlock(BlockBehaviour.Properties properties, boolean broad) {
         super(properties);
+        this.broad = broad;
         registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH));
     }
 
@@ -91,6 +97,10 @@ public final class RidgeTurbineBlock extends Block implements PowerProbeItem.Loc
         return rotate(state, mirror.getRotation(state.getValue(FACING)));
     }
 
+    public static boolean wide(BlockState state) {
+        return state.getBlock() instanceof RidgeTurbineBlock fan && fan.broad;
+    }
+
     static boolean canDraw(ServerLevel level, BlockPos pos, Direction output) {
         return supply(level, pos, output, false);
     }
@@ -105,23 +115,67 @@ public final class RidgeTurbineBlock extends Block implements PowerProbeItem.Loc
         if (!(state.getBlock() instanceof RidgeTurbineBlock) || MachinePorts.resolved(level, pos, Role.POWER_OUT, state.getValue(FACING)) != output) return false;
         if (phase(level, pos, state) != Phase.READY) return false;
         if (commit) {
-            level.scheduleTick(pos, state.getBlock(), interval(level));
+            level.scheduleTick(pos, state.getBlock(), Electrical.windCycleTicks(level.isRaining(), wide(state)));
             RidgeDrive.delivered(level, pos, true);
         }
         return true;
     }
 
-    private static int interval(ServerLevel level) {
-        return Electrical.windCycleTicks(level.isRaining());
+    /// The shaft and head stay in the central column. A deployed rotor
+    /// projects six panels into the empty columns on either side. Check the
+    /// real casing axis, never the rewired output terminal. This inexpensive
+    /// subset is also used to close the blades as soon as a new wall arrives.
+    public static boolean airGap(Level level, BlockPos pos, Direction front) {
+        if (!level.isAreaLoaded(pos, 1) || !level.isEmptyBlock(pos.above())) return false;
+        Direction right = front.getClockWise();
+        var cell = new BlockPos.MutableBlockPos();
+        for (int i = -1; i <= 1; i += 2) {
+            for (int y = -1; y <= 1; y++) {
+                cell.setWithOffset(pos, right.getStepX() * i, y, right.getStepZ() * i);
+                if (!level.isEmptyBlock(cell)) return false;
+            }
+        }
+        return true;
     }
 
-    private enum Phase { WORLD, UNLOADED, PAUSED, HEIGHT, RIDGE, TOWER, SKY, CLEARANCE, COOLING, READY }
+    /// Two foldwings may share an air block without touching when their
+    /// rotors occupy opposite ends of that block. Parallel heads collide
+    /// only in the same plane; right-angle heads can meet at a back corner.
+    public static boolean overlap(Level level, BlockPos pos, Direction front) {
+        if (!level.isAreaLoaded(pos, 2)) return true;
+        var cell = new BlockPos.MutableBlockPos();
+        Direction right = front.getClockWise();
+        for (int i = -1; i <= 1; i += 2) {
+            int x = right.getStepX() * i, z = right.getStepZ() * i;
+            for (int y = -2; y <= 2; y++) {
+                if (Math.abs(y) <= 1 && rotorAt(level, cell.setWithOffset(pos, 2*x, y, 2*z), front)) return true;
+                cell.setWithOffset(pos, x - front.getStepX(), y, z - front.getStepZ());
+                if (rotorAt(level, cell, i == 1 ? right : right.getOpposite())) return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean rotorAt(Level level, BlockPos pos, Direction axis) {
+        BlockState block = level.getBlockState(pos);
+        return wide(block) && block.getValue(FACING) == axis;
+    }
+
+    private static Phase clearance(ServerLevel level, BlockPos pos, Direction front) {
+        if (!airGap(level, pos, front)) return Phase.BLOCKED_SWEEP;
+        return overlap(level, pos, front) ? Phase.SHARED_SWEEP : Phase.READY;
+    }
+
+    private enum Phase { WORLD, UNLOADED, PAUSED, HEIGHT, RIDGE, TOWER, SKY, CLEARANCE, COOLING,
+        BLOCKED_SWEEP, SHARED_SWEEP, READY }
 
     private static Phase phase(ServerLevel level, BlockPos pos, BlockState state) {
         if (level.getBlockTicks().hasScheduledTick(pos, state.getBlock())) return Phase.COOLING;
         if (!level.isAreaLoaded(pos, 2)) return Phase.UNLOADED;
         if (level.hasNeighborSignal(pos)) return Phase.PAUSED;
-        return site(level, pos, MachinePorts.resolved(level, pos, Role.POWER_OUT, state.getValue(FACING)));
+        Direction heading = state.getValue(FACING);
+        Phase base = site(level, pos, MachinePorts.resolved(level, pos, Role.POWER_OUT, heading));
+        return base == Phase.READY && wide(state) ? clearance(level, pos, heading) : base;
     }
 
     /// 在两根实轴上预看拟建机头，不检查尚不存在的电源或线路。
@@ -132,6 +186,10 @@ public final class RidgeTurbineBlock extends Block implements PowerProbeItem.Loc
         if (!level.isEmptyBlock(head)) return Component.translatable(STATUS + "occupied", head.getY());
         Direction front = outletDirection(context);
         Phase result = site(level, head, front);
+        if (result == Phase.READY && context.getPlayer() != null
+                && context.getPlayer().getOffhandItem().is(ContentRegistry.FOLDWING_TURBINE_ITEM.get())) {
+            result = clearance(level, head, front);
+        }
         if (result != Phase.READY) return message(level, result);
         Component direction = Component.translatable("hud.veilmatics." + front.getSerializedName());
         return Component.translatable(STATUS + "site", direction, head.getY());
@@ -204,7 +262,10 @@ public final class RidgeTurbineBlock extends Block implements PowerProbeItem.Loc
 
     @Override
     public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
-        return message(level, PowerCableBlock.activePosition(level, pos) ? phase(level, pos, state) : Phase.UNLOADED);
+        Phase result = PowerCableBlock.activePosition(level, pos) ? phase(level, pos, state) : Phase.UNLOADED;
+        return result == Phase.READY && broad
+                ? Component.translatable(STATUS + "ready", EngineeringUnits.power(Electrical.windWatts(level.isRaining(), true)))
+                : message(level, result);
     }
 
     private static Component message(ServerLevel level, Phase phase) {

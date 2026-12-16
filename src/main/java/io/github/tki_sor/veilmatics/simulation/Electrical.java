@@ -47,10 +47,26 @@ public final class Electrical {
     }
 
     public static int windCycleTicks(boolean raining) {
-        return TICKS_PER_SECOND * (raining ? 6 : 8);
+        return windCycleTicks(raining, false);
+    }
+
+    public static int windCycleTicks(boolean raining, boolean wide) {
+        return TICKS_PER_SECOND * (raining ? 6 : 8) / (wide ? 4 : 1);
+    }
+
+    /// Give the final joules to real half-second windows rather than discarding
+    /// the fractional part of every rainy step.
+    public static int windStepJ(long now, boolean raining, boolean wide) {
+        int count = windCycleTicks(raining, wide) / PowerWindow.TICKS;
+        int index = (int) ((now / PowerWindow.TICKS) % count);
+        return STORAGE_STEP_J * (index + 1) / count - STORAGE_STEP_J * index / count;
     }
 
     public static int windWatts(boolean raining) {
-        return (int) watts(STORAGE_STEP_J, windCycleTicks(raining));
+        return windWatts(raining, false);
+    }
+
+    public static int windWatts(boolean raining, boolean wide) {
+        return (int) watts(STORAGE_STEP_J, windCycleTicks(raining, wide));
     }
 }

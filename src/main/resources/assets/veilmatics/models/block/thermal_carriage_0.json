@@ -1,0 +1,13 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "rim": "veilmatics:block/fin_seam",
+    "dial": "veilmatics:block/plate_witness",
+    "particle": "#rim"
+  },
+  "elements": [
+    {"from":[1.35,13.91,1.45],"to":[14.65,14.54,3.1],"faces":{"north":{"texture":"#rim","uv":[0,1,16,5]},"south":{"texture":"#rim","uv":[0,1,16,5]},"up":{"texture":"#dial","uv":[0,12,16,16]},"down":{"texture":"#rim","uv":[9.12,5.12,9.88,5.88]},"west":{"texture":"#rim","uv":[6.12,1.12,6.88,1.88]},"east":{"texture":"#rim","uv":[6.12,1.12,6.88,1.88]}}},
+    {"from":[5.49,14.54,1.45],"to":[10.51,14.99,3.1],"faces":{"north":{"texture":"#rim","uv":[8.12,11.12,8.88,11.88]},"south":{"texture":"#rim","uv":[8.12,11.12,8.88,11.88]},"up":{"texture":"#rim","uv":[1,8,15,13]},"west":{"texture":"#rim","uv":[6.12,9.12,6.88,9.88]},"east":{"texture":"#rim","uv":[6.12,9.12,6.88,9.88]}}},
+    {"from":[7.38,14.99,1.45],"to":[8.62,15.2,3.1],"light_emission":4,"faces":{"north":{"texture":"#rim","uv":[10.12,2.12,10.88,2.88]},"south":{"texture":"#rim","uv":[9.12,4.12,9.88,4.88]},"up":{"texture":"#dial","uv":[7.12,14.12,7.88,14.88]},"west":{"texture":"#rim","uv":[6.12,1.12,6.88,1.88]},"east":{"texture":"#rim","uv":[9.12,4.12,9.88,4.88]}}}
+  ]
+}

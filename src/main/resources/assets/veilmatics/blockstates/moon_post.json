@@ -1,0 +1,50 @@
+{
+  "variants": {
+    "facing=north,receiving=false": {
+      "model": "veilmatics:block/moon_post"
+    },
+    "facing=north,receiving=true": {
+      "model": "veilmatics:block/moon_post_receiving"
+    },
+    "facing=east,receiving=false": {
+      "model": "veilmatics:block/moon_post",
+      "y": 90
+    },
+    "facing=east,receiving=true": {
+      "model": "veilmatics:block/moon_post_receiving",
+      "y": 90
+    },
+    "facing=south,receiving=false": {
+      "model": "veilmatics:block/moon_post",
+      "y": 180
+    },
+    "facing=south,receiving=true": {
+      "model": "veilmatics:block/moon_post_receiving",
+      "y": 180
+    },
+    "facing=west,receiving=false": {
+      "model": "veilmatics:block/moon_post",
+      "y": 270
+    },
+    "facing=west,receiving=true": {
+      "model": "veilmatics:block/moon_post_receiving",
+      "y": 270
+    },
+    "facing=up,receiving=false": {
+      "model": "veilmatics:block/moon_post",
+      "x": 270
+    },
+    "facing=up,receiving=true": {
+      "model": "veilmatics:block/moon_post_receiving",
+      "x": 270
+    },
+    "facing=down,receiving=false": {
+      "model": "veilmatics:block/moon_post",
+      "x": 90
+    },
+    "facing=down,receiving=true": {
+      "model": "veilmatics:block/moon_post_receiving",
+      "x": 90
+    }
+  }
+}

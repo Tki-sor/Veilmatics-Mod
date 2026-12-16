@@ -140,6 +140,7 @@ public final class WorkshopPicking {
                         && base.getValue(BlockStateProperties.AXIS) == Direction.Axis.Y
                         && (held.is(ContentRegistry.SHAFT_ITEM.get()) || held.is(ContentRegistry.POWERED_MINE_ITEM.get())
                         || held.is(ContentRegistry.RIDGE_TURBINE_ITEM.get())
+                        || held.is(ContentRegistry.FOLDWING_TURBINE_ITEM.get())
                         || held.is(ContentRegistry.POWER_PROBE.get()) && player.isSecondaryUseActive());
                 boolean liftExit = base.is(ContentRegistry.MECHANICAL_LIFT.get())
                         && (held.is(ContentRegistry.BELT_ITEM.get()) || held.is(ContentRegistry.SPLITTER_ITEM.get()))

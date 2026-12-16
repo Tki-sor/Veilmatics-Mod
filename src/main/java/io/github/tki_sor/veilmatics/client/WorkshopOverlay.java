@@ -9,6 +9,7 @@ import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import io.github.tki_sor.veilmatics.server.SpanMastBlock;
+import io.github.tki_sor.veilmatics.server.RidgeTurbineBlock;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -92,6 +93,10 @@ public final class WorkshopOverlay {
             submitted = path;
             if (path.size() == 1 && WorkshopPlan.anchorCount() == 1 && !WorkshopPlan.confirmed()) {
                 windMineGuide(mc, path.getFirst());
+                var first = path.getFirst();
+                if (RidgeTurbineBlock.wide(first.state())) {
+                    sailGuide(mc, first.pos(), first.state().getValue(RidgeTurbineBlock.FACING));
+                }
                 hoistGuide(mc, path.getFirst());
                 recoveryGuide(mc, path.getFirst());
             }
@@ -119,11 +124,42 @@ public final class WorkshopOverlay {
         Gizmos.cuboid(output, BARREL_GUIDE).setAlwaysOnTop();
     }
 
+    /// A single placement has a thin swept envelope, not six phantom machines.
+    /// It can also be checked with a mine in hand and a foldwing off hand.
+    private static void sailGuide(Minecraft mc, BlockPos head, Direction front) {
+        var world = mc.level;
+        if (world == null || !world.isAreaLoaded(head, 2)) return;
+        boolean open = RidgeTurbineBlock.airGap(world, head, front)
+                && !RidgeTurbineBlock.overlap(world, head, front);
+        Direction side = front.getClockWise();
+        int contour = open ? 0xb073e4c8 : 0xe8ff6755;
+        Vec3 hub = Vec3.atCenterOf(head).relative(front, -.38);
+        Vec3 last = hub.add(0, 1.21, 0);
+        for (int step = 1; step <= 24; step++) {
+            double phase = step * Math.TAU / 24;
+            Vec3 rim = hub.relative(side, 1.21 * Math.sin(phase)).add(0, 1.21 * Math.cos(phase), 0);
+            Gizmos.line(last, rim, contour, 2).setAlwaysOnTop();
+            if (step % 8 == 0) {
+                int foil = step == 24 && open ? 0xfff3b456 : contour;
+                Gizmos.line(hub, rim, foil, 3.5f).setAlwaysOnTop();
+            }
+            last = rim;
+        }
+        if (open) return;
+        for (int i = -1; i <= 1; i += 2) {
+            for (int y = -1; y <= 1; y++) {
+                var clash = head.relative(side, i).above(y);
+                if (!world.isEmptyBlock(clash)) Gizmos.cuboid(clash, GizmoStyle.fill(0x55ff4d46)).setAlwaysOnTop();
+            }
+        }
+    }
+
     /// 副手风机只打开装配参考。六个空心轮廓不属于施工清单。
     private static void windMineGuide(Minecraft mc, WorkshopPlan.Cell cell) {
+        boolean deploy = mc.player.getOffhandItem().is(ContentRegistry.FOLDWING_TURBINE_ITEM.get());
         if (!cell.state().is(ContentRegistry.POWERED_MINE.get())
                 || !mc.player.getMainHandItem().is(ContentRegistry.POWERED_MINE_ITEM.get())
-                || !mc.player.getOffhandItem().is(ContentRegistry.RIDGE_TURBINE_ITEM.get())
+                || !deploy && !mc.player.getOffhandItem().is(ContentRegistry.RIDGE_TURBINE_ITEM.get())
                 || mc.level.dimension() != Level.OVERWORLD || cell.pos().getY() != CameraController.layer()) return;
         var mine = cell.pos();
         var front = cell.state().getValue(BlockStateProperties.HORIZONTAL_FACING);
@@ -135,6 +171,7 @@ public final class WorkshopOverlay {
                 || !border.isWithinBounds(wind) || !border.isWithinBounds(barrel)) return;
 
         Gizmos.cuboid(wind, TOWER_GUIDE).setAlwaysOnTop();
+        if (deploy) sailGuide(mc, wind, front);
         Gizmos.cuboid(barrel, BARREL_GUIDE).setAlwaysOnTop();
         var top = Vec3.atCenterOf(wind).add(0, 0.52, 0);
         Gizmos.arrow(top.relative(front, -0.28), top.relative(front, 0.38), TOWER_GUIDE.stroke(), 2).setAlwaysOnTop();
