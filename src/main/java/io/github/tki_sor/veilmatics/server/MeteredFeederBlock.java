@@ -57,6 +57,7 @@ public final class MeteredFeederBlock extends Block implements PowerProbeItem.Lo
     public static final EnumProperty<Portion> BATCH = EnumProperty.create("batch", Portion.class);
     private static final EnumProperty<Filter> FILTER = EnumProperty.create("filter", Filter.class);
     private static final BooleanProperty RESTOCK = BooleanProperty.create("restock");
+    private static final BooleanProperty BLOCKED = BooleanProperty.create("blocked");
     private static final int INTERVAL = 20;
     private static final int SCREENING_STOCK = 64;
     private static final String STATUS = "status.veilmatics.metered_feeder.";
@@ -135,12 +136,13 @@ public final class MeteredFeederBlock extends Block implements PowerProbeItem.Lo
     public MeteredFeederBlock(BlockBehaviour.Properties properties) {
         super(properties);
         registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH)
-                .setValue(BATCH, Portion.ONE).setValue(FILTER, Filter.ANY).setValue(RESTOCK, false));
+                .setValue(BATCH, Portion.ONE).setValue(FILTER, Filter.ANY)
+                .setValue(RESTOCK, false).setValue(BLOCKED, false));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, BATCH, FILTER, RESTOCK);
+        builder.add(FACING, BATCH, FILTER, RESTOCK, BLOCKED);
     }
 
     @Override
@@ -175,6 +177,11 @@ public final class MeteredFeederBlock extends Block implements PowerProbeItem.Lo
             else if (target.box() instanceof CrafterBlockEntity table)
                 loadCrafter(pos, state, transfer.batch, table);
             else deliver(transfer.batch);
+        }
+        /// 补足配额和等漏斗排空不是堵料。
+        boolean blocked = transfer.phase.equals("full");
+        if (blocked != state.getValue(BLOCKED) && PowerCableBlock.loaded(level, pos) == state) {
+            level.setBlock(pos, state.setValue(BLOCKED, blocked), UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE);
         }
         level.scheduleTick(pos, this, INTERVAL);
     }
@@ -764,6 +771,7 @@ public final class MeteredFeederBlock extends Block implements PowerProbeItem.Lo
                     next = current.setValue(FILTER, Filter.ANY).setValue(RESTOCK, false);
             }
             if (filledBucket(next.getValue(FILTER))) next = next.setValue(BATCH, Portion.ONE);
+            if (next != current) next = next.setValue(BLOCKED, false);
             if (next != current && !server.setBlock(pos, next, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE)) {
                 return InteractionResult.FAIL;
             }

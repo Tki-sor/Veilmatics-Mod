@@ -133,7 +133,8 @@ public final class RopeTurnRenderer implements BlockEntityRenderer<RopeTurnEntit
         out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (p,m) -> {
             final int rail = 0xff8a9ea1, body = 0xff506a76, dark = 0xff273b4c;
             final int brass = 0xfff2bc73, cu = 0xffb97045, umber = 0xff743f2f;
-            final int teal = 0xff99e4c9, jade = 0xff439184, ink = 0xff25575a;
+            var tip = state.pawl;
+            int pilot = tip.light(light);
             // Axles and flanged shoes ride the two brass ways. The folding
             // pedestal under the tray sinks on the downhill stroke.
             LiquidMesh.solid(eye,p,m,light,2.19F,y,z-3.38F,7.51F,y+.82F,z+3.38F,rail,body,dark);
@@ -149,16 +150,20 @@ public final class RopeTurnRenderer implements BlockEntityRenderer<RopeTurnEntit
                 }
                 for (int i = 0; i < rows; i++) {
                     float notch = z - 2.45F + i * 1.35F;
-                    LiquidMesh.solid(eye,p,m,light,2.08F,y+.27F,notch,2.19F,y+.8F,notch+.85F,teal,jade,ink);
+                    LiquidMesh.solid(eye,p,m,pilot,1.86F,y+.06F,notch,2.19F,y+.86F,notch+1F,
+                            tip.top(),tip.side(),tip.shade());
                 }
+            } else if (loaded) {
+                // One running strip replaces the small load marks in a distant yard.
+                LiquidMesh.solid(eye,p,m,pilot,1.86F,y+.06F,z-2.45F,2.19F,y+.86F,z+2.45F,
+                        tip.top(),tip.side(),tip.shade());
             }
             // Mechanical pawl slides clear of the housing once the incoming
             // side is free. Its colour distinguishes an unpaired bed.
             float sill = 8.1F + (loaded ? 2.5F : 0F);
             LiquidMesh.solid(eye,p,m,light,2.2F,4.3F,13.65F,2.99F,sill,14.55F,rail,body,dark);
             if (state.grip != null) fork(state.grip,eye,p,m,light,8,0,8);
-            var tip = state.pawl;
-            LiquidMesh.solid(eye,p,m,tip.light(light),2.03F,sill,13.33F,5.44F,sill+1,14.79F,
+            LiquidMesh.solid(eye,p,m,pilot,2.03F,sill,13.33F,5.44F,sill+1,14.79F,
                     tip.top(),tip.side(),tip.shade());
         });
         if (state.icon != null) {

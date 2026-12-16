@@ -286,16 +286,16 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
                 default -> RunLight.IDLE.still();
             };
             state.quartet = entity.assemblyTicks() > 0;
-            state.phase = AssemblyMotion.phase(state.active, state.boosted, entity.joules(),
-                    entity.assemblyTicks(), age, partial);
+            boolean stopped = state.mode == ProcessBuffer.UNPOWERED && entity.joules() > 0;
+            state.phase = stopped ? AssemblyMotion.parked(state.boosted, entity.joules())
+                    : AssemblyMotion.phase(state.active, state.boosted, entity.joules(), entity.assemblyTicks(), age, partial);
             state.ejecting = AssemblyMotion.ejecting(state.active, entity.joules(), entity.assemblyTicks());
             double range = state.blockPos.distToCenterSqr(camera);
-            state.cassette = state.active && range < 34 * 34
+            state.cassette = (state.active || stopped) && range < 34 * 34
                     ? assembler.pose(state, (ElectricWorkshopBlock) block.getBlock(), world, range < 22 * 22) : null;
             return;
         }
         received(world, state, camera, partial);
-        state.ejecting = !boiler && state.active && entity.joules() == 0;
         if (boiler) {
             float elapsed = age + partial;
             state.shaftAngle = entity.boilerAngle(elapsed);
@@ -308,14 +308,18 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             state.flicker = state.firing > 0 && !WorkshopMotion.reduced() ? state.firing : 0;
             state.vent = state.active && state.blockPos.distToCenterSqr(camera) < 18 * 18 && WorkDust.enabled();
             state.pilot = pilot(state, state.active, entity.joules() > 0);
-        }
-        state.phase = boiler ? Math.clamp((float) entity.joules() / Electrical.STEAM_BATCH_J, 0f, 1f)
-                : CellMotion.phase(state.active, state.boosted, entity.joules(), age, partial);
-        if (!boiler) {
+            state.phase = Math.clamp((float) entity.joules() / Electrical.STEAM_BATCH_J, 0f, 1f);
+        } else {
+            int work = entity.joules();
+            state.phase = state.mode == ProcessBuffer.UNPOWERED
+                    ? CellMotion.parked(state.boosted, work)
+                    : CellMotion.phase(state.active, state.boosted, work, age, partial);
+            state.active &= age >= 0 && age < PowerWindow.TICKS;
+            state.ejecting = state.active && work == 0;
             state.cellLens = CellTray.lens(state.mode, world.getGameTime(), partial, state);
             double range = state.blockPos.distToCenterSqr(camera);
             state.effervescent = state.active && range < 20 * 20 && state.level > 0 && !WorkshopMotion.reduced();
-            if (state.active && range < 36 * 36)
+            if (state.phase > 0 && range < 36 * 36)
                 state.cargo = tray.pose(state, (ElectricWorkshopBlock) block.getBlock(), world, range < 20 * 20);
         }
     }

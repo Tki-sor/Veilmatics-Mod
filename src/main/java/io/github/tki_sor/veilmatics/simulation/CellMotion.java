@@ -7,8 +7,29 @@ public final class CellMotion {
     private CellMotion() {}
 
     public static float phase(boolean active, boolean boosted, int storedJ, long sinceSample, float partialTick) {
-        float paid = storedJ == 0 ? 1 : storedJ / (float) Electrical.ELECTROLYSIS_J;
-        return phase(active, Electrical.workshopTicks(boosted), paid, sinceSample, partialTick);
+        return electric(active, boosted, storedJ, Electrical.ELECTROLYSIS_J, sinceSample, partialTick);
+    }
+
+    public static float parked(boolean boosted, int storedJ) {
+        return parked(boosted, storedJ, Electrical.ELECTROLYSIS_J);
+    }
+
+    /// The last stroke belongs to hand-off. A short payment may reach 3,999 J
+    /// without releasing an item; restoring power must never rewind the tray.
+    static float parked(boolean boosted, int storedJ, int costJ) {
+        float stop = 1 - PowerWindow.TICKS / (float) Electrical.workshopTicks(boosted);
+        return Math.clamp(storedJ / (float) costJ, 0, stop);
+    }
+
+    static float electric(boolean active, boolean boosted, int storedJ, int costJ, long age, float partial) {
+        if (!active) return 0;
+        int period = Electrical.workshopTicks(boosted);
+        if (storedJ == 0) return phase(true, period, 1, age, partial);
+        int deposit = costJ * PowerWindow.TICKS / period;
+        float start = parked(boosted, storedJ - deposit, costJ);
+        float end = parked(boosted, storedJ, costJ);
+        float elapsed = Math.clamp((age + partial) / PowerWindow.TICKS, 0f, 1f);
+        return start + (end - start) * elapsed;
     }
 
     static float phase(boolean active, int period, float paid, long sinceSample, float partialTick) {

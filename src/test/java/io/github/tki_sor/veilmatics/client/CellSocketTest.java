@@ -87,7 +87,8 @@ public final class CellSocketTest {
         int views = 0;
         for (var mill : SeatCasting.Mill.values()) for (var port : Port.values()) {
             var pieces = SeatCasting.pieces(mill, port);
-            require(pieces.isEmpty() == (port == Port.DOWN), "flush feet only: " + mill + "/" + port);
+            boolean flush = port == Port.DOWN || mill == SeatCasting.Mill.SOLAR && port.x == 0;
+            require(pieces.isEmpty() == flush, "inset contact: " + mill + "/" + port);
             var terminal = SeatCasting.terminal(mill, port);
             for (var casting : java.util.List.of(pieces, terminal)) for (var p : casting) {
                 // Rotated AABBs remain in the host and return exactly to their original pose.
@@ -118,6 +119,16 @@ public final class CellSocketTest {
                     }
                     require(!intersects(p,2.47f,7.26f,4.2f,10.29f,5.72f,1.27f), "trapped yoke " + port);
                     require(!intersects(p,10.67f,3.87f,6.59f,2.87f,9.95f,2.82f), "blocked ram " + port);
+                }
+                if (mill == SeatCasting.Mill.RIFFLE) {
+                    require(!intersects(p,2.63f,4.2f,2.48f,10.74f,6.2f,9.25f), "hits wash tray");
+                    require(!intersects(p,7.36f,6.65f,.54f,1.28f,.82f,1.77f), "covers riffle pilot");
+                    for (var x : new float[]{ 4.41f, 8.65f })
+                        require(!intersects(p,x,12.48f,11.87f,2.94f,.57f,3.68f), "jammed wash gate");
+                }
+                if (mill == SeatCasting.Mill.SOLAR) {
+                    require(!intersects(p,.04f,4.58f,6.8f,.1f,4.97f,2.4f), "covers solar gauge");
+                    require(!intersects(p,15.36f,5.28f,5.78f,.60f,4.44f,4.44f), "hits solar rotor");
                 }
                 if (mill == SeatCasting.Mill.FURNACE) {
                     require(!intersects(p,4.2f,9.16f,0,7.6f,1.30f,16), "stops billet " + port);

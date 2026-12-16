@@ -625,10 +625,16 @@ def check_blockstates():
         "charged_moon_cell", "iron_ingot", "coal", "moon_drive", "water_bucket", "power_cable", "shaft",
         "raw_iron_block", "raw_copper_block", "cobblestone", "resonant_flux", "arcane_chip", "lava_bucket",
     )
-    horizontal("metered_feeder", lambda batch, filter, restock: [
-        "metered_feeder" + ("_filtered" if filter != "any" else "") + (f"_{batch}" if batch != 1 else ""),
-        *(["metered_feeder_limit" if restock else "metered_feeder_latch"] if filter != "any" else []),
-    ], batch=(1, 4, 8, 9), filter=feeder_filters, restock=boolean)
+    horizontal("metered_feeder", lambda batch, filter, restock, blocked: [
+        "metered_feeder" + (f"_{batch}" if batch != 1 else ""),
+        "metered_feeder_plain" if filter == "any" else "metered_feeder_limit" if restock else "metered_feeder_latch",
+        *(["metered_feeder_blocked"] if blocked else []),
+    ], batch=(1, 4, 8, 9), filter=feeder_filters, restock=boolean, blocked=boolean)
+    feeder = load(ASSETS / "items/metered_feeder.json")["model"]
+    require(feeder["type"] == "minecraft:composite" and
+            [part["model"] for part in feeder["models"]] == [
+                "veilmatics:block/metered_feeder", "veilmatics:block/metered_feeder_plain"
+            ], "The carried feeder must show an unlocked single-item setting")
 
     outlet = {("x", "positive"): (0, 90), ("x", "negative"): (0, 270),
               ("y", "positive"): (270, 0), ("y", "negative"): (90, 0),

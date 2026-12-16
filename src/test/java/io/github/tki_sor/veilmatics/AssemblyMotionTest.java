@@ -18,6 +18,14 @@ public final class AssemblyMotionTest {
         for (boolean fast : new boolean[]{false, true}) {
             int period = Electrical.workshopTicks(fast);
             int slice = PowerWindow.TICKS;
+            expect(0, parked(fast, 0));
+            float finalStroke = phase(true,fast,0,0,0,0);
+            for (int credit = 1; credit < Electrical.ASSEMBLY_J; credit++) {
+                float held = parked(fast, credit);
+                expect(Math.min(finalStroke, credit / (float) Electrical.ASSEMBLY_J), held);
+                expect(held, phase(true,fast,credit,0,slice,0));
+                if (ejecting(false, credit, 0)) throw new AssertionError("inactive delivery");
+            }
             for (int tick = 0; tick < period; tick++) {
                 int paid = (tick / slice + 1) * slice;
                 int stored = Electrical.ASSEMBLY_J * (paid % period) / period;
@@ -47,7 +55,15 @@ public final class AssemblyMotionTest {
             check(left);
             check(right);
             if (left.jawX() + 1.62f > right.jawX()) throw new AssertionError("tool jaws overlap");
-            if (t <= .75f) expect(0,discharge(t));
+            if (t <= .75f) {
+                expect(0,discharge(t));
+                var tip = placement(right, t);
+                for (float height : new float[]{5.66f, 5.91f, 6.04f}) {
+                    if (tip.contact(height) < height - 1e-5f || tip.jawX() - .38f - .88f < left.jawX() + .34f)
+                        throw new AssertionError("insert crossed the plate or clamp");
+                    if (t >= .47f) expect(height, tip.contact(height));
+                }
+            }
             if (t == 0 || t == 1) expect(0,joint(t));
         }
         for (int step = 0; step <= 250; step++) {

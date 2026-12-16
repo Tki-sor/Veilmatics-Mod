@@ -47,7 +47,7 @@ final class CellTray {
 
     static RunLight.Lens lens(int mode, long tick, float partial, VesselRenderer.State state) {
         return switch (mode) {
-            case ProcessBuffer.RUNNING -> RunLight.WORK.still();
+            case ProcessBuffer.RUNNING -> (state.active ? RunLight.WORK : RunLight.IDLE).still();
             case ProcessBuffer.JAMMED -> RunLight.BLOCKED.at(tick, partial, state.blockPos);
             case ProcessBuffer.UNPOWERED -> RunLight.OFF.still();
             default -> RunLight.IDLE.still();
@@ -75,7 +75,7 @@ final class CellTray {
     /// Only a paid hand-off can move its load, never the carrier, to a socket.
     @Nullable Frame pose(VesselRenderer.State s, ElectricWorkshopBlock cell, Level world, boolean close) {
         float p = s.phase;
-        if (!s.active || p <= .022f || p >= .995f) return null;
+        if (p <= .022f || p >= .995f) return null;
         var recipe = recipes.get(s.recipe);
         if (recipe == null) {
             recipe = batch(cell, s.recipe);

@@ -21,7 +21,7 @@ final class CrystalJawWorks {
         if (stroke != Jaw.Stroke.PARK && (tool.joules() > 0 || stroke == Jaw.Stroke.REACH || stroke == Jaw.Stroke.LIFT)) {
             var level = tool.getLevel();
             var tip = pos.relative(intake);
-            if (level != null && tip.getY() <= WorkshopCutaway.ceiling() && level.hasChunkAt(tip)) {
+            if (level != null && tip.getY() <= WorkshopCutaway.ceiling() && ChunkView.loaded(level, tip)) {
                 var cell = level.getBlockState(tip);
                 float t = tool.phase(now, partial);
                 if (stroke != Jaw.Stroke.LIFT && cell.is(Blocks.AMETHYST_CLUSTER))

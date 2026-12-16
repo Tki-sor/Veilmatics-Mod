@@ -46,6 +46,8 @@ public final class MachineSeats {
                 Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "block/fluid_pipe"));
         if (sprite == null) return;
         var seats = new MachineSeats(new Material.Baked(sprite, false));
+        seats.attach(event, ContentRegistry.RIFFLE_TABLE.get(), Mill.RIFFLE);
+        seats.attach(event, ContentRegistry.SUNWELL.get(), Mill.SOLAR);
         seats.attach(event, ContentRegistry.RIVER_PUMP.get(), Mill.PUMP);
         seats.attach(event, ContentRegistry.RELAY_PUMP.get(), Mill.RELAY);
         seats.attach(event, ContentRegistry.ROCK_CONDENSER.get(), Mill.QUENCH);
@@ -66,7 +68,8 @@ public final class MachineSeats {
             if (source == null) continue;
             var front = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
             var parts = fitted.computeIfAbsent(front, dir -> profiles(mill, dir, false));
-            var terminals = leads.computeIfAbsent(front, dir -> profiles(mill, dir, true));
+            var terminals = mill == Mill.RIFFLE || mill == Mill.SOLAR ? parts
+                    : leads.computeIfAbsent(front, dir -> profiles(mill, dir, true));
             models.put(state, IntakeShell.wrap(source, parts, terminals));
         }
     }

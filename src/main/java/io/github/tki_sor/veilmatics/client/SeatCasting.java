@@ -10,7 +10,7 @@ import static io.github.tki_sor.veilmatics.client.SeatCasting.Finish.*;
 /// a north-facing machine. Keep clear of the turbine, the crank slide and the
 /// pass-through billet; the pipe's retaining flange ends on the other side.
 final class SeatCasting {
-    enum Mill { CELL, BOILER, FURNACE, PUMP, RELAY, QUENCH, LADLE }
+    enum Mill { CELL, BOILER, FURNACE, PUMP, RELAY, QUENCH, LADLE, RIFFLE, SOLAR }
     enum Finish { IRON, BLACK, BRASS, TEAL }
     record Piece(float x, float y, float z, float w, float h, float d, Finish finish, boolean detail) {
         Piece turn() {
@@ -46,6 +46,8 @@ final class SeatCasting {
     static List<Piece> pieces(Mill mill, Port face) {
         if (face == Port.DOWN) return List.of(); // The machine foot is flush.
         if (mill == Mill.CELL) return CellSocket.pieces(face);
+        if (mill == Mill.RIFFLE) return riffle(face);
+        if (mill == Mill.SOLAR) return solar(face);
         var cast = new ArrayList<Piece>();
         if (mill == Mill.BOILER) boiler(cast, face);
         else if (mill == Mill.PUMP) pump(cast, face);
@@ -92,6 +94,40 @@ final class SeatCasting {
         // Pumps and thermal columns share the fixed mounting plate, never
         // a water spout or a turquoise fill mark.
         return pieces(mill, face).stream().filter(p -> p.finish != TEAL).toList();
+    }
+
+    /// A high feed hangs from the fixed wash header, between the two trip tabs.
+    /// At the low end, both cheeks clear the two drains and the pilot between them.
+    private static List<Piece> riffle(Port face) {
+        return switch (face) {
+            case UP -> List.of(
+                    new Piece(5.94f,15.38f,5.94f,4.12f,.58f,4.12f,BLACK,false),
+                    new Piece(6.81f,13.66f,6.87f,2.38f,1.72f,2.26f,IRON,false),
+                    new Piece(6.81f,13.66f,9.13f,2.38f,1.29f,4.91f,IRON,false),
+                    new Piece(7.42f,12.75f,12.94f,1.16f,.91f,1.10f,BRASS,true));
+            case FRONT -> List.of(
+                    new Piece(6.54f,4.25f,.34f,.70f,3.49f,1.12f,IRON,false),
+                    new Piece(8.76f,4.25f,.34f,.70f,3.49f,1.12f,IRON,false),
+                    new Piece(6.21f,7.74f,.04f,3.58f,1.44f,1.53f,BLACK,false));
+            case REAR -> List.of(new Piece(5.95f,6.1f,15.5f,4.1f,3.8f,.46f,BLACK,false));
+            case RIGHT, LEFT -> {
+                boolean left = face == Port.LEFT;
+                yield List.of(new Piece(left ? .04f : 15.75f,5.97f,6,.21f,4.03f,4,BLACK,false),
+                        new Piece(left ? .25f : 15.5f,5.97f,6,.25f,2.03f,2.25f,IRON,false));
+            }
+            case DOWN -> List.of();
+        };
+    }
+
+    /// The two side faces carry a gauge and a spinning armature. Meet only
+    /// the ceramic guides and the upper sill; the other faces already sit flush.
+    private static List<Piece> solar(Port face) {
+        return switch (face) {
+            case LEFT -> List.of(new Piece(.04f,6.08f,5.71f,.36f,3.84f,.54f,BLACK,false),
+                    new Piece(.04f,6.08f,9.75f,.36f,3.84f,.54f,BLACK,false));
+            case RIGHT -> List.of(new Piece(15.4f,9.83f,6.34f,.56f,.62f,3.32f,IRON,false));
+            default -> List.of();
+        };
     }
 
     /// Either medium may arrive here. The boot ends on the inset receiver;

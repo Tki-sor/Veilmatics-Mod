@@ -332,10 +332,9 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
                     if (state.drum != null) state.brake = state.drum.lamp();
                     else if (state.lot != null) state.brake = state.lot.lamp();
                     else if (belt && ChunkView.loaded(level, next)) {
-                        if (jaw && age - entity.travelTicks() < 2 * PickerArmEntity.HALF)
-                            state.brake = RunLight.IDLE.still(); // Give the arm its return stroke.
-                        else if (jaw && level.getBlockEntity(next) instanceof PickerArmEntity arm)
-                            state.brake = BeltContact.pickup(arm, entity.getBlockPos(), level.getGameTime(), partialTicks);
+                        if (jaw && level.getBlockEntity(next) instanceof PickerArmEntity arm)
+                            state.brake = BeltContact.pickup(arm, age - entity.travelTicks())
+                                    .at(level.getGameTime(), partialTicks, entity.getBlockPos());
                         else state.brake = BeltContact.pressure(level.getGameTime(), partialTicks,
                                 entity.getBlockPos(), age, entity.travelTicks());
                     }

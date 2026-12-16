@@ -30,6 +30,14 @@ public final class CellMotionTest {
                     within(CellMotion.eject(phase));
                 }
             }
+            for (int held = 0; held < cost; held++) {
+                float parked = CellMotion.parked(boost, held);
+                eq(Math.min(held, cost - deposit) / (float) cost, parked, "rest on paid work");
+                int next = held + deposit >= cost ? 0 : held + deposit;
+                eq(parked, CellMotion.phase(true, boost, next, 0, 0), "no rewind on restart");
+                if (held > 0)
+                    eq(parked, CellMotion.phase(true, boost, held, window, 0), "hold the last paid pose");
+            }
             eq(0, CellMotion.phase(true, boost, deposit, -1, .8f), "client behind");
             eq(deposit / (float) cost, CellMotion.phase(true, boost, deposit, 120, .2f), "client ahead");
             eq(1, CellMotion.phase(true, boost, 0, window, 0), "last window");

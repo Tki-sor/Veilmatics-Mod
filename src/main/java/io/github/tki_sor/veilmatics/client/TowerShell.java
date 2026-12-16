@@ -5,7 +5,6 @@ import static io.github.tki_sor.veilmatics.client.SheetMetal.*;
 import com.mojang.blaze3d.platform.Transparency;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.FinBankBlock;
-import io.github.tki_sor.veilmatics.server.FloatSwitchBlock;
 import io.github.tki_sor.veilmatics.server.RiserGlassBlock;
 import io.github.tki_sor.veilmatics.server.SurgeTankBlock;
 import io.github.tki_sor.veilmatics.server.WetTowerBlock;
@@ -64,8 +63,8 @@ final class TowerShell implements BlockStateModel {
         }
         var below = level.getBlockState(pos.below());
         boolean bottom = !(below.getBlock() instanceof RiserGlassBlock || below.getBlock() instanceof SurgeTankBlock);
-        if (meter(over, Direction.DOWN)) out.add(dies.neck);
-        if (meter(below, Direction.UP)) out.add(dies.pad);
+        if (IntakeShell.meter(over, Direction.DOWN)) out.add(dies.neck);
+        if (IntakeShell.meter(below, Direction.UP)) out.add(dies.pad);
         var cursor = new BlockPos.MutableBlockPos();
         int cut = (above ? 1 : 0) | (bottom ? 2 : 0);
         for (int i = 0; i < 4; i++) {
@@ -73,13 +72,9 @@ final class TowerShell implements BlockStateModel {
             out.add(above ? dies.collar[i] : dies.cap[i]);
             if (bottom) out.add(dies.heel[i]);
             var side = WALLS[i];
-            if (meter(level.getBlockState(cursor.setWithOffset(pos, side)), side.getOpposite()))
+            if (IntakeShell.meter(level.getBlockState(cursor.setWithOffset(pos, side)), side.getOpposite()))
                 out.add(dies.gauge[i]);
         }
-    }
-
-    private static boolean meter(BlockState state, Direction facing) {
-        return state.getBlock() instanceof FloatSwitchBlock && state.getValue(FloatSwitchBlock.FACING) == facing;
     }
 
     /// IntakeShell already has this neighbour. Only mate a real cooling plate or gauge
@@ -87,7 +82,7 @@ final class TowerShell implements BlockStateModel {
     void mount(Direction side, BlockState part, List<BlockStateModelPart> out) {
         var back = side.getOpposite();
         boolean wet = part.getBlock() instanceof WetTowerBlock && part.getValue(WetTowerBlock.FACING) == back;
-        if (!wet && !meter(part, back)
+        if (!wet && !IntakeShell.meter(part, back)
                 && !(part.getBlock() instanceof FinBankBlock && part.getValue(FinBankBlock.FACING) == back)) return;
         if (side == Direction.UP) out.add(dies.lid);
         else if (side.getAxis().isHorizontal()) {

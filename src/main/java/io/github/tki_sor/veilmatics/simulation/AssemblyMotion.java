@@ -11,8 +11,12 @@ public final class AssemblyMotion {
     public static float phase(boolean active, boolean boosted, int storedJ, int cellTicks, long age, float partial) {
         if (cellTicks > 0) return CellMotion.phase(active, Electrical.WORKSHOP_TICKS,
                 (float) cellTicks / Electrical.WORKSHOP_TICKS, age, partial);
-        float paid = storedJ == 0 ? 1 : (float) storedJ / Electrical.ASSEMBLY_J;
-        return CellMotion.phase(active, Electrical.workshopTicks(boosted), paid, age, partial);
+        return CellMotion.electric(active, boosted, storedJ, Electrical.ASSEMBLY_J, age, partial);
+    }
+
+    /// A brownout holds the last paid stroke, never a delivery.
+    public static float parked(boolean boosted, int storedJ) {
+        return CellMotion.parked(boosted, storedJ, Electrical.ASSEMBLY_J);
     }
 
     public static boolean ejecting(boolean active, int storedJ, int cellTicks) {
@@ -43,12 +47,34 @@ public final class AssemblyMotion {
         return new Carrier(x, y, z, returning ? 1.28f : 3.14f - 1.36f * advance);
     }
 
-    public record Arm(float anchorX, float elbowX, float elbowZ, float jawX, float jawY, float jawZ) {}
+    public static final float FINGER = .595f;
+    public record Arm(float anchorX, float elbowX, float elbowZ, float jawX, float jawY, float jawZ) {
+        /// Lowest point of the fingers. The right tool seats a component on
+        /// the measured workpiece, not on a nominal-height invisible plane.
+        public float contact(float surface) {
+            float pinch = Math.clamp((8.32f - jawY) / 1.68f, 0f, 1f);
+            return jawY - FINGER + pinch * (surface - 6.045f);
+        }
+    }
+
+    private static final Arm[] HOME = {solve(false, 0), solve(true, 0)};
+    private static final Arm[] SEATED = {solve(false, .45f), solve(true, .45f)};
+
+    /// Leave the insert on the die as the right arm lets go.
+    public static Arm placement(Arm right, float phase) {
+        return phase < .5f ? right : SEATED[1];
+    }
 
     /// Equal-length links. Solve for the outward elbow so the table remains open
     /// from above. The right head lags the tray clamp by one small placement beat.
     public static Arm arm(boolean right, float t) {
         float phase = t - (right ? .055f : 0);
+        if (phase <= .07f || phase >= .77f) return HOME[right ? 1 : 0];
+        if (phase >= .41f && phase <= .52f) return SEATED[right ? 1 : 0];
+        return solve(right, phase);
+    }
+
+    private static Arm solve(boolean right, float phase) {
         float approach = CellMotion.eased(phase, .07f, .35f) - CellMotion.eased(phase, .55f, .77f);
         float pinch = CellMotion.eased(phase, .29f, .41f) - CellMotion.eased(phase, .52f, .65f);
         float x = 3.63f + 3.39f * approach;

@@ -3,9 +3,16 @@ package io.github.tki_sor.veilmatics.client;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.ConveyorRoute;
+import io.github.tki_sor.veilmatics.server.LotGateBlock;
 import io.github.tki_sor.veilmatics.server.MachinePorts;
+import io.github.tki_sor.veilmatics.server.PairingDrumBlock;
+import io.github.tki_sor.veilmatics.server.PickerArmEntity;
+import io.github.tki_sor.veilmatics.server.RollStandBlock;
+import io.github.tki_sor.veilmatics.server.SpurArmBlock;
+import io.github.tki_sor.veilmatics.server.SpurArmEntity;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlockEntity;
+import io.github.tki_sor.veilmatics.simulation.ConveyorMotion;
 import java.lang.ref.WeakReference;
 import java.util.Arrays;
 import java.util.List;
@@ -27,12 +34,15 @@ import org.jspecify.annotations.Nullable;
 /// geometry and already acknowledged ports; the tracking client has all timings it needs.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 public final class ConveyorLens {
+    private static final double STRIDE = .44;
     private static final int VIOLET = 0xFFC7B2FF;
     private static final int LOADED = 0xFFFFF1D7;
     private static final int STOP = 0xFFFF896A;
     private static final int SHELL = 0xEB211B32;
     private static final int[] delayed = new int[MachinePorts.Role.values().length];
     private static final boolean[] visible = new boolean[ConveyorRoute.LIMIT];
+    private static final boolean[] waiting = new boolean[ConveyorRoute.LIMIT];
+    private static long contactTick;
     private static List<ConveyorRoute.Step> route = List.of();
     private static WeakReference<ClientLevel> owner = new WeakReference<>(null);
     private static @Nullable BlockPos anchor;
@@ -94,6 +104,9 @@ public final class ConveyorLens {
                 visible[i] = pos.getY() <= ceiling && PowerLineOverlay.sight(level, eye, pos);
             }
         }
+        boolean sample = refresh || now != contactTick;
+        contactTick = now;
+        if (sample) Arrays.fill(waiting, false);
         int queued = 0, carried = 0, farthest = Integer.MIN_VALUE;
         Arrays.fill(delayed, 0);
         MachinePorts.Role stoppedLane = null;
@@ -113,15 +126,25 @@ public final class ConveyorLens {
             if (!(state.getBlock() instanceof TransportBlock) || TransportBlock.output(state) != step.exit()) continue;
             boolean loaded = state.getValue(TransportBlock.OCCUPIED);
             boolean wait = false;
+            Direction entry = Direction.UP;
             float progress = .5F;
             if (loaded && level.getBlockEntity(pos) instanceof TransportBlockEntity node) {
+                entry = node.entrySide();
                 int travel = node.travelTicks();
-                wait = node.waitingForOutput(now - Math.max(6, travel));
+                if (sample) waiting[i] = retained(level, step, node, now);
+                wait = waiting[i] && node.waitingForOutput(now);
                 progress = Math.clamp((now - node.receivedAt() + partial) / travel, 0F, 1F);
             }
             if (step.distance() == 0) marker = dot;
             if (loaded) ++carried;
             if (wait) {
+                if (step.head() != null && step.head().getBlock() instanceof SpurArmBlock
+                        && level.getBlockEntity(pos.above()) instanceof SpurArmEntity arm
+                        && arm.heldLine(now) != null && arm.sideStopped() != arm.mainStopped()) {
+                    var end = arm.sideStopped() ? step.head().getValue(SpurArmBlock.FACING) : step.exit();
+                    var lip = view.project(x + .33 * end.getStepX(), y, z + .33 * end.getStepZ());
+                    if (lip != null) dot = lip;
+                }
                 ++queued;
                 if (step.lane() != null) ++delayed[step.lane().ordinal()];
                 if (step.distance() > farthest) {
@@ -136,9 +159,22 @@ public final class ConveyorLens {
                 tile(g, dot.x(), dot.y(), 2, SHELL);
                 tile(g, dot.x(), dot.y(), 1, loaded ? LOADED : VIOLET);
             } else {
-                Direction d = step.exit();
-                var ahead = view.project(x + d.getStepX() * .44, y + (rise + d.getStepY()) * .44,
-                        z + d.getStepZ() * .44);
+                var out = step.exit();
+                double dx = out.getStepX(), dz = out.getStepZ();
+                if (entry.getAxis().isHorizontal() && out.getAxis().isHorizontal() && entry.getAxis() != out.getAxis()) {
+                    // The arrow rides a short piece of the receiving curve. Its
+                    // tangent identifies which inlet actually won a merge.
+                    float t = ConveyorMotion.turn(progress);
+                    float a = ConveyorMotion.cornerOffset(t), b = ConveyorMotion.cornerOffset(1 - t);
+                    x += STRIDE * (entry.getStepX() * a + dx * b);
+                    z += STRIDE * (entry.getStepZ() * a + dz * b);
+                    dx = dx * (1 - 2 * a) - entry.getStepX() * (1 - 2 * b);
+                    dz = dz * (1 - 2 * a) - entry.getStepZ() * (1 - 2 * b);
+                    dot = view.project(x, y, z);
+                    if (dot == null) continue;
+                    progress = .5F;
+                }
+                var ahead = view.project(x + dx * STRIDE, y + (rise + out.getStepY()) * STRIDE, z + dz * STRIDE);
                 if (ahead != null) vane(g, dot, ahead, progress, loaded);
             }
         }
@@ -163,6 +199,29 @@ public final class ConveyorLens {
             FactoryLabels.submit(g, marker.x(), marker.y(), VIOLET,
                     Component.translatable("meter.veilmatics.belt_load", carried), 20);
         }
+    }
+
+    /// A stopped carrier need not be a missed delivery. Let a pickup finish
+    /// its round trip and a billet clear the mill before marking an outlet.
+    static boolean retained(ClientLevel level, ConveyorRoute.Step step, TransportBlockEntity node, long now) {
+        int travel = node.travelTicks();
+        if (!node.waitingForOutput(now - Math.max(TransportBlock.INTERVAL, travel))) return false;
+        var pos = step.pos();
+        var block = node.getBlockState().getBlock();
+        if (block instanceof TransportBlock.Lift) return node.liftBlocked();
+        if (step.head() != null && step.head().getBlock() instanceof RollStandBlock)
+            return level.getBlockEntity(pos.above()) instanceof RollStandBlock.Spindle spindle
+                    && spindle.throat(now) == RollStandBlock.Spindle.Throat.HELD;
+        if (step.splitter()) return ChunkView.loaded(level, pos, 2);
+        var end = pos.relative(step.exit());
+        if (!ChunkView.loaded(level, end)) return false;
+        if (block instanceof LotGateBlock) return node.ticket().open();
+        if (block instanceof PairingDrumBlock || step.exit() == Direction.DOWN)
+            return ChunkView.loaded(level, pos, step.exit() == Direction.DOWN ? 2 : 1) && !level.hasNeighborSignal(pos);
+        if (block instanceof TransportBlock.Belt && step.rise() != TransportBlock.Slope.UP
+                && level.getBlockEntity(end) instanceof PickerArmEntity arm)
+            return BeltContact.pickup(arm, now - node.receivedAt() - travel) == RunLight.BLOCKED;
+        return true;
     }
 
     private static void stop(GuiGraphicsExtractor g, PlantProjection.Point p) {

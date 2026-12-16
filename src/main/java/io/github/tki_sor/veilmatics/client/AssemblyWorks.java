@@ -17,8 +17,6 @@ import net.minecraft.util.LightCoordsUtil;
 final class AssemblyWorks {
     private static final int GOLD = 0xFFFFCC78, COPPER = 0xFFC06E3B, DARK = 0xFF192A3B;
     private static final int STEEL = 0xFF66889A, PEARL = 0xFFD6EADB, INK = 0xFF101E2B;
-    private static final AssemblyMotion.Arm LEFT_REST = AssemblyMotion.arm(false, 0);
-    private static final AssemblyMotion.Arm RIGHT_REST = AssemblyMotion.arm(true, 0);
 
     private AssemblyWorks() {}
 
@@ -42,12 +40,15 @@ final class AssemblyWorks {
         poses.translate(-8, 0, -8);
         var load = s.cassette;
         float surface = load == null ? 6.045f : load.submit(poses, out, s.lightCoords);
+        var left = AssemblyMotion.arm(false, s.phase);
+        var right = AssemblyMotion.arm(true, s.phase);
+        float rise = load == null ? 0 : load.fit(poses, out, s.lightCoords, right, s.phase, surface);
         out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, sink) -> {
             var table = new Table(pose, pose.copy(), sink, s.lightCoords, eye);
             table.indicators(s);
-            table.arm(s.active ? AssemblyMotion.arm(false, s.phase) : LEFT_REST, false, near, detail, surface);
-            table.arm(s.active ? AssemblyMotion.arm(true, s.phase) : RIGHT_REST, true, near, detail, surface);
-            if (load != null) table.place(load, detail, s.phase);
+            table.arm(left, false, near, detail, left.contact(surface));
+            table.arm(right, true, near, detail, right.contact(surface) + rise);
+            if (load != null) table.place(load, detail && s.active, s.phase);
         });
         poses.popPose();
     }
@@ -61,8 +62,9 @@ final class AssemblyWorks {
         private void link(float x, float z, float x2, float z2, float y, int plate, boolean detail) {
             scratch.set(pose);
             scratch.translate(x,y,z);
-            scratch.rotate(Axis.YP, (float) Math.atan2(x2-x, z2-z));
             float sin = (x2 - x) / AssemblyMotion.LINK, cos = (z2 - z) / AssemblyMotion.LINK;
+            scratch.pose().rotateTowards(sin, 0, cos, 0, 1, 0);
+            scratch.normal().rotateTowards(sin, 0, cos, 0, 1, 0);
             double u = eye.x() - x, v = eye.z() - z;
             var local = new SolidView(u*cos - v*sin, eye.y()-y, u*sin + v*cos);
             LiquidMesh.solid(local, scratch, sink, light, -.67f,0,0, .67f,1.02f,AssemblyMotion.LINK, plate,STEEL,DARK);
@@ -72,19 +74,18 @@ final class AssemblyWorks {
             }
         }
 
-        private void arm(AssemblyMotion.Arm arm, boolean right, boolean near, boolean detail, float surface) {
+        private void arm(AssemblyMotion.Arm arm, boolean right, boolean near, boolean detail, float contact) {
             float sx = arm.anchorX(), sz = AssemblyMotion.SHOULDER_Z;
             float ex = arm.elbowX(), ez = arm.elbowZ();
-            float x = arm.jawX(), y = arm.jawY(), z = arm.jawZ();
+            float x = arm.jawX(), z = arm.jawZ();
             int top = right ? PEARL : GOLD, metal = right ? STEEL : COPPER;
             link(sx,sz,ex,ez,11.91f,top,detail);
             link(ex,ez,x,z,10.34f,top,detail);
             box(ex,11.60f,ez,2.09f,3.37f,2.09f,metal,DARK);
+            if (!near) return;
             box(x,10.63f,z,1.61f,2.22f,1.78f,top,metal);
             box(sx,12.52f,sz,1.87f,1.65f,1.87f,metal,DARK);
-            if (!near) return;
-            float pinch = Math.clamp((8.32f - y) / 1.68f, 0f, 1f);
-            y += pinch * (surface - 6.045f);
+            float y = contact + AssemblyMotion.FINGER;
             box(ex,13.25f,ez,1.58f,.58f,1.61f,top,metal);
             box(x,(y+9.55f)/2,z,.65f,9.55f-y,.74f,PEARL,STEEL);
             box(x,y+.22f,z,1.35f,.56f,1.11f,top,metal);

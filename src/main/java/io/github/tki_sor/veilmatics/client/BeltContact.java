@@ -60,11 +60,11 @@ final class BeltContact {
     }
 
     /// A held motor is dark. A wrist correcting its aim is not a full outlet.
-    static RunLight.Lens pickup(PickerArmEntity arm, BlockPos at, long tick, float partial) {
+    static RunLight pickup(PickerArmEntity arm, float delay) {
         return switch (arm.phase()) {
-            case POWER, STOP -> RunLight.OFF.still();
-            case AIM, TAKEN, SENT -> RunLight.IDLE.still();
-            default -> RunLight.BLOCKED.at(tick, partial, at);
+            case POWER, STOP -> RunLight.OFF;
+            case AIM, TAKEN, SENT -> RunLight.IDLE;
+            default -> delay < 2 * PickerArmEntity.HALF ? RunLight.IDLE : RunLight.BLOCKED;
         };
     }
 

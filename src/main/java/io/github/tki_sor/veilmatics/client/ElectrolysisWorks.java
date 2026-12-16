@@ -47,7 +47,7 @@ final class ElectrolysisWorks {
             if (mid) {
                 if (close && state.intake != null && state.arrival > 0 && state.band >= 0 && state.level > 0)
                     bath.inlet(state.intake, state.level, state.arrival, CellJet.dose(state.band), state.directValve);
-                bath.rakes(state.phase, state.level, close);
+                bath.rakes(state.phase, state.level, close, state.active);
                 if (state.cargo != null) bath.work(state, state.cargo);
                 if (blocked) bath.barrier(CellShutter.parts(state.outlets), state.cellLens);
             }
@@ -120,9 +120,9 @@ final class ElectrolysisWorks {
             }
         }
 
-        private void rakes(float p, float level, boolean close) {
+        private void rakes(float p, float level, boolean close, boolean powered) {
             float depth = CellMotion.electrodeY(level, p);
-            boolean underLoad = level > 0 && depth < CellMotion.surface(level) && CellMotion.current(p) > .35f;
+            boolean underLoad = powered && level > 0 && depth < CellMotion.surface(level) && CellMotion.current(p) > .35f;
             for (int pole = 0; pole < 2; pole++) {
                 float x = 4 + 8 * pole;
                 int plate = pole == 0 ? COPPER : NICKEL;

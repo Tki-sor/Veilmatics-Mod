@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.client;
 
+import io.github.tki_sor.veilmatics.server.FloatSwitchBlock;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import java.util.List;
@@ -14,8 +15,7 @@ import net.minecraft.world.level.block.PipeBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
-/// Seat only the pipe or cable arms actually ending here. The server resolved
-/// their ports already; both fittings share one neighbour pass at chunk bake.
+/// Fit the actual pipe, cable or float on each recessed face in one neighbour pass at chunk bake.
 @SuppressWarnings("deprecation")
 final class IntakeShell implements BlockStateModel {
     private static final Direction[] SIDES = Direction.values();
@@ -71,7 +71,15 @@ final class IntakeShell implements BlockStateModel {
                 output.add(leads[index]);
             else if (source instanceof TowerShell tank)
                 tank.mount(side, neighbour, output);
+            else if (meter(neighbour, side.getOpposite()) && FloatSwitchBlock.accepts(state)) {
+                // A float needs a dry support, not a second inlet over the working bath.
+                output.add(leads[index] != null ? leads[index] : seats[index]);
+            }
         }
+    }
+
+    static boolean meter(BlockState state, Direction facing) {
+        return state.getBlock() instanceof FloatSwitchBlock && state.getValue(FloatSwitchBlock.FACING) == facing;
     }
 
     @Override public void collectParts(RandomSource random, List<BlockStateModelPart> output) {

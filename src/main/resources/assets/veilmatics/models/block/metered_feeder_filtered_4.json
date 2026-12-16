@@ -1,7 +1,0 @@
-{
-  "parent": "veilmatics:block/metered_feeder_filtered",
-  "textures": {
-    "up": "veilmatics:block/metered_feeder_top_4",
-    "side": "veilmatics:block/metered_feeder_side_4"
-  }
-}

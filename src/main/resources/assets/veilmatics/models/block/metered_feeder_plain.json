@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/workshop_steel",
+    "indicator": "veilmatics:block/metered_feeder_side_1",
+    "steel": "veilmatics:block/roll_steel"
+  },
+  "elements": [
+    {"from":[0,0,0],"to":[16,7,16],"faces":{"west":{"texture":"#indicator","uv":[0,9,16,16],"cullface":"west"},"east":{"texture":"#indicator","uv":[16,9,0,16],"cullface":"east"}}},
+    {"from":[2.5,13,12.75],"to":[13.5,14.5,15],"faces":{"up":{"texture":"#steel","uv":[0,0,16,6]},"north":{"texture":"#steel","uv":[0,1,16,13]},"south":{"texture":"#steel","uv":[0,1,16,13]},"west":{"texture":"#steel","uv":[0,1,16,13]},"east":{"texture":"#steel","uv":[0,1,16,13]}}}
+  ]
+}
