@@ -1,0 +1,17 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "steel": "veilmatics:block/flow_vane",
+    "particle": "#steel"
+  },
+  "elements": [
+    {"name":"drive","from":[7.4399999999999995,4.720000000000001,7.24],"to":[8.56,11.14,7.65],"faces":{"south":{"uv":[12.25,4.25,12.75,4.75],"texture":"#steel"},"up":{"uv":[12.25,4.25,12.75,4.75],"texture":"#steel"},"west":{"uv":[13.25,4.25,13.75,4.75],"texture":"#steel"},"east":{"uv":[14.25,6.25,14.75,6.75],"texture":"#steel"},"down":{"uv":[13.25,7.25,13.75,7.75],"texture":"#steel"}}},
+    {"name":"tail","from":[7.09,10.55,7.65],"to":[8.91,11.82,8],"faces":{"south":{"uv":[12.25,6.25,12.75,6.75],"texture":"#steel"},"up":{"uv":[14.25,6.25,14.75,6.75],"texture":"#steel"},"west":{"uv":[12.25,6.25,12.75,6.75],"texture":"#steel"},"east":{"uv":[12.25,7.25,12.75,7.75],"texture":"#steel"},"down":{"uv":[14.25,6.25,14.75,6.75],"texture":"#steel"}}},
+    {"name":"point","from":[6.42,5.77,7.65],"to":[9.58,6.7,8.19],"faces":{"south":{"uv":[1.25,12.25,1.75,12.75],"texture":"#steel"},"up":{"uv":[1.25,12.25,1.75,12.75],"texture":"#steel"},"west":{"uv":[9.25,4.25,9.75,4.75],"texture":"#steel"},"east":{"uv":[2.25,4.25,2.75,4.75],"texture":"#steel"},"down":{"uv":[2.25,4.25,2.75,4.75],"texture":"#steel"}}},
+    {"name":"point","from":[6.98,4.85,7.65],"to":[9.02,5.77,8.19],"faces":{"south":{"uv":[1.25,12.25,1.75,12.75],"texture":"#steel"},"up":{"uv":[1.25,12.25,1.75,12.75],"texture":"#steel"},"west":{"uv":[1.25,12.25,1.75,12.75],"texture":"#steel"},"east":{"uv":[0.25,12.25,0.75,12.75],"texture":"#steel"},"down":{"uv":[9.25,4.25,9.75,4.75],"texture":"#steel"}}},
+    {"name":"point","from":[7.54,4.08,7.65],"to":[8.46,4.85,8.19],"faces":{"south":{"uv":[0.25,12.25,0.75,12.75],"texture":"#steel"},"up":{"uv":[12.25,12.25,12.75,12.75],"texture":"#steel"},"west":{"uv":[1.25,12.25,1.75,12.75],"texture":"#steel"},"east":{"uv":[0.25,12.25,0.75,12.75],"texture":"#steel"},"down":{"uv":[9.25,4.25,9.75,4.75],"texture":"#steel"}}},
+    {"name":"left witness","from":[2.2,8.48,6.5],"to":[4.08,9.16,6.83],"faces":{"south":{"uv":[1.25,12.25,1.75,12.75],"texture":"#steel"},"up":{"uv":[1.25,12.25,1.75,12.75],"texture":"#steel"},"west":{"uv":[1.25,12.25,1.75,12.75],"texture":"#steel"},"east":{"uv":[0.25,12.25,0.75,12.75],"texture":"#steel"},"down":{"uv":[9.25,4.25,9.75,4.75],"texture":"#steel"}}},
+    {"name":"right witness","from":[11.95,8.48,6.5],"to":[13.82,9.16,6.83],"faces":{"south":{"uv":[1.25,12.25,1.75,12.75],"texture":"#steel"},"up":{"uv":[1.25,12.25,1.75,12.75],"texture":"#steel"},"west":{"uv":[1.25,12.25,1.75,12.75],"texture":"#steel"},"east":{"uv":[0.25,12.25,0.75,12.75],"texture":"#steel"},"down":{"uv":[9.25,4.25,9.75,4.75],"texture":"#steel"}}}
+  ]
+}

@@ -49,11 +49,11 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
 
     public static final class State extends BlockEntityRenderState {
         final ItemStackRenderState cargo = new ItemStackRenderState(), sample = new ItemStackRenderState();
-        GripperMotion.Pose pose;
+        GripperMotion.Pose pose, opposing;
         float front;
         int lamp;
-        SolidView rotary = SolidView.RELATIVE;
-        boolean draw, near, detailed;
+        SolidView rotary = SolidView.RELATIVE, other = SolidView.RELATIVE;
+        boolean draw, near, detailed, installed;
     }
 
     @Override public State createRenderState() { return new State(); }
@@ -76,17 +76,24 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
         var b = arm.to();
         boolean closed = arm.carrying() != Items.AIR;
         float elapsed = (level.getGameTime() - arm.movedAt() + partial) / arm.travelTicks();
-        state.pose = arm.movedAt() < 0 && !closed
+        state.installed = arm.getBlockState().getValue(PickerArmBlock.ROTARY);
+        state.opposing = null;
+        state.pose = arm.movedAt() < 0 && !closed && !arm.rotary()
                 ? GripperMotion.solve(state.front, 5, 11, 0)
                 : GripperMotion.stroke(a.x(), a.y(), a.z(), b.x(), b.y(), b.z(), state.front,
-                        elapsed, closed, arm.trimming());
-        double theta = Math.toRadians(state.pose.yaw());
+                        a.equals(b) ? 1 : elapsed, closed, arm.trimming());
+        if (state.installed && arm.rotary()) {
+            var c = arm.counter();
+            state.opposing = closed && !arm.trimming()
+                    ? GripperMotion.returning(c.x(), c.y(), c.z(), a.x(), a.y(), a.z(), b.x(), b.z(), elapsed)
+                    : GripperMotion.stroke(c.x(), c.y(), c.z(), c.x(), c.y(), c.z(), state.front, 1, false, false);
+        }
         double dx = 16 * (camera.x() - pos.getX() - .5);
         double dz = 16 * (camera.z() - pos.getZ() - .5);
         double dy = 16 * (camera.y() - pos.getY());
-        double sin = Math.sin(theta), cos = Math.cos(theta);
         state.detailed = dx * dx + dy * dy + dz * dz < 16 * 16 * 13 * 13;
-        state.rotary = new SolidView(dx * cos - dz * sin, dy, dz * cos + dx * sin);
+        state.rotary = viewpoint(dx, dy, dz, state.pose.yaw());
+        if (state.opposing != null) state.other = viewpoint(dx, dy, dz, state.opposing.yaw());
         state.lamp = switch (arm.phase()) {
             case TAKEN, SENT, AIM -> 0xFF7CE9C7;
             case BLOCKED, NO_TRAY, CONFLICT -> 0xFFF2754F;
@@ -101,13 +108,16 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
                 ItemDisplayContext.FIXED, level, null, 0);
     }
 
+    private static SolidView viewpoint(double dx, double dy, double dz, float yaw) {
+        double theta = Math.toRadians(yaw);
+        double sin = Math.sin(theta), cos = Math.cos(theta);
+        return new SolidView(dx * cos - dz * sin, dy, dz * cos + dx * sin);
+    }
+
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector collector, CameraRenderState camera) {
         if (!state.draw) return;
         int light = state.lightCoords;
-        var pose = state.pose;
-        float r = pose.reach(), y = pose.height();
         int lamp = state.lamp;
-        boolean near = state.near, detailed = state.detailed;
         poses.pushPose();
         poses.translate(.5F, 0, .5F);
         poses.scale(.0625F, .0625F, .0625F);
@@ -124,11 +134,34 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
         }
         poses.popPose();
 
-        poses.rotateDegrees(Axis.YP, pose.yaw());
-        var rotor = state.rotary;
+        GripperMotion.Pose second = state.opposing;
+        if (second == null) {
+            poses.rotateDegrees(Axis.YP, state.pose.yaw());
+            links(poses, collector, light, state.rotary, state.pose, state.near, state.detailed, state.installed);
+        } else {
+            // The slides ride a lifted crosshead. Each may extend to a
+            // different pocket, but neither may sweep through the other.
+            float lift = Math.max(18F, Math.max(second.height(), state.pose.height()) + 6.1F);
+            poses.pushPose();
+            poses.rotateDegrees(Axis.YP, second.yaw());
+            slide(poses, collector, light, state.other, second, lift, false, state.near, state.detailed);
+            wrist(poses, collector, light, state.other, second, state.near, state.detailed, 0xFF526879);
+            poses.popPose();
+            poses.rotateDegrees(Axis.YP, state.pose.yaw());
+            slide(poses, collector, light, state.rotary, state.pose, lift, true, state.near, state.detailed);
+        }
+        wrist(poses, collector, light, state.rotary, state.pose, state.near, state.detailed, lamp);
+        if (!state.cargo.isEmpty()) CarriedPart.hold(state.cargo, poses, collector, light, 2.65F, 1.65F, 12);
+        poses.popPose();
+    }
+
+    private static void links(PoseStack poses, SubmitNodeCollector collector, int light, SolidView rotor,
+                              GripperMotion.Pose pose, boolean near, boolean detailed, boolean installed) {
+        float r = pose.reach(), y = pose.height();
         collector.submitCustomGeometry(poses, RenderTypes.entitySolid(SKIN), (m, out) -> {
             JointMetal.cut(m, out, light, rotor, false, 0, 5.14F, 0, 4.48F, .56F, RING, NAVY);
             JointMetal.cut(m, out, light, rotor, false, 0, 6.09F, 0, 3.79F, .48F, RING, STEEL);
+            if (installed) JointMetal.cut(m, out, light, rotor, false, 0, 6.82F, 0, 3.42F, .31F, RING, BRASS);
             for (int i = -1; i <= 1; i += 2) {
                 float x = i * 1.87F;
                 box(m, out, light, rotor, x - .61F, 6.42F, -1.52F, x + .61F, 8.97F, 1.52F, STEEL, NAVY);
@@ -140,6 +173,51 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
         });
         beam(poses, collector, light, rotor, 0, GripperMotion.PIN, pose.elbowR(), pose.elbowY(), true, near, detailed);
         beam(poses, collector, light, rotor, pose.elbowR(), pose.elbowY(), r, y + GripperMotion.WRIST, false, near, detailed);
+    }
+
+    private static void slide(PoseStack poses, SubmitNodeCollector collector, int light, SolidView eye,
+                              GripperMotion.Pose pose, float h, boolean hub, boolean near, boolean detailed) {
+        float r = pose.reach(), y = pose.height() + GripperMotion.WRIST;
+        collector.submitCustomGeometry(poses, RenderTypes.entitySolid(SKIN), (m, out) -> {
+            if (hub) {
+                JointMetal.cut(m, out, light, eye, false, 0, 5.51F, 0, 4.46F, .85F, RING, NAVY);
+                JointMetal.cut(m, out, light, eye, false, 0, 7.35F, 0, 3.47F, 1.06F, PIN, ENAMEL);
+                box(m, out, light, eye, -1.46F, 8.39F, -1.46F, 1.46F, h - .25F, 1.46F, STEEL, STEEL);
+                JointMetal.cut(m, out, light, eye, false, 0, h, 0, 3.29F, 1.68F, PIN, NAVY);
+                if (near) {
+                    JointMetal.cut(m, out, light, eye, false, 0, 11.05F, 0, 2.46F, 2.58F, STEEL, ENAMEL);
+                    JointMetal.cut(m, out, light, eye, false, 0, 13.79F, 0, 2.53F, .45F, RING, BRASS);
+                    JointMetal.cut(m, out, light, eye, false, 0, h + 1.88F, 0, 1.67F, .26F, RING, STEEL);
+                }
+            }
+            float sleeve = 3.1F + (r - 3.1F) * .49F;
+            box(m, out, light, eye, -1.35F, h - 1, 2.2F, 1.35F, h + 1, sleeve, ENAMEL, NAVY);
+            if (near) {
+                box(m, out, light, eye, -1.51F, h - 1.11F, sleeve - .99F, 1.51F,
+                        h + 1.11F, sleeve + .19F, BRASS, NAVY);
+                for (int s = -1; s <= 1; s += 2) {
+                    float rail = .69F * s;
+                    box(m, out, light, eye, rail - .37F, h - .56F, sleeve,
+                            rail + .37F, h + .63F, r, STEEL, STEEL);
+                }
+            } else {
+                box(m, out, light, eye, -1, h - .65F, sleeve, 1, h + .65F, r, STEEL, STEEL);
+            }
+            // Sleeve and telescoping piston meet the ordinary wrist axle.
+            box(m, out, light, eye, -.73F, y, r - .73F, .73F, h - .61F, r + .73F, STEEL, STEEL);
+            box(m, out, light, eye, -1.47F, h - 1.39F, r - 1.19F, 1.47F,
+                    h + 1.15F, r + 1.19F, RING, ENAMEL);
+            if (detailed) {
+                float collar = (y + h) * .5F;
+                box(m, out, light, eye, -1.00F, collar, r - 1.00F, 1.00F, h - 1.30F, r + 1.00F, ENAMEL, NAVY);
+                box(m, out, light, eye, -1.06F, collar - .48F, r - 1.06F, 1.06F, collar + .11F, r + 1.06F, BRASS, BRASS);
+            }
+        });
+    }
+
+    private static void wrist(PoseStack poses, SubmitNodeCollector collector, int light, SolidView rotor,
+                              GripperMotion.Pose pose, boolean near, boolean detailed, int lamp) {
+        float r = pose.reach(), y = pose.height();
         poses.translate(0, y, r);
         float gap = 2.39F - .67F * pose.jaw();
         SolidView eye = new SolidView(rotor.x(), rotor.y() - y, rotor.z() - r);
@@ -163,10 +241,6 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
                 }
             }
         });
-        if (!state.cargo.isEmpty()) {
-            CarriedPart.hold(state.cargo, poses, collector, light, 2.65F, 1.65F, 12);
-        }
-        poses.popPose();
     }
 
     /// Pivot at the centre of the octagonal axle. The upper member is a

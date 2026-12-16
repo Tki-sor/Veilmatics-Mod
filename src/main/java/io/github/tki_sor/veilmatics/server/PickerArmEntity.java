@@ -27,7 +27,9 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
-/// Two paid half-strokes per delivery. The source loses the real item
+/// Two paid half-strokes per delivery. On the inline twin head a loaded
+/// outward stroke and the empty return share one turn, paid before pickup.
+/// The source loses the real item
 /// before the jaws swing; the destination receives it only when they open.
 /// Redstone, a changed port, a full rack or a brownout can hold it mid-cycle.
 public final class PickerArmEntity extends BlockEntity {
@@ -39,7 +41,9 @@ public final class PickerArmEntity extends BlockEntity {
     private ItemStack held = ItemStack.EMPTY;
     private Item sample = Items.AIR, silhouette = Items.AIR;
     private Tip from = Tip.HOME, to = Tip.HOME, launch = Tip.HOME;
-    private boolean trimming;
+    private boolean trimming, rotary;
+    private Tip counter = Tip.HOME;
+    private long deliveredUntil;
     private int input = -1, output = -1, cursor, credit;
     private long moved = -100, retry;
     private boolean busy;
@@ -49,12 +53,15 @@ public final class PickerArmEntity extends BlockEntity {
     }
 
     boolean stowed(long now) {
-        return !busy && held.isEmpty() && credit == 0 && AssemblyRecovery.still(now, moved, travelTicks());
+        return !busy && held.isEmpty() && credit == 0 && deliveredUntil <= now
+                && AssemblyRecovery.still(now, moved, travelTicks());
     }
 
     public Phase phase() { return phase; }
     public Tip from() { return from; }
     public Tip to() { return to; }
+    public boolean rotary() { return rotary; }
+    public Tip counter() { return counter; }
     public Item carrying() { return silhouette; }
     public Item pattern() { return sample; }
     public long movedAt() { return moved; }
@@ -65,8 +72,33 @@ public final class PickerArmEntity extends BlockEntity {
         var back = getBlockState().getValue(PickerArmBlock.FACING).getOpposite();
         return new Tip(5 * back.getStepX(), 11, 5 * back.getStepZ());
     }
+    private static boolean points(Tip tip, Direction side) {
+        return tip.x() * side.getStepX() + tip.z() * side.getStepZ() > 4;
+    }
+
+    /// Re-index a parked head, never one which already owns a real part.
+    /// A change to a corner while carrying must not charge the return twice.
+    private void align(MachinePorts ports) {
+        boolean pair = PickerArmBlock.inline(getBlockState(), ports);
+        if (pair == rotary && (!pair || points(counter, ports.side(Role.PRODUCT)))) return;
+        rotary = pair;
+        if (pair) {
+            counter = PickerRoute.point(ports.side(Role.PRODUCT), null, -1, false);
+            from = to = PickerRoute.point(ports.side(Role.FEED), null, -1, false);
+        } else {
+            from = to = park();
+            counter = Tip.HOME;
+        }
+    }
+
+    void reseat(ServerLevel server) {
+        align(MachinePorts.resolve(server, worldPosition, getBlockState()));
+        sync(server);
+        wake(server, 1);
+    }
+
     public int output() {
-        if (phase == Phase.SENT) return 15;
+        if (deliveredUntil > 0 || phase == Phase.SENT) return 15;
         return (level instanceof ServerLevel ? !held.isEmpty() : silhouette != Items.AIR) ? 8 : 0;
     }
 
@@ -121,6 +153,7 @@ public final class PickerArmEntity extends BlockEntity {
         phase = Phase.WAIT;
         from = to;
         to = park();
+        rotary = false;
         trimming = false;
         moved = server.getGameTime();
         sync(server);
@@ -166,12 +199,15 @@ public final class PickerArmEntity extends BlockEntity {
         return null;
     }
 
+    private int due() { return rotary ? held.isEmpty() ? 2 * STROKE_J : 0 : STROKE_J; }
+
     /// No reservations survive a callback. A partial payment remains in the
     /// local flywheel; a stopped or blocked arm draws nothing.
     private void motor(ServerLevel server, boolean allowDraw) {
         var ports = MachinePorts.resolve(server, worldPosition, getBlockState());
         var in = ports.side(Role.FEED);
         var out = ports.side(Role.PRODUCT);
+        if (held.isEmpty()) align(ports);
         if (!server.isAreaLoaded(worldPosition, 1) || server.hasNeighborSignal(worldPosition)) {
             phase = Phase.STOP;
             return;
@@ -192,13 +228,14 @@ public final class PickerArmEntity extends BlockEntity {
             phase = Phase.BLOCKED;
             return;
         }
-        if (credit < STROKE_J) {
+        int price = due();
+        if (credit < price) {
             phase = Phase.POWER;
             if (!allowDraw) return;
             int paid = PowerCableBlock.transfer(server, worldPosition, ports.side(Role.POWER),
-                    STROKE_J - credit, STROKE_J, true);
+                    price - credit, price, true);
             credit += paid;
-            if (credit >= STROKE_J && active(server)) motor(server, false);
+            if (credit >= price && active(server)) motor(server, false);
             return;
         }
         // Another feeder may fill the quoted pocket while the arm is
@@ -206,9 +243,10 @@ public final class PickerArmEntity extends BlockEntity {
         // centre them on the new pocket *before* the actual handoff.
         // Likewise an empty return cannot teleport to a different pickup.
         // The flywheel is already paid. Realignment uses that same stroke.
-        if (moved < 0 && held.isEmpty()) to = park();
+        if (moved < 0 && held.isEmpty() && !rotary) to = park();
         if (!to.equals(landing)) {
             trimming = true;
+            if (rotary && !held.isEmpty()) counter = launch;
             from = to;
             to = landing;
             phase = Phase.AIM;
@@ -240,42 +278,73 @@ public final class PickerArmEntity extends BlockEntity {
             }
             phase = Phase.SENT;
             to = launch;
-            from = dest;
+            // The other wrist ended the turn at the original source. Once
+            // the real item is accepted it can start another turn this tick.
+            // A rotated port, by contrast, requires an ordinary empty return.
+            if (rotary && PickerArmBlock.inline(getBlockState(), ports)
+                    && points(launch, in) && points(dest, out)) {
+                from = launch;
+                counter = dest;
+                deliveredUntil = server.getGameTime() + 4;
+            } else {
+                from = dest;
+                rotary = false;
+            }
         }
         moved = server.getGameTime();
         trimming = false;
-        credit -= STROKE_J;
+        credit -= price;
     }
 
     void step(ServerLevel server) {
         if (busy || !active(server)) return;
         long now = server.getGameTime();
+        if (deliveredUntil > 0 && now >= deliveredUntil) {
+            deliveredUntil = 0;
+            server.blockEntityChanged(worldPosition);
+            ComparatorOutput.updateTransport(server, worldPosition, getBlockState().getBlock());
+            if (!active(server)) return;
+        }
         if (now < retry) {
-            wake(server, Math.clamp(retry - now, 1, HALF));
+            wake(server, nextCheck(now, Math.clamp(retry - now, 1, HALF)));
             return;
         }
         busy = true;
         retry = now + HALF;
         int old = output(), energy = credit;
         Phase before = phase;
+        boolean paired = rotary;
+        Tip rest = counter;
         try {
             motor(server, true);
             if (!active(server)) return;
-            if (before != phase || moved == now || output() != old) {
+            if (phase == Phase.SENT && rotary) {
+                // One fresh quote, never a second delivery. All checks (even
+                // redstone and port mapping) must see the committed handoff.
+                motor(server, true);
+                if (!active(server)) return;
+            }
+            if (before != phase || moved == now || output() != old || paired != rotary || rest != counter) {
                 sync(server);
                 if (old != output()) ComparatorOutput.updateTransport(server, worldPosition, getBlockState().getBlock());
             } else if (credit != energy) server.blockEntityChanged(worldPosition);
         } finally {
             busy = false;
         }
-        wake(server, phase == Phase.AIM ? travelTicks() :
-                phase == Phase.WAIT || phase == Phase.FEED || phase == Phase.STOP ? 20 : HALF);
+        wake(server, nextCheck(now, phase == Phase.AIM ? travelTicks() :
+                phase == Phase.WAIT || phase == Phase.FEED || phase == Phase.STOP ? 20 : HALF));
+    }
+
+    private int nextCheck(long now, int delay) {
+        return deliveredUntil <= now ? delay : Math.clamp(deliveredUntil - now, 1, delay);
     }
 
     Component read() {
         var state = Component.translatable(KEY + phase.name().toLowerCase(Locale.ROOT));
         if (!held.isEmpty()) state.append(Component.translatable(KEY + "held", held.getHoverName()));
-        if (phase == Phase.POWER) state.append("  " + EngineeringUnits.energy(credit) + " / " + EngineeringUnits.energy(STROKE_J));
+        if (phase == Phase.POWER) state.append("  " + EngineeringUnits.energy(credit) + " / " + EngineeringUnits.energy(due()));
+        if (getBlockState().getValue(PickerArmBlock.ROTARY))
+            state.append(" · ").append(Component.translatable(KEY + (rotary ? "inline" : "corner")));
         return state;
     }
 
@@ -299,7 +368,8 @@ public final class PickerArmEntity extends BlockEntity {
         var ports = s.ports() != null ? s.ports() : MachinePorts.resolve(s.level(), s.pos(), s.live());
         return AssemblyModules.dial(sample, input, output,
                 AssemblyModules.link(s, ports.side(Role.FEED), true, input),
-                AssemblyModules.link(s, ports.side(Role.PRODUCT), false, output));
+                AssemblyModules.link(s, ports.side(Role.PRODUCT), false, output),
+                PickerArmBlock.inline(s.live(), ports) ? 1 : 0);
     }
 
     boolean installGrip(Item filter, int take, int put) {
@@ -323,6 +393,8 @@ public final class PickerArmEntity extends BlockEntity {
         output.putLong("at", moved);
         output.putInt("phase", phase.ordinal());
         if (!held.isEmpty()) output.putInt("launch", launch.packed());
+        if (rotary) output.putInt("opposed", counter.packed());
+        if (deliveredUntil > 0) output.putLong("delivered_until", deliveredUntil);
         if (trimming) output.putBoolean("trim", true);
         if (sample != Items.AIR) output.store("pattern", Identifier.CODEC, BuiltInRegistries.ITEM.getKey(sample));
     }
@@ -335,6 +407,9 @@ public final class PickerArmEntity extends BlockEntity {
         moved = input.getLongOr("at", -100);
         phase = Phase.values()[Math.clamp(input.getIntOr("phase", 0), 0, Phase.values().length - 1)];
         trimming = input.getBooleanOr("trim", false);
+        int opposite = input.getIntOr("opposed", -1);
+        rotary = opposite >= 0 && getBlockState().getValue(PickerArmBlock.ROTARY);
+        counter = rotary ? Tip.unpack(opposite) : Tip.HOME;
         if (input.getBooleanOr("public_view", false)) {
             silhouette = input.read("show", Identifier.CODEC).flatMap(BuiltInRegistries.ITEM::getOptional).orElse(Items.AIR);
             return;
@@ -345,7 +420,9 @@ public final class PickerArmEntity extends BlockEntity {
         this.input = Math.clamp(input.getIntOr("pickup", -1), -1, 8);
         output = Math.clamp(input.getIntOr("setdown", -1), -1, 8);
         cursor = Math.clamp(input.getIntOr("cursor", 0), 0, 54);
-        credit = Math.clamp(input.getIntOr("work", 0), 0, STROKE_J);
+        credit = Math.clamp(input.getIntOr("work", 0), 0, getBlockState().getValue(PickerArmBlock.ROTARY)
+                ? 2 * STROKE_J : STROKE_J);
+        deliveredUntil = input.getLongOr("delivered_until", 0);
         retry = input.getLongOr("next", 0);
     }
 
@@ -359,6 +436,7 @@ public final class PickerArmEntity extends BlockEntity {
         tag.putInt("phase", phase.ordinal());
         tag.putInt("from", from.packed());
         tag.putInt("to", to.packed());
+        if (rotary) tag.putInt("opposed", counter.packed());
         tag.putLong("at", moved);
         if (trimming) tag.putBoolean("trim", true);
         if (!held.isEmpty()) tag.putString("show", BuiltInRegistries.ITEM.getKey(held.getItem()).toString());

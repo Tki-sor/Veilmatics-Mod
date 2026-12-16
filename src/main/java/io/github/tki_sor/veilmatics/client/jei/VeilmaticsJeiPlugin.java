@@ -12,10 +12,11 @@ import io.github.tki_sor.veilmatics.client.Fieldbook;
 import io.github.tki_sor.veilmatics.client.ValleyJournal;
 import io.github.tki_sor.veilmatics.client.MachinePortsScreen;
 import io.github.tki_sor.veilmatics.server.PowerProbeItem;
+import io.github.tki_sor.veilmatics.server.ValleyReading;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.IntPredicate;
+import java.util.function.Predicate;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.registration.IAdvancedRegistration;
@@ -48,11 +49,12 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
     @Override public void onRuntimeAvailable(IJeiRuntime runtime) {
         MachineBook.runtime(runtime);
         Fieldbook.ingredientKeys(() -> FieldbookLookup.keys(runtime.getKeyMappings()));
-        Map<String, IntPredicate> charts = new HashMap<>();
+        Map<String, Predicate<ValleyReading>> charts = new HashMap<>();
         for (var type : List.of(MachineRecipe.Machine.PRESS, MachineRecipe.Machine.WAREHOUSING)) {
             runtime.getRecipeManager().createRecipeLookup(type.type).get().map(MachineRecipe::id)
-                    .forEach(id -> charts.put(id.getPath(), limit -> MachineBook.open(id, plate -> {
-                        if (limit > 0 && plate instanceof WeighPlate pan) pan.preset(limit);
+                    .forEach(id -> charts.put(id.getPath(), read -> MachineBook.open(id, plate -> {
+                        if (plate instanceof WeighPlate pan && read.store().limit() > 0) pan.preset(read.store().limit());
+                        if (plate instanceof SpurPlate spur) spur.preset(read.feed());
                     })));
         }
         ValleyJournal.diagrams(charts);

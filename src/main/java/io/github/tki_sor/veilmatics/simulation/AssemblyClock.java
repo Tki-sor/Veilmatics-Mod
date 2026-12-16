@@ -11,6 +11,12 @@ public final class AssemblyClock {
 
     private AssemblyClock() {}
 
+    /// Two 200 J half-strokes, simultaneous only on a straight twin head.
+    public static int armTicks(boolean inlineTwin) { return ARM_HALF_TICKS * (inlineTwin ? 1 : 2); }
+    public static int armWatts(boolean inlineTwin) {
+        return 2 * ARM_HALF_J * 20 / armTicks(inlineTwin);
+    }
+
     /// An open warehouse takes the whole stack during the last paid stroke.
     /// An adjacent belt takes one item there and one per unpaid step after it.
     /// No fresh blank fits the die until the last remaining unit has left.

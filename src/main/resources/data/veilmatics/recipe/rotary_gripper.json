@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "T": "veilmatics:transfer_tray",
+    "S": "veilmatics:shaft",
+    "P": "veilmatics:iron_plate",
+    "C": "veilmatics:arcane_chip",
+    "L": "veilmatics:moon_steel"
+  },
+  "pattern": [
+    " T ",
+    "PSP",
+    "CTL"
+  ],
+  "result": {
+    "id": "veilmatics:rotary_gripper",
+    "count": 1
+  }
+}

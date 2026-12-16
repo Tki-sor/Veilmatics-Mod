@@ -11,7 +11,7 @@ import io.github.tki_sor.veilmatics.simulation.SpurRatchet;
 import io.github.tki_sor.veilmatics.simulation.press.PressStroke;
 import java.util.Locale;
 import java.util.Map;
-import java.util.function.IntPredicate;
+import java.util.function.Predicate;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -30,9 +30,9 @@ import org.jspecify.annotations.Nullable;
 public final class ValleyJournal extends Screen implements WorkshopSurface {
     /// The optional recipe book supplies *actions*, never classes required by
     /// the base game. Each panel has one comparable schematic, not a list of uses.
-    private static Map<String, IntPredicate> drawings = Map.of();
+    private static Map<String, Predicate<ValleyReading>> drawings = Map.of();
 
-    public static void diagrams(Map<String, IntPredicate> links) {
+    public static void diagrams(Map<String, Predicate<ValleyReading>> links) {
         drawings = Map.copyOf(links);
     }
 
@@ -153,7 +153,7 @@ public final class ValleyJournal extends Screen implements WorkshopSurface {
         });
     }
 
-    private static @Nullable IntPredicate drawing(Section part, ValleyReading read) {
+    private static @Nullable Predicate<ValleyReading> drawing(Section part, ValleyReading read) {
         return drawings.get(switch (part) {
             case SPAN -> "warehousing/ropeway";
             case PRESS, DIE -> "press/iron_ingot";
@@ -161,14 +161,14 @@ public final class ValleyJournal extends Screen implements WorkshopSurface {
             case JIG, PAIR -> "warehousing/paired_die";
             case LIFT -> "warehousing/replenishment";
             case STORE -> read.store().limit() > 0 ? "warehousing/check_rail" : "warehousing/replenishment";
-            case EXPAND -> "";
+            case EXPAND -> read.feed().path() == ValleyReading.Path.EAST ? "" : "warehousing/belt_spur";
         });
     }
 
     private boolean inspect(Section part, ValleyReading read) {
         var show = drawing(part, read);
         if (show == null) return false;
-        if (!show.test(part == Section.STORE ? read.store().limit() : 0)) return false;
+        if (!show.test(read)) return false;
         pinned = part;
         return true;
     }

@@ -30,6 +30,24 @@ public final class GripperMotion {
     /// the loaded arc, including the ambiguous straight-through case.
     public static Pose stroke(float ax, float ay, float az, float bx, float by, float bz, float facing,
                               float time, boolean held, boolean aiming) {
+        return swing(ax, ay, az, bx, by, bz, facing, time, held, aiming, 0);
+    }
+
+    /// An opposed empty wrist travels through the *same* half turn as
+    /// the loaded one. Two independent shortest arcs can cross on the
+    /// same side of the spindle when the tray pockets are off axis.
+    public static Pose returning(float ax, float ay, float az, float bx, float by, float bz,
+                                 float loadedX, float loadedZ, float time) {
+        float pickup = (float) Math.toDegrees(Math.atan2(bx, bz));
+        float landing = (float) Math.toDegrees(Math.atan2(loadedX, loadedZ));
+        float arc = landing - pickup;
+        if (arc > 180) arc -= 360;
+        if (arc < -180) arc += 360;
+        return swing(ax, ay, az, bx, by, bz, 0, time, false, false, arc);
+    }
+
+    private static Pose swing(float ax, float ay, float az, float bx, float by, float bz, float facing,
+                              float time, boolean held, boolean aiming, float parallel) {
         float r0 = (float) Math.hypot(ax, az);
         float r1 = (float) Math.hypot(bx, bz);
         float a = r0 == 0 ? facing : (float) Math.toDegrees(Math.atan2(ax, az));
@@ -47,6 +65,7 @@ public final class GripperMotion {
         float arc = b - a;
         if (arc > 180) arc -= 360;
         if (arc < -180) arc += 360;
+        if (parallel != 0) arc += 360 * Math.round((parallel - arc) / 360);
         float t = Math.clamp(time, 0F, 1F);
         float travel = sweep(t);
         float yaw = a + arc * travel;

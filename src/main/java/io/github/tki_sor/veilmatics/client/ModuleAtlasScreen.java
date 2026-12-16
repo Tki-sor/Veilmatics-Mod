@@ -374,12 +374,14 @@ final class ModuleAtlasScreen extends Screen implements WorkshopSurface {
                 : issue ? RED : ink.pending() != 0 ? GOLD : ink.joined() != 0 ? MINT : BLUE;
         boolean picked = selected == i;
         g.fill(x+1,y+1,x+pitch,y+pitch,issue ? 0xff71382d : picked || hover ? 0xff355363 : 0xff213542);
-        if (pitch >= 19 && !icons[i].isEmpty()) g.item(icons[i],x+(pitch-16)/2,y+(pitch-16)/2);
-        else {
-            int pad = pitch >= 10 ? 3 : 2;
-            g.fill(x+pad,y+pad,x+pitch+1-pad,y+pitch+1-pad,inkColor);
+        if (!HydroTile.draw(g,ink.shape(),x,y,pitch,inkColor)) {
+            if (pitch >= 19 && !icons[i].isEmpty()) g.item(icons[i],x+(pitch-16)/2,y+(pitch-16)/2);
+            else {
+                int pad = pitch >= 10 ? 3 : 2;
+                g.fill(x+pad,y+pad,x+pitch+1-pad,y+pitch+1-pad,inkColor);
+            }
         }
-        var face = ink.shape().getValueOrElse(BlockStateProperties.HORIZONTAL_FACING,null);
+        var face = ink.shape().getValueOrElse(BlockStateProperties.HORIZONTAL_FACING,HydroTile.mount(ink.shape()));
         if (face != null && pitch >= 9) markPort(g,x,y,face,PALE);
         if (issue) {
             stroke(g,x,y,pitch,RED);
@@ -561,7 +563,10 @@ final class ModuleAtlasScreen extends Screen implements WorkshopSurface {
             tips = lines;
         } else if (hover >= CELL) {
             int i = hover-CELL;
-            tips = List.of(name(i),coordinates(i),status(sheet.cells().get(i)));
+            var cell = sheet.cells().get(i);
+            var water = cropped() ? null : HydroTile.tip(cell.shape());
+            tips = water == null ? List.of(name(i),coordinates(i),status(cell))
+                    : List.of(name(i),coordinates(i),water,status(cell));
         } else if (hover == PIVOT) {
             if (cropped()) tips = List.of(word("pivot.recut"));
             else if (selected < 0) tips = List.of(word("pivot.choose"));

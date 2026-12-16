@@ -38,12 +38,16 @@ final class AssemblyModules implements ModuleRule {
 
     @Override public BlockState shell(BlockState live) {
         if (live.getBlock() instanceof StockSensorBlock) return StockSensorBlock.blueprint(live);
+        if (live.getBlock() instanceof PickerArmBlock)
+            return ModuleRule.keep(live, PickerArmBlock.FACING, PickerArmBlock.ROTARY);
         // A crate is built closed even when inspected with its lid open.
         if (live.getBlock() instanceof WorksCrateBlock) return ModuleRule.keep(live, BarrelBlock.FACING);
         return ModuleRule.keep(live, BlockStateProperties.HORIZONTAL_FACING, BlockStateProperties.FACING);
     }
 
     @Override public List<Cost> extras(BlockState shell, Note note) {
+        if (shell.getBlock() instanceof PickerArmBlock && shell.getValue(PickerArmBlock.ROTARY))
+            return List.of(new Cost(ContentRegistry.ROTARY_GRIPPER.get()));
         if (shell.getBlock() instanceof StockSensorBlock && shell.getValue(StockSensorBlock.SMART))
             return List.of(new Cost(ContentRegistry.ARCANE_CHIP.get()));
         return List.of();
@@ -57,6 +61,8 @@ final class AssemblyModules implements ModuleRule {
         var name = note.id(index);
         return name == null ? Items.AIR : BuiltInRegistries.ITEM.getOptional(name).orElse(Items.AIR);
     }
+
+    static boolean fastGrip(Note note) { return note.number(4) == 1; }
 
     static int batchSize(Note note) { return note.number(0); }
     static boolean paired(Note note) { return note.number(1) != 0; }

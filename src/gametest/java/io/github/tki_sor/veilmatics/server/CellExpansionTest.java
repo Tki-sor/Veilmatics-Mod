@@ -35,18 +35,22 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 public final class CellExpansionTest {
     private static final Identifier EXPAND = id("fitting_replicate");
     private static final Identifier ADJUST = id("fitting_adjust");
+    private static final Identifier ROTOR = id("fitting_rotor");
+    private static final Identifier ALTERNATES = id("fitting_alternates");
     private static Identifier id(String name) { return Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, name); }
 
     @SubscribeEvent public static void functions(RegisterEvent event) {
         event.register(Registries.TEST_FUNCTION, r -> {
             r.register(EXPAND, CellExpansionTest::replicate);
             r.register(ADJUST, CellExpansionTest::adjust);
+            r.register(ROTOR, CellExpansionTest::rotor);
+            r.register(ALTERNATES, CellExpansionTest::alternates);
         });
     }
 
     @SubscribeEvent public static void register(RegisterGameTestsEvent event) {
         var env = event.registerEnvironment(EXPAND);
-        for (var key : List.of(EXPAND, ADJUST)) {
+        for (var key : List.of(EXPAND, ADJUST, ROTOR, ALTERNATES)) {
             var test = new TestData<>(env, id("workshop_test"), 240, 0, true);
             event.registerTest(key, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, key), test));
         }
@@ -183,6 +187,161 @@ public final class CellExpansionTest {
             t.assertValueEqual(left(t, dst.north(2).below()), 1200, "Only the new supply pays both steps and the arm");
             t.assertTrue(original.charge() == 500 && original.countItem(IRON_PLATE.get()) == 2,
                     "Source still owns both the original charge and the original set");
+        }).thenSucceed();
+    }
+
+    /// Pay once per half-turn, retain the first loaded part through a jam
+    /// and verify the two real wrists alternate without duplicating the load.
+    private static void rotor(GameTestHelper t) {
+        var world = t.getLevel();
+        var shaft = t.absolutePos(new BlockPos(4, 2, 5));
+        var copy = shaft.east(4);
+        var drive = shaft.below().west();
+        var state = PICKER_ARM.get().defaultBlockState().setValue(PickerArmBlock.FACING, EAST);
+        world.setBlock(shaft, state, Block.UPDATE_ALL);
+        world.setBlock(shaft.below(), POWER_CABLE.get().defaultBlockState(), Block.UPDATE_ALL);
+        world.setBlock(shaft.west(), Blocks.BARREL.defaultBlockState(), Block.UPDATE_ALL);
+        world.setBlock(shaft.east(), Blocks.BARREL.defaultBlockState(), Block.UPDATE_ALL);
+        var source = bin(t, shaft.west());
+        var sink = bin(t, shaft.east());
+        source.setItem(0, new ItemStack(IRON_PLATE.get(), 6));
+        MachinePorts.resolve(world, shaft, state).with(FEED, WEST).with(PRODUCT, EAST).with(POWER, DOWN)
+                .write(world, shaft, state);
+        var player = worker(t, shaft.south(2));
+        var hand = net.minecraft.world.InteractionHand.MAIN_HAND;
+        player.setItemInHand(hand, new ItemStack(ROTARY_GRIPPER.get()));
+        PickerArmBlock.refit(world, player, shaft, true);
+        var arm = (PickerArmEntity)world.getBlockEntity(shaft);
+        t.assertTrue(arm.rotary() && player.getMainHandItem().isEmpty(), "One paid opposing jaw");
+        var drawing = ModuleDrawing.capture(player, shaft.west(), shaft.east());
+        t.assertValueEqual(drawing.drawWatts, 800, "Straight-through rating");
+        supply(player, drawing);
+        t.assertValueEqual(player.getInventory().countItem(ROTARY_GRIPPER.get()), 1, "Pay for the extra wrist");
+        player.setPos(Vec3.atBottomCenterOf(copy.east(2)));
+        var build = new ModulePlacement(player, drawing, copy.north(), CLOCKWISE_90);
+        t.assertValueEqual(build.issue, ModuleIssue.CLEAR, "Rotate a twin head");
+        build.build();
+        t.assertTrue(player.getInventory().isEmpty() && bin(t, copy.north()).isEmpty()
+                && world.getBlockState(copy).getValue(PickerArmBlock.ROTARY), "No cloned source, no free gripper");
+        var survey = ModuleDrawing.capture(player, copy.north(), copy.south());
+        t.assertValueEqual(survey.drawWatts, 800, "Rotated twin still in line");
+        var reclaim = new ModuleService.Ask(1, 1, ModuleService.Job.RECOVER, 1);
+        var result = new ModuleWork(player, copy.north(), survey, reclaim).evaluate();
+        t.assertValueEqual(result.result(), ModuleService.Result.DONE, "Pack a fitted assembly");
+        t.assertTrue(world.isEmptyBlock(copy) && player.getInventory().countItem(ROTARY_GRIPPER.get()) == 1
+                && player.getInventory().countItem(PICKER_ARM_ITEM.get()) == 1, "Refund one of each");
+        var around = new net.minecraft.world.phys.AABB(copy).inflate(1.5);
+        t.assertTrue(world.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, around).isEmpty(),
+                "No extra loot after packing");
+        feed(t, drive, EAST, 4000);
+
+        int[] counts = {0, -1, -1, -1};
+        var seq = t.startSequence();
+        for (int tick = 0; tick < 138; tick++) {
+            int time = tick;
+            seq.thenExecuteAfter(1, () -> {
+                if (counts[1] == -1 && arm.output() == 8) {
+                    counts[1] = time;
+                    t.assertValueEqual(source.countItem(IRON_PLATE.get()), 5, "Only one real plate held");
+                    for (int i = 0; i < sink.getContainerSize(); ++i)
+                        sink.setItem(i, new ItemStack(Items.STONE, 64));
+                }
+                if (arm.phase() == PickerArmEntity.Phase.BLOCKED && counts[2] < 0) {
+                    t.assertTrue(arm.output() == 8 && counts[1] >= 0
+                            && source.countItem(IRON_PLATE.get()) == 5, "Part retained at full receiving bin");
+                    t.assertValueEqual(left(t, drive), 3600, "Both simultaneous motions paid once");
+                    counts[2] = time;
+                    sink.clearContent();
+                }
+                int arrived = sink.countItem(IRON_PLATE.get());
+                if (arrived > counts[0]) {
+                    t.assertValueEqual(arm.output(), 15, "Delivery edge remains visible during the next lift");
+                    if (counts[0] > 0) t.assertValueEqual(time - counts[3], PickerArmEntity.HALF, "Skip the empty trip");
+                    t.assertValueEqual(arrived, ++counts[0], "Exactly one per turn");
+                    counts[3] = time;
+                }
+                int accounted = arrived + source.countItem(IRON_PLATE.get());
+                t.assertValueEqual(accounted, arm.phase() == PickerArmEntity.Phase.TAKEN
+                        || arm.phase() == PickerArmEntity.Phase.BLOCKED ? 5 : 6, "No ghost stock");
+            });
+        }
+        seq.thenExecute(() -> {
+            t.assertValueEqual(counts[0], 6, "No loss after reopening");
+            t.assertTrue(counts[2] >= 0 && arm.output() == 0, "Clear the last pulse");
+            t.assertValueEqual(left(t, drive), 1600, "400 J per item in both modes");
+            var ports = MachinePorts.resolve(world, shaft, world.getBlockState(shaft));
+            ports.with(PRODUCT, NORTH).write(world, shaft, world.getBlockState(shaft));
+            var second = worker(t, shaft.south(2));
+            t.assertValueEqual(ModuleDrawing.capture(second, shaft.west(), shaft.east()).drawWatts, 400,
+                    "A right angle folds the second wrist");
+            world.setBlock(shaft.above(), Blocks.REDSTONE_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
+            PickerArmBlock.refit(world, second, shaft, false);
+            t.assertTrue(second.getMainHandItem().is(ROTARY_GRIPPER.get())
+                    && !world.getBlockState(shaft).getValue(PickerArmBlock.ROTARY), "Recover the real head by hand");
+        }).thenSucceed();
+    }
+
+    /// A product sample still selects the original workbench recipe.
+    /// An exact, offset or mirrored imprint may choose the higher-yield
+    /// tooling; rotating a copy keeps that layout in the table's frame.
+    private static void alternates(GameTestHelper t) {
+        var level = t.getLevel();
+        Item air = Items.AIR, plate = IRON_PLATE.get(), strip = COPPER_STRIP.get();
+        Item steel = STEEL_PLATE.get(), copper = Items.COPPER_INGOT;
+        Item[][] grids = {
+                { air, air, air, air, air, air, air, plate, strip },
+                { air, air, air, air, air, air, plate, copper, plate },
+                { copper, air, copper, steel, air, steel, copper, air, copper }
+        };
+        Item[] outputs = { POWER_CABLE_ITEM.get(), SHAFT_ITEM.get(), CHUTE_ITEM.get() };
+        int[] defaults = { 8, 4, 4 };
+        for (int line = 0; line < grids.length; line++) {
+            var src = t.absolutePos(new BlockPos(3, 2, 3 + line * 3));
+            var copy = src.east(4);
+            var layout = grids[line];
+            var product = outputs[line];
+            var worker = worker(t, src.east(2));
+            var state = JIG_TABLE.get().defaultBlockState().setValue(TransferTrayBlock.FACE, SOUTH);
+            level.setBlock(src, state, Block.UPDATE_ALL);
+            MachinePorts.resolve(level, src, state).with(FEED, WEST).with(PRODUCT, EAST).with(POWER, DOWN)
+                    .write(level, src, state);
+            var jig = (JigTableEntity)bin(t, src);
+            var original = JigPattern.find(level, product, null);
+            t.assertTrue(original != null && original.amount() == defaults[line], "Product sample keeps old die");
+            for (int i = 0; i < layout.length; i++)
+                if (layout[i] != air) jig.setItem(i, new ItemStack(layout[i]));
+            jig.capture(level);
+            t.assertTrue(jig.product() == product, "Learn " + product + " from real, unchanged parts");
+            t.assertTrue(JigPattern.find(level, outputs[(line + 1) % outputs.length], layout) == null,
+                    "Cannot substitute a different product for the same pattern");
+            var drawing = ModuleDrawing.capture(worker, src, src);
+            t.assertValueEqual(drawing.rated.getOrDefault(Item.getId(product), -1).intValue(), 240000,
+                    "Eight parts per two-second batch");
+            supply(worker, drawing);
+            var build = new ModulePlacement(worker, drawing, copy, CLOCKWISE_180);
+            t.assertValueEqual(build.issue, ModuleIssue.CLEAR, "Mirror the selected die");
+            build.build();
+            var other = (JigTableEntity)bin(t, copy);
+            t.assertTrue(worker.getInventory().isEmpty() && other.isEmpty(), "No cloned ingredient");
+            for (int i = 0; i < layout.length; i++) {
+                var expected = layout[i];
+                t.assertTrue(other.print(i) == expected && jig.print(i) == expected, "Pocket " + i);
+                if (expected == air) continue;
+                t.assertTrue(jig.getItem(i).is(expected) && other.canPlaceItem(i, new ItemStack(expected)),
+                        "Same once-only input at " + i);
+                other.setItem(i, new ItemStack(expected));
+            }
+            level.setBlock(copy.west(), Blocks.BARREL.defaultBlockState(), Block.UPDATE_ALL);
+            level.setBlock(copy.below(), POWER_CABLE.get().defaultBlockState(), Block.UPDATE_ALL);
+            feed(t, copy.east().below(), WEST, 4000);
+        }
+        t.startSequence().thenExecuteAfter(90, () -> {
+            for (int row = 0; row < grids.length; row++) {
+                var copy = t.absolutePos(new BlockPos(7, 2, 3 + row * 3));
+                t.assertTrue(bin(t, copy).isEmpty(), "Ingredients actually consumed");
+                t.assertValueEqual(bin(t, copy.west()).countItem(outputs[row]), 8, "Eight real units delivered");
+                t.assertValueEqual(left(t, copy.east().below()), 4000 - JigTableEntity.WORK_J, "No duplicate work");
+            }
         }).thenSucceed();
     }
 

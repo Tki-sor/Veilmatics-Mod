@@ -10,6 +10,7 @@ import io.github.tki_sor.veilmatics.server.ModuleShelf.Command;
 import io.github.tki_sor.veilmatics.server.ModuleShelf.Index;
 import io.github.tki_sor.veilmatics.server.ModuleShelf.Result;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
+import io.github.tki_sor.veilmatics.simulation.ModulePlot;
 import java.util.ArrayList;
 import java.util.Locale;
 import net.minecraft.client.Minecraft;
@@ -89,7 +90,7 @@ final class ModuleShelfScreen extends Screen implements WorkshopSurface {
         sent = age;
         notice = "wait";
         armed = -1;
-        var layout = new Binding(desk.turns,desk.gap,desk.repeat);
+        var layout = new Binding(desk.turns,desk.gap,desk.repeat,desk.bookmark());
         long ticket = desk.source == null ? 0 : desk.source.ticket();
         String value = label == null || command != Command.KEEP ? "" : label.getValue().strip();
         ClientPacketDistributor.sendToServer(new ModuleShelf.Ask(task,command,selected,
@@ -233,6 +234,12 @@ final class ModuleShelfScreen extends Screen implements WorkshopSurface {
                 bits = to == 32 ? 0 : bits & (-1 << to);
             }
         }
+        int pin = card.layout().anchor();
+        if (pin >= 0) {
+            int dx = left + ModulePlot.eastOf(pin) * scale, dy = top + ModulePlot.southOf(pin) * scale;
+            g.fill(dx-1,dy-1,dx+scale+1,dy+scale+1,INK);
+            g.fill(dx,dy,dx+scale,dy+scale,GOLD);
+        }
     }
 
     private void card(GuiGraphicsExtractor g, int ix, int x, int y, boolean hover) {
@@ -251,6 +258,8 @@ final class ModuleShelfScreen extends Screen implements WorkshopSurface {
                 details.add(name(card));
                 details.add(text("shelf.cells",card.cells(),dimensions(card),EngineeringUnits.power(card.demand())));
                 details.add(text("shelf.stride",text("side."+card.layout().repeat().getSerializedName()),card.layout().gap()));
+                if (card.layout().anchor() >= 0)
+                    details.add(text("shelf.anchor",ModulePlot.floorOf(card.layout().anchor())+1));
                 g.setComponentTooltipForNextFrame(font,details,g.mouseX(),g.mouseY());
             }
         } else {

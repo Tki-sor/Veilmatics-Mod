@@ -6,6 +6,7 @@ import io.github.tki_sor.veilmatics.server.ModuleDrawing.Part;
 import io.github.tki_sor.veilmatics.server.ModuleRule.Note;
 import io.github.tki_sor.veilmatics.server.ModuleShelf.Binding;
 import io.github.tki_sor.veilmatics.server.ModuleShelf.Card;
+import io.github.tki_sor.veilmatics.simulation.ModulePlot;
 import io.github.tki_sor.veilmatics.simulation.ModuleSpan;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -112,20 +113,22 @@ final class ModuleArchive extends SavedData {
         }
     }
 
-    private record Sheet(int version, String title, int turns, int gap, Direction repeat, BlockPos end, List<Cell> cells) {
+    private record Sheet(int version, String title, int turns, int gap, Direction repeat, int anchor,
+                         BlockPos end, List<Cell> cells) {
         static final Codec<Sheet> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.INT.fieldOf("version").forGetter(Sheet::version),
                 Codec.string(0, ModuleShelf.NAME).fieldOf("title").forGetter(Sheet::title),
                 Codec.intRange(0, 3).fieldOf("turns").forGetter(Sheet::turns),
                 Codec.intRange(0, 32).fieldOf("gap").forGetter(Sheet::gap),
                 Direction.CODEC.fieldOf("direction").forGetter(Sheet::repeat),
+                Codec.intRange(-1, ModulePlot.ADDRESSES-1).optionalFieldOf("anchor",-1).forGetter(Sheet::anchor),
                 BlockPos.CODEC.fieldOf("extent").forGetter(Sheet::end),
                 Cell.CODEC.listOf(1, ModuleSpan.CELLS).fieldOf("parts").forGetter(Sheet::cells)
         ).apply(i, Sheet::new));
 
         static Sheet cut(Page page) {
             var span = page.drawing.span;
-            return new Sheet(FORMAT, page.title, page.layout.turns(), page.layout.gap(), page.layout.repeat(),
+            return new Sheet(FORMAT, page.title, page.layout.turns(), page.layout.gap(), page.layout.repeat(), page.layout.anchor(),
                     new BlockPos(span.x(), span.y(), span.z()), page.drawing.parts.stream().map(Cell::cut).toList());
         }
 
@@ -140,8 +143,13 @@ final class ModuleArchive extends SavedData {
                     throw new IllegalArgumentException("Position outside drawing or used twice");
                 parts.add(cell.part());
             }
+            if (anchor >= 0) {
+                int key = new ModulePlot(span,turns).resolve(anchor);
+                if (key < 0 || !seen.contains(new BlockPos(span.dx(key),span.dy(key),span.dz(key))))
+                    throw new IllegalArgumentException("Anchor must identify a real part");
+            }
             // Re-price with the current installation rules, not a historic bill.
-            return new Page(title, new Binding(turns, gap, repeat), new ModuleDrawing(span,parts));
+            return new Page(title, new Binding(turns, gap, repeat, anchor), new ModuleDrawing(span,parts));
         }
     }
 

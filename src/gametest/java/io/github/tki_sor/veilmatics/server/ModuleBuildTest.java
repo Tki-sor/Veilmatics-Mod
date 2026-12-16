@@ -7,6 +7,7 @@ import static net.minecraft.world.level.block.Rotation.*;
 
 import com.mojang.authlib.GameProfile;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.simulation.ModuleSpan;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -454,7 +455,7 @@ public final class ModuleBuildTest {
     private static ModuleShelf.Index browse(ModuleSession session, FakePlayer actor, ModuleShelf.Command command,
             int slot, long revision, long ticket) {
         actor.tickCount += 5;
-        var binding = new ModuleShelf.Binding(1, 7, SOUTH);
+        var binding = new ModuleShelf.Binding(1, 7, SOUTH, 32);
         var ask = new ModuleShelf.Ask(actor.tickCount, command, slot, revision, ticket, binding, "  三号母线  ");
         var result = session.browse(actor,wire(ModuleShelf.Ask.CODEC,ask));
         if (result == null) throw new AssertionError("No filing reply for " + command);
@@ -508,7 +509,7 @@ public final class ModuleBuildTest {
         var entry = saved.at(3);
         t.assertTrue(entry != null && entry.name().equals("三号母线") && entry.cells()==4 && entry.width()==1
                 && entry.depth()==4 && entry.rows().equals(List.of(1,1,1,1)) && entry.layout().gap()==7
-                && entry.layout().repeat()==SOUTH, "Thumbnail, gap and rotation");
+                && entry.layout().repeat()==SOUTH && entry.layout().anchor()==32, "Thumbnail, gap, rotation and press anchor");
         long version = saved.revision();
         var stranger = worker(t, src.south(2).east(3));
         var hidden = browse(new ModuleSession(),stranger,ModuleShelf.Command.BROWSE,3,0,0);
@@ -526,6 +527,19 @@ public final class ModuleBuildTest {
         t.assertTrue(reopened!=null && loaded.cards().equals(saved.cards())
                 && reopened.drawing().parts.equals(group.parts) && reopened.drawing().bill.equals(group.bill),
                 "Reload by block and role names, re-price with today's rules");
+        var legacy = (net.minecraft.nbt.CompoundTag) encoded.copy();
+        var pattern = legacy.getListOrEmpty("drawings").getCompoundOrEmpty(0).getCompoundOrEmpty("pattern");
+        pattern.remove("anchor");
+        var oldCard = ModuleArchive.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE,legacy).getOrThrow().get(3);
+        t.assertTrue(oldCard != null && oldCard.layout().anchor()==-1 && oldCard.drawing().parts.equals(group.parts),
+                "Older files follow the first selection corner");
+        var sparse = new ModuleDrawing(new ModuleSpan(4,0,0),group.parts);
+        t.assertTrue(!loaded.replace(3,new ModuleArchive.Page("Outside",new ModuleShelf.Binding(1,7,SOUTH,1),group))
+                && !loaded.replace(3,new ModuleArchive.Page("Air",new ModuleShelf.Binding(1,7,SOUTH,128),sparse))
+                && loaded.get(3)==reopened && loaded.revision()==version,
+                "An invalid anchor, even one inside the measured bounds, cannot replace a saved design");
+        t.assertTrue(loaded.replace(3,new ModuleArchive.Page("NW",new ModuleShelf.Binding(1,7,SOUTH,0),sparse))
+                && loaded.get(3).layout().anchor()==0,"Cell zero is a valid machine anchor");
         supply(player,group);
         var offer = command(session,player,2,ModuleNet.Action.REVIEW,id,0,1,dst,dst);
         t.assertValueEqual(offer.issue(),ModuleIssue.CLEAR,"First price");

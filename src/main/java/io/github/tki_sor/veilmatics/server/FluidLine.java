@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.server;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.simulation.GlassDose;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
+import io.github.tki_sor.veilmatics.simulation.TankLink;
 import io.github.tki_sor.veilmatics.simulation.WeirBalance;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
@@ -362,6 +363,50 @@ final class FluidLine {
     private @Nullable ResourceHandler<FluidResource> endpoint(Sink sink) {
         var buffer = ProcessBuffer.get(level, sink.pos, true);
         return buffer == null ? null : buffer.handler(sink.face, false);
+    }
+
+    /// A short equalizing run uses the same receipts as a pump stroke,
+    /// but never offers water to an unrelated T-branch. The two tank faces
+    /// and every bore are checked again in the direction actually travelled.
+    static boolean equalize(ServerLevel level, ProcessBuffer source, ProcessBuffer target, Direction along,
+                            int drop, int amount) {
+        if (source == target || !along.getAxis().isHorizontal() || amount <= 0 || amount > TankLink.STROKE
+                || drop < 0 || drop > TankLink.MAX_DROP || Transaction.getLifecycle() != Transaction.Lifecycle.NONE)
+            return false;
+        BlockPos start = source.getBlockPos(), end = target.getBlockPos();
+        int width = start.distManhattan(end);
+        if (width < 2 || width > TankLink.MAX_SPAN || !start.relative(along, width).equals(end)
+                || !(source.getBlockState().getBlock() instanceof SurgeTankBlock)
+                || !(target.getBlockState().getBlock() instanceof SurgeTankBlock)
+                || SurgeTankBlock.paused(level, start) || SurgeTankBlock.paused(level, end)) return false;
+        Direction from = drop == 0 ? along : Direction.DOWN;
+        Direction to = drop == 0 ? along.getOpposite() : Direction.DOWN;
+        var outlet = source.handler(from, false);
+        if (outlet == null) return false;
+        var line = new FluidLine(level);
+        line.waterRoot = true;
+        BlockPos cursor = start;
+        int length = width + 2 * drop;
+        for (int step = 1; step < length; step++) {
+            Direction move = step <= drop ? Direction.DOWN : step <= width + drop ? along : Direction.UP;
+            Direction next = step < drop ? Direction.DOWN : step < width + drop ? along : Direction.UP;
+            cursor = cursor.relative(move);
+            var state = EqualizingValveBlock.active(level, cursor);
+            if (!EqualizingValveBlock.bore(state, move.getOpposite(), next)) return false;
+            line.tubes.add(new Tube(cursor, state.getBlock(), mask(state, move.getOpposite()), step - 2,
+                    move.getOpposite(), step - 1));
+        }
+        if (!cursor.equals(end.relative(to)) || !FluidPipeBlock.inlet(level, end, target.getBlockState(), to))
+            return false;
+        line.offer(end, target.getBlockState(), to, line.tubes.size() - 1);
+        line.finish();
+        if (line.room < amount || line.sinks.size() != 1) return false;
+        try (var tx = Transaction.openRoot()) {
+            if (outlet.extract(0, line.medium(), amount, tx) != amount || line.supply(amount, tx) != amount)
+                return false;
+            tx.commit();
+            return true;
+        }
     }
 
     /// One source releases at most a bucket per pressure stroke, and only into the working band. Never fill another reserve.

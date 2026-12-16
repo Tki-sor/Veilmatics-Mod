@@ -86,6 +86,10 @@ public final class ModuleSpanTest {
             check(sheet.y(sheet.floor(key)) == frame.dy(key));
             check(sheet.pivot(key).equals(new ModulePlot.Offset(x,frame.dy(key),z)));
             check(sheet.key(c, sheet.floor(key), r) == key);
+            int pin = sheet.address(key);
+            check(sheet.resolve(pin) == key && ModulePlot.eastOf(pin) == c
+                    && ModulePlot.southOf(pin) == r && ModulePlot.floorOf(pin) == sheet.floor(key));
+            check(sheet.resolve(-1) == -1 && sheet.resolve(ModulePlot.ADDRESSES) == -1);
             check(sheet.key(-1, 0, r) < 0 && sheet.key(c, -1, r) < 0 && sheet.key(c, 0, -1) < 0);
             check(sheet.key(sheet.width(), 0, r) < 0 && sheet.key(c, sheet.floors(), r) < 0
                     && sheet.key(c, 0, sheet.depth()) < 0);

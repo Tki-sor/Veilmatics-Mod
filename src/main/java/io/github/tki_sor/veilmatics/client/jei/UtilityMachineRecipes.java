@@ -21,6 +21,7 @@ import io.github.tki_sor.veilmatics.simulation.RainDeck;
 import io.github.tki_sor.veilmatics.simulation.SaddleTrial;
 import io.github.tki_sor.veilmatics.simulation.RunnerTrial;
 import io.github.tki_sor.veilmatics.simulation.WeirTrial;
+import io.github.tki_sor.veilmatics.simulation.TankLinkTrial;
 import io.github.tki_sor.veilmatics.simulation.MistTrial;
 import java.util.List;
 import mezz.jei.api.recipe.RecipeIngredientRole;
@@ -61,6 +62,12 @@ final class UtilityMachineRecipes {
                         ProcessStats.unpowered(CanopyTrial.TICKS),
                         List.of(new Liquid(RecipeIngredientRole.OUTPUT, Fluids.WATER, RainDeck.AREA * RainDeck.RAIN_MB)),
                         text("rain.rule"), text("rain.cover")),
+                card(Machine.PUMPING, "equalize", "equalize.title", List.of(), List.of(
+                        stack(REAR, ContentRegistry.SURGE_TANK_ITEM.get(), 2),
+                        stack(LEFT, ContentRegistry.RISER_GLASS_ITEM.get(), 2),
+                        stack(FRONT, ContentRegistry.FLUID_PIPE_ITEM.get(), 5),
+                        stack(TOP, ContentRegistry.EQUALIZING_VALVE_ITEM.get(), 1)), List.of(),
+                        ProcessStats.unpowered(TankLinkTrial.LENGTH), text("equalize.setup"), text("equalize.rule")),
                 card(Machine.PUMPING, "spill_weir", "weir.title", List.of(), List.of(tank(),
                         stack(LEFT, ContentRegistry.SPILL_WEIR_ITEM.get(), 1),
                         stack(FRONT, ContentRegistry.ELECTROLYSIS_CELL_ITEM.get(), 2)), List.of(),

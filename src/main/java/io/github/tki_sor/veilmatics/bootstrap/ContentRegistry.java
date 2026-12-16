@@ -8,6 +8,7 @@ import io.github.tki_sor.veilmatics.server.ElectricMotorBlock;
 import io.github.tki_sor.veilmatics.server.FlywheelStarterBlock;
 import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock;
 import io.github.tki_sor.veilmatics.server.EnergyBuffer;
+import io.github.tki_sor.veilmatics.server.EqualizingValveBlock;
 import io.github.tki_sor.veilmatics.server.GeologicSamplerItem;
 import io.github.tki_sor.veilmatics.server.HeatBridgeBlock;
 import io.github.tki_sor.veilmatics.server.RecuperatorBlock;
@@ -153,6 +154,7 @@ import io.github.tki_sor.veilmatics.server.StockCarouselEntity;
 import io.github.tki_sor.veilmatics.server.TransferTrayBlock;
 import io.github.tki_sor.veilmatics.server.TransferTrayEntity;
 import io.github.tki_sor.veilmatics.server.PickerArmBlock;
+import io.github.tki_sor.veilmatics.server.RotaryGripperItem;
 import io.github.tki_sor.veilmatics.server.PickerArmEntity;
 import io.github.tki_sor.veilmatics.server.DispatchTableBlock;
 import io.github.tki_sor.veilmatics.server.DispatchTableEntity;
@@ -811,6 +813,8 @@ public final class ContentRegistry {
     public static final DeferredBlock<PickerArmBlock> PICKER_ARM = BLOCKS.registerBlock(
             "picker_arm", PickerArmBlock::new, properties -> machine(properties).noOcclusion());
     public static final DeferredItem<BlockItem> PICKER_ARM_ITEM = ITEMS.registerSimpleBlockItem(PICKER_ARM);
+    public static final DeferredItem<RotaryGripperItem> ROTARY_GRIPPER =
+            ITEMS.registerItem("rotary_gripper", RotaryGripperItem::new);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PickerArmEntity>> PICKER_SERVO =
             ENTITIES.register("picker_servo", () -> new BlockEntityType<>(PickerArmEntity::new, PICKER_ARM.get()));
 
@@ -857,6 +861,9 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> FLOAT_SWITCH_ITEM = ITEMS.registerSimpleBlockItem(FLOAT_SWITCH);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FloatSwitch>> FLOAT_CONTACT =
             ENTITIES.register("float_switch", () -> new BlockEntityType<>(FloatSwitch::new, FLOAT_SWITCH.get()));
+    public static final DeferredBlock<EqualizingValveBlock> EQUALIZING_VALVE = BLOCKS.registerBlock(
+            "equalizing_valve", EqualizingValveBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> EQUALIZING_VALVE_ITEM = ITEMS.registerSimpleBlockItem(EQUALIZING_VALVE);
     public static final DeferredBlock<DoseMeterBlock> DOSE_METER = BLOCKS.registerBlock(
             "dose_meter", DoseMeterBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> DOSE_METER_ITEM = ITEMS.registerSimpleBlockItem(DOSE_METER);

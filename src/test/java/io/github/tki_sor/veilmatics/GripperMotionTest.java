@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics;
 
+import io.github.tki_sor.veilmatics.simulation.AssemblyClock;
 import io.github.tki_sor.veilmatics.simulation.GripperMotion;
 import java.util.ArrayList;
 
@@ -36,7 +37,54 @@ public final class GripperMotionTest {
         return pose;
     }
 
+    /// Opposite trays can both use outer corners. The secondary slide
+    /// starts wherever the *previous* outward swing finished, not at the
+    /// pocket selected for this stroke.
+    static void twinHeads() {
+        near(20, AssemblyClock.armTicks(false));
+        near(10, AssemblyClock.armTicks(true));
+        near(400, AssemblyClock.armWatts(false));
+        near(800, AssemblyClock.armWatts(true));
+        for (int quarter = 0; quarter < 4; quarter++) {
+            var left = new ArrayList<Point>();
+            var right = new ArrayList<Point>();
+            for (int sign : new int[]{-1, 1}) {
+                var face = sign < 0 ? left : right;
+                face.add(turn(quarter, 0, 10, sign * 7));
+                face.add(turn(quarter, 0, 6, sign * 12));
+                for (int x = -4; x <= 4; x += 4) for (int r = 12; r <= 20; r += 4)
+                    face.add(turn(quarter, x, 14, sign * r));
+            }
+            for (Point a : left) for (Point b : right) for (Point prev : right) {
+                for (int tick = 0; tick <= 20; tick++) {
+                    float t = tick / 20F;
+                    var main = frame(a, b, t, true, false);
+                    var other = GripperMotion.returning(prev.x, prev.y, prev.z, a.x, a.y, a.z, b.x, b.z, t);
+                    near(1, main.jaw() + other.jaw());
+                    if (Math.cos(Math.toRadians(main.yaw() - other.yaw())) > -.79)
+                        throw new AssertionError("Jaws crossed: " + a + " → " + b + " / " + prev + " @ " + t);
+                    if (tick == 0 || tick == 20) {
+                        var expected = tick == 0 ? prev : a;
+                        near(expected.x, other.reach() * Math.sin(Math.toRadians(other.yaw())));
+                        near(expected.z, other.reach() * Math.cos(Math.toRadians(other.yaw())));
+                        near(expected.y, other.height());
+                    }
+                }
+            }
+        }
+    }
+
+    private static Point turn(int quarter, int x, int y, int z) {
+        return switch (quarter) {
+            case 0 -> new Point(x, y, z);
+            case 1 -> new Point(-z, y, x);
+            case 2 -> new Point(-x, y, -z);
+            default -> new Point(z, y, -x);
+        };
+    }
+
     static void verify() {
+        twinHeads();
         var marks = new ArrayList<Point>();
         for (int side = -1; side <= 1; side += 2) {
             marks.add(new Point(0, side > 0 ? 16 : 0, 0));

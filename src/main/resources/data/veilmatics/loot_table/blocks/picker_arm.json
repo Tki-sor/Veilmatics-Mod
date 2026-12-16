@@ -12,6 +12,25 @@
           "name": "veilmatics:picker_arm"
         }
       ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "veilmatics:rotary_gripper",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "veilmatics:picker_arm",
+            "state": {
+              "rotary": "true"
+            }
+          }
+        }
+      ]
     }
   ]
 }

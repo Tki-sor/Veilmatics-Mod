@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "L": "minecraft:lever",
+    "P": "veilmatics:fluid_pipe",
+    "S": "veilmatics:shaft",
+    "I": "veilmatics:iron_plate"
+  },
+  "pattern": [
+    "CLC",
+    "PSP",
+    " I "
+  ],
+  "result": {
+    "id": "veilmatics:equalizing_valve",
+    "count": 1
+  }
+}

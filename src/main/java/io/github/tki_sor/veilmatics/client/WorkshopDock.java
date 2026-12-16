@@ -59,6 +59,7 @@ public final class WorkshopDock {
                         : !WorkshopPlan.fixedSpacing() && WorkshopPlan.spacing() < BuildRoute.MAX_SPACING);
                 case BUILD -> started && (!RunwayDraft.active() || RunwayDraft.ready())
                         && (!CanopyDraft.active() || CanopyDraft.ready())
+                        && (!RollDraft.active() || RollDraft.ready())
                         && !WorkshopPlan.invalidBelt() && !WorkshopPlan.invalidPipe() && !WorkshopPlan.overflow() && !WorkshopPlan.running()
                         && !WorkshopPlan.waiting() && (!WorkshopPlan.awaitingRefill() || WorkshopPlan.trayAmount() > 0)
                         && !WorkshopPlan.turned() && CameraController.projectionReady();
@@ -102,7 +103,8 @@ public final class WorkshopDock {
                 case MODE -> label(CameraController.planning() ? "track" : "plan");
                 case LESS -> CanopyDraft.active() ? Component.literal("3×3") : label("less");
                 case MORE -> CanopyDraft.active() ? Component.literal("5×5") : label("more");
-                case BEND -> CanopyDraft.active() ? label("apron_axis")
+                case BEND -> RollDraft.active() ? label("roll_switch")
+                        : CanopyDraft.active() ? label("apron_axis")
                         : WorkshopPlan.belt() && BeltDrawing.single() ? label("rotate")
                         : WorkshopPlan.bridgeKey() ? label(WorkshopPlan.raised() ? "flatten" : "span")
                         : Component.literal(WorkshopPlan.xFirst() ? "X>Z" : "Z>X");

@@ -78,6 +78,25 @@ public record ModulePlot(ModuleSpan span, int turns) {
         return sign * (1 + gap + Math.max(0, previous * sign) + Math.max(0, -next * sign));
     }
 
+    /// 5 bits each for column and row, 4 for floor. Unlike a cell key
+    /// this is relative to the bottom northwest corner of the turned
+    /// picture. It works on a card with no signed extents or site data.
+    public static final int ADDRESSES = ModuleSpan.SIDE * ModuleSpan.SIDE * ModuleSpan.HEIGHT;
+
+    public int address(int key) {
+        if (!span.valid(key)) throw new IllegalArgumentException("Missing cell");
+        return column(key) | row(key) << 5 | floor(key) << 10;
+    }
+
+    public static int eastOf(int address) { return address & 31; }
+    public static int southOf(int address) { return address >>> 5 & 31; }
+    public static int floorOf(int address) { return address >>> 10; }
+
+    public int resolve(int address) {
+        if (address < 0 || address >= ADDRESSES) return -1;
+        return key(eastOf(address),floorOf(address),southOf(address));
+    }
+
     /// Only the two Y planes can be revised. Keep the original XZ pivot
     /// and direction, including a downward selection through empty space.
     public record Cut(int start, int end) {}

@@ -87,7 +87,7 @@ public final class WorkshopPlan {
     }
 
     public static boolean fixedSpacing() {
-        if (RunwayDraft.active() || CanopyDraft.active()) return true;
+        if (RunwayDraft.active() || CanopyDraft.active() || RollDraft.active()) return true;
         if (!(material.getItem() instanceof BlockItem item)) return false;
         var block = item.getBlock();
         return block == ContentRegistry.BELT.get() || block == ContentRegistry.POWER_CABLE.get()
@@ -246,6 +246,7 @@ public final class WorkshopPlan {
             shown = true;
             RunwayDraft.markShown();
             CanopyDraft.markShown();
+            RollDraft.markShown();
         }
     }
 
@@ -266,6 +267,7 @@ public final class WorkshopPlan {
     public static void clear() {
         RunwayDraft.cancel();
         CanopyDraft.cancel();
+        RollDraft.cancel();
         pull = null;
         BeltDrawing.clear();
         latched = false;
@@ -509,6 +511,13 @@ public final class WorkshopPlan {
         if (CameraController.worldPointer()) WorkshopPicking.update(Minecraft.getInstance());
         var pos = cursor();
         if (pos == null) return;
+        if (RollDraft.active()) {
+            if (RollDraft.start(Minecraft.getInstance().level, pos)) {
+                anchors.set(0, pos.immutable());
+                shown = false;
+            }
+            return;
+        }
         if (CanopyDraft.active()) {
             CanopyDraft.edit(pos);
             shown = false;
@@ -520,7 +529,8 @@ public final class WorkshopPlan {
             return;
         }
         var mc = Minecraft.getInstance();
-        if (anchors.isEmpty() && (RunwayDraft.start(mc.level, pos) || CanopyDraft.start(mc.level, pos))) {
+        if (anchors.isEmpty() && (RunwayDraft.start(mc.level, pos) || CanopyDraft.start(mc.level, pos)
+                || RollDraft.start(mc.level, pos))) {
             reference = PlanPlacement.direction(mc.player);
             anchors.add(pos.immutable());
             shown = false;
@@ -547,6 +557,7 @@ public final class WorkshopPlan {
     public static void toggleAxis() {
         if (RunwayDraft.active()) return;
         if (!sync(Minecraft.getInstance()) || confirmed()) return;
+        if (RollDraft.active()) { RollDraft.shift(); shown = false; return; }
         if (CanopyDraft.active()) { CanopyDraft.axis(); shown = false; return; }
         if (belt() && bridgeKey()) {
             bridge();
@@ -579,6 +590,7 @@ public final class WorkshopPlan {
     }
 
     public static void undo() {
+        if (RollDraft.active()) { clear(); return; }
         if (CanopyDraft.active()) { CanopyDraft.undo(); shown = false; return; }
         if (RunwayDraft.active()) { RunwayDraft.undo(); shown = false; return; }
         pull = null;
@@ -649,6 +661,7 @@ public final class WorkshopPlan {
                 || anchors.isEmpty() && !(belt() && BeltDrawing.single())
                 || !shown || mc.gui.hud.isHidden() || mc.isPaused() || !CameraController.projectionReady() || snapshotLayer != CameraController.layer()
                 || snapshotFacing != PlanPlacement.direction(mc.player) || turned() || invalidPipe() || PlacementAck.pending()) return;
+        if (RollDraft.active()) { RollDraft.confirm(); return; }
         if (CanopyDraft.active()) { CanopyDraft.confirm(); return; }
         if (RunwayDraft.active()) {
             if (CameraController.worldPointer()) WorkshopPicking.update(mc);
@@ -698,7 +711,7 @@ public final class WorkshopPlan {
             }
         }
         if (!CameraController.planning()) {
-            if (RunwayDraft.active() || CanopyDraft.active()) clear();
+            if (RunwayDraft.active() || CanopyDraft.active() || RollDraft.active()) clear();
             pull = null;
             shown = false;
             snapshotFacing = null;
@@ -720,8 +733,9 @@ public final class WorkshopPlan {
         if (snapshotFacing != facing || snapshotLayer != CameraController.layer()) shown = false;
         snapshotFacing = facing;
         snapshotLayer = CameraController.layer();
-        if (RunwayDraft.active() || CanopyDraft.active()) {
-            var draft = CanopyDraft.active() ? CanopyDraft.tick(mc.level) : RunwayDraft.tick(mc.level, cursor());
+        if (RunwayDraft.active() || CanopyDraft.active() || RollDraft.active()) {
+            var draft = RollDraft.active() ? RollDraft.tick(mc.level)
+                    : CanopyDraft.active() ? CanopyDraft.tick(mc.level) : RunwayDraft.tick(mc.level, cursor());
             if (!cells.equals(draft)) shown = false;
             cells = draft;
             return;
@@ -752,6 +766,15 @@ public final class WorkshopPlan {
                     ? (singleState != null ? singleState : PlanPlacement.preview(pos, null, null))
                     : PlanPlacement.preview(pos, axis(pos, path.get(i == 0 ? 1 : i - 1)),
                             beltPlan && !overflow ? BeltRoute.output(path, i) : null);
+            // A crown or clip can have no legal pose (e.g. the cursor is
+            // still on the conveyor, or the rail was just dismantled).
+            // Do not manufacture a direction, reuse the last ghost or send
+            // a partial line. G may still target the supporting belt itself.
+            if (state == null) {
+                shown = running = false;
+                cells = List.of();
+                return;
+            }
             if (!confirmed() && beltPlan && !overflow && path.size() > 1) {
                 state = state.setValue(TransportBlock.SLOPE, BeltRoute.slope(path, i));
             }

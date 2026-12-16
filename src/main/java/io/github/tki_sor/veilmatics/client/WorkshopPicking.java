@@ -90,6 +90,21 @@ public final class WorkshopPicking {
                 if (!loaded(level, pos)) return null;
                 return level.getBlockState(pos).getShape(level, pos, context);
             });
+            // The crown sits at Y+1 but the visible belt is lower than a
+            // full block. At shallow angles the ray can reach an adjacent
+            // cell first. Never step past the first actual outline.
+            if (hit == null && player.getMainHandItem().is(ContentRegistry.ROLL_STAND_ITEM.get())) {
+                var deck = lowerFace(ray, point, p -> loaded(level, p)
+                        ? level.getBlockState(p).getShape(level, p, context) : null);
+                if (deck != null && deck.getType() == HitResult.Type.BLOCK && deck.getDirection() == Direction.UP
+                        && !deck.isInside() && deck.getBlockPos().getY() == layer - 1
+                        && io.github.tki_sor.veilmatics.server.RollPermit.bed(level.getBlockState(deck.getBlockPos()))
+                        && level.getBlockState(deck.getBlockPos().above()).isAir()) {
+                    hit = deck;
+                    mountedTarget = deck.getBlockPos().above();
+                    exactCap = true;
+                }
+            }
             // Keep a full-height mirror court visible while reading its
             // ground scale. Only an actual visible tile can extend a probe
             // pick. Never change a build target or bypass the hand check.
@@ -102,7 +117,7 @@ public final class WorkshopPicking {
                         && level.getBlockState(dial.getBlockPos()).is(ContentRegistry.AZIMUTH_TILE.get())) hit = dial;
             }
             if (hit != null) {
-                target = hit.getBlockPos();
+                target = mountedTarget == null ? hit.getBlockPos() : mountedTarget;
                 var face = hit.getDirection();
                 var held = player.getMainHandItem();
                 boolean sensor = held.is(ContentRegistry.STOCK_SENSOR_ITEM.get());

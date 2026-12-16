@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "steel": "veilmatics:block/flow_vane",
+    "particle": "#steel"
+  },
+  "elements": [
+    {"name":"alarm","from":[7.12,9.15,6.8],"to":[8.88,10.28,7.4],"faces":{"south":{"uv":[8.25,12.25,8.75,12.75],"texture":"#steel"},"up":{"uv":[8.25,12.25,8.75,12.75],"texture":"#steel"},"west":{"uv":[9.25,12.25,9.75,12.75],"texture":"#steel"},"east":{"uv":[9.25,13.25,9.75,13.75],"texture":"#steel"},"down":{"uv":[9.25,12.25,9.75,12.75],"texture":"#steel"}}},
+    {"name":"latch","from":[7.3,5.42,6.8],"to":[8.7,6.62,7.4],"faces":{"south":{"uv":[5.25,12.25,5.75,12.75],"texture":"#steel"},"up":{"uv":[13.25,4.25,13.75,4.75],"texture":"#steel"},"west":{"uv":[13.25,4.25,13.75,4.75],"texture":"#steel"},"east":{"uv":[12.25,6.25,12.75,6.75],"texture":"#steel"},"down":{"uv":[12.25,4.25,12.75,4.75],"texture":"#steel"}}}
+  ]
+}

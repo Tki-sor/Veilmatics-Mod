@@ -303,6 +303,7 @@ public final class PlanPlacement {
                 || held.is(ContentRegistry.FIN_BANK_ITEM.get()) || held.is(ContentRegistry.RECUPERATOR_ITEM.get())
                 || held.is(ContentRegistry.WET_TOWER_ITEM.get())
                 || held.is(ContentRegistry.PIPE_STAND_ITEM.get()) || held.is(ContentRegistry.DOSE_METER_ITEM.get())
+                || held.is(ContentRegistry.EQUALIZING_VALVE_ITEM.get())
                 || held.is(ContentRegistry.FLOW_VANE_ITEM.get())
                 || held.is(ContentRegistry.SPLIT_YOKE_ITEM.get())
                 || held.is(ContentRegistry.FLOW_PLOTTER_ITEM.get())
@@ -400,6 +401,7 @@ public final class PlanPlacement {
         if (held.is(ContentRegistry.SHIFT_CLOCK_ITEM.get())) return ShiftClockBlock.accepts(base);
         if (held.is(ContentRegistry.ROUTE_FLAG_ITEM.get())) return face == Direction.UP && RouteFlagBlock.mount(base);
         if (held.is(ContentRegistry.LINE_SEMAPHORE_ITEM.get())) return LineSemaphoreBlock.accepts(base);
+        if (held.is(ContentRegistry.EQUALIZING_VALVE_ITEM.get())) return base.is(ContentRegistry.FLUID_PIPE.get());
         if (held.is(ContentRegistry.DOSE_METER_ITEM.get()) || held.is(ContentRegistry.FLOW_VANE_ITEM.get())
                 || held.is(ContentRegistry.SPLIT_YOKE_ITEM.get())
                 || held.is(ContentRegistry.FLOW_PLOTTER_ITEM.get()))

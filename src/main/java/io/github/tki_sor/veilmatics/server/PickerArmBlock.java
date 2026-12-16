@@ -10,6 +10,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Prediction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -25,6 +26,7 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.phys.BlockHitResult;
@@ -38,16 +40,17 @@ import org.jspecify.annotations.Nullable;
 /// on its base and a physical teaching point from the next tray touched.
 public final class PickerArmBlock extends BaseEntityBlock implements PowerInlet, PowerProbeItem.LocalReadout {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
+    public static final BooleanProperty ROTARY = BooleanProperty.create("rotary");
     private static final VoxelShape SHAPE = Shapes.or(
             box(1, 0, 1, 15, 6, 15), box(4, 6, 4, 12, 11, 12));
 
     public PickerArmBlock(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(ROTARY, false));
     }
 
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING);
+        builder.add(FACING, ROTARY);
     }
 
     @Override public BlockState getStateForPlacement(BlockPlaceContext context) {
@@ -110,9 +113,56 @@ public final class PickerArmBlock extends BaseEntityBlock implements PowerInlet,
     private record Lesson(WeakReference<PickerArmEntity> arm, long expires) {}
     private static final Map<ServerPlayer, Lesson> lessons = new WeakHashMap<>();
 
+    /// A second jaw saves the empty return only on a horizontal through route.
+    /// The selector and both taught pockets still belong to the same arm.
+    public static boolean inline(BlockState state, MachinePorts ports) {
+        Direction pick = ports.side(Role.FEED);
+        return state.getValue(ROTARY) && pick.getAxis().isHorizontal()
+                && ports.side(Role.PRODUCT) == pick.getOpposite();
+    }
+
     private static boolean permitted(ServerLevel level, ServerPlayer player, BlockPos pos) {
         return player.mayBuild() && !player.isSpectator() && player.isWithinBlockInteractionRange(pos, 0)
                 && level.mayInteract(player, pos);
+    }
+
+    static InteractionResult refit(ServerLevel server, ServerPlayer viewer, BlockPos pos, boolean fit) {
+        BlockState state = server.getBlockState(pos);
+        if (!(state.getBlock() instanceof PickerArmBlock) || !permitted(server, viewer, pos)
+                || !(server.getBlockEntity(pos) instanceof PickerArmEntity arm) || !arm.active(server))
+            return InteractionResult.FAIL;
+        lessons.remove(viewer);
+        if (state.getValue(ROTARY) == fit) {
+            viewer.sendOverlayMessage(Component.translatable(PickerArmEntity.KEY + "already"));
+            return InteractionResult.SUCCESS;
+        }
+        ItemStack part = viewer.getMainHandItem();
+        if (fit ? !PickerRoute.matches(part, ContentRegistry.ROTARY_GRIPPER.get())
+                : !MachineHints.handsEmpty(viewer) || !server.hasNeighborSignal(pos)) return InteractionResult.FAIL;
+        if (!arm.stowed(server.getGameTime())) {
+            viewer.sendOverlayMessage(Component.translatable(PickerArmEntity.KEY + "moving"));
+            return InteractionResult.SUCCESS;
+        }
+        boolean pay = !viewer.hasInfiniteMaterials();
+        // Commit the part before the neighbouring blocks are notified. An
+        // ordinary break after this swap drops both pieces through the loot table.
+        ItemStack removed = fit && pay ? part.split(1) : ItemStack.EMPTY;
+        if (!server.setBlock(pos, state.setValue(ROTARY, fit), Block.UPDATE_ALL)) {
+            if (!removed.isEmpty()) viewer.getInventory().placeItemBackInInventory(removed, Prediction.SERVER_ONLY);
+            return InteractionResult.FAIL;
+        }
+        if (!fit && pay) {
+            var returned = new ItemStack(ContentRegistry.ROTARY_GRIPPER.get());
+            if (viewer.getMainHandItem().isEmpty()) viewer.setItemInHand(InteractionHand.MAIN_HAND, returned);
+            else viewer.getInventory().placeItemBackInInventory(returned, Prediction.SERVER_ONLY);
+        }
+        viewer.getInventory().setChanged();
+        if (arm.active(server)) {
+            arm.reseat(server);
+            viewer.sendOverlayMessage(Component.translatable(PickerArmEntity.KEY
+                    + (fit ? arm.rotary() ? "attached" : "folded" : "detached")));
+        }
+        return InteractionResult.SUCCESS;
     }
 
     static boolean learn(ServerLevel server, Player actor, TransferTrayEntity tray, int slot) {
@@ -164,6 +214,8 @@ public final class PickerArmBlock extends BaseEntityBlock implements PowerInlet,
             if (!MachinePortsMenu.open(viewer, pos)) viewer.sendOverlayMessage(arm.read());
         } else if (arm.reclaim(server, viewer)) {
             viewer.sendOverlayMessage(Component.translatable(PickerArmEntity.KEY + "recovered"));
+        } else if (state.getValue(ROTARY) && server.hasNeighborSignal(pos)) {
+            return refit(server, viewer, pos, false);
         } else if (old != null && old.arm.get() == arm && old.expires >= server.getGameTime()) {
             arm.reset(server);
             viewer.sendOverlayMessage(arm.setting());

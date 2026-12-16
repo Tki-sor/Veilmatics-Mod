@@ -31,6 +31,7 @@ enum ProcessLayout {
     HEARTH(AlloyPlate::background, AlloyPlate::slots, AlloyPlate::new),
     SLUICE(WashPlate::background, WashPlate::slots, WashPlate::new),
     PUMP("pump", PumpPlate::slots, PumpPlate::new),
+    TANK_LINK(LinkPlate::sheet, LinkPlate::slots, LinkPlate::new),
     WEIR("weir_bench", WeirPlate::slots, WeirPlate::new),
     RUNNER("head_bench", RunnerPlate::slots, RunnerPlate::new),
     ARCH("saddle_bench", SaddlePlate::slots, SaddlePlate::new),
@@ -58,6 +59,7 @@ enum ProcessLayout {
     ROPE("ropeway", RopePlate::slots, RopePlate::new),
     RAIL_YARD("rail_yard", RailPlate::slots, RailPlate::new),
     CHECK_RAIL("weigh", WeighPlate::slots, WeighPlate::new),
+    BELT_SPUR("spur", SpurPlate::slots, SpurPlate::new),
     PRISM("prism", PrismPlate::slots, PrismPlate::new),
     RACK("warehouse", WarehousePlate::slots, WarehousePlate::new),
     PICKER("swing_picker", PickerPlate::slots, PickerPlate::new),
@@ -158,6 +160,7 @@ enum ProcessLayout {
             case "warehousing/ropeway" -> ROPE;
             case "warehousing/rail_yard" -> RAIL_YARD;
             case "warehousing/check_rail" -> CHECK_RAIL;
+            case "warehousing/belt_spur" -> BELT_SPUR;
             case "warehousing/courier" -> PRISM;
             case "warehousing/swing_picker" -> PICKER;
             case "warehousing/die_table" -> DIE_TABLE;
@@ -173,6 +176,7 @@ enum ProcessLayout {
             case "steam_power/header" -> HEADER;
             case "pumping/surge_buffer" -> SURGE;
             case "pumping/rain_catchment" -> CANOPY;
+            case "pumping/equalize" -> TANK_LINK;
             case "pumping/spill_weir" -> WEIR;
             case "pumping/head_runner" -> RUNNER;
             case "pumping/saddle" -> ARCH;

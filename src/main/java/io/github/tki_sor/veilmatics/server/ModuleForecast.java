@@ -241,7 +241,7 @@ public final class ModuleForecast {
     /// A direct pickup and an arm discovered upstream must use the same
     /// installed cycle, not a second clock local to either traversal.
     static int armRate(Part arm) {
-        return MINUTE / (PickerArmEntity.HALF * 2);
+        return MINUTE / AssemblyClock.armTicks(AssemblyModules.fastGrip(arm.note()));
     }
 
     private @Nullable Lane lane(int index, Direction side) {

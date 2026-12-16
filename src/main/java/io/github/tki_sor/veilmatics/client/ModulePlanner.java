@@ -150,13 +150,29 @@ public final class ModulePlanner {
         }
     }
 
+    /// Save the part that the cursor follows, not the location where it stood.
+    int bookmark() {
+        return source == null || pivot < 0 ? -1 : new ModulePlot(source.span(),turns).address(key());
+    }
+
     /// Filed sheets restore the stencil, never an old site's pin or price.
     boolean recall(Report report, ModuleShelf.Binding layout) {
         if (current() != this || busy() || report.action() != Action.CAPTURE || report.issue() != ModuleIssue.CLEAR
                 || report.cells().isEmpty() || report.ticket() <= 0) return false;
+        int next = -1;
+        if (layout.anchor() >= 0) {
+            int key = new ModulePlot(report.span(),layout.turns()).resolve(layout.anchor());
+            for (int i = 0; i < report.cells().size(); i++) {
+                if (report.cells().get(i).key() == key) {
+                    next = i;
+                    break;
+                }
+            }
+            if (next < 0) return false;
+        }
         waiting = null;
         pinned = origin = last = null;
-        pivot = -1;
+        pivot = next;
         dragging = false;
         peg = -1;
         highlight = null;

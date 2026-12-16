@@ -111,6 +111,7 @@
     "veilmatics:flow_plotter",
     "veilmatics:split_yoke",
     "veilmatics:flow_vane",
+    "veilmatics:equalizing_valve",
     "veilmatics:dose_meter",
     "veilmatics:float_switch",
     "veilmatics:shuttle_valve",

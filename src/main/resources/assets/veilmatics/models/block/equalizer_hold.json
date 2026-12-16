@@ -1,0 +1,14 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "steel": "veilmatics:block/flow_vane",
+    "particle": "#steel"
+  },
+  "elements": [
+    {"name":"left witness","from":[2.2,8.48,6.5],"to":[4.08,9.16,6.83],"faces":{"south":{"uv":[5.25,12.25,5.75,12.75],"texture":"#steel"},"up":{"uv":[13.25,4.25,13.75,4.75],"texture":"#steel"},"west":{"uv":[13.25,4.25,13.75,4.75],"texture":"#steel"},"east":{"uv":[12.25,6.25,12.75,6.75],"texture":"#steel"},"down":{"uv":[12.25,4.25,12.75,4.75],"texture":"#steel"}}},
+    {"name":"right witness","from":[11.95,8.48,6.5],"to":[13.82,9.16,6.83],"faces":{"south":{"uv":[5.25,12.25,5.75,12.75],"texture":"#steel"},"up":{"uv":[13.25,4.25,13.75,4.75],"texture":"#steel"},"west":{"uv":[13.25,4.25,13.75,4.75],"texture":"#steel"},"east":{"uv":[12.25,6.25,12.75,6.75],"texture":"#steel"},"down":{"uv":[12.25,4.25,12.75,4.75],"texture":"#steel"}}},
+    {"name":"catch left","from":[6.15,6.2,6.8],"to":[6.9,9.8,7.4],"faces":{"south":{"uv":[14.25,4.25,14.75,4.75],"texture":"#steel"},"up":{"uv":[13.25,4.25,13.75,4.75],"texture":"#steel"},"west":{"uv":[12.25,4.25,12.75,4.75],"texture":"#steel"},"east":{"uv":[12.25,6.25,12.75,6.75],"texture":"#steel"},"down":{"uv":[14.25,6.25,14.75,6.75],"texture":"#steel"}}},
+    {"name":"catch right","from":[9.1,6.2,6.8],"to":[9.85,9.8,7.4],"faces":{"south":{"uv":[14.25,4.25,14.75,4.75],"texture":"#steel"},"up":{"uv":[13.25,4.25,13.75,4.75],"texture":"#steel"},"west":{"uv":[12.25,4.25,12.75,4.75],"texture":"#steel"},"east":{"uv":[12.25,6.25,12.75,6.75],"texture":"#steel"},"down":{"uv":[14.25,6.25,14.75,6.75],"texture":"#steel"}}}
+  ]
+}

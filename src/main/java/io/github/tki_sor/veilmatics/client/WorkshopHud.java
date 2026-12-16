@@ -124,7 +124,10 @@ public final class WorkshopHud {
                 Component summary = null;
                 if (building) {
                     int pins = WorkshopPlan.anchorCount();
-                    if (CanopyDraft.active()) summary = CanopyDraft.title();
+                    if (RollDraft.active()) summary = RollDraft.title();
+                    else if (pins == 0 && io.github.tki_sor.veilmatics.server.RollPermit.holds(stack))
+                        summary = label("roll_start", ClientEntry.ANCHOR.getTranslatedKeyMessage());
+                    else if (CanopyDraft.active()) summary = CanopyDraft.title();
                     else if (pins == 0 && io.github.tki_sor.veilmatics.server.CanopyPermit.holds(stack))
                         summary = label("apron_start", ClientEntry.ANCHOR.getTranslatedKeyMessage());
                     else if (RunwayDraft.active()) summary = RunwayDraft.title();
@@ -445,7 +448,10 @@ public final class WorkshopHud {
         }
         Component detail = warnings;
         var key = ClientEntry.CONFIRM.getTranslatedKeyMessage();
-        if (CanopyDraft.active()) {
+        if (RollDraft.active()) {
+            total = RollDraft.total().copy();
+            detail = RollDraft.hint();
+        } else if (CanopyDraft.active()) {
             total = CanopyDraft.total().copy();
             detail = CanopyDraft.hint();
         } else if (RunwayDraft.active()) detail = RunwayDraft.hint();
@@ -513,6 +519,8 @@ public final class WorkshopHud {
             key = mc.options.keyHotbarSlots[b.slot()].getTranslatedKeyMessage();
         } else if (t == Tool.BUILD && WorkshopPlan.trayAmount() > 0) {
             help = WorkshopPlan.trayHint();
+        } else if (RollDraft.active() && (t == Tool.BEND || t == Tool.PIN || t == Tool.BUILD)) {
+            help = label(t == Tool.BEND ? "roll_toggle" : t == Tool.PIN ? "roll_lock" : "roll_place");
         } else if (CanopyDraft.active() && (t == Tool.LESS || t == Tool.MORE || t == Tool.BEND
                 || t == Tool.PIN || t == Tool.BUILD)) {
             help = label(t == Tool.BEND ? "apron_turn" : t == Tool.PIN ? "apron_cut"

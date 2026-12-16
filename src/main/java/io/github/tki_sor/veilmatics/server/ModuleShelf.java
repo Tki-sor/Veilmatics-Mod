@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.server;
 
+import io.github.tki_sor.veilmatics.simulation.ModulePlot;
 import io.github.tki_sor.veilmatics.simulation.ModuleSpan;
 import io.netty.buffer.ByteBuf;
 import java.util.ArrayList;
@@ -10,7 +11,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import org.jspecify.annotations.Nullable;
 
-/// Small card index. Nothing from a client specifies a player, a layout, a
+/// Small card index. Nothing from a client specifies a player, machinery, a
 /// block state, an item ID or a note. A request to fetch returns a new,
 /// unpaid survey; only a subsequent normal site check can mint a quote.
 public final class ModuleShelf {
@@ -19,10 +20,16 @@ public final class ModuleShelf {
     public enum Command { BROWSE, KEEP, TAKE, ERASE }
     public enum Result { BROWSED, KEPT, TAKEN, ERASED, CHANGED, EXPIRED, DAMAGED, FORBIDDEN }
 
-    public record Binding(int turns, int gap, Direction repeat) {
+    /// The anchor is a local address in the rotated thumbnail. In older
+    /// saves its absence means the first corner, even if that is air.
+    public record Binding(int turns, int gap, Direction repeat, int anchor) {
         public static final Binding DEFAULT = new Binding(0, 1, Direction.SOUTH);
+        public Binding(int turns, int gap, Direction repeat) {
+            this(turns,gap,repeat,-1);
+        }
         public Binding {
-            if (turns < 0 || turns > 3 || gap < 0 || gap > 32 || repeat.getAxis().isVertical())
+            if (turns < 0 || turns > 3 || gap < 0 || gap > 32 || repeat.getAxis().isVertical()
+                    || anchor < -1 || anchor >= ModulePlot.ADDRESSES)
                 throw new IllegalArgumentException("Invalid module layout");
         }
     }
@@ -62,10 +69,11 @@ public final class ModuleShelf {
         b.writeByte(value.turns);
         b.writeByte(value.gap);
         b.writeEnum(value.repeat);
+        b.writeShort(value.anchor);
     }
 
     private static Binding binding(FriendlyByteBuf b) {
-        return new Binding(b.readUnsignedByte(), b.readUnsignedByte(), b.readEnum(Direction.class));
+        return new Binding(b.readUnsignedByte(), b.readUnsignedByte(), b.readEnum(Direction.class), b.readShort());
     }
 
     private static void writeAsk(ByteBuf bytes, Ask ask) {
@@ -122,6 +130,11 @@ public final class ModuleShelf {
             seen |= 1 << id;
             var rows = new ArrayList<Integer>(depth);
             for (int row=0; row<depth; row++) rows.add(b.readInt());
+            int anchor = layout.anchor();
+            if (anchor >= 0 && (ModulePlot.eastOf(anchor) >= width || ModulePlot.floorOf(anchor) >= height
+                    || ModulePlot.southOf(anchor) >= depth
+                    || (rows.get(ModulePlot.southOf(anchor)) & (1 << ModulePlot.eastOf(anchor))) == 0))
+                throw new IllegalArgumentException("Blueprint anchor off card");
             cards.add(new Card(id, name, layout, icon, cells, width, height, depth, demand, List.copyOf(rows)));
         }
         var plan = result == Result.TAKEN ? ModuleNet.Report.CODEC.decode(bytes) : null;

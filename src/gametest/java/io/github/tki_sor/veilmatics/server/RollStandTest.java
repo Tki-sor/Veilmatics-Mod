@@ -72,10 +72,10 @@ public final class RollStandTest {
         t.setBlock(spur, eastbound.setValue(TransportBlock.UPGRADED, true));
         var rough = RollStandBlock.align(level, t.absolutePos(cap), stand);
         t.assertTrue(rough != null && !rough.getValue(RollStandBlock.FINISH), "A on an unmodified belt");
-        t.setBlock(cap, rough);
+        tooling(t, t.absolutePos(bed));
         var fine = RollStandBlock.align(level, t.absolutePos(die), stand);
         t.assertTrue(fine != null && fine.getValue(RollStandBlock.FINISH), "B follows A");
-        t.setBlock(die, fine);
+        t.assertTrue(level.getBlockState(t.absolutePos(die)) == fine, "Pair and hand placement agree");
         t.setBlock(copper, rough);
         t.setBlock(hold, Blocks.REDSTONE_BLOCK);
         var cell = POWER_ACCUMULATOR.get().defaultBlockState();
@@ -122,6 +122,66 @@ public final class RollStandTest {
                     coilOut.getItem(1), label) && energy(t, cellC) == 1013, "Named copper passed through intact");
             t.succeed();
         });
+    }
+
+    private static RollPermit.Reply fit(FakePlayer worker, RollPermit.Pair plan, long token) {
+        worker.tickCount += 3;
+        return RollPermit.process(worker, new RollPermit.Ask(worker.tickCount, plan.inlet(), plan.seal(), token));
+    }
+
+    private static void tooling(GameTestHelper t, BlockPos bed) {
+        var level = t.getLevel();
+        var actor = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "millwright"));
+        actor.setPos(Vec3.atBottomCenterOf(bed.south()));
+        var reach = actor.getAttribute(Attributes.BLOCK_INTERACTION_RANGE);
+        WorkshopReach.update(reach, true);
+        try {
+            var lane = level.getBlockState(bed);
+            var row = bed.north(2);
+            level.setBlockAndUpdate(row.west(), Blocks.BARREL.defaultBlockState());
+            for (int step = 0; step < 3; step++) level.setBlockAndUpdate(row.east(step), lane);
+            var bag = actor.getInventory();
+            var item = ROLL_STAND_ITEM.get();
+            bag.setItem(0, new ItemStack(item));
+            var compact = RollPermit.survey(level, bed, false);
+            var spaced = RollPermit.survey(level, row, true);
+            t.assertTrue(compact.fits() && compact.plates() == 50 && compact.watts() == 4000
+                    && spaced.fits() && spaced.plates() == 75 && spaced.watts() == 4000,
+                    "Leaving the first belt for pickup removes the third stroke");
+            var missing = fit(actor, compact, 0);
+            t.assertTrue(missing.issue() == ModuleIssue.STOCK && missing.missing() == 1 && missing.ticket() == 0,
+                    "Do not build just the first pass");
+            bag.setItem(12, new ItemStack(item, 5));
+            var quote = fit(actor, compact, 0);
+            t.assertTrue(quote.issue() == ModuleIssue.CLEAR && quote.ticket() > 0, "A and B can be fitted together");
+            t.assertValueEqual(fit(actor, spaced, quote.ticket()).issue(), ModuleIssue.CHANGED, "Cannot transfer a quote");
+            t.assertValueEqual(fit(actor, compact, quote.ticket()).issue(), ModuleIssue.EXPIRED, "No second spend");
+            quote = fit(actor, compact, 0);
+            level.setBlockAndUpdate(bed.east().above(), Blocks.STONE.defaultBlockState());
+            t.assertValueEqual(fit(actor, compact, quote.ticket()).issue(), ModuleIssue.CHANGED, "New obstruction");
+            t.assertTrue(level.isEmptyBlock(bed.above()) && bag.countItem(item) == 6, "Kept the whole order");
+            level.setBlockAndUpdate(bed.east().above(), Blocks.AIR.defaultBlockState());
+
+            bag.setItem(0, new ItemStack(item, 6));
+            bag.setItem(12, ItemStack.EMPTY);
+            quote = fit(actor, spaced, 0);
+            t.assertValueEqual(fit(actor, spaced, quote.ticket()).issue(), ModuleIssue.CLEAR, "Mount past intake");
+            t.assertTrue(level.isEmptyBlock(row.above()) && bag.countItem(item) == 4, "No hidden third stand");
+            var kept = level.getBlockEntity(row.above().east());
+            level.setBlockAndUpdate(row.above().east(2), Blocks.AIR.defaultBlockState());
+            var repair = RollPermit.survey(level, row, true);
+            t.assertTrue(repair.cost() == 1 && repair.rough().fit() == RollPermit.Fit.KEEP, "Reuse one pass");
+            quote = fit(actor, repair, 0);
+            t.assertValueEqual(fit(actor, repair, quote.ticket()).issue(), ModuleIssue.CLEAR, "Refit only B");
+            t.assertTrue(level.getBlockEntity(row.above().east()) == kept && bag.countItem(item) == 3,
+                    "No replacement or duplicate charge for A");
+            quote = fit(actor, compact, 0);
+            t.assertValueEqual(fit(actor, compact, quote.ticket()).issue(), ModuleIssue.CLEAR, "Mount at intake");
+            t.assertTrue(bag.countItem(item) == 1 && level.getBlockState(bed.above()) == compact.stand(0)
+                    && level.getBlockState(bed.above().east()) == compact.stand(1), "The order matches both dies");
+        } finally {
+            WorkshopReach.update(reach, false);
+        }
     }
 
     private static void forecast(GameTestHelper t, BlockPos iron, BlockPos copper) {

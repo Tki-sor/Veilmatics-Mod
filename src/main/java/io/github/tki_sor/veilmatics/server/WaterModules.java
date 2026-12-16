@@ -32,7 +32,8 @@ final class WaterModules implements ModuleRule {
                 || b instanceof FinBankBlock || b instanceof WetTowerBlock
                 || b instanceof RiverPumpBlock || b instanceof RelayPumpBlock || b instanceof LavaLadleBlock
                 || b instanceof HeadRunnerBlock || b instanceof WeirBlock
-                || b instanceof FloatSwitchBlock || b instanceof DoseMeterBlock || b instanceof PipePickupBlock;
+                || b instanceof EqualizingValveBlock || b instanceof FloatSwitchBlock || b instanceof DoseMeterBlock
+                || b instanceof PipePickupBlock;
     }
 
     @Override public BlockState shell(BlockState live) {
@@ -42,6 +43,8 @@ final class WaterModules implements ModuleRule {
         if (b instanceof ShuttleValveBlock) return keep(live, ShuttleValveBlock.COMMON,
                 ShuttleValveBlock.REST, ShuttleValveBlock.SHIFT);
         if (b instanceof PenstockBlock) return keep(live, PenstockBlock.SHUT);
+        if (b instanceof EqualizingValveBlock) return EqualizingValveBlock.dry(
+                keep(live, EqualizingValveBlock.FACING, EqualizingValveBlock.MODE));
         if (b instanceof RainCrownBlock && live.getValue(RainCrownBlock.PHASE) == RainCrownBlock.Phase.SHUT)
             return keep(live, RainCrownBlock.PHASE); // manual isolation, not rain or a transient pilot signal
         if (b instanceof WetTowerBlock) return keep(live, WetTowerBlock.FACING, WetTowerBlock.FLUSH);
@@ -61,6 +64,10 @@ final class WaterModules implements ModuleRule {
     private static boolean supported(BlockState state, BlockPos here,
                                      Function<BlockPos, @Nullable BlockState> included) {
         boolean crown = state.getBlock() instanceof RainCrownBlock;
+        if (state.getBlock() instanceof EqualizingValveBlock) {
+            var backing = included.apply(here.relative(state.getValue(EqualizingValveBlock.FACING)));
+            return backing != null && backing.getBlock() instanceof FluidPipeBlock;
+        }
         if (!crown && !(state.getBlock() instanceof RiserGlassBlock)) return true;
         for (int i = 1; i <= TowerHead.COURSES + (crown ? 1 : 0); i++) {
             var below = included.apply(here.below(i));
@@ -115,7 +122,7 @@ final class WaterModules implements ModuleRule {
         if (b instanceof RainTroughBlock) return bit(shell.getValue(RainTroughBlock.FACING));
         if (b instanceof WetTowerBlock) return bit(shell.getValue(WetTowerBlock.FACING));
         if (b instanceof DoseMeterBlock || b instanceof FloatSwitchBlock || b instanceof PipePickupBlock
-                || b instanceof PipeStandBlock || b instanceof FinBankBlock) return bit(shell.getValue(BlockStateProperties.FACING));
+                || b instanceof EqualizingValveBlock || b instanceof PipeStandBlock || b instanceof FinBankBlock) return bit(shell.getValue(BlockStateProperties.FACING));
         return 0;
     }
 
@@ -201,7 +208,8 @@ final class WaterModules implements ModuleRule {
         if (b instanceof FluidPipeBlock) next = FluidPipeBlock.connections(server, s.pos(), state, Set.of());
         else if (b instanceof SaddlePipeBlock) next = SaddlePipeBlock.connect(server, s.pos(), state);
         else if (b instanceof PenstockBlock) next = PenstockBlock.connect(server, s.pos(), state);
-        else if (b instanceof PipeStandBlock || b instanceof DoseMeterBlock || b instanceof PipePickupBlock)
+        else if (b instanceof PipeStandBlock || b instanceof DoseMeterBlock || b instanceof PipePickupBlock
+                || b instanceof EqualizingValveBlock)
             server.scheduleTick(s.pos(), b, 1);
         if (state != next) server.setBlock(s.pos(), next, Block.UPDATE_CLIENTS);
         if (PipeCut.pipe(state) || b instanceof PenstockBlock || FluidPipeBlock.hasTerminal(state))

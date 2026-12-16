@@ -237,6 +237,19 @@ final class PipeCut {
     /// Reconstruct the preview's necks from the drawing, not the current
     /// destination (which is air). Mark an external cut without extending
     /// a glass neck into space. ready() rechecks against the installed plant.
+    /// Use the captured necks on source paper only. The stored shell remains dry:
+    /// site previews and placement still resolve actual neighbors independently.
+    static BlockState diagram(ModuleDrawing.Part part) {
+        var state = part.shape();
+        if (!(bare(state) || state.getBlock() instanceof PenstockBlock)) return state;
+        int ends = part.note().number(0);
+        for (var side : FluidPipeBlock.SIDES) {
+            var property = PipeBlock.PROPERTY_BY_DIRECTION.get(side);
+            if (state.hasProperty(property)) state = state.setValue(property, (ends & bit(side)) != 0);
+        }
+        return state;
+    }
+
     static BlockState place(Site s) {
         var shell = s.state();
         boolean straight = shell.getBlock() instanceof FluidPipeBlock;

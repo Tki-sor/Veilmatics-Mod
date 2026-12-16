@@ -22,6 +22,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.item.crafting.ShapelessRecipe;
@@ -38,7 +39,14 @@ record PickSheet(Item output, int result, int copies, Ingredient[] plan) {
         if (!id.getNamespace().equals(Veilmatics.MOD_ID)) return null;
         var recipes = server.recipeAccess();
         var holder = recipes.byKey(ResourceKey.create(Registries.RECIPE, id)).orElse(null);
-        if (holder == null) return null;
+        return holder == null ? null : inspect(holder, output, requested);
+    }
+
+    /// Used by exact dies after the live grid has selected a whitelisted
+    /// alternate. This never widens the ordinary, product-keyed pick list.
+    static @Nullable PickSheet inspect(RecipeHolder<?> holder, Item output, int requested) {
+        if (!holder.id().identifier().getNamespace().equals(Veilmatics.MOD_ID)
+                || !BuiltInRegistries.ITEM.getKey(output).getNamespace().equals(Veilmatics.MOD_ID)) return null;
         var recipe = holder.value();
         var plan = new Ingredient[AREA];
         ItemStack product;

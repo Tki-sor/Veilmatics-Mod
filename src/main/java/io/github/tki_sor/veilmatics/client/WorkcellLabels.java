@@ -8,6 +8,7 @@ import io.github.tki_sor.veilmatics.server.JigTableEntity;
 import io.github.tki_sor.veilmatics.server.LocatorTableEntity;
 import io.github.tki_sor.veilmatics.server.MachinePorts;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.server.PickerArmBlock;
 import io.github.tki_sor.veilmatics.server.PickerArmEntity;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.StockCarouselBlock;
@@ -53,7 +54,8 @@ final class WorkcellLabels {
         return switch (level.getBlockEntity(pos)) {
             case JigTableEntity jig -> Die.read(jig, now, preceding(level, pos, wiring, jig));
             case LocatorTableEntity bed -> Clamp.read(bed, now);
-            case PickerArmEntity arm -> new Wrist(arm.phase(), arm.carrying(), arm.pattern());
+            case PickerArmEntity arm -> new Wrist(arm.phase(), arm.carrying(), arm.pattern(),
+                    arm.getBlockState().getValue(PickerArmBlock.ROTARY), arm.rotary());
             case null, default -> null;
         };
     }
@@ -79,7 +81,12 @@ final class WorkcellLabels {
                 .append(" / ").append(EngineeringUnits.energy(total));
     }
 
-    record Wrist(PickerArmEntity.Phase stage, Item holding, Item pattern) implements Indicator {
+    record Wrist(PickerArmEntity.Phase stage, Item holding, Item pattern, boolean installed, boolean inline)
+            implements Indicator {
+        @Override public @Nullable Component draw() {
+            return installed ? Component.translatable("status.veilmatics.picker." + (inline ? "inline" : "corner")) : null;
+        }
+
         @Override public int mode() {
             return switch (stage) {
                 case POWER -> ProcessBuffer.UNPOWERED;

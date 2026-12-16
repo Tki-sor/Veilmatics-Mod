@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.simulation.AssemblyClock;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.press.PressRule;
 import io.github.tki_sor.veilmatics.simulation.press.RollPass;
@@ -63,7 +64,7 @@ record ModuleDemand(int watts, int milliItemsPerMinute, int itemId) {
         if (block instanceof LocatorTableBlock)
             return power((int) Electrical.watts(JigTableEntity.STEP_J, JigTableEntity.STEP));
         if (block instanceof PickerArmBlock)
-            return power((int) Electrical.watts(PickerArmEntity.STROKE_J, PickerArmEntity.HALF));
+            return power(AssemblyClock.armWatts(AssemblyModules.fastGrip(note)));
         if (block instanceof SunwellBlock) return power(-SolarModules.rating(note));
         if (block instanceof SteamGeneratorBlock) return power(-Electrical.STEAM_W);
         if (block instanceof MoonCellGeneratorBlock) return power(-Electrical.CELL_W);

@@ -16,7 +16,7 @@ ELECTRIC = ("steam_generator", "power_cable", "electrolysis_cell", "arcane_assem
 EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "mechanical_press", "shaft",
                 "water_wheel", "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
 CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "demand_watch", "wire_bridge", "supply_yoke", "span_mast", "line_winding", "gravity_winch", "weight_frame",
-           "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "moon_carousel", "dusk_glass", "powered_mine", "power_accumulator", "tally_counter", "split_yoke", "flow_vane", "flow_plotter", "stock_sensor", "moon_cell_generator",
+           "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "moon_carousel", "dusk_glass", "powered_mine", "power_accumulator", "tally_counter", "split_yoke", "flow_vane", "flow_plotter", "equalizing_valve", "stock_sensor", "moon_cell_generator",
           "metered_feeder", "electric_motor", "impulse_turbine", "steam_duct", "steam_drum", "steam_engine", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower", "spill_weir", "head_runner",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "shaft_fork", "fluid_pipe", "saddle_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
           "mill_floor", "bay_panel", "azimuth_tile",
@@ -26,7 +26,7 @@ CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal
 PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "fin_bank", "dose_meter", "float_switch", "shuttle_valve",
                       "relay_pump", "lava_ladle", "thermopile", "stock_gate", "riffle_table", "swage_mill", "landing_head", "pairing_drum", "crane_rail", "bander", "picking_bench")
 BLOCKS = (*CRAFTED_BLOCKS, *PLACEMENT_VARIANTS)
-ITEMS = ("iron_plate", "iron_blank", "copper_strip", "moon_steel", "steel_plate", "moon_cell", "charged_moon_cell", "moon_drive", "etched_crystal",
+ITEMS = ("iron_plate", "iron_blank", "copper_strip", "moon_steel", "steel_plate", "moon_cell", "charged_moon_cell", "moon_drive", "rotary_gripper", "etched_crystal",
          "arcane_chip", "resonant_flux", "geologic_sampler", "power_probe", "demand_slip", "flow_chart", "shift_card", "trace_roll", "punched_strip", "parcel", "site_docket", "site_case")
 DIRECTIONS = ("north", "east", "south", "west")
 
@@ -718,6 +718,27 @@ def check_blockstates():
         *([] if seat in ("none", "throat") else [rotation("pipe_stand_" + seat, *branches[facing])]),
         *([rotation("flow_vane_signal", *branches[facing])] if powered else []),
     ], facing=branches, seat=("none", "span", "band", "fitting", "cap", "valve", "throat"), powered=boolean)
+    def equalizer(facing, seat, balance):
+        # The dial's tip is in the local X/Y plane of the mounting face.
+        # Check the direction of all six mounts, not only an upright example.
+        hands = dict(level="even", limit="hold", paused="hold", shut="lock")
+        if facing in DIRECTIONS:
+            front = DIRECTIONS.index(facing)
+            hands[DIRECTIONS[(front + 1) % 4]] = "right"
+            hands[DIRECTIONS[(front - 1) % 4]] = "left"
+        else:
+            hands.update(east="right", west="left",
+                         north="far" if facing == "down" else "near",
+                         south="near" if facing == "down" else "far")
+        return [
+            rotation("equalizing_valve", *branches[facing]),
+            *([] if seat in ("none", "throat") else [rotation("pipe_stand_" + seat, *branches[facing])]),
+            rotation("equalizer_" + hands.get(balance, "miss"), *branches[facing]),
+        ]
+
+    compare("equalizing_valve", equalizer, facing=branches,
+            seat=("none", "span", "band", "fitting", "cap", "valve", "throat"),
+            balance=("level", "limit", "paused", "shut", "unpaired", "duplicate", *DIRECTIONS))
     compare("dose_meter", lambda facing, seat, powered: [
         rotation("dose_meter", *branches[facing]),
         *([] if seat in ("none", "throat") else [rotation("pipe_stand_" + seat, *branches[facing])]),
@@ -923,11 +944,11 @@ def check_recipes(client_files):
     unlocks = {path.stem: load(path) for path in (DATA / "advancement/recipes").glob("*.json")}
     require(recipes.keys() == unlocks.keys(), f"Recipes and unlocks must match: {sorted(recipes.keys() ^ unlocks.keys())}")
     check_placement_variants(recipes)
-    shaped = {*CRAFTED_BLOCKS, "site_case", "shaft_from_plates", "moon_cell", "moon_drive", "geologic_sampler", "power_probe",
+    shaped = {*CRAFTED_BLOCKS, "site_case", "rotary_gripper", "shaft_from_plates", "moon_cell", "moon_drive", "geologic_sampler", "power_probe",
               "cable_from_strip", "scaffolding_from_shafts", "chute_from_steel", "comparator_from_arcane_chip", "daylight_detector_from_crystals"}
     require(shaped <= recipes.keys(), f"Missing shaped recipes: {sorted(shaped - recipes.keys())}")
     expected_output = {
-        **{name: (f"veilmatics:{name}", 1) for name in (*CRAFTED_BLOCKS, "geologic_sampler", "power_probe", "site_case")},
+        **{name: (f"veilmatics:{name}", 1) for name in (*CRAFTED_BLOCKS, "geologic_sampler", "power_probe", "site_case", "rotary_gripper")},
         "rain_trough": ("veilmatics:rain_trough", 4),
         "belt": ("veilmatics:belt", 6), "power_cable": ("veilmatics:power_cable", 8),
         "moon_post": ("veilmatics:moon_post", 2), "prism_mirror": ("veilmatics:prism_mirror", 3),
@@ -1042,6 +1063,8 @@ def check_recipes(client_files):
                                 "veilmatics:iron_plate": 1}),
         "work_lamp": Counter({"minecraft:copper_ingot": 1, "minecraft:glass": 2, "minecraft:redstone_torch": 1,
                               "veilmatics:etched_crystal": 1}),
+        "rotary_gripper": Counter({"veilmatics:transfer_tray": 2, "veilmatics:iron_plate": 2,
+                                   "veilmatics:shaft": 1, "veilmatics:moon_steel": 1, "veilmatics:arcane_chip": 1}),
         "shaft_elbow": Counter({"veilmatics:shaft": 2, "veilmatics:steel_plate": 1, "veilmatics:moon_drive": 1}),
         "shaft_fork": Counter({"veilmatics:shaft": 2, "veilmatics:steel_plate": 1, "veilmatics:shaft_clutch": 1,
                                "minecraft:redstone": 1}),
@@ -1156,8 +1179,10 @@ def check_loot(client_files):
         checked += 1
 
     for name in BLOCKS:
-        if name not in ("belt", "splitter", "mechanical_press", "moon_infuser", "alloy_furnace"):
+        if name not in ("belt", "splitter", "mechanical_press", "moon_infuser", "alloy_furnace", "picker_arm"):
             verify(name, {})
+    verify("picker_arm", {"rotary": "false"})
+    verify("picker_arm", {"rotary": "true"}, "veilmatics:rotary_gripper")
     for progress, upgraded in product(range(10), ("true", "false")):
         extras = ["veilmatics:moon_steel"] if upgraded == "true" else []
         if progress:
