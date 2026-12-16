@@ -35,6 +35,8 @@ import io.github.tki_sor.veilmatics.server.FlapBoardBlock;
 import io.github.tki_sor.veilmatics.server.FlapBoardEntity;
 import io.github.tki_sor.veilmatics.server.WitnessRelayBlock;
 import io.github.tki_sor.veilmatics.server.WitnessRelayEntity;
+import io.github.tki_sor.veilmatics.server.DeviationRelayBlock;
+import io.github.tki_sor.veilmatics.server.DeviationRelayEntity;
 import io.github.tki_sor.veilmatics.server.TapeDeckBlock;
 import io.github.tki_sor.veilmatics.server.TapeDeckEntity;
 import io.github.tki_sor.veilmatics.server.ChartRecorderBlock;
@@ -56,6 +58,7 @@ import io.github.tki_sor.veilmatics.server.SupplyYokeBlock;
 import io.github.tki_sor.veilmatics.server.MastHead;
 import io.github.tki_sor.veilmatics.server.GravityWinchBlock;
 import io.github.tki_sor.veilmatics.server.SunwellBlock;
+import io.github.tki_sor.veilmatics.server.ThermopileBlock;
 import io.github.tki_sor.veilmatics.server.DuskGlassBlock;
 import io.github.tki_sor.veilmatics.server.SandReservoir;
 import io.github.tki_sor.veilmatics.server.DemandDial;
@@ -109,7 +112,9 @@ import io.github.tki_sor.veilmatics.server.PalletRackEntity;
 import io.github.tki_sor.veilmatics.server.CaseRollerBlock;
 import io.github.tki_sor.veilmatics.server.CaseRollerEntity;
 import io.github.tki_sor.veilmatics.server.JigTableBlock;
+import io.github.tki_sor.veilmatics.server.DieDrumBlock;
 import io.github.tki_sor.veilmatics.server.JigTableEntity;
+import io.github.tki_sor.veilmatics.server.DieDrumEntity;
 import io.github.tki_sor.veilmatics.server.TransferTrayBlock;
 import io.github.tki_sor.veilmatics.server.TransferTrayEntity;
 import io.github.tki_sor.veilmatics.server.PickerArmBlock;
@@ -428,6 +433,10 @@ public final class ContentRegistry {
             "river_pump", RiverPumpBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> RIVER_PUMP_ITEM = ITEMS.registerSimpleBlockItem(RIVER_PUMP);
 
+    public static final DeferredBlock<ThermopileBlock> THERMOPILE = BLOCKS.registerBlock(
+            "thermopile", ThermopileBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> THERMOPILE_ITEM = ITEMS.registerSimpleBlockItem(THERMOPILE);
+
     public static final DeferredBlock<LavaLadleBlock> LAVA_LADLE = BLOCKS.registerBlock(
             "lava_ladle", LavaLadleBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> LAVA_LADLE_ITEM = ITEMS.registerSimpleBlockItem(LAVA_LADLE);
@@ -546,6 +555,11 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> WITNESS_RELAY_ITEM = ITEMS.registerSimpleBlockItem(WITNESS_RELAY);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<WitnessRelayEntity>> WITNESS_COIL =
             ENTITIES.register("witness_coil", () -> new BlockEntityType<>(WitnessRelayEntity::new, WITNESS_RELAY.get()));
+    public static final DeferredBlock<DeviationRelayBlock> DEVIATION_RELAY = BLOCKS.registerBlock(
+            "deviation_relay", DeviationRelayBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> DEVIATION_RELAY_ITEM = ITEMS.registerSimpleBlockItem(DEVIATION_RELAY);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DeviationRelayEntity>> DEVIATION_COIL =
+            ENTITIES.register("deviation_coil", () -> new BlockEntityType<>(DeviationRelayEntity::new, DEVIATION_RELAY.get()));
     public static final DeferredBlock<TapeDeckBlock> TAPE_DECK = BLOCKS.registerBlock(
             "tape_deck", TapeDeckBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> TAPE_DECK_ITEM = ITEMS.registerSimpleBlockItem(TAPE_DECK);
@@ -617,9 +631,14 @@ public final class ContentRegistry {
             ENTITIES.register("roller_drum", () -> new BlockEntityType<>(CaseRollerEntity::new, CASE_ROLLER.get()));
     public static final DeferredBlock<JigTableBlock> JIG_TABLE = BLOCKS.registerBlock(
             "jig_table", JigTableBlock::new, properties -> machine(properties).noOcclusion());
+    public static final DeferredBlock<DieDrumBlock> DIE_DRUM = BLOCKS.registerBlock(
+            "die_drum", DieDrumBlock::new, properties -> machine(properties).noOcclusion());
     public static final DeferredItem<BlockItem> JIG_TABLE_ITEM = ITEMS.registerSimpleBlockItem(JIG_TABLE);
+    public static final DeferredItem<BlockItem> DIE_DRUM_ITEM = ITEMS.registerSimpleBlockItem(DIE_DRUM);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<JigTableEntity>> JIG_SHUTTLE =
             ENTITIES.register("jig_shuttle", () -> new BlockEntityType<>(JigTableEntity::new, JIG_TABLE.get()));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DieDrumEntity>> DIE_HEAD =
+            ENTITIES.register("die_head", () -> new BlockEntityType<>(DieDrumEntity::new, DIE_DRUM.get()));
 
     public static final DeferredBlock<TransferTrayBlock> TRANSFER_TRAY = BLOCKS.registerBlock(
             "transfer_tray", TransferTrayBlock::new, properties -> machine(properties).noOcclusion());
@@ -684,7 +703,7 @@ public final class ContentRegistry {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ProcessBuffer>> PROCESS_BUFFER =
             ENTITIES.register("process_buffer", () -> new BlockEntityType<>(ProcessBuffer::new,
                     STEAM_GENERATOR.get(), ELECTROLYSIS_CELL.get(), ARCANE_ASSEMBLER.get(), ALLOY_FURNACE.get(), SUNWELL.get(),
-                    ROCK_CONDENSER.get(), LAVA_LADLE.get(), SURGE_TANK.get(), RISER_GLASS.get(), MOON_INFUSER.get()));
+                    ROCK_CONDENSER.get(), THERMOPILE.get(), LAVA_LADLE.get(), SURGE_TANK.get(), RISER_GLASS.get(), MOON_INFUSER.get()));
 
     private static Properties machine(Properties properties) {
         return properties.mapColor(MapColor.METAL).sound(BlockSoundSets.METAL)
@@ -767,6 +786,7 @@ public final class ContentRegistry {
                     output.accept(INDICATOR_ROD_ITEM.get());
                     output.accept(FLAP_BOARD_ITEM.get());
                     output.accept(WITNESS_RELAY_ITEM.get());
+                    output.accept(DEVIATION_RELAY_ITEM.get());
                     output.accept(TAPE_DECK_ITEM.get());
                     output.accept(GAP_WATCH_ITEM.get());
                     output.accept(CALL_BOARD_ITEM.get());
@@ -780,6 +800,7 @@ public final class ContentRegistry {
                     output.accept(TRANSFER_TRAY_ITEM.get());
                     output.accept(PICKER_ARM_ITEM.get());
                     output.accept(JIG_TABLE_ITEM.get());
+                    output.accept(DIE_DRUM_ITEM.get());
                     output.accept(STACKER_ITEM.get());
                     output.accept(FLUID_PIPE_ITEM.get());
                     output.accept(SADDLE_PIPE_ITEM.get());
@@ -791,6 +812,7 @@ public final class ContentRegistry {
                     output.accept(RAIN_CROWN_ITEM.get());
                     output.accept(RAIN_TROUGH_ITEM.get());
                     output.accept(ROCK_CONDENSER_ITEM.get());
+                    output.accept(THERMOPILE_ITEM.get());
                     output.accept(LAVA_LADLE_ITEM.get());
                     output.accept(POWER_CABLE_ITEM.get());
                     output.accept(POWER_DISCONNECT_ITEM.get());

@@ -19,10 +19,10 @@ CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal
            "sunwell", "sun_riser", "sun_crown", "heliostat", "dusk_glass", "powered_mine", "power_accumulator", "tally_counter", "stock_sensor", "moon_cell_generator",
           "metered_feeder", "electric_motor", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "shaft_fork", "fluid_pipe", "saddle_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
-          "service_deck", "guard_rail", "work_lamp", "yard_light", "yard_lens", "line_semaphore", "call_board", "indicator_rod", "flap_board", "shift_clock", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "witness_relay", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "dispatch_table", "case_roller", "transfer_tray", "picker_arm", "lot_gate", "shuttle_dock", "ropeway_station", "point_stand", "jig_table", "route_flag")
+          "service_deck", "guard_rail", "work_lamp", "yard_light", "yard_lens", "line_semaphore", "call_board", "indicator_rod", "flap_board", "shift_clock", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "witness_relay", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "dispatch_table", "case_roller", "transfer_tray", "picker_arm", "lot_gate", "shuttle_dock", "ropeway_station", "point_stand", "jig_table", "route_flag", "die_drum", "deviation_relay")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
 PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "fin_bank", "dose_meter", "float_switch", "shuttle_valve",
-                      "relay_pump", "lava_ladle", "stock_gate", "landing_head", "pairing_drum", "crane_rail", "bander", "picking_bench")
+                      "relay_pump", "lava_ladle", "thermopile", "stock_gate", "landing_head", "pairing_drum", "crane_rail", "bander", "picking_bench")
 BLOCKS = (*CRAFTED_BLOCKS, *PLACEMENT_VARIANTS)
 ITEMS = ("iron_plate", "moon_steel", "steel_plate", "moon_cell", "charged_moon_cell", "moon_drive", "etched_crystal",
          "arcane_chip", "resonant_flux", "geologic_sampler", "power_probe", "demand_slip", "shift_card", "trace_roll", "punched_strip", "parcel", "site_docket", "site_case")
@@ -478,6 +478,7 @@ def check_blockstates():
     ], spent=boolean, rear_bore=boolean, sorting=boolean)
     horizontal("relay_pump", lambda gear: ["relay_pump"], gear=range(3))
     horizontal("lava_ladle", lambda: ["lava_ladle"])
+    horizontal("thermopile", lambda: ["thermopile"])
     horizontal("stacker", lambda: ["stacker"])
     horizontal("bander", lambda: ["bander"])
     horizontal("picking_bench", lambda: ["picking_bench"])
@@ -500,6 +501,11 @@ def check_blockstates():
         *(["route_left"] if arms & 1 else []),
         *(["route_right"] if arms & 2 else []),
     ], arms=range(4), watch=("quiet", "fault", "stock", "fluid", "power", "output", "work", "pickup"))
+    horizontal("deviation_relay", lambda flag: [
+        "deviation_relay",
+        *(["deviation_open"] if flag == 1 else []),
+        *(["deviation_trip"] if flag == 2 else []),
+    ], flag=range(3))
     horizontal("witness_relay", lambda flag: [
         "witness_relay",
         *(["witness_open"] if flag == 1 else []),
@@ -682,6 +688,8 @@ def check_blockstates():
         rotation("shift_clock", y=branches[facing][1]), rotation("shift_mount", *branches[facing]),
         rotation(f"shift_mark_{mark}", y=branches[facing][1]),
     ], facing=branches, mark=range(6))
+    compare("die_drum", lambda facing: [
+        rotation("die_drum"), rotation("die_throat", *branches[facing])], facing=branches)
     compare("line_semaphore", lambda facing, flag, watch: [
         rotation("line_semaphore"), rotation("semaphore_socket", *branches[facing]),
         rotation("semaphore_" + flag),

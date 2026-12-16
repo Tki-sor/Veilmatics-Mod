@@ -40,7 +40,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
     }
 
     public static final class State extends BlockEntityRenderState {
-        static final int HIDDEN = 0, TANK = 1, BOILER = 2, CELL = 3, ASSEMBLER = 4, FORGE = 5, QUENCH = 6, LADLE = 7, RISER = 8, SOLAR = 9;
+        static final int HIDDEN = 0, TANK = 1, BOILER = 2, CELL = 3, ASSEMBLER = 4, FORGE = 5, QUENCH = 6, LADLE = 7, RISER = 8, SOLAR = 9, THERMO = 10;
         int kind;
         public float level, mark, phase, time, shaftAngle;
         public int mode, recipe, outlets;
@@ -91,6 +91,16 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             state.mark = (float) entity.lavaMb() / ProcessWater.QUENCH_LAVA_MB;
             state.active = entity.mode() == ProcessBuffer.RUNNING;
             state.phase = state.active ? (world.getGameTime() - entity.sampleTick() + partial) / 12f : 0;
+            return;
+        }
+        if (block.is(ContentRegistry.THERMOPILE.get())) {
+            state.kind = State.THERMO;
+            state.facing = block.getValue(SteamGeneratorBlock.FACING);
+            state.level = (float) entity.waterMb() / ProcessWater.CAPACITY_MB;
+            state.mark = (float) entity.lavaMb() / ProcessWater.QUENCH_LAVA_MB;
+            state.mode = entity.mode();
+            state.active = state.mode == ProcessBuffer.RUNNING;
+            state.phase = state.active ? (entity.recipe() & 15) / 15f : 0;
             return;
         }
         if (block.is(ContentRegistry.SUNWELL.get())) {
@@ -170,6 +180,10 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         }
         if (state.kind == State.QUENCH) {
             QuenchWorks.submit(state, poses, out, camera);
+            return;
+        }
+        if (state.kind == State.THERMO) {
+            ThermopileWorks.submit(state, poses, out, camera);
             return;
         }
         if (state.kind == State.SOLAR) {

@@ -41,7 +41,8 @@ public enum PortStencil {
     LADLE("lava_ladle", port(MEDIUM,SOUTH), port(PRODUCT,NORTH)),
     SOLAR("sunwell", port(POWER_OUT,NORTH), port(WATER,SOUTH)),
     PICKER("picker_arm", port(FEED,SOUTH), port(PRODUCT,NORTH), port(POWER,EAST)),
-    JIG("jig_table", port(PRODUCT,NORTH), port(POWER,EAST));
+    JIG("jig_table", port(PRODUCT,NORTH), port(POWER,EAST)),
+    THERMO("thermopile", port(POWER_OUT,NORTH), port(WATER,WEST), port(MEDIUM,EAST));
 
     private record Port(Role role,Direction side) {}
     private static Port port(Role role, Direction side) { return new Port(role,side); }

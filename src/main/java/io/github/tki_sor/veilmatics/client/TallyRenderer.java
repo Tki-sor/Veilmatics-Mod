@@ -133,6 +133,14 @@ public final class TallyRenderer implements BlockEntityRenderer<TallyCounterEnti
         }
     }
 
+    /// Five flush wheels for an integer threshold. Darken leading zeros.
+    static void setting(PoseStack.Pose pose, VertexConsumer out, int light, int count, float x, float y, float z) {
+        for (int i = 0, power = 10_000; i < 5; i++, power /= 10) {
+            if (count < power && power != 1) continue;
+            wheel(pose, out, light, count / power % 10, x - 4.28f + 1.75f * i, y, z, 1.56f, 2.72f, 0, 1);
+        }
+    }
+
     private static void slice(PoseStack.Pose pose, VertexConsumer out, int light, int digit,
                               float x, float top, float start, float end) {
         wheel(pose, out, light, digit, x, WINDOW, top, 2.31f, HEIGHT, start, end);

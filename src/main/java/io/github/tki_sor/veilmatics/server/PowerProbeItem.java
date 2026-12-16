@@ -77,6 +77,8 @@ public final class PowerProbeItem extends Item {
 
     public static @Nullable Item alternateCasing(ItemStack source) {
         if (source.isEmpty() || !source.getComponentsPatch().isEmpty()) return null;
+        if (source.is(ContentRegistry.ROCK_CONDENSER_ITEM.get())) return ContentRegistry.THERMOPILE_ITEM.get();
+        if (source.is(ContentRegistry.THERMOPILE_ITEM.get())) return ContentRegistry.ROCK_CONDENSER_ITEM.get();
         if (source.is(ContentRegistry.METERED_FEEDER_ITEM.get())) return ContentRegistry.LAVA_LADLE_ITEM.get();
         if (source.is(ContentRegistry.LAVA_LADLE_ITEM.get())) return ContentRegistry.METERED_FEEDER_ITEM.get();
         if (source.is(ContentRegistry.RIVER_PUMP_ITEM.get())) return ContentRegistry.RELAY_PUMP_ITEM.get();

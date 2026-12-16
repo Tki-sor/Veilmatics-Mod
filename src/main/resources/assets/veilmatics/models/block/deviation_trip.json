@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "steel": "veilmatics:block/deviation_relay",
+    "particle": "#steel"
+  },
+  "elements": [
+    {"name":"fault core","from":[7.11,7.78,14.04],"to":[8.89,9.46,14.93],"light_emission":15,"faces":{"up":{"uv":[8,12,11,13],"texture":"#steel"},"north":{"uv":[8,12,12,16],"texture":"#steel"},"south":{"uv":[8,12,12,16],"texture":"#steel"},"east":{"uv":[8,12,12,16],"texture":"#steel"},"west":{"uv":[8,12,12,16],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"fault cap","from":[6.89,9.46,13.97],"to":[9.11,9.96,15],"faces":{"up":{"uv":[12,0,16,2],"texture":"#steel"},"north":{"uv":[12,1,16,4],"texture":"#steel"},"south":{"uv":[12,1,16,4],"texture":"#steel"},"east":{"uv":[12,1,16,4],"texture":"#steel"},"west":{"uv":[12,1,16,4],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}}
+  ]
+}

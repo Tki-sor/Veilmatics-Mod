@@ -147,7 +147,7 @@ final class FactoryPorts {
             if (type == PortStencil.PUMP && level.getBlockEntity(pos) instanceof HydraulicDrive pump) return pump.mode();
             if (type != PortStencil.ELECTROLYSIS && type != PortStencil.ASSEMBLER
                     && type != PortStencil.FURNACE && type != PortStencil.STEAM && type != PortStencil.INFUSER
-                    && type != PortStencil.SOLAR) return -1;
+                    && type != PortStencil.SOLAR && type != PortStencil.THERMO) return -1;
             if (!(level.getBlockEntity(pos) instanceof ProcessBuffer machine)) return -1;
             return machine.mode();
         }

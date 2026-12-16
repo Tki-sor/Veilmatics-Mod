@@ -23,7 +23,7 @@ public final class FlapBoardEntity extends BlockEntity {
     private static final int LIMIT = 4;
     private static final int REFRESH = Electrical.TICKS_PER_SECOND / 2;
 
-    private enum Feed { NONE, CLOCK, WATER, TALLY, DOSE, GATE, JOB, LOT, JIG, ROUTE, PAIR, DEMAND, CURTAIN }
+    enum Feed { NONE, CLOCK, WATER, TALLY, DOSE, GATE, JOB, LOT, JIG, ROUTE, PAIR, DEMAND, CURTAIN }
     private static final Feed[] FEEDS = Feed.values();
 
     /// The face has five wheels, five scale lamps and a fifteen-notch bar.
@@ -55,8 +55,11 @@ public final class FlapBoardEntity extends BlockEntity {
         }
     }
 
-    private record Reading(Feed feed, int page, long value, int level, boolean alarm) {
+    record Reading(Feed feed, int page, long value, int level, boolean alarm) {
         static final Reading OFF = new Reading(Feed.NONE, 0, 0, 0, false);
+
+        /// Never compare an unprimed rate or a disconnected drive as zero.
+        int series() { return feed == Feed.NONE || value < 0 ? 0 : 1 + page + 4 * feed.ordinal(); }
 
         Face face() {
             if (feed == Feed.NONE || value < 0) return Face.BLANK;
@@ -124,40 +127,59 @@ public final class FlapBoardEntity extends BlockEntity {
             if (linked == null || !FlapBoardBlock.accepts(linked)) return Reading.OFF;
             state = linked;
             if (state.is(ContentRegistry.FLAP_BOARD.get())) continue;
-            if (state.is(ContentRegistry.INDICATOR_ROD.get())) {
-                var run = IndicatorRodBlock.follow(server, cursor, state);
-                if (!run.ready()) return Reading.OFF;
-                cursor = run.position();
-                state = run.source();
-            }
-            // Spray receipts belong to this exact tank port, never to the
-            // whole tank or to its other towers. The cooler has no entity.
-            if (state.is(ContentRegistry.WET_TOWER.get())) {
-                var meter = WetTowerBlock.meter(server, cursor, state);
-                if (meter.status() == WetCurtain.Status.UNBOUND) return Reading.OFF;
-                if (page >= 2 && !meter.fullWindow()) return new Reading(Feed.CURTAIN, page, -1, 0, false);
-                int seconds = WetCurtain.WINDOW_TICKS / Electrical.TICKS_PER_SECOND;
-                int value = switch (page) {
-                    case 1 -> meter.heatJ();
-                    // 50 mB in four seconds is 12.5 mB/s; display the exact
-                    // integer minute rate rather than rounding down to 12.
-                    case 2 -> meter.waterMb() * 60 / seconds;
-                    case 3 -> meter.heatJ() / seconds;
-                    default -> meter.waterMb();
-                };
-                boolean alarm = switch (meter.status()) {
-                    case BLOCKED, DRY, CLOSED -> true;
-                    default -> false;
-                };
-                return new Reading(Feed.CURTAIN, page, value,
-                        15 * meter.heatJ() / (WetCurtain.POWER_W * seconds), alarm);
-            }
-            var host = TransportBlockEntity.present(server, cursor);
-            if (host == null || host.isRemoved() || host.getBlockState().getBlock() != state.getBlock())
-                return Reading.OFF;
-            return from(server, host, page);
+            return tap(server, cursor, state, page);
         }
         return Reading.OFF;
+    }
+
+    /// Take the value at the shaft, not a rounded, interpolating wheel.
+    /// A nearby display retains its own page. Direct shafts use the page
+    /// selected on the relay. No recursion through comparisons or signs.
+    static Reading tap(ServerLevel server, BlockPos cursor, int page) {
+        if (!PowerCableBlock.activePosition(server, cursor)) return Reading.OFF;
+        BlockState state = PowerCableBlock.loaded(server, cursor);
+        if (state == null || !FlapBoardBlock.accepts(state)) return Reading.OFF;
+        if (state.is(ContentRegistry.FLAP_BOARD.get())) {
+            if (TransportBlockEntity.present(server, cursor) instanceof FlapBoardEntity board && !board.isRemoved()
+                    && board.getBlockState() == state) return board.reading(server);
+            return Reading.OFF;
+        }
+        return tap(server, cursor, state, page);
+    }
+
+    private static Reading tap(ServerLevel server, BlockPos cursor, BlockState state, int page) {
+        if (state.is(ContentRegistry.INDICATOR_ROD.get())) {
+            var run = IndicatorRodBlock.follow(server, cursor, state);
+            if (!run.ready()) return Reading.OFF;
+            cursor = run.position();
+            state = run.source();
+        }
+        // Spray receipts belong to this exact tank port, never to the
+        // whole tank or to its other towers. The cooler has no entity.
+        if (state.is(ContentRegistry.WET_TOWER.get())) {
+            var meter = WetTowerBlock.meter(server, cursor, state);
+            if (meter.status() == WetCurtain.Status.UNBOUND) return Reading.OFF;
+            if (page >= 2 && !meter.fullWindow()) return new Reading(Feed.CURTAIN, page, -1, 0, false);
+            int seconds = WetCurtain.WINDOW_TICKS / Electrical.TICKS_PER_SECOND;
+            int value = switch (page) {
+                case 1 -> meter.heatJ();
+                // 50 mB in four seconds is 12.5 mB/s; display the exact
+                // integer minute rate rather than rounding down to 12.
+                case 2 -> meter.waterMb() * 60 / seconds;
+                case 3 -> meter.heatJ() / seconds;
+                default -> meter.waterMb();
+            };
+            boolean alarm = switch (meter.status()) {
+                case BLOCKED, DRY, CLOSED -> true;
+                default -> false;
+            };
+            return new Reading(Feed.CURTAIN, page, value,
+                    15 * meter.heatJ() / (WetCurtain.POWER_W * seconds), alarm);
+        }
+        var host = TransportBlockEntity.present(server, cursor);
+        if (host == null || host.isRemoved() || host.getBlockState().getBlock() != state.getBlock())
+            return Reading.OFF;
+        return from(server, host, page);
     }
 
     private static Reading from(ServerLevel server, BlockEntity host, int page) {

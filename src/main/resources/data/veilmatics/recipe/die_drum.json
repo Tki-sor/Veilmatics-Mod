@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "R": "minecraft:redstone",
+    "C": "minecraft:copper_ingot",
+    "A": "veilmatics:arcane_chip",
+    "S": "veilmatics:shaft",
+    "P": "veilmatics:iron_plate"
+  },
+  "pattern": [
+    "RCR",
+    "CSC",
+    "PAP"
+  ],
+  "result": {
+    "id": "veilmatics:die_drum",
+    "count": 1
+  }
+}

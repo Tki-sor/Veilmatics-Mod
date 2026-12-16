@@ -133,6 +133,7 @@ def registerMainTest = { String taskName, String className, FileCollection testC
 }
 
 // Keep the simulation independent of Minecraft. Client tests need Minecraft math classes.
+registerMainTest('thermopileTest', 'simulation.ThermopileTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('workshopCircuitTest', 'server.WorkshopCircuitTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('solidViewTest', 'client.SolidViewTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('pressRuleTest', 'PressRuleTest', files(sourceSets.main.output, sourceSets.test.output))

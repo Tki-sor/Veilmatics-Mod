@@ -29,7 +29,7 @@ final class CoolingPlate extends ProcessPlate {
     private static final int[] X = {96, 96, 120, 96, 76}, Y = {23, 44, 55, 66, 81};
     private static final Switch[] FACES = {Switch.COVER, Switch.GRID, Switch.TWIN, Switch.CORE, Switch.STORE};
     private static final List<ServiceTag> LINKS = List.of(Route.BUFFER.at(48, 24),
-            Route.RECUPERATOR.at(65, 24, text("recover.try")));
+            Route.RECUPERATOR.at(65, 24, text("recover.try")), Route.MIST.at(80, 24, text("mist.link")));
     private static final int ACCESS = 0xFF49636A, GUNMETAL = 0xFF1B303A, BRONZE = 0xFF985A3F;
     private boolean rackGrabbed;
 

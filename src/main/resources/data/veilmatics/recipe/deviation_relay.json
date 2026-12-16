@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "R": "minecraft:redstone",
+    "C": "veilmatics:indicator_rod",
+    "S": "veilmatics:shaft",
+    "I": "veilmatics:iron_plate",
+    "E": "minecraft:comparator"
+  },
+  "pattern": [
+    " I ",
+    "CSC",
+    "RER"
+  ],
+  "result": {
+    "id": "veilmatics:deviation_relay",
+    "count": 1
+  }
+}

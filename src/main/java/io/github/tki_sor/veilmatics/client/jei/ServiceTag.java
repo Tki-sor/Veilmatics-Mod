@@ -23,6 +23,7 @@ record ServiceTag(int x, int y, Route route, @Nullable Component detail, Consume
         BUFFER(2, PUMPING.recipeId("surge_buffer"), "surge.title"),
         RECUPERATOR(6, STEAM_POWER.recipeId("heat_bank"), "recover.title"),
         WARM_STOCK(8, PRESS.recipeId("hot_iron_ingot"), "press.preheat"),
+        MIST(0, STEAM_POWER.recipeId("wet_tower"), "mist.title"),
         JACKET(3, STEAM_POWER.recipeId("surge_cooling"), "cooling.title"),
         SKYLIGHT(4, INFUSION.recipeId("moonlight_cell"), "infusion.moonlight_cell"),
         WHEEL(5, RESONANCE.recipeId("water_cell"), "resonance.water"),

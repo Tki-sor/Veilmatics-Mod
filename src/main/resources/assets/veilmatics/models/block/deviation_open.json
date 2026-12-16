@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "steel": "veilmatics:block/deviation_relay",
+    "particle": "#steel"
+  },
+  "elements": [
+    {"name":"trip vane","from":[5.91,5.03,0.68],"to":[10.09,6.59,1.52],"light_emission":13,"faces":{"up":{"uv":[0,12,4,13],"texture":"#steel"},"north":{"uv":[0,12,4,16],"texture":"#steel"},"south":{"uv":[0,12,4,16],"texture":"#steel"},"east":{"uv":[0,12,4,16],"texture":"#steel"},"west":{"uv":[0,12,4,16],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"trip strip","from":[6.32,1.79,0.001],"to":[9.68,3.89,1.42],"light_emission":12,"faces":{"up":{"uv":[0,12,4,13],"texture":"#steel"},"north":{"uv":[0,12,4,16],"texture":"#steel"},"south":{"uv":[0,12,4,16],"texture":"#steel"},"east":{"uv":[0,12,4,16],"texture":"#steel"},"west":{"uv":[0,12,4,16],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}}
+  ]
+}

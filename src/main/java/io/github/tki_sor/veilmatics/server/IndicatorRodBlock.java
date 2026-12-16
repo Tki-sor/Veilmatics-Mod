@@ -52,6 +52,8 @@ public final class IndicatorRodBlock extends PipeBlock implements PowerProbeItem
     }
 
     private static boolean output(Direction side, BlockState neighbor) {
+        if (neighbor.getBlock() instanceof DeviationRelayBlock)
+            return side.getAxis() == neighbor.getValue(DeviationRelayBlock.FACING).getClockWise().getAxis();
         return (neighbor.getBlock() instanceof IndicatorRodBlock || neighbor.getBlock() instanceof FlapBoardBlock)
                 && neighbor.getValue(BlockStateProperties.FACING) == side.getOpposite();
     }

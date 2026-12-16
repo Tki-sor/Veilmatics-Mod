@@ -235,7 +235,7 @@ public final class ProcessBuffer extends EnergyBuffer {
             var buffer = get(server, pos, true);
             return buffer == null ? null : buffer.handler(side, false);
         }, ContentRegistry.ELECTROLYSIS_CELL.get(), ContentRegistry.STEAM_GENERATOR.get(), ContentRegistry.SUNWELL.get(),
-                ContentRegistry.ROCK_CONDENSER.get(), ContentRegistry.ALLOY_FURNACE.get(), ContentRegistry.SURGE_TANK.get());
+                ContentRegistry.ROCK_CONDENSER.get(), ContentRegistry.THERMOPILE.get(), ContentRegistry.ALLOY_FURNACE.get(), ContentRegistry.SURGE_TANK.get());
         registry.registerBlock(Capabilities.Fluid.BLOCK, (world, pos, state, entity, side) ->
                 world instanceof ServerLevel server ? new PipeTap(server, pos.immutable(), side) : null,
                 ContentRegistry.FLUID_PIPE.get());
@@ -430,22 +430,38 @@ public final class ProcessBuffer extends EnergyBuffer {
         var tank = get(level, pos, false);
         if (tank == null || tank.reserved || tank.supply.isInTransaction() || amount <= 0 || tank.supply.amount < amount) return null;
         tank.reserved = true;
-        return tank.new Debit(amount);
+        return tank.new Debit(amount, 0);
+    }
+
+    /// Lock both journals before changing a terminal balance. Neither side
+    /// of the exchanger can draw against somebody else's pending injection.
+    boolean pairReady() {
+        return !reserved && core != null && !supply.isInTransaction() && !core.isInTransaction();
+    }
+
+    @Nullable Debit reservePair(int waterMb, int lavaMb) {
+        if (!pairReady() || core == null
+                || waterMb <= 0 || lavaMb <= 0 || supply.amount < waterMb || core.amount < lavaMb) return null;
+        reserved = true;
+        return new Debit(waterMb, lavaMb);
     }
 
     public final class Debit implements AutoCloseable {
-        private final int amount;
+        private final int amount, hot;
         private boolean closed;
-        private Debit(int amount) { this.amount = amount; }
+        private Debit(int amount, int hot) { this.amount = amount; this.hot = hot; }
         public void commit() {
             if (closed) throw new IllegalStateException("Cooling reservation is already closed");
             int before = supply.amount;
+            int previousCore = lavaMb();
+            if (hot != 0 && core != null) core.amount -= hot;
             supply.amount -= amount;
             if (amount == ProcessWater.STEAM_MB && getBlockState().getBlock() instanceof SteamGeneratorBlock
                     && level instanceof ServerLevel server)
                 flowLog().boilerFeedAt = server.getGameTime();
             close();
             supply.onRootCommit(before);
+            if (hot != 0 && core != null) core.onRootCommit(previousCore);
         }
         @Override public void close() {
             if (!closed) {
@@ -552,6 +568,8 @@ public final class ProcessBuffer extends EnergyBuffer {
         super.onLoad();
         if (level instanceof ServerLevel server) FloatSwitch.wake(server, worldPosition);
         showDischarge();
+        if (level instanceof ServerLevel server && getBlockState().getBlock() instanceof ThermopileBlock head)
+            head.wake(server, worldPosition);
         if (level instanceof ServerLevel server && getBlockState().getBlock() instanceof SurgeTankBlock tank) {
             RiserGlassBlock.settleSoon(server, worldPosition.above());
             jacket(server);
@@ -592,6 +610,8 @@ public final class ProcessBuffer extends EnergyBuffer {
                 return;
             }
             if (!hot) flowLog().note(server.getGameTime(), amount - before);
+            if (getBlockState().getBlock() instanceof ThermopileBlock head)
+                head.wake(server, worldPosition);
             if (getBlockState().getBlock() instanceof SurgeTankBlock tank) {
                 tank.changed(server, worldPosition, before, amount);
                 if (ReserveGlass.changed(before, amount) || (before > valve.floorMb()) != (amount > valve.floorMb()))

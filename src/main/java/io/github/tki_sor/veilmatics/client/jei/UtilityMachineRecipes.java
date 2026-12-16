@@ -19,6 +19,7 @@ import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import io.github.tki_sor.veilmatics.simulation.CanopyTrial;
 import io.github.tki_sor.veilmatics.simulation.RainDeck;
 import io.github.tki_sor.veilmatics.simulation.SaddleTrial;
+import io.github.tki_sor.veilmatics.simulation.MistTrial;
 import java.util.List;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import net.minecraft.world.item.Items;
@@ -126,6 +127,9 @@ final class UtilityMachineRecipes {
                 card(Machine.STEAM_POWER, "surge_cooling", "cooling.title",
                         List.of(), List.of(tank(), crystal), List.of(),
                         ProcessStats.unpowered(duty.ticks() * 4), text("cooling.direct"), text("cooling.air")),
+                card(Machine.STEAM_POWER, "wet_tower", "mist.title", List.of(),
+                        List.of(tank(), stack(LEFT, ContentRegistry.WET_TOWER_ITEM.get(), 1)), List.of(),
+                        ProcessStats.unpowered(MistTrial.TICKS), text("mist.rule"), text("mist.lesson")),
                 card(Machine.STEAM_POWER, "heat_bank", "recover.title", List.of(), List.of(
                         stack(REAR, ContentRegistry.STEAM_GENERATOR_ITEM.get(), 1), crystal, tank(),
                         stack(LEFT, ContentRegistry.RECUPERATOR_ITEM.get(), 1),

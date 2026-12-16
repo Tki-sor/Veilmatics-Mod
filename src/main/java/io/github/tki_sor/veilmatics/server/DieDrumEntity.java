@@ -1,0 +1,238 @@
+package io.github.tki_sor.veilmatics.server;
+
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import java.util.Locale;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.HolderGetter;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import org.jspecify.annotations.Nullable;
+
+/// A spring-loaded indexing head, not a second inventory. A row is bound
+/// to the die that acknowledged it, never to a stream of observed item IDs.
+/// Removing the head leaves that one job, its spent power and its parts intact.
+public final class DieDrumEntity extends BlockEntity {
+    public enum Phase { EMPTY, TURN, WORK, STOP, NO_TABLE, BUSY, SPARES, CLEAR, UNSUPPORTED, LOST, DONE }
+    public static final int TURN = 16;
+    private static final String KEY = "status.veilmatics.die_drum.";
+
+    private KitDocketItem.@Nullable Bill bill;
+    private int row, size, skipped;
+    private long enteredAt = -100, ticket;
+    private boolean issued, busy;
+    private Phase phase = Phase.EMPTY;
+    private Item sign = Items.AIR;
+
+    public DieDrumEntity(BlockPos pos, BlockState state) {
+        super(ContentRegistry.DIE_HEAD.get(), pos, state);
+    }
+
+    public Phase phase() { return phase; }
+    public int line() { return row; }
+    public int length() { return size; }
+    public long enteredAt() { return enteredAt; }
+    public Item sign() { return sign; }
+
+    private Direction side() { return getBlockState().getValue(DieDrumBlock.FACING); }
+
+    int signal() {
+        if (size == 0) return 0;
+        if (row == size) return skipped == 0 ? 15 : 14;
+        return 1 + 12 * row / size;
+    }
+
+    @Override public void onLoad() {
+        super.onLoad();
+        if (level instanceof ServerLevel server) wake(server, 2);
+    }
+
+    void wake(ServerLevel server, int ticks) {
+        if (!busy && bill != null && row < size && !isRemoved())
+            server.scheduleTick(worldPosition, getBlockState().getBlock(), ticks);
+    }
+
+    private boolean active(ServerLevel level) {
+        return this.level == level && !isRemoved() && FreightBay.online(level, worldPosition)
+                && level.getBlockEntity(worldPosition) == this;
+    }
+
+    boolean allowed(ServerLevel server, ServerPlayer viewer) {
+        var press = worldPosition.relative(side());
+        return active(server) && viewer.mayBuild() && !viewer.isSpectator()
+                && viewer.isWithinBlockInteractionRange(worldPosition, 0)
+                && server.mayInteract(viewer, worldPosition) && server.mayInteract(viewer, press);
+    }
+
+    private void publish(ServerLevel server) {
+        if (!active(server)) return;
+        var state = getBlockState();
+        server.blockEntityChanged(worldPosition);
+        server.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
+        ComparatorOutput.updateTransport(server, worldPosition, state.getBlock());
+    }
+
+    private void engage(ServerLevel server) {
+        issued = false;
+        if (bill == null || row >= size) {
+            sign = Items.AIR;
+            phase = bill == null ? Phase.EMPTY : Phase.DONE;
+        } else {
+            sign = bill.rows().get(row).item();
+            enteredAt = server.getGameTime();
+            phase = Phase.TURN;
+            server.playSound(null, worldPosition, net.minecraft.sounds.SoundEvents.ITEM_FRAME_ROTATE_ITEM,
+                    net.minecraft.sounds.SoundSource.BLOCKS, .32F, .92F + .04F * (row % 4));
+        }
+    }
+
+    Component mount(ServerLevel server, KitDocketItem.Bill sheet) {
+        if (busy || bill != null && row < size) return read();
+        bill = sheet;
+        size = sheet.rows().size();
+        row = skipped = 0;
+        ticket = 0;
+        engage(server);
+        publish(server);
+        wake(server, TURN);
+        return read();
+    }
+
+    Component touch(ServerLevel server, boolean unclip) {
+        if (busy || bill == null) return read();
+        if (unclip) {
+            bill = null;
+            ticket = 0;
+            size = row = skipped = 0;
+        } else if (phase == Phase.UNSUPPORTED && !issued) {
+            skipped++;
+            row++;
+        } else return read();
+        engage(server);
+        publish(server);
+        wake(server, TURN);
+        return unclip ? Component.translatable(KEY + "released") : read();
+    }
+
+    private Phase inspect(ServerLevel server, KitOrder line) {
+        Direction forward = side();
+        BlockPos press = worldPosition.relative(forward);
+        if (!FreightBay.online(server, press) || !(server.getBlockEntity(press) instanceof JigTableEntity table)
+                || !table.active(server)) return Phase.NO_TABLE;
+        if (ticket != 0 && !table.signed(ticket)) return Phase.LOST;
+        if (server.hasNeighborSignal(worldPosition)) return Phase.STOP;
+        if (issued) {
+            if (table.dialGoal() != line.target() || table.product() != line.item()) return Phase.LOST;
+            if (table.dialFilled() < table.dialGoal()) return Phase.WORK;
+            row++;
+            engage(server);
+            return phase;
+        }
+        if (server.getGameTime() - enteredAt < TURN) return Phase.TURN;
+        if (table.booked()) return Phase.BUSY;
+        if (JigPattern.find(server, line.item(), null) == null) return Phase.UNSUPPORTED;
+        if (table.product() != line.item()) {
+            if (!table.isEmpty()) return Phase.CLEAR;
+            if (table.slide() > 0 && !table.returnOffcut(server, worldPosition.relative(forward.getOpposite())))
+                return Phase.SPARES;
+        }
+        if (!active(server) || !table.active(server) || ticket != 0 && !table.signed(ticket))
+            return Phase.LOST;
+
+        // Only mint a new serial on handoff. A reload or another controller
+        // must never silently re-issue a job whose outlet has been emptied.
+        long serial = UUID.randomUUID().getLeastSignificantBits() | 1L;
+        if (!table.index(server, line, serial)) return Phase.BUSY;
+        issued = true;
+        ticket = serial;
+        return Phase.WORK;
+    }
+
+    void step(ServerLevel server) {
+        if (busy || !active(server) || bill == null || row >= size) return;
+        busy = true;
+        try {
+            Phase old = phase;
+            int prior = row;
+            phase = inspect(server, bill.rows().get(row));
+            if (old != phase || prior != row) publish(server);
+        } finally {
+            busy = false;
+        }
+        wake(server, switch (phase) {
+            case TURN -> (int) Math.clamp(TURN - (server.getGameTime() - enteredAt), 1, TURN);
+            case WORK -> 5;
+            case UNSUPPORTED, LOST, STOP -> 80;
+            default -> 20;
+        });
+    }
+
+    Component read() {
+        if (bill == null || row >= size) return skipped == 0
+                ? Component.translatable(KEY + (bill == null ? "empty" : "done"))
+                : Component.translatable(KEY + "skipped", skipped, size);
+        return Component.translatable(KEY + "row", row + 1, size, sign.getDefaultInstance().getHoverName(),
+                bill.rows().get(row).target(), Component.translatable(KEY + phase.name().toLowerCase(Locale.ROOT)));
+    }
+
+    @Override protected void saveAdditional(ValueOutput out) {
+        super.saveAdditional(out);
+        if (bill == null) return;
+        out.store("sheet", KitDocketItem.Bill.CODEC, bill);
+        out.putInt("row", row);
+        out.putInt("missed", skipped);
+        out.putLong("signed", ticket);
+        out.putBoolean("active", issued);
+        out.putLong("turned", enteredAt);
+        out.putInt("mode", phase.ordinal());
+    }
+
+    @Override protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        enteredAt = input.getLongOr("turned", -100);
+        phase = Phase.values()[Math.clamp(input.getIntOr("mode", 0), 0, Phase.values().length - 1)];
+        if (input.getBooleanOr("cap", false)) {
+            size = Math.clamp(input.getIntOr("n", 0), 0, KitOrder.LINES);
+            row = Math.clamp(input.getIntOr("i", 0), 0, size);
+            sign = input.read("mark", Identifier.CODEC).flatMap(BuiltInRegistries.ITEM::getOptional).orElse(Items.AIR);
+            return;
+        }
+        bill = input.read("sheet", KitDocketItem.Bill.CODEC).orElse(null);
+        size = bill == null ? 0 : bill.rows().size();
+        row = Math.clamp(input.getIntOr("row", 0), 0, size);
+        skipped = Math.clamp(input.getIntOr("missed", 0), 0, row);
+        ticket = input.getLongOr("signed", 0);
+        issued = input.getBooleanOr("active", false);
+        sign = bill == null || row >= size ? Items.AIR : bill.rows().get(row).item();
+        if (row == size) phase = bill == null ? Phase.EMPTY : Phase.DONE;
+    }
+
+    @Override public ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
+        // The client needs the public plate, not an operator's full order.
+        var out = new CompoundTag();
+        out.putBoolean("cap", true);
+        out.putInt("mode", phase.ordinal());
+        out.putInt("i", row);
+        out.putInt("n", size);
+        out.putLong("turned", enteredAt);
+        if (sign != Items.AIR) out.putString("mark", BuiltInRegistries.ITEM.getKey(sign).toString());
+        return out;
+    }
+}

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/thermopile"
+    },
+    "facing=east": {
+      "model": "veilmatics:block/thermopile",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/thermopile",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/thermopile",
+      "y": 270
+    }
+  }
+}

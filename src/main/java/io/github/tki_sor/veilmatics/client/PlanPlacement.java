@@ -135,6 +135,7 @@ public final class PlanPlacement {
                 || state.is(ContentRegistry.CAM_DRUM.get()) || state.is(ContentRegistry.GAP_WATCH.get())
                 || state.is(ContentRegistry.RATIO_BALANCE.get()) || state.is(ContentRegistry.WET_TOWER.get())
                 || state.is(ContentRegistry.WITNESS_RELAY.get())
+                || state.is(ContentRegistry.DEVIATION_RELAY.get())
                 || state.is(ContentRegistry.BRIDGE_CRANE.get()) || state.is(ContentRegistry.ROPEWAY_STATION.get())) {
             state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, player.getDirection());
         }
@@ -152,6 +153,7 @@ public final class PlanPlacement {
                 || state.is(ContentRegistry.MOON_POST.get()) || state.is(ContentRegistry.PRISM_MIRROR.get())
                 || state.is(ContentRegistry.RATIO_BALANCE.get()) || state.is(ContentRegistry.WET_TOWER.get())
                 || state.is(ContentRegistry.WITNESS_RELAY.get())
+                || state.is(ContentRegistry.DEVIATION_RELAY.get())
                 || state.is(ContentRegistry.ROUTE_FLAG.get())
                 || state.is(ContentRegistry.PRISM_SELECTOR.get())
                 || state.is(ContentRegistry.GAP_WATCH.get()) || state.is(ContentRegistry.STOCK_GATE.get()) ? null : state);
@@ -260,6 +262,7 @@ public final class PlanPlacement {
                 || held.is(ContentRegistry.CALL_BOARD_ITEM.get()) || held.is(ContentRegistry.GAP_WATCH_ITEM.get())
                 || held.is(ContentRegistry.RATIO_BALANCE_ITEM.get())
                 || held.is(ContentRegistry.WITNESS_RELAY_ITEM.get())
+                || held.is(ContentRegistry.DEVIATION_RELAY_ITEM.get())
                 || held.is(ContentRegistry.ROUTE_FLAG_ITEM.get())
                 || held.is(ContentRegistry.FLOAT_SWITCH_ITEM.get()) || held.is(ContentRegistry.CAM_DRUM_ITEM.get())
                 || held.is(ContentRegistry.RISER_GLASS_ITEM.get())
@@ -328,6 +331,8 @@ public final class PlanPlacement {
                 return face != base.getValue(BlockStateProperties.FACING);
             if (base.is(ContentRegistry.SHIFT_CLOCK.get())) return face == base.getValue(ShiftClockBlock.FACING).getOpposite();
         if (base.is(ContentRegistry.LINE_SEMAPHORE.get())) return face == base.getValue(LineSemaphoreBlock.FACING).getOpposite();
+            if (base.is(ContentRegistry.DEVIATION_RELAY.get()))
+                return face == base.getValue(BlockStateProperties.HORIZONTAL_FACING);
             if (base.is(ContentRegistry.WITNESS_RELAY.get()))
                 return face == base.getValue(BlockStateProperties.HORIZONTAL_FACING);
             if (base.is(ContentRegistry.RATIO_BALANCE.get()))
@@ -335,6 +340,8 @@ public final class PlanPlacement {
             return (base.is(ContentRegistry.CAM_DRUM.get()) || base.is(ContentRegistry.GAP_WATCH.get()))
                     && face.getAxis() != base.getValue(BlockStateProperties.HORIZONTAL_FACING).getAxis();
         }
+        if (held.is(ContentRegistry.DEVIATION_RELAY_ITEM.get()))
+            return face.getAxis().isHorizontal() && FlapBoardBlock.accepts(base);
         if (held.is(ContentRegistry.INDICATOR_ROD_ITEM.get())) return IndicatorRodBlock.accepts(base);
         if (held.is(ContentRegistry.FLAP_BOARD_ITEM.get())) return FlapBoardBlock.accepts(base);
         if (held.is(ContentRegistry.SHIFT_CLOCK_ITEM.get())) return ShiftClockBlock.accepts(base);
@@ -508,6 +515,7 @@ public final class PlanPlacement {
                 || planned.is(ContentRegistry.RATIO_BALANCE.get()) || planned.is(ContentRegistry.WET_TOWER.get())
                 || planned.is(ContentRegistry.ROUTE_FLAG.get())
                 || planned.is(ContentRegistry.WITNESS_RELAY.get())
+                || planned.is(ContentRegistry.DEVIATION_RELAY.get())
                 || planned.is(ContentRegistry.ROPEWAY_STATION.get())
                 || planned.is(ContentRegistry.BRIDGE_CRANE.get()) || planned.is(ContentRegistry.RECUPERATOR.get())
                 || planned.is(ContentRegistry.LOT_GATE.get())

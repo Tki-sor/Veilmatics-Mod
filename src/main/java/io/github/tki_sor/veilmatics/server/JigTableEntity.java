@@ -45,6 +45,7 @@ public final class JigTableEntity extends TransferTrayEntity implements WorldlyC
     private int lastDraw;
     private long paidAt = -100;
     private boolean busy;
+    private long token;
 
     public JigTableEntity(BlockPos pos, BlockState state) {
         super(ContentRegistry.JIG_SHUTTLE.get(), pos, state);
@@ -75,7 +76,7 @@ public final class JigTableEntity extends TransferTrayEntity implements WorldlyC
     private boolean finished() { return quota > 0 && left() == 0; }
     private int releaseLimit() { return quota == 0 ? batch.getCount() : Math.min(left(), batch.getCount()); }
     private void dispatched(int pieces) { if (quota > 0) shipped += Math.min(left(), pieces); }
-    private void continuous() { quota = stocked = shipped = 0; }
+    private void continuous() { quota = stocked = shipped = 0; token = 0; }
     int signal() { return isLocked() ? 0 : !batch.isEmpty() || finished() || phase == Phase.SENT ? 15 : charge * 12 / WORK_J; }
 
     // A passive hopper must never pull the input grid back out through
@@ -156,7 +157,7 @@ public final class JigTableEntity extends TransferTrayEntity implements WorldlyC
     /// A one-shot call-off. Count only ordinary goods already at this
     /// outlet when accepting the paper. A downstream crane taking a part
     /// later does not reopen the job indefinitely.
-    private Component order(ServerLevel server, KitDocketItem.Bill bill) {
+    private Component order(ServerLevel server, KitDocketItem.Bill bill, long serial) {
         if (busy || isLocked()) return read();
         if (blank() && bill.rows().size() == 1) {
             var set = program(server, bill.rows().getFirst().item(), null);
@@ -173,6 +174,7 @@ public final class JigTableEntity extends TransferTrayEntity implements WorldlyC
             var stack = bay.getItem(i);
             if (stack.is(product) && stack.getComponentsPatch().isEmpty()) before = Math.min(target, before + stack.getCount());
         }
+        token = serial;
         quota = target;
         stocked = before;
         shipped = 0;
@@ -185,10 +187,56 @@ public final class JigTableEntity extends TransferTrayEntity implements WorldlyC
         return Component.translatable(KEY + "accepted", product.getDefaultInstance().getHoverName(), quota, stocked, left());
     }
 
+    /// The controller carries only a request. A positive handoff transfers
+    /// no item: the actual pattern, stock and shipment remain here. A new
+    /// player job invalidates the previous owner's serial, even for the same
+    /// product, so a reloaded drum cannot claim someone else's deliveries.
+    boolean signed(long serial) {
+        return serial != 0 && serial == token && quota > 0;
+    }
+
+    boolean booked() {
+        return busy || charge > 0 || quota > 0 && !finished();
+    }
+
+    boolean index(ServerLevel server, KitOrder next, long serial) {
+        if (serial == 0 || !active(server) || booked()) return false;
+        if (next.item() != product) {
+            if (!batch.isEmpty() || !isEmpty()) return false;
+            program(server, next.item(), null);
+            if (next.item() != product || !active(server)) return false;
+        }
+        order(server, new KitDocketItem.Bill(java.util.List.of(next)), serial);
+        return signed(serial);
+    }
+
+    /// Releasing the slide during a change of die is not another delivery
+    /// on the original docket. The rear bin has to take the complete lot.
+    boolean returnOffcut(ServerLevel server, BlockPos shelf) {
+        if (batch.isEmpty()) return true;
+        if (busy || !finished() || !active(server)) return false;
+        var target = FreightBay.find(server, shelf);
+        if (target == null) return false;
+        int slot = FreightBay.landing(target, batch);
+        if (slot < 0) return false;
+        busy = true;
+        try {
+            ItemStack cargo = batch;
+            batch = ItemStack.EMPTY;
+            slide = 0;
+            target.setItem(slot, cargo.copyWithCount(cargo.getCount() + target.getItem(slot).getCount()));
+            target.setChanged();
+            if (active(server)) show(server);
+            return true;
+        } finally {
+            busy = false;
+        }
+    }
+
     Component setSample(ServerLevel server, ItemStack sample) {
         if (sample.is(ContentRegistry.SITE_DOCKET.get())) {
             var bill = sample.get(ContentRegistry.EQUIPMENT_BILL.get());
-            return bill == null ? Component.translatable(KEY + "select") : order(server, bill);
+            return bill == null ? Component.translatable(KEY + "select") : order(server, bill, 0);
         }
         if (quota > 0 && !finished()) return read();
         return program(server, sample.getComponentsPatch().isEmpty() ? sample.getItem() : Items.AIR, null);
@@ -381,6 +429,7 @@ public final class JigTableEntity extends TransferTrayEntity implements WorldlyC
         output.putInt("motor", charge);
         if (quota > 0) {
             output.putInt("goal", quota);
+            if (token != 0) output.putLong("claim", token);
             output.putInt("booked", stocked);
             output.putInt("sent", shipped);
         }
@@ -398,6 +447,7 @@ public final class JigTableEntity extends TransferTrayEntity implements WorldlyC
         charge = Math.clamp(input.getIntOr("motor", 0), 0, WORK_J);
         product = item(input, "product");
         quota = blank() ? 0 : Math.clamp(input.getIntOr("goal", 0), 0, (1 << 20) - 1);
+        token = quota > 0 ? input.getLongOr("claim", 0) : 0;
         stocked = Math.clamp(input.getIntOr("booked", 0), 0, quota);
         shipped = Math.clamp(input.getIntOr("sent", 0), 0, quota - stocked);
         if (input.getIntOr("display", -1) >= 0) {

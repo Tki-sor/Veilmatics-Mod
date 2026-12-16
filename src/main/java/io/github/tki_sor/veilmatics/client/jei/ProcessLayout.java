@@ -39,6 +39,7 @@ enum ProcessLayout {
     DISCHARGE("discharge", CellPowerPlate::slots, CellPowerPlate::new),
     TURBINE("steam", SteamPlate::slots, SteamPlate::new),
     RECUPERATOR("recovery", RecoveryPlate::slots, RecoveryPlate::new),
+    MIST("mist_bench", MistPlate::slots, MistPlate::new),
     JACKET("cooling", CoolingPlate::slots, CoolingPlate::new),
     MAGMA("magma", LavaPlate::slots, LavaPlate::new),
     ROCK("condensing", CondensingPlate::slots, CondensingPlate::new),
@@ -67,6 +68,7 @@ enum ProcessLayout {
     SUN("sundial", SolarPlate::slots, SolarPlate::new),
     NIGHT("dusk_glass", AfterglowPlate::slots, AfterglowPlate::new),
     FEEDER("span_yard", SpanPlate::slots, SpanPlate::new),
+    DEMAND("relay_bench", DemandPlate::slots, DemandPlate::new),
     DRUM("interlock", InterlockPlate::slots, InterlockPlate::new);
 
     static final String MODULE = "veilmatics.module";
@@ -120,6 +122,7 @@ enum ProcessLayout {
         return switch (path) {
             case "power_grid/night" -> NIGHT;
             case "power_grid/span" -> FEEDER;
+            case "power_grid/relay" -> DEMAND;
             case "warehousing/replenishment" -> HOIST;
             case "warehousing/ropeway" -> ROPE;
             case "warehousing/rail_yard" -> RAIL_YARD;
@@ -129,6 +132,7 @@ enum ProcessLayout {
             case "warehousing/case_exchange" -> CASES;
             case "warehousing/banding" -> PACK;
             case "steam_power/surge_cooling" -> JACKET;
+            case "steam_power/wet_tower" -> MIST;
             case "steam_power/heat_bank" -> RECUPERATOR;
             case "pumping/surge_buffer" -> SURGE;
             case "pumping/rain_catchment" -> CANOPY;
@@ -167,6 +171,7 @@ enum ProcessLayout {
         if (plate instanceof LotPlate lot) lot.focus(focuses);
         if (plate instanceof ShiftPlate clock) clock.focus(focuses);
         if (plate instanceof TracePlate chart) chart.focus(focuses);
+        if (plate instanceof DemandPlate load) load.focus(focuses);
         if (plate instanceof EchoPlate echo) echo.focus(focuses);
         var adjustable = slots.stream().filter(plate::adjustable).toList();
         if (!adjustable.isEmpty()) plate.adjustableSlots(adjustable);

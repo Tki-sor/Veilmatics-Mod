@@ -10,6 +10,9 @@ import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.RockCondenserBlock;
 import io.github.tki_sor.veilmatics.server.PortStencil;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
+import io.github.tki_sor.veilmatics.simulation.CondensingJacket;
+import io.github.tki_sor.veilmatics.simulation.MistTrial;
+import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -57,6 +60,10 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
         if (screen.showingInstruments() && menu.machine() == PortStencil.TANK && menu.courses() > 0
                 && InstrumentArea.COURSES.hit(mouseX, mouseY) && mouseX < 55 + 9 * menu.courses())
             return List.of(new Catchment(menu.courses(), menu.waterMb() + menu.overheadMb()));
+        if (screen.showingInstruments() && menu.machine() == PortStencil.TANK && menu.jacketMistMask() != 0) {
+            var seat = Evaporator.at(menu, mouseX, mouseY);
+            if (seat.isPresent()) return List.of(seat.get());
+        }
         if (screen.showingInstruments() && menu.machine() == PortStencil.TANK && menu.regenerators() > 0
                 && InstrumentArea.RECUPERATOR.hit(mouseX, mouseY))
             return List.of(new Recovery(menu.hotPlates(), menu.freePlates(), Integer.bitCount(menu.jacketVentMask() & 63)));
@@ -82,6 +89,37 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
             tip.add(MachineRecipe.text("desk.read"));
         }
 
+    }
+
+    /// On a multi-seat reservoir each vertical glyph points to exactly
+    /// one seat. Keep the heat scale, fins and bare vents on the air page.
+    private record Evaporator(Rect2i area, MistTrial.Setup sample) implements IGuiClickableArea {
+        static Optional<Evaporator> at(MachinePortsMenu menu, double x, double y) {
+            int index = ((int)x - 107) / 11;
+            int left = 107 + 11 * index;
+            if (index < 2 || index >= 6 || x < left || x >= left+9 || y < 132 || y >= 144)
+                return Optional.empty();
+            int bit = 1 << index;
+            if ((menu.jacketMistMask() & bit) == 0) return Optional.empty();
+            int vents = Integer.bitCount(menu.jacketVentMask());
+            int dry = menu.jacketDucts() + vents * CondensingJacket.FACE_W / CondensingJacket.DUCT_W;
+            var sample = new MistTrial.Setup(menu.waterMb() + menu.overheadMb(),
+                    menu.floorBuckets() * ProcessWater.BUCKET_MB, menu.jacketHeatJ(), dry,
+                    (menu.jacketClosedMask() & bit) != 0, (menu.jacketFlushMask() & bit) != 0);
+            return Optional.of(new Evaporator(new Rect2i(left,132,9,12), sample));
+        }
+
+        @Override public Rect2i getArea() { return area; }
+        @Override public void getTooltip(ITooltipBuilder tip) {
+            tip.add(MachineRecipe.text("mist.read",EngineeringUnits.volume(sample.waterMb()),
+                    EngineeringUnits.energy(sample.residualJ())));
+            tip.add(MachineRecipe.text("mist.local"));
+        }
+        @Override public void onClick(IFocusFactory ignored, IRecipesGui gui) {
+            MachineBook.open(Machine.STEAM_POWER.recipeId("wet_tower"), page -> {
+                if (page instanceof MistPlate bench) bench.seed(sample);
+            });
+        }
     }
 
     /// Inspection copies a point in time, never a live menu or writable tank.

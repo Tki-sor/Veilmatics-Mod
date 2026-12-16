@@ -15,6 +15,7 @@ import io.github.tki_sor.veilmatics.simulation.FeederTrial;
 import io.github.tki_sor.veilmatics.simulation.ThermalSand;
 import io.github.tki_sor.veilmatics.simulation.DemandWatch;
 import io.github.tki_sor.veilmatics.simulation.DemandTape;
+import io.github.tki_sor.veilmatics.simulation.DemandTrial;
 import io.github.tki_sor.veilmatics.simulation.TransferContacts;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import java.util.Arrays;
@@ -150,6 +151,43 @@ public final class ElectricalRuleTest {
             throw new AssertionError("remove cable");
         meter.restore(4,5001,false);
         if (meter.watts()!=0 || meter.threshold()!=8000 || meter.peak()!=5001) throw new AssertionError("reload watch");
+    }
+
+    private static void demandBench() {
+        var paper = new DemandTape(3, 1, 3, java.util.List.of(6000, 5000, 5000, 5000, 5000, 5000, 0, 0));
+        var trial = new DemandTrial(paper);
+        check(trial.onSite() && trial.period() == 80 && trial.beat(1.0) == 7);
+        check(!trial.tripped(0) && !trial.tripped(.1249) && trial.tripped(.125) && !trial.tripped(.875));
+        trial.mark(4);
+        check(trial.original(0) && !trial.output(0));
+        trial.begin(0, 0);
+        trial.draw(6, 6000);
+        trial.draw(7, 8000);
+        for (int i=0; i<7; i++) check(trial.demand(i) == 1000*i);
+        trial.begin(7, 7000);
+        trial.draw(-1, 0);
+        for (int i=0; i<8; i++) check(trial.demand(i) == 1000*i);
+        check(trial.sketch() && trial.original(0) && trial.previous(7) == 0);
+        trial.reset();
+        check(!trial.sketch() && trial.mark() == 3 && trial.output(0));
+        for (int f=0; f<3; f++) {
+            trial.next();
+            for (int mark=1; mark<=4; mark++) {
+                trial.mark(mark);
+                var checkMeter = new DemandWatch();
+                checkMeter.restore(mark, 0, false);
+                for (int i=0; i<trial.size(); i++) {
+                    checkMeter.sample(trial.demand(i));
+                    if (!trial.onSite()) check(checkMeter.shed() == trial.output(i));
+                    check(trial.tripped((i+1)/(double)trial.size()) == trial.output(i));
+                }
+            }
+        }
+        check(trial.onSite() && trial.demand(0) == 6000);
+        var instant = new DemandTrial(new DemandTape(2, 0, 2, java.util.List.of(3158)));
+        instant.begin(3, 9900);
+        instant.draw(-10, -415);
+        check(instant.size() == 1 && instant.demand(0) == 0 && instant.previous(0) == 3158);
     }
 
     private static void demandTape() {
@@ -373,6 +411,7 @@ public final class ElectricalRuleTest {
         thermalSand();
         demandWatch();
         demandTape();
+        demandBench();
         check(Electrical.CABLE_W == 8_000 && Electrical.VOLTAGE * Electrical.CABLE_A == Electrical.CABLE_W);
         check(PowerWindow.LINE_J == 4_000 && PowerWindow.TICKS == 10);
         check(Electrical.workshopWatts(false) == 2_000 && Electrical.workshopWatts(true) == 4_000);
