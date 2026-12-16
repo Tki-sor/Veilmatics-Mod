@@ -69,7 +69,10 @@ public final class WorkshopItemTooltips {
         var g = event.getGuiGraphics();
         var hint = Component.translatable("tooltip.veilmatics.casing_preview",
                 fit.getHoverName().copy().withColor(0x8cdcc5), fit.getCount()).withColor(PURPOSE);
-        g.setTooltipForNextFrame(hint, g.mouseX(), g.mouseY());
+        // Tooltip adornments must describe the previewed item, not the old
+        // shell under the pointer (a vanilla barrel may become a mod crate).
+        g.setComponentTooltipForNextFrame(Minecraft.getInstance().font, List.of(hint),
+                g.mouseX(), g.mouseY(), fit, null);
     }
 
     private static String beltStep(boolean fast) {
