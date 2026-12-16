@@ -59,6 +59,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         boolean carriage;
         Direction fork;
         float forkOffset;
+        LandingTicket ticket;
     }
 
     @Override
@@ -75,8 +76,17 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         state.push = false;
         state.carriage = false;
         state.fork = null;
+        if (state.ticket != null) state.ticket.clear();
         var level = entity.getLevel();
         if (level == null || entity.getBlockPos().getY() > WorkshopCutaway.ceiling()) return;
+        if (entity.getBlockState().getBlock() instanceof LandingHeadBlock
+                && entity.getBlockPos().closerToCenterThan(camera, 18)) {
+            var sample = entity.landingSample();
+            if (sample != null) {
+                if (state.ticket == null) state.ticket = new LandingTicket();
+                state.ticket.extract(sample, models, level, TransportBlock.output(entity.getBlockState()));
+            }
+        }
         var cargo = entity.cargo();
         if (cargo.isEmpty()) return;
         models.updateForTopItem(state.item, cargo, ItemDisplayContext.FIXED, level, null, 0);
@@ -256,6 +266,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
 
     @Override
     public void submit(State state, PoseStack poses, SubmitNodeCollector collector, CameraRenderState camera) {
+        if (state.ticket != null) state.ticket.draw(poses, collector, state.lightCoords);
         if (state.item.isEmpty()) return;
         if (state.carriage) LiftCarriage.submit(state, poses, collector);
         if (state.push) shuttle(state, poses, collector);

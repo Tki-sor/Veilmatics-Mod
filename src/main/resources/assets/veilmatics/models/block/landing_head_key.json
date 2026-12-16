@@ -6,6 +6,9 @@
   },
   "elements": [
     {"from": [0.5, 12, 6.75], "to": [2.5, 12.5, 9.2], "faces": {"north": {"uv": [0, 12, 4, 16], "texture": "#hoist"}, "east": {"uv": [0, 12, 4, 16], "texture": "#hoist"}, "south": {"uv": [0, 12, 4, 16], "texture": "#hoist"}, "west": {"uv": [0, 12, 4, 16], "texture": "#hoist"}, "up": {"uv": [0, 12, 4, 16], "texture": "#hoist", "rotation": 90}}},
-    {"from": [13.5, 12, 6.75], "to": [15.5, 12.5, 9.2], "faces": {"north": {"uv": [0, 12, 4, 16], "texture": "#hoist"}, "east": {"uv": [0, 12, 4, 16], "texture": "#hoist"}, "south": {"uv": [0, 12, 4, 16], "texture": "#hoist"}, "west": {"uv": [0, 12, 4, 16], "texture": "#hoist"}, "up": {"uv": [0, 12, 4, 16], "texture": "#hoist", "rotation": 90}}}
+    {"from": [13.5, 12, 6.75], "to": [15.5, 12.5, 9.2], "faces": {"north": {"uv": [0, 12, 4, 16], "texture": "#hoist"}, "east": {"uv": [0, 12, 4, 16], "texture": "#hoist"}, "south": {"uv": [0, 12, 4, 16], "texture": "#hoist"}, "west": {"uv": [0, 12, 4, 16], "texture": "#hoist"}, "up": {"uv": [0, 12, 4, 16], "texture": "#hoist", "rotation": 90}}},
+    {"from": [13, 8.4, 2], "to": [15, 10.2, 5], "faces": {"north": {"uv": [0, 0, 4, 8], "texture": "#hoist"}, "east": {"uv": [0, 0, 4, 8], "texture": "#hoist"}, "south": {"uv": [0, 0, 4, 8], "texture": "#hoist"}, "west": {"uv": [0, 0, 4, 8], "texture": "#hoist"}}},
+    {"from": [11.5, 10.2, 1.25], "to": [16, 11.1, 5.75], "faces": {"north": {"uv": [4, 0, 8, 8], "texture": "#hoist"}, "east": {"uv": [4, 0, 8, 8], "texture": "#hoist"}, "south": {"uv": [4, 0, 8, 8], "texture": "#hoist"}, "west": {"uv": [4, 0, 8, 8], "texture": "#hoist"}, "up": {"uv": [4, 0, 5, 1], "texture": "#hoist"}, "down": {"uv": [5, 0, 8, 2], "texture": "#hoist"}}},
+    {"from": [11.85, 11.1, 1.6], "to": [15.65, 11.25, 5.4], "faces": {"north": {"uv": [0, 8, 8, 12], "texture": "#hoist"}, "east": {"uv": [0, 8, 8, 12], "texture": "#hoist"}, "south": {"uv": [0, 8, 8, 12], "texture": "#hoist"}, "west": {"uv": [0, 8, 8, 12], "texture": "#hoist"}, "up": {"uv": [2, 11, 7, 12], "texture": "#hoist"}}}
   ]
 }

@@ -153,6 +153,15 @@ public final class TransportBlockEntity extends BlockEntity {
     }
 
     /// 失效样品保留锁定，避免重载后把货投到另一条线。
+    /// The enamel tag shows only the public catalogue item chosen on this gate.
+    /// It is never a copy of a parcel, of the player's hand or of a remote inventory.
+    public @Nullable Item landingSample() {
+        var state = getBlockState();
+        if (!(state.getBlock() instanceof LandingHeadBlock) || !state.getValue(LandingHeadBlock.KEYED)) return null;
+        Item sample = filterItem();
+        return sample == Items.AIR ? null : sample;
+    }
+
     @Nullable Item filterItem() {
         if (filter == null) return null;
         Item item = BuiltInRegistries.ITEM.getOptional(filter).orElse(Items.AIR);
