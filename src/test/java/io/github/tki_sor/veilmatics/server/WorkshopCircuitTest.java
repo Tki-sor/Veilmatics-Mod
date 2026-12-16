@@ -155,6 +155,22 @@ public final class WorkshopCircuitTest {
             for (int elapsed = 0; elapsed <= WorkshopFreight.MINUTE; ++elapsed) {
                 if (elapsed >= line.firstTicks() && (elapsed - line.firstTicks()) % step == 0) sum += line.parallel();
                 equal(line.delivered(elapsed), sum);
+
+                // One complete cold start, including the first crate, not
+                // just the steady interval or the number at the receiver.
+                var flight = line.flight(elapsed, true);
+                long picked = (elapsed + step / 2) / step;
+                long onBelt = 0;
+                for (int age = flight.youngest(0); age < flight.end(); age += flight.cadence()) {
+                    equal(flight.serial(age), picked - 1 - onBelt);
+                    ++onBelt;
+                }
+                equal(sum + onBelt * line.parallel(), picked * line.parallel());
+                int cut = flight.travel() / 2;
+                long front = 0, back = 0;
+                for (int age = flight.youngest(0); age < Math.min(cut, flight.end()); age += flight.cadence()) ++front;
+                for (int age = flight.youngest(cut); age < flight.end(); age += flight.cadence()) ++back;
+                equal(front + back, onBelt);
             }
             equal(sum, line.firstMinute());
         }

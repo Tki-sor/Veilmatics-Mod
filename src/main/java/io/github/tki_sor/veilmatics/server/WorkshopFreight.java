@@ -40,9 +40,24 @@ public enum WorkshopFreight {
     public record Bank(long parallel, long dedicated, int length, boolean fast, OptionalLong coldLanes) {
         public long firstTicks() { return BeltTransfer.firstTicks(length, fast); }
         public long firstMinute() { return delivered(MINUTE); }
+
+        public Flight flight(int elapsed, boolean cold) {
+            int pickup = BeltTransfer.stepTicks(fast);
+            return new Flight(elapsed - pickup, Math.toIntExact(firstTicks() - pickup), 2 * pickup, cold);
+        }
+
         public long delivered(long elapsed) {
             return parallel * BeltTransfer.delivered(elapsed, length, fast);
         }
+    }
+
+    /// Per-lane view after the first pickup. The first parcel is numbered
+    /// zero. At the exact handoff tick it has left the belt and belongs
+    /// only to delivered(). A warm view allows pre-existing cargo.
+    public record Flight(int elapsed, int travel, int cadence, boolean cold) {
+        public int youngest(int start) { return start + Math.floorMod(elapsed - start, cadence); }
+        public int end() { return cold ? Math.min(travel, elapsed + 1) : travel; }
+        public int serial(int age) { return (elapsed - age) / cadence; }
     }
 
     /// Full stores at pickup, empty lanes, free receiver, no splitter, lift
