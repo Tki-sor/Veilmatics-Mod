@@ -162,31 +162,47 @@ final class FactorySpace {
             long row = (long)dy * dy + Math.abs(y - top - h/2);
             long rowFloor = row + (dy < gap ? closest + w/2 : 0);
             if (rowFloor >= best) continue;
-            int west = MARGIN, east = width - MARGIN - w;
-            for (int i = 0; i < options; i++) {
-                int left = candidate(i, true, x, w, gap, width);
-                if (left < west || left > east) continue;
-                int dx = distance(x, left, w);
-                if (dx < gap && dy < gap) continue;
-                long score = row + (long)dx * dx + Math.abs(x - left - w/2);
-                if (score >= best) continue;
-                int k = 0;
-                while (k < blocked.size() && !blocked.get(k).touches(left, top, w, h, PAD)) k++;
-                if (k == blocked.size()) {
-                    if (score == floor) return new Rect(left, top, w, h);
-                    best = score;
-                    bx = left;
-                    by = top;
-                    if (score == rowFloor) break;
-                } else {
-                    // If the obstacle runs to a screen edge, the entire
-                    // strip behind it is unavailable on this row.
-                    Rect obstacle = blocked.get(k);
-                    if (west + w + PAD > obstacle.x) west = obstacle.right() + PAD;
-                    if (east < obstacle.right() + PAD) east = obstacle.x - w - PAD;
-                    if (west > east) break;
+            // The horizontal score decreases towards centre on either side.
+            // Start at its minimum (or the protected gap), jumping all the way
+            // out of each overlapping interval. Scan again only if a jump can
+            // have touched an earlier obstacle. No temporary interval lists.
+            int west = dy < gap ? x - gap - w : x - w / 2;
+            int east = dy < gap ? x + gap : west;
+            int right = width - MARGIN - w;
+            west = Math.min(west, right);
+            east = Math.max(east, MARGIN);
+            boolean moved = true;
+            while (moved && (west >= MARGIN || east <= right)) {
+                moved = false;
+                for (int i = 0; i < blocked.size(); i++) {
+                    Rect other = blocked.get(i);
+                    if (top >= other.bottom() + PAD || top + h + PAD <= other.y) continue;
+                    int lo = other.x - w - PAD, hi = other.right() + PAD;
+                    if (west > lo && west < hi) {
+                        west = lo;
+                        moved = i > 0;
+                    }
+                    if (east > lo && east < hi) {
+                        east = hi;
+                        moved = i > 0;
+                    }
                 }
             }
+            int left = west;
+            if (east <= right) {
+                if (west < MARGIN) left = east;
+                else if (east != west) {
+                    long a = penalty(x, west, w), b = penalty(x, east, w);
+                    if (b < a || b == a && preferred(x, east, west, w, gap, options)) left = east;
+                }
+            }
+            if (left < MARGIN) continue;
+            long score = row + penalty(x, left, w);
+            if (score >= best) continue;
+            if (score == floor) return new Rect(left, top, w, h);
+            best = score;
+            bx = left;
+            by = top;
         }
         return bx < 0 ? null : new Rect(bx, by, w, h);
     }
@@ -200,6 +216,21 @@ final class FactorySpace {
         } finally {
             blocked.removeLast();
         }
+    }
+
+    private static long penalty(int x, int left, int width) {
+        int dx = distance(x, left, width);
+        return (long) dx * dx + Math.abs(x - left - width / 2);
+    }
+
+    /// Keep the original tie-break (near edge, far edge, centre, viewport,
+    /// then obstacle edges in insertion order). Relevant only for a tie.
+    private boolean preferred(int x, int east, int west, int w, int gap, int options) {
+        for (int i = 0; i < options; i++) {
+            int edge = candidate(i, true, x, w, gap, width);
+            if (edge == east || edge == west) return edge == east;
+        }
+        return false;
     }
 
     private int candidate(int index, boolean horizontal, int center, int size, int gap, int dimension) {
