@@ -352,7 +352,7 @@ public final class PowerLineOverlay {
     private static boolean ratedLine(ClientLevel level, BlockPos pos) {
         var block = level.getBlockState(pos).getBlock();
         return block instanceof PowerCableBlock || block instanceof PowerDisconnectBlock
-                || block == ContentRegistry.FEEDER_GOVERNOR.get()
+                || block == ContentRegistry.FEEDER_GOVERNOR.get() || block == ContentRegistry.SUPPLY_YOKE.get()
                 || block == ContentRegistry.STEAM_GENERATOR.get() || block == ContentRegistry.MOON_CELL_GENERATOR.get();
     }
 

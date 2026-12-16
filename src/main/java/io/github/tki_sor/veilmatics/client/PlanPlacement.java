@@ -64,7 +64,7 @@ public final class PlanPlacement {
                 || state.is(ContentRegistry.ELECTROLYSIS_CELL.get()) || state.is(ContentRegistry.ARCANE_ASSEMBLER.get())
                 || state.is(ContentRegistry.POWERED_MINE.get()) || state.is(ContentRegistry.POWER_ACCUMULATOR.get())
                 || state.is(ContentRegistry.MOON_CELL_GENERATOR.get()) || state.is(ContentRegistry.METERED_FEEDER.get())
-                || state.is(ContentRegistry.FLYWHEEL_STARTER.get())
+                || state.is(ContentRegistry.FLYWHEEL_STARTER.get()) || state.is(ContentRegistry.SUPPLY_YOKE.get())
                 || state.is(ContentRegistry.ELECTRIC_MOTOR.get()) || state.is(ContentRegistry.RIVER_PUMP.get())
                 || state.is(ContentRegistry.RELAY_PUMP.get())
                 || state.is(ContentRegistry.ROCK_CONDENSER.get())
@@ -170,7 +170,7 @@ public final class PlanPlacement {
                 || block == ContentRegistry.CRANE_RAIL.get()
                 || block == ContentRegistry.PIPE_STAND.get()
                 || block == ContentRegistry.POWER_CABLE.get() || block == ContentRegistry.POWER_DISCONNECT.get()
-                || block == ContentRegistry.FEEDER_GOVERNOR.get();
+                || block == ContentRegistry.FEEDER_GOVERNOR.get() || block == ContentRegistry.SUPPLY_YOKE.get();
     }
 
     static boolean inlinePart(BlockState state) {
@@ -182,7 +182,8 @@ public final class PlanPlacement {
     }
 
     static boolean powerPart(ItemStack stack) {
-        return stack.is(ContentRegistry.POWER_CABLE_ITEM.get()) || inlinePart(stack);
+        return stack.is(ContentRegistry.POWER_CABLE_ITEM.get()) || inlinePart(stack)
+                || stack.is(ContentRegistry.SUPPLY_YOKE_ITEM.get());
     }
 
     /// face 是支撑物朝向待放格的那一面，接头判断则从待放格看回支撑物。
@@ -190,7 +191,7 @@ public final class PlanPlacement {
         /// 凝岩器背口只接受铜缆；闸刀接在铜缆之外。
         if (base.is(ContentRegistry.ROCK_CONDENSER.get()) && !held.is(ContentRegistry.POWER_CABLE_ITEM.get())) return false;
         return (!base.hasBlockEntity() || base.is(ContentRegistry.POWER_ACCUMULATOR.get())
-                || base.getBlock() instanceof PowerInlet)
+                || base.is(ContentRegistry.SUPPLY_YOKE.get()) || base.getBlock() instanceof PowerInlet)
                 && PowerCableBlock.connects(face.getOpposite(), base);
     }
 

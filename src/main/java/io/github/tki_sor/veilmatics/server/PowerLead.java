@@ -54,6 +54,12 @@ public final class PowerLead {
                 return count == 1 ? End.SOCKET : End.CABLE;
             points[count++] = at;
             if (governor) continue;
+            if (state.getBlock() instanceof SupplyYokeBlock) {
+                if (state.getValue(SupplyYokeBlock.FACING) != heading.getOpposite()) return End.REVERSED;
+                if (!state.getValue(SupplyYokeBlock.LOCK)) return End.FORK;
+                heading = SupplyYokeBlock.inlet(state, false);
+                continue;
+            }
             if (gate) {
                 if (state.getValue(PowerDisconnectBlock.OPEN)) return End.OPEN;
                 if (!PowerDisconnectBlock.allowsSearch(state, heading)) return End.REVERSED;

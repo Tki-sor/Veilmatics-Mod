@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "veilmatics:power_cable",
+    "S": "veilmatics:steel_plate",
+    "D": "veilmatics:power_disconnect",
+    "E": "veilmatics:etched_crystal",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    " C ",
+    "DED",
+    "SRS"
+  ],
+  "result": {
+    "id": "veilmatics:supply_yoke",
+    "count": 1
+  }
+}

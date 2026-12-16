@@ -15,7 +15,7 @@ DATA = ROOT / "data/veilmatics"
 ELECTRIC = ("steam_generator", "power_cable", "electrolysis_cell", "arcane_assembler")
 EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "mechanical_press", "shaft",
                 "water_wheel", "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
-CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "powered_mine", "power_accumulator", "tally_counter", "stock_sensor", "moon_cell_generator",
+CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "supply_yoke", "powered_mine", "power_accumulator", "tally_counter", "stock_sensor", "moon_cell_generator",
           "metered_feeder", "electric_motor", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge",
           "ridge_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "surge_tank",
           "service_deck", "guard_rail", "work_lamp", "line_semaphore", "pallet_rack", "stacker", "cam_drum", "bridge_crane")
@@ -345,6 +345,13 @@ def check_blockstates():
     ], charge=range(9))
     horizontal("electric_motor", lambda work: ["electric_motor" + ("_reserve" if work else "")], work=range(18))
     horizontal("flywheel_starter", lambda stage: ["flywheel_starter"], stage=range(7))
+    horizontal("supply_yoke", lambda second, locked, live: ["supply_yoke"],
+               second=boolean, locked=boolean, live=range(4))
+    yoke = load(ASSETS / "items/supply_yoke.json")["model"]
+    require(yoke["type"] == "minecraft:composite" and
+            [part["model"] for part in yoke["models"]] ==
+            ["veilmatics:block/supply_yoke", "veilmatics:block/supply_yoke_contacts"],
+            "Both ceramic contacts must be visible on the supply yoke item")
     flywheel = load(ASSETS / "items/flywheel_starter.json")["model"]
     require(flywheel["type"] == "minecraft:composite" and
             [part["model"] for part in flywheel["models"]] ==

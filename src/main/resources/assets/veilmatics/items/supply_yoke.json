@@ -1,0 +1,15 @@
+{
+  "model": {
+    "type": "minecraft:composite",
+    "models": [
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/supply_yoke"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/supply_yoke_contacts"
+      }
+    ]
+  }
+}

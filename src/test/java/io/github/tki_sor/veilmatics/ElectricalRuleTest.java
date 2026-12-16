@@ -4,6 +4,7 @@ import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.FeederShare;
 import io.github.tki_sor.veilmatics.simulation.FlywheelRule;
+import io.github.tki_sor.veilmatics.simulation.TransferContacts;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import java.util.Arrays;
 import java.util.Random;
@@ -27,6 +28,7 @@ public final class ElectricalRuleTest {
         movingBoundary();
         governor();
         flywheel();
+        transferContacts();
     }
 
     private static void flywheel() {
@@ -60,6 +62,36 @@ public final class ElectricalRuleTest {
         }
         check(sparse.angle(71, .5f, 0) == sparse.angle(999_999, 0, 0));
         check(sparse.angle(0, 0, 0) == 0);
+    }
+
+    private static void transferContacts() {
+        var meter = new TransferContacts();
+        check(meter.read(700) == 0);
+        meter.deliver(700, false, 250);
+        meter.deliver(700, true, 750);
+        meter.deliver(703, false, 1000);
+        int sample = meter.read(709);
+        check(TransferContacts.watts(sample, false) == 2500);
+        check(TransferContacts.watts(sample, true) == 1500);
+        check(TransferContacts.signal(TransferContacts.mask(sample), false) == 15);
+        sample = meter.read(710);
+        check(TransferContacts.watts(sample, false) == 2000 && TransferContacts.watts(sample, true) == 0);
+        check(TransferContacts.signal(TransferContacts.mask(sample), true) == 10);
+        check(meter.settled(710) == 3);
+        meter.deliver(710, true, 3000);
+        check(meter.settled(710) == 3 && meter.settled(711) == 3);
+        check(meter.settled(713) == 3 && meter.settled(714) == 2);
+        check(TransferContacts.signal(TransferContacts.mask(meter.read(713)), true) == 5);
+        check(meter.read(720) == 0);
+        meter.deliver(999, true, 4000);
+        check(TransferContacts.watts(meter.read(999), true) == Electrical.CABLE_W);
+        meter.deliver(100, false, 4000);
+        check(meter.read(100) == 4000);
+        var blade = new TransferContacts.Blade();
+        check(blade.sample(9, 0, false) == 0);
+        check(blade.sample(10, 0, true) == 0 && blade.sample(11, 0, true) == .5f);
+        check(blade.sample(12, 0, true) == 1 && blade.sample(13, 0, false) == 1);
+        check(blade.sample(15, 0, false) == .5f && blade.sample(17, 0, false) == 0);
     }
 
     private static void governor() {

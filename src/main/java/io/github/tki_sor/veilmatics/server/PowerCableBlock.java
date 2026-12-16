@@ -87,7 +87,7 @@ public final class PowerCableBlock extends PipeBlock {
 
     public static boolean isConductor(BlockState state) {
         return state.getBlock() instanceof PowerCableBlock || state.getBlock() instanceof PowerDisconnectBlock
-                || state.getBlock() instanceof FeederGovernorBlock;
+                || state.getBlock() instanceof FeederGovernorBlock || state.getBlock() instanceof SupplyYokeBlock;
     }
 
     public static boolean isProbeTarget(BlockState state) {
@@ -95,6 +95,7 @@ public final class PowerCableBlock extends PipeBlock {
     }
 
     static boolean steamPort(BlockState rear, Direction inlet) {
+        if (rear.getBlock() instanceof SupplyYokeBlock) return rear.getValue(SupplyYokeBlock.FACING) == inlet.getOpposite();
         if (rear.getBlock() instanceof SteamGeneratorBlock) {
             return rear.getValue(SteamGeneratorBlock.FACING) == inlet.getOpposite();
         }
@@ -119,6 +120,7 @@ public final class PowerCableBlock extends PipeBlock {
 
     /// 铜缆还可以接负载和蓄电箱的充电口。
     public static boolean connects(Direction side, BlockState neighbor) {
+        if (neighbor.getBlock() instanceof SupplyYokeBlock) return SupplyYokeBlock.port(neighbor, side.getOpposite());
         if (neighbor.getBlock() instanceof PowerAccumulatorBlock) {
             return neighbor.getValue(PowerAccumulatorBlock.FACING).getAxis() == side.getAxis();
         }
@@ -150,6 +152,7 @@ public final class PowerCableBlock extends PipeBlock {
     }
 
     private static boolean connects(Level level, BlockPos pos, Direction side, BlockState neighbor) {
+        if (neighbor.getBlock() instanceof SupplyYokeBlock) return SupplyYokeBlock.port(neighbor, side.getOpposite());
         if (neighbor.getBlock() instanceof PowerAccumulatorBlock
                 && MachinePorts.resolved(level, pos, Role.POWER, neighbor.getValue(PowerAccumulatorBlock.FACING)
                         .getOpposite()) == side.getOpposite()) return true;
@@ -334,11 +337,15 @@ public final class PowerCableBlock extends PipeBlock {
                 int unit = PowerWindow.LINE_J;
                 grid.record(source, now, owner, unit, unit, unit, 0);
                 GridObservers.paid(level, source, this, unit);
+                BlockPos upstream = source;
                 for (Link step = this; step != null; step = step.previous) {
                     grid.record(step.pos, now, owner, unit, unit, unit, 0);
                     if (step.state.getBlock() instanceof FeederGovernorBlock)
                         FeederGovernorBlock.paid(level, step.pos, step.state);
+                    else if (step.state.getBlock() instanceof SupplyYokeBlock)
+                        SupplyYokeBlock.paid(level, step.pos, step.state, upstream, unit);
                     else if (step.length > 0) level.scheduleTick(step.pos, step.state.getBlock(), INTERVAL);
+                    upstream = step.pos;
                 }
             }
             return new Reading(block, source.immutable(), length, Finding.READY);
@@ -362,8 +369,9 @@ public final class PowerCableBlock extends PipeBlock {
         private final LongOpenHashSet seen = new LongOpenHashSet(MAX_CABLES);
         private final Link[] queue = new Link[MAX_CABLES];
         private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        private int head, size;
-        private boolean busy;
+        private Link @Nullable [] standby;
+        private int head, size, waiting;
+        private boolean busy, fallback;
 
         private static Walk borrow() {
             Walk walk = LOCAL.get();
@@ -377,16 +385,30 @@ public final class PowerCableBlock extends PipeBlock {
             queue[size++] = step;
         }
 
+        /// A remote preferred source wins over a backup touching the same yoke.
+        /// Defer only the second socket, not its neighbours. Unused standby
+        /// lines do not spend a node, acquire a quota or light a boiler.
+        private void defer(Link yoke) {
+            if (standby == null) standby = new Link[MAX_CABLES];
+            standby[waiting++] = yoke;
+        }
+
         private @Nullable Link poll() {
-            return head == size ? null : queue[head++];
+            fallback = head == size;
+            if (!fallback) return queue[head++];
+            if (waiting == 0 || standby == null) return null;
+            var next = standby[--waiting];
+            standby[waiting] = null;
+            return next;
         }
 
         @Override
         public void close() {
             Arrays.fill(queue, 0, size, null);
             seen.clear();
-            head = size = 0;
-            busy = false;
+            if (waiting != 0) Arrays.fill(standby, 0, waiting, null);
+            head = size = waiting = 0;
+            fallback = busy = false;
         }
     }
 
@@ -456,6 +478,7 @@ public final class PowerCableBlock extends PipeBlock {
                 return PowerDisconnectBlock.automatic(start.state) ? NO_SOURCE : OPEN_SWITCH;
             }
             if (!(start.state.getBlock() instanceof FeederGovernorBlock)
+                    && !(start.state.getBlock() instanceof SupplyYokeBlock)
                     && level.getBlockTicks().hasScheduledTick(start.pos, start.state.getBlock())) return COOLING;
         }
         boolean commit = request == Request.DRAW;
@@ -471,9 +494,14 @@ public final class PowerCableBlock extends PipeBlock {
         Link tail = start;
         while (tail != null) {
             BlockState[] remaining = null;
+            Direction selected = null;
+            if (tail.state.getBlock() instanceof SupplyYokeBlock) {
+                if (!walk.fallback && !tail.state.getValue(SupplyYokeBlock.LOCK)) walk.defer(tail);
+                selected = SupplyYokeBlock.inlet(tail.state, walk.fallback);
+            }
             for (int i = 0; i < SIDES.length; i++) {
                 Direction side = SIDES[i];
-                if (!tail.allowsExit(level, side, steamInlet)) continue;
+                if (selected != null ? selected != side : !tail.allowsExit(level, side, steamInlet)) continue;
                 var probe = walk.cursor.setWithOffset(tail.pos, side);
                 if (probe.equals(start.pos) || walk.seen.contains(probe.asLong())) continue;
                 BlockState state;
@@ -498,7 +526,9 @@ public final class PowerCableBlock extends PipeBlock {
                 if (noContact && supplyPort(level, pos, state, side)) noContact = false;
                 boolean disconnect = state.getBlock() instanceof PowerDisconnectBlock;
                 boolean governor = state.getBlock() instanceof FeederGovernorBlock;
-                if (state.is(cable) || disconnect || governor) {
+                boolean yoke = state.getBlock() instanceof SupplyYokeBlock;
+                if (state.is(cable) || disconnect || governor || yoke) {
+                    if (yoke && state.getValue(SupplyYokeBlock.FACING) != side.getOpposite()) continue;
                     if (governor && !PowerDisconnectBlock.port(state, side)) continue;
                     if (disconnect && !PowerDisconnectBlock.allowsSearch(state, side)) {
                         /// 只有背口直贴同轴闸时，单向限制才挡住了蓄能器唯一的入口。
@@ -528,7 +558,7 @@ public final class PowerCableBlock extends PipeBlock {
                             continue;
                         }
                     }
-                    if (!governor && level.getBlockTicks().hasScheduledTick(pos, state.getBlock())
+                    if (!governor && !yoke && level.getBlockTicks().hasScheduledTick(pos, state.getBlock())
                             || flow == null && request != Request.PROBE && !PowerCircuit.idle(level, pos)) {
                         if (probingLoad && tail == start && !disconnect) directCableCooling = true;
                         continue;

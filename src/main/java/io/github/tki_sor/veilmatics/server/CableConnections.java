@@ -37,7 +37,8 @@ public final class CableConnections {
     }
 
     private static boolean readsSignal(net.minecraft.world.level.block.state.BlockState state) {
-        return PowerDisconnectBlock.automatic(state) || state.getBlock() instanceof FeederGovernorBlock;
+        return PowerDisconnectBlock.automatic(state) || state.getBlock() instanceof FeederGovernorBlock
+                || state.getBlock() instanceof SupplyYokeBlock;
     }
 
     /// dx、dz 从被检查区块指向新载入区块。接头只看一格，自动闸刀还需覆盖红石的邻区。
@@ -99,6 +100,10 @@ public final class CableConnections {
         for (var pos : batch.parts) {
             var state = PowerCableBlock.loaded(level, pos);
             if (state == null) continue;
+            if (state.getBlock() instanceof SupplyYokeBlock) {
+                SupplyYokeBlock.refresh(level, pos, state);
+                continue;
+            }
             if (state.getBlock() instanceof FeederGovernorBlock) {
                 FeederGovernorBlock.refresh(level, pos, state);
                 continue;

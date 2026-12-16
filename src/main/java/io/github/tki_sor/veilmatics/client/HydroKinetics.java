@@ -7,6 +7,7 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.EnergyBuffer;
 import io.github.tki_sor.veilmatics.server.FlywheelStarterBlock;
+import io.github.tki_sor.veilmatics.server.SupplyYokeBlock;
 import io.github.tki_sor.veilmatics.server.HydraulicDrive;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.RidgeDrive;
@@ -47,7 +48,9 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
     }
 
     public static final class State extends BlockEntityRenderState {
-        boolean wheel, wind, starter, live, show, close, far, relay;
+        boolean wheel, wind, starter, yoke, live, show, close, far, relay;
+        boolean prioritiseSecond, reserveLocked;
+        float contactA, contactB;
         int gear;
         Port inlet = Port.REAR, outlet = Port.FRONT;
         float yaw, pitch, turns, head, discharge;
@@ -59,7 +62,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
 
     @Override public boolean shouldRender(EnergyBuffer entity, Vec3 camera) {
         return (entity instanceof HydraulicDrive || entity instanceof RidgeDrive
-                || entity instanceof FlywheelStarterBlock.Spindle)
+                || entity instanceof FlywheelStarterBlock.Spindle || entity instanceof SupplyYokeBlock.ContactSet)
                 && entity.getBlockPos().getY() <= WorkshopCutaway.ceiling()
                 && BlockEntityRenderer.super.shouldRender(entity, camera);
     }
@@ -81,10 +84,20 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         long now = world.getGameTime();
         state.wind = entity instanceof RidgeDrive;
         state.starter = entity instanceof FlywheelStarterBlock.Spindle;
-        if (entity instanceof FlywheelStarterBlock.Spindle spindle) {
+        state.yoke = entity instanceof SupplyYokeBlock.ContactSet;
+        if (entity instanceof SupplyYokeBlock.ContactSet contacts) {
+            state.yaw = yaw(block.getValue(SupplyYokeBlock.FACING));
+            state.lamp = block.getValue(SupplyYokeBlock.LIVE);
+            state.prioritiseSecond = block.getValue(SupplyYokeBlock.SECOND);
+            state.reserveLocked = block.getValue(SupplyYokeBlock.LOCK);
+            state.contactA = contacts.angle(now, partial, state.lamp, false);
+            state.contactB = contacts.angle(now, partial, state.lamp, true);
+        } else if (entity instanceof FlywheelStarterBlock.Spindle spindle) {
             state.yaw = yaw(block.getValue(FlywheelStarterBlock.FACING));
             state.lamp = block.getValue(FlywheelStarterBlock.STAGE);
             state.turns = spindle.turns(now, partial, state.lamp);
+        }
+        if (state.yoke || state.starter) {
             double angle = Math.toRadians(state.yaw);
             double dx = 16 * (camera.x - pos.getX() - .5), dz = 16 * (camera.z - pos.getZ() - .5);
             double sin = Math.sin(angle), cos = Math.cos(angle);
@@ -164,7 +177,11 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         if (state.yaw != 0) poses.last().rotateDegrees(Axis.YP, state.yaw);
         if (state.pitch != 0) poses.last().rotateDegrees(Axis.XP, state.pitch);
         poses.scale(1f/16, 1f/16, 1f/16);
-        if (state.starter) {
+        if (state.yoke) {
+            poses.translate(0, ContactWorks.RISE, ContactWorks.AXLE);
+            out.submitCustomGeometry(poses, RenderTypes.entitySolid(ContactWorks.SHEET),
+                    (p, sink) -> ContactWorks.draw(p, sink, state));
+        } else if (state.starter) {
             out.submitCustomGeometry(poses, RenderTypes.entitySolid(FlywheelWorks.SHEET),
                     (p, sink) -> FlywheelWorks.draw(p, sink, state));
         } else if (state.wind) {

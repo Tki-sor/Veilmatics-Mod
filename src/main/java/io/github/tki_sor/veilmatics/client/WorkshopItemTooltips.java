@@ -138,6 +138,7 @@ public final class WorkshopItemTooltips {
                 about(ARCANE_ASSEMBLER_ITEM, "lock", "quad"),
                 about(POWER_DISCONNECT_ITEM, "auto"),
                 about(FEEDER_GOVERNOR_ITEM, "setting", "shunt", "load"),
+                about(SUPPLY_YOKE_ITEM, "feed", "select", "lock", "contacts"),
                 about(POWERED_MINE_ITEM, "setup"),
                 about(POWER_ACCUMULATOR_ITEM, "reserve"),
                 about(STOCK_SENSOR_ITEM, "threshold", "casing"),

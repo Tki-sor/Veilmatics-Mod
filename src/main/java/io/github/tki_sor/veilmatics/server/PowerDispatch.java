@@ -125,10 +125,14 @@ final class PowerDispatch {
                 GridObservers.paid(level, pos, link, supplied);
             }
             book(pos, supplied, protectedSource);
+            BlockPos upstream = pos;
             for (var step = link; step != null && step.length() > 0; step = step.previous()) {
                 book(step.pos(), supplied, step.length() > governedLength);
                 if (commit && supplied > 0 && step.state().getBlock() instanceof FeederGovernorBlock)
                     FeederGovernorBlock.paid(level, step.pos(), step.state());
+                else if (commit && supplied > 0 && step.state().getBlock() instanceof SupplyYokeBlock)
+                    SupplyYokeBlock.paid(level, step.pos(), step.state(), upstream, supplied);
+                upstream = step.pos();
             }
             received += supplied;
         }
