@@ -298,7 +298,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                 data.set(SIGNAL,PowerDispatch.terminalOpen(level,site) ? 0 : 1);
                 put(STOCK,bank.energyJ());
             }
-            if (state.getBlock() instanceof ImpulseTurbineBlock)
+            if (state.getBlock() instanceof ImpulseTurbineBlock || state.getBlock() instanceof SteamEngineBlock)
                 data.set(PROGRAM, ImpulseTurbineBlock.inspect(level, site, state).ordinal());
             if (state.getBlock() instanceof MoonInfuserBlock) data.set(PROGRAM, MoonInfuserBlock.dial(state));
             if (state.getBlock() instanceof AlloyFurnaceBlock)
@@ -437,7 +437,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     static int processWord(@Nullable PortStencil type, ProcessBuffer machine) {
         int row = type == null || machine.faultPort() == null ? 0 : type.roles().indexOf(machine.faultPort()) + 1;
         return (machine.mode() & 7) | (machine.accelerated() ? 8 : 0)
-                | (type == PortStencil.THROTTLE || type == PortStencil.DRUM ? 0 : (machine.recipe() & 0xFF) << 4) | row << 12;
+                | (type == PortStencil.THROTTLE || type == PortStencil.DRUM || type == PortStencil.CRANK ? 0 : (machine.recipe() & 0xFF) << 4) | row << 12;
     }
 
     static @Nullable Role faultPort(@Nullable PortStencil type, int value) {

@@ -46,7 +46,8 @@ public final class SteamDuctBlock extends PipeBlock implements PowerProbeItem.Lo
         if (state.getBlock() instanceof SteamDuctBlock) return true;
         if (state.getBlock() instanceof SteamGeneratorBlock)
             return MachinePorts.resolved(world,pos,Role.POWER_OUT,state.getValue(SteamGeneratorBlock.FACING)) == face;
-        if (state.getBlock() instanceof ImpulseTurbineBlock || state.getBlock() instanceof SteamDrumBlock)
+        if (state.getBlock() instanceof ImpulseTurbineBlock || state.getBlock() instanceof SteamDrumBlock
+                || state.getBlock() instanceof SteamEngineBlock)
             return MachinePorts.resolved(world,pos,Role.HEAT_IN,state.getValue(ImpulseTurbineBlock.FACING).getOpposite()) == face;
         return false;
     }
@@ -58,7 +59,9 @@ public final class SteamDuctBlock extends PipeBlock implements PowerProbeItem.Lo
 
     static void renew(ServerLevel world, BlockPos pos, BlockState machine) {
         if (!(machine.getBlock() instanceof SteamGeneratorBlock || machine.getBlock() instanceof ImpulseTurbineBlock
-                || machine.getBlock() instanceof SteamDrumBlock)) return;
+                || machine.getBlock() instanceof SteamDrumBlock || machine.getBlock() instanceof SteamEngineBlock)) return;
+        if (machine.getBlock() instanceof SteamEngineBlock)
+            world.sendBlockUpdated(pos, machine, machine, UPDATE_CLIENTS);
         for (var face : SIDES) {
             var adjacent = pos.relative(face);
             var part = PowerCableBlock.loaded(world,adjacent);

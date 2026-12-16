@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "D": "veilmatics:steam_duct",
+    "B": "veilmatics:shaft",
+    "P": "minecraft:piston",
+    "C": "minecraft:copper_ingot"
+  },
+  "pattern": [
+    "PDP",
+    "CBC",
+    "SCS"
+  ],
+  "result": {
+    "id": "veilmatics:steam_engine",
+    "count": 1
+  }
+}

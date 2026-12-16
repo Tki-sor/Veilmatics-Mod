@@ -43,7 +43,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
 
     public static final class State extends BlockEntityRenderState {
         static final int HIDDEN = 0, TANK = 1, BOILER = 2, CELL = 3, ASSEMBLER = 4, FORGE = 5,
-                QUENCH = 6, LADLE = 7, RISER = 8, SOLAR = 9, THERMO = 10, RIFFLE = 11, THROTTLE = 12, DRUM = 13, SWAGE = 14;
+                QUENCH = 6, LADLE = 7, RISER = 8, SOLAR = 9, THERMO = 10, RIFFLE = 11, THROTTLE = 12, DRUM = 13, SWAGE = 14, CRANK = 15;
         int kind;
         public float level, mark, phase, time, shaftAngle;
         public int mode, recipe, outlets;
@@ -119,6 +119,19 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             state.mark = (float) entity.lavaMb() / ProcessWater.QUENCH_LAVA_MB;
             state.active = entity.mode() == ProcessBuffer.RUNNING;
             state.phase = state.active ? (world.getGameTime() - entity.sampleTick() + partial) / 12f : 0;
+            return;
+        }
+        if (block.is(ContentRegistry.STEAM_ENGINE.get())) {
+            state.kind = State.CRANK;
+            state.facing = block.getValue(SteamGeneratorBlock.FACING);
+            state.outlets = entity.outlets();
+            state.mode = entity.mode();
+            state.active = state.mode == ProcessBuffer.RUNNING;
+            state.level = Math.clamp(entity.joules() / (float)io.github.tki_sor.veilmatics.simulation.CrankTravel.GAUGE_J,0,1);
+            float elapsed = state.active ? world.getGameTime() - entity.sampleTick() + partial : 10f;
+            state.shaftAngle = io.github.tki_sor.veilmatics.simulation.CrankTravel.angle(entity.recipe(), elapsed);
+            state.phase = Math.clamp(elapsed / 5f, 0f, 1f);
+            state.boosted = state.active && entity.accelerated();
             return;
         }
         if (block.is(ContentRegistry.STEAM_DRUM.get())) {
@@ -237,6 +250,10 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         }
         if (state.kind == State.QUENCH) {
             QuenchWorks.submit(state, poses, out, camera);
+            return;
+        }
+        if (state.kind == State.CRANK) {
+            CrankWorks.submit(state, poses, out, camera);
             return;
         }
         if (state.kind == State.DRUM) {

@@ -754,7 +754,7 @@ public final class ProcessBuffer extends EnergyBuffer {
         boosted = input.getBooleanOr("boost", false);
         sampleTick = input.getLongOr("sample_tick", 0L);
         if (level!=null && level.isClientSide() && (getBlockState().getBlock() instanceof ImpulseTurbineBlock
-                || getBlockState().getBlock() instanceof SteamDrumBlock))
+                || getBlockState().getBlock() instanceof SteamDrumBlock || getBlockState().getBlock() instanceof SteamEngineBlock))
             SteamMain.show(level,worldPosition,input.getLongOr("pressure_path",0L),sampleTick);
         shaftJ = input.getIntOr("shaft_j", 0);
         shaftTick = shaftJ > 0 ? sampleTick : Long.MIN_VALUE;
@@ -806,7 +806,9 @@ public final class ProcessBuffer extends EnergyBuffer {
         if (focus != 0) tag.putLong("sun_optics", focus);
         if (program != 0) tag.putInt("program", program);
         if (faultPort != null) tag.putByte("fault_port", (byte)faultPort.ordinal());
-        if (outlets != CellMotion.Port.DEFAULT) tag.putByte("outlets", (byte) outlets);
+        if (level instanceof ServerLevel server && getBlockState().getBlock() instanceof SteamEngineBlock)
+            tag.putByte("outlets", SteamEngineBlock.connections(server, worldPosition, getBlockState()));
+        else if (outlets != CellMotion.Port.DEFAULT) tag.putByte("outlets", (byte) outlets);
         if (boosted) tag.putBoolean("boost", true);
         if (mode() == RUNNING) {
             tag.putLong("sample_tick", sampleTick);

@@ -50,7 +50,8 @@ public enum PortStencil {
     SWAGE("swage_mill", port(FEED,SOUTH), port(REAGENT,SOUTH), port(PRODUCT,NORTH),
             port(BYPRODUCT,EAST), port(POWER,DOWN)),
     WEIR("spill_weir", port(WATER,UP), port(PRODUCT,EAST), port(BYPRODUCT,WEST)),
-    DRUM("steam_drum", port(HEAT_IN,SOUTH));
+    DRUM("steam_drum", port(HEAT_IN,SOUTH)),
+    CRANK("steam_engine", port(HEAT_IN,SOUTH), port(SHAFT,NORTH));
 
     private record Port(Role role,Direction side) {}
     private static Port port(Role role, Direction side) { return new Port(role,side); }

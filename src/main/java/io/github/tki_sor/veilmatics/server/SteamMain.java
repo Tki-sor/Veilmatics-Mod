@@ -161,7 +161,7 @@ public final class SteamMain {
                     if (!countAll && finish) return;
                 } else if (!charging && next.getBlock() instanceof SteamDrumBlock) {
                     reserve(level,pos,hop.path(),side);
-                } else if (next.getBlock() instanceof ImpulseTurbineBlock) {
+                } else if (next.getBlock() instanceof ImpulseTurbineBlock || next.getBlock() instanceof SteamEngineBlock) {
                     uses++;
                 }
             }

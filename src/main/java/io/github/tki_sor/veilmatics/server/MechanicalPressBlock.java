@@ -394,6 +394,7 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
 
     enum Drive {
         NO_SHAFT("shaft"), MISALIGNED("axis"), CLUTCH("clutch"), NO_WATER("water"), RUNNING("ready"),
+        CRANK_READY("crank_ready"), CRANK_DRY("crank_dry"), CRANK_AXIS("crank_axis"), CRANK_STANDBY("crank_standby"),
         MOTOR_READY("motor_ready"), MOTOR_POWER("motor_power"), MOTOR_AXIS("motor_axis"),
         MOTOR_WINDING("motor_winding"),
         MOTOR_PAUSED("motor_paused"), MOTOR_BLOCKED("motor_blocked"), MOTOR_STANDBY("motor_standby"),
@@ -402,7 +403,7 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
 
         final String message;
         Drive(String message) { this.message = message; }
-        boolean running() { return this == RUNNING || this == MOTOR_READY; }
+        boolean running() { return this == RUNNING || this == MOTOR_READY || this == CRANK_READY; }
     }
 
     static Drive waterShaft(ServerLevel level, BlockPos pos, Direction side) {
@@ -439,6 +440,14 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
         if (right.water == Drive.RUNNING) return waterStroke(level, pos, press, feed);
         Shaft left = trace(level, pos, side.getOpposite(), inspectingPress);
         if (left.water == Drive.RUNNING) return waterStroke(level, pos, press, feed);
+        // The crank has an integral bevel drive. Under-floor or overhead
+        // transmission can meet the press directly through its pedestal.
+        if (press != null && right.motor == null && left.motor == null) {
+            var floor = vertical(level, pos, Direction.DOWN);
+            var roof = vertical(level, pos, Direction.UP);
+            if (floor.motor != null) right = floor;
+            if (roof.motor != null) left = roof;
+        }
         if (press != null && (right.motor != null || left.motor != null)) {
             if (!starting) {
                 if (!level.isAreaLoaded(pos, 2)) return Drive.UNLOADED;
@@ -457,8 +466,7 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
             boolean upgraded = press.getValue(UPGRADED);
             /// 双电机先用现有余力。左机停转时再由右机承担本冲。
             if (right.motor != null && left.motor != null
-                    && ElectricMotorBlock.preferStored(left.motorState, left.towardLoad,
-                            right.motorState, right.towardLoad, upgraded)) {
+                    && left.preferStored(level, right, upgraded)) {
                 var stored = intent == DriveIntent.RUN ? DriveIntent.RUN_STORED : DriveIntent.LOCAL;
                 Drive reserve = left.stroke(level, upgraded, inventoryOwner, plate, stored);
                 if (reserve.running()) return reserve;
@@ -501,8 +509,15 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
                 if (motors == null) motors = new EnumMap<>(Direction.class);
                 /// 按底节的接入面分开记录。两路拐弯后可能朝向相同的电机。
                 motors.put(side.getOpposite(), shaft);
-                if (shaft.motorState.getValue(ElectricMotorBlock.WORK) > 0) charged++;
+                if (shaft.charged(level, 1)) charged++;
             }
+        }
+        // A vertical line needs no horizontal run beside the lift.
+        var foot = vertical(level, base, Direction.DOWN);
+        if (foot.motor != null) {
+            if (motors == null) motors = new EnumMap<>(Direction.class);
+            motors.put(Direction.UP, foot);
+            if (foot.charged(level, 1)) charged++;
         }
         if (motors == null) return issue;
         if (!level.isAreaLoaded(base, 2)) return Drive.UNLOADED;
@@ -515,18 +530,18 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
             var candidates = motors.values().iterator();
             while (candidates.hasNext()) {
                 Shaft shaft = candidates.next();
-                if (shaft.motorState.getValue(ElectricMotorBlock.WORK) == 0) continue;
-                Drive drive = ElectricMotorBlock.lift(level, shaft.motor, shaft.towardLoad, source, stored);
+                if (!shaft.charged(level, 1)) continue;
+                Drive drive = shaft.lift(level, source, stored);
                 if (drive.running()) return drive;
-                if (drive == Drive.MOTOR_AXIS) issue = drive;
+                if (drive == Drive.MOTOR_AXIS || drive == Drive.CRANK_AXIS) issue = drive;
                 candidates.remove();
             }
         }
         for (var shaft : motors.values()) {
-            Drive drive = ElectricMotorBlock.lift(level, shaft.motor, shaft.towardLoad, source, intent);
-            if (drive.running() || intent == DriveIntent.LOCAL && drive == Drive.MOTOR_STANDBY) return drive;
+            Drive drive = shaft.lift(level, source, intent);
+            if (drive.running() || intent == DriveIntent.LOCAL && (drive == Drive.MOTOR_STANDBY || drive == Drive.CRANK_STANDBY)) return drive;
             if (drive == Drive.MOTOR_WINDING || drive == Drive.MOTOR_POWER && issue != Drive.MOTOR_WINDING
-                    || drive == Drive.MOTOR_AXIS && issue == Drive.MOTOR_PAUSED) {
+                    || (drive == Drive.MOTOR_AXIS || drive == Drive.CRANK_AXIS || drive == Drive.CRANK_DRY) && issue == Drive.MOTOR_PAUSED) {
                 issue = drive;
             }
         }
@@ -544,11 +559,50 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
 
         Shaft(Drive water) { this(water, null, null, null); }
 
+        boolean steam() { return motorState != null && motorState.getBlock() instanceof SteamEngineBlock; }
+
+        boolean charged(ServerLevel level, int cost) {
+            if (steam()) return EnergyBuffer.storedJ(level, motor, motorState) >=
+                    cost * io.github.tki_sor.veilmatics.simulation.CrankTravel.TOOTH_J;
+            return motorState != null && motorState.getValue(ElectricMotorBlock.WORK) >= cost;
+        }
+
+        private boolean fits(ServerLevel level) {
+            return steam() ? SteamEngineBlock.output(level, motor, motorState) == towardLoad
+                    : motorState != null && motorState.getValue(ElectricMotorBlock.FACING) == towardLoad;
+        }
+
+        boolean preferStored(ServerLevel level, Shaft other, boolean upgraded) {
+            if (!steam() && !other.steam()) return ElectricMotorBlock.preferStored(
+                    motorState, towardLoad, other.motorState, other.towardLoad, upgraded);
+            int cost = upgraded ? 1 : 2;
+            return fits(level) && other.fits(level) && charged(level, cost) && !other.charged(level, cost);
+        }
+
+        Drive lift(ServerLevel level, BlockPos source, DriveIntent intent) {
+            return steam() ? SteamEngineBlock.turn(level, motor, towardLoad, 1, intent)
+                    : ElectricMotorBlock.lift(level, motor, towardLoad, source, intent);
+        }
+
         Drive stroke(ServerLevel level, boolean upgraded, @Nullable BlockPos inventoryOwner,
                      @Nullable SlotChange plate, DriveIntent intent) {
+            if (steam()) return SteamEngineBlock.turn(level, motor, towardLoad, upgraded ? 1 : 2, intent);
             return motor == null ? Drive.NO_SHAFT
                     : ElectricMotorBlock.step(level, motor, towardLoad, upgraded, inventoryOwner, plate, intent);
         }
+    }
+
+    private static Shaft vertical(ServerLevel level, BlockPos pos, Direction side) {
+        for (int i = 1; i <= PressRule.MAX_SHAFTS + 1; i++) {
+            var cursor = pos.relative(side, i);
+            var state = PowerCableBlock.loaded(level, cursor);
+            if (state == null || !PowerCableBlock.activePosition(level, cursor)) return Shaft.NONE;
+            if (state.getBlock() instanceof SteamEngineBlock)
+                return new Shaft(Drive.NO_SHAFT, cursor, state, side.getOpposite());
+            if (!state.is(ContentRegistry.SHAFT.get()) || state.getValue(BlockStateProperties.AXIS) != Direction.Axis.Y)
+                return Shaft.NONE;
+        }
+        return Shaft.NONE;
     }
 
     private static Shaft trace(ServerLevel level, BlockPos pos, Direction side, boolean inspectingPress) {
@@ -581,6 +635,8 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
                 side = exit;
                 continue;
             }
+            if (state.getBlock() instanceof SteamEngineBlock)
+                return new Shaft(Drive.NO_SHAFT, cursor, state, side.getOpposite());
             if (state.is(ContentRegistry.ELECTRIC_MOTOR.get()))
                 return !fork && distance == turn + 1 ? Shaft.NONE : new Shaft(Drive.NO_SHAFT, cursor, state, side.getOpposite());
             if (state.is(ContentRegistry.WATER_WHEEL.get())) {

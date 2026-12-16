@@ -273,7 +273,7 @@ public final class TransportBlockEntity extends BlockEntity {
             /// 前优先分流不能把提升机暂时读不到的动力当作溢流。
             return switch (TransportBlock.Lift.inletDrive(server, worldPosition)) {
                 case UNLOADED -> Handoff.DEFERRED;
-                case RUNNING, MOTOR_READY, MOTOR_STANDBY -> Handoff.ACCEPTED;
+                case RUNNING, MOTOR_READY, MOTOR_STANDBY, CRANK_READY, CRANK_STANDBY -> Handoff.ACCEPTED;
                 case null, default -> Handoff.REJECTED;
             };
         }

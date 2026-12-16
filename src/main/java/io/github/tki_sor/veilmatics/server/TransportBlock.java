@@ -528,11 +528,11 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
             else {
                 var drive = MechanicalPressBlock.inspectLift(server, base, pos, tracePower);
                 key = switch (drive) {
-                    case RUNNING, MOTOR_READY -> prefix
+                    case RUNNING, MOTOR_READY, CRANK_READY -> prefix
                             + (tracePower && (!arrived || inspectOutlet) ? "ready" : "connected");
-                    case MOTOR_STANDBY -> prefix + "connected";
+                    case MOTOR_STANDBY, CRANK_STANDBY -> prefix + "connected";
                     case MOTOR_AXIS, MOTOR_PAUSED -> prefix + drive.message;
-                    case NO_WATER, MISALIGNED, CLUTCH, MOTOR_POWER, MOTOR_WINDING, UNLOADED -> "status.veilmatics.press." + drive.message;
+                    case NO_WATER, MISALIGNED, CLUTCH, MOTOR_POWER, MOTOR_WINDING, CRANK_AXIS, CRANK_DRY, UNLOADED -> "status.veilmatics.press." + drive.message;
                     default -> prefix + "unpowered";
                 };
             }

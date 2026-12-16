@@ -299,6 +299,7 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
         if (live.type() == PortStencil.WEIR) WeirGauge.draw(g,font,menu,x+8,y+81);
         if (live.type() == PortStencil.SOLAR) SolarGauge.draw(g, font, menu, x + 8, y + 66);
         if (live.type() == PortStencil.DRUM) DrumGauge.draw(g,font,menu,x+8,y+50);
+        if (live.type() == PortStencil.CRANK) CrankGauge.draw(g, font, menu, x + 8, y + 66);
         if (live.type() == PortStencil.THROTTLE) ImpulseGauge.draw(g, font, menu, x + 8, y + 66);
         if (live.type() == PortStencil.THERMO) ThermopileGauge.draw(g, font, menu, x + 8, y + 66);
         if (live.type() == PortStencil.PRESS && menu.editable())

@@ -67,6 +67,7 @@ import io.github.tki_sor.veilmatics.server.MastHead;
 import io.github.tki_sor.veilmatics.server.GravityWinchBlock;
 import io.github.tki_sor.veilmatics.server.SunwellBlock;
 import io.github.tki_sor.veilmatics.server.ImpulseTurbineBlock;
+import io.github.tki_sor.veilmatics.server.SteamEngineBlock;
 import io.github.tki_sor.veilmatics.server.SteamDrumBlock;
 import io.github.tki_sor.veilmatics.server.ThermopileBlock;
 import io.github.tki_sor.veilmatics.server.DuskGlassBlock;
@@ -489,6 +490,9 @@ public final class ContentRegistry {
             "steam_duct", SteamDuctBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> STEAM_DUCT_ITEM = ITEMS.registerSimpleBlockItem(STEAM_DUCT);
 
+    public static final DeferredBlock<SteamEngineBlock> STEAM_ENGINE = BLOCKS.registerBlock(
+            "steam_engine", SteamEngineBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> STEAM_ENGINE_ITEM = ITEMS.registerSimpleBlockItem(STEAM_ENGINE);
     public static final DeferredBlock<SteamDrumBlock> STEAM_DRUM = BLOCKS.registerBlock(
             "steam_drum", SteamDrumBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> STEAM_DRUM_ITEM = ITEMS.registerSimpleBlockItem(STEAM_DRUM);
@@ -793,7 +797,7 @@ public final class ContentRegistry {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ProcessBuffer>> PROCESS_BUFFER =
             ENTITIES.register("process_buffer", () -> new BlockEntityType<>(ProcessBuffer::new,
                     STEAM_GENERATOR.get(), ELECTROLYSIS_CELL.get(), ARCANE_ASSEMBLER.get(), ALLOY_FURNACE.get(), SUNWELL.get(),
-                    RIFFLE_TABLE.get(), SWAGE_MILL.get(), IMPULSE_TURBINE.get(), STEAM_DRUM.get(), ROCK_CONDENSER.get(), THERMOPILE.get(), LAVA_LADLE.get(),
+                    RIFFLE_TABLE.get(), SWAGE_MILL.get(), IMPULSE_TURBINE.get(), STEAM_DRUM.get(), STEAM_ENGINE.get(), ROCK_CONDENSER.get(), THERMOPILE.get(), LAVA_LADLE.get(),
                     SURGE_TANK.get(), RISER_GLASS.get(), MOON_INFUSER.get()));
 
     private static Properties machine(Properties properties) {
@@ -915,7 +919,8 @@ public final class ContentRegistry {
                     output.accept(RAIN_TROUGH_ITEM.get());
                     output.accept(ROCK_CONDENSER_ITEM.get());
                     output.accept(IMPULSE_TURBINE_ITEM.get());
-                output.accept(STEAM_DRUM_ITEM.get());
+                    output.accept(STEAM_DRUM_ITEM.get());
+                    output.accept(STEAM_ENGINE_ITEM.get());
                     output.accept(STEAM_DUCT_ITEM.get());
                     output.accept(THERMOPILE_ITEM.get());
                     output.accept(LAVA_LADLE_ITEM.get());

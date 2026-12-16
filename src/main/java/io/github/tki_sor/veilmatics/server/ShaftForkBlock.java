@@ -57,8 +57,10 @@ public final class ShaftForkBlock extends Block implements PowerProbeItem.LocalR
             var at = pos.relative(side);
             if (!level.isInWorldBounds(at) || !level.hasChunkAt(at)) continue;
             var driver = level.getBlockState(at);
-            if (!driver.is(ContentRegistry.ELECTRIC_MOTOR.get())
-                    || driver.getValue(ElectricMotorBlock.FACING) != side.getOpposite()) continue;
+            var output = driver.getBlock() instanceof SteamEngineBlock
+                    ? SteamEngineBlock.output(level, at, driver)
+                    : driver.is(ContentRegistry.ELECTRIC_MOTOR.get()) ? driver.getValue(ElectricMotorBlock.FACING) : null;
+            if (output != side.getOpposite()) continue;
             if (target != null) return state.setValue(FACING, fallback);
             target = side.getOpposite();
         }

@@ -161,6 +161,7 @@ public final class WorkshopItemTooltips {
                 about(STEAM_DUCT_ITEM, "fit", "gate", "route"),
                 about(IMPULSE_TURBINE_ITEM, "fit", "pressure", "gate"),
                 about(STEAM_DRUM_ITEM, "tap", "charge", "reserve"),
+                about(STEAM_ENGINE_ITEM, "drive", "rates", "stop"),
                 about(POWER_CABLE_ITEM),
                 about(ELECTROLYSIS_CELL_ITEM, "setup"),
                 about(ETCHED_CRYSTAL),

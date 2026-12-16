@@ -137,7 +137,9 @@ public final class MachineRoleLabels {
                 role == Role.MEDIUM ? "machine_ports.veilmatics.role.ladle_pot" : "machine_ports.veilmatics.role.ladle_out");
         if (machine == PortStencil.DRUM && role == Role.HEAT_IN)
             return Component.translatable("machine_ports.veilmatics.role.drum");
-        if (machine == PortStencil.THROTTLE && role == Role.HEAT_IN)
+        if (machine == PortStencil.CRANK && role == Role.SHAFT)
+            return Component.translatable("machine_ports.veilmatics.role.crank");
+        if ((machine == PortStencil.THROTTLE || machine == PortStencil.CRANK) && role == Role.HEAT_IN)
             return Component.translatable("machine_ports.veilmatics.role.vapour");
         if (machine == PortStencil.STEAM && role == Role.POWER_OUT)
             return Component.translatable("machine_ports.veilmatics.role.takeoff");
