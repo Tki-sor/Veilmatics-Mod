@@ -9,6 +9,10 @@
       {
         "type": "minecraft:model",
         "model": "veilmatics:block/supply_yoke_contacts"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/supply_yoke_left"
       }
     ]
   }

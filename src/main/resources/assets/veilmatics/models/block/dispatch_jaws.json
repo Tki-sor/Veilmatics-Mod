@@ -1,0 +1,38 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/dispatch_case",
+    "stamp": "veilmatics:block/dispatch_stamp"
+  },
+  "elements": [
+    {
+      "from": [4.91, 6, 0.06], "to": [11.09, 6.42, 1],
+      "faces": {
+        "up": {"texture": "#stamp", "uv": [5, 3, 11, 4]},
+        "north": {"texture": "#stamp", "uv": [6, 6, 10, 7]},
+        "west": {"texture": "#stamp", "uv": [3, 7, 5, 8]},
+        "east": {"texture": "#stamp", "uv": [3, 7, 5, 8]}
+      }
+    },
+    {
+      "from": [4.91, 6.42, 0.06], "to": [5.94, 8.59, 1],
+      "faces": {
+        "up": {"texture": "#stamp", "uv": [6, 0, 10, 2]},
+        "north": {"texture": "#stamp", "uv": [6, 4, 10, 6]},
+        "east": {"texture": "#stamp", "uv": [5, 2, 6, 6]},
+        "west": {"texture": "#stamp", "uv": [5, 2, 6, 6]},
+        "south": {"texture": "#stamp", "uv": [5, 2, 6, 6]}
+      }
+    },
+    {
+      "from": [10.06, 6.42, 0.06], "to": [11.09, 8.59, 1],
+      "faces": {
+        "up": {"texture": "#stamp", "uv": [6, 0, 10, 2]},
+        "north": {"texture": "#stamp", "uv": [6, 4, 10, 6]},
+        "east": {"texture": "#stamp", "uv": [5, 2, 6, 6]},
+        "west": {"texture": "#stamp", "uv": [5, 2, 6, 6]},
+        "south": {"texture": "#stamp", "uv": [5, 2, 6, 6]}
+      }
+    }
+  ]
+}

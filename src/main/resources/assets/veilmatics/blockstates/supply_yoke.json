@@ -3,6 +3,22 @@
     {"when":{"facing":"north"},"apply":{"model":"veilmatics:block/supply_yoke"}},
     {"when":{"facing":"east"},"apply":{"model":"veilmatics:block/supply_yoke","y":90}},
     {"when":{"facing":"south"},"apply":{"model":"veilmatics:block/supply_yoke","y":180}},
-    {"when":{"facing":"west"},"apply":{"model":"veilmatics:block/supply_yoke","y":270}}
+    {"when":{"facing":"west"},"apply":{"model":"veilmatics:block/supply_yoke","y":270}},
+    {"when":{"facing":"north","second":"false","locked":"false"},"apply":{"model":"veilmatics:block/supply_yoke_left"}},
+    {"when":{"facing":"east","second":"false","locked":"false"},"apply":{"model":"veilmatics:block/supply_yoke_left","y":90}},
+    {"when":{"facing":"south","second":"false","locked":"false"},"apply":{"model":"veilmatics:block/supply_yoke_left","y":180}},
+    {"when":{"facing":"west","second":"false","locked":"false"},"apply":{"model":"veilmatics:block/supply_yoke_left","y":270}},
+    {"when":{"facing":"north","second":"false","locked":"true"},"apply":{"model":"veilmatics:block/supply_yoke_left_locked"}},
+    {"when":{"facing":"east","second":"false","locked":"true"},"apply":{"model":"veilmatics:block/supply_yoke_left_locked","y":90}},
+    {"when":{"facing":"south","second":"false","locked":"true"},"apply":{"model":"veilmatics:block/supply_yoke_left_locked","y":180}},
+    {"when":{"facing":"west","second":"false","locked":"true"},"apply":{"model":"veilmatics:block/supply_yoke_left_locked","y":270}},
+    {"when":{"facing":"north","second":"true","locked":"false"},"apply":{"model":"veilmatics:block/supply_yoke_right"}},
+    {"when":{"facing":"east","second":"true","locked":"false"},"apply":{"model":"veilmatics:block/supply_yoke_right","y":90}},
+    {"when":{"facing":"south","second":"true","locked":"false"},"apply":{"model":"veilmatics:block/supply_yoke_right","y":180}},
+    {"when":{"facing":"west","second":"true","locked":"false"},"apply":{"model":"veilmatics:block/supply_yoke_right","y":270}},
+    {"when":{"facing":"north","second":"true","locked":"true"},"apply":{"model":"veilmatics:block/supply_yoke_right_locked"}},
+    {"when":{"facing":"east","second":"true","locked":"true"},"apply":{"model":"veilmatics:block/supply_yoke_right_locked","y":90}},
+    {"when":{"facing":"south","second":"true","locked":"true"},"apply":{"model":"veilmatics:block/supply_yoke_right_locked","y":180}},
+    {"when":{"facing":"west","second":"true","locked":"true"},"apply":{"model":"veilmatics:block/supply_yoke_right_locked","y":270}}
   ]
 }

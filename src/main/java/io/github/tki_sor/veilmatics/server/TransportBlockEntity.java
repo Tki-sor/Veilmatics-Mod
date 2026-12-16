@@ -1409,7 +1409,11 @@ public final class TransportBlockEntity extends BlockEntity {
         if (endpoint instanceof HopperBlockEntity hopper && hopperTurn(hopper, output))
             return handoffToHopper(server, hopper, output.getOpposite(), true);
         Container destination = descending ? null : storage(server, endpoint);
-        return destination == null ? Handoff.REJECTED : handoffToBox(server, endpoint.getBlockPos(), destination, true);
+        if (destination == null) return Handoff.REJECTED;
+        var result = handoffToBox(server, endpoint.getBlockPos(), destination, true);
+        if (result == Handoff.ACCEPTED && destination instanceof WeighPanEntity pan && flatBelt())
+            pan.fromBelt(output.getOpposite());
+        return result;
     }
 
     private boolean placeOne(Container destination, int slot) {

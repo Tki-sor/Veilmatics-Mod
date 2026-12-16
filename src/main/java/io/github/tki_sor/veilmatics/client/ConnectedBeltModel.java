@@ -1,6 +1,8 @@
 package io.github.tki_sor.veilmatics.client;
 
+import io.github.tki_sor.veilmatics.server.BeltFeed;
 import io.github.tki_sor.veilmatics.server.SpurArmBlock;
+import io.github.tki_sor.veilmatics.server.StockGateBlock;
 import io.github.tki_sor.veilmatics.server.WorksCrateBlock;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
@@ -206,6 +208,10 @@ public final class ConnectedBeltModel implements BlockStateModel {
     private static boolean feeds(BlockGetter world, BlockPos pos, Direction side, boolean rear) {
         var adjacent = pos.relative(side);
         var same = world.getBlockState(adjacent);
+        if (same.is(ContentRegistry.JIG_TABLE.get()) || same.is(ContentRegistry.TWIN_OUTFEED.get()))
+            return BeltFeed.pointsTo(world, adjacent, side.getOpposite());
+        if (same.is(ContentRegistry.STOCK_GATE.get()))
+            return rear && same.getValue(StockGateBlock.SOURCE) != side.getOpposite();
         if (same.is(ContentRegistry.PAIRING_DRUM.get()) || same.is(ContentRegistry.LOT_GATE.get())
                 || same.is(ContentRegistry.LANDING_HEAD.get()) || same.is(ContentRegistry.DEMAND_FEEDER.get()))
             return same.getValue(TransportBlock.FACING) == side.getOpposite();
@@ -225,7 +231,7 @@ public final class ConnectedBeltModel implements BlockStateModel {
         }
         /// 平带只从正后方的箱桶取料，接纹不表示仓中有货。
         if (!same.isAir()) return rear && (WorksCrateBlock.dock(same) || same.is(Blocks.CHEST)
-                || same.is(ContentRegistry.STOCK_GATE.get()) || same.is(ContentRegistry.STACKER.get())
+                || same.is(ContentRegistry.STACKER.get())
                 || same.is(ContentRegistry.BANDER.get()));
         var below = world.getBlockState(adjacent.below());
         return below.getBlock() instanceof TransportBlock.Belt

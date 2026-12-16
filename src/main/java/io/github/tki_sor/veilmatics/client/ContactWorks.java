@@ -10,7 +10,7 @@ import static io.github.tki_sor.veilmatics.client.KineticSkin.box;
 import static io.github.tki_sor.veilmatics.client.KineticSkin.cut;
 
 /// Ceramic tips ride on two independent copper leaves. A paid feed drops
-/// its leaf onto the front shoe. The priority tab and lock are mechanical.
+/// its leaf onto the front shoe. The selector and lock are baked into the base.
 final class ContactWorks {
     static final Identifier SHEET = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID,
             "textures/block/yoke_blades.png");
@@ -24,27 +24,22 @@ final class ContactWorks {
     private static final KineticSkin OPEN = cut(0, 8, 6, 12);
     private static final KineticSkin SEALED = cut(6, 8, 12, 12);
     private static final KineticSkin CAP = cut(12, 8, 16, 12);
-    private static final KineticSkin TAB = cut(0, 12, 5, 16);
     private static final KineticSkin DARK = cut(5, 12, 10, 16);
-    private static final KineticSkin BOLT = cut(10, 12, 16, 16);
 
     private ContactWorks() {}
 
     static void draw(PoseStack.Pose pose, VertexConsumer sink, HydroKinetics.State s) {
         var eye = new SolidView(s.eye.x(), s.eye.y() - RISE, s.eye.z() - AXLE);
-        contact(pose, sink, s, eye, -3.375f, s.contactA, FIRST);
-        contact(pose, sink, s, eye, 3.375f, s.contactB, SECOND);
-        float x = s.prioritiseSecond ? 1.25f : -1.25f;
-        box(pose, sink, s.lightCoords, eye, x - 1, .375f, 1.125f, x + 1, 1.625f, 3.5f, TAB, EDGE);
-        if (!s.far) {
-            float lift = s.reserveLocked ? 1.5f : 0;
-            box(pose, sink, s.lightCoords, eye, -x - .75f, .375f, 1.5f, -x + .75f, 1.125f + lift, 3.25f,
-                    s.reserveLocked ? BOLT : DARK, DARK);
+        if (s.contactA == s.contactB) {
+            swing(pose, sink, s, eye, s.contactA, 3);
+        } else {
+            swing(pose, sink, s, eye, s.contactA, 1);
+            swing(pose, sink, s, eye, s.contactB, 2);
         }
     }
 
-    private static void contact(PoseStack.Pose pose, VertexConsumer sink, HydroKinetics.State s,
-                                SolidView eye, float x, float closed, KineticSkin label) {
+    private static void swing(PoseStack.Pose pose, VertexConsumer sink, HydroKinetics.State s,
+                              SolidView eye, float closed, int lanes) {
         float degrees = 28 * (1 - closed);
         if (degrees > 0) {
             double angle = Math.toRadians(degrees);
@@ -53,6 +48,12 @@ final class ContactWorks {
             pose = pose.copy();
             pose.rotateDegrees(Axis.XP, degrees);
         }
+        if ((lanes & 1) != 0) contact(pose, sink, s, eye, -3.375f, closed, FIRST);
+        if ((lanes & 2) != 0) contact(pose, sink, s, eye, 3.375f, closed, SECOND);
+    }
+
+    private static void contact(PoseStack.Pose pose, VertexConsumer sink, HydroKinetics.State s,
+                                SolidView eye, float x, float closed, KineticSkin label) {
         int light = s.lightCoords;
         box(pose, sink, light, eye, x - 1, -.5f, -6, x + 1, .5f, .375f, STRIP, EDGE);
         boolean conducting = closed >= .95f && (s.lamp & (x < 0 ? 1 : 2)) != 0;

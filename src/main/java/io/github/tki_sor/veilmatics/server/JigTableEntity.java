@@ -25,6 +25,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.neoforged.neoforge.model.data.ModelData;
 import org.jspecify.annotations.Nullable;
 
 /// One physical tray plus a one-batch output slide. Only a finished stroke
@@ -627,6 +628,10 @@ public final class JigTableEntity extends AssemblyBed {
         }
     }
 
+    @Override public ModelData getModelData() {
+        return BeltFeed.of(outfeed, null);
+    }
+
     @Override protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         receipts = null;
@@ -649,7 +654,9 @@ public final class JigTableEntity extends AssemblyBed {
             issue = Math.clamp(input.getIntOr("issue", -1), -1, SLOTS - 1);
             slide = Math.clamp(input.getIntOr("pending", 0), 0, 99);
             int exit = input.getByteOr("outfeed", (byte) -1);
+            var before = getModelData();
             outfeed = exit >= 0 && exit < 6 ? Direction.from3DDataValue(exit) : null;
+            BeltFeed.refresh(this, before);
             paired = input.getBooleanOr("paired", false);
             phase = Phase.values()[Math.clamp(input.getIntOr("phase", 0), 0, Phase.values().length - 1)];
             return;

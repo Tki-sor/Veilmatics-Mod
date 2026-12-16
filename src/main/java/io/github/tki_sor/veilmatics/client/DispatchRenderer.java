@@ -45,7 +45,7 @@ public final class DispatchRenderer implements BlockEntityRenderer<DispatchTable
         int progress;
         RunLight.Lens lens = RunLight.IDLE.still(), mouth = RunLight.IDLE.still();
         SolidView crank = SolidView.RELATIVE;
-        boolean visible, detail;
+        boolean visible, detail, upright;
     }
 
     private static float yaw(Direction face) {
@@ -89,8 +89,9 @@ public final class DispatchRenderer implements BlockEntityRenderer<DispatchTable
         float start = yaw(table.source());
         float turn = Mth.wrapDegrees(yaw(state.exit) - start);
         state.angle = start + turn * sweep;
-        float delivery = state.exit.getAxis().isHorizontal() ? 5.91F : 2.38F;
-        float pickup = table.source().getAxis().isHorizontal() ? 5.85F : 2.32F;
+        // A vertical handoff seats in the lift pocket beside the spindle.
+        float delivery = state.exit.getAxis().isHorizontal() ? 5.91F : 4.92F;
+        float pickup = table.source().getAxis().isHorizontal() ? 5.85F : 4.92F;
         float park = switch (state.phase) {
             case EMPTY, SHORT, OFFLINE, POWER, PAUSED -> 3.15F;
             default -> delivery;
@@ -99,8 +100,10 @@ public final class DispatchRenderer implements BlockEntityRenderer<DispatchTable
         state.lift = smooth((t - .23F) / .16F) - smooth((t - .63F) / .16F);
         double angle = Math.toRadians(state.angle), c = Math.cos(angle), s = Math.sin(angle);
         state.crank = new SolidView(16 * (dx * c - dz * s), 16 * (dy + .5), 16 * (dz * c + dx * s));
-        if (range < 30 * 30 && t >= .23F && t < .79F)
+        if (range < 30 * 30 && t >= .23F && t < .79F) {
             state.parcel = icons.icon(table.thrown(), level);
+            state.upright = state.parcel != null && CarriedPart.upright(table.thrown(), state.parcel.getModelBoundingBox());
+        }
     }
 
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector collector, CameraRenderState camera) {
@@ -124,24 +127,15 @@ public final class DispatchRenderer implements BlockEntityRenderer<DispatchTable
                 LiquidMesh.cap(m, out, light, 5.1F, 9.29F, 4.64F, 6, 5.48F, 0xFF734737);
         });
 
-        // The two bronze cheeks are the output, not the feed. A vertical
-        // route uses the same marker folded onto the upper or underside.
+        // The fixed bronze guides are baked. Keep the lamp on deck even
+        // when the receiving crate is below the floor.
         poses.pushPose();
-        if (state.exit.getAxis().isHorizontal()) poses.rotateDegrees(Axis.YP, yaw(state.exit));
-        else {
-            poses.translate(0, state.exit == Direction.UP ? 8 : 0, 0);
-            poses.rotateDegrees(Axis.XP, state.exit == Direction.UP ? 90 : -90);
-            poses.translate(0, 0, 7.81F);
-        }
+        poses.rotateDegrees(Axis.YP, yaw(state.exit));
+        boolean lift = state.exit.getAxis().isVertical();
+        float top = state.phase == DispatchTableEntity.Phase.FULL ? 9.27F : 8.38F;
         collector.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (m, out) -> {
-            LiquidMesh.volume(m, out, light, -2.87F, 2.68F, -8.04F, 2.87F, 6.2F, -7.69F, 0xFF64727A, 0xFF152436, 0xFF101826);
-            LiquidMesh.volume(m, out, lip.light(light), -2.48F, 4.59F, -8.15F, 2.48F, 5.62F, -7.93F,
-                    lip.top(), lip.side(), lip.shade());
-            if (state.exit.getAxis().isHorizontal() && state.phase == DispatchTableEntity.Phase.FULL)
-                LiquidMesh.cap(m, out, lip.light(light), -2.41F, 8.03F, -7.03F, 2.41F, -5.92F, lip.top());
-            for (int s = -2; s <= 2; s += 4)
-                LiquidMesh.volume(m, out, light, s - .54F, 2.03F, -8.16F, s + .54F, 6.81F, -7.58F,
-                        0xFFCF9459, 0xFFAB6941, 0xFF63402F);
+            LiquidMesh.volume(m, out, lip.light(light), -1.93F, lift ? 8.22F : 6.42F, lift ? -5.97F : -7.94F,
+                    1.93F, top, lift ? -4.41F : -7.02F, lip.top(), lip.side(), lip.shade());
         });
         poses.popPose();
 
@@ -153,19 +147,19 @@ public final class DispatchRenderer implements BlockEntityRenderer<DispatchTable
             LiquidMesh.solid(eye, m, out, light, -1.72F, 10, -1.72F, 1.72F, y + 2.36F, 1.72F, 0xFF687F88, 0xFF314452, 0xFF142336);
             LiquidMesh.solid(eye, m, out, lamp.light(light), -1.22F, y + 2.36F, -1.22F, 1.22F, y + 2.8F, 1.22F,
                     lamp.top(), lamp.side(), lamp.shade());
-            LiquidMesh.solid(eye, m, out, light, -1.48F, y, -arm - 1.11F, 1.48F, y + .54F, -arm + 1.06F,
+            LiquidMesh.solid(eye, m, out, light, -2.28F, y, -arm - 1.11F, 2.28F, y + .54F, -arm + 1.06F,
                     0xFFD99A5D, 0xFF875245, 0xFF40272A);
             for (int s = -1; s <= 1; s += 2) {
-                float x = s * 1.47F;
-                LiquidMesh.solid(eye, m, out, light, x - .45F, y + .2F, -arm - 1.24F, x + .45F, y + 1.36F, .95F,
+                float x = s * 1.96F;
+                LiquidMesh.solid(eye, m, out, light, x - .34F, y + .2F, -arm - 1.24F, x + .34F, y + 1.36F, .95F,
                         0xFFDB9558, 0xFFAE5739, 0xFF6D4038);
-                if (detail) LiquidMesh.solid(eye, m, out, light, x - .49F, y + 1.36F, -arm - .48F, x + .49F, y + 2.04F,
+                if (detail) LiquidMesh.solid(eye, m, out, light, x - .37F, y + 1.36F, -arm - .48F, x + .37F, y + 2.04F,
                         -arm + .64F, 0xFF93A6A7, 0xFF445A67, 0xFF263742);
             }
         });
         if (state.parcel != null) {
             poses.translate(0, y + .57F, -arm);
-            CarriedPart.rest(state.parcel, poses, collector, light, 3.14F, 1.12F);
+            CarriedPart.bed(state.parcel, poses, collector, light, 3.14F, 1.12F, state.upright);
         }
         poses.popPose();
     }

@@ -1,9 +1,11 @@
 {
   "multipart": [
-    {
-      "apply": {
-        "model": "veilmatics:block/dispatch_table"
-      }
-    }
+    {"apply": {"model": "veilmatics:block/dispatch_table"}},
+    {"when": {"facing": "north"}, "apply": {"model": "veilmatics:block/dispatch_jaws"}},
+    {"when": {"facing": "east"}, "apply": {"model": "veilmatics:block/dispatch_jaws", "y": 90}},
+    {"when": {"facing": "south"}, "apply": {"model": "veilmatics:block/dispatch_jaws", "y": 180}},
+    {"when": {"facing": "west"}, "apply": {"model": "veilmatics:block/dispatch_jaws", "y": 270}},
+    {"when": {"facing": "up"}, "apply": {"model": "veilmatics:block/dispatch_lift", "y": 270}},
+    {"when": {"facing": "down"}, "apply": {"model": "veilmatics:block/dispatch_lift", "y": 90}}
   ]
 }

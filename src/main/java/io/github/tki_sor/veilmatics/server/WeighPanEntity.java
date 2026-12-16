@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.server;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.simulation.WeighLot;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -19,6 +20,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import org.jspecify.annotations.Nullable;
 
 /// A physical, open receiving pan, not a filter or a second view onto a chest.
 /// Every carrier sees the same single landing slot, even while another item is
@@ -36,6 +38,7 @@ public final class WeighPanEntity extends BlockEntity implements Container {
     private int previousCount;
     private long changedAt = -100;
     private boolean sampled;
+    private @Nullable Direction belt;
 
     public WeighPanEntity(BlockPos pos, BlockState state) {
         super(ContentRegistry.WEIGH_PAN_BED.get(), pos, state);
@@ -109,9 +112,24 @@ public final class WeighPanEntity extends BlockEntity implements Container {
     @Override public void clearContent() { setItem(0, ItemStack.EMPTY); }
 
     @Override public void setChanged() {
+        belt = null;
         super.setChanged();
         if (level instanceof ServerLevel server && active(server))
             server.scheduleTick(worldPosition, getBlockState().getBlock(), 1);
+    }
+
+    /// Remember the winning belt only after the slot actually took its unit.
+    /// A subsequent withdrawal, a hand load or another carrier cancels it.
+    void fromBelt(Direction inlet) {
+        if (inlet.getAxis().isHorizontal()) belt = inlet;
+    }
+
+    public @Nullable Direction inlet(long now) {
+        return now >= changedAt && now - changedAt < 3 ? belt : null;
+    }
+
+    public float stroke(long now, float partial) {
+        return Math.clamp((now - changedAt + partial) / 3F, 0, 1);
     }
 
     private boolean capture() {
@@ -159,6 +177,9 @@ public final class WeighPanEntity extends BlockEntity implements Container {
     @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
         var tag = new CompoundTag();
         tag.putInt("pan_reading", count);
+        // A two-bit hint on a reading we were already sending. No inventory,
+        // motion ticker or save data; a fresh chunk always starts settled.
+        if (belt != null && count > 0) tag.putByte("feed", (byte) belt.get2DDataValue());
         tag.putInt("span", span);
         tag.putInt("end_stop", setting);
         if (silhouette != Items.AIR) tag.putString("article", BuiltInRegistries.ITEM.getKey(silhouette).toString());
@@ -176,6 +197,9 @@ public final class WeighPanEntity extends BlockEntity implements Container {
         int target = Math.clamp(input.getIntOr("end_stop", DEFAULT), 1, MAX);
         if (measured >= 0) {
             long now = level == null ? 0 : level.getGameTime();
+            int source = input.getIntOr("feed", -1);
+            belt = sampled && measured > count && source >= 0 && source < 4
+                    ? Direction.from2DDataValue(source) : null;
             previousCount = count;
             start = compression(now, 0);
             changedAt = sampled ? now : now - 5;
@@ -188,6 +212,7 @@ public final class WeighPanEntity extends BlockEntity implements Container {
             return;
         }
         super.loadAdditional(input);
+        belt = null;
         limit = target;
         goods = input.read("stock", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
         capture();

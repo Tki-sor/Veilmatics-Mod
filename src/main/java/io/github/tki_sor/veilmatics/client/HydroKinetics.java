@@ -67,7 +67,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
 
     public static final class State extends BlockEntityRenderState {
         boolean rolls, armature, mine, wheel, wind, starter, runner, weir, yoke, live, show, close, far, relay;
-        boolean prioritiseSecond, reserveLocked, wide, jaw;
+        boolean wide, jaw;
         boolean resonator, rearStop;
         float contactZ;
         RunLight.@Nullable Lens slideLamp, returnStop;
@@ -220,10 +220,9 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         } else if (entity instanceof SupplyYokeBlock.ContactSet contacts) {
             state.yaw = yaw(block.getValue(SupplyYokeBlock.FACING));
             state.lamp = block.getValue(SupplyYokeBlock.LIVE);
-            state.prioritiseSecond = block.getValue(SupplyYokeBlock.SECOND);
-            state.reserveLocked = block.getValue(SupplyYokeBlock.LOCK);
-            state.contactA = contacts.angle(now, partial, state.lamp, false);
-            state.contactB = contacts.angle(now, partial, state.lamp, true);
+            boolean direct = state.far || WorkshopMotion.reduced();
+            state.contactA = direct ? state.lamp & 1 : contacts.angle(now, partial, state.lamp, false);
+            state.contactB = direct ? state.lamp >>> 1 : contacts.angle(now, partial, state.lamp, true);
         } else if (entity instanceof FlywheelStarterBlock.Spindle spindle) {
             state.yaw = yaw(block.getValue(FlywheelStarterBlock.FACING));
             state.lamp = block.getValue(FlywheelStarterBlock.STAGE);

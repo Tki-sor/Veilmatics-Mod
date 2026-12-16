@@ -6,6 +6,7 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.WeighPanBlock;
 import io.github.tki_sor.veilmatics.server.WeighPanEntity;
+import io.github.tki_sor.veilmatics.simulation.ConveyorMotion;
 import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -15,6 +16,8 @@ import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -47,6 +50,7 @@ public final class WeighPanRenderer implements BlockEntityRenderer<WeighPanEntit
         boolean visible, full, near, upright;
         int count;
         float turn, load, notch;
+        @Nullable Delivery delivery;
     }
 
     @Override public State createRenderState() { return new State(); }
@@ -75,6 +79,54 @@ public final class WeighPanRenderer implements BlockEntityRenderer<WeighPanEntit
         state.notch = Integer.numberOfTrailingZeros(lo) + (pan.setting() - lo) / (float) lo;
         state.icon = pan.silhouette() != Items.AIR && distance < 30 * 30 ? icons.icon(pan.silhouette(), level) : null;
         state.upright = state.icon != null && CarriedPart.upright(pan.silhouette(), state.icon.getModelBoundingBox());
+        state.delivery = null;
+        if (state.icon == null || !state.near || WorkshopMotion.reduced()) return;
+        long now = level.getGameTime();
+        var feed = pan.inlet(now);
+        if (feed != null) {
+            var box = state.icon.getModelBoundingBox();
+            float w = (float) box.getXsize(), h = (float) box.getYsize(), d = (float) box.getZsize();
+            boolean flat = state.upright || ConveyorMotion.laidFlat(w, h, d);
+            float length = flat ? d : h, span = Math.max(w, length);
+            float scale = 16 * TransportRenderer.cargoScale(span);
+            state.delivery = Delivery.at(face, feed, pan.stroke(now, partial), top(state.load),
+                    shims(state.count), length * scale, span * scale, (flat ? h : d) * scale);
+        }
+    }
+
+    /// The pan owns the moving top piece. The other pieces keep their shims.
+    /// Coordinates are in bed-local texels, with the dial at the back (+Z).
+    private record Delivery(float x, float y, float z, float yaw, float span, float height) {
+        static Delivery at(Direction face, Direction feed, float t, float top,
+                           int layers, float length, float span, float height) {
+            int x = feed == face.getClockWise() ? 1 : feed == face.getCounterClockWise() ? -1 : 0;
+            int z = feed == face ? -1 : feed == face.getOpposite() ? 1 : 0;
+            float reach = ease(t);
+            float edge = 16 * (1 - ConveyorMotion.terminal(length / 32));
+            float distance = (8 + edge) * (1 - reach);
+            float enter = ease((8 + edge - distance) * 4);
+            float seat = top + .15F + layers * .56F;
+            float bottom = Mth.lerp(enter, 16 * (ConveyorMotion.DECK + .008F), Math.max(7.18F, Math.max(top + .42F, seat + .05F)));
+            float depth = 8 + z * distance - 1.75F * reach;
+            // Clear both the pointer frame above a rear delivery and the
+            // moving metal rim on either side. Only then settle on the pile.
+            float settle = ease(1 - Math.max(Math.abs(depth - 6.25F) / .66F,
+                    distance * Math.abs(x) / 1.92F));
+            float headroom = z > 0 ? Math.min(2.25F, 9.88F - bottom) : 2.25F;
+            float yaw = (z > 0 ? 180 : -x * 90) * (1 - reach);
+            float width = Mth.lerp(reach, span, 7.76F);
+            if (yaw != 0) {
+                float angle = yaw * Mth.DEG_TO_RAD;
+                width = Math.min(width, 7.76F / (Math.abs(Mth.cos(angle)) + Math.abs(Mth.sin(angle))));
+            }
+            return new Delivery(8 + x * distance, Mth.lerp(settle, bottom, seat), depth, yaw, width,
+                    Mth.lerp(settle, Mth.lerp(enter, height, headroom), 2.25F));
+        }
+
+        private static float ease(float u) {
+            float t = Math.clamp(u, 0, 1);
+            return t * t * (3 - 2 * t);
+        }
     }
 
     private static float pressure(WeighPanEntity pan, long now, float partial) {
@@ -194,9 +246,15 @@ public final class WeighPanRenderer implements BlockEntityRenderer<WeighPanEntit
             }
         });
         if (state.icon != null) {
-            float layers = .56F * shims(count);
-            poses.translate(8, top + layers + .15F, 6.25F);
-            CarriedPart.bed(state.icon, poses, out, light, 7.76F, 2.25F, state.upright);
+            var cargo = state.delivery;
+            if (cargo == null) {
+                poses.translate(8, top + .56F * shims(count) + .15F, 6.25F);
+                CarriedPart.bed(state.icon, poses, out, light, 7.76F, 2.25F, state.upright);
+            } else {
+                poses.translate(cargo.x, cargo.y, cargo.z);
+                if (cargo.yaw != 0) poses.rotateDegrees(Axis.YP, cargo.yaw);
+                CarriedPart.bed(state.icon, poses, out, light, cargo.span, cargo.height, state.upright);
+            }
         }
         poses.popPose();
     }

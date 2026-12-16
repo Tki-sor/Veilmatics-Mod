@@ -25,6 +25,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.neoforged.neoforge.model.data.ModelData;
 
 /// Each spring holds one article. Not a Container: hoppers and adjacent
 /// storage cannot pull through a stopped clutch, nor refill a vacated wing.
@@ -255,6 +256,11 @@ public final class TwinOutfeedEntity extends BlockEntity {
         return tag;
     }
 
+    @Override public ModelData getModelData() {
+        Direction input = guide(0), left = guide(1), right = guide(2);
+        return BeltFeed.of(left == input ? null : left, right == input ? null : right);
+    }
+
     @Override protected void loadAdditional(ValueInput input) {
         coupled = input.getBooleanOr("coupled", false);
         crossing = input.getBooleanOr("cross", false);
@@ -273,7 +279,9 @@ public final class TwinOutfeedEntity extends BlockEntity {
             blocked = input.getBooleanOr("stop", false);
             refused = blocked ? input.getByteOr("refused", (byte) visible) & visible : 0;
             icon = input.read("sample", Identifier.CODEC).flatMap(BuiltInRegistries.ITEM::getOptional).orElse(Items.AIR);
+            var before = getModelData();
             elbows = input.getIntOr("elbows", 0);
+            BeltFeed.refresh(this, before);
             motion = input.getLongOr("motion", 0);
             return;
         }

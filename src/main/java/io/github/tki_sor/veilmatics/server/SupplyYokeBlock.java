@@ -66,13 +66,33 @@ public final class SupplyYokeBlock extends Block implements EnergyBuffer.Host, P
                 level.scheduleTick(getBlockPos(), getBlockState().getBlock(), 1);
         }
 
-        public float angle(long tick, float partial, int mask, boolean side) {
-            if (side) {
-                if (second == null) second = new TransferContacts.Blade();
-                return second.sample(tick, partial, (mask & 2) != 0);
+        @Override public void setBlockState(BlockState state) {
+            var before = getBlockState();
+            super.setBlockState(state);
+            if (level == null || !level.isClientSide() || before == state || before.getBlock() != state.getBlock()
+                    || !(state.getBlock() instanceof SupplyYokeBlock)) return;
+            int live = state.getValue(LIVE);
+            int changed = before.getValue(LIVE) ^ live;
+            long now = level.getGameTime();
+            if ((changed & 1) != 0) first = move(first, now, (live & 1) != 0);
+            if ((changed & 2) != 0) second = move(second, now, (live & 2) != 0);
+        }
+
+        /// Actuate at the paid contact change, not when the camera next sees it.
+        private static TransferContacts.Blade move(TransferContacts.@Nullable Blade blade, long now, boolean closed) {
+            if (blade == null) {
+                blade = new TransferContacts.Blade();
+                blade.sample(now, 0, !closed);
             }
-            if (first == null) first = new TransferContacts.Blade();
-            return first.sample(tick, partial, (mask & 1) != 0);
+            blade.sample(now, 0, closed);
+            return blade;
+        }
+
+        public float angle(long tick, float partial, int mask, boolean side) {
+            var blade = side ? second : first;
+            boolean active = (mask & (side ? 2 : 1)) != 0;
+            if (blade == null) return active ? 1 : 0;
+            return blade.sample(tick, partial, active);
         }
     }
 

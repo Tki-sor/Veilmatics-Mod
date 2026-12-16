@@ -461,13 +461,14 @@ def check_blockstates():
         "span_mast", "span_mast_receive" if receive else "span_mast_send",
         "span_mast_foot" if foot else "span_mast_local", f"span_mast_level_{load}"
     ], receive=boolean, foot=boolean, load=range(5))
-    horizontal("supply_yoke", lambda second, locked, live: ["supply_yoke"],
-               second=boolean, locked=boolean, live=range(4))
+    horizontal("supply_yoke", lambda second, locked, live: [
+        "supply_yoke", "supply_yoke_" + ("right" if second else "left") + ("_locked" if locked else "")
+    ], second=boolean, locked=boolean, live=range(4))
     yoke = load(ASSETS / "items/supply_yoke.json")["model"]
     require(yoke["type"] == "minecraft:composite" and
             [part["model"] for part in yoke["models"]] ==
-            ["veilmatics:block/supply_yoke", "veilmatics:block/supply_yoke_contacts"],
-            "Both ceramic contacts must be visible on the supply yoke item")
+            ["veilmatics:block/supply_yoke", "veilmatics:block/supply_yoke_contacts", "veilmatics:block/supply_yoke_left"],
+            "The supply yoke item must show both contacts and its default selector")
     flywheel = load(ASSETS / "items/flywheel_starter.json")["model"]
     require(flywheel["type"] == "minecraft:composite" and
             [part["model"] for part in flywheel["models"]] ==
@@ -936,7 +937,11 @@ def check_blockstates():
             aim=range(3), gauge=range(17))
     compare("work_lamp", lamp, facing=branches, lit=boolean, follow=boolean)
     compare("inset_lamp", lamp, facing=branches, lit=boolean, follow=boolean, edges=range(16))
-    compare("dispatch_table", lambda facing: [rotation("dispatch_table")], facing=branches)
+    compare("dispatch_table", lambda facing: [
+        rotation("dispatch_table"),
+        rotation("dispatch_jaws", y=branches[facing][1]) if facing in DIRECTIONS
+        else rotation("dispatch_lift", y=270 if facing == "up" else 90),
+    ], facing=branches)
     compare("stock_gate", lambda facing: [
         rotation("stock_gate"),
         rotation("stock_gate_clasp", y=branches[facing][1]) if facing in DIRECTIONS
