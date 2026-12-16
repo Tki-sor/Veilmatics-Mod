@@ -49,7 +49,8 @@ final class WarehousePlate extends ProcessPlate {
                         new Stack(Port.REAR, List.of(POWER_CABLE_ITEM.get(), SHAFT_ITEM.get()), 1)),
                 List.of(), new ProcessStats(ProcessStats.Power.GRID_IN,
                         2 * roundTripJ(START), 2 * period, period),
-                text("rack.lesson"), text("rack.pairing")), CranePlate.recipe(), StowagePlate.recipe(), BandingPlate.recipe(), PrismPlate.recipe(), RopePlate.recipe());
+                text("rack.lesson"), text("rack.pairing")), CranePlate.recipe(), StowagePlate.recipe(),
+                PickerPlate.recipe(), BandingPlate.recipe(), PrismPlate.recipe(), RopePlate.recipe(), RailPlate.recipe());
     }
 
     static void slots(IRecipeLayoutBuilder builder, MachineRecipe recipe, long bucket) {

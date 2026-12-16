@@ -5,6 +5,7 @@ public final class RopeSpanTest {
     private RopeSpanTest() {}
 
     public static void main(String[] args) {
+        RailDispatchTest.check();
         int profiles = 0;
         for (int run = 1; run <= RopeSpan.MAX_RUN + 1; run++) {
             for (int rise = -26; rise <= 26; rise++) {

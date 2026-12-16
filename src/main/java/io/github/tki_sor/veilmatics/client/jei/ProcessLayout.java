@@ -46,8 +46,10 @@ enum ProcessLayout {
     BELT("line", ConveyorPlate::slots, ConveyorPlate::new),
     HOIST("crane", CranePlate::slots, CranePlate::new),
     ROPE("ropeway", RopePlate::slots, RopePlate::new),
+    RAIL_YARD("rail_yard", RailPlate::slots, RailPlate::new),
     PRISM("prism", PrismPlate::slots, PrismPlate::new),
     RACK("warehouse", WarehousePlate::slots, WarehousePlate::new),
+    PICKER("swing_picker", PickerPlate::slots, PickerPlate::new),
     CASES("case_exchange", StowagePlate::slots, StowagePlate::new),
     PACK("banding", BandingPlate::slots, BandingPlate::new),
     SHUTTLE("shuttle_bench", ShuttlePlate::slots, ShuttlePlate::new),
@@ -60,6 +62,7 @@ enum ProcessLayout {
     BELL("bell_bench", BellPlate::slots, BellPlate::new),
     SUN("sundial", SolarPlate::slots, SolarPlate::new),
     NIGHT("dusk_glass", AfterglowPlate::slots, AfterglowPlate::new),
+    FEEDER("span_yard", SpanPlate::slots, SpanPlate::new),
     DRUM("interlock", InterlockPlate::slots, InterlockPlate::new);
 
     static final String MODULE = "veilmatics.module";
@@ -112,9 +115,12 @@ enum ProcessLayout {
         String path = recipe.id().getPath();
         return switch (path) {
             case "power_grid/night" -> NIGHT;
+            case "power_grid/span" -> FEEDER;
             case "warehousing/replenishment" -> HOIST;
             case "warehousing/ropeway" -> ROPE;
+            case "warehousing/rail_yard" -> RAIL_YARD;
             case "warehousing/courier" -> PRISM;
+            case "warehousing/swing_picker" -> PICKER;
             case "warehousing/case_exchange" -> CASES;
             case "warehousing/banding" -> PACK;
             case "steam_power/surge_cooling" -> JACKET;

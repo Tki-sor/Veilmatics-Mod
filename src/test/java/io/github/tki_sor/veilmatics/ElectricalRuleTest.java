@@ -11,6 +11,7 @@ import io.github.tki_sor.veilmatics.simulation.SpanLoss;
 import io.github.tki_sor.veilmatics.simulation.SolarArc;
 import io.github.tki_sor.veilmatics.simulation.SolarBench;
 import io.github.tki_sor.veilmatics.simulation.AfterglowTrial;
+import io.github.tki_sor.veilmatics.simulation.FeederTrial;
 import io.github.tki_sor.veilmatics.simulation.ThermalSand;
 import io.github.tki_sor.veilmatics.simulation.TransferContacts;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
@@ -19,6 +20,33 @@ import java.util.Random;
 
 public final class ElectricalRuleTest {
     private ElectricalRuleTest() {}
+
+    private static void feederTrial() {
+        var lone = FeederTrial.run(new FeederTrial.Plan(20, false, false, false, 4, 4, 4, 4));
+        var dual = FeederTrial.run(new FeederTrial.Plan(20, true, false, false, 4, 4, 4, 4));
+        var fallback = FeederTrial.run(new FeederTrial.Plan(20, true, true, true, 4, 4, 4, 4));
+        if (lone.received() != 30400 || fallback.received() != 30400 || dual.received() != 62560
+                || fallback.secondJ() != 0 || fallback.shortfall() != 33600)
+            throw new AssertionError("20-block corridor");
+        var stranded = FeederTrial.run(new FeederTrial.Plan(60, true, false, false, 0, 4, 3, 0));
+        var crossed = FeederTrial.run(new FeederTrial.Plan(60, true, false, true, 0, 4, 3, 0));
+        if (stranded.paid() != 0 || crossed.sharedJ() != 24000 || crossed.baseJ() != 0)
+            throw new AssertionError("cross feed");
+        Random sample = new Random(1729);
+        for (int i = 0; i < 8000; ++i) {
+            var p = new FeederTrial.Plan(2 + sample.nextInt(63), sample.nextBoolean(), sample.nextBoolean(),
+                    sample.nextBoolean(), sample.nextInt(5), sample.nextInt(5), sample.nextInt(5), sample.nextInt(5));
+            var r = FeederTrial.run(p);
+            if (r.loss() < 0 || r.shortfall() < 0 || r.received() < r.sharedJ() || !p.tied() && r.sharedJ() != 0
+                    || !p.connected() && r.paid() != 0 || !p.boosted() && (r.topJ() != 0 || r.secondJ() != 0)
+                    || r.baseJ() > p.low() * 8000 || r.topJ() > p.high() * 8000
+                    || r.firstJ() > p.mill() * 8000 || r.secondJ() > p.pump() * 8000)
+                throw new AssertionError("budget " + p);
+            int lost = r.baseJ() - SpanLoss.output(r.baseJ(), p.length(), 0, p.boosted())
+                    + r.topJ() - SpanLoss.output(r.topJ(), p.length(), 0, p.boosted());
+            if (r.loss() != lost) throw new AssertionError("accumulated fractions " + r);
+        }
+    }
 
     private static void afterglow() {
         for (int mirrors = 0; mirrors <= 48; ++mirrors)
@@ -231,6 +259,7 @@ public final class ElectricalRuleTest {
         thermalStrip();
         yardLight();
         mirrorField();
+        feederTrial();
         afterglow();
         sundial();
         thermalSand();
