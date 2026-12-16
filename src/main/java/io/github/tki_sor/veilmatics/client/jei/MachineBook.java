@@ -4,6 +4,7 @@ import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import java.util.List;
 import java.util.function.Consumer;
 import mezz.jei.api.gui.IRecipeLayoutDrawable;
+import mezz.jei.api.recipe.category.IRecipeCategory;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
@@ -22,7 +23,11 @@ public final class MachineBook {
     }
 
     public static boolean isDrawing(IRecipeLayoutDrawable<?> layout) {
-        return layout.getRecipeCategory() instanceof MachineRecipeCategory;
+        return isDrawing(layout.getRecipeCategory());
+    }
+
+    public static boolean isDrawing(IRecipeCategory<?> category) {
+        return category instanceof MachineRecipeCategory;
     }
 
     /// Keep every visible variant of the server's active program. For example,
