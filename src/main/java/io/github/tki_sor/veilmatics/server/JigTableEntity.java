@@ -61,6 +61,13 @@ public final class JigTableEntity extends TransferTrayEntity implements WorldlyC
     public int charge() { return charge; }
     public int issue() { return issue; }
     public int slide() { return slide; }
+
+    /// Power received in the current half-second window. Losing a packet,
+    /// unloading the chunk or leaving the machine idle must not latch a kW.
+    public int receivedJ(long now) {
+        long age = now - paidAt;
+        return age >= 0 && age < STEP ? lastDraw : 0;
+    }
     public float carriage(long now, float partial) {
         long age = now - stamp;
         if (age >= 0 && age < STEP && charge == 0) {

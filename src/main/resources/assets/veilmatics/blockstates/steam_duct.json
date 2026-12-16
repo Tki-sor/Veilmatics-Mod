@@ -1,0 +1,126 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "closed": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/steam_duct"
+      }
+    },
+    {
+      "when": {
+        "closed": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/steam_gate"
+      }
+    },
+    {
+      "when": {
+        "north": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/steam_duct_arm"
+      }
+    },
+    {
+      "when": {
+        "north": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/steam_duct_stop"
+      }
+    },
+    {
+      "when": {
+        "east": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/steam_duct_arm",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/steam_duct_stop",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "south": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/steam_duct_arm",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/steam_duct_stop",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "west": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/steam_duct_arm",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/steam_duct_stop",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "up": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/steam_duct_arm",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "up": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/steam_duct_stop",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "down": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/steam_duct_arm",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "down": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/steam_duct_stop",
+        "x": 90
+      }
+    }
+  ]
+}

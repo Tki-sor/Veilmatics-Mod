@@ -115,10 +115,18 @@ public final class MachineRoleLabels {
     }
 
     public static Component name(PortStencil machine, Role role) {
+        if (machine == PortStencil.SWAGE && role != Role.POWER)
+            return Component.translatable("machine_ports.veilmatics.role.swage_" + role.name().toLowerCase(Locale.ROOT));
         if (machine == PortStencil.PICKER && role != Role.POWER)
             return Component.translatable("machine_ports.veilmatics.role.picker_" + role.name().toLowerCase(Locale.ROOT));
         if (machine == PortStencil.ROLLER && role != Role.POWER)
             return Component.translatable("machine_ports.veilmatics.role.roller_" + role.name().toLowerCase(Locale.ROOT));
+        if (machine == PortStencil.WEIR) return Component.translatable("machine_ports.veilmatics.role." + switch (role) {
+            case WATER -> "weir_supply";
+            case PRODUCT -> "weir_main";
+            case BYPRODUCT -> "weir_over";
+            default -> role.name().toLowerCase(Locale.ROOT);
+        });
         if (machine == PortStencil.VALVE) return Component.translatable("machine_ports.veilmatics.role." + switch (role) {
             case WATER -> "valve_common";
             case PRODUCT -> "valve_rest";
@@ -161,7 +169,7 @@ public final class MachineRoleLabels {
     }
 
     public static int color(PortStencil machine, Role role) {
-        if (machine == PortStencil.VALVE) return switch (role) {
+        if (machine == PortStencil.VALVE || machine == PortStencil.WEIR) return switch (role) {
             case WATER -> 0xFFDFDBB5;
             case PRODUCT -> 0xFF65DACF;
             case BYPRODUCT -> 0xFFFFAB56;

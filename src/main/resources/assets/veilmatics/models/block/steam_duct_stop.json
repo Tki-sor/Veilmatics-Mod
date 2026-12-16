@@ -1,0 +1,36 @@
+{
+  "parent": "minecraft:block/block",
+  "display": {"gui": {"rotation": [34, 225, 0], "scale": [1, 1, 1]}},
+  "textures": {
+    "particle": "#plate",
+    "plate": "veilmatics:block/workshop_steel",
+    "inlet": "veilmatics:block/electric_socket",
+    "top": "veilmatics:block/rock_condenser_deck",
+    "felt": "veilmatics:block/strip_ceramic",
+    "ivory": "veilmatics:block/bridge_ceramic",
+    "coil": "veilmatics:block/sun_fire",
+    "cap": "veilmatics:block/sun_ceramic"
+  },
+  "elements": [
+    {
+      "from": [5.8, 5.8, 4.39], "to": [10.2, 10.2, 4.85],
+      "faces": {
+        "up": {"texture": "#plate", "uv": [1, 1, 15, 2]},
+        "down": {"texture": "#plate", "uv": [3, 13, 13, 14]},
+        "north": {"texture": "#plate", "uv": [5, 7, 11, 9]},
+        "east": {"texture": "#plate", "uv": [1, 2, 15, 5]},
+        "west": {"texture": "#plate", "uv": [1, 2, 15, 5]}
+      }
+    },
+    {
+      "from": [7, 7, 4.03], "to": [9, 9, 4.39],
+      "faces": {
+        "up": {"texture": "#inlet", "uv": [7, 4, 9, 5]},
+        "down": {"texture": "#inlet", "uv": [2, 13, 9, 14]},
+        "north": {"texture": "#inlet", "uv": [3, 2, 13, 4]},
+        "east": {"texture": "#inlet", "uv": [2, 13, 9, 14]},
+        "west": {"texture": "#inlet", "uv": [2, 13, 9, 14]}
+      }
+    }
+  ]
+}

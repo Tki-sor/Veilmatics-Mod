@@ -74,11 +74,13 @@ import io.github.tki_sor.veilmatics.server.SpanMastBlock;
 import io.github.tki_sor.veilmatics.server.WindingBlock;
 import io.github.tki_sor.veilmatics.server.PoweredMineBlock;
 import io.github.tki_sor.veilmatics.server.RiffleBlock;
+import io.github.tki_sor.veilmatics.server.SwageBlock;
 import io.github.tki_sor.veilmatics.server.RidgeTurbineBlock;
 import io.github.tki_sor.veilmatics.server.RiverPumpBlock;
 import io.github.tki_sor.veilmatics.server.LavaLadleBlock;
 import io.github.tki_sor.veilmatics.server.RelayPumpBlock;
 import io.github.tki_sor.veilmatics.server.HeadRunnerBlock;
+import io.github.tki_sor.veilmatics.server.WeirBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.SurgeTankBlock;
 import io.github.tki_sor.veilmatics.server.RiserGlassBlock;
@@ -132,6 +134,7 @@ import io.github.tki_sor.veilmatics.server.StackerBlock;
 import io.github.tki_sor.veilmatics.server.StackerEntity;
 import io.github.tki_sor.veilmatics.server.WorksCrateBlock;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
+import io.github.tki_sor.veilmatics.server.SteamDuctBlock;
 import io.github.tki_sor.veilmatics.server.SaddlePipeBlock;
 import io.github.tki_sor.veilmatics.server.RockCondenserBlock;
 import io.github.tki_sor.veilmatics.server.ShaftClutchBlock;
@@ -373,6 +376,10 @@ public final class ContentRegistry {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DemandDial>> DEMAND_DIAL =
             ENTITIES.register("demand_dial", () -> new BlockEntityType<>(DemandDial::new, DEMAND_WATCH.get()));
 
+    public static final DeferredBlock<SwageBlock> SWAGE_MILL = BLOCKS.registerBlock(
+            "swage_mill", SwageBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> SWAGE_MILL_ITEM = ITEMS.registerSimpleBlockItem(SWAGE_MILL);
+
     public static final DeferredBlock<RiffleBlock> RIFFLE_TABLE = BLOCKS.registerBlock(
             "riffle_table", RiffleBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> RIFFLE_TABLE_ITEM = ITEMS.registerSimpleBlockItem(RIFFLE_TABLE);
@@ -448,10 +455,17 @@ public final class ContentRegistry {
     public static final DeferredBlock<HeadRunnerBlock> HEAD_RUNNER = BLOCKS.registerBlock(
             "head_runner", HeadRunnerBlock::new, ContentRegistry::machine);
     public static final DeferredItem<BlockItem> HEAD_RUNNER_ITEM = ITEMS.registerSimpleBlockItem(HEAD_RUNNER);
+    public static final DeferredBlock<WeirBlock> SPILL_WEIR = BLOCKS.registerBlock(
+            "spill_weir", WeirBlock::new, ContentRegistry::machine);
+    public static final DeferredItem<BlockItem> SPILL_WEIR_ITEM = ITEMS.registerSimpleBlockItem(SPILL_WEIR);
 
     public static final DeferredBlock<RiverPumpBlock> RIVER_PUMP = BLOCKS.registerBlock(
             "river_pump", RiverPumpBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> RIVER_PUMP_ITEM = ITEMS.registerSimpleBlockItem(RIVER_PUMP);
+
+    public static final DeferredBlock<SteamDuctBlock> STEAM_DUCT = BLOCKS.registerBlock(
+            "steam_duct", SteamDuctBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> STEAM_DUCT_ITEM = ITEMS.registerSimpleBlockItem(STEAM_DUCT);
 
     public static final DeferredBlock<ImpulseTurbineBlock> IMPULSE_TURBINE = BLOCKS.registerBlock(
             "impulse_turbine", ImpulseTurbineBlock::new, p -> machine(p).noOcclusion());
@@ -486,7 +500,7 @@ public final class ContentRegistry {
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<EnergyBuffer>> ENERGY_BUFFER =
             ENTITIES.register("energy_buffer", () -> new BlockEntityType<>(EnergyBuffer::mount,
-                    FLYWHEEL_STARTER.get(), SUPPLY_YOKE.get(), RIVER_PUMP.get(), RELAY_PUMP.get(), HEAD_RUNNER.get(), WATER_WHEEL.get(), RIDGE_TURBINE.get(),
+                    FLYWHEEL_STARTER.get(), SUPPLY_YOKE.get(), RIVER_PUMP.get(), RELAY_PUMP.get(), HEAD_RUNNER.get(), SPILL_WEIR.get(), WATER_WHEEL.get(), RIDGE_TURBINE.get(),
                     FOLDWING_TURBINE.get(), THERMAL_BREAKER.get(),
                     POWERED_MINE.get(), AMETHYST_COLLECTOR.get(), MOON_CELL_GENERATOR.get(),
                     MOON_RESONATOR.get()));
@@ -737,7 +751,7 @@ public final class ContentRegistry {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ProcessBuffer>> PROCESS_BUFFER =
             ENTITIES.register("process_buffer", () -> new BlockEntityType<>(ProcessBuffer::new,
                     STEAM_GENERATOR.get(), ELECTROLYSIS_CELL.get(), ARCANE_ASSEMBLER.get(), ALLOY_FURNACE.get(), SUNWELL.get(),
-                    RIFFLE_TABLE.get(), IMPULSE_TURBINE.get(), ROCK_CONDENSER.get(), THERMOPILE.get(), LAVA_LADLE.get(),
+                    RIFFLE_TABLE.get(), SWAGE_MILL.get(), IMPULSE_TURBINE.get(), ROCK_CONDENSER.get(), THERMOPILE.get(), LAVA_LADLE.get(),
                     SURGE_TANK.get(), RISER_GLASS.get(), MOON_INFUSER.get()));
 
     private static Properties machine(Properties properties) {
@@ -795,6 +809,7 @@ public final class ContentRegistry {
                     output.accept(RIVER_PUMP_ITEM.get());
                     output.accept(RELAY_PUMP_ITEM.get());
                     output.accept(HEAD_RUNNER_ITEM.get());
+                    output.accept(SPILL_WEIR_ITEM.get());
                     output.accept(PIPE_STAND_ITEM.get());
                     output.accept(FIN_BANK_ITEM.get());
                     output.accept(WET_TOWER_ITEM.get());
@@ -852,6 +867,7 @@ public final class ContentRegistry {
                     output.accept(RAIN_TROUGH_ITEM.get());
                     output.accept(ROCK_CONDENSER_ITEM.get());
                     output.accept(IMPULSE_TURBINE_ITEM.get());
+                    output.accept(STEAM_DUCT_ITEM.get());
                     output.accept(THERMOPILE_ITEM.get());
                     output.accept(LAVA_LADLE_ITEM.get());
                     output.accept(POWER_CABLE_ITEM.get());
@@ -884,6 +900,7 @@ public final class ContentRegistry {
                     output.accept(GEOLOGIC_SAMPLER.get());
                     output.accept(POWERED_MINE_ITEM.get());
                     output.accept(RIFFLE_TABLE_ITEM.get());
+                    output.accept(SWAGE_MILL_ITEM.get());
                     output.accept(POWER_ACCUMULATOR_ITEM.get());
                     output.accept(TALLY_COUNTER_ITEM.get());
                     output.accept(MOON_CELL_GENERATOR_ITEM.get());

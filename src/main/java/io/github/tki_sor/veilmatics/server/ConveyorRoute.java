@@ -44,6 +44,11 @@ public final class ConveyorRoute {
             line.add(selected, state, 0);
             return line.follow();
         }
+        if (state.getBlock() instanceof DemandFeederBlock) {
+            var line = new ConveyorRoute(level, selected);
+            line.picker(state.getValue(DemandFeederBlock.FACING));
+            return line.follow();
+        }
         if (dock(state)) {
             var line = new ConveyorRoute(level, selected);
             if (TransportBlockEntity.paired(state)) {
@@ -58,6 +63,15 @@ public final class ConveyorRoute {
             return line.follow();
         }
         var machine = PortStencil.of(state);
+        if (machine == PortStencil.JIG && ports != null && ports.type() == machine) {
+            var line = new ConveyorRoute(level, selected);
+            // Every face can take a part. The finish slide, however, has
+            // exactly one direction and sits level with its receiving belt.
+            for (var side : FACES) line.input(selected, side);
+            line.lane = Role.PRODUCT;
+            line.picker(ports.side(Role.PRODUCT));
+            return line.follow();
+        }
         if (machine == PortStencil.PRESS && ports != null && ports.type() == machine) {
             var line = new ConveyorRoute(level, selected);
             line.press(ports.side(Role.FEED), Role.FEED);
@@ -86,6 +100,16 @@ public final class ConveyorRoute {
     /// It works with the public block state alone; a locked chest stays shut.
     public static boolean dock(BlockState state) {
         return WorksCrateBlock.dock(state) || state.is(Blocks.CHEST);
+    }
+
+    /// Both the demand nose and the jig slide use receivePick: a true
+    /// horizontal belt touching the nose, not a splitter or a lower ramp.
+    private void picker(Direction face) {
+        if (!face.getAxis().isHorizontal()) return;
+        var pos = origin.relative(face);
+        var state = segment(pos);
+        if (state != null && state.getBlock() instanceof TransportBlock.Belt
+                && ConveyorGeometry.admits(state, face, false, false)) add(pos, state, 1);
     }
 
     private void store(BlockPos dock) {

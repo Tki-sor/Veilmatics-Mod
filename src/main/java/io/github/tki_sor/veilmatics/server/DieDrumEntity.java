@@ -44,6 +44,7 @@ public final class DieDrumEntity extends BlockEntity {
     public Phase phase() { return phase; }
     public int line() { return row; }
     public int length() { return size; }
+    public int skipped() { return skipped; }
     public long enteredAt() { return enteredAt; }
     public Item sign() { return sign; }
 
@@ -207,6 +208,7 @@ public final class DieDrumEntity extends BlockEntity {
         if (input.getBooleanOr("cap", false)) {
             size = Math.clamp(input.getIntOr("n", 0), 0, KitOrder.LINES);
             row = Math.clamp(input.getIntOr("i", 0), 0, size);
+            skipped = Math.clamp(input.getIntOr("missed", 0), 0, row);
             sign = input.read("mark", Identifier.CODEC).flatMap(BuiltInRegistries.ITEM::getOptional).orElse(Items.AIR);
             return;
         }
@@ -231,6 +233,7 @@ public final class DieDrumEntity extends BlockEntity {
         out.putInt("mode", phase.ordinal());
         out.putInt("i", row);
         out.putInt("n", size);
+        if (skipped > 0) out.putInt("missed", skipped);
         out.putLong("turned", enteredAt);
         if (sign != Items.AIR) out.putString("mark", BuiltInRegistries.ITEM.getKey(sign).toString());
         return out;

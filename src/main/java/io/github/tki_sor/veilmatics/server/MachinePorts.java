@@ -102,9 +102,11 @@ public record MachinePorts(@Nullable PortStencil type, Direction front, long ove
         }
         PowerCableBlock.refreshMachinePorts(level,pos,state);
         FluidPipeBlock.refreshMachinePorts(level, pos, state);
+        SteamDuctBlock.renew(level, pos, state);
         if (state.getBlock() instanceof SurgeTankBlock tank) tank.wake(level, pos);
         if (state.getBlock() instanceof RelayPumpBlock) RelayPumpBlock.align(level, pos, state);
         if (state.getBlock() instanceof HeadRunnerBlock) HeadRunnerBlock.reseat(level, pos, state);
+        if (state.getBlock() instanceof WeirBlock) level.sendBlockUpdated(pos,state,state,net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
         if (state.getBlock() instanceof LavaLadleBlock ladle) ladle.wake(level, pos);
         return true;
     }

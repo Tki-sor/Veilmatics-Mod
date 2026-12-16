@@ -68,7 +68,8 @@ public final class ConveyorLens {
             return;
         }
         var selected = level.getBlockState(chosen);
-        boolean physical = selected.getBlock() instanceof TransportBlock || ConveyorRoute.dock(selected);
+        boolean physical = selected.getBlock() instanceof TransportBlock || ConveyorRoute.dock(selected)
+                || selected.is(ContentRegistry.DEMAND_FEEDER.get());
         var ports = physical ? null : FactoryPorts.wiring(chosen);
         if (!physical && ports == null) {
             release();

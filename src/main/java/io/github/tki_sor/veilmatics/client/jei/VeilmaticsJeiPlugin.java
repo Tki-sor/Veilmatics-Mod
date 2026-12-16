@@ -100,6 +100,7 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
         fitting(registration, ContentRegistry.SPLITTER_ITEM.get(), "drum");
         fitting(registration, ContentRegistry.MECHANICAL_PRESS_ITEM.get(), "bander");
         fitting(registration, Items.CRAFTING_TABLE, "kit");
+        fitting(registration, Items.STONECUTTER, "swage");
         fitting(registration, ContentRegistry.WORK_LAMP_ITEM.get(), "light");
         fitting(registration, ContentRegistry.SERVICE_DECK_ITEM.get(), "crane");
         fitting(registration, ContentRegistry.GUARD_RAIL_ITEM.get(), "brace");

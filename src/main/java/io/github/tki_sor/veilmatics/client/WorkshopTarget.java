@@ -94,7 +94,8 @@ public final class WorkshopTarget {
         var block = state.getBlock();
         return (block instanceof TransportBlock || block instanceof PowerInlet || PowerCableBlock.isConductor(state)
                 || block instanceof FluidPipeBlock || block == ContentRegistry.SADDLE_PIPE.get()
-                || block instanceof ElectricMotorBlock || ConveyorRoute.dock(state))
+                || block instanceof ElectricMotorBlock || ConveyorRoute.dock(state)
+                || block == ContentRegistry.DEMAND_FEEDER.get() || block == ContentRegistry.DIE_DRUM.get())
                 && mc.player != null && mc.player.isHolding(ContentRegistry.POWER_PROBE.get());
     }
 

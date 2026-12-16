@@ -154,6 +154,14 @@ public final class ProcessBuffer extends EnergyBuffer {
     // not be paid for heat which already went to a saddle or was lost.
     private boolean highSteam;
     boolean admittingSteam;
+    private long pressurePath, pressureAt;
+
+    /// Only the turbine announces a real transfer, in its existing update.
+    /// Not a saved network and never sent on every length of steam line.
+    void passage(long path, long now) {
+        pressurePath = path;
+        pressureAt = now;
+    }
 
     boolean highSteam() { return highSteam; }
 
@@ -737,6 +745,8 @@ public final class ProcessBuffer extends EnergyBuffer {
         assemblyTicks = input.getByteOr("assembly_t", (byte) 0);
         boosted = input.getBooleanOr("boost", false);
         sampleTick = input.getLongOr("sample_tick", 0L);
+        if (level!=null && level.isClientSide() && getBlockState().getBlock() instanceof ImpulseTurbineBlock)
+            SteamMain.show(level,worldPosition,input.getLongOr("pressure_path",0L),sampleTick);
         shaftJ = input.getIntOr("shaft_j", 0);
         shaftTick = shaftJ > 0 ? sampleTick : Long.MIN_VALUE;
         riserMb = Math.clamp(input.getIntOr("head_mb", 0), 0, TowerHead.MAX_MB - TowerHead.BASE_MB);
@@ -786,6 +796,7 @@ public final class ProcessBuffer extends EnergyBuffer {
         if (boosted) tag.putBoolean("boost", true);
         if (mode() == RUNNING) {
             tag.putLong("sample_tick", sampleTick);
+            if (pressureAt==sampleTick && pressurePath!=0) tag.putLong("pressure_path",pressurePath);
             if (assemblyTicks > 0) tag.putByte("assembly_t", (byte) assemblyTicks);
             if (getBlockState().getBlock() instanceof SteamGeneratorBlock
                     || getBlockState().getBlock() instanceof ImpulseTurbineBlock) tag.putInt("shaft_j", shaftJ());

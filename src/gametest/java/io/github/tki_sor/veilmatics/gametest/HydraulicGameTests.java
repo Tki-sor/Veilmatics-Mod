@@ -81,6 +81,7 @@ public final class HydraulicGameTests {
     private static final Identifier SEAM = id("hydraulic_span_refit");
     private static final Identifier SHUTTLE = id("hydraulic_shuttle");
     private static final Identifier RUNNER = id("hydraulic_head_runner");
+    private static final Identifier WEIR = id("hydraulic_spill_weir");
     private static final Identifier WET = id("hydraulic_wet_tower");
     private static final Identifier FINS = id("hydraulic_exhaust");
     private static final Identifier TOWER = id("hydraulic_header_stack");
@@ -115,6 +116,7 @@ public final class HydraulicGameTests {
             registry.register(MILL, HydraulicGameTests::mill);
             registry.register(SHUTTLE, HydraulicGameTests::shuttle);
             registry.register(RUNNER, HydraulicGameTests::headRunner);
+            registry.register(WEIR, HydraulicGameTests::spillWeir);
             registry.register(WET, HydraulicGameTests::wetTower);
             registry.register(FINS, HydraulicGameTests::fins);
             registry.register(TOWER, HydraulicGameTests::tower);
@@ -134,7 +136,7 @@ public final class HydraulicGameTests {
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(ROLLBACK);
-        for (var test : List.of(ROLLBACK, FACES, PRIORITY, LAVA, CROSS, RESERVE, COMMIT, TEMPER, HEAD, SEAM, MILL, METERS, SURVEY, PANEL, SOCKETS, DRIVE, GRID, VIEW, QUENCH, RELAY, FLOAT, SHUTTLE, RUNNER, WET, FINS, CAPTURE, TOWER)) {
+        for (var test : List.of(ROLLBACK, FACES, PRIORITY, LAVA, CROSS, RESERVE, COMMIT, TEMPER, HEAD, SEAM, MILL, METERS, SURVEY, PANEL, SOCKETS, DRIVE, GRID, VIEW, QUENCH, RELAY, FLOAT, SHUTTLE, RUNNER, WEIR, WET, FINS, CAPTURE, TOWER)) {
             var data = new TestData<>(environment, id("press_test"), test.equals(CAPTURE) ? 560 : test.equals(QUENCH) ? 400 : 200, 0, true);
             event.registerTest(test, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, test), data));
         }
@@ -859,6 +861,55 @@ public final class HydraulicGameTests {
 
     /// The last mB into a nearly full bath, a stopped branch, and a
     /// forbidden tank-to-tank loop all share the same real outlet.
+    private static void spillWeir(GameTestHelper t) {
+        var level = t.getLevel();
+        var inlet = PIPE.above();
+        var primary = PIPE.east(2);
+        var overflow = PIPE.west(2);
+        var block = SPILL_WEIR.get();
+        var at = t.absolutePos(PIPE);
+        t.setBlock(PIPE,block);
+        t.setBlock(inlet,SURGE_TANK.get());
+        t.setBlock(primary,ELECTROLYSIS_CELL.get());
+        t.setBlock(overflow,ELECTROLYSIS_CELL.get());
+        for (var to : List.of(EAST,WEST)) {
+            var end = PIPE.relative(to,2);
+            var site = t.absolutePos(end);
+            var cell = t.getBlockState(end);
+            t.assertTrue(MachinePorts.resolve(level,site,cell).with(MachinePorts.Role.MEDIUM,to.getOpposite())
+                    .write(level,site,cell), "lateral inlet " + to);
+            t.setBlock(PIPE.relative(to),FLUID_PIPE.get());
+        }
+        insert(t,tap(t,inlet,DOWN),water(),16_000,16_000);
+        insert(t,tap(t,primary,WEST),water(),875,875);
+        t.startSequence().thenExecuteAfter(13, () -> {
+            t.assertValueEqual(stored(t,primary),1000,"125 mB to reach working mark");
+            t.assertValueEqual(stored(t,overflow),375,"375 mB left for second branch");
+            t.assertValueEqual(stored(t,inlet),15_500,"one withdrawal for both");
+            var weir = (io.github.tki_sor.veilmatics.server.WeirBlock.Flume) level.getBlockEntity(at);
+            t.assertValueEqual(weir.main(level.getGameTime()),125,"main gallery");
+            t.assertValueEqual(weir.spill(level.getGameTime()),375,"overflow gallery");
+        }).thenExecuteAfter(10, () -> {
+            t.assertValueEqual(stored(t,primary),1000,"priority line primed");
+            t.assertValueEqual(stored(t,overflow),875,"open overflow");
+            t.setBlock(PIPE.south(),Blocks.REDSTONE_BLOCK);
+        }).thenExecuteAfter(12, () -> {
+            t.assertValueEqual(stored(t,inlet),15_000,"gate stop");
+            t.setBlock(PIPE.south(),Blocks.AIR);
+            insert(t,tap(t,overflow,EAST),water(),3125,3125);
+        }).thenExecuteAfter(18, () -> {
+            t.assertValueEqual(stored(t,primary),1500,"spare full, return to main");
+            t.assertValueEqual(stored(t,overflow),4000,"no overfill");
+            t.assertValueEqual(stored(t,inlet),14_500,"balance after stop and restart");
+            var state=t.getBlockState(PIPE);
+            t.assertTrue(MachinePorts.resolve(level,at,state).with(MachinePorts.Role.BYPRODUCT,EAST)
+                    .write(level,at,state),"user may assign both to one face");
+        }).thenExecuteAfter(12, () -> {
+            t.assertValueEqual(stored(t,inlet),14_500,"colocated outlets fail closed");
+            t.assertValueEqual(stored(t,primary),1500,"same line never drawn twice");
+        }).thenSucceed();
+    }
+
     private static void headRunner(GameTestHelper t) {
         var runner = PIPE;
         var seat = runner.above();

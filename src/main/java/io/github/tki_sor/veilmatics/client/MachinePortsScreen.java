@@ -122,6 +122,14 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
                 key.role = role;
                 y += 17;
             }
+            if (type == PortStencil.WEIR) {
+                for (int i=0; i<4; i++) {
+                    int target=i;
+                    var k=key(9+27*i,113,26,16,WeirGauge.setting(i),() -> changeMark(target));
+                    k.stop=i;
+                    k.enabled=menu::editable;
+                }
+            }
             if (type == PortStencil.VALVE) {
                 var swap = key(8, 113, 109, 17, word("valve.swap"),
                         () -> submit(PortPlan.of(ShuttleValveBlock.reverse(live))));
@@ -183,6 +191,12 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
         if (minecraft.gameMode == null || !menu.editable() || next == menu.floorBuckets()) return;
         int token = menu.requestFloor(next);
         if (token >= 0) minecraft.gameMode.handleInventoryButtonClick(menu.containerId,token);
+    }
+
+    private void changeMark(int target) {
+        if (minecraft.gameMode == null || target == menu.weirMark()) return;
+        int command = menu.requestMark(target);
+        if (command >= 0) minecraft.gameMode.handleInventoryButtonClick(menu.containerId,command);
     }
 
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
@@ -265,11 +279,13 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
         if (!HydraulicBench.supports(live.type()))
             g.text(font,status,x+235-font.width(status),y+8,copied < 0 ? 0xFFF48B66 : MARK,false);
         if (live.type() == PortStencil.VALVE) valve(g, live, x + 8, y + 81);
+        if (live.type() == PortStencil.SWAGE) SwageGauge.draw(g, font, menu, x + 8, y + 67);
         if (live.type() == PortStencil.RIFFLE) RiffleGauge.draw(g, font, menu, x + 8, y + 67);
         if (live.type() == PortStencil.CONDENSER) QuenchGauge.draw(g, font, menu, x, y);
         if (live.type() == PortStencil.LADLE) LadleGauge.draw(g, font, menu, x + 8, y + 67);
         if (live.type() == PortStencil.GRAVITY) WeightGauge.draw(g, menu, x + 8, y + 66);
         if (live.type() == PortStencil.RUNNER) RunnerGauge.draw(g, font, menu, x + 8, y + 81);
+        if (live.type() == PortStencil.WEIR) WeirGauge.draw(g,font,menu,x+8,y+81);
         if (live.type() == PortStencil.SOLAR) SolarGauge.draw(g, font, menu, x + 8, y + 66);
         if (live.type() == PortStencil.THROTTLE) ImpulseGauge.draw(g, font, menu, x + 8, y + 66);
         if (live.type() == PortStencil.THERMO) ThermopileGauge.draw(g, font, menu, x + 8, y + 66);
@@ -415,6 +431,7 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
     private final class Key extends Button.Plain {
         BooleanSupplier enabled = () -> true;
         boolean isTab, instrumentKey;
+        int stop = -1;
         @Nullable RelayGear gear;
         @Nullable Direction side;
         @Nullable Role role;
@@ -432,6 +449,10 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
             var ports = preview();
             if (ports == null) return;
             int x=getX(), y=getY(), w=getWidth(), h=getHeight();
+            if (stop >= 0) {
+                WeirGauge.detent(g,font,x,y,stop,stop==menu.weirMark(),isHovered()||isFocused());
+                return;
+            }
             if (gear != null) {
                 RelayConsole.detent(g,x,y,gear,gear.ordinal() == menu.relayGear(),isHovered() || isFocused(),active);
                 return;

@@ -183,7 +183,7 @@ public final class DemandFeederEntity extends BlockEntity {
         server.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
     }
 
-    Component read() {
+    public Component read() {
         String key = KEY + phase.name().toLowerCase(Locale.ROOT);
         return Component.translatable(key, 1 << pitch, part.getDefaultInstance().getHoverName(), pocket + 1);
     }

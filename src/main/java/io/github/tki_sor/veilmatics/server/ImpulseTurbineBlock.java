@@ -56,7 +56,7 @@ public final class ImpulseTurbineBlock extends Block implements PowerPlant, Proc
         var support = context.getClickedPos().relative(context.getClickedFace().getOpposite());
         var source = context.getLevel().getBlockState(support);
         Direction output = context.getHorizontalDirection().getOpposite();
-        if (context.getClickedFace().getAxis().isHorizontal() && source.getBlock() instanceof SteamGeneratorBlock)
+        if (context.getClickedFace().getAxis().isHorizontal() && (source.getBlock() instanceof SteamGeneratorBlock || source.getBlock() instanceof SteamDuctBlock))
             output = context.getClickedFace();
         return defaultBlockState().setValue(FACING,output);
     }
@@ -87,7 +87,7 @@ public final class ImpulseTurbineBlock extends Block implements PowerPlant, Proc
     @Override public int ratedW() { return Expansion.RATED_W; }
 
     public enum Phase {
-        DETACHED, BACKWARDS, EMPTY, STROKE, TRANSITION, CHARGED, LOCKED, STOPPED;
+        DETACHED, BACKWARDS, EMPTY, STROKE, TRANSITION, CHARGED, LOCKED, STOPPED, SHUT, LIMIT;
 
         private static final Phase[] PHASES = values();
 
@@ -106,19 +106,7 @@ public final class ImpulseTurbineBlock extends Block implements PowerPlant, Proc
 
     static Phase inspect(ServerLevel level, BlockPos pos, BlockState state) {
         if (!PowerDispatch.terminalOpen(level,pos)) return Phase.STOPPED;
-        var direction = inlet(level, pos, state);
-        var source = pos.relative(direction);
-        if (!PowerCableBlock.activePosition(level,source)) return Phase.DETACHED;
-        var block = PowerCableBlock.loaded(level, source);
-        if (block == null || !(block.getBlock() instanceof SteamGeneratorBlock)) return Phase.DETACHED;
-        if (!PowerCableBlock.supplyPort(level,source,block,direction)) return Phase.BACKWARDS;
-        if (!PowerDispatch.terminalOpen(level,source)) return Phase.LOCKED;
-        var casing = ProcessBuffer.get(level, source, false);
-        if (casing != null && !casing.highSteam() && block.getValue(SteamGeneratorBlock.CHARGE)>0)
-            return Phase.TRANSITION;
-        if (level.getBlockTicks().hasScheduledTick(source, block.getBlock())) return Phase.STROKE;
-        return SteamGeneratorBlock.admit(level,source,direction.getOpposite(),false) == 0
-                ? Phase.EMPTY : Phase.CHARGED;
+        return SteamMain.select(level,pos,inlet(level,pos,state)).phase();
     }
 
     @Override
@@ -131,12 +119,14 @@ public final class ImpulseTurbineBlock extends Block implements PowerPlant, Proc
         if (commit) wheel.admittingSteam = true;
         try {
             int admission = 0;
+            long path = 0;
             if (available < Math.min(joules, PowerWindow.LINE_J)) {
                 var from = inlet(level, pos, state);
-                var source = pos.relative(from);
+                var steam = SteamMain.select(level,pos,from);
                 // Even an old low-pressure stroke covers one full bus window.
                 // Never commit the boiler for an impossible exact request.
-                admission = SteamGeneratorBlock.admit(level, source, from.getOpposite(), commit);
+                admission = steam.take(level,commit);
+                if (admission>0) path = steam.path();
             }
             var draw = Expansion.draw(available, joules, admission, exact);
             if (!commit) return draw.deliveredJ();
@@ -146,6 +136,7 @@ public final class ImpulseTurbineBlock extends Block implements PowerPlant, Proc
                 return 0;
             if (draw.deliveredJ()>0) {
                 wheel.store(draw.reserveJ());
+                if (admission>0) wheel.passage(path,level.getGameTime());
                 wheel.deliverSteam(level.getGameTime(),draw.deliveredJ());
                 int mark = (wheel.recipe() + draw.deliveredJ()) % ratedW();
                 ProcessBuffer.signal(level,pos,ProcessBuffer.RUNNING,mark,admission==Expansion.EXPANDED_J);

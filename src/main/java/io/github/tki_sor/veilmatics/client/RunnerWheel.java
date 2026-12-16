@@ -134,7 +134,7 @@ final class RunnerWheel {
         }
     }
 
-    private static void pad(PoseStack.Pose pose, VertexConsumer sink, HydroKinetics.State s, Port face,
+    static void pad(PoseStack.Pose pose, VertexConsumer sink, HydroKinetics.State s, Port face,
                             float u0,float v0,float n0,float u1,float v1,float n1,int top,int wall,int base) {
         float lo = face.x + face.y + face.z > 0 ? n0 : -n1;
         float hi = face.x + face.y + face.z > 0 ? n1 : -n0;

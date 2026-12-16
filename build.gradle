@@ -157,6 +157,7 @@ registerMainTest('ropeSpanTest', 'simulation.RopeSpanTest', files(sourceSets.mai
         ['simulation.RailDispatchTest'])
 registerMainTest('runnerTrialTest', 'RunnerTrialTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('mistTrialTest', 'MistTrialTest', files(sourceSets.main.output, sourceSets.test.output))
+registerMainTest('weirBalanceTest', 'WeirBalanceTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('headDropTest', 'HeadDropTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('towerHeadTest', 'simulation.TowerHeadTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('shuttleTrialTest', 'simulation.ShuttleTrialTest', files(sourceSets.main.output, sourceSets.test.output))

@@ -28,7 +28,36 @@ public final class ExpansionTest {
                 check(pocket==0 && sum==output && count==ADMISSIONS);
             }
         }
+        route();
         System.out.println("Compound steam: 18 full charges, idle, legacy carry and trip limits passed.");
+    }
+
+    private static void route() {
+        check(!SteamCourse.valid(0L));
+        check(!SteamCourse.valid(7L | (1L<<3)));
+        for (int a=0;a<SteamCourse.FACES;a++) {
+            long first = SteamCourse.extend(0L,a);
+            check(!SteamCourse.valid(first));
+            for (int b=0;b<SteamCourse.FACES;b++) {
+                long turn = SteamCourse.extend(first,b);
+                check(SteamCourse.valid(turn)==((a^1)!=b));
+                if ((a^1)==b) continue;
+                for (int i=1;i<=SteamCourse.REACH;i++) {
+                    check(SteamCourse.valid(turn));
+                    check(SteamCourse.steps(turn)==i+1 && SteamCourse.face(turn,i)==b);
+                    check(SteamCourse.face(turn,0)==a && SteamCourse.face(turn,i+1)<0);
+                    if (i<SteamCourse.REACH) turn=SteamCourse.extend(turn,b);
+                }
+                check(!SteamCourse.valid(turn | 1L<<51));
+            }
+        }
+        for (int index=0;index<SteamCourse.REACH;index++) {
+            for (int tick=0;tick<10;tick++) {
+                float p=SteamCourse.plume(tick,index,true);
+                check(p>=0 && p<1);
+                check(Math.abs(p-SteamCourse.plume(tick+10,index,true))<.00001f);
+            }
+        }
     }
 
     private static void check(boolean ok) {

@@ -154,6 +154,7 @@ public final class WorkshopItemTooltips {
                 about(MOON_RESONATOR_ITEM, "tune"),
                 about(SLUICE_ITEM, "sample"),
                 about(STEAM_GENERATOR_ITEM, "recover"),
+                about(STEAM_DUCT_ITEM, "fit", "gate", "route"),
                 about(IMPULSE_TURBINE_ITEM, "fit", "pressure", "gate"),
                 about(POWER_CABLE_ITEM),
                 about(ELECTROLYSIS_CELL_ITEM, "setup"),
@@ -181,6 +182,7 @@ public final class WorkshopItemTooltips {
                 about(WEIGHT_FRAME_ITEM, "mount", "reserve", "unlock"),
                 about(POWERED_MINE_ITEM, "setup", "casing"),
                 about(RIFFLE_TABLE_ITEM, "setup", "flow", "casing"),
+                about(SWAGE_MILL_ITEM, "setup", "cycle", "casing"),
                 about(POWER_ACCUMULATOR_ITEM, "reserve"),
                 about(STOCK_SENSOR_ITEM, "threshold", "casing"),
                 about(STOCK_GATE_ITEM, "amount", "casing"),
@@ -217,6 +219,7 @@ public final class WorkshopItemTooltips {
                 about(HEAD_RUNNER_ITEM, "seat", "bypass", "limit"),
                 about(ROCK_CONDENSER_ITEM, "material", "couple"),
                 about(THERMOPILE_ITEM, "supply", "control", "casing"),
+                about(SPILL_WEIR_ITEM, "connect", "adjust", "topoff"),
                 about(HEAT_BRIDGE_ITEM),
                 about(RIDGE_TURBINE_ITEM, "survey"),
                 about(FOLDWING_TURBINE_ITEM, "sweep", "survey", "power")

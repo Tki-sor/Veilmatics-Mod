@@ -273,7 +273,8 @@ public final class WorkshopHud {
         var mc = Minecraft.getInstance();
         if (!(WorkshopTarget.entity(mc) instanceof LivingEntity mob) || mob.getMaxHealth() <= 0) {
             var state = WorkshopTarget.blockState(mc);
-            var facing = state == null ? null : direction(state, false);
+            var facing = WorkcellLabels.companion(mc, WorkshopTarget.blockPosition(mc), state, true);
+            if (facing == null && state != null) facing = direction(state, false);
             chip(g,layout,4,y,facing == null ? name : name.copy().append("   ").append(facing),MINT);
             return;
         }
@@ -344,6 +345,14 @@ public final class WorkshopHud {
                 } else if (!mc.player.isSecondaryUseActive() && offhand.is(Items.SHEARS)
                         && offhand.getComponentsPatch().isEmpty()) {
                     target = label("splitter_recover", action);
+                }
+            }
+            if (!layout.plan() && reachable && !needs) {
+                var phase = WorkcellLabels.companion(mc, pos, state, false);
+                if (phase != null) {
+                    chip(g, layout, x, y, FactoryLabels.identifies(pos) ? phase :
+                            block.getName().copy().append("  ·  ").append(phase), TEXT);
+                    return;
                 }
             }
             Component facing = direction(state, reachable);

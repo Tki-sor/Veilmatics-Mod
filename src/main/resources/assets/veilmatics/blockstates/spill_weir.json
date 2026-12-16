@@ -1,0 +1,64 @@
+{
+  "variants": {
+    "facing=north,mark=0": {
+      "model": "veilmatics:block/spill_weir"
+    },
+    "facing=north,mark=1": {
+      "model": "veilmatics:block/spill_weir"
+    },
+    "facing=north,mark=2": {
+      "model": "veilmatics:block/spill_weir"
+    },
+    "facing=north,mark=3": {
+      "model": "veilmatics:block/spill_weir"
+    },
+    "facing=east,mark=0": {
+      "model": "veilmatics:block/spill_weir",
+      "y": 90
+    },
+    "facing=east,mark=1": {
+      "model": "veilmatics:block/spill_weir",
+      "y": 90
+    },
+    "facing=east,mark=2": {
+      "model": "veilmatics:block/spill_weir",
+      "y": 90
+    },
+    "facing=east,mark=3": {
+      "model": "veilmatics:block/spill_weir",
+      "y": 90
+    },
+    "facing=south,mark=0": {
+      "model": "veilmatics:block/spill_weir",
+      "y": 180
+    },
+    "facing=south,mark=1": {
+      "model": "veilmatics:block/spill_weir",
+      "y": 180
+    },
+    "facing=south,mark=2": {
+      "model": "veilmatics:block/spill_weir",
+      "y": 180
+    },
+    "facing=south,mark=3": {
+      "model": "veilmatics:block/spill_weir",
+      "y": 180
+    },
+    "facing=west,mark=0": {
+      "model": "veilmatics:block/spill_weir",
+      "y": 270
+    },
+    "facing=west,mark=1": {
+      "model": "veilmatics:block/spill_weir",
+      "y": 270
+    },
+    "facing=west,mark=2": {
+      "model": "veilmatics:block/spill_weir",
+      "y": 270
+    },
+    "facing=west,mark=3": {
+      "model": "veilmatics:block/spill_weir",
+      "y": 270
+    }
+  }
+}

@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.server;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.simulation.GlassDose;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
+import io.github.tki_sor.veilmatics.simulation.WeirBalance;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -90,6 +91,7 @@ final class FluidLine {
                 boolean conduit = next.getBlock() instanceof FluidPipeBlock || next.getBlock() instanceof ShuttleValveBlock
                         || next.getBlock() instanceof SaddlePipeBlock;
                 if (!(conduit || next.getBlock() instanceof ProcessBuffer.Host
+                        || next.getBlock() instanceof WeirBlock
                         || next.getBlock() instanceof HeadRunnerBlock || next.getBlock() instanceof RiverPumpBlock
                         || next.getBlock() instanceof RelayPumpBlock)) continue;
                 if (local ? !level.isInWorldBounds(cursor) || !level.getWorldBorder().isWithinBounds(cursor)
@@ -135,6 +137,8 @@ final class FluidLine {
         var ports = MachinePorts.resolve(level, pos, state);
         if ((state.getBlock() instanceof RiverPumpBlock || state.getBlock() instanceof HeadRunnerBlock)
                 && ports.side(Role.PRODUCT) == side) waterRoot = true;
+        if (state.getBlock() instanceof WeirBlock
+                && (ports.side(Role.PRODUCT) == side || ports.side(Role.BYPRODUCT) == side)) waterRoot = true;
         if (state.getBlock() instanceof RelayPumpBlock
                 && (ports.side(Role.PRODUCT) == side || ports.side(Role.WATER) == side)) waterRoot = true;
         if (!(state.getBlock() instanceof ProcessBuffer.Host host) || host.tankCapacity() <= 0) return;
@@ -235,15 +239,38 @@ final class FluidLine {
     }
 
     int supply(int amount, @Nullable TransactionContext parent) {
-        return push(amount, parent, false);
+        return push(amount, parent, 0);
     }
 
-    private int need(Sink sink, boolean backup) {
-        if (!backup) return sink.room;
-        return sink.reserve ? 0 : Math.max(0, ProcessWater.LOW_MARK_MB - sink.volume);
+    int deficit(int floor) {
+        int gap = 0;
+        for (var sink : sinks) gap += need(sink, floor);
+        return gap;
     }
 
-    private int push(int amount, @Nullable TransactionContext parent, boolean backup) {
+    /// One tank draw, at most one stroke on each disjoint branch. Nested
+    /// commits, including the gauge and sight-glass records, all roll back
+    /// together if either branch has changed while making a delivery.
+    boolean divide(FluidLine main, FluidLine overflow, WeirBalance.Split gate, int floor) {
+        int requested = gate.total();
+        if (requested == 0 || requested > available || hot || main.hot || overflow.hot
+                || main.hasReserve() || overflow.hasReserve() || main.sharesCircuit(overflow)
+                || Transaction.getLifecycle() != Transaction.Lifecycle.NONE) return false;
+        try (var tx = Transaction.openRoot()) {
+            if (draw(requested, tx) != requested
+                    || main.push(gate.main(), tx, gate.priming() ? floor : 0) != gate.main()
+                    || overflow.supply(gate.spill(), tx) != gate.spill()) return false;
+            tx.commit();
+            return true;
+        }
+    }
+
+    private int need(Sink sink, int floor) {
+        if (floor == 0) return sink.room;
+        return sink.reserve ? 0 : WeirBalance.shortfall(sink.capacity, sink.volume, floor);
+    }
+
+    private int push(int amount, @Nullable TransactionContext parent, int floor) {
         if (amount <= 0 || room == 0) return 0;
         var medium = medium();
         int remaining = Math.min(amount, room);
@@ -253,10 +280,10 @@ final class FluidLine {
             for (int group = 0; group < 2 && remaining > 0; group++) {
                 int count = 0;
                 for (var sink : sinks)
-                    if (sink.reserve == (group == 1) && need(sink, backup) > 0) count++;
+                    if (sink.reserve == (group == 1) && need(sink, floor) > 0) count++;
                 for (int i = 0; i < sinks.size(); i++) {
                     var sink = sinks.get(i);
-                    int deficit = need(sink, backup);
+                    int deficit = need(sink, floor);
                     if (sink.reserve != (group == 1) || deficit <= 0) continue;
                     // Smaller deficits go first. Round down so the final mB reaches
                     // the emptiest inlet, not the same already-fuller inlet on every stroke.
@@ -315,7 +342,7 @@ final class FluidLine {
         var port = source.handler(face, false);
         if (port == null) return 0;
         try (var tx = Transaction.openRoot()) {
-            int amount = push(Math.min(ProcessWater.EMERGENCY_MB, budget), tx, true);
+            int amount = push(Math.min(ProcessWater.EMERGENCY_MB, budget), tx, ProcessWater.LOW_MARK_MB);
             if (amount <= 0 || port.extract(0, medium(), amount, tx) != amount) return 0;
             tx.commit();
             return amount;

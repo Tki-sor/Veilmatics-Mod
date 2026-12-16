@@ -93,6 +93,8 @@ public final class PowerProbeItem extends Item {
         if (source.is(ContentRegistry.FLOAT_SWITCH_ITEM.get())) return Items.REPEATER;
         if (source.is(Items.COMPARATOR)) return ContentRegistry.DOSE_METER_ITEM.get();
         if (source.is(ContentRegistry.DOSE_METER_ITEM.get())) return Items.COMPARATOR;
+        if (source.is(Items.STONECUTTER)) return ContentRegistry.SWAGE_MILL_ITEM.get();
+        if (source.is(ContentRegistry.SWAGE_MILL_ITEM.get())) return Items.STONECUTTER;
         if (source.is(Items.CRAFTING_TABLE)) return ContentRegistry.PICKING_BENCH_ITEM.get();
         if (source.is(ContentRegistry.PICKING_BENCH_ITEM.get())) return Items.CRAFTING_TABLE;
         if (source.is(ContentRegistry.MECHANICAL_PRESS_ITEM.get())) return ContentRegistry.BANDER_ITEM.get();

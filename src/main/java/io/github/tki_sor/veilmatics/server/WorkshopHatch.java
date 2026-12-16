@@ -138,6 +138,7 @@ final class WorkshopHatch {
                     ? tray.lastWait.ordinal() : OutletWait.QUEUED.ordinal();
         }
         var state = owner.getBlockState();
+        if (state.getBlock() instanceof SwageBlock) return SwageBlock.PIECES;
         if (!(state.getBlock() instanceof ElectricWorkshopBlock machine)) return 1;
         var role = tray == feed ? FEED : tray == cell ? CELL : REAGENT;
         return machine.inletLimit(state, role, tray.getItem(local(index)).getItem());
@@ -225,6 +226,18 @@ final class WorkshopHatch {
     private static Admission routed(ProcessBuffer target, MachinePorts ports, Direction face,
                                     ItemStack stack, boolean commit) {
         var state = target.getBlockState();
+        if (state.getBlock() instanceof SwageBlock) {
+            var role = stack.is(Items.IRON_NUGGET) ? FEED : stack.is(Items.COPPER_NUGGET) ? REAGENT : null;
+            if (role == null) return Admission.WRONG_RECIPE;
+            if (ports.side(role) != face) return Admission.WRONG_FACE;
+            if (!commit && target.hatch == null) return Admission.OPEN;
+            var pocket = target.workshop().tray(role);
+            var staged = pocket.getItem(0);
+            if (!staged.isEmpty() && !ItemStack.isSameItemSameComponents(staged, stack)
+                    || staged.getCount() >= SwageBlock.PIECES) return Admission.OCCUPIED;
+            if (commit) pocket.setItem(0, stack.copyWithCount(staged.getCount() + 1));
+            return Admission.OPEN;
+        }
         if (state.getBlock() instanceof RiffleBlock) {
             if (ports.side(FEED) != face) return Admission.WRONG_FACE;
             return stack.is(Items.RAW_IRON) || stack.is(Items.RAW_COPPER)
@@ -285,13 +298,16 @@ final class WorkshopHatch {
         var state = receiver.getBlockState();
         var block = state.getBlock();
         if (!(block instanceof ElectricWorkshopBlock || block instanceof SteamGeneratorBlock
-                || block instanceof AlloyFurnaceBlock || block instanceof MoonInfuserBlock)) return first;
+                || block instanceof AlloyFurnaceBlock || block instanceof SwageBlock
+                || block instanceof MoonInfuserBlock)) return first;
         var pos = receiver.getBlockPos();
         if (!TransportBlockEntity.available(level, pos)) return first;
         var ports = MachinePorts.resolve(level, pos, state);
         var head = store.getItem(first);
         boolean justFirebox = false;
-        if (block instanceof MoonInfuserBlock) {
+        if (block instanceof SwageBlock) {
+            if (ports.side(FEED) != face || ports.side(REAGENT) != face) return first;
+        } else if (block instanceof MoonInfuserBlock) {
             if (ports.side(FEED) != face || ports.side(CELL) != face) return first;
         } else if (block instanceof ElectricWorkshopBlock machine) {
             boolean rear = ports.side(FEED) == face;
@@ -423,6 +439,7 @@ final class WorkshopHatch {
     static @Nullable Container source(ServerLevel level, ProcessBuffer tank, Direction face, @Nullable Item filter) {
         if (tank.hatch == null || !(tank.getBlockState().getBlock() instanceof MoonInfuserBlock
                 || tank.getBlockState().getBlock() instanceof ElectricWorkshopBlock
+                || tank.getBlockState().getBlock() instanceof SwageBlock
                 || tank.getBlockState().getBlock() instanceof RiffleBlock
                 || tank.getBlockState().getBlock() instanceof AlloyFurnaceBlock)) return null;
         var ports = MachinePorts.resolve(level, tank.getBlockPos(), tank.getBlockState());
@@ -497,6 +514,7 @@ final class WorkshopHatch {
                 && !(owner.getBlockState().getBlock() instanceof ElectricWorkshopBlock)
                 && !(owner.getBlockState().getBlock() instanceof SteamGeneratorBlock)
                 && !(owner.getBlockState().getBlock() instanceof RiffleBlock)
+                && !(owner.getBlockState().getBlock() instanceof SwageBlock)
                 && !(owner.getBlockState().getBlock() instanceof AlloyFurnaceBlock)) return null;
         var hatch = new WorkshopHatch(owner);
         boolean loaded = false;

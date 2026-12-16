@@ -8,6 +8,7 @@ import io.github.tki_sor.veilmatics.server.AlloyFurnaceBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.SurgeTankBlock;
 import io.github.tki_sor.veilmatics.server.RiffleBlock;
+import io.github.tki_sor.veilmatics.server.SwageBlock;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import io.github.tki_sor.veilmatics.simulation.SteamMotion;
 import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
@@ -42,7 +43,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
 
     public static final class State extends BlockEntityRenderState {
         static final int HIDDEN = 0, TANK = 1, BOILER = 2, CELL = 3, ASSEMBLER = 4, FORGE = 5,
-                QUENCH = 6, LADLE = 7, RISER = 8, SOLAR = 9, THERMO = 10, RIFFLE = 11, THROTTLE = 12;
+                QUENCH = 6, LADLE = 7, RISER = 8, SOLAR = 9, THERMO = 10, RIFFLE = 11, THROTTLE = 12, SWAGE = 14;
         int kind;
         public float level, mark, phase, time, shaftAngle;
         public int mode, recipe, outlets;
@@ -79,6 +80,17 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         var world = entity.getLevel();
         if (world == null) return;
         var block = entity.getBlockState();
+        if (block.is(ContentRegistry.SWAGE_MILL.get())) {
+            state.kind = State.SWAGE;
+            state.facing = block.getValue(SwageBlock.FACING);
+            state.mode = entity.mode();
+            state.time = state.mode == ProcessBuffer.RUNNING
+                    ? (world.getGameTime() - entity.sampleTick()) + partial : SwageBlock.CYCLE;
+            state.active = entity.assemblyTicks() == 1 && state.time >= 0 && state.time < SwageBlock.CYCLE;
+            state.recipe = Math.clamp(entity.recipe(), 0, 99);
+            state.boosted = entity.accelerated();
+            return;
+        }
         if (block.is(ContentRegistry.RIFFLE_TABLE.get())) {
             state.kind = State.RIFFLE;
             state.facing = block.getValue(RiffleBlock.FACING);
@@ -201,6 +213,10 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
     }
 
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
+        if (state.kind == State.SWAGE) {
+            SwageWorks.submit(state, poses, out, camera);
+            return;
+        }
         if (state.kind == State.RIFFLE) {
             RiffleWorks.submit(state, poses, out, camera);
             return;

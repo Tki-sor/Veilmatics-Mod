@@ -17,12 +17,12 @@ EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "me
                 "water_wheel", "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
 CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "demand_watch", "wire_bridge", "supply_yoke", "span_mast", "line_winding", "gravity_winch", "weight_frame",
            "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "dusk_glass", "powered_mine", "power_accumulator", "tally_counter", "flow_vane", "stock_sensor", "moon_cell_generator",
-          "metered_feeder", "electric_motor", "impulse_turbine", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower", "head_runner",
+          "metered_feeder", "electric_motor", "impulse_turbine", "steam_duct", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower", "spill_weir", "head_runner",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "shaft_fork", "fluid_pipe", "saddle_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
           "service_deck", "guard_rail", "work_lamp", "yard_light", "yard_lens", "line_semaphore", "call_board", "indicator_rod", "flap_board", "shift_clock", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "witness_relay", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "dispatch_table", "case_roller", "transfer_tray", "picker_arm", "lot_gate", "shuttle_dock", "ropeway_station", "point_stand", "jig_table", "route_flag", "die_drum", "deviation_relay", "demand_feeder")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
 PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "fin_bank", "dose_meter", "float_switch", "shuttle_valve",
-                      "relay_pump", "lava_ladle", "thermopile", "stock_gate", "riffle_table", "landing_head", "pairing_drum", "crane_rail", "bander", "picking_bench")
+                      "relay_pump", "lava_ladle", "thermopile", "stock_gate", "riffle_table", "swage_mill", "landing_head", "pairing_drum", "crane_rail", "bander", "picking_bench")
 BLOCKS = (*CRAFTED_BLOCKS, *PLACEMENT_VARIANTS)
 ITEMS = ("iron_plate", "moon_steel", "steel_plate", "moon_cell", "charged_moon_cell", "moon_drive", "etched_crystal",
          "arcane_chip", "resonant_flux", "geologic_sampler", "power_probe", "demand_slip", "shift_card", "trace_roll", "punched_strip", "parcel", "site_docket", "site_case")
@@ -371,6 +371,7 @@ def check_blockstates():
     horizontal("demand_feeder", lambda: ["demand_feeder"])
     horizontal("jig_table", lambda: ["jig_table"])
     horizontal("riffle_table", lambda: ["riffle_table"])
+    horizontal("swage_mill", lambda: ["swage_mill"])
     horizontal("picker_arm", lambda: ["picker_arm"])
     horizontal("transfer_tray", lambda: ["transfer_tray"])
     horizontal("case_roller", lambda: ["case_roller"])
@@ -482,6 +483,7 @@ def check_blockstates():
         *(["powered_mine_sort_junction"] if sorting else []),
     ], spent=boolean, rear_bore=boolean, sorting=boolean)
     horizontal("relay_pump", lambda gear: ["relay_pump"], gear=range(3))
+    horizontal("spill_weir", lambda mark: ["spill_weir"], mark=range(4))
     horizontal("head_runner", lambda: ["head_runner"])
     horizontal("lava_ladle", lambda: ["lava_ladle"])
     horizontal("thermopile", lambda: ["thermopile"])
@@ -623,6 +625,11 @@ def check_blockstates():
     ], second=boolean, indexed=boolean, waiting=boolean)
     compare("saddle_pipe", lambda axis, **faces: [rotation("saddle_pipe", y=90 if axis == "z" else 0)],
             axis=("x", "z"), **{direction: boolean for direction in DIRECTIONS})
+    compare("steam_duct", lambda closed, **faces: [
+        rotation("steam_gate" if closed else "steam_duct"),
+        *(rotation("steam_duct_arm" if faces[side] else "steam_duct_stop", *angles)
+          for side, angles in branches.items())
+    ], closed=boolean, **{side: boolean for side in branches})
     compare("fluid_pipe", lambda joint, span, **faces: [
         rotation("fluid_pipe_span", *(branches["north" if faces["north"] else "east" if faces["east"] else "down"]))
     ] if span else [
@@ -856,6 +863,7 @@ def check_recipes(client_files):
         "sun_riser": ("veilmatics:sun_riser", 2), "heliostat": ("veilmatics:heliostat", 4),
         "line_winding": ("veilmatics:line_winding", 2),
         "weight_frame": ("veilmatics:weight_frame", 2),
+        "steam_duct": ("veilmatics:steam_duct", 6),
         "fluid_pipe": ("veilmatics:fluid_pipe", 8),
         "service_deck": ("veilmatics:service_deck", 16),
         "transfer_tray": ("veilmatics:transfer_tray", 2),
@@ -878,11 +886,14 @@ def check_recipes(client_files):
     require(expected_output.keys() <= recipes.keys(),
             f"Missing production recipes: {sorted(expected_output.keys() - recipes.keys())}")
     bills = {
+        "steam_duct": Counter({"veilmatics:fluid_pipe": 3, "veilmatics:steel_plate": 2, "minecraft:calcite": 2}),
         "saddle_pipe": Counter({"veilmatics:fluid_pipe": 3, "minecraft:copper_ingot": 1, "veilmatics:iron_plate": 1}),
         "rain_crown": Counter({"veilmatics:fluid_pipe": 1, "veilmatics:iron_plate": 1,
                                "minecraft:glass": 2, "minecraft:copper_ingot": 3}),
         "rain_trough": Counter({"veilmatics:iron_plate": 3, "minecraft:copper_ingot": 2}),
         "riser_glass": Counter({"veilmatics:iron_plate": 4, "veilmatics:fluid_pipe": 2, "minecraft:glass": 2}),
+        "spill_weir": Counter({"veilmatics:fluid_pipe": 3, "minecraft:copper_ingot": 1,
+                                "veilmatics:iron_plate": 2, "minecraft:iron_trapdoor": 1}),
         "head_runner": Counter({"veilmatics:water_wheel": 1, "veilmatics:fluid_pipe": 2,
                                 "veilmatics:iron_plate": 2, "veilmatics:power_cable": 1, "minecraft:redstone": 1}),
         "wet_tower": Counter({"minecraft:iron_trapdoor": 1, "veilmatics:fluid_pipe": 1,
