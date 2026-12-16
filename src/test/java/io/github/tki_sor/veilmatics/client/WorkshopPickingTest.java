@@ -25,6 +25,7 @@ public final class WorkshopPickingTest {
         }
 
         checkEffectiveFov();
+        checkPipeContact();
         checkLayerRay();
         checkLastCorner();
         var mob = new AABB(0, 0, 3, 1, 2, 4);
@@ -60,6 +61,32 @@ public final class WorkshopPickingTest {
                 "端点恰好在表面外");
         check(!WorkshopPicking.unobstructed(first, support.below()), "不可穿过支撑块");
         System.out.println("WorkshopPickingTest OK");
+    }
+
+    private static void checkPipeContact() {
+        // 4 px tube body, positive and negative world coordinates, including a chunk corner.
+        var anchors = new BlockPos[] {new BlockPos(-16, 95, 15), new BlockPos(16, -5, -16)};
+        var arms = Shapes.rotateAll(Shapes.box(.375, .375, 0, .625, .625, .5));
+        int missedBoxCentres = 0;
+        for (var pipe : anchors) for (int mask = 0; mask < 64; mask++) {
+            var shape = Shapes.box(.375, .375, .375, .625, .625, .625);
+            for (var arm : Direction.values()) if ((mask & 1 << arm.ordinal()) != 0)
+                shape = Shapes.or(shape, arms.get(arm));
+            var bounds = shape.bounds().move(pipe);
+            for (var face : Direction.values()) {
+                var eye = Vec3.atCenterOf(pipe).relative(face, 2.0);
+                var point = PlanPlacement.supportPoint(pipe, bounds, face, true);
+                var hit = shape.clip(eye, point.relative(face, -1e-4), pipe);
+                check(hit != null && !hit.isInside() && hit.getDirection() == face, "可接触管芯或管臂末端");
+                close(hit.getLocation(), point);
+                var old = PlanPlacement.supportPoint(pipe, bounds, face, false);
+                if (shape.clip(eye, old.relative(face, -1e-4), pipe) == null) missedBoxCentres++;
+                var cover = pipe.relative(face);
+                var first = Shapes.block().clip(eye, point.relative(face, -1e-4), cover);
+                check(first != null && !WorkshopPicking.unobstructed(first, pipe), "支架不可穿过遮挡");
+            }
+        }
+        check(missedBoxCentres > 0, "验证必须能捕捉弯管外包盒中心落空");
     }
 
     private static void checkLastCorner() {

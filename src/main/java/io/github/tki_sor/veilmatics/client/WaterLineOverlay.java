@@ -121,7 +121,10 @@ public final class WaterLineOverlay {
                 var reading = history.computeIfAbsent(joint, Reading::new);
                 if (history.size() > CircuitTrace.LIMIT) {
                     var dropped = history.pollFirstEntry();
-                    if (dropped != null) coverage.lost(dropped.getValue().window);
+                    if (dropped != null) {
+                        var point = dropped.getKey().from;
+                        coverage.lost(dropped.getValue().window, point.getX(), point.getZ());
+                    }
                 }
                 reading.window.record(interval, FlowReadings.amount(sample));
                 reading.at = now;

@@ -33,6 +33,7 @@ import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.TransparentBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -161,6 +162,13 @@ public final class PlanPlacement {
                 && PowerCableBlock.connects(face.getOpposite(), base);
     }
 
+    /// 只让手持独立支架时吸附薄壁，其他建筑仍按原来的支撑和避障规则放置。
+    static boolean frameMount(BlockState base, ItemStack held) {
+        return held.is(ContentRegistry.PIPE_STAND_ITEM.get())
+                && (base.is(ContentRegistry.FLUID_PIPE.get()) || base.is(ContentRegistry.PIPE_STAND.get())
+                || base.is(ContentRegistry.SERVICE_DECK.get()));
+    }
+
     static boolean stockSupport(BlockState base) {
         return !base.hasBlockEntity() && !base.canBeReplaced() && passive(base.getBlock());
     }
@@ -255,7 +263,7 @@ public final class PlanPlacement {
     }
 
     private static boolean vesselReceiver(ClientLevel level, BlockPos pos, ItemStack held) {
-        var seat = WorkshopPlan.vesselSeat(pos);
+        var seat = WorkshopPlan.mountSeat(pos);
         if (seat == null) return false;
         var support = pos.relative(seat.face().getOpposite());
         return loaded(level, support) && seat.accepts(level.getBlockState(support), held);
@@ -377,6 +385,14 @@ public final class PlanPlacement {
         return state != null && state.is(ContentRegistry.BELT.get()) && face.getAxis().isHorizontal();
     }
 
+    /// A half run can move the outline centre into empty space between two arms.
+    /// On tubes the contact lies on the axis through the hub, not the box centre.
+    static Vec3 supportPoint(BlockPos support, AABB bounds, Direction face, boolean hub) {
+        var center = hub ? Vec3.atCenterOf(support) : bounds.getCenter();
+        return center.with(face.getAxis(), face.getAxisDirection() == Direction.AxisDirection.POSITIVE
+                ? bounds.max(face.getAxis()) : bounds.min(face.getAxis()));
+    }
+
     private static @Nullable Attempt against(BlockPos pos, Direction face, @Nullable BlockState projected,
                                               @Nullable BlockState desired, int lift, @Nullable Set<BlockPos> siblings) {
         if (desired != null && desired.is(ContentRegistry.POWER_DISCONNECT.get())
@@ -387,8 +403,10 @@ public final class PlanPlacement {
         var stack = player.getMainHandItem();
         boolean cauldron = emptyCauldron(stack);
         boolean vessel = WorksCrateBlock.accepts(stack) || cauldron;
-        var seat = vessel ? WorkshopPlan.vesselSeat(pos) : null;
-        if (vessel && (projected != null || siblings != null || lift != 0 || seat == null || seat.face() != face)) return null;
+        boolean bracket = stack.is(ContentRegistry.PIPE_STAND_ITEM.get());
+        var seat = vessel || bracket ? WorkshopPlan.mountSeat(pos) : null;
+        if (vessel && seat == null) return null;
+        if (seat != null && (projected != null || siblings != null || lift != 0 || seat.face() != face)) return null;
         var support = pos.relative(face.getOpposite()).below(lift);
         if (!loaded(level, support) || !level.mayInteract(player, support)) return null;
         if (projected == null && support.equals(PlacementAck.position())) return null;
@@ -400,7 +418,7 @@ public final class PlanPlacement {
                     || !player.isWithinBlockInteractionRange(pos, 0.0)) return null;
         }
         if (base.canBeReplaced()) return null;
-        if (vessel && (!level.getBlockState(pos).isAir() || !seat.accepts(base, stack))) return null;
+        if (seat != null && (!level.getBlockState(pos).isAir() || !seat.accepts(base, stack))) return null;
         boolean conductor = powerPart(stack);
         if ((stack.is(ContentRegistry.STOCK_SENSOR_ITEM.get()) || stack.is(Items.CRAFTER))
                 && !stockSupport(base)) return null;
@@ -435,8 +453,7 @@ public final class PlanPlacement {
                 && collectorCap(level, support, base, stack, face);
         if (!cap && desired != null && desired.is(ContentRegistry.AMETHYST_COLLECTOR.get())
                 && desired.getValue(AmethystCollectorBlock.INTAKE) != Direction.DOWN) return null;
-        boolean mount = stack.is(ContentRegistry.PIPE_STAND_ITEM.get())
-                && (base.is(ContentRegistry.FLUID_PIPE.get()) || base.is(ContentRegistry.SERVICE_DECK.get()));
+        boolean mount = frameMount(base, stack);
         if (!mount && !vessel && !port && !bridge && !shaft && !clutchEnd && !cap && !transport(base)
                 && (base.hasBlockEntity() || !passive(base.getBlock()))) return null;
         boolean cable = base.is(ContentRegistry.POWER_CABLE.get());
@@ -445,10 +462,10 @@ public final class PlanPlacement {
         if (shape.isEmpty()) return null;
         var bounds = shape.bounds().move(support);
         var eye = player.getEyePosition();
-        var center = cable || base.is(ContentRegistry.SHAFT_ELBOW.get())
-                ? Vec3.atCenterOf(support) : bounds.getCenter();
-        var point = center.with(face.getAxis(), face.getAxisDirection() == Direction.AxisDirection.POSITIVE
-                ? bounds.max(face.getAxis()) : bounds.min(face.getAxis()));
+        boolean hub = cable || base.is(ContentRegistry.SHAFT_ELBOW.get())
+                || mount && base.is(ContentRegistry.FLUID_PIPE.get());
+        // Re-clip a pinned contact from the current eye. A nearby floor may not steal the stand.
+        var point = mount && seat != null ? seat.point() : supportPoint(support, bounds, face, hub);
         // Aim at the output side of the support. The actual clipped hit must reproduce the preview.
         if (desired != null && (desired.is(ContentRegistry.BELT.get()) || desired.is(ContentRegistry.SPLITTER.get()))) {
             var facing = desired.getValue(TransportBlock.FACING);

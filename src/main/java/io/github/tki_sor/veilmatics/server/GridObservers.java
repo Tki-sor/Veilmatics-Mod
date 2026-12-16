@@ -83,7 +83,7 @@ public final class GridObservers {
             centre = pos.immutable();
             chunks = view;
             batch.clear();
-            water.clear();
+            water.clear(centre.getX(), centre.getZ());
         }
 
         private void flush(ServerPlayer target, long now) {
@@ -105,7 +105,7 @@ public final class GridObservers {
                 if (shared != tracked && samples.length != 0)
                     samples = Arrays.stream(samples).filter(s -> inView(centre, shared, FlowReadings.route(s))).toArray();
                 PacketDistributor.sendToPlayer(target, new WaterSweep(centre, now,
-                        water.clipped() ? 0 : shared, samples));
+                        shared & water.completeChunks(), samples));
             }
             begin(target, now);
         }

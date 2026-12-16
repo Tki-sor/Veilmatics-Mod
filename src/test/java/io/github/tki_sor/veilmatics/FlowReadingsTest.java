@@ -17,6 +17,7 @@ public final class FlowReadingsTest {
         io.github.tki_sor.veilmatics.simulation.GlassMotionTest.run();
         branchMeter();
         capabilityMeter();
+        denseFloor();
         coverage();
         int mapped = 0;
         for (int x = -31; x <= 31; x++) for (int y = -16; y < 16; y++)
@@ -68,7 +69,7 @@ public final class FlowReadingsTest {
         window.record(10_010, 1000);
         window.record(10_002, 999);
         expect(window.read(10_017) == 1000 && window.read(10_018) == 0);
-        System.out.println(mapped + " directed addresses, 10,000 real-time windows, 25,000 coverage surveys, 1,024 direction histories and collector bounds passed");
+        System.out.println(mapped + " directed addresses, 10,000 real-time windows, 25,000 coverage surveys, 1,024 direction histories and 128 crowded-floor sweeps passed");
     }
 
 
@@ -114,6 +115,75 @@ public final class FlowReadingsTest {
         }
     }
 
+    private static int square(int route) {
+        int x = CircuitTrace.dx(route), y = CircuitTrace.dy(route), z = CircuitTrace.dz(route);
+        return x*x + y*y + z*z;
+    }
+
+    private static void denseFloor() {
+        var random = new Random(76203);
+        var batch = new FlowReadings.Batch();
+        var expected = new LinkedHashMap<Integer, Integer>(2_048, .75f, true);
+        for (int rep = 0; rep < 128; rep++) {
+            int x0 = random.nextInt(-256, 257), z0 = random.nextInt(-256, 257);
+            batch.clear(x0, z0);
+            expected.clear();
+            // Includes two sides of the shop that can see different chunks, mixed media,
+            // and repeated deliveries while the outermost readings are being displaced.
+            int size = 400 + random.nextInt(640);
+            int[] choices = new int[size];
+            for (int n = 0; n < size; n++) {
+                int x = random.nextInt(-20, 21), z = random.nextInt(-20, 21), y = n % 7;
+                boolean hot = n % 2 == 0;
+                choices[n] = (n % 11 == 0) ? FlowReadings.tap(x, y, z, n % 3 == 0, hot)
+                        : FlowReadings.address(x, y, z, n % 6, hot);
+            }
+            for (int n = 0; n < size * 3; n++) {
+                int address = choices[n < size ? n : random.nextInt(size)];
+                int amount = 1 + random.nextInt(1_300);
+                batch.add(address, amount);
+                expected.merge(address, amount, Integer::sum);
+            }
+            long[] sent = batch.snapshot();
+            expect(batch.clipped() && sent.length == CircuitTrace.LIMIT);
+            int far = 0;
+            var kept = new java.util.HashSet<Integer>();
+            for (long sample : sent) {
+                int route = FlowReadings.route(sample);
+                expect(kept.add(route));
+                far = Math.max(far, square(route));
+            }
+            int partial = 0, at = 0;
+            for (var e : expected.entrySet()) {
+                int key = e.getKey();
+                if (kept.contains(key)) {
+                    expect(sent[at++] == FlowReadings.measured(key, e.getValue()));
+                } else {
+                    expect(square(key) >= far);
+                    int dx = Math.floorDiv(x0 + CircuitTrace.dx(key), 16) - Math.floorDiv(x0, 16);
+                    int dz = Math.floorDiv(z0 + CircuitTrace.dz(key), 16) - Math.floorDiv(z0, 16);
+                    partial |= FlowReadings.Coverage.bit(dx, dz);
+                }
+            }
+            expect(at == sent.length && partial != 0 && batch.completeChunks() == (FlowReadings.Coverage.ALL ^ partial));
+        }
+
+        // A full ring of distant pipe rows must not hide a late nearby tap.
+        batch.clear(-8, -8);
+        for (int z = -12; z <= 12; z++) for (int y = -8; y < 8; y++)
+            batch.add(FlowReadings.address(21, y, z, 4, false), 250);
+        int tap = FlowReadings.tap(0, 0, 0, false, false);
+        batch.add(tap, 125);
+        batch.add(tap, 375);
+        expect(batch.snapshot()[CircuitTrace.LIMIT - 1] == FlowReadings.measured(tap, 500));
+        var seen = new FlowReadings.Coverage();
+        for (int n = 0; n < 8; n++) expect(seen.receipt(n, -8, 0, -8, batch.completeChunks()));
+        expect(seen.complete(7, -8, 0, -8));
+        expect(!seen.complete(7, 13, 0, 4));
+        batch.clear();
+        expect(batch.completeChunks() == FlowReadings.Coverage.ALL && batch.size() == 0);
+    }
+
     private static void coverage() {
         int all = FlowReadings.Coverage.ALL;
         var seen = new FlowReadings.Coverage();
@@ -133,7 +203,8 @@ public final class FlowReadingsTest {
         }
         var removed = new FlowReadings.Window();
         removed.record(13, 750);
-        seen.lost(removed);
+        seen.lost(removed, -16, 0);
+        expect(seen.complete(17, -20, 70, -3));
         expect(!seen.complete(17, -16, 70, 0));
         for (int n = 18; n <= 21; n++) {
             expect(seen.receipt(n, -16, 70, 0, all));

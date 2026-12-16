@@ -48,8 +48,10 @@ public final class FlowReadings {
         private final short[] table = new short[1024];
         private final short[] before = new short[LIMIT + 1], after = new short[LIMIT + 1];
         private int count;
-        private boolean clipped;
-        public boolean clipped() { return clipped; }
+        private int partialChunks, xInChunk, zInChunk;
+        private Priority priority;
+        public boolean clipped() { return partialChunks != 0; }
+        public int completeChunks() { return Coverage.ALL & ~partialChunks; }
         public int size() { return count; }
         public long[] snapshot() {
             long[] result = new long[count];
@@ -72,35 +74,104 @@ public final class FlowReadings {
             append(link);
         }
 
-        public void clear() {
+        public void clear() { clear(0, 0); }
+
+        public void clear(int centreX, int centreZ) {
             if (count != 0) Arrays.fill(table, (short) 0);
             before[0] = after[0] = 0;
-            count = 0;
-            clipped = false;
+            count = partialChunks = 0;
+            xInChunk = centreX & 15;
+            zInChunk = centreZ & 15;
+            if (priority != null) priority.clear();
+        }
+
+        private void missed(int address) {
+            int dx = (xInChunk + CircuitTrace.dx(address)) >> 4;
+            int dz = (zInChunk + CircuitTrace.dz(address)) >> 4;
+            partialChunks |= Coverage.bit(dx, dz);
+        }
+
+        private int find(int address) {
+            int slot = address * 0x9e3779b9 >>> 22;
+            while (table[slot] != 0 && route(readings[table[slot] - 1]) != address) slot = slot + 1 & 1023;
+            return slot;
         }
 
         public void add(int address, int amountMb) {
             if (!valid(address) || amountMb <= 0) return;
-            int slot = address * 0x9e3779b9 >>> 22;
-            while (table[slot] != 0) {
-                int i = table[slot] - 1;
-                if (route(readings[i]) == address) {
-                    long total = (long) amount(readings[i]) + amountMb;
-                    if (total > Integer.MAX_VALUE) clipped = true;
-                    int sum = (int) Math.min(Integer.MAX_VALUE, total);
-                    readings[i] = measured(address, sum);
-                    touch(table[slot]);
-                    return;
-                }
-                slot = slot + 1 & 1023;
+            int slot = find(address);
+            short hit = table[slot];
+            if (hit != 0) {
+                long total = (long) amount(readings[hit - 1]) + amountMb;
+                if (total > Integer.MAX_VALUE) missed(address);
+                readings[hit - 1] = measured(address, (int) Math.min(Integer.MAX_VALUE, total));
+                touch(hit);
+            } else if (count < LIMIT) {
+                readings[count++] = measured(address, amountMb);
+                table[slot] = (short) count;
+                append(table[slot]);
+            } else {
+                spill(address, amountMb);
             }
-            if (count >= LIMIT) {
-                clipped = true;
+        }
+
+        /// Keep nearby pipe joints on a crowded floor even if distant pumps ran first.
+        /// Dropping a source only invalidates that chunk and its adjacent terminal faces.
+        /// When capacity is exhausted the retained radius never grows again in this batch:
+        /// no later partial volume can replace the first part of a dropped reading.
+        private void spill(int address, int amountMb) {
+            if (priority == null) priority = new Priority();
+            if (priority.farthest < 0) {
+                for (short link = 1; link <= count; link++)
+                    priority.insert(link, CircuitTrace.distanceSquared(route(readings[link - 1])));
+            }
+            short link = priority.reserve(CircuitTrace.distanceSquared(address));
+            if (link == 0) {
+                missed(address);
                 return;
             }
-            readings[count++] = measured(address, amountMb);
-            table[slot] = (short) count;
-            append(table[slot]);
+            int old = route(readings[link - 1]);
+            missed(old);
+            int gap = find(old);
+            table[gap] = 0;
+            // Repair only this collision chain. The delivery order uses stable link ids.
+            for (int at = gap + 1 & 1023; table[at] != 0; at = at + 1 & 1023) {
+                short displaced = table[at];
+                table[at] = 0;
+                table[find(route(readings[displaced - 1]))] = displaced;
+            }
+            table[find(address)] = link;
+            readings[link - 1] = measured(address, amountMb);
+            touch(link);
+        }
+
+        /// Built lazily only on the 385th distinct address. Distances are small integers;
+        /// the cursor crosses each empty radius at most once per observation.
+        private static final class Priority {
+            private final short[] first = new short[CircuitTrace.RADIUS * CircuitTrace.RADIUS + 1];
+            private final short[] next = new short[LIMIT + 1];
+            private int farthest = -1;
+
+            void clear() {
+                if (farthest < 0) return;
+                Arrays.fill(first, 0, farthest + 1, (short) 0);
+                farthest = -1;
+            }
+
+            void insert(short link, int distance) {
+                next[link] = first[distance];
+                first[distance] = link;
+                farthest = Math.max(farthest, distance);
+            }
+
+            short reserve(int distance) {
+                if (distance >= farthest) return 0;
+                short link = first[farthest];
+                first[farthest] = next[link];
+                insert(link, distance);
+                while (first[farthest] == 0) farthest--;
+                return link;
+            }
         }
     }
 
@@ -162,9 +233,12 @@ public final class FlowReadings {
         }
 
         /// Do not turn a local LRU eviction into a zero in a supposedly complete window.
-        public void lost(Window removed) {
-            for (int i = 0; i < HISTORY; i++)
-                if (expires[i] == removed.validThrough[i]) tracked[i] = 0;
+        public void lost(Window removed, int x, int z) {
+            for (int i = 0; i < HISTORY; i++) {
+                if (expires[i] == 0 || expires[i] != removed.validThrough[i]) continue;
+                int dx = (x >> 4) - (cx[i] >> 4), dz = (z >> 4) - (cz[i] >> 4);
+                tracked[i] &= ~bit(dx, dz);
+            }
         }
 
         /// The newest packet can follow the local clock boundary by a tick, or lead it.

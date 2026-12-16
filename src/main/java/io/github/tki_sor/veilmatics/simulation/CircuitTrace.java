@@ -39,7 +39,7 @@ public final class CircuitTrace {
                 && distanceSquared(sample) <= RADIUS * RADIUS;
     }
 
-    private static int distanceSquared(int sample) {
+    static int distanceSquared(int sample) {
         int x = dx(sample), y = dy(sample), z = dz(sample);
         return x*x + y*y + z*z;
     }

@@ -89,8 +89,9 @@ public final class WorkshopPicking {
                 boolean drive = drivePart(held, face, player.getDirection());
                 boolean collector = held.is(ContentRegistry.AMETHYST_COLLECTOR_ITEM.get());
                 boolean vessel = WorksCrateBlock.accepts(held) || PlanPlacement.emptyCauldron(held);
+                boolean bracket = held.is(ContentRegistry.PIPE_STAND_ITEM.get());
                 if (!hit.isInside() && face.getAxis().isHorizontal()
-                        && (sensor || bridge || drive || collector || vessel || PlanPlacement.powerPart(held))) {
+                        && (sensor || bridge || drive || collector || vessel || bracket || PlanPlacement.powerPart(held))) {
                     var base = level.getBlockState(target);
                     boolean liftShaft = drive && PlanPlacement.liftShaft(level, target, base, held, face);
                     boolean contact;
@@ -98,15 +99,16 @@ public final class WorkshopPicking {
                     else if (bridge) contact = PlanPlacement.bridgeSupport(base, face, player.getDirection().getOpposite());
                     else if (collector) contact = PlanPlacement.collectorCap(level, target, base, held, face);
                     else if (vessel) contact = PlanPlacement.vesselMount(base, held, face);
+                    else if (bracket) contact = PlanPlacement.frameMount(base, held);
                     else if (drive) contact = liftShaft || PlanPlacement.shaftEnd(base, face)
                             || PlanPlacement.shaftMount(held, base, face);
                     else contact = PlanPlacement.powerPort(base, face, held);
                     var next = target.relative(face);
                     if (contact && loaded(level, next) && level.getWorldBorder().isWithinBounds(next)
                             && level.getBlockState(next).isAir()) {
-                        if (drive || collector || vessel) mountedTarget = next;
+                        if (drive || collector || vessel || bracket) mountedTarget = next;
                         else target = next;
-                        exactCap = collector || vessel || liftShaft || held.is(ContentRegistry.WATER_WHEEL_ITEM.get())
+                        exactCap = collector || vessel || bracket || liftShaft || held.is(ContentRegistry.WATER_WHEEL_ITEM.get())
                                 || held.is(ContentRegistry.SHAFT_ELBOW_ITEM.get())
                                 || base.is(ContentRegistry.SHAFT_ELBOW.get());
                     }
@@ -129,7 +131,8 @@ public final class WorkshopPicking {
                 boolean liftExit = base.is(ContentRegistry.MECHANICAL_LIFT.get())
                         && (held.is(ContentRegistry.BELT_ITEM.get()) || held.is(ContentRegistry.SPLITTER_ITEM.get()))
                         && held.getComponentsPatch().isEmpty();
-                exactCap = liftExit || PlanPlacement.collectorCap(level, support, base, held, Direction.UP)
+                exactCap = liftExit || PlanPlacement.frameMount(base, held)
+                        || PlanPlacement.collectorCap(level, support, base, held, Direction.UP)
                         || PlanPlacement.vesselMount(base, held, Direction.UP);
                 if (cable || tower || exactCap) {
                     var start = origin.y > layer + 0.002 ? point.add(ray.scale(0.002 / ray.y)) : origin;

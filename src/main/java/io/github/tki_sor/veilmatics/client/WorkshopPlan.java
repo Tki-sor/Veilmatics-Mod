@@ -59,8 +59,8 @@ public final class WorkshopPlan {
     private static BlockPos lastTarget;
     private static BlockState cursorState;
     private static BlockState pinnedState;
-    private static VesselSeat cursorSeat;
-    private static VesselSeat pinnedSeat;
+    private static MountSeat cursorSeat;
+    private static MountSeat pinnedSeat;
     private static boolean running;
     private static int cooldown;
 
@@ -234,31 +234,36 @@ public final class WorkshopPlan {
         if (WorkshopPicking.drivePart(material, hit.getDirection(), mc.player.getDirection()))
             return target.equals(hit.getBlockPos().relative(hit.getDirection()));
         boolean vessel = WorksCrateBlock.accepts(material) || PlanPlacement.emptyCauldron(material);
-        if (!material.is(ContentRegistry.AMETHYST_COLLECTOR_ITEM.get()) && !vessel) return false;
+        boolean bracket = material.is(ContentRegistry.PIPE_STAND_ITEM.get());
+        if (!material.is(ContentRegistry.AMETHYST_COLLECTOR_ITEM.get()) && !vessel && !bracket) return false;
         var face = hit.getDirection();
         if (!WorkshopPicking.reachable() || !target.equals(hit.getBlockPos().relative(face))
                 || !WorkshopPicking.loaded(mc.level, hit.getBlockPos()))
             return false;
         var base = mc.level.getBlockState(hit.getBlockPos());
-        if (vessel) {
-            if (!PlanPlacement.vesselMount(base, material, face)) return false;
-            cursorSeat = new VesselSeat(base.getBlock(), face, ((BlockItem) material.getItem()).getBlock());
+        if (vessel || bracket) {
+            if (bracket ? !PlanPlacement.frameMount(base, material) : !PlanPlacement.vesselMount(base, material, face))
+                return false;
+            cursorSeat = new MountSeat(base.getBlock(), face, ((BlockItem) material.getItem()).getBlock(),
+                    hit.getLocation());
             return true;
         }
         return face != Direction.DOWN && AmethystCollectorBlock.mountFace(base) == face;
     }
 
-    /// 桶盖朝向由原版决定，不能用它反推当时瞄准的机器面。
-    record VesselSeat(Block machine, Direction face, Block vessel) {
+    /// 记住玩家选中的支点，不用桶盖或支架的朝向猜测支点在哪一边。
+    record MountSeat(Block support, Direction face, Block part, Vec3 point) {
         boolean accepts(BlockState base, ItemStack held) {
-            return held.getItem() instanceof BlockItem item && item.getBlock() == vessel
-                    && (face == Direction.UP || base.is(machine)) && PlanPlacement.vesselMount(base, held, face);
+            if (!(held.getItem() instanceof BlockItem item) || item.getBlock() != part) return false;
+            if (part == ContentRegistry.PIPE_STAND.get())
+                return base.is(support) && PlanPlacement.frameMount(base, held);
+            return (face == Direction.UP || base.is(support)) && PlanPlacement.vesselMount(base, held, face);
         }
     }
 
-    static VesselSeat vesselSeat(BlockPos pos) {
+    static MountSeat mountSeat(BlockPos pos) {
         var seat = anchors.isEmpty() ? cursorSeat : pinnedSeat;
-        if (seat == null || !aimedSingle(pos, seat.vessel())) return null;
+        if (seat == null || !aimedSingle(pos, seat.part())) return null;
         return seat.face() != Direction.UP && anchors.size() > 1 ? null : seat;
     }
 
