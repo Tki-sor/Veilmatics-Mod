@@ -151,6 +151,26 @@ public final class PrismSelectorBlock extends PrismMirrorBlock {
         if (state != replacement) level.setBlock(pos, replacement, UPDATE_ALL);
     }
 
+    /// The source can be scheduled before the mirror on the same game
+    /// tick. Never charge a new ticket against yesterday's branch just
+    /// because the redstone update is still queued behind the source.
+    static boolean settled(ServerLevel level, BlockPos origin, PrismFlight candidate) {
+        if (candidate.turns() == 0) return true;
+        var at = origin.mutable();
+        for (int i = 0; i < candidate.turns(); i++) {
+            at.move(MoonPath.ray(candidate, i), candidate.span(i));
+            var state = PowerCableBlock.loaded(level, at);
+            if (state == null) return false;
+            if (!(state.getBlock() instanceof PrismSelectorBlock fork) || state.getValue(INDEXED)) continue;
+            if (!level.isAreaLoaded(at, 2)) return false;
+            if (state.getValue(SECOND) != level.hasNeighborSignal(at) || state.getValue(WAITING)) {
+                level.scheduleTick(at.immutable(), fork, 1);
+                return false;
+            }
+        }
+        return true;
+    }
+
     /// Called once, after the destination actually gained the stack. No
     /// polling, no retargeting in flight, and no index pulse on a recall.
     static void receipt(ServerLevel level, BlockPos origin, PrismFlight paid) {

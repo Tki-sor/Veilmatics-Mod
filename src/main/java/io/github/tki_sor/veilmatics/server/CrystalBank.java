@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.PipeBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -45,6 +46,7 @@ public final class CrystalBank {
     private final Setup setup;
     private final WorkshopCircuit.Meters meters;
     private final Map<BlockPos, Part> parts;
+    private final Map<Item, Integer> equipment;
     private final Map<BlockPos, MachinePorts> ports = new LinkedHashMap<>();
     private final List<BlockPos> cells = new ArrayList<>();
     private final List<BlockPos> pumps = new ArrayList<>();
@@ -71,8 +73,14 @@ public final class CrystalBank {
         // as sockets. Every machine connection is given explicitly below.
         lay(water, Circuit.WATER, FLUID_PIPE.get().defaultBlockState());
         lay(power, Circuit.POWER, POWER_CABLE.get().defaultBlockState());
+        // Count occupied coordinates after resolving junctions. Wire and
+        // pipe visits overlap at branches; path lengths would count twice.
+        Map<Item, Integer> bill = new LinkedHashMap<>();
+        for (var part : parts.values()) bill.merge(part.state().getBlock().asItem(), 1, Integer::sum);
+        equipment = Collections.unmodifiableMap(bill);
     }
 
+    public Map<Item, Integer> equipment() { return equipment; }
     public Setup setup() { return setup; }
     public WorkshopCircuit.Meters meters() { return meters; }
     public Map<BlockPos, Part> parts() { return Collections.unmodifiableMap(parts); }

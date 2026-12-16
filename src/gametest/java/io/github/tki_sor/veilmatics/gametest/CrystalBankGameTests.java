@@ -8,6 +8,7 @@ import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.MachinePorts;
 import io.github.tki_sor.veilmatics.server.MachinePortsMenu;
 import io.github.tki_sor.veilmatics.server.BankSite;
+import io.github.tki_sor.veilmatics.server.KitOrder;
 import io.github.tki_sor.veilmatics.server.BankSite.Fit;
 import io.github.tki_sor.veilmatics.server.CrystalBank;
 import io.github.tki_sor.veilmatics.server.CrystalBank.Circuit;
@@ -131,6 +132,14 @@ public final class CrystalBankGameTests {
     private static void verify(GameTestHelper test, CrystalBank bank) {
         var unit = bank.setup();
         var meters = bank.meters();
+        var bill = bank.equipment();
+        var orders = KitOrder.forEquipment(bill);
+        test.assertValueEqual(orders.size(),bill.size(),"所有实装设备可抄到备料台");
+        test.assertValueEqual(orders.stream().mapToInt(KitOrder::target).sum(),bank.parts().size(),"管线共段只抄一次");
+        for (var order : orders) {
+            long seen = bank.parts().values().stream().filter(p -> p.state().getBlock().asItem() == order.item()).count();
+            test.assertValueEqual((long) order.target(),seen,"各类抄单和独立方块清点一致");
+        }
         test.assertValueEqual(bank.cells().size(),unit.count(),"工作位数");
         test.assertTrue(Math.abs(meters.generatedW() - Electrical.workshopWatts(unit.boosted())*unit.count()) < .001,
                 "工单额定值和机台负载相同");

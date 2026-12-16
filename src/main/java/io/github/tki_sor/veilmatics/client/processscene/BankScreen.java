@@ -7,8 +7,10 @@ import io.github.tki_sor.veilmatics.client.planner.ProductionPlanner;
 import io.github.tki_sor.veilmatics.server.CrystalBank;
 import io.github.tki_sor.veilmatics.server.CrystalBank.Circuit;
 import io.github.tki_sor.veilmatics.server.CrystalBank.Setup;
+import io.github.tki_sor.veilmatics.server.KitOrder;
 import io.github.tki_sor.veilmatics.simulation.BeltTransfer;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
+import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -22,11 +24,14 @@ final class BankScreen extends BenchScreen {
     private @Nullable Setup previous;
     private Circuit layer = Circuit.CORE;
     private BlockPos selected;
-    private int warning;
+    private int warning, docketNotice;
+    private List<KitOrder> bill;
+    private int docketX;
 
     BankScreen(Screen parent, int count, boolean boosted, boolean condense) {
         super(parent, word("bank"), 159, 36, GREEN);
         bank = new CrystalBank(new Setup(count, boosted, condense, false));
+        bill = KitOrder.forEquipment(bank.equipment());
         selected = bank.cells().getFirst();
     }
 
@@ -39,6 +44,8 @@ final class BankScreen extends BenchScreen {
         int cell = bank.cells().indexOf(selected), pump = bank.pumps().indexOf(selected);
         previous = layout();
         bank = new CrystalBank(setup);
+        bill = KitOrder.forEquipment(bank.equipment());
+        docketNotice = 0;
         if (cell >= 0) selected = bank.cells().get(Math.min(setup.count() - 1, cell));
         else if (pump >= 0) selected = bank.pumps().get(Math.min(bank.pumps().size() - 1, pump));
         else if (!bank.ports().containsKey(selected)) selected = BlockPos.ZERO;
@@ -64,6 +71,7 @@ final class BankScreen extends BenchScreen {
     @Override public void tick() {
         super.tick();
         if (warning > 0) --warning;
+        if (docketNotice != 0) docketNotice -= Integer.signum(docketNotice);
     }
 
     private boolean same(ProductionPlanner board) {
@@ -114,8 +122,20 @@ final class BankScreen extends BenchScreen {
                 () -> layout().condense() ? 1 : 0);
         key(split,foot-68,dock/2-1,16,() -> word("undo"),() -> { if (previous != null) change(previous); },() -> previous != null);
         key(split+dock/2+1,foot-68,dock-dock/2-3,16,() -> word("ports"),this::ports,() -> false);
-        key(split, foot-49, dock-2, 16, () -> word(parent instanceof ProductionPlanner board ?
-                same(board) ? "back_order" : "set_order" : "plan"), this::plan, () -> true);
+        int copyWidth = Math.min(44, (dock-11)/2);
+        docketX = split + dock - copyWidth - 2;
+        key(split, foot-49, docketX-split-3, 16, () -> word(parent instanceof ProductionPlanner board ?
+                same(board) ? "kit.return" : "kit.revise" : "plan"), this::plan, () -> true);
+        key(docketX, foot-49, copyWidth, 16, () -> word(copied() ? "kit.copied" : "kit.copy"),
+                this::copy, this::copied);
+    }
+
+    private boolean copied() {
+        return !bill.isEmpty() && bill.equals(ProductionPlanner.equipment());
+    }
+
+    private void copy() {
+        docketNotice = !bill.isEmpty() && ProductionPlanner.pinEquipment(bank.equipment()) ? 45 : -45;
     }
 
     private void ports() {
@@ -183,7 +203,16 @@ final class BankScreen extends BenchScreen {
                 pair(g, py+2*dy, word("makeup"), flow(m.freshMb()), WATER);
             }
         }
-        if (warning > 0) {
+        boolean preview = g.mouseX() >= docketX && g.mouseX() < split+dock-2
+                && g.mouseY() >= foot-49 && g.mouseY() < foot-33;
+        if (preview) {
+            manifest(g);
+            return;
+        }
+        if (docketNotice != 0) {
+            chip(g, frame.left()+5, frame.top()+5,
+                    word(docketNotice > 0 ? "kit.at_bench" : "kit.no_link"), docketNotice > 0 ? GREEN : RED);
+        } else if (warning > 0) {
             chip(g, frame.left()+5, frame.top()+5, word("limited", power(Math.min(Electrical.STEAM_W,Electrical.CABLE_W))), RED);
         } else {
             var hover = frame.containsPoint(g.mouseX(), g.mouseY()) ? pick(lens, g.mouseX(), g.mouseY()) : null;
@@ -195,5 +224,55 @@ final class BankScreen extends BenchScreen {
             label(g, frame.left()+8, frame.bottom()-15, frame.width()-43,
                     word(BankProjection.showing(bank,layer) ? "site.pinned" : "bank_hint"), STEEL);
         }
+    }
+
+    /// The full installation bill is independent of the cutaway being
+    /// inspected. Only the player's local pockets are read here; the bench
+    /// checks both pockets and stock again before reserving anything.
+    private void manifest(GuiGraphicsExtractor g) {
+        var player = Minecraft.getInstance().player;
+        if (player == null || bill.isEmpty()) return;
+        int width = Math.min(frame.width() - 8, 220);
+        int line = Math.clamp((frame.height() - 49) / bill.size(), 9, 18);
+        int height = 40 + line * bill.size();
+        int left = frame.right() - width - 4;
+        int right = left + width;
+        int top = frame.top() + (frame.height()-height)/2;
+        int bottom = top + height;
+        g.fill(left+2, top+2, right+2, bottom+2, 0x88000000);
+        g.fill(left, top, right, bottom, BASE);
+        g.fill(left, top, right, top+16, RAISED);
+        g.outline(left, top, width, height, RIM);
+        var quantities = word("kit.header");
+        var caption = word("kit.total", bank.parts().size());
+        label(g, left+6, top+4, width-font.width(quantities)-16, caption, INK);
+        g.text(font, quantities, right-5-font.width(quantities), top+4, WATER, false);
+        int row = top + 17;
+        int icon = Math.min(16, line-1);
+        for (var order : bill) {
+            int have = order.count(player.getInventory());
+            int color = have < order.target() ? COPPER : GREEN;
+            if (((row-top-17)/line & 1) == 1) g.fill(left+2, row, right-2, row+line, PANEL);
+            g.fill(left+2, row+1, left+3, row+line-1, color);
+            var iconStack = order.item().getDefaultInstance();
+            g.pose().pushMatrix();
+            try {
+                g.pose().translate(left+6, row+(line-icon)/2);
+                g.pose().scale(icon/16F);
+                g.item(iconStack, 0, 0);
+            } finally {
+                g.pose().popMatrix();
+            }
+            var amount = have + " / " + order.target();
+            int x = right-5-font.width(amount);
+            int y = row+(line-8)/2;
+            label(g, left+icon+10, y, x-left-icon-14, iconStack.getHoverName(), STEEL);
+            g.text(font, amount, x, y, color, false);
+            row += line;
+        }
+        g.fill(left+4, row+1, right-4, row+2, RIM);
+        label(g, left+5, bottom-18, width-10,
+                word(copied() ? "kit.at_bench" : "kit.commit"), GREEN);
+        label(g, left+5, bottom-9, width-10, word("kit.excludes"), STEEL);
     }
 }

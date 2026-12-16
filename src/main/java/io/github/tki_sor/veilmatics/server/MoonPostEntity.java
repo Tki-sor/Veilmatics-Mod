@@ -220,6 +220,10 @@ public final class MoonPostEntity extends BlockEntity {
                     status = Status.INTERRUPTED;
                     return;
                 }
+                if (!PrismSelectorBlock.settled(server, worldPosition, path.flight())) {
+                    status = Status.READY;
+                    return;
+                }
                 destination = receiver(server, path);
                 if (destination == null) return;
                 route = path.flight();

@@ -190,11 +190,11 @@ public final class PrismDispatchGameTests {
         var feed = bin(t, START.west());
         var cell = bin(t, START.above());
         var south = receive(t, END, Direction.NORTH);
-        var north = receive(t, ROOF.north(2), Direction.SOUTH);
         var item = Items.AMETHYST_SHARD;
         feed.setItem(0, new ItemStack(item, 24));
         cell.setItem(0, new ItemStack(CHARGED_MOON_CELL.get()));
         var send = assemble(t);
+        var north = receive(t, ROOF.north(2), Direction.SOUTH);
         var fork = PRISM_SELECTOR.get().defaultBlockState().setValue(PrismMirrorBlock.FOLD, Turn.DOWN_SOUTH)
                 .setValue(PrismSelectorBlock.INDEXED, indexed);
         t.setBlock(ROOF, fork);
