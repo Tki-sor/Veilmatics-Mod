@@ -169,6 +169,34 @@ final class PipeShell {
         }
     }
 
+    /// The side glass sits two pixels inside the block. A sealing shoe touches
+    /// both the glass and the gland, but only on the actual water face. The
+    /// bottom is already flush. A top feed gets a short seat in the clear lid.
+    void reservoir(Direction side) {
+        if (side == Direction.DOWN) return;
+        if (side == Direction.UP) {
+            band(side,7.35,7.61,3.66,2.06,STEEL);
+            shoulder(side,7.61,true,3.66,2.06,3.12,1.80,AMBER);
+            band(side,7.61,8,3.12,1.80,INK);
+            shoulder(side,7.35,false,3.66,2.06,1.86,1.40,BLUE);
+            plate(side.getOpposite(),-7.32,1.88,INK);
+            return;
+        }
+        band(side,6,6.38,3.70,2.05,BLUE);
+        shoulder(side,6.38,true,3.70,2.05,3.28,1.86,RIM);
+        band(side,6.38,6.73,3.28,1.86,INK);
+        shoulder(side,6.73,true,3.28,1.86,2.58,1.79,COPPER);
+        band(side,6.73,7.66,2.58,1.79,STEEL);
+        shoulder(side,7.66,false,3.12,1.80,2.58,1.79,AMBER);
+        band(side,7.66,8,3.12,1.80,INK);
+        // Give the seal a real back when looking through the drained window.
+        shoulder(side,5.98,false,3.70,2.05,1.86,1.40,STEEL);
+        plate(side.getOpposite(),-5.95,1.88,INK);
+        var back = plane(side.getOpposite(),-5.92);
+        strip(back.along(back.u(),-.13),back.along(back.u(),.13),
+                0,-1.70,0,1.70,vector(side.getOpposite()),RIM);
+    }
+
     /// Steel clamp with a captive copper retainer. Only eligible world-grid sites receive one.
     void clamp(Direction axis) {
         band(axis,-.68,.68,2.55,1.82,INK);

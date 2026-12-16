@@ -28,7 +28,10 @@ public final class CellEnvelope {
             Block.box(2, 13, 9, 14, 15, 14),
             Block.box(2, 12, 4, 6, 15, 10),
             Block.box(10, 12, 4, 14, 15, 10),
-            Block.box(6, 14, 9, 10, 16, 13)));
+            // The two fixed pole shoes stand proud of the bridge. Preserve an open
+            // notch between them for the optional top feed and the player's view.
+            Block.box(2, 15, 4, 6, 16, 8),
+            Block.box(10, 15, 4, 14, 16, 8)));
 
     private static final Direction[] CHECK_ORDER = {
             Direction.DOWN, Direction.WEST, Direction.EAST, Direction.NORTH, Direction.SOUTH, Direction.UP

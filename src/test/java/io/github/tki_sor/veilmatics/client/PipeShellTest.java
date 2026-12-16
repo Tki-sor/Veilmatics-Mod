@@ -56,6 +56,7 @@ public final class PipeShellTest {
         require(WINDOW / CASE >= .70 && WINDOW / CASE <= .80 && WINDOW > 1.5 && CASE < RAIL, "Sight width");
         MitredBoreTest.run();
         GlassDisconnectTest.run();
+        ReserveWindowTest.run();
         int turns = 0;
         for (int mask = 0; mask <= ALL; mask++) {
             new PipeShellTest().checkBody(mask);
@@ -63,6 +64,10 @@ public final class PipeShellTest {
         }
         require(turns == 12, "Every horizontal and vertical bend");
         for (var dir : FACES) {
+            var socket = new PipeShellTest();
+            new PipeShell(socket::face).reservoir(dir);
+            require(socket.edges[dir.ordinal()] == (dir == Direction.DOWN ? 0 : 8),
+                    "Reservoir face must mate to the octagonal pipe shoe");
             var gland = new PipeShellTest();
             new PipeShell(gland::face).gland(dir);
             require(gland.edges[dir.ordinal()] == 8, "Machine sleeve missing");
