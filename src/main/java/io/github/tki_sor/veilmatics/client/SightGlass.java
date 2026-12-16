@@ -145,7 +145,7 @@ public final class SightGlass {
             float x = (float) (pos.getX() + .5 - camera.x);
             float y = (float) (pos.getY() + .5 - camera.y);
             float z = (float) (pos.getZ() + .5 - camera.z);
-            frame.add(x, y, z, active, stroke.route, fraction,
+            frame.add(x, y, z, ports, active, stroke.route, fraction,
                     GlassHighlight.phase(time, partial, pos), light, stroke.hot);
         }
         for (var span : resting) {
@@ -157,7 +157,7 @@ public final class SightGlass {
                     || !event.getFrustum().isVisible(span.bounds()) || !level.hasChunkAt(pos)
                     || !(level.getBlockState(pos).getBlock() instanceof FluidPipeBlock)) continue;
             frame.add((float) (pos.getX() + .5 - camera.x), (float) (pos.getY() + .5 - camera.y),
-                    (float) (pos.getZ() + .5 - camera.z), span.ports(), 0, span.surface(), -1,
+                    (float) (pos.getZ() + .5 - camera.z), span.ports(), span.ports(), 0, span.surface(), -1,
                     LightCoordsUtil.getLightCoords(level, pos), false);
         }
         if (frame.count != 0) event.getRenderState().setRenderData(KEY, frame);
@@ -174,21 +174,29 @@ public final class SightGlass {
         private float[] data;
         private int count;
         Frame(int capacity) { data = new float[capacity * WIDTH]; }
-        void add(float x, float y, float z, int ports, int route, float fill, float phase, int light, boolean hot) {
+        void add(float x, float y, float z, int shape, int ports, int route, float fill, float phase, int light, boolean hot) {
             if (count + WIDTH > data.length) data = Arrays.copyOf(data, data.length * 2);
             data[count++] = x;
             data[count++] = y;
             data[count++] = z;
-            data[count++] = GlassHighlight.flags(ports, route, hot);
+            // The actual shape and active route can differ at a tee or a hand-filling point.
+            data[count++] = Float.intBitsToFloat(GlassHighlight.flags(ports, route, hot) | shape << 19);
             data[count++] = fill;
             data[count++] = phase;
             data[count++] = Float.intBitsToFloat(light);
         }
         void draw(PoseStack.Pose pose, VertexConsumer output) {
+            MitredBore elbow = null;
             for (int i = 0; i < count; i += WIDTH) {
                 float x = data[i], y = data[i + 1], z = data[i + 2], pressure = data[i + 4];
-                int flags = (int) data[i + 3], light = Float.floatToRawIntBits(data[i + 6]);
+                int flags = Float.floatToRawIntBits(data[i + 3]), light = Float.floatToRawIntBits(data[i + 6]);
                 float phase = data[i + 5];
+                var bend = PipeProfile.bend(flags >>> 19);
+                if (bend != null) {
+                    if (elbow == null) elbow = new MitredBore();
+                    curve(elbow, pose, output, light, bend, flags, x,y,z, phase, pressure);
+                    continue;
+                }
                 if (phase < 0) {
                     // Leave a hairline clearance under a pulse at a pressurised tee.
                     GlassBore.draw(pose, output, light, flags, x, y, z, ReserveGlass.RADIUS, pressure,
@@ -205,6 +213,31 @@ public final class SightGlass {
                 GlassBore.draw(pose, output, light, flags, x, y, z, r, .5f, top, wall, bottom);
                 if (near) GlassHighlight.draw(pose, output, light, flags, x, y, z, r, phase);
             }
+        }
+
+        private static void curve(MitredBore elbow, PoseStack.Pose pose, VertexConsumer output, int light,
+                                  PipeProfile.Bend path, int flags, float x, float y, float z, float phase, float fill) {
+            if (phase < 0) {
+                elbow.draw(pose,output,light,path,x,y,z,ReserveGlass.RADIUS,fill,0,1,
+                        0xFF459EB9,0xFF225D85,0xFF183858);
+                return;
+            }
+            boolean hot = (flags & GlassHighlight.HEAT) != 0;
+            float r = (float) Math.sqrt(fill) * (3f / 32);
+            int first = PipeProfile.bit(path.first()), second = PipeProfile.bit(path.last());
+            float lo = (flags & first) == 0 ? .5f : 0;
+            float hi = (flags & second) == 0 ? .5f : 1;
+            elbow.draw(pose,output,light,path,x,y,z,r,.5f,lo,hi,
+                    hot ? 0xFFFFB335 : 0xFF4BCEF3, hot ? 0xFFF3611A : 0xFF158DDE,
+                    hot ? 0xFFA82910 : 0xFF1C5EAF);
+            if (x*x + y*y + z*z > 32*32 || phase <= 0 || phase >= 1 + GlassHighlight.WIDTH) return;
+            int in = flags >>> 6 & 63, disputed = flags >>> 13 & 63;
+            if (disputed != 0 || Integer.bitCount(in) != 1 || hi - lo < 1) return;
+            float head = Math.min(phase,1), tail = Math.max(phase - GlassHighlight.WIDTH,0);
+            boolean reverse = (in & second) != 0;
+            elbow.draw(pose,output,light,path,x,y,z,r+.004f,.5f,reverse ? 1-head : tail,reverse ? 1-tail : head,
+                    hot ? 0xFFFFF194 : 0xFFB3FBFF, hot ? 0xFFFFB93E : 0xFF4EE1FF,
+                    hot ? 0xFFF3611A : 0xFF158DDE);
         }
     }
 }
