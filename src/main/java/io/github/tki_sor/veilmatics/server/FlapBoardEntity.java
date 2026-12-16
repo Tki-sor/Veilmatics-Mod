@@ -22,7 +22,7 @@ public final class FlapBoardEntity extends BlockEntity {
     private static final int LIMIT = 4;
     private static final int REFRESH = Electrical.TICKS_PER_SECOND / 2;
 
-    private enum Feed { NONE, CLOCK, WATER, TALLY, DOSE, GATE, JOB }
+    private enum Feed { NONE, CLOCK, WATER, TALLY, DOSE, GATE, JOB, LOT }
     private static final Feed[] FEEDS = Feed.values();
 
     /// The face has five wheels, five scale lamps and a fifteen-notch bar.
@@ -182,6 +182,16 @@ public final class FlapBoardEntity extends BlockEntity {
             };
             return new Reading(Feed.GATE, page, value, gate.marks() * 15 / 8,
                     gate.phase() == StockGateEntity.Phase.LOW || gate.phase() == StockGateEntity.Phase.PAUSED);
+        }
+        if (host instanceof TransportBlockEntity gate && host.getBlockState().is(ContentRegistry.LOT_GATE.get())) {
+            var lot = gate.ticket();
+            int value = switch (page) {
+                case 1 -> lot.goal();
+                case 2 -> lot.left();
+                case 3 -> lot.signal();
+                default -> lot.shipped();
+            };
+            return new Reading(Feed.LOT, page, value, lot.signal(), lot.paused());
         }
         if (host instanceof DispatchTableEntity job) {
             if (job.dialGoal() <= 0 || job.phase() == DispatchTableEntity.Phase.OFFLINE) return Reading.OFF;

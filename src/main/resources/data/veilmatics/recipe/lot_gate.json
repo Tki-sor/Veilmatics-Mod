@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "R": "minecraft:redstone",
+    "B": "veilmatics:belt",
+    "C": "minecraft:copper_ingot",
+    "I": "veilmatics:iron_plate",
+    "E": "veilmatics:etched_crystal"
+  },
+  "pattern": [
+    " CR",
+    "IBI",
+    " E "
+  ],
+  "result": {
+    "id": "veilmatics:lot_gate",
+    "count": 1
+  }
+}

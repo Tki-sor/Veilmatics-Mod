@@ -73,7 +73,7 @@ public final class FlapBoardBlock extends BaseEntityBlock implements PowerProbeI
         return base.is(ContentRegistry.SHIFT_CLOCK.get()) || base.is(ContentRegistry.SURGE_TANK.get())
                 || base.is(ContentRegistry.TALLY_COUNTER.get()) || base.is(ContentRegistry.DOSE_METER.get())
                 || base.is(ContentRegistry.STOCK_GATE.get()) || base.is(ContentRegistry.DISPATCH_TABLE.get())
-                || base.is(ContentRegistry.FLAP_BOARD.get());
+                || base.is(ContentRegistry.LOT_GATE.get()) || base.is(ContentRegistry.FLAP_BOARD.get());
     }
 
     @Override public BlockState getStateForPlacement(BlockPlaceContext context) {

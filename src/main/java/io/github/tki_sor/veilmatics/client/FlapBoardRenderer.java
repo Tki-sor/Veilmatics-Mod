@@ -34,7 +34,7 @@ public final class FlapBoardRenderer implements BlockEntityRenderer<FlapBoardEnt
     private static final Identifier LETTERS =
             Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "textures/gui/flap_letters.png");
     private static final int[] BARS = {
-            0xff774f40, 0xff77e7c8, 0xff56d8fc, 0xffffbd5c, 0xff8dc3ff, 0xffd1a7ed, 0xffffdf83
+            0xff774f40, 0xff77e7c8, 0xff56d8fc, 0xffffbd5c, 0xff8dc3ff, 0xffd1a7ed, 0xffffdf83, 0xffff9950
     };
     private static final int BRIGHT = 0xf000f0;
     private static final float WIDTH = 2.49f, HEIGHT = 3.19f, GAP = .075f;

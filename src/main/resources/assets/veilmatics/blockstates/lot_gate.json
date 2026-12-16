@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/lot_gate",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "veilmatics:block/lot_gate",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/lot_gate",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/lot_gate",
+      "y": 270
+    }
+  }
+}

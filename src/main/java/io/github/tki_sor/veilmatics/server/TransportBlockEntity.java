@@ -6,6 +6,7 @@ import io.github.tki_sor.veilmatics.simulation.LandingDispatch;
 import io.github.tki_sor.veilmatics.server.MachinePortsMenu.OutletWait;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.Drive;
 import io.github.tki_sor.veilmatics.simulation.DeliveryPulse;
+import io.github.tki_sor.veilmatics.simulation.LotTicket;
 import io.github.tki_sor.veilmatics.simulation.PairIndex;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import io.github.tki_sor.veilmatics.simulation.thermal.AlloyFurnaceRule;
@@ -110,6 +111,7 @@ public final class TransportBlockEntity extends BlockEntity {
     void noticeCounter() { tallyMask = -1; }
 
     private void recordDelivery(ServerLevel server, Item item) {
+        if (getBlockState().getBlock() instanceof LotGateBlock) selector = ticket().delivered().packed();
         if (tallyMask != 0) tallyMask = TallyCounterEntity.delivered(server, worldPosition, tallyMask, item);
         if (telemetry != null && !telemetry.delivered(server.getGameTime())) telemetry = null;
         var sample = observation;
@@ -265,6 +267,8 @@ public final class TransportBlockEntity extends BlockEntity {
     }
 
     private Handoff loadStatus(ServerLevel server) {
+        if (getBlockState().getBlock() instanceof LotGateBlock)
+            return Handoff.of(ticket().open() && filterItem() != Items.AIR);
         if (getBlockState().getBlock() instanceof TransportBlock.Lift) {
             /// 前优先分流不能把提升机暂时读不到的动力当作溢流。
             return switch (TransportBlock.Lift.inletDrive(server, worldPosition)) {
@@ -321,6 +325,7 @@ public final class TransportBlockEntity extends BlockEntity {
 
     /// 先确认大箱两半都已就绪，再按原版顺序访问槽位。
     static @Nullable Container storage(ServerLevel server, @Nullable BlockEntity endpoint) {
+        if (endpoint instanceof TransferTrayEntity tray) return tray.active(server) ? tray : null;
         if (!(endpoint instanceof RandomizableContainerBlockEntity box) || box.getLootTable() != null) return null;
         var state = box.getBlockState();
         if (WorksCrateBlock.accepts(state)) return box.getType() == BlockEntityTypes.BARREL ? box : null;
@@ -383,6 +388,10 @@ public final class TransportBlockEntity extends BlockEntity {
         if (!clear(level)) return OutletWait.COVERED;
         if (!cargo.isEmpty()) return OutletWait.BELT;
         var sample = filterItem();
+        if (getBlockState().getBlock() instanceof LotGateBlock) {
+            if (!ticket().open()) return OutletWait.LOT_STOP;
+            if (!matchesChuteFilter(sample, item.getDefaultInstance())) return OutletWait.LOT_FILTER;
+        }
         if (sample == Items.AIR) return entry == Direction.UP ? OutletWait.BAD_SAMPLE : OutletWait.BAD_SPLITTER;
         if (entry == Direction.UP && sample != null && !matchesChuteFilter(sample, item.getDefaultInstance()))
             return OutletWait.FILTER;
@@ -522,7 +531,7 @@ public final class TransportBlockEntity extends BlockEntity {
             return sample != null && WorkshopHatch.source(server, tank, entry.getOpposite(), null) != null
                     ? "filtered" : "machine";
         }
-        return WorksCrateBlock.accepts(state) || state.is(Blocks.CHEST) ? "unavailable" : "push";
+        return WorksCrateBlock.dock(state) || state.is(Blocks.CHEST) ? "unavailable" : "push";
     }
 
     Component withCargo(Component message) {
@@ -572,6 +581,10 @@ public final class TransportBlockEntity extends BlockEntity {
                     && (next.slope() != TransportBlock.Slope.DOWN || TransportBlock.output(receiver) != output))
                 return "descent";
             if (!next.cargo.isEmpty()) return "occupied";
+            if (receiver.getBlock() instanceof LotGateBlock && ConveyorGeometry.admits(receiver, output, descending, false)) {
+                if (!next.ticket().open()) return "lot_stop";
+                if (!matchesChuteFilter(next.filterItem(), cargo)) return "lot_filter";
+            }
             if (!next.fits(server, this, output, descending)) {
                 if (!descending && output != Direction.UP && receiver.is(ContentRegistry.CHUTE.get())) {
                     var sample = next.filterItem();
@@ -640,6 +653,7 @@ public final class TransportBlockEntity extends BlockEntity {
     void advance(ServerLevel server, Direction output) {
         if (isRemoved() || (!cargo.isEmpty() && server.getGameTime() < readyAt)) return;
         if (cargo.isEmpty() && getBlockState().getBlock() instanceof LandingHeadBlock) return;
+        if (getBlockState().getBlock() instanceof LotGateBlock && !ticket().open()) return;
         boolean drum = getBlockState().getBlock() instanceof PairingDrumBlock;
         if (drum && (cargo.isEmpty() || !server.isAreaLoaded(worldPosition, 1)
                 || server.hasNeighborSignal(worldPosition))) return;
@@ -649,6 +663,8 @@ public final class TransportBlockEntity extends BlockEntity {
         }
         Item sample = filterItem();
         if (sample == Items.AIR || !available(server, worldPosition) || !clear(server)) return;
+        if (getBlockState().getBlock() instanceof LotGateBlock && !cargo.isEmpty()
+                && !matchesChuteFilter(sample, cargo)) return;
         if (cargo.isEmpty()) {
             /// 上次有货可取却被红石锁住。解锁的这一拍直接重选槽，不沿用旧库存。
             if (idlePulls == CHECK_CHUTE_FIRST) {
@@ -788,7 +804,8 @@ public final class TransportBlockEntity extends BlockEntity {
             if (!server.getBlockState(pos).hasBlockEntity()) idlePulls = 1;
             return;
         }
-        Item chuteSample = entry == Direction.UP ? sample : null;
+        Item chuteSample = entry == Direction.UP || getBlockState().getBlock() instanceof LotGateBlock
+                ? sample : null;
         if ((chuteSample != null || sample != null && paired(endpoint.getBlockState()))
                 && endpoint.getBlockState() != server.getBlockState(pos)) return;
         if (entry == Direction.UP && endpoint instanceof AbstractFurnaceBlockEntity furnace) {
@@ -913,6 +930,32 @@ public final class TransportBlockEntity extends BlockEntity {
                 output == Direction.UP && directlyAboveLift(sender));
     }
 
+    public boolean lotSampled() { return filter != null; }
+
+    public LotTicket ticket() {
+        return LotTicket.restore(selector);
+    }
+
+    void ticket(ServerLevel level, LotTicket next) {
+        program(level, next, filter);
+    }
+
+    void program(ServerLevel level, LotTicket next, @Nullable Identifier item) {
+        if (!(getBlockState().getBlock() instanceof LotGateBlock) || isRemoved() || getLevel() != level
+                || present(level, worldPosition) != this) return;
+        var was = ticket();
+        if (loadedTray() && (was.goal() != next.goal() || was.shipped() != next.shipped()
+                || !java.util.Objects.equals(item, filter))) return;
+        if (next.equals(was) && java.util.Objects.equals(item, filter)) return;
+        selector = next.packed();
+        filter = item;
+        wakeInput();
+        level.blockEntityChanged(worldPosition);
+        var state = getBlockState();
+        level.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
+        if (next.signal() != was.signal()) ComparatorOutput.updateTransport(level, worldPosition, state.getBlock());
+    }
+
     public PairIndex indexPlate() {
         return selector == 0 ? PairIndex.AUTO : PairIndex.unpack(selector);
     }
@@ -975,6 +1018,7 @@ public final class TransportBlockEntity extends BlockEntity {
                     && matchesChuteFilter(filterItem(), sender.cargo);
         if (!ConveyorGeometry.admits(state, output, descending, output == Direction.UP && directlyAboveLift(sender)))
             return false;
+        if (state.getBlock() instanceof LotGateBlock) return matchesChuteFilter(filterItem(), sender.cargo);
         if (state.getBlock() instanceof PairingDrumBlock) return drumAccepts(server, sender, output);
         if (state.getBlock() instanceof TransportBlock.Splitter) return filterItem() != Items.AIR;
         return TransportBlock.output(state) != Direction.DOWN || filter == null || matchesChuteFilter(filterItem(), sender.cargo);
@@ -1276,11 +1320,14 @@ public final class TransportBlockEntity extends BlockEntity {
         inletWaiting = false;
         wakeInput();
         cargo = input.read("cargo", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
-        selector = getBlockState().getBlock() instanceof PairingDrumBlock
+        selector = getBlockState().getBlock() instanceof LotGateBlock
+                ? LotTicket.restore(input.getIntOr("lot_ticket", 0)).packed()
+                : getBlockState().getBlock() instanceof PairingDrumBlock
                 ? PairIndex.unpack(input.getIntOr("pair_index", 0)).packed()
                 : Math.floorMod(input.getIntOr("next_port", 0),
                         getBlockState().getBlock() instanceof TransportBlock.Lift ? 4 : 3);
         filter = getBlockState().getBlock() instanceof TransportBlock.Splitter
+                || getBlockState().getBlock() instanceof LotGateBlock
                 || getBlockState().getBlock() instanceof LandingHeadBlock || getBlockState().is(ContentRegistry.CHUTE.get())
                 ? input.read("filter", Identifier.CODEC.orElse(Identifier.withDefaultNamespace("air"))).orElse(null)
                 : null;
@@ -1297,7 +1344,8 @@ public final class TransportBlockEntity extends BlockEntity {
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         output.store("cargo", ItemStack.OPTIONAL_CODEC, cargo);
-        if (getBlockState().getBlock() instanceof PairingDrumBlock) output.putInt("pair_index", selector);
+        if (getBlockState().getBlock() instanceof LotGateBlock) output.putInt("lot_ticket", ticket().packed());
+        else if (getBlockState().getBlock() instanceof PairingDrumBlock) output.putInt("pair_index", selector);
         else output.putInt("next_port", selector);
         if (filter != null) output.store("filter", Identifier.CODEC, filter);
         if (filterBand != 0) output.putInt("filter_band", filterBand);

@@ -26,7 +26,7 @@ final class FreightBay {
         if (target instanceof BaseContainerBlockEntity box && target.getBlockState() == state
                 && pos.equals(box.getBlockPos()) && box.getLevel() == level && !box.isLocked()) {
             if (box instanceof PalletRackEntity && state.is(ContentRegistry.PALLET_RACK.get())) return box;
-            if (WorksCrateBlock.accepts(state) && TransportBlockEntity.storage(level, target) == box) return box;
+            if (WorksCrateBlock.dock(state) && TransportBlockEntity.storage(level, target) == box) return box;
         }
         return null;
     }

@@ -23,7 +23,7 @@ final class EnamelType {
         }
     }
 
-    private static void digit(PoseStack.Pose m, VertexConsumer out, int light, float x, float y, float z, int n, int ink) {
+    static void digit(PoseStack.Pose m, VertexConsumer out, int light, float x, float y, float z, int n, int ink) {
         float u = (n % 4 * 4) / 16F;
         float v = (n / 4 * 5) / 16F;
         for (int i = 0; i < 4; i++) {

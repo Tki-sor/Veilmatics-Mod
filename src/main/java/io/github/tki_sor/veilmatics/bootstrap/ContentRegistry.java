@@ -11,6 +11,7 @@ import io.github.tki_sor.veilmatics.server.EnergyBuffer;
 import io.github.tki_sor.veilmatics.server.GeologicSamplerItem;
 import io.github.tki_sor.veilmatics.server.HeatBridgeBlock;
 import io.github.tki_sor.veilmatics.server.RecuperatorBlock;
+import io.github.tki_sor.veilmatics.server.LotGateBlock;
 import io.github.tki_sor.veilmatics.server.PairingDrumBlock;
 import io.github.tki_sor.veilmatics.server.PowerAccumulatorBlock;
 import io.github.tki_sor.veilmatics.server.LineSemaphoreBlock;
@@ -93,6 +94,8 @@ import io.github.tki_sor.veilmatics.server.PalletRackBlock;
 import io.github.tki_sor.veilmatics.server.PalletRackEntity;
 import io.github.tki_sor.veilmatics.server.CaseRollerBlock;
 import io.github.tki_sor.veilmatics.server.CaseRollerEntity;
+import io.github.tki_sor.veilmatics.server.TransferTrayBlock;
+import io.github.tki_sor.veilmatics.server.TransferTrayEntity;
 import io.github.tki_sor.veilmatics.server.DispatchTableBlock;
 import io.github.tki_sor.veilmatics.server.DispatchTableEntity;
 import io.github.tki_sor.veilmatics.server.StackerBlock;
@@ -182,6 +185,9 @@ public final class ContentRegistry {
     public static final DeferredBlock<TransportBlock.Belt> BELT = BLOCKS.registerBlock(
             "belt", TransportBlock.Belt::new, p -> p.mapColor(MapColor.METAL).sound(BlockSoundSets.METAL)
                     .strength(2, 5).requiresCorrectToolForDrops().pushReaction(PushReaction.IMMOVEABLE).noOcclusion());
+    public static final DeferredBlock<LotGateBlock> LOT_GATE = BLOCKS.registerBlock(
+            "lot_gate", LotGateBlock::new, p -> p.mapColor(MapColor.METAL).sound(BlockSoundSets.METAL)
+                    .strength(2, 5).requiresCorrectToolForDrops().pushReaction(PushReaction.IMMOVEABLE).noOcclusion());
     public static final DeferredBlock<PairingDrumBlock> PAIRING_DRUM = BLOCKS.registerBlock(
             "pairing_drum", PairingDrumBlock::new, p -> p.mapColor(MapColor.METAL).sound(BlockSoundSets.METAL)
                     .strength(2, 5).requiresCorrectToolForDrops().pushReaction(PushReaction.IMMOVEABLE).noOcclusion());
@@ -201,9 +207,10 @@ public final class ContentRegistry {
             DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, Veilmatics.MOD_ID);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<TransportBlockEntity>> TRANSPORT =
             ENTITIES.register("transport", () -> new BlockEntityType<>(TransportBlockEntity::new,
-                    BELT.get(), CHUTE.get(), SPLITTER.get(), PAIRING_DRUM.get(),
+                    BELT.get(), CHUTE.get(), SPLITTER.get(), LOT_GATE.get(), PAIRING_DRUM.get(),
                     MECHANICAL_LIFT.get(), LANDING_HEAD.get()));
 
+    public static final DeferredItem<BlockItem> LOT_GATE_ITEM = ITEMS.registerSimpleBlockItem(LOT_GATE);
     public static final DeferredItem<BlockItem> PAIRING_DRUM_ITEM = ITEMS.registerSimpleBlockItem(PAIRING_DRUM);
     public static final DeferredItem<BlockItem> SPLITTER_ITEM = ITEMS.registerSimpleBlockItem(SPLITTER);
     public static final DeferredItem<BlockItem> BELT_ITEM = ITEMS.registerItem(
@@ -549,6 +556,11 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> CASE_ROLLER_ITEM = ITEMS.registerSimpleBlockItem(CASE_ROLLER);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CaseRollerEntity>> ROLLER_DRUM =
             ENTITIES.register("roller_drum", () -> new BlockEntityType<>(CaseRollerEntity::new, CASE_ROLLER.get()));
+    public static final DeferredBlock<TransferTrayBlock> TRANSFER_TRAY = BLOCKS.registerBlock(
+            "transfer_tray", TransferTrayBlock::new, properties -> machine(properties).noOcclusion());
+    public static final DeferredItem<BlockItem> TRANSFER_TRAY_ITEM = ITEMS.registerSimpleBlockItem(TRANSFER_TRAY);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<TransferTrayEntity>> TRAY_CELLS =
+            ENTITIES.register("tray_cells", () -> new BlockEntityType<>(TransferTrayEntity::new, TRANSFER_TRAY.get()));
 
     public static final DeferredBlock<StackerBlock> STACKER = BLOCKS.registerBlock(
             "stacker", StackerBlock::new, properties -> machine(properties).noOcclusion());
@@ -648,6 +660,7 @@ public final class ContentRegistry {
                     output.accept(BELT_ITEM.get());
                     output.accept(MOON_DRIVE.get());
                     output.accept(SPLITTER_ITEM.get());
+                    output.accept(LOT_GATE_ITEM.get());
                     output.accept(PAIRING_DRUM_ITEM.get());
                     output.accept(CHUTE_ITEM.get());
                     output.accept(MECHANICAL_LIFT_ITEM.get());
@@ -687,6 +700,7 @@ public final class ContentRegistry {
                     output.accept(PALLET_RACK_ITEM.get());
                     output.accept(DISPATCH_TABLE_ITEM.get());
                     output.accept(CASE_ROLLER_ITEM.get());
+                    output.accept(TRANSFER_TRAY_ITEM.get());
                     output.accept(STACKER_ITEM.get());
                     output.accept(FLUID_PIPE_ITEM.get());
                     output.accept(SADDLE_PIPE_ITEM.get());

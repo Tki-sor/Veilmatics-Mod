@@ -19,7 +19,7 @@ CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal
            "sunwell", "sun_riser", "sun_crown", "heliostat", "dusk_glass", "powered_mine", "power_accumulator", "tally_counter", "stock_sensor", "moon_cell_generator",
           "metered_feeder", "electric_motor", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "saddle_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
-          "service_deck", "guard_rail", "work_lamp", "yard_light", "yard_lens", "line_semaphore", "call_board", "flap_board", "shift_clock", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "dispatch_table", "case_roller", "ropeway_station")
+          "service_deck", "guard_rail", "work_lamp", "yard_light", "yard_lens", "line_semaphore", "call_board", "flap_board", "shift_clock", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "dispatch_table", "case_roller", "transfer_tray", "lot_gate", "ropeway_station")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
 PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "fin_bank", "dose_meter", "float_switch", "shuttle_valve",
                       "relay_pump", "lava_ladle", "stock_gate", "landing_head", "pairing_drum", "crane_rail", "bander", "picking_bench")
@@ -363,6 +363,7 @@ def check_blockstates():
     ], charge=range(9))
     horizontal("electric_motor", lambda work: ["electric_motor" + ("_reserve" if work else "")], work=range(18))
     horizontal("flywheel_starter", lambda stage: ["flywheel_starter"], stage=range(7))
+    horizontal("transfer_tray", lambda: ["transfer_tray"])
     horizontal("case_roller", lambda: ["case_roller"])
     horizontal("gravity_winch", lambda: ["gravity_winch"])
     horizontal("sunwell", lambda: ["sunwell"])
@@ -452,6 +453,7 @@ def check_blockstates():
         *cargo("landing_head", occupied), *(["landing_head_bypass"] if powered else []),
         *(["landing_head_key"] if keyed else []),
     ], occupied=boolean, powered=boolean, keyed=boolean)
+    horizontal("lot_gate", lambda occupied: ["lot_gate"], occupied=boolean)
     horizontal("pairing_drum", lambda occupied: ["pairing_drum"], occupied=boolean)
     horizontal("splitter", lambda occupied, upgraded: cargo("splitter", occupied, upgraded),
                occupied=boolean, upgraded=boolean)
@@ -801,6 +803,7 @@ def check_recipes(client_files):
         "weight_frame": ("veilmatics:weight_frame", 2),
         "fluid_pipe": ("veilmatics:fluid_pipe", 8),
         "service_deck": ("veilmatics:service_deck", 16),
+        "transfer_tray": ("veilmatics:transfer_tray", 2),
         "guard_rail": ("veilmatics:guard_rail", 12),
         "work_lamp": ("veilmatics:work_lamp", 4),
         "chute": ("veilmatics:chute", 4), "chute_from_steel": ("veilmatics:chute", 8),

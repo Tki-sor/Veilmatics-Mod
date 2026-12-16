@@ -616,7 +616,7 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
 
     /// 只接收本次确认位置可用后读到的原位状态。
     static @Nullable Container inventoryAtActivePort(ServerLevel level, BlockPos pos, BlockState state) {
-        if (!WorksCrateBlock.accepts(state) && !state.is(Blocks.CHEST)) return null;
+        if (!WorksCrateBlock.dock(state) && !state.is(Blocks.CHEST)) return null;
         var endpoint = TransportBlockEntity.present(level, pos);
         if (endpoint == null || endpoint.getBlockState() != state) return null;
         return TransportBlockEntity.storage(level, endpoint);

@@ -425,6 +425,7 @@ public final class PlanPlacement {
 
     static boolean transport(BlockState state) {
         return state.is(ContentRegistry.BELT.get()) || state.is(ContentRegistry.SPLITTER.get())
+                || state.is(ContentRegistry.LOT_GATE.get())
                 || state.is(ContentRegistry.LANDING_HEAD.get()) || state.is(ContentRegistry.PAIRING_DRUM.get())
                 || verticalTransport(state.getBlock());
     }
@@ -470,6 +471,7 @@ public final class PlanPlacement {
                 || planned.is(ContentRegistry.RATIO_BALANCE.get())
                 || planned.is(ContentRegistry.ROPEWAY_STATION.get())
                 || planned.is(ContentRegistry.BRIDGE_CRANE.get()) || planned.is(ContentRegistry.RECUPERATOR.get())
+                || planned.is(ContentRegistry.LOT_GATE.get())
                 || planned.is(ContentRegistry.BELT.get()) || planned.is(ContentRegistry.PAIRING_DRUM.get())
                 || planned.is(ContentRegistry.SPLITTER.get()) || planned.is(ContentRegistry.SHAFT_ELBOW.get())) {
             return actual.getValue(BlockStateProperties.HORIZONTAL_FACING)

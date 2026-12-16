@@ -133,7 +133,7 @@ public final class ConnectedBeltModel implements BlockStateModel {
     private static boolean feeds(BlockAndTintGetter world, BlockPos pos, Direction side, boolean rear) {
         var adjacent = pos.relative(side);
         var same = world.getBlockState(adjacent);
-        if (same.is(ContentRegistry.PAIRING_DRUM.get()))
+        if (same.is(ContentRegistry.PAIRING_DRUM.get()) || same.is(ContentRegistry.LOT_GATE.get()))
             return same.getValue(TransportBlock.FACING) == side.getOpposite();
         if (same.getBlock() instanceof TransportBlock.Splitter) {
             return same.getValue(TransportBlock.FACING) != side;
@@ -143,7 +143,7 @@ public final class ConnectedBeltModel implements BlockStateModel {
                     && same.getValue(TransportBlock.SLOPE) != Slope.UP;
         }
         /// 平带只从正后方的箱桶取料，接纹不表示仓中有货。
-        if (!same.isAir()) return rear && (WorksCrateBlock.accepts(same) || same.is(Blocks.CHEST)
+        if (!same.isAir()) return rear && (WorksCrateBlock.dock(same) || same.is(Blocks.CHEST)
                 || same.is(ContentRegistry.STOCK_GATE.get()) || same.is(ContentRegistry.STACKER.get())
                 || same.is(ContentRegistry.BANDER.get()));
         var below = world.getBlockState(adjacent.below());

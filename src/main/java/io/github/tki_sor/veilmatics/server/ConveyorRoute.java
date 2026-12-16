@@ -85,7 +85,7 @@ public final class ConveyorRoute {
     /// This is a survey of the physical dock, not of what the box contains.
     /// It works with the public block state alone; a locked chest stays shut.
     public static boolean dock(BlockState state) {
-        return WorksCrateBlock.accepts(state) || state.is(Blocks.CHEST);
+        return WorksCrateBlock.dock(state) || state.is(Blocks.CHEST);
     }
 
     private void store(BlockPos dock) {

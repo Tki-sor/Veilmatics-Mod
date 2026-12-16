@@ -52,7 +52,7 @@ public final class StockGateBlock extends BaseEntityBlock implements PowerProbeI
     }
 
     public static boolean storage(BlockState state) {
-        return WorksCrateBlock.accepts(state) || state.is(Blocks.CHEST);
+        return WorksCrateBlock.dock(state) || state.is(Blocks.CHEST);
     }
 
     /// A deliberate attachment should fit the gate or optical terminal, not open the box.

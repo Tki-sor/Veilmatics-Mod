@@ -386,7 +386,7 @@ final class WorkshopHatch {
     private static OutletWait absent(ServerLevel level, BlockPos target) {
         var state = level.getBlockState(target);
         if (state.isAir()) return OutletWait.MISSING;
-        if (state.is(Blocks.CHEST) || WorksCrateBlock.accepts(state)) return OutletWait.SHUT;
+        if (state.is(Blocks.CHEST) || WorksCrateBlock.dock(state)) return OutletWait.SHUT;
         return OutletWait.INCOMPATIBLE;
     }
 

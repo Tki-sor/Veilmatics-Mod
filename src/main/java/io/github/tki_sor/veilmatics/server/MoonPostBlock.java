@@ -50,7 +50,7 @@ public final class MoonPostBlock extends BaseEntityBlock implements PowerProbeIt
     }
 
     public static boolean store(BlockState state) {
-        return WorksCrateBlock.accepts(state) || state.is(ContentRegistry.PALLET_RACK.get());
+        return WorksCrateBlock.dock(state) || state.is(ContentRegistry.PALLET_RACK.get());
     }
 
     @Override public MoonPostEntity newBlockEntity(BlockPos pos, BlockState state) {

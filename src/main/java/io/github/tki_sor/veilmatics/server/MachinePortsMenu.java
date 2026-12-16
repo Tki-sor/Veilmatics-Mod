@@ -334,7 +334,9 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         DRIVE("machine_ports.veilmatics.lift_idle"),
         FULL("machine_ports.veilmatics.store_full"),
         SHUT("machine_ports.veilmatics.store_shut"),
-        INCOMPATIBLE("machine_ports.veilmatics.no_intake");
+        INCOMPATIBLE("machine_ports.veilmatics.no_intake"),
+        LOT_STOP("status.veilmatics.transport.lot_stop"),
+        LOT_FILTER("status.veilmatics.transport.lot_filter");
 
         private final String label;
         OutletWait(String label) { this.label = label; }

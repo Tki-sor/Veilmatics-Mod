@@ -9,6 +9,7 @@ import static net.minecraft.core.Direction.*;
 
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.ShuttleValveBlock;
+import io.github.tki_sor.veilmatics.server.SaddlePipeBlock;
 import io.github.tki_sor.veilmatics.server.PipeStandBlock;
 import io.github.tki_sor.veilmatics.server.DoseMeter;
 import io.github.tki_sor.veilmatics.server.DoseMeterBlock;
@@ -70,6 +71,7 @@ public final class HydraulicGameTests {
     private static final Identifier ROLLBACK = id("hydraulic_nested_transfer");
     private static final Identifier FACES = id("hydraulic_measured_split");
     private static final Identifier PRIORITY = id("hydraulic_working_priority");
+    private static final Identifier CROSS = id("hydraulic_saddle_cross");
     private static final Identifier LAVA = id("hydraulic_lava_isolation");
     private static final Identifier RESERVE = id("hydraulic_valve_floor");
     private static final Identifier COMMIT = id("hydraulic_direct_steam");
@@ -100,6 +102,7 @@ public final class HydraulicGameTests {
             registry.register(ROLLBACK, HydraulicGameTests::rollback);
             registry.register(FACES, HydraulicGameTests::faces);
             registry.register(PRIORITY, HydraulicGameTests::priority);
+            registry.register(CROSS, HydraulicGameTests::crossing);
             registry.register(LAVA, HydraulicGameTests::lava);
             registry.register(RESERVE, HydraulicGameTests::reserve);
             registry.register(COMMIT, HydraulicGameTests::steam);
@@ -126,7 +129,7 @@ public final class HydraulicGameTests {
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(ROLLBACK);
-        for (var test : List.of(ROLLBACK, FACES, PRIORITY, LAVA, RESERVE, COMMIT, TEMPER, HEAD, SEAM, MILL, METERS, SURVEY, PANEL, SOCKETS, DRIVE, GRID, VIEW, QUENCH, RELAY, FLOAT, SHUTTLE, FINS, CAPTURE, TOWER)) {
+        for (var test : List.of(ROLLBACK, FACES, PRIORITY, LAVA, CROSS, RESERVE, COMMIT, TEMPER, HEAD, SEAM, MILL, METERS, SURVEY, PANEL, SOCKETS, DRIVE, GRID, VIEW, QUENCH, RELAY, FLOAT, SHUTTLE, FINS, CAPTURE, TOWER)) {
             var data = new TestData<>(environment, id("press_test"), test.equals(CAPTURE) ? 560 : test.equals(QUENCH) ? 400 : 200, 0, true);
             event.registerTest(test, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, test), data));
         }
@@ -306,6 +309,65 @@ public final class HydraulicGameTests {
         insert(t, port, water(), 99_000, 15_000);
         t.assertValueEqual(stored(t, RESERVOIR), ProcessWater.RESERVE_MB, "不超量");
         t.succeed();
+    }
+
+    /// A single coordinate has two distinct cross-sections. The condenser's
+    /// dry water mouth points away from the hot rail. No special test port is used.
+    private static void crossing(GameTestHelper t) {
+        var world = t.getLevel();
+        var p = t.absolutePos(PIPE);
+        var cell = PIPE.south().above();
+        var core = t.absolutePos(PIPE.west());
+        var hot = FluidResource.of(Fluids.LAVA);
+        t.setBlock(PIPE, SADDLE_PIPE.get());
+        t.setBlock(PIPE.south(), FLUID_PIPE.get());
+        t.setBlock(PIPE.north(), FLUID_PIPE.get());
+        t.setBlock(PIPE.west(), ROCK_CONDENSER.get());
+        t.setBlock(PIPE.east(), FLUID_PIPE.get());
+        t.setBlock(PIPE.below(), PIPE_STAND.get());
+        t.setBlock(cell, ELECTROLYSIS_CELL.get());
+        t.setBlock(CELL, ELECTROLYSIS_CELL.get()); // A vertical neighbour must never see either rail.
+        var east = tap(t, PIPE.east(), EAST);
+        var north = tap(t, PIPE.north(), NORTH);
+        int[] seen = new int[12];
+        t.startSequence().thenExecuteAfter(3, () -> {
+            t.assertTrue(world.getBlockEntity(p) == null, "拱管不额外储液");
+            t.assertValueEqual(SaddlePipeBlock.sockets(world.getBlockState(p)), 60, "只开水平四口");
+            t.assertValueEqual(world.getBlockState(p.below()).getValue(PipeStandBlock.SEAT),
+                    PipeStandBlock.Seat.SPAN, "承架只托住底轨");
+            try (var trace = GlassPulse.watch(world, (pos, face, outbound, mb, lava) -> {
+                if (pos.equals(p)) seen[face.ordinal() + (lava ? 6 : 0)] += outbound ? mb : -mb;
+            })) {
+                insert(t, east, water(), 1000, 0);
+                insert(t, north, hot, 1000, 0);
+                try (var tx = Transaction.openRoot()) {
+                    t.assertValueEqual(east.insert(0, hot, 600, tx), 600, "热段预演");
+                    t.assertValueEqual(north.insert(0, water(), 450, tx), 450, "冷段预演");
+                }
+                t.assertTrue(java.util.Arrays.equals(seen, new int[12]), "联合撤回不留流量");
+                try (var tx = Transaction.openRoot()) {
+                    t.assertValueEqual(east.insert(0, hot, 689, tx), 689, "东西走热");
+                    t.assertValueEqual(north.insert(0, water(), 254, tx), 254, "南北走冷");
+                    tx.commit();
+                }
+                world.setBlockAndUpdate(p, world.getBlockState(p).cycle(SaddlePipeBlock.OVER));
+                insert(t, north, water(), 250, 250);
+                insert(t, east, hot, 499, 311);
+                t.assertValueEqual(ProcessBuffer.lava(world, core), 1000, "热口满仓，没有混入水");
+                t.setBlock(PIPE.west(), Blocks.AIR);
+                insert(t, east, water(), 1000, 0);
+                insert(t, north, water(), 125, 125);
+                int[] expected = new int[12];
+                expected[EAST.ordinal()+6] = -1000;
+                expected[WEST.ordinal()+6] = 1000;
+                expected[NORTH.ordinal()] = -629;
+                expected[SOUTH.ordinal()] = 629;
+                t.assertTrue(java.util.Arrays.equals(seen, expected), "同刻各面、冷热和拆接计量分开");
+                t.assertValueEqual(stored(t, cell), 629, "冷支路不受热端拆除影响");
+                t.assertValueEqual(stored(t, CELL), 0, "顶面没有误收");
+                t.assertTrue(world.getBlockState(core).isAir(), "拆热口保留冷口");
+            }
+        }).thenSucceed();
     }
 
     private static void lava(GameTestHelper t) {

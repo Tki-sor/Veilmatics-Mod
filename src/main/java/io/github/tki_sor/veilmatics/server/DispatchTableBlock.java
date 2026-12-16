@@ -49,7 +49,7 @@ public final class DispatchTableBlock extends BaseEntityBlock implements PowerIn
     @Override public BlockState getStateForPlacement(BlockPlaceContext context) {
         Direction face = context.getClickedFace().getOpposite();
         var target = context.getLevel().getBlockState(context.getClickedPos().relative(face));
-        if (!WorksCrateBlock.accepts(target) && !(target.getBlock() instanceof PalletRackBlock))
+        if (!WorksCrateBlock.dock(target) && !(target.getBlock() instanceof PalletRackBlock))
             face = context.getHorizontalDirection();
         return defaultBlockState().setValue(FACING, face);
     }

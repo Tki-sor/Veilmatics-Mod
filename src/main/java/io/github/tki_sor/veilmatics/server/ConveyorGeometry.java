@@ -28,6 +28,7 @@ public final class ConveyorGeometry {
         // Side landings are driven only by their paired lift, never by an ordinary belt.
         if (receiver.getBlock() instanceof LandingHeadBlock || descending != (slope == Slope.DOWN)) return false;
         Direction exit = TransportBlock.output(receiver);
+        if (receiver.getBlock() instanceof LotGateBlock) return flow == exit || flow == Direction.DOWN;
         if (receiver.getBlock() instanceof PairingDrumBlock)
             return flow.getAxis().isHorizontal() && flow.getAxis() != exit.getAxis();
         if (receiver.getBlock() instanceof TransportBlock.Splitter) return splitterInlet(exit, flow, liftBelow);
