@@ -1,6 +1,8 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.WorkshopMeter.Reading;
+import io.netty.buffer.ByteBuf;
 import java.util.Map;
 import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
@@ -17,37 +19,50 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-/// The hover diagram only needs six-face assignments. A probe cannot read
-/// inventories, force a chunk load, rotate a machine, or write a port.
+/// A glance returns the current product and socket layout. Selecting a unit
+/// adds that unit's completed batches and actual grid use to the same reply.
+/// Never send an ItemStack or inventory, broadcast, or force a chunk load.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID)
 public final class PortReadout {
     private PortReadout() {}
 
     /// Zero inspects; a positive number requests the corresponding one-based
     /// row of this exact machine. The client cannot set faces in this packet.
-    public record Probe(BlockPos pos, int ticket, int machine, int row) implements CustomPacketPayload {
+    public record Probe(BlockPos pos, int ticket, int machine, int row, boolean meter) implements CustomPacketPayload {
+        public Probe(BlockPos pos, int ticket, int machine, int row) {
+            this(pos, ticket, machine, row, false);
+        }
         private static final Type<Probe> TYPE = new Type<>(Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "port_probe"));
         @Override public Type<Probe> type() { return TYPE; }
     }
 
-    public record Wiring(BlockPos pos, int ticket, int machine, long overrides) implements CustomPacketPayload {
+    public record Wiring(BlockPos pos, int ticket, int machine, long overrides, Reading reading) implements CustomPacketPayload {
         public static final Type<Wiring> TYPE = new Type<>(Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "port_wiring"));
         @Override public Type<Wiring> type() { return TYPE; }
     }
+
+    // Encode the -1 "not measured" sentinel as zero, distinct from a real
+    // idle load. Nothing here needs a registry lookup on the network thread.
+    private static final StreamCodec<ByteBuf, Integer> WATTS =
+            ByteBufCodecs.VAR_INT.map(encoded -> encoded - 1, watts -> watts + 1);
+    static final StreamCodec<ByteBuf, Reading> READING = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, Reading::itemId, WATTS, Reading::watts,
+            ByteBufCodecs.VAR_INT, Reading::sampleTicks, ByteBufCodecs.VAR_INT, Reading::items,
+            ByteBufCodecs.VAR_INT, Reading::batches, Reading::new);
 
     private static final Map<ServerPlayer, Integer> LAST_PROBE = new WeakHashMap<>();
     private static final Map<ServerPlayer, Integer> LAST_OPEN = new WeakHashMap<>();
 
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("1")
+        event.registrar("2")
                 .playToServer(Probe.TYPE, StreamCodec.composite(BlockPos.STREAM_CODEC, Probe::pos,
                         ByteBufCodecs.VAR_INT, Probe::ticket, ByteBufCodecs.VAR_INT, Probe::machine,
-                        ByteBufCodecs.VAR_INT, Probe::row, Probe::new),
+                        ByteBufCodecs.VAR_INT, Probe::row, ByteBufCodecs.BOOL, Probe::meter, Probe::new),
                         PortReadout::receive)
                 .playToClient(Wiring.TYPE, StreamCodec.composite(BlockPos.STREAM_CODEC, Wiring::pos,
                         ByteBufCodecs.VAR_INT, Wiring::ticket, ByteBufCodecs.VAR_INT, Wiring::machine,
-                        ByteBufCodecs.VAR_LONG, Wiring::overrides, Wiring::new));
+                        ByteBufCodecs.VAR_LONG, Wiring::overrides, READING, Wiring::reading, Wiring::new));
     }
 
     private static void receive(Probe probe, IPayloadContext context) {
@@ -63,11 +78,13 @@ public final class PortReadout {
         } else {
             var level = player.level();
             long mask = MachinePorts.resolve(level, probe.pos, level.getBlockState(probe.pos)).overrides();
-            context.reply(new Wiring(probe.pos, probe.ticket, probe.machine, mask));
+            context.reply(new Wiring(probe.pos, probe.ticket, probe.machine, mask,
+                    WorkshopMeter.read(level, probe.pos, probe.meter)));
         }
     }
 
     static boolean allowed(ServerPlayer player, Probe probe) {
+        if (probe.row != 0 && probe.meter) return false;
         if (!WorkshopReach.active(player) || player.containerMenu != player.inventoryMenu || player.isSleeping()) return false;
         var level = player.level();
         BlockPos pos = probe.pos;

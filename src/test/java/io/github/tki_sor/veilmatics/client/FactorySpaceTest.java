@@ -11,6 +11,17 @@ public final class FactorySpaceTest {
 
     public static void main(String[] args) {
         compareWithPixelScan();
+        var wide = FactorySpace.swept(320,240,120.4f,.2f,197.9f,24,65.1f,0,261.1f,95.6f);
+        check(wide.equals(new Rect(65,0,197,96)));
+        var large = new FactorySpace.Header(320,true,null,wide);
+        check(large.guideY(185) == 98 && large.first(true) == 98);
+        var low = FactorySpace.swept(320,240,102,205,230,266,0,0,0,0);
+        check(low.equals(new Rect(102,205,128,35)));
+        var bottom = new FactorySpace.Header(320,true,null,low);
+        check(!bottom.narrow() && bottom.first(true) == 53 && bottom.guideY(185) == 30);
+        check(FactorySpace.swept(320,240,19,19,19,80,0,0,0,0) == null);
+        check(FactorySpace.swept(320,240,340,0,400,32,0,0,0,0) == null);
+        check(FactorySpace.swept(320,240,0,0,Float.NaN,10,0,0,0,0) == null);
         int placements = 0;
         for (int[] frame : new int[][]{{320,180}, {320,240}, {384,216}, {427,240}, {480,270},
                 {512,288}, {640,360}, {854,480}, {1280,720}}) {

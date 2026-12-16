@@ -10,6 +10,7 @@ import io.github.tki_sor.veilmatics.server.PortPlan;
 import io.github.tki_sor.veilmatics.server.PortReadout;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.PortStencil;
+import io.github.tki_sor.veilmatics.server.WorkshopMeter.Reading;
 import java.util.EnumMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -51,6 +52,8 @@ final class FactoryPorts {
         final PortStencil type;
         final Component[] labels;
         @Nullable MachinePorts wiring;
+        Reading reading = Reading.NONE;
+        boolean pinned;
         int refreshed;
         int missed;
         int dwell;
@@ -112,6 +115,7 @@ final class FactoryPorts {
             if (!wiring.valid()) return;
             target.refreshed = mc.player.tickCount;
             target.wiring = wiring;
+            target.reading = msg.reading();
         });
     }
 
@@ -164,6 +168,14 @@ final class FactoryPorts {
         }
         selected.missed = 0;
         selected.refreshLabels();
+        if (selected.pinned != pinned) {
+            selected.pinned = pinned;
+            // Ignore a late hover-only answer after selection and vice versa.
+            ++ticket;
+            selected.reading = Reading.NONE;
+            selected.dwell = 0;
+            previous = null;
+        }
         // A sweep over a factory full of adjacent machines is not an inspection.
         // Pinning with Ctrl+click is immediate, pointing waits a fifth of a second.
         if (!pinned && selected.dwell < 4 && ++selected.dwell < 4) return;
@@ -172,9 +184,11 @@ final class FactoryPorts {
             selected.wiring = null;
             previous = null;
         }
-        if (now - requestAt < (selected.wiring == null ? 4 : POLL) && now >= requestAt) return;
+        boolean first = selected.wiring == null || selected.dwell == 0;
+        if (now - requestAt < (first ? 4 : POLL) && now >= requestAt) return;
+        selected.dwell = 4;
         requestAt = now;
-        ClientPacketDistributor.sendToServer(new PortReadout.Probe(pos, ticket, type.ordinal(), 0));
+        ClientPacketDistributor.sendToServer(new PortReadout.Probe(pos, ticket, type.ordinal(), 0, pinned));
     }
 
     private static int row(double x, double y) {

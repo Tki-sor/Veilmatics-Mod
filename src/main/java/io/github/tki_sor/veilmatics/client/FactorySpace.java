@@ -38,17 +38,37 @@ final class FactorySpace {
         }
     }
 
-    /// Top-centre identification is already owned by Jade when installed.
-    /// Keep default tooltips, the optional quest and the left inspection rail
-    /// in distinct columns, or stack below them on a small laptop viewport.
-    record Header(int width, boolean jade, Focus focus) {
+    /// A moving tooltip can grow from either side. Reserve the current and
+    /// destination rectangles, rounded outwards, in the same logical viewport.
+    static Rect swept(int width, int height, float x, float y, float right, float bottom,
+                      float nx, float ny, float nr, float nb) {
+        if (!(right > x && bottom > y) || !Float.isFinite(x + y + right + bottom)) return null;
+        if (nr > nx && nb > ny && Float.isFinite(nx + ny + nr + nb)) {
+            x = Math.min(x, nx);
+            y = Math.min(y, ny);
+            right = Math.max(right, nr);
+            bottom = Math.max(bottom, nb);
+        }
+        int l = Math.max(0, (int)Math.floor(x)), t = Math.max(0, (int)Math.floor(y));
+        int r = Math.min(width, (int)Math.ceil(right)), b = Math.min(height, (int)Math.ceil(bottom));
+        return l < r && t < b ? new Rect(l,t,r-l,b-t) : null;
+    }
+
+    /// Use a conservative fallback only for versions without a live callback.
+    /// The player's actual identification box can be anywhere on the screen.
+    record Header(int width, boolean jade, Focus focus, Rect measured) {
+        Header(int width, boolean jade, Focus focus) { this(width, jade, focus, null); }
         Header(int width, boolean jade) { this(width, jade, null); }
-        int span() { return Math.max(0, Math.min(220, width - 112)); }
-        int left() { return (width - span()) / 2; }
+        int span() { return measured != null ? measured.w : Math.max(0, Math.min(220, width - 112)); }
+        int left() { return measured != null ? measured.x : (width - span()) / 2; }
         int right() { return left() + span(); }
-        int shelf() { return jade ? 60 : 30; }
+        int shelf() { return measured != null ? Math.max(30,measured.bottom()+2) : jade ? 60 : 30; }
+        boolean covers(int x, int y, int w, int h) {
+            return measured != null ? measured.touches(x, y, w, h, 2)
+                    : jade && x < right()+2 && x+w+2 > left() && y < 60;
+        }
         int guideY(int guideX) {
-            int y = jade && guideX < right() + 2 ? shelf() : 30;
+            int y = covers(guideX,30,width-guideX,51) ? shelf() : 30;
             return guideX < width && focus != null && focus.meets(guideX, y, width, 18)
                     ? focus.below(y, 18) : y;
         }
@@ -58,14 +78,15 @@ final class FactorySpace {
         }
         int limit(int y, int guideX) {
             int limit = width - 34;
-            if (jade && y < 60) limit = Math.min(limit, left()-2);
+            if (covers(4,y,width-4,18)) limit = Math.min(limit, left()-2);
             int guideY = guideY(guideX);
             if (guideX < width && y+18 > guideY-2 && y < guideY+53) limit = Math.min(limit,guideX-3);
             return limit;
         }
-        boolean narrow() { return jade && left() < 140; }
+        boolean narrow() { return jade && left() < 140 && (measured == null || measured.y < 53); }
         int first(boolean planning) {
-            int y = narrow() ? shelf() : planning ? 53 : 30;
+            int y = planning ? 53 : 30;
+            if (narrow()) y = Math.max(y,shelf());
             int h = narrow() && planning ? 37 : 18;
             return focus != null && focus.meets(4, y, Math.min(190, width/2 + 24), h)
                     ? focus.below(y, h) : y;
