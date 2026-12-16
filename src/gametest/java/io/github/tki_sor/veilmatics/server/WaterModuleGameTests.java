@@ -16,6 +16,9 @@ import io.github.tki_sor.veilmatics.simulation.BranchBeam;
 import io.github.tki_sor.veilmatics.simulation.DoseRegister;
 import io.github.tki_sor.veilmatics.simulation.FloatContact;
 import io.github.tki_sor.veilmatics.simulation.VaneWindow;
+import io.github.tki_sor.veilmatics.simulation.WaterSketch;
+import io.github.tki_sor.veilmatics.simulation.WaterSketch.Kind;
+import io.github.tki_sor.veilmatics.simulation.WaterSketch.Weather;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -55,6 +58,7 @@ public final class WaterModuleGameTests {
     private static final Identifier CUT = id("hydraulic_cut");
     private static final Identifier SEAM = id("hydraulic_rain_seam");
     private static final Identifier ROOF = id("hydraulic_rain_trace");
+    private static final Identifier LEDGER = id("hydraulic_water_ledger");
     private static final Identifier BRIDGE = id("hydraulic_bare_return");
     private static final Identifier STEPS = id("hydraulic_walkway");
     private static final Identifier STACK = id("hydraulic_tower_purchase");
@@ -66,6 +70,7 @@ public final class WaterModuleGameTests {
             registry.register(CUT, WaterModuleGameTests::cut);
             registry.register(SEAM, WaterModuleGameTests::seam);
             registry.register(ROOF, RoofServiceCheck::verify);
+            registry.register(LEDGER, WaterModuleGameTests::ledger);
             registry.register(BRIDGE, WaterModuleGameTests::returns);
             registry.register(STEPS, WaterModuleGameTests::steps);
             registry.register(STACK, WaterModuleGameTests::stack);
@@ -74,7 +79,7 @@ public final class WaterModuleGameTests {
 
     @SubscribeEvent public static void register(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(TURN);
-        for (var key : List.of(TURN,CUT,STACK,STEPS,BRIDGE,ROOF,SEAM)) {
+        for (var key : List.of(TURN,CUT,STACK,STEPS,BRIDGE,ROOF,SEAM,LEDGER)) {
             var data = new TestData<>(environment, id("workshop_test"), 100, 0, true);
             event.registerTest(key, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, key), data));
         }
@@ -170,6 +175,83 @@ public final class WaterModuleGameTests {
         t.assertValueEqual(ProcessBuffer.water(level, from.above()), 1_750, "Source undisturbed");
         t.assertValueEqual(ProcessBuffer.water(level, old.above()), 750, "Detached tank still separate");
         WorkshopReach.apply(player, null);
+        t.succeed();
+    }
+
+    /// One real captured roof, a two-way trial and a river pump on a different main.
+    private static void ledger(GameTestHelper t) {
+        var level = t.getLevel();
+        var from = t.absolutePos(new BlockPos(1, 1, 1));
+        var base = from.east(2).south(2);
+        var end = from.east(5).south(4).above(3);
+        var player = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "waterdesk"));
+        player.setPos(Vec3.atBottomCenterOf(base.north().east().above()));
+        WorkshopReach.apply(player, NORTH);
+        tank(t, base, EAST);
+        t.assertTrue(ProcessBuffer.adjustValve(level, base, 3), "three buckets on hold");
+        level.setBlockAndUpdate(base.above(), RISER_GLASS.get().defaultBlockState());
+        level.setBlockAndUpdate(base.above(2), RAIN_CROWN.get().defaultBlockState());
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+            if (dx == 0 && dz == 0) continue;
+            var face = dz < 0 ? SOUTH : dz > 0 ? NORTH : dx > 0 ? WEST : EAST;
+            level.setBlockAndUpdate(base.offset(dx,2,dz), RAIN_TROUGH.get().defaultBlockState()
+                    .setValue(RainTroughBlock.FACING, face));
+        }
+        var stop = base.east(2);
+        var pipe = FLUID_PIPE.get().defaultBlockState();
+        level.setBlockAndUpdate(base.east(), pipe);
+        level.setBlockAndUpdate(stop, SHUTTLE_VALVE.get().defaultBlockState()
+                .setValue(ShuttleValveBlock.COMMON, WEST).setValue(ShuttleValveBlock.REST, EAST)
+                .setValue(ShuttleValveBlock.SHIFT, SOUTH));
+        for (var out : List.of(EAST, SOUTH)) {
+            var target = stop.relative(out);
+            var cell = ELECTROLYSIS_CELL.get().defaultBlockState();
+            level.setBlockAndUpdate(target, cell);
+            t.assertTrue(MachinePorts.resolve(level,target,cell).with(MEDIUM,out.getOpposite())
+                    .write(level,target,cell), "turn the medium port towards its valve");
+        }
+        level.setBlockAndUpdate(from, RIVER_PUMP.get().defaultBlockState());
+        FluidPipeBlock.refreshMachinePorts(level, base, level.getBlockState(base));
+        FluidPipeBlock.refreshMachinePorts(level, stop, level.getBlockState(stop));
+        t.assertValueEqual(PipeCut.links(level.getBlockState(base.east())), bit(WEST) | bit(EAST), "seat both couplings");
+        var layout = ModuleDrawing.capture(player, from, end);
+        var graph = WaterDrawing.compile(layout);
+        var thrown = new java.util.BitSet();
+        int first = -1;
+        for (int trial = 0; trial < 2; trial++) {
+            var circuits = graph.circuits(thrown);
+            t.assertValueEqual(circuits.size(), 3, "do not cancel shortages across a closed port " + graph);
+            var wet = circuits.stream().filter(c -> c.tanks() == 1).findFirst().orElseThrow();
+            t.assertTrue(wet.bores() == 2 && wet.loads() == 1 && wet.area() == 25
+                    && wet.capacity() == 24_000 && wet.locked() == 3_000, "course, hold, directed gutters and valve");
+            var dry = graph.budget(wet, Weather.NOON, true, true);
+            t.assertTrue(dry.pump() == 0 && dry.draw() == 7500 && dry.seconds() == 168, "21 B above reserve");
+            t.assertValueEqual(graph.budget(wet, Weather.RAIN, true, false).balance(), 22500, "500 mB/s less 125");
+            for (int i : wet.members()) {
+                var node = graph.nodes().get(i);
+                if (node.kind() == Kind.VALVE) thrown.set(node.slot());
+                if (node.kind() == Kind.WORK) {
+                    if (trial == 0) first = node.slot();
+                    else t.assertTrue(first >= 0 && node.slot() != first, "throw changes the supplied arm");
+                }
+            }
+        }
+        var wire = io.netty.buffer.Unpooled.buffer();
+        try {
+            var packet = new ModuleWaterNet.Reply(20, 11L, graph);
+            ModuleWaterNet.Reply.CODEC.encode(wire, packet);
+            t.assertValueEqual(ModuleWaterNet.Reply.CODEC.decode(wire), packet, "water sketch codec");
+            t.assertTrue(!wire.isReadable(), "bounded single reply");
+        } finally {
+            wire.release();
+        }
+        level.removeBlock(base.west().above(2), false);
+        var cut = WaterDrawing.compile(ModuleDrawing.capture(player, end, from));
+        t.assertValueEqual(cut.circuits(thrown).stream().mapToInt(WaterSketch.Circuit::area).sum(), 15,
+                "negative survey span and ten lost gutters");
+        t.assertValueEqual(graph.circuits(thrown).stream().mapToInt(WaterSketch.Circuit::area).sum(), 25,
+                "old drawing remains immutable");
+        t.assertValueEqual(ProcessBuffer.water(level, base), 0, "never fill the real tank");
         t.succeed();
     }
 

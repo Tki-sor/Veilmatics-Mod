@@ -5,13 +5,21 @@ import snownee.jade.api.IWailaClientRegistration;
 import snownee.jade.api.IWailaPlugin;
 import snownee.jade.api.WailaPlugin;
 
-/// Optional, observation-only integration. Never move the player's overlay or
+/// Optional, presentation-only integration. Never move the player's overlay or
 /// replace Jade's camera ray with the workstation's independent picking ray.
 @WailaPlugin
 public final class WorkshopJade implements IWailaPlugin {
     @Override
     public void registerClient(IWailaClientRegistration registry) {
         FactoryLabels.identificationAvailable();
+        // The survey pointer can reach the ground while Jade still sees the
+        // catwalk under the player's crosshair. Do not retarget Jade or ask
+        // the server for remote data. Hide only our own unrelated block label.
+        registry.addBeforeRenderCallback((box, animation, graphics, accessor) ->
+                accessor instanceof BlockAccessor block && WorkshopDock.visible()
+                && SolarSetout.readingOtherTile(block.getPosition())
+                && net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block.getBlock())
+                    .getNamespace().equals("veilmatics"));
         registry.addAfterRenderCallback((box, animation, graphics, accessor) -> {
             if (animation.showHideAlpha <= 0 || animation.alpha <= 0 || !WorkshopDock.visible()) return;
             var current = animation.rect;

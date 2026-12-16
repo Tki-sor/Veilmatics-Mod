@@ -52,6 +52,14 @@ final class SolarSetout {
         if (state.getBlock() instanceof AzimuthTileBlock && probe()) plate(level, pos, state).draw();
     }
 
+    static boolean readingOtherTile(BlockPos reported) {
+        if (!CameraController.planning() || ModulePlanner.active() || !probe()) return false;
+        var tile = WorkshopPicking.target();
+        var level = Minecraft.getInstance().level;
+        return tile != null && !tile.equals(reported) && level != null && level.hasChunkAt(tile)
+                && level.getBlockState(tile).getBlock() instanceof AzimuthTileBlock;
+    }
+
     static void caption(GuiGraphicsExtractor g) {
         if (probe()) {
             var tile = WorkshopPicking.target();

@@ -221,6 +221,15 @@ final class ModuleHud {
         var zone = annotation(l);
         int x = zone.x(), y = zone.y(), width = zone.w();
         protect(zone);
+        var receipt = m.receipt();
+        if (receipt != null) {
+            block(g,zone,DARK,TEAL);
+            write(g,text("accepted",m.built,receipt.cells().size()),x+6,y+5,width-12,WHITE);
+            var detail = hover == null || hover == Tool.BUILD
+                    ? text("coupled",count(receipt,true),count(receipt,false)) : hover.label(m);
+            write(g,detail,x+6,y+17,width-12,TEAL);
+            return;
+        }
         BlockPos p = m.anchor();
         var r = m.review != null && !m.review.cells().isEmpty() ? m.review : m.source;
         ModuleIssue issue = m.notice != null ? m.notice : m.review != null ? m.review.issue() : ModuleIssue.CLEAR;
@@ -255,6 +264,7 @@ final class ModuleHud {
                     }
                 }
             } else if (m.problem != null) note = note.copy().append("  " + m.problem.toShortString());
+            if (m.repeating()) note = text("next_site",note);
         }
         var bottleneck = m.highlight();
         if (bottleneck != null && !m.busy() && m.review != null && issue == ModuleIssue.CLEAR) {

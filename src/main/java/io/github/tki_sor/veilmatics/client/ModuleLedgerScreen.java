@@ -29,7 +29,8 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
     private static final int PANEL = 0xff101c22, BLUE = 0xff213744, RIM = 0xff41596a;
     private static final int TEXT = 0xffe6eee9, PALE = 0xff9db4bd, BRASS = 0xffffc079, MINT = 0xff68e7c5;
     private static final int MATERIAL = 0, RATE = 1, TRIAL = 2, PREV = 3, NEXT = 4, EXIT = 5;
-    private static final int SERVICE = 6, KITS = 7, CASES = 8, FEED = 9;
+    private static final int SERVICE = 6, KITS = 7, CASES = 8, WATER = 9, FEED = 12;
+    private final boolean water;
     private final ModulePlanner planner;
     private final Report survey;
     private final List<Group> feeds;
@@ -53,6 +54,7 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
         // The survey has the original cell order; subsequent quotes only
         // carry rotated shells. Group only proven identical material sources.
         survey = m.source == null ? report : m.source;
+        water = ModuleWaterScreen.supports(survey);
         feeds = report.products().stream().map(product -> {
             var affected = survey.limits().stream().filter(l -> l.itemId() == product.item()).toList();
             var cuts = ModuleForecast.group(affected, slot ->
@@ -98,6 +100,7 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
     private int hit(double mouseX, double mouseY) {
         double x = mouseX - (width - W)/2, y = mouseY - (height - H)/2;
         if (y >= 4 && y < 22 && x >= W-24 && x < W-4) return EXIT;
+        if (water && y >= 4 && y < 22 && x >= 178 && x < 221) return WATER;
         if (y >= 4 && y < 22 && x >= 102 && x < 177 && planner.serviceable(survey)) return SERVICE;
         if (y >= 24 && y < 42 && x >= 7 && x < W-7) return (int)(x-7)*3/(W-14);
         if (rate && x >= 8 && x < W-8 && y >= 60 && y < 60+ROWS*22 && (y-60)%22 < 21) {
@@ -135,6 +138,7 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
                 Minecraft.getInstance().gui.setScreen(new ModuleServiceScreen(this,planner,survey));
             }
             case TRIAL -> trial();
+            case WATER -> ModuleWaterScreen.open(this,planner,survey);
             case KITS -> ModulePackScreen.open(this, survey);
             case CASES -> planner.toggleKits(survey);
             case PREV -> page--;
@@ -169,6 +173,13 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
         g.fill(x+5,y,x+51,y+2,BRASS);
         g.fill(x+52,y,x+W-5,y+1,RIM);
         WorkshopHud.text(g,title,x+10,y+9,planner.serviceable(survey) ? 89 : 162,TEXT);
+        if (water) {
+            var label = text("water.tab");
+            g.fill(x+178,y+4,x+221,y+22,hover==WATER ? 0xff285260 : 0xff1d343f);
+            g.fill(x+178,y+20,x+221,y+21,hover==WATER ? MINT : RIM);
+            WorkshopHud.text(g,label,x+178+Math.max(2,(43-font.width(label))/2),y+9,39,0xff70d9ec);
+            if (hover==WATER) g.setTooltipForNextFrame(text("water.tab_tip"),g.mouseX(),g.mouseY());
+        }
         if (planner.serviceable(survey)) {
             var tool = text("service.work");
             g.fill(x+102,y+4,x+177,y+22,hover==SERVICE ? 0xff31505c : 0xff1f333c);
@@ -177,7 +188,8 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
             if (hover==SERVICE) g.setTooltipForNextFrame(text("service.tip"),g.mouseX(),g.mouseY());
         }
         var span = report.span().turn(planner.turns);
-        tail(g,Component.literal(span.width()+"×"+span.depth()+"×"+span.height()+"   /   "+report.cells().size()),
+        tail(g,Component.literal(water ? Integer.toString(report.cells().size())
+                        : span.width()+"×"+span.depth()+"×"+span.height()+"   /   "+report.cells().size()),
                 x+W-31,y+9,PALE);
         g.text(font,"×",x+W-17,y+9,hover == EXIT ? BRASS : TEXT,false);
         for (int k = 0; k < 3; k++) {

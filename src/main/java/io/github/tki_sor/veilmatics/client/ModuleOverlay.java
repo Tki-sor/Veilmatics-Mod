@@ -33,6 +33,12 @@ final class ModuleOverlay {
     }
 
     static void draw(ModulePlanner m) {
+        var receipt = m.receipt();
+        if (receipt != null) {
+            var span = receipt.span().turn(m.turns);
+            frame(receipt.pin(),receipt.pin().offset(span.x(),span.y(),span.z()),MINT,false);
+            return;
+        }
         BlockPos p = m.anchor();
         if (p == null) return;
         if (m.source == null) {

@@ -178,6 +178,23 @@ public final class SharedPressTest {
         var sampled = checkShape(t, actor, first, last);
         t.assertValueEqual(sampled.size(), 2, "A keyed diverter is not a plain splitter");
         splitNode.setFilter(ItemStack.EMPTY);
+        // Reuse the same cell with a retrofit instead of a replacement
+        // splitter. A clip facing the wrong side must not create a path.
+        belt(level, split, EAST);
+        level.setBlockAndUpdate(split.south(), Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(split.south(2), Blocks.AIR.defaultBlockState());
+        belt(level, split.east(), SOUTH);
+        belt(level, split.east().south(), SOUTH);
+        var head = SPUR_ARM.get().defaultBlockState().setValue(SpurArmBlock.FACING, NORTH);
+        level.setBlockAndUpdate(split.above(), head);
+        var clip = checkShape(t, actor, first, last.above());
+        t.assertTrue(clip.size() == 1 && clip.getFirst().shared() && clip.getFirst().ceilingMilli() == 24_000,
+                "Clip-on fork draws from the very same press: " + clip);
+        var cropped = checkShape(t, actor, first, last);
+        t.assertTrue(cropped.size() == 2, "A fork above the copied layer is not part of the new line");
+        level.setBlockAndUpdate(split.above(), head.setValue(SpurArmBlock.FACING, SOUTH));
+        t.assertValueEqual(checkShape(t, actor, first, last.above()).size(), 2, "A fork must face the offshoot");
+        level.setBlockAndUpdate(split.above(), head);
         charge(t, north.west(2).below(), EAST);
         charge(t, south.west(2).below(), EAST);
         charge(t, press.south(4), NORTH);

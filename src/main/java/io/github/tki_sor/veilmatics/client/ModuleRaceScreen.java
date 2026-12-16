@@ -35,7 +35,7 @@ final class ModuleRaceScreen extends Screen implements WorkshopSurface {
     private static final int INK = 0xff101c22, PAPER = 0xff18272e, RIM = 0xff395565, FOCUS = 0xff264250;
     private static final int WHITE = 0xffe6eee9, PALE = 0xffa2bbc4, MINT = 0xff69e0bc, BLUE = 0xff8ecff2;
     private static final int GOLD = 0xffffc079, RED = 0xffff9872, DIM = 0xff6a858c;
-    private static final int CLOSE = 1, CONTROL = 2;
+    private static final int CLOSE = 1, CONTROL = 2, RETURN = 3;
     private static int serial, selected = TrialDial.QUICK;
 
     private final ModuleTrialScreen parent;
@@ -114,6 +114,7 @@ final class ModuleRaceScreen extends Screen implements WorkshopSurface {
             if (!running && x >= 177 && x < 220) return TrialDial.QUICK;
             if (!running && x >= 222 && x < 265) return TrialDial.MINUTE;
         }
+        if (recorded() && x >= 214 && x < 290 && y >= 100 && y < 119) return RETURN;
         if (x >= 214 && x < 297 && y >= 188 && y < 211) return CONTROL;
         return 0;
     }
@@ -137,6 +138,7 @@ final class ModuleRaceScreen extends Screen implements WorkshopSurface {
 
     private void act(int action) {
         if (action == CLOSE) onClose();
+        else if (action == RETURN && recorded()) Minecraft.getInstance().gui.setScreen(null);
         else if (action == CONTROL) {
             if (age < lock) return;
             if (running) {
@@ -220,14 +222,55 @@ final class ModuleRaceScreen extends Screen implements WorkshopSurface {
         return max;
     }
 
+    /// A baseline is a reference for a future build, not "Copy 0".
+    /// The small print marks the actual selected machine on this survey.
+    private void nextBuild(GuiGraphicsExtractor g, int x, int y) {
+        var planner = ModulePlanner.current();
+        var survey = planner == null ? null : planner.source;
+        if (survey != null && survey.ticket() == log.ticket()) {
+            var span = survey.span();
+            var pin = log.stations().get(station).offset();
+            int pitch = Math.min(8, Math.min(56 / span.width(), 37 / span.depth()));
+            int px = x+42 - span.width()*pitch/2 - Math.min(0,span.x())*pitch;
+            int py = y+25 - span.depth()*pitch/2 - Math.min(0,span.z())*pitch;
+            int edge = Math.max(1,pitch-1);
+            g.fill(x+13,y+4,x+71,y+46,INK);
+            for (var part : survey.cells()) {
+                int u = px + span.dx(part.key())*pitch;
+                int v = py + span.dz(part.key())*pitch;
+                int color = span.dy(part.key()) == pin.getY() ? RIM : 0xff273843;
+                g.fill(u,v,u+edge,v+edge,color);
+            }
+            int u = px + pin.getX()*pitch, v = py + pin.getZ()*pitch;
+            g.fill(u-1,v-1,u+edge+1,v+edge+1,GOLD);
+            g.fill(u,v,u+edge,v+edge,MINT);
+        }
+        boolean ready = recorded();
+        print(g,word(ready ? "reference" : "not_built"),x+80,y+7,ready ? 132 : 211,ready ? MINT : BLUE);
+        if (ready) {
+            int hover = hit(g.mouseX(),g.mouseY());
+            button(g,RETURN,hover,word("blueprint"),x+214,y+4,76,19);
+            if (hover == RETURN) g.setTooltipForNextFrame(word("blueprint_hint"),g.mouseX(),g.mouseY());
+        }
+        print(g,word(ready ? "repeat_hint" : "no_copy"),x+80,y+29,211,PALE);
+    }
+
+    private boolean recorded() {
+        return original && log.count() == 0 && !running && sheet != null && sheet.status() == Status.COMPLETE;
+    }
+
     private void lane(GuiGraphicsExtractor g, int x, int y, boolean old, Strip strip,
                       int ticks, int units, int peak, int hovered) {
         int color = old ? MINT : BLUE;
         g.fill(x+7,y,x+W-7,y+50,PAPER);
         g.fill(x+7,y,x+9,y+50,color);
+        if (!old && log.count() == 0) {
+            nextBuild(g,x,y);
+            return;
+        }
         print(g,old ? word("source") : word("copy", log.number()),x+13,y+5,64,color);
-        if (old ? !original : log.count() == 0) {
-            print(g,word(old ? "no_source" : "no_copy"),x+13,y+25,W-26,PALE);
+        if (old && !original) {
+            print(g,word("no_source"),x+13,y+25,W-26,PALE);
             return;
         }
         var row = log.stations().get(station);

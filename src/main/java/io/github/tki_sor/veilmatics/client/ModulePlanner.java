@@ -195,6 +195,7 @@ public final class ModulePlanner {
     ModuleForecast.@Nullable Bottleneck highlight() { return highlight; }
 
     private void invalidate() {
+        receipt = null;
         review = shown = null;
         problem = null;
         notice = null;
@@ -263,6 +264,8 @@ public final class ModulePlanner {
             last = report.pin();
             pinned = nextPin();
             invalidate();
+            receipt = report;
+            signedAt = age;
             return;
         }
         review = report;
@@ -273,6 +276,19 @@ public final class ModulePlanner {
     }
 
     private @Nullable BlockPos last;
+    private @Nullable Report receipt;
+    private int signedAt;
+
+    /// A successfully built bay must not immediately flash red merely
+    /// because the automatic next bay is blocked. A ready next stamp and
+    /// every manual edit take precedence; no approval is ever carried over.
+    @Nullable Report receipt() {
+        if (receipt != null && (age-signedAt >= 32 || review != null && review.issue() == ModuleIssue.CLEAR))
+            receipt = null;
+        return receipt;
+    }
+
+    boolean repeating() { return last != null && pinned != null; }
 
     private BlockPos nextPin() {
         var span = source.span().turn(turns);

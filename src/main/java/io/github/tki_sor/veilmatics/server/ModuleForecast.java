@@ -261,7 +261,18 @@ public final class ModuleForecast {
         return new Lane(press.index, press.rate, press.filter, press.pocket, index);
     }
 
-    private @Nullable Lane trace(int index, Direction side, Lane bound, boolean branch) {
+    /// A clip-on fork has no second source. Its side lane may consume the
+    /// full feed if the straight line stops, but the pair still share one
+    /// upstream press. Match the exact bed and direction used at hand-off.
+    private boolean spur(Part upstream, Direction flow, BlockPos target) {
+        if (!upstream.offset().relative(flow).equals(target)) return false;
+        var clamp = at.get(upstream.offset().above());
+        if (clamp == null) return false;
+        var head = parts.get(clamp).shape();
+        return SpurArmBlock.sideTo(head, flow) && SpurArmBlock.fits(head, upstream.shape());
+    }
+
+    private @Nullable Lane trace(int index, Direction side, Lane bound, boolean allowBranch) {
         for (int count = 0; count < parts.size(); count++) {
             var cell = parts.get(index);
             var state = cell.shape();
@@ -282,20 +293,25 @@ public final class ModuleForecast {
                 if (next == null) continue;
                 var upstream = parts.get(next);
                 var other = upstream.shape();
+                var intake = face;
                 if (other.getBlock() instanceof TransportBlock.Belt) {
-                    if (TransportBlock.output(other) != face.getOpposite()
-                            || !ConveyorGeometry.outlet(upstream.offset(), face.getOpposite(),
+                    var travel = TransportBlock.output(other);
+                    if (travel != face.getOpposite()) {
+                        if (face != side || ConveyorGeometry.slope(state) != Slope.FLAT
+                                || !spur(upstream, output, entry)) continue;
+                        intake = travel.getOpposite();
+                    } else if (!ConveyorGeometry.outlet(upstream.offset(), travel,
                             ConveyorGeometry.slope(other)).equals(entry)) continue;
                 } else if (!mayFeed(upstream, face.getOpposite())
                         && !(face == side && WorksCrateBlock.accepts(other))) continue;
                 if (incoming != null) return bound;
                 incoming = next;
-                read = face;
+                read = intake;
             }
             if (incoming == null) return bound;
             var upstream = parts.get(incoming);
             if (upstream.shape().getBlock() instanceof TransportBlock.Splitter)
-                return branch ? branch(incoming, upstream, read, bound) : bound;
+                return allowBranch ? branch(incoming, upstream, read, bound) : bound;
             if (TransportBlockEntity.storeMouth(upstream.shape())) {
                 // Only the active pull from a store is screened. A side
                 // merger above has already forced an unrestricted estimate.

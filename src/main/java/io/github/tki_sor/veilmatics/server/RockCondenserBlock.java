@@ -37,7 +37,7 @@ import org.jspecify.annotations.Nullable;
 /// 流水和熔岩锅隔机相对。每批耗电，不挖地形，也不置换两侧介质。
 public final class RockCondenserBlock extends Block implements PowerProbeItem.LocalReadout, ProcessBuffer.Host {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
-    private static final int INTERVAL = 80;
+    static final int INTERVAL = 80;
     private static final int STONES = 4;
     private static final String STATUS = "status.veilmatics.rock_condenser.";
 

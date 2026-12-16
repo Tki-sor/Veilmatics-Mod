@@ -166,6 +166,7 @@ registerMainTest('recoveryTrialTest', 'simulation.RecoveryTrialTest', files(sour
 registerMainTest('rainDeckTest', 'simulation.RainDeckTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('finTrialTest', 'simulation.FinTrialTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('canopyTrialTest', 'simulation.CanopyTrialTest', files(sourceSets.main.output, sourceSets.test.output))
+registerMainTest('waterSketchTest', 'simulation.WaterSketchTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('overheadTravelTest', 'OverheadTravelTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('hoistChainTest', 'HoistChainTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('conveyorMotionTest', 'ConveyorMotionTest', files(sourceSets.main.output, sourceSets.test.output))

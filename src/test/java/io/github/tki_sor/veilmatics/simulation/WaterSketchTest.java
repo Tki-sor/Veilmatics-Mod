@@ -1,0 +1,97 @@
+package io.github.tki_sor.veilmatics.simulation;
+
+import io.github.tki_sor.veilmatics.simulation.WaterSketch.Edge;
+import io.github.tki_sor.veilmatics.simulation.WaterSketch.Kind;
+import io.github.tki_sor.veilmatics.simulation.WaterSketch.Node;
+import io.github.tki_sor.veilmatics.simulation.WaterSketch.Weather;
+import java.util.ArrayList;
+import java.util.BitSet;
+import java.util.List;
+
+public final class WaterSketchTest {
+    private static final int N = 4, S = 8, W = 16, E = 32;
+
+    private static Node part(int slot, Kind kind, int mask, int rating) {
+        return new Node(slot, kind, mask, mask, rating, 0, 0);
+    }
+
+    private static void check(boolean good) {
+        if (!good) throw new AssertionError();
+    }
+
+    private static void crossing() {
+        var model = new WaterSketch(List.of(
+                part(0, Kind.RIVER, E, 0),
+                part(1, Kind.CROSSING, W|E, 0),
+                part(1, Kind.CROSSING, N|S, 0),
+                part(2, Kind.WORK, W, 7500),
+                part(3, Kind.WORK, N, 7500),
+                new Node(4, Kind.TANK, S, S, 16000, 15000, 0)),
+                List.of(new Edge(0,1,5), new Edge(1,3,5), new Edge(2,4,3), new Edge(2,5,2)));
+        var groups = model.circuits(new BitSet());
+        check(groups.size() == 2);
+        var over = model.budget(groups.getFirst(),Weather.NOON,true,true);
+        var under = model.budget(groups.getLast(),Weather.NOON,true,true);
+        check(over.balance() == 7500 && under.balance() == -7500 && under.extraPumps() == 1);
+        check(under.seconds() == 8 && over.seconds() == -1);
+        check(model.budget(groups.getFirst(), Weather.RAIN,false,true).seconds() == 0);
+    }
+
+    private static void sky() {
+        var graph = new WaterSketch(List.of(new Node(0, Kind.TANK, E, E, 32000, 2000, 25),
+                part(1, Kind.SUN, W, 32)),List.of(new Edge(0,1,5)));
+        var group = graph.circuits(new BitSet()).getFirst();
+        check(graph.budget(group,Weather.NOON,true,true).seconds() == 120);
+        check(graph.budget(group,Weather.NOON,true,false).seconds() == 0);
+        check(graph.budget(group,Weather.RAIN,true,true).balance() == 30000 - 3840);
+        check(graph.budget(group,Weather.STORM,true,true).balance() == 60000);
+        check(graph.budget(group,Weather.NIGHT,false,true).balance() == 0);
+        var sealed = new WaterSketch(List.of(new Node(0,Kind.TANK,E,E,16000,16000,25)),List.of());
+        check(sealed.budget(sealed.circuits(new BitSet()).getFirst(),Weather.RAIN,true,true).balance() == 0);
+    }
+
+    private static void toggles() {
+        var nodes = new ArrayList<Node>();
+        var edges = new ArrayList<Edge>();
+        nodes.add(part(0,Kind.RIVER,E,0));
+        for (int i = 1; i <= 12; i++) {
+            nodes.add(new Node(i, Kind.VALVE, W|E, W|S, 0, 0, 0));
+            edges.add(new Edge(i-1, i, 5));
+            edges.add(new Edge(i, i+12, 3));
+        }
+        for (int i = 1; i <= 12; i++) nodes.add(part(i+12,Kind.WORK,N,i*100));
+        nodes.add(part(25,Kind.WORK,W,7500));
+        edges.add(new Edge(12,25,5));
+        var model = new WaterSketch(nodes, edges);
+        for (int mask = 0; mask < 4096; mask++) {
+            var paper = BitSet.valueOf(new long[]{mask * 2L});
+            int first = mask == 0 ? 7500 : 100 * (1 + Integer.numberOfTrailingZeros(mask));
+            var groups = model.circuits(paper);
+            check(groups.size() == 13 && groups.getFirst().pumps() == 1);
+            check(model.budget(groups.getFirst(),Weather.NOON,true,true).draw() == first);
+            int demand = 0;
+            for (var group : groups) demand += model.budget(group,Weather.RAIN,false,false).draw();
+            check(demand == 15300);
+        }
+    }
+
+    private static void pipeLimit() {
+        var line = new ArrayList<Node>();
+        var ends = new ArrayList<Edge>();
+        line.add(part(0, Kind.RIVER, E, 0));
+        for (int i = 1; i < ModuleSpan.CELLS; i++) {
+            line.add(part(i, Kind.PIPE, W|E, 0));
+            ends.add(new Edge(i-1, i, 5));
+            var chain = new WaterSketch(line, ends).circuits(new BitSet()).getFirst();
+            check(chain.bores() == i && chain.tooLong() == (i > ProcessWater.PIPE_LIMIT));
+        }
+    }
+
+    public static void main(String[] args) {
+        crossing();
+        sky();
+        toggles();
+        pipeLimit();
+        System.out.println("Water drawing: 4096 valve states, split crossing, four skies and all pipe lengths passed.");
+    }
+}
