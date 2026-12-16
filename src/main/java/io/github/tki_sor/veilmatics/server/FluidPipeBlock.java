@@ -48,7 +48,7 @@ public final class FluidPipeBlock extends PipeBlock implements PowerProbeItem.Lo
         Joint(Direction axis, Direction opposite) { this(bit(axis) | bit(opposite)); }
         Joint(Direction cap) { this(63 ^ bit(cap)); }
         private static int bit(Direction side) { return 1 << side.ordinal(); }
-        int mask() { return mask; }
+        public int mask() { return mask; }
         public boolean passes(Direction side) { return (mask & bit(side)) != 0; }
         private static Joint find(int mask) {
             for (Joint joint : values()) if (joint.mask == mask) return joint;
@@ -87,16 +87,23 @@ public final class FluidPipeBlock extends PipeBlock implements PowerProbeItem.Lo
         if (block instanceof FluidPipeBlock) return state.getValue(JOINT).passes(face);
         if (block instanceof SaddlePipeBlock) return face.getAxis().isHorizontal();
         if (block instanceof ShuttleValveBlock) return (ShuttleValveBlock.sockets(state) & (1 << face.ordinal())) != 0;
-        if (block instanceof RelayPumpBlock) {
-            var relay = MachinePorts.resolve(level, pos, state);
-            return relay.side(Role.WATER) == face || relay.side(Role.PRODUCT) == face;
-        }
-        if (block instanceof RiverPumpBlock || block instanceof LavaLadleBlock)
-            return MachinePorts.resolve(level, pos, state).side(Role.PRODUCT) == face;
-        if (block instanceof RiserGlassBlock) return false;
-        if (!(block instanceof ProcessBuffer.Host host) || host.tankCapacity() <= 0) return false;
-        var ports = MachinePorts.resolve(level, pos, state);
-        return ports.side(host.tankPort()) == face || host.hasCore() && ports.side(Role.MEDIUM) == face;
+        return hasTerminal(state) && terminal(state, face, MachinePorts.resolve(level, pos, state));
+    }
+
+    public static boolean hasTerminal(BlockState state) {
+        var block = state.getBlock();
+        return block instanceof RelayPumpBlock || block instanceof RiverPumpBlock || block instanceof LavaLadleBlock
+                || !(block instanceof RiserGlassBlock) && block instanceof ProcessBuffer.Host host && host.tankCapacity() > 0;
+    }
+
+    /// Share the server's face predicate with previews that actually know
+    /// the authoritative assignment. Do not assume default ports at a distance.
+    public static boolean terminal(BlockState state, Direction face, MachinePorts ports) {
+        var block = state.getBlock();
+        if (block instanceof RelayPumpBlock) return ports.side(Role.WATER) == face || ports.side(Role.PRODUCT) == face;
+        if (block instanceof RiverPumpBlock || block instanceof LavaLadleBlock) return ports.side(Role.PRODUCT) == face;
+        return !(block instanceof RiserGlassBlock) && block instanceof ProcessBuffer.Host host && host.tankCapacity() > 0
+                && (ports.side(host.tankPort()) == face || host.hasCore() && ports.side(Role.MEDIUM) == face);
     }
 
     /// Measured at the actual joint. The two horizontal tubes in a saddle

@@ -579,6 +579,7 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
             if (target != null && (target.getBlock() instanceof Splitter
                     || target.getBlock() instanceof LandingHeadBlock && LandingHeadBlock.sample(player.getOffhandItem())
                     || target.getBlock() instanceof BridgeCraneBlock || target.getBlock() instanceof CraneStopBlock
+                    || target.getBlock() instanceof ShuttleDockBlock
                     || Belt.removable(target) && Belt.removeGesture(player)
                     || target.is(ContentRegistry.CHUTE.get()) && TransportBlockEntity.chuteSample(player.getOffhandItem())))
                 event.setUseBlock(TriState.TRUE);

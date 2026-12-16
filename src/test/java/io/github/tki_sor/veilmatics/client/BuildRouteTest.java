@@ -13,6 +13,7 @@ public final class BuildRouteTest {
     private BuildRouteTest() {}
 
     public static void main(String[] args) {
+        crossings();
         BlockPos o = BlockPos.ZERO;
         var curve = BuildRoute.trace(List.of(o, o.east(4).north(3)), true, 1).cells();
         var eye = Vec3.atCenterOf(o.north(2).above());
@@ -85,6 +86,35 @@ public final class BuildRouteTest {
                 "固定段保留方向，末段采用当前方向");
         limits();
         properties();
+    }
+
+    private static void crossings() {
+        var p = new BlockPos(15,-46,16);
+        var faces = Direction.values();
+        for (var enter : faces) for (var leave : faces) {
+            var legs = List.of(p.relative(enter), p, p.relative(leave));
+            var trail = PipeTrail.trace(legs, List.of(true, false), true);
+            int both = (1 << enter.ordinal()) | (1 << leave.ordinal());
+            check(trail.arms(p) == both, "incoming and outgoing retained");
+            boolean through = enter.getAxis().isHorizontal() && enter.getAxis() == leave.getAxis();
+            check((trail.check(p, 63, true, false) == PipeTrail.Conflict.NONE) == through, "saddle never turns");
+            check(trail.check(p, both, false, false) == PipeTrail.Conflict.NONE, "open sleeve");
+            for (int mask = 0; mask < 64; ++mask)
+                check((trail.check(p, mask, false, false) == PipeTrail.Conflict.SHUT) == ((mask & both) != both),
+                        "a capped arm cannot be treated as an installed link");
+            check(trail.check(p, 63, false, true) == PipeTrail.Conflict.REMOVED, "no accidental tee on removal");
+        }
+        var path = List.of(p.west(2), p.east(2), p.east(2).north(2), p.north(2), p.south(2));
+        var twice = PipeTrail.trace(path, List.of(), true);
+        check(twice.arms(p) == 60 && twice.check(p, 60, true, false) == PipeTrail.Conflict.NONE,
+                "two straight visits in perpendicular bores");
+        check(twice.route().equals(BuildRoute.trace(path, true, 1))
+                && twice.route().cells().size() == 12, "charge at most one item for a repeated site");
+        check(twice.joins(p,0,60,false) && twice.joins(p,12,60,false) && !twice.joins(p,60,60,false)
+                && !twice.joins(p,12,60,true) && !twice.joins(p,12,28,false), "crossings need an explicit junction");
+        var corner = PipeTrail.trace(List.of(p.west(2),p,p.north(2),p,p.east(2),p,p.south(2)),List.of(),true);
+        check(corner.arms(p)==60 && corner.check(p,60,true,false)==PipeTrail.Conflict.TURN,
+                "an illegal turn is still illegal after revisiting all four sockets");
     }
 
     private static void limits() {

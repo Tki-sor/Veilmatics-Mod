@@ -109,6 +109,7 @@ public final class TransferTrayBlock extends BaseEntityBlock {
                 || !(server.getBlockEntity(pos) instanceof TransferTrayEntity tray) || tray.getBlockState() != state)
             return InteractionResult.FAIL;
         int index = slot(state, pos, hit);
+        if (PickerArmBlock.learn(server, player, tray, index)) return InteractionResult.SUCCESS;
         if (index >= 0 && player.mayBuild() && !player.isSecondaryUseActive() && !player.isSpectator()
                 && tray.active(server)) {
             ItemStack hand = player.getMainHandItem(), before = tray.getItem(index);

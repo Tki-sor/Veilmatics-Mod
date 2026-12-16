@@ -67,7 +67,8 @@ public final class PlanPlacement {
     }
 
     static boolean frontOutputMachine(BlockState state) {
-        return state.is(ContentRegistry.MECHANICAL_PRESS.get()) || state.is(ContentRegistry.MOON_INFUSER.get())
+        return state.is(ContentRegistry.SHUTTLE_DOCK.get())
+                || state.is(ContentRegistry.MECHANICAL_PRESS.get()) || state.is(ContentRegistry.MOON_INFUSER.get())
                 || state.is(ContentRegistry.ALLOY_FURNACE.get())
                 || state.is(ContentRegistry.MOON_RESONATOR.get()) || state.is(ContentRegistry.STEAM_GENERATOR.get())
                 || state.is(ContentRegistry.ELECTROLYSIS_CELL.get()) || state.is(ContentRegistry.ARCANE_ASSEMBLER.get())
@@ -137,7 +138,7 @@ public final class PlanPlacement {
         boolean crafter = state.is(Blocks.CRAFTER);
         boolean runway = state.is(ContentRegistry.CRANE_RAIL.get()) || state.is(ContentRegistry.BRIDGE_CRANE.get())
                 || state.is(ContentRegistry.ROPEWAY_STATION.get());
-        var attempt = find(pos, preferred == null || readsStock(state) || crafter || runway || state.is(ContentRegistry.CAM_DRUM.get())
+        var attempt = find(pos, preferred == null || readsStock(state) || crafter || runway || state.is(ContentRegistry.SADDLE_PIPE.get()) || state.is(ContentRegistry.CAM_DRUM.get())
                 || state.is(ContentRegistry.MOON_POST.get()) || state.is(ContentRegistry.PRISM_MIRROR.get())
                 || state.is(ContentRegistry.RATIO_BALANCE.get())
                 || state.is(ContentRegistry.PRISM_SELECTOR.get())
@@ -510,6 +511,7 @@ public final class PlanPlacement {
                 && WorkshopPlan.aimedSingle(pos, state.getBlock());
         if ((item.getClass() != BlockItem.class && item.getClass() != TransportBlock.BeltItem.class
                 && !(cauldron && receiver)) || (!passive(item.getBlock()) && !anchorPart(stack)
+                && !state.is(ContentRegistry.FLUID_PIPE.get())
                 && !frontOutputMachine(state) && !readsStock(state) && !state.is(ContentRegistry.SLUICE.get())
                 && !state.is(ContentRegistry.HELIOSTAT.get())
                 && !state.is(ContentRegistry.SHAFT_CLUTCH.get()) && !state.is(ContentRegistry.STOCK_GATE.get()) && !elbow
@@ -617,6 +619,9 @@ public final class PlanPlacement {
         }
         if (base.canBeReplaced()) return null;
         if (seat != null && (!level.getBlockState(pos).isAir() || !seat.accepts(base, stack))) return null;
+        boolean tube = PipeSketch.support(support, base, face, stack);
+        if (PipeSketch.holds(stack) && !tube && (base.is(ContentRegistry.SADDLE_PIPE.get())
+                || base.is(ContentRegistry.FLUID_PIPE.get()) || base.is(ContentRegistry.PIPE_STAND.get()))) return null;
         boolean conductor = powerPart(stack);
         if ((stack.is(ContentRegistry.STOCK_SENSOR_ITEM.get()) || stack.is(Items.CRAFTER))
                 && !stockSupport(base)) return null;
@@ -654,15 +659,17 @@ public final class PlanPlacement {
         boolean mount = frameMount(base, stack, face);
         boolean gate = projected == null && siblings == null && lift == 0 && stack.is(ContentRegistry.STOCK_GATE_ITEM.get())
                 && stack.getComponentsPatch().isEmpty() && level.getBlockState(pos).isAir() && StockGateBlock.storage(base);
-        if (!gate && !mount && !vessel && !port && !bridge && !shaft && !clutchEnd && !cap && !transport(base)
+        if (!tube && !gate && !mount && !vessel && !port && !bridge && !shaft && !clutchEnd && !cap && !transport(base)
                 && (base.hasBlockEntity() || !passive(base.getBlock()))) return null;
         boolean cable = base.is(ContentRegistry.POWER_CABLE.get());
-        if (cable && projected != null) base = base.setValue(PipeBlock.PROPERTY_BY_DIRECTION.get(face), false);
+        boolean span = base.is(ContentRegistry.FLUID_PIPE.get());
+        if ((span || cable) && projected != null) base = base.setValue(PipeBlock.PROPERTY_BY_DIRECTION.get(face), false);
         var shape = base.getShape(level, support, CollisionContext.of(player));
         if (shape.isEmpty()) return null;
         var bounds = shape.bounds().move(support);
         var eye = player.getEyePosition();
-        boolean hub = cable || base.is(ContentRegistry.SHAFT_ELBOW.get())
+        boolean hub = cable || tube && (span || base.is(ContentRegistry.SADDLE_PIPE.get()))
+                || base.is(ContentRegistry.SHAFT_ELBOW.get())
                 || mount && (base.is(ContentRegistry.FLUID_PIPE.get()) || base.getBlock() instanceof ShuttleValveBlock);
         // Re-clip a pinned contact from the current eye. A nearby floor may not steal the stand.
         var point = mount && seat != null ? seat.point() : supportPoint(support, bounds, face, hub);

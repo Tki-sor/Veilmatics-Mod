@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "M": "veilmatics:electric_motor",
+    "L": "minecraft:hopper",
+    "S": "veilmatics:steel_plate",
+    "C": "minecraft:rail",
+    "A": "veilmatics:shaft"
+  },
+  "pattern": [
+    "CAC",
+    "LML",
+    "S S"
+  ],
+  "result": {
+    "id": "veilmatics:shuttle_dock",
+    "count": 2
+  }
+}

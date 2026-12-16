@@ -9,7 +9,6 @@ import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.CallBoardBlock;
 import io.github.tki_sor.veilmatics.server.TapeSplicerBlock;
 import io.github.tki_sor.veilmatics.server.RatioBalanceBlock;
-import io.github.tki_sor.veilmatics.server.FlapBoardBlock;
 import io.github.tki_sor.veilmatics.server.ShiftClockBlock;
 import io.github.tki_sor.veilmatics.server.TapeDeckBlock;
 import io.github.tki_sor.veilmatics.server.ChartRecorderBlock;
@@ -199,7 +198,6 @@ public final class WorkshopHud {
         if (block == ContentRegistry.CALL_BOARD.get()) return CallBoardBlock.glance(state);
         if (block == ContentRegistry.TAPE_SPLICER.get()) return TapeSplicerBlock.glance(state);
         if (block == ContentRegistry.RATIO_BALANCE.get()) return RatioBalanceBlock.glance(state);
-        if (block == ContentRegistry.FLAP_BOARD.get()) return FlapBoardBlock.glance(state);
         if (block == ContentRegistry.SHIFT_CLOCK.get()) return ShiftClockBlock.glance(state);
         if (block == ContentRegistry.TAPE_DECK.get()) return TapeDeckBlock.glance(state);
         if (block == ContentRegistry.CHART_RECORDER.get()) return ChartRecorderBlock.glance(state);
@@ -416,9 +414,14 @@ public final class WorkshopHud {
         var key = ClientEntry.CONFIRM.getTranslatedKeyMessage();
         if (WorkshopPlan.invalidBelt()) detail = label("belt");
         else if (WorkshopPlan.overflow()) detail = hud("limit", BuildRoute.MAX_CELLS);
+        else if (WorkshopPlan.invalidPipe())
+            detail = hud("pipe_" + WorkshopPlan.pipeFault().name().toLowerCase(java.util.Locale.ROOT))
+                    .copy().withColor(AMBER & 0xffffff);
         else if (WorkshopPlan.timedOut()) detail = hud("timeout", key);
         else if (WorkshopPlan.turned()) detail = hud("turned", key);
         else if (WorkshopPlan.waiting() || WorkshopPlan.running()) detail = hud(WorkshopPlan.waiting() ? "waiting" : "running");
+        else if (warnings.getSiblings().isEmpty() && WorkshopPlan.pipeCrossings() > 0)
+            detail = hud("pipe_crossed", WorkshopPlan.pipeCrossings());
         else if (warnings.getSiblings().isEmpty() && shaftTurn()) detail = hud("shaft_turn").copy().withColor(AMBER & 0xffffff);
         int w = Math.min(layout.width()-80, Math.max(mc.font.width(total), mc.font.width(detail))+10);
         int h = detail.getString().isEmpty() ? 15 : 27;

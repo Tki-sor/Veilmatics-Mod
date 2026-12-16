@@ -93,7 +93,18 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
             poses.pushPose();
             poses.translate((i % 3 - 1) * 4F, 4.18F + pile * .58F, (i / 3 - 1) * 4F);
             poses.rotateDegrees(Axis.XP, -90);
-            poses.scale(3.6F, 3.6F, 2.1F);
+            // Thin shafts, bent pipe fittings and flat tags have very
+            // different FIXED transforms. Centre the baked silhouette, not
+            // the block's invisible 16 px cube, inside a single pocket.
+            var box = state.icons[i].getModelBoundingBox();
+            double width = Math.max(box.getXsize(), box.getYsize());
+            if (Double.isFinite(width) && width > .001 && Double.isFinite(box.getZsize())) {
+                float xy = (float) Math.min(8D, 3.28D / width);
+                float depth = (float) Math.min(3.4D, 1.44D / Math.max(.001D, box.getZsize()));
+                poses.scale(xy, xy, depth);
+                poses.translate((float) (-(box.minX + box.maxX) / 2), (float) (-(box.minY + box.maxY) / 2),
+                        (float) (-(box.minZ + box.maxZ) / 2));
+            } else poses.scale(3.6F, 3.6F, 2.1F);
             state.icons[i].submit(poses, collector, light, OverlayTexture.NO_OVERLAY, 0);
             poses.popPose();
         }

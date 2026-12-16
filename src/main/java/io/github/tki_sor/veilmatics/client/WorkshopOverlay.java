@@ -79,12 +79,13 @@ public final class WorkshopOverlay {
                 visible = true;
             }
             Vec3 node = Vec3.atCenterOf(cell.pos()).add(0, 0.78, 0);
-            if (!belt && previous != null && !previous.equals(node) && !PlanPlacement.verticalTransport(cell.state().getBlock())
+            boolean pipe = PipeGhost.shows(cell.state());
+            if (!belt && !pipe && previous != null && !previous.equals(node) && !PlanPlacement.verticalTransport(cell.state().getBlock())
                     && !WorkshopPlan.invalidBelt()) {
                 Gizmos.line(previous, node, 0xbb102432, 5).setAlwaysOnTop();
                 Gizmos.arrow(previous, node, 0xff000000 | rgb, 2.5f).setAlwaysOnTop();
             }
-            if (!belt && endpoint && path.size() > 1) {
+            if (!belt && !pipe && endpoint && path.size() > 1) {
                 Gizmos.point(node, 0xffffffff, 10).setAlwaysOnTop();
                 Gizmos.point(node, 0xff000000 | rgb, 7).setAlwaysOnTop();
             }
@@ -328,7 +329,8 @@ public final class WorkshopOverlay {
         var style = GizmoStyle.strokeAndFill((endpoint || supportNeeded ? 0xff000000 : 0xd8000000) | rgb,
                 (endpoint ? 2.7f : 1.45f) + (supportNeeded ? 0.7f : 0), (endpoint ? 0x4c000000 : 0x35000000) | rgb);
         Vec3 center = Vec3.atCenterOf(pos);
-        if (state.is(ContentRegistry.BELT.get())) {
+        if (PipeGhost.shows(state)) PipeGhost.draw(pos, state, style, endpoint);
+        else if (state.is(ContentRegistry.BELT.get())) {
             beltSurface(center, state, GizmoStyle.strokeAndFill(style.stroke(),
                     endpoint || supportNeeded ? 2.7f : 1.9f, (endpoint ? 0x71000000 : 0x55000000) | rgb));
             if (!WorkshopPlan.invalidBelt()) outputArrow(center, state, 0xff000000 | rgb);

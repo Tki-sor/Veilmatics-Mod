@@ -10,6 +10,7 @@ import io.github.tki_sor.veilmatics.simulation.GravityRule;
 import io.github.tki_sor.veilmatics.simulation.SpanLoss;
 import io.github.tki_sor.veilmatics.simulation.SolarArc;
 import io.github.tki_sor.veilmatics.simulation.SolarBench;
+import io.github.tki_sor.veilmatics.simulation.AfterglowTrial;
 import io.github.tki_sor.veilmatics.simulation.ThermalSand;
 import io.github.tki_sor.veilmatics.simulation.TransferContacts;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
@@ -18,6 +19,30 @@ import java.util.Random;
 
 public final class ElectricalRuleTest {
     private ElectricalRuleTest() {}
+
+    private static void afterglow() {
+        for (int mirrors = 0; mirrors <= 48; ++mirrors)
+            for (int mode = 0; mode < 8; ++mode) {
+                boolean wet = (mode & 1) != 0, assist = (mode & 2) != 0, locked = (mode & 4) != 0;
+                int grains = 0;
+                for (int t = 0; t <= AfterglowTrial.END; ++t) {
+                    var result = AfterglowTrial.at(mirrors, wet, assist, locked, t);
+                    int light = t < 125 ? 8 : t < 150 ? 2 : 0;
+                    int cap = t < 125 && !wet ? 0 : 250;
+                    int direct = Math.min(mirrors * light, cap);
+                    int move = t == 275 ? 0 : ThermalSand.exchange(grains, mirrors * light - direct, cap - direct,
+                            !locked && (assist || light == 0));
+                    if (result.grains() != grains || result.direct() != direct || result.change() != move
+                            || result.millibuckets() != direct - Math.min(move, 0) || result.power() > 8000)
+                        throw new AssertionError("sun trial at " + t + " for " + mirrors + " / " + mode);
+                    grains = ThermalSand.after(grains, move);
+                }
+            }
+        if (AfterglowTrial.at(41, true, false, false, 125).usableSeconds() >= 125
+                || AfterglowTrial.at(42, true, false, false, 125).usableSeconds() != 125
+                || AfterglowTrial.at(10, false, false, false, 125).usableSeconds() != 125)
+            throw new AssertionError("critical mirror counts");
+    }
 
     private static void sundial() {
         long previous = 0;
@@ -206,6 +231,7 @@ public final class ElectricalRuleTest {
         thermalStrip();
         yardLight();
         mirrorField();
+        afterglow();
         sundial();
         thermalSand();
         check(Electrical.CABLE_W == 8_000 && Electrical.VOLTAGE * Electrical.CABLE_A == Electrical.CABLE_W);

@@ -27,7 +27,7 @@ import net.minecraft.resources.Identifier;
 final class SolarPlate extends ProcessPlate {
     private static final Identifier PARTS = texture("solar_parts");
     private static final int HALF = (1 << 24) - 1;
-    private static final int ARRAY = 5, REWIND = 6, LIFT = 7;
+    private static final int ARRAY = 5, REWIND = 6, NIGHT = 7, LIFT = 8;
     private static final int UNIT = Electrical.workshopWatts(false);
     private static final String[] PART = {"seat", "shaft", "cap", "glass"};
 
@@ -55,7 +55,7 @@ final class SolarPlate extends ProcessPlate {
                         stack(Port.REAR, ContentRegistry.HELIOSTAT.get(), 1)),
                 List.of(), ProcessStats.unpowered(TURN_TICKS),
                 List.of(MachineRecipes.waterInput(ProcessWater.BUCKET_MB)),
-                text("grid.dial"), text("grid.ideal")));
+                text("grid.dial"), text("grid.ideal")), AfterglowPlate.card());
     }
 
     static void slots(IRecipeLayoutBuilder builder, MachineRecipe recipe, long bucket) {
@@ -101,6 +101,7 @@ final class SolarPlate extends ProcessPlate {
         hoverSite = underPointer(x, y);
         if (x >= 109 && x < 135 && y >= 47 && y < 103) return 4 - ((int) y - 47) / 14;
         if (x >= 88 && x < 103 && y >= 107 && y < 120) return REWIND;
+        if (x >= 2 && x < 17 && y >= 107 && y < 120) return NIGHT;
         if (Math.abs(x-X-.5) < 3 && Math.abs(y-Y-.5) < 3) return ARRAY;
         if (hoverSite != 0 && tier(hoverSite) > height()) return LIFT + Long.numberOfTrailingZeros(hoverSite);
         return -1;
@@ -108,6 +109,12 @@ final class SolarPlate extends ProcessPlate {
 
     @Override void pressKey(int key) {
         if (key == REWIND) reset();
+        else if (key == NIGHT) {
+            int mirrors = Long.bitCount(field() & available(height()));
+            MachineBook.open(Machine.POWER_GRID.recipeId("night"), page -> {
+                if (page instanceof AfterglowPlate glass) glass.seed(mirrors);
+            });
+        }
         else if (key == ARRAY) {
             long mask = available(height());
             field((field() & mask) == mask ? field() & ~mask : field() | mask);
@@ -201,6 +208,7 @@ final class SolarPlate extends ProcessPlate {
         }
         if (overKey(REWIND)) g.fill(87, 106, 104, 121, GOLD);
         spriteAt(g, 88, 107, 0, 32, 15, 13);
+        AfterglowPlate.shortcut(g, overKey(NIGHT));
         ProcessArt.text(g, count, 175, 48, 42, MINT);
         ProcessArt.text(g, output, 175, 65, 42, GOLD);
         ProcessArt.text(g, water, 175, 82, 42, WATER);
@@ -225,6 +233,7 @@ final class SolarPlate extends ProcessPlate {
         int key = keyAt(x, y), h = height();
         long bit = underPointer(x, y);
         if (key == REWIND) tip.add(text("grid.reset"));
+        else if (key == NIGHT) tip.add(text("grid.visit", Long.bitCount(field() & available(h))));
         else if (key == ARRAY) tip.add(text((field() & available(h)) == available(h) ? "grid.empty" : "grid.all"));
         else if (key >= 1 && key <= 4) {
             tip.add(text("grid.lift", key, key - 1));

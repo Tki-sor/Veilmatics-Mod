@@ -115,6 +115,8 @@ public final class MachineRoleLabels {
     }
 
     public static Component name(PortStencil machine, Role role) {
+        if (machine == PortStencil.PICKER && role != Role.POWER)
+            return Component.translatable("machine_ports.veilmatics.role.picker_" + role.name().toLowerCase(Locale.ROOT));
         if (machine == PortStencil.ROLLER && role != Role.POWER)
             return Component.translatable("machine_ports.veilmatics.role.roller_" + role.name().toLowerCase(Locale.ROOT));
         if (machine == PortStencil.VALVE) return Component.translatable("machine_ports.veilmatics.role." + switch (role) {

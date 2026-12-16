@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/shuttle_dock"
+    },
+    "facing=east": {
+      "model": "veilmatics:block/shuttle_dock",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/shuttle_dock",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/shuttle_dock",
+      "y": 270
+    }
+  }
+}

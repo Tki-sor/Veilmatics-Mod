@@ -59,6 +59,9 @@ public final class WorkshopPlan {
     private static int spacing = 1;
     private static boolean overflow;
     private static boolean invalidBelt;
+    private static PipeTrail pipeTrail;
+    private static PipeTrail.Conflict pipeFault = PipeTrail.Conflict.NONE;
+    private static int pipeCrossings;
     private static BlockPos lastTarget;
     private static BlockState cursorState;
     private static BlockState pinnedState;
@@ -79,9 +82,13 @@ public final class WorkshopPlan {
         if (!(material.getItem() instanceof BlockItem item)) return false;
         var block = item.getBlock();
         return block == ContentRegistry.BELT.get() || block == ContentRegistry.POWER_CABLE.get()
-                || PlanPlacement.verticalTransport(block);
+                || block == ContentRegistry.FLUID_PIPE.get() || PlanPlacement.verticalTransport(block);
     }
 
+    static boolean invalidPipe() { return pipeFault != PipeTrail.Conflict.NONE; }
+    static PipeTrail.Conflict pipeFault() { return pipeFault; }
+    static int pipeCrossings() { return pipeCrossings; }
+    static int pipeArms(BlockPos pos) { return pipeTrail == null ? 0 : pipeTrail.arms(pos); }
     public static boolean invalidBelt() { return invalidBelt; }
     public static int spacing() { return fixedSpacing() ? 1 : spacing; }
     public static boolean xFirst() { return xFirst; }
@@ -103,7 +110,7 @@ public final class WorkshopPlan {
     /// Only a confirmed route can request an exact number of replacement
     /// parts. Other routes and other materials remain under manual control.
     static int trayAmount() {
-        if (!awaitingRefill() || running || turned() || invalidBelt || overflow
+        if (!awaitingRefill() || running || turned() || invalidBelt || invalidPipe() || overflow
                 || material.isEmpty() || SiteCaseItem.token(material) < 0) return 0;
         var mc = Minecraft.getInstance();
         if (world != mc.level || mc.player.isSpectator() || mc.player.hasInfiniteMaterials()
@@ -172,6 +179,9 @@ public final class WorkshopPlan {
         cells = List.of();
         overflow = false;
         invalidBelt = false;
+        pipeTrail = null;
+        pipeFault = PipeTrail.Conflict.NONE;
+        pipeCrossings = 0;
         lastTarget = null;
         cursorState = pinnedState = null;
         cursorSeat = pinnedSeat = null;
@@ -371,7 +381,8 @@ public final class WorkshopPlan {
             invalidBelt = !overflow && !route.valid();
             return route.cells();
         }
-        var route = BuildRoute.trace(points, axes, xFirst, spacing());
+        pipeTrail = material.is(ContentRegistry.FLUID_PIPE_ITEM.get()) ? PipeTrail.trace(points, axes, xFirst) : null;
+        var route = pipeTrail != null ? pipeTrail.route() : BuildRoute.trace(points, axes, xFirst, spacing());
         invalidBelt = false;
         overflow = route.overflow();
         return route.cells();
@@ -406,12 +417,17 @@ public final class WorkshopPlan {
         }
         if (!sync(mc) || !CameraController.planning() || running || anchors.isEmpty()
                 || !shown || mc.gui.hud.isHidden() || mc.isPaused() || !CameraController.projectionReady() || snapshotLayer != CameraController.layer()
-                || snapshotFacing != mc.player.getDirection() || turned() || PlacementAck.pending()) return;
+                || snapshotFacing != mc.player.getDirection() || turned() || invalidPipe() || PlacementAck.pending()) return;
         if (!confirmed()) {
             if (CameraController.worldPointer()) WorkshopPicking.update(mc);
             var end = endpoint();
             if (end == null) return;
+            var previous = pipeTrail;
             var path = trace(end);
+            if (!java.util.Objects.equals(previous, pipeTrail)) {
+                shown = false;
+                return;
+            }
             if (overflow || invalidBelt || path.isEmpty() || !path.equals(cells.stream().map(Cell::pos).toList())) return;
             locked = path;
             blueprint = cells;
@@ -442,6 +458,8 @@ public final class WorkshopPlan {
             cursorState = null;
             cursorSeat = null;
             invalidBelt = false;
+            pipeFault = PipeTrail.Conflict.NONE;
+            pipeCrossings = 0;
             overflow = false;
             cells = follow(mc);
             return;
@@ -451,7 +469,13 @@ public final class WorkshopPlan {
         if (snapshotFacing != facing || snapshotLayer != CameraController.layer()) shown = false;
         snapshotFacing = facing;
         snapshotLayer = CameraController.layer();
+        var previous = pipeTrail;
         var path = confirmed() ? locked : trace(endpoint());
+        if (!java.util.Objects.equals(previous, pipeTrail)) shown = false;
+        var pipes = pipeTrail == null ? null : new PipeSketch(mc.level, pipeTrail, anchors, blueprint);
+        pipeFault = pipes == null ? PipeTrail.Conflict.NONE : pipes.conflict();
+        pipeCrossings = pipes == null ? 0 : pipes.crossings();
+        if (invalidPipe()) running = false;
         int available = mc.player.hasInfiniteMaterials() ? Integer.MAX_VALUE : mc.player.getMainHandItem().getCount();
         var snapshot = new ArrayList<Cell>(path.size());
         var supports = new HashMap<BlockPos, BlockState>();
@@ -465,7 +489,7 @@ public final class WorkshopPlan {
         int remaining = 0, last = -1, junction = -1;
         for (int i = 0; i < path.size(); i++) {
             var pos = path.get(i);
-            var state = confirmed() ? blueprint.get(i).state() : path.size() == 1
+            var state = pipes != null ? pipes.at(i) : confirmed() ? blueprint.get(i).state() : path.size() == 1
                     ? (singleState != null ? singleState : PlanPlacement.preview(pos, null, null))
                     : PlanPlacement.preview(pos, axis(pos, path.get(i == 0 ? 1 : i - 1)),
                             belt() && !invalidBelt && !overflow ? BeltRoute.output(path, i) : null);
@@ -481,7 +505,8 @@ public final class WorkshopPlan {
                         != source.state.getValue(TransportBlock.FACING).getAxis()) junction = i;
             }
             if (!cables.isEmpty()) state = PowerCableBlock.connections(mc.level, pos, state, cables);
-            var status = invalidBelt ? Status.BLOCKED : PlanPlacement.status(pos, state, supports);
+            var status = invalidBelt || pipes != null && pipes.blocked(i) ? Status.BLOCKED
+                    : PlanPlacement.status(pos, state, supports);
             if (pos.equals(PlacementAck.position())) status = Status.PENDING;
             else if (status != Status.BUILT && (i == junction || attempted.contains(pos))) status = Status.BLOCKED;
             else if ((status == Status.READY || status == Status.SUPPORT_NEEDED) && available-- <= 0) {
@@ -500,7 +525,8 @@ public final class WorkshopPlan {
             next = Cell.choose(next, cell, eye, beltPlan);
         }
         // 下坡通常由低处反向搭建。只把已有预算的虚影作为预测支撑，实际施工仍逐格重新验射线。
-        if (beltPlan && !invalidBelt && !overflow && !supports.isEmpty()) {
+        // An elevated pipe can also grow backwards from a fitted stand or a terminal.
+        if ((beltPlan || pipes != null && !invalidPipe()) && !invalidBelt && !overflow && !supports.isEmpty()) {
             for (int i = snapshot.size() - 1; i >= 0; i--) {
                 var cell = snapshot.get(i);
                 if (i == junction || cell.status() != Status.BLOCKED || attempted.contains(cell.pos())) continue;

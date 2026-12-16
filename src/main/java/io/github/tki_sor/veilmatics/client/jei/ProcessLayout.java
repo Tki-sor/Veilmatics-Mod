@@ -59,6 +59,7 @@ enum ProcessLayout {
     TRACE("trace_bench", TracePlate::slots, TracePlate::new),
     BELL("bell_bench", BellPlate::slots, BellPlate::new),
     SUN("sundial", SolarPlate::slots, SolarPlate::new),
+    NIGHT("dusk_glass", AfterglowPlate::slots, AfterglowPlate::new),
     DRUM("interlock", InterlockPlate::slots, InterlockPlate::new);
 
     static final String MODULE = "veilmatics.module";
@@ -110,6 +111,7 @@ enum ProcessLayout {
     private ProcessLayout card(MachineRecipe recipe) {
         String path = recipe.id().getPath();
         return switch (path) {
+            case "power_grid/night" -> NIGHT;
             case "warehousing/replenishment" -> HOIST;
             case "warehousing/ropeway" -> ROPE;
             case "warehousing/courier" -> PRISM;

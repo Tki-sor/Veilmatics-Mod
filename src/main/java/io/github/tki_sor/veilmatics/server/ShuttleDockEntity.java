@@ -1,0 +1,372 @@
+package io.github.tki_sor.veilmatics.server;
+
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.simulation.RailBill;
+import java.util.Locale;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.HolderGetter;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.vehicle.minecart.AbstractMinecart;
+import net.minecraft.world.entity.vehicle.minecart.MinecartChest;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.BaseRailBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RailBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.RailShape;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.AABB;
+import org.jspecify.annotations.Nullable;
+
+/// Feed the real inventory of a vanilla chest minecart at a dead-end track.
+/// There is deliberately no second inventory, chunk ticket or remote destination.
+public final class ShuttleDockEntity extends BlockEntity {
+    public enum State { RAIL, FREE, ARRIVAL, WAIT, BAY, STOCK, FULL, ROOF, WRONG, HELD, JAM, LOW, STROKE, DEPART }
+    private static final String KEY = "status.veilmatics.shuttle_dock.";
+    private ItemStack sample = ItemStack.EMPTY;
+    private int dial = RailBill.DEFAULT;
+    private int wallet;
+    private int progress;
+    private int signal;
+    private State state = State.RAIL;
+    private long moved = -1;
+    private boolean outward;
+    private ItemStack badge = ItemStack.EMPTY;
+    // The receiving dock cannot launch an empty visitor until it has unloaded
+    // something from that particular wagon. This also bounds two empty docks.
+    private @Nullable UUID received;
+
+    public ShuttleDockEntity(BlockPos pos, BlockState block) {
+        super(ContentRegistry.SHUTTLE_DOCK_ENTITY.get(), pos, block);
+    }
+
+    public State state() { return state; }
+    public int signal() { return signal; }
+    public int progress() { return progress; }
+    public int limit() { return RailBill.target(dial); }
+    public Direction face() { return getBlockState().getValue(ShuttleDockBlock.FACING); }
+    public boolean outward() { return outward; }
+    public ItemStack badge() { return badge.copy(); }
+    public float stroke(long time, float partial) {
+        return moved < 0 || moved > time ? 1 : Math.min(1, (time - moved + partial) / RailBill.PERIOD);
+    }
+
+    public Component readout() {
+        var action = Component.translatable(KEY + state.name().toLowerCase(Locale.ROOT));
+        var mode = limit() == 0 ? Component.translatable(KEY + "unload")
+                : Component.translatable(KEY + "load", limit());
+        var kind = sample.isEmpty() ? Component.translatable(KEY + "all") : sample.getHoverName();
+        return Component.translatable(KEY + "reading", mode, kind, progress, action);
+    }
+
+    Component set(ServerLevel server, boolean inspect, ItemStack held) {
+        if (inspect) {
+            var test = CraneManifest.sample(held);
+            if (test == null) return Component.translatable(KEY + "invalid");
+            sample = test.copyWithCount(1);
+        } else dial = RailBill.next(dial);
+        received = null;
+        state = State.WAIT;
+        signal = progress = 0;
+        publish(server, true);
+        return readout();
+    }
+
+    @Override public void onLoad() {
+        super.onLoad();
+        if (level instanceof ServerLevel server) schedule(server, 2);
+    }
+
+    private void schedule(ServerLevel server, int time) {
+        if (!isRemoved() && !server.getBlockTicks().hasScheduledTick(worldPosition, getBlockState().getBlock()))
+            server.scheduleTick(worldPosition, getBlockState().getBlock(), time);
+    }
+
+    private boolean live(ServerLevel server) {
+        return FreightBay.online(server, worldPosition) && server == getLevel() &&
+                TransportBlockEntity.present(server, worldPosition) == this;
+    }
+
+    private static boolean berth(ServerLevel server, BlockPos rail, Direction facing) {
+        if (!TransportBlockEntity.available(server, rail)) return false;
+        var track = server.getBlockState(rail);
+        return track.is(Blocks.RAIL) && track.getValue(RailBlock.SHAPE) ==
+                (facing.getAxis() == Direction.Axis.X ? RailShape.EAST_WEST : RailShape.NORTH_SOUTH);
+    }
+
+    private static boolean aligned(MinecartChest cart, BlockPos rail, Direction facing) {
+        if (!cart.isAlive() || cart.isPassenger() || cart.isVehicle() || !cart.isOnRails()
+                || cart.getClass() != MinecartChest.class || cart.getContainerLootTable() != null
+                || !rail.equals(cart.getCurrentBlockPosOrRailBelow())) return false;
+        var velocity = cart.getDeltaMovement();
+        double along = velocity.x * facing.getStepX() + velocity.z * facing.getStepZ();
+        return along * along <= 0.0001 && velocity.lengthSqr() < .0004;
+    }
+
+    private boolean accepts(ItemStack stack) {
+        Item type = sample.isEmpty() ? CraneManifest.direct(stack) : CraneManifest.article(stack);
+        return type != null && (sample.isEmpty() || sample.is(type));
+    }
+
+    private int count(Container inventory) {
+        int articles = 0;
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            var slot = inventory.getItem(i);
+            if (accepts(slot)) articles += slot.getCount();
+        }
+        return articles;
+    }
+
+    private record Shift(int from, int to, ItemStack moved) {}
+
+    private @Nullable Shift plan(Container source, Container receiver, int room) {
+        for (int i = 0; i < source.getContainerSize(); i++) {
+            var stack = source.getItem(i);
+            if (!accepts(stack)) continue;
+            int n = RailBill.stroke(stack.getCount(), FreightBay.capacity(receiver, stack), room);
+            if (n == 0) continue;
+            var lot = stack.copyWithCount(n);
+            int slot = FreightBay.landing(receiver, lot);
+            if (slot != -1) return new Shift(i, slot, lot);
+        }
+        return null;
+    }
+
+    private boolean charge(ServerLevel server) {
+        if (wallet < RailBill.JOULES) {
+            int paid = PowerCableBlock.transfer(server, worldPosition, null,
+                    RailBill.JOULES - wallet, RailBill.JOULES, true);
+            if (paid > 0) {
+                wallet = Math.min(RailBill.JOULES, wallet + paid);
+                server.blockEntityChanged(worldPosition);
+            }
+        }
+        return wallet == RailBill.JOULES;
+    }
+
+    private static boolean exitClear(ServerLevel server, BlockPos rail, Direction facing, MinecartChest cart) {
+        var next = rail.relative(facing);
+        if (!TransportBlockEntity.available(server, next)) return false;
+        var state = server.getBlockState(next);
+        if (!(state.getBlock() instanceof BaseRailBlock track) || !BaseRailBlock.isRail(state)) return false;
+        var shape = state.getValue(track.getShapeProperty());
+        if (!appearsAtGrade(shape, facing)) return false;
+        return server.getEntitiesOfClass(AbstractMinecart.class, new AABB(next).deflate(.01),
+                other -> other != cart && other.isAlive()).isEmpty();
+    }
+
+    /// The second block is the first one that may bend or climb away.
+    /// A neighboring parallel line must never be mistaken for a departure.
+    private static boolean appearsAtGrade(RailShape shape, Direction facing) {
+        return switch (shape) {
+            case ASCENDING_NORTH -> facing == Direction.NORTH;
+            case ASCENDING_SOUTH -> facing == Direction.SOUTH;
+            case ASCENDING_EAST -> facing == Direction.EAST;
+            case ASCENDING_WEST -> facing == Direction.WEST;
+            case NORTH_SOUTH -> facing.getAxis() == Direction.Axis.Z;
+            case EAST_WEST -> facing.getAxis() == Direction.Axis.X;
+            case SOUTH_EAST -> facing == Direction.NORTH || facing == Direction.WEST;
+            case SOUTH_WEST -> facing == Direction.NORTH || facing == Direction.EAST;
+            case NORTH_EAST -> facing == Direction.SOUTH || facing == Direction.WEST;
+            case NORTH_WEST -> facing == Direction.SOUTH || facing == Direction.EAST;
+        };
+    }
+
+    private boolean roomAbove(ServerLevel server, BlockPos rail) {
+        return TransportBlockEntity.available(server, rail.above())
+                && TransportBlockEntity.available(server, worldPosition.above())
+                && server.getBlockState(rail.above()).getCollisionShape(server, rail.above()).isEmpty()
+                && server.getBlockState(worldPosition.above()).getCollisionShape(server, worldPosition.above()).isEmpty();
+    }
+
+    /// Commit exactly once. Cart mutations do not notify blocks. Publish the
+    /// warehouse change last, so synchronous comparator callbacks see the final state.
+    private void exchange(ServerLevel server, MinecartChest cart, Container bay, Shift shift) {
+        boolean load = limit() > 0;
+        var source = load ? bay : cart;
+        var target = load ? cart : bay;
+        var delivery = shift.moved();
+        var stored = target.getItem(shift.to());
+        var merged = delivery.copyWithCount(stored.getCount() + delivery.getCount());
+        var left = source.getItem(shift.from()).copy();
+        left.shrink(delivery.getCount());
+        badge = new ItemStack(delivery.getItem());
+        outward = load;
+        moved = server.getGameTime();
+        wallet = 0;
+        if (load) {
+            target.setItem(shift.to(), merged);
+            source.setItem(shift.from(), left);
+        } else {
+            received = cart.getUUID();
+            source.setItem(shift.from(), left);
+            target.setItem(shift.to(), merged);
+        }
+        cart.setChanged();
+        bay.setChanged();
+    }
+
+    void advance(ServerLevel server) {
+        var facing = face();
+        var rail = worldPosition.relative(facing);
+        boolean attached = live(server) && berth(server, rail, facing);
+        schedule(server, attached ? RailBill.PERIOD : 20);
+        if (!attached) {
+            show(server, State.RAIL, 0, 0, false);
+            return;
+        }
+        var in = new AABB(rail).deflate(.02);
+        var wagons = server.getEntitiesOfClass(AbstractMinecart.class, in);
+        if (wagons.isEmpty()) {
+            if (received != null) { received = null; server.blockEntityChanged(worldPosition); }
+            show(server, State.FREE, 0, 0, false);
+            return;
+        }
+        if (wagons.size() != 1 || !(wagons.getFirst() instanceof MinecartChest cart)
+                || !aligned(cart, rail, facing)) {
+            show(server, State.ARRIVAL, 0, 1, false);
+            return;
+        }
+        int n = count(cart);
+        boolean load = limit() > 0;
+        boolean complete = load ? n >= limit() : n == 0 && cart.getUUID().equals(received);
+        int meter = RailBill.indication(n, limit(), complete);
+        if (server.hasNeighborSignal(worldPosition)) {
+            show(server, State.HELD, n, meter, false);
+            return;
+        }
+        if (!roomAbove(server, rail)) {
+            show(server, State.ROOF, n, meter, false);
+            return;
+        }
+        if (complete) {
+            if (!exitClear(server, rail, facing, cart)) {
+                show(server, State.JAM, n, meter, false);
+                return;
+            }
+            int setting = dial;
+            if (!charge(server)) {
+                show(server, State.LOW, n, meter, false);
+                return;
+            }
+            if (!live(server) || facing != face() || !berth(server, rail, facing)
+                    || dial != setting || !roomAbove(server, rail)
+                    || server.hasNeighborSignal(worldPosition) || !aligned(cart, rail, facing)
+                    || !exitClear(server, rail, facing, cart) || count(cart) != n) return;
+            received = null;
+            wallet = 0;
+            moved = server.getGameTime();
+            badge = ItemStack.EMPTY;
+            cart.setDeltaMovement(.39 * facing.getStepX(), 0, .39 * facing.getStepZ());
+            cart.needsSync = true;
+            show(server, State.DEPART, n, 15, true);
+            return;
+        }
+        if (!load && n == 0) {
+            show(server, cart.isEmpty() ? State.WAIT : State.WRONG, n, meter, false);
+            return;
+        }
+        var rear = worldPosition.relative(facing.getOpposite());
+        var bay = FreightBay.find(server, rear);
+        if (bay == null) {
+            show(server, State.BAY, n, meter, false);
+            return;
+        }
+        var source = load ? bay : cart;
+        var dest = load ? cart : bay;
+        int room = load ? limit() - n : n;
+        if (plan(source, dest, room) == null) {
+            show(server, load && count(source) == 0 ? State.STOCK : State.FULL, n, meter, false);
+            return;
+        }
+        int setting = dial;
+        if (!charge(server)) {
+            show(server, State.LOW, n, meter, false);
+            return;
+        }
+        if (!live(server) || facing != face() || !berth(server, rail, facing) || !roomAbove(server, rail)
+                || dial != setting || server.hasNeighborSignal(worldPosition)
+                || !aligned(cart, rail, facing) || FreightBay.find(server, rear) != bay || count(cart) != n) return;
+        var fresh = plan(source, dest, room);
+        if (fresh == null) return;
+        exchange(server, cart, bay, fresh);
+        if (!live(server)) return;
+        int after = count(cart);
+        show(server, State.STROKE, after, RailBill.indication(after, limit(),
+                load ? after >= limit() : after == 0), true);
+    }
+
+    private void show(ServerLevel server, State next, int count, int reading, boolean force) {
+        boolean notify = reading != signal;
+        if (!notify && state == next && count == progress && !force) return;
+        state = next;
+        progress = count;
+        signal = reading;
+        publish(server, notify);
+    }
+
+    private void publish(ServerLevel server, boolean notify) {
+        if (!live(server)) return;
+        server.blockEntityChanged(worldPosition);
+        var block = getBlockState();
+        server.sendBlockUpdated(worldPosition, block, block, Block.UPDATE_CLIENTS);
+        if (notify) ComparatorOutput.updateTransport(server, worldPosition, block.getBlock());
+    }
+
+    @Override protected void saveAdditional(ValueOutput out) {
+        super.saveAdditional(out);
+        out.putInt("step", dial);
+        out.store("sample", ItemStack.OPTIONAL_CODEC, sample);
+        out.putInt("traction", wallet);
+        out.putInt("freight", progress);
+        out.putInt("signal", signal);
+        out.putString("state", state.name());
+        out.putBoolean("forward", outward);
+        out.putLong("moved", moved);
+        out.store("stamp", ItemStack.OPTIONAL_CODEC, badge);
+        if (received != null) {
+            out.putLong("wagon1", received.getMostSignificantBits());
+            out.putLong("wagon2", received.getLeastSignificantBits());
+        }
+    }
+
+    @Override protected void loadAdditional(ValueInput in) {
+        super.loadAdditional(in);
+        dial = RailBill.clamp(in.getIntOr("step", RailBill.DEFAULT));
+        sample = in.read("sample", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        wallet = Math.clamp(in.getIntOr("traction", 0), 0, RailBill.JOULES);
+        progress = Math.clamp(in.getIntOr("freight", 0), 0, 1728);
+        signal = Math.clamp(in.getIntOr("signal", 0), 0, 15);
+        outward = in.getBooleanOr("forward", false);
+        moved = in.getLongOr("moved", -1);
+        badge = in.read("stamp", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        try {
+            state = State.valueOf(in.getStringOr("state", "RAIL"));
+        } catch (IllegalArgumentException invalid) {
+            state = State.RAIL;
+        }
+        long most = in.getLongOr("wagon1", 0), least = in.getLongOr("wagon2", 0);
+        received = most != 0 || least != 0 ? new UUID(most, least) : null;
+    }
+
+    @Override public ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
+        var tag = saveCustomOnly(registries);
+        tag.remove("wagon1");
+        tag.remove("wagon2");
+        return tag;
+    }
+}

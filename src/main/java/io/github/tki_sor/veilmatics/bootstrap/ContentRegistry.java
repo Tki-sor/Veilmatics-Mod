@@ -79,6 +79,8 @@ import io.github.tki_sor.veilmatics.server.ServiceDeckBlock;
 import io.github.tki_sor.veilmatics.server.CraneRailBlock;
 import io.github.tki_sor.veilmatics.server.CraneStopBlock;
 import io.github.tki_sor.veilmatics.server.CraneStopEntity;
+import io.github.tki_sor.veilmatics.server.ShuttleDockEntity;
+import io.github.tki_sor.veilmatics.server.ShuttleDockBlock;
 import io.github.tki_sor.veilmatics.server.RopewayStationEntity;
 import io.github.tki_sor.veilmatics.server.RopewayStationBlock;
 import io.github.tki_sor.veilmatics.server.BridgeCraneBlock;
@@ -96,6 +98,8 @@ import io.github.tki_sor.veilmatics.server.CaseRollerBlock;
 import io.github.tki_sor.veilmatics.server.CaseRollerEntity;
 import io.github.tki_sor.veilmatics.server.TransferTrayBlock;
 import io.github.tki_sor.veilmatics.server.TransferTrayEntity;
+import io.github.tki_sor.veilmatics.server.PickerArmBlock;
+import io.github.tki_sor.veilmatics.server.PickerArmEntity;
 import io.github.tki_sor.veilmatics.server.DispatchTableBlock;
 import io.github.tki_sor.veilmatics.server.DispatchTableEntity;
 import io.github.tki_sor.veilmatics.server.StackerBlock;
@@ -453,6 +457,11 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> CRANE_STOP_ITEM = ITEMS.registerSimpleBlockItem(CRANE_STOP);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CraneStopEntity>> CRANE_STOP_ENTITY =
             ENTITIES.register("crane_stop", () -> new BlockEntityType<>(CraneStopEntity::new, CRANE_STOP.get()));
+    public static final DeferredBlock<ShuttleDockBlock> SHUTTLE_DOCK = BLOCKS.registerBlock(
+            "shuttle_dock", ShuttleDockBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> SHUTTLE_DOCK_ITEM = ITEMS.registerSimpleBlockItem(SHUTTLE_DOCK);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ShuttleDockEntity>> SHUTTLE_DOCK_ENTITY =
+            ENTITIES.register("shuttle_dock", () -> new BlockEntityType<>(ShuttleDockEntity::new, SHUTTLE_DOCK.get()));
     public static final DeferredBlock<RopewayStationBlock> ROPEWAY_STATION = BLOCKS.registerBlock(
             "ropeway_station", RopewayStationBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> ROPEWAY_STATION_ITEM = ITEMS.registerSimpleBlockItem(ROPEWAY_STATION);
@@ -561,6 +570,11 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> TRANSFER_TRAY_ITEM = ITEMS.registerSimpleBlockItem(TRANSFER_TRAY);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<TransferTrayEntity>> TRAY_CELLS =
             ENTITIES.register("tray_cells", () -> new BlockEntityType<>(TransferTrayEntity::new, TRANSFER_TRAY.get()));
+    public static final DeferredBlock<PickerArmBlock> PICKER_ARM = BLOCKS.registerBlock(
+            "picker_arm", PickerArmBlock::new, properties -> machine(properties).noOcclusion());
+    public static final DeferredItem<BlockItem> PICKER_ARM_ITEM = ITEMS.registerSimpleBlockItem(PICKER_ARM);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PickerArmEntity>> PICKER_SERVO =
+            ENTITIES.register("picker_servo", () -> new BlockEntityType<>(PickerArmEntity::new, PICKER_ARM.get()));
 
     public static final DeferredBlock<StackerBlock> STACKER = BLOCKS.registerBlock(
             "stacker", StackerBlock::new, properties -> machine(properties).noOcclusion());
@@ -675,6 +689,7 @@ public final class ContentRegistry {
                     output.accept(PRISM_MIRROR_ITEM.get());
                     output.accept(PRISM_SELECTOR_ITEM.get());
                     output.accept(CRANE_RAIL_ITEM.get());
+                    output.accept(SHUTTLE_DOCK_ITEM.get());
                     output.accept(ROPEWAY_STATION_ITEM.get());
                     output.accept(BRIDGE_CRANE_ITEM.get());
                     output.accept(CRANE_STOP_ITEM.get());
@@ -701,6 +716,7 @@ public final class ContentRegistry {
                     output.accept(DISPATCH_TABLE_ITEM.get());
                     output.accept(CASE_ROLLER_ITEM.get());
                     output.accept(TRANSFER_TRAY_ITEM.get());
+                    output.accept(PICKER_ARM_ITEM.get());
                     output.accept(STACKER_ITEM.get());
                     output.accept(FLUID_PIPE_ITEM.get());
                     output.accept(SADDLE_PIPE_ITEM.get());

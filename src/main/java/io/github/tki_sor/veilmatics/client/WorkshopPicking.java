@@ -103,7 +103,7 @@ public final class WorkshopPicking {
                     }
                 } else if (!hit.isInside() && face.getAxis().isHorizontal()
                         && (sensor || tally || bridge || drive || collector || vessel || bracket
-                        || PlanPlacement.powerPart(held))) {
+                        || PlanPlacement.powerPart(held) || PipeSketch.holds(held))) {
                     var base = level.getBlockState(target);
                     boolean liftShaft = drive && PlanPlacement.liftShaft(level, target, base, held, face);
                     boolean contact;
@@ -115,6 +115,7 @@ public final class WorkshopPicking {
                     else if (bracket) contact = PlanPlacement.frameMount(base, held, face);
                     else if (drive) contact = liftShaft || PlanPlacement.shaftEnd(base, face)
                             || PlanPlacement.shaftMount(held, base, face);
+                    else if (PipeSketch.holds(held)) contact = PipeSketch.support(target, base, face, held);
                     else contact = PlanPlacement.powerPort(base, face, held);
                     var next = target.relative(face);
                     if (contact && loaded(level, next) && level.getWorldBorder().isWithinBounds(next)
@@ -149,7 +150,7 @@ public final class WorkshopPicking {
                         || held.is(ContentRegistry.STOCK_GATE_ITEM.get()) && StockGateBlock.storage(base)
                         || PlanPlacement.collectorCap(level, support, base, held, Direction.UP)
                         || PlanPlacement.vesselMount(base, held, Direction.UP);
-                if (cable || tower || exactCap) {
+                if (cable || tower || exactCap || PipeSketch.support(support, base, Direction.UP, held)) {
                     var start = origin.y > layer + 0.002 ? point.add(ray.scale(0.002 / ray.y)) : origin;
                     hit = base.getShape(level, support, context).clip(start, layerPoint(origin, ray, layer - 1), support);
                     if (hit == null || hit.isInside() || hit.getDirection() != Direction.UP) return;

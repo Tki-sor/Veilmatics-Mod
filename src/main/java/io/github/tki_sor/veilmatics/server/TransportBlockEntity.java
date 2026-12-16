@@ -484,6 +484,40 @@ public final class TransportBlockEntity extends BlockEntity {
         return waitingForOutput(server.getGameTime()) ? Billet.READY : Billet.WAITING;
     }
 
+    /// The arm is a consumer at the head of the belt, never a second
+    /// extractor alongside a moving belt or a bypass around a raised stop.
+    ItemStack pickAtMouth(ServerLevel level, BlockPos arm, @Nullable ItemStack required) {
+        if (!(getBlockState().getBlock() instanceof TransportBlock.Belt)
+                || !available(level, worldPosition) || present(level, worldPosition) != this
+                || getLevel() != level || level.getBlockState(worldPosition) != getBlockState()
+                || !outlet(TransportBlock.output(getBlockState())).equals(arm)
+                || !clear(level) || !waitingForOutput(level.getGameTime()) || cargo.getCount() != 1
+                || !ComparatorOutput.canNotify(level, worldPosition)) return ItemStack.EMPTY;
+        if (required == null) return cargo.copy();
+        if (!ItemStack.isSameItemSameComponents(required, cargo)) return ItemStack.EMPTY;
+        ItemStack taken = cargo;
+        cargo = ItemStack.EMPTY;
+        recordDelivery(level, taken.getItem());
+        publish(level);
+        return taken;
+    }
+
+    boolean receivePick(ServerLevel level, BlockPos arm, Direction output, ItemStack one, boolean commit) {
+        if (!(getBlockState().getBlock() instanceof TransportBlock.Belt) || !output.getAxis().isHorizontal()
+                || !available(level, worldPosition) || present(level, worldPosition) != this
+                || getLevel() != level || level.getBlockState(worldPosition) != getBlockState()
+                || !arm.relative(output).equals(worldPosition) || one.getCount() != 1
+                || intake(level, arm, one.getItem()) != OutletWait.QUEUED
+                || !ComparatorOutput.canNotify(level, worldPosition)) return false;
+        if (getBlockState().getValue(TransportBlock.FACING) != output && yieldsToOpposite(level, output, true)) return false;
+        if (commit) {
+            cargo = one;
+            entrySide = output.getOpposite();
+            publish(level);
+        }
+        return true;
+    }
+
     boolean takeBillet(ServerLevel server, BlockPos press) {
         if (intakeReason(server, press) != Billet.READY) return false;
         cargo = ItemStack.EMPTY;
