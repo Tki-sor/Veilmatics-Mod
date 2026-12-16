@@ -13,9 +13,9 @@ import net.minecraft.world.level.chunk.LevelChunk;
 /// recipe for a synthetic result. Draw comes from the terminal's rolling 10t
 /// meter; items count successful hand-offs during at most 80t. A motor and its
 /// press share a drive but not two loads. A locator does not sell a second kit.
-record ModuleBench(int itemId, int watts, int sampleTicks, int items, int batches,
+public record ModuleBench(int itemId, int watts, int sampleTicks, int items, int batches,
                    int milliItemsPerMinute, Stop stop, int supply) {
-    enum Stop { UNKNOWN, IDLE, RUNNING, MATERIAL, OUTPUT, POWER, WATER, PAUSED, AXLE, CALIBRATING }
+    public enum Stop { UNKNOWN, IDLE, RUNNING, MATERIAL, OUTPUT, POWER, WATER, PAUSED, AXLE, CALIBRATING, OUT_OF_REACH, REPLACED }
 
     static final ModuleBench NONE = new ModuleBench(0, -1, 0, 0, 0, 0, Stop.UNKNOWN);
 

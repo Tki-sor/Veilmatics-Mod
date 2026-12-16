@@ -7,6 +7,7 @@ import static io.github.tki_sor.veilmatics.server.ModuleRule.bit;
 import static net.minecraft.core.Direction.*;
 import static net.minecraft.world.level.block.Rotation.CLOCKWISE_90;
 
+import com.mojang.authlib.GameProfile;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock.Joint;
 import io.github.tki_sor.veilmatics.server.ModuleRule.Site;
@@ -18,6 +19,7 @@ import io.github.tki_sor.veilmatics.simulation.VaneWindow;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -27,7 +29,10 @@ import net.minecraft.gametest.framework.TestData;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -44,18 +49,20 @@ public final class WaterModuleGameTests {
     private static final WaterModules RULE = new WaterModules();
     private static final Identifier TURN = id("hydraulic_drawing");
     private static final Identifier CUT = id("hydraulic_cut");
+    private static final Identifier STACK = id("hydraulic_tower_purchase");
     private static Identifier id(String name) { return Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, name); }
 
     @SubscribeEvent public static void functions(RegisterEvent event) {
         event.register(Registries.TEST_FUNCTION, registry -> {
             registry.register(TURN, WaterModuleGameTests::turn);
             registry.register(CUT, WaterModuleGameTests::cut);
+            registry.register(STACK, WaterModuleGameTests::stack);
         });
     }
 
     @SubscribeEvent public static void register(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(TURN);
-        for (var key : List.of(TURN,CUT)) {
+        for (var key : List.of(TURN,CUT,STACK)) {
             var data = new TestData<>(environment, id("workshop_test"), 100, 0, true);
             event.registerTest(key, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, key), data));
         }
@@ -88,6 +95,67 @@ public final class WaterModuleGameTests {
         var state = SURGE_TANK.get().defaultBlockState();
         level.setBlockAndUpdate(pos, state);
         t.assertTrue(MachinePorts.resolve(level,pos,state).with(WATER,mouth).write(level,pos,state), "route tank");
+    }
+
+    /// The same purchase path as the workshop, with a short cut through
+    /// the height range and a fully rotated collector on an empty site.
+    private static void stack(GameTestHelper t) {
+        var level = t.getLevel();
+        var from = t.absolutePos(new BlockPos(2, 1, 2));
+        var to = from.east(4);
+        var old = from.east(3).south(4);
+        var player = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "reservoir"));
+        player.setPos(Vec3.atBottomCenterOf(from.east(2).south(2)));
+        WorkshopReach.apply(player, NORTH);
+        tank(t, from, EAST);
+        var riser = RISER_GLASS.get().defaultBlockState();
+        var pipe = FLUID_PIPE.get().defaultBlockState();
+        level.setBlockAndUpdate(from.above(), riser);
+        level.setBlockAndUpdate(from.above(2), RAIN_CROWN.get().defaultBlockState());
+        level.setBlockAndUpdate(from.east().above(2), RAIN_TROUGH.get().defaultBlockState()
+                .setValue(RainTroughBlock.FACING, WEST));
+        level.setBlockAndUpdate(from.east(), pipe);
+        FluidPipeBlock.refreshMachinePorts(level, from.east(), pipe);
+        fill(t, from.east(), 17_750);
+        t.assertTrue(ProcessBuffer.adjustValve(level, from, 1), "Keep one bucket");
+        var pattern = ModuleDrawing.capture(player, from, from.east().above(2));
+        var baseOnly = ModuleDrawing.capture(player, from, from);
+        t.assertValueEqual(pattern.parts.size(), 5, "Foot, course, collector, roof tile and pipe");
+        t.assertValueEqual(new ModulePlacement(player, pattern, to, CLOCKWISE_90).issue,
+                ModuleIssue.STOCK, "No tower before all five parts are paid");
+        int slot = 9;
+        for (var cost : pattern.bill)
+            player.getInventory().setItem(slot++, new ItemStack(cost.item(), cost.count()));
+
+        tank(t, old, WEST);
+        level.setBlockAndUpdate(old.above(), riser);
+        level.setBlockAndUpdate(old.west(), pipe);
+        FluidPipeBlock.refreshMachinePorts(level, old.west(), pipe);
+        fill(t, old.west(), 16_750);
+        level.removeBlock(old.west(), false);
+        level.removeBlock(old, false);
+        t.assertValueEqual(ProcessBuffer.water(level, old.above()), 750, "Detached glass keeps its water");
+        var rejected = new ModulePlacement(player, baseOnly, old, CLOCKWISE_90);
+        t.assertValueEqual(rejected.issue, ModuleIssue.CROSSED, "Do not adopt a dangling tank");
+        t.assertTrue(level.isEmptyBlock(old) && new ModuleStock(player, pattern.bill).missing == 0,
+                "Refused survey neither spends nor installs");
+        var build = new ModulePlacement(player, pattern, to, CLOCKWISE_90);
+        t.assertValueEqual(build.issue, ModuleIssue.CLEAR, "Full tower on clean pad");
+        build.build();
+        t.assertTrue(player.getInventory().isEmpty(), "Exact payment");
+        t.assertValueEqual(ProcessBuffer.water(level, to) + ProcessBuffer.water(level, to.above()),
+                0, "No duplicate liquid");
+        t.assertValueEqual(ProcessBuffer.valve(level, to).floorBuckets(), 1, "Copied reserve");
+        var tile = to.south().above(2);
+        t.assertValueEqual(level.getBlockState(tile).getValue(RainTroughBlock.FACING), NORTH,
+                "Roof falls towards its rotated drain");
+        t.assertValueEqual(RainTroughBlock.drain(level, tile), to.above(2), "Gravity reaches the new collector");
+        fill(t, to.south(), 16_375);
+        t.assertValueEqual(ProcessBuffer.water(level, to.above()), 375, "Water comes from the new inlet");
+        t.assertValueEqual(ProcessBuffer.water(level, from.above()), 1_750, "Source undisturbed");
+        t.assertValueEqual(ProcessBuffer.water(level, old.above()), 750, "Detached tank still separate");
+        WorkshopReach.apply(player, null);
+        t.succeed();
     }
 
     private static void turn(GameTestHelper t) {

@@ -31,6 +31,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 
 @EventBusSubscriber(modid = Veilmatics.MOD_ID)
 public final class ModuleBuildTest {
+    private static final Identifier TRIAL = id("module_trial");
     private static final Identifier QUOTES = id("module_quotes");
     private static final Identifier FLOOR = id("module_floor");
     private static final Identifier TURN = id("module_paid_turn");
@@ -39,6 +40,7 @@ public final class ModuleBuildTest {
 
     @SubscribeEvent public static void functions(RegisterEvent event) {
         event.register(Registries.TEST_FUNCTION, r -> {
+            r.register(TRIAL, ModuleBuildTest::trial);
             r.register(TURN, ModuleBuildTest::turn);
             r.register(FLOOR, ModuleBuildTest::floor);
             r.register(QUOTES, ModuleBuildTest::quotes);
@@ -48,7 +50,7 @@ public final class ModuleBuildTest {
 
     @SubscribeEvent public static void register(RegisterGameTestsEvent event) {
         var env = event.registerEnvironment(TURN);
-        for (var key : List.of(TURN, EDGE, QUOTES, FLOOR)) {
+        for (var key : List.of(TURN, EDGE, QUOTES, FLOOR, TRIAL)) {
             var test = new TestData<>(env, id("workshop_test"), 60, 0, true);
             event.registerTest(key, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, key), test));
         }
@@ -86,6 +88,74 @@ public final class ModuleBuildTest {
         var view = session.handle(p,wire(ModuleNet.Request.CODEC,req));
         if (view == null) throw new AssertionError("Missing reply for " + action);
         return wire(ModuleNet.Report.CODEC,view);
+    }
+
+    private static ModuleTrial.Log reading(ModuleSession session, FakePlayer player, long ticket, int previous) {
+        player.tickCount += 10;
+        var request = wire(ModuleTrial.Ask.CODEC, new ModuleTrial.Ask(player.tickCount, ticket, previous));
+        var result = session.compare(player, request);
+        if (result == null) throw new AssertionError("Missing trial reply");
+        return wire(ModuleTrial.Log.CODEC, result);
+    }
+
+    /// The request does not carry coordinates. Only paid stamps become
+    /// destinations, even after the live drawing is released.
+    private static void trial(GameTestHelper t) {
+        var level = t.getLevel();
+        var from = new BlockPos(2,2,2);
+        var to = new BlockPos(6,2,2);
+        var src = t.absolutePos(from);
+        var dst = t.absolutePos(to);
+        var player = worker(t,src.south(2).east(2));
+        t.setBlock(from,BELT.get().defaultBlockState().setValue(TransportBlock.FACING,EAST));
+        t.setBlock(from.east(),MECHANICAL_PRESS.get().defaultBlockState().setValue(MechanicalPressBlock.FACING,EAST));
+        WorkshopMeter.press(level,src.east(),true);
+        ModuleBench.press(level,src.east(),ModuleBench.Stop.OUTPUT);
+        var session = new ModuleSession();
+        var draft = command(session,player,1,ModuleNet.Action.CAPTURE,0,0,0,src,src.east());
+        t.assertValueEqual(draft.issue(),ModuleIssue.CLEAR,"Survey with recent press history");
+        long id = draft.ticket();
+        t.assertTrue(reading(session,player,0,0).invalid(),"No placement yet");
+        t.assertTrue(reading(session,player,id+1,0).invalid(),"A guessed survey is not authorised");
+        var first = reading(session,player,id,0);
+        t.assertValueEqual(first.count(),0,"Preview does not add machines to a test");
+        t.assertValueEqual(first.stations().size(),1,"Motor-less press only, no receipt for a belt");
+        t.assertTrue(first.stations().getFirst().initial().items()==1
+                && first.stations().getFirst().initial().watts()==-1,"No synthetic power or item rate");
+        t.assertTrue(session.compare(player,new ModuleTrial.Ask(200,id,0))==null,"Polling is bounded");
+        var refused = command(session,player,2,ModuleNet.Action.REVIEW,id,0,1,dst,dst);
+        t.assertValueEqual(refused.issue(),ModuleIssue.STOCK,"Preview without a budget");
+        t.assertTrue(reading(session,player,0,0).invalid(),"A stock refusal has no target");
+        supply(player,ModuleDrawing.capture(player,src,src.east()));
+        var ready = command(session,player,3,ModuleNet.Action.REVIEW,id,0,1,dst,dst);
+        t.assertValueEqual(ready.issue(),ModuleIssue.CLEAR,"Placement can proceed");
+        var built = command(session,player,4,ModuleNet.Action.BUILD,id,3,1,dst,dst);
+        t.assertValueEqual(built.issue(),ModuleIssue.CLEAR,"First footprint paid");
+        ModuleBench.press(level,src.east(),ModuleBench.Stop.MATERIAL);
+        ModuleBench.press(level,dst.south(),ModuleBench.Stop.AXLE);
+        var log = reading(session,player,id,0);
+        var entry = log.stations().getFirst();
+        t.assertTrue(log.number()==1 && log.turn()==CLOCKWISE_90 && log.origin().equals(src)
+                && log.copy().equals(dst),"Map the matching workstation through rotation");
+        t.assertValueEqual(entry.initial().stop(),ModuleBench.Stop.OUTPUT,"Cut-time state remains frozen");
+        t.assertValueEqual(entry.origin().stop(),ModuleBench.Stop.MATERIAL,"Re-read old workcell");
+        t.assertTrue(entry.copy().stop()==ModuleBench.Stop.AXLE
+                && entry.copy().items()==0,"Matching new press without its own stock");
+        t.assertTrue(reading(session,player,id,1).invalid(),"No phantom second placement");
+        session.handle(player,new ModuleNet.Request(5,ModuleNet.Action.RELEASE.ordinal(),id,0,0,dst,dst));
+        t.assertTrue(reading(session,player,id,0).invalid(),"Cut cannot outlive release");
+        t.assertValueEqual(reading(session,player,0,0).number(),1,"An explicit request reopens the paid test");
+        t.setBlock(to.south(),Blocks.BRICKS);
+        t.assertValueEqual(reading(session,player,0,0).stations().getFirst().copy().stop(),
+                ModuleBench.Stop.REPLACED,"A replacement does not masquerade as an idle machine");
+        player.setPos(Vec3.atBottomCenterOf(src.south(60)));
+        var distant = reading(session,player,0,0).stations().getFirst();
+        t.assertTrue(distant.origin().stop()==ModuleBench.Stop.OUT_OF_REACH
+                && distant.copy().stop()==ModuleBench.Stop.OUT_OF_REACH,"No remote meter reads");
+        player.tickCount += ModuleSession.SESSION + 1;
+        t.assertTrue(reading(session,player,0,0).invalid(),"A build record expires");
+        WorkshopReach.update(player.getAttribute(Attributes.BLOCK_INTERACTION_RANGE),false);
+        t.succeed();
     }
 
     private static void quotes(GameTestHelper t) {

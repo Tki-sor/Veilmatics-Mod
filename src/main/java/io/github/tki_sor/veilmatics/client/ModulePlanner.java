@@ -5,6 +5,7 @@ import io.github.tki_sor.veilmatics.server.ModuleIssue;
 import io.github.tki_sor.veilmatics.server.ModuleNet.Action;
 import io.github.tki_sor.veilmatics.server.ModuleNet.Report;
 import io.github.tki_sor.veilmatics.server.ModuleNet.Request;
+import io.github.tki_sor.veilmatics.server.ModuleTrial;
 import io.github.tki_sor.veilmatics.simulation.ModuleSpan;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -45,6 +46,9 @@ public final class ModulePlanner {
 
     @SubscribeEvent
     static void register(RegisterClientPayloadHandlersEvent event) {
+        event.register(ModuleTrial.Log.TYPE, (report, context) -> {
+            if (Minecraft.getInstance().gui.screen() instanceof ModuleTrialScreen book) book.receive(report);
+        });
         event.register(Report.TYPE, (report, context) -> {
             var m = current();
             if (m != null) m.receive(report);

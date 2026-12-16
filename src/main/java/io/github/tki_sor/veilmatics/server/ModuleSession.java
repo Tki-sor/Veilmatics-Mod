@@ -32,7 +32,8 @@ import org.jspecify.annotations.Nullable;
 @EventBusSubscriber(modid = Veilmatics.MOD_ID)
 final class ModuleSession {
     private static final Map<ServerPlayer, ModuleSession> WORKERS = new WeakHashMap<>();
-    private static final int SESSION = 12_000, QUOTE = 100;
+    static final int SESSION = 12_000;
+    private static final int QUOTE = 100;
     private static final Rotation[] TURNS = Rotation.values();
     private static final Action[] ACTIONS = Action.values();
     private static final ModuleSpan BLANK = new ModuleSpan(0, 0, 0);
@@ -43,12 +44,14 @@ final class ModuleSession {
                     && now - tick >= 0 && now - tick <= QUOTE;
         }
     }
-    private record Plan(long ticket, ResourceKey<Level> dimension, ModuleDrawing sheet) {}
+    private record Plan(long ticket, ResourceKey<Level> dimension, ModuleDrawing sheet, ModuleLogbook trial) {}
 
     private @Nullable Plan live;
     private @Nullable Price price;
     private int touched, lastQuery = -10, lastCut = -10;
     private long ticket;
+    private @Nullable ModuleLogbook latest;
+    private int lastRead = -10;
 
     @SubscribeEvent static void logout(PlayerEvent.PlayerLoggedOutEvent e) { WORKERS.remove(e.getEntity()); }
     @SubscribeEvent static void respawn(PlayerEvent.PlayerRespawnEvent e) { WORKERS.remove(e.getEntity()); }
@@ -59,6 +62,31 @@ final class ModuleSession {
         var state = WORKERS.computeIfAbsent(actor, unused -> new ModuleSession());
         var reply = state.handle(actor, ask);
         if (reply != null) ctx.reply(reply);
+    }
+
+    static void compare(ModuleTrial.Ask ask, IPayloadContext ctx) {
+        if (!(ctx.player() instanceof ServerPlayer actor)) return;
+        var state = WORKERS.computeIfAbsent(actor, unused -> new ModuleSession());
+        var reply = state.compare(actor, ask);
+        if (reply != null) ctx.reply(reply);
+    }
+
+    ModuleTrial.@Nullable Log compare(ServerPlayer actor, ModuleTrial.Ask ask) {
+        int now = actor.tickCount;
+        if (ask.sequence() <= 0 || ask.ticket() < 0 || ask.previous() < 0 || ask.previous() >= ModuleTrial.COPIES
+                || now - lastRead >= 0 && now - lastRead < 10) return null;
+        lastRead = now;
+        if (!available(actor)) return ModuleLogbook.empty(ask);
+        var book = ask.ticket() == 0 ? latest : live == null ? null : live.trial;
+        if (book == null || (ask.ticket() == 0 ? !book.recent(now)
+                : ask.ticket() != book.ticket || now - touched < 0 || now - touched > SESSION))
+            return ModuleLogbook.empty(ask);
+        return book.read(actor, ask);
+    }
+
+    private static boolean available(ServerPlayer actor) {
+        return WorkshopReach.active(actor) && actor.containerMenu == actor.inventoryMenu && !actor.isSleeping()
+                && actor.isAlive() && !actor.isSpectator() && actor.mayBuild();
     }
 
     private static Report failure(Request ask, Action action, Refused why) {
@@ -76,8 +104,7 @@ final class ModuleSession {
             price = null;
             return null;
         }
-        if (!WorkshopReach.active(actor) || actor.containerMenu != actor.inventoryMenu || actor.isSleeping()
-                || !actor.isAlive() || actor.isSpectator() || !actor.mayBuild())
+        if (!available(actor))
             return failure(ask, action, new Refused(PROTECTED, ask.pin()));
         try {
             if (action == Action.CAPTURE) {
@@ -87,7 +114,8 @@ final class ModuleSession {
                 price = null;
                 if (ask.turns() != 0) return null;
                 var drawing = ModuleDrawing.capture(actor, ask.pin(), ask.corner());
-                live = new Plan(++ticket, actor.level().dimension(), drawing);
+                var book = new ModuleLogbook(actor, ++ticket, ask.pin(), drawing);
+                live = new Plan(ticket, actor.level().dimension(), drawing, book);
                 touched = now;
                 return report(ask, action, live, null, new ModuleStock(actor, drawing.bill));
             }
@@ -110,6 +138,8 @@ final class ModuleSession {
                 } else {
                     if (previous == null || !previous.marks.equals(site.marks)) throw new Refused(CHANGED, ask.pin());
                     site.build();
+                    plan.trial.built(now, ask.pin(), TURNS[ask.turns()]);
+                    latest = plan.trial;
                 }
             }
             return report(ask, action, plan, site, action == Action.BUILD && site.issue == CLEAR

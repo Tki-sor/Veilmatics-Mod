@@ -95,6 +95,16 @@ public final class CameraRail {
         return radius = maximum;
     }
 
+    /// The plan pivot lies on the construction plane. Vanilla checks a
+    /// ±0.1 block cube about it, so the four lower corners would start
+    /// inside the workshop floor on the very first frame back. Pull only
+    /// the pivot along the current view ray, keeping the eye and projection
+    /// exactly where they were. No wall or roof test is skipped on release.
+    static float leavingPlane(float boom, double forwardY) {
+        if (forwardY >= -.25) return boom; // interrupted near eye level
+        return (float) Math.max(0, boom + .125 / forwardY);
+    }
+
     static double zoom(double start, double end, long elapsed) {
         double left = 1 - Math.clamp((double) elapsed / WHEEL, 0, 1);
         return end + (start - end) * left * left * left;

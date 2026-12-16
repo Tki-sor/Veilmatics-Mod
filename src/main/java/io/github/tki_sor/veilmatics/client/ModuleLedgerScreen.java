@@ -23,7 +23,7 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
     private static final int W = 292, H = 199, ROWS = 5;
     private static final int PANEL = 0xff101c22, BLUE = 0xff213744, RIM = 0xff41596a;
     private static final int TEXT = 0xffe6eee9, PALE = 0xff9db4bd, BRASS = 0xffffc079, MINT = 0xff68e7c5;
-    private static final int MATERIAL = 0, RATE = 1, PREV = 2, NEXT = 3, EXIT = 4;
+    private static final int MATERIAL = 0, RATE = 1, TRIAL = 2, PREV = 3, NEXT = 4, EXIT = 5;
     private final ModulePlanner planner;
     private final Report report;
     private final List<Material> parts;
@@ -33,6 +33,7 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
     static void open(ModulePlanner m) {
         var r = m.review != null && !m.review.cells().isEmpty() ? m.review : m.source;
         if (r != null) Minecraft.getInstance().gui.setScreen(new ModuleLedgerScreen(m,r));
+        else ModuleTrialScreen.open(null,0);
     }
 
     private ModuleLedgerScreen(ModulePlanner m, Report r) {
@@ -51,6 +52,10 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
         if (planner != ModulePlanner.current()) onClose();
     }
 
+    void firstTab() { rate = false; page = 0; }
+
+    private void trial() { ModuleTrialScreen.open(this, report.ticket()); }
+
     private int pages() {
         return Math.max(1,Math.ceilDiv(rate ? report.products().size() : parts.size(), ROWS));
     }
@@ -58,7 +63,7 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
     private int hit(double mouseX, double mouseY) {
         double x = mouseX - (width - W)/2, y = mouseY - (height - H)/2;
         if (y >= 4 && y < 22 && x >= W-24 && x < W-4) return EXIT;
-        if (y >= 24 && y < 42 && x >= 7 && x < W-7) return x < W/2 ? MATERIAL : RATE;
+        if (y >= 24 && y < 42 && x >= 7 && x < W-7) return (int)(x-7)*3/(W-14);
         if (y >= H-23 && y < H-4 && x >= W-72 && x < W-6) {
             if (x < W-53 && page > 0) return PREV;
             if (x >= W-25 && page+1 < pages()) return NEXT;
@@ -79,6 +84,7 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
         if (tap != hit(event.x(), event.y())) return true;
         switch (tap) {
             case MATERIAL, RATE -> { rate = tap == RATE; page = 0; }
+            case TRIAL -> trial();
             case PREV -> page--;
             case NEXT -> page++;
             case EXIT -> onClose();
@@ -91,7 +97,7 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
         switch (e.key()) {
             case InputConstants.KEY_LEFT -> page = Math.max(0, page - 1);
             case InputConstants.KEY_RIGHT -> page = Math.min(pages() - 1, page + 1);
-            case InputConstants.KEY_TAB -> { rate = !rate; page = 0; }
+            case InputConstants.KEY_TAB -> { if (rate) trial(); else { rate = true; page = 0; } }
             default -> { return super.keyPressed(e); }
         }
         return true;
@@ -115,12 +121,13 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
         tail(g,Component.literal(span.width()+"×"+span.depth()+"×"+span.height()+"   /   "+report.cells().size()),
                 x+W-31,y+9,PALE);
         g.text(font,"×",x+W-17,y+9,hover == EXIT ? BRASS : TEXT,false);
-        for (int k = 0; k < 2; k++) {
-            int a = x + 7 + (W/2-7)*k, w = W/2-7;
-            boolean active = rate == (k == RATE);
+        for (int k = 0; k < 3; k++) {
+            int a = x + 7 + Math.ceilDiv((W-14)*k,3);
+            int w = x + 7 + Math.ceilDiv((W-14)*(k+1),3) - a;
+            boolean active = k == (rate ? RATE : MATERIAL);
             g.fill(a,y+24,a+w-1,y+42,active || hover == k ? BLUE : 0xff182830);
             if (active) g.fill(a+3,y+41,a+w-4,y+42,MINT);
-            Component tab = text(k == RATE ? "nameplate" : "materials");
+            Component tab = text(k == RATE ? "nameplate" : k == TRIAL ? "runs" : "materials");
             g.text(font,tab,a+(w-font.width(tab))/2,y+29,active ? MINT : PALE,false);
         }
         int n = rate ? report.products().size() : parts.size();

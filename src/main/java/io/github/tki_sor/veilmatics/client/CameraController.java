@@ -232,7 +232,9 @@ public final class CameraController {
         float boom = active() ? rail.radius() : 0;
         visibleYaw = camera.yRot();
         visiblePitch = camera.xRot();
-        var focus = camera.position().add(new Vec3(camera.forwardVector()).scale(boom));
+        var forward = new Vec3(camera.forwardVector());
+        if (planning) boom = CameraRail.leavingPlane(boom, forward.y);
+        var focus = camera.position().add(forward.scale(boom));
         rail.from(new CameraRail.Shot(focus, boom, visibleYaw, visiblePitch, camera.getFov()),
                 System.nanoTime(), duration);
     }

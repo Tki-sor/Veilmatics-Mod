@@ -8,7 +8,26 @@ import net.minecraft.world.phys.Vec3;
 final class CameraRailTest {
     private CameraRailTest() {}
 
+    private static void departure() {
+        Vec3 sheet = new Vec3(18.11, -53, 7.35);
+        for (int degree = 100; degree <= 320; degree++) {
+            var ray = Vec3.directionFromRotation(degree * .25F, 260.75F);
+            for (float length : new float[]{6, 10.25F, 15, 32, 72}) {
+                var eye = sheet.subtract(ray.scale(length));
+                float boom = CameraRail.leavingPlane(length, ray.y);
+                var aim = eye.add(ray.scale(boom));
+                if (aim.y - .1 <= sheet.y || boom >= length || length - boom > .30)
+                    throw new AssertionError("near-plane corners in floor: " + aim);
+                if (aim.subtract(ray.scale(boom)).distanceToSqr(eye) > 1E-16)
+                    throw new AssertionError("panned exit moved the eye");
+            }
+        }
+        if (CameraRail.leavingPlane(.05F, -.6) != 0 || CameraRail.leavingPlane(6F, 0) != 6F)
+            throw new AssertionError("reverse through eye level");
+    }
+
     static void check() {
+        departure();
         var rail = new CameraRail();
         Vec3 a = new Vec3(11, 65, 31);
         Vec3 b = new Vec3(3, 63, -17);

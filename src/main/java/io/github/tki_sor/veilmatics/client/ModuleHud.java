@@ -35,7 +35,7 @@ final class ModuleHud {
         private boolean enabled(ModulePlanner m) {
             if (this == MODULE || this == END) return true;
             if (m == null || m.busy()) return false;
-            if (this == BACK) return true;
+            if (this == BACK || this == BILL) return true;
             if (m.source == null) return false;
             return switch (this) {
                 case LESS -> m.gap > 0;
@@ -76,6 +76,7 @@ final class ModuleHud {
                 case BACK -> ClientEntry.UNDO;
                 case END -> ClientEntry.CLEAR;
             };
+            if (this == BILL && m != null && m.source == null) return text("trial.last");
             Component title = text("tool." + name().toLowerCase(Locale.ROOT));
             if (this == SIDE && m != null) title = title.copy().append(" · ").append(direction(m));
             return key != null && !key.isUnbound() ? title.copy().append("   [").append(key.getTranslatedKeyMessage()).append("]") : title;

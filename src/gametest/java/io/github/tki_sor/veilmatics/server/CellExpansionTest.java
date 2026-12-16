@@ -107,6 +107,16 @@ public final class CellExpansionTest {
             t.assertValueEqual(drawing.drawWatts, 2400, "Two 1 kW stations and one 400 W arm");
             t.assertValueEqual(drawing.supplyWatts, 0, "No battery or generator carried");
 
+            var forecast = ModuleForecast.evaluate(world, drawing);
+            t.assertValueEqual(forecast.size(), 1, "One constrained production line");
+            var line = forecast.getFirst();
+            t.assertValueEqual(line.itemId(), Item.getId(TRANSFER_TRAY_ITEM.get()), "Measured die output");
+            t.assertValueEqual(line.ratedMilli(), 120_000, "Nameplate remains distinct");
+            t.assertValueEqual(line.ceilingMilli(), 84_000, "One 60/min arm and two unrestricted 75/min crate feeds");
+            t.assertValueEqual(line.materialId(), 0, "Do not infer a filter from live bin contents");
+            t.assertTrue(drawing.parts.get(line.terminal()).shape().is(JIG_TABLE.get()), "Terminal table");
+            t.assertTrue(drawing.parts.get(line.limiting()).shape().is(PICKER_ARM.get()), "Slowest contributor");
+
             var pin = dst.offset(offset.rotate(CLOCKWISE_90));
             player.setPos(Vec3.atBottomCenterOf(dst.south(2).west(1)));
             var quote = new ModulePlacement(player, drawing, pin, CLOCKWISE_90);

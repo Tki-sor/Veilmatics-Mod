@@ -65,13 +65,15 @@ public final class ModuleNet {
         }
     }
 
-    private static Identifier id(String name) {
+    static Identifier id(String name) {
         return Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, name);
     }
 
     @SubscribeEvent public static void register(RegisterPayloadHandlersEvent event) {
         event.registrar("1").playToServer(Request.TYPE, Request.CODEC, ModuleSession::receive)
-                .playToClient(Report.TYPE, Report.CODEC);
+                .playToClient(Report.TYPE, Report.CODEC)
+                .playToServer(ModuleTrial.Ask.TYPE, ModuleTrial.Ask.CODEC, ModuleSession::compare)
+                .playToClient(ModuleTrial.Log.TYPE, ModuleTrial.Log.CODEC);
     }
 
     private static void write(ByteBuf out, Report r) {

@@ -11,6 +11,7 @@ import io.github.tki_sor.veilmatics.simulation.VaneWindow;
 import java.util.Set;
 import java.util.function.Function;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
@@ -102,7 +103,20 @@ final class WaterModules implements ModuleRule {
 
     @Override public BlockState place(Site s) { return PipeCut.place(s); }
 
-    @Override public int conflict(Site s) { return PipeCut.conflict(s); }
+    @Override public int conflict(Site s) {
+        int blocked = PipeCut.conflict(s);
+        var unit = s.state().getBlock();
+        if (!(unit instanceof SurgeTankBlock || unit instanceof RiserGlassBlock)) return blocked;
+        // An orphaned upper course keeps its contents after losing its foot.
+        // Restoring that stack must be deliberate, never a side effect of
+        // buying a new dry module in the vacant space under a high walkway.
+        var cap = s.pos().above();
+        if (s.inside(cap) || s.level().isOutsideBuildHeight(cap)) return blocked;
+        var overhead = PowerCableBlock.loaded(s.level(), cap);
+        if (overhead == null || overhead.getBlock() instanceof RiserGlassBlock
+                || overhead.getBlock() instanceof RainCrownBlock) blocked |= bit(Direction.UP);
+        return blocked;
+    }
 
     /// Also checked on process machines handled by the assembly and power rules.
     static int terminalConflict(Site s) { return PipeCut.terminalConflict(s); }
