@@ -9,11 +9,14 @@ public final class GlassMotion {
     private final byte[] fall = new byte[6];
     private final byte[] speed = new byte[6];
     private int routes, doses;
-    private long newest, deadline;
+    private long newest, deadline, offsets;
 
     /// Reused once per extraction; only packed primitives are sent to the drawing thread.
     public static final class Snapshot {
         private int route, strongest, widths, rates, brakes;
+        private long offsets;
+        public long offsets() { return offsets; }
+        public int offset(int side) { return (int) (offsets >>> (side * 8)) & 255; }
         public int route() { return route; }
         public int arms() { return GlassTransit.arms(route); }
         public int widths() { return widths; }
@@ -35,7 +38,10 @@ public final class GlassMotion {
         int next = GlassTransit.route(flow & 7, ports, reverse);
         int delay = GlassDose.delay(flow, reverse);
         int band = flow >>> 5 & 7;
-        int hold = delay + GlassDose.hold(band, (ports & 64) != 0);
+        // The front travels for a few ticks. The brake clock must be shared:
+        // adding the depth delay here makes the two sides of a seam drift apart.
+        boolean hot = (ports & 64) != 0;
+        int hold = GlassDose.hold(band, hot);
         if (now < newest) {
             routes = 0;
             deadline = 0;
@@ -53,6 +59,14 @@ public final class GlassMotion {
             int shift = 3 * index;
             int dose = simultaneous ? Math.max(band, doses >>> shift & 7) : band;
             doses = (doses & ~(7 << shift)) | (dose << shift);
+            int b = index * 8;
+            int phase = 0;
+            if (warm && (routes & pair) == (next & pair)) {
+                int brake = (int) Math.max(0, elapsed - fall[index] + 8);
+                phase = GlassFilm.handoff(now, (int) (offsets >>> b) & 255, speed[index],
+                        simultaneous ? Math.max(speed[index], rate) : rate, brake, hot);
+            }
+            offsets = offsets & ~(255L << b) | (long) phase << b;
             if (simultaneous) {
                 rise[index] = (byte)Math.min(rise[index], delay);
                 fall[index] = (byte)Math.max(fall[index], hold);
@@ -106,6 +120,7 @@ public final class GlassMotion {
     }
 
     public void sample(long now, float partial, int connected, Snapshot sample) {
+        sample.offsets = 0;
         sample.route = sample.strongest = sample.widths = sample.rates = sample.brakes = 0;
         if (!alive(now)) return;
         int attached = connected & GlassDose.SIDES;
@@ -125,6 +140,7 @@ public final class GlassMotion {
             sample.widths |= radius << (i * 5);
             sample.route |= routes & pair;
             if ((routes & pair) == pair) continue; // opposite strokes in the same instant
+            sample.offsets |= offsets & (255L << (i * 8));
             sample.rates |= speed[i] << (i * 3);
             sample.brakes |= (int)Math.max(0, now - end + 8) << (i * 3);
         }

@@ -44,7 +44,6 @@ final class ElectrolysisWorks {
                 bath.signal(state.mode, state.boosted);
             if (mid) {
                 if (state.intake != null) {
-                    bath.socket(state.intake, close);
                     if (close && state.arrival > 0 && state.band >= 0 && state.level > 0)
                         bath.inlet(state.intake, state.level, state.arrival, CellJet.dose(state.band));
                 }
@@ -68,25 +67,6 @@ final class ElectrolysisWorks {
         private void lamp(float x, float y, float z, float w, float h, float d, int color, int emission) {
             int lit = LightCoordsUtil.lightCoordsWithEmission(light, emission);
             LiquidMesh.solid(eye,pose,sink,lit,x,y,z,x+w,y+h,z+d,color,color,DARK);
-        }
-
-        private void socket(Port side, boolean close) {
-            for (var part : CellSocket.pieces(side)) {
-                if (part.detail() && !close) continue;
-                int top = switch (part.finish()) {
-                    case BLACK -> DARK;
-                    case IRON -> 0xFF698198;
-                    case BRASS -> BRASS;
-                    case TEAL -> 0xFF8BDAD9;
-                };
-                int wall = switch (part.finish()) {
-                    case BLACK -> 0xFF131D29;
-                    case IRON -> 0xFF37536A;
-                    case BRASS -> COPPER;
-                    case TEAL -> 0xFF348B89;
-                };
-                solid(part.x(),part.y(),part.z(),part.w(),part.h(),part.d(),top,wall);
-            }
         }
 
         /// The water inlet and the production stroke are independent. Only an observed,

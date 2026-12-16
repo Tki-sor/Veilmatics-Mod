@@ -7,7 +7,6 @@ import io.github.tki_sor.veilmatics.server.AlloyFurnaceBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.SurgeTankBlock;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
-import io.github.tki_sor.veilmatics.simulation.ReserveGlass;
 import io.github.tki_sor.veilmatics.simulation.SteamMotion;
 import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
 import io.github.tki_sor.veilmatics.server.CellEnvelope;
@@ -24,6 +23,7 @@ import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -82,6 +82,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             state.active = state.mode == ProcessBuffer.RUNNING;
             state.time = (world.getGameTime() - entity.sampleTick()) + partial;
             state.cooling = entity.accelerated() && state.active;
+            received(world, state, camera, partial);
             return;
         }
         boolean boiler = block.getBlock() instanceof SteamGeneratorBlock;
@@ -105,21 +106,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             state.ejecting = AssemblyMotion.ejecting(state.active, entity.joules(), entity.assemblyTicks());
             return;
         }
-        if (!boiler && state.blockPos.distToCenterSqr(camera) < 36 * 36) {
-            var side = CellEnvelope.connectedPipe(world, state.blockPos, WorkshopCutaway.ceiling());
-            if (side != null) {
-                state.intake = CellEnvelope.port(state.facing, side);
-                // Only a measured transfer out of this pipe and into this adjoining face
-                // gets a splash. The bath can still run from its reserve after disconnection.
-                if (state.level > 0 && state.blockPos.distToCenterSqr(camera) < 20 * 20) {
-                    var pipe = state.blockPos.relative(side);
-                    var outlet = side.getOpposite();
-                    float delivered = SightGlass.delivery(world, pipe, outlet);
-                    state.arrival = Math.max(0f, delivered - partial / 12f);
-                    if (state.arrival > 0) state.band = SightGlass.deliveryBand(world, pipe, outlet);
-                }
-            }
-        }
+        received(world, state, camera, partial);
         state.ejecting = !boiler && state.active && entity.joules() == 0;
         if (boiler) {
             state.shaftAngle = SteamMotion.radians(entity.joules(), state.active ? entity.shaftJ() : 0,
@@ -127,6 +114,23 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         }
         state.phase = boiler ? Math.clamp((float) entity.joules() / Electrical.STEAM_BATCH_J, 0f, 1f)
                 : CellMotion.phase(state.active, state.boosted, entity.joules(), age, partial);
+    }
+
+    /// The coupling itself is chunk geometry. Only read the one adjacent water
+    /// terminal while the observer is close enough to see its transient impact.
+    private static void received(Level world, State state, Vec3 camera, float partial) {
+        if (state.level <= 0 || state.blockPos.distToCenterSqr(camera) >= 20 * 20) return;
+        var side = CellEnvelope.connectedPipe(world, state.blockPos, WorkshopCutaway.ceiling());
+        if (side == null) return;
+        var pipe = state.blockPos.relative(side);
+        var outlet = side.getOpposite();
+        float strength = SightGlass.delivery(world, pipe, outlet) - partial / 12f;
+        if (strength <= 0) return;
+        int grade = SightGlass.deliveryBand(world, pipe, outlet);
+        if (grade < 0) return;
+        state.intake = CellEnvelope.port(state.facing, side);
+        state.arrival = strength;
+        state.band = grade;
     }
 
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
@@ -149,19 +153,10 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         if (state.kind != State.TANK || state.level <= 0 && state.mark <= 0) return;
         int light = state.lightCoords;
         float fill = state.level, mark = state.mark;
-        out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, sink) -> {
-            if (fill > 0) {
-                float top = ReserveGlass.height(fill);
-                LiquidMesh.volume(pose, sink, light, .134f,.127f,.134f,.866f,top,.866f,
-                        0xFF4BDDFC,0xFF1480B9,0xFF10457A);
-                LiquidMesh.volume(pose, sink, light, .131f,Math.max(.127f,top-.025f),.131f,.869f,top+.001f,.869f,
-                        0xFF6CE8FC,0xFF39CBEB,0xFF188DCD);
-            }
-            if (mark > 0) {
-                float y = ReserveGlass.height(mark);
-                LiquidMesh.volume(pose, sink, light, .115f,y-.012f,.115f,.885f,y+.012f,.885f,
-                        0xFFFFCE72,0xFFF69040,0xFFBB5028);
-            }
-        });
+        var pos = state.blockPos;
+        var eye = new SolidView(camera.pos.x-pos.getX(), camera.pos.y-pos.getY(), camera.pos.z-pos.getZ());
+        boolean close = pos.distToCenterSqr(camera.pos) < 20 * 20;
+        out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE),
+                (pose, sink) -> ReserveWindow.draw(eye,pose,sink,light,fill,mark,close));
     }
 }

@@ -79,9 +79,48 @@ public final class GlassMotionTest {
         }
         expect(!GlassDose.valid(64,6) && !GlassDose.valid(255,7));
         expect(GlassDose.speed(GlassDose.band(500),40) == GlassDose.speed(GlassDose.band(1_000),80));
+        rateChanges();
         independentStrokes();
         disconnected();
         System.out.println("Sight-glass dispatch: " + runs + " rooted routes and six independent leases");
+    }
+
+    private static void rateChanges() {
+        int changes = 0;
+        var random = new Random(0x96a42);
+        for (boolean hot : new boolean[]{false,true}) {
+            for (int first = 1; first <= 4; first++) for (int last = 1; last <= 4; last++)
+                for (int brake = 0; brake <= 7; brake++) for (int offset = 0; offset < 256; offset++) {
+                    long tick = random.nextLong();
+                    int next = GlassFilm.handoff(tick, offset, first, last, brake, hot);
+                    for (int parity = 0; parity < 2; parity++) {
+                        float a = GlassFilm.phase(tick,0,parity,first,brake,hot,offset);
+                        float b = GlassFilm.phase(tick,0,parity,last,0,hot,next);
+                        float d = Math.abs(a - b);
+                        expect(Math.min(d, 2 - d) < 1f / 256 + 1e-6f);
+                        changes++;
+                    }
+                }
+            // Regardless of depth, the two sides of a seam keep their shared
+            // bias after thousands of changes, including nearly dry restarts.
+            var a = new GlassMotion();
+            var b = new GlassMotion();
+            var left = new GlassMotion.Snapshot();
+            var right = new GlassMotion.Snapshot();
+            long t = 3_000_000_000L;
+            for (int j = 0; j < 20_000; j++) {
+                t += 5 + random.nextInt(11);
+                int dose = random.nextInt(8);
+                int v = 32 | (hot ? 64 : 0) | (j % 210 < 105 ? 128 : 0);
+                a.accept(t, v, GlassDose.flow(4, j % 5, dose));
+                b.accept(t, v, GlassDose.flow(4, j % 5 + 1, dose));
+                a.sample(t+4,0,63,left);
+                b.sample(t+4,0,63,right);
+                expect(left.rate(5) > 0 && left.rate(5) == right.rate(4));
+                expect(left.offset(5) == right.offset(4) && left.brake(5) == right.brake(4));
+            }
+        }
+        System.out.println(changes + " speed changes within 1/16 texel; 40000 adjacent arm updates without drift");
     }
 
     private static void disconnected() {

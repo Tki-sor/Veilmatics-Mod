@@ -68,7 +68,55 @@ public final class CellSocketTest {
         }
     }
 
+    private static boolean intersects(SeatCasting.Piece p, float x, float y, float z,
+                                      float w, float h, float d) {
+        return overlap(p.x(),p.w(),x,w) && overlap(p.y(),p.h(),y,h) && overlap(p.z(),p.d(),z,d);
+    }
+
+    private static void seats() {
+        int views = 0;
+        for (var mill : SeatCasting.Mill.values()) for (var port : Port.values()) {
+            var pieces = SeatCasting.pieces(mill, port);
+            require(pieces.isEmpty() == (port == Port.DOWN), "flush feet only: " + mill + "/" + port);
+            for (var p : pieces) {
+                // Rotated AABBs remain in the host and return exactly to their original pose.
+                var q = p;
+                for (int i=0; i<4; ++i) {
+                    require(q.x() > 0 && q.y() > 0 && q.z() > 0 &&
+                            q.x()+q.w() < 16 && q.y()+q.h() < 16 && q.z()+q.d() < 16,
+                            "receiver crosses into a neighbour: " + mill + "/" + port);
+                    require(q.w()>0 && q.h()>0 && q.d()>0, "positive seat volume");
+                    q = q.turn();
+                }
+                require(Math.abs(p.x()-q.x()) < .001f && Math.abs(p.z()-q.z()) < .001f &&
+                        p.w()==q.w() && p.d()==q.d(), "rotation drift");
+                if (mill == SeatCasting.Mill.BOILER) {
+                    for (var z : new float[]{ 2.44f, 12.72f })
+                        require(!intersects(p,.62f,3.62f,z,6.76f,6.76f,.84f), "blocked flywheel " + port);
+                    require(!intersects(p,5.54f,14,7.24f,4.92f,1.08f,1.67f), "blocked piston " + port);
+                    require(!intersects(p,10.98f,5.87f,1.77f,1.98f,5.42f,1.25f), "hidden boiler gauge");
+                }
+                if (mill == SeatCasting.Mill.FURNACE) {
+                    require(!intersects(p,4.2f,9.16f,0,7.6f,1.30f,16), "stops billet " + port);
+                    require(!intersects(p,3.7f,9.13f,.51f,8.6f,2.84f,.77f), "covers gate " + port);
+                    for (var z : new float[]{ 6.8f, 10.66f })
+                        require(!intersects(p,5.23f,10.65f,z,5.54f,4.91f,1.69f), "hits coil " + port);
+                }
+            }
+            views += 4;
+        }
+        require(views == 72, "three machines, six inlets, four orientations");
+        var inside = new SeatCasting.Piece(2,2,2,4,4,4,SeatCasting.Finish.IRON,false);
+        var around = new SeatCasting.Piece(1,1,1,6,6,6,SeatCasting.Finish.BLACK,false);
+        var shells = java.util.List.of(inside, around);
+        for (int plane=0; plane<6; plane++) {
+            require(inside.covered(plane, shells), "discard buried plane " + plane);
+            require(!around.covered(plane, shells), "keep visible plane " + plane);
+        }
+    }
+
     public static void main(String[] args) {
+        seats();
         jets();
         shutters();
         for (var face : Port.values()) {
@@ -113,6 +161,6 @@ public final class CellSocketTest {
             }
             require(Math.abs(closest - .04f) < .001f && centred, "flange centre / offset " + face);
         }
-        System.out.println("CellSocket: six faces; cached, centred, recessed and inside the existing footprint; 72 gate settings; eight calibrated inlet doses.");
+        System.out.println("CellSocket: 72 mill orientations; six faces; cached, centred, recessed and inside the existing footprint; 72 gate settings; eight calibrated inlet doses.");
     }
 }

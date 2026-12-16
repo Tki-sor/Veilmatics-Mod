@@ -1,0 +1,122 @@
+package io.github.tki_sor.veilmatics.client;
+
+import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
+import java.util.ArrayList;
+import java.util.List;
+
+import static io.github.tki_sor.veilmatics.client.SeatCasting.Finish.*;
+
+/// Equipment-side end plates. Units are 1/16 of a block, seen looking down on
+/// a north-facing machine. Keep clear of the turbine, the crank slide and the
+/// pass-through billet; the pipe's retaining flange ends on the other side.
+final class SeatCasting {
+    enum Mill { CELL, BOILER, FURNACE }
+    enum Finish { IRON, BLACK, BRASS, TEAL }
+    record Piece(float x, float y, float z, float w, float h, float d, Finish finish, boolean detail) {
+        Piece turn() {
+            return new Piece(16-z-d, y, x, d, h, w, finish, detail);
+        }
+        Piece mirrorDepth() {
+            return new Piece(x, y, 16-z-d, w, h, d, finish, detail);
+        }
+
+        /// Exclude fully covered faces at bake time, not at every frame.
+        boolean covered(int plane, List<Piece> cast) {
+            boolean xPlane = plane == 4 || plane == 5;
+            boolean yPlane = plane < 2;
+            float a = xPlane ? x : yPlane ? y : z;
+            float b = xPlane ? x+w : yPlane ? y+h : z+d;
+            float mid = (plane & 1) == 0 ? a-.001f : b+.001f;
+            for (var q : cast) {
+                if (q == this) continue;
+                if (xPlane ? q.x > mid || q.x+q.w < mid : !spans(q.x, q.w, x, w)) continue;
+                if (yPlane ? q.y > mid || q.y+q.h < mid : !spans(q.y, q.h, y, h)) continue;
+                if (yPlane || xPlane ? !spans(q.z, q.d, z, d) : q.z > mid || q.z+q.d < mid) continue;
+                return true;
+            }
+            return false;
+        }
+        private static boolean spans(float q, float qw, float p, float pw) {
+            return q <= p+.0001f && q+qw >= p+pw-.0001f;
+        }
+    }
+
+    private SeatCasting() {}
+
+    static List<Piece> pieces(Mill mill, Port face) {
+        if (face == Port.DOWN) return List.of(); // The machine foot is flush.
+        if (mill == Mill.CELL) return CellSocket.pieces(face);
+        var cast = new ArrayList<Piece>();
+        if (mill == Mill.BOILER) boiler(cast, face);
+        else furnace(cast, face);
+        return List.copyOf(cast);
+    }
+
+    private static void boiler(List<Piece> cast, Port face) {
+        if (face == Port.UP) {
+            // Straddle the connecting rod (its top is y=15.08). The down leg
+            // is offset onto the back edge of the pressure jacket.
+            cast.add(new Piece(5.38f,15.31f,5.51f,5.24f,.65f,5.28f,BLACK,false));
+            cast.add(new Piece(6.28f,15.18f,6.12f,4.81f,.55f,4.98f,IRON,false));
+            cast.add(new Piece(8.73f,12.83f,9.26f,2.36f,2.73f,1.84f,IRON,false));
+            cast.add(new Piece(8.57f,14.08f,9.15f,2.69f,.56f,2.11f,BRASS,true));
+            cast.add(new Piece(6.17f,15.47f,10.8f,2.26f,.43f,.6f,TEAL,true));
+            return;
+        }
+        if (face == Port.FRONT || face == Port.REAR) {
+            // The shaft sweeps x=.62..7.38. Approach the cylinder with a dog-leg
+            // instead of passing the feed through the flywheel or sight glass.
+            cast.add(new Piece(4.28f,5.61f,.04f,6.55f,4.78f,.68f,IRON,false));
+            cast.add(new Piece(5.34f,4.29f,.04f,5.25f,1.32f,.68f,BLACK,false));
+            cast.add(new Piece(5.34f,10.39f,.04f,5.25f,1.31f,.68f,IRON,false));
+            cast.add(new Piece(5.84f,6.21f,.64f,4.58f,3.74f,1.42f,BLACK,false));
+            cast.add(new Piece(7.69f,6.35f,1.96f,2.64f,3.28f,1.78f,IRON,false));
+            cast.add(new Piece(7.56f,6.2f,2.18f,2.91f,3.57f,.44f,BRASS,true));
+            cast.add(new Piece(6.33f,9.88f,.72f,3.35f,.51f,.84f,TEAL,true));
+            if (face == Port.REAR) cast.replaceAll(Piece::mirrorDepth);
+            return;
+        }
+        // Ears and cheeks sit between the cast iron ribs. The left inlet
+        // crosses over the armature rather than ending at a generator coil.
+        cast.add(new Piece(.04f,5.46f,4.36f,.75f,5.08f,7.28f,IRON,false));
+        cast.add(new Piece(.04f,4.19f,5.13f,.75f,1.27f,5.74f,BLACK,false));
+        cast.add(new Piece(.04f,10.54f,5.13f,.75f,1.27f,5.74f,IRON,false));
+        cast.add(new Piece(.79f,10.64f,6.58f,.92f,.74f,2.84f,TEAL,true));
+        if (face == Port.RIGHT) {
+            cast.replaceAll(p -> new Piece(16-p.x-p.w,p.y,p.z,p.w,p.h,p.d,p.finish,p.detail));
+            return;
+        }
+        cast.add(new Piece(.69f,7.91f,5.33f,1.75f,3.81f,1.94f,IRON,false));
+        cast.add(new Piece(1.11f,10.63f,5.04f,7.61f,1.42f,1.64f,IRON,false));
+        cast.add(new Piece(2.47f,10.56f,4.88f,.75f,1.62f,1.96f,BRASS,true));
+        cast.add(new Piece(6.11f,10.56f,4.88f,.75f,1.62f,1.96f,BRASS,true));
+    }
+
+    private static void furnace(List<Piece> cast, Port face) {
+        if (face == Port.UP) {
+            // The rails and hot induction yokes need their full clear stroke.
+            cast.add(new Piece(5.31f,15.7f,5.38f,5.38f,.26f,5.24f,BLACK,false));
+            cast.add(new Piece(6.17f,12.39f,8.88f,3.66f,3.35f,1.44f,IRON,false));
+            cast.add(new Piece(5.86f,15.12f,8.74f,4.28f,.52f,1.72f,BRASS,true));
+            cast.add(new Piece(6.96f,12.1f,8.98f,2.08f,.37f,1.24f,TEAL,true));
+        } else if (face == Port.FRONT || face == Port.REAR) {
+            // Outlet gate rises to 11.97. Fold the lip underneath instead of
+            // laying a solid bar across the moving plate.
+            cast.add(new Piece(4.28f,7.9f,.04f,7.44f,1.16f,.72f,IRON,false));
+            cast.add(new Piece(3.46f,8.56f,.04f,.67f,2.43f,.42f,BLACK,false));
+            cast.add(new Piece(11.87f,8.56f,.04f,.67f,2.43f,.42f,BLACK,false));
+            cast.add(new Piece(4.12f,10.71f,.04f,7.76f,.94f,.37f,IRON,false));
+            cast.add(new Piece(6.57f,11.64f,.06f,2.86f,.37f,.34f,TEAL,true));
+            if (face == Port.REAR) cast.replaceAll(Piece::mirrorDepth);
+        } else {
+            // The thick sidewall is flush to y=11.5. Only a low bolted
+            // shoulder protrudes above it; the volume gauge remains free.
+            cast.add(new Piece(.04f,9.25f,4.52f,.54f,2.64f,6.96f,IRON,false));
+            cast.add(new Piece(.04f,11.89f,5.4f,.61f,.42f,4.93f,BLACK,false));
+            cast.add(new Piece(.16f,12.31f,6.19f,.84f,.37f,1.63f,TEAL,true));
+            cast.add(new Piece(.14f,12.31f,8.86f,.55f,.34f,.54f,BRASS,true));
+            if (face == Port.RIGHT)
+                cast.replaceAll(p -> new Piece(16-p.x-p.w,p.y,p.z,p.w,p.h,p.d,p.finish,p.detail));
+        }
+    }
+}
