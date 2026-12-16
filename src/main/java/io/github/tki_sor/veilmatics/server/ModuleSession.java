@@ -7,7 +7,6 @@ import io.github.tki_sor.veilmatics.server.ModuleDrawing.Refused;
 import io.github.tki_sor.veilmatics.server.ModuleNet.Action;
 import io.github.tki_sor.veilmatics.server.ModuleNet.Capacity;
 import io.github.tki_sor.veilmatics.server.ModuleNet.Ink;
-import io.github.tki_sor.veilmatics.server.ModuleNet.Material;
 import io.github.tki_sor.veilmatics.server.ModuleNet.Report;
 import io.github.tki_sor.veilmatics.server.ModuleNet.Request;
 import io.github.tki_sor.veilmatics.simulation.ModuleSpan;
@@ -18,7 +17,6 @@ import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Rotation;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -38,9 +36,10 @@ final class ModuleSession {
     private static final Action[] ACTIONS = Action.values();
     private static final ModuleSpan BLANK = new ModuleSpan(0, 0, 0);
 
-    private record Price(int id, int tick, BlockPos pin, int turns, List<ModulePlacement.Mark> marks) {
+    private record Price(int id, int tick, BlockPos pin, int turns, List<ModulePlacement.Mark> marks,
+                         boolean creative, boolean cases, List<ModuleStock.CaseUse> draws) {
         boolean current(Request ask, int now) {
-            return ask.quote() == id && ask.turns() == turns && ask.pin().equals(pin)
+            return ask.quote() == id && ask.turns() == turns && ask.pin().equals(pin) && ask.cases() == cases
                     && now - tick >= 0 && now - tick <= QUOTE;
         }
     }
@@ -227,7 +226,7 @@ final class ModuleSession {
                 lastCut = now;
                 live = null;
                 price = null;
-                if (ask.turns() != 0) return null;
+                if (ask.turns() != 0 || ask.cases()) return null;
                 var drawing = ModuleDrawing.capture(actor, ask.pin(), ask.corner());
                 var book = new ModuleLogbook(actor, ++ticket, ask.pin(), drawing);
                 live = Plan.survey(actor, ticket, drawing, book);
@@ -245,20 +244,25 @@ final class ModuleSession {
             price = null; // consume even a rejected placement; every retry needs a fresh survey
             if (action == Action.BUILD && (previous == null || !previous.current(ask, now)))
                 throw new Refused(CHANGED, ask.pin());
-            var site = new ModulePlacement(actor, plan.sheet, ask.pin(), TURNS[ask.turns()]);
+            var site = new ModulePlacement(actor, plan.sheet, ask.pin(), TURNS[ask.turns()], ask.cases());
             touched = now;
             if (site.issue == CLEAR) {
                 if (action == Action.REVIEW) {
-                    price = new Price(ask.sequence(), now, ask.pin(), ask.turns(), site.marks);
+                    price = new Price(ask.sequence(), now, ask.pin(), ask.turns(), site.marks,
+                            site.stock.infinite, ask.cases(), site.stock.cases);
                 } else {
-                    if (previous == null || !previous.marks.equals(site.marks)) throw new Refused(CHANGED, ask.pin());
+                    // The displayed quote priced particular sealed kits. Moving one,
+                    // editing its contents or adding loose stock requires a fresh view.
+                    if (previous == null || previous.creative != site.stock.infinite
+                            || !previous.draws.equals(site.stock.cases) || !previous.marks.equals(site.marks))
+                        throw new Refused(CHANGED, ask.pin());
                     site.build();
                     plan.trial.built(now, ask.pin(), TURNS[ask.turns()]);
                     latest = plan.trial;
                 }
             }
             return report(ask, action, plan, site, action == Action.BUILD && site.issue == CLEAR
-                    ? new ModuleStock(actor, plan.sheet.bill) : site.stock);
+                    ? new ModuleStock(actor, plan.sheet.bill, ask.cases()) : site.stock);
         } catch (Refused stop) {
             return failure(ask, action, stop);
         }
@@ -277,7 +281,7 @@ final class ModuleSession {
                 cells.add(new Ink(key, mark.state(), mark.issue(), mark.pending(), mark.joined(), mark.conflict()));
             }
         }
-        var need = stock.rows.stream().map(row -> new Material(Item.getId(row.item()), row.needed(), row.held())).toList();
+        var need = stock.rows.stream().map(ModuleStock.Row::material).toList();
         var rates = sheet.rated.entrySet().stream().map(e -> new Capacity(e.getKey(), e.getValue())).toList();
         return new Report(ask.sequence(), action, plan.ticket, ask.turns(), ask.pin(),
                 site == null ? ask.pin() : site.problem, site == null ? CLEAR : site.issue,

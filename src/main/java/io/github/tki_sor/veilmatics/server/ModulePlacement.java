@@ -40,6 +40,10 @@ final class ModulePlacement implements ModuleRule.Draft {
     private boolean closed;
 
     ModulePlacement(ServerPlayer worker, ModuleDrawing drawing, BlockPos pin, Rotation turn) {
+        this(worker, drawing, pin, turn, false);
+    }
+
+    ModulePlacement(ServerPlayer worker, ModuleDrawing drawing, BlockPos pin, Rotation turn, boolean cases) {
         this.worker = worker;
         this.level = worker.level();
         this.problem = this.pin = pin.immutable();
@@ -68,7 +72,7 @@ final class ModulePlacement implements ModuleRule.Draft {
         }
         for (var member : fitted) members.put(member.site.pos(), member);
 
-        stock = new ModuleStock(worker, drawing.bill);
+        stock = new ModuleStock(worker, drawing.bill, cases);
         var checked = new ArrayList<Mark>(members.size());
         if (stock.missing > 0) issue = STOCK;
         var datum = new ModuleDatum(worker);
@@ -142,8 +146,7 @@ final class ModulePlacement implements ModuleRule.Draft {
                 var p = site.pos();
                 if (!datum.permitted(p) || !free(p, site.state()))
                     throw new Refused(CHANGED, p);
-                before.add(BlockSnapshot.create(level.dimension(), level, p, Block.UPDATE_ALL));
-                if (!level.setBlock(p, site.state(), Block.UPDATE_SKIP_ALL_SIDEEFFECTS))
+                if (!ModuleStage.write(level, before, p, site.state()))
                     throw new Refused(REFUSED, p);
             }
             // Only now can a crane sign or a tower collar really test its seat.
@@ -193,7 +196,7 @@ final class ModulePlacement implements ModuleRule.Draft {
         try {
             for (var prior : snapshots.reversed()) {
                 MachinePorts.removed(level, prior.getPos());
-                prior.restore(Block.UPDATE_SKIP_ALL_SIDEEFFECTS | Block.UPDATE_CLIENTS);
+                ModuleStage.restore(level, prior);
             }
         } finally {
             level.restoringBlockSnapshots = false;

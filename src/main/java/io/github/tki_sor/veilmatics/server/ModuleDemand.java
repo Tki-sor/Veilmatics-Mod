@@ -60,6 +60,6 @@ record ModuleDemand(int watts, int milliItemsPerMinute, int itemId) {
         if (block instanceof RockCondenserBlock) return power(Electrical.ROCK_W);
         if (block instanceof PoweredMineBlock) return power(Electrical.MINE_W);
         if (block instanceof AmethystCollectorBlock) return power(Electrical.GROWTH_W);
-        return NONE;
+        return power(WaterModules.rating(shell, note));
     }
 }

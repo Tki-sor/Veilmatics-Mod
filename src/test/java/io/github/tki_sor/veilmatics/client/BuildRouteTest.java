@@ -16,6 +16,7 @@ public final class BuildRouteTest {
 
     public static void main(String[] args) {
         crossings();
+        flyovers();
         materialDirection();
         var held = new BeltTip(new BlockPos(11, 77, -5), 418.25, 248.5);
         check(held.holds(77, 212, 101, true), "中键抓取指针不改变带尾");
@@ -122,6 +123,52 @@ public final class BuildRouteTest {
                 "固定段保留方向，末段采用当前方向");
         limits();
         properties();
+    }
+
+    private static void flyovers() {
+        var home = new BlockPos(-6, 63, 14);
+        for (var face : Direction.Plane.HORIZONTAL) {
+            for (int n = 4; n <= 28; n++) {
+                var end = home.relative(face, n);
+                for (int a = 2; a <= n-2; a++) {
+                    var at = home.relative(face, a);
+                    var far = home.relative(face, Math.min(a+2, n-2));
+                    var crossing = BeltArch.span(home, end, p -> p.equals(at) || p.equals(far)
+                            ? BeltArch.Seat.CROSS : BeltArch.Seat.OPEN);
+                    check(crossing != null && crossing.first().equals(at.above())
+                            && crossing.last().equals(far.above()), "只抬横线与两股之间的过渡");
+                    var route = BeltArch.trace(List.of(home, end, end), List.of(true), false,
+                            java.util.Map.of(1, crossing));
+                    check(route.valid() && route.cells().size() == n+1, "架桥不平移端点、不多收材料");
+                    var forward = manifest(route.cells());
+                    var reverse = manifest(route.cells().reversed());
+                    for (int j = 0; j <= n; j++) {
+                        var lower = home.relative(face, j);
+                        var step = forward.get(j);
+                        var back = reverse.get(n-j);
+                        check(step.pos().equals(back.pos()) && step.exit() == face
+                                && back.exit() == face.getOpposite(), "反向保持桥址");
+                        var h = j >= a && j <= Math.min(a+2, n-2) ? 1 : 0;
+                        check(step.pos().equals(lower.above(h)), "两条下穿线不被覆盖");
+                        check((step.grade() == Slope.UP) == (back.grade() == Slope.DOWN)
+                                && (step.grade() == Slope.DOWN) == (back.grade() == Slope.UP), "坡脚重算");
+                    }
+                    check(BeltArch.span(home, end, p -> p.equals(at) ? BeltArch.Seat.CROSS
+                            : p.equals(at.relative(face)) ? BeltArch.Seat.FIXED : BeltArch.Seat.OPEN) == null,
+                            "右肩不能借用旧带或碰到天花板");
+                }
+            }
+            var end = home.relative(face, 6);
+            check(BeltArch.span(home, end, p -> p.equals(home.relative(face))
+                    ? BeltArch.Seat.CROSS : BeltArch.Seat.OPEN) == null, "入口必须留下平地");
+            check(BeltArch.span(home, end.above(), p -> BeltArch.Seat.OPEN) == null, "不改手排坡道");
+            var next = end.relative(face.getClockWise(), 5);
+            var one = BeltArch.span(home, end, p -> p.distManhattan(home) == 3 ? BeltArch.Seat.CROSS : BeltArch.Seat.OPEN);
+            var two = BeltArch.span(end, next, p -> p.distManhattan(next) == 2 ? BeltArch.Seat.CROSS : BeltArch.Seat.OPEN);
+            var ext = BeltArch.trace(List.of(home,end,next), List.of(true,false), false, java.util.Map.of(1,one,2,two));
+            check(ext.valid() && ext.cells().get(6).equals(end), "转折后可再架桥");
+            manifest(ext.cells());
+        }
     }
 
     private static void crossings() {

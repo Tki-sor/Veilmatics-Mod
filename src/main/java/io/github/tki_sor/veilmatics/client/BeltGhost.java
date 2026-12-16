@@ -6,6 +6,7 @@ import io.github.tki_sor.veilmatics.client.WorkshopPlan.Status;
 import io.github.tki_sor.veilmatics.server.ConveyorGeometry;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock.Slope;
+import io.github.tki_sor.veilmatics.simulation.ConveyorMotion;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.KeyMapping;
@@ -88,11 +89,12 @@ final class BeltGhost {
         }
         if (first) stroke(start.relative(entry.getClockWise(), -.28), start.relative(entry.getClockWise(), .28), HONEY, 3.5f);
         if (turn) {
-            var before = start.lerp(centre, .62);
-            var after = centre.lerp(end, .38);
-            stroke(start, before, IVORY, 2.1f);
-            stroke(before, after, IVORY, 2.1f);
-            stroke(after, end, IVORY, 2.1f);
+            var prev = start;
+            for (int segment = 1; segment <= 4; segment++) {
+                var point = corner(centre, entry, exit, segment * .25F);
+                stroke(prev, point, IVORY, 2.1f);
+                prev = point;
+            }
         } else stroke(start, end, last ? IVORY : steel, first || last ? 3.5f : 1.8f);
         if (last || first || turn || grade != Slope.FLAT || i % 4 == 0) {
             var tip = end.lerp(centre, last ? .02 : turn ? .1 : .48);
@@ -102,6 +104,26 @@ final class BeltGhost {
             int arrow = last ? IVORY : grade != Slope.FLAT ? HONEY : SEA;
             nib(right, base, tip, wing, arrow);
         }
+        // The little brass shuttle is a direction cue on a drawing, never a
+        // parcel in the world. Keep the end marks and the dial legible.
+        float t = BeltDrawing.trial(i);
+        if (t < 0 || first && t < .15F || last && t > .85F) return;
+        var point = turn ? corner(centre, entry, exit, t) : start.lerp(end, t);
+        var tangent = turn
+                ? corner(centre, entry, exit, Math.min(1F, t + .08F))
+                        .subtract(corner(centre, entry, exit, Math.max(0F, t - .08F)))
+                : end.subtract(start);
+        var wing = new Vec3(-tangent.z, 0, tangent.x).normalize().scale(.115);
+        var nose = tangent.normalize().scale(.185);
+        var p = point.add(0, .105, 0);
+        Gizmos.rect(p.subtract(nose), p.add(wing), p.add(nose), p.subtract(wing),
+                GizmoStyle.strokeAndFill(SHADE, 1.65F, 0xffffdd85)).setAlwaysOnTop();
+    }
+
+    private static Vec3 corner(Vec3 centre, Direction entry, Direction exit, float t) {
+        // Physical parcels in TransportRenderer take this same tangent arc.
+        return centre.relative(entry, -ConveyorMotion.cornerOffset(t))
+                .relative(exit, ConveyorMotion.cornerOffset(1F - t));
     }
 
     private static int withAlpha(int rgb, int alpha) { return rgb & 0xffffff | alpha << 24; }
@@ -174,7 +196,9 @@ final class BeltGhost {
             return;
         }
         if (!one) key(keys, ClientEntry.REVERSE, "reverse", HONEY);
-        if (one || WorkshopPlan.canBend()) key(keys, ClientEntry.AXIS, one ? "turn" : "bend", SEA);
+        if (!one && WorkshopPlan.bridgeKey())
+            key(keys, ClientEntry.AXIS, WorkshopPlan.raised() ? "flatten" : "span", SEA);
+        else if (one || WorkshopPlan.canBend()) key(keys, ClientEntry.AXIS, one ? "turn" : "bend", SEA);
         if ((one || WorkshopPlan.draggingBelt()) && CameraController.planning())
             key(keys, ClientEntry.ANCHOR, "pin", IVORY);
         if (!WorkshopPlan.invalidBelt() && !WorkshopPlan.overflow()

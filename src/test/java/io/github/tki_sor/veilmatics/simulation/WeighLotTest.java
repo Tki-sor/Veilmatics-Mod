@@ -15,7 +15,32 @@ public final class WeighLotTest {
         require(!r.blocked() || r.belt() == 1 && r.full() && !r.empty());
     }
 
+    private static void checkPunches() {
+        for (int stop = 1; stop <= WeighLot.STACK; stop++) {
+            for (int removed = 0; removed <= WeighLot.STACK; removed++) {
+                for (int carried : new int[]{0, 3, 8, 15}) {
+                    if (removed == WeighLot.STACK && carried != 0) continue;
+                    var lot = new WeighLot(stop, removed, carried);
+                    require(lot.contacts() == Math.min(stop + 1, WeighLot.STACK - removed));
+                    double previous = 0;
+                    for (int i = 1; i <= lot.contacts(); i++) {
+                        double phase = lot.contact(i);
+                        require(previous < phase && phase <= 1);
+                        var r = lot.at(phase);
+                        check(r);
+                        require(r.pan() == Math.min(stop, i));
+                        require(r.blocked() == (i > stop));
+                        require(r.elapsed() + carried == i * 2 * BeltTransfer.STANDARD_TICKS);
+                        previous = phase;
+                    }
+                    require(previous == (lot.spent() ? 0 : 1));
+                }
+            }
+        }
+    }
+
     public static void main(String[] args) {
+        checkPunches();
         for (int n = 1; n <= WeighLot.STACK; n++) {
             var initial = new WeighLot(n, 0, 0);
             for (boolean fast : new boolean[]{false, true}) {

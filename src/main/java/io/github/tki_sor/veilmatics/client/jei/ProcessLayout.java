@@ -53,6 +53,7 @@ enum ProcessLayout {
     WET_BED("riffle", RifflePlate::slots, RifflePlate::new),
     TWIN_DIE("swage", SwagePlate::slots, SwagePlate::new),
     BELT("line", ConveyorPlate::slots, ConveyorPlate::new),
+    WINCH(WinchPlate::sheet, WinchPlate::slots, WinchPlate::new),
     HOIST("crane", CranePlate::slots, CranePlate::new),
     ROPE("ropeway", RopePlate::slots, RopePlate::new),
     RAIL_YARD("rail_yard", RailPlate::slots, RailPlate::new),
@@ -149,6 +150,7 @@ enum ProcessLayout {
             case "power_grid/relay" -> DEMAND;
             case "mining/riffle_iron", "mining/riffle_copper" -> WET_BED;
             case "mining/swage_iron", "mining/swage_copper" -> TWIN_DIE;
+            case "warehousing/drop_gauge" -> WINCH;
             case "warehousing/replenishment" -> HOIST;
             case "warehousing/ropeway" -> ROPE;
             case "warehousing/rail_yard" -> RAIL_YARD;

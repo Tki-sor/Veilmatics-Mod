@@ -13,6 +13,7 @@ final class WorkshopGlyph {
     private static final int[] LAYER = {64,224,496,952,796,64,224,952,3598,6147,3598,952,224};
     private static final int[] EXIT = {0,4064,4064,3072,3080,3084,3582,3582,3084,3080,3072,4064,4064};
     private static final int[] PIN = {496,1016,1820,1548,1644,1548,1820,1016,496,224,224,64,64};
+    private static final int[] ARCH = {0,0,496,1016,1548,3078,6371,160,160,160,224,0,0};
     private static final int[] BEND = {0,0,28,4088,4092,3100,3080,3072,3072,7680,7680,7680,0};
     private static final int[] SPACING = {0,0,0,0,6243,6243,7167,7167,6243,6243,0,0,0};
     private static final int[] CASE = {
@@ -103,7 +104,7 @@ final class WorkshopGlyph {
             case UP, DOWN -> LAYER;
             case EXIT -> EXIT;
             case PIN -> PIN;
-            case BEND -> BEND;
+            case BEND -> WorkshopPlan.bridgeKey() ? ARCH : BEND;
             case MORE, LESS -> SPACING;
             case FLIP -> FLIP;
             case LATCH -> LATCH;
@@ -114,7 +115,7 @@ final class WorkshopGlyph {
         for (int i = 0; i < 13; i++) {
             int bits = rows[tool == Tool.DOWN ? 12-i : i];
             if (tool == Tool.LESS && i != 6 && i != 7) bits &= ~96;
-            if (tool == Tool.BEND && !WorkshopPlan.xFirst())
+            if (rows == BEND && !WorkshopPlan.xFirst())
                 bits = Integer.reverse(bits) >>> 19;
             while (bits != 0) {
                 int end = 13-Integer.numberOfTrailingZeros(bits);

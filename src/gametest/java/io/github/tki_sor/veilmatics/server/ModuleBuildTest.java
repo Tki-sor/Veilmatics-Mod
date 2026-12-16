@@ -31,6 +31,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 
 @EventBusSubscriber(modid = Veilmatics.MOD_ID)
 public final class ModuleBuildTest {
+    private static final Identifier CASES = id("module_cases");
     private static final Identifier SERVICE = id("module_service");
     private static final Identifier SHELF = id("module_shelf");
     private static final Identifier TRIAL = id("module_trial");
@@ -42,6 +43,7 @@ public final class ModuleBuildTest {
 
     @SubscribeEvent public static void functions(RegisterEvent event) {
         event.register(Registries.TEST_FUNCTION, r -> {
+            r.register(CASES, ModuleBuildTest::cases);
             r.register(SERVICE, ModuleBuildTest::service);
             r.register(SHELF, ModuleBuildTest::shelf);
             r.register(TRIAL, ModuleBuildTest::trial);
@@ -54,7 +56,7 @@ public final class ModuleBuildTest {
 
     @SubscribeEvent public static void register(RegisterGameTestsEvent event) {
         var env = event.registerEnvironment(TURN);
-        for (var key : List.of(TURN, EDGE, QUOTES, FLOOR, TRIAL, SHELF, SERVICE)) {
+        for (var key : List.of(TURN, EDGE, QUOTES, FLOOR, TRIAL, SHELF, SERVICE, CASES)) {
             var test = new TestData<>(env, id("workshop_test"), 60, 0, true);
             event.registerTest(key, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, key), test));
         }
@@ -222,6 +224,85 @@ public final class ModuleBuildTest {
         return wire(ModuleService.Quote.CODEC, result);
     }
 
+    private static ModuleNet.Report kits(ModuleSession session, FakePlayer player, int id,
+                                         long ticket, int review, BlockPos pin) {
+        player.tickCount += 5;
+        var command = review == 0 ? ModuleNet.Action.REVIEW : ModuleNet.Action.BUILD;
+        var req = new ModuleNet.Request(id,command.ordinal(),ticket,review,1,pin,pin,true);
+        var reply = session.handle(player,wire(ModuleNet.Request.CODEC,req));
+        if (reply == null) throw new AssertionError("No kit reply");
+        return wire(ModuleNet.Report.CODEC,reply);
+    }
+
+    private static void cases(GameTestHelper t) {
+        var from = new BlockPos(2,2,2);
+        var world = t.getLevel();
+        var src = t.absolutePos(from);
+        var dst = t.absolutePos(new BlockPos(7,2,2));
+        var player = worker(t,src.south(2).east(2));
+        var pack = player.getInventory();
+        var belt = BELT.get().defaultBlockState().setValue(TransportBlock.FACING,EAST);
+        for (int i = 0; i < 3; i++) t.setBlock(from.east(i),belt);
+        t.setBlock(from.east(3), MECHANICAL_PRESS.get().defaultBlockState()
+                .setValue(MechanicalPressBlock.FACING,EAST));
+        var a = new ItemStack(SITE_CASE.get());
+        var b = new ItemStack(SITE_CASE.get());
+        var custom = new ItemStack(SITE_CASE.get());
+        SiteCaseItem.adjust(custom,BELT_ITEM.get(),19);
+        custom.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
+                net.minecraft.network.chat.Component.literal("Hands off"));
+        SiteCaseItem.adjust(a,BELT_ITEM.get(),1);
+        SiteCaseItem.adjust(b,MECHANICAL_PRESS_ITEM.get(),1);
+        SiteCaseItem.adjust(b,BELT_ITEM.get(),3);
+        SiteCaseItem.adjust(b,POWER_CABLE_ITEM.get(),4);
+        pack.setItem(9,custom);
+        pack.setItem(10,a);
+        pack.setItem(11,b);
+        pack.setItem(1,new ItemStack(BELT_ITEM.get(),1));
+        var forms = new ModuleSession();
+        var cut = command(forms,player,1,ModuleNet.Action.CAPTURE,0,0,0,src,src.east(3));
+        t.assertTrue(cut.missing()==3 && cut.boxed()==0, "Packed kits opt out on capture");
+        var ticket = cut.ticket();
+        var plain = command(forms,player,2,ModuleNet.Action.REVIEW,ticket,0,1,dst,dst);
+        t.assertValueEqual(plain.issue(),ModuleIssue.STOCK,"Carried kits are inaccessible by default");
+        var preview = ModuleStock.preview(pack,cut.parts());
+        var read = kits(forms,player,3,ticket,0,dst);
+        t.assertTrue(read.issue()==ModuleIssue.CLEAR && read.boxed()==3
+                && read.parts().equals(preview) && SiteCaseItem.filled(a)==1 && SiteCaseItem.filled(b)==8,
+                "Read-only preview and authorised case allocation match");
+        var mismatch = command(forms,player,4,ModuleNet.Action.BUILD,ticket,3,1,dst,dst);
+        t.assertValueEqual(mismatch.issue(),ModuleIssue.CHANGED,"Mismatched permission");
+        kits(forms,player,5,ticket,0,dst);
+        pack.setItem(1,new ItemStack(BELT_ITEM.get(),2));
+        t.assertValueEqual(kits(forms,player,6,ticket,5,dst).issue(),ModuleIssue.CHANGED,
+                "Extra loose parts change the sealed debit");
+        pack.setItem(1,new ItemStack(BELT_ITEM.get(),1));
+        kits(forms,player,7,ticket,0,dst);
+        SiteCaseItem.adjust(b,POWER_CABLE_ITEM.get(),1);
+        t.assertValueEqual(kits(forms,player,8,ticket,7,dst).issue(),ModuleIssue.CHANGED,
+                "A resealed case also invalidates approval");
+        SiteCaseItem.adjust(b,POWER_CABLE_ITEM.get(),-1);
+        var drawing = ModuleDrawing.capture(player,src,src.east(3));
+        var staged = new ModuleStock(player,drawing.bill,true);
+        pack.setItem(11,ItemStack.EMPTY);
+        t.assertTrue(!staged.pay(player) && SiteCaseItem.filled(a)==1 && pack.countItem(BELT_ITEM.get())==1
+                && world.isEmptyBlock(dst),"Never charge loose stock before all cases are verified");
+        pack.setItem(11,b);
+        kits(forms,player,9,ticket,0,dst);
+        var finalBill = kits(forms,player,10,ticket,9,dst);
+        t.assertTrue(finalBill.issue()==ModuleIssue.CLEAR && world.getBlockState(dst).is(BELT.get())
+                && world.getBlockState(dst.south(3)).is(MECHANICAL_PRESS.get()),"Rotate and build");
+        t.assertTrue(pack.countItem(SITE_CASE.get())==3 && SiteCaseItem.filled(custom)==19
+                && pack.countItem(BELT_ITEM.get())==0 && SiteCaseItem.filled(a)==0
+                && SiteCaseItem.filled(b)==6 && SiteCaseItem.packed(pack,BELT_ITEM.get())==2
+                && SiteCaseItem.packed(pack,POWER_CABLE_ITEM.get())==4
+                && SiteCaseItem.packed(pack,MECHANICAL_PRESS_ITEM.get())==0,
+                "Empty case returned, untouched kit rows kept, named case excluded");
+        t.assertValueEqual(kits(forms,player,11,ticket,9,dst).issue(),ModuleIssue.CHANGED,"No duplicate charge");
+        System.out.println("MODULE/CASES loose=1 sealed=3 remains=2+4 named=19 one_shot=true");
+        t.succeed();
+    }
+
     private static void service(GameTestHelper t) {
         var line = new BlockPos(2, 2, 2);
         var world = t.getLevel();
@@ -300,6 +381,11 @@ public final class ModuleBuildTest {
         t.setBlock(line.east(4).above(2),CRANE_RAIL.get());
         t.assertValueEqual(serve(state,player,ticket,salvage,0).result(),ModuleService.Result.BUSY,"Reserve rail pickup");
         t.setBlock(line.east(4).above(2),Blocks.AIR);
+        var poi = world.getPoiManager();
+        var counter = pin.east(4);
+        var claim = poi.take(any -> true, (any, position) -> position.equals(counter), counter, 1);
+        t.assertTrue(claim.isPresent(), "Reserve the empty barrel as a fishing workstation");
+        int outside = world.capturedBlockSnapshots.size();
         t.setBlock(line.east(4).above(),Blocks.TORCH);
         var protect = serve(state,player,ticket,salvage,0);
         if (protect.result()==ModuleService.Result.READY) protect = serve(state,player,ticket,salvage,protect.serial());
@@ -308,6 +394,10 @@ public final class ModuleBuildTest {
                 && world.getBlockState(pin.east(4).above()).is(Blocks.TORCH)
                 && ModuleDrawing.capture(player,pin,pin.east(4)).parts.equals(fresh.parts),
                 "Preserve unsupported neighbour and rollback exact settings");
+        t.assertTrue(!world.captureBlockSnapshots && !world.restoringBlockSnapshots
+                && world.capturedBlockSnapshots.size() == outside && poi.getType(counter).isPresent()
+                && poi.take(any -> true, (any, position) -> position.equals(counter), counter, 1).isEmpty(),
+                "An aborted teardown must keep the exact occupied job site and clear snapshots");
         t.setBlock(line.east(4).above(),Blocks.AIR);
         bag.setItem(9, new ItemStack(MOON_DRIVE.get(),63));
         var accepted = serve(state,player,ticket,salvage,0);
@@ -317,10 +407,13 @@ public final class ModuleBuildTest {
                 && new ModuleStock(player,fresh.bill).missing==0 && bag.getItem(9).getCount()==64
                 && bag.countItem(MOON_DRIVE.get())==66 && bag.countItem(MOON_STEEL.get())==1,
                 "Recover original fitted components once into plain partial stacks");
+        t.assertTrue(poi.getType(counter).isEmpty() && world.capturedBlockSnapshots.size() == outside
+                && !world.captureBlockSnapshots && !world.restoringBlockSnapshots,
+                "Only the committed removal unregisters the fisher's workstation");
         for (int n=0;n<5;n++) t.assertTrue(world.isEmptyBlock(pin.east(n)), "No ghost part");
         t.assertValueEqual(serve(state,player,ticket,salvage,accepted.serial()).result(),
                 ModuleService.Result.REDRAW,"No repeat sale");
-        System.out.println("MODULE/SERVICE upgraded=3 fitted=1 receipts=one-shot veto=stock,busy,rail,torch recovered=5+4");
+        System.out.println("MODULE/SERVICE upgraded=3 fitted=1 receipts=one-shot veto=stock,busy,rail,torch occupied_poi=retained recovered=5+4");
         t.succeed();
     }
 

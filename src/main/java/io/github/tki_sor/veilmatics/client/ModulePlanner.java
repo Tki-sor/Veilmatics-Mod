@@ -34,7 +34,7 @@ public final class ModulePlanner {
     private final ClientLevel level;
     private @Nullable Request waiting;
     private int age, sent = -99, reviewed = -99;
-    private boolean dragging, folded;
+    private boolean dragging, folded, kits;
     private double dragX, dragY;
     @Nullable BlockPos origin, pointer, pinned;
     @Nullable Report source, review, shown;
@@ -150,6 +150,7 @@ public final class ModulePlanner {
         dragging = false;
         highlight = null;
         source = report;
+        kits = false;
         turns = layout.turns();
         gap = layout.gap();
         repeat = layout.repeat();
@@ -161,6 +162,17 @@ public final class ModulePlanner {
 
     boolean serviceable(Report cut) {
         return current() == this && !busy() && origin != null && cut == source;
+    }
+
+    boolean kits() { return kits; }
+
+    /// No file preference or global default. A new cut or recall is always
+    /// loose stock only. Switching the policy invalidates any previous quote.
+    void toggleKits(Report cut) {
+        if (current() != this || busy() || cut != source || cut.creative()) return;
+        kits = !kits;
+        waiting = null;
+        invalidate();
     }
 
     void prepareService() {
@@ -209,7 +221,8 @@ public final class ModulePlanner {
 
     private void request(Action action, BlockPos p, BlockPos q) {
         var req = new Request(next(), action.ordinal(), source == null ? 0L : source.ticket(),
-                action == Action.BUILD ? review.sequence() : 0, turns, p, q);
+                action == Action.BUILD ? review.sequence() : 0, turns, p, q,
+                kits && (action == Action.REVIEW || action == Action.BUILD));
         waiting = req;
         sent = age;
         ClientPacketDistributor.sendToServer(req);
@@ -224,6 +237,7 @@ public final class ModulePlanner {
             if (report.issue() == ModuleIssue.CLEAR && !report.cells().isEmpty()) {
                 highlight = null;
                 source = report;
+                kits = false;
                 invalidate();
                 turns = 0;
                 pinned = null;
@@ -291,6 +305,7 @@ public final class ModulePlanner {
         origin = pinned = last = null;
         turns = built = 0;
         source = null;
+        kits = false;
         highlight = null;
         dragging = false;
         invalidate();

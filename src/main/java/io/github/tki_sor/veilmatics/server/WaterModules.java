@@ -5,7 +5,10 @@ import static io.github.tki_sor.veilmatics.server.ModuleRule.keep;
 
 import io.github.tki_sor.veilmatics.simulation.BranchBeam;
 import io.github.tki_sor.veilmatics.simulation.DoseRegister;
+import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.FloatContact;
+import io.github.tki_sor.veilmatics.simulation.HeadDrop;
+import io.github.tki_sor.veilmatics.simulation.RelayGear;
 import io.github.tki_sor.veilmatics.simulation.TowerHead;
 import io.github.tki_sor.veilmatics.simulation.VaneWindow;
 import java.util.Set;
@@ -80,9 +83,20 @@ final class WaterModules implements ModuleRule {
         return supported(s.state(), s.pos(), s::planned);
     }
 
+    /// Positive demand and negative supply remain separate. The runner's
+    /// value is a maximum at four blocks of head, never a stored charge.
+    static int rating(BlockState shell, Note note) {
+        var block = shell.getBlock();
+        if (block instanceof RiverPumpBlock) return note.number(0) == 1 ? 0 : Electrical.PUMP_W;
+        if (block instanceof RelayPumpBlock) return RelayGear.at(shell.getValue(RelayPumpBlock.GEAR)).powerW;
+        if (block instanceof HeadRunnerBlock) return -HeadDrop.RATED_W;
+        return 0;
+    }
+
     @Override public Note read(Source s) {
         var b = s.live().getBlock();
         if (PipeCut.pipe(s.live())) return PipeCut.read(s);
+        if (b instanceof RiverPumpBlock && PowerModules.wheelOnly(s)) return Note.of(1);
         if (b instanceof PenstockBlock) return Note.of(PipeCut.links(s.live()));
         if (b instanceof SurgeTankBlock) return Note.of(ProcessBuffer.valve(s.level(), s.pos()).floorBuckets());
         if (!(b instanceof DoseMeterBlock || b instanceof FloatSwitchBlock || b instanceof PipePickupBlock))

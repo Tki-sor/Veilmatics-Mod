@@ -49,7 +49,8 @@ public final class WorkshopDock {
             return switch (this) {
                 case PIN -> editable && (placing || WorkshopPlan.anchorCount() < BuildRoute.MAX_CELLS)
                         && CameraController.projectionReady();
-                case BEND -> editable && (!WorkshopPlan.belt() || BeltDrawing.single() || WorkshopPlan.canBend());
+                case BEND -> editable && (!WorkshopPlan.belt() || BeltDrawing.single()
+                        || WorkshopPlan.canBend() || WorkshopPlan.bridgeKey());
                 case FLIP -> editable && WorkshopPlan.belt() && WorkshopPlan.anchorCount() > 1;
                 case LATCH -> editable && WorkshopPlan.belt() && started;
                 case LESS -> editable && !WorkshopPlan.fixedSpacing() && WorkshopPlan.spacing() > 1;
@@ -96,6 +97,7 @@ public final class WorkshopDock {
                 case STANCE -> label(WorkshopMode.combat() ? "stance_attack" : "stance_build");
                 case MODE -> label(CameraController.planning() ? "track" : "plan");
                 case BEND -> WorkshopPlan.belt() && BeltDrawing.single() ? label("rotate")
+                        : WorkshopPlan.bridgeKey() ? label(WorkshopPlan.raised() ? "flatten" : "span")
                         : Component.literal(WorkshopPlan.xFirst() ? "X>Z" : "Z>X");
                 case LATCH -> label(WorkshopPlan.latched() ? "release" : "latch");
                 case BUILD -> label(WorkshopPlan.trayAmount() > 0 ? "tray" : WorkshopPlan.confirmed() ? "again" : "build");

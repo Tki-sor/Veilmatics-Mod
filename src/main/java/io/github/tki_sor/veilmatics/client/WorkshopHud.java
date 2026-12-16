@@ -469,6 +469,7 @@ public final class WorkshopHud {
             case MODE -> CameraController.planning();
             case BUILD -> WorkshopPlan.running();
             case FLIP -> BeltDrawing.backwards();
+            case BEND -> WorkshopPlan.raised();
             case LATCH -> WorkshopPlan.latched();
             default -> false;
         };
@@ -504,6 +505,8 @@ public final class WorkshopHud {
             help = WorkshopPlan.trayHint();
         } else if (t == Tool.BEND && WorkshopPlan.belt() && BeltDrawing.single()) {
             help = label("tip.rotate");
+        } else if (t == Tool.BEND && WorkshopPlan.bridgeKey()) {
+            help = label(WorkshopPlan.raised() ? "tip.flatten" : "tip.span");
         } else if (t == Tool.LATCH && WorkshopPlan.latched()) {
             help = label("tip.release", ClientEntry.ANCHOR.getTranslatedKeyMessage());
         } else if (t == Tool.PIN) {

@@ -4,6 +4,8 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.CraneRailBlock;
 import io.github.tki_sor.veilmatics.server.CraneStopBlock;
+import io.github.tki_sor.veilmatics.server.CraneStopEntity;
+import java.lang.ref.WeakReference;
 import io.github.tki_sor.veilmatics.server.WorksCrateBlock;
 import io.github.tki_sor.veilmatics.simulation.HoistChain;
 import net.minecraft.client.Minecraft;
@@ -36,6 +38,24 @@ public final class HookRuler {
     private record Note(Vec3 at, int color, Component message) {}
     private static @Nullable Note note;
 
+    /// A player can carry one measured plate into the local trial.
+    /// Keep neither a chunk nor an inventory alive. Only read the currently installed
+    /// sign in this level; a replaced plate is a different work order.
+    private static WeakReference<CraneStopEntity> last = new WeakReference<>(null);
+    private static long readable;
+    public record Reading(int depth, boolean pickup) {}
+
+    public static @Nullable Reading reading() {
+        var level = Minecraft.getInstance().level;
+        var stop = last.get();
+        if (level == null || stop == null || stop.getLevel() != level || stop.isRemoved()
+                || level.getGameTime() > readable || !WorkshopPicking.loaded(level, stop.getBlockPos())
+                || level.getBlockEntity(stop.getBlockPos()) != stop) return null;
+        var state = stop.getBlockState();
+        if (!(state.getBlock() instanceof CraneStopBlock)) return null;
+        return new Reading(CraneStopBlock.depth(state), state.getValue(CraneStopBlock.SOURCE));
+    }
+
     private HookRuler() {}
 
     @SubscribeEvent public static void draw(RenderFrameEvent.Pre event) {
@@ -45,7 +65,8 @@ public final class HookRuler {
         if (level == null || mc.player == null || mc.gui.hud.isHidden() || mc.gui.screen() != null
                 || !mc.gameRenderer.gameRenderState().shouldRenderLevel) return;
         var tool = mc.player.getMainHandItem();
-        if (!tool.is(Items.IRON_CHAIN) && !tool.is(ContentRegistry.CRANE_STOP_ITEM.get())) return;
+        boolean probe = tool.is(ContentRegistry.POWER_PROBE.get());
+        if (!tool.is(Items.IRON_CHAIN) && !tool.is(ContentRegistry.CRANE_STOP_ITEM.get()) && !probe) return;
         boolean overhead = CameraController.controlsActive();
         if (overhead && !CameraController.projectionReady()) return;
         BlockPos pos = overhead ? WorkshopPicking.target()
@@ -61,6 +82,13 @@ public final class HookRuler {
         Direction across = rail.getValue(CraneRailBlock.AXIS) == Direction.Axis.X ? Direction.SOUTH : Direction.EAST;
         int drop = CraneStopBlock.depth(card);
         boolean signed = card.getBlock() instanceof CraneStopBlock;
+        if (probe && !signed) return;
+        if (signed && beam.getY() + 1 <= WorkshopCutaway.ceiling()
+                && level.getBlockEntity(beam.above()) instanceof CraneStopEntity station
+                && (probe || tool.is(Items.IRON_CHAIN))) {
+            if (last.get() != station) last = new WeakReference<>(station);
+            readable = level.getGameTime() + 1200;
+        }
         int tint = signed && card.getValue(CraneStopBlock.SOURCE) ? TEAL : COPPER;
         measure(level, beam, across, drop, signed, tint);
     }

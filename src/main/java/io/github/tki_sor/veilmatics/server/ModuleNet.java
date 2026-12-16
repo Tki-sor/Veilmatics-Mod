@@ -18,7 +18,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
-/// Client -> server includes only two locations, a quarter-turn and the
+/// Client -> server includes only two locations, a quarter-turn, a case opt-in and the
 /// survey/quote numbers issued to that player. No material, NBT or state ID
 /// can enter the world through this protocol.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID)
@@ -27,13 +27,16 @@ public final class ModuleNet {
     public enum Action { CAPTURE, REVIEW, BUILD, RELEASE }
 
     public record Request(int sequence, int action, long ticket, int quote, int turns,
-                          BlockPos pin, BlockPos corner) implements CustomPacketPayload {
+                          BlockPos pin, BlockPos corner, boolean cases) implements CustomPacketPayload {
+        public Request(int sequence, int action, long ticket, int quote, int turns, BlockPos pin, BlockPos corner) {
+            this(sequence, action, ticket, quote, turns, pin, corner, false);
+        }
         static final Type<Request> TYPE = new Type<>(id("module_cut"));
         static final StreamCodec<ByteBuf, Request> CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, Request::sequence, ByteBufCodecs.VAR_INT, Request::action,
                 ByteBufCodecs.VAR_LONG, Request::ticket, ByteBufCodecs.VAR_INT, Request::quote,
                 ByteBufCodecs.VAR_INT, Request::turns, BlockPos.STREAM_CODEC, Request::pin,
-                BlockPos.STREAM_CODEC, Request::corner, Request::new);
+                BlockPos.STREAM_CODEC, Request::corner, ByteBufCodecs.BOOL, Request::cases, Request::new);
 
         @Override public Type<Request> type() { return TYPE; }
     }
@@ -47,7 +50,14 @@ public final class ModuleNet {
         int sigil() { return key | pending << 14 | joined << 20 | conflict << 26; }
     }
 
-    public record Material(int item, int count, int held) {}
+    /// held includes the case debit, never unrelated kit contents.
+    public record Material(int item, int count, int held, int boxed) {
+        public Material(int item, int count, int held) { this(item, count, held, 0); }
+        public Material {
+            if (boxed < 0 || boxed > Math.min(count, held)) throw new IllegalArgumentException("Invalid case allocation");
+        }
+        public int loose() { return held - boxed; }
+    }
     public record Capacity(int item, int milliPerMinute) {}
     public record Report(int sequence, Action action, long ticket, int turns, BlockPos pin, BlockPos problem,
                          ModuleIssue issue, ModuleSpan span, List<Ink> cells, List<Material> parts,
@@ -57,6 +67,12 @@ public final class ModuleNet {
         public static final Type<Report> TYPE = new Type<>(id("module_draft"));
         static final StreamCodec<ByteBuf, Report> CODEC = StreamCodec.of(ModuleNet::write, ModuleNet::read);
         @Override public Type<Report> type() { return TYPE; }
+
+        public int boxed() {
+            int quantity = 0;
+            for (var part : parts) quantity += part.boxed;
+            return quantity;
+        }
 
         public int missing() {
             if (creative) return 0;
@@ -71,7 +87,7 @@ public final class ModuleNet {
     }
 
     @SubscribeEvent public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("4").playToServer(Request.TYPE, Request.CODEC, ModuleSession::receive)
+        event.registrar("5").playToServer(Request.TYPE, Request.CODEC, ModuleSession::receive)
                 .playToClient(Report.TYPE, Report.CODEC)
                 .playToServer(ModuleTrial.Ask.TYPE, ModuleTrial.Ask.CODEC, ModuleSession::compare)
                 .playToClient(ModuleTrial.Log.TYPE, ModuleTrial.Log.CODEC)
@@ -93,7 +109,7 @@ public final class ModuleNet {
             b.writeVarInt(Block.getId(cell.shape)).writeEnum(cell.issue);
         }
         b.writeVarInt(r.parts.size());
-        for (var row : r.parts) b.writeVarInt(row.item).writeVarInt(row.count).writeVarInt(row.held);
+        for (var row : r.parts) b.writeVarInt(row.item).writeVarInt(row.count).writeVarInt(row.held).writeVarInt(row.boxed);
         b.writeVarInt(r.products.size());
         for (var product : r.products) b.writeVarInt(product.item).writeVarInt(product.milliPerMinute);
         if (r.action == Action.CAPTURE) {
@@ -136,7 +152,7 @@ public final class ModuleNet {
         count = size(b, 2 * ModuleSpan.CELLS);
         var parts = new ArrayList<Material>(count);
         for (int i = 0; i < count; i++)
-            parts.add(new Material(b.readVarInt(), b.readVarInt(), b.readVarInt()));
+            parts.add(new Material(b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readVarInt()));
         count = size(b, ModuleSpan.CELLS);
         var products = new ArrayList<Capacity>(count);
         for (int i = 0; i < count; i++) products.add(new Capacity(b.readVarInt(), b.readVarInt()));

@@ -30,6 +30,9 @@ final class WeighPlate extends ProcessPlate {
     private static final Identifier PARTS = texture("weigh_parts");
     private static final int TAKE = 0, REFILL = 1, DOWN = 2, UP = 3;
     private static final int START = 18;
+    private static final int PUNCH = 10, RACK_X = 89, RACK_WIDTH = 64;
+    private int readingTick = -1;
+    private Component time = Component.empty();
     private static final String[] FIT = {"bin", "line", "stop", "signal"};
     private static final Component[] DIGITS = new Component[WeighLot.STACK + 1];
 
@@ -107,7 +110,13 @@ final class WeighPlate extends ProcessPlate {
         run(adjusted, adjusted.preserve(stock), !preview().paused() || stock.blocked());
     }
 
+    // The rack and clock sit above the continuous scrubber. Each tooth
+    // addresses a real arrival, not a uniformly spaced animation sample.
     @Override int keyAt(double x, double y) {
+        if (y >= 96 && y < 106 && x >= RACK_X && x < RACK_X + RACK_WIDTH) {
+            int n = order().contacts();
+            if (n > 0) return PUNCH + (int)(x - RACK_X) * n / RACK_WIDTH;
+        }
         if (y >= 21 && y < 71) {
             if (x < 40) return REFILL;
             if (x >= 88 && x < 153) return TAKE;
@@ -121,6 +130,11 @@ final class WeighPlate extends ProcessPlate {
 
     @Override void pressKey(int code) {
         var batch = order();
+        if (code >= PUNCH) {
+            int i = code - PUNCH + 1;
+            if (i <= batch.contacts()) preview().seek(batch.contact(i), now());
+            return;
+        }
         switch (code) {
             case REFILL -> preset(batch.stop());
             case DOWN -> set(Math.max(1, batch.stop() - 1));
@@ -165,7 +179,16 @@ final class WeighPlate extends ProcessPlate {
     }
 
     @Override void describeProcess(ITooltipBuilder tip, double x, double y) {
-        var stock = order().at(preview().frame(now()).phase());
+        var batch = order();
+        int key = keyAt(x, y);
+        if (key >= PUNCH) {
+            int i = key - PUNCH + 1;
+            double phase = batch.contact(i);
+            tip.add(text(i > batch.quota() ? "pan.waiting" : "pan.contact", i, preview().clockAt(phase)));
+            describePosition(tip, phase);
+            return;
+        }
+        var stock = batch.at(preview().frame(now()).phase());
         if (y >= 72 && y < 95) {
             tip.add(text("pan.set", stock.stop()));
             tip.add(text("pan.control"));
@@ -188,6 +211,36 @@ final class WeighPlate extends ProcessPlate {
 
     private static void sprite(GuiGraphicsExtractor g, int x, int y, int u, int v, int w, int h) {
         g.blit(GuiPipeline.TEXTURED, PARTS, x, y, u, v, w, h, 96, 48);
+    }
+
+    private void register(GuiGraphicsExtractor g, WeighLot batch, WeighLot.Reading stock) {
+        int total = batch.contacts();
+        if (total == 0) {
+            ProcessArt.text(g, text("pan.renew"), 142, 98, 105, PAPER);
+            return;
+        }
+        int punched = stock.pan() + (stock.blocked() ? 1 : 0);
+        int tick = upgraded() ? Math.ceilDiv(stock.elapsed(), 2) : stock.elapsed();
+        if (readingTick != tick) {
+            readingTick = tick;
+            time = Component.literal(EngineeringUnits.duration(Electrical.seconds(tick)));
+        }
+        ProcessArt.text(g, time, 176, 98, 43, PAPER);
+        for (int i = 0; i < total; i++) {
+            int left = RACK_X + Math.ceilDiv(i * RACK_WIDTH, total);
+            int end = RACK_X + Math.ceilDiv((i + 1) * RACK_WIDTH, total);
+            int width = end - left;
+            boolean waiting = i == batch.quota();
+            boolean over = overKey(PUNCH + i);
+            int color = over ? PAPER : i < punched ? (waiting ? RED : MINT) : waiting ? GOLD : 0xff49646c;
+            int roof = over || waiting ? 97 : i % 8 == 7 ? 98 : (i & 1) == 0 ? 100 : 101;
+            g.fill(left, roof, end - (width >= 3 ? 1 : 0), 105, color);
+            if (width >= 5) {
+                int hole = (left + end - 1) / 2;
+                g.fill(hole - 1, roof + 1, hole + 1, 104, INK);
+            }
+            if (waiting) g.fill(left, 98, end, 100, INK);
+        }
     }
 
     @Override void drawProcess(GuiGraphicsExtractor g, ProcessPreview.Frame frame) {
@@ -261,7 +314,7 @@ final class WeighPlate extends ProcessPlate {
         ProcessArt.text(g, mark, 180, 79, 36, reject ? RED : GOLD);
 
         int tick = 89 + Math.round(107 * frame.phase());
-        ProcessArt.text(g, stage(frame.phase()), 142, 98, 101, loaded);
+        register(g, batch, stock);
         g.fill(89, 110, tick, 113, loaded);
         sprite(g, tick - 2, 108, 43, 8, 5, 8);
     }

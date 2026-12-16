@@ -7,6 +7,7 @@ public final class ConveyorMotionTest {
 
     public static void main(String[] args) {
         dieTransfer();
+        trialRoute();
         for (int lane = -18; lane <= 18; lane++) {
             for (int origin = -64; origin <= 64; origin++) {
                 int points = 0;
@@ -129,6 +130,25 @@ public final class ConveyorMotionTest {
                     last = offset;
                     previousLift = rise;
                 }
+            }
+        }
+    }
+
+    private static void trialRoute() {
+        // The new run straddles a paid fast belt. Try it at tick zero and
+        // after 2^33 live ticks, including both ends of every joint.
+        for (int count = 2; count <= 128; count++) {
+            int[] edges = new int[count + 1];
+            for (int i = 0; i < count; ++i) edges[i + 1] = edges[i] + (i % 3 == 1 ? 4 : 8);
+            int total = edges[count], period = Math.min(96, total + 3);
+            long old = (1L << 33) / period * period;
+            for (int i = 0; i < count; ++i) {
+                long start = old + edges[i];
+                check(ConveyorMotion.trial(start - 1, .95F, edges[i], edges[i + 1], total) < 0);
+                check(ConveyorMotion.trial(start, 0, edges[i], edges[i + 1], total) == 0);
+                check(ConveyorMotion.trial(start, .5F, edges[i], edges[i + 1], total) == (i % 3 == 1 ? .125F : .0625F));
+                check(ConveyorMotion.trial(old + edges[i + 1] - 1, 1, edges[i], edges[i + 1], total) == 1);
+                check(ConveyorMotion.trial(old + edges[i + 1], 0, edges[i], edges[i + 1], total) < 0);
             }
         }
     }

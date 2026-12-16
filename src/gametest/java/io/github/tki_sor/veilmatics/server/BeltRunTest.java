@@ -91,6 +91,22 @@ public final class BeltRunTest {
         test.assertValueEqual(out, BeltSeam.IN, "Ends at the press intake");
         var run = new BeltOrder.Run(a, BeltLayout.encode(steps), 1, in, out);
         test.assertTrue(steps.get(1).equals(run.resolve(level, b)), "Read all seven places before the first use");
+        // The same bridge footprint can pass above an existing upgraded
+        // conveyor, but never through a trolley jaw or an extended drop.
+        level.setBlockAndUpdate(c.below(), live);
+        test.assertValueEqual(BeltLayout.fit(level, tile(c.below(), Direction.SOUTH, Slope.FLAT)),
+                BeltLayout.Fault.CROSSING, "Level crossing would change another belt");
+        test.assertTrue(run.resolve(level, b) != null, "The raised deck leaves the lower line alone");
+        level.setBlockAndUpdate(c.above(), CRANE_RAIL.get().defaultBlockState());
+        test.assertFalse(place(player, run, b), "Under a rail the travelling hook still needs one clear cell");
+        level.setBlockAndUpdate(c.above(), Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(c.above(2), CRANE_RAIL.get().defaultBlockState());
+        test.assertTrue(run.resolve(level, b) != null, "A bare rail two blocks above clears the deck");
+        level.setBlockAndUpdate(c.above(3), CRANE_STOP.get().defaultBlockState().setValue(CraneStopBlock.DROP, 3));
+        test.assertFalse(place(player, run, b), "Station drop changed after surveying");
+        level.setBlockAndUpdate(c.above(3), Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(c.above(2), Blocks.AIR.defaultBlockState());
+        test.assertTrue(level.getBlockState(c.below()) == live, "No change to crossing lane or upgrade");
         test.assertFalse(place(player, null, b), "No compass fallback on a lost order");
         test.assertFalse(place(player, run, b.north()), "No retargeting");
         level.setBlockAndUpdate(e.above(), Blocks.GLASS.defaultBlockState());

@@ -2,7 +2,6 @@ package io.github.tki_sor.veilmatics.server;
 
 import static io.github.tki_sor.veilmatics.server.ModuleService.Result.*;
 import static net.minecraft.world.level.block.Block.UPDATE_ALL;
-import static net.minecraft.world.level.block.Block.UPDATE_SKIP_ALL_SIDEEFFECTS;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.ModuleRule.Cost;
@@ -172,8 +171,7 @@ final class ModuleWork {
             for (var entry : changes.entrySet()) {
                 var pos = entry.getKey();
                 if (world.getBlockState(pos) != entry.getValue().before) return answer(CHANGED,pos);
-                previous.add(BlockSnapshot.create(world.dimension(),world,pos,UPDATE_ALL));
-                if (!world.setBlock(pos,entry.getValue().after,UPDATE_SKIP_ALL_SIDEEFFECTS)) return answer(DENIED,pos);
+                if (!ModuleStage.write(world, previous, pos, entry.getValue().after)) return answer(DENIED,pos);
             }
             if (recover) {
                 // Check the complete negative space before any neighbour update,
@@ -198,7 +196,7 @@ final class ModuleWork {
                 world.restoringBlockSnapshots = true;
                 try {
                     for (var prior : previous.reversed())
-                        prior.restore(UPDATE_SKIP_ALL_SIDEEFFECTS | Block.UPDATE_CLIENTS);
+                        ModuleStage.restore(world, prior);
                 } finally {
                     world.restoringBlockSnapshots = false;
                 }

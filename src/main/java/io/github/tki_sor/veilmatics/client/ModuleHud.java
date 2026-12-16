@@ -276,7 +276,16 @@ final class ModuleHud {
             note = hover.label(m);
             hue = hover.enabled(m) ? TEAL : QUIET;
         }
-        write(g,note,x+6,y+17,width-12,hue);
+        int left = x+6;
+        if (m.kits()) {
+            int sealed = m.review == null ? 0 : m.review.boxed();
+            var use = sealed > 0 ? text("cases.ready",sealed) : text("cases.none");
+            int n = Math.min(width/3, font.width(use) + 8);
+            block(g,l.panel(left-1,y+15,n,13),0xff2b4849,0xff547575);
+            write(g,use,left+2,y+17,n-4,TEAL);
+            left += n+4;
+        }
+        write(g,note,left,y+17,x+width-6-left,hue);
     }
 
     static int count(Report r, boolean connected) {

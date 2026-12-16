@@ -32,12 +32,23 @@ public record WeighLot(int stop, int removed, int start) {
 
     public boolean spent() { return removed == STACK; }
 
-    private int quota() { return Math.min(stop, STACK - removed); }
+    public int quota() { return Math.min(stop, STACK - removed); }
 
     /// Include the following article travelling right up to the closed gate.
     /// When the feeding crate runs out there is no extra stroke to draw.
+    public int contacts() {
+        return quota() + (stop + removed < STACK ? 1 : 0);
+    }
+
     private int length() {
-        return (quota() + (stop + removed < STACK ? 1 : 0)) * PERIOD - start;
+        return contacts() * PERIOD - start;
+    }
+
+    /// One-based, including the waiting article at the very end of a short lot.
+    /// The first gap after a pickup may be as short as a single tick.
+    public double contact(int ordinal) {
+        if (ordinal < 1 || ordinal > contacts()) throw new IndexOutOfBoundsException(ordinal);
+        return (ordinal * PERIOD - start) / (double) length();
     }
 
     public int ticks(boolean fast) {

@@ -12,6 +12,8 @@ import io.github.tki_sor.veilmatics.server.BeltOrder;
 import io.github.tki_sor.veilmatics.server.BeltSeam;
 import io.github.tki_sor.veilmatics.server.ConveyorGeometry;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
+import io.github.tki_sor.veilmatics.simulation.BeltTransfer;
+import io.github.tki_sor.veilmatics.simulation.ConveyorMotion;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -45,6 +47,11 @@ public final class BeltDrawing {
     private static Issue issue = Issue.CLEAR;
     private static List<Step> tiles = List.of();
     private static List<Step> frozen = List.of();
+    // Prefix times belong to the inspected order. A kept length of moonsteel
+    // belt can run twice as fast as a new segment on the very same drawing.
+    private static final int[] transit = new int[BeltLayout.LIMIT + 1];
+    private static BlockPos firstTrial;
+    private static long departed;
     private static int inlet, outlet;
     private static int lockedIn, lockedOut;
     private static int serial, lastQuery = Integer.MIN_VALUE;
@@ -55,6 +62,7 @@ public final class BeltDrawing {
     private static Receipt receipt;
 
     static void clear() {
+        firstTrial = null;
         offeredAt = null;
         manual = null;
         backwards = false;
@@ -81,6 +89,14 @@ public final class BeltDrawing {
     static Issue issue() { return issue; }
     static boolean backwards() { return backwards; }
     static boolean manual() { return manual != null; }
+
+    static float trial(int i) {
+        if (firstTrial == null || issue.index() >= 0 || WorkshopPlan.confirmed() || i >= tiles.size()) return -1;
+        var mc = Minecraft.getInstance();
+        return ConveyorMotion.trial(mc.level.getGameTime() - departed,
+                mc.getDeltaTracker().getGameTimeDeltaPartialTick(false),
+                transit[i], transit[i + 1], transit[tiles.size()]);
+    }
     static boolean single() { return tiles.size() == 1; }
 
     static void rotate() {
@@ -161,6 +177,8 @@ public final class BeltDrawing {
 
     static Issue inspect(ClientLevel level, List<Cell> cells, Issue shape) {
         issue = Issue.CLEAR;
+        var previousTrial = firstTrial;
+        firstTrial = null;
         if (cells.isEmpty()) {
             tiles = List.of();
             return issue;
@@ -178,8 +196,14 @@ public final class BeltDrawing {
         if (shape.index() >= 0) return issue = shape;
         issue = BeltLayout.geometry(tiles);
         if (issue != Issue.CLEAR) return issue;
+        boolean guide = route.size() > 1 && frozen.isEmpty() && route.size() <= BeltLayout.LIMIT;
+        boolean fresh = false;
         for (int i = 0; i < route.size(); i++) {
             var step = route.get(i);
+            var status = cells.get(i).status();
+            guide &= status == Status.READY || status == Status.BUILT;
+            fresh |= !step.built();
+            if (guide) transit[i + 1] = transit[i] + BeltTransfer.stepTicks(step.fast());
             var fault = BeltLayout.fit(level, step);
             if (fault != Fault.NONE) return issue = new Issue(fault, i);
             if (!frozen.isEmpty() && frozen.get(i).built() && !frozen.get(i).equals(step)) {
@@ -197,6 +221,10 @@ public final class BeltDrawing {
         if (!frozen.isEmpty()) {
             if (changed(lockedIn, inlet)) return issue = new Issue(Fault.STALE, 0);
             if (changed(lockedOut, outlet)) return issue = new Issue(Fault.STALE, last);
+        }
+        if (guide && fresh) {
+            firstTrial = route.getFirst().pos();
+            if (!firstTrial.equals(previousTrial)) departed = level.getGameTime();
         }
         return issue;
     }

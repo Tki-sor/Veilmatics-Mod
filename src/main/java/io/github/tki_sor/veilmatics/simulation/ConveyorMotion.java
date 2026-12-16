@@ -7,6 +7,16 @@ public final class ConveyorMotion {
 
     private ConveyorMotion() {}
 
+    /// A moving direction cue, not a supply estimate. There is exactly one
+    /// owner of a seam. Work in local ticks so old worlds retain sub-tick motion.
+    public static float trial(long ticks, float partial, int arrival, int departure, int total) {
+        int period = Math.min(12 * BeltTransfer.STANDARD_TICKS, total + 3);
+        int elapsed = Math.floorMod(ticks - arrival, period);
+        int length = departure - arrival;
+        if (elapsed >= length) return -1;
+        return (elapsed + Math.clamp(partial, 0F, 1F)) / length;
+    }
+
     /// One exposed grease point every eight straight sections. Stagger adjacent lanes;
     /// shortening a run, reversing it, or crossing a chunk border must not move the hardware.
     public static boolean serviceBearing(int along, int lane) {

@@ -4,6 +4,7 @@ import static io.github.tki_sor.veilmatics.client.ModulePlanner.text;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.tki_sor.veilmatics.server.ModuleForecast.Line;
+import io.github.tki_sor.veilmatics.server.ModuleStock;
 import io.github.tki_sor.veilmatics.server.ModuleNet.Material;
 import io.github.tki_sor.veilmatics.server.ModuleNet.Report;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
@@ -18,19 +19,21 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 
-/// Read-only BOM frozen to the last estimate. No slot or ghost item here
-/// can be picked up. Re-open after a placement for the next copy's deficit.
+/// The survey fixes part targets. While the ledger is open, count carried
+/// stock locally and let the player opt this drawing into sealed-kit use.
+/// No item here can be picked up. The server reprices after returning.
 final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
     private static final int W = 292, H = 199, ROWS = 5;
     private static final int PANEL = 0xff101c22, BLUE = 0xff213744, RIM = 0xff41596a;
     private static final int TEXT = 0xffe6eee9, PALE = 0xff9db4bd, BRASS = 0xffffc079, MINT = 0xff68e7c5;
     private static final int MATERIAL = 0, RATE = 1, TRIAL = 2, PREV = 3, NEXT = 4, EXIT = 5;
-    private static final int SERVICE = 6, KITS = 7, FEED = 8;
+    private static final int SERVICE = 6, KITS = 7, CASES = 8, FEED = 9;
     private final ModulePlanner planner;
     private final Report survey;
     private final List<Group> feeds;
     private final Report report;
-    private final List<Material> parts;
+    private List<Material> parts;
+    private int packed, refresh;
     private record Group(int bound, List<Line> affected) {}
     private boolean rate;
     private int page, pressed = -1;
@@ -58,12 +61,26 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
         if (!report.creative())
             sorted.sort(Comparator.comparingInt(p -> Math.min(0,p.held()-p.count())));
         parts = List.copyOf(sorted);
+        supplies();
+    }
+
+    private void supplies() {
+        var player = Minecraft.getInstance().player;
+        if (player == null || report.creative() || parts.isEmpty()) return;
+        parts = ModuleStock.preview(player.getInventory(),parts);
+        packed = parts.stream().mapToInt(Material::boxed).sum();
+        refresh = 10;
+    }
+
+    private boolean cases() {
+        return !report.creative() && (packed > 0 || planner.kits()) && !planner.busy();
     }
 
     @Override public boolean isPauseScreen() { return false; }
 
     @Override public void tick() {
         if (planner != ModulePlanner.current()) onClose();
+        else if (!rate && --refresh <= 0) supplies();
     }
 
     void firstTab() { rate = false; page = 0; }
@@ -83,6 +100,7 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
             int row = page*ROWS + (int)(y-60)/22;
             if (row < feeds.size() && !feeds.get(row).affected().isEmpty()) return FEED+row;
         }
+        if (!rate && cases() && x >= 7 && x < 142 && y >= 43 && y < 59) return CASES;
         if (!rate && !parts.isEmpty() && y >= H-23 && y < H-4 && x >= 143 && x < 214) return KITS;
         if (y >= H-23 && y < H-4 && x >= W-72 && x < W-6) {
             if (x < W-53 && page > 0) return PREV;
@@ -114,6 +132,7 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
             }
             case TRIAL -> trial();
             case KITS -> ModulePackScreen.open(this, survey);
+            case CASES -> planner.toggleKits(survey);
             case PREV -> page--;
             case NEXT -> page++;
             case EXIT -> onClose();
@@ -170,7 +189,16 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
         Component name = null;
         List<Component> description = null;
         if (!rate) {
-            g.text(font,text("part"),x+11,y+47,PALE,false);
+            if (cases()) {
+                boolean on = planner.kits();
+                g.fill(x+7,y+43,x+142,y+59,hover == CASES ? 0xff31505c : 0xff16272f);
+                g.fill(x+11,y+47,x+19,y+55,on ? MINT : PALE);
+                g.fill(x+12,y+48,x+18,y+54,PANEL);
+                if (on) g.fill(x+13,y+49,x+17,y+53,MINT);
+                var title = packed == 0 ? text("cases.empty") : text(on ? "cases.on" : "cases.off",packed);
+                WorkshopHud.text(g,title,x+24,y+47,115,on ? MINT : BRASS);
+                if (hover == CASES) description = List.of(text("cases.info"),text("cases.order"),text("cases.limit"));
+            } else g.text(font,text("part"),x+11,y+47,PALE,false);
             tail(g,text("available"),x+W-63,y+47,PALE);
             tail(g,text("deficit"),x+W-12,y+47,BRASS);
         } else {
@@ -208,16 +236,22 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
                 }
             } else {
                 var part = parts.get(row);
-                int lack = report.creative() ? 0 : Math.max(0,part.count() - part.held());
-                var count = Component.literal((report.creative() ? "∞" : String.valueOf(part.held()))+" / "+part.count());
+                boolean sealed = planner.kits() && part.boxed() > 0;
+                int have = planner.kits() ? part.held() : part.loose();
+                int lack = report.creative() ? 0 : Math.max(0,part.count() - have);
+                String from = sealed ? part.loose()+"+"+part.boxed() : String.valueOf(have);
+                var count = Component.literal((report.creative() ? "∞" : from)+" / "+part.count());
+                if (lit && part.boxed() > 0) description = List.of(stack.getHoverName(),
+                        text("cases.row",part.loose(),part.boxed()),text("cases.order"));
                 WorkshopHud.text(g,stack.getHoverName(),x+33,t+6,W-104-font.width(count),TEXT);
-                tail(g,count,x+W-63,t+6,PALE);
+                tail(g,count,x+W-63,t+6,sealed ? MINT : PALE);
                 tail(g,Component.literal(lack == 0 ? "—" : "+"+lack),x+W-12,t+6,lack == 0 ? MINT : BRASS);
             }
         }
         g.fill(x+8,y+172,x+W-8,y+173,RIM);
         Component summary = rate ? text("theory") : report.creative() ? text("creative")
-                : text("balance", report.missing());
+                : text("balance",parts.stream().mapToInt(p ->
+                        Math.max(0,p.count()-(planner.kits()?p.held():p.loose()))).sum());
         WorkshopHud.text(g,summary,x+11,y+181,rate || parts.isEmpty() ? W-88 : 128,PALE);
         if (!rate && !parts.isEmpty()) {
             var clip = text("kit.label");

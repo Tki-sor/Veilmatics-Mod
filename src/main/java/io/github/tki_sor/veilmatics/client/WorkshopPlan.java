@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.server.BeltLayout.Issue;
+import io.github.tki_sor.veilmatics.server.BeltLayout.Fault;
 import io.github.tki_sor.veilmatics.server.WorksCrateBlock;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.AmethystCollectorBlock;
@@ -65,6 +66,8 @@ public final class WorkshopPlan {
     private static PipeTrail.Conflict pipeFault = PipeTrail.Conflict.NONE;
     private static int pipeCrossings;
     private static BlockPos lastTarget;
+    private static final HashMap<Integer,BeltArch> arches = new HashMap<>();
+    private static BeltArch proposal;
     private static BeltTip tip;
     private static BeltTip.Pull pull;
     private static boolean latched;
@@ -107,6 +110,56 @@ public final class WorkshopPlan {
         if (anchors.isEmpty() || cells.size() < 2) return -1;
         var end = BeltDrawing.backwards() ? cells.getFirst().pos() : cells.getLast().pos();
         return BeltTip.bend(anchors, end);
+    }
+
+    private static BlockPos drawnEnd(List<Cell> path) {
+        return (BeltDrawing.backwards() ? path.getFirst() : path.getLast()).pos();
+    }
+
+    static boolean raised() {
+        return !confirmed() && !arches.isEmpty() && !cells.isEmpty() && !anchors.isEmpty()
+                && arches.containsKey(anchors.size()-1) && anchors.getLast().equals(drawnEnd(cells));
+    }
+
+    static boolean bridgeKey() {
+        return !confirmed() && CameraController.planning() && (proposal != null || raised());
+    }
+
+    /// R has no bend to flip on a straight. If an existing cross-line
+    /// would be touched, offer a reversible *drawing* instead of guessing.
+    private static BeltArch suggestion(ClientLevel level, List<Cell> path, Issue issue) {
+        if (issue.reason() != Fault.CROSSING || path.size() < 5 || overflow || anchors.isEmpty()
+                || confirmed() || !CameraController.planning()) return null;
+        var end = drawnEnd(path);
+        int index = anchors.size() - 1;
+        if (end.equals(anchors.getLast())) index--;
+        if (index < 0 || index + 1 >= BuildRoute.MAX_CELLS || arches.containsKey(index + 1)) return null;
+        var start = anchors.get(index);
+        var crossing = path.get(issue.index()).pos();
+        if (start.distManhattan(crossing) + crossing.distManhattan(end) != start.distManhattan(end)) return null;
+        return BeltArch.over(level, start, end);
+    }
+
+    private static void bridge() {
+        var arch = proposal;
+        if (raised()) arches.remove(anchors.size()-1);
+        else {
+            if (arch == null || cells.isEmpty() || !arch.end().equals(drawnEnd(cells))) return;
+            // Never apply a suggestion to a cell entered between render and key event.
+            if (!latched && !arch.end().equals(endpoint())) return;
+            if (!arch.end().equals(anchors.getLast())) {
+                if (!arch.start().equals(anchors.getLast())) return;
+                anchors.add(arch.end().immutable());
+                axes.add(xFirst);
+            }
+            arches.put(anchors.size()-1, arch);
+        }
+        pull = null;
+        proposal = null;
+        tip = null;
+        lastTarget = anchors.getLast();
+        latched = true;
+        shown = false;
     }
 
     static boolean canBend() { return bendSpan() >= 0; }
@@ -210,6 +263,8 @@ public final class WorkshopPlan {
         BeltDrawing.clear();
         latched = false;
         tip = null;
+        arches.clear();
+        proposal = null;
         anchors.clear();
         reference = null;
         axes.clear();
@@ -467,6 +522,10 @@ public final class WorkshopPlan {
 
     public static void toggleAxis() {
         if (!sync(Minecraft.getInstance()) || confirmed()) return;
+        if (belt() && bridgeKey()) {
+            bridge();
+            return;
+        }
         if (belt() && BeltDrawing.single()) {
             BeltDrawing.rotate();
             if (!anchors.isEmpty()) pinnedState = BeltDrawing.single(Minecraft.getInstance().level, anchors.getFirst());
@@ -500,6 +559,8 @@ public final class WorkshopPlan {
         if (confirmed()) {
             unlock();
         } else if (!anchors.isEmpty()) {
+            proposal = null;
+            arches.remove(anchors.size()-1);
             anchors.removeLast();
             if (anchors.isEmpty()) {
                 reference = null;
@@ -514,7 +575,7 @@ public final class WorkshopPlan {
         var points = new ArrayList<>(anchors);
         if (end != null) points.add(end);
         if (belt()) {
-            var route = BeltRoute.trace(points, axes, xFirst);
+            var route = BeltArch.trace(points, axes, xFirst, arches);
             overflow = route.overflow();
             beltShape = route.issue(BeltDrawing.backwards());
             return BeltDrawing.backwards() ? route.cells().reversed() : route.cells();
@@ -726,6 +787,7 @@ public final class WorkshopPlan {
 
     private static List<Cell> checkedBelt(Minecraft mc, List<Cell> snapshot) {
         var issue = BeltDrawing.inspect(mc.level, snapshot, beltShape);
+        proposal = suggestion(mc.level, snapshot, issue);
         if (issue.index() < 0) return List.copyOf(snapshot);
         var failed = new ArrayList<>(snapshot);
         var cell = snapshot.get(issue.index());

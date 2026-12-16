@@ -220,37 +220,60 @@ final class PowerModules implements ModuleRule {
     /// grid demand. A disconnected motor contributes no second nameplate.
     static int pressWatts(Source source) {
         var first = source.live().getValue(MechanicalPressBlock.FACING).getClockWise();
-        if (!motor(source, first) && !motor(source, first.getOpposite())) return 0;
+        if (driver(source, first) != Driver.MOTOR && driver(source, first.getOpposite()) != Driver.MOTOR) return 0;
         var fast = source.live().getValue(MechanicalPressBlock.UPGRADED);
         int detents = ElectricMotorBlock.strokeCost(fast) * PressRule.READY;
         return (int) Math.round(Electrical.watts(
                 Electrical.MOTOR_J * (double) detents / MotorTravel.STEPS, ModuleDemand.pressTicks(fast)));
     }
 
-    private static boolean motor(Source src, Direction side) {
+    /// Count the pump's electrical standby when its cable (or a direct source)
+    /// is on the drawing too. A water-only shaft is a layout, not a promise
+    /// that a stream or even a powered clutch will be present at the new site.
+    static boolean wheelOnly(Source src) {
+        var ports = src.ports();
+        if (ports == null || driver(src, ports.side(Role.SHAFT)) != Driver.WHEEL) return false;
+        Direction side = ports.side(Role.POWER);
+        var other = src.pos().relative(side);
+        if (!src.inside(other)) return true;
+        var state = PowerCableBlock.loaded(src.level(), other);
+        if (state == null) return false;
+        if (PowerCableBlock.isConductor(state)) return !port(state, side.getOpposite());
+        return !PowerCableBlock.isSource(state) || !PowerCableBlock.supplyPort(src.level(), other, state, side);
+    }
+
+    private enum Driver { NONE, MOTOR, WHEEL }
+
+    /// Use only fittings in the selected region. Current wheel motion, grid
+    /// charge and redstone are operating conditions and are not copied.
+    private static Driver driver(Source src, Direction side) {
         var cursor = src.pos();
         int bend = 0;
         boolean fork = false;
         for (int d = 1; d <= PressRule.MAX_SHAFTS + 1; d++) {
             cursor = cursor.relative(side);
-            if (!src.inside(cursor)) return false;
+            if (!src.inside(cursor)) return Driver.NONE;
             var next = PowerCableBlock.loaded(src.level(), cursor);
-            if (next == null) return false;
+            if (next == null) return Driver.NONE;
             if (next.getBlock() instanceof ElectricMotorBlock)
-                return (fork || d > bend + 1) && next.getValue(ElectricMotorBlock.FACING) == side.getOpposite();
+                return (fork || d > bend + 1) && next.getValue(ElectricMotorBlock.FACING) == side.getOpposite()
+                        ? Driver.MOTOR : Driver.NONE;
+            if (next.is(ContentRegistry.WATER_WHEEL.get()))
+                return !fork && d > bend + 1 && next.getValue(AXIS) == side.getAxis()
+                        ? Driver.WHEEL : Driver.NONE;
             if (next.getBlock() instanceof ShaftForkBlock) {
-                if (bend != 0 || !ShaftForkBlock.outlet(next, side.getOpposite())) return false;
+                if (bend != 0 || !ShaftForkBlock.outlet(next, side.getOpposite())) return Driver.NONE;
                 bend = d;
                 fork = true;
                 side = next.getValue(ShaftForkBlock.FACING).getOpposite();
             } else if (next.getBlock() instanceof ShaftElbowBlock) {
                 var out = ShaftElbowBlock.turn(next, side, d, bend);
-                if (out == null) return false;
+                if (out == null) return Driver.NONE;
                 bend = d;
                 side = out;
             } else if (!(next.is(ContentRegistry.SHAFT.get()) || next.getBlock() instanceof ShaftClutchBlock)
-                    || next.getValue(AXIS) != side.getAxis()) return false;
+                    || next.getValue(AXIS) != side.getAxis()) return Driver.NONE;
         }
-        return false;
+        return Driver.NONE;
     }
 }

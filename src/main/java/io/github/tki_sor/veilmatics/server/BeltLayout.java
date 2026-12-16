@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.TransportBlock.Slope;
+import io.github.tki_sor.veilmatics.simulation.HoistChain;
 import java.util.HashSet;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -16,7 +17,7 @@ public final class BeltLayout {
 
     public static final int LIMIT = 128;
     public enum Fault {
-        NONE, REVERSED, HEADROOM, RAMP, DUPLICATE, OUTPUT, INPUT, CLOSED, OCCUPIED, STALE, BLOCKED
+        NONE, REVERSED, HEADROOM, RAMP, DUPLICATE, OUTPUT, INPUT, CLOSED, OCCUPIED, STALE, BLOCKED, CROSSING, HOIST
     }
     public record Issue(Fault reason, int index) {
         public static final Issue CLEAR = new Issue(Fault.NONE, -1);
@@ -84,6 +85,22 @@ public final class BeltLayout {
         return level.isInWorldBounds(pos) && level.getWorldBorder().isWithinBounds(pos) && level.hasChunkAt(pos);
     }
 
+    /// Preserve the travelling jaw's air space, including the longer
+    /// stroke below a marked delivery station. Its actual storage seat
+    /// is not airspace. Never query a neighbouring chunk or a container.
+    private static boolean inHoistWay(Level level, BlockPos top) {
+        var probe = top.mutable();
+        for (int d = 1; d < HoistChain.DEEP; ++d) {
+            probe.move(Direction.UP);
+            if (!level.isInWorldBounds(probe)) break;
+            var block = level.getBlockState(probe).getBlock();
+            if (block instanceof BridgeCraneBlock && d == 1) return true;
+            if (!(block instanceof CraneRailBlock)) continue;
+            if (d == 1 || d < CraneStopBlock.depth(level.getBlockState(probe.above()))) return true;
+        }
+        return false;
+    }
+
     /// Only check static fit. Reach, visibility, inventory and protection are checked AGAIN
     /// by the ordinary per-block use packet, not simulated by the blueprint.
     public static Fault fit(Level level, Step step) {
@@ -94,11 +111,13 @@ public final class BeltLayout {
                 || ConveyorGeometry.slope(level.getBlockState(pos.below())) != Slope.FLAT)
             return Fault.HEADROOM;
         if (live.is(ContentRegistry.BELT.get())) {
+            if (TransportBlock.output(live).getAxis() != step.exit().getAxis()) return Fault.CROSSING;
             if (TransportBlock.output(live) != step.exit()) return Fault.REVERSED;
             if (ConveyorGeometry.slope(live) != step.grade()) return Fault.RAMP;
             if (!step.built() || live.getValue(TransportBlock.UPGRADED) != step.fast()) return Fault.STALE;
         } else if (step.built()) return Fault.STALE;
         else if (!live.canBeReplaced()) return Fault.OCCUPIED;
+        else if (inHoistWay(level, step.grade() == Slope.FLAT ? pos : pos.above())) return Fault.HOIST;
         return Fault.NONE;
     }
 }
