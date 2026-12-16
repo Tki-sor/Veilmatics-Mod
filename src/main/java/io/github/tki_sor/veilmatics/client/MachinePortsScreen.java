@@ -212,6 +212,17 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
 
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
         if (!instruments && clickPocket(event)) return true;
+        if (instruments && event.isLeftMouse() && live != null) {
+            var site = ForgingBench.target(live.type(), event.x() - leftPos - InstrumentArea.INSET_X,
+                    event.y() - topPos - InstrumentArea.INSET_Y);
+            if (site != null) {
+                picked = site;
+                instruments = false;
+                copied = 0;
+                sync();
+                return true;
+            }
+        }
         if (instruments && menu.machine() == PortStencil.TANK && menu.editable() && event.isLeftMouse()
                 && HydraulicBench.overGauge(event.x() - leftPos,event.y() - topPos)) {
             grabToken = menu.requestFloor(0);
@@ -290,9 +301,6 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
         if (!HydraulicBench.supports(live.type()))
             g.text(font,status,x+235-font.width(status),y+8,copied < 0 ? 0xFFF48B66 : MARK,false);
         if (live.type() == PortStencil.VALVE) valve(g, live, x + 8, y + 81);
-        if (live.type() == PortStencil.SWAGE) SwageGauge.draw(g, font, menu, x + 8, y + 67);
-        if (live.type() == PortStencil.RIFFLE) RiffleGauge.draw(g, font, menu, x + 8, y + 67);
-        if (live.type() == PortStencil.CONDENSER) QuenchGauge.draw(g, font, menu, x, y);
         if (live.type() == PortStencil.LADLE) LadleGauge.draw(g, font, menu, x + 8, y + 67);
         if (live.type() == PortStencil.GRAVITY) WeightGauge.draw(g, menu, x + 8, y + 66);
         if (live.type() == PortStencil.RUNNER) RunnerGauge.draw(g, font, menu, x + 8, y + 81);
@@ -301,7 +309,6 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
         if (live.type() == PortStencil.DRUM) DrumGauge.draw(g,font,menu,x+8,y+50);
         if (live.type() == PortStencil.CRANK) CrankGauge.draw(g, font, menu, x + 8, y + 66);
         if (live.type() == PortStencil.THROTTLE) ImpulseGauge.draw(g, font, menu, x + 8, y + 66);
-        if (live.type() == PortStencil.THERMO) ThermopileGauge.draw(g, font, menu, x + 8, y + 66);
         if (live.type() == PortStencil.PRESS && menu.editable())
             pressGauge.draw(g, font, menu.programCode(), x + 8, y + 66);
         if (live.type().roles().contains(Role.POWER) || live.type().roles().contains(Role.POWER_OUT)) {

@@ -6432,5 +6432,20 @@
   "jei.veilmatics.divert.break": "点击关闭红石信号，接着上次的顺序分流。",
   "jei.veilmatics.divert.send": "点击拉杆让货物只走 A。",
   "jei.veilmatics.divert.connect": "点击接回侧线。",
-  "jei.veilmatics.divert.pull": "点击断开侧线的第一格传送带。"
+  "jei.veilmatics.divert.pull": "点击断开侧线的第一格传送带。",
+  "machine_ports.veilmatics.gauge.circuit": "%1$s：%2$s",
+  "machine_ports.veilmatics.gauge.debit": "本轮已蓄能 %1$s / %2$s",
+  "machine_ports.veilmatics.gauge.period": "额定工时 %s",
+  "machine_ports.veilmatics.gauge.inspect": "点击查看这个接口。",
+  "machine_ports.veilmatics.gauge.supply": "水量 %1$s / %2$s",
+  "machine_ports.veilmatics.gauge.rinses": "每份耗水 %1$s，还够洗 %2$s 份。",
+  "machine_ports.veilmatics.gauge.both_chutes": "两个出口都有空间才能分选。",
+  "machine_ports.veilmatics.gauge.twin_cast": "每 %s 粒压成 1 锭",
+  "machine_ports.veilmatics.gauge.other_die": "这边堵塞时，另一边仍可压锭。",
+  "machine_ports.veilmatics.gauge.die_feed": "模内金属粒 %1$s / %2$s",
+  "machine_ports.veilmatics.gauge.staged_only": "不含外部容器中的金属粒。",
+  "machine_ports.veilmatics.quench.per_batch": "每批产出",
+  "machine_ports.veilmatics.quench.yield": "每批耗电 %1$s，生产 %2$s 个圆石。",
+  "status.veilmatics.thermopile.reserve": "可用能量",
+  "status.veilmatics.thermopile.at_peak": "满载 %1$s"
 }

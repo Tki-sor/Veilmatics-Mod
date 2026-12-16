@@ -8,6 +8,7 @@ import org.jspecify.annotations.Nullable;
 /// Field instruments use a 204 x 122 drawing inset into the bench. The reservoir
 /// alone fills the whole menu: its left glass belongs to the float handle.
 public enum InstrumentArea {
+    RINSE(5, 20, 29, 65),
     CELL(6, 63, 30, 46),
     BOILER(6, 38, 30, 39),
     PUMP(107, 23, 69, 40),
@@ -16,10 +17,10 @@ public enum InstrumentArea {
     RECUPERATOR(107, 145, 125, 16),
     COURSES(55, 23, 32, 16),
     APRON(87, 23, 14, 16),
-    QUENCH(8, 98, 109, 15),
-    CORE(8, 115, 109, 15),
-    COLD_WELL(8, 66, 14, 60),
-    HOT_WELL(31, 66, 14, 60);
+    QUENCH(5, 20, 46, 97),
+    CORE(153, 20, 46, 97),
+    COLD_WELL(5, 20, 46, 97),
+    HOT_WELL(153, 20, 46, 97);
 
     static final int INSET_X = 20, INSET_Y = 34;
     private final int x, y, w, h;
@@ -35,20 +36,19 @@ public enum InstrumentArea {
         return mx >= x && my >= y && mx < x + w && my < y + h;
     }
 
-    private boolean inset() { return this == CELL || this == BOILER || this == PUMP; }
+    private boolean inset() {
+        return switch (this) {
+            case CELL, BOILER, PUMP, RINSE, QUENCH, CORE, COLD_WELL, HOT_WELL -> true;
+            default -> false;
+        };
+    }
 
     /// Pipe connections and the live drawing are different sheets; never
     /// let a meter answer a lookup through the button covering it.
     public static @Nullable InstrumentArea fluid(@Nullable PortStencil type, boolean live, double mx, double my) {
-        if (!live) {
-            if (type == PortStencil.THERMO) {
-                if (HOT_WELL.hit(mx,my)) return HOT_WELL;
-                return COLD_WELL.hit(mx,my) ? COLD_WELL : null;
-            }
-            if (type != PortStencil.CONDENSER) return null;
-            if (CORE.hit(mx,my)) return CORE;
-            return QUENCH.hit(mx,my) ? QUENCH : null;
-        }
+        if (!live) return null;
+        if (type == PortStencil.THERMO && HOT_WELL.hit(mx,my)) return HOT_WELL;
+        if (type == PortStencil.CONDENSER && CORE.hit(mx,my)) return CORE;
         var glass = water(type);
         return glass != null && glass.hit(mx,my) ? glass : null;
     }
@@ -67,6 +67,9 @@ public enum InstrumentArea {
             case STEAM -> BOILER;
             case PUMP -> PUMP;
             case TANK -> RESERVOIR;
+            case RIFFLE -> RINSE;
+            case CONDENSER -> QUENCH;
+            case THERMO -> COLD_WELL;
             case null, default -> null;
         };
     }

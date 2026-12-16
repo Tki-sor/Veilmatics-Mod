@@ -1,9 +1,11 @@
 package io.github.tki_sor.veilmatics.client;
 
+import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.server.PortStencil;
 import io.github.tki_sor.veilmatics.server.RockCondenserBlock;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
+import java.util.EnumSet;
 
 public final class InstrumentAreaTest {
     private InstrumentAreaTest() {}
@@ -21,15 +23,6 @@ public final class InstrumentAreaTest {
                 if (hit != inside) throw new AssertionError(site + " at " + x + "," + y);
                 if (hit && (y < 23 || (site == InstrumentArea.JACKET || site == InstrumentArea.RESERVOIR)
                         && HydraulicBench.overGauge(x,y))) throw new AssertionError("Control overlap: " + site);
-                if (site == InstrumentArea.CORE || site == InstrumentArea.QUENCH) {
-                    int rolesEnd = 29 + PortStencil.CONDENSER.roles().size()*17 - 1;
-                    if (hit && (x < 8 || x >= 117 || y < rolesEnd || y >= 134))
-                        throw new AssertionError("Condenser control overlap: " + site);
-                    if (hit && (InstrumentArea.fluid(PortStencil.CONDENSER, false, x,y) != site
-                            || InstrumentArea.fluid(PortStencil.CONDENSER, true, x,y) != null
-                            || InstrumentArea.fluid(PortStencil.ELECTROLYSIS, false, x,y) != null))
-                        throw new AssertionError("Lookup on wrong sheet: " + site);
-                }
                 if (hit) ++count;
             }
         }
@@ -60,6 +53,48 @@ public final class InstrumentAreaTest {
                 }
             }
         }
+        for (int i=0; i<=4_000; i++) {
+            int fill = TwinWells.pixels(i,4_000);
+            if ((i == 0) != (fill == 0) || (i == 4_000) != (fill == 48))
+                throw new AssertionError("Incorrectly empty or full: " + i);
+            int lava = 1_000 - i / 4;
+            int mark = ThermopileGauge.joint(i,lava);
+            if (mark > fill || mark > TwinWells.pixels(lava,1_000)
+                    || mark != TwinWells.pixels(Math.min(i / 4,lava),1_000))
+                throw new AssertionError("Unmatched water/lava notch at " + i);
+        }
+        verifySheet(PortStencil.CONDENSER);
+        verifySheet(PortStencil.THERMO);
+        verifySheet(PortStencil.RIFFLE);
+        verifySheet(PortStencil.SWAGE);
         System.out.println("InstrumentArea: " + count + " linked pixels checked, no control overlap");
+    }
+
+    private static void verifySheet(PortStencil type) {
+        if (!HydraulicBench.supports(type)) throw new AssertionError("Missing sheet: " + type);
+        var seen = EnumSet.noneOf(Role.class);
+        for (int y = 0; y < 166; y++) for (int x = 0; x < 244; x++) {
+            double mx = x + .97, my = y + .97;
+            var role = ForgingBench.target(type, mx - InstrumentArea.INSET_X, my - InstrumentArea.INSET_Y);
+            if (role != null) {
+                if (x < 20 || x >= 224 || y < 34 || y >= 156 || !type.roles().contains(role))
+                    throw new AssertionError("Invalid instrument " + role + " at " + x + "," + y);
+                seen.add(role);
+            }
+            InstrumentArea expected = switch (type) {
+                case RIFFLE -> InstrumentArea.RINSE.hit(mx,my) ? InstrumentArea.RINSE : null;
+                case CONDENSER -> InstrumentArea.QUENCH.hit(mx,my) ? InstrumentArea.QUENCH
+                        : InstrumentArea.CORE.hit(mx,my) ? InstrumentArea.CORE : null;
+                case THERMO -> InstrumentArea.COLD_WELL.hit(mx,my) ? InstrumentArea.COLD_WELL
+                        : InstrumentArea.HOT_WELL.hit(mx,my) ? InstrumentArea.HOT_WELL : null;
+                default -> null;
+            };
+            boolean hot = expected == InstrumentArea.HOT_WELL || expected == InstrumentArea.CORE;
+            if (InstrumentArea.fluid(type,true,mx,my) != expected
+                    || expected != null && role != (hot ? Role.MEDIUM : Role.WATER)
+                    || InstrumentArea.fluid(type,false,mx,my) != null)
+                throw new AssertionError("Unexpected wet port at " + x + "," + y);
+        }
+        if (!seen.containsAll(type.roles())) throw new AssertionError(type + " missing targets: " + seen);
     }
 }

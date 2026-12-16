@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.client.process.ProcessArt;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
 import io.github.tki_sor.veilmatics.server.PenstockBlock;
 import io.github.tki_sor.veilmatics.server.WeirBlock;
@@ -42,7 +43,8 @@ import org.jspecify.annotations.Nullable;
 /// the bright meniscus crosses a segment exactly once per received delivery, never while idle.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 public final class WaterLineOverlay {
-    private static final int WATER = 0xff80e7fd, HOT = 0xffffae65;
+    private static final int WATER = ProcessArt.WATER;
+    private static final int HOT = WorkshopTrim.COPPER, DELIVERED = 0xFF7FD7BD;
     private static final Direction[] SIDES = Direction.values();
     private static final LinkedHashMap<Joint, Reading> history = new LinkedHashMap<>(64, .75f, true);
     private static final Reading[] visible = new Reading[CircuitTrace.LIMIT];
@@ -308,7 +310,7 @@ public final class WaterLineOverlay {
             inspectedAt = now;
             interruption = IntakeCheck.inspect(level, target);
         }
-        int alert = 0xFFFF9B6A;
+        int alert = WorkshopTrim.ALERT;
         FactoryLabels.submit(g, machine.x(), machine.y(), alert, Component.translatable(
                 "factory.veilmatics.flow.short", EngineeringUnits.volume(amount),
                 EngineeringUnits.volume(minimum)), 34);
@@ -382,7 +384,7 @@ public final class WaterLineOverlay {
             dial = new Crossing(over, water, lava, cold, hot, full, caption);
             lastCrossing = dial;
         }
-        FactoryLabels.submit(g, p.x(), p.y(), 0xfff5e5be, dial.caption, 24);
+        FactoryLabels.submit(g, p.x(), p.y(), WorkshopTrim.PAPER, dial.caption, 24);
     }
 
     private static void label(GuiGraphicsExtractor g, PlantProjection.Point p, int amount, boolean hot, boolean full, boolean pump) {
@@ -403,7 +405,7 @@ public final class WaterLineOverlay {
         int length = Math.max(Math.abs(dx), Math.abs(dy));
         if (length == 0) return;
         // Sparse dashes remain visible when the current pulse is over, without simulating motion.
-        int ink = hot ? 0xfffc9863 : step > 0 ? 0xff6be4be : WATER;
+        int ink = hot ? HOT : step > 0 ? DELIVERED : WATER;
         int width = step != 0 && !far ? 2 : 1;
         int tint = (ink & 0xffffff) | (step == 0 ? 0x80000000 : 0xd0000000);
         int dashes = Math.min(7, Math.ceilDiv(length, far ? 5 : 4));
@@ -414,7 +416,7 @@ public final class WaterLineOverlay {
         if (progress < 0 || progress >= 1) return;
         int x = a.x() + Math.round(dx * progress), y = a.y() + Math.round(dy * progress);
         int radius = far ? 1 : 2;
-        FactoryLabels.trace(g, x-radius, y-radius, x+radius+1, y+radius+1, hot ? 0xff9f4b1a : 0xff185669);
-        FactoryLabels.trace(g, x-1, y-1, x+1, y+1, hot ? 0xffffeda5 : 0xffd2fffc);
+        FactoryLabels.trace(g, x-radius, y-radius, x+radius+1, y+radius+1, hot ? 0xFF82452B : 0xFF225160);
+        FactoryLabels.trace(g, x-1, y-1, x+1, y+1, hot ? 0xFFFFDEA1 : 0xFFBDE7E1);
     }
 }

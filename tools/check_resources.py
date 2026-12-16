@@ -50,12 +50,17 @@ def load(path):
 
 
 def check_hud():
+    for key in ("riffle_console", "swage_console", "quench_console", "thermal_console"):
+        sample = (ASSETS / "textures/gui/process" / f"{key}.png").read_bytes()[:24]
+        require(sample.startswith(b"\x89PNG\r\n\x1a\n")
+                and struct.unpack_from(">II", sample, 16) == (204, 122), f"Wrong process sheet: {key}")
     root = ASSETS / "textures/gui/sprites"
     controls = {
         "hotbar": (182, 22), "hotbar_selection": (24, 23), "pocket": (22, 22),
         "hotbar_offhand_left": (29, 24), "hotbar_offhand_right": (29, 24),
         "hotbar_attack_indicator_progress": (18, 18), "hotbar_attack_indicator_background": (18, 18),
         "numbers": (180, 7), "selected_number": (180, 7),
+        "jump_rail": (182, 5), "jump_lock": (182, 5), "jump_charge": (182, 5), "locator_rail": (182, 5),
         "tool": (20, 20), "tool_active": (20, 20), "recipe": (160, 32),
     }
     panels = {f"tooltip/workshop_{part}": (32, 32) for part in ("background", "frame")}
@@ -65,6 +70,11 @@ def check_hud():
         header = path.read_bytes()[:33]
         require(header.startswith(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR")
                 and struct.unpack_from(">II", header, 16) == size, f"Wrong UI sprite dimensions: {key}")
+        if key == "workshop/recipe":
+            scaling = load(path.with_suffix(".png.mcmeta"))["gui"]["scaling"]
+            require(scaling == {"type": "nine_slice", "width": 160, "height": 32,
+                                "border": {"left": 29, "right": 4, "top": 7, "bottom": 7},
+                                "stretch_inner": True}, "Toast icon shelf or end rails distorted")
         if key in panels:
             scaling = load(path.with_suffix(".png.mcmeta"))["gui"]["scaling"]
             require(scaling == {"type": "nine_slice", "width": 32, "height": 32,

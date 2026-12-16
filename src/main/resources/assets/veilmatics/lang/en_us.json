@@ -6432,5 +6432,20 @@
   "jei.veilmatics.divert.break": "Click to switch off redstone and resume the sequence.",
   "jei.veilmatics.divert.send": "Click the Lever to send items only to A.",
   "jei.veilmatics.divert.connect": "Click to reconnect the branch.",
-  "jei.veilmatics.divert.pull": "Click to disconnect the first Conveyor Belt on the branch."
+  "jei.veilmatics.divert.pull": "Click to disconnect the first Conveyor Belt on the branch.",
+  "machine_ports.veilmatics.gauge.circuit": "%1$s: %2$s",
+  "machine_ports.veilmatics.gauge.debit": "Stored for this cycle: %1$s / %2$s",
+  "machine_ports.veilmatics.gauge.period": "Rated cycle: %s",
+  "machine_ports.veilmatics.gauge.inspect": "Click to inspect this port.",
+  "machine_ports.veilmatics.gauge.supply": "Water: %1$s / %2$s",
+  "machine_ports.veilmatics.gauge.rinses": "%1$s per batch. Water for %2$s more.",
+  "machine_ports.veilmatics.gauge.both_chutes": "Both outlets need room to sort ore.",
+  "machine_ports.veilmatics.gauge.twin_cast": "%s nuggets → 1 ingot",
+  "machine_ports.veilmatics.gauge.other_die": "The other die can run if this one jams.",
+  "machine_ports.veilmatics.gauge.die_feed": "Nuggets in the die: %1$s / %2$s",
+  "machine_ports.veilmatics.gauge.staged_only": "Excludes nuggets in nearby storage.",
+  "machine_ports.veilmatics.quench.per_batch": "Per batch",
+  "machine_ports.veilmatics.quench.yield": "Each batch uses %1$s to make %2$s Cobblestone.",
+  "status.veilmatics.thermopile.reserve": "Reserve",
+  "status.veilmatics.thermopile.at_peak": "%1$s at full load"
 }

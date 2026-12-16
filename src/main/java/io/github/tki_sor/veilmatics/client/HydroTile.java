@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.client;
 
+import io.github.tki_sor.veilmatics.client.process.ProcessArt;
 import io.github.tki_sor.veilmatics.server.FinBankBlock;
 import io.github.tki_sor.veilmatics.server.FloatSwitchBlock;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
@@ -19,7 +20,7 @@ import org.jspecify.annotations.Nullable;
 /// never a flow direction. Port colors are applied afterwards by the atlas.
 final class HydroTile {
     private static final Direction[] SIDES = Direction.values();
-    private static final int PAPER = 0xff213542, IVORY = 0xfff8efce, COPPER = 0xffffac64;
+    private static final int PAPER = 0xff213542, IVORY = WorkshopTrim.PAPER, COPPER = WorkshopTrim.COPPER;
     private HydroTile() {}
 
     static @Nullable Direction mount(BlockState state) {
@@ -90,7 +91,7 @@ final class HydroTile {
         int gapZ = saddle && bridgeX && along != 0 ? z + 1 : 0;
         for (var d : SIDES) if ((exits & bit(d)) != 0 && d.getAxis().isHorizontal()) {
             int color = !valve ? inkColor : d == state.getValue(ShuttleValveBlock.COMMON) ? IVORY
-                    : d == state.getValue(ShuttleValveBlock.REST) ? 0xff63dbef : COPPER;
+                    : d == state.getValue(ShuttleValveBlock.REST) ? ProcessArt.WATER : COPPER;
             switch (d) {
                 case EAST -> g.fill(cx + gapX, cy-r, x+pitch, cy+z, color);
                 case WEST -> g.fill(x, cy-r, cx+1-gapX, cy+z, color);

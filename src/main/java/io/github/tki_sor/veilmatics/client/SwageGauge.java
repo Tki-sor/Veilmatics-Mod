@@ -1,57 +1,62 @@
 package io.github.tki_sor.veilmatics.client;
 
-import io.github.tki_sor.veilmatics.server.MachinePortsMenu;
-import io.github.tki_sor.veilmatics.server.ProcessBuffer;
-import io.github.tki_sor.veilmatics.server.SwageBlock;
-import io.github.tki_sor.veilmatics.server.SwageBlock.Die;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
+import static io.github.tki_sor.veilmatics.client.ForgingBench.*;
+import static io.github.tki_sor.veilmatics.client.process.ProcessArt.*;
+import static io.github.tki_sor.veilmatics.server.SwageBlock.*;
 
-/// The two feed stamps refer to the die pockets only. An external source
-/// contributes loose grains at the instant the corresponding cast commits.
+import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.server.MachinePortsMenu;
+import io.github.tki_sor.veilmatics.server.PortStencil;
+import io.github.tki_sor.veilmatics.server.ProcessBuffer;
+import java.util.List;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
+
+/// A full nine-grain charge can come from the adjacent chest. Only the
+/// two actual die pockets are public; never infer the chest's contents.
 final class SwageGauge {
-    private static final ItemStack IRON = new ItemStack(Items.IRON_NUGGET);
-    private static final ItemStack COPPER = new ItemStack(Items.COPPER_NUGGET);
-    private static final ItemStack WHITE = new ItemStack(Items.IRON_INGOT);
-    private static final ItemStack ROSE = new ItemStack(Items.COPPER_INGOT);
-    private static final int INK = 0xff172530, BASE = 0xff365062, MINT = 0xff5bd4c0;
-    private static final int STEEL = 0xffcddfdb, BRONZE = 0xffffb578, FAULT = 0xffff7355;
+    private static final Identifier SHEET = texture("swage_console");
+    private static final ItemStack IRON = new ItemStack(Die.IRON.grain), COPPER = new ItemStack(Die.COPPER.grain);
+    private static final ItemStack WHITE = new ItemStack(Die.IRON.bar), ROSE = new ItemStack(Die.COPPER.bar);
     private SwageGauge() {}
 
-    static void draw(GuiGraphicsExtractor g, Font font, MachinePortsMenu menu, int x, int y) {
-        g.fill(x, y, x + 109, y + 62, INK);
-        row(g, font, menu, x, y + 1, Die.IRON);
-        row(g, font, menu, x, y + 24, Die.COPPER);
-        int width = Math.clamp(menu.storedJ() * 50 / SwageBlock.WORK_J, 0, 50);
-        g.fill(x + 4, y + 50, x + 54, y + 56, BASE);
-        if (width != 0) g.fill(x + 4, y + 50, x + 4 + width, y + 56, BRONZE);
-        String budget = menu.storedJ() + " J";
-        g.text(font, budget, x + 104 - font.width(budget), y + 49,
-                menu.mode() == ProcessBuffer.UNPOWERED ? FAULT : BRONZE, false);
+    static @Nullable List<Component> draw(GuiGraphicsExtractor g, MachinePortsMenu m, int mx, int my, double time) {
+        header(g, SHEET, m, line("twin_cast", PIECES));
+        lane(g, m, 39, Die.IRON, time);
+        lane(g, m, 77, Die.COPPER, time);
+        meter(g, m, WORK_J);
+        Role role = target(PortStencil.SWAGE, mx, my);
+        if (role == null) return null;
+        if (role == Role.POWER) return explain(m, role, WORK_J, CYCLE);
+        Die die = my < 58 ? Die.IRON : Die.COPPER;
+        if (role == die.output)
+            return explain(m, role, WORK_J, CYCLE, (die == Die.IRON ? WHITE : ROSE).getHoverName(), line("other_die"));
+        return explain(m, role, WORK_J, CYCLE, line("die_feed", die.filled(m.recipe()), PIECES), line("staged_only"));
     }
 
-    private static void row(GuiGraphicsExtractor g, Font font, MachinePortsMenu menu, int x, int y, Die die) {
+    private static void lane(GuiGraphicsExtractor g, MachinePortsMenu m, int y, Die die, double time) {
         boolean iron = die == Die.IRON;
-        int ink = iron ? STEEL : BRONZE;
-        int pieces = die.filled(menu.recipe());
-        boolean blocked = menu.faultPort() == die.output;
-        boolean paid = menu.mode() == ProcessBuffer.RUNNING && menu.accelerated() != iron;
-        g.item(iron ? IRON : COPPER, x + 3, y + 3);
-        for (int i = 0; i < 9; i++) {
-            int u = x + 23 + 6 * (i % 3), v = y + 3 + 6 * (i / 3);
-            g.fill(u, v, u + 5, v + 5, i < pieces ? ink : BASE);
+        boolean blocked = m.faultPort() == die.output;
+        boolean paid = m.mode() == ProcessBuffer.RUNNING && m.accelerated() != iron;
+        int occupied = die.filled(m.recipe());
+        int metal = iron ? 0xffe1dfd3 : 0xffffb578;
+        g.item(iron ? IRON : COPPER, 10, y - 8);
+        for (int i = 0; i < occupied && i < PIECES; i++) {
+            int u = 39 + i % 3 * 8, v = y - 10 + i / 3 * 8;
+            g.fill(u, v, u + 6, v + 5, iron ? 0xff94adbb : 0xffb96339);
+            g.fill(u, v, u + 5, v + 3, metal);
         }
-        g.text(font, pieces + "/9", x + 45, y + 7, ink, false);
-        int flow = blocked ? FAULT : paid ? MINT : BASE;
-        g.fill(x + 65, y + 10, x + 82, y + 12, flow);
-        if (blocked) {
-            g.fill(x + 81, y + 4, x + 84, y + 18, flow);
-            g.fill(x + 76, y + 4, x + 78, y + 18, flow);
-        } else {
-            for (int i = 0; i <= 4; i++) g.fill(x + 79 + i, y + 6 + i, x + 80 + i, y + 16 - i, flow);
-        }
-        g.item(iron ? WHITE : ROSE, x + 88, y + 3);
+        text(g, Component.literal(occupied + "/" + PIECES), 78, y - 4, 23, metal);
+        int drop = paid ? (int) Math.round(8 * (1 - Math.abs(1 - (time % CYCLE) * 2 / CYCLE))) : 0;
+        g.fill(111, y - 10, 117, y - 5 + drop, 0xff72929b);
+        g.fill(104, y - 6 + drop, 124, y - 1 + drop, 0xff935435);
+        g.fill(105, y - 6 + drop, 124, y - 4 + drop, GOLD);
+        if (paid) g.fill(106, y + 7, 122, y + 9, metal);
+        gate(g, 147, y, blocked, paid, time);
+        g.item(iron ? WHITE : ROSE, 169, y - 10);
+        text(g, face(m, die.output), 176, y + 7, 44, blocked ? RED : SILVER);
     }
 }

@@ -46,6 +46,8 @@ final class HydraulicBench {
 
     static boolean supports(@Nullable PortStencil machine) {
         return machine == PortStencil.TANK || machine == PortStencil.PUMP || machine == PortStencil.RELAY
+                || machine == PortStencil.CONDENSER || machine == PortStencil.THERMO
+                || machine == PortStencil.RIFFLE || machine == PortStencil.SWAGE
                 || machine == PortStencil.ELECTROLYSIS || machine == PortStencil.STEAM;
     }
 
@@ -80,10 +82,16 @@ final class HydraulicBench {
             g.pose().translate(x, y);
             if (reservoir) {
                 tank(g,m,preview);
+            } else if (machine == PortStencil.CONDENSER || machine == PortStencil.THERMO) {
+                tip = TwinWells.draw(g,m,mouseX,mouseY);
             } else {
                 double now = level.getGameTime() + (double)mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
                 boolean running = m.mode() == ProcessBuffer.RUNNING;
-                if (machine == PortStencil.RELAY) {
+                if (machine == PortStencil.RIFFLE) {
+                    tip = RiffleGauge.draw(g,m,mouseX,mouseY,now);
+                } else if (machine == PortStencil.SWAGE) {
+                    tip = SwageGauge.draw(g,m,mouseX,mouseY,now);
+                } else if (machine == PortStencil.RELAY) {
                     tip = relay.draw(g,m,mouseX,mouseY,now);
                 } else {
                     if (machine == PortStencil.PUMP) river(g,m,running,now);

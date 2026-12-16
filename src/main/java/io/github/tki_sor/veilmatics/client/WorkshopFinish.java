@@ -23,6 +23,10 @@ public final class WorkshopFinish {
 
     private static final Identifier LEFT = plate("hotbar_offhand_left");
     private static final Identifier RIGHT = plate("hotbar_offhand_right");
+    private static final Identifier JUMP_RAIL = plate("jump_rail");
+    private static final Identifier JUMP_LOCK = plate("jump_lock");
+    private static final Identifier JUMP_CHARGE = plate("jump_charge");
+    private static final Identifier LOCATOR_RAIL = plate("locator_rail");
     private static final Identifier RECHARGING = plate("hotbar_attack_indicator_background");
     private static final Identifier RECHARGED = plate("hotbar_attack_indicator_progress");
     private static final Identifier TOOLTIP = Identifier.fromNamespaceAndPath("veilmatics", "workshop");
@@ -42,6 +46,18 @@ public final class WorkshopFinish {
             case "hud/hotbar_offhand_right" -> RIGHT;
             case "hud/hotbar_attack_indicator_background" -> RECHARGING;
             case "hud/hotbar_attack_indicator_progress" -> RECHARGED;
+            default -> original;
+        };
+    }
+
+    /// Keep charge cutoffs and waypoint indicators in the native bar renderer.
+    public static Identifier contextual(Identifier original) {
+        if (!original.getNamespace().equals("minecraft")) return original;
+        return switch (original.getPath()) {
+            case "hud/jump_bar_background" -> JUMP_RAIL;
+            case "hud/jump_bar_cooldown" -> JUMP_LOCK;
+            case "hud/jump_bar_progress" -> JUMP_CHARGE;
+            case "hud/locator_bar_background" -> LOCATOR_RAIL;
             default -> original;
         };
     }

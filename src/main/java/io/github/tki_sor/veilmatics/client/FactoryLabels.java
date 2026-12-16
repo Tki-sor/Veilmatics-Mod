@@ -158,7 +158,7 @@ public final class FactoryLabels {
             if (panel == null || tooFar(panel, note.x, note.y, reach)) continue;
             leader(g,space,panel,note.x,note.y,note.color);
             int x = panel.x(), y = panel.y();
-            g.fill(x, y, x + panel.w(), y + 14, 0xE50A1821);
+            g.fill(x, y, x + panel.w(), y + 14, WorkshopTrim.PANEL);
             g.fill(x, y + 2, x + 2, y + 12, note.color);
             WorkshopHud.text(g, note.label, x + 6, y + 3, width-10, note.color);
             if (meter) {
@@ -167,7 +167,7 @@ public final class FactoryLabels {
                 for (int i = 0; i < 8; i++) {
                     int left = x + width + 4 * i;
                     int value = Math.min(10, (note.samples >>> (4 * i)) & 15);
-                    g.fill(left, y+11, left+3, y+12, 0xFF45616A);
+                    g.fill(left, y+11, left+3, y+12, 0xFF506D78);
                     if (value != 0) g.fill(left, y+11-value, left+3, y+11, note.color);
                 }
             }
