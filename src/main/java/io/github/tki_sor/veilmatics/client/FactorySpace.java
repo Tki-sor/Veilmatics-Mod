@@ -123,25 +123,41 @@ final class FactorySpace {
         int options = 5 + 2*blocked.size();
         int bx = -1, by = -1;
         long best = Long.MAX_VALUE;
+        // On the chosen axis a label has to clear the cursor by at least
+        // gap. Its centre is another half-label away. Those two distances
+        // bound the score independently of the occupied HUD rectangles.
+        long closest = (long)gap * gap + gap;
+        long floor = gap > 0 ? closest + Math.min(w, h)/2 : 0;
         for (int j = 0; j < options; j++) {
             int top = candidate(j, false, y, h, gap, height);
             if (top < MARGIN || top + h > height - MARGIN) continue;
             int dy = distance(y, top, h);
-            if ((long) dy * dy > best) continue;
+            long row = (long)dy * dy + Math.abs(y - top - h/2);
+            long rowFloor = row + (dy < gap ? closest + w/2 : 0);
+            if (rowFloor >= best) continue;
+            int west = MARGIN, east = width - MARGIN - w;
             for (int i = 0; i < options; i++) {
                 int left = candidate(i, true, x, w, gap, width);
-                if (left < MARGIN || left + w > width - MARGIN) continue;
+                if (left < west || left > east) continue;
                 int dx = distance(x, left, w);
                 if (dx < gap && dy < gap) continue;
-                int offset = Math.abs(x - left - w/2) + Math.abs(y - top - h/2);
-                long score = (long)dx*dx + (long)dy*dy + offset;
+                long score = row + (long)dx * dx + Math.abs(x - left - w/2);
                 if (score >= best) continue;
                 int k = 0;
                 while (k < blocked.size() && !blocked.get(k).touches(left, top, w, h, PAD)) k++;
                 if (k == blocked.size()) {
+                    if (score == floor) return new Rect(left, top, w, h);
                     best = score;
                     bx = left;
                     by = top;
+                    if (score == rowFloor) break;
+                } else {
+                    // If the obstacle runs to a screen edge, the entire
+                    // strip behind it is unavailable on this row.
+                    Rect obstacle = blocked.get(k);
+                    if (west + w + PAD > obstacle.x) west = obstacle.right() + PAD;
+                    if (east < obstacle.right() + PAD) east = obstacle.x - w - PAD;
+                    if (west > east) break;
                 }
             }
         }
@@ -220,10 +236,10 @@ final class FactorySpace {
         clearance = Math.clamp(clearance, 12, 48);
         int maximum = Math.min(Math.max(54, width/3), 125);
         int full = Math.clamp(desiredWidth, 44, maximum);
-        int[] sizes = {full, Math.min(68, full), Math.min(48, full)};
+
         Legend best = null;
         long cost = Long.MAX_VALUE;
-        for (int size : sizes) {
+        for (int size = full; ; size = size > 68 ? 68 : 48) {
             for (int columns = 1; columns <= Math.min(3, roles); columns++) {
                 int rows = Math.ceilDiv(roles, columns);
                 int rowHeight = columns == 1 ? 14 : 13;
@@ -238,6 +254,7 @@ final class FactorySpace {
                 if (cost <= (long)clearance * clearance) break;
             }
             if (best != null) return best;
+            if (size <= 48) break;
         }
         if (clearance > 12) return legend(x,y,desiredWidth,roles,12);
         // At 320x180 the inspection rail and planning row leave only a 43-unit

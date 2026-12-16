@@ -8,7 +8,11 @@ import io.github.tki_sor.veilmatics.server.BankSite.Slot;
 import io.github.tki_sor.veilmatics.server.CrystalBank;
 import io.github.tki_sor.veilmatics.server.CrystalBank.Circuit;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
+import io.github.tki_sor.veilmatics.server.PortPlan;
+import io.github.tki_sor.veilmatics.server.PortStencil;
 import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
+import io.github.tki_sor.veilmatics.server.TransportBlock;
+import java.lang.ref.WeakReference;
 import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -21,6 +25,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.PipeBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -46,6 +51,11 @@ public final class BankProjection {
 
     private BankProjection() {}
 
+    /// Deliberately independent of the player's saved socket drawings.
+    static @Nullable PortPlan profile(PortStencil kind) {
+        return armed == null ? null : armed.bank.profile(kind);
+    }
+
     public static boolean showing(CrystalBank bank, Circuit layer) {
         return armed != null && armed.layer == layer && armed.bank.setup().equals(bank.setup());
     }
@@ -66,7 +76,36 @@ public final class BankProjection {
         return Component.translatable("workbench.veilmatics.site."+key,args);
     }
 
+    private static Component compass(Direction side) {
+        return Component.translatable("machine_ports.veilmatics.world."+side.getName());
+    }
+
+    /// Prefer an action over a generic mismatch, especially when the real
+    /// arrow is under a second floor or the player has rotated the camera.
+    private static Component repair(Slot slot, BlockState actual, Fit fit) {
+        var state = slot.part().state();
+        var name = state.getBlock().getName();
+        if (fit == Fit.TURN) {
+            var face = slot.face();
+            if (face != null && actual.getValue(BlockStateProperties.HORIZONTAL_FACING) != face)
+                return words("face",name,compass(face));
+            var axis = slot.axis();
+            if (axis != null) {
+                var along = Direction.fromAxisAndDirection(axis,Direction.AxisDirection.POSITIVE);
+                return words("align",name,compass(along),compass(along.getOpposite()));
+            }
+            if (state.getBlock() instanceof TransportBlock && state.getValue(TransportBlock.SLOPE) == TransportBlock.Slope.FLAT)
+                return words("flatten",name);
+        }
+        if (fit == Fit.CLOSED) {
+            var arm = slot.blockedFace(actual);
+            if (arm != null) return words("unseal",name,compass(arm));
+        }
+        return words(fit.name().toLowerCase(Locale.ROOT),name);
+    }
+
     private static final class Visit {
+        final WeakReference<ClientLevel> world;
         final BankSite site;
         final Fit[] fits;
         long sampled;
@@ -76,15 +115,33 @@ public final class BankProjection {
         Component summary = Component.empty();
 
         Visit(ClientLevel level, BankSite site) {
+            world = new WeakReference<>(level);
             this.site = site;
             fits = new Fit[site.slots().size()];
             read(level);
         }
 
+        /// Count only the gaps actually surveyed, not materials in unvisited chunks.
+        /// The player's own inventory is sufficient; do not inspect neighboring storage.
+        private Hint stock(Slot slot, Fit missing) {
+            var block = slot.part().state().getBlock();
+            var item = missing == Fit.UPGRADE ? ContentRegistry.MOON_DRIVE.get() : block.asItem();
+            int count = 0;
+            for (int i = 0; i < fits.length; i++)
+                if (fits[i] == missing && site.slots().get(i).part().state().is(block)) count++;
+            var player = Minecraft.getInstance().player;
+            var name = missing == Fit.UPGRADE ? item.getDefaultInstance().getHoverName() : block.getName();
+            var label = player == null || player.hasInfiniteMaterials()
+                    ? words("absent",name,count)
+                    : words("stock",name,count,player.getInventory().countItem(item));
+            return new Hint(slot.pos(),label,missing == Fit.UPGRADE ? WARN : TEAL);
+        }
+
         void read(ClientLevel level) {
             sampled = level.getGameTime();
             hint = null;
-            Hint next = null, intake = null;
+            Hint intake = null;
+            Slot next = null, upgrade = null;
             placed = unseen = 0;
             int i = 0;
             for (var slot : site.slots()) {
@@ -94,13 +151,16 @@ public final class BankProjection {
                     unseen++;
                     continue;
                 }
-                var fit = slot.inspect(level.getBlockState(at));
+                var actual = level.getBlockState(at);
+                var fit = slot.inspect(actual);
                 fits[i++] = fit;
                 if (fit == Fit.PRESENT) placed++;
                 else if (fit == Fit.ABSENT) {
-                    if (next == null) next = new Hint(at, words("absent",slot.part().state().getBlock().getName()),TEAL);
+                    if (next == null) next = slot;
+                } else if (fit == Fit.UPGRADE) {
+                    if (upgrade == null) upgrade = slot;
                 } else if (hint == null) {
-                    hint = new Hint(at, words(fit.name().toLowerCase(Locale.ROOT),slot.part().state().getBlock().getName()),WARN);
+                    hint = new Hint(at,repair(slot,actual,fit),WARN);
                 }
                 if (intake == null && slot.part().state().is(ContentRegistry.RIVER_PUMP.get())) {
                     var source = at.below();
@@ -117,7 +177,16 @@ public final class BankProjection {
                     }
                 }
             }
-            if (hint == null) hint = intake != null ? intake : next;
+            if (hint == null) {
+                var fitting = site.mismatch(FactoryPorts.wiring(site.origin()));
+                if (fitting != null) {
+                    var role = MachineRoleLabels.name(PortStencil.STEAM,fitting.role());
+                    var side = MachineRoleLabels.relative(fitting.relative());
+                    hint = new Hint(site.origin(),words("nozzle",role,side),WARN);
+                } else if (intake != null) hint = intake;
+                else if (upgrade != null) hint = stock(upgrade,Fit.UPGRADE);
+                else if (next != null) hint = stock(next,Fit.ABSENT);
+            }
             summary = words(unseen == 0 ? "parts" : "partial",placed,fits.length);
         }
     }
@@ -137,7 +206,7 @@ public final class BankProjection {
         var state = level.getBlockState(at);
         if (!state.is(ContentRegistry.STEAM_GENERATOR.get())) return;
         var front = state.getValue(SteamGeneratorBlock.FACING);
-        if (visit == null || !visit.site.at(at,front))
+        if (visit == null || visit.world.get() != level || !visit.site.at(at,front))
             visit = new Visit(level,new BankSite(armed.bank,armed.layer,at,front));
         else if (level.getGameTime() < visit.sampled || level.getGameTime()-visit.sampled >= 4)
             visit.read(level);
@@ -180,10 +249,17 @@ public final class BankProjection {
                 absent ? 1.1f : 2f, rgb | (absent ? 0x16000000 : 0x2E000000));
         var bounds = new AABB(p.add(-half,-.5,-half),p.add(half,top,half));
         Gizmos.cuboid(bounds,style);
-        if (expected.hasProperty(BlockStateProperties.HORIZONTAL_FACING)) {
-            Direction face = slot.side(expected.getValue(BlockStateProperties.HORIZONTAL_FACING));
+        Direction face = slot.face();
+        if (face != null) {
             var q = p.add(0,top+.055,0);
             Gizmos.arrow(q.relative(face,-.22), q.relative(face,.27),color & 0xDCFFFFFF,1.45f);
+        } else {
+            var axis = slot.axis();
+            if (axis != null) {
+                var along = Direction.fromAxisAndDirection(axis,Direction.AxisDirection.POSITIVE);
+                var q = p.add(0,top+.035,0);
+                Gizmos.line(q.relative(along,-.39),q.relative(along,.39),color & 0xDCFFFFFF,1.8f);
+            }
         }
     }
 

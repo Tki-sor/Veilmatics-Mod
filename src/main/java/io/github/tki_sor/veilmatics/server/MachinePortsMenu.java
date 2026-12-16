@@ -203,6 +203,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                 put(HEAT, buffer.jacket(level).heatJ());
                 data.set(AIR, readJacket(level, site));
             }
+            if (state.getBlock() instanceof SteamGeneratorBlock)
+                data.set(PROGRAM, buffer == null ? 0 : buffer.boilerFeed(level.getGameTime()));
             if (state.getBlock() instanceof MoonInfuserBlock) data.set(PROGRAM, MoonInfuserBlock.dial(state));
             if (state.getBlock() instanceof AlloyFurnaceBlock)
                 data.set(PROGRAM, AlloyFurnaceBlock.pipedQuench(level, site) ? 0x20 : 0);
@@ -276,7 +278,16 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         PAUSED("status.veilmatics.transport.port_paused"),
         FACE("status.veilmatics.transport.port_face"),
         RECIPE("status.veilmatics.transport.port_recipe"),
-        MISSING("machine_ports.veilmatics.no_receiver");
+        MISSING("machine_ports.veilmatics.no_receiver"),
+        COVERED("status.veilmatics.transport.overhead"),
+        LOCKED("status.veilmatics.transport.chute_hold"),
+        FILTER("machine_ports.veilmatics.chute_mismatch"),
+        BAD_SAMPLE("status.veilmatics.transport.chute_invalid"),
+        BAD_SPLITTER("status.veilmatics.transport.invalid_splitter"),
+        DRIVE("machine_ports.veilmatics.lift_idle"),
+        FULL("machine_ports.veilmatics.store_full"),
+        SHUT("machine_ports.veilmatics.store_shut"),
+        INCOMPATIBLE("machine_ports.veilmatics.no_intake");
 
         private final String label;
         OutletWait(String label) { this.label = label; }

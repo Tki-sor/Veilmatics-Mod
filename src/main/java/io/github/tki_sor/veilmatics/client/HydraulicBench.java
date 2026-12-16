@@ -14,12 +14,14 @@ import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.simulation.CondensingJacket;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.ReserveValve;
+import io.github.tki_sor.veilmatics.simulation.SteamMotion;
 import io.github.tki_sor.veilmatics.simulation.StrokeDial;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 /// Shop-floor instruments share their drawings with the recipe book, not its clock.
@@ -29,7 +31,7 @@ final class HydraulicBench {
     private static final Identifier PUMP = texture("pump"), CELL = texture("electrolysis"), STEAM = texture("steam");
     private static final int STEEL = 0xFF466570, COPPER = 0xFFBE7142, BLUE = 0xFF267888, SHADOW = 0xFF0B141A;
     private static final int GLASS_TOP = 42, GLASS_BOTTOM = 138;
-    private static final int X = 20, Y = 34;
+    private static final int X = InstrumentArea.INSET_X, Y = InstrumentArea.INSET_Y;
     private final StrokeDial cell = new StrokeDial(Electrical.ELECTROLYSIS_J, 8);
     private final StrokeDial pump = new StrokeDial(Electrical.PUMP_J, 8);
     private final StrokeDial flywheel = new StrokeDial(Electrical.STEAM_BATCH_J, 10);
@@ -192,7 +194,8 @@ final class HydraulicBench {
         }
         meterGlass(g,13,top,height);
         text(g,lit(volume(mb)),23,top+height+6,43,mb < dose ? RED : WATER);
-        if (over(6,top-4,30,height+18)) {
+        var site = InstrumentArea.water(m.machine());
+        if (site != null && site.contains(mouseX,mouseY)) {
             tip = List.of(line("fill",volume(mb),volume(CAPACITY_MB)),
                     dose == ELECTROLYSIS_MB ? line("water_cost",volume(dose))
                             : line(m.recipe() == 1 ? "loop_water" : "cycle_water",volume(dose)),line("filling_help"));
@@ -216,26 +219,59 @@ final class HydraulicBench {
         }
     }
 
-    /// A socket is not a second inventory. Empty silhouettes stay empty; a visible piece
-    /// is one the factory can actually return to its owner from the ports tab.
-    private void tray(GuiGraphicsExtractor g, MachinePortsMenu m, Role role, int x, int y, int slots) {
-        var label = MachineRoleLabels.name(m.machine(),role,m.recipe());
-        int shown = 0;
-        for (int slot = 0; slot < MachinePortsMenu.stagedSlots(role); slot++) {
-            var stack = m.staged(role,slot);
-            if (stack.isEmpty()) continue;
-            int sx = x + 18 * (shown % slots), sy = y + 17 * (shown / slots);
-            g.item(stack,sx,sy);
+    /// The hoppers pictured here are read-only windows into the menu's actual
+    /// in-flight items. The ports tab owns the server-confirmed return action.
+    private void window(GuiGraphicsExtractor g, MachinePortsMenu m, Role role, ItemStack stack,
+                        int x, int y, int size) {
+        boolean hovered = over(x-1,y-1,size+2,size+2);
+        if (stack.isEmpty()) {
+            int tint = role == Role.BYPRODUCT ? COPPER : STEEL;
+            g.fill(x+4,y+8,x+12,y+9,tint);
+            if (hovered) tip = List.of(MachineRoleLabels.name(m.machine(),role,m.recipe()),line("none"));
+            return;
+        }
+        g.pose().pushMatrix();
+        try {
+            g.pose().translate(x,y);
+            g.pose().scale(size / 16F);
+            g.item(stack,0,0);
             if (stack.getCount() > 1) g.text(Minecraft.getInstance().font,Integer.toString(stack.getCount()),
-                    sx+10,sy+10,PAPER,true);
-            if (over(sx,sy,17,17)) tip = List.of(line("staged",label),stack.getHoverName().copy().append(" × " + stack.getCount()));
-            shown++;
+                    10,10,PAPER,true);
+        } finally {
+            g.pose().popMatrix();
         }
-        if (shown == 0) {
-            int color = role == Role.BYPRODUCT ? COPPER : STEEL;
-            g.fill(x+4,y+8,x+12,y+9,color);
-            if (over(x-1,y-1,18,18)) tip = List.of(label,line("none"));
+        if (hovered) tip = List.of(line("staged",MachineRoleLabels.name(m.machine(),role,m.recipe())),
+                stack.getHoverName().copy().append(" × " + stack.getCount()));
+    }
+
+    private void tray(GuiGraphicsExtractor g, MachinePortsMenu m, Role role, int x, int y) {
+        window(g,m,role,m.staged(role,0),x,y,16);
+    }
+
+    private void reagents(GuiGraphicsExtractor g, MachinePortsMenu m) {
+        int count = 0;
+        int n = MachinePortsMenu.stagedSlots(Role.REAGENT);
+        for (int i=0; i<n; i++) if (!m.staged(Role.REAGENT,i).isEmpty()) count++;
+        if (count == 0) {
+            window(g,m,Role.REAGENT,ItemStack.EMPTY,37,28,16);
+            return;
         }
+        // Up to four different additives can be staged. Fit them on their
+        // metal shelf rather than letting a second row cover the belt/intake.
+        int step = Math.min(18,34 / count), size = Math.min(16,step);
+        int x = 45 - step * count / 2;
+        for (int i=0; i<n; i++) {
+            var item = m.staged(Role.REAGENT,i);
+            if (item.isEmpty()) continue;
+            window(g,m,Role.REAGENT,item,x,36 - size / 2,size);
+            x += step;
+        }
+    }
+
+    /// Graduations in the shared etched artwork stay visible above the fill.
+    private static void graduation(GuiGraphicsExtractor g, int x, int y, int length, float part, int ink) {
+        int w = Math.round(length * Math.clamp(part,0,1));
+        if (w > 0) g.fill(x,y,x+w,y+2,ink);
     }
 
     private void bath(GuiGraphicsExtractor g, MachinePortsMenu m, boolean running, double now) {
@@ -257,10 +293,13 @@ final class HydraulicBench {
         gauge(g,m,67,28,ELECTROLYSIS_MB);
         drive(g,m,76,28,48,false);
 
-        tray(g,m,Role.FEED,12,28,1);
-        tray(g,m,Role.REAGENT,30,28,2);
-        tray(g,m,Role.PRODUCT,174,40,1);
-        tray(g,m,Role.BYPRODUCT,174,86,1);
+        tray(g,m,Role.FEED,11,28);
+        reagents(g,m);
+        tray(g,m,Role.PRODUCT,174,40);
+        g.fill(172,84,192,104,STEEL);
+        g.fill(173,85,191,103,SHADOW);
+        g.fill(178,84,186,85,COPPER);
+        tray(g,m,Role.BYPRODUCT,174,86);
         lineBar(g,137,47,32,cycle,running ? MINT : SILVER);
         g.fill(163,45,166,53,INK);
         g.fill(164,46,166,52,cycle > .87F ? MINT : STEEL);
@@ -270,7 +309,11 @@ final class HydraulicBench {
         g.fill(142,93,170,95,STEEL);
         text(g,line("fit",m.waterMb() / ELECTROLYSIS_MB),158,5,85,WATER);
         int max = Electrical.ELECTROLYSIS_J;
-        text(g,lit(energy(m.storedJ()) + " / " + energy(max)),101,106,74,PAPER);
+        var nominal = duration((double)Electrical.workshopTicks(m.accelerated()) / Electrical.TICKS_PER_SECOND);
+        text(g,lit(nominal),52,98,18,m.accelerated() ? GOLD : SILVER);
+        if (over(42,93,20,21)) tip = List.of(line("pace",nominal,power(Electrical.workshopWatts(m.accelerated()))));
+        g.fill(65,104,136,117,SHADOW);
+        text(g,lit(energy(m.storedJ()) + " / " + energy(max)),101,106,68,PAPER);
         text(g,line("main"),182,63,41,MINT);
         text(g,line("residue"),181,107,43,SILVER);
         if (over(70,101,63,19)) tip = List.of(line("spent",energy(m.storedJ()),energy(max)),
@@ -280,11 +323,13 @@ final class HydraulicBench {
     private void boiler(GuiGraphicsExtractor g, MachinePortsMenu m, boolean running, double now) {
         background(g,STEAM);
         int capacity = Electrical.STEAM_BATCH_J;
-        // One revolution of the rotor per 4 kJ, driven by the real fall of the energy reserve.
+        // One revolution of the rotor per second at full load, driven by the real fall of the energy reserve.
         float paid = flywheel.sample(capacity - m.storedJ(),running,now);
         boolean loop = m.recipe() == 1;
-        boolean wet = m.waterMb() >= STEAM_MB;
-        var inlet = running && wet ? Transmission.Charge.through(Math.min(1,paid * 4),24,12)
+        // Remaining water is not proof of inflow. The last bucket is visible
+        // even after the tank empties; closed-loop priming never consumes it.
+        var inlet = running && !loop
+                ? Transmission.Charge.through(SteamMotion.feedProgress(now,m.programCode()),24,12)
                 : Transmission.Charge.EMPTY;
         inlet.across(g,27,53,24,0);
         Transmission.collar(g,32,53);
@@ -299,9 +344,11 @@ final class HydraulicBench {
             g.fill(52,50,53,74,0x6ADFFFFF);
         }
         if (running) SteamTurbine.fire(g,paid * 4);
-        SteamTurbine.draw(g,paid * (capacity / (float)Electrical.STORAGE_STEP_J));
+        SteamTurbine.draw(g,SteamMotion.turns(paid));
         drive(g,m,144,26,51,true);
-        tray(g,m,Role.FUEL,12,86,1);
+        tray(g,m,Role.FUEL,12,86);
+        var insert = m.staged(Role.FUEL,1);
+        if (!insert.isEmpty()) window(g,m,Role.FUEL,insert,97,89,16);
         if (loop) {
             var returnWater = running ? Transmission.Charge.through(paid,90,26) : Transmission.Charge.EMPTY;
             returnWater.vertical(g,118,80,111,0);
@@ -313,10 +360,12 @@ final class HydraulicBench {
             Transmission.joint(g,118,111);
         }
         text(g,line(loop ? "cold" : "steam"),158,5,85,loop ? MINT : SILVER);
-        text(g,lit(energy(m.storedJ())),169,73,52,MINT);
-        lineBar(g,141,85,55,m.storedJ() / (float)capacity,MINT);
-        text(g,lit("/ " + energy(capacity)),169,94,52,SILVER);
-        if (over(139,72,59,32)) tip = List.of(line("charge",energy(m.storedJ())),
+        // Upper scale belongs to the shaft (instant power), lower to stored energy.
+        graduation(g,142,85,53,m.watts() / (float)Electrical.STEAM_W,GOLD);
+        text(g,lit(energy(m.storedJ()) + " / " + energy(capacity)),169,96,64,MINT);
+        graduation(g,142,112,53,m.storedJ() / (float)capacity,MINT);
+        if (over(139,76,59,15)) tip = List.of(line("rated",power(m.watts()),power(Electrical.STEAM_W)));
+        if (over(136,92,66,26)) tip = List.of(line("charge",energy(m.storedJ())),
                 line("steam_cycle",energy(capacity),power(Electrical.STEAM_W)));
     }
 
@@ -325,7 +374,7 @@ final class HydraulicBench {
         float phase = pump.sample(m.crankJ(),running,now);
         if (running && previousRelease >= 0 && previousRelease != m.releaseMark()) releasedAt = now;
         previousRelease = m.releaseMark();
-        int lifted = m.storedJ() / Electrical.PUMP_J_PER_MB;
+        int lifted = InstrumentArea.PUMP.waterMb(0,m.storedJ());
         boolean powered = m.watts() > 0;
         text(g,line("through"),128,5,45,SILVER);
         text(g,lit(volume(m.deliveryMb())),177,5,45,WATER);
@@ -350,15 +399,16 @@ final class HydraulicBench {
         Transmission.collar(g,170,55);
         text(g,line("lift"),136,28,53,SILVER);
         text(g,lit(volume(lifted)),136,39,64,WATER);
-        text(g,line("outflow"),137,76,51,SILVER);
-        text(g,lit(flow(m.deliveryMb() / 4.0)),139,88,64,MINT);
+        text(g,line("outflow"),161,76,54,SILVER);
+        text(g,lit(flow(m.deliveryMb() / 4.0)),161,90,68,MINT);
         text(g,lit(energy(m.storedJ())),84,99,47,GOLD);
         text(g,lit("/ " + energy(Electrical.PUMP_J)),84,110,47,SILVER);
-        if (running && !powered) text(g,line("shaft"),33,33,48,GOLD);
-        else drive(g,m,12,33,42,false);
-        lineBar(g,112,108,59,lifted / (float)PUMP_MB,WATER);
-        if (over(110,67,79,47)) tip = List.of(line("admit"),line("flow4",volume(m.deliveryMb())));
-        if (over(107,23,69,40)) tip = List.of(line("step_water",volume(lifted),volume(PUMP_MB)),
+        if (running && !powered) text(g,line("shaft"),22,35,18,GOLD);
+        else drive(g,m,13,34,18,false);
+        graduation(g,131,110,61,m.deliveryMb() / (float)PUMP_MB,MINT);
+        if (over(125,68,72,46)) tip = List.of(line("admit"),line("flow4",volume(m.deliveryMb())),
+                line("rated",flow(m.deliveryMb() / 4.0),flow(PUMP_MB * 20.0 / PUMP_TICKS)));
+        if (InstrumentArea.PUMP.contains(mouseX,mouseY)) tip = List.of(line("step_water",volume(lifted),volume(PUMP_MB)),
                 line("spent",energy(m.storedJ()),energy(Electrical.PUMP_J)));
     }
 }

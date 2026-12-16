@@ -116,6 +116,11 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         return mode == AUTO ? null : Component.translatable(STATUS + "mode." + recipe(mode).key);
     }
 
+    int lockedProductId(BlockState state) {
+        int mode = state.getValue(recipeProperty());
+        return mode == AUTO ? 0 : Item.getId(recipe(mode).product());
+    }
+
     public @Nullable Item lockedSample(BlockState state) {
         if (!state.is(this)) return null;
         int mode = state.getValue(recipeProperty());
@@ -167,7 +172,15 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         } finally {
             if (tank != null) tank.checkingOutputs = false;
         }
-        boolean produced = cycle.mode != AUTO && cycle.phase.equals(recipe(cycle.mode).key);
+        Recipe active = cycle.mode == AUTO ? null : recipe(cycle.mode);
+        boolean produced = active != null && cycle.phase.equals(active.key);
+        if (tank != null && active != null && !cycle.phase.equals("unloaded") && !cycle.phase.equals("paused")) {
+            // Only the charged-cell path sets assemblyTicks. Its one accepted
+            // stroke releases four chips, not four separate electric batches.
+            boolean cell = cycle.assemblyTicks > 0 || cycle.phase.startsWith("quad_");
+            int delivered = !produced ? 0 : cell ? CHIPS_PER_CELL : active.outputAmount;
+            WorkshopMeter.observe(tank, level.getGameTime(), active.product(), delivered, !cell);
+        }
         boolean blockedResidue = switch (cycle.phase) {
             case "byproduct", "iron_byproduct", "plate_byproduct", "nugget_drop_wait", "flux_full", "quad_return" -> true;
             default -> false;
@@ -290,6 +303,19 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
             case DRIVE -> Recipe.MOON_DRIVE;
             case BELT -> Recipe.BELT;
             default -> throw new IllegalArgumentException("Not a fixed recipe: " + mode);
+        };
+    }
+
+    /// A single auxiliary port may service two consumables, or keep one
+    /// component fitted while the other is replaced each batch. Ordinary
+    /// single-material intakes retain their one-piece queue on the belt.
+    boolean mixedReagent(BlockState state, Item head) {
+        int mode = state.getValue(recipeProperty());
+        if (mode == AUTO) return false;
+        if (head == ContentRegistry.ARCANE_CHIP.get()) return true;
+        return switch (recipe(mode)) {
+            case ARCANE_CHIP, MOON_DRIVE, BELT, REFINING_IRON, REFINING_COPPER -> true;
+            default -> false;
         };
     }
 
@@ -1046,9 +1072,14 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
             // it so that two roles on a single fitting cannot book the same slot.
             if (box instanceof CompoundContainer && TransportBlockEntity.present(level, port) instanceof Container half) {
                 for (var change : changes)
-                    if (change.box() instanceof CompoundContainer pair && pair.contains(half)) return reserve(pair, item, count);
+                    if (change.box() instanceof CompoundContainer pair && pair.contains(half)) {
+                        box = pair;
+                        break;
+                    }
             }
-            return reserve(box, item, count);
+            if (reserve(box, item, count)) return true;
+            if (!(box instanceof WorkshopHatch.Tray)) WorkshopHatch.full(level, machine, role, port);
+            return false;
         }
 
         boolean direct() {

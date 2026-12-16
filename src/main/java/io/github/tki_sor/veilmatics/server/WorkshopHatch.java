@@ -18,6 +18,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
@@ -277,17 +279,20 @@ final class WorkshopHatch {
         var state = receiver.getBlockState();
         var block = state.getBlock();
         if (!(block instanceof ElectricWorkshopBlock || block instanceof SteamGeneratorBlock
-                || block instanceof AlloyFurnaceBlock)) return first;
+                || block instanceof AlloyFurnaceBlock || block instanceof MoonInfuserBlock)) return first;
         var pos = receiver.getBlockPos();
         if (!TransportBlockEntity.available(level, pos)) return first;
         var ports = MachinePorts.resolve(level, pos, state);
+        var head = store.getItem(first);
         boolean justFirebox = false;
-        if (block instanceof ElectricWorkshopBlock) {
+        if (block instanceof MoonInfuserBlock) {
+            if (ports.side(FEED) != face || ports.side(CELL) != face) return first;
+        } else if (block instanceof ElectricWorkshopBlock machine) {
             boolean rear = ports.side(FEED) == face;
             boolean top = ports.side(REAGENT) == face;
             boolean cell = ports.type() == PortStencil.ASSEMBLER && ports.side(MEDIUM) == face
                     && ElectricWorkshopBlock.mayUseSideCells(state.getValue(ElectricWorkshopBlock.ASSEMBLY_RECIPE));
-            if (!(rear && top || cell && (rear || top))) return first;
+            if (!(rear && top || cell && (rear || top) || top && machine.mixedReagent(state, head.getItem()))) return first;
         } else {
             boolean fuel = ports.side(FUEL) == face;
             boolean sheet = block instanceof AlloyFurnaceBlock && ports.side(FEED) == face;
@@ -296,7 +301,6 @@ final class WorkshopHatch {
             justFirebox = fuel && !sheet && !quench;
         }
 
-        var head = store.getItem(first);
         var status = admission(level, receiver, face, head, false);
         // Wrong materials, mismatched faces and tagged samples still follow
         // the normal path. This is not an unrequested sorting filter.
@@ -361,40 +365,50 @@ final class WorkshopHatch {
         };
     }
 
-    private static OutletWait beltWait(TransportBlockEntity line, BlockPos source) {
-        var state = line.getBlockState();
-        var rear = TransportBlock.output(state).getOpposite();
-        return !ConveyorGeometry.takesFromMachine(state, line.getBlockPos(), source, rear)
-                ? OutletWait.REVERSED : state.getValue(TransportBlock.OCCUPIED)
-                ? OutletWait.BELT : OutletWait.QUEUED;
+    static void full(ServerLevel level, BlockPos machine, Role role, BlockPos port) {
+        var buffer = ProcessBuffer.get(level, machine, false);
+        if (buffer != null) refused(buffer, role, port, OutletWait.FULL);
+    }
+
+    /// A down ramp takes goods one block above its base. Use exactly the same
+    /// endpoint for the preflight and when a finished batch waits to transfer.
+    private static @Nullable BlockEntity endpoint(ServerLevel level, BlockPos machine, BlockPos target) {
+        var receiver = TransportBlockEntity.present(level, target);
+        if (receiver != null || machine.getY() != target.getY() || !level.isEmptyBlock(target)) return receiver;
+        var below = target.below();
+        if (!TransportBlockEntity.available(level, below)) return null;
+        var lower = TransportBlockEntity.present(level, below);
+        return lower instanceof TransportBlockEntity ramp && ramp.getBlockState()
+                .getOptionalValue(TransportBlock.SLOPE).orElse(TransportBlock.Slope.FLAT) == TransportBlock.Slope.DOWN
+                ? ramp : null;
+    }
+
+    private static OutletWait absent(ServerLevel level, BlockPos target) {
+        var state = level.getBlockState(target);
+        if (state.isAir()) return OutletWait.MISSING;
+        if (state.is(Blocks.CHEST) || state.is(Blocks.BARREL)) return OutletWait.SHUT;
+        return OutletWait.INCOMPATIBLE;
     }
 
     /// A free batch cradle and a working route are both required. A blocked
     /// branch cannot claim another round of ingredients, pump water or power.
     static @Nullable Container output(ServerLevel level, BlockPos machine, Role role, BlockPos target, Item item) {
-        if (!TransportBlockEntity.available(level, target)) return null;
         var tank = ProcessBuffer.get(level, machine, false);
+        if (!TransportBlockEntity.available(level, target))
+            return tank == null ? null : refused(tank, role, target, OutletWait.UNLOADED);
         if (tank != null && tank.hatch != null && !tank.hatch.tray(role).isEmpty()) return null;
         var box = MechanicalPressBlock.inventory(level, target);
         if (box != null || tank == null) return box;
-        var endpoint = TransportBlockEntity.present(level, target);
-        if (endpoint == null && machine.getY() == target.getY() && level.isEmptyBlock(target)
-                && TransportBlockEntity.available(level, target.below())) {
-            // Only a down-ramp with its inlet exactly on this machine can match.
-            var lower = TransportBlockEntity.present(level, target.below());
-            if (lower instanceof TransportBlockEntity ramp) endpoint = ramp;
-        }
+        var endpoint = endpoint(level, machine, target);
         if (endpoint instanceof TransportBlockEntity line) {
-            if (!line.drawsFrom(level, machine, item))
-                return refused(tank, role, target, beltWait(line, machine));
+            var status = line.intake(level, machine, item);
+            if (status != OutletWait.QUEUED) return refused(tank, role, target, status);
         } else if (endpoint instanceof ProcessBuffer receiver) {
             var face = MachinePorts.resolve(level, machine, tank.getBlockState()).side(role).getOpposite();
             var decision = admission(level, receiver, face, item.getDefaultInstance(), false);
             if (decision != Admission.OPEN) return refused(tank, role, target, why(decision));
         } else {
-            if (tank.checkingOutputs && level.isEmptyBlock(target))
-                return refused(tank, role, target, OutletWait.MISSING);
-            return null;
+            return tank.checkingOutputs ? refused(tank, role, target, absent(level, target)) : null;
         }
         return tank.workshop().tray(role);
     }
@@ -428,7 +442,7 @@ final class WorkshopHatch {
                 tray.held(level, face, OutletWait.UNLOADED);
                 continue;
             }
-            var endpoint = TransportBlockEntity.present(level, target);
+            var endpoint = endpoint(level, pos, target);
             var stock = tray.getItem(0);
             if (endpoint instanceof ProcessBuffer receiver) {
                 var result = admission(level, receiver, face.getOpposite(), stock, true);
@@ -436,11 +450,15 @@ final class WorkshopHatch {
                 else tray.held(level, face, why(result));
             } else if (endpoint instanceof TransportBlockEntity line) {
                 line.sideLoad(level, face, tray);
-                if (!tray.isEmpty()) tray.held(level, face, beltWait(line, pos));
+                if (!tray.isEmpty()) tray.held(level, face, line.intake(level, pos, stock.getItem()));
             } else {
-                tray.held(level, face, OutletWait.QUEUED);
-                var slot = MechanicalPressBlock.findOutput(level, target, stock.copyWithCount(1));
-                if (slot != null && slot.canSetItem(level, target)) {
+                var crate = MechanicalPressBlock.inventory(level, target);
+                var slot = MechanicalPressBlock.findOutput(crate, stock.copyWithCount(1));
+                if (slot == null) {
+                    tray.held(level, face, crate == null ? absent(level, target) : OutletWait.FULL);
+                } else if (!slot.canSetItem(level, target)) {
+                    tray.held(level, face, OutletWait.SHUT);
+                } else {
                     tray.removeItem(0, 1);
                     slot.apply();
                 }

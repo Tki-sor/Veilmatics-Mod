@@ -6,6 +6,7 @@ import io.github.tki_sor.veilmatics.client.FactorySpace.Legend;
 import io.github.tki_sor.veilmatics.server.HydraulicDrive;
 import io.github.tki_sor.veilmatics.server.MachinePorts;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.server.PortPlan;
 import io.github.tki_sor.veilmatics.server.PortReadout;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.PortStencil;
@@ -65,7 +66,8 @@ final class FactoryPorts {
         }
 
         void refreshLabels() {
-            int next = (type == PortStencil.ELECTROLYSIS || type == PortStencil.ASSEMBLER)
+            int next = (type == PortStencil.ELECTROLYSIS || type == PortStencil.ASSEMBLER
+                    || type == PortStencil.INFUSER)
                     && level.getBlockEntity(pos) instanceof ProcessBuffer machine ? machine.recipe() : 0;
             if (next == program) return;
             program = next;
@@ -188,10 +190,13 @@ final class FactoryPorts {
 
     static @Nullable Component pointHint() {
         int i = row(CameraController.cursorX(), CameraController.cursorY());
-        if (i < 0 || selected == null) return null;
-        // The legend already names the material; here explain what the row does.
+        if (i < 0 || selected == null || selected.wiring == null) return null;
+        // Long names can fill a whole row. The call to action must survive even
+        // then. Translate the compass into the exact face used by the editor.
+        var wiring = selected.wiring;
         var role = selected.type.roles().get(i);
-        return Component.translatable("factory.veilmatics.inspect", MachineRoleLabels.name(selected.type, role));
+        Direction local = PortPlan.local(wiring.front(), wiring.side(role));
+        return Component.translatable("factory.veilmatics.inspect", MachineRoleLabels.relative(local));
     }
 
     static boolean click(double x, double y) {
@@ -301,7 +306,7 @@ final class FactoryPorts {
             int x = legend.x(i), y = legend.y(i);
             var role = target.type.roles().get(i);
             var symbol = MachineRoleLabels.symbol(target.type, role);
-            int color = MachineRoleLabels.color(symbol);
+            int color = MachineRoleLabels.color(target.type, role);
             var side = SIDES.get(target.wiring.side(role));
             int compass = font.width(side);
             g.fill(x, y, x+w-1, y+h, i == hovered ? 0xFC315056 : PANEL);

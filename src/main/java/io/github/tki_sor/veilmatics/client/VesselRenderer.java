@@ -7,6 +7,7 @@ import io.github.tki_sor.veilmatics.server.AlloyFurnaceBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.SurgeTankBlock;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
+import io.github.tki_sor.veilmatics.simulation.ReserveGlass;
 import io.github.tki_sor.veilmatics.simulation.SteamMotion;
 import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
 import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock;
@@ -127,14 +128,14 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         float fill = state.level, mark = state.mark;
         out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, sink) -> {
             if (fill > 0) {
-                float top = .128f + fill * .744f;
+                float top = ReserveGlass.height(fill);
                 LiquidMesh.volume(pose, sink, light, .134f,.127f,.134f,.866f,top,.866f,
                         0xFF4BDDFC,0xFF1480B9,0xFF10457A);
                 LiquidMesh.volume(pose, sink, light, .131f,Math.max(.127f,top-.025f),.131f,.869f,top+.001f,.869f,
                         0xFF6CE8FC,0xFF39CBEB,0xFF188DCD);
             }
             if (mark > 0) {
-                float y = .128f + mark * .735f;
+                float y = ReserveGlass.height(mark);
                 LiquidMesh.volume(pose, sink, light, .115f,y-.012f,.115f,.885f,y+.012f,.885f,
                         0xFFFFCE72,0xFFF69040,0xFFBB5028);
             }

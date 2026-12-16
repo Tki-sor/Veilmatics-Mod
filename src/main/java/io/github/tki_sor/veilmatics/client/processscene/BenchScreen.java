@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.client.processscene;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import io.github.tki_sor.veilmatics.client.WorkshopSurface;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import java.util.function.BooleanSupplier;
@@ -12,7 +13,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 
 abstract class BenchScreen extends Screen implements WorkshopSurface {
     static final int NIGHT=0xFF0B141A, BASE=0xFF121D22, PANEL=0xFF172930, RAISED=0xFF233941,
@@ -24,9 +24,22 @@ abstract class BenchScreen extends Screen implements WorkshopSurface {
     int accent;
     float yaw, pitch, zoom = 1, zoomGoal = 1;
     double phase;
+    long completedBatches;
     boolean playing = true;
     private long previous = 0;
-    private int drag = -1, entryX, entryY, headerLeft;
+    private enum Gesture {
+        IDLE, SELECT, TURN, INSPECT, SCRUB;
+        boolean accepts(MouseButtonEvent e) {
+            return switch (this) {
+                case SELECT, SCRUB -> e.isLeftMouse();
+                case TURN -> e.isMiddleMouse();
+                case INSPECT -> e.isRightMouse();
+                case IDLE -> false;
+            };
+        }
+    }
+    private Gesture drag = Gesture.IDLE;
+    private int entryX, entryY, headerLeft;
     private boolean moved, entry;
     private double startX, startY;
     private double travel;
@@ -55,10 +68,11 @@ abstract class BenchScreen extends Screen implements WorkshopSurface {
         super.added();
         previous=0;
         moved=entry=false;
-        drag=-1;
+        drag=Gesture.IDLE;
     }
 
     @Override protected final void init() {
+        drag=Gesture.IDLE;
         widthPx=Math.min(width-12,636);
         heightPx=Math.min(height-14,366);
         x=(width-widthPx)/2;
@@ -81,15 +95,15 @@ abstract class BenchScreen extends Screen implements WorkshopSurface {
     abstract float fit();
     abstract BenchRenderer.Subject model();
     abstract void details(GuiGraphicsExtractor graphics,BenchProjection lens);
-    void tapped(BenchProjection lens,double px,double py,int button) {}
+    void tapped(BenchProjection lens,double px,double py,boolean alternate) {}
     int steps() { return 4; }
     void step(int target) { seek((target+.5)/steps()); }
 
     private void toggle() {
-        if (phase>=1) phase=0;
+        if (phase>=1) { phase=0; completedBatches++; }
         playing=!playing;
     }
-    private void again() { phase=0; playing=true; }
+    private void again() { phase=0; completedBatches=0; playing=true; }
     final void seek(double t) { phase=Math.clamp(t,0,1);playing=false; }
     final int step() { return Math.min(steps()-1,(int)(phase*steps())); }
     final int toolY() { return y+29; }
@@ -127,7 +141,12 @@ abstract class BenchScreen extends Screen implements WorkshopSurface {
         long now=System.nanoTime();
         double dt=previous==0?0:Math.clamp((now-previous)*1e-9,0,.12);
         previous=now;
-        if (playing && seconds()>0) phase=(phase+dt/seconds())%1;
+        double duration=seconds();
+        if (playing && duration>0) {
+            phase+=dt/duration;
+            completedBatches+=(long)phase;
+            phase%=1;
+        }
         zoom+=(zoomGoal-zoom)*(float)(1-Math.exp(-dt*16));
         if (!entry) { entryX=g.mouseX();entryY=g.mouseY();entry=true; }
         moved|=entryX!=g.mouseX() || entryY!=g.mouseY();
@@ -221,38 +240,49 @@ abstract class BenchScreen extends Screen implements WorkshopSurface {
     }
 
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean twice) {
-        if (e.button()==0 && Math.abs(e.y()-railY())<=8 && e.x()>=railLeft()-3 && e.x()<=railRight()+3) {
-            drag=3;
+        // MouseButtonEvent knows the platform's actual button mapping. One
+        // capture at a time: a second button must not end a middle-button orbit.
+        if (drag != Gesture.IDLE) return true;
+        if (e.isLeftMouse() && Math.abs(e.y()-railY())<=8 && e.x()>=railLeft()-3 && e.x()<=railRight()+3) {
+            drag=Gesture.SCRUB;
             seek((e.x()-railLeft())/(railRight()-railLeft()));
             return true;
         }
-        if (e.button()>=0 && e.button()<=2 && frame.containsPoint((int)e.x(),(int)e.y())) {
-            drag=e.button();
-            startX=e.x();startY=e.y();travel=0;
-            return true;
+        if (frame.containsPoint((int)e.x(),(int)e.y())) {
+            drag=e.isLeftMouse() ? Gesture.SELECT : e.isMiddleMouse() ? Gesture.TURN
+                    : e.isRightMouse() ? Gesture.INSPECT : Gesture.IDLE;
+            if (drag != Gesture.IDLE) {
+                startX=e.x();startY=e.y();travel=0;
+                return true;
+            }
         }
         return super.mouseClicked(e,twice);
     }
 
     @Override public boolean mouseDragged(MouseButtonEvent e,double dx,double dy) {
-        if (drag==3) { seek((e.x()-railLeft())/(railRight()-railLeft())); return true; }
-        if (drag>=0) {
+        if (drag == Gesture.IDLE) return super.mouseDragged(e,dx,dy);
+        if (!drag.accepts(e)) return true;
+        if (drag == Gesture.SCRUB) {
+            seek((e.x()-railLeft())/(railRight()-railLeft()));
+        } else {
             travel+=Math.abs(dx)+Math.abs(dy);
             yaw=(float)((yaw+dx*.78)%360);
             pitch=(float)Math.clamp(pitch+dy*.67,-80,86);
-            return true;
         }
-        return super.mouseDragged(e,dx,dy);
+        return true;
     }
 
     @Override public boolean mouseReleased(MouseButtonEvent e) {
-        if (drag>=0) {
-            int old=drag;
-            drag=-1;
-            if (old<2 && travel<3) tapped(BenchProjection.at(frame,yaw,pitch,fit()*zoom),startX,startY,old);
-            return true;
+        if (drag == Gesture.IDLE) return super.mouseReleased(e);
+        if (!drag.accepts(e)) return true;
+        var old=drag;
+        drag=Gesture.IDLE;
+        if (old == Gesture.SCRUB) {
+            seek((e.x()-railLeft())/(railRight()-railLeft()));
+        } else if (old != Gesture.TURN && travel<3 && Math.hypot(e.x()-startX,e.y()-startY)<3) {
+            tapped(BenchProjection.at(frame,yaw,pitch,fit()*zoom),startX,startY,old == Gesture.INSPECT);
         }
-        return super.mouseReleased(e);
+        return true;
     }
 
     @Override public boolean mouseScrolled(double px,double py,double sx,double sy) {
@@ -263,15 +293,15 @@ abstract class BenchScreen extends Screen implements WorkshopSurface {
 
     @Override public boolean keyPressed(KeyEvent key) {
         int k=key.key();
-        if (k>=GLFW.GLFW_KEY_1 && k<GLFW.GLFW_KEY_1+steps()) { step(k-GLFW.GLFW_KEY_1); return true; }
+        if (k>=InputConstants.KEY_1 && k<InputConstants.KEY_1+steps()) { step(k-InputConstants.KEY_1); return true; }
         switch (k) {
-            case GLFW.GLFW_KEY_R -> again();
-            case GLFW.GLFW_KEY_HOME -> home(homeYaw,homePitch);
-            case GLFW.GLFW_KEY_SPACE -> toggle();
-            case GLFW.GLFW_KEY_LEFT -> step(Math.max(0,step()-1));
-            case GLFW.GLFW_KEY_RIGHT -> step(Math.min(steps()-1,step()+1));
-            case GLFW.GLFW_KEY_UP -> zoomGoal=Math.min(2.85F,zoomGoal*1.16F);
-            case GLFW.GLFW_KEY_DOWN -> zoomGoal=Math.max(.55F,zoomGoal/1.16F);
+            case InputConstants.KEY_R -> again();
+            case InputConstants.KEY_HOME -> home(homeYaw,homePitch);
+            case InputConstants.KEY_SPACE -> { if (!key.repeat()) toggle(); }
+            case InputConstants.KEY_LEFT -> step(Math.max(0,step()-1));
+            case InputConstants.KEY_RIGHT -> step(Math.min(steps()-1,step()+1));
+            case InputConstants.KEY_UP -> zoomGoal=Math.min(2.85F,zoomGoal*1.16F);
+            case InputConstants.KEY_DOWN -> zoomGoal=Math.max(.55F,zoomGoal/1.16F);
             default -> { return super.keyPressed(key); }
         }
         return true;

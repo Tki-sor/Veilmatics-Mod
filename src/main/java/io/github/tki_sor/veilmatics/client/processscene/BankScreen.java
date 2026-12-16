@@ -129,7 +129,7 @@ final class BankScreen extends BenchScreen {
         return Math.min(frame.width() / (large ? 16f : 13.3f),
                 frame.height() / (large ? layout().count() == 4 ? 12.8f : 10.6f : 9.3f));
     }
-    @Override BenchRenderer.Subject model() { return new BankModel(bank, layer, selected, phase); }
+    @Override BenchRenderer.Subject model() { return new BankModel(bank, layer, selected, phase, completedBatches); }
 
     private @Nullable BlockPos pick(BenchProjection lens, double px, double py) {
         BlockPos best = null;
@@ -145,11 +145,11 @@ final class BankScreen extends BenchScreen {
         return best;
     }
 
-    @Override void tapped(BenchProjection lens, double px, double py, int button) {
+    @Override void tapped(BenchProjection lens, double px, double py, boolean alternate) {
         var choice = pick(lens, px, py);
         if (choice != null) {
             selected = choice;
-            if (button == 1) ports();
+            if (alternate) ports();
         }
     }
 

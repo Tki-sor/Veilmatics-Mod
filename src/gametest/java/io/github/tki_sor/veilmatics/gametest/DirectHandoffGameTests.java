@@ -94,6 +94,20 @@ public final class DirectHandoffGameTests {
 
     private static final Identifier MIXED_CHUTE = id("direct_shared_chute");
 
+    private static final Identifier MIXED_MOON = id("direct_shared_moon_shift");
+
+    private static final Identifier BLOCKED_TRACK = id("direct_blocked_track");
+
+    private static final Identifier BLOCKED_CHUTE = id("direct_blocked_chute");
+
+    private static final Identifier CARGO_SPLIT = id("direct_partial_rewire");
+
+    private static final Identifier FULL_BOX = id("direct_stock_capacity");
+
+    private static final Identifier AUX_TABLE = id("direct_parts_feed");
+
+    private static final Identifier AUX_TOOL = id("direct_parts_spare");
+
     private DirectHandoffGameTests() {}
 
     private static Identifier id(String name) {
@@ -129,12 +143,19 @@ public final class DirectHandoffGameTests {
             registry.register(MIXED_SMELT, DirectHandoffGameTests::sharedSmelter);
             registry.register(MIXED_FIRE, DirectHandoffGameTests::sharedFirebox);
             registry.register(MIXED_CHUTE, DirectHandoffGameTests::sharedChute);
+            registry.register(MIXED_MOON, DirectHandoffGameTests::sharedMoonShift);
+            registry.register(BLOCKED_TRACK, DirectHandoffGameTests::blockedTrack);
+            registry.register(BLOCKED_CHUTE, DirectHandoffGameTests::blockedChute);
+            registry.register(CARGO_SPLIT, DirectHandoffGameTests::partialRewire);
+            registry.register(FULL_BOX, DirectHandoffGameTests::stockCapacity);
+            registry.register(AUX_TABLE, DirectHandoffGameTests::partsFeed);
+            registry.register(AUX_TOOL, DirectHandoffGameTests::partsSpare);
         });
     }
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var group = event.registerEnvironment(JAM);
-        for (var id : List.of(JAM, PEER, SWAP, QUAD, SHARED, SALVAGE, RACE, CORNER, MERGE, REFIT, RETURN, FIREBOX, CONDENSE, POT, REFUEL, THERMAL, QUENCH, POCKETS, RISER, SIDE_RACE, PRESS_RACE, CONSOLIDATED, LATE_STOCK, SHARED_CELLS, MIXED_SMELT, MIXED_FIRE, MIXED_CHUTE)) {
+        for (var id : List.of(JAM, PEER, SWAP, QUAD, SHARED, SALVAGE, RACE, CORNER, MERGE, REFIT, RETURN, FIREBOX, CONDENSE, POT, REFUEL, THERMAL, QUENCH, POCKETS, RISER, SIDE_RACE, PRESS_RACE, CONSOLIDATED, LATE_STOCK, SHARED_CELLS, MIXED_SMELT, MIXED_FIRE, MIXED_CHUTE, MIXED_MOON, BLOCKED_TRACK, BLOCKED_CHUTE, CARGO_SPLIT, FULL_BOX, AUX_TABLE, AUX_TOOL)) {
             var data = new TestData<>(group, id("workshop_test"), 720, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
@@ -1028,6 +1049,231 @@ public final class DirectHandoffGameTests {
             t.assertTrue(pantry.isEmpty(), "滑道领料完毕");
             t.assertValueEqual(stored(t), 20_000, "三批共取 12 kJ");
             t.assertValueEqual(water(t), 250, "剩一片用水");
+        }).thenSucceed();
+    }
+
+    private static void sharedMoonShift(GameTestHelper t) {
+        var p = CELL_POS;
+        t.setBlock(p, MOON_INFUSER.get());
+        t.setBlock(p.above(), Blocks.IRON_BLOCK);
+        route(t, p, CELL, Direction.SOUTH);
+        var stock = store(t, p.south(2));
+        stock.setItem(0, new ItemStack(IRON_PLATE.get(), 8));
+        stock.setItem(26, new ItemStack(CHARGED_MOON_CELL.get()));
+        belt(t, p.south(), Direction.NORTH);
+        var moonsteel = store(t, p.north());
+        var empties = store(t, p.east());
+        t.startSequence().thenExecuteAfter(170, () -> {
+            t.assertValueEqual(empties.countItem(MOON_CELL.get()), 1, "铁板堆之后的满匣也能入机，先退一个空匣");
+            t.assertTrue(moonsteel.countItem(MOON_STEEL.get()) > 0, "室内有实际生产");
+            reopen(t, p);
+        }).thenExecuteAfter(450, () -> {
+            var body = t.getBlockEntity(p, ProcessBuffer.class);
+            t.assertTrue(stock.isEmpty(), "铁板和满匣已送完");
+            t.assertValueEqual(body.staged(CELL, CHARGED_MOON_CELL.get()), 0, "满匣不重复暂存");
+            t.assertValueEqual(body.staged(FEED, IRON_PLATE.get()), 0, "八张铁板正好用完");
+            t.assertValueEqual(moonsteel.countItem(MOON_STEEL.get()), 8, "黑暗室内，一满匣只得八张月光魔钢");
+            t.assertValueEqual(empties.countItem(MOON_CELL.get()), 1, "重载后不多退空匣");
+            t.assertTrue(t.getBlockEntity(p.south(), TransportBlockEntity.class).cargo().isEmpty(), "一格带无残留");
+        }).thenSucceed();
+    }
+
+    /// Simulates loading a filter saved by an earlier version or another pack.
+    private static void replaceSample(GameTestHelper t, BlockPos pos, String id) {
+        var level = t.getLevel();
+        var at = t.absolutePos(pos);
+        var nbt = level.getBlockEntity(at).saveWithFullMetadata(level.registryAccess());
+        nbt.putString("filter", id);
+        var restored = BlockEntity.loadStatic(at, level.getBlockState(at), nbt, level.registryAccess());
+        t.assertTrue(restored instanceof TransportBlockEntity, "读回带筛样的运输段");
+        level.setBlockEntity(restored);
+    }
+
+    private static void blockedTrack(GameTestHelper t) {
+        workshop(t);
+        var c = CELL_POS;
+        var raw = store(t, c.south());
+        raw.setItem(0, new ItemStack(Items.COPPER_INGOT, 2));
+        store(t, c.above()).setItem(0, new ItemStack(Items.AMETHYST_SHARD, 2));
+        var residue = store(t, c.east());
+        var output = store(t, c.north(2));
+        var first = c.north();
+        charge(t);
+        t.setBlock(first.above(), Blocks.IRON_BLOCK);
+        t.setBlock(first, BELT.get().defaultBlockState().setValue(TransportBlock.FACING, Direction.NORTH)
+                .setValue(TransportBlock.SLOPE, TransportBlock.Slope.UP));
+        t.startSequence().thenExecuteAfter(72, () -> {
+            var sheet = (MachinePortsMenu) fitter(t).containerMenu;
+            t.assertValueEqual(sheet.outletWait(PRODUCT), MachinePortsMenu.OutletWait.COVERED, "坡带上方被占，不是方向错误");
+            t.assertValueEqual(water(t), 1_000, "坡口未通不耗水");
+            t.setBlock(first.above(), Blocks.AIR);
+            t.setBlock(first, SPLITTER.get().defaultBlockState().setValue(TransportBlock.FACING, Direction.NORTH));
+            replaceSample(t, first, "veilmatics:missing_sample");
+        }).thenExecuteAfter(78, () -> {
+            var sheet = (MachinePortsMenu) fitter(t).containerMenu;
+            t.assertValueEqual(sheet.outletWait(PRODUCT), MachinePortsMenu.OutletWait.BAD_SPLITTER, "遗失样品，分流器尚不能接货");
+            t.assertTrue(residue.isEmpty() && output.isEmpty(), "不能先发出副产或多出成品");
+            t.assertValueEqual(raw.countItem(Items.COPPER_INGOT), 2, "整批原料仍在");
+            t.assertValueEqual(stored(t), 0, "锁定的分流器不透支电费");
+            t.assertValueEqual(water(t), 1_000, "锁定的分流器不先耗水");
+            belt(t, first, Direction.NORTH);
+        }).thenExecuteAfter(210, () -> {
+            t.assertValueEqual(output.countItem(ETCHED_CRYSTAL.get()), 2, "改为通畅首段后交付两片");
+            t.assertValueEqual(residue.countItem(Items.COPPER_NUGGET), 2, "副产物和首件同步恢复");
+            t.assertValueEqual(water(t), 500, "仅实际两批用水");
+            t.assertValueEqual(stored(t), 24_000, "仅实际两批用电");
+        }).thenSucceed();
+    }
+
+    private static void blockedChute(GameTestHelper t) {
+        workshop(t);
+        var c = CELL_POS;
+        route(t, c, REAGENT, Direction.SOUTH);
+        var raw = store(t, c.south());
+        raw.setItem(0, new ItemStack(Items.COPPER_INGOT));
+        raw.setItem(1, new ItemStack(Items.AMETHYST_SHARD));
+        var residue = store(t, c.east());
+        charge(t);
+        route(t, c, MEDIUM, Direction.NORTH);
+        route(t, c, PRODUCT, Direction.DOWN);
+        var gate = c.below();
+        t.setBlock(gate, CHUTE.get());
+        replaceSample(t, gate, "minecraft:coal");
+        var output = store(t, gate.below());
+        t.startSequence().thenExecuteAfter(80, () -> {
+            var sheet = (MachinePortsMenu) fitter(t).containerMenu;
+            t.assertValueEqual(sheet.outletWait(PRODUCT), MachinePortsMenu.OutletWait.FILTER, "煤筛不收晶片");
+            t.assertValueEqual(stored(t), 0, "筛样不符不预付");
+            replaceSample(t, gate, "veilmatics:etched_crystal");
+            t.setBlock(gate.north(), Blocks.REDSTONE_BLOCK);
+        }).thenExecuteAfter(80, () -> {
+            var sheet = (MachinePortsMenu) fitter(t).containerMenu;
+            t.assertValueEqual(sheet.outletWait(PRODUCT), MachinePortsMenu.OutletWait.LOCKED, "样品已纠正，滑道还被红石锁定");
+            t.assertTrue(output.isEmpty() && residue.isEmpty(), "受阻不提前交另一件");
+            t.assertValueEqual(water(t), 1_000, "锁道不欠水");
+            t.assertValueEqual(raw.countItem(Items.COPPER_INGOT), 1, "解锁前不丢原料");
+            t.setBlock(gate.north(), Blocks.AIR);
+        }).thenExecuteAfter(157, () -> {
+            t.assertValueEqual(output.countItem(ETCHED_CRYSTAL.get()), 1, "补对筛样再开门，晶片下落");
+            t.assertValueEqual(residue.countItem(Items.COPPER_NUGGET), 1, "副产恰好一件");
+            t.assertValueEqual(water(t), 750, "实耗一批水");
+            t.assertValueEqual(stored(t), 28_000, "实耗一批电");
+        }).thenSucceed();
+    }
+
+    private static void partialRewire(GameTestHelper t) {
+        var a = CELL_POS;
+        t.setBlock(a, ARCANE_ASSEMBLER.get().defaultBlockState().setValue(ElectricWorkshopBlock.ASSEMBLY_RECIPE, 4));
+        route(t, a, BYPRODUCT, Direction.DOWN);
+        store(t, a.south()).setItem(0, new ItemStack(MOON_STEEL.get(), 4));
+        var aux = store(t, a.above());
+        aux.setItem(0, new ItemStack(MOON_DRIVE.get()));
+        aux.setItem(1, new ItemStack(ETCHED_CRYSTAL.get(), 4));
+        store(t, a.west()).setItem(0, new ItemStack(CHARGED_MOON_CELL.get()));
+        var spent = store(t, a.below());
+        belt(t, a.north(), Direction.NORTH);
+        var stop = store(t, a.north(2));
+        for (int i = 0; i < stop.getContainerSize(); ++i) stop.setItem(i, new ItemStack(Items.STONE, 64));
+        var item = ARCANE_CHIP.get();
+        int capacity = item.getDefaultInstance().getMaxStackSize();
+        t.startSequence().thenExecuteAfter(160, () -> {
+            t.assertValueEqual(cargo(t, a.north(), item), 1, "首粒在原线路");
+            t.assertValueEqual(t.getBlockEntity(a, ProcessBuffer.class).staged(PRODUCT, item), 3, "尚有三粒");
+            route(t, a, PRODUCT, Direction.EAST);
+        }).thenExecuteAfter(40, () -> {
+            var view = (MachinePortsMenu) fitter(t).containerMenu;
+            t.assertValueEqual(view.outletWait(PRODUCT), MachinePortsMenu.OutletWait.MISSING, "移到空面");
+            t.setBlock(a.east(), Blocks.STONE);
+        }).thenExecuteAfter(40, () -> {
+            var view = (MachinePortsMenu) fitter(t).containerMenu;
+            t.assertValueEqual(view.outletWait(PRODUCT), MachinePortsMenu.OutletWait.INCOMPATIBLE, "石墙不是仓库");
+            var store = store(t, a.east());
+            for (int i = 0; i < store.getContainerSize(); ++i) store.setItem(i, new ItemStack(Items.STONE, 64));
+            store.setItem(0, new ItemStack(item, capacity - 1));
+        }).thenExecuteAfter(50, () -> {
+            var view = (MachinePortsMenu) fitter(t).containerMenu;
+            t.assertValueEqual(view.outletWait(PRODUCT), MachinePortsMenu.OutletWait.FULL, "新仓仅能容纳一粒");
+            t.assertValueEqual(view.staged(PRODUCT, 0).getCount(), 2, "另两粒保留在机内");
+            t.assertValueEqual(t.getBlockEntity(a.east(), BarrelBlockEntity.class).countItem(item), capacity, "无溢出");
+            reopen(t, a);
+            t.getBlockEntity(a.east(), BarrelBlockEntity.class).setItem(1, ItemStack.EMPTY);
+            stop.clearContent();
+        }).thenExecuteAfter(100, () -> {
+            var view = (MachinePortsMenu) fitter(t).containerMenu;
+            t.assertValueEqual(view.outletWait(PRODUCT), MachinePortsMenu.OutletWait.QUEUED, "结清不再显示满载");
+            t.assertTrue(view.staged(PRODUCT, 0).isEmpty(), "机内已清空");
+            t.assertValueEqual(stop.countItem(item), 1, "原在途一粒仍归旧仓");
+            t.assertValueEqual(t.getBlockEntity(a.east(), BarrelBlockEntity.class).countItem(item) - capacity + 1, 3, "另三粒新仓签收");
+            t.assertValueEqual(spent.countItem(MOON_CELL.get()), 1, "未重复结算");
+            t.assertItemEntityNotPresent(item);
+        }).thenSucceed();
+    }
+
+    private static void stockCapacity(GameTestHelper t) {
+        workshop(t);
+        var c = CELL_POS;
+        var raw = store(t, c.south());
+        raw.setItem(0, new ItemStack(Items.COPPER_INGOT, 1));
+        store(t, c.above()).setItem(0, new ItemStack(Items.AMETHYST_SHARD, 1));
+        var receiver = store(t, c.north());
+        var residue = store(t, c.east());
+        for (int i = 0; i < residue.getContainerSize(); ++i) residue.setItem(i, new ItemStack(Items.STONE, 64));
+        charge(t);
+        t.startSequence().thenExecuteAfter(100, () -> {
+            var view = (MachinePortsMenu) fitter(t).containerMenu;
+            t.assertValueEqual(view.outletWait(PRODUCT), MachinePortsMenu.OutletWait.QUEUED, "晶片有仓");
+            t.assertValueEqual(view.outletWait(BYPRODUCT), MachinePortsMenu.OutletWait.FULL, "铜粒仓满载");
+            t.assertValueEqual(raw.countItem(Items.COPPER_INGOT), 1, "无处存放铜粒时不取铜");
+            t.assertValueEqual(stored(t), 0, "副产仓满不点炉");
+            t.assertValueEqual(water(t), 1_000, "副产仓满不耗水");
+            residue.setItem(0, ItemStack.EMPTY);
+        }).thenExecuteAfter(120, () -> {
+            t.assertValueEqual(receiver.countItem(ETCHED_CRYSTAL.get()), 1, "腾空后制片");
+            t.assertValueEqual(residue.countItem(Items.COPPER_NUGGET), 1, "腾空后交铜粒");
+            t.assertValueEqual(stored(t), 28_000, "只计一次用电");
+            t.assertValueEqual(water(t), 750, "只扣一次水");
+        }).thenSucceed();
+    }
+
+    private static void partsFeed(GameTestHelper t) {
+        // A batch of conveyor sections needs copper and steel in one
+        // auxiliary socket even with every role on a different face.
+        workshop(t);
+        var c = CELL_POS;
+        t.setBlock(c, ARCANE_ASSEMBLER.get().defaultBlockState().setValue(ElectricWorkshopBlock.ASSEMBLY_RECIPE, 8));
+        var shafts = store(t, c.south());
+        shafts.setItem(0, new ItemStack(SHAFT_ITEM.get(), 6));
+        var bins = store(t, c.above(2));
+        bins.setItem(0, new ItemStack(Items.COPPER_INGOT, 3));
+        bins.setItem(12, new ItemStack(STEEL_PLATE.get(), 3));
+        t.setBlock(c.above(), CHUTE.get());
+        var goods = store(t, c.north());
+        t.startSequence().thenExecuteAfter(370, () -> {
+            t.assertValueEqual(goods.countItem(BELT_ITEM.get()), 24, "同一辅料口从两组料中交替取件");
+            t.assertTrue(bins.isEmpty() && shafts.isEmpty(), "三副铜钢与六根轴全部投入");
+            t.assertTrue(t.getBlockEntity(c.above(), TransportBlockEntity.class).cargo().isEmpty(), "料斗未留货");
+            t.assertValueEqual(stored(t), 20_000, "三次装配");
+        }).thenSucceed();
+    }
+
+    private static void partsSpare(GameTestHelper t) {
+        var a = CELL_POS;
+        t.setBlock(a, ARCANE_ASSEMBLER.get().defaultBlockState().setValue(ElectricWorkshopBlock.ASSEMBLY_RECIPE, 4));
+        var cells = store(t, a.west());
+        cells.setItem(0, new ItemStack(CHARGED_MOON_CELL.get(), 2));
+        store(t, a.south()).setItem(0, new ItemStack(MOON_STEEL.get(), 8));
+        var bins = store(t, a.above(2));
+        bins.setItem(0, new ItemStack(MOON_DRIVE.get(), 2));
+        bins.setItem(12, new ItemStack(ETCHED_CRYSTAL.get(), 8));
+        t.setBlock(a.above(), CHUTE.get());
+        var chips = store(t, a.north());
+        var spent = store(t, a.east());
+        t.startSequence().thenExecuteAfter(380, () -> {
+            t.assertValueEqual(chips.countItem(ARCANE_CHIP.get()), 8, "备用驱动器没有卡住两批晶片");
+            t.assertValueEqual(spent.countItem(MOON_CELL.get()), 2, "原位退空匣");
+            t.assertValueEqual(bins.countItem(MOON_DRIVE.get()), 1, "备用驱动器仍在仓里");
+            t.assertValueEqual(t.getBlockEntity(a, ProcessBuffer.class).staged(REAGENT, MOON_DRIVE.get()), 1, "一只继续服役");
+            t.assertTrue(t.getBlockEntity(a.above(), TransportBlockEntity.class).cargo().isEmpty(), "没有重复模具等待交付");
         }).thenSucceed();
     }
 }

@@ -8,6 +8,7 @@ import io.github.tki_sor.veilmatics.server.EnergyBuffer;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
+import io.github.tki_sor.veilmatics.server.WorkshopMeter;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -115,6 +116,16 @@ public final class ElectricWorkshopGameTests {
         for (int i = 0; i < box.getContainerSize(); i++) box.setItem(i, new ItemStack(Items.STONE, 64));
     }
 
+    private static void assertMeter(GameTestHelper test, Item item, int count, int batches, int watts) {
+        var reading = WorkshopMeter.read(test.getLevel(), test.absolutePos(MACHINE));
+        test.assertValueEqual(reading.itemId(), Item.getId(item), "实测工艺产品");
+        test.assertValueEqual(reading.items(), count, "按实际主产物计件");
+        test.assertValueEqual(reading.batches(), batches, "仅计全部交割的批次");
+        test.assertValueEqual(reading.watts(), watts, "本机实际电网交换功率");
+        test.assertTrue(reading.sampleTicks() > 0 && reading.sampleTicks() <= 80, "观察窗至多四秒");
+        test.assertValueEqual(WorkshopMeter.read(test.getLevel(), test.absolutePos(MACHINE)), reading, "重复读取不复记");
+    }
+
     private static void electrolysis(GameTestHelper test) {
         supply(test);
         var copper = barrel(test, MACHINE.south());
@@ -136,6 +147,7 @@ public final class ElectricWorkshopGameTests {
                     test.assertContainerContainsSingle(GENERATOR.west(), Items.WATER_BUCKET);
                     test.assertContainerEmpty(MACHINE.north());
                     test.assertValueEqual(copper.countItem(Items.COPPER_INGOT), 2, "副产口堵塞不能扣铜");
+                    assertMeter(test, ETCHED_CRYSTAL.get(), 0, 0, 0);
                     residue.clearContent();
                     fill(chips);
                 })
@@ -153,6 +165,9 @@ public final class ElectricWorkshopGameTests {
                 .thenExecute(() -> {
                     test.assertBlockProperty(GENERATOR, SteamGeneratorBlock.CHARGE, 7);
                     test.assertContainerContainsSingle(MACHINE.east(), Items.COPPER_NUGGET);
+                    assertMeter(test, ETCHED_CRYSTAL.get(), 1, 1, 2_000);
+                    var generator = WorkshopMeter.read(test.getLevel(), test.absolutePos(GENERATOR));
+                    test.assertValueEqual(generator.watts(), 2_000, "单槽下锅炉实际输出，不报额定功率");
                 })
                 .thenWaitUntil(40, () -> test.assertValueEqual(chips.countItem(ETCHED_CRYSTAL.get()), 2, "连续交付间隔"))
                 .thenExecuteAfter(45, () -> {
@@ -161,6 +176,7 @@ public final class ElectricWorkshopGameTests {
                     test.assertContainerContainsSingle(GENERATOR.west(), Items.BUCKET);
                     test.assertBlockProperty(GENERATOR, SteamGeneratorBlock.CHARGE, 6);
                     test.assertValueEqual(residue.countItem(Items.COPPER_NUGGET), 2, "每批一个铜粒");
+                    assertMeter(test, ETCHED_CRYSTAL.get(), 1, 1, 0);
                     assertTank(test, 500);
                     test.assertBlockPresent(Blocks.STONE, MACHINE.below());
                     test.assertItemEntityNotPresent(Items.COPPER_NUGGET);
@@ -428,6 +444,7 @@ public final class ElectricWorkshopGameTests {
                 .thenExecuteAfter(60, () -> {
                     assertInputsUntouched.run();
                     test.assertValueEqual(output.countItem(chip), 61, "三件空间不能交割四件");
+                    assertMeter(test, chip, 0, 0, -1);
                     output.setItem(0, new ItemStack(chip, 60));
                 })
                 .thenExecuteAfter(60, () -> {
@@ -437,6 +454,7 @@ public final class ElectricWorkshopGameTests {
                     test.assertContainerContainsSingle(MACHINE.west(), charged);
                     test.assertContainerContainsSingle(MACHINE.east(), spent);
                     test.assertValueEqual(output.countItem(chip), 64, "整批实交四芯片且保留模具");
+                    assertMeter(test, chip, 4, 1, -1);
                     test.assertValueEqual(output.countItem(Items.STONE), 26 * 64, "成品口不覆盖无关库存");
                 })
                 .thenSucceed();

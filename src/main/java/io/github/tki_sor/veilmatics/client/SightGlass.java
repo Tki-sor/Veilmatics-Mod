@@ -6,6 +6,7 @@ import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
 import io.github.tki_sor.veilmatics.server.GlassPulse;
 import io.github.tki_sor.veilmatics.simulation.GlassTransit;
+import io.github.tki_sor.veilmatics.simulation.ReserveGlass;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -101,7 +102,6 @@ public final class SightGlass {
         float partial = event.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         var camera = event.getCamera().position();
         var frame = new Frame(Math.min(96, ACTIVE.size() + resting.size()));
-        float age = (time & 63) + partial;
         for (var iterator = ACTIVE.values().iterator(); iterator.hasNext();) {
             var stroke = iterator.next();
             var pos = stroke.pos;
@@ -130,7 +130,8 @@ public final class SightGlass {
             float x = (float) (pos.getX() + .5 - camera.x);
             float y = (float) (pos.getY() + .5 - camera.y);
             float z = (float) (pos.getZ() + .5 - camera.z);
-            frame.add(x, y, z, active, stroke.route, fraction, age, light, stroke.hot);
+            frame.add(x, y, z, active, stroke.route, fraction,
+                    GlassHighlight.phase(time, partial, pos), light, stroke.hot);
         }
         for (var span : resting) {
             var pos = span.pos();
@@ -158,29 +159,28 @@ public final class SightGlass {
         private float[] data;
         private int count;
         Frame(int capacity) { data = new float[capacity * WIDTH]; }
-        void add(float x, float y, float z, int ports, int route, float fill, float age, int light, boolean hot) {
+        void add(float x, float y, float z, int ports, int route, float fill, float phase, int light, boolean hot) {
             if (count + WIDTH > data.length) data = Arrays.copyOf(data, data.length * 2);
             data[count++] = x;
             data[count++] = y;
             data[count++] = z;
-            data[count++] = ports | GlassTransit.entering(route) << 6 | (hot ? 4096 : 0)
-                    | GlassTransit.opposing(route) << 13;
+            data[count++] = GlassHighlight.flags(ports, route, hot);
             data[count++] = fill;
-            data[count++] = age;
+            data[count++] = phase;
             data[count++] = Float.intBitsToFloat(light);
         }
         void draw(PoseStack.Pose pose, VertexConsumer output) {
             for (int i = 0; i < count; i += WIDTH) {
                 float x = data[i], y = data[i + 1], z = data[i + 2], pressure = data[i + 4];
                 int flags = (int) data[i + 3], light = Float.floatToRawIntBits(data[i + 6]);
-                float age = data[i + 5];
-                if (age < 0) {
+                float phase = data[i + 5];
+                if (phase < 0) {
                     // Leave a hairline clearance under a pulse at a pressurised tee.
-                    GlassBore.draw(pose, output, light, flags, x, y, z, .09f, pressure,
+                    GlassBore.draw(pose, output, light, flags, x, y, z, ReserveGlass.RADIUS, pressure,
                             0xFF459EB9, 0xFF225D85, 0xFF183858);
                     continue;
                 }
-                boolean hot = (flags & 4096) != 0;
+                boolean hot = (flags & GlassHighlight.HEAT) != 0;
                 boolean near = x * x + y * y + z * z <= 32 * 32;
                 // Vary the bore, not the length: adjoining elbows must touch while a pulse tails off.
                 float r = (float) Math.sqrt(pressure) * (3f / 32);
@@ -188,31 +188,8 @@ public final class SightGlass {
                 int wall = hot ? 0xFFF3611A : 0xFF158DDE;
                 int bottom = hot ? 0xFFA82910 : 0xFF1C5EAF;
                 GlassBore.draw(pose, output, light, flags, x, y, z, r, .5f, top, wall, bottom);
-                if (!near) continue;
-                for (var side : SIDES) {
-                    if ((flags & 1 << side.ordinal()) == 0) continue;
-                    boolean incoming = (flags & 64 << side.ordinal()) != 0;
-                    float start = r, end = .5f;
-                    if ((flags & 8192 << side.ordinal()) != 0) continue;
-                    float turn = (age % 16f) / 16f;
-                    if (incoming) turn = 1 - turn;
-                    float stripe = (turn * 2f - 1f) * .5f;
-                    if (stripe < start || stripe >= end) continue;
-                    arm(pose,output,light,side,x,y,z,r + .004f,stripe,Math.min(end,stripe+.073f),
-                            hot ? 0xFFFFF194 : 0xFFB3FBFF, hot ? 0xFFFFB93E : 0xFF4EE1FF,wall);
-                }
+                if (near) GlassHighlight.draw(pose, output, light, flags, x, y, z, r, phase);
             }
-        }
-        private static void arm(PoseStack.Pose pose, VertexConsumer output, int light, Direction side,
-                                float x, float y, float z, float r, float a, float b, int hi, int mid, int lo) {
-            int dx = side.getStepX(), dy = side.getStepY(), dz = side.getStepZ();
-            LiquidMesh.volume(pose, output, light,
-                    x + (dx == 0 ? -r : dx > 0 ? a : -b),
-                    y + (dy == 0 ? -r : dy > 0 ? a : -b),
-                    z + (dz == 0 ? -r : dz > 0 ? a : -b),
-                    x + (dx == 0 ? r : dx > 0 ? b : -a),
-                    y + (dy == 0 ? r : dy > 0 ? b : -a),
-                    z + (dz == 0 ? r : dz > 0 ? b : -a), hi, mid, lo);
         }
     }
 }

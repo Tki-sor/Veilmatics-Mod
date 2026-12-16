@@ -86,6 +86,7 @@ public final class WorkshopCircuitTest {
         equal(new CondenserDuty(1_000, 0).waitTicks(), -1);
         checkSharedOrder();
         checkBelt();
+        checkFreight(quad);
         checkConservation();
         System.out.println("WorkshopCircuitTest OK");
     }
@@ -109,6 +110,76 @@ public final class WorkshopCircuitTest {
         } catch (IllegalArgumentException expected) {
             equal(plan.lot(0).runs("C"), 0);
         }
+    }
+
+    private static void checkFreight(Plan<Resource> quad) {
+        var ordinary = order(DIRECT, false, Map.of());
+        var feed = WorkshopFreight.INPUT.quote(ordinary, 5);
+        near(feed.perMinute(), 180);
+        equal(feed.normal().parallel(), 3);
+        equal(feed.normal().dedicated(), 4);
+        equal(feed.fast().parallel(), 2);
+        equal(feed.normal().firstTicks(), 48);
+        equal(feed.normal().firstMinute(), 219);
+        equal(feed.normal().coldLanes().orElseThrow(), 3);
+        var copper = order(DIRECT, true, Map.of());
+        // Two sources of nuggets; only one shares the crystal output station.
+        near(WorkshopFreight.OUTPUT.quote(copper, 5).perMinute(), 180);
+        near(WorkshopFreight.WASTE.quote(copper, 5).perMinute(), 180);
+        near(WorkshopFreight.WASTE.quote(ordinary, 5).perMinute(), 90);
+        near(WorkshopFreight.COAL.quote(ordinary, 5).perMinute(), 11.25);
+        var limited = order(DIRECT, true, Map.of(GRID, 1));
+        near(WorkshopFreight.INPUT.quote(limited, 5).perMinute(), 120);
+        var noWater = order(DIRECT, false, Map.of(WATER, 0));
+        equal(WorkshopFreight.OUTPUT.quote(noWater, 1).normal().parallel(), 0);
+        var parts = WorkshopFreight.CHIPS.quote(quad, 5);
+        near(parts.perMinute(), 270);
+        equal(parts.normal().parallel(), 4);
+        equal(parts.normal().dedicated(), 5);
+        var kit = parts.sample();
+        equal(kit.size(), 9);
+        equal(java.util.Collections.frequency(kit, CRYSTAL), 4);
+        equal(java.util.Collections.frequency(kit, STEEL), 4);
+        equal(java.util.Collections.frequency(kit, FULL), 1);
+        equal(feed.sample().size(), 2);
+        equal(WorkshopFreight.INPUT.quote(noWater, 5).sample().size(), 0);
+        equal(feed.normal().delivered(47), 0);
+        equal(feed.normal().delivered(48), 3);
+        equal(feed.fast().delivered(23), 0);
+        equal(feed.fast().delivered(24), 2);
+        equal(feed.fast().delivered(48), 8);
+        equal(feed.fast().delivered(1200), 296);
+        for (var line : java.util.List.of(feed.normal(), feed.fast(), parts.normal(), parts.fast())) {
+            long sum = 0;
+            int step = 2 * BeltTransfer.stepTicks(line.fast());
+            for (int elapsed = 0; elapsed <= WorkshopFreight.MINUTE; ++elapsed) {
+                if (elapsed >= line.firstTicks() && (elapsed - line.firstTicks()) % step == 0) sum += line.parallel();
+                equal(line.delivered(elapsed), sum);
+
+                // One complete cold start, including the first crate, not
+                // just the steady interval or the number at the receiver.
+                var flight = line.flight(elapsed, true);
+                long picked = (elapsed + step / 2) / step;
+                long onBelt = 0;
+                for (int age = flight.youngest(0); age < flight.end(); age += flight.cadence()) {
+                    equal(flight.serial(age), picked - 1 - onBelt);
+                    ++onBelt;
+                }
+                equal(sum + onBelt * line.parallel(), picked * line.parallel());
+                int cut = flight.travel() / 2;
+                long front = 0, back = 0;
+                for (int age = flight.youngest(0); age < Math.min(cut, flight.end()); age += flight.cadence()) ++front;
+                for (int age = flight.youngest(cut); age < flight.end(); age += flight.cadence()) ++back;
+                equal(front + back, onBelt);
+            }
+            equal(sum, line.firstMinute());
+        }
+        near(WorkshopFreight.RETURN.quote(quad, 5).perMinute(), 30);
+        if (WorkshopFreight.ORDER.quote(ordinary, 150).normal().coldLanes().isPresent())
+            throw new AssertionError("No number of empty 150-block runs can beat first arrival");
+        var shortRun = WorkshopFreight.ORDER.quote(ordinary, 148);
+        equal(shortRun.normal().coldLanes().orElseThrow(), 90);
+        equal(shortRun.normal().firstMinute(), 2);
     }
 
     private static void checkBelt() {
