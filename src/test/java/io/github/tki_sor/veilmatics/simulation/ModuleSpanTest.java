@@ -26,6 +26,7 @@ public final class ModuleSpanTest {
             }
         }
         floors();
+        snap();
         var full = new ModuleSpan(31, -3, -31);
         var distinct = new BitSet();
         for (int p = 0; p < 16384; p++) if (full.valid(p)) distinct.set(full.pack(full.dx(p), full.dy(p), full.dz(p)));
@@ -40,6 +41,41 @@ public final class ModuleSpanTest {
         System.out.println("Module survey: " + observed + " offsets and all 4096 boundary cells retained.");
     }
 
+    private static void snap() {
+        for (var span : new ModuleSpan[]{new ModuleSpan(17,2,6), new ModuleSpan(-17,-2,-6),
+                new ModuleSpan(0,1,-15), new ModuleSpan(1,0,0), new ModuleSpan(-5,8,7)}) {
+            for (int key : new int[]{-1, 0, span.pack(span.x(),span.y(),span.z()), span.pack(span.x()/2,0,span.z()/2)}) {
+                for (int oldTurn=0; oldTurn<4; oldTurn++) for (int turn=0; turn<4; turn++) {
+                    var a = new ModulePlot(span,oldTurn);
+                    var b = new ModulePlot(span,turn);
+                    var old = a.pivot(key);
+                    var next = b.pivot(key);
+                    check(old.y() == next.y());
+                    var u = span.turn(oldTurn);
+                    var v = span.turn(turn);
+                    for (int k : new int[]{0,1,32}) for (int d : new int[]{-1,1}) {
+                        var along = b.step(oldTurn,key,d,0,k);
+                        var across = b.step(oldTurn,key,0,d,k);
+                        check(along.z()+next.z() == old.z() && across.x()+next.x() == old.x());
+                        check(along.y() == 0 && across.y() == 0);
+                        check(d * along.x() + Math.min(0,d*v.x()) - Math.max(0,d*u.x()) == k + 1);
+                        check(d * across.z() + Math.min(0,d*v.z()) - Math.max(0,d*u.z()) == k + 1);
+                        if (oldTurn == turn) {
+                            check(along.x() == d*(k+u.width()) && along.z() == 0);
+                            check(across.z() == d*(k+u.depth()) && across.x() == 0);
+                        }
+                    }
+                }
+            }
+        }
+        var river = new ModuleSpan(17,2,6);
+        var bay = new ModulePlot(river,2);
+        var crate = bay.pivot(river.pack(17,0,3));
+        check(17-crate.x() == 34 && 2-crate.z() == 5);
+        var jig = bay.pivot(river.pack(16,0,3));
+        check(34+jig.x() == 18 && 5+jig.z() == 2);
+    }
+
     private static void plot(ModuleSpan frame, int key) {
         int x = frame.dx(key), z = frame.dz(key);
         for (int turn=0; turn<4; turn++) {
@@ -48,6 +84,7 @@ public final class ModuleSpanTest {
             int c = sheet.column(key), r = sheet.row(key);
             check(c == x - Math.min(0, rotated.x()) && r == z - Math.min(0, rotated.z()));
             check(sheet.y(sheet.floor(key)) == frame.dy(key));
+            check(sheet.pivot(key).equals(new ModulePlot.Offset(x,frame.dy(key),z)));
             check(sheet.key(c, sheet.floor(key), r) == key);
             check(sheet.key(-1, 0, r) < 0 && sheet.key(c, -1, r) < 0 && sheet.key(c, 0, -1) < 0);
             check(sheet.key(sheet.width(), 0, r) < 0 && sheet.key(c, sheet.floors(), r) < 0

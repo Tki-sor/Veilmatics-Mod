@@ -5,6 +5,8 @@ import static io.github.tki_sor.veilmatics.client.ModulePlanner.text;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.tki_sor.veilmatics.server.ModuleForecast.Bottleneck;
 import io.github.tki_sor.veilmatics.server.ModuleNet.Report;
+import io.github.tki_sor.veilmatics.server.RollStandBlock;
+import io.github.tki_sor.veilmatics.simulation.ModuleSpan;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -30,7 +32,16 @@ final class ModuleLimitScreen extends Screen implements WorkshopSurface {
     private final Report sheet;
     private final List<Bottleneck> lines;
     private final List<BlockPos> offsets;
-    private final int step, left, top;
+    private final Chart floor, upper, lower;
+
+    private record Chart(int x, int y, int width, int height, int step, int left, int top) {
+        static Chart fit(ModuleSpan span, int x, int y, int width, int height) {
+            int step = Math.min(22, Math.min((width - 6) / span.width(), (height - 17) / span.depth()));
+            int left = x + (width - step * span.width()) / 2 - Math.min(0, span.x()) * step;
+            int top = y + 11 + (height - 11 - step * span.depth()) / 2 - Math.min(0, span.z()) * step;
+            return new Chart(x, y, width, height, step, left, top);
+        }
+    }
     private int row, pressed = -1;
 
     ModuleLimitScreen(ModuleLedgerScreen back, ModulePlanner desk, Report sheet, List<Bottleneck> lines) {
@@ -41,9 +52,13 @@ final class ModuleLimitScreen extends Screen implements WorkshopSurface {
         this.lines = lines;
         row = desk.highlight() == null ? 0 : Math.max(0,lines.indexOf(desk.highlight()));
         var span = sheet.span().turn(desk.turns);
-        step = Math.min(22, (PLOT-8)/Math.max(span.width(),span.depth()));
-        left = (PLOT-step*span.width())/2 - Math.min(0,span.x())*step;
-        top = (PLOT-step*span.depth())/2 - Math.min(0,span.z())*step;
+        floor = Chart.fit(span, 0, 0, PLOT, PLOT);
+        // Preserve plan orientation. Split along the shorter axis to keep
+        // the belt under a stand and the stand itself separately pickable.
+        int w = span.width() >= span.depth() ? PLOT : PLOT / 2;
+        int h = span.width() >= span.depth() ? PLOT / 2 : PLOT;
+        upper = Chart.fit(span, 0, 0, w, h);
+        lower = Chart.fit(span, PLOT - w, PLOT - h, w, h);
         Rotation turn = desk.turn();
         offsets = sheet.cells().stream().map(i -> i.offset(sheet.span(),turn)).toList();
     }
@@ -128,19 +143,16 @@ final class ModuleLimitScreen extends Screen implements WorkshopSurface {
             g.fill(x+n,y,x+n+1,y+PLOT,GRID);
             g.fill(x,y+n,x+PLOT,y+n+1,GRID);
         }
-        int over = -1;
-        for (int i=0; i<offsets.size(); i++) {
-            var p = offsets.get(i);
-            int u = x+left+p.getX()*step, v = y+top+p.getZ()*step;
-            boolean lit = g.mouseX()>=u && g.mouseX()<u+step && g.mouseY()>=v && g.mouseY()<v+step;
-            g.fill(u,v,u+step-1,v+step-1,lit ? GREY : EDGE);
-            if (step >= 18) g.item(sheet.cells().get(i).shape().getBlock().asItem().getDefaultInstance(),
-                    u+(step-16)/2,v+(step-16)/2);
-            if (lit && (over == -1 || i == line.terminal() || i == line.limiting())) over = i;
+        int terminal = offsets.get(line.terminal()).getY();
+        int feed = offsets.get(line.limiting()).getY();
+        int over;
+        if (terminal == feed || cut.shared()) {
+            over = deck(g, x, y, cut, floor, 0, GREY);
+        } else {
+            int a = deck(g, x, y, cut, upper, Math.max(terminal, feed), terminal > feed ? GREEN : GOLD);
+            int b = deck(g, x, y, cut, lower, Math.min(terminal, feed), terminal < feed ? GREEN : GOLD);
+            over = Math.max(a,b);
         }
-        for (var station : cut.stations()) flag(g,x,y,station.terminal(),GREEN);
-        flag(g,x,y,line.limiting(),GOLD);
-        g.text(font,"N",x+5,y+4,GREY,false);
         if (over >= 0) {
             var delta = offsets.get(over);
             var at = desk.anchor();
@@ -150,9 +162,40 @@ final class ModuleLimitScreen extends Screen implements WorkshopSurface {
         }
     }
 
-    private void flag(GuiGraphicsExtractor g, int x, int y, int slot, int ink) {
+    private int deck(GuiGraphicsExtractor g, int x, int y, Bottleneck cut, Chart chart, int layer, int ink) {
+        int header = y + chart.y;
+        int edge = x + chart.x;
+        g.text(font, "N", edge + 4, header + 3, GREY, false);
+        if (chart != floor) {
+            var anchor = desk.anchor();
+            String height = anchor != null ? "Y " + (anchor.getY() + layer) : "Y" + (layer >= 0 ? "+" : "") + layer;
+            g.text(font, height, edge + 15, header + 3, ink, false);
+            g.fill(edge + 1, header, edge + chart.width - 1, header + 1, ink);
+        }
+        int step = chart.step;
+        int over = -1;
+        var line = cut.first();
+        for (int i = 0; i < offsets.size(); i++) {
+            var p = offsets.get(i);
+            if (chart != floor && p.getY() != layer) continue;
+            int u = x + chart.left + p.getX() * step, v = y + chart.top + p.getZ() * step;
+            boolean lit = g.mouseX() >= u && g.mouseX() < u + step && g.mouseY() >= v && g.mouseY() < v + step;
+            int edgeSize = Math.max(1, step - 1);
+            g.fill(u, v, u + edgeSize, v + edgeSize, lit ? GREY : EDGE);
+            if (step >= 18) g.item(sheet.cells().get(i).shape().getBlock().asItem().getDefaultInstance(),
+                    u + (step - 16) / 2, v + (step - 16) / 2);
+            if (lit && (over == -1 || i == line.terminal() || i == line.limiting())) over = i;
+        }
+        for (var station : cut.stations()) flag(g,x,y,station.terminal(),GREEN,chart,layer);
+        flag(g,x,y,line.limiting(),GOLD,chart,layer);
+        return over;
+    }
+
+    private void flag(GuiGraphicsExtractor g, int x, int y, int slot, int ink, Chart chart, int layer) {
         var p = offsets.get(slot);
-        int u = x+left+p.getX()*step, v = y+top+p.getZ()*step;
+        if (chart != floor && p.getY() != layer) return;
+        int step = chart.step;
+        int u = x + chart.left + p.getX() * step, v = y + chart.top + p.getZ() * step;
         g.fill(u-1,v-1,u+step,v+step,ink);
         if (step >= 18) g.item(sheet.cells().get(slot).shape().getBlock().asItem().getDefaultInstance(),
                 u+(step-16)/2,v+(step-16)/2);
@@ -205,7 +248,9 @@ final class ModuleLimitScreen extends Screen implements WorkshopSurface {
         int inset = Math.max(4,(w-font.width(action))/2);
         WorkshopHud.text(g,action,right+inset,y+150,w-inset-3,WHITE);
         g.fill(x+9,y+171,x+W-10,y+172,RIM);
-        var hint = cut.shared() ? "feed.pool_tip" : cut.outlet() ? "feed.slide_tip" : "feed.example";
+        var hint = cut.shared() ? "feed.pool_tip" : cut.outlet() ? "feed.slide_tip"
+                : sheet.cells().get(line.terminal()).shape().getBlock() instanceof RollStandBlock
+                ? "feed.rolling" : "feed.example";
         caption(g,text(hint),x+11,y+178,W-22,GREY);
         caption(g,text("feed.warning"),x+11,y+192,W-22,GREY);
     }

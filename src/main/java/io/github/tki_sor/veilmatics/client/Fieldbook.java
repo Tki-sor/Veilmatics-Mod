@@ -28,6 +28,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.BlockPos;
@@ -450,6 +451,9 @@ public final class Fieldbook {
         private ProbeHelp help;
         private Link wireLink,mineLink,outletLink,chipLink,feederLink,lineLink;
         private int x,y,w,h;
+        // One group above and, on utility cards, one below the drawing.
+        private final FieldbookLeaf firstLeaf=new FieldbookLeaf(), lastLeaf=new FieldbookLeaf();
+        private int paragraphs;
 
         Journal(Reading reading,ProbeHelp help) {
             super(Component.translatable("key.veilmatics.fieldbook"));
@@ -650,6 +654,8 @@ public final class Fieldbook {
 
         private void syncControls() {
             symbol=null;
+            firstLeaf.reset();
+            lastLeaf.reset();
             entry.setMessage(entryLabel());
             loopButton.setVisible(guide==0 && page==LIFT);
             loopButton.setMessage(msg(sharedLoop ? "lift.back" : "lift.loop"));
@@ -949,6 +955,28 @@ public final class Fieldbook {
             if (minecraft.getLastInputType().isKeyboard()) setFocused(kitButton);
         }
 
+        @Override public boolean mouseScrolled(double u,double v,double dx,double dy) {
+            return firstLeaf.scroll(u,v,dy) || lastLeaf.scroll(u,v,dy) || super.mouseScrolled(u,v,dx,dy);
+        }
+
+        @Override public boolean keyPressed(KeyEvent event) {
+            int step=switch (event.input()) {
+                case InputConstants.KEY_PAGEUP -> -1;
+                case InputConstants.KEY_PAGEDOWN -> 1;
+                default -> 0;
+            };
+            if (step!=0 && (firstLeaf.isVisible() || lastLeaf.isVisible())) {
+                // Scroll both halves in reading order, unless the player has
+                // focused a particular half with Tab or the mouse.
+                if (getFocused() instanceof FieldbookLeaf leaf && leaf.isVisible()) leaf.turn(step);
+                else if (step>0) {
+                    if (!firstLeaf.turn(step)) lastLeaf.turn(step);
+                } else if (!lastLeaf.turn(step)) firstLeaf.turn(step);
+                return true;
+            }
+            return super.keyPressed(event);
+        }
+
         @Override public boolean mouseClicked(MouseButtonEvent event,boolean doubleClick) {
             if (event.isLeftMouse()) {
                 int target=guide==0 ? taskAt(page,x+10,y+26,w-20,event.x(),event.y())
@@ -968,17 +996,20 @@ public final class Fieldbook {
             x=(width-w)/2;
             y=(height-h)/2;
             int bottom=y+h-26;
-            entry=addRenderableWidget(Button.builder(entryLabel(),b->back()).bounds(x+110,y+4,60,17).build());
-            addRenderableWidget(Button.builder(Component.literal("<"),b->turn(-1)).bounds(x+8,bottom,34,19).build());
-            addRenderableWidget(Button.builder(Component.literal(">"),b->turn(1)).bounds(x+45,bottom,34,19).build());
+            // Reserve enough space for the full chapter labels at 320×240.
+            int closeWidth=Math.clamp(w-257,51,72);
+            int entryWidth=Math.min(92,w-225);
+            entry=addRenderableWidget(Button.builder(entryLabel(),b->back()).bounds(x+108,y+4,entryWidth,17).build());
+            addRenderableWidget(Button.builder(Component.literal("<"),b->turn(-1)).bounds(x+8,bottom,24,19).build());
+            addRenderableWidget(Button.builder(Component.literal(">"),b->turn(1)).bounds(x+36,bottom,24,19).build());
             addRenderableWidget(Button.builder(msg("now"),b->showTask(guide==0 && trail.isEmpty() && !supplyPlan && page!=LIFT
                             ? chapterPage() : current(p)))
-                    .bounds(x+83,bottom,66,19).build());
+                    .bounds(x+64,bottom,75,19).build());
             chapter=addRenderableWidget(Button.builder(otherChapter(),
                     b->showTask(page>=INDUSTRY ? p.current() : INDUSTRY+p.industrialStep()))
-                    .bounds(x+153,bottom,Math.min(100,w-237),19).build());
-            addRenderableWidget(Button.builder(msg("close"),b->onClose()).bounds(x+w-80,bottom,72,19).build());
-            factoryButton=addRenderableWidget(new GuideButton(x+w-128,y+4,118,17,msg("factory.open"),()->{
+                    .bounds(x+143,bottom,Math.min(106,w-155-closeWidth),19).build());
+            addRenderableWidget(Button.builder(msg("close"),b->onClose()).bounds(x+w-8-closeWidth,bottom,closeWidth,19).build());
+            factoryButton=addRenderableWidget(new GuideButton(x+w-113,y+4,103,17,msg("factory.open"),()->{
                 if (panel==Panel.FACTORY) showGuide(PROJECTS);
                 else {
                     panel=Panel.FACTORY;
@@ -1093,6 +1124,8 @@ public final class Fieldbook {
                     msg("advance.link.feeder"),msg(FEED+".0"),()->follow(FEED)));
             lineLink=addRenderableWidget(new Link(ContentRegistry.POWER_CABLE_ITEM.get(),false,
                     msg("layout.preview"),msg(LINE_KIT+".0"),()->follow(LINE_KIT),msg("layout.link")));
+            addRenderableWidget(firstLeaf);
+            addRenderableWidget(lastLeaf);
             syncControls();
         }
 
@@ -1181,6 +1214,7 @@ public final class Fieldbook {
         }
 
         @Override public void extractRenderState(GuiGraphicsExtractor g) {
+            paragraphs=0;
             g.fill(x,y,x+w,y+h,0xfc102232);
             g.fill(x,y,x+w,y+2,MINT);
             var section=guide!=0 ? msg("survey.guide") : page>=INDUSTRY ? msg("industry") : title;
@@ -1189,7 +1223,7 @@ public final class Fieldbook {
             if (hint!=null && font.width(hint)<=95) g.text(font,hint,x+11,y+10,MINT,false);
             else g.text(font,font.plainSubstrByWidth(section.getString(),95),x+11,y+10,GOLD,false);
             if (!factoryButton.isVisible()) {
-                String progress=font.plainSubstrByWidth(pageLabel(),w-186);
+                String progress=font.plainSubstrByWidth(pageLabel(),x+w-entry.getRight()-16);
                 g.text(font,progress,x+w-11-font.width(progress),y+10,MINT,false);
             }
             int line=y+26;
@@ -1202,19 +1236,18 @@ public final class Fieldbook {
             }
             if (guide==0 && supplyPlan) {
                 if (page==SMELT) {
-                    g.text(font,msg("charcoal.title"),x+11,y+40,WHITE,false);
+                    heading(g,msg("charcoal.title").getString(),y+40,x+w-11);
                     paragraph(g,Component.translatable("frontier.veilmatics.charcoal.steps",
                             minecraft.options.keyUse.getTranslatedKeyMessage()),y+54,WHITE,3);
                     FieldbookDiagrams.charcoal(g,x+w/2-139,y+h-140);
                 } else if (page==END) {
-                    g.text(font,font.plainSubstrByWidth(msg("rock.title").getString(),supplyButton.getX()-x-16),
-                            x+11,y+40,WHITE,false);
+                    heading(g,msg("rock.title").getString(),y+40,x+w-11);
                     paragraph(g,msg("rock.steps"),y+54,WHITE,5);
                     FieldbookDiagrams.rockSift(g,x+w/2-139,y+h-122);
                 } else {
                     var status=msg(history.waterDelivered() ? "pump.delivered" : "pump.pending");
                     int badge=supplyButton.getX()-6-font.width(status);
-                    g.text(font,font.plainSubstrByWidth(msg("pump.title").getString(),badge-x-16),x+11,y+40,WHITE,false);
+                    heading(g,msg("pump.title").getString(),y+40,badge-5);
                     g.text(font,status,badge,y+40,history.waterDelivered() ? MINT : GOLD,false);
                     paragraph(g,msg("pump.steps"),y+54,WHITE,4);
                     FieldbookLayout.pump(g,x+w/2-139,y+h-124);
@@ -1225,7 +1258,7 @@ public final class Fieldbook {
             if (alternateLayout && (guide==MINE || guide==RECOVER || guide==LOCK || guide==CELLS || guide==FEED || guide==MOTOR)) {
                 boolean belts=guide==LOCK && inspectedLock!=null && inspectedLock.belts();
                 String plan=belts ? "restock.belt_" : layoutKey();
-                g.text(font,msg(plan+"title"),x+11,y+40,WHITE,false);
+                heading(g,msg(plan+"title").getString(),y+40,x+w-11);
                 String steps=waterUnpack ? "freight.water_steps" : mineOutlet() ? "outlet.steps" : plan+"steps";
                 paragraph(g,msg(steps),y+54,WHITE,5);
                 int left=x+w/2-139,top=y+h-122;
@@ -1253,24 +1286,18 @@ public final class Fieldbook {
             else if (quenchPlan()) heading=msg("factory.quench").getString();
             else if (guide==MINE && mineLayout.sorting()) heading=msg("survey.sort_title").getString();
             else if (help!=null) heading=msg("probe.recent").getString()+" · "+msg(guide+".1").getString();
-            if (inspectedLock!=null) {
+            if (inspectedLock!=null)
                 heading=Component.translatable("frontier.veilmatics.lock.selected",inspectedLock.label()).getString();
-                if (layoutButton.isVisible() && guide!=RECOVER) heading=font.plainSubstrByWidth(heading,layoutButton.getX()-x-16);
-            }
+            int edge=x+w-11;
             if ((guide==RECOVER || pair) && !fromFactory()) {
                 boolean reached=pair ? history.oreReduced() : history.ingotRecovered();
                 var status=msg((pair ? "heat." : "recovery.")+(reached ? "delivered" : "pending"));
                 int badge=(pair ? layoutButton.getX()-6 : x+w-11)-font.width(status);
-                heading=font.plainSubstrByWidth(heading,badge-x-16);
+                edge=badge-5;
                 g.text(font,status,badge,y+38,reached ? MINT : GOLD,false);
             }
             if (guide==0 && page<end(page)) heading=number(page)+"    "+heading;
-            if (surveyButton.isVisible()) heading=font.plainSubstrByWidth(heading,surveyButton.getX()-x-16);
-            if (supplyButton.isVisible()) {
-                int left=partsButton.isVisible() ? partsButton.getX() : supplyButton.getX();
-                heading=font.plainSubstrByWidth(heading,left-x-16);
-            }
-            g.text(font,heading,x+11,y+38,WHITE,false);
+            heading(g,heading,y+38,edge);
             if (lineParts!=null) {
                 paragraph(g,msg(panel==Panel.INGREDIENTS ? "layout.craft_note" : "layout.parts"),y+55,PALE,3);
                 materialRows(g,needs());
@@ -1289,16 +1316,13 @@ public final class Fieldbook {
                 super.extractRenderState(g);
                 return;
             }
-            line=y+53;
-            for (int n=2;n<=3;n++) {
-                var body=instructions(topic,n,pair);
-                for (var row:font.split(body,w-22)) {
-                    g.text(font,row,x+11,line,n==2?WHITE:PALE,false);
-                    line+=10;
-                }
-                line+=3;
-            }
-            if (guide==0 && page>=LOWER_PLAN) {
+            int diagramHeight=guide==MINE ? (mineLayout.sorting() ? 90 : 72) : 54;
+            boolean floorPlan=guide==0 && page>=LOWER_PLAN;
+            int top=y+53;
+            int paperEnd=y+h-(floorPlan ? 126 : guide==FEED ? 113 : 41+diagramHeight);
+            firstLeaf.print(g,font,x+11,top,w-22,paperEnd-top-1,
+                    instructions(topic,2,pair),WHITE,instructions(topic,3,pair),PALE);
+            if (floorPlan) {
                 FieldbookLayout.draw(g,page-LOWER_PLAN,x+w/2-143,y+h-126);
                 super.extractRenderState(g);
                 return;
@@ -1310,7 +1334,6 @@ public final class Fieldbook {
                 super.extractRenderState(g);
                 return;
             }
-            int diagramHeight=guide==MINE ? (mineLayout.sorting() ? 90 : 72) : 54;
             line=y+h-36-diagramHeight;
             int diagram=guide==CELLS ? x+w/2-57 : x+w-169;
             if (guide==LOCK) diagram-=18;
@@ -1520,15 +1543,22 @@ public final class Fieldbook {
             }
         }
 
+        private void heading(GuiGraphicsExtractor g,String full,int top,int edge) {
+            int left=x+11;
+            for (var child:children()) {
+                if (child instanceof Button b && b.isVisible() && b.getY()<top+9 && b.getBottom()>top
+                        && b.getX()>left) edge=Math.min(edge,b.getX()-5);
+            }
+            boolean clip=font.width(full)>edge-left;
+            String label=clip ? font.plainSubstrByWidth(full,Math.max(0,edge-left-font.width("…")))+"…" : full;
+            g.text(font,label,left,top,WHITE,false);
+            if (clip && g.mouseX()>=left && g.mouseX()<edge && g.mouseY()>=top && g.mouseY()<top+10)
+                g.setTooltipForNextFrame(Component.literal(full),g.mouseX(),g.mouseY());
+        }
+
         private void paragraph(GuiGraphicsExtractor g,Component text,int top,int color,int limit) {
-            var lines=font.split(text,w-22);
-            for (int i=0;i<Math.min(lines.size(),limit);i++) {
-                g.text(font,lines.get(i),x+11,top+10*i,color,false);
-            }
-            if (lines.size()>limit && g.mouseX()>=x+10 && g.mouseX()<x+w-10
-                    && g.mouseY()>=top && g.mouseY()<top+10*limit) {
-                g.setTooltipForNextFrame(text,g.mouseX(),g.mouseY());
-            }
+            var leaf=paragraphs++==0 ? firstLeaf : lastLeaf;
+            leaf.print(g,font,x+11,top,w-22,10*limit,text,color,null,color);
         }
 
         /// 看井时按打开手册那一刻选择的钻位定格；普通浏览仍以脚下为准。

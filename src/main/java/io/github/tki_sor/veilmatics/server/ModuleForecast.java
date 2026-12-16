@@ -8,6 +8,7 @@ import io.github.tki_sor.veilmatics.simulation.AssemblyClock;
 import io.github.tki_sor.veilmatics.simulation.BeltTransfer;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.FeedLimit;
+import io.github.tki_sor.veilmatics.simulation.press.RollPass;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -65,21 +66,29 @@ public final class ModuleForecast {
     }
 
     private static final Direction[] SIDES = Direction.values();
-    private static final int ARM_RATE = 60_000 * Electrical.TICKS_PER_SECOND / (PickerArmEntity.HALF * 2);
     private static final int MINUTE = 60_000 * Electrical.TICKS_PER_SECOND;
     private final List<Part> parts;
     private final Map<BlockPos, Integer> at = new HashMap<>();
 
-    private ModuleForecast(ModuleDrawing group) {
-        parts = group.parts;
+    private final Map<Integer, Rolling> rollers;
+
+    private ModuleForecast(List<Part> parts, Map<Integer, Rolling> rollers) {
+        this.parts = parts;
+        this.rollers = rollers;
         for (int i = 0; i < parts.size(); i++) at.put(parts.get(i).offset(), i);
     }
 
     static List<Line> evaluate(ServerLevel level, ModuleDrawing group) {
-        var map = new ModuleForecast(group);
+        var map = new ModuleForecast(group.parts, group.rollers);
         var limits = new ArrayList<Line>();
         for (int i = 0; i < map.parts.size(); i++) {
             var jig = map.parts.get(i);
+            var roll = group.rollers.get(i);
+            if (roll != null) {
+                var limit = roll.limit(i, jig);
+                if (limit != null) limits.add(limit);
+                continue;
+            }
             if (!(jig.shape().getBlock() instanceof JigTableBlock) || jig.ports() == null) continue;
             var line = map.assembly(level, i, jig);
             var discharge = map.slide(i, jig);
@@ -229,11 +238,17 @@ public final class ModuleForecast {
                 && TransportBlock.output(state) == side.getOpposite() ? below : null;
     }
 
+    /// A direct pickup and an arm discovered upstream must use the same
+    /// installed cycle, not a second clock local to either traversal.
+    static int armRate(Part arm) {
+        return MINUTE / (PickerArmEntity.HALF * 2);
+    }
+
     private @Nullable Lane lane(int index, Direction side) {
         var first = parts.get(index);
         Lane bound;
         if (first.shape().getBlock() instanceof PickerArmBlock && sends(first, side.getOpposite())) {
-            bound = new Lane(index, ARM_RATE, AssemblyModules.item(first.note(), 0), first.note().number(1, -1));
+            bound = new Lane(index, armRate(first), AssemblyModules.item(first.note(), 0), first.note().number(1, -1));
             side = first.ports().side(FEED);
             var entry = at.get(first.offset().relative(side));
             if (entry == null) return bound;
@@ -277,6 +292,104 @@ public final class ModuleForecast {
         return SpurArmBlock.sideTo(head, flow) && SpurArmBlock.fits(head, upstream.shape());
     }
 
+    /// A recipe inferred only from a copied inlet stencil. No live item,
+    /// work-in-progress or power state enters the forecast.
+    record Rolling(Item feed, Item product, int limiting, int milli) {
+        ModuleDemand rating(Part part) {
+            return ModuleDemand.roll(part.note(), product);
+        }
+
+        @Nullable Line limit(int terminal, Part part) {
+            var rate = rating(part);
+            return milli >= rate.milliItemsPerMinute() ? null
+                    : new Line(terminal, limiting, Item.getId(feed), rate.itemId(), rate.milliItemsPerMinute(), milli);
+        }
+    }
+
+    static Map<Integer, Rolling> rollers(List<Part> parts) {
+        if (parts.stream().noneMatch(part -> part.shape().getBlock() instanceof RollStandBlock)) return Map.of();
+        var model = new ModuleForecast(parts, Map.of());
+        var result = new HashMap<Integer, Rolling>();
+        for (int i = 0; i < parts.size(); i++) {
+            var start = parts.get(i);
+            if (!BeltCrown.goodBed(start.shape()) || start.note().ids().isEmpty()) continue;
+            var stock = model.at.get(start.offset().relative(TransportBlock.output(start.shape()).getOpposite()));
+            if (stock == null || !TransportBlockEntity.storeMouth(parts.get(stock).shape())) continue;
+            var item = AssemblyModules.item(start.note(), 0);
+            if (item != Items.AIR) model.followStrip(result, stock, i, item);
+        }
+        return Map.copyOf(result);
+    }
+
+    /// Trace the stamped stock forward. Only the pickup belt spends an
+    /// extra operation pulling from storage; consecutive stands overlap.
+    private void followStrip(Map<Integer, Rolling> result, int previous, int index, Item item) {
+        int rate = Integer.MAX_VALUE, marker = index;
+        for (int step = 0; step < parts.size(); step++) {
+            var cell = parts.get(index);
+            var state = cell.shape();
+            if (!(state.getBlock() instanceof TransportBlock.Belt)) return;
+            var output = TransportBlock.output(state);
+            var feed = inlet(cell, output.getOpposite());
+            if (feed == null || feed.index != previous) return;
+            var head = at.get(cell.offset().above());
+            var headState = head == null ? null : parts.get(head).shape();
+            var made = headState != null && headState.getBlock() instanceof RollStandBlock
+                    && RollStandBlock.fits(headState, state)
+                    ? RollStandBlock.product(headState, item.getDefaultInstance()) : null;
+            boolean fast = state.getValue(TransportBlock.UPGRADED);
+            int ticks = made == null ? TransportBlock.interval(state) * (step == 0 ? 2 : 1)
+                    : step == 0 ? RollPass.cribTicks(fast) : RollPass.ticks(fast);
+            if (MINUTE / ticks < rate) {
+                rate = MINUTE / ticks;
+                marker = made == null || step == 0 ? index : head;
+            }
+            if (made != null) {
+                result.put(head, new Rolling(item, made, marker, rate));
+                item = made;
+            }
+            var next = at.get(ConveyorGeometry.outlet(cell.offset(), output, ConveyorGeometry.slope(state)));
+            if (next == null) return;
+            previous = index;
+            index = next;
+        }
+    }
+
+    private record Feed(int index, Direction side) {}
+
+    private @Nullable Feed inlet(Part cell, Direction side) {
+        var state = cell.shape();
+        var output = side.getOpposite();
+        // Follow only unambiguous feeders. At a merge retain the downstream
+        // belt limit; neither branch's filter can constrain the other branch.
+        if ((cell.links() & ~ModuleRule.bit(output)) != 0) return null;
+        var entry = ConveyorGeometry.slope(state) == Slope.DOWN ? cell.offset().above() : cell.offset();
+        Integer incoming = null;
+        Direction read = side;
+        for (var face : SIDES) {
+            if (face == output) continue;
+            var next = source(entry, face);
+            if (next == null) continue;
+            var upstream = parts.get(next);
+            var other = upstream.shape();
+            var intake = face;
+            if (other.getBlock() instanceof TransportBlock.Belt) {
+                var travel = TransportBlock.output(other);
+                if (travel != face.getOpposite()) {
+                    if (face != side || ConveyorGeometry.slope(state) != Slope.FLAT
+                            || !spur(upstream, output, entry)) continue;
+                    intake = travel.getOpposite();
+                } else if (!ConveyorGeometry.outlet(upstream.offset(), travel,
+                        ConveyorGeometry.slope(other)).equals(entry)) continue;
+            } else if (!mayFeed(upstream, face.getOpposite())
+                    && !(face == side && WorksCrateBlock.accepts(other))) continue;
+            if (incoming != null) return null;
+            incoming = next;
+            read = intake;
+        }
+        return incoming == null ? null : new Feed(incoming, read);
+    }
+
     private @Nullable Lane trace(int index, Direction side, Lane bound, boolean allowBranch) {
         for (int count = 0; count < parts.size(); count++) {
             var cell = parts.get(index);
@@ -286,34 +399,18 @@ public final class ModuleForecast {
                 return bound.rate == Integer.MAX_VALUE ? null : bound;
             bound = bound.through(index, MINUTE / TransportBlock.interval(state));
 
-            // Follow only unambiguous feeders. At a merge retain the downstream
-            // belt limit; neither branch's filter can constrain the other branch.
-            if ((cell.links() & ~ModuleRule.bit(output)) != 0) return bound;
-            var entry = ConveyorGeometry.slope(state) == Slope.DOWN ? cell.offset().above() : cell.offset();
-            Integer incoming = null;
-            Direction read = side;
-            for (var face : SIDES) {
-                if (face == output) continue;
-                var next = source(entry, face);
-                if (next == null) continue;
-                var upstream = parts.get(next);
-                var other = upstream.shape();
-                var intake = face;
-                if (other.getBlock() instanceof TransportBlock.Belt) {
-                    var travel = TransportBlock.output(other);
-                    if (travel != face.getOpposite()) {
-                        if (face != side || ConveyorGeometry.slope(state) != Slope.FLAT
-                                || !spur(upstream, output, entry)) continue;
-                        intake = travel.getOpposite();
-                    } else if (!ConveyorGeometry.outlet(upstream.offset(), travel,
-                            ConveyorGeometry.slope(other)).equals(entry)) continue;
-                } else if (!mayFeed(upstream, face.getOpposite())
-                        && !(face == side && WorksCrateBlock.accepts(other))) continue;
-                if (incoming != null) return bound;
-                incoming = next;
-                read = intake;
+            if (!rollers.isEmpty()) {
+                var head = at.get(cell.offset().above());
+                var rolled = head == null ? null : rollers.get(head);
+                if (rolled != null) {
+                    if (bound.filter != Items.AIR && bound.filter != rolled.product) return null;
+                    return bound.supplied(rolled.limiting, rolled.milli, rolled.product);
+                }
             }
-            if (incoming == null) return bound;
+            var feed = inlet(cell, side);
+            if (feed == null) return bound;
+            int incoming = feed.index;
+            var read = feed.side;
             var upstream = parts.get(incoming);
             if (upstream.shape().getBlock() instanceof TransportBlock.Splitter)
                 return allowBranch ? branch(incoming, upstream, read, bound) : bound;
@@ -336,7 +433,7 @@ public final class ModuleForecast {
                 }
             }
             if (upstream.shape().getBlock() instanceof PickerArmBlock)
-                return bound.supplied(incoming, ARM_RATE, AssemblyModules.item(upstream.note(), 0));
+                return bound.supplied(incoming, armRate(upstream), AssemblyModules.item(upstream.note(), 0));
             side = read;
             index = incoming;
         }

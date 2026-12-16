@@ -33,6 +33,35 @@ final class ModuleOverlay {
     }
 
     static void draw(ModulePlanner m) {
+        sheet(m);
+        if (m.pivot() >= 0 && m.anchor() != null && m.receipt() == null)
+            target(m.anchor().offset(m.pivotOffset()));
+        var peg = m.pegged();
+        if (peg != null && (m.sourcePeg() || m.receipt() == null)) locate(peg);
+    }
+
+    /// Draw the locator last. Its white corner brackets stay visible even
+    /// when a roof, track or neighboring preview cell covers this position.
+    private static void locate(BlockPos p) {
+        var cap = Vec3.atBottomCenterOf(p).add(0,1.055,0);
+        for (int x = -1; x <= 1; x += 2) for (int z = -1; z <= 1; z += 2) {
+            var c = cap.add(.545*x,0,.545*z);
+            bracket(c, c.add(-.28*x,0,0));
+            bracket(c, c.add(0,0,-.28*z));
+            bracket(c, c.add(0,-.31,0));
+        }
+        bracket(cap.add(0,.12,0), cap.add(0,.95,0));
+        var head = cap.add(0,1.09,0);
+        Gizmos.cuboid(new AABB(head,head).inflate(.14), GizmoStyle.strokeAndFill(
+                0xff102236, 2.4f, 0xffc3eaff)).setAlwaysOnTop();
+    }
+
+    private static void bracket(Vec3 a, Vec3 b) {
+        Gizmos.line(a,b,0xff0b1a26,6f).setAlwaysOnTop();
+        Gizmos.line(a,b,0xffe0f5ff,3f).setAlwaysOnTop();
+    }
+
+    private static void sheet(ModulePlanner m) {
         var receipt = m.receipt();
         if (receipt != null) {
             var span = receipt.span().turn(m.turns);
@@ -55,7 +84,8 @@ final class ModuleOverlay {
             var sheet = settled ? m.review : m.source;
             int color = !settled ? BLUE : sheet.issue() == ModuleIssue.CLEAR ? MINT : OPEN;
             frame(p, to, color, false);
-            cursor(p, m.pinned != null ? OPEN : color);
+            var hit = p.offset(m.pivotOffset());
+            cursor(hit, m.pivot() >= 0 || m.pinned != null ? OPEN : color);
             var frustum = net.minecraft.client.Minecraft.getInstance().gameRenderer.gameRenderState()
                     .levelRenderState.cameraRenderState.cullFrustum;
             Rotation turn = m.turn();
@@ -117,6 +147,21 @@ final class ModuleOverlay {
         Gizmos.line(a, a.add(0,.72,0), ink, 3f).setAlwaysOnTop();
         Gizmos.cuboid(new AABB(a, a).move(0,.78,0).inflate(.137), GizmoStyle.strokeAndFill(
                 ink, 2f, 0xdb000000 | hue)).setAlwaysOnTop();
+    }
+
+    /// A copper sight on the chosen part. Keep the socket and the fault
+    /// marks readable through the middle of the sight.
+    private static void target(BlockPos p) {
+        var cap = Vec3.atBottomCenterOf(p).add(0,1.036,0);
+        for (int d : new int[]{-1,1}) {
+            for (int axis = 0; axis < 2; axis++) {
+                var dir = axis == 0 ? new Vec3(d,0,0) : new Vec3(0,0,d);
+                var a = cap.add(dir.scale(.20));
+                var b = cap.add(dir.scale(.51));
+                Gizmos.line(a,b,0xff231e18,6f).setAlwaysOnTop();
+                Gizmos.line(a,b,0xffffbd68,3f).setAlwaysOnTop();
+            }
+        }
     }
 
     private static void cursor(BlockPos p, int color) {

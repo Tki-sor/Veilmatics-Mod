@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.server;
 import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.*;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.simulation.OutfeedTrial;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderGetter;
@@ -28,7 +29,7 @@ import net.minecraft.world.level.storage.ValueOutput;
 /// Each spring holds one article. Not a Container: hoppers and adjacent
 /// storage cannot pull through a stopped clutch, nor refill a vacated wing.
 public final class TwinOutfeedEntity extends BlockEntity {
-    public static final int STROKE = 8;
+    public static final int STROKE = OutfeedTrial.STROKE;
     private static final int BOTH = 3;
     private static final String KEY = "status.veilmatics.twin_outfeed.";
     private ItemStack cargo = ItemStack.EMPTY;
@@ -176,7 +177,7 @@ public final class TwinOutfeedEntity extends BlockEntity {
             if (!server.hasNeighborSignal(worldPosition)) discharge(server);
             if (!active(server)) return;
             boolean stuck = previous == mask;
-            if (!cargo.isEmpty()) server.scheduleTick(worldPosition, getBlockState().getBlock(), stuck ? 5 : STROKE);
+            if (!cargo.isEmpty()) server.scheduleTick(worldPosition, getBlockState().getBlock(), stuck ? OutfeedTrial.RETRY : STROKE);
             if (blocked != stuck || previous != mask) {
                 blocked = stuck;
                 publish(server);

@@ -347,7 +347,7 @@ final class ModuleSession {
             var part = sheet.parts.get(i);
             var p = part.offset();
             int key = sheet.span.pack(p.getX(), p.getY(), p.getZ());
-            if (site == null) cells.add(new Ink(key, part.shape(), CLEAR, part.open(), 0, 0));
+            if (site == null) cells.add(new Ink(key, part.shape(), CLEAR, part.open(), 0, 0, Ink.layout(part.ports())));
             else {
                 var mark = site.marks.get(i);
                 cells.add(new Ink(key, mark.state(), mark.issue(), mark.pending(), mark.joined(), mark.conflict()));

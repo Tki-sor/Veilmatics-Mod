@@ -6,6 +6,8 @@ import com.mojang.authlib.GameProfile;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.EnergyBuffer;
 import io.github.tki_sor.veilmatics.server.RopeMastBlock;
+import io.github.tki_sor.veilmatics.server.RopeTurnBlock;
+import io.github.tki_sor.veilmatics.server.RopeTurnEntity;
 import io.github.tki_sor.veilmatics.server.RopewayStationEntity;
 import io.github.tki_sor.veilmatics.server.RopewayStationEntity.State;
 import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
@@ -27,6 +29,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -42,6 +45,7 @@ public final class RopewayGameTests {
     private static final Identifier ID = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "ropeway_counterload");
     private static final Identifier CUT = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "ropeway_cut");
     private static final Identifier MAST = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "ropeway_mast");
+    private static final Identifier TURN = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "ropeway_transfer");
     private static final BlockPos A = new BlockPos(2, 2, 5);
     private static final BlockPos B = A.east(6).above(2);
     private static final BlockPos SOURCE = A.north(2);
@@ -55,12 +59,13 @@ public final class RopewayGameTests {
             registry.register(ID, t -> run(t, false));
             registry.register(CUT, t -> run(t, true));
             registry.register(MAST, RopewayGameTests::hoist);
+            registry.register(TURN, RopewayGameTests::junction);
         });
     }
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var template = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test");
-        for (var id : new Identifier[] { ID, CUT, MAST }) {
+        for (var id : new Identifier[] { ID, CUT, MAST, TURN }) {
             var data = new TestData<>(event.registerEnvironment(id), template, 380, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
@@ -82,6 +87,99 @@ public final class RopewayGameTests {
 
     private static int energy(GameTestHelper t) {
         return EnergyBuffer.storedJ(t.getLevel(), t.absolutePos(SOURCE), t.getBlockState(SOURCE));
+    }
+
+    /// The middle two stations are on different ropes, each powered from the
+    /// valley floor. The mountain pass itself has neither a motor nor a chest.
+    /// Hold just one clutch during a transfer and reopen its saved tray.
+    private static void junction(GameTestHelper t) {
+        var west = new BlockPos(2, 2, 2);
+        var turn = west.east(4);
+        var bend = turn.east();
+        var south = bend.south(6);
+        var first = new RopeSpan(4, 0);
+        var second = new RopeSpan(6, 0);
+        var fromWest = bin(t, west.west());
+        var fromSouth = bin(t, south.south());
+        var toWest = bin(t, west.below());
+        var toSouth = bin(t, south.below());
+        var rear = bin(t, bend.north());
+        fromWest.setItem(0, new ItemStack(Items.IRON_INGOT, 16));
+        fromSouth.setItem(0, new ItemStack(Items.COPPER_INGOT, 10));
+        rear.setItem(0, new ItemStack(Items.AMETHYST_SHARD, 1));
+        var left = turn.below();
+        var right = bend.below();
+        t.setBlock(left, ROPE_TURN.get().defaultBlockState().setValue(RopeTurnBlock.FACING, Direction.EAST));
+        t.setBlock(right, ROPE_TURN.get().defaultBlockState().setValue(RopeTurnBlock.FACING, Direction.WEST));
+        for (var pos : new BlockPos[]{west, turn, bend, south}) t.setBlock(pos, ROPEWAY_STATION.get());
+        var powerA = west.south(2);
+        var powerB = south.east(2);
+        var generator = STEAM_GENERATOR.get().defaultBlockState().setValue(SteamGeneratorBlock.CHARGE, 7);
+        t.setBlock(powerA, generator.setValue(SteamGeneratorBlock.FACING, Direction.NORTH));
+        t.setBlock(powerB, generator.setValue(SteamGeneratorBlock.FACING, Direction.WEST));
+        t.setBlock(west.south(), POWER_CABLE.get());
+        t.setBlock(south.east(), POWER_CABLE.get());
+        var level = t.getLevel();
+        var operator = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "rope_pass"));
+        for (var pos : new BlockPos[]{west, turn, south, bend}) select(t, operator, pos);
+        var a = t.getBlockEntity(west, RopewayStationEntity.class);
+        var b = t.getBlockEntity(turn, RopewayStationEntity.class);
+        var c = t.getBlockEntity(bend, RopewayStationEntity.class);
+        var d = t.getBlockEntity(south, RopewayStationEntity.class);
+        t.assertTrue(first.equals(a.span()) && second.equals(d.span()), "转角两侧分别挂索");
+        t.onEachTick(new Runnable() {
+            long firstArrival = -1, secondArrival = -1;
+            boolean reloaded, unlocked, backAtWest;
+
+            @Override public void run() {
+                var ab = t.getBlockEntity(left, RopeTurnEntity.class);
+                var dc = t.getBlockEntity(right, RopeTurnEntity.class);
+                long now = level.getGameTime();
+                t.assertValueEqual(rear.countItem(Items.AMETHYST_SHARD), 1, "中转站不能误取后方货物");
+                t.assertValueEqual(fromWest.countItem(Items.IRON_INGOT) + a.cargo().getCount() + ab.pieces()
+                        + c.cargo().getCount() + toSouth.countItem(Items.IRON_INGOT), 16, "西来的铁锭全程守恒");
+                t.assertValueEqual(fromSouth.countItem(Items.COPPER_INGOT) + d.cargo().getCount() + dc.pieces()
+                        + b.cargo().getCount() + toWest.countItem(Items.COPPER_INGOT), 10, "南来的铜锭全程守恒");
+
+                if (!ab.empty() && firstArrival < 0) {
+                    firstArrival = now;
+                    t.setBlock(left.north(), Blocks.REDSTONE_BLOCK);
+                }
+                if (!dc.empty() && secondArrival < 0) secondArrival = now;
+                if (firstArrival < 0) return;
+                if (!reloaded && now - firstArrival >= 8) {
+                    var saved = ab.saveWithFullMetadata(level.registryAccess());
+                    var reload = BlockEntity.loadStatic(t.absolutePos(left), t.getBlockState(left), saved, level.registryAccess());
+                    t.assertTrue(reload instanceof RopeTurnEntity, "中转货物应随组件存取");
+                    level.setBlockEntity(reload);
+                    reloaded = true;
+                    return;
+                }
+                if (secondArrival >= 0 && now - secondArrival < RopeTurnEntity.TICKS) {
+                    t.assertValueEqual(dc.pieces(), 10, "铜锭必须等到吊篮接稳再离开");
+                }
+                if (!unlocked) {
+                    t.assertValueEqual(ab.pieces(), 16, "红石锁定时铁锭应原地待发");
+                    if (toWest.countItem(Items.COPPER_INGOT) == 10) {
+                        backAtWest = true;
+                        t.assertTrue(secondArrival >= 0 && now - firstArrival > RopeTurnEntity.TICKS,
+                                "对向货物可独立完成中转");
+                        t.setBlock(left.north(), Blocks.AIR);
+                        unlocked = true;
+                    }
+                    return;
+                }
+                if (toSouth.countItem(Items.IRON_INGOT) < 16) return;
+                t.assertTrue(backAtWest && reloaded && ab.empty() && dc.empty(), "解除单向制动后两台都清空");
+                int costA = first.energyJ(16, 0) + first.energyJ(0, 10);
+                int costB = second.energyJ(10, 0) + second.energyJ(0, 16);
+                t.assertValueEqual(EnergyBuffer.storedJ(level, t.absolutePos(powerA), t.getBlockState(powerA)),
+                        28_000 - costA, "西段只扣两趟电费");
+                t.assertValueEqual(EnergyBuffer.storedJ(level, t.absolutePos(powerB), t.getBlockState(powerB)),
+                        28_000 - costB, "南段只扣两趟电费");
+                t.succeed();
+            }
+        });
     }
 
     private static void hoist(GameTestHelper t) {

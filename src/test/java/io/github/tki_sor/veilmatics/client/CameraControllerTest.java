@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.client;
 
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.LevelHeightAccessor;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
@@ -12,6 +13,7 @@ public final class CameraControllerTest {
 
     public static void main(String[] args) {
         CameraRailTest.check();
+        cutMesh();
         CameraController.reset();
         check(!CameraController.controlsActive(), "没有客户端时不应处理输入");
         check(!CameraController.projectionReady(), "进入前未完成投影");
@@ -80,6 +82,24 @@ public final class CameraControllerTest {
         CameraController.rotateBy(45, 100);
         check(CameraController.yaw() == 22.5F && CameraController.pitch() == 80, "俯角上界");
         CameraController.reset();
+    }
+
+    private static void cutMesh() {
+        for (int start : new int[]{-65, -17, -1, 63, 76, 303}) {
+            // A 16³ section plus two neighbours at every face for ambient occlusion.
+            var source = new BoundingBox(-2, start - 2, -2, 17, start + 17, 17);
+            for (int top = start - 4; top <= start + 18; top++) {
+                var view = WorkshopCutaway.visibleVolume(source, top);
+                for (int y = start - 3; y <= start + 18; y++) {
+                    for (int x : new int[]{-3, -2, 0, 15, 17, 18}) {
+                        boolean keep = y <= top && source.isInside(x, y, x);
+                        check(keep == view.isInside(x, y, x), "施工层边缘或相邻区段误剔除");
+                    }
+                }
+                check(source.maxY() == start + 17 && source.minY() == start - 2, "光照与下一任务必须保留原切片");
+            }
+            check(source == WorkshopCutaway.visibleVolume(source, Integer.MAX_VALUE), "跟随模式不创建额外切片");
+        }
     }
 
     private static void planning() {

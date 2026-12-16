@@ -86,6 +86,8 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
         ItemStack actual = screen.getMenu().displayItem();
         if (actual.is(ContentRegistry.IMPULSE_TURBINE_ITEM.get()) || actual.is(ContentRegistry.STEAM_DRUM_ITEM.get()))
             return List.of(new Sheet(Machine.STEAM_POWER, menu));
+        if (menu.machine() == PortStencil.TWIN)
+            return List.of(new Splitter(menu.programCode() != 0));
         if (menu.machine() == PortStencil.LOCATOR || menu.machine() == PortStencil.PICKER || menu.machine() == PortStencil.JIG)
             return List.of(new Sheet(Machine.WAREHOUSING, menu));
         if (actual.is(ContentRegistry.LAVA_LADLE_ITEM.get()))
@@ -229,6 +231,14 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
                     || fault != MachinePorts.Role.PRODUCT && (pockets >= 10 && pockets % 10 == 0 || copper);
             MachineBook.open(Machine.MINING.recipeId(copperPage ? "swage_copper" : "swage_iron"), page -> {
                 if (page instanceof SwagePlate mill) mill.inspect(pockets, copper, fault);
+            });
+        }
+    }
+
+    private record Splitter(boolean coupled) implements Heading {
+        @Override public void onClick(IFocusFactory ignored, IRecipesGui gui) {
+            MachineBook.open(Machine.WAREHOUSING.recipeId("outfeed"), page -> {
+                if (page instanceof OutfeedPlate splitter) splitter.seed(coupled);
             });
         }
     }

@@ -63,6 +63,7 @@ enum ProcessLayout {
     PICKER("swing_picker", PickerPlate::slots, PickerPlate::new),
     DIE_TABLE("die_table", JigPlate::slots, JigPlate::new),
     PAIRED_DIE("paired_die", PairedDiePlate::slots, PairedDiePlate::new),
+    OUTFEED("outfeed", OutfeedPlate::slots, OutfeedPlate::new),
     FOLLOWER("die_follower", FollowerPlate::slots, FollowerPlate::new),
     CASES("case_exchange", StowagePlate::slots, StowagePlate::new),
     PACK("banding", BandingPlate::slots, BandingPlate::new),
@@ -161,6 +162,7 @@ enum ProcessLayout {
             case "warehousing/swing_picker" -> PICKER;
             case "warehousing/die_table" -> DIE_TABLE;
             case "warehousing/paired_die" -> PAIRED_DIE;
+            case "warehousing/outfeed" -> OUTFEED;
             case "warehousing/die_follower" -> FOLLOWER;
             case "warehousing/case_exchange" -> CASES;
             case "warehousing/banding" -> PACK;

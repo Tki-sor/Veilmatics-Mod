@@ -45,19 +45,23 @@ final class ModuleDrawing {
     final List<Cost> bill;
     final int drawWatts, supplyWatts;
     final Map<Integer, Integer> rated;
+    final Map<Integer, ModuleForecast.Rolling> rollers;
 
     ModuleDrawing(ModuleSpan span, List<Part> parts) {
         this.span = span;
         this.parts = List.copyOf(parts);
+        rollers = ModuleForecast.rollers(this.parts);
         var stock = new LinkedHashMap<Item, Integer>();
         var products = new LinkedHashMap<Integer, Integer>();
         int draw = 0, generation = 0;
-        for (var part : parts) {
+        for (int slot = 0; slot < parts.size(); slot++) {
+            var part = parts.get(slot);
             var material = part.rule.material(part.shape, part.note);
             if (material != null) stock.merge(material, 1, Math::addExact);
             for (var extra : part.rule.extras(part.shape, part.note))
                 stock.merge(extra.item(), extra.count(), Math::addExact);
-            var rating = ModuleDemand.read(part.shape, part.note);
+            var pass = rollers.get(slot);
+            var rating = pass == null ? ModuleDemand.read(part.shape, part.note) : pass.rating(part);
             if (rating.watts() > 0) draw = Math.addExact(draw, rating.watts());
             if (rating.watts() < 0) generation = Math.subtractExact(generation, rating.watts());
             if (rating.itemId() > 0 && rating.milliItemsPerMinute() > 0)

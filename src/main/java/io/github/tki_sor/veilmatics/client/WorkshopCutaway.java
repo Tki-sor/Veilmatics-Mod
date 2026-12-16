@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.extract.LevelExtractor;
 import net.minecraft.core.SectionPos;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /** The inclusive upper bound for terrain meshing, published once per extraction. */
 public final class WorkshopCutaway {
@@ -18,6 +19,17 @@ public final class WorkshopCutaway {
 
     public static void reset() {
         ceiling = Integer.MAX_VALUE;
+    }
+
+    /// Intersect an inclusive worker snapshot with the selected build layer.
+    /// BoundingBox normalizes reversed bounds, so an entirely hidden slice must
+    /// leave a single inaccessible point instead of swapping its limits.
+    public static BoundingBox visibleVolume(BoundingBox source, int top) {
+        if (top >= source.maxY()) return source;
+        if (top < source.minY()) {
+            return new BoundingBox(0, Integer.MIN_VALUE, 0, 0, Integer.MIN_VALUE, 0);
+        }
+        return new BoundingBox(source.minX(), source.minY(), source.minZ(), source.maxX(), top, source.maxZ());
     }
 
     public static int lastAffectedSection(int first, int second) {

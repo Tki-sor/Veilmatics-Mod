@@ -32,6 +32,8 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
+import org.joml.Matrix4f;
+import org.joml.Vector4f;
 import org.jspecify.annotations.Nullable;
 
 /// While pinned to a real collector, the usual route tools become a roof
@@ -42,6 +44,8 @@ public final class CanopyDraft {
     private static int serial;
     private static @Nullable CanopyDraft job;
 
+    private final Matrix4f view = new Matrix4f();
+    private final Vector4f sample = new Vector4f();
     private final BlockPos hub;
     private final ArrayDeque<Cut> history = new ArrayDeque<>();
     private Cut cut = new Cut(0);
@@ -153,7 +157,28 @@ public final class CanopyDraft {
         if (job == null) return;
         // Preserve the previous rendered receipt for the HUD between Pre
         // and Post. ready() gates it on this frame’s own complete footprint.
-        job.outside = !complete;
+        job.outside = !complete || !job.cornersVisible();
+    }
+
+    /// The section culling frustum is deliberately padded. A partly
+    /// clipped panel can pass that test even when its outlet is off screen.
+    /// Require all four real corners in the current visible projection.
+    private boolean cornersVisible() {
+        var camera = Minecraft.getInstance().gameRenderer.mainCamera();
+        if (!camera.isInitialized()) return false;
+        camera.getViewRotationProjectionMatrix(view);
+        var eye = camera.position();
+        for (var cell : preview) {
+            var p = cell.pos();
+            for (int i = 0; i < 4; i++) {
+                float x = (float) (p.getX() - eye.x + ((i & 1) == 0 ? .015 : .985));
+                float z = (float) (p.getZ() - eye.z + ((i & 2) == 0 ? .015 : .985));
+                view.transform(sample.set(x, (float) (p.getY() - eye.y + LIP), z, 1));
+                if (!sample.isFinite() || sample.w <= .01f
+                        || Math.abs(sample.x) > sample.w || Math.abs(sample.y) > sample.w) return false;
+            }
+        }
+        return true;
     }
 
     static void markShown() {

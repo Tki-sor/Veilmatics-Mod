@@ -81,6 +81,9 @@ final class ModuleHud {
             if (this == MODULE && m != null) return text("tool.shelf");
             if (this == BILL && m != null && m.source == null) return text("trial.last");
             Component title = text("tool." + name().toLowerCase(Locale.ROOT));
+            if (this == TURN && m != null && m.pivot() >= 0)
+                title = text(m.repeating() ? "atlas.pivot.row" : "atlas.pivot.turn",
+                        m.source.cells().get(m.pivot()).shape().getBlock().getName());
             if (this == SIDE && m != null) title = title.copy().append(" · ").append(direction(m));
             return key != null && !key.isUnbound() ? title.copy().append("   [").append(key.getTranslatedKeyMessage()).append("]") : title;
         }
@@ -274,9 +277,22 @@ final class ModuleHud {
         }
         Component tag = r == null || r.watts() == 0 ? Component.empty()
                 : text("rated", EngineeringUnits.power(r.watts()));
+        var pegged = m.pegged();
+        if (m.pivot() >= 0 && pegged == null && p != null) {
+            var part = m.source.cells().get(m.pivot()).shape().getBlock();
+            var hit = p.offset(m.pivotOffset());
+            line = text("atlas.pivot.name",part.getName(),hit.getY(),m.turns*90);
+            if (m.pinned == null && !m.busy() && issue == ModuleIssue.CLEAR)
+                note = text("atlas.pivot.free");
+        }
+        if (pegged != null) {
+            var part = m.source.cells().get(m.peg()).shape().getBlock();
+            line = text("atlas.peg",part.getName(),pegged.toShortString());
+            tag = text(m.sourcePeg() ? "atlas.source" : "atlas.site");
+        }
         var font = Minecraft.getInstance().font;
         int right = font.width(tag);
-        if (right + font.width(line) > width-14 && !tag.getString().isEmpty()) {
+        if (pegged == null && right + font.width(line) > width-14 && !tag.getString().isEmpty()) {
             tag = Component.literal(EngineeringUnits.power(r.watts()));
             right = font.width(tag);
         }

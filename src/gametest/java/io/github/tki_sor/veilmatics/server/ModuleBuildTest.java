@@ -491,6 +491,17 @@ public final class ModuleBuildTest {
         var session = new ModuleSession();
         var draft = command(session,player,1,ModuleNet.Action.CAPTURE,0,0,0,src,src.east(3));
         t.assertValueEqual(draft.issue(), ModuleIssue.CLEAR, "Survey before filing");
+        var key = draft.span().pack(1,0,0);
+        var drawing = draft.cells().stream().filter(c -> c.key()==key).findFirst().orElseThrow();
+        t.assertTrue(drawing.rolesOn(UP,NONE)==1<<FEED.ordinal()
+                && drawing.rolesOn(SOUTH,NONE)==1<<PRODUCT.ordinal()
+                && drawing.rolesOn(WEST,CLOCKWISE_90)==1<<PRODUCT.ordinal()
+                && drawing.rolesOn(SOUTH,CLOCKWISE_90)==0, "Survey labels follow paid port settings and quarter turns");
+        var assembly = new MachinePorts(PortStencil.ASSEMBLER,NORTH,0);
+        var common = new ModuleNet.Ink(0,ARCANE_ASSEMBLER.get().defaultBlockState(),
+                ModuleIssue.CLEAR,0,0,0,ModuleNet.Ink.layout(assembly));
+        t.assertValueEqual(common.rolesOn(EAST,CLOCKWISE_180),(1<<MEDIUM.ordinal()) | (1<<POWER.ordinal()),
+                "Multiple jobs on a shared side remain visible");
         var id = draft.ticket();
         var saved = browse(session,player,ModuleShelf.Command.KEEP,3,0,id);
         t.assertValueEqual(saved.result(), ModuleShelf.Result.KEPT, "File survey, not inventory");
@@ -518,8 +529,10 @@ public final class ModuleBuildTest {
         supply(player,group);
         var offer = command(session,player,2,ModuleNet.Action.REVIEW,id,0,1,dst,dst);
         t.assertValueEqual(offer.issue(),ModuleIssue.CLEAR,"First price");
+        t.assertTrue(offer.cells().stream().allMatch(c -> c.layout()==0),"Repricing adds no socket data");
         var fetch = browse(session,player,ModuleShelf.Command.TAKE,3,version,0);
         var cut = fetch.plan();
+        t.assertTrue(cut != null && cut.cells().contains(drawing), "Saved layouts keep port roles");
         t.assertTrue(fetch.result()==ModuleShelf.Result.TAKEN && cut != null && cut.ticket()!=id
                 && cut.turns()==1 && cut.cells().size()==4 && cut.missing()==0, "New survey");
         var fresh = cut.ticket();

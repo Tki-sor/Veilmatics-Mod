@@ -219,6 +219,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             }
         } else put(STOCK,EnergyBuffer.storedJ(level,site,state));
         data.set(MAY_EDIT,MachinePorts.permitted(owner,level,site) ? 1 : 0);
+        if (state.getBlock() instanceof TwinOutfeedBlock && level.getBlockEntity(site) instanceof TwinOutfeedEntity splitter)
+            data.set(PROGRAM, splitter.coupled() ? 1 : 0);
         if (state.getBlock() instanceof ShuttleValveBlock)
             data.set(PROGRAM, state.getValue(ShuttleValveBlock.POWERED) ? 1 : 0);
         if (state.getBlock() instanceof MechanicalPressBlock)

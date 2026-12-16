@@ -57,6 +57,7 @@
     "CutawayLevelMixin",
     "CutawayRegionMixin",
     "CutawayTaskMixin",
+    "SodiumCutawayMixin",
     "MovementMixin"
   ],
   "injectors": {

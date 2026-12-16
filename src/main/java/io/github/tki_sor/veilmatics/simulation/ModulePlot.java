@@ -47,6 +47,37 @@ public record ModulePlot(ModuleSpan span, int turns) {
         return span.pack(x + Math.min(0,span.x()),y(floor),z + Math.min(0,span.z()));
     }
 
+    /// A pin can refer to an actual machine rather than the picked
+    /// corner. The server still signs and bills the same original
+    /// corner; this offset is purely a construction aid on the client.
+    public record Offset(int x, int y, int z) {}
+
+    public Offset pivot(int key) {
+        if (key == -1) return new Offset(0,0,0);
+        if (!span.valid(key)) throw new IllegalArgumentException("Invalid pivot");
+        var rotated = span.turn(turns);
+        return new Offset(column(key)+Math.min(0,rotated.x()),span.dy(key),row(key)+Math.min(0,rotated.z()));
+    }
+
+    /// Advance the near edge of the next module past the far edge of
+    /// the previous module. The two may have different rotations. Keep
+    /// the chosen socket in line across the perpendicular axis.
+    public Offset step(int oldTurns, int key, int east, int south, int gap) {
+        if ((east != 0 ? south != 0 || east != 1 && east != -1 : south != 1 && south != -1)
+                || gap < 0 || gap > 32) throw new IllegalArgumentException("Invalid module stride");
+        var previous = new ModulePlot(span,oldTurns);
+        var old = previous.pivot(key);
+        var next = pivot(key);
+        var a = span.turn(previous.turns);
+        var b = span.turn(turns);
+        return new Offset(east == 0 ? old.x-next.x : stride(a.x(),b.x(),east,gap), 0,
+                south == 0 ? old.z-next.z : stride(a.z(),b.z(),south,gap));
+    }
+
+    private static int stride(int previous, int next, int sign, int gap) {
+        return sign * (1 + gap + Math.max(0, previous * sign) + Math.max(0, -next * sign));
+    }
+
     /// Only the two Y planes can be revised. Keep the original XZ pivot
     /// and direction, including a downward selection through empty space.
     public record Cut(int start, int end) {}

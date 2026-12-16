@@ -6,6 +6,7 @@ import io.netty.buffer.ByteBuf;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -43,7 +44,52 @@ public final class ModuleNet {
 
     /// Packed relative cell (14 bits), three 6-bit face sets, visual shell.
     /// Even the largest survey never includes a live block entity or tag.
-    public record Ink(int key, BlockState shape, ModuleIssue issue, int pending, int joined, int conflict) {
+    public record Ink(int key, BlockState shape, ModuleIssue issue, int pending, int joined, int conflict,
+                      int layout) {
+        private static final Direction[] FACES = Direction.values();
+
+        public Ink(int key, BlockState shape, ModuleIssue issue, int pending, int joined, int conflict) {
+            this(key,shape,issue,pending,joined,conflict,0);
+        }
+
+        /// Three bits per configured role, in the stencil's stable order.
+        /// The high stop bit distinguishes a row of DOWN ports from no data.
+        /// Sent once on capture/recall, never with periodic site quotes.
+        static int layout(@org.jspecify.annotations.Nullable MachinePorts ports) {
+            if (ports == null || ports.type() == null) return 0;
+            var roles = ports.type().roles();
+            if (roles.size() > 10) throw new IllegalArgumentException("Stencil too large");
+            int code = 1;
+            for (int i = roles.size()-1; i >= 0; i--)
+                code = code << 3 | ports.side(roles.get(i)).ordinal();
+            return code;
+        }
+
+        static int readLayout(FriendlyByteBuf b, PortStencil type) {
+            int value = b.readVarInt();
+            if (value == 0) return 0;
+            int bits = value;
+            for (var ignored : type.roles()) {
+                if ((bits & 7) >= FACES.length) throw new IllegalArgumentException("Invalid port direction");
+                bits >>>= 3;
+            }
+            if (bits != 1) throw new IllegalArgumentException("Invalid port count");
+            return value;
+        }
+
+        /// Never resolve against live world state: a saved machine may have
+        /// moved since capture. All roles sharing the face remain visible.
+        public int rolesOn(Direction side, Rotation turn) {
+            if (layout == 0) return 0;
+            var type = PortStencil.of(shape);
+            if (type == null) return 0;
+            int roles = 0, bits = layout;
+            for (var role : type.roles()) {
+                if (turn.rotate(FACES[bits & 7]) == side) roles |= 1 << role.ordinal();
+                bits >>>= 3;
+            }
+            return roles;
+        }
         public BlockPos offset(ModuleSpan span, Rotation turn) {
             return new BlockPos(span.dx(key), span.dy(key), span.dz(key)).rotate(turn);
         }
@@ -89,7 +135,7 @@ public final class ModuleNet {
     @SubscribeEvent public static void register(RegisterPayloadHandlersEvent event) {
         event.registrar("1").playToServer(ModuleRace.Ask.TYPE, ModuleRace.Ask.CODEC, ModuleSession::watch)
                 .playToClient(ModuleRace.Sheet.TYPE, ModuleRace.Sheet.CODEC);
-        event.registrar("5").playToServer(Request.TYPE, Request.CODEC, ModuleSession::receive)
+        event.registrar("6").playToServer(Request.TYPE, Request.CODEC, ModuleSession::receive)
                 .playToClient(Report.TYPE, Report.CODEC)
                 .playToServer(ModuleTrial.Ask.TYPE, ModuleTrial.Ask.CODEC, ModuleSession::compare)
                 .playToClient(ModuleTrial.Log.TYPE, ModuleTrial.Log.CODEC)
@@ -109,6 +155,7 @@ public final class ModuleNet {
         for (var cell : r.cells) {
             b.writeInt(cell.sigil());
             b.writeVarInt(Block.getId(cell.shape)).writeEnum(cell.issue);
+            if (r.action == Action.CAPTURE && PortStencil.of(cell.shape) != null) b.writeVarInt(cell.layout);
         }
         b.writeVarInt(r.parts.size());
         for (var row : r.parts) b.writeVarInt(row.item).writeVarInt(row.count).writeVarInt(row.held).writeVarInt(row.boxed);
@@ -148,8 +195,11 @@ public final class ModuleNet {
             int value = b.readInt();
             int key = value & 16383;
             if (!span.valid(key)) throw new IllegalArgumentException("Invalid survey offset");
-            cells.add(new Ink(key, Block.stateById(b.readVarInt()), b.readEnum(ModuleIssue.class),
-                    value >>> 14 & 63, value >>> 20 & 63, value >>> 26));
+            var state = Block.stateById(b.readVarInt());
+            var issue = b.readEnum(ModuleIssue.class);
+            var type = action == Action.CAPTURE ? PortStencil.of(state) : null;
+            cells.add(new Ink(key, state, issue, value >>> 14 & 63, value >>> 20 & 63, value >>> 26,
+                    type == null ? 0 : Ink.readLayout(b,type)));
         }
         count = size(b, 2 * ModuleSpan.CELLS);
         var parts = new ArrayList<Material>(count);

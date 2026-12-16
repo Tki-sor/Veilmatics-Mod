@@ -185,6 +185,7 @@ registerMainTest('instrumentAreaTest', 'client.InstrumentAreaTest', sourceSets.t
 registerMainTest('processControlTest', 'client.jei.ProcessControlTest', sourceSets.test.runtimeClasspath)
 registerMainTest('jacketFacesTest', 'server.JacketFacesTest', sourceSets.test.runtimeClasspath)
 registerMainTest('frontierPauseLayoutTest', 'client.FrontierPauseLayoutTest', files(sourceSets.main.output, sourceSets.test.output))
+registerMainTest('readingSpreadTest', 'client.ReadingSpreadTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('cameraControllerTest', 'client.CameraControllerTest', sourceSets.test.runtimeClasspath)
 registerMainTest('mineralOrderTest', 'MineralOrderTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('moduleSpanTest', 'simulation.ModuleSpanTest', files(sourceSets.main.output, sourceSets.test.output))

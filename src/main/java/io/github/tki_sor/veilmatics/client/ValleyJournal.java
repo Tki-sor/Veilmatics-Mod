@@ -453,11 +453,29 @@ public final class ValleyJournal extends Screen implements WorkshopSurface {
         }
         right(g, ticket.warning().getString(), 292, 153, 96, ticket.ink());
         line(g, ticket.tally(), 15, 172, 278, PAPER);
-        line(g, ticket.tip(), 22, 194, 274, GREEN);
+        if (font.width(ticket.tip()) <= 274) line(g, ticket.tip(), 22, 194, 274, GREEN);
+        else {
+            // Dynamic item names can be longer than the translated line.
+            // Let the second line borrow the old horizontal separator.
+            rect(g, 12, 184, 284, 22, INK);
+            rect(g, 14, 186, 2, 18, 0xff297278);
+            var rows = font.split(ticket.tip(), 274);
+            for (int i = 0; i < Math.min(rows.size(), 2); i++)
+                g.text(font, rows.get(i), x + 22, y + 186 + 10 * i, GREEN, false);
+            if (rows.size() > 2 && u >= 12 && u < 296 && v >= 184 && v < 206)
+                g.setTooltipForNextFrame(ticket.tip(), g.mouseX(), g.mouseY());
+        }
     }
 
     private void line(GuiGraphicsExtractor g, Component value, int left, int top, int max, int color) {
-        g.text(font, font.plainSubstrByWidth(value.getString(), max), x + left, y + top, color, false);
+        String row = value.getString();
+        if (font.width(row) > max) {
+            row = font.plainSubstrByWidth(row, max - font.width("…")) + "…";
+            if (g.mouseX() >= x + left && g.mouseX() < x + left + max
+                    && g.mouseY() >= y + top && g.mouseY() < y + top + 10)
+                g.setTooltipForNextFrame(value, g.mouseX(), g.mouseY());
+        }
+        g.text(font, row, x + left, y + top, color, false);
     }
 
     private void right(GuiGraphicsExtractor g, String value, int edge, int top, int max, int color) {

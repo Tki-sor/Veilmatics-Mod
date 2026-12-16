@@ -2,7 +2,13 @@ package io.github.tki_sor.veilmatics.server;
 
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.*;
 
+import com.mojang.authlib.GameProfile;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import java.util.UUID;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -81,6 +87,7 @@ public final class RollStandTest {
         charge(t, cellC, 713);
         input.setItem(0, new ItemStack(Items.IRON_INGOT));
         coilIn.setItem(0, new ItemStack(Items.COPPER_INGOT));
+        forecast(t, t.absolutePos(bed), t.absolutePos(spur));
 
         t.runAfterDelay(32, () -> {
             t.assertTrue(energy(t, cellA) == 28_000 && energy(t, cap) == 0, "Braked die did not draw");
@@ -115,6 +122,38 @@ public final class RollStandTest {
                     coilOut.getItem(1), label) && energy(t, cellC) == 1013, "Named copper passed through intact");
             t.succeed();
         });
+    }
+
+    private static void forecast(GameTestHelper t, BlockPos iron, BlockPos copper) {
+        var level = t.getLevel();
+        var actor = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "drawbench"));
+        actor.setPos(Vec3.atBottomCenterOf(iron.south()));
+        WorkshopReach.update(actor.getAttribute(Attributes.BLOCK_INTERACTION_RANGE), true);
+        var first = iron.west();
+        var last = copper.east(2).above();
+        var unmarked = ModuleDrawing.capture(actor, first, last);
+        t.assertTrue(unmarked.rollers.isEmpty() && unmarked.rated.size() == 1,
+                "An open roughing pass never guesses the contents of full storage");
+        var inlet = (TransportBlockEntity) level.getBlockEntity(iron);
+        var strip = (TransportBlockEntity) level.getBlockEntity(copper);
+        inlet.toggleIntakeMark(level, new ItemStack(Items.IRON_INGOT));
+        strip.toggleIntakeMark(level, new ItemStack(Items.COPPER_INGOT));
+        var stamped = ModuleDrawing.capture(actor, last, first);
+        var lines = ModuleForecast.evaluate(level, stamped);
+        t.assertTrue(lines.size() == 3 && stamped.drawWatts == 7_000,
+                "Two regular stands and one fast stand reserve exactly 2 + 2 + 3 kW");
+        for (var line : lines) {
+            boolean winding = line.itemId() == Item.getId(COPPER_STRIP.get());
+            t.assertTrue(line.ratedMilli() == (winding ? 150_000 : 75_000)
+                    && line.ceilingMilli() == (winding ? 100_000 : 50_000),
+                    "Two overlapping work beats plus one pickup only on the first belt: " + line);
+            t.assertTrue(stamped.parts.get(line.limiting()).offset().equals((winding ? copper : iron).subtract(last)),
+                    "Both consecutive passes identify the intake that actually meters the supply");
+        }
+        t.assertTrue(stamped.rated.keySet().containsAll(java.util.List.of(Item.getId(IRON_BLANK.get()),
+                Item.getId(IRON_PLATE.get()), Item.getId(COPPER_STRIP.get()))), "Three actual products");
+        inlet.toggleIntakeMark(level, new ItemStack(Items.IRON_INGOT));
+        strip.toggleIntakeMark(level, new ItemStack(Items.COPPER_INGOT));
     }
 
     private static BarrelBlockEntity bin(GameTestHelper t, BlockPos pos) {

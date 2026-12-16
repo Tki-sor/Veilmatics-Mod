@@ -29,7 +29,7 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
     private static final int PANEL = 0xff101c22, BLUE = 0xff213744, RIM = 0xff41596a;
     private static final int TEXT = 0xffe6eee9, PALE = 0xff9db4bd, BRASS = 0xffffc079, MINT = 0xff68e7c5;
     private static final int MATERIAL = 0, RATE = 1, TRIAL = 2, PREV = 3, NEXT = 4, EXIT = 5;
-    private static final int SERVICE = 6, KITS = 7, CASES = 8, WATER = 9, FEED = 12;
+    private static final int SERVICE = 6, KITS = 7, CASES = 8, WATER = 9, ATLAS = 11, FEED = 12;
     private final boolean water;
     private final ModulePlanner planner;
     private final Report survey;
@@ -100,6 +100,7 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
     private int hit(double mouseX, double mouseY) {
         double x = mouseX - (width - W)/2, y = mouseY - (height - H)/2;
         if (y >= 4 && y < 22 && x >= W-24 && x < W-4) return EXIT;
+        if (y >= 4 && y < 22 && x >= 223 && x < 266 && !survey.cells().isEmpty()) return ATLAS;
         if (water && y >= 4 && y < 22 && x >= 178 && x < 221) return WATER;
         if (y >= 4 && y < 22 && x >= 102 && x < 177 && planner.serviceable(survey)) return SERVICE;
         if (y >= 24 && y < 42 && x >= 7 && x < W-7) return (int)(x-7)*3/(W-14);
@@ -139,6 +140,7 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
             }
             case TRIAL -> trial();
             case WATER -> ModuleWaterScreen.open(this,planner,survey);
+            case ATLAS -> Minecraft.getInstance().gui.setScreen(new ModuleAtlasScreen(this,planner,survey,report));
             case KITS -> ModulePackScreen.open(this, survey);
             case CASES -> planner.toggleKits(survey);
             case PREV -> page--;
@@ -188,9 +190,16 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
             if (hover==SERVICE) g.setTooltipForNextFrame(text("service.tip"),g.mouseX(),g.mouseY());
         }
         var span = report.span().turn(planner.turns);
-        tail(g,Component.literal(water ? Integer.toString(report.cells().size())
-                        : span.width()+"×"+span.depth()+"×"+span.height()+"   /   "+report.cells().size()),
-                x+W-31,y+9,PALE);
+        if (!water) tail(g,Component.literal(Integer.toString(report.cells().size())),x+216,y+9,PALE);
+        if (!survey.cells().isEmpty()) {
+            var tab = text("atlas.tab");
+            g.fill(x+223,y+4,x+266,y+22,hover==ATLAS ? 0xff285260 : 0xff1d343f);
+            g.fill(x+223,y+20,x+266,y+21,hover==ATLAS ? MINT : RIM);
+            WorkshopHud.text(g,tab,x+223+Math.max(2,(43-font.width(tab))/2),y+9,39,0xff96d3f3);
+            if (hover==ATLAS) g.setComponentTooltipForNextFrame(font,List.of(
+                    text("atlas.title",span.width(),span.depth(),span.height()),text("atlas.tip")),
+                    g.mouseX(),g.mouseY());
+        }
         g.text(font,"×",x+W-17,y+9,hover == EXIT ? BRASS : TEXT,false);
         for (int k = 0; k < 3; k++) {
             int a = x + 7 + Math.ceilDiv((W-14)*k,3);

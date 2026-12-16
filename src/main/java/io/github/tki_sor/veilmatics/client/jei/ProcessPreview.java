@@ -5,6 +5,7 @@ import io.github.tki_sor.veilmatics.simulation.CanopyTrial;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
+import io.github.tki_sor.veilmatics.simulation.OutfeedTrial;
 import io.github.tki_sor.veilmatics.simulation.TraceRoll;
 import io.github.tki_sor.veilmatics.simulation.DemandTrial;
 import org.jspecify.annotations.Nullable;
@@ -15,6 +16,7 @@ final class ProcessPreview {
     TraceRoll chart = TraceRoll.BLANK;
     io.github.tki_sor.veilmatics.simulation.@Nullable FlowChart hydraulic;
     @Nullable DemandTrial demand;
+    @Nullable OutfeedTrial outfeed;
     // Preserve the opening survey across JEI back/forward independently
     // of the operator's disposable plan.
     CanopyTrial.@Nullable Settings roofAtOpen, rainPlan;

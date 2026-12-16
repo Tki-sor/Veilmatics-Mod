@@ -4,6 +4,7 @@ import static io.github.tki_sor.veilmatics.client.process.ProcessArt.*;
 
 import io.github.tki_sor.veilmatics.simulation.AssemblyClock;
 import io.github.tki_sor.veilmatics.simulation.FittingMotion;
+import io.github.tki_sor.veilmatics.simulation.OutfeedTrial;
 import io.github.tki_sor.veilmatics.simulation.TrayRun;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
@@ -57,7 +58,9 @@ final class TrayCutaway {
         // The previous order exits as soon as the press releases. No
         // moving goods remain on a stopped slide during a long wait.
         double sent = (tick + 2 * line.periodTicks() - 2 * WINDOW) % line.periodTicks();
-        if (sent < 8) {
+        if (line.outlet() == TrayRun.Outlet.SPLIT) {
+            fork(g, sent);
+        } else if (sent < 8) {
             int first = 144 + (int) (sent * 4);
             finished(g, first, 57);
             if (!line.toBelt()) finished(g, first, 53);
@@ -82,10 +85,30 @@ final class TrayCutaway {
         light(g, 132, tool.stamping() || !line.paired() && tool.aligning());
     }
 
-    /// Silhouettes of the crate and the single-file rollers. Copper
-    /// runners use the same dark, three-tone shell as the two supports.
-    static void destination(GuiGraphicsExtractor g, boolean belt, int ink) {
-        if (belt) {
+    private static void fork(GuiGraphicsExtractor g, double sent) {
+        g.fill(146, 45, 179, 65, INK);
+        g.fill(146, 51, 159, 59, SHADOW);
+        g.fill(154, 47, 160, 63, STEEL);
+        g.fill(157, 47, 178, 52, SHADOW);
+        g.fill(157, 58, 178, 63, SHADOW);
+        g.fill(160, 46, 178, 47, MINT);
+        g.fill(160, 63, 178, 64, GOLD);
+        if (sent < OutfeedTrial.STROKE) {
+            float phase = (float) sent / OutfeedTrial.STROKE;
+            int x = 145 + Math.round(28 * phase);
+            int d = Math.round(4 * smooth((phase - .24F) * 2));
+            finished(g, x, 51 - d);
+            finished(g, x, 56 + d);
+        }
+    }
+
+    static void destination(GuiGraphicsExtractor g, TrayRun.Outlet outlet, int ink) {
+        if (outlet == TrayRun.Outlet.SPLIT) {
+            g.fill(156, 78, 162, 81, STEEL);
+            g.fill(161, 74, 163, 85, SILVER);
+            g.fill(163, 74, 168, 77, MINT);
+            g.fill(163, 82, 168, 85, GOLD);
+        } else if (outlet == TrayRun.Outlet.BELT) {
             g.fill(156, 79, 168, 84, INK);
             g.fill(156, 79, 168, 80, ink);
             for (int x = 157; x <= 165; x += 4) {

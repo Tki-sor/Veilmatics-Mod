@@ -30,13 +30,16 @@ record ModuleDemand(int watts, int milliItemsPerMinute, int itemId) {
         return new ModuleDemand(watts, Math.toIntExact(perMinute), raw);
     }
 
+    static ModuleDemand roll(ModuleRule.Note note, ItemLike product) {
+        boolean fast = note.number(0) == 1;
+        return batch(RollPass.ratedW(fast), product, 1, RollPass.ticks(fast));
+    }
+
     static ModuleDemand read(BlockState shell, ModuleRule.Note note) {
         var block = shell.getBlock();
         if (block instanceof RollStandBlock) {
-            boolean fast = note.number(0) == 1;
-            int peak = RollPass.ratedW(fast);
             return shell.getValue(RollStandBlock.FINISH)
-                    ? batch(peak, ContentRegistry.IRON_PLATE.get(), 1, RollPass.ticks(fast)) : power(peak);
+                    ? roll(note, ContentRegistry.IRON_PLATE.get()) : power(RollPass.ratedW(note.number(0) == 1));
         }
         if (block instanceof MechanicalPressBlock) {
             boolean fast = shell.getValue(MechanicalPressBlock.UPGRADED);
