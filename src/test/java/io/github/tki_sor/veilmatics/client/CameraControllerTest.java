@@ -29,6 +29,7 @@ public final class CameraControllerTest {
             check(!CameraController.projectionReady(), "旋转后等待新投影");
         }
         check(CameraController.yaw() == 0, "整圈归零");
+        WorkshopGaitTest.run();
         orbitAngles();
         planning();
         zoom();

@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.client.mixin;
 
 import io.github.tki_sor.veilmatics.client.CameraController;
+import io.github.tki_sor.veilmatics.client.WorkshopGait;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.ClientInput;
 import net.minecraft.client.player.KeyboardInput;
@@ -19,8 +20,19 @@ abstract class MovementMixin extends ClientInput {
         if (CameraController.planning()) {
             keyPresses = Input.EMPTY;
             moveVector = Vec2.ZERO;
-        } else {
-            moveVector = CameraController.screenMovement(moveVector, Minecraft.getInstance().player.getYRot());
+            return;
+        }
+        var player = Minecraft.getInstance().player;
+        if (player == null || player.isPassenger()) return;
+        if (!CameraController.walkFacing()) {
+            moveVector = CameraController.screenMovement(moveVector, player.getYRot());
+        } else if (WorkshopGait.hasDirection(moveVector)) {
+            // Vanilla already normalises keyboard diagonals. Rebase the
+            // intent, not the velocity; friction, sneak, sprint, item-use
+            // slowdown and actual position updates stay with vanilla.
+            player.setYRot(WorkshopGait.bearing(CameraController.yaw(), moveVector));
+            moveVector = Vec2.UNIT_Y;
+            keyPresses = WorkshopGait.localKeys(keyPresses);
         }
     }
 }

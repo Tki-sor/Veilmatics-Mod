@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import io.github.tki_sor.veilmatics.client.SettingsList;
 import io.github.tki_sor.veilmatics.client.SettingsTabs;
+import io.github.tki_sor.veilmatics.client.WorkshopMotion;
 import java.util.stream.Stream;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
@@ -66,7 +67,10 @@ abstract class SettingsPageMixin implements SettingsTabs.Page {
 
     @WrapOperation(method = "addContents", at = @At(value = "NEW", target = "net/minecraft/client/gui/components/OptionsList"))
     private OptionsList veilmatics$list(Minecraft mc, int width, OptionsSubScreen screen, Operation<OptionsList> original) {
-        return veilmatics$tabs != null ? new SettingsList(mc, width, screen) : original.call(mc, width, screen);
+        var optionsList = veilmatics$tabs != null ? new SettingsList(mc, width, screen) : original.call(mc, width, screen);
+        if (screen instanceof net.minecraft.client.gui.screens.options.AccessibilityOptionsScreen)
+            optionsList.addBig(WorkshopMotion.REDUCE);
+        return optionsList;
     }
 
     // Let vanilla find the narrator here, before it checks speech support and binds the hotkey.

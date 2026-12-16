@@ -73,6 +73,12 @@ public final class CameraController {
         return mc == null || mc.player == null ? 0 : mc.player.getBlockY();
     }
 
+    /// Suppress steering while a transition is converging on the player's
+    /// own bearing. This prevents a screen-relative turn feeding back into it.
+    public static boolean walkFacing() {
+        return controlsActive() && !planning();
+    }
+
     public static float yaw() {
         return yaw;
     }

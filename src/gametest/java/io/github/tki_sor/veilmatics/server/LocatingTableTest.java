@@ -29,6 +29,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 @EventBusSubscriber(modid = Veilmatics.MOD_ID)
 public final class LocatingTableTest {
     private static final Identifier WING = id("fitting_wing");
+    private static final Identifier RESUME = id("fitting_resume");
     private static final Identifier SPEED = id("fitting_pipeline");
     private static final BlockPos BED = new BlockPos(6, 2, 5);
     private static final BlockPos SOURCE = BED.west(2).below();
@@ -42,13 +43,14 @@ public final class LocatingTableTest {
 
     @SubscribeEvent public static void functions(RegisterEvent event) {
         event.register(Registries.TEST_FUNCTION, registry -> {
+            registry.register(RESUME, LocatingTableTest::resume);
             registry.register(WING, LocatingTableTest::valley);
             registry.register(SPEED, LocatingTableTest::pipeline);
         });
     }
 
     @SubscribeEvent public static void tests(RegisterGameTestsEvent event) {
-        for (var test : List.of(WING, SPEED)) {
+        for (var test : List.of(WING, SPEED, RESUME)) {
             var data = new TestData<>(event.registerEnvironment(test), id("workshop_test"), 540, 0, true);
             event.registerTest(test, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, test), data));
         }
@@ -115,6 +117,48 @@ public final class LocatingTableTest {
         test.assertTrue(loaded != null, "Reload fixture");
         world.removeBlockEntity(real);
         world.setBlockEntity(loaded);
+    }
+
+    /// Recover during both paid stages. A queued neighbour update may
+    /// wake both tables on the same tick as the newly loaded chunk.
+    private static void resume(GameTestHelper test) {
+        assemble(test, 0);
+        fill(test, bed(test));
+        fill(test, bed(test));
+        var output = stock(test, BED.east(2));
+        var time = test.startSequence();
+        long[] handoffs = { -1, -1 }, deliveries = { -1, -1 };
+        for (int step = 1; step <= 75; step++) {
+            time.thenExecuteAfter(1, () -> {
+                long now = test.getLevel().getGameTime();
+                if (now == bed(test).handedAt()) handoffs[handoffs[0] < 0 ? 0 : 1] = now;
+                if (now == jig(test).stamp()) deliveries[deliveries[0] < 0 ? 0 : 1] = now;
+                if (handoffs[0] >= 0 && now == handoffs[0] + 2) {
+                    var old = bank(test);
+                    reload(test, BED);
+                    reload(test, BED.east());
+                    jig(test).step(test.getLevel());
+                    test.assertValueEqual(bank(test), old, "No second charge in one paid window");
+                    test.assertValueEqual(jig(test).transferred(), handoffs[0], "Continue the slide, do not skip or repeat it");
+                    test.assertValueEqual(bed(test).handedAt(), handoffs[0], "Both ends show the same transfer");
+                }
+                if (deliveries[0] >= 0 && now == deliveries[0] + 2) {
+                    var old = bank(test);
+                    reload(test, BED.east());
+                    jig(test).step(test.getLevel());
+                    test.assertValueEqual(bank(test), old, "An overlapping delivery and handoff cannot unlock a new debit");
+                    test.assertValueEqual(jig(test).stamp(), deliveries[0], "Observe one release and return");
+                    test.assertValueEqual(output.countItem(TRANSFER_TRAY_ITEM.get()), 2, "Do not repeat a delivery");
+                }
+            });
+        }
+        time.thenExecute(() -> {
+            test.assertTrue(handoffs[0] >= 0 && handoffs[1] == deliveries[0], "Pipeline overlaps on the same tick");
+            test.assertValueEqual(deliveries[0] - handoffs[0], 20L, "Full finishing work after rejoin");
+            test.assertValueEqual(deliveries[1] - handoffs[1], 20L, "Full second finishing stroke");
+            test.assertValueEqual(output.countItem(TRANSFER_TRAY_ITEM.get()), 4, state(test));
+            test.assertValueEqual(INITIAL - bank(test), 2 * JigTableEntity.WORK_J, "No replay");
+        }).thenSucceed();
     }
 
     private static void valley(GameTestHelper test) {

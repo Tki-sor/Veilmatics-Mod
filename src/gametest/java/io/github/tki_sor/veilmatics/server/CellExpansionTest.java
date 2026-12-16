@@ -146,7 +146,29 @@ public final class CellExpansionTest {
             bin(t, dst.west(3)).setItem(0, new ItemStack(SHAFT_ITEM.get()));
             feed(t, dst.north(2).below(), SOUTH, 4000);
         });
-        seq.thenExecuteAfter(150, () -> {
+        // Reconcile the two counters against the single real destination at its
+        // first receipt. A set crossing the locator is work, never a sale.
+        int[] peak = {0, 0};
+        boolean[] handedOff = {false};
+        for (int tick = 0; tick < 150; tick++) seq.thenExecuteAfter(1, () -> {
+            var locator = ModuleBench.read(world, dst);
+            var press = ModuleBench.read(world, dst.south());
+            peak[0] = Math.max(peak[0], locator.watts());
+            peak[1] = Math.max(peak[1], press.watts());
+            t.assertValueEqual(locator.items(), 0, "Locating does not deliver an extra set");
+            if (!handedOff[0]) {
+                int delivered = bin(t, dst.south(2)).countItem(TRANSFER_TRAY_ITEM.get());
+                t.assertValueEqual(press.items(), delivered, "Meter follows actual receipts, not the slide");
+                if (delivered > 0) {
+                    t.assertValueEqual(press.batches(), 1, "One stamping");
+                    t.assertValueEqual(press.itemId(), Item.getId(TRANSFER_TRAY_ITEM.get()), "Right product on the meter");
+                    handedOff[0] = true;
+                }
+            }
+        });
+        seq.thenExecute(() -> {
+            t.assertValueEqual(peak[0], 1000, "Locator peak W");
+            t.assertValueEqual(peak[1], 1000, "Finishing peak W");
             t.assertValueEqual(bin(t, dst.south(2)).countItem(TRANSFER_TRAY_ITEM.get()), 2, "One paid set exits south");
             t.assertValueEqual(left(t, dst.north(2).below()), 1200, "Only the new supply pays both steps and the arm");
             t.assertTrue(original.charge() == 500 && original.countItem(IRON_PLATE.get()) == 2,

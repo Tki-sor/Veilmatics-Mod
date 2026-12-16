@@ -47,6 +47,7 @@ public final class WorkshopPlan {
     private static final Set<BlockPos> attempted = new HashSet<>();
     private static List<BlockPos> locked = List.of();
     private static List<Cell> blueprint = List.of();
+    private static Direction reference;
     private static Direction lockedFacing;
     private static Direction snapshotFacing;
     private static int snapshotLayer;
@@ -149,9 +150,11 @@ public final class WorkshopPlan {
         pause();
     }
 
+    static Direction reference() { return reference; }
+
     public static boolean turned() {
         var player = Minecraft.getInstance().player;
-        return lockedFacing != null && player != null && player.getDirection() != lockedFacing;
+        return lockedFacing != null && player != null && PlanPlacement.direction(player) != lockedFacing;
     }
 
     public static void markShown() {
@@ -174,6 +177,7 @@ public final class WorkshopPlan {
 
     public static void clear() {
         anchors.clear();
+        reference = null;
         axes.clear();
         unlock();
         cells = List.of();
@@ -262,7 +266,7 @@ public final class WorkshopPlan {
     }
 
     private static boolean aimedMount(Minecraft mc, BlockPos target, BlockHitResult hit) {
-        if (WorkshopPicking.drivePart(material, hit.getDirection(), mc.player.getDirection()))
+        if (WorkshopPicking.drivePart(material, hit.getDirection(), PlanPlacement.direction(mc.player)))
             return target.equals(hit.getBlockPos().relative(hit.getDirection()));
         boolean vessel = WorksCrateBlock.accepts(material) || PlanPlacement.emptyCauldron(material);
         boolean bracket = PlanPlacement.anchorPart(material);
@@ -338,6 +342,7 @@ public final class WorkshopPlan {
         if (pos == null || !anchors.isEmpty() && anchors.getLast().equals(pos)) return;
         if (!anchors.isEmpty()) axes.add(xFirst);
         else {
+            reference = PlanPlacement.direction(Minecraft.getInstance().player);
             pinnedState = firstAnchorState(pos);
             pinnedSeat = cursorSeat;
         }
@@ -365,6 +370,7 @@ public final class WorkshopPlan {
         } else if (!anchors.isEmpty()) {
             anchors.removeLast();
             if (anchors.isEmpty()) {
+                reference = null;
                 pinnedState = null;
                 pinnedSeat = null;
             }
@@ -409,7 +415,7 @@ public final class WorkshopPlan {
         if (awaitingRefill()) {
             int amount = trayAmount();
             if (amount > 0 && shown && !mc.gui.hud.isHidden() && CameraController.projectionReady()
-                    && snapshotLayer == CameraController.layer() && snapshotFacing == mc.player.getDirection()) {
+                    && snapshotLayer == CameraController.layer() && snapshotFacing == PlanPlacement.direction(mc.player)) {
                 int expected = new KitOrder(material.getItem(), amount).button();
                 ClientPacketDistributor.sendToServer(new SiteCaseItem.Pick(slot, -2, expected));
             }
@@ -417,7 +423,7 @@ public final class WorkshopPlan {
         }
         if (!sync(mc) || !CameraController.planning() || running || anchors.isEmpty()
                 || !shown || mc.gui.hud.isHidden() || mc.isPaused() || !CameraController.projectionReady() || snapshotLayer != CameraController.layer()
-                || snapshotFacing != mc.player.getDirection() || turned() || invalidPipe() || PlacementAck.pending()) return;
+                || snapshotFacing != PlanPlacement.direction(mc.player) || turned() || invalidPipe() || PlacementAck.pending()) return;
         if (!confirmed()) {
             if (CameraController.worldPointer()) WorkshopPicking.update(mc);
             var end = endpoint();
@@ -465,7 +471,7 @@ public final class WorkshopPlan {
             return;
         }
         if (turned() || timedOut()) running = false;
-        var facing = CameraController.projectionReady() ? mc.player.getDirection() : null;
+        var facing = CameraController.projectionReady() ? PlanPlacement.direction(mc.player) : null;
         if (snapshotFacing != facing || snapshotLayer != CameraController.layer()) shown = false;
         snapshotFacing = facing;
         snapshotLayer = CameraController.layer();

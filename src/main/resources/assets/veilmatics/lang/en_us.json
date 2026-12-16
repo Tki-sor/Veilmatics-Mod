@@ -4819,6 +4819,8 @@
   "tabs.veilmatics.display": "Display",
   "tabs.veilmatics.audio": "Sound",
   "tabs.veilmatics.controls": "Controls",
+  "options.veilmatics.reduce_motion": "Reduce Motion",
+  "options.veilmatics.reduce_motion.hint": "Switch camera views instantly and keep the pause and settings panels still.",
   "tabs.veilmatics.access": "Access",
   "tabs.veilmatics.monitor": "Screen",
   "tabs.veilmatics.quality": "Quality",

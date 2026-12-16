@@ -116,11 +116,6 @@ public final class ClientEntry {
         if (plan) CameraController.togglePlan(mc.player.position(), mc.level);
         else if (module && !toggle) ModulePlanner.toggle();
         else if (mode && !toggle && !ModulePlanner.active()) WorkshopMode.toggle(mc);
-        // 水平放置方向由原版玩家朝向决定。不要把俯视镜头的俯角写入玩家。
-        if (mc.player.getYRot() != CameraController.yaw() && !mc.player.isPassenger()) {
-            mc.player.setYRot(CameraController.yaw());
-            mc.player.setYHeadRot(CameraController.yaw());
-        }
         if (CameraController.planning()) {
             if (ModulePlanner.active()) ModulePlanner.keys(clear, undo, anchor, axis, decrease, increase, confirm);
             else if (clear) WorkshopPlan.clear();
@@ -142,6 +137,7 @@ public final class ClientEntry {
 
     @SubscribeEvent
     public static void updatePlan(ClientTickEvent.Post event) {
+        WorkshopGait.settle();
         ModulePlanner.tick();
         if (!ModulePlanner.active()) WorkshopPlan.tick();
     }

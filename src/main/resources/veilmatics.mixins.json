@@ -18,6 +18,7 @@
     "SettingsMixin",
     "SettingsPageMixin",
     "NarratorDefaultMixin",
+    "MotionOptionsMixin",
     "VanillaTutorialMixin",
     "WorkshopToastMixin",
     "WorkshopVisibleToastMixin",

@@ -4819,6 +4819,8 @@
   "tabs.veilmatics.display": "显示",
   "tabs.veilmatics.audio": "声音",
   "tabs.veilmatics.controls": "按键",
+  "options.veilmatics.reduce_motion": "减少动态效果",
+  "options.veilmatics.reduce_motion.hint": "镜头切换时直接就位，暂停菜单和设置页不再滑动。",
   "tabs.veilmatics.access": "辅助",
   "tabs.veilmatics.monitor": "屏幕",
   "tabs.veilmatics.quality": "画质",

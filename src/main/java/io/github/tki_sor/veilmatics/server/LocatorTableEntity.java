@@ -221,20 +221,25 @@ public final class LocatorTableEntity extends AssemblyBed {
     @Override protected void saveAdditional(ValueOutput out) {
         super.saveAdditional(out);
         out.putInt("spring", charge);
+        if (handedAt >= 0) out.putLong("handoff", handedAt);
+        if (paidAt >= 0) {
+            out.putLong("paid", paidAt);
+            out.putInt("draw", lastDraw);
+        }
     }
 
     @Override protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         charge = Math.clamp(input.getIntOr("spring", 0), 0, WORK_J);
+        paidAt = input.getLongOr("paid", -100);
+        handedAt = input.getLongOr("handoff", -100);
+        lastDraw = Math.clamp(input.getIntOr("draw", 0), 0, JigTableEntity.STEP_J);
         if (input.getIntOr("display", -1) < 0) return;
         product = input.read("workpiece", Identifier.CODEC).flatMap(BuiltInRegistries.ITEM::getOptional).orElse(Items.AIR);
         for (int i = 0; i < SLOTS; i++) stencil[i] = input.read("icon" + i, Identifier.CODEC)
                 .flatMap(BuiltInRegistries.ITEM::getOptional).orElse(Items.AIR);
         phase = Phase.values()[Math.clamp(input.getIntOr("status", 0), 0, Phase.values().length - 1)];
         issue = Math.clamp(input.getIntOr("missing", -1), -1, SLOTS - 1);
-        paidAt = input.getLongOr("paid", -100);
-        handedAt = input.getLongOr("handoff", -100);
-        lastDraw = input.getIntOr("draw", 0);
         direction = Direction.from3DDataValue(input.getIntOr("ramp", Direction.NORTH.ordinal()));
     }
 

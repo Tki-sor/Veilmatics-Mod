@@ -66,6 +66,13 @@ public final class PlanPlacement {
 
     private PlanPlacement() {}
 
+    /// The camera sets a draft's reference once. Walking is never a rotate command.
+    public static Direction direction(net.minecraft.world.entity.player.Player player) {
+        if (!CameraController.active() || player != Minecraft.getInstance().player) return player.getDirection();
+        var fixed = WorkshopPlan.reference();
+        return fixed != null ? fixed : Direction.fromYRot(CameraController.yaw());
+    }
+
     public static boolean authorized(InteractionHand hand, BlockHitResult hit, BlockPos target) {
         return hand == InteractionHand.MAIN_HAND && active != null && active.hit == hit && active.pos.equals(target);
     }
@@ -104,49 +111,49 @@ public final class PlanPlacement {
             var guide = BlockStateProperties.HORIZONTAL_FACING;
             state = state.setValue(guide, state.is(ContentRegistry.PALLET_RACK.get())
                     && below.getBlock() instanceof PalletFrameBlock
-                    ? below.getValue(guide) : player.getDirection().getOpposite());
+                    ? below.getValue(guide) : direction(player).getOpposite());
         } else if (state.is(ContentRegistry.ROUTE_FLAG.get())) {
-            state = RouteFlagBlock.orient(player.level(), pos, state, player.getDirection().getOpposite());
+            state = RouteFlagBlock.orient(player.level(), pos, state, direction(player).getOpposite());
         } else if (state.is(ContentRegistry.CRANE_STOP.get())) {
             var rail = Minecraft.getInstance().level.getBlockState(pos.below());
             if (!rail.is(ContentRegistry.CRANE_RAIL.get())) return null;
             state = state.setValue(BlockStateProperties.HORIZONTAL_AXIS, rail.getValue(BlockStateProperties.HORIZONTAL_AXIS));
         } else if (state.is(ContentRegistry.CRANE_RAIL.get())) {
-            var axis = preferred != null && preferred.isHorizontal() ? preferred : player.getDirection().getAxis();
+            var axis = preferred != null && preferred.isHorizontal() ? preferred : direction(player).getAxis();
             state = state.setValue(BlockStateProperties.HORIZONTAL_AXIS, axis);
         } else if (state.getBlock() instanceof io.github.tki_sor.veilmatics.server.RopeMastBlock section) {
             return section.preview(player.level(), pos);
         } else if (state.getBlock() instanceof SpanMastBlock mast) {
-            state = mast.orient(player.level(), pos, player.getDirection().getOpposite(), player.isSecondaryUseActive());
+            state = mast.orient(player.level(), pos, direction(player).getOpposite(), player.isSecondaryUseActive());
         } else if (state.getBlock() instanceof MoonLensBlock) {
-            return MoonLensBlock.align(player.level(), pos, state, player.getDirection());
+            return MoonLensBlock.align(player.level(), pos, state, direction(player));
         } else if (state.getBlock() instanceof HeliostatBlock) {
-            return HeliostatBlock.align(player.level(), pos, state, player.getDirection());
+            return HeliostatBlock.align(player.level(), pos, state, direction(player));
         } else if (state.is(ContentRegistry.DEMAND_WATCH.get())) {
-            return state.setValue(BlockStateProperties.HORIZONTAL_FACING, player.getDirection().getOpposite());
+            return state.setValue(BlockStateProperties.HORIZONTAL_FACING, direction(player).getOpposite());
         } else if (state.getBlock() instanceof DuskGlassBlock) {
-            return DuskGlassBlock.align(player.level(), pos, state, player.getDirection());
+            return DuskGlassBlock.align(player.level(), pos, state, direction(player));
         } else if (state.getBlock() instanceof ShaftForkBlock) {
-            return ShaftForkBlock.align(player.level(), pos, state, player.getDirection().getOpposite());
+            return ShaftForkBlock.align(player.level(), pos, state, direction(player).getOpposite());
         } else if (state.getBlock() instanceof WireBridgeBlock) {
             return WireBridgeBlock.align(player.level(), pos, state);
         } else if (state.getBlock() instanceof YardLightBlock || state.getBlock() instanceof YardLightBlock.Receiver) {
-            state = YardLightBlock.orient(player.level(), pos, state, player.getDirection().getOpposite());
+            state = YardLightBlock.orient(player.level(), pos, state, direction(player).getOpposite());
         } else if (frontOutputMachine(state) || state.is(ContentRegistry.SHAFT_ELBOW.get())
                 || state.is(ContentRegistry.PICKING_BENCH.get())) {
-            state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, player.getDirection().getOpposite());
+            state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, direction(player).getOpposite());
         } else if (state.is(ContentRegistry.STOCK_GATE.get())) {
-            state = state.setValue(StockGateBlock.SOURCE, player.getDirection());
+            state = state.setValue(StockGateBlock.SOURCE, direction(player));
         } else if (readsStock(state) || state.is(ContentRegistry.LANDING_HEAD.get()) || state.is(ContentRegistry.BANDER.get())
                 || state.is(ContentRegistry.CAM_DRUM.get()) || state.is(ContentRegistry.GAP_WATCH.get())
                 || state.is(ContentRegistry.RATIO_BALANCE.get()) || state.is(ContentRegistry.WET_TOWER.get())
                 || state.is(ContentRegistry.WITNESS_RELAY.get())
                 || state.is(ContentRegistry.DEVIATION_RELAY.get())
                 || state.is(ContentRegistry.BRIDGE_CRANE.get()) || state.is(ContentRegistry.ROPEWAY_STATION.get())) {
-            state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, player.getDirection());
+            state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, direction(player));
         }
         if (state.getBlock() instanceof TransportBlock.Horizontal) {
-            return state.setValue(BlockStateProperties.HORIZONTAL_FACING, output == null ? player.getDirection() : output);
+            return state.setValue(BlockStateProperties.HORIZONTAL_FACING, output == null ? direction(player) : output);
         }
         if (preferred != null && state.hasProperty(BlockStateProperties.AXIS)) {
             state = state.setValue(BlockStateProperties.AXIS, preferred);
@@ -703,7 +710,7 @@ public final class PlanPlacement {
         boolean port = conductor && powerPort(base, face, stack);
         if (conductor && !port && (inlinePart(base) || base.is(ContentRegistry.WIRE_BRIDGE.get()))) return null;
         boolean bridge = projected == null && stack.is(ContentRegistry.HEAT_BRIDGE_ITEM.get())
-                && bridgeSupport(base, face, player.getDirection().getOpposite());
+                && bridgeSupport(base, face, direction(player).getOpposite());
         boolean shaft = projected == null && shaftMount(stack, base, face);
         if (shaft && waterShaftLoad(base) && !level.getBlockState(pos).isAir()) return null;
         boolean wheel = stack.is(ContentRegistry.WATER_WHEEL_ITEM.get());
@@ -722,7 +729,7 @@ public final class PlanPlacement {
         if (base.is(ContentRegistry.SHAFT_ELBOW.get()) && (!shaft || siblings != null || desired == null
                 || !level.getBlockState(pos).isAir() || !WorkshopPlan.aimedSingle(pos, desired.getBlock()))) return null;
         boolean clutchEnd = !wheel && projected == null && base.is(ContentRegistry.SHAFT_CLUTCH.get()) && shaftEnd(base, face)
-                && WorkshopPicking.drivePart(stack, face, player.getDirection());
+                && WorkshopPicking.drivePart(stack, face, direction(player));
         if (stack.is(ContentRegistry.SHAFT_CLUTCH_ITEM.get())
                 && (base.is(ContentRegistry.SHAFT.get()) || base.is(ContentRegistry.WATER_WHEEL.get()))
                 && base.getValue(BlockStateProperties.AXIS) != face.getAxis()) return null;

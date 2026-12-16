@@ -94,7 +94,7 @@ public final class WorkshopPicking {
                 boolean sensor = held.is(ContentRegistry.STOCK_SENSOR_ITEM.get());
                 boolean tally = held.is(ContentRegistry.TALLY_COUNTER_ITEM.get());
                 boolean bridge = held.is(ContentRegistry.HEAT_BRIDGE_ITEM.get());
-                boolean drive = drivePart(held, face, player.getDirection());
+                boolean drive = drivePart(held, face, PlanPlacement.direction(player));
                 boolean collector = held.is(ContentRegistry.AMETHYST_COLLECTOR_ITEM.get());
                 boolean vessel = WorksCrateBlock.accepts(held) || PlanPlacement.emptyCauldron(held);
                 boolean bracket = PlanPlacement.anchorPart(held);
@@ -114,7 +114,7 @@ public final class WorkshopPicking {
                     boolean contact;
                     if (sensor) contact = PlanPlacement.stockSupport(base);
                     else if (tally) contact = base.getBlock() instanceof TransportBlock;
-                    else if (bridge) contact = PlanPlacement.bridgeSupport(base, face, player.getDirection().getOpposite());
+                    else if (bridge) contact = PlanPlacement.bridgeSupport(base, face, PlanPlacement.direction(player).getOpposite());
                     else if (collector) contact = PlanPlacement.collectorCap(level, target, base, held, face);
                     else if (vessel) contact = PlanPlacement.vesselMount(base, held, face);
                     else if (bracket) contact = PlanPlacement.frameMount(base, held, face);

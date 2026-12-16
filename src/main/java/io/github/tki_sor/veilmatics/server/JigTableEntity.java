@@ -179,6 +179,7 @@ public final class JigTableEntity extends AssemblyBed {
     @Override public void onLoad() {
         super.onLoad();
         if (level instanceof ServerLevel server) {
+            if (retry > server.getGameTime() + STEP) retry = server.getGameTime() + STEP;
             resolve(server);
             wake(server, 1);
         }
@@ -556,6 +557,19 @@ public final class JigTableEntity extends AssemblyBed {
     @Override protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         output.putInt("motor", charge);
+        // The two tables share one paid deadline. Chunk activation or a
+        // second neighbour notification must not advance a second step.
+        if (retry > 0) output.putLong("next", retry);
+        if (stamp >= 0) output.putLong("stroke", stamp);
+        if (transferred >= 0) {
+            output.putLong("transfer", transferred);
+            output.putInt("transfer_side", origin.ordinal());
+            output.putInt("transfer_face", heading.ordinal());
+        }
+        if (paidAt >= 0) {
+            output.putLong("paid", paidAt);
+            output.putInt("draw", lastDraw);
+        }
         if (quota > 0) {
             output.putInt("goal", quota);
             if (token != 0) output.putLong("claim", token);
@@ -580,20 +594,21 @@ public final class JigTableEntity extends AssemblyBed {
         token = quota > 0 ? input.getLongOr("claim", 0) : 0;
         stocked = Math.clamp(input.getIntOr("booked", 0), 0, quota);
         shipped = Math.clamp(input.getIntOr("sent", 0), 0, quota - stocked);
+        stamp = input.getLongOr("stroke", -100);
+        transferred = input.getLongOr("transfer", -100);
+        origin = Direction.from3DDataValue(input.getIntOr("transfer_side", Direction.SOUTH.ordinal()));
+        heading = Direction.from3DDataValue(input.getIntOr("transfer_face", Direction.SOUTH.ordinal()));
+        paidAt = input.getLongOr("paid", -100);
+        lastDraw = Math.clamp(input.getIntOr("draw", 0), 0, STEP_J);
         if (input.getIntOr("display", -1) >= 0) {
             for (int i = 0; i < SLOTS; i++) stencil[i] = item(input, "icon" + i);
             issue = Math.clamp(input.getIntOr("issue", -1), -1, SLOTS - 1);
             slide = input.getIntOr("pending", 0);
-            stamp = input.getLongOr("stroke", -100);
             paired = input.getBooleanOr("paired", false);
-            transferred = input.getLongOr("transfer", -100);
-            origin = Direction.from3DDataValue(input.getIntOr("transfer_side", Direction.SOUTH.ordinal()));
-            heading = Direction.from3DDataValue(input.getIntOr("transfer_face", Direction.SOUTH.ordinal()));
-            paidAt = input.getLongOr("paid", -100);
-            lastDraw = input.getIntOr("draw", 0);
             phase = Phase.values()[Math.clamp(input.getIntOr("phase", 0), 0, Phase.values().length - 1)];
             return;
         }
+        retry = input.getLongOr("next", 0);
         batch = input.read("slide", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
         slide = batch.getCount();
         imprint = null;
