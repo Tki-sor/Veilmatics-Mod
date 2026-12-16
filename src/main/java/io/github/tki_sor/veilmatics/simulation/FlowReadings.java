@@ -33,14 +33,39 @@ public final class FlowReadings {
     /// Only while the pen is out. One reusable table per actual observer, no per-block listeners.
     public static final class Batch {
         private final long[] readings = new long[LIMIT];
-        private final int[] table = new int[1024];
+        // One-based links: slot 0 holds head and tail. Keep addresses in order of
+        // their LAST delivery: a branch can switch direction twice in a single
+        // observation. An ordinary insertion-ordered batch would replay its first turn.
+        private final short[] table = new short[1024];
+        private final short[] before = new short[LIMIT + 1], after = new short[LIMIT + 1];
         private int count;
         private boolean clipped;
         public boolean clipped() { return clipped; }
         public int size() { return count; }
-        public long[] snapshot() { return Arrays.copyOf(readings, count); }
+        public long[] snapshot() {
+            long[] result = new long[count];
+            int cursor = after[0];
+            for (int i = 0; i < count; i++, cursor = after[cursor]) result[i] = readings[cursor - 1];
+            return result;
+        }
+
+        private void append(short link) {
+            before[link] = before[0];
+            after[before[0]] = link;
+            after[link] = 0;
+            before[0] = link;
+        }
+
+        private void touch(short link) {
+            if (link == before[0]) return;
+            after[before[link]] = after[link];
+            before[after[link]] = before[link];
+            append(link);
+        }
+
         public void clear() {
-            if (count != 0) Arrays.fill(table, 0);
+            if (count != 0) Arrays.fill(table, (short) 0);
+            before[0] = after[0] = 0;
             count = 0;
             clipped = false;
         }
@@ -55,6 +80,7 @@ public final class FlowReadings {
                     if (total > Integer.MAX_VALUE) clipped = true;
                     int sum = (int) Math.min(Integer.MAX_VALUE, total);
                     readings[i] = measured(address, sum);
+                    touch(table[slot]);
                     return;
                 }
                 slot = slot + 1 & 1023;
@@ -64,7 +90,8 @@ public final class FlowReadings {
                 return;
             }
             readings[count++] = measured(address, amountMb);
-            table[slot] = count;
+            table[slot] = (short) count;
+            append(table[slot]);
         }
     }
 
