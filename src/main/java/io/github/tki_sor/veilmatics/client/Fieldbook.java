@@ -1485,6 +1485,7 @@ public final class Fieldbook {
         private void material(GuiGraphicsExtractor g,FieldbookKit.Need need,int left,int top,int width) {
             var stack=need.item().getDefaultInstance();
             var label=panel==Panel.INGREDIENTS && need.item()==Items.OAK_PLANKS ? msg("layout.planks")
+                    : panel!=Panel.INGREDIENTS && need.item()==Items.BARREL ? msg("layout.storage")
                     : panel==Panel.INPUTS && mineProject() && need.item()==Items.COAL ? msg("advance.mine_fuel")
                     : stack.getHoverName();
             String amount=need.have()+" / "+need.required();
