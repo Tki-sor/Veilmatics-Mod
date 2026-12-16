@@ -912,6 +912,22 @@ public final class HydraulicGameTests {
             t.assertValueEqual(stored(t,end), 500, "water bypasses a full spring");
             t.assertValueEqual(stored(t,seat.above(4)), 6999, "bypass also consumes water");
             t.assertValueEqual(EnergyBuffer.storedJ(level,shaft,state), 4000, "no overcharge");
+            // Idle re-seats must reach already watching clients as well as new ones.
+            var spindle = level.getBlockEntity(shaft);
+            var base = MachinePorts.resolve(level,shaft,state);
+            for (var feed : Direction.values()) {
+                var spout = feed.getOpposite();
+                var tap = feed.getAxis().isVertical() ? WEST : UP;
+                var set = base.with(MachinePorts.Role.WATER, feed)
+                        .with(MachinePorts.Role.PRODUCT, spout).with(MachinePorts.Role.POWER_OUT,tap);
+                t.assertTrue(set.write(level,shaft,state), "route " + feed);
+                int pins = feed.get3DDataValue() | spout.get3DDataValue()<<3 | tap.get3DDataValue()<<6;
+                var tag = spindle.getUpdateTag(level.registryAccess());
+                t.assertValueEqual(tag.getIntOr("runner_pins", -1),pins,"live couplers " + feed);
+                t.assertValueEqual(tag.getIntOr("joules",-1),4000,"re-seating cannot spend work");
+            }
+            t.assertTrue(base.write(level,shaft,state), "restore default runner");
+            t.assertValueEqual(stored(t,seat.above(4)),6999,"re-seating cannot spend water");
         }).thenSucceed();
     }
 

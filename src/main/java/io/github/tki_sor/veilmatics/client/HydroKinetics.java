@@ -58,6 +58,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         float contactA, contactB;
         int gear;
         Port inlet = Port.REAR, outlet = Port.FRONT;
+        Port brush = Port.FRONT;
         float yaw, pitch, turns, head, discharge;
         int lamp, releaseMb, ore;
         SolidView eye = SolidView.RELATIVE;
@@ -99,7 +100,12 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         state.yoke = entity instanceof SupplyYokeBlock.ContactSet;
         state.mine = entity instanceof MineHead;
         if (entity instanceof HeadRunnerBlock.Spindle runner) {
-            state.yaw = yaw(block.getValue(HeadRunnerBlock.FACING));
+            Direction front = block.getValue(HeadRunnerBlock.FACING);
+            state.yaw = yaw(front);
+            int pins = runner.pins();
+            state.inlet = CellEnvelope.port(front, Direction.from3DDataValue(pins & 7));
+            state.outlet = CellEnvelope.port(front, Direction.from3DDataValue(pins >>> 3 & 7));
+            state.brush = CellEnvelope.port(front, Direction.from3DDataValue(pins >>> 6 & 7));
             state.lamp = runner.stage().ordinal();
             state.gear = runner.notches();
             state.turns = runner.turns(now, partial);

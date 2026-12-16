@@ -31,6 +31,7 @@ enum ProcessLayout {
     HEARTH(AlloyPlate::background, AlloyPlate::slots, AlloyPlate::new),
     SLUICE(WashPlate::background, WashPlate::slots, WashPlate::new),
     PUMP("pump", PumpPlate::slots, PumpPlate::new),
+    RUNNER("head_bench", RunnerPlate::slots, RunnerPlate::new),
     ARCH("saddle_bench", SaddlePlate::slots, SaddlePlate::new),
     CANOPY("canopy", CanopyPlate::slots, CanopyPlate::new),
     SURGE("surge", SurgePlate::slots, SurgePlate::new),
@@ -55,11 +56,13 @@ enum ProcessLayout {
     RACK("warehouse", WarehousePlate::slots, WarehousePlate::new),
     PICKER("swing_picker", PickerPlate::slots, PickerPlate::new),
     DIE_TABLE("die_table", JigPlate::slots, JigPlate::new),
+    FOLLOWER("die_follower", FollowerPlate::slots, FollowerPlate::new),
     CASES("case_exchange", StowagePlate::slots, StowagePlate::new),
     PACK("banding", BandingPlate::slots, BandingPlate::new),
     SHUTTLE("shuttle_bench", ShuttlePlate::slots, ShuttlePlate::new),
     LEVEL("float_bench", FloatPlate::slots, FloatPlate::new),
     ECHO("echo_bench", EchoPlate::slots, EchoPlate::new),
+    TEE_VANE("vane_bench", VanePlate::slots, VanePlate::new),
     EQUALIZER("level_bench", LevelPlate::slots, LevelPlate::new),
     GALLERY("gallery_bench", GalleryPlate::slots, GalleryPlate::new),
     WITNESS("witness_bench", WitnessPlate::slots, WitnessPlate::new),
@@ -140,6 +143,7 @@ enum ProcessLayout {
             case "warehousing/courier" -> PRISM;
             case "warehousing/swing_picker" -> PICKER;
             case "warehousing/die_table" -> DIE_TABLE;
+            case "warehousing/die_follower" -> FOLLOWER;
             case "warehousing/case_exchange" -> CASES;
             case "warehousing/banding" -> PACK;
             case "steam_power/surge_cooling" -> JACKET;
@@ -147,9 +151,11 @@ enum ProcessLayout {
             case "steam_power/heat_bank" -> RECUPERATOR;
             case "pumping/surge_buffer" -> SURGE;
             case "pumping/rain_catchment" -> CANOPY;
+            case "pumping/head_runner" -> RUNNER;
             case "pumping/saddle" -> ARCH;
             case "interlock/level" -> LEVEL;
             case "interlock/echo" -> ECHO;
+            case "interlock/sight_glass" -> TEE_VANE;
             case "interlock/equalizer" -> EQUALIZER;
             case "interlock/gallery" -> GALLERY;
             case "interlock/witness" -> WITNESS;

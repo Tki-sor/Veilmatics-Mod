@@ -75,6 +75,12 @@ public final class HeadRunnerBlock extends Block implements EnergyBuffer.Host, P
         return amount;
     }
 
+    static void reseat(ServerLevel level, BlockPos pos, BlockState state) {
+        // Publish the three pins even when no water or energy is moving.
+        // This is a visual re-seat, not a paid stroke or a simulation tick.
+        level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
+    }
+
     @Override protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
         if (level instanceof ServerLevel server && !old.is(this))
             server.scheduleTick(pos, this, HeadDrop.TICKS);
@@ -88,6 +94,8 @@ public final class HeadRunnerBlock extends Block implements EnergyBuffer.Host, P
         IDLE, HOLD, SEAT, LOCKED, EMPTY, CREST, OUTLET, LOOP, RANGE, FULL, FLOW, SPILL;
         private final String key = "status.veilmatics.head_runner." + name().toLowerCase(Locale.ROOT);
         public Component label() { return Component.translatable(key); }
+        private static final Stage[] LIST = values();
+        public static Stage decode(int id) { return id >= 0 && id < LIST.length ? LIST[id] : IDLE; }
     }
 
     @Override protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
@@ -102,6 +110,10 @@ public final class HeadRunnerBlock extends Block implements EnergyBuffer.Host, P
     }
 
     private Stage transfer(ServerLevel level, BlockPos pos, BlockState state, Spindle spindle) {
+        spindle.sourceMb = -1;
+        spindle.reserveMb = 0;
+        spindle.delta16 = 8;
+        spindle.steps = 0;
         if (!PowerDispatch.terminalOpen(level, pos)) return Stage.HOLD;
         var ports = MachinePorts.resolve(level, pos, state);
         Direction feed = ports.side(Role.WATER), spout = ports.side(Role.PRODUCT);
@@ -111,16 +123,20 @@ public final class HeadRunnerBlock extends Block implements EnergyBuffer.Host, P
                 || !(level.getBlockState(seat).getBlock() instanceof SurgeTankBlock)) return Stage.SEAT;
         var supply = FluidLine.fromPump(level, seat, feed.getOpposite());
         if (!supply.hasReserve()) return Stage.SEAT;
-        if (supply.available() == 0) return supply.hasReserveWater() ? Stage.LOCKED : Stage.EMPTY;
         var tank = ProcessBuffer.get(level, seat, false);
         if (tank == null) return Stage.EMPTY;
+        spindle.sourceMb = tank.stock(level);
+        spindle.reserveMb = ProcessBuffer.valve(level, seat).floorMb();
+        if (supply.available() == 0) return supply.hasReserveWater() ? Stage.LOCKED : Stage.EMPTY;
         var delivery = FluidLine.fromPump(level, pos.relative(spout), spout.getOpposite());
         if (delivery.exhausted()) return Stage.RANGE;
         if (delivery.hasReserve()) return Stage.LOOP;
         if (delivery.machines() == 0) return Stage.OUTLET;
-        if (delivery.room() == 0) return Stage.FULL;
         int delta16 = 16 * seat.getY() - delivery.crest16(pos);
-        int stock = tank.stock(level);
+        int stock = spindle.sourceMb;
+        spindle.delta16 = delta16;
+        spindle.steps = HeadDrop.steps(stock, delta16);
+        if (delivery.room() == 0) return Stage.FULL;
         var budget = HeadDrop.pass(stock, supply.available(), delivery.room(), delta16);
         if (budget.movedMb() == 0) return Stage.CREST;
         int delivered = supply.passTo(delivery, budget.movedMb());
@@ -128,6 +144,7 @@ public final class HeadRunnerBlock extends Block implements EnergyBuffer.Host, P
         // Charge only the final root commit. Neither sampling nor a rolled
         // back split creates work. The nozzle stays open even at full charge.
         if (delivered < budget.movedMb()) budget = HeadDrop.pass(stock, delivered, delivered, delta16);
+        spindle.sourceMb -= delivered;
         return spindle.record(budget, level.getGameTime());
     }
 
@@ -147,7 +164,24 @@ public final class HeadRunnerBlock extends Block implements EnergyBuffer.Host, P
     /// sixteenths of a joule persist. Animation is leased by a paid stroke.
     public static final class Spindle extends EnergyBuffer {
         private Stage stage = Stage.IDLE;
+        // Sample only the already authorised inlet and completed outlet sweep.
+        // The open menu reuses this receipt instead of rebuilding the graph.
+        int sourceMb = -1, reserveMb, delta16 = 8;
         private int rest, rim, last, steps, earned;
+        private int clientPins = -1;
+
+        public int pins() {
+            if (level instanceof ServerLevel server) {
+                var ports = MachinePorts.resolve(server, worldPosition, getBlockState());
+                return ports.side(Role.WATER).get3DDataValue()
+                        | ports.side(Role.PRODUCT).get3DDataValue() << 3
+                        | ports.side(Role.POWER_OUT).get3DDataValue() << 6;
+            }
+            if (clientPins >= 0) return clientPins;
+            var facing = getBlockState().getValue(FACING);
+            return Direction.UP.get3DDataValue() | facing.getClockWise().get3DDataValue() << 3
+                    | facing.get3DDataValue() << 6;
+        }
         private long start;
 
         private Spindle(BlockPos pos, BlockState state) { super(pos, state); }
@@ -178,7 +212,7 @@ public final class HeadRunnerBlock extends Block implements EnergyBuffer.Host, P
         private void idle(Stage reason) {
             if (stage == reason && last == 0) return;
             stage = reason;
-            last = steps = earned = 0;
+            last = earned = 0;
             sync();
         }
 
@@ -214,12 +248,13 @@ public final class HeadRunnerBlock extends Block implements EnergyBuffer.Host, P
             if (joules() > HeadDrop.CAPACITY_J) super.store(HeadDrop.CAPACITY_J);
             rest = joules() == HeadDrop.CAPACITY_J ? 0
                     : Math.clamp(input.getIntOr("head_remainder", 0), 0, HeadDrop.MAX_STEPS - 1);
+            clientPins = input.getIntOr("runner_pins", -1);
             rim = Math.clamp(input.getIntOr("rim", 0), 0, 999);
             last = Math.clamp(input.getIntOr("stroke", 0), 0, HeadDrop.STROKE_MB);
             start = input.getLongOr("time", 0);
             steps = Math.clamp(input.getIntOr("steps", 0), 0, HeadDrop.MAX_STEPS);
             int id = input.getIntOr("mode", 0);
-            stage = id >= 0 && id < Stage.values().length ? Stage.values()[id] : Stage.IDLE;
+            stage = Stage.decode(id);
         }
 
         @Override public ClientboundBlockEntityDataPacket getUpdatePacket() {
@@ -228,6 +263,7 @@ public final class HeadRunnerBlock extends Block implements EnergyBuffer.Host, P
         @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
             var tag = new CompoundTag();
             tag.putInt("joules", joules());
+            tag.putShort("runner_pins", (short) pins());
             tag.putInt("rim", rim);
             tag.putInt("mode", stage.ordinal());
             if (last > 0) {

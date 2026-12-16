@@ -72,6 +72,8 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
                 new ItemStack(ContentRegistry.TRACE_ROLL.get())), text("echo.intro"), text("echo.safe"));
         registration.addItemStackInfo(List.of(new ItemStack(ContentRegistry.RATIO_BALANCE_ITEM.get())),
                 text("balance.tags"), text("balance.brakes"), text("balance.spare"));
+        registration.addItemStackInfo(List.of(new ItemStack(ContentRegistry.FLOW_VANE_ITEM.get())),
+                text("fork.eye"), text("fork.read"), text("fork.setting"), text("fork.backflow"), text("fork.relay"));
         registration.addItemStackInfo(List.of(new ItemStack(ContentRegistry.DEVIATION_RELAY_ITEM.get()),
                 new ItemStack(ContentRegistry.INDICATOR_ROD_ITEM.get())),
                 text("level.relay"), text("level.rod"), text("level.wiring"), text("level.alarm"));

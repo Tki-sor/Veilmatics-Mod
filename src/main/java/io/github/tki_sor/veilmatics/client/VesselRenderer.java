@@ -42,7 +42,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
 
     public static final class State extends BlockEntityRenderState {
         static final int HIDDEN = 0, TANK = 1, BOILER = 2, CELL = 3, ASSEMBLER = 4, FORGE = 5,
-                QUENCH = 6, LADLE = 7, RISER = 8, SOLAR = 9, THERMO = 10, RIFFLE = 11;
+                QUENCH = 6, LADLE = 7, RISER = 8, SOLAR = 9, THERMO = 10, RIFFLE = 11, THROTTLE = 12;
         int kind;
         public float level, mark, phase, time, shaftAngle;
         public int mode, recipe, outlets;
@@ -107,6 +107,17 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             state.mark = (float) entity.lavaMb() / ProcessWater.QUENCH_LAVA_MB;
             state.active = entity.mode() == ProcessBuffer.RUNNING;
             state.phase = state.active ? (world.getGameTime() - entity.sampleTick() + partial) / 12f : 0;
+            return;
+        }
+        if (block.is(ContentRegistry.IMPULSE_TURBINE.get())) {
+            state.kind = State.THROTTLE;
+            state.facing = block.getValue(SteamGeneratorBlock.FACING);
+            state.mode = entity.mode();
+            state.active = state.mode == ProcessBuffer.RUNNING;
+            state.level = Math.clamp(entity.joules() / (float)io.github.tki_sor.veilmatics.simulation.Expansion.EXPANDED_J,0,1);
+            state.shaftAngle = SteamMotion.radians(Electrical.STEAM_W-entity.recipe(), state.active ? entity.shaftJ() : 0,
+                    world.getGameTime()-entity.sampleTick()+partial);
+            state.boosted = state.active && entity.accelerated();
             return;
         }
         if (block.is(ContentRegistry.THERMOPILE.get())) {
@@ -200,6 +211,10 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         }
         if (state.kind == State.QUENCH) {
             QuenchWorks.submit(state, poses, out, camera);
+            return;
+        }
+        if (state.kind == State.THROTTLE) {
+            ImpulseWorks.submit(state, poses, out, camera);
             return;
         }
         if (state.kind == State.THERMO) {

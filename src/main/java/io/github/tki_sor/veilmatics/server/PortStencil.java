@@ -45,7 +45,8 @@ public enum PortStencil {
     THERMO("thermopile", port(POWER_OUT,NORTH), port(WATER,WEST), port(MEDIUM,EAST)),
     RIFFLE("riffle_table", port(FEED,SOUTH), port(PRODUCT,NORTH), port(BYPRODUCT,EAST),
             port(WATER,WEST), port(POWER,DOWN)),
-    RUNNER("head_runner", port(WATER,UP), port(PRODUCT,EAST), port(POWER_OUT,NORTH));
+    RUNNER("head_runner", port(WATER,UP), port(PRODUCT,EAST), port(POWER_OUT,NORTH)),
+    THROTTLE("impulse_turbine", port(HEAT_IN,SOUTH), port(POWER_OUT,NORTH));
 
     private record Port(Role role,Direction side) {}
     private static Port port(Role role, Direction side) { return new Port(role,side); }

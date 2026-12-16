@@ -148,6 +148,20 @@ public final class ProcessBuffer extends EnergyBuffer {
     private boolean boosted;
     private long sampleTick, shaftTick = Long.MIN_VALUE;
     private int shaftJ;
+
+    // Server-only provenance of a partly used boiler charge. A player
+    // fitting an expansion stage midway through a small-set charge must
+    // not be paid for heat which already went to a saddle or was lost.
+    private boolean highSteam;
+    boolean admittingSteam;
+
+    boolean highSteam() { return highSteam; }
+
+    void startBatch(boolean high) {
+        if (highSteam == high) return;
+        highSteam = high;
+        setChanged();
+    }
     public static final int IDLE = 0, RUNNING = 1, NO_STOCK = 2, DRY = 3, UNPOWERED = 4, JAMMED = 5, PAUSED = 6;
 
     public static void signal(ServerLevel level, BlockPos pos, int mode, int recipe, boolean accelerated) {
@@ -708,6 +722,7 @@ public final class ProcessBuffer extends EnergyBuffer {
     @Override protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         hatch = WorkshopHatch.restore(this, input);
+        highSteam = input.getBooleanOr("steam_high", false);
         supply.amount = Math.clamp(input.getIntOr("process_water", 0), 0, supply.capacity);
         if (core != null) core.amount = Math.clamp(input.getIntOr("core_lava", 0), 0, core.capacity);
         valve = new ReserveValve(input.getIntOr("valve_b", 0));
@@ -732,6 +747,8 @@ public final class ProcessBuffer extends EnergyBuffer {
     @Override protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         if (hatch != null) hatch.store(output);
+        if (highSteam && getBlockState().getBlock() instanceof SteamGeneratorBlock
+                && getBlockState().getValue(SteamGeneratorBlock.CHARGE) > 0) output.putBoolean("steam_high", true);
         if (supply.amount != 0) output.putInt("process_water", supply.amount);
         if (core != null && core.amount != 0) output.putInt("core_lava", core.amount);
         if (valve.floorBuckets() != 0) output.putInt("valve_b", valve.floorBuckets());
@@ -770,7 +787,8 @@ public final class ProcessBuffer extends EnergyBuffer {
         if (mode() == RUNNING) {
             tag.putLong("sample_tick", sampleTick);
             if (assemblyTicks > 0) tag.putByte("assembly_t", (byte) assemblyTicks);
-            if (getBlockState().getBlock() instanceof SteamGeneratorBlock) tag.putInt("shaft_j", shaftJ());
+            if (getBlockState().getBlock() instanceof SteamGeneratorBlock
+                    || getBlockState().getBlock() instanceof ImpulseTurbineBlock) tag.putInt("shaft_j", shaftJ());
         }
         return tag;
     }

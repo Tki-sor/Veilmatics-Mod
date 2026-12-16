@@ -19,6 +19,7 @@ import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import io.github.tki_sor.veilmatics.simulation.CanopyTrial;
 import io.github.tki_sor.veilmatics.simulation.RainDeck;
 import io.github.tki_sor.veilmatics.simulation.SaddleTrial;
+import io.github.tki_sor.veilmatics.simulation.RunnerTrial;
 import io.github.tki_sor.veilmatics.simulation.MistTrial;
 import java.util.List;
 import mezz.jei.api.recipe.RecipeIngredientRole;
@@ -59,6 +60,10 @@ final class UtilityMachineRecipes {
                         ProcessStats.unpowered(CanopyTrial.TICKS),
                         List.of(new Liquid(RecipeIngredientRole.OUTPUT, Fluids.WATER, RainDeck.AREA * RainDeck.RAIN_MB)),
                         text("rain.rule"), text("rain.cover")),
+                card(Machine.PUMPING, "head_runner", "runner.title", List.of(), List.of(tank(),
+                        stack(LEFT, ContentRegistry.HEAD_RUNNER_ITEM.get(), 1),
+                        stack(FRONT, ContentRegistry.ELECTROLYSIS_CELL_ITEM.get(), 2)), List.of(),
+                        ProcessStats.unpowered(RunnerTrial.PERIOD), text("runner.price"), text("runner.load")),
                 card(Machine.PUMPING, "saddle", "arch.title", List.of(), List.of(tank(), pipe(),
                         stack(LEFT, ContentRegistry.SADDLE_PIPE_ITEM.get(), 1)), List.of(),
                         ProcessStats.unpowered(SaddleTrial.TICKS),

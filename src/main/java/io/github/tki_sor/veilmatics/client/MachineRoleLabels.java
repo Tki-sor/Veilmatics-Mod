@@ -127,6 +127,10 @@ public final class MachineRoleLabels {
         });
         if (machine == PortStencil.LADLE) return Component.translatable(
                 role == Role.MEDIUM ? "machine_ports.veilmatics.role.ladle_pot" : "machine_ports.veilmatics.role.ladle_out");
+        if (machine == PortStencil.THROTTLE && role == Role.HEAT_IN)
+            return Component.translatable("machine_ports.veilmatics.role.vapour");
+        if (machine == PortStencil.STEAM && role == Role.POWER_OUT)
+            return Component.translatable("machine_ports.veilmatics.role.takeoff");
         String token = role.name().toLowerCase(Locale.ROOT);
         if (machine == PortStencil.MOON && role == Role.FUEL
                 || (machine == PortStencil.INFUSER || machine == PortStencil.ASSEMBLER)

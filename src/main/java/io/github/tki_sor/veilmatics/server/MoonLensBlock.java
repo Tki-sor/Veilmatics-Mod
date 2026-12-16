@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.simulation.MoonCycle;
+import io.github.tki_sor.veilmatics.simulation.PrismFlight;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -38,7 +39,7 @@ public final class MoonLensBlock extends Block implements EntityBlock, PowerProb
     private static final String STATUS = "status.veilmatics.moon_lens.";
     private static final int LIM = 16, PASS = 81;
     private static final int BLIND = -1, OBSTACLE = -2, REVERSE = -3, TWINS = -4, OFFLINE = -5,
-            SHADED = -6, BUSY = -7, WRONG_SKY = -8;
+            SHADED = -6, BUSY = -7, WRONG_SKY = -8, PRISM = -9, LIMIT = -10;
     private static final VoxelShape SHAPE = Shapes.or(
             box(2,0,2,14,4,14), box(1,4,1,15,10,15), box(3,10,3,13,14,13));
 
@@ -53,7 +54,7 @@ public final class MoonLensBlock extends Block implements EntityBlock, PowerProb
     /// even if the redstone edge lands between two staggered vessel ticks.
     public static final class Eye extends BlockEntity {
         private long last = Long.MIN_VALUE;
-        private int distance;
+        private PrismFlight track = PrismFlight.EMPTY;
         private @Nullable Direction beam;
 
         public Eye(BlockPos pos, BlockState state) {
@@ -64,10 +65,10 @@ public final class MoonLensBlock extends Block implements EntityBlock, PowerProb
             return last != Long.MIN_VALUE && now >= last && now - last < MoonCycle.STEP;
         }
 
-        private void blink(long now, Direction beam, int distance) {
+        private void blink(long now, Direction beam, PrismFlight track) {
             this.last = now;
             nextCheck = now;
-            this.distance = distance;
+            this.track = track;
             this.beam = beam;
         }
 
@@ -88,7 +89,7 @@ public final class MoonLensBlock extends Block implements EntityBlock, PowerProb
             return aim;
         }
 
-        public int distance() { return distance; }
+        public PrismFlight track() { return track; }
         public @Nullable Direction beam() { return beam; }
 
         public float age(long now, float fraction) {
@@ -122,40 +123,88 @@ public final class MoonLensBlock extends Block implements EntityBlock, PowerProb
                 ? front.getOpposite() : front;
     }
 
-    /// Return the first opposite lens in front of us. A solid wall, a second
-    /// inlet or an unloaded column stops the ray; it never jumps to a farther one.
-    private static int sight(Level level, BlockPos from, Direction face, boolean receiving) {
-        var at = from.mutable();
-        for (int distance = 1; distance <= LIM; distance++) {
-            at.move(face);
-            var next = PowerCableBlock.loaded(level, at);
-            if (next == null || !level.getWorldBorder().isWithinBounds(at)) return OFFLINE;
-            if (window(next)) continue;
-            if (!(next.getBlock() instanceof MoonLensBlock)) return OBSTACLE;
-            boolean end = receiver(level, at);
-            if (receiving == end) return TWINS;
-            if (!end && !level.isAreaLoaded(at, PowerDisconnectBlock.SIGNAL_RADIUS)) return OFFLINE;
-            if (side(level, at, next, end) != face.getOpposite()) return REVERSE;
-            return distance;
-        }
-        return BLIND;
+    /// Shared optical geometry with the freight prisms, but no shipping
+    /// address, inventory lookup, charge expense or shipment timer.
+    public record Sight(PrismFlight track, BlockPos stop, int issue, boolean indoorEnd) {
+        public boolean linked() { return issue == 0; }
+        public boolean blank() { return issue == BLIND; }
     }
 
+    public static Sight look(Level level, BlockPos from, BlockState state) {
+        boolean down = receiver(level, from);
+        return trace(level, from, side(level, from, state, down), down);
+    }
+
+    private static Sight trace(Level level, BlockPos from, Direction face, @Nullable Boolean receiving) {
+        var at = from.mutable();
+        PrismFlight track = PrismFlight.EMPTY;
+        for (int distance = 1, leg = 1; distance <= LIM; distance++, leg++) {
+            at.move(face);
+            var next = level.isInWorldBounds(at) && level.getWorldBorder().isWithinBounds(at)
+                    ? PowerCableBlock.loaded(level, at) : null;
+            if (next != null && window(next) && distance < LIM) continue;
+            track = track.extend(face.get3DDataValue(), leg);
+            if (next == null) return new Sight(track, at.immutable(), OFFLINE, false);
+            if (window(next)) break;
+            if (next.getBlock() instanceof PrismMirrorBlock) {
+                if (track.legs() > 2 || distance == LIM) return new Sight(track, at.immutable(), LIMIT, false);
+                if (next.getBlock() instanceof PrismSelectorBlock && !level.isAreaLoaded(at, 2))
+                    return new Sight(track, at.immutable(), OFFLINE, false);
+                Direction turned = PrismMirrorBlock.active(next).exit(face.getOpposite());
+                if (turned == null) return new Sight(track, at.immutable(), PRISM, false);
+                leg = 0;
+                face = turned;
+                continue;
+            }
+            if (!(next.getBlock() instanceof MoonLensBlock)) return new Sight(track, at.immutable(), OBSTACLE, false);
+            boolean end = receiver(level, at);
+            int error = receiving != null && receiving == end ? TWINS
+                    : !end && !level.isAreaLoaded(at, PowerDisconnectBlock.SIGNAL_RADIUS) ? OFFLINE
+                    : side(level, at, next, end) == face.getOpposite() ? 0 : REVERSE;
+            return new Sight(track, at.immutable(), error, end);
+        }
+        return new Sight(track, at.immutable(), BLIND, false);
+    }
+
+    /// Only used if the missing mirror has no visible cargo terminal. A
+    /// third candidate makes the optical turn ambiguous: keep manual aim.
+    static PrismMirrorBlock.@Nullable Turn fit(Level level, BlockPos gap) {
+        Sight entry = null;
+        Direction first = null, last = null;
+        for (Direction face : Direction.values()) {
+            Sight ray = trace(level, gap, face, null);
+            if (!ray.linked()) continue;
+            if (entry == null) {
+                entry = ray;
+                first = face;
+            } else {
+                if (last != null || first.getAxis() == face.getAxis()
+                        || entry.indoorEnd == ray.indoorEnd
+                        || entry.track.distance() + ray.track.distance() > LIM
+                        || entry.track.turns() + ray.track.turns() >= 2) return null;
+                last = face;
+            }
+        }
+        return last == null ? null : PrismMirrorBlock.Turn.join(first, last);
+    }
+
+    /// A compact positive ticket keeps all three legs until the delivery
+    /// commits. No route is rediscovered between charging and indexing.
     private static int path(ServerLevel level, BlockPos from, BlockState state, boolean receiving, boolean reserve) {
         if (level.dimension() != Level.OVERWORLD) return WRONG_SKY;
         if (!receiving && !level.isAreaLoaded(from, PowerDisconnectBlock.SIGNAL_RADIUS)) return OFFLINE;
-        Direction face = side(level, from, state, receiving);
-        int distance = sight(level, from, face, receiving);
-        if (distance < 0) return distance;
-        var other = from.relative(face, distance);
-        if (!PowerCableBlock.activePosition(level, other)) return OFFLINE;
-        var yard = receiving ? other : from;
+        var line = trace(level, from, side(level, from, state, receiving), receiving);
+        if (!line.linked()) return line.issue;
+        if (!PowerCableBlock.activePosition(level, line.stop)) return OFFLINE;
+        var yard = receiving ? line.stop : from;
         if (!SkyExposure.above(level, yard)) return SHADED;
         if (reserve) {
-            if (!(TransportBlockEntity.present(level, yard) instanceof Eye eye)) return OFFLINE;
+            // A remote mount reloads lazily with its chunk; only touch it
+            // after validating the live endpoint, never to discover a route.
+            if (!(level.getBlockEntity(yard) instanceof Eye eye)) return OFFLINE;
             if (eye.used(level.getGameTime())) return BUSY;
         }
-        return distance;
+        return line.track.code();
     }
 
     /// Zero is the old, direct overhead sky path. A lens replaces rather
@@ -168,27 +217,37 @@ public final class MoonLensBlock extends Block implements EntityBlock, PowerProb
         return SkyExposure.above(level, machine) ? 0 : SHADED;
     }
 
-    static void collected(ServerLevel level, BlockPos machine, int distance) {
-        if (distance <= 0) return;
+    private static int signature(PrismFlight track) {
+        if (track.legs() == 1) return track.distance();
+        // Block events carry a byte. The client independently traces its
+        // loaded geometry. A stale endpoint should miss a flash, not invent one.
+        int h = track.code() * 0x9E3779B9;
+        return 128 | h >>> 25;
+    }
+
+    static void collected(ServerLevel level, BlockPos machine, int code) {
         var roof = machine.above();
         var lens = PowerCableBlock.loaded(level, roof);
         if (lens == null || !(lens.getBlock() instanceof MoonLensBlock)) return;
-        var dir = lens.getValue(FACING);
-        var yard = roof.relative(dir, distance);
+        var track = new PrismFlight(code);
+        var yard = roof.mutable();
+        for (int leg = 0; leg < track.legs(); leg++) yard.move(MoonPath.ray(track, leg), track.span(leg));
         if (TransportBlockEntity.present(level, yard) instanceof Eye source) {
             source.last = level.getGameTime();
-            level.blockEvent(roof, lens.getBlock(), PASS, distance);
+            level.blockEvent(roof, lens.getBlock(), PASS, signature(track));
         }
     }
 
     @Override protected boolean triggerEvent(BlockState state, Level level, BlockPos pos, int type, int data) {
-        if (type != PASS || data < 1 || data > LIM) return false;
+        if (type != PASS || data == 0) return false;
         if (level.isClientSide()) {
             var dir = state.getValue(FACING);
-            if (!receiver(level, pos) || sight(level, pos, dir, true) != data) return false;
-            var yard = pos.relative(dir, data);
-            if (level.getBlockEntity(pos) instanceof Eye down) down.blink(level.getGameTime(), dir, data);
-            if (level.getBlockEntity(yard) instanceof Eye up) up.blink(level.getGameTime(), dir.getOpposite(), data);
+            if (!receiver(level, pos)) return false;
+            var line = trace(level, pos, dir, true);
+            if (!line.linked() || signature(line.track) != (data & 255)) return false;
+            var back = MoonPath.ray(line.track, line.track.legs() - 1).getOpposite();
+            if (level.getBlockEntity(pos) instanceof Eye down) down.blink(level.getGameTime(), dir, line.track);
+            if (level.getBlockEntity(line.stop) instanceof Eye up) up.blink(level.getGameTime(), back, PrismFlight.EMPTY);
         }
         return true;
     }
@@ -199,7 +258,8 @@ public final class MoonLensBlock extends Block implements EntityBlock, PowerProb
         Direction best = facing, direction = facing;
         int shortest = LIM + 1;
         for (int i = 0; i < 4; i++) {
-            int d = sight(level, pos, direction, down);
+            Sight ray = trace(level, pos, direction, down);
+            int d = ray.linked() ? ray.track.distance() : 0;
             if (d > 0 && d < shortest) {
                 best = direction;
                 shortest = d;
@@ -242,13 +302,15 @@ public final class MoonLensBlock extends Block implements EntityBlock, PowerProb
             case OFFLINE -> "out";
             case WRONG_SKY -> "world";
             case BLIND -> "gap";
+            case PRISM -> "prism";
+            case LIMIT -> "limit";
             case OBSTACLE -> "block";
             case REVERSE -> "turn";
             case TWINS -> "pair";
             case SHADED -> "shade";
             default -> MoonCycle.open(level.getOverworldClockTime()) ? "line" : "day";
         };
-        return body.copy().append(" · ").append(d > 0 ? Component.translatable(STATUS + label, d)
+        return body.copy().append(" · ").append(d > 0 ? Component.translatable(STATUS + label, new PrismFlight(d).distance())
                 : Component.translatable(STATUS + label));
     }
 }

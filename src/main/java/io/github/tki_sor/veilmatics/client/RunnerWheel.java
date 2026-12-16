@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.server.HeadRunnerBlock.Stage;
+import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
 import io.github.tki_sor.veilmatics.simulation.HeadDrop;
 
 /// Split brass buckets on an eight-spoke rim. The scroll below the nozzle
@@ -17,7 +18,21 @@ final class RunnerWheel {
                 : s.lamp == Stage.SPILL.ordinal() ? 0xFFFFDC77
                 : s.lamp == Stage.HOLD.ordinal() || s.lamp == Stage.LOOP.ordinal() ? 0xFFF37651 : 0xFF3F6672;
         var eye = s.eye;
-        LiquidMesh.solid(eye, fixed, out, light, -.76f,-.76f,-7.99f, .76f,.76f,-7.93f, lamp,lamp,lamp);
+        // No fixed inlet, outlet, or terminal is baked into the block.
+        // Collocated roles share one plate. A crossed water pair has a red stop.
+        socket(fixed, out, s, s.inlet, true, s.inlet==s.outlet, s.inlet==s.brush);
+        if (s.outlet!=s.inlet) socket(fixed, out, s, s.outlet, false, true, s.outlet==s.brush);
+        if (s.brush!=s.inlet && s.brush!=s.outlet)
+            socket(fixed, out, s, s.brush, false, false, true);
+        // An unassigned front gets a small axle cap, rather than a false outlet.
+        if (s.brush!=Port.FRONT && s.outlet!=Port.FRONT && s.inlet!=Port.FRONT) {
+            LiquidMesh.solid(eye,fixed,out,light,-1.51f,-1.51f,-7.19f,1.51f,1.51f,-6.79f,
+                    0xFFFDC778,0xFFAF5632,0xFF6D3527);
+            LiquidMesh.solid(eye,fixed,out,light,-.91f,-.91f,-7.37f,.91f,.91f,-7.13f,
+                    0xFF607985,0xFF1C3542,0xFF0B1823);
+        }
+        // The stationary flag is visible even if the axle is occupied by a cable.
+        LiquidMesh.solid(eye,fixed,out,light,-.82f,-6.28f,-7.12f,.82f,-5.44f,-6.85f,lamp,lamp,lamp);
         // Indicator bank is mounted on the outer cheek, away from the turning shaft.
         int lit = s.gear;
         if (s.close) {
@@ -59,11 +74,16 @@ final class RunnerWheel {
             int brass = i == 0 ? 0xFFFFD477 : 0xFFBE6A39;
             LiquidMesh.solid(local,wheel,out,light,-.52f,1.3f,-4.56f,.52f,4.55f,-1.27f,
                     0xFF9FC9C1,0xFF466F7C,0xFF193042);
-            LiquidMesh.solid(local,wheel,out,light,-1.63f,3.87f,-4.85f,1.73f,4.81f,-.84f,
+            LiquidMesh.solid(local,wheel,out,light,-1.31f,3.67f,-4.85f,1.42f,4.81f,-.84f,
                     0xFFFFCE74,brass,0xFF673528);
             if (s.close) {
                 // Scoop lips face the jet; the bright seam travels with each bucket.
-                LiquidMesh.solid(local,wheel,out,light,-1.55f,4.81f,-4.75f,-.68f,5.14f,-.96f,
+                LiquidMesh.solid(local,wheel,out,light,-.93f,3.96f,-4.99f,.94f,4.31f,-4.82f,
+                        0xFF794231,0xFF522B25,0xFF401E17);
+                if (i == 0)
+                    LiquidMesh.solid(local,wheel,out,light,-.37f,3.86f,-5.06f,.38f,4.55f,-4.9f,
+                            0xFFFFEC9F,0xFFFFDF85,0xFF894530);
+                LiquidMesh.solid(local,wheel,out,light,-1.29f,4.81f,-4.75f,-.41f,5.06f,-.96f,
                         0xFFF5C588,0xFFDF8A42,0xFF873F27);
                 LiquidMesh.solid(local,wheel,out,light,-.81f,2.45f,-4.81f,.81f,3.86f,-4.15f,
                         0xFF7BCBC4,0xFF257989,0xFF16394D);
@@ -75,5 +95,51 @@ final class RunnerWheel {
                 wheel.rotateDegrees(Axis.ZP, 360f / count);
             }
         }
+    }
+
+    private static void socket(PoseStack.Pose pose, VertexConsumer sink, HydroKinetics.State s,
+                               Port face, boolean inlet, boolean spout, boolean power) {
+        boolean water = inlet || spout;
+        int rim = inlet && spout ? 0xFFF26646 : inlet ? 0xFF65D7DB : spout ? 0xFFB1F6D6 : 0xFFFFBB54;
+        int side = inlet && spout ? 0xFF813B2F : inlet ? 0xFF257C94 : spout ? 0xFF2A966F : 0xFFCE6A39;
+        float flange = water ? 2.81f : 2.27f;
+        float throat = water ? 2.14f : 1.57f;
+        float base = face.y < 0 ? 6.95f : face.x < 0 ? 7.28f : 6.08f;
+        // The bottom shoe has a recessed centre between its two steel feet.
+        // Leave a hairline at every outer plane to avoid a coplanar contact.
+        pad(pose,sink,s,face,-flange,-flange,base,flange,flange,7.53f,
+                0xFFFFBB6D,0xFFB9643D,0xFF552820);
+        pad(pose,sink,s,face,-throat,-throat,7.51f,throat,throat,7.98f,
+                0xFF8499A1,0xFF2D4554,0xFF192C38);
+        if (s.far) return;
+        float border = throat+.2f;
+        // One continuous blue witness line for admission; two pale green
+        // strokes separated down the middle for water leaving the machine.
+        if (spout) {
+            for (int sign = -1; sign<=1; sign+=2) {
+                float x = sign * 1.29f;
+                pad(pose,sink,s,face,x-.86f,border,7.48f,x+.86f,flange,7.84f,rim,side,side);
+            }
+        } else pad(pose,sink,s,face,-throat,border,7.48f,throat,flange,7.84f,rim,side,side);
+        if (power) {
+            // A copper pair can also identify a shared electrical position.
+            for (int sign = -1; sign<=1; sign+=2) {
+                float x = sign * .72f;
+                pad(pose,sink,s,face,x-.26f,water?-flange:-1.09f,water?7.49f:7.96f,
+                        x+.26f,water?-border:1.08f,7.995f,0xFFFFD88F,0xFFDE8045,0xFF6D3C21);
+            }
+        } else if (s.close) {
+            int ink = s.releaseMb > 0 ? 0xFF36B7BD : 0xFF0D222F;
+            pad(pose,sink,s,face,-1.48f,-1.48f,7.97f,1.48f,1.48f,7.995f,ink,ink,ink);
+        }
+    }
+
+    private static void pad(PoseStack.Pose pose, VertexConsumer sink, HydroKinetics.State s, Port face,
+                            float u0,float v0,float n0,float u1,float v1,float n1,int top,int wall,int base) {
+        float lo = face.x + face.y + face.z > 0 ? n0 : -n1;
+        float hi = face.x + face.y + face.z > 0 ? n1 : -n0;
+        if (face.y!=0) LiquidMesh.solid(s.eye,pose,sink,s.lightCoords,u0,lo,v0,u1,hi,v1,top,wall,base);
+        else if (face.x!=0) LiquidMesh.solid(s.eye,pose,sink,s.lightCoords,lo,v0,u0,hi,v1,u1,top,wall,base);
+        else LiquidMesh.solid(s.eye,pose,sink,s.lightCoords,u0,v0,lo,u1,v1,hi,top,wall,base);
     }
 }

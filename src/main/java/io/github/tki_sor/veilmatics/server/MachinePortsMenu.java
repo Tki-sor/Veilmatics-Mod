@@ -191,6 +191,18 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             data.set(PROGRAM, state.getValue(ShuttleValveBlock.POWERED) ? 1 : 0);
         if (state.getBlock() instanceof MechanicalPressBlock)
             data.set(PROGRAM, MechanicalPressBlock.program(level, site, state, data.get(MAY_EDIT) != 0));
+        if (state.getBlock() instanceof HeadRunnerBlock
+                && TransportBlockEntity.present(level, site) instanceof HeadRunnerBlock.Spindle rotor) {
+            // A runner has no own water, heat or reserve slots. Hold the
+            // source sample on the same frame as its earned work.
+            int amount = rotor.lastMb(level.getGameTime());
+            put(INTAKE, rotor.sourceMb);
+            put(DELIVERY, amount);
+            data.set(FLOOR, rotor.reserveMb);
+            data.set(AIR, rotor.delta16 + 2048);
+            data.set(HEAT, amount > 0 ? rotor.earnedUnits() : 0);
+            data.set(PROGRAM, rotor.stage().ordinal() | rotor.stepCount() << 4);
+        }
         boolean relay = state.getBlock() instanceof RelayPumpBlock;
         if (relay || state.getBlock() instanceof RiverPumpBlock) {
             var drive = TransportBlockEntity.present(level, site) instanceof HydraulicDrive unit ? unit : null;
@@ -256,6 +268,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                 put(MIRRORS_LOW, (int) survey.mirrors());
                 data.set(MIRRORS_HIGH, (int) (survey.mirrors() >>> 32));
             }
+            if (state.getBlock() instanceof ImpulseTurbineBlock)
+                data.set(PROGRAM, ImpulseTurbineBlock.inspect(level, site, state).ordinal());
             if (state.getBlock() instanceof MoonInfuserBlock) data.set(PROGRAM, MoonInfuserBlock.dial(state));
             if (state.getBlock() instanceof AlloyFurnaceBlock)
                 data.set(PROGRAM, AlloyFurnaceBlock.pipedQuench(level, site) ? 0x20 : 0);
@@ -393,7 +407,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     static int processWord(@Nullable PortStencil type, ProcessBuffer machine) {
         int row = type == null || machine.faultPort() == null ? 0 : type.roles().indexOf(machine.faultPort()) + 1;
         return (machine.mode() & 7) | (machine.accelerated() ? 8 : 0)
-                | ((machine.recipe() & 0xFF) << 4) | row << 12;
+                | (type == PortStencil.THROTTLE ? 0 : (machine.recipe() & 0xFF) << 4) | row << 12;
     }
 
     static @Nullable Role faultPort(@Nullable PortStencil type, int value) {
@@ -468,6 +482,12 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     public int jacketDucts() { return machine() == PortStencil.TANK ? programCode() >>> 6 & 63 : 0; }
     public int jacketFinDiagram() { return JacketFaces.diagram((data.get(AIR) & ~63) | jacketFinMask()); }
     public int jacketDiagram() { return JacketFaces.diagram(data.get(AIR)); }
+    public int runnerSourceMb() { return machine() == PortStencil.RUNNER ? read(INTAKE) : -1; }
+    public int runnerReserveMb() { return machine() == PortStencil.RUNNER ? data.get(FLOOR) : 0; }
+    public int runnerDelta16() { return machine() == PortStencil.RUNNER ? data.get(AIR) - 2048 : 8; }
+    public int runnerCredit() { return machine() == PortStencil.RUNNER ? data.get(HEAT) : 0; }
+    public int runnerHead() { return machine() == PortStencil.RUNNER ? programCode() >>> 4 : 0; }
+    public HeadRunnerBlock.Stage runnerStage() { return HeadRunnerBlock.Stage.decode(programCode() & 15); }
     public int relayGear() { return machine() == PortStencil.RELAY ? data.get(FLOOR) : -1; }
     public int drawBudgetMb() { return machine() == PortStencil.RELAY ? read(DRAW_BUDGET) : -1; }
     public int receivingSpaceMb() { return machine() == PortStencil.RELAY ? read(RECEIVING_SPACE) : -1; }

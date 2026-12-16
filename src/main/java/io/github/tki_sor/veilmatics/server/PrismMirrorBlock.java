@@ -130,6 +130,7 @@ public class PrismMirrorBlock extends Block implements PowerProbeItem.LocalReado
                 b = face;
             }
         }
+        if (first == null) return MoonLensBlock.fit(level, gap);
         return b == null ? null : Turn.join(a, b);
     }
 

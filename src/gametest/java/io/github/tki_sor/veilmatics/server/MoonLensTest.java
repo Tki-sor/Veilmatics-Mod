@@ -93,6 +93,30 @@ public final class MoonLensTest {
             } finally {
                 test.setTime(old);
             }
+            test.setBlock(source.above(), Blocks.STONE);
+        });
+        test.runAfterDelay(22, () -> {
+            long old = level.getOverworldClockTime();
+            var east = source.above(2);
+            var bend = source.west();
+            var mirror = PRISM_MIRROR.get().defaultBlockState();
+            try {
+                test.setTime(16_000);
+                test.setBlock(east, lens.setValue(MoonLensBlock.FACING, Direction.WEST));
+                test.setBlock(bend, mirror.setValue(PrismMirrorBlock.FOLD, PrismMirrorBlock.Turn.UP_WEST));
+                var turn = PrismMirrorBlock.align(level, test.absolutePos(bend.above(2)));
+                test.assertTrue(turn != null && turn.exit(Direction.EAST) == Direction.DOWN, "two resolved lunar ports");
+                test.setBlock(bend.above(2), mirror.setValue(PrismMirrorBlock.FOLD, turn));
+                test.setBlock(bend.above(), Blocks.TINTED_GLASS);
+                test.tickBlock(left);
+                test.assertBlockProperty(left, MoonInfuserBlock.CHARGE, 1);
+                test.setBlock(bend.above(), Blocks.GLASS);
+                test.tickBlock(left);
+                test.assertBlockProperty(left, MoonInfuserBlock.CHARGE, 2);
+                test.assertBlockProperty(right, MoonInfuserBlock.CHARGE, 1);
+            } finally {
+                test.setTime(old);
+            }
             test.succeed();
         });
     }

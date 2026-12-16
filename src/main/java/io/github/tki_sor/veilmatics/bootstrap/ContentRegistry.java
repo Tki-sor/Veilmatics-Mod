@@ -60,6 +60,7 @@ import io.github.tki_sor.veilmatics.server.SupplyYokeBlock;
 import io.github.tki_sor.veilmatics.server.MastHead;
 import io.github.tki_sor.veilmatics.server.GravityWinchBlock;
 import io.github.tki_sor.veilmatics.server.SunwellBlock;
+import io.github.tki_sor.veilmatics.server.ImpulseTurbineBlock;
 import io.github.tki_sor.veilmatics.server.ThermopileBlock;
 import io.github.tki_sor.veilmatics.server.DuskGlassBlock;
 import io.github.tki_sor.veilmatics.server.SandReservoir;
@@ -452,6 +453,10 @@ public final class ContentRegistry {
             "river_pump", RiverPumpBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> RIVER_PUMP_ITEM = ITEMS.registerSimpleBlockItem(RIVER_PUMP);
 
+    public static final DeferredBlock<ImpulseTurbineBlock> IMPULSE_TURBINE = BLOCKS.registerBlock(
+            "impulse_turbine", ImpulseTurbineBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> IMPULSE_TURBINE_ITEM = ITEMS.registerSimpleBlockItem(IMPULSE_TURBINE);
+
     public static final DeferredBlock<ThermopileBlock> THERMOPILE = BLOCKS.registerBlock(
             "thermopile", ThermopileBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> THERMOPILE_ITEM = ITEMS.registerSimpleBlockItem(THERMOPILE);
@@ -732,7 +737,7 @@ public final class ContentRegistry {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ProcessBuffer>> PROCESS_BUFFER =
             ENTITIES.register("process_buffer", () -> new BlockEntityType<>(ProcessBuffer::new,
                     STEAM_GENERATOR.get(), ELECTROLYSIS_CELL.get(), ARCANE_ASSEMBLER.get(), ALLOY_FURNACE.get(), SUNWELL.get(),
-                    RIFFLE_TABLE.get(), ROCK_CONDENSER.get(), THERMOPILE.get(), LAVA_LADLE.get(),
+                    RIFFLE_TABLE.get(), IMPULSE_TURBINE.get(), ROCK_CONDENSER.get(), THERMOPILE.get(), LAVA_LADLE.get(),
                     SURGE_TANK.get(), RISER_GLASS.get(), MOON_INFUSER.get()));
 
     private static Properties machine(Properties properties) {
@@ -846,6 +851,7 @@ public final class ContentRegistry {
                     output.accept(RAIN_CROWN_ITEM.get());
                     output.accept(RAIN_TROUGH_ITEM.get());
                     output.accept(ROCK_CONDENSER_ITEM.get());
+                    output.accept(IMPULSE_TURBINE_ITEM.get());
                     output.accept(THERMOPILE_ITEM.get());
                     output.accept(LAVA_LADLE_ITEM.get());
                     output.accept(POWER_CABLE_ITEM.get());

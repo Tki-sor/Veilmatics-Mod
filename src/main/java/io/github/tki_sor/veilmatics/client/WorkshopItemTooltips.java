@@ -154,6 +154,7 @@ public final class WorkshopItemTooltips {
                 about(MOON_RESONATOR_ITEM, "tune"),
                 about(SLUICE_ITEM, "sample"),
                 about(STEAM_GENERATOR_ITEM, "recover"),
+                about(IMPULSE_TURBINE_ITEM, "fit", "pressure", "gate"),
                 about(POWER_CABLE_ITEM),
                 about(ELECTROLYSIS_CELL_ITEM, "setup"),
                 about(ETCHED_CRYSTAL),

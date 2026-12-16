@@ -133,6 +133,7 @@ def registerMainTest = { String taskName, String className, FileCollection testC
 }
 
 // Keep the simulation independent of Minecraft. Client tests need Minecraft math classes.
+registerMainTest('expansionTest', 'simulation.ExpansionTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('thermopileTest', 'simulation.ThermopileTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('workshopCircuitTest', 'server.WorkshopCircuitTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('solidViewTest', 'client.SolidViewTest', files(sourceSets.main.output, sourceSets.test.output))
@@ -152,7 +153,17 @@ registerMainTest('glassBoreTest', 'client.GlassBoreTest', sourceSets.test.runtim
 registerMainTest('pipeShellTest', 'client.PipeShellTest', sourceSets.test.runtimeClasspath,
         ['client.MitredBoreTest', 'client.GlassDisconnectTest', 'client.ReserveWindowTest', 'client.StandingColumnTest'])
 registerMainTest('landingDispatchTest', 'LandingDispatchTest', files(sourceSets.main.output, sourceSets.test.output))
-registerMainTest('ropeSpanTest', 'simulation.RopeSpanTest', files(sourceSets.main.output, sourceSets.test.output))
+registerMainTest('ropeSpanTest', 'simulation.RopeSpanTest', files(sourceSets.main.output, sourceSets.test.output),
+        ['simulation.RailDispatchTest'])
+registerMainTest('runnerTrialTest', 'RunnerTrialTest', files(sourceSets.main.output, sourceSets.test.output))
+registerMainTest('mistTrialTest', 'MistTrialTest', files(sourceSets.main.output, sourceSets.test.output))
+registerMainTest('headDropTest', 'HeadDropTest', files(sourceSets.main.output, sourceSets.test.output))
+registerMainTest('towerHeadTest', 'simulation.TowerHeadTest', files(sourceSets.main.output, sourceSets.test.output))
+registerMainTest('shuttleTrialTest', 'simulation.ShuttleTrialTest', files(sourceSets.main.output, sourceSets.test.output))
+registerMainTest('recoveryTrialTest', 'simulation.RecoveryTrialTest', files(sourceSets.main.output, sourceSets.test.output))
+registerMainTest('rainDeckTest', 'simulation.RainDeckTest', files(sourceSets.main.output, sourceSets.test.output))
+registerMainTest('finTrialTest', 'simulation.FinTrialTest', files(sourceSets.main.output, sourceSets.test.output))
+registerMainTest('canopyTrialTest', 'simulation.CanopyTrialTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('overheadTravelTest', 'OverheadTravelTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('conveyorMotionTest', 'ConveyorMotionTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('deliveryPulseTest', 'DeliveryPulseTest', files(sourceSets.main.output, sourceSets.test.output))

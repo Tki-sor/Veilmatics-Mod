@@ -79,6 +79,8 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
             return List.of(new Sheet(Machine.THERMAL, menu));
         if (actual.is(ContentRegistry.RIFFLE_TABLE_ITEM.get()))
             return List.of(new SluiceSnapshot(menu.recipe(), menu.programCode(), menu.waterMb(), menu.faultPort()));
+        if (actual.is(ContentRegistry.HEAD_RUNNER_ITEM.get()))
+            return List.of(new Runner(menu.runnerSourceMb(), menu.runnerReserveMb(), menu.runnerDelta16()));
         if (actual.is(ContentRegistry.SURGE_TANK_ITEM.get()))
             return List.of(new Reservoir(screen.getMenu().floorBuckets()));
         if (!actual.isEmpty()) {
@@ -181,6 +183,17 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
             var sheet = (ore & 3) == RiffleBlock.COPPER ? "riffle_copper" : "riffle_iron";
             MachineBook.open(Machine.MINING.recipeId(sheet), page -> {
                 if (page instanceof RifflePlate table) table.inspect(route, water, fault);
+            });
+        }
+    }
+
+    private record Runner(int source, int floor, int delta) implements Heading {
+        @Override public void getTooltip(ITooltipBuilder tip) {
+            tip.add(MachineRecipe.text(source >= 0 ? "runner.live" : "desk.read"));
+        }
+        @Override public void onClick(IFocusFactory ignored, IRecipesGui gui) {
+            MachineBook.open(Machine.PUMPING.recipeId("head_runner"), page -> {
+                if (page instanceof RunnerPlate model && source >= 0) model.start(source, floor, delta);
             });
         }
     }

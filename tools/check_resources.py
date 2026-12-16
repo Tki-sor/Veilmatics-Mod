@@ -17,7 +17,7 @@ EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "me
                 "water_wheel", "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
 CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "demand_watch", "wire_bridge", "supply_yoke", "span_mast", "line_winding", "gravity_winch", "weight_frame",
            "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "dusk_glass", "powered_mine", "power_accumulator", "tally_counter", "flow_vane", "stock_sensor", "moon_cell_generator",
-          "metered_feeder", "electric_motor", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower", "head_runner",
+          "metered_feeder", "electric_motor", "impulse_turbine", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower", "head_runner",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "shaft_fork", "fluid_pipe", "saddle_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
           "service_deck", "guard_rail", "work_lamp", "yard_light", "yard_lens", "line_semaphore", "call_board", "indicator_rod", "flap_board", "shift_clock", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "witness_relay", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "dispatch_table", "case_roller", "transfer_tray", "picker_arm", "lot_gate", "shuttle_dock", "ropeway_station", "point_stand", "jig_table", "route_flag", "die_drum", "deviation_relay", "demand_feeder")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
@@ -485,6 +485,7 @@ def check_blockstates():
     horizontal("head_runner", lambda: ["head_runner"])
     horizontal("lava_ladle", lambda: ["lava_ladle"])
     horizontal("thermopile", lambda: ["thermopile"])
+    horizontal("impulse_turbine", lambda: ["impulse_turbine"])
     horizontal("stacker", lambda: ["stacker"])
     horizontal("bander", lambda: ["bander"])
     horizontal("picking_bench", lambda: ["picking_bench"])

@@ -9,6 +9,8 @@ import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import io.github.tki_sor.veilmatics.server.SpanMastBlock;
+import io.github.tki_sor.veilmatics.server.MoonLensBlock;
+import io.github.tki_sor.veilmatics.server.MoonPath;
 import io.github.tki_sor.veilmatics.server.RidgeTurbineBlock;
 import io.github.tki_sor.veilmatics.server.YardLightBlock;
 import io.github.tki_sor.veilmatics.simulation.YardBeam;
@@ -278,6 +280,37 @@ public final class WorkshopOverlay {
         if (dish) facingArrow(base.relative(face, -.54), face.getOpposite(), 0xffec7054);
     }
 
+    /// Sketch the actual optical route, not a projected power line. Only
+    /// the active port is coloured; a closed switch cannot illuminate both.
+    private static void moonGuide(BlockPos pos, BlockState state, boolean single) {
+        var level = Minecraft.getInstance().level;
+        if (level == null) return;
+        var start = Vec3.atCenterOf(pos);
+        var side = MoonLensBlock.side(level, pos, state, MoonLensBlock.receiver(level, pos));
+        if (!single) {
+            facingArrow(start, side, 0xffeac384);
+            return;
+        }
+        var link = MoonLensBlock.look(level, pos, state);
+        var route = link.track();
+        int ink = link.linked() ? 0xddd7bdff : link.blank() ? 0x99c5b5a0 : 0xddf07d65;
+        facingArrow(start, side, ink);
+        for (int leg = 0; leg < route.legs(); leg++) {
+            var axis = MoonPath.ray(route, leg);
+            boolean tip = leg == route.legs()-1;
+            double run = tip && link.blank() ? Math.min(2.5, route.span(leg)) : route.span(leg);
+            var end = start.relative(axis, run);
+            if (end.y >= WorkshopCutaway.ceiling() + 1.0) return;
+            var from = start.relative(axis, .32);
+            var to = end.relative(axis, -.32);
+            if (link.linked()) {
+                if (link.indoorEnd()) Gizmos.arrow(from, to, ink, 2);
+                else Gizmos.arrow(to, from, ink, 2);
+            } else Gizmos.line(from, to, ink, 1.5f);
+            start = end;
+        }
+    }
+
     private static void overhead(BlockPos pos, BlockState state, boolean building) {
         var level = Minecraft.getInstance().level;
         if (level == null) return;
@@ -363,7 +396,8 @@ public final class WorkshopOverlay {
                 || state.is(ContentRegistry.MOON_LENS.get())) {
             state.getShape(EmptyBlockGetter.INSTANCE, pos).forAllBoxes((x, y, z, u, v, w) ->
                     Gizmos.cuboid(new AABB(x, y, z, u, v, w).move(pos), style));
-            facingArrow(center, state.getValue(BlockStateProperties.HORIZONTAL_FACING), style.stroke());
+            if (state.is(ContentRegistry.MOON_LENS.get())) moonGuide(pos, state, WorkshopPlan.preview().size() == 1);
+            else facingArrow(center, state.getValue(BlockStateProperties.HORIZONTAL_FACING), style.stroke());
         } else if (state.getBlock() instanceof SpanMastBlock) {
             state.getShape(EmptyBlockGetter.INSTANCE, pos).forAllBoxes((x, y, z, u, v, w) ->
                     Gizmos.cuboid(new AABB(x, y, z, u, v, w).move(pos), style).setAlwaysOnTop());

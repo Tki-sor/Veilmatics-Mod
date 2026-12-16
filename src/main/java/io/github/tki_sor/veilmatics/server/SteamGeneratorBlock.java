@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.server;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
+import io.github.tki_sor.veilmatics.simulation.Expansion;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.SlotChange;
 import java.util.Map;
@@ -124,6 +125,23 @@ public final class SteamGeneratorBlock extends Block implements PowerProbeItem.L
     static boolean maintenance(BlockState state) { return state.getValue(DRAIN_ONLY); }
 
     private static boolean supply(ServerLevel level, BlockPos pos, Direction output, boolean commit) {
+        return supply(level, pos, output, commit, false);
+    }
+
+    /// Replace the head on the existing outlet. A single throttle interlocks
+    /// the generator and the steam stage. Neither touches a partly spent
+    /// electrical fraction held on the other side of the generator terminals.
+    static int admit(ServerLevel level, BlockPos pos, Direction output, boolean commit) {
+        if (!PowerCableBlock.activePosition(level, pos)) return 0;
+        var state = PowerCableBlock.loaded(level, pos);
+        if (state == null || !(state.getBlock() instanceof SteamGeneratorBlock)) return 0;
+        var boiler = ProcessBuffer.get(level, pos, false);
+        if (boiler == null) return 0;
+        boolean high = state.getValue(CHARGE) == 0 || boiler.highSteam();
+        return supply(level, pos, output, commit, true) ? Expansion.delivered(high) : 0;
+    }
+
+    private static boolean supply(ServerLevel level, BlockPos pos, Direction output, boolean commit, boolean stage) {
         if (!PowerCableBlock.activePosition(level, pos)) return false;
         BlockState state = level.getBlockState(pos);
         if (!(state.getBlock() instanceof SteamGeneratorBlock source) || MachinePorts.resolved(level, pos, Role.POWER_OUT, state.getValue(FACING)) != output) return false;
@@ -146,6 +164,7 @@ public final class SteamGeneratorBlock extends Block implements PowerProbeItem.L
             return false;
         }
         if (!commit) return true;
+        var batchOwner = pulse.fuel == null ? null : ProcessBuffer.get(level, pos, false);
 
         if (!level.setBlock(pos, pulse.next, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE)) return false;
         if (pulse.cauldron != null && (PowerCableBlock.loaded(level, pos) != pulse.next
@@ -200,7 +219,11 @@ public final class SteamGeneratorBlock extends Block implements PowerProbeItem.L
             } else FurnaceFuelPort.applyInputs(pulse.fuel, pulse.water);
         }
         if (pulse.cauldron != null) pulse.cauldron.publish(level);
-        if (pulse.fuel != null && !"recycling".equals(pulse.phase))
+        // An inventory or comparator callback can replace a casing. A new
+        // boiler at the same coordinates must not inherit our pressure grade.
+        if (batchOwner != null && !batchOwner.isRemoved() && TransportBlockEntity.present(level,pos) == batchOwner)
+            batchOwner.startBatch(stage);
+        if (!stage && pulse.fuel != null && !"recycling".equals(pulse.phase))
             // The boiler saddle follows the casing, not its configurable
             // power lead. The lead may also point straight up or down.
             HeatBridgeBlock.recoverSteam(level, pos, state.getValue(FACING));
