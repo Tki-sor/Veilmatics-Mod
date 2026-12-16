@@ -166,7 +166,7 @@
     {
       "from": [3.5, 8.4, 12], "to": [12.5, 9.15, 14.5],
       "faces": {
-        "up": {"texture": "#top", "uv": [2, 0, 14, 3]},
+        "up": {"texture": "#plate", "uv": [2, 1, 14, 3]},
         "north": {"texture": "#plate", "uv": [1, 2, 15, 5]},
         "east": {"texture": "#plate", "uv": [1, 2, 15, 5]},
         "south": {"texture": "#plate", "uv": [1, 2, 15, 5]},
@@ -185,7 +185,7 @@
     {
       "from": [3.5, 8.4, 1.5], "to": [12.5, 9.28, 3.15],
       "faces": {
-        "up": {"texture": "#top", "uv": [2, 0, 14, 3]},
+        "up": {"texture": "#plate", "uv": [2, 1, 14, 3]},
         "north": {"texture": "#plate", "uv": [1, 2, 15, 5]},
         "east": {"texture": "#plate", "uv": [1, 2, 15, 5]},
         "south": {"texture": "#plate", "uv": [1, 2, 15, 5]},

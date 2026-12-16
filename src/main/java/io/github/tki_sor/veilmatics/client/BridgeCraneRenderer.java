@@ -139,7 +139,7 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
         };
         state.lens = signal.at(level.getGameTime(), partialTicks, pos);
         state.shade.grip(level, pos, face, camera, state.cross / 16d, state.tray / 16d,
-                reach + state.lead / 16d, state.jaw, state.loaded);
+                reach + state.lead / 16d, state.jaw, state.loaded, partialTicks);
         if (!state.loaded || !state.near) return;
         int quantity = crane.cargoSize();
         if (quantity == 0) return;

@@ -48,6 +48,10 @@ public final class MoonResonatorBlock extends Block implements PowerProbeItem.Lo
 
     public static final IntegerProperty PROGRESS = IntegerProperty.create("progress", 0, STEPS - 1);
 
+    @Override public ResonatorSlide newBlockEntity(BlockPos pos, BlockState state) {
+        return new ResonatorSlide(pos, state);
+    }
+
     public MoonResonatorBlock(BlockBehaviour.Properties properties) {
         super(properties);
         registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH).setValue(PROGRESS, 0));
@@ -100,6 +104,8 @@ public final class MoonResonatorBlock extends Block implements PowerProbeItem.Lo
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         Cycle cycle = evaluate(level, pos, state, DriveIntent.RUN);
+        if (TransportBlockEntity.present(level, pos) instanceof ResonatorSlide slide)
+            slide.observe(level, cycle.phase, cycle.reservation != null);
         int delay = cycle.reservation != null || cycle.phase.equals("power") || cycle.phase.equals("staged")
                 ? PowerWindow.TICKS : INTERVAL;
         var priority = cycle.steps == STEPS_PER_PULSE ? TickPriority.LOW : TickPriority.NORMAL;

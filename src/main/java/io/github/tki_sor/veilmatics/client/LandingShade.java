@@ -3,6 +3,8 @@ package io.github.tki_sor.veilmatics.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.WeighPanBlock;
+import io.github.tki_sor.veilmatics.server.WeighPanEntity;
 import io.github.tki_sor.veilmatics.simulation.SuspendedFoot;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -13,6 +15,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
 
@@ -38,18 +41,18 @@ final class LandingShade implements Shapes.DoubleLineConsumer {
     void clear() { used = 0; }
 
     void basket(Level level, BlockPos anchor, Direction forward, Vec3 view, double across,
-                double height, double along, boolean loaded) {
-        follow(level, anchor, forward, view, across, height, along, Foot.BASKET, loaded, 0);
+                double height, double along, boolean loaded, float partial) {
+        follow(level, anchor, forward, view, across, height, along, Foot.BASKET, loaded, 0, partial);
     }
 
     void grip(Level level, BlockPos anchor, Direction forward, Vec3 view,
-              double across, double height, double along, double jaw, boolean loaded) {
+              double across, double height, double along, double jaw, boolean loaded, float partial) {
         follow(level, anchor, forward, view, across, height, along,
-                loaded ? Foot.CLOSED_GRIP : Foot.OPEN_GRIP, loaded, jaw);
+                loaded ? Foot.CLOSED_GRIP : Foot.OPEN_GRIP, loaded, jaw, partial);
     }
 
     private void follow(Level level, BlockPos anchor, Direction forward, Vec3 view, double across,
-                        double height, double along, Foot foot, boolean loaded, double jaw) {
+                        double height, double along, Foot foot, boolean loaded, double jaw, float partial) {
         if (!CameraController.active()) return;
         double x = anchor.getX() + .5 + forward.getStepZ() * across + forward.getStepX() * along;
         double z = anchor.getZ() + .5 - forward.getStepX() * across + forward.getStepZ() * along;
@@ -98,7 +101,12 @@ final class LandingShade implements Shapes.DoubleLineConsumer {
                         break;
                     }
                     boolean solid = state.isSolidRender();
-                    if (solid) {
+                    if (state.getBlock() instanceof WeighPanBlock) {
+                        if (!(chunk.getBlockEntity(cursor, LevelChunk.EntityCreationType.CHECK)
+                                instanceof WeighPanEntity pan) || pan.isRemoved()) break;
+                        WeighPanRenderer.footprint(pan, level.getGameTime(), partial, view, this);
+                        if (area <= 0) break;
+                    } else if (solid) {
                         consume(0, 0, 0, 1, 1, 1);
                     } else {
                         var shape = state.getCollisionShape(level, cursor);

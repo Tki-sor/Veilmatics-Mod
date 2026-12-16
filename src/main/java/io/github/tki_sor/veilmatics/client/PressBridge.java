@@ -76,7 +76,7 @@ final class PressBridge {
     /// camera. A raised stop means the route is physically blocked. The
     /// two side shoes sit beyond (not inside) the travelling bearings.
     static void lip(PoseStack.Pose m, VertexConsumer out, int light, SolidView eye,
-                    FittingMotion.Lip lip, boolean near, boolean blocked, RunLight.Lens lens) {
+                    FittingMotion.Lip lip, boolean near, boolean blocked, float open, RunLight.Lens lens) {
         float x = lip.x(), y = lip.y(), z = lip.z();
         int dx = lip.dx(), dy = lip.dy(), dz = lip.dz();
         box(m, out, light, eye, x - 1.27F, 3.97F, z - 1.27F, x + 1.27F, y, z + 1.27F, STEEL, NAVY);
@@ -96,8 +96,8 @@ final class PressBridge {
         }
         float a = x + dx * 1.17F, b = z + dz * 1.17F;
         float w = dx == 0 ? 1.12F : .18F, h = dz == 0 ? 1.12F : .18F;
-        float stop = y + (blocked ? 1.22F : .14F);
-        box(m, out, light, eye, a - w, y - .1F, b - h, a + w, stop, b + h, BRASS, BRASS);
+        float stop = y + (blocked ? 1.22F : .14F - .32F * open);
+        box(m, out, light, eye, a - w, y - .33F, b - h, a + w, stop, b + h, BRASS, BRASS);
         LiquidMesh.solid(eye, m, out, lens.light(light), a - w, stop, b - h, a + w, stop + .14F, b + h,
                 lens.top(), lens.side(), lens.shade());
     }
@@ -124,7 +124,7 @@ final class PressBridge {
             return;
         }
         box(m, out, light, eye, x - 1.17F, 6.78F, z - 1.03F, x + 1.17F, 7.83F, z + 1.03F, NAVY, NAVY);
-        float tip = 6.34F + (surface - 6.34F) * head.depth();
+        float tip = 6.74F + (surface - 6.74F) * head.depth();
         JointMetal.cut(m, out, light, eye, false, x, 8.01F, z, 1.08F, .38F, RING, BRASS);
         JointMetal.cut(m, out, light, eye, false, x, 8.65F - .37F * head.depth(), z, .7F, .28F, PIN, STEEL);
         box(m, out, light, eye, x - .33F, tip + .16F, z - .31F,

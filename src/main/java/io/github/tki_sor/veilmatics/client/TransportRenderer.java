@@ -5,6 +5,8 @@ import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.ConveyorGeometry;
+import io.github.tki_sor.veilmatics.server.JigTableBlock;
+import io.github.tki_sor.veilmatics.server.JigTableEntity;
 import io.github.tki_sor.veilmatics.server.LandingHeadBlock;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock;
 import io.github.tki_sor.veilmatics.server.PickerArmBlock;
@@ -73,6 +75,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         boolean fine;
         @org.jspecify.annotations.Nullable BeltSkin rollers;
         RunLight.@org.jspecify.annotations.Nullable Lens shoe;
+        BeltContact.@org.jspecify.annotations.Nullable Carrier waiting;
         RunLight.Lens brake = RunLight.OFF.still();
         @org.jspecify.annotations.Nullable PairingDrumFace drum;
         @org.jspecify.annotations.Nullable LotGateFace lot;
@@ -100,6 +103,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         state.item = null;
         state.stopLift = 0;
         state.bearing = 0;
+        state.waiting = null;
         state.shoe = null;
         state.rollers = null;
         state.brake = RunLight.OFF.still();
@@ -151,11 +155,17 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         float lateral = 0;
         boolean placed = false;
         float loaderY = Float.NaN;
+        JigTableEntity die = null;
         if (progress < 1 && entry.getAxis().isHorizontal()) {
             var source = entity.getBlockPos().relative(entry);
             if (grade(block, entry) > 0) source = source.above();
             var feeder = level.getBlockState(source);
             placed = feeder.getBlock() instanceof PickerArmBlock && block.is(ContentRegistry.BELT.get());
+            if (progress < .5F && feeder.getBlock() instanceof JigTableBlock
+                    && level.getBlockEntity(source) instanceof JigTableEntity table
+                    && table.dispatchedAt() == entity.receivedAt() && table.product() == kind
+                    && table.outfeed() == entry.getOpposite())
+                die = table;
             if (feeder.getBlock() instanceof RopeLoaderBlock
                     && feeder.getValue(RopeLoaderBlock.FACING) == entry.getOpposite()
                     && level.getBlockEntity(source) instanceof RopeLoaderEntity dock)
@@ -433,6 +443,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
             incline(state, side, radius, distance, grade, next);
         }
         if (seat > 0) wing(state, entry, seat, lateral);
+        if (die != null) BeltContact.receive(state, die, entry, age, entity.travelTicks());
         if (grip > 0) BeltContact.grasp(state, entry, grip, false, bend || splitter);
         if (pickup > 0) BeltContact.grasp(state, exit, pickup * pickup * (3 - 2 * pickup), true, bend);
     }
@@ -484,12 +495,13 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         if (state.push) shuttle(state, poses, collector);
         if (state.guide != null) state.guide.draw(poses, collector, state.lightCoords);
         if (state.stopLift > 0) detent(state, poses, collector);
+        if (state.waiting != null) state.waiting.draw(state, poses, collector);
         poses.pushPose();
         poses.translate(state.x, state.y, state.z);
         if (state.tiltX != 0F) poses.rotateDegrees(Axis.XP, state.tiltX);
         if (state.tiltZ != 0F) poses.rotateDegrees(Axis.ZP, state.tiltZ);
         if (state.bearing != 0) poses.rotateDegrees(Axis.YP, state.bearing);
-        if (state.shoe != null) BeltContact.tread(state, poses, collector);
+        if (state.shoe != null && state.waiting == null) BeltContact.tread(state, poses, collector);
         poses.translate(0, state.shoe == null ? .004F : .008F, 0);
         CarriedPart.bed(state.item, poses, collector, state.lightCoords, state.span, state.height, state.upright);
         poses.popPose();

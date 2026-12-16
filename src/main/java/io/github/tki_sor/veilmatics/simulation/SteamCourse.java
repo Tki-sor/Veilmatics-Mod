@@ -6,7 +6,8 @@ package io.github.tki_sor.veilmatics.simulation;
 public final class SteamCourse {
     public static final int REACH = 16;
     public static final int SEARCH = 64;
-    public static final int LIFE = 12;
+    public static final int LIFE = PowerWindow.TICKS;
+    public static final int PITCH = 2 * LIFE;
     public static final int FACES = 6;
 
     private SteamCourse() {}
@@ -37,10 +38,12 @@ public final class SteamCourse {
         return true;
     }
 
-    /// The sight slits only cloud on a paid stroke. Motion advances
-    /// without a jump at the tenth tick when two strokes meet.
-    public static float plume(float age, int index, boolean inlet) {
-        float fronts = age*.2f + (index*2 + (inlet ? 1 : 0))*.125f;
-        return fronts - (float)Math.floor(fronts);
+    /// The wave advances two model pixels per tick. Index zero is next to
+    /// the source: the outlet of one sleeve and the inlet of the next must
+    /// always see the very same crest, even beyond a bend or a shared tee.
+    public static float plume(float clock, int index, boolean inlet) {
+        int edge = inlet ? index : index + 1;
+        double turn = (2.0 * clock - 16 * edge) / PITCH;
+        return (float) (turn - Math.floor(turn));
     }
 }

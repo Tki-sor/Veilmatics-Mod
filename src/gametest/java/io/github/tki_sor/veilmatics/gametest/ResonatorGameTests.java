@@ -6,6 +6,7 @@ import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.EnergyBuffer;
 import io.github.tki_sor.veilmatics.server.MoonInfuserBlock;
 import io.github.tki_sor.veilmatics.server.MoonResonatorBlock;
+import io.github.tki_sor.veilmatics.server.ResonatorSlide;
 import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.MoonCycle;
@@ -157,6 +158,9 @@ public final class ResonatorGameTests {
                     test.assertValueEqual(meter.getOutputSignal(), 15, "临界步保持读数");
                     test.assertBlockProperty(pos, MoonResonatorBlock.PROGRESS, 39);
                     test.assertValueEqual(input.countItem(cell), 2, "末步堵塞不吞匣");
+                    var slide = test.getBlockEntity(pos, ResonatorSlide.class);
+                    test.assertValueEqual(slide.brake(), ResonatorSlide.Brake.FRONT, "前箱拒收只点亮前端");
+                    test.assertFalse(slide.live(test.getLevel().getGameTime()), "读档和满箱不能播放蓄振");
                     test.assertValueEqual(output.countItem(Items.STONE), 64 * output.getContainerSize(), "不覆盖库存");
                     output.clearContent();
                 })
@@ -165,6 +169,11 @@ public final class ResonatorGameTests {
                 .thenExecuteAfter(5, () -> {
                     test.assertValueEqual(input.countItem(cell), 1, "交付才扣空匣");
                     test.assertValueEqual(meter.getOutputSignal(), 0, "交付后读数归零");
+                    var slide = test.getBlockEntity(pos, ResonatorSlide.class);
+                    test.assertValueEqual(slide.brake(), ResonatorSlide.Brake.FREE, "更换电池后退挡");
+                    test.assertTrue(slide.live(test.getLevel().getGameTime()) && slide.steps() == 1,
+                            "水力 39→0 是真实的最后一步");
+                    test.assertTrue(slide.getUpdatePacket() == null, "正常生产不另发滑轨动画");
                 })
                 .thenWaitUntil(() -> test.assertValueEqual(output.countItem(full), 2, "连续交付"))
                 .thenExecute(() -> test.assertValueEqual(test.getTick() - firstReceipt[0], 800L, "满匣交付间隔"))

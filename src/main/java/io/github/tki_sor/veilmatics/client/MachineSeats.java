@@ -55,6 +55,8 @@ public final class MachineSeats {
         seats.attach(event, ContentRegistry.LAVA_LADLE.get(), Mill.LADLE);
         seats.attach(event, ContentRegistry.ELECTROLYSIS_CELL.get(), Mill.CELL);
         seats.attach(event, ContentRegistry.STEAM_GENERATOR.get(), Mill.BOILER);
+        seats.attach(event, ContentRegistry.STEAM_DRUM.get(), Mill.DRUM);
+        seats.attach(event, ContentRegistry.IMPULSE_TURBINE.get(), Mill.THROTTLE);
         seats.attach(event, ContentRegistry.ALLOY_FURNACE.get(), Mill.FURNACE);
         seats.attach(event, ContentRegistry.BLAST_FOUNDRY.get(), Mill.FURNACE);
     }
@@ -68,8 +70,10 @@ public final class MachineSeats {
             if (source == null) continue;
             var front = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
             var parts = fitted.computeIfAbsent(front, dir -> profiles(mill, dir, false));
-            var terminals = mill == Mill.RIFFLE || mill == Mill.SOLAR ? parts
-                    : leads.computeIfAbsent(front, dir -> profiles(mill, dir, true));
+            var terminals = switch (mill) {
+                case RIFFLE, SOLAR, THROTTLE, DRUM -> parts;
+                default -> leads.computeIfAbsent(front, dir -> profiles(mill, dir, true));
+            };
             models.put(state, IntakeShell.wrap(source, parts, terminals));
         }
     }

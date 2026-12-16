@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -71,10 +72,11 @@ final class LadleWorks {
     private static void gate(VesselRenderer.State s, SolidView eye, PoseStack.Pose pose, VertexConsumer sink) {
         var end = Port.product(s.outlets);
         float pivot = LadleStroke.PIVOT;
+        boolean shut = s.mode == ProcessBuffer.JAMMED;
         if (end.x != 0) {
             float x = end.x * 5.5f;
             LiquidMesh.solid(eye,pose,sink,s.lightCoords,x-.65f,14.31f-pivot,-1.39f,
-                    x+.65f,14.71f-pivot,1.39f,s.pilot);
+                    x+.65f,(shut ? 15.35f : 14.71f)-pivot,1.39f,s.pilot);
         } else {
             float y = switch (end) {
                 case DOWN -> 2;
@@ -87,8 +89,19 @@ final class LadleWorks {
                 case REAR -> 5.91f;
                 default -> -5.79f;
             };
-            LiquidMesh.solid(eye,pose,sink,s.lightCoords,-1.82f,y-pivot-.1f,z-.34f,
-                    1.82f,y-pivot+.36f,z+.34f,s.pilot);
+            float depth = end == Port.DOWN ? .34f : end == Port.UP ? .41f : .59f;
+            LiquidMesh.solid(eye,pose,sink,s.lightCoords,-2f,y-pivot-.1f,z-depth,
+                    2f,y-pivot+(shut ? .93f : .36f),z+depth,s.pilot);
+            /// A full pipe or cauldron can hide the low sill. The paired
+            /// trunnion stops rise on the same end only when the pour is locked.
+            if (shut) {
+                float stop = end.z * .93f;
+                for (int side = -1; side <= 1; side += 2) {
+                    float x = side * 5.5f;
+                    LiquidMesh.solid(eye,pose,sink,s.lightCoords,x-.69f,14.31f-pivot,stop-.57f,
+                            x+.69f,15.35f-pivot,stop+.57f,s.pilot);
+                }
+            }
         }
     }
 

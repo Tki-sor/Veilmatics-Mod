@@ -106,8 +106,10 @@ public record MachinePorts(@Nullable PortStencil type, Direction front, long ove
             if (type == PortStencil.JIG) {
                 // A table can stay blocked or quota-latched after an exit
                 // moves. Its physical lip must still follow the new face.
-                if (old.side(Role.PRODUCT) != side(Role.PRODUCT))
+                if (old.side(Role.PRODUCT) != side(Role.PRODUCT)) {
+                    if (level.getBlockEntity(pos) instanceof JigTableEntity jig) jig.resetOutlet();
                     level.sendBlockUpdated(pos, state, state, net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+                }
                 var prior = pos.relative(old.side(Role.FEED));
                 if (level.hasChunkAt(prior) && level.getBlockState(prior).getBlock() instanceof LocatorTableBlock bed)
                     level.scheduleTick(prior, bed, 1);
@@ -123,6 +125,8 @@ public record MachinePorts(@Nullable PortStencil type, Direction front, long ove
 
     private boolean refreshOutlet(ServerLevel level, BlockPos pos, BlockState state, MachinePorts old) {
         if (type == PortStencil.TWIN) return true;
+        if (type == PortStencil.MOON && (old.side(Role.CELL) != side(Role.CELL) || old.side(Role.FUEL) != side(Role.FUEL)))
+            return level.getBlockEntity(pos) instanceof MoonArmature rotor && rotor.clearStop();
         if (type == PortStencil.ROLLER)
             return level.getBlockEntity(pos) instanceof CaseRollerEntity roller && roller.releaseStop(this);
         if (ProcessBuffer.thermalOutlet(state)) return old.side(Role.PRODUCT) != side(Role.PRODUCT);

@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.server;
 
+import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.CHARGED_MOON_CELL;
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.ELECTROLYSIS_CELL;
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.ELECTRIC_MOTOR;
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.MOON_CELL_GENERATOR;
@@ -10,6 +11,7 @@ import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.POWER;
 import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.POWER_OUT;
 
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -101,6 +103,33 @@ public final class FractionalMeterTest {
             var empty = PowerCableBlock.inspect(level, load);
             test.assertTrue(empty != null && empty.source() == null, "Reserve is no longer advertised");
         }
+        returnGate(test, SITE.west(5));
         test.succeed();
+    }
+
+    private static void returnGate(GameTestHelper test, BlockPos cell) {
+        var level = test.getLevel();
+        var pos = test.absolutePos(cell);
+        var state = MOON_CELL_GENERATOR.get().defaultBlockState().setValue(MoonCellGeneratorBlock.FACING, Direction.NORTH);
+        test.setBlock(cell, state);
+        test.setBlock(cell.south(), Blocks.BARREL);
+        test.setBlock(cell.above(), Blocks.BARREL);
+        var feed = MechanicalPressBlock.inventory(level, pos.south());
+        var full = MechanicalPressBlock.inventory(level, pos.above());
+        feed.setItem(0, CHARGED_MOON_CELL.get().getDefaultInstance());
+        for (int i = 0; i < full.getContainerSize(); i++) full.setItem(i, Blocks.STONE.asItem().getDefaultInstance());
+        var rotor = (MoonArmature) level.getBlockEntity(pos);
+        long now = level.getGameTime();
+        test.assertFalse(MoonCellGeneratorBlock.canDraw(level, pos, Direction.NORTH), "No return slot");
+        test.assertTrue(rotor.refusal(now) == null, "A probe cannot trip the return stop");
+        test.assertFalse(MoonCellGeneratorBlock.draw(level, pos, Direction.NORTH), "No exchange on refusal");
+        test.assertTrue(rotor.refusal(now) == Port.UP && !rotor.live(now), "Only the top rim reports a fault");
+        test.assertTrue(rotor.refusal(now + 100) == null, "An abandoned request expires");
+        var rebound = MachinePorts.resolve(level, pos, state).with(MachinePorts.Role.FUEL, Direction.EAST);
+        test.assertTrue(rebound.write(level, pos, state), "Redirect the spent cell");
+        test.assertTrue(rotor.refusal(now) == null, "Moving a socket clears its previous fault");
+        test.setBlock(cell.east(), Blocks.BARREL);
+        test.assertTrue(MoonCellGeneratorBlock.draw(level, pos, Direction.NORTH), "The same cell can now power the line");
+        test.assertTrue(rotor.live(now) && rotor.refusal(now) == null, "Work supersedes an old refusal");
     }
 }

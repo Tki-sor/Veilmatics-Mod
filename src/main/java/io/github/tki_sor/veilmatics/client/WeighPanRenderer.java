@@ -27,6 +27,8 @@ import org.jspecify.annotations.Nullable;
 /// arrow and flag are driven by the real landing slot, even with HUD hidden.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 public final class WeighPanRenderer implements BlockEntityRenderer<WeighPanEntity, WeighPanRenderer.State> {
+    private static final int DETAIL = 17;
+    private static final float RIM_X = 2.85F, NOSE = 1.66F, HEEL = 10.92F, INSET = .09F;
     private final DeckIcons icons;
 
     @SubscribeEvent
@@ -64,7 +66,7 @@ public final class WeighPanRenderer implements BlockEntityRenderer<WeighPanEntit
         double z = camera.z - pos.getZ() - .5;
         state.eye = SolidView.facing(x, y, z, face.getStepX(), face.getStepZ());
         double distance = x * x + y * y + z * z;
-        state.near = distance < 17 * 17;
+        state.near = distance < DETAIL * DETAIL;
         state.count = pan.count();
         state.full = pan.count() >= pan.span();
         state.load = pressure(pan, level.getGameTime(), partial);
@@ -77,6 +79,22 @@ public final class WeighPanRenderer implements BlockEntityRenderer<WeighPanEntit
     private static float pressure(WeighPanEntity pan, long now, float partial) {
         return WorkshopMotion.reduced() ? Math.min(1, pan.count() / (float) pan.span())
                 : pan.compression(now, partial);
+    }
+
+    /// A suspended load casts on the spring bed, not on the collision
+    /// box at 8 px or the higher dial behind it. The recess is offset
+    /// towards the recipient's front even on a sideways approach.
+    static void footprint(WeighPanEntity pan, long now, float partial, Vec3 eye, LandingShade shade) {
+        var pos = pan.getBlockPos();
+        boolean close = eye.distanceToSqr(pos.getX()+.5, pos.getY()+.5, pos.getZ()+.5) < DETAIL * DETAIL;
+        double y = (top(pressure(pan, now, partial)) + (close ? INSET : 0)) / 16;
+        var face = pan.getBlockState().getValue(WeighPanBlock.FACE);
+        int dx = face.getStepX(), dz = face.getStepZ();
+        double offset = 8 - (NOSE + HEEL) * .5;
+        double x = (8 + dx * offset) / 16, z = (8 + dz * offset) / 16;
+        double w = (dx == 0 ? 8 - RIM_X : (HEEL - NOSE) * .5) / 16;
+        double d = (dz == 0 ? 8 - RIM_X : (HEEL - NOSE) * .5) / 16;
+        shade.consume(x - w, 0, z - d, x + w, y, z + d);
     }
 
     private static float top(float pressure) { return 7.72F - 2.6F * pressure; }
@@ -128,9 +146,9 @@ public final class WeighPanRenderer implements BlockEntityRenderer<WeighPanEntit
             LiquidMesh.solid(eye,pose,mesh,light,1,top-.75F,1.8F,2,top+.32F,10.85F,brass,copper,brown);
             LiquidMesh.solid(eye,pose,mesh,light,14,top-.75F,1.8F,15,top+.32F,10.85F,brass,copper,brown);
             if (near) {
-                LiquidMesh.solid(eye,pose,mesh,light,2,top,.75F,14,top+.32F,1.66F,brass,copper,brown);
-                LiquidMesh.solid(eye,pose,mesh,light,2,top,10.92F,14,top+.32F,11.85F,brass,copper,brown);
-                LiquidMesh.solid(eye,pose,mesh,light,2.85F,top,1.66F,13.15F,top+.09F,10.92F,dark,dark,black);
+                LiquidMesh.solid(eye,pose,mesh,light,2,top,.75F,14,top+.32F,NOSE,brass,copper,brown);
+                LiquidMesh.solid(eye,pose,mesh,light,2,top,HEEL,14,top+.32F,11.85F,brass,copper,brown);
+                LiquidMesh.solid(eye,pose,mesh,light,RIM_X,top,NOSE,16-RIM_X,top+INSET,HEEL,dark,dark,black);
                 // A load needle below the adjustable brass stop, on the face
                 // and on the cap so it reads even from overhead.
                 float needle = 14F - 12F * load;
@@ -150,6 +168,12 @@ public final class WeighPanRenderer implements BlockEntityRenderer<WeighPanEntit
                     }
                 }
             }
+            if (!near && count > 1 && state.icon != null) {
+                // Coalesce the shims, without moving the load down as the
+                // camera crosses the detail range of the pickup.
+                LiquidMesh.solid(eye,pose,mesh,light,4,top,2.5F,12,top+.56F*shims(count),10,
+                        0xFF94AEB1,steel,black);
+            }
             // This is a physical flag, not just a red/green pixel swap.
             if (full) {
                 LiquidMesh.solid(eye,pose,mesh,light,.3F,7,12.3F,.92F,15.86F,13.46F,brass,copper,brown);
@@ -159,7 +183,7 @@ public final class WeighPanRenderer implements BlockEntityRenderer<WeighPanEntit
             }
         });
         if (state.icon != null) {
-            float layers = near ? .56F * shims(count) : 0;
+            float layers = .56F * shims(count);
             poses.translate(8, top + layers + .15F, 6.25F);
             CarriedPart.rest(state.icon, poses, out, light, 7.76F, 2.25F);
         }

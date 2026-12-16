@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.client;
 import io.github.tki_sor.veilmatics.server.FloatSwitchBlock;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
+import io.github.tki_sor.veilmatics.server.SteamDuctBlock;
 import java.util.List;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
@@ -64,7 +65,8 @@ final class IntakeShell implements BlockStateModel {
             int index = Integer.numberOfTrailingZeros(bits);
             var side = SIDES[index];
             var neighbour = world.getBlockState(cursor.setWithOffset(pos, side));
-            if (seats[index] != null && FluidPipeBlock.coupled(neighbour, side.getOpposite()))
+            if (seats[index] != null && (FluidPipeBlock.coupled(neighbour, side.getOpposite())
+                    || bolted(neighbour, side.getOpposite())))
                 output.add(seats[index]);
             else if (leads[index] != null && neighbour.getBlock() instanceof PowerCableBlock
                     && neighbour.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(side.getOpposite())))
@@ -76,6 +78,11 @@ final class IntakeShell implements BlockStateModel {
                 output.add(leads[index] != null ? leads[index] : seats[index]);
             }
         }
+    }
+
+    /// Closing a steam valve stops the flow, not the physical connection.
+    static boolean bolted(BlockState state, Direction facing) {
+        return state.getBlock() instanceof SteamDuctBlock && state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(facing));
     }
 
     static boolean meter(BlockState state, Direction facing) {

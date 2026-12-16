@@ -130,6 +130,10 @@ public final class ExpansionTest {
                 float p=SteamCourse.plume(tick,index,true);
                 check(p>=0 && p<1);
                 check(Math.abs(p-SteamCourse.plume(tick+10,index,true))<.00001f);
+                check(SteamCourse.plume(tick+.25f,index,false) == SteamCourse.plume(tick+.25f,index+1,true));
+                float drift = SteamCourse.plume(tick+.5f,index,true) - p;
+                if (drift < 0) drift++;
+                check(Math.abs(drift * SteamCourse.PITCH - 1) < .00001f);
             }
         }
     }

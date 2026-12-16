@@ -19,13 +19,31 @@ public final class FittingMotion {
             return new Dock(descent, (16 * vertical - 2) * descent);
         }
         return new Dock(1 - ease((t - .14F) / .75F),
-                -2 + 2.8F * ease(t / .24F) - .8F * ease((t - .74F) / .26F));
+                -2 + 2.56F * ease(t / .24F) - .56F * ease((t - .74F) / .26F));
     }
 
     /// The last piece the conveyor has not taken remains on this lip.
     /// The x flanks are offset beyond the gantry rails. Vertical hatches
     /// rise above or retract into the near rail, leaving the die visible.
     public record Lip(float x, float y, float z, int dx, int dy, int dz) {
+        public static final float WIDTH = 1.90F, HEIGHT = .72F;
+
+        /// The detent withdraws before an accepted piece crosses the seam.
+        /// Catch it again before the next dispatch, not during its passage.
+        public static float open(float age) {
+            return ease(age / .6F) * (1 - ease((age - 8.8F) / 1.2F));
+        }
+
+        /// An enclosed store has no receiver renderer. Let its wall occlude
+        /// the last piece on the slide. Queued pieces start at the stop.
+        public static float intoStore(float age, boolean freshStamp) {
+            return (8 - 6.64F + WIDTH / 2 + .04F) * ease((age - (freshStamp ? 6 : .6F)) / 2.8F);
+        }
+
+        public static boolean visible(float age, boolean freshStamp) {
+            return age >= 0 && age < (freshStamp ? 8.8F : 3.4F);
+        }
+
         public float cargoX(float age) { return x * ease((age - 1.6F) / 3.5F); }
         public float cargoZ(float age) { return z * ease((age - 1.6F) / 3.5F); }
 

@@ -170,9 +170,9 @@
     {
       "from": [2.5, 13.75, 0.25], "to": [13.5, 14.75, 1.5],
       "faces": {
-        "up": {"texture": "#top", "uv": [2, 0, 14, 3]},
+        "up": {"texture": "#plate", "uv": [1, 1, 15, 2]},
         "down": {"texture": "#plate", "uv": [1, 2, 15, 5]},
-        "north": {"texture": "#top", "uv": [3, 1, 13, 3]},
+        "north": {"texture": "#plate", "uv": [3, 1, 13, 3]},
         "south": {"texture": "#plate", "uv": [1, 2, 15, 5]}
       }
     },

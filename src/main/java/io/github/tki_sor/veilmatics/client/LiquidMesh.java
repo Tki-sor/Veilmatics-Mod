@@ -50,6 +50,13 @@ final class LiquidMesh {
                 lens.top(),lens.side(),lens.shade(),u,v);
     }
 
+    /// A moving film on an opaque sleeve has no end caps of its own.
+    static void sleeve(PoseStack.Pose pose, VertexConsumer out, int light, int caps,
+                       float x0, float y0, float z0, float x1, float y1, float z1, int top, int wall, int bottom) {
+        int visible = SolidView.RELATIVE.faces(x0, y0, z0, x1, y1, z1);
+        write(visible & ~caps,pose,out,light,x0,y0,z0,x1,y1,z1,top,wall,bottom,WHITE,WHITE);
+    }
+
     private static void write(int mask, PoseStack.Pose pose, VertexConsumer out, int light,
                               float x0, float y0, float z0, float x1, float y1, float z1, int upper, int wall, int lower,
                               float u, float v) {

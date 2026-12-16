@@ -87,7 +87,9 @@ public final class CellSocketTest {
         int views = 0;
         for (var mill : SeatCasting.Mill.values()) for (var port : Port.values()) {
             var pieces = SeatCasting.pieces(mill, port);
-            boolean flush = port == Port.DOWN || mill == SeatCasting.Mill.SOLAR && port.x == 0;
+            boolean flush = port == Port.DOWN || mill == SeatCasting.Mill.SOLAR && port.x == 0
+                    || mill == SeatCasting.Mill.THROTTLE && port == Port.REAR
+                    || mill == SeatCasting.Mill.DRUM && port == Port.UP;
             require(pieces.isEmpty() == flush, "inset contact: " + mill + "/" + port);
             var terminal = SeatCasting.terminal(mill, port);
             for (var casting : java.util.List.of(pieces, terminal)) for (var p : casting) {
@@ -108,6 +110,14 @@ public final class CellSocketTest {
                     require(!intersects(p,4.28f,11.65f,8.88f,7.44f,4.35f,1.4f), "blocked crossover " + port);
                     require(!intersects(p,10.98f,5.87f,1.77f,1.98f,5.42f,1.25f), "hidden boiler gauge");
                 }
+                if (mill == SeatCasting.Mill.DRUM) {
+                    require(!intersects(p,3.12f,4.68f,3.12f,9.76f,9.18f,9.76f), "blocked bell");
+                    require(!intersects(p,6.76f,4.68f,1.83f,2.48f,9.1f,1.33f), "blocked pressure pointer");
+                    for (var x : new float[]{4.46f, 10.06f})
+                        require(!intersects(p,x,4.36f,.7f,1.48f,1.82f,1.46f), "blocked drum valve");
+                }
+                if (mill == SeatCasting.Mill.THROTTLE)
+                    require(!intersects(p,3.33f,3.33f,5.17f,9.34f,9.34f,5.78f), "blocked turbine");
                 if (mill == SeatCasting.Mill.PUMP) {
                     // Tight bound for every angle of the slotted yoke and the
                     // widest (distant) crank rim. Both rotate with the block.

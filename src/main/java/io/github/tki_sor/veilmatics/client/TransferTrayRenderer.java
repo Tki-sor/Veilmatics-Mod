@@ -8,6 +8,7 @@ import io.github.tki_sor.veilmatics.server.JigTableEntity;
 import io.github.tki_sor.veilmatics.server.LocatorTableEntity;
 import io.github.tki_sor.veilmatics.server.TransferTrayBlock;
 import io.github.tki_sor.veilmatics.server.TransferTrayEntity;
+import io.github.tki_sor.veilmatics.server.WorksCrateBlock;
 import io.github.tki_sor.veilmatics.simulation.FittingMotion;
 import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -21,6 +22,7 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -55,8 +57,8 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
         FittingMotion.Pose head;
         FittingMotion.Lip lip;
         ItemStackRenderState finished;
-        float cargoAge, fleckAge;
-        boolean blocked;
+        float cargoAge, fleckAge, open, takeoff;
+        boolean blocked, upright;
     }
 
     @Override public State createRenderState() { return new State(); }
@@ -71,6 +73,7 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
         state.jig = state.locating = state.docking = false;
         state.lip = null;
         state.finished = null;
+        state.open = state.takeoff = 0;
         state.blocked = false;
         if (level == null || pos.getY() > WorkshopCutaway.ceiling()) return;
         state.near = camera.distanceToSqr(pos.getX() + .5, pos.getY() + .25, pos.getZ() + .5) <= 22 * 22;
@@ -117,11 +120,15 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
             var exit = jig.outfeed();
             if (exit != null) {
                 state.lip = FittingMotion.lip(along(exit, across), exit.getStepY(), along(exit, normal));
-                state.blocked = jig.phase() == JigTableEntity.Phase.BLOCKED;
+                state.blocked = jig.outletBlocked();
+                float sent = now - jig.dispatchedAt() + partial;
+                boolean leaving = fresh(sent);
                 boolean loaded = jig.slide() > 0 && jig.product() != Items.AIR;
                 state.outlet = state.blocked ? RunLight.BLOCKED.at(now, partial, pos)
-                        : loaded ? RunLight.FULL.still() : RunLight.OFF.still();
-                if (loaded && state.near) state.finished = deck.icon(jig.product(), level);
+                        : leaving ? RunLight.WORK.still() : loaded ? RunLight.FULL.still() : RunLight.OFF.still();
+                if (leaving) state.open = FittingMotion.Lip.open(sent);
+                if (state.near && jig.product() != Items.AIR && (loaded || leaving))
+                    output(state, jig, level, exit, loaded, sent);
             }
             int stencil = 0;
             for (int slot = 0; slot < TransferTrayEntity.SLOTS; ++slot) {
@@ -157,11 +164,30 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
         }
     }
 
+    /// The open receiver owns the leading piece. A second one may follow
+    /// from the same stamping, never on top of it. Only a closed store
+    /// needs us to finish drawing the delivery across the seam.
+    private void output(State state, JigTableEntity jig, Level level, Direction exit, boolean loaded, float sent) {
+        boolean newBatch = jig.dispatchedAt() == jig.stamp();
+        if (loaded) {
+            if (sent >= 0 && sent < 2.6F) return;
+            if (newBatch) state.cargoAge -= 2.6F;
+        } else {
+            if (!FittingMotion.Lip.visible(sent, newBatch)) return;
+            var target = jig.getBlockPos().relative(exit);
+            if (!ChunkView.loaded(level, target) || !WorksCrateBlock.accepts(level.getBlockState(target))) return;
+            state.takeoff = FittingMotion.Lip.intoStore(sent, newBatch);
+        }
+        state.finished = deck.icon(jig.product(), level);
+        if (state.finished != null)
+            state.upright = CarriedPart.upright(jig.product(), state.finished.getModelBoundingBox());
+    }
+
     private static boolean fresh(float ticks) {
         return ticks >= 0 && ticks < JigTableEntity.STEP;
     }
 
-    private static int along(Direction direction, Direction axis) {
+    static int along(Direction direction, Direction axis) {
         return direction.getStepX() * axis.getStepX() + direction.getStepZ() * axis.getStepZ();
     }
 
@@ -211,21 +237,24 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
             var lip = state.lip;
             var outlet = state.outlet;
             boolean blocked = state.blocked;
+            float open = state.open;
             int slot = state.punchSlot;
             float surface = contact, quota = state.quota, fleck = state.fleckAge;
             collector.submitCustomGeometry(poses, RenderTypes.entitySolid(PressBridge.ATLAS), (m, out) -> {
                 PressBridge.gantry(m, out, light, eye, head, near, drive, surface);
-                if (lip != null) PressBridge.lip(m, out, light, eye, lip, near, blocked, outlet);
+                if (lip != null) PressBridge.lip(m, out, light, eye, lip, near, blocked, open, outlet);
                 if (quota >= 0) PressBridge.quota(m, out, light, eye, quota);
                 if (fleck >= 0) WorkDust.CRIMP.drawPixels(m, out, light, (slot % 3 - 1) * 4, surface + .12F,
                         (slot / 3 - 1) * 4, slot >= 6 ? Direction.NORTH : Direction.SOUTH, fleck);
             });
             // A refused preflight raises the latch but does not manufacture a piece.
-            if (lip != null && state.finished != null) {
+            if (lip != null && state.finished != null && (slot != 4 || state.cargoAge >= 1.7F)) {
                 poses.pushPose();
-                float age = state.cargoAge;
-                poses.translate(lip.cargoX(age), lip.cargoY(age), lip.cargoZ(age));
-                CarriedPart.rest(state.finished, poses, collector, light, 1.90F, lip.dy() > 0 ? .36F : .72F);
+                float age = state.cargoAge, reach = state.takeoff;
+                poses.translate(lip.cargoX(age) + lip.dx() * reach, lip.cargoY(age) + lip.dy() * reach,
+                        lip.cargoZ(age) + lip.dz() * reach);
+                CarriedPart.bed(state.finished, poses, collector, light, FittingMotion.Lip.WIDTH,
+                        lip.dy() > 0 ? .36F : FittingMotion.Lip.HEIGHT, state.upright);
                 poses.popPose();
             }
         }

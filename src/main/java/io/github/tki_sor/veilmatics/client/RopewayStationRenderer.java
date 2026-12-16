@@ -171,7 +171,7 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
                 || station.state() == RopewayStationEntity.State.FULL && stroke == s.span.strokes());
         s.shade.basket(level, pos, dir, camera, s.x / 16d,
                 SuspendedFoot.keel(y - drop, s.angle), SuspendedFoot.underBasket(distance, s.angle),
-                s.freight);
+                s.freight, sub);
         double square = camera.distanceToSqr(at.getX() + .5, at.getY() + .5, at.getZ() + .5);
         s.detail = square < 30 * 30;
         if (!s.freight) return;

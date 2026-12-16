@@ -46,7 +46,8 @@ public final class JigTableEntity extends AssemblyBed {
     private long retry, stamp = -100;
     private int lastDraw;
     private long paidAt = -100;
-    private long transferred = -100;
+    private long transferred = -100, dispatchedAt = -100;
+    private boolean refused;
     private Direction origin = Direction.SOUTH, heading = Direction.SOUTH;
     private @Nullable Direction outfeed;
     private boolean paired;
@@ -67,6 +68,17 @@ public final class JigTableEntity extends AssemblyBed {
     public Item print(int slot) { return stencil[slot]; }
     public Item product() { return product; }
     public long stamp() { return stamp; }
+
+    /// A batch may leave in several strokes, or a new set can arrive on the
+    /// very tick one leaves. Neither the die phase nor its charge identifies
+    /// a hand-off. The receiving belt uses this receipt to own the one item.
+    public long dispatchedAt() { return dispatchedAt; }
+    public boolean outletBlocked() { return refused && phase == Phase.BLOCKED; }
+
+    void resetOutlet() {
+        refused = false;
+        dispatchedAt = -100;
+    }
     public int charge() { return charge; }
     public int issue() { return issue; }
     public int slide() { return slide; }
@@ -213,6 +225,7 @@ public final class JigTableEntity extends AssemblyBed {
         if (pattern == null || grid != null && pattern.proof(server, this).isEmpty())
             return Component.translatable(KEY + "unsupported");
         continuous();
+        resetOutlet();
         receipts = null;
         product = target;
         imprint = grid;
@@ -320,6 +333,7 @@ public final class JigTableEntity extends AssemblyBed {
 
     Component release(ServerLevel server, ServerPlayer player) {
         if (busy) return read();
+        resetOutlet();
         if (!batch.isEmpty()) {
             var output = batch.split(finished() ? batch.getCount() : releaseLimit());
             slide = batch.getCount();
@@ -478,6 +492,9 @@ public final class JigTableEntity extends AssemblyBed {
         try {
             turn(server, true);
             if (!active(server)) return;
+            boolean priorStop = refused;
+            refused = phase == Phase.BLOCKED;
+            if (phase == Phase.SENT) dispatchedAt = now;
             // A receipt on this tick takes precedence over the heartbeat.
             if (receipts != null || paidAt == now) observe(server, 0);
             slide = batch.getCount();
@@ -489,7 +506,8 @@ public final class JigTableEntity extends AssemblyBed {
                 if (!active(server)) return;
             }
             if (oldStamp != stamp || transferred == now) publish(server);
-            if (oldStamp != stamp || transferred == now || prior != phase || stored != charge || before != slide || priorIssue != issue)
+            if (oldStamp != stamp || transferred == now || prior != phase || stored != charge
+                    || before != slide || priorIssue != issue || priorStop != refused)
                 show(server);
             if (old != signal()) ComparatorOutput.updateTransport(server, worldPosition, getBlockState().getBlock());
         } finally {
@@ -619,6 +637,8 @@ public final class JigTableEntity extends AssemblyBed {
         stocked = Math.clamp(input.getIntOr("booked", 0), 0, quota);
         shipped = Math.clamp(input.getIntOr("sent", 0), 0, quota - stocked);
         stamp = input.getLongOr("stroke", -100);
+        dispatchedAt = input.getLongOr("dispatch", -100);
+        refused = input.getBooleanOr("refused", false);
         transferred = input.getLongOr("transfer", -100);
         origin = Direction.from3DDataValue(input.getIntOr("transfer_side", Direction.SOUTH.ordinal()));
         heading = Direction.from3DDataValue(input.getIntOr("transfer_face", Direction.SOUTH.ordinal()));
@@ -659,6 +679,9 @@ public final class JigTableEntity extends AssemblyBed {
             tag.putInt("sent", shipped);
         }
         tag.putInt("pending", batch.getCount());
+        if (outletBlocked()) tag.putBoolean("refused", true);
+        if (dispatchedAt >= 0 && level != null && level.getGameTime() - dispatchedAt < STEP)
+            tag.putLong("dispatch", dispatchedAt);
         if (level instanceof ServerLevel server && (!blank() || !batch.isEmpty())) {
             var side = MachinePorts.resolve(server, worldPosition, getBlockState()).side(Role.PRODUCT);
             tag.putByte("outfeed", (byte) side.ordinal());

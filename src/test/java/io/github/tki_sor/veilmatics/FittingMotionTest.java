@@ -47,8 +47,23 @@ final class FittingMotionTest {
         for (int i = 0; i <= 70; ++i) {
             var dock = FittingMotion.dock(i * .1F, 0);
             if (dock.remaining() * 16 - 5.76F < 8 && dock.height() < -.01F ||
-                    dock.height() + 4.18F + 1.12F >= 6.75F)
-                throw new AssertionError("blank crossed the deck or beam: " + dock);
+                    dock.height() + 4.18F + 1.12F >= 6F)
+                throw new AssertionError("blank crossed the deck or outgoing article: " + dock);
+        }
+        expect(0, FittingMotion.Lip.open(0));
+        expect(0, FittingMotion.Lip.open(10));
+        for (boolean direct : new boolean[] {false, true}) {
+            float previous = 0;
+            for (int i = 0; i <= 100; i++) {
+                float age = i * .1F;
+                float travel = FittingMotion.Lip.intoStore(age, direct);
+                if (travel < previous || travel > previous && FittingMotion.Lip.open(age) < .999F)
+                    throw new AssertionError("moving through a closed delivery gate at " + age);
+                if (direct && age <= 6) expect(0, travel);
+                previous = travel;
+            }
+            if (6.64F + previous - FittingMotion.Lip.WIDTH / 2 <= 8)
+                throw new AssertionError("finished piece still on the die after shipment");
         }
         for (int sign : new int[] {-1, 1}) {
             for (var lip : new FittingMotion.Lip[] { FittingMotion.lip(sign, 0, 0),

@@ -132,7 +132,11 @@ public final class MoonCellGeneratorBlock extends Block implements PowerProbeIte
         BlockState state = level.getBlockState(pos);
         if (!(state.getBlock() instanceof MoonCellGeneratorBlock source) || MachinePorts.resolved(level, pos, Role.POWER_OUT, state.getValue(FACING)) != output) return false;
         Pulse pulse = preview(level, pos, state, consumer, plate);
-        if (pulse.next == null) return false;
+        if (pulse.next == null) {
+            if (commit && level.getBlockEntity(pos) instanceof MoonArmature rotor)
+                rotor.hold(level, pulse.refused);
+            return false;
+        }
         if (!commit) return true;
         if (pulse.hopper != null) {
             if (!pulse.hopper.deliver(level, pos, state, pulse.next)) return false;
@@ -146,11 +150,12 @@ public final class MoonCellGeneratorBlock extends Block implements PowerProbeIte
     }
 
     private record Pulse(String phase, @Nullable BlockState next, @Nullable Runnable exchange,
-                         @Nullable HopperReturn hopper) {
+                         @Nullable HopperReturn hopper, @Nullable Direction refused) {
         Pulse(String phase, @Nullable BlockState next, @Nullable Runnable exchange) {
-            this(phase, next, exchange, null);
+            this(phase, next, exchange, null, null);
         }
 
+        static Pulse refused(String phase, Direction side) { return new Pulse(phase, null, null, null, side); }
         static Pulse blocked(String phase) { return new Pulse(phase, null, null); }
     }
 
@@ -162,8 +167,10 @@ public final class MoonCellGeneratorBlock extends Block implements PowerProbeIte
         int charge = state.getValue(CHARGE);
         if (charge > 0) return new Pulse("stored", state.setValue(CHARGE, charge - 1), null);
 
-        BlockPos input = pos.relative(MachinePorts.resolved(level, pos, Role.CELL, state.getValue(FACING).getOpposite()));
-        BlockPos output = pos.relative(MachinePorts.resolved(level, pos, Role.FUEL, Direction.UP));
+        Direction inlet = MachinePorts.resolved(level, pos, Role.CELL, state.getValue(FACING).getOpposite());
+        Direction outlet = MachinePorts.resolved(level, pos, Role.FUEL, Direction.UP);
+        BlockPos input = pos.relative(inlet);
+        BlockPos output = pos.relative(outlet);
         if (!PowerCableBlock.activePosition(level, input) || !PowerCableBlock.activePosition(level, output)) {
             return Pulse.blocked("unloaded");
         }
@@ -180,7 +187,9 @@ public final class MoonCellGeneratorBlock extends Block implements PowerProbeIte
         if (top.isAir()
                 && TransportBlockEntity.lockedChute(level, input.below(), ContentRegistry.MOON_CELL.get())) {
             var swap = MoonCellBarrel.plan(level, input, rear);
-            if (swap.exchange() == null) return Pulse.blocked(swap.phase());
+            if (swap.exchange() == null) {
+                return swap.phase().equals("cell_barrel_full") ? Pulse.refused(swap.phase(), inlet) : Pulse.blocked(swap.phase());
+            }
             if ((consumer != null && sharesPort(level, input, consumer))
                     || fillsPlateSlot(plate, rear, swap.to())) return Pulse.blocked("shared");
             if (!ComparatorOutput.canNotify(level, input)) return Pulse.blocked("unloaded");
@@ -189,12 +198,12 @@ public final class MoonCellGeneratorBlock extends Block implements PowerProbeIte
 
         var exchange = new Batch(level);
         if (!exchange.reserve(rear, ContentRegistry.CHARGED_MOON_CELL.get(), -1)) return Pulse.blocked("input");
-        if (!hopper && !exchange.reserve(output, ContentRegistry.MOON_CELL.get(), 1)) return Pulse.blocked("return");
+        if (!hopper && !exchange.reserve(output, ContentRegistry.MOON_CELL.get(), 1)) return Pulse.refused("return", outlet);
         if (consumer != null && (sharesPort(level, input, consumer) || sharesPort(level, output, consumer))) {
             return Pulse.blocked("shared");
         }
         var changes = exchange.changes();
-        if (hopper) return HopperReturn.plan(level, input, output, top, changes.getFirst(), charged);
+        if (hopper) return HopperReturn.plan(level, input, output, top, changes.getFirst(), charged, outlet);
         var returned = changes.getLast();
         if (fillsPlateSlot(plate, returned.box(), returned.slot())) return Pulse.blocked("shared");
         if (!ComparatorOutput.canMarkChanged(level, input, rear)
@@ -217,7 +226,7 @@ public final class MoonCellGeneratorBlock extends Block implements PowerProbeIte
     private record HopperReturn(SlotChange take, HopperBlockEntity hopper, BlockState top,
                                 BarrelBlockEntity target, ItemStack empty) {
         static Pulse plan(ServerLevel level, BlockPos input, BlockPos output, BlockState top,
-                          SlotChange take, BlockState charged) {
+                          SlotChange take, BlockState charged, Direction outlet) {
             Direction side = top.getValue(HopperBlock.FACING);
             if (!side.getAxis().isHorizontal() || !top.getValue(HopperBlock.ENABLED)) return Pulse.blocked("hopper_wait");
             var destination = output.relative(side);
@@ -229,13 +238,13 @@ public final class MoonCellGeneratorBlock extends Block implements PowerProbeIte
                     || hopper.getLevel() != level || !output.equals(hopper.getBlockPos()) || hopper.getBlockState() != top
                     || hopper.getLootTable() != null || hopper.getContainerSize() != HopperBlockEntity.HOPPER_CONTAINER_SIZE)
                 return Pulse.blocked("unloaded");
-            if (!hopper.isEmpty()) return Pulse.blocked("hopper_wait");
+            if (!hopper.isEmpty()) return Pulse.refused("hopper_wait", outlet);
             var target = singleBarrel(level, destination);
             var empty = ContentRegistry.MOON_CELL.get().getDefaultInstance();
             if (target == null || !hopper.canPlaceItem(0, empty) || hopper.getMaxStackSize(empty) < 1
                     || !take.box().canTakeItem(hopper, take.slot(), take.box().getItem(take.slot())))
                 return Pulse.blocked("hopper_wait");
-            return new Pulse("hopper_ready", charged, null, new HopperReturn(take, hopper, top, target, empty));
+            return new Pulse("hopper_ready", charged, null, new HopperReturn(take, hopper, top, target, empty), null);
         }
 
         boolean deliver(ServerLevel level, BlockPos pos, BlockState state, BlockState charged) {

@@ -1,11 +1,15 @@
 package io.github.tki_sor.veilmatics.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import io.github.tki_sor.veilmatics.server.JigTableEntity;
 import io.github.tki_sor.veilmatics.server.PairingDrumBlock;
 import io.github.tki_sor.veilmatics.server.PickerArmEntity;
+import io.github.tki_sor.veilmatics.server.TransferTrayBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlockEntity;
 import io.github.tki_sor.veilmatics.simulation.ConveyorMotion;
+import io.github.tki_sor.veilmatics.simulation.FittingMotion;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
@@ -49,6 +53,53 @@ final class BeltContact {
             s.z = Mth.lerp(weight, s.z, .5F + .25F * side.getStepZ());
             s.bearing += weight * Mth.wrapDegrees(-(pickup ? side : side.getOpposite()).toYRot() - s.bearing);
         }
+    }
+
+    /// The receiving shoe stays on its rollers while the piece above it
+    /// clears the stop. Only in-flight, accepted work needs this extra pose.
+    record Carrier(float x, float y, float z, float pitch, float roll, float yaw) {
+        void draw(TransportRenderer.State s, PoseStack poses, SubmitNodeCollector out) {
+            poses.pushPose();
+            poses.translate(x, y, z);
+            if (pitch != 0) poses.rotateDegrees(Axis.XP, pitch);
+            if (roll != 0) poses.rotateDegrees(Axis.ZP, roll);
+            if (yaw != 0) poses.rotateDegrees(Axis.YP, yaw);
+            tread(s, poses, out);
+            poses.popPose();
+        }
+    }
+
+    /// On immediate acceptance the die is already empty. Carry its first
+    /// piece across the table; the rest leave from the waiting stop. Rejoin
+    /// the ordinary run before the next machine can reach for this load.
+    static void receive(TransportRenderer.State s, JigTableEntity die, Direction entry, float age, int duration) {
+        Direction face = die.getBlockState().getValue(TransferTrayBlock.FACE);
+        Direction across = face.getCounterClockWise(), out = entry.getOpposite();
+        var lip = FittingMotion.lip(TransferTrayRenderer.along(out, across), 0,
+                TransferTrayRenderer.along(out, face));
+        boolean fresh = die.stamp() == die.dispatchedAt();
+        float slide = fresh ? Math.min(3.5F, .27F * duration) : 0;
+        float stamp = fresh ? 1.6F + 4.4F * Math.max(0F, age - 1) / (slide - 1) : 6;
+        float lift = fresh ? Math.clamp((age - .35F) / 1.45F, 0F, 1F) : 1;
+        lift *= lift * (3 - 2 * lift);
+        float bed = Mth.lerp(lift, PressBridge.seat(1), lip.cargoY(stamp));
+        float travel = Math.clamp((age - slide) / (.5F * duration - slide), 0F, 1F);
+        float reach = travel * travel * (3 - 2 * travel);
+        float down = Math.max(0, (travel - .22F) / .78F);
+        down *= down * (3 - 2 * down);
+        float x = lip.cargoX(stamp) / 16, z = lip.cargoZ(stamp) / 16;
+        float startX = .5F + entry.getStepX() + x * across.getStepX() + z * face.getStepX();
+        float startZ = .5F + entry.getStepZ() + x * across.getStepZ() + z * face.getStepZ();
+        if (s.shoe != null) s.waiting = new Carrier(s.x, s.y, s.z, s.tiltX, s.tiltZ, s.bearing);
+        s.x = Mth.lerp(reach, startX, s.x);
+        s.z = Mth.lerp(reach, startZ, s.z);
+        s.bearing += (1 - reach) * Mth.wrapDegrees(-face.toYRot() - s.bearing);
+        float clearance = s.shoe == null ? .004F : .008F;
+        s.y = Mth.lerp(down, .5F + bed / 16 - clearance, s.y);
+        s.tiltX *= down;
+        s.tiltZ *= down;
+        s.span = Mth.lerp(down, FittingMotion.Lip.WIDTH / 16, s.span);
+        s.height = Mth.lerp(down, FittingMotion.Lip.HEIGHT * Math.max(.02F, lift) / 16, s.height);
     }
 
     /// A missed delivery can be normal at a timed inlet. Require a whole

@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -40,8 +41,9 @@ final class QuenchWorks {
         /// a real delivery. Read the outlet, not either fluid level.
         private void gate(VesselRenderer.State s) {
             var side = Port.product(s.outlets);
+            float lift = s.mode == ProcessBuffer.JAMMED ? 1.14f : .36f;
             if (side == Port.UP) {
-                LiquidMesh.solid(eye, pose, sink, light, 6.61f,14.21f,6.61f,9.39f,14.64f,9.39f,s.pilot);
+                LiquidMesh.solid(eye, pose, sink, light, 6.61f,14.21f,6.61f,9.39f,14.25f+lift,9.39f,s.pilot);
                 return;
             }
             boolean drop = side == Port.DOWN;
@@ -55,9 +57,11 @@ final class QuenchWorks {
             float rim = drop ? 3.50f : 7.15f;
             float x = 8 + face.getStepX() * rim;
             float z = 8 + face.getStepZ() * rim;
-            float w = face.getStepX() == 0 ? 2.12f : .46f;
-            float d = face.getStepZ() == 0 ? 2.12f : .46f;
-            LiquidMesh.solid(eye,pose,sink,light,x-w,y-.12f,z-d,x+w,y+.36f,z+d,s.pilot);
+            float half = drop ? 2.12f : 2.52f;
+            float depth = drop ? .46f : .55f;
+            float w = face.getStepX() == 0 ? half : depth;
+            float d = face.getStepZ() == 0 ? half : depth;
+            LiquidMesh.solid(eye,pose,sink,light,x-w,y-.12f,z-d,x+w,y+lift,z+d,s.pilot);
         }
 
         private void water(float x, float z, float u, float v, float y) {

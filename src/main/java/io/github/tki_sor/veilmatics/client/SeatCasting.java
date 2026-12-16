@@ -10,7 +10,7 @@ import static io.github.tki_sor.veilmatics.client.SeatCasting.Finish.*;
 /// a north-facing machine. Keep clear of the turbine, the crank slide and the
 /// pass-through billet; the pipe's retaining flange ends on the other side.
 final class SeatCasting {
-    enum Mill { CELL, BOILER, FURNACE, PUMP, RELAY, QUENCH, LADLE, RIFFLE, SOLAR }
+    enum Mill { CELL, BOILER, FURNACE, PUMP, RELAY, QUENCH, LADLE, RIFFLE, SOLAR, THROTTLE, DRUM }
     enum Finish { IRON, BLACK, BRASS, TEAL }
     record Piece(float x, float y, float z, float w, float h, float d, Finish finish, boolean detail) {
         Piece turn() {
@@ -46,6 +46,7 @@ final class SeatCasting {
     static List<Piece> pieces(Mill mill, Port face) {
         if (face == Port.DOWN) return List.of(); // The machine foot is flush.
         if (mill == Mill.CELL) return CellSocket.pieces(face);
+        if (mill == Mill.THROTTLE || mill == Mill.DRUM) return pressure(mill,face);
         if (mill == Mill.RIFFLE) return riffle(face);
         if (mill == Mill.SOLAR) return solar(face);
         var cast = new ArrayList<Piece>();
@@ -68,7 +69,7 @@ final class SeatCasting {
     /// The cable ends at the block boundary. Bridge recessed metalwork
     /// without running a wire through a flywheel, a gauge or the cell bath.
     static List<Piece> terminal(Mill mill, Port face) {
-        if (face == Port.DOWN || mill == Mill.LADLE || mill == Mill.FURNACE) return List.of();
+        if (face == Port.DOWN || mill == Mill.LADLE || mill == Mill.FURNACE || mill == Mill.DRUM) return List.of();
         if (mill == Mill.CELL && face == Port.UP) {
             // Over the rectifier, not under the moving electrodes.
             return List.of(new Piece(6.25f,15.22f,6.08f,3.5f,.74f,3.84f,BLACK,false),
@@ -190,6 +191,38 @@ final class SeatCasting {
             cast.add(new Piece(14.27f,6.83f,6.72f,.57f,2.34f,2.56f,IRON,false));
             cast.add(new Piece(14.48f,8.89f,7.24f,.37f,.47f,1.52f,TEAL,true));
         }
+    }
+
+    /// The drum's moving crown and the turbine blades cannot carry a pipe.
+    /// Seat the side brackets on the plinth or the stationary rear manifold.
+    private static List<Piece> pressure(Mill mill, Port face) {
+        boolean drum = mill == Mill.DRUM;
+        if (face == Port.UP) {
+            if (drum) return List.of();
+            return List.of(new Piece(4.97f,15.32f,4.97f,6.06f,.64f,6.06f,BLACK,false),
+                    new Piece(6.23f,13.89f,6.34f,3.54f,1.43f,3.32f,IRON,false),
+                    new Piece(6.68f,13.89f,9.66f,2.64f,1.09f,2.46f,BRASS,false));
+        }
+        var plate = new Piece(4.97f,4.97f,.04f,6.06f,6.06f,.58f,BLACK,false);
+        if (face == Port.REAR) {
+            if (!drum) return List.of();
+            return List.of(plate.mirrorDepth(), new Piece(5.62f,5.76f,14.82f,4.76f,4.48f,.56f,IRON,false));
+        }
+        if (face == Port.FRONT) {
+            if (!drum) return List.of(plate);
+            return List.of(plate, new Piece(6.2f,6.32f,.62f,3.6f,3.36f,.82f,IRON,false),
+                    new Piece(2.50f,7.04f,.76f,3.7f,1.92f,1.47f,BRASS,false));
+        }
+        var ring = new Piece(.62f,6.11f,6.18f,1.66f,3.78f,3.64f,IRON,false);
+        var side = plate.turn().turn().turn();
+        var brace = drum
+                ? new Piece(1.07f,3.60f,6.63f,1.74f,2.51f,2.74f,BRASS,false)
+                : new Piece(1.16f,7.58f,9.82f,1.17f,1.78f,2.44f,BRASS,false);
+        var pieces = new ArrayList<>(List.of(side,ring,brace));
+        if (!drum) pieces.add(new Piece(2.33f,7.68f,11.53f,1.01f,1.58f,.68f,IRON,false));
+        if (face == Port.RIGHT)
+            pieces.replaceAll(p -> new Piece(16-p.x-p.w,p.y,p.z,p.w,p.h,p.d,p.finish,p.detail));
+        return List.copyOf(pieces);
     }
 
     private static void boiler(List<Piece> cast, Port face) {

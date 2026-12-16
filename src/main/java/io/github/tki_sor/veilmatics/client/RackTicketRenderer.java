@@ -40,6 +40,8 @@ public final class RackTicketRenderer implements BlockEntityRenderer<PalletRackE
     public static final class State extends BlockEntityRenderState {
         @Nullable ItemStackRenderState card;
         Direction facing;
+        boolean front;
+        boolean lid;
     }
 
     @Override public State createRenderState() { return new State(); }
@@ -56,7 +58,12 @@ public final class RackTicketRenderer implements BlockEntityRenderer<PalletRackE
         state.facing = bay.getBlockState().getValue(PalletFrameBlock.FACE);
         double front = (camera.x() - pos.getX() - .5) * state.facing.getStepX()
                 + (camera.z() - pos.getZ() - .5) * state.facing.getStepZ();
-        if (front < 4.75 / 16) return;
+        state.front = front >= 4.75 / 16;
+        /// Only the exposed end of a bank carries the duplicate stencil.
+        /// A cutaway through a tall rack exposes the chosen level instead.
+        state.lid = camera.y() > pos.getY() + 1
+                && (pos.getY() == WorkshopCutaway.ceiling() || level.isEmptyBlock(pos.above()));
+        if (!state.front && !state.lid) return;
         state.card = icons.icon(bay.tag(), level);
     }
 
@@ -64,12 +71,19 @@ public final class RackTicketRenderer implements BlockEntityRenderer<PalletRackE
     public void submit(State state, PoseStack poses, SubmitNodeCollector collector, CameraRenderState camera) {
         if (state.card == null) return;
         poses.pushPose();
-        poses.translate(.5F, 13F / 16, .5F);
-        poses.rotateDegrees(Axis.YP, 180 - state.facing.toYRot());
-        poses.translate(0, 0, -4.875F / 16);
-        poses.rotateDegrees(Axis.YP, 180);
+        poses.translate(.5F, 0, .5F);
+        poses.rotateDegrees(Axis.YP, -state.facing.toYRot());
         poses.scale(.0625F, .0625F, .0625F);
-        CarriedPart.hold(state.card, poses, collector, state.lightCoords, 3.75F, .18F, 90);
+        if (state.lid) {
+            poses.pushPose();
+            poses.translate(0, 15.91F, -1.5F);
+            CarriedPart.hold(state.card, poses, collector, state.lightCoords, 5.75F, .14F, 0);
+            poses.popPose();
+        }
+        if (state.front) {
+            poses.translate(0, 13, 4.875F);
+            CarriedPart.hold(state.card, poses, collector, state.lightCoords, 3.75F, .18F, 90);
+        }
         poses.popPose();
     }
 }
