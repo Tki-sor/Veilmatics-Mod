@@ -213,6 +213,17 @@ public final class FlowReadings {
             }
         }
 
+        /// A tank is an endpoint, not a cross-section. A refill and a draw may
+        /// happen in the very same bin; report both without netting or hiding one.
+        public int received() { return total(incoming); }
+        public int released() { return total(outgoing); }
+
+        private static int total(long[] bins) {
+            long total = 0;
+            for (long n : bins) total += n;
+            return (int) Math.min(Integer.MAX_VALUE, total);
+        }
+
         public int volume() {
             long total = 0;
             for (int i = 0; i < HISTORY; i++) total += Math.max(incoming[i], outgoing[i]);

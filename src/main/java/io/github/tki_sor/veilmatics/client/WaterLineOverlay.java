@@ -9,6 +9,7 @@ import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.server.RiverPumpBlock;
 import io.github.tki_sor.veilmatics.server.WaterSweep;
 import io.github.tki_sor.veilmatics.simulation.CircuitTrace;
+import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.FlowReadings;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
@@ -49,6 +50,7 @@ public final class WaterLineOverlay {
     private static final ProbeProjection nodes = new ProbeProjection(.64, PowerLineOverlay::sight);
     private static int count;
     private static boolean dirty;
+    private static @Nullable TankDial lastTank;
     private WaterLineOverlay() {}
 
     private record Joint(BlockPos from, Direction direction, boolean hot) {}
@@ -85,6 +87,7 @@ public final class WaterLineOverlay {
 
     private static void clear(ClientLevel level) {
         inspected = null;
+        lastTank = null;
         interruption = null;
         history.clear();
         coverage.clear();
@@ -234,7 +237,11 @@ public final class WaterLineOverlay {
             }
         }
         inspected = null;
-        if (water != 0) label(g, point, water, false, full, state.getBlock() instanceof RiverPumpBlock);
+        if (state.is(ContentRegistry.SURGE_TANK.get())) {
+            if (water != 0 || full) tank(g, point, waterMeter.received(), waterMeter.released(), full);
+        } else if (water != 0) {
+            label(g, point, water, false, full, state.getBlock() instanceof RiverPumpBlock);
+        }
         if (lava != 0) label(g, point, lava, true, full, false);
         if (water == 0 && lava == 0 && state.getBlock() instanceof FluidPipeBlock) {
             boolean wet = StandingColumn.charged(world, now, target);
@@ -277,6 +284,23 @@ public final class WaterLineOverlay {
 
     private static PlantProjection.Point project(PlantProjection view, BlockPos pos) {
         return view.project(pos.getX() + .5, pos.getY() + .64, pos.getZ() + .5);
+    }
+
+    private record TankDial(int in, int out, boolean full, Component caption) {}
+
+    /// Only pipe receipts. Hand fills and the cooling reserve belong to the tank menu.
+    /// Keep a single line, with one common unit, even when flow reverses several times.
+    private static void tank(GuiGraphicsExtractor g, PlantProjection.Point p, int in, int out, boolean full) {
+        var dial = lastTank;
+        if (dial == null || dial.in != in || dial.out != out || dial.full != full) {
+            double seconds = full ? ProcessWater.PUMP_TICKS / (double) Electrical.TICKS_PER_SECOND : 1;
+            var caption = Component.translatable("factory.veilmatics.flow." + (full ? "tank_rate" : "tank_sample"),
+                    !full && in == 0 ? "–" : EngineeringUnits.number(in / seconds),
+                    !full && out == 0 ? "–" : EngineeringUnits.number(out / seconds));
+            dial = new TankDial(in, out, full, caption);
+            lastTank = dial;
+        }
+        FactoryLabels.submit(g, p.x(), p.y(), WATER, dial.caption, 24);
     }
 
     private static void label(GuiGraphicsExtractor g, PlantProjection.Point p, int amount, boolean hot, boolean full, boolean pump) {

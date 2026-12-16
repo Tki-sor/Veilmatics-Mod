@@ -191,10 +191,12 @@ public final class FlowReadingsTest {
         meter.include(branch, false);
         meter.include(reverse, false);
         expect(meter.volume() == 1_250 && meter.strip() == 0x3000A000);
+        expect(meter.received() == 1_000 && meter.released() == 1_250);
         meter.begin(55);
         meter.include(trunk, true);
         meter.include(reverse, false);
         expect(meter.volume() == 250 && meter.strip() == 0x3000);
+        expect(meter.received() == 0 && meter.released() == 250);
         meter.begin(59);
         meter.include(reverse, false);
         expect(meter.volume() == 0 && meter.strip() == 0);
@@ -202,11 +204,32 @@ public final class FlowReadingsTest {
         meter.include(reverse, true);
         meter.include(reverse, true);
         expect(meter.volume() == Integer.MAX_VALUE && meter.strip() == 0xA0000000);
+        expect(meter.received() == Integer.MAX_VALUE && meter.released() == 0);
         // Meter strips run left to right. Tiny positive samples must never disappear.
         for (int i = 0; i < 8; i++) trunk.record(60 + i, i == 0 ? 1 : 100 * (i + 1));
         meter.begin(67);
         meter.include(trunk, true);
         expect(meter.volume() == 3_501 && meter.strip() == 0x87654321);
+        // A tank can refill and discharge via the same terminal within 10 ticks.
+        // Do not apply the pipe's "one crossing" rule to its two accounts.
+        var in = new FlowReadings.Window();
+        var out = new FlowReadings.Window();
+        for (int i = 0; i < 25; i++) {
+            in.record(i, 250);
+            out.record(i, 125);
+            if (i % 2 == 0) in.record(i, 50);
+            meter.begin(i);
+            meter.include(in, true);
+            meter.include(out, false);
+            int n = Math.min(i + 1, 8);
+            expect(meter.received() == n * 250 + (n + 1) / 2 * 50);
+            expect(meter.released() == n * 125);
+            expect(meter.volume() == meter.received());
+        }
+        meter.begin(32);
+        meter.include(in, true);
+        meter.include(out, false);
+        expect(meter.received() == 0 && meter.released() == 0);
     }
 
     private static void glass() {

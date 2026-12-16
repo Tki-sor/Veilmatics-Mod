@@ -68,6 +68,8 @@
   "status.veilmatics.river_pump.stopped": "动力不足 · 已扬水 %1$s",
   "status.veilmatics.river_pump.delivered": "本次送水 %1$s",
   "factory.veilmatics.flow.head": "静水 · 储罐保压",
+  "factory.veilmatics.flow.tank_sample": "已测 · 进 %1$s 出 %2$s mB",
+  "factory.veilmatics.flow.tank_rate": "近4秒 · 进 %1$s 出 %2$s mB/s",
   "factory.veilmatics.flow.listen": "等下一次输送",
   "factory.veilmatics.flow.quiet": "近 4 秒无输送",
   "factory.veilmatics.flow.sample": "%s · 已过 %s",

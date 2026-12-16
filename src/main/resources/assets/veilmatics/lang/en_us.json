@@ -68,6 +68,8 @@
   "status.veilmatics.river_pump.stopped": "Low power · %1$s lifted",
   "status.veilmatics.river_pump.delivered": "Delivered %1$s",
   "factory.veilmatics.flow.head": "Still water · reservoir head",
+  "factory.veilmatics.flow.tank_sample": "Pipe · In %1$s Out %2$s mB",
+  "factory.veilmatics.flow.tank_rate": "4 s · In %1$s Out %2$s mB/s",
   "factory.veilmatics.flow.listen": "Waiting for flow",
   "factory.veilmatics.flow.quiet": "No delivery in 4 s",
   "factory.veilmatics.flow.sample": "%s · %s passed",
