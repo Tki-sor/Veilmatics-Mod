@@ -131,7 +131,7 @@ public final class RockCondenserBlock extends Block implements PowerProbeItem.Lo
 
     private static @Nullable BarrelBlockEntity barrel(ServerLevel level, BlockPos outlet) {
         BlockState port = level.getBlockState(outlet);
-        if (!port.is(Blocks.BARREL)) return null;
+        if (!WorksCrateBlock.accepts(port)) return null;
         var inventory = MechanicalPressBlock.inventoryAtActivePort(level, outlet, port);
         return inventory instanceof BarrelBlockEntity box && box.getClass() == BarrelBlockEntity.class
                 && box.getLevel() == level && box.getBlockPos().equals(outlet) ? box : null;

@@ -20,7 +20,7 @@ CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "powered_mine", "power_accu
           "ridge_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "surge_tank",
           "service_deck", "guard_rail", "work_lamp")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
-PLACEMENT_VARIANTS = ()
+PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand")
 BLOCKS = (*CRAFTED_BLOCKS, *PLACEMENT_VARIANTS)
 ITEMS = ("iron_plate", "moon_steel", "steel_plate", "moon_cell", "charged_moon_cell", "moon_drive", "etched_crystal",
          "arcane_chip", "resonant_flux", "geologic_sampler", "power_probe")
@@ -167,6 +167,46 @@ def check_model_assets(client=None):
     return models, sprites
 
 
+def check_cell_clearances():
+    """Keep the rotating six-face socket, the fixed frame and the item-only rakes separate."""
+    models = ASSETS / "models/block"
+    cell_id = "veilmatics:block/electrolysis_cell"
+    locked = load(models / "electrolysis_cell_locked.json")
+    require(locked.get("parent") == cell_id and "elements" not in locked,
+            "A locked electrolyser must share the same inlet and electrode clearances")
+    held = load(ASSETS / "items/electrolysis_cell.json")["model"]
+    require(held.get("type") == "minecraft:composite" and
+            Counter(part.get("model") for part in held["models"]) == Counter([cell_id, "veilmatics:block/cell_parked"]),
+            "The inventory electrolyser must show exactly one body and one parked pair")
+    body = load(models / "electrolysis_cell.json")["elements"]
+    parked = load(models / "cell_parked.json")["elements"]
+    require(body and parked, "The electrolyser needs a frame and visible item electrodes")
+
+    # Match the top pipe's swinging envelope in CellSocket.profile. Mark the *empty*
+    # channel, not a list of particular boxes, so the bushing design can change freely.
+    inlet = ((6.12, 9.88), (11.61, 15.96), (2.59, 8.91))
+    planes = {}
+    for index, element in enumerate(body + parked):
+        require("rotation" not in element, "Update cell clearance checks before adding oblique parts")
+        box = tuple(zip(element["from"], element["to"], strict=True))
+        require(len(box) == 3 and all(0 <= low < high <= 16 for low, high in box),
+                f"Electrolyser part {index} outside its single-block footprint")
+        require(any(b <= c or a >= d for (a, b), (c, d) in zip(box, inlet)),
+                f"Electrolyser part {index} blocks the top inlet")
+        # Touching edges are fine. Two outward faces on the same plane can flicker
+        # in the rotating camera even when the overlap is smaller than a texel.
+        for axis, normals in enumerate((("west", "east"), ("down", "up"), ("north", "south"))):
+            for end, normal in enumerate(normals):
+                if normal not in element["faces"]:
+                    continue
+                rect = box[:axis] + box[axis + 1:]
+                plane = planes.setdefault((normal, box[axis][end]), [])
+                for previous, other in plane:
+                    require(any(b <= c or a >= d for (a, b), (c, d) in zip(rect, other)),
+                            f"Coplanar {normal} faces on electrolyser parts {previous}, {index}")
+                plane.append((index, rect))
+
+
 def check_models(client):
     models, sprites = check_model_assets(client)
     # Include unreferenced local sprites and the belt variants selected at mesh-build time.
@@ -196,6 +236,7 @@ def check_models(client):
         require(not (ASSETS / ("textures/" + face.split(":")[1] + ".png.mcmeta")).exists(),
                 f"Idle conveyor sample uses an animated face: {face}")
     states = check_blockstates()
+    check_cell_clearances()
 
     # Only a paid, unfinished steel plate draws an animated beam. A full outlet
     # can leave the last plate waiting indefinitely; it does not keep working.
@@ -377,6 +418,10 @@ def check_blockstates():
     ], span=boolean, joint=("auto", "sealed", "along_x", "along_y", "along_z", *(f"skip_{side}" for side in branches)),
             **{side: boolean for side in branches})
     compare("surge_tank", lambda: [rotation("surge_tank")])
+    compare("pipe_stand", lambda facing, seat, waterlogged: [
+        rotation("pipe_stand", *branches[facing]),
+        *([] if seat == "none" else [rotation("pipe_stand_" + seat, *branches[facing])]),
+    ], facing=branches, seat=("none", "span", "band", "fitting", "cap"), waterlogged=boolean)
     compare("service_deck", lambda axis, waterlogged: [rotation("service_deck", 0, 90 if axis == "x" else 0)],
             axis=("z", "x"), waterlogged=boolean)
     compare("guard_rail", lambda waterlogged, **sides: [
@@ -385,6 +430,10 @@ def check_blockstates():
     ], waterlogged=boolean, **{side: boolean for side in DIRECTIONS})
     compare("work_lamp", lambda facing, lit: [rotation("work_lamp" if lit else "work_lamp_closed", *branches[facing])],
             facing=branches, lit=boolean)
+    compare("inset_lamp", lambda facing, lit: [rotation("inset_lamp" if lit else "inset_lamp_closed", *branches[facing])],
+            facing=branches, lit=boolean)
+    compare("works_crate", lambda facing, open: [rotation("works_crate_open" if open else "works_crate", *branches[facing])],
+            facing=branches, open=boolean)
     check_cable()
     checked.add("power_cable")
     count += 64

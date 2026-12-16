@@ -1,6 +1,15 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "veilmatics:block/electrolysis_cell"
+    "type": "minecraft:composite",
+    "models": [
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/electrolysis_cell"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/cell_parked"
+      }
+    ]
   }
 }

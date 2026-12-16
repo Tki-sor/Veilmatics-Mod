@@ -135,6 +135,7 @@ public final class FluidPipeBlock extends PipeBlock implements PowerProbeItem.Lo
         if (!(level instanceof Level world)) return state;
         var updated = state.setValue(PROPERTY_BY_DIRECTION.get(side), state.getValue(JOINT).passes(side)
                 && inlet(world, other, neighbor, side.getOpposite()));
+        PipeFitting.revisit(world, pos, state, side, ticks);
         return finishSpan(world, pos, updated, Set.of(), side, neighbor);
     }
     public static void refreshMachinePorts(ServerLevel level, BlockPos pos, BlockState machine) {

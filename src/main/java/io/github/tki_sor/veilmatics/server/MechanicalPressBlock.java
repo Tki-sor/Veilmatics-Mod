@@ -609,7 +609,7 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
 
     /// 只接收本次确认位置可用后读到的原位状态。
     static @Nullable Container inventoryAtActivePort(ServerLevel level, BlockPos pos, BlockState state) {
-        if (!state.is(Blocks.BARREL) && !state.is(Blocks.CHEST)) return null;
+        if (!WorksCrateBlock.accepts(state) && !state.is(Blocks.CHEST)) return null;
         var endpoint = TransportBlockEntity.present(level, pos);
         if (endpoint == null || endpoint.getBlockState() != state) return null;
         return TransportBlockEntity.storage(level, endpoint);
@@ -705,7 +705,7 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
         var input = source.input;
         if (!rawIron(input)) return source;
         boolean tower = state.getValue(UPGRADED) && input.box() instanceof BarrelBlockEntity rear
-                && rear.getBlockState().is(Blocks.BARREL)
+                && WorksCrateBlock.accepts(rear.getBlockState())
                 && rear.getBlockState().getValue(BlockStateProperties.FACING) == Direction.UP;
         var heat = tower ? HeatBridgeBlock.towerHeat(level, pos, front) : HeatBridgeBlock.reduction(level, pos, front);
         if (heat == null) return source;
@@ -722,7 +722,7 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
             if (rear.getClass() != BarrelBlockEntity.class) return Feed.single(findInput(rear, ingot));
             var barrel = (BarrelBlockEntity) rear;
             boolean grainBarrel = upgraded && barrel.getLevel() == level && rearPos.equals(barrel.getBlockPos())
-                    && barrel.getBlockState().is(Blocks.BARREL)
+                    && WorksCrateBlock.accepts(barrel.getBlockState())
                     && barrel.getBlockState().getValue(BlockStateProperties.FACING) == Direction.UP;
             boolean hasNuggets = false;
             boolean onlyNuggets = true;

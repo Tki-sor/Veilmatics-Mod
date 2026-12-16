@@ -44,6 +44,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
 public final class TwinBranchGameTests {
     private static final Identifier STOP = id("split_demand_and_drain");
     private static final Identifier JAM = id("split_residue_and_resume");
+    private static final Identifier MIXED = id("casing_twin_line");
     private static final BlockPos TANK = new BlockPos(0, 1, 5);
     private static final BlockPos TEE = new BlockPos(7, 3, 5);
     private static final BlockPos BOILER = new BlockPos(6, 1, 5);
@@ -56,32 +57,33 @@ public final class TwinBranchGameTests {
 
     @SubscribeEvent public static void registerFunctions(RegisterEvent event) {
         event.register(Registries.TEST_FUNCTION, registry -> {
-            registry.register(STOP, t -> new Line(t, false).start());
-            registry.register(JAM, t -> new Line(t, true).start());
+            registry.register(STOP, t -> new Line(t, false, false).start());
+            registry.register(JAM, t -> new Line(t, true, false).start());
+            registry.register(MIXED, t -> new Line(t, true, true).start());
         });
     }
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(STOP);
-        for (var id : List.of(STOP, JAM)) {
+        for (var id : List.of(STOP, JAM, MIXED)) {
             var data = new TestData<>(environment, id("workshop_test"), 1_450, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
     }
 
-    private static BarrelBlockEntity barrel(GameTestHelper t, BlockPos pos) {
-        t.setBlock(pos, Blocks.BARREL);
+    private static BarrelBlockEntity barrel(GameTestHelper t, BlockPos pos, boolean fitted) {
+        t.setBlock(pos, fitted ? WORKS_CRATE.get() : Blocks.BARREL);
         return t.getBlockEntity(pos, BarrelBlockEntity.class);
     }
 
     private record Bench(ProcessBuffer cell, BarrelBlockEntity feed, BarrelBlockEntity product,
                          TransportBlockEntity belt, BarrelBlockEntity residue) {
-        static Bench build(GameTestHelper t, BlockPos pos) {
-            var supply = barrel(t, pos.south());
+        static Bench build(GameTestHelper t, BlockPos pos, boolean fitted) {
+            var supply = barrel(t, pos.south(), fitted);
             supply.setItem(0, new ItemStack(Items.COPPER_INGOT, ORDER));
             supply.setItem(1, new ItemStack(Items.AMETHYST_SHARD, ORDER));
-            var crystals = barrel(t, pos.east());
-            var waste = barrel(t, pos.north(2));
+            var crystals = barrel(t, pos.east(), fitted);
+            var waste = barrel(t, pos.north(2), fitted);
             t.setBlock(pos.north(), BELT.get().defaultBlockState().setValue(TransportBlock.FACING, NORTH));
             t.setBlock(pos, ELECTROLYSIS_CELL.get());
             var level = t.getLevel();
@@ -124,7 +126,7 @@ public final class TwinBranchGameTests {
         private int aStop;
         private int bStop;
 
-        Line(GameTestHelper t, boolean jam) {
+        Line(GameTestHelper t, boolean jam, boolean mixed) {
             this.t = t;
             this.jam = jam;
             t.setBlock(TANK, SURGE_TANK.get());
@@ -141,14 +143,14 @@ public final class TwinBranchGameTests {
                 t.setBlock(TEE.east(2).below().south(z), POWER_CABLE.get());
             }
             for (int z : new int[]{-3, 3}) t.setBlock(TEE.south(z).east(), FLUID_PIPE.get());
-            water = barrel(t, BOILER.west());
-            coal = barrel(t, BOILER.above());
+            water = barrel(t, BOILER.west(), mixed);
+            coal = barrel(t, BOILER.above(), mixed);
             for (int i = 0; i < COAL; i++) water.setItem(i, new ItemStack(Items.WATER_BUCKET));
             coal.setItem(0, new ItemStack(Items.COAL, COAL));
             t.setBlock(BOILER, STEAM_GENERATOR.get().defaultBlockState().setValue(SteamGeneratorBlock.FACING, EAST));
             for (int x = 1; x <= 3; x++) t.setBlock(BOILER.east(x), POWER_CABLE.get());
-            a = Bench.build(t, TEE.east(2).north(3));
-            b = Bench.build(t, TEE.east(2).south(3));
+            a = Bench.build(t, TEE.east(2).north(3), false);
+            b = Bench.build(t, TEE.east(2).south(3), mixed);
             if (jam) {
                 for (int i = 0; i < b.residue.getContainerSize(); i++) b.residue.setItem(i, new ItemStack(Items.STONE, 64));
             }
@@ -273,4 +275,3 @@ public final class TwinBranchGameTests {
         }
     }
 }
-

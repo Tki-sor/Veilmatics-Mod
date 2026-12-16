@@ -306,7 +306,7 @@ public final class MeteredFeederBlock extends Block implements PowerProbeItem.Lo
                 && (TransportBlockEntity.oreSample(item.getDefaultInstance())
                     || state.getValue(BATCH) == Portion.NINE && (item == Items.IRON_NUGGET || item == Items.COPPER_NUGGET)))
             return hopperBatch(level, pos, state, barrel, port, item);
-        if (!port.is(Blocks.BARREL)) return new Transfer("output");
+        if (!WorksCrateBlock.accepts(port)) return new Transfer("output");
         boolean screening = restock && item == Items.COBBLESTONE;
         Container target = screening ? nativeBarrel(level, output) : MechanicalPressBlock.inventory(level, output);
         if (target == null || target == source) return new Transfer("output");
@@ -443,7 +443,7 @@ public final class MeteredFeederBlock extends Block implements PowerProbeItem.Lo
     }
 
     private static boolean downwardBarrel(BlockState state) {
-        return state.is(Blocks.BARREL) && state.getValue(BlockStateProperties.FACING) == Direction.DOWN;
+        return WorksCrateBlock.accepts(state) && state.getValue(BlockStateProperties.FACING) == Direction.DOWN;
     }
 
     /// 上层选矿桶口朝下、后格留空时，向前桶送同种九粒或直接装入原版合成器。
@@ -587,8 +587,8 @@ public final class MeteredFeederBlock extends Block implements PowerProbeItem.Lo
         if (!FurnaceFuelPort.canTakeBelow(furnace, fuel, bucket)) return wait;
 
         var bottom = pos.below();
-        if (!available(level, bottom) || !level.getBlockState(bottom).is(Blocks.BARREL)
-                || !level.getBlockState(output).is(Blocks.BARREL)) return wait;
+        if (!available(level, bottom) || !WorksCrateBlock.accepts(level.getBlockState(bottom))
+                || !WorksCrateBlock.accepts(level.getBlockState(output))) return wait;
         var barrel = nativeBarrel(level, bottom);
         if (barrel == null || barrel.getBlockState().getValue(BlockStateProperties.FACING) != Direction.UP) return wait;
         var front = nativeBarrel(level, output);
@@ -658,7 +658,7 @@ public final class MeteredFeederBlock extends Block implements PowerProbeItem.Lo
     }
 
     private static @Nullable Container barrel(ServerLevel level, BlockPos pos) {
-        return level.getBlockState(pos).is(Blocks.BARREL) ? MechanicalPressBlock.inventory(level, pos) : null;
+        return WorksCrateBlock.accepts(level.getBlockState(pos)) ? MechanicalPressBlock.inventory(level, pos) : null;
     }
 
     private static @Nullable Item firstMaterial(Container source) {

@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.client;
 
+import io.github.tki_sor.veilmatics.server.WorksCrateBlock;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.AmethystCollectorBlock;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
@@ -144,6 +145,7 @@ public final class PlanPlacement {
         return type == Block.class || type == RotatedPillarBlock.class || type == TransparentBlock.class
                 || type == StairBlock.class || type == SlabBlock.class || block == Blocks.GRASS_BLOCK
                 || block == ContentRegistry.SHAFT.get() || block == ContentRegistry.WATER_WHEEL.get()
+                || block == ContentRegistry.PIPE_STAND.get()
                 || block == ContentRegistry.POWER_CABLE.get() || block == ContentRegistry.POWER_DISCONNECT.get();
     }
 
@@ -224,7 +226,7 @@ public final class PlanPlacement {
             return base.is(ContentRegistry.ROCK_CONDENSER.get()) && face.getAxis().isHorizontal()
                     && base.getValue(BlockStateProperties.HORIZONTAL_FACING).getAxis() != face.getAxis();
         }
-        if (!held.is(Items.BARREL) || !held.getComponentsPatch().isEmpty()) return false;
+        if (!WorksCrateBlock.accepts(held) || !held.getComponentsPatch().isEmpty()) return false;
         if (face != Direction.UP) {
             if (!face.getAxis().isHorizontal()) return false;
             /// 两机都有后进前出，只有电解槽右侧是固定副产口。
@@ -274,7 +276,8 @@ public final class PlanPlacement {
         if (planned.is(Blocks.CRAFTER)) {
             return actual.getValue(BlockStateProperties.ORIENTATION) == planned.getValue(BlockStateProperties.ORIENTATION);
         }
-        if (planned.is(Blocks.BARREL)) {
+        if (WorksCrateBlock.accepts(planned) || planned.is(ContentRegistry.PIPE_STAND.get())
+                || planned.is(ContentRegistry.INSET_LAMP.get()) || planned.is(ContentRegistry.WORK_LAMP.get())) {
             return actual.getValue(BlockStateProperties.FACING) == planned.getValue(BlockStateProperties.FACING);
         }
         if (planned.is(ContentRegistry.AMETHYST_COLLECTOR.get())) {
@@ -315,7 +318,7 @@ public final class PlanPlacement {
             return Status.MISSING;
         boolean crafter = state.is(Blocks.CRAFTER) && stack.is(Items.CRAFTER);
         boolean cauldron = state.is(Blocks.CAULDRON) && emptyCauldron(stack);
-        boolean receiver = (state.is(Blocks.BARREL) || cauldron) && current.isAir() && vesselReceiver(level, pos, stack);
+        boolean receiver = (WorksCrateBlock.accepts(state) || cauldron) && current.isAir() && vesselReceiver(level, pos, stack);
         boolean elbow = state.is(ContentRegistry.SHAFT_ELBOW.get()) && current.isAir()
                 && WorkshopPlan.aimedSingle(pos, state.getBlock());
         if ((item.getClass() != BlockItem.class && item.getClass() != TransportBlock.BeltItem.class
@@ -383,7 +386,7 @@ public final class PlanPlacement {
         var player = mc.player;
         var stack = player.getMainHandItem();
         boolean cauldron = emptyCauldron(stack);
-        boolean vessel = stack.is(Items.BARREL) || cauldron;
+        boolean vessel = WorksCrateBlock.accepts(stack) || cauldron;
         var seat = vessel ? WorkshopPlan.vesselSeat(pos) : null;
         if (vessel && (projected != null || siblings != null || lift != 0 || seat == null || seat.face() != face)) return null;
         var support = pos.relative(face.getOpposite()).below(lift);
@@ -432,7 +435,9 @@ public final class PlanPlacement {
                 && collectorCap(level, support, base, stack, face);
         if (!cap && desired != null && desired.is(ContentRegistry.AMETHYST_COLLECTOR.get())
                 && desired.getValue(AmethystCollectorBlock.INTAKE) != Direction.DOWN) return null;
-        if (!vessel && !port && !bridge && !shaft && !clutchEnd && !cap && !transport(base)
+        boolean mount = stack.is(ContentRegistry.PIPE_STAND_ITEM.get())
+                && (base.is(ContentRegistry.FLUID_PIPE.get()) || base.is(ContentRegistry.SERVICE_DECK.get()));
+        if (!mount && !vessel && !port && !bridge && !shaft && !clutchEnd && !cap && !transport(base)
                 && (base.hasBlockEntity() || !passive(base.getBlock()))) return null;
         boolean cable = base.is(ContentRegistry.POWER_CABLE.get());
         if (cable && projected != null) base = base.setValue(PipeBlock.PROPERTY_BY_DIRECTION.get(face), false);

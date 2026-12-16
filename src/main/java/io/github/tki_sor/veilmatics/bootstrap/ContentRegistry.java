@@ -16,8 +16,11 @@ import io.github.tki_sor.veilmatics.server.RidgeTurbineBlock;
 import io.github.tki_sor.veilmatics.server.RiverPumpBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.SurgeTankBlock;
+import io.github.tki_sor.veilmatics.server.PipeStandBlock;
 import io.github.tki_sor.veilmatics.server.ServiceDeckBlock;
 import io.github.tki_sor.veilmatics.server.WorkLampBlock;
+import io.github.tki_sor.veilmatics.server.InsetLampBlock;
+import io.github.tki_sor.veilmatics.server.WorksCrateBlock;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
 import io.github.tki_sor.veilmatics.server.RockCondenserBlock;
 import io.github.tki_sor.veilmatics.server.ShaftClutchBlock;
@@ -211,6 +214,9 @@ public final class ContentRegistry {
                     RIVER_PUMP.get(), WATER_WHEEL.get(), RIDGE_TURBINE.get(), POWERED_MINE.get(), AMETHYST_COLLECTOR.get(), MOON_CELL_GENERATOR.get(),
                     MOON_RESONATOR.get()));
 
+    public static final DeferredBlock<PipeStandBlock> PIPE_STAND = BLOCKS.registerBlock(
+            "pipe_stand", PipeStandBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> PIPE_STAND_ITEM = ITEMS.registerSimpleBlockItem(PIPE_STAND);
     public static final DeferredBlock<ServiceDeckBlock> SERVICE_DECK = BLOCKS.registerBlock(
             "service_deck", ServiceDeckBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> SERVICE_DECK_ITEM = ITEMS.registerSimpleBlockItem(SERVICE_DECK);
@@ -221,6 +227,14 @@ public final class ContentRegistry {
             "work_lamp", WorkLampBlock::new,
             p -> machine(p).noOcclusion().lightLevel(state -> state.getValue(WorkLampBlock.LIT) ? 14 : 0));
     public static final DeferredItem<BlockItem> WORK_LAMP_ITEM = ITEMS.registerSimpleBlockItem(WORK_LAMP);
+
+    public static final DeferredBlock<WorksCrateBlock> WORKS_CRATE = BLOCKS.registerBlock(
+            "works_crate", WorksCrateBlock::new, ContentRegistry::machine);
+    public static final DeferredItem<BlockItem> WORKS_CRATE_ITEM = ITEMS.registerSimpleBlockItem(WORKS_CRATE);
+    public static final DeferredBlock<InsetLampBlock> INSET_LAMP = BLOCKS.registerBlock(
+            "inset_lamp", InsetLampBlock::new,
+            p -> machine(p).lightLevel(state -> state.getValue(WorkLampBlock.LIT) ? 11 : 0));
+    public static final DeferredItem<BlockItem> INSET_LAMP_ITEM = ITEMS.registerSimpleBlockItem(INSET_LAMP);
 
     public static final DeferredBlock<FluidPipeBlock> FLUID_PIPE = BLOCKS.registerBlock(
             "fluid_pipe", FluidPipeBlock::new, p -> machine(p).noOcclusion());
@@ -276,9 +290,12 @@ public final class ContentRegistry {
                     output.accept(MECHANICAL_LIFT_ITEM.get());
                     output.accept(STEAM_GENERATOR_ITEM.get());
                     output.accept(RIVER_PUMP_ITEM.get());
+                    output.accept(PIPE_STAND_ITEM.get());
                     output.accept(SERVICE_DECK_ITEM.get());
                     output.accept(GUARD_RAIL_ITEM.get());
                     output.accept(WORK_LAMP_ITEM.get());
+                    output.accept(INSET_LAMP_ITEM.get());
+                    output.accept(WORKS_CRATE_ITEM.get());
                     output.accept(FLUID_PIPE_ITEM.get());
                     output.accept(SURGE_TANK_ITEM.get());
                     output.accept(ROCK_CONDENSER_ITEM.get());
@@ -302,6 +319,7 @@ public final class ContentRegistry {
                 })
                 .build());
 
+        modBus.addListener(WorksCrateBlock::registerBarrel);
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
         ENTITIES.register(modBus);

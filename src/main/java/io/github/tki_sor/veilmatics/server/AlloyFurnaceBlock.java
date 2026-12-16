@@ -305,7 +305,7 @@ public final class AlloyFurnaceBlock extends Block implements PowerProbeItem.Loc
         var module = WorkshopHatch.reserve(level, pos, Role.COOLING);
         var chip = ContentRegistry.ARCANE_CHIP.get();
         boolean installed = MechanicalPressBlock.hasModule(module, chip);
-        if (tank instanceof BarrelBlockEntity barrel && barrel.getBlockState().is(Blocks.BARREL)
+        if (tank instanceof BarrelBlockEntity barrel && WorksCrateBlock.accepts(barrel.getBlockState())
                 && (installed || MechanicalPressBlock.hasModule(tank, chip))) return tank;
         // A fitted controller can temper directly from the on-board water
         // supply. No empty bucket or crate is required on the cooling port.
@@ -344,7 +344,7 @@ public final class AlloyFurnaceBlock extends Block implements PowerProbeItem.Loc
         BlockPos top = fuelPort(level, pos);
         if (!level.isInWorldBounds(top)) return Heater.NO_CHIP;
         var state = PowerCableBlock.loaded(level, top);
-        return state == null || state.is(Blocks.CHEST) || state.is(Blocks.BARREL)
+        return state == null || state.is(Blocks.CHEST) || WorksCrateBlock.accepts(state)
                 ? Heater.UNAVAILABLE : Heater.NO_CHIP;
     }
 
