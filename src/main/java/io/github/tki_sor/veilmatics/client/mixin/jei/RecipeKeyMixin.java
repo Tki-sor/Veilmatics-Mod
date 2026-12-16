@@ -1,7 +1,11 @@
 package io.github.tki_sor.veilmatics.client.mixin.jei;
 
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import io.github.tki_sor.veilmatics.client.jei.ProcessDesk;
+import mezz.jei.api.gui.drawable.IDrawable;
+import mezz.jei.api.ingredients.rendering.IIngredientRenderContext;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -19,5 +23,13 @@ abstract class RecipeKeyMixin {
         if (desk == null) return true;
         desk.key(g,x,y,w,h,enabled,hover,pressed);
         return false;
+    }
+
+    @WrapOperation(method = "extractContents", require = 0, at = @At(value = "INVOKE",
+            target = "Lmezz/jei/api/gui/drawable/IDrawable;draw(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IILmezz/jei/api/ingredients/rendering/IIngredientRenderContext;)V"))
+    private void veilmatics$engraving(IDrawable icon, GuiGraphicsExtractor g, int x, int y,
+            IIngredientRenderContext context, Operation<Void> original) {
+        ProcessDesk.sortCap(icon, g, x, y);
+        original.call(icon, g, x, y, context);
     }
 }

@@ -2,9 +2,7 @@ package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.client.FactorySpace.Focus;
-import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
-import io.github.tki_sor.veilmatics.simulation.MachineOutput;
 import io.github.tki_sor.veilmatics.server.HydraulicDrive;
 import io.github.tki_sor.veilmatics.server.MachinePorts;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
@@ -102,9 +100,10 @@ final class FactoryPorts {
                 case STEAM, RIDGE, MOON -> "delivering";
                 default -> "drawing";
             }, EngineeringUnits.power(next.watts()));
-            output = next.sampleTicks() >= MachineOutput.TICKS
-                    ? Component.literal(EngineeringUnits.perMinute(next.items() * 60.0
-                            * Electrical.TICKS_PER_SECOND / MachineOutput.TICKS))
+            // A finished plate every three seconds must not alternate between
+            // 15/min and 30/min as receipts enter and leave a four-second bin.
+            output = next.milliItemsPerMinute() > 0
+                    ? Component.literal(EngineeringUnits.perMinute(next.milliItemsPerMinute() / 1000.0))
                     : next.items() > 0 ? line("made", next.items()) : null;
         }
 

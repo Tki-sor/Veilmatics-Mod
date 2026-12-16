@@ -82,7 +82,7 @@
   "factory.veilmatics.missing": "Needs %s",
   "factory.veilmatics.drawing": "Draw %s",
   "factory.veilmatics.delivering": "Supply %s",
-  "factory.veilmatics.made": "Made %s",
+  "factory.veilmatics.made": "Recent: %s",
   "factory.veilmatics.inspect": "Click to edit  ·  %s",
   "factory.veilmatics.side.up": "Up",
   "factory.veilmatics.side.down": "Dn",

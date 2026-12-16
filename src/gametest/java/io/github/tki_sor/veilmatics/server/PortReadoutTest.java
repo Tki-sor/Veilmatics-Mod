@@ -335,12 +335,16 @@ public final class PortReadoutTest {
         var wire = io.netty.buffer.Unpooled.buffer();
         try {
             for (var entry : new WorkshopMeter.Reading[]{atRest, new WorkshopMeter.Reading(7,0,80,0,0),
-                    new WorkshopMeter.Reading(8,2000,80,2,2), new WorkshopMeter.Reading(1000,-1,53,4,1)}) {
+                    new WorkshopMeter.Reading(8,2000,80,2,2), new WorkshopMeter.Reading(1000,-1,53,4,1),
+                    new WorkshopMeter.Reading(1000,-1,80,1,1,20_000),
+                    new WorkshopMeter.Reading(1000,2000,80,2,2,30_000),
+                    new WorkshopMeter.Reading(1000,8000,80,8,8,120_000)}) {
                 wire.clear();
                 PortReadout.READING.encode(wire, entry);
-                test.assertTrue(wire.readableBytes() <= 7, "增量读数保持紧凑");
+                test.assertTrue(wire.readableBytes() <= (entry.milliItemsPerMinute() == 0 ? 7 : 9),
+                        "悬停与初次产出不加字节；有连续节拍的实测样本只增加两个字节");
                 test.assertTrue(PortReadout.READING.decode(wire).equals(entry) && !wire.isReadable(),
-                        "额定不适用、实测零、连产和满匣各自保真");
+                        "额定不适用、实测零、连产、满匣和出货间隔各自保真");
             }
         } finally {
             wire.release();

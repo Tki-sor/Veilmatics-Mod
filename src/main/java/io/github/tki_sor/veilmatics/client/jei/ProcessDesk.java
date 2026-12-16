@@ -1,6 +1,8 @@
 package io.github.tki_sor.veilmatics.client.jei;
 
+import mezz.jei.api.gui.drawable.IDrawable;
 import mezz.jei.api.runtime.IRecipesGui;
+import mezz.jei.common.Internal;
 import mezz.jei.common.util.ImmutableRect2i;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -68,6 +70,19 @@ public enum ProcessDesk {
             g.fill(x + 1, b - 2, r - 1, b, TOP);
             g.fill(x + 2, y + 2, x + 3, b - 3, rail);
         }
+    }
+
+    /// JEI's two sorting stamps have charcoal ink, unlike its bright arrows.
+    /// Give only those stamps a pale ceramic insert inside the moving key.
+    /// Identity, not position or area, selects the artwork; a resource pack
+    /// still draws the actual icon and JEI still depresses the whole stamp.
+    public static void sortCap(IDrawable icon, GuiGraphicsExtractor g, int x, int y) {
+        if (icon.getWidth() != 16 || icon.getHeight() != 16 || current() == null) return;
+        var set = Internal.getTextures();
+        if (icon != set.getBookmarksFirst() && icon != set.getCraftableFirst()) return;
+        bevel(g, x+1, y+1, x+15, y+15, 0xFFB9C1B8);
+        g.fill(x+3, y+1, x+13, y+2, 0xFFECE2C9);
+        g.fill(x+3, y+14, x+13, y+15, 0xFF707F7B);
     }
 
     public void key(GuiGraphicsExtractor g, int x, int y, int width, int height,

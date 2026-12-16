@@ -45,17 +45,28 @@ public final class PortReadout {
     // idle load. Nothing here needs a registry lookup on the network thread.
     private static final StreamCodec<ByteBuf, Integer> WATTS =
             ByteBufCodecs.VAR_INT.map(encoded -> encoded - 1, watts -> watts + 1);
+    // The exact observation window holds at most eight batch receipts.
+    // Keep that count in the low nibble. A glance, an idle machine and
+    // the first completed batch all keep the previous one-byte tally.
+    private static int tally(Reading reading) {
+        int rate = reading.milliItemsPerMinute();
+        if (reading.batches() >>> 4 != 0 || rate >>> 27 != 0)
+            throw new IllegalArgumentException("Machine delivery tally outside its wire range");
+        return rate << 4 | reading.batches();
+    }
+
     static final StreamCodec<ByteBuf, Reading> READING = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, Reading::itemId, WATTS, Reading::watts,
             ByteBufCodecs.VAR_INT, Reading::sampleTicks, ByteBufCodecs.VAR_INT, Reading::items,
-            ByteBufCodecs.VAR_INT, Reading::batches, Reading::new);
+            ByteBufCodecs.VAR_INT, PortReadout::tally, (product, watts, ticks, items, packed) ->
+                    new Reading(product, watts, ticks, items, packed & 15, packed >>> 4));
 
     private static final Map<ServerPlayer, Integer> LAST_PROBE = new WeakHashMap<>();
     private static final Map<ServerPlayer, Integer> LAST_OPEN = new WeakHashMap<>();
 
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("2")
+        event.registrar("3")
                 .playToServer(Probe.TYPE, StreamCodec.composite(BlockPos.STREAM_CODEC, Probe::pos,
                         ByteBufCodecs.VAR_INT, Probe::ticket, ByteBufCodecs.VAR_INT, Probe::machine,
                         ByteBufCodecs.VAR_INT, Probe::row, ByteBufCodecs.BOOL, Probe::meter, Probe::new),
