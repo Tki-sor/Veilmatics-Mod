@@ -9,6 +9,7 @@ import io.github.tki_sor.veilmatics.simulation.FlywheelRule;
 import io.github.tki_sor.veilmatics.simulation.GravityRule;
 import io.github.tki_sor.veilmatics.simulation.SpanLoss;
 import io.github.tki_sor.veilmatics.simulation.SolarArc;
+import io.github.tki_sor.veilmatics.simulation.ThermalSand;
 import io.github.tki_sor.veilmatics.simulation.TransferContacts;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import java.util.Arrays;
@@ -16,6 +17,41 @@ import java.util.Random;
 
 public final class ElectricalRuleTest {
     private ElectricalRuleTest() {}
+
+    private static void thermalSand() {
+        int grains = 0, saved = 0, boiled = 0;
+        for (int step = 0; step < 125; ++step) {
+            int capture = ThermalSand.exchange(grains, 384, 0, false);
+            if (capture != 80) throw new AssertionError("charge cap");
+            grains = ThermalSand.after(grains, capture);
+        }
+        if (grains != ThermalSand.CAPACITY || ThermalSand.energyJ(grains) != 256000
+                || ThermalSand.analog(grains) != 15 || ThermalSand.exchange(grains, 10, 0, true) != 0)
+            throw new AssertionError("full heat bank");
+        for (int step = 0; step < 125; ++step) {
+            if (ThermalSand.exchange(grains,0,100,false) != 0) throw new AssertionError("reserve lock");
+            int heat = ThermalSand.exchange(grains,0,250,true);
+            if (heat != -64) throw new AssertionError("discharge rate");
+            grains = ThermalSand.after(grains, heat);
+        }
+        if (grains != 0 || ThermalSand.analog(grains) != 0) throw new AssertionError("cold");
+        // A changing demand and partial shadows can leave any residue modulo five.
+        var random = new java.util.Random(2571);
+        for (int i = 0; i < 20_000; ++i) {
+            int exposure = random.nextInt(385), room = random.nextInt(251);
+            int net = exposure - room;
+            for (int n = 0; n < 4; ++n) {
+                int move = ThermalSand.exchange(grains, net, -net, true);
+                if (Math.abs(move) > Math.abs(net)) throw new AssertionError("double claim");
+                grains = ThermalSand.after(grains, move);
+                saved += Math.max(0, move);
+                boiled += Math.max(0, -move);
+                net -= move;
+                if (grains < 0 || grains > ThermalSand.CAPACITY || 4*saved != grains + 5*boiled)
+                    throw new AssertionError("unearned steam");
+            }
+        }
+    }
 
     private static void mirrorField() {
         int[] reach = {0, 8, 20, 36, 48};
@@ -133,6 +169,7 @@ public final class ElectricalRuleTest {
         thermalStrip();
         yardLight();
         mirrorField();
+        thermalSand();
         check(Electrical.CABLE_W == 8_000 && Electrical.VOLTAGE * Electrical.CABLE_A == Electrical.CABLE_W);
         check(PowerWindow.LINE_J == 4_000 && PowerWindow.TICKS == 10);
         check(Electrical.workshopWatts(false) == 2_000 && Electrical.workshopWatts(true) == 4_000);

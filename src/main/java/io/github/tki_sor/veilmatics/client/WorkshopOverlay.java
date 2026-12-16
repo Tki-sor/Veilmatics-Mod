@@ -351,6 +351,10 @@ public final class WorkshopOverlay {
             state.getShape(EmptyBlockGetter.INSTANCE, pos).forAllBoxes((x, y, z, u, v, w) ->
                     Gizmos.cuboid(new AABB(x, y, z, u, v, w).move(pos), style));
             if (WorkshopPlan.preview().size() == 1) SolarSetout.draw(Minecraft.getInstance().level, pos, state);
+        } else if (state.is(ContentRegistry.DUSK_GLASS.get())) {
+            state.getShape(EmptyBlockGetter.INSTANCE, pos).forAllBoxes((x, y, z, u, v, w) ->
+                    Gizmos.cuboid(new AABB(x, y, z, u, v, w).move(pos), style));
+            facingArrow(center, state.getValue(BlockStateProperties.HORIZONTAL_FACING), style.stroke());
         } else if (state.getBlock() instanceof SpanMastBlock) {
             state.getShape(EmptyBlockGetter.INSTANCE, pos).forAllBoxes((x, y, z, u, v, w) ->
                     Gizmos.cuboid(new AABB(x, y, z, u, v, w).move(pos), style).setAlwaysOnTop());

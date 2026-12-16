@@ -31,7 +31,8 @@ final class FluidLine {
     private boolean hot, waterRoot, exhausted;
     private int room, capacity, available;
     private record Tube(BlockPos pos, Block block, int mask, int parent, @Nullable Direction from, int depth) {}
-    private static int mask(BlockState state) {
+    private static int mask(BlockState state, @Nullable Direction from) {
+        if (state.getBlock() instanceof SaddlePipeBlock) return SaddlePipeBlock.passage(from);
         return state.getBlock() instanceof ShuttleValveBlock
                 ? ShuttleValveBlock.passage(state) : state.getValue(FluidPipeBlock.JOINT).mask();
     }
@@ -58,8 +59,9 @@ final class FluidLine {
         var first = PowerCableBlock.loaded(level, root);
         if (first == null || from != null && !FluidPipeBlock.inlet(level, root, first, from)) return line;
         line.waterRoot = waterSource;
-        if (first.getBlock() instanceof FluidPipeBlock || from != null && first.getBlock() instanceof ShuttleValveBlock) {
-            int passage = mask(first);
+        if (first.getBlock() instanceof FluidPipeBlock || from != null && (first.getBlock() instanceof ShuttleValveBlock
+                || first.getBlock() instanceof SaddlePipeBlock)) {
+            int passage = mask(first, from);
             if (from != null && (passage & (1 << from.ordinal())) == 0) return line;
             line.tubes.add(new Tube(root.immutable(), first.getBlock(), passage, -1, from, 0));
             line.scan();
@@ -81,18 +83,23 @@ final class FluidLine {
             for (Direction side : FluidPipeBlock.SIDES) {
                 if (side == tube.from || (tube.mask & (1 << side.ordinal())) == 0) continue;
                 cursor.setWithOffset(tube.pos, side);
-                if (seen == null ? alreadySeen(cursor) : seen.contains(cursor.asLong())) continue;
+                if (seen == null ? alreadySeen(cursor, side) : seen.contains(cursor.asLong())) continue;
                 boolean local = cursor.getX() >> 4 == cx && cursor.getZ() >> 4 == cz;
                 var next = local ? chunk.getBlockState(cursor) : PowerCableBlock.loaded(level, cursor);
                 if (next == null || next.isAir()) continue;
-                boolean conduit = next.getBlock() instanceof FluidPipeBlock || next.getBlock() instanceof ShuttleValveBlock;
+                boolean conduit = next.getBlock() instanceof FluidPipeBlock || next.getBlock() instanceof ShuttleValveBlock
+                        || next.getBlock() instanceof SaddlePipeBlock;
                 if (!(conduit || next.getBlock() instanceof ProcessBuffer.Host
                         || next.getBlock() instanceof RiverPumpBlock || next.getBlock() instanceof RelayPumpBlock)) continue;
                 if (local ? !level.isInWorldBounds(cursor) || !level.getWorldBorder().isWithinBounds(cursor)
                         : !PowerCableBlock.activePosition(level, cursor)) continue;
                 Direction back = side.getOpposite();
                 if (conduit) {
-                    int passage = mask(next);
+                    // Ordinary segments have one identity. Two isolated lanes may share one
+                    // coordinate: only pay for an axis lookup when the neighbour is a saddle.
+                    boolean saddle = next.getBlock() instanceof SaddlePipeBlock;
+                    if (saddle && seen != null && alreadySeen(cursor, back)) continue;
+                    int passage = mask(next, back);
                     if ((passage & (1 << back.ordinal())) == 0) continue;
                     if (tubes.size() >= MAX_PIPES) {
                         exhausted = true;
@@ -101,9 +108,10 @@ final class FluidLine {
                     }
                     if (seen == null && tubes.size() == 6) {
                         seen = new LongOpenHashSet(24);
-                        for (var prior : tubes) seen.add(prior.pos.asLong());
+                        for (var prior : tubes) if (!(prior.block instanceof SaddlePipeBlock))
+                            seen.add(prior.pos.asLong());
                     }
-                    if (seen != null) seen.add(cursor.asLong());
+                    if (seen != null && !saddle) seen.add(cursor.asLong());
                     tubes.add(new Tube(cursor.immutable(), next.getBlock(), passage, index, back, tube.depth + 1));
                 } else {
                     offer(cursor.immutable(), next, back, index);
@@ -112,9 +120,12 @@ final class FluidLine {
         }
     }
 
-    private boolean alreadySeen(BlockPos cursor) {
-        for (int i = 0; i < tubes.size(); i++)
-            if (tubes.get(i).pos.equals(cursor)) return true;
+    private boolean alreadySeen(BlockPos cursor, @Nullable Direction entry) {
+        for (int i = 0; i < tubes.size(); i++) {
+            Tube prior = tubes.get(i);
+            if (prior.pos.equals(cursor) && (!(prior.block instanceof SaddlePipeBlock)
+                    || prior.mask == SaddlePipeBlock.passage(entry))) return true;
+        }
         return false;
     }
 
@@ -180,7 +191,8 @@ final class FluidLine {
     /// A directly attached tank has only one port; compare that case by site.
     boolean sharesCircuit(FluidLine other) {
         if (exhausted || other.exhausted || level != other.level) return true;
-        if (!tubes.isEmpty() && !other.tubes.isEmpty()) return alreadySeen(other.tubes.getFirst().pos);
+        if (!tubes.isEmpty() && !other.tubes.isEmpty()) return alreadySeen(
+                other.tubes.getFirst().pos, other.tubes.getFirst().from);
         if (sinks.isEmpty() || other.sinks.isEmpty()) return false;
         if (tubes.isEmpty()) {
             var root = sinks.getFirst().pos;
@@ -352,7 +364,7 @@ final class FluidLine {
                             GlassPulse.face(level, inlet, tube.from.getOpposite(), !reverse, load[i], hot);
                     }
                 }
-                DoseMeter.record(level, tube.pos, hot, load[i]);
+                if (!(tube.block instanceof SaddlePipeBlock)) DoseMeter.record(level, tube.pos, hot, load[i]);
                 GlassPulse.commit(level, tube.pos, tube.block, tube.from, exits[i], load[i], tube.depth, reverse, hot);
             }
         }

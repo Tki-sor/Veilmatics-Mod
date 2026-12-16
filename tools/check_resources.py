@@ -16,9 +16,9 @@ ELECTRIC = ("steam_generator", "power_cable", "electrolysis_cell", "arcane_assem
 EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "mechanical_press", "shaft",
                 "water_wheel", "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
 CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "wire_bridge", "supply_yoke", "span_mast", "line_winding", "gravity_winch", "weight_frame",
-           "sunwell", "sun_riser", "sun_crown", "heliostat", "powered_mine", "power_accumulator", "tally_counter", "stock_sensor", "moon_cell_generator",
+           "sunwell", "sun_riser", "sun_crown", "heliostat", "dusk_glass", "powered_mine", "power_accumulator", "tally_counter", "stock_sensor", "moon_cell_generator",
           "metered_feeder", "electric_motor", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator",
-          "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
+          "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "saddle_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
           "service_deck", "guard_rail", "work_lamp", "yard_light", "yard_lens", "line_semaphore", "call_board", "flap_board", "shift_clock", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "dispatch_table", "case_roller", "ropeway_station")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
 PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "fin_bank", "dose_meter", "float_switch", "shuttle_valve",
@@ -366,6 +366,9 @@ def check_blockstates():
     horizontal("case_roller", lambda: ["case_roller"])
     horizontal("gravity_winch", lambda: ["gravity_winch"])
     horizontal("sunwell", lambda: ["sunwell"])
+    horizontal("dusk_glass", lambda: ["dusk_glass"])
+    require(load(ASSETS / "items/dusk_glass.json")["model"]["model"] == "veilmatics:block/dusk_glass_carried",
+            "Thermal store must have sand and an open neck in inventory")
     compare("sun_riser", lambda: [rotation("sun_riser")])
     compare("sun_crown", lambda lit: [rotation("sun_crown_live" if lit else "sun_crown")], lit=boolean)
     compare("heliostat", lambda aim: [
@@ -583,6 +586,8 @@ def check_blockstates():
     compare("prism_selector", turnout, fold=[
         f"{a}_{b}" for first in axes for last in axes if first != last for a in first for b in last
     ], second=boolean, indexed=boolean, waiting=boolean)
+    compare("saddle_pipe", lambda axis, **faces: [rotation("saddle_pipe", y=90 if axis == "z" else 0)],
+            axis=("x", "z"), **{direction: boolean for direction in DIRECTIONS})
     compare("fluid_pipe", lambda joint, span, **faces: [
         rotation("fluid_pipe_span", *(branches["north" if faces["north"] else "east" if faces["east"] else "down"]))
     ] if span else [
@@ -814,6 +819,7 @@ def check_recipes(client_files):
     require(expected_output.keys() <= recipes.keys(),
             f"Missing production recipes: {sorted(expected_output.keys() - recipes.keys())}")
     bills = {
+        "saddle_pipe": Counter({"veilmatics:fluid_pipe": 3, "minecraft:copper_ingot": 1, "veilmatics:iron_plate": 1}),
         "rain_crown": Counter({"veilmatics:fluid_pipe": 1, "veilmatics:iron_plate": 1,
                                "minecraft:glass": 2, "minecraft:copper_ingot": 3}),
         "rain_trough": Counter({"veilmatics:iron_plate": 3, "minecraft:copper_ingot": 2}),

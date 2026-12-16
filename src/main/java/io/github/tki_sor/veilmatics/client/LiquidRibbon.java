@@ -12,11 +12,26 @@ import net.minecraft.world.phys.Vec3;
 /// of the diagonal and use the exact planes of the steel shell and the inner bore.
 final class LiquidRibbon {
     private static final Pane[][] STRAIGHT = new Pane[6][];
+    private static final Pane[][] ARCH = new Pane[6][];
     private static final Pane[][] CURVES = new Pane[64][];
     static {
         for (var face : FACES) {
             Pane[] panes = STRAIGHT[face.ordinal()] = new Pane[4];
             section(panes,0,plane(face,0),plane(face,8),0,.5f);
+            if (face.getAxis().isVertical()) continue;
+            var bridge = arch(bit(face));
+            int step = face == bridge.first() ? -1 : 1;
+            int index = step < 0 ? 2 : 3;
+            Pane[] ramp = ARCH[face.ordinal()] = new Pane[12];
+            Ring centre = bridge.section(index).along(bridge.along(), -step * 2.5);
+            float start = 0;
+            for (int part = 0; part < 3; part++, index += step) {
+                float end = Math.abs(bridge.at(index) - .5f);
+                Ring next = bridge.section(index);
+                section(ramp, 4 * part, centre, next, start, end);
+                centre = next;
+                start = end;
+            }
         }
         for (int mask = 0; mask < 64; mask++) {
             var curve = bend(mask);
@@ -55,9 +70,12 @@ final class LiquidRibbon {
                      boolean incoming, float x, float y, float z, float r, float distance,
                      WaterInk tone, float phase, int speed) {
         boolean hot = tone == WaterInk.LAVA;
-        var panes = CURVES[shape];
+        var panes = CURVES[shape & 63];
         int offset = 0, count = 8;
-        if (panes == null) {
+        if ((shape & 64) != 0) {
+            panes = ARCH[side];
+            count = 12;
+        } else if (panes == null) {
             panes = STRAIGHT[side];
             count = 4;
         } else if (side != Integer.numberOfTrailingZeros(shape)) offset = 8;

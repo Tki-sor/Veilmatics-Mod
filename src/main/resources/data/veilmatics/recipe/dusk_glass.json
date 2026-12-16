@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "B": "minecraft:calcite",
+    "S": "minecraft:amethyst_shard",
+    "G": "minecraft:glass",
+    "H": "veilmatics:heat_bridge",
+    "I": "veilmatics:steel_plate"
+  },
+  "pattern": [
+    "CGC",
+    "SHS",
+    "BIB"
+  ],
+  "result": {
+    "id": "veilmatics:dusk_glass",
+    "count": 1
+  }
+}

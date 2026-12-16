@@ -25,6 +25,8 @@ public final class ReserveGlassTest {
             check(Math.abs(last - n) < (state(n) == 1 ? 250 : 1000), n);
             check(Math.abs(ReserveGlass.height((float) n / ProcessWater.RESERVE_MB)
                     - ReserveGlass.surface(n)) < 1.E-7, n);
+            double crown = .5 + ReserveGlass.CREST - ReserveGlass.RADIUS;
+            check((ReserveGlass.surface(last) > crown) == (ReserveGlass.surface(n) > crown), n);
             check(!ReserveGlass.changed(n, n), n);
         }
         return sent;

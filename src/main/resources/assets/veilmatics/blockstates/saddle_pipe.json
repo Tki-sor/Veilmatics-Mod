@@ -1,0 +1,11 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "veilmatics:block/saddle_pipe"
+    },
+    "axis=z": {
+      "model": "veilmatics:block/saddle_pipe",
+      "y": 90
+    }
+  }
+}

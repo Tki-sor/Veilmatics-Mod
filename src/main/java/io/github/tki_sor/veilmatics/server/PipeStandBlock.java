@@ -64,6 +64,7 @@ public final class PipeStandBlock extends Block implements SimpleWaterloggedBloc
         // Grow a bracket out of a wall, or back away from an existing tube. The second
         // case also permits continuing a downward post without manually turning it over.
         boolean hanging = backing.getBlock() instanceof FluidPipeBlock || backing.getBlock() instanceof ShuttleValveBlock
+                || backing.getBlock() instanceof SaddlePipeBlock && normal == Direction.DOWN
                 || backing.is(this) && backing.getValue(FACING) == normal.getOpposite();
         return refresh(level, pos, defaultBlockState().setValue(FACING, hanging ? normal.getOpposite() : normal)
                 .setValue(WATERLOGGED, level.getFluidState(pos).is(Fluids.WATER)));
@@ -85,10 +86,18 @@ public final class PipeStandBlock extends Block implements SimpleWaterloggedBloc
         };
     }
 
+    // Only a post reaches the lower rail. A single mechanical register
+    // occupies the neighbouring straight run, never both independent bores.
+    private static Seat support(BlockGetter world, BlockPos pos, BlockState pipe, Direction toward) {
+        if (pipe.getBlock() instanceof SaddlePipeBlock)
+            return toward == Direction.UP ? Seat.SPAN : Seat.NONE;
+        return shoe(world, pos, pipe, toward);
+    }
+
     private static BlockState refresh(Level level, BlockPos pos, BlockState state) {
         var at = pos.relative(state.getValue(FACING));
         var other = PowerCableBlock.loaded(level, at);
-        return other == null ? state : state.setValue(SEAT, shoe(level, at, other, state.getValue(FACING)));
+        return other == null ? state : state.setValue(SEAT, support(level, at, other, state.getValue(FACING)));
     }
 
     @Override
@@ -102,7 +111,7 @@ public final class PipeStandBlock extends Block implements SimpleWaterloggedBloc
                                      BlockPos pos, Direction face, BlockPos neighbor, BlockState other,
                                      RandomSource random) {
         if (state.getValue(WATERLOGGED)) ticks.scheduleTick(pos, Fluids.WATER, Fluids.WATER.getTickDelay(level));
-        return face == state.getValue(FACING) ? state.setValue(SEAT, shoe(level, neighbor, other, face)) : state;
+        return face == state.getValue(FACING) ? state.setValue(SEAT, support(level, neighbor, other, face)) : state;
     }
 
     @Override

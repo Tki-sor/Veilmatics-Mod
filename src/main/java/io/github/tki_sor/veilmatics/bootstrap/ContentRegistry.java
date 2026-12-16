@@ -48,6 +48,8 @@ import io.github.tki_sor.veilmatics.server.SupplyYokeBlock;
 import io.github.tki_sor.veilmatics.server.MastHead;
 import io.github.tki_sor.veilmatics.server.GravityWinchBlock;
 import io.github.tki_sor.veilmatics.server.SunwellBlock;
+import io.github.tki_sor.veilmatics.server.DuskGlassBlock;
+import io.github.tki_sor.veilmatics.server.SandReservoir;
 import io.github.tki_sor.veilmatics.server.SunRiserBlock;
 import io.github.tki_sor.veilmatics.server.HeliostatBlock;
 import io.github.tki_sor.veilmatics.server.WeightFrameBlock;
@@ -97,6 +99,7 @@ import io.github.tki_sor.veilmatics.server.StackerBlock;
 import io.github.tki_sor.veilmatics.server.StackerEntity;
 import io.github.tki_sor.veilmatics.server.WorksCrateBlock;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
+import io.github.tki_sor.veilmatics.server.SaddlePipeBlock;
 import io.github.tki_sor.veilmatics.server.RockCondenserBlock;
 import io.github.tki_sor.veilmatics.server.ShaftClutchBlock;
 import io.github.tki_sor.veilmatics.server.ShaftElbowBlock;
@@ -309,6 +312,11 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> HELIOSTAT_ITEM = ITEMS.registerSimpleBlockItem(HELIOSTAT);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<HeliostatBlock.Mount>> SUN_GIMBAL =
             ENTITIES.register("sun_gimbal", () -> new BlockEntityType<>(HeliostatBlock.Mount::new, HELIOSTAT.get()));
+    public static final DeferredBlock<DuskGlassBlock> DUSK_GLASS = BLOCKS.registerBlock(
+            "dusk_glass", DuskGlassBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> DUSK_GLASS_ITEM = ITEMS.registerSimpleBlockItem(DUSK_GLASS);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SandReservoir>> SAND_RESERVOIR =
+            ENTITIES.register("sand_reservoir", () -> new BlockEntityType<>(SandReservoir::new, DUSK_GLASS.get()));
 
     public static final DeferredBlock<PoweredMineBlock> POWERED_MINE = BLOCKS.registerBlock(
             "powered_mine", PoweredMineBlock::new, p -> machine(p).noOcclusion());
@@ -563,6 +571,9 @@ public final class ContentRegistry {
     public static final DeferredBlock<FluidPipeBlock> FLUID_PIPE = BLOCKS.registerBlock(
             "fluid_pipe", FluidPipeBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> FLUID_PIPE_ITEM = ITEMS.registerSimpleBlockItem(FLUID_PIPE);
+    public static final DeferredBlock<SaddlePipeBlock> SADDLE_PIPE = BLOCKS.registerBlock(
+            "saddle_pipe", SaddlePipeBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> SADDLE_PIPE_ITEM = ITEMS.registerSimpleBlockItem(SADDLE_PIPE);
     public static final DeferredBlock<ShuttleValveBlock> SHUTTLE_VALVE = BLOCKS.registerBlock(
             "shuttle_valve", ShuttleValveBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> SHUTTLE_VALVE_ITEM = ITEMS.registerSimpleBlockItem(SHUTTLE_VALVE);
@@ -678,6 +689,7 @@ public final class ContentRegistry {
                     output.accept(CASE_ROLLER_ITEM.get());
                     output.accept(STACKER_ITEM.get());
                     output.accept(FLUID_PIPE_ITEM.get());
+                    output.accept(SADDLE_PIPE_ITEM.get());
                     output.accept(DOSE_METER_ITEM.get());
                     output.accept(FLOAT_SWITCH_ITEM.get());
                     output.accept(SHUTTLE_VALVE_ITEM.get());
@@ -701,6 +713,7 @@ public final class ContentRegistry {
                     output.accept(SUN_RISER_ITEM.get());
                     output.accept(SUN_CROWN_ITEM.get());
                     output.accept(HELIOSTAT_ITEM.get());
+                    output.accept(DUSK_GLASS_ITEM.get());
                     output.accept(ELECTROLYSIS_CELL_ITEM.get());
                     output.accept(ETCHED_CRYSTAL.get());
                     output.accept(ARCANE_CHIP.get());

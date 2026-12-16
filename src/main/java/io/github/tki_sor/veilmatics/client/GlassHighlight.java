@@ -22,6 +22,7 @@ final class GlassHighlight {
     static void draw(PoseStack.Pose pose, VertexConsumer output, int light, int flags,
                      float x, float y, float z, int widths, int rates, int brakes, long offsets, long tick, float partial) {
         int shape = flags >>> 19 & 63;
+        if ((flags & SaddleGlass.ARCH) != 0) shape |= 64;
         int incoming = flags >>> 6 & 63;
         int odd = flags >>> 25 & 1;
         boolean hot = (flags & HEAT) != 0;

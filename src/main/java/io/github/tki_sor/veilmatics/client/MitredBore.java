@@ -33,15 +33,15 @@ final class MitredBore {
     private float cx, cy, cz;
 
     /// All distances other than the normalized interval are expressed in blocks.
-    void draw(PoseStack.Pose pose, VertexConsumer out, int light, Bend path, float cx, float cy, float cz,
+    void draw(PoseStack.Pose pose, VertexConsumer out, int light, Sweep path, float cx, float cy, float cz,
               float radius, float top, float start, float end, int upper, int side, int lower) {
         if (end - start < EPS || radius < EPS || top <= -.5f) return;
         this.cx = cx;
         this.cy = cy;
         this.cz = cz;
-        a = path.d().u();
-        b = path.a().u();
-        w = path.a().v();
+        a = path.radial();
+        b = path.along();
+        w = path.section(0).v();
         // Direction ordinals put DOWN/UP first, so any vertical arm is always a.
         float front = w.y > 0 ? Math.min(top, radius) : radius;
         float rear = w.y < 0 ? -Math.min(top, radius) : -radius;
@@ -51,8 +51,8 @@ final class MitredBore {
         float eyeW = (float) -(cx*w.x + cy*w.y + cz*w.z);
         float eyeX = (float) -(cx*a.x + cy*a.y + cz*a.z);
         float eyeZ = (float) -(cx*b.x + cy*b.y + cz*b.z);
-        for (int index = 0; index < 3; index++) {
-            float p = DISTANCE[index], q = DISTANCE[index + 1];
+        for (int index = 0; index < path.pieces(); index++) {
+            float p = path.at(index), q = path.at(index + 1);
             float low = Math.max(start, p), high = Math.min(end, q);
             if (high - low < EPS) continue;
             Ring one = path.section(index), two = path.section(index + 1);

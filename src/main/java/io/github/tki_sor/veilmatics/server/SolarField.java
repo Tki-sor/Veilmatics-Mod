@@ -61,7 +61,8 @@ public final class SolarField {
             for (int y = Math.max(0, low(height, step, i)); y <= top; y++) {
                 var state = PowerCableBlock.loaded(level, base.offset(i * east(ray), y, i * south(ray)));
                 if (state == null || !(state.isAir() || state.is(Blocks.GLASS)
-                        || y == 0 && state.getBlock() instanceof HeliostatBlock)) return false;
+                        || y == 0 && state.getBlock() instanceof HeliostatBlock
+                        || y == 0 && i == 1 && state.getBlock() instanceof DuskGlassBlock)) return false;
             }
         }
         return true;

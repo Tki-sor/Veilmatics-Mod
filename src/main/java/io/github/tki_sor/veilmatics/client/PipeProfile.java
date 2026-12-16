@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.client;
 
+import io.github.tki_sor.veilmatics.simulation.ReserveGlass;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -38,14 +39,68 @@ final class PipeProfile {
         Ring along(Vec3 dir, double n) { return new Ring(centre.add(dir.scale(n)), u, v); }
     }
 
-    record Bend(Direction first, Direction last, Ring a, Ring b, Ring c, Ring d) {
-        Ring section(int n) { return switch (n) {
+    /// Elbows and crossing ramps share the same sweep and horizontal
+    /// free-surface clip. The local ring plane is normal to the transverse axis.
+    sealed interface Sweep permits Bend, Arch {
+        Direction first();
+        Direction last();
+        Ring section(int index);
+        int pieces();
+        float at(int knot);
+        Vec3 radial();
+        Vec3 along();
+    }
+
+    record Bend(Direction first, Direction last, Ring a, Ring b, Ring c, Ring d) implements Sweep {
+        @Override public int pieces() { return 3; }
+        @Override public float at(int knot) { return MitredBore.knot(knot); }
+        @Override public Vec3 radial() { return d.u; }
+        @Override public Vec3 along() { return a.u; }
+        @Override public Ring section(int n) { return switch (n) {
             case 0 -> a;
             case 1 -> b;
             case 2 -> c;
             case 3 -> d;
             default -> throw new IndexOutOfBoundsException(n);
         }; }
+    }
+
+    /// Five parts: flat collar, climbing glass, crown, descent and collar.
+    /// The two plateaux are level. At the summit the lower rail of the arch
+    /// clears the upper rail of the through line by half a pixel.
+    static final class Arch implements Sweep {
+        private final Direction axis;
+        private final Vec3 vertical = vector(Direction.UP), forward;
+        private final Ring[] rings = new Ring[6];
+        private final float[] distances = new float[6];
+
+        Arch(Direction axis) {
+            this.axis = axis;
+            forward = vector(axis);
+            Vec3 normal = vertical.cross(forward);
+            double[] x = {-8, -7, -2.5, 2.5, 7, 8};
+            for (int i = 0; i < x.length; i++) {
+                double height = i == 2 || i == 3 ? 16 * ReserveGlass.CREST : 0;
+                Vec3 centre = forward.scale(x[i]).add(0, height, 0);
+                rings[i] = new Ring(centre, vertical, normal);
+                if (i > 0) distances[i] = distances[i-1] + (float)centre.distanceTo(rings[i-1].centre);
+            }
+            for (int i = 1; i < distances.length; i++) distances[i] /= distances[pieces()];
+        }
+
+        @Override public Direction first() { return axis.getOpposite(); }
+        @Override public Direction last() { return axis; }
+        @Override public int pieces() { return rings.length - 1; }
+        @Override public float at(int knot) { return distances[knot]; }
+        @Override public Ring section(int index) { return rings[index]; }
+        @Override public Vec3 radial() { return vertical; }
+        @Override public Vec3 along() { return forward; }
+    }
+
+    private static final Arch EAST = new Arch(Direction.EAST), SOUTH = new Arch(Direction.SOUTH);
+
+    static Arch arch(int mask) {
+        return (mask & (bit(Direction.WEST) | bit(Direction.EAST))) != 0 ? EAST : SOUTH;
     }
 
     static @Nullable Bend bend(int ports) { return BENDS[ports & ALL]; }

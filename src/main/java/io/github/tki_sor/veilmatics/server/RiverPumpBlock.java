@@ -160,7 +160,8 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
         if (blocked != null) return blocked;
         var back = level.getBlockState(intake);
         var port = level.getBlockState(outlet);
-        if (port.getBlock() instanceof FluidPipeBlock || port.getBlock() instanceof ShuttleValveBlock
+        if (port.getBlock() instanceof FluidPipeBlock || port.getBlock() instanceof SaddlePipeBlock
+                || port.getBlock() instanceof ShuttleValveBlock
                 || port.getBlock() instanceof ProcessBuffer.Host)
             return supplyLine(level, pos, pump, intent, ports, intake, outlet);
         if (back.isAir() && WorksCrateBlock.accepts(port))

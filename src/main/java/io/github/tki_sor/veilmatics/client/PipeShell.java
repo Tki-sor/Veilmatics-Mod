@@ -152,6 +152,32 @@ final class PipeShell {
         }
     }
 
+    /// A single pressed bronze winding crosses a straight blue-steel bore.
+    /// Leave the lips of the two spans separate, even under the centre of the arch.
+    void cross(int high) {
+        var bridge = arch(high);
+        for (int piece = 1; piece < bridge.pieces() - 1; piece++)
+            sleeve(bridge.section(piece), bridge.section(piece+1));
+        Direction low = bridge.last().getClockWise();
+        sleeve(plane(low,-7), plane(low,7));
+        for (var face : FACES) if (face.getAxis().isHorizontal()) {
+            boolean raised = (high & bit(face)) != 0;
+            double outer = raised ? 2.72 : 2.54;
+            shoulder(face, 7, false, outer, 1.76, 2, 1.55, raised ? BRASS : RIM);
+            band(face, 7, 7.65, outer, 1.76, raised ? COPPER : STEEL);
+            band(face, 7.65, 8, outer, 1.76, INK);
+            shoulder(face, 8, true, outer, 1.76, 2, 1.55, BLUE);
+        }
+    }
+
+    void bonnet(Direction face) {
+        // The two clean concentric lands are inset in the collar, not a
+        // transparent capped pipe pretending to have a fifth connection.
+        plate(face, 7.89, 2.02, INK);
+        plate(face, 7.94, 1.51, STEEL);
+        plate(face, 7.99, .7, RUST);
+    }
+
     void gland(Direction side) {
         band(side,5.82,6.5,2.54,1.8,STEEL);
         shoulder(side,5.82,false,2.54,1.8,2.0,1.53,RIM);

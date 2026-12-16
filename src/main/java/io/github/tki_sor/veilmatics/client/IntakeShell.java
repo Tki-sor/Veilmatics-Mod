@@ -9,7 +9,6 @@ import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.block.PipeBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
@@ -58,8 +57,7 @@ final class IntakeShell implements BlockStateModel {
             int index = Integer.numberOfTrailingZeros(bits);
             var side = SIDES[index];
             var neighbour = world.getBlockState(cursor.setWithOffset(pos, side));
-            if (neighbour.getBlock() instanceof FluidPipeBlock &&
-                    neighbour.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(side.getOpposite())))
+            if (FluidPipeBlock.coupled(neighbour, side.getOpposite()))
                 output.add(seats[index]);
         }
     }

@@ -93,7 +93,8 @@ public final class WorkshopTarget {
         if (PortStencil.of(state) != null) return true;
         var block = state.getBlock();
         return (block instanceof TransportBlock || block instanceof PowerInlet || PowerCableBlock.isConductor(state)
-                || block instanceof FluidPipeBlock || block instanceof ElectricMotorBlock || ConveyorRoute.dock(state))
+                || block instanceof FluidPipeBlock || block == ContentRegistry.SADDLE_PIPE.get()
+                || block instanceof ElectricMotorBlock || ConveyorRoute.dock(state))
                 && mc.player != null && mc.player.isHolding(ContentRegistry.POWER_PROBE.get());
     }
 

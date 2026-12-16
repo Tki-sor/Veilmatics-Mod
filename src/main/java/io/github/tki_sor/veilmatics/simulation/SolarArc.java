@@ -60,10 +60,14 @@ public final class SolarArc {
     /// Rate integrated over one second. Do not vaporise the last mB
     /// if the drum has fewer than 32 free joules. No fractional debt.
     public static int feedMb(int height, int plates, int sun, int storedJ, int waterMb) {
-        if (height <= 0 || height > HEIGHT || storedJ < 0) return 0;
         int heat = Math.clamp(plates, 0, sites(height)) * Math.clamp(sun, 0, LIGHT);
+        return Math.min(heat, vapourLimit(height, storedJ, waterMb));
+    }
+
+    public static int vapourLimit(int height, int storedJ, int waterMb) {
+        if (height <= 0 || height > HEIGHT || storedJ < 0) return 0;
         int room = (height * LAYER_J - storedJ) / J_PER_MB;
-        return Math.max(0, Math.min(Math.min(MAX_W / J_PER_MB, heat), Math.min(room, waterMb)));
+        return Math.max(0, Math.min(MAX_W / J_PER_MB, Math.min(room, waterMb)));
     }
 
     public static int gauge(int height, int joules, int last) {

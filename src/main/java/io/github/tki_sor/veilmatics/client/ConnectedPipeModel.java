@@ -6,6 +6,7 @@ import com.mojang.blaze3d.platform.Transparency;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
+import io.github.tki_sor.veilmatics.server.SaddlePipeBlock;
 import io.github.tki_sor.veilmatics.server.PipeFitting;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.RiverPumpBlock;
@@ -57,6 +58,15 @@ public final class ConnectedPipeModel implements BlockStateModel {
             if (bodies[mask] == null) bodies[mask] = new ConnectedPipeModel(mask, fittings);
             models.put(state, bodies[mask]);
         }
+        // Two arch shells and four closing plates, not 32 copies of each sweep.
+        Part x = fittings.bake(shell -> shell.cross(SaddlePipeBlock.X));
+        Part z = fittings.bake(shell -> shell.cross(SaddlePipeBlock.Z));
+        Part[] plugs = new Part[6];
+        for (var side : FACES) if (side.getAxis().isHorizontal())
+            plugs[side.ordinal()] = fittings.bake(shell -> shell.bonnet(side));
+        for (var state : ContentRegistry.SADDLE_PIPE.get().getStateDefinition().getPossibleStates())
+            models.put(state, new Saddle(SaddlePipeBlock.upper(state) == SaddlePipeBlock.X ? x : z,
+                    plugs, SaddlePipeBlock.sockets(state)));
         var seats = new BlockStateModelPart[6];
         for (var face : FACES) {
             if (face != Direction.DOWN) seats[face.ordinal()] = fittings.bake(pipe -> pipe.reservoir(face));
@@ -107,6 +117,16 @@ public final class ConnectedPipeModel implements BlockStateModel {
     @Override public void collectParts(RandomSource random, List<BlockStateModelPart> output) { output.add(body); }
     @Override public Material.Baked particleMaterial() { return fittings.atlas; }
     @Override public int materialFlags() { return body.materialFlags() | BakedQuad.FLAG_TRANSLUCENT; }
+
+    private record Saddle(Part shell, Part[] plugs, int joined) implements BlockStateModel {
+        @Override public void collectParts(RandomSource random, List<BlockStateModelPart> output) {
+            output.add(shell);
+            int closed = (SaddlePipeBlock.X | SaddlePipeBlock.Z) & ~joined;
+            for (; closed != 0; closed &= closed - 1) output.add(plugs[Integer.numberOfTrailingZeros(closed)]);
+        }
+        @Override public Material.Baked particleMaterial() { return shell.particleMaterial(); }
+        @Override public int materialFlags() { return shell.materialFlags(); }
+    }
 
     private static final class Fittings {
         private final Material.Baked atlas;

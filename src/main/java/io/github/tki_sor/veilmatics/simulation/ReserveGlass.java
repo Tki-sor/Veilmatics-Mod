@@ -4,6 +4,7 @@ package io.github.tki_sor.veilmatics.simulation;
 /// A horizontal connection can wet the next span only above its inner lip.
 public final class ReserveGlass {
     public static final float RADIUS = .09f;
+    public static final float CREST = 5f / 16;
     private static final double BASE = .128, RISE = .744;
     private static final int STEP_MB = ProcessWater.BUCKET_MB / 4;
 
@@ -20,7 +21,8 @@ public final class ReserveGlass {
     private static int band(int waterMb) {
         double head = surface(waterMb) - .5;
         if (head <= -RADIUS) return -1;
-        if (head >= RADIUS) return Integer.MAX_VALUE;
+        // Only one extra report at the crest; the lower lip already has quarter buckets.
+        if (head >= RADIUS) return head <= CREST - RADIUS ? Integer.MAX_VALUE : Integer.MAX_VALUE - 1;
         return waterMb / STEP_MB;
     }
 

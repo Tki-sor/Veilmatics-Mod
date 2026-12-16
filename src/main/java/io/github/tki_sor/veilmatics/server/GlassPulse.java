@@ -92,9 +92,18 @@ public final class GlassPulse {
         }
     }
 
+    /// A local client routing bit, derived from the installed block when the
+    /// vanilla event is handled. The wire event is still just two bytes.
+    public static final int ARCH = 1 << 8;
+
     static boolean handle(Level level, BlockPos pos, int ports, int flow) {
+        return handle(level, pos, ports, flow, false);
+    }
+
+    static boolean handle(Level level, BlockPos pos, int ports, int flow, boolean arch) {
         if (!GlassDose.valid(ports, flow)) return false;
-        if (level.isClientSide() && listener != null) listener.accept(level, pos.immutable(), ports & 255, flow & 255);
+        if (level.isClientSide() && listener != null) listener.accept(level, pos.immutable(),
+                (ports & 255) | (arch ? ARCH : 0), flow & 255);
         return true;
     }
 }

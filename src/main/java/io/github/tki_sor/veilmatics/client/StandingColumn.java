@@ -31,7 +31,7 @@ final class StandingColumn {
     private static final Direction[] SIDES = Direction.values();
     private static final Comparator<Head> HIGHEST = Comparator.comparingDouble((Head h) -> h.height).reversed();
     private static final Map<BlockPos, Head> SOURCES = new LinkedHashMap<>();
-    private static final Map<BlockPos, Span> WET = new LinkedHashMap<>();
+    private static final Map<Object, Span> WET = new LinkedHashMap<>();
     // Include dry crests and the first missing neighbour. A chunk arriving there can complete a line.
     private static final Map<BlockPos, Integer> CHECKED = new HashMap<>();
     private static final LongOpenHashSet CHUNKS = new LongOpenHashSet();
@@ -45,22 +45,36 @@ final class StandingColumn {
         private final BlockPos pos;
         private final AABB bounds;
         private final int ports;
+        private final Object key;
         private final Line line;
         private final Span[] exits = new Span[6];
         private float surface = DRY;
+        // An upper winding can have a different stationary meniscus on each
+        // incline. Neither side spills through until it clears the crest.
+        private float rising = DRY, falling = DRY;
         private boolean wet;
 
-        Span(BlockPos pos, int ports, Line line) {
+        Span(BlockPos pos, Object key, int geometry, Line line) {
+            this.key = key;
             this.pos = pos;
             this.bounds = new AABB(pos);
-            this.ports = ports;
+            this.ports = SaddleGlass.connected(geometry, key);
             this.line = line;
         }
 
         BlockPos pos() { return pos; }
         AABB bounds() { return bounds; }
         int ports() { return ports; }
+        Object key() { return key; }
         float surface() { return surface; }
+        float rising() { return rising; }
+        float falling() { return falling; }
+        boolean carried() { return surface > DRY; }
+        boolean full() {
+            return key instanceof SaddleGlass ? surface >= ReserveGlass.CREST + ReserveGlass.RADIUS
+                    : WaterInk.full(ports, surface);
+        }
+        void drain() { surface = rising = falling = DRY; }
     }
 
     private static final class Head {
@@ -85,7 +99,7 @@ final class StandingColumn {
         /// head changes between deliveries. A dry crest isolates the two sides.
         void update(Span[] queue) {
             if (oversize) return;
-            for (int i = 0; i < spans.size(); i++) spans.get(i).surface = DRY;
+            for (int i = 0; i < spans.size(); i++) spans.get(i).drain();
             if (heads.size() > 1) heads.sort(HIGHEST);
             for (int r = 0; r < heads.size(); r++) {
                 var head = heads.get(r);
@@ -105,11 +119,11 @@ final class StandingColumn {
             }
             for (int i = 0; i < spans.size(); i++) {
                 var cell = spans.get(i);
-                boolean visible = cell.surface > DRY;
+                boolean visible = cell.surface > DRY || cell.rising > DRY || cell.falling > DRY;
                 if (visible == cell.wet) continue;
                 cell.wet = visible;
-                if (visible) WET.put(cell.pos, cell);
-                else WET.remove(cell.pos);
+                if (visible) WET.put(cell.key, cell);
+                else WET.remove(cell.key);
             }
         }
 
@@ -117,6 +131,12 @@ final class StandingColumn {
             if (cell.surface != DRY) return false;
             float h = (float) Math.min(.5, head - cell.pos.getY() - .5);
             if (h <= -.5f || h <= -ReserveGlass.RADIUS && back != Direction.DOWN) return false;
+            if (cell.key instanceof SaddleGlass && h <= ReserveGlass.CREST - ReserveGlass.RADIUS) {
+                if (back.getAxisDirection() == Direction.AxisDirection.NEGATIVE)
+                    cell.rising = Math.max(cell.rising, h);
+                else cell.falling = Math.max(cell.falling, h);
+                return false;
+            }
             cell.surface = h;
             return true;
         }
@@ -161,7 +181,7 @@ final class StandingColumn {
         if (!rebuild && CHUNKS.contains(chunk.pack())) rebuild = true;
     }
 
-    static @Nullable Span at(BlockPos pipe) { return WET.get(pipe); }
+    static @Nullable Span at(Object pipe) { return WET.get(pipe); }
 
     static boolean charged(Level level, long now, BlockPos pipe) {
         sample(level, now);
@@ -219,19 +239,20 @@ final class StandingColumn {
         CHECKED.clear();
         CHUNKS.clear();
         PENDING.clear();
-        var index = new HashMap<BlockPos, Span>();
+        var index = new HashMap<Object, Span>();
         for (var head : SOURCES.values()) {
             head.start = null;
             if (inspect(geometry, head.tank) != RESERVE) continue;
             var inlet = head.tank.relative(head.side);
             int mask = inspect(geometry, inlet);
             if (mask <= 0 || (mask & 1 << head.side.getOpposite().ordinal()) == 0) continue;
-            Span start = index.get(inlet);
+            Object key = SaddleGlass.key(inlet, mask, head.side);
+            Span start = index.get(key);
             if (start == null) {
                 if (index.size() >= LIMIT) continue;
                 var line = new Line();
-                start = new Span(inlet, mask, line);
-                index.put(inlet, start);
+                start = new Span(inlet, key, mask, line);
+                index.put(key, start);
                 line.spans.add(start);
                 connect(line, geometry, index);
                 if (!line.oversize) PENDING.add(line);
@@ -242,7 +263,7 @@ final class StandingColumn {
         }
     }
 
-    private static void connect(Line line, ToIntFunction<BlockPos> geometry, Map<BlockPos, Span> index) {
+    private static void connect(Line line, ToIntFunction<BlockPos> geometry, Map<Object, Span> index) {
         for (int i = 0; i < line.spans.size(); i++) {
             var cell = line.spans.get(i);
             for (var side : SIDES) {
@@ -252,7 +273,8 @@ final class StandingColumn {
                 int ports = inspect(geometry, pos);
                 int back = side.getOpposite().ordinal();
                 if (ports <= 0 || (ports & 1 << back) == 0) continue;
-                var other = index.get(pos);
+                Object key = SaddleGlass.key(pos, ports, side);
+                var other = index.get(key);
                 // Do not pretend the first 64 spans of a rejected line are a working branch.
                 if (other == null && (line.spans.size() >= ProcessWater.PIPE_LIMIT || index.size() >= LIMIT)
                         || other != null && other.line != line) {
@@ -260,8 +282,8 @@ final class StandingColumn {
                     return;
                 }
                 if (other == null) {
-                    other = new Span(pos, ports, line);
-                    index.put(pos, other);
+                    other = new Span(pos, key, ports, line);
+                    index.put(key, other);
                     line.spans.add(other);
                 }
                 cell.exits[id] = other;

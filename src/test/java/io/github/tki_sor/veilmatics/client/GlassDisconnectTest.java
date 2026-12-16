@@ -21,7 +21,7 @@ final class GlassDisconnectTest {
         if (!ok) throw new AssertionError("Unexpected disconnected branch");
     }
 
-    private static void add(LinkedHashMap<BlockPos,SightGlass.Stroke> active, int x, int z,
+    private static void add(LinkedHashMap<? super BlockPos,SightGlass.Stroke> active, int x, int z,
                             int source, int outlets, boolean reverse) {
         var motion = new GlassMotion();
         motion.accept(101, outlets | (reverse ? 128 : 0),
@@ -30,7 +30,7 @@ final class GlassDisconnectTest {
         active.put(p, new SightGlass.Stroke(p, new AABB(p), false, motion));
     }
 
-    private static int arms(LinkedHashMap<BlockPos, SightGlass.Stroke> active, BlockPos p) {
+    private static int arms(LinkedHashMap<?, SightGlass.Stroke> active, Object p) {
         var entry = active.get(p);
         if (entry == null) return 0;
         var snap = new GlassMotion.Snapshot();
@@ -38,7 +38,27 @@ final class GlassDisconnectTest {
         return snap.arms();
     }
 
+    private static void crossing() {
+        var both = new LinkedHashMap<Object, SightGlass.Stroke>(16, .75f, true);
+        var upper = new SaddleGlass(BlockPos.ZERO);
+        for (boolean reverse : new boolean[]{true, false}) {
+            both.clear();
+            add(both,0,0,WEST,EAST,reverse);
+            both.put(upper, both.remove(BlockPos.ZERO));
+            add(both,-1,0,WEST,EAST,reverse);
+            add(both,1,0,WEST,EAST,reverse);
+            for (int z=-1; z<=1; z++) add(both,0,z,NORTH,SOUTH,!reverse);
+            require(both.size() == 6 && arms(both, upper) == (WEST | EAST));
+            SightGlass.disconnect(both, BlockPos.ZERO, WEST, 108);
+            require(both.size() == 3 && !both.containsKey(upper));
+            require(arms(both, BlockPos.ZERO) == (NORTH | SOUTH));
+            SightGlass.disconnect(both, BlockPos.ZERO.north(), NORTH, 108);
+            require(both.isEmpty());
+        }
+    }
+
     static void run() {
+        crossing();
         var active = new LinkedHashMap<BlockPos, SightGlass.Stroke>(128, .75f, true);
         for (boolean reverse : new boolean[]{false,true}) for (boolean expired : new boolean[]{false,true}) {
             active.clear();

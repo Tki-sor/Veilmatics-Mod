@@ -29,7 +29,7 @@ public final class IntakeCheck {
             var pos = machine.relative(side);
             if (!level.hasChunkAt(pos)) continue;
             var part = level.getBlockState(pos);
-            if (part.getBlock() instanceof FluidPipeBlock && coupled(part, side.getOpposite())) {
+            if (FluidPipeBlock.coupled(part, side.getOpposite())) {
                 if (forward != null) return null;
                 forward = side;
             }
@@ -39,6 +39,12 @@ public final class IntakeCheck {
         for (int length = 0; length < FluidLine.MAX_PIPES; ++length) {
             if (!level.hasChunkAt(pos)) return null;
             var part = level.getBlockState(pos);
+            if (part.getBlock() instanceof SaddlePipeBlock) {
+                if (!FluidPipeBlock.coupled(part, forward.getOpposite())) return null;
+                if (!coupled(part, forward)) return inspectEnd(level, pos, part, forward);
+                pos = pos.relative(forward);
+                continue;
+            }
             if (part.getBlock() instanceof ShuttleValveBlock) {
                 Direction back = forward.getOpposite();
                 if ((ShuttleValveBlock.sockets(part) & (1 << back.ordinal())) == 0) return null;
@@ -66,7 +72,10 @@ public final class IntakeCheck {
         var at = pos.relative(forward);
         if (!level.hasChunkAt(at)) return null;
         var adjacent = level.getBlockState(at);
-        boolean open = part.getValue(FluidPipeBlock.JOINT).passes(forward);
+        boolean open = part.getBlock() instanceof SaddlePipeBlock || part.getValue(FluidPipeBlock.JOINT).passes(forward);
+        if (adjacent.getBlock() instanceof SaddlePipeBlock) {
+            return !open && forward.getAxis().isHorizontal() ? new Break(pos, pos, forward, true) : null;
+        }
         if (adjacent.getBlock() instanceof FluidPipeBlock) {
             if (!open || !adjacent.getValue(FluidPipeBlock.JOINT).passes(forward.getOpposite()))
                 return new Break(pos, open ? at : pos, forward, true);
@@ -77,8 +86,9 @@ public final class IntakeCheck {
         if (!level.hasChunkAt(beyond)) return null;
         var far = level.getBlockState(beyond);
         // Both open ends must lie on the same axis, with glass continuing beyond the gap.
-        if (!(far.getBlock() instanceof FluidPipeBlock) || !far.getValue(FluidPipeBlock.JOINT).passes(forward.getOpposite())
-                || !coupled(far, forward)) return null;
+        if (!FluidPipeBlock.coupled(far, forward)) return null;
+        if (far.getBlock() instanceof FluidPipeBlock && !far.getValue(FluidPipeBlock.JOINT).passes(forward.getOpposite()))
+            return null;
         return new Break(pos, at, forward, false);
     }
 }

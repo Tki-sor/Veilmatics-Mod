@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/dusk_glass",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "veilmatics:block/dusk_glass",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/dusk_glass",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/dusk_glass",
+      "y": 270
+    }
+  }
+}

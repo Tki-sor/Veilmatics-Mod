@@ -92,26 +92,36 @@ public final class SunwellBlock extends Block implements PowerPlant, ProcessBuff
         int gauge = gauge(tank);
         var field = tank.sun = SolarField.inspect(level, pos);
         boolean open = PowerDispatch.terminalOpen(level, pos);
-        int made = open ? vaporise(level, pos, state, tank, field) : 0;
+        int intercepted = open ? vaporise(level, pos, state, tank, field) : 0;
         boolean dry = field.plates() > 0 && field.light() > 0 && tank.waterMb() == 0
                 && tank.joules() < field.height() * SolarArc.LAYER_J;
         if (!open) signal(level, pos, ProcessBuffer.PAUSED);
-        else if (dry && made == 0) signal(level, pos, ProcessBuffer.DRY);
+        else if (dry) signal(level, pos, ProcessBuffer.DRY);
         else if (tank.mode() != ProcessBuffer.RUNNING) signal(level, pos, ProcessBuffer.IDLE);
-        tank.focus(made > 0);
-        if (field.height() > 0) SunRiserBlock.glow(level, pos.above(field.height()), made > 0);
+        tank.focus(intercepted > 0);
+        if (field.height() > 0) SunRiserBlock.glow(level, pos.above(field.height()), intercepted > 0);
         if (gauge(tank) != gauge) ComparatorOutput.update(level, pos, this);
     }
 
     private static int vaporise(ServerLevel level, BlockPos pos, BlockState state, ProcessBuffer tank, SolarField.Map field) {
         int stock = tank.joules();
-        int mb = SolarArc.feedMb(field.height(), field.plates(), field.light(), stock, tank.waterMb());
-        if (mb == 0) return 0;
-        try (var water = ProcessBuffer.reserveWater(level, pos, mb)) {
-            if (water == null || !EnergyBuffer.storeJ(level, pos, state, stock + mb * SolarArc.J_PER_MB)) return 0;
-            water.commit();
-            return mb;
-        }
+        int incoming = field.plates() * field.light();
+        int direct = SolarArc.feedMb(field.height(), field.plates(), field.light(), stock, tank.waterMb());
+        int room = SolarArc.vapourLimit(field.height(), stock, tank.waterMb());
+        var batch = SandReservoir.plan(level, pos, incoming - direct, room - direct, field.light() == 0);
+        int mb = direct + (batch == null ? 0 : batch.delivered);
+        if (mb > 0) {
+            try (var water = ProcessBuffer.reserveWater(level, pos, mb)) {
+                if (water == null || !EnergyBuffer.storeJ(level, pos, state, stock + mb * SolarArc.J_PER_MB)) return 0;
+                if (batch != null) batch.commit(level);
+                water.commit();
+            }
+        } else if (batch != null) batch.commit(level);
+        if (batch == null) return direct;
+        batch.publish(level);
+        // The mirror heads follow actual collected light. Steam raised
+        // solely from the sand reserve never lights the receiver at night.
+        return direct + batch.captured;
     }
 
     private static void signal(ServerLevel level, BlockPos pos, int mode) {

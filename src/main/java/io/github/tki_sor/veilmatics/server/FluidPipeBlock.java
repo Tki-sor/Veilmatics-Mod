@@ -85,6 +85,7 @@ public final class FluidPipeBlock extends PipeBlock implements PowerProbeItem.Lo
     static boolean inlet(Level level, BlockPos pos, BlockState state, Direction face) {
         var block = state.getBlock();
         if (block instanceof FluidPipeBlock) return state.getValue(JOINT).passes(face);
+        if (block instanceof SaddlePipeBlock) return face.getAxis().isHorizontal();
         if (block instanceof ShuttleValveBlock) return (ShuttleValveBlock.sockets(state) & (1 << face.ordinal())) != 0;
         if (block instanceof RelayPumpBlock) {
             var relay = MachinePorts.resolve(level, pos, state);
@@ -96,6 +97,14 @@ public final class FluidPipeBlock extends PipeBlock implements PowerProbeItem.Lo
         if (!(block instanceof ProcessBuffer.Host host) || host.tankCapacity() <= 0) return false;
         var ports = MachinePorts.resolve(level, pos, state);
         return ports.side(host.tankPort()) == face || host.hasCore() && ports.side(Role.MEDIUM) == face;
+    }
+
+    /// Measured at the actual joint. The two horizontal tubes in a saddle
+    /// have separate collars; do not treat them as a common four-way tee.
+    public static boolean coupled(BlockState state, Direction face) {
+        return (state.getBlock() instanceof FluidPipeBlock
+                || state.getBlock() instanceof SaddlePipeBlock && face.getAxis().isHorizontal())
+                && state.getValue(PROPERTY_BY_DIRECTION.get(face));
     }
 
     public static BlockState connections(Level level, BlockPos pos, BlockState state, Set<BlockPos> planned) {
@@ -154,8 +163,11 @@ public final class FluidPipeBlock extends PipeBlock implements PowerProbeItem.Lo
         for (var side : SIDES) {
             var other = pos.relative(side);
             BlockState state = PowerCableBlock.loaded(level, other);
-            if (state == null || !(state.getBlock() instanceof FluidPipeBlock)) continue;
-            var updated = connections(level, other, state, Set.of());
+            if (state == null) continue;
+            BlockState updated;
+            if (state.getBlock() instanceof FluidPipeBlock) updated = connections(level, other, state, Set.of());
+            else if (state.getBlock() instanceof SaddlePipeBlock) updated = SaddlePipeBlock.connect(level, other, state);
+            else continue;
             if (updated != state) {
                 level.setBlock(other, updated, Block.UPDATE_CLIENTS);
                 level.invalidateCapabilities(other);

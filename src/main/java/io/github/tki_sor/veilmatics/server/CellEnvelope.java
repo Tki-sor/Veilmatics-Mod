@@ -6,7 +6,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.PipeBlock;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
@@ -51,8 +50,7 @@ public final class CellEnvelope {
                     || (cell.getZ() >> 4) != (cursor.getZ() >> 4);
             if (across && !level.hasChunkAt(cursor)) continue;
             var pipe = level.getBlockState(cursor);
-            if (pipe.getBlock() instanceof FluidPipeBlock
-                    && pipe.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(side.getOpposite()))) return side;
+            if (FluidPipeBlock.coupled(pipe, side.getOpposite())) return side;
         }
         return null;
     }

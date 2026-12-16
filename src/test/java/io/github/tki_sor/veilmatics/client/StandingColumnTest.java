@@ -22,6 +22,7 @@ final class StandingColumnTest implements ToIntFunction<BlockPos> {
     static void run() {
         var t = new StandingColumnTest();
         try {
+            t.saddle();
             t.riser();
             t.overlength();
             t.cyclic();
@@ -58,6 +59,59 @@ final class StandingColumnTest implements ToIntFunction<BlockPos> {
     private void line(BlockPos tank, int length) {
         for (int x = 0; x < length; x++) link(tank.east(x), X);
         root(tank, 16_000);
+    }
+
+    private void saddle() {
+        for (var over : new Direction[]{Direction.EAST, Direction.SOUTH}) {
+            reset();
+            var under = over.getClockWise();
+            var from = over.getOpposite();
+            var p = new BlockPos(15, -30, -16);
+            var overWest = p.relative(from, 2);
+            var overEast = p.relative(over, 2);
+            var bottom = p.relative(under, 2);
+            var arch = new SaddleGlass(p);
+            int top = 1 << over.ordinal() | 1 << from.ordinal();
+            map.put(p, top << 6);
+            for (var face : Direction.Plane.HORIZONTAL) {
+                link(p, face);
+                link(p.relative(face), face);
+            }
+            map.put(overWest, StandingColumn.RESERVE);
+            map.put(overEast, StandingColumn.RESERVE);
+            map.put(bottom, StandingColumn.RESERVE);
+            StandingColumn.set(overWest, over.ordinal(), 12_000);
+            StandingColumn.sample(++time, this);
+            var lip = StandingColumn.at(arch);
+            expect(lip != null && !lip.carried() && lip.rising() > 0 && lip.falling() == -1);
+            expect(StandingColumn.at(p) == null && StandingColumn.at(p.relative(over)) == null);
+
+            StandingColumn.set(bottom, under.getOpposite().ordinal(), 20_000);
+            StandingColumn.set(overEast, from.ordinal(), 10_000);
+            StandingColumn.sample(++time, this);
+            var high = StandingColumn.at(arch);
+            expect(high != null && !high.carried() && high.falling() > 0 && high.rising() > high.falling());
+            expect(StandingColumn.at(p).full() && StandingColumn.at(p.relative(under.getOpposite())).full());
+
+            // A one-millibucket increase above the lip now primes the other leg.
+            StandingColumn.set(overEast, from.ordinal(), 0);
+            StandingColumn.set(overWest, over.ordinal(), 12_784);
+            StandingColumn.sample(++time, this);
+            expect(!StandingColumn.at(arch).carried() && StandingColumn.at(p.relative(over)) == null);
+            StandingColumn.set(overWest, over.ordinal(), 12_785);
+            StandingColumn.sample(++time, this);
+            expect(StandingColumn.at(arch).carried() && !StandingColumn.at(arch).full());
+            expect(StandingColumn.at(p.relative(over)).surface() == StandingColumn.at(arch).surface());
+            StandingColumn.set(overWest, over.ordinal(), 0);
+            StandingColumn.sample(++time, this);
+            expect(StandingColumn.at(arch) == null && StandingColumn.at(p).full());
+
+            // Swap upper and lower rails without touching any connection bit.
+            map.put(p, (map.get(p) & 63) | (60 ^ top) << 6);
+            StandingColumn.changed(p);
+            StandingColumn.sample(++time, this);
+            expect(StandingColumn.at(p) == null && StandingColumn.at(arch).full());
+        }
     }
 
     private void riser() {

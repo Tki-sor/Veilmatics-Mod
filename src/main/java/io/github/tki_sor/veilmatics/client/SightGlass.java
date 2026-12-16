@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
+import io.github.tki_sor.veilmatics.server.SaddlePipeBlock;
 import io.github.tki_sor.veilmatics.server.ShuttleValveBlock;
 import io.github.tki_sor.veilmatics.server.GlassPulse;
 import io.github.tki_sor.veilmatics.simulation.GlassMotion;
@@ -21,7 +22,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.context.ContextKey;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.PipeBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.api.distmarker.Dist;
@@ -41,7 +41,7 @@ public final class SightGlass {
     private static final ContextKey<Frame> KEY = new ContextKey<>(
             Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "sight_glass"));
     private static final Direction[] SIDES = Direction.values();
-    private static final LinkedHashMap<BlockPos, Stroke> ACTIVE = new LinkedHashMap<>(128, .75f, true);
+    private static final LinkedHashMap<Object, Stroke> ACTIVE = new LinkedHashMap<>(128, .75f, true);
     private static @Nullable Level world;
 
     static {
@@ -73,10 +73,11 @@ public final class SightGlass {
     /// on the same network, a reversed stroke or an idle pressure head cannot trigger it.
     public static float delivery(Level level, BlockPos pipe, Direction outlet) {
         if (world != level || !level.hasChunkAt(pipe)) return 0;
-        var stroke = ACTIVE.get(pipe);
-        if (stroke == null || stroke.hot) return 0;
         var state = level.getBlockState(pipe);
-        return state.getBlock() instanceof FluidPipeBlock && state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(outlet))
+        if (!FluidPipeBlock.coupled(state, outlet)) return 0;
+        var stroke = ACTIVE.get(state.getBlock() instanceof SaddlePipeBlock
+                ? SaddleGlass.key(pipe, SaddleGlass.geometry(state), outlet) : pipe);
+        return stroke != null && !stroke.hot
                 ? stroke.motion.delivery(level.getGameTime(), outlet.ordinal()) : 0;
     }
 
@@ -84,14 +85,16 @@ public final class SightGlass {
     /// bins (GlassDose.band); an inlet or a stationary full branch never splashes.
     public static int deliveryBand(Level level, BlockPos pipe, Direction outlet) {
         if (world != level || !level.hasChunkAt(pipe)) return -1;
-        var stroke = ACTIVE.get(pipe);
-        if (stroke == null || stroke.hot) return -1;
         var state = level.getBlockState(pipe);
-        return state.getBlock() instanceof FluidPipeBlock && state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(outlet))
+        if (!FluidPipeBlock.coupled(state, outlet)) return -1;
+        var stroke = ACTIVE.get(state.getBlock() instanceof SaddlePipeBlock
+                ? SaddleGlass.key(pipe, SaddleGlass.geometry(state), outlet) : pipe);
+        return stroke != null && !stroke.hot
                 ? stroke.motion.deliveryBand(level.getGameTime(), outlet.ordinal()) : -1;
     }
 
     static int bore(BlockState state) {
+        if (state.getBlock() instanceof SaddlePipeBlock) return SaddleGlass.geometry(state);
         if (state.getBlock() instanceof ShuttleValveBlock) return ShuttleValveBlock.passage(state);
         return state.getBlock() instanceof FluidPipeBlock ? ConnectedPipeModel.ports(state) : 0;
     }
@@ -105,7 +108,9 @@ public final class SightGlass {
         WaterLineOverlay.topologyChanged(level, pos);
         if (level != world) return;
         StandingColumn.changed(pos);
-        int gone = old & ~next;
+        // A straight tube may become the upper or lower bore without losing
+        // any physical sockets. Retire both old pictures before reusing the keys.
+        int gone = old & ((old >>> 6) == (next >>> 6) ? ~next : 63) & 63;
         if (gone != 0 && !ACTIVE.isEmpty()) disconnect(ACTIVE, pos, gone, level.getGameTime());
     }
 
@@ -113,28 +118,32 @@ public final class SightGlass {
 
     /// Follow cached deliveries only. No chunk, machine, path or inventory reads.
     /// Each physical arm is detached at most once, including loops and reversals.
-    static void disconnect(LinkedHashMap<BlockPos, Stroke> active, BlockPos pos, int mask, long now) {
+    static void disconnect(LinkedHashMap<?, Stroke> active, BlockPos pos, int mask, long now) {
         var pending = new ArrayDeque<Cut>();
         pending.add(new Cut(pos, mask));
         boolean first = true;
         while (!pending.isEmpty()) {
             var cut = pending.removeFirst();
-            var stroke = active.get(cut.pos);
-            int lost = 0;
-            if (stroke != null) {
-                lost = stroke.motion.unplug(cut.mask, now);
-                if (!stroke.motion.alive(now)) active.remove(cut.pos);
-            }
+            int lost = release(active, cut.pos, cut.mask, now)
+                    | release(active, new SaddleGlass(cut.pos), cut.mask, now);
             // A centre marker may have aged out before either of its neighbours.
             lost = first ? lost | mask : lost & ~cut.mask;
             first = false;
             for (; lost != 0; lost &= lost - 1) {
                 var side = SIDES[Integer.numberOfTrailingZeros(lost)];
                 var next = cut.pos.relative(side);
-                if (active.containsKey(next))
+                if (active.containsKey(next) || active.containsKey(new SaddleGlass(next)))
                     pending.add(new Cut(next, 1 << side.getOpposite().ordinal()));
             }
         }
+    }
+
+    private static int release(LinkedHashMap<?, Stroke> active, Object key, int mask, long now) {
+        var stroke = active.get(key);
+        if (stroke == null) return 0;
+        int lost = stroke.motion.unplug(mask, now);
+        if (!stroke.motion.alive(now)) active.remove(key);
+        return lost;
     }
 
     @SubscribeEvent public static void loaded(ChunkEvent.Load event) {
@@ -154,20 +163,22 @@ public final class SightGlass {
             StandingColumn.changed(chunk);
             if (ACTIVE.isEmpty()) return;
             var gone = new ArrayList<BlockPos>();
-            for (var pos : ACTIVE.keySet()) if (chunk.contains(pos)) gone.add(pos);
+            for (var stroke : ACTIVE.values()) if (chunk.contains(stroke.pos)) gone.add(stroke.pos);
             for (var pos : gone)
-                if (ACTIVE.containsKey(pos)) disconnect(ACTIVE, pos, 63, level.getGameTime());
+                if (ACTIVE.containsKey(pos) || ACTIVE.containsKey(new SaddleGlass(pos)))
+                    disconnect(ACTIVE, pos, 63, level.getGameTime());
         });
     }
 
     private static void accept(Level level, BlockPos pos, int ports, int flow) {
         select(level);
         boolean hot = (ports & 64) != 0;
-        var stroke = ACTIVE.get(pos);
+        Object key = (ports & GlassPulse.ARCH) == 0 ? pos : new SaddleGlass(pos);
+        var stroke = ACTIVE.get(key);
         if (stroke == null || stroke.hot != hot) {
             if (stroke == null && ACTIVE.size() >= LIMIT) ACTIVE.pollFirstEntry();
             stroke = new Stroke(pos, new AABB(pos), hot, new GlassMotion());
-            ACTIVE.put(pos, stroke);
+            ACTIVE.put(key, stroke);
         }
         stroke.motion.accept(level.getGameTime(), ports, flow);
     }
@@ -186,8 +197,10 @@ public final class SightGlass {
         int ceiling = WorkshopCutaway.ceiling();
         int capacity = Math.min(96, ACTIVE.size() + resting.size());
         GlassMotion.Snapshot sample = null;
-        for (var iterator = ACTIVE.values().iterator(); iterator.hasNext();) {
-            var stroke = iterator.next();
+        for (var iterator = ACTIVE.entrySet().iterator(); iterator.hasNext();) {
+            var entry = iterator.next();
+            var key = entry.getKey();
+            var stroke = entry.getValue();
             var pos = stroke.pos;
             if (!stroke.motion.alive(time)) {
                 iterator.remove();
@@ -199,17 +212,17 @@ public final class SightGlass {
                 continue;
             }
             var state = level.getBlockState(pos);
-            int ports = bore(state);
+            int ports = SaddleGlass.connected(bore(state), key);
             if (ports == 0) {
                 iterator.remove();
                 continue;
             }
             if (sample == null) sample = new GlassMotion.Snapshot();
             stroke.motion.sample(time, partial, ports, sample);
-            var reserve = stroke.hot || resting.isEmpty() || sample.covers(ports) ? null : StandingColumn.at(pos);
+            var reserve = stroke.hot || resting.isEmpty() || sample.covers(ports) ? null : StandingColumn.at(key);
             int arms = sample.arms();
             if (arms == 0 && reserve == null) continue;
-            boolean full = reserve != null && WaterInk.full(ports, reserve.surface());
+            boolean full = reserve != null && reserve.full();
             int light = stroke.hot ? LightCoordsUtil.FULL_BRIGHT : LightCoordsUtil.getLightCoords(level, pos);
             float x = (float) (pos.getX() + .5 - camera.x);
             float y = (float) (pos.getY() + .5 - camera.y);
@@ -217,22 +230,21 @@ public final class SightGlass {
             if (frame == null) frame = new Frame(capacity, time, partial);
             if (arms != 0) {
                 int odd = (pos.getX() ^ pos.getY() ^ pos.getZ()) & 1;
-                frame.add(x,y,z,ports,arms,sample.route(),sample.fullness(),light,stroke.hot,full,
+                frame.add(x,y,z,ports | (key instanceof SaddleGlass ? SaddleGlass.ARCH : 0),arms,sample.route(),sample.fullness(),light,stroke.hot,full,
                         sample.widths(),sample.rates(),sample.brakes(),odd,sample.offsets());
             }
             // The still branch of a tee, a partially filled riser, or the interval
             // before the front arrives. Reuse this sample, mask, frustum check and light.
             if (reserve != null && (!full || arms != ports))
-                frame.add(x,y,z,ports,ports,0,reserve.surface(),light,false,false,0,0,0,0,0);
+                frame.still(x,y,z,light,reserve);
         }
         for (var span : resting) {
             var pos = span.pos();
-            if (pos.getY() > ceiling || ACTIVE.containsKey(pos)
+            if (pos.getY() > ceiling || ACTIVE.containsKey(span.key())
                     || !event.getFrustum().isVisible(span.bounds()) || !level.hasChunkAt(pos)) continue;
             if (frame == null) frame = new Frame(capacity, time, partial);
-            frame.add((float) (pos.getX() + .5 - camera.x), (float) (pos.getY() + .5 - camera.y),
-                    (float) (pos.getZ() + .5 - camera.z), span.ports(), span.ports(), 0, span.surface(),
-                    LightCoordsUtil.getLightCoords(level, pos), false,false,0,0,0,0,0);
+            frame.still((float) (pos.getX() + .5 - camera.x), (float) (pos.getY() + .5 - camera.y),
+                    (float) (pos.getZ() + .5 - camera.z), LightCoordsUtil.getLightCoords(level, pos), span);
         }
         if (frame != null) event.getRenderState().setRenderData(KEY, frame);
     }
@@ -255,6 +267,21 @@ public final class SightGlass {
             this.partial = partial;
             data = new float[capacity * WIDTH];
         }
+        void still(float x, float y, float z, int light, StandingColumn.Span span) {
+            int ports = span.ports();
+            if (span.key() instanceof SaddleGlass) {
+                int both = SaddlePipeBlock.passage(SIDES[Integer.numberOfTrailingZeros(ports)]);
+                int shape = both | SaddleGlass.ARCH;
+                if (span.carried()) {
+                    add(x,y,z,shape,both,0,span.surface(),light,false,false,0,0,0,0,0);
+                } else {
+                    // West/north and east/south can wet the two ramps independently.
+                    int first = Integer.lowestOneBit(both);
+                    if (span.rising() > -.5f) add(x,y,z,shape,first,0,span.rising(),light,false,false,0,0,0,0,0);
+                    if (span.falling() > -.5f) add(x,y,z,shape,both ^ first,0,span.falling(),light,false,false,0,0,0,0,0);
+                }
+            } else add(x,y,z,ports,ports,0,span.surface(),light,false,false,0,0,0,0,0);
+        }
         void add(float x, float y, float z, int shape, int ports, int route, float fill, int light,
                  boolean hot, boolean held, int widths, int rates, int brakes, int odd, long shift) {
             if (count + WIDTH > data.length) {
@@ -270,7 +297,7 @@ public final class SightGlass {
             data[count++] = y;
             data[count++] = z;
             // A hand-filling point or a tee may have more connected arms than moving arms.
-            data[count++] = Float.intBitsToFloat(GlassHighlight.flags(ports, route, hot) | shape << 19
+            data[count++] = Float.intBitsToFloat(GlassHighlight.flags(ports, route, hot) | (shape & 63) << 19 | (shape & SaddleGlass.ARCH)
                     | odd << 25 | (held ? GlassHighlight.HELD : 0));
             data[count++] = fill;
             data[count++] = Float.intBitsToFloat(widths);
@@ -285,7 +312,8 @@ public final class SightGlass {
                 int flags = Float.floatToRawIntBits(data[i + 3]), widths = Float.floatToRawIntBits(data[i + 5]);
                 int light = Float.floatToRawIntBits(data[i + 6]);
                 int ports = flags & 63;
-                var bend = PipeProfile.bend(flags >>> 19);
+                var bend = (flags & SaddleGlass.ARCH) != 0 ? PipeProfile.arch(flags >>> 19 & 63)
+                        : PipeProfile.bend(flags >>> 19);
                 boolean still = widths == 0;
                 boolean hot = (flags & GlassHighlight.HEAT) != 0;
                 boolean held = (flags & GlassHighlight.HELD) != 0;
