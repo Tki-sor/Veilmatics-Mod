@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.server;
 
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.*;
 import static net.minecraft.core.Direction.*;
+import com.mojang.authlib.GameProfile;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -12,9 +13,13 @@ import net.minecraft.gametest.framework.TestData;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.Container;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
@@ -26,6 +31,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 public final class AssemblyRecoveryTest {
     private static final Identifier RACKS = id("fitting_stow_shelves");
     private static final Identifier BED = id("fitting_stow_cell");
+    private static final Identifier RETURN = id("fitting_stow_receipt");
 
     private AssemblyRecoveryTest() {}
 
@@ -37,11 +43,12 @@ public final class AssemblyRecoveryTest {
         event.register(Registries.TEST_FUNCTION, registry -> {
             registry.register(RACKS, AssemblyRecoveryTest::shelves);
             registry.register(BED, AssemblyRecoveryTest::cell);
+            registry.register(RETURN, AssemblyRecoveryTest::refund);
         });
     }
 
     @SubscribeEvent public static void tests(RegisterGameTestsEvent event) {
-        for (var test : List.of(RACKS, BED)) {
+        for (var test : List.of(RACKS, BED, RETURN)) {
             var data = new TestData<>(event.registerEnvironment(test), id("workshop_test"), 120, 0, true);
             event.registerTest(test, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, test), data));
         }
@@ -87,6 +94,13 @@ public final class AssemblyRecoveryTest {
         test.setBlock(crate.above(), ROPEWAY_STATION.get());
         test.assertFalse(permit(test, crate), "External ropeway destination");
 
+        var tray = foot.west(3);
+        test.setBlock(tray, TRANSFER_TRAY.get());
+        test.assertTrue(permit(test, tray), "Unloaded transfer tray");
+        test.setBlock(tray.above(2), CRANE_RAIL.get());
+        test.assertFalse(permit(test, tray), "An empty hook can be on the way to this tray");
+        test.assertTrue(permit(test, tray, tray.above(2)), "Whole idle berth is included");
+
         var station = foot.south(3);
         test.setBlock(station, WEIGH_PAN.get());
         var pan = test.getBlockEntity(station, WeighPanEntity.class);
@@ -98,6 +112,70 @@ public final class AssemblyRecoveryTest {
         test.assertTrue(pan.setLimit(WeighPanEntity.DEFAULT) && permit(test, station), "Reset and empty");
         test.setBlock(station.above(2), CRANE_RAIL.get());
         test.assertFalse(permit(test, station), "Do not unseat an active crane berth");
+        test.succeed();
+    }
+
+    private static ModuleService.Quote recover(ModuleSession session, FakePlayer actor, long ticket, int confirmation) {
+        actor.tickCount += 3;
+        var ask = new ModuleService.Ask(actor.tickCount, ticket, ModuleService.Job.RECOVER, confirmation);
+        return java.util.Objects.requireNonNull(session.service(actor, ask));
+    }
+
+    /// Buy the rotated line from an operating template, then sell the
+    /// *new* floor back. A part can arrive while the operator is reading
+    /// the offer. That must cancel the entire order, including its cables.
+    private static void refund(GameTestHelper test) {
+        var level = test.getLevel();
+        var original = test.absolutePos(new BlockPos(3, 2, 5));
+        var turned = test.absolutePos(new BlockPos(9, 2, 5));
+        var player = new FakePlayer(level, new GameProfile(java.util.UUID.randomUUID(), "fitters"));
+        var bag = player.getInventory();
+        player.setPos(Vec3.atBottomCenterOf(original.east().south()));
+        WorkshopReach.update(player.getAttribute(Attributes.BLOCK_INTERACTION_RANGE), true);
+        FittingWing.place(level, original, 2);
+        var drawing = ModuleDrawing.capture(player, original.offset(-1, -1, -3), original.offset(2, 0, 3));
+        int slot = 9;
+        for (var need : drawing.bill) bag.setItem(slot++, new ItemStack(need.item(), need.count()));
+        player.setPos(Vec3.atBottomCenterOf(turned.east().south()));
+        var first = turned.offset(-3, -1, -1);
+        var last = turned.offset(3, 0, 2);
+        var placement = new ModulePlacement(player, drawing, turned.offset(3, -1, -1), Rotation.CLOCKWISE_90);
+        test.assertValueEqual(placement.issue, ModuleIssue.CLEAR, "Room for the turned cell");
+        placement.build();
+        test.assertTrue(bag.isEmpty(), "Pay the actual bill");
+        var session = new ModuleSession();
+        player.tickCount += 5;
+        var survey = session.handle(player, new ModuleNet.Request(1, ModuleNet.Action.CAPTURE.ordinal(),
+                0, 0, 0, first, last));
+        test.assertValueEqual(survey.issue(), ModuleIssue.CLEAR, "Locate the copy, not the source");
+        var ticket = survey.ticket();
+        var initial = recover(session, player, ticket, 0);
+        test.assertValueEqual(initial.result(), ModuleService.Result.READY, "Ready at " + initial.problem());
+        var bed = (LocatorTableEntity) level.getBlockEntity(turned);
+        test.assertTrue(bed.receive(level, EAST, -1, new ItemStack(IRON_PLATE.get()), true) >= 0, "Plate arrives");
+        var denied = recover(session, player, ticket, initial.serial());
+        test.assertTrue(denied.result() == ModuleService.Result.BUSY && denied.problem().equals(turned)
+                && bag.isEmpty() && bed.countItem(IRON_PLATE.get()) == 1
+                && ModuleDrawing.capture(player, first, last).parts.size() == 13,
+                "Arrival invalidates all 13 refunds");
+        int index = 0;
+        while (index < bed.getContainerSize() && bed.getItem(index).isEmpty()) index++;
+        test.assertTrue(index < bed.getContainerSize() && bed.removeItem(index, 1).is(IRON_PLATE.get()),
+                "Operator collects plate");
+        var again = recover(session, player, ticket, 0);
+        test.assertValueEqual(again.result(), ModuleService.Result.READY, "Prepare a new offer");
+        var receipt = recover(session, player, ticket, again.serial());
+        test.assertTrue(receipt.result() == ModuleService.Result.DONE && receipt.count() == 13,
+                "Whole group leaves together: " + receipt.result());
+        for (var p : BlockPos.betweenClosed(first, last))
+            test.assertTrue(level.isEmptyBlock(p), "Cleared at " + p);
+        test.assertValueEqual(recover(session, player, ticket, again.serial()).result(),
+                ModuleService.Result.REDRAW, "Cannot collect a second time");
+        for (var row : drawing.bill) test.assertValueEqual(bag.countItem(row.item()), row.count(),
+                "Exact shelf price for " + row.item());
+        var source = (Container) level.getBlockEntity(original.north(3));
+        test.assertTrue(source != null && source.countItem(Items.COPPER_INGOT) == 4
+                && bag.countItem(Items.COPPER_INGOT) == 0, "Source stock stays on the first line");
         test.succeed();
     }
 

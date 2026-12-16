@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "L": "veilmatics:work_lamp",
+    "C": "minecraft:comparator",
+    "R": "veilmatics:shaft",
+    "P": "veilmatics:iron_plate"
+  },
+  "pattern": [
+    "LRP",
+    " C "
+  ],
+  "result": {
+    "id": "veilmatics:heron_lamp",
+    "count": 1
+  }
+}

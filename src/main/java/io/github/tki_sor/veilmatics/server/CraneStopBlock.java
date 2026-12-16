@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.server;
 
+import io.github.tki_sor.veilmatics.simulation.HoistChain;
 import io.github.tki_sor.veilmatics.simulation.OverheadTravel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -25,6 +26,7 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -38,17 +40,19 @@ public final class CraneStopBlock extends BaseEntityBlock implements PowerProbeI
     /// False on every pre-existing sign. A collection plate opens a new
     /// source, never a destination, even when the card has no sample.
     public static final BooleanProperty SOURCE = BooleanProperty.create("collect");
+    public static final IntegerProperty DROP = IntegerProperty.create("drop", HoistChain.SHALLOW, HoistChain.DEEP);
     private static final String PREFIX = "status.veilmatics.crane_stop.";
     private static final VoxelShape X = box(1, 0, 2, 15, 9, 14);
     private static final VoxelShape Z = box(2, 0, 1, 14, 9, 15);
 
     public CraneStopBlock(Properties properties) {
         super(properties);
-        registerDefaultState(defaultBlockState().setValue(AXIS, Direction.Axis.Z).setValue(ARRIVAL, false).setValue(SOURCE, false));
+        registerDefaultState(defaultBlockState().setValue(AXIS, Direction.Axis.Z).setValue(ARRIVAL, false)
+                .setValue(SOURCE, false).setValue(DROP, HoistChain.SHALLOW));
     }
 
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(AXIS, ARRIVAL, SOURCE);
+        builder.add(AXIS, ARRIVAL, SOURCE, DROP);
     }
 
     @Override protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
@@ -81,7 +85,16 @@ public final class CraneStopBlock extends BaseEntityBlock implements PowerProbeI
         return new CraneStopEntity(pos, state);
     }
 
+    public static int depth(BlockState state) {
+        return state.getBlock() instanceof CraneStopBlock ? state.getValue(DROP) : HoistChain.SHALLOW;
+    }
+
     @Override public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
+        var order = order(level, pos, state);
+        return depth(state) == HoistChain.SHALLOW ? order : Component.translatable(PREFIX + "long", depth(state), order);
+    }
+
+    private Component order(ServerLevel level, BlockPos pos, BlockState state) {
         if (!(TransportBlockEntity.present(level, pos) instanceof CraneStopEntity stop))
             return Component.translatable("status.veilmatics.power_probe.unloaded");
         var sample = stop.item();
@@ -111,7 +124,22 @@ public final class CraneStopBlock extends BaseEntityBlock implements PowerProbeI
 
     @Override protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                                       Player player, InteractionHand hand, BlockHitResult hit) {
-        if (hand != InteractionHand.MAIN_HAND || !stack.isEmpty()) return InteractionResult.PASS;
+        if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+        // An iron chain is the gauge, not a new slot or recipe. Old plates
+        // and bare end buffers keep their original two-cell drop.
+        if (stack.is(Items.IRON_CHAIN) && !player.isSecondaryUseActive()) {
+            if (!TransportBlock.canUseTransport(level, pos, player, true) || !hit.getBlockPos().equals(pos))
+                return InteractionResult.FAIL;
+            if (level instanceof ServerLevel server) {
+                if (!(TransportBlockEntity.present(server, pos) instanceof CraneStopEntity stop)
+                        || stop.getBlockState() != state) return InteractionResult.FAIL;
+                var next = state.cycle(DROP);
+                if (!server.setBlock(pos, next, Block.UPDATE_CLIENTS)) return InteractionResult.FAIL;
+                player.sendOverlayMessage(Component.translatable(PREFIX + "adjust", depth(next), depth(next) - 1));
+            }
+            return InteractionResult.SUCCESS;
+        }
+        if (!stack.isEmpty()) return InteractionResult.PASS;
         boolean write = player.isSecondaryUseActive();
         if (!TransportBlock.canUseTransport(level, pos, player, write) || !hit.getBlockPos().equals(pos))
             return InteractionResult.FAIL;

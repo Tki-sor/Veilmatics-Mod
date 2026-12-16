@@ -427,8 +427,8 @@ public final class WorkshopPlan {
         // A quick press/move/release can all arrive before the next tick.
         WorkshopPicking.update(mc);
         var end = cursor();
-        if (end == null || !stroke.spans(end, CameraController.cursorX(), CameraController.cursorY())) return;
-        addAnchor();
+        if (end == null || !stroke.closes(end, CameraController.cursorX(), CameraController.cursorY())) return;
+        if (!end.equals(stroke.start())) addAnchor();
         if (!anchors.isEmpty() && end.equals(anchors.getLast())) latch();
     }
 
@@ -439,13 +439,21 @@ public final class WorkshopPlan {
     public static boolean draggingBelt() { return pull != null; }
 
     public static void addAnchor() {
+        var stroke = pull;
         pull = null;
         if (!editing() || anchors.size() >= BuildRoute.MAX_CELLS) return;
         latched = false;
         tip = null;
         if (CameraController.worldPointer()) WorkshopPicking.update(Minecraft.getInstance());
         var pos = cursor();
-        if (pos == null || !anchors.isEmpty() && anchors.getLast().equals(pos)) return;
+        if (pos == null) return;
+        // G sets an explicit corner, not the end of the mouse gesture.
+        // Keep steering the next span with the wheel until the same button
+        // comes up, even if the next anchor is on a different deck.
+        if (stroke != null && belt() && !anchors.isEmpty() && stroke.start().equals(anchors.getLast())
+                && CameraController.worldPointer())
+            pull = stroke.bend(pos, CameraController.cursorX(), CameraController.cursorY());
+        if (!anchors.isEmpty() && anchors.getLast().equals(pos)) return;
         if (!anchors.isEmpty()) axes.add(xFirst);
         else {
             reference = PlanPlacement.direction(Minecraft.getInstance().player);
@@ -575,6 +583,7 @@ public final class WorkshopPlan {
                 lockedFacing = snapshotFacing;
             }
         }
+        pull = null;
         attempted.clear();
         running = true;
     }

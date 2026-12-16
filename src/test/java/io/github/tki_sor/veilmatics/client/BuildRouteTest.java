@@ -32,6 +32,11 @@ public final class BuildRouteTest {
         check(drag.spans(o.east(), 13, 20), "跨格拖动钉出料端");
         check(drag.spans(o.west(2).below(), 6, 20), "下坡可以钉点");
         check(drag.spans(o.north(2).above(), 10, 15), "上坡可以钉点");
+        check(drag.bend(o, 50, 50) == drag && !drag.closes(o, 50, 50), "同格补 G 不锁单点");
+        var turnPin = drag.bend(o.east(4).above(), 40, 12);
+        check(turnPin.button() == drag.button() && turnPin.closes(turnPin.start(), 40, 12), "转角松手时锁定该点");
+        check(!turnPin.closes(turnPin.start().south(), 41, 11), "二次起拖阈值从弯点算");
+        check(turnPin.closes(turnPin.start().south(3).below(), 41, 28), "同一拖铺仍可跨层收尾");
         var pinned = List.of(o, o.east(3), o.east(5).north(2));
         check(BeltTip.bend(pinned, pinned.getLast()) == 1, "回到底栏后，最后跨折弯仍能编辑");
         check(BeltTip.bend(pinned, pinned.getLast().east()) == -1, "直行跨没有折弯动作");

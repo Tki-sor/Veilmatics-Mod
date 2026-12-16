@@ -125,6 +125,7 @@ import io.github.tki_sor.veilmatics.server.MoonPostEntity;
 import io.github.tki_sor.veilmatics.server.PrismMirrorBlock;
 import io.github.tki_sor.veilmatics.server.PrismSelectorBlock;
 import io.github.tki_sor.veilmatics.server.BridgeCraneEntity;
+import io.github.tki_sor.veilmatics.server.HeronLampBlock;
 import io.github.tki_sor.veilmatics.server.WorkLampBlock;
 import io.github.tki_sor.veilmatics.server.YardLightBlock;
 import io.github.tki_sor.veilmatics.server.InsetLampBlock;
@@ -710,6 +711,9 @@ public final class ContentRegistry {
             "line_semaphore", LineSemaphoreBlock::new,
             p -> machine(p).noOcclusion().lightLevel(LineSemaphoreBlock::light));
     public static final DeferredItem<BlockItem> LINE_SEMAPHORE_ITEM = ITEMS.registerSimpleBlockItem(LINE_SEMAPHORE);
+    public static final DeferredBlock<HeronLampBlock> HERON_LAMP = BLOCKS.registerBlock(
+            "heron_lamp", HeronLampBlock::new, p -> machine(p).noOcclusion().lightLevel(state -> 14));
+    public static final DeferredItem<BlockItem> HERON_LAMP_ITEM = ITEMS.registerSimpleBlockItem(HERON_LAMP);
     public static final DeferredBlock<WorkLampBlock> WORK_LAMP = BLOCKS.registerBlock(
             "work_lamp", WorkLampBlock::new,
             p -> machine(p).noOcclusion().lightLevel(state -> state.getValue(WorkLampBlock.LIT) ? 14 : 0));

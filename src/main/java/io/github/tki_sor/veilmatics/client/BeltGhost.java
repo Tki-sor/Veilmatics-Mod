@@ -175,7 +175,8 @@ final class BeltGhost {
         }
         if (!one) key(keys, ClientEntry.REVERSE, "reverse", HONEY);
         if (one || WorkshopPlan.canBend()) key(keys, ClientEntry.AXIS, one ? "turn" : "bend", SEA);
-        if (one && CameraController.planning()) key(keys, ClientEntry.ANCHOR, "pin", IVORY);
+        if ((one || WorkshopPlan.draggingBelt()) && CameraController.planning())
+            key(keys, ClientEntry.ANCHOR, "pin", IVORY);
         if (!WorkshopPlan.invalidBelt() && !WorkshopPlan.overflow()
                 && WorkshopPlan.count(Status.READY) != 0) {
             if (CameraController.planning()) key(keys, ClientEntry.CONFIRM, "confirm", IVORY);

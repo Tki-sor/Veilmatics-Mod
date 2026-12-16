@@ -49,6 +49,7 @@ public final class CraneOrderGameTests {
     private static final Identifier ID = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "crane_replenish");
     private static final Identifier LOTS = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "crane_band_receipt");
     private static final Identifier COLLECT = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "crane_collection");
+    private static final Identifier DEEP = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "crane_long_chain");
     private static final Identifier SEATS = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "crane_bearing");
     private static final BlockPos MOTOR = new BlockPos(3, 2, 5);
     private static final BlockPos BOILER = MOTOR.west(2);
@@ -59,6 +60,7 @@ public final class CraneOrderGameTests {
 
     @SubscribeEvent public static void registerFunctions(RegisterEvent event) {
         event.register(Registries.TEST_FUNCTION, registry -> {
+            registry.register(DEEP, CraneOrderGameTests::deep);
             registry.register(SEATS, CraneOrderGameTests::supports);
             registry.register(COLLECT, CraneOrderGameTests::collect);
             registry.register(ID, CraneOrderGameTests::line);
@@ -68,7 +70,7 @@ public final class CraneOrderGameTests {
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var template = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test");
-        for (var id : new Identifier[] { ID, LOTS, COLLECT, SEATS }) {
+        for (var id : new Identifier[] { ID, LOTS, COLLECT, SEATS, DEEP }) {
             var data = new TestData<>(event.registerEnvironment(id), template, id == COLLECT ? 980 : 650, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
@@ -237,18 +239,113 @@ public final class CraneOrderGameTests {
                 "测电笔潜行切换发货，原牌原样品");
     }
 
-    private static void reload(GameTestHelper t) {
+    private static void reload(GameTestHelper t) { reload(t, MOTOR); }
+
+    private static void reload(GameTestHelper t, BlockPos drive) {
         var world = t.getLevel();
-        var pos = t.absolutePos(MOTOR);
-        var old = t.getBlockEntity(MOTOR, BridgeCraneEntity.class);
+        var pos = t.absolutePos(drive);
+        var old = t.getBlockEntity(drive, BridgeCraneEntity.class);
         var registry = world.registryAccess();
-        var back = BlockEntity.loadStatic(pos, t.getBlockState(MOTOR), old.saveWithFullMetadata(registry), registry);
+        var back = BlockEntity.loadStatic(pos, t.getBlockState(drive), old.saveWithFullMetadata(registry), registry);
         t.assertTrue(back instanceof BridgeCraneEntity, "保存并恢复运行中的行车");
         world.removeBlockEntity(pos);
         world.setBlockEntity(back);
-        var fresh = t.getBlockEntity(MOTOR, BridgeCraneEntity.class);
+        var fresh = t.getBlockEntity(drive, BridgeCraneEntity.class);
         t.assertTrue(old.travel().equals(fresh.travel()) && ItemStack.matches(old.cargo(), fresh.cargo())
-                && old.started() == fresh.started(), "方向、实际货物和已付行程必须保留");
+                && old.chain().equals(fresh.chain()) && old.started() == fresh.started(), "方向、实际货物和已付行程必须保留");
+    }
+
+    /// Raise the runway, not the storage. Both stops live three below the
+    /// rail. First obstruct the shaft, then change the outlet while loaded,
+    /// fill it at the end of the last detent and reload the suspended crane.
+    private static void deep(GameTestHelper t) {
+        var drive = MOTOR.above();
+        var pickup = drive.east(2).above();
+        var drop = drive.east(4).above();
+        var source = crate(t, 2);
+        var tail = crate(t, 4);
+        source.setItem(0, new ItemStack(Items.COPPER_INGOT, 4));
+        for (int i = 1; i <= 4; i++)
+            t.setBlock(drive.east(i), CRANE_RAIL.get().defaultBlockState().setValue(CraneRailBlock.AXIS, Direction.Axis.X));
+        var marker = CRANE_STOP.get().defaultBlockState().setValue(CraneStopBlock.AXIS, Direction.Axis.X);
+        t.setBlock(pickup, marker.setValue(CraneStopBlock.SOURCE, true));
+        t.setBlock(drop, marker);
+        wind(t, pickup);
+        wind(t, drop);
+        var blocked = drop.below(3);
+        t.setBlock(blocked, Blocks.GLASS);
+        t.setBlock(BOILER.above(), STEAM_GENERATOR.get().defaultBlockState()
+                .setValue(SteamGeneratorBlock.FACING, Direction.EAST).setValue(SteamGeneratorBlock.CHARGE, 7));
+        t.setBlock(drive.west(), POWER_CABLE.get());
+        t.setBlock(drive, BRIDGE_CRANE.get().defaultBlockState().setValue(BridgeCraneBlock.FACING, Direction.EAST));
+        t.onEachTick(new Runnable() {
+            int stage, wait;
+            @Override public void run() {
+                var crane = t.getBlockEntity(drive, BridgeCraneEntity.class);
+                var held = crane.cargo();
+                var phase = crane.travel().phase();
+                var status = crane.status();
+                var chain = crane.chain();
+                int ready = source.countItem(Items.COPPER_INGOT);
+                int out = tail.countItem(Items.COPPER_INGOT);
+                t.assertValueEqual(ready + held.getCount() + out, 4, "深井逐刻三处守恒");
+                if (stage == 0 && status == BridgeCraneEntity.Status.OBSTACLE) {
+                    t.assertValueEqual(ready, 4, "井中有玻璃时不发车");
+                    t.setBlock(blocked, Blocks.AIR);
+                    stage++;
+                } else if (stage == 1 && phase == OverheadTravel.Phase.DESCEND && chain.index() == 1) {
+                    t.assertValueEqual(ready, 4, "夹具抵达取货层前不预扣");
+                    reload(t, drive);
+                    stage++;
+                } else if (stage == 2 && phase == OverheadTravel.Phase.PICK && chain.index() == 1) {
+                    t.assertValueEqual(held.getCount(), 4, "第二档仍在提升同一批");
+                    reload(t, drive);
+                    t.setBlock(drop, marker);
+                    t.setBlock(blocked, Blocks.BARREL);
+                    stage++;
+                } else if (stage == 3 && status == BridgeCraneEntity.Status.STATION_CHANGED) {
+                    t.assertTrue(t.getBlockEntity(blocked, BarrelBlockEntity.class).isEmpty(), "途中调井不能改投另一层");
+                    t.setBlock(blocked, Blocks.GLASS);
+                    t.setBlock(drop, marker.setValue(CraneStopBlock.DROP, 3));
+                    stage++;
+                } else if (stage == 4 && status == BridgeCraneEntity.Status.OBSTACLE) {
+                    t.assertValueEqual(held.getCount(), 4, "吊到井顶后仍需复核通道");
+                    t.setBlock(blocked, Blocks.AIR);
+                    stage++;
+                } else if (stage == 5 && phase == OverheadTravel.Phase.LOWER && chain.index() == 1) {
+                    for (int slot = 0; slot < tail.getContainerSize(); slot++)
+                        tail.setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
+                    stage++;
+                } else if (stage == 6 && status == BridgeCraneEntity.Status.FULL) {
+                    t.assertValueEqual(held.getCount(), 4, "满仓托料，不投递第二份");
+                    if (wait++ == 0) reload(t, drive);
+                    if (wait == 23) {
+                        tail.setItem(0, ItemStack.EMPTY);
+                        stage++;
+                    }
+                } else if (stage == 7 && phase == OverheadTravel.Phase.OPEN && chain.index() == 1) {
+                    t.assertValueEqual(out, 4, "回卷前只签收一次");
+                    stage++;
+                } else if (stage == 8 && phase == OverheadTravel.Phase.HOME) {
+                    t.assertTrue(held.isEmpty() && ready == 0 && out == 4 && chain.index() == 0, "送妥复位");
+                    t.succeed();
+                }
+            }
+        });
+    }
+
+    private static void wind(GameTestHelper t, BlockPos plate) {
+        var player = new FakePlayer(t.getLevel(), new GameProfile(UUID.randomUUID(), "chain"));
+        var pos = t.absolutePos(plate);
+        player.setPos(Vec3.atBottomCenterOf(pos.south(2).below()));
+        var chain = new ItemStack(Items.IRON_CHAIN);
+        player.setItemInHand(InteractionHand.MAIN_HAND, chain);
+        var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.SOUTH, pos, false);
+        for (int depth : new int[]{3, 4, 5, 2, 3}) {
+            var result = player.gameMode.useItemOn(player, t.getLevel(), chain, InteractionHand.MAIN_HAND, hit);
+            t.assertTrue(result.consumesAction() && t.getBlockState(plate).getValue(CraneStopBlock.DROP) == depth
+                    && chain.getCount() == 1, "铁链量深，不消耗或放置铁链");
+        }
     }
 
     /// Both feeds stay live. The second is allowed to dispatch one copper

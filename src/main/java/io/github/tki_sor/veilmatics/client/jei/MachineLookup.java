@@ -77,6 +77,8 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
         ItemStack actual = screen.getMenu().displayItem();
         if (actual.is(ContentRegistry.IMPULSE_TURBINE_ITEM.get()) || actual.is(ContentRegistry.STEAM_DRUM_ITEM.get()))
             return List.of(new Sheet(Machine.STEAM_POWER, menu));
+        if (menu.machine() == PortStencil.LOCATOR || menu.machine() == PortStencil.PICKER || menu.machine() == PortStencil.JIG)
+            return List.of(new Sheet(Machine.WAREHOUSING, menu));
         if (actual.is(ContentRegistry.LAVA_LADLE_ITEM.get()))
             return List.of(new Sheet(Machine.THERMAL, menu));
         if (actual.is(ContentRegistry.SWAGE_MILL_ITEM.get()))
@@ -243,7 +245,15 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
 
     private record Sheet(Machine machine, MachinePortsMenu menu) implements Heading {
         @Override public void onClick(IFocusFactory ignored, IRecipesGui gui) {
-            if (machine == Machine.ASSEMBLY || machine == Machine.ELECTROLYSIS) {
+            if (machine == Machine.WAREHOUSING) {
+                String page = switch (menu.machine()) {
+                    case LOCATOR -> "paired_die";
+                    case PICKER -> "swing_picker";
+                    case JIG -> "die_table";
+                    case null, default -> null;
+                };
+                if (page != null && MachineBook.open(machine.recipeId(page))) return;
+            } else if (machine == Machine.ASSEMBLY || machine == Machine.ELECTROLYSIS) {
                 var workshop = machine == Machine.ASSEMBLY
                         ? ContentRegistry.ARCANE_ASSEMBLER.get() : ContentRegistry.ELECTROLYSIS_CELL.get();
                 var family = workshop.recipeFamily(menu.recipe());

@@ -21,7 +21,7 @@ CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "shaft_fork", "fluid_pipe", "saddle_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
           "mill_floor", "bay_panel",
           "pier_column", "gallery_truss", "gallery_steps",
-          "service_deck", "guard_rail", "work_lamp", "yard_light", "yard_lens", "line_semaphore", "call_board", "indicator_rod", "flap_board", "shift_clock", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "witness_relay", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "dispatch_table", "case_roller", "transfer_tray", "weigh_pan", "picker_arm", "lot_gate", "shuttle_dock", "ropeway_station", "rope_mast", "point_stand", "jig_table", "locator_table", "route_flag", "die_drum", "deviation_relay", "demand_feeder", "stock_carousel", "penstock")
+          "service_deck", "guard_rail", "work_lamp", "heron_lamp", "yard_light", "yard_lens", "line_semaphore", "call_board", "indicator_rod", "flap_board", "shift_clock", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "witness_relay", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "dispatch_table", "case_roller", "transfer_tray", "weigh_pan", "picker_arm", "lot_gate", "shuttle_dock", "ropeway_station", "rope_mast", "point_stand", "jig_table", "locator_table", "route_flag", "die_drum", "deviation_relay", "demand_feeder", "stock_carousel", "penstock")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
 PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "fin_bank", "dose_meter", "float_switch", "shuttle_valve",
                       "relay_pump", "lava_ladle", "thermopile", "stock_gate", "riffle_table", "swage_mill", "landing_head", "pairing_drum", "crane_rail", "bander", "picking_bench")
@@ -754,12 +754,13 @@ def check_blockstates():
     for name in ("ropeway_station", "rope_mast"):
         horizontal(name, lambda crown: [name if crown else name + "_open"], crown=boolean)
     horizontal("bridge_crane", lambda: ["bridge_crane"])
-    compare("crane_stop", lambda axis, triggered, collect: [
+    compare("crane_stop", lambda axis, triggered, collect, drop: [
         rotation("crane_stop", y=90 if axis == "x" else 0),
         rotation(("crane_stop_pickup_sent" if triggered else "crane_stop_pickup")
                  if collect else ("crane_stop_receipt" if triggered else "crane_stop_idle"),
                  y=90 if axis == "x" else 0)
-    ], axis=("x", "z"), triggered=boolean, collect=boolean)
+    ] + ([] if drop == 2 else [rotation(f"crane_stop_chain_{drop}", y=90 if axis == "x" else 0)]),
+            axis=("x", "z"), triggered=boolean, collect=boolean, drop=range(2, 6))
     compare("crane_rail", lambda axis, low_end, high_end, low_seat, high_seat: [
         rotation("crane_rail", y=90 if axis == "x" else 0),
         *([rotation("crane_rail_stop", y=270 if axis == "x" else 0)] if low_end else []),
@@ -799,6 +800,16 @@ def check_blockstates():
             items.append(rotation("lamp_relay" if edges is None else "strip_relay", *pose))
         return items
 
+    def heron(facing, face, aim, gauge):
+        yaw = DIRECTIONS.index(facing) * 90
+        lamp = ["head", face]
+        if aim:
+            lamp.append("plumb" if aim == 1 else "outboard")
+            lamp.append("blind" if gauge == 16 else "clear" if not gauge else "full" if gauge == 15 else "cargo")
+        return [rotation("heron_" + part, 0, yaw) for part in lamp]
+
+    compare("heron_lamp", heron, facing=DIRECTIONS, face=("floor", "wall", "ceiling"),
+            aim=range(3), gauge=range(17))
     compare("work_lamp", lamp, facing=branches, lit=boolean, follow=boolean)
     compare("inset_lamp", lamp, facing=branches, lit=boolean, follow=boolean, edges=range(16))
     compare("dispatch_table", lambda facing: [rotation("dispatch_table")], facing=branches)
@@ -923,6 +934,7 @@ def check_recipes(client_files):
         "transfer_tray": ("veilmatics:transfer_tray", 2),
         "guard_rail": ("veilmatics:guard_rail", 12),
         "work_lamp": ("veilmatics:work_lamp", 4),
+        "heron_lamp": ("veilmatics:heron_lamp", 1),
         "chute": ("veilmatics:chute", 4), "chute_from_steel": ("veilmatics:chute", 8),
         "shaft": ("veilmatics:shaft", 4), "shaft_from_plates": ("veilmatics:shaft", 8),
         "shuttle_dock": ("veilmatics:shuttle_dock", 2),
@@ -992,6 +1004,8 @@ def check_recipes(client_files):
         "gallery_steps": Counter({"veilmatics:service_deck": 6}),
         "service_deck": Counter({"veilmatics:shaft": 3, "veilmatics:steel_plate": 2}),
         "guard_rail": Counter({"veilmatics:shaft": 3, "veilmatics:steel_plate": 1, "minecraft:copper_ingot": 2}),
+        "heron_lamp": Counter({"veilmatics:work_lamp": 1, "minecraft:comparator": 1, "veilmatics:shaft": 1,
+                                "veilmatics:iron_plate": 1}),
         "work_lamp": Counter({"minecraft:copper_ingot": 1, "minecraft:glass": 2, "minecraft:redstone_torch": 1,
                               "veilmatics:etched_crystal": 1}),
         "shaft_elbow": Counter({"veilmatics:shaft": 2, "veilmatics:steel_plate": 1, "veilmatics:moon_drive": 1}),

@@ -175,6 +175,7 @@ public final class KitScreen extends CraftingScreen implements WorkshopSurface {
     private int action(double x, double y) {
         if (x >= 78 && x < 169 && y >= 72 && y < 84 && idle()) return 5;
         if (!canRequest()) return 0;
+        if (x >= 146 && x < 173 && y >= 28 && y < 53 && ModulePackScreen.batch(bill) > 0) return 6;
         if (x >= 90 && x < 165 && y >= 55 && y < 71) return 4;
         if (x < 88 || x >= 173 || y < 4 || y >= 24) return 0;
         if (x < 101) return bill.size() == 1 ? 0 : 1;
@@ -195,6 +196,10 @@ public final class KitScreen extends CraftingScreen implements WorkshopSurface {
         int key = pressed;
         pressed = 0;
         if (key != action(event.x() - leftPos, event.y() - topPos)) return true;
+        if (key == 6) {
+            ModulePackScreen.open(this,bill);
+            return true;
+        }
         if (key == 5) {
             minecraft.gui.pushScreenLayer(new DocketDesk(this, pack, bill));
             return true;
@@ -282,6 +287,19 @@ public final class KitScreen extends CraftingScreen implements WorkshopSurface {
         WorkshopHud.text(g, need == 0 ? Component.translatable(KIT + "ready") : Component.literal("×" + need),
                 124, 10, 32, ink);
         stamp(g, hover == 4);
+        int copies = ModulePackScreen.batch(bill);
+        if (copies > 0) {
+            // This narrow stack is to the right of the vanilla result slot.
+            int dy = hover == 6 && pressed == 6 ? 1 : 0;
+            g.fill(146,28,173,53,hover == 6 ? 0xff375252 : 0xff142a31);
+            g.fill(151,31+dy,165,33+dy,MINT);
+            g.fill(154,34+dy,168,36+dy,PAPER);
+            String count = "×"+copies;
+            g.text(font,count,159-font.width(count)/2,40+dy,PAPER,false);
+            if (hover == 6) g.setComponentTooltipForNextFrame(font,
+                    List.of(ModulePlanner.text("kit.reopen",copies),ModulePlanner.text("kit.reopen_tip")),
+                    g.mouseX(),g.mouseY());
+        }
         if (hover > 0 && hover < 4) {
             int i = Math.floorMod(selected + hover - 2, bill.size());
             var target = bill.get(i);

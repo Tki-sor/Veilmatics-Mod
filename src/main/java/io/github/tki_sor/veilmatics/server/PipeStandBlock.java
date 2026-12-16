@@ -88,7 +88,7 @@ public final class PipeStandBlock extends Block implements SimpleWaterloggedBloc
 
     // Only a post reaches the lower rail. A single mechanical register
     // occupies the neighbouring straight run, never both independent bores.
-    private static Seat support(BlockGetter world, BlockPos pos, BlockState pipe, Direction toward) {
+    static Seat support(BlockGetter world, BlockPos pos, BlockState pipe, Direction toward) {
         if (pipe.getBlock() instanceof SaddlePipeBlock)
             return toward == Direction.UP ? Seat.SPAN : Seat.NONE;
         return shoe(world, pos, pipe, toward);

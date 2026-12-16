@@ -110,7 +110,8 @@ final class ModulePlacement implements ModuleRule.Draft {
         var state = site.state();
         int external = ModuleRule.turn(member.part.open(), site.rotation());
         if (!free(p, state)) return new Mark(p, state, OBSTRUCTED, external, 0, 0);
-        if (!rule.valid(site)) return new Mark(p, state, SUPPORT, external, 0, 0);
+        var fault = rule.readiness(site);
+        if (fault != CLEAR) return new Mark(p, state, fault, external, 0, 0);
         int blocked = rule.conflict(site);
         if (!(rule instanceof WaterModules)) blocked |= WaterModules.terminalConflict(site);
         if (!(rule instanceof PowerModules)) blocked |= PowerModules.terminalConflict(site);

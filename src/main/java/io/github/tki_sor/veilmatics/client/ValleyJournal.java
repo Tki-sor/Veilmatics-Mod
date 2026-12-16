@@ -9,6 +9,8 @@ import io.github.tki_sor.veilmatics.server.ValleySession;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.press.PressStroke;
 import java.util.Locale;
+import java.util.Map;
+import java.util.function.IntPredicate;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -24,7 +26,15 @@ import org.jspecify.annotations.Nullable;
 
 /// A live signalman's diagram, not another HUD. Reading the plate does not
 /// suspend the integrated server, take camera control, or send any packets.
-final class ValleyJournal extends Screen implements WorkshopSurface {
+public final class ValleyJournal extends Screen implements WorkshopSurface {
+    /// The optional recipe book supplies *actions*, never classes required by
+    /// the base game. Each panel has one comparable schematic, not a list of uses.
+    private static Map<String, IntPredicate> drawings = Map.of();
+
+    public static void diagrams(Map<String, IntPredicate> links) {
+        drawings = Map.copyOf(links);
+    }
+
     private static final Identifier PLATE = Identifier.fromNamespaceAndPath("veilmatics", "textures/gui/route_signal.png");
     private static final int W = 308, H = 216;
     private static final int BRASS = 0xfff6b765, PAPER = 0xffffeac6, INK = 0xff0a131d;
@@ -77,6 +87,8 @@ final class ValleyJournal extends Screen implements WorkshopSurface {
     private @Nullable ValleyReading route;
     private @Nullable Section pinned;
     private boolean waiting;
+    private int revision;
+    private @Nullable Section drawingDown;
     private Section following = Section.SPAN;
     private long heldUntil;
 
@@ -98,6 +110,11 @@ final class ValleyJournal extends Screen implements WorkshopSurface {
     }
 
     @Override protected void init() {
+        // A lookup may have left us with an in-flight sample on the hidden
+        // screen. It must neither overwrite the new sample nor block it.
+        revision++;
+        waiting = false;
+        drawingDown = null;
         x = (width - W) / 2;
         y = (height - H) / 2;
         refresh();
@@ -115,11 +132,12 @@ final class ValleyJournal extends Screen implements WorkshopSurface {
         if (waiting || server == null || mc.player == null) return;
         var owner = mc.player.getUUID();
         waiting = true;
+        int request = revision;
         next = 2;
         server.execute(() -> {
             var sample = ValleyReading.sample(server, owner);
             mc.execute(() -> {
-                if (mc.gui.screen() != this || server != mc.getSingleplayerServer()) return;
+                if (request != revision || mc.gui.screen() != this || server != mc.getSingleplayerServer()) return;
                 waiting = false;
                 if (sample == null) onClose();
                 else {
@@ -132,6 +150,30 @@ final class ValleyJournal extends Screen implements WorkshopSurface {
                 }
             });
         });
+    }
+
+    private static @Nullable IntPredicate drawing(Section part, ValleyReading read) {
+        return drawings.get(switch (part) {
+            case SPAN -> "warehousing/ropeway";
+            case PRESS, DIE -> "press/iron_ingot";
+            case ARM, HAND -> "warehousing/swing_picker";
+            case JIG, PAIR -> "warehousing/paired_die";
+            case LIFT -> "warehousing/replenishment";
+            case STORE -> read.store().limit() > 0 ? "warehousing/check_rail" : "warehousing/replenishment";
+            case EXPAND -> "";
+        });
+    }
+
+    private boolean inspect(Section part, ValleyReading read) {
+        var show = drawing(part, read);
+        if (show == null) return false;
+        if (!show.test(part == Section.STORE ? read.store().limit() : 0)) return false;
+        pinned = part;
+        return true;
+    }
+
+    private static boolean drawingAt(double u, double v) {
+        return u >= 123 && u < 193 && v >= 149 && v < 165;
     }
 
     private static Section firstAdvice(ValleyReading read) {
@@ -178,13 +220,25 @@ final class ValleyJournal extends Screen implements WorkshopSurface {
             case KEY_RIGHT, KEY_DOWN -> shift(1);
             case KEY_TAB -> shift(event.hasShiftDown() ? -1 : 1);
             case KEY_HOME, KEY_SPACE -> pinned = null;
-            default -> { return super.keyPressed(event); }
+            default -> {
+                if (event.isConfirmation() && !event.repeat() && route != null && inspect(selected(route), route))
+                    return true;
+                return super.keyPressed(event);
+            }
         }
         return true;
     }
 
     @Override public boolean mouseClicked(MouseButtonEvent e, boolean twice) {
         if (e.isLeftMouse()) {
+            drawingDown = null;
+            if (route != null && drawingAt(e.x() - x, e.y() - y)) {
+                var part = selected(route);
+                if (drawing(part, route) != null) {
+                    drawingDown = part;
+                    return true;
+                }
+            }
             if (e.x() >= x + 265 && e.x() < x + 298 && e.y() >= y + 4 && e.y() < y + 20) {
                 onClose();
                 return true;
@@ -196,6 +250,16 @@ final class ValleyJournal extends Screen implements WorkshopSurface {
             }
         }
         return super.mouseClicked(e, twice);
+    }
+
+    @Override public boolean mouseReleased(MouseButtonEvent e) {
+        if (e.isLeftMouse() && drawingDown != null) {
+            var part = drawingDown;
+            drawingDown = null;
+            if (route != null && part == selected(route) && drawingAt(e.x() - x, e.y() - y)) inspect(part, route);
+            return true;
+        }
+        return super.mouseReleased(e);
     }
 
     @Override public boolean mouseScrolled(double mouseX, double mouseY, double dx, double dy) {
@@ -248,12 +312,26 @@ final class ValleyJournal extends Screen implements WorkshopSurface {
                 };
             }
             case LIFT -> {
-                tally = msg("hooks", stock(read.pickup()), stock(read.branch()), read.trolley().pieces());
-                detail = state == State.FULL ? "release" : state == State.POWER ? "gain" : "gate";
+                tally = read.second().built()
+                        ? msg("hooks", stock(read.pickup()), stock(read.branch()), read.trolley().pieces())
+                        : msg("solo", stock(read.pickup()), read.trolley().pieces());
+                detail = state == State.FULL ? "release" : state == State.POWER ? "gain" : switch (read.collector()) {
+                    case READY -> "shared";
+                    case OFFLINE -> "visit";
+                    case STOPPED -> "silenced";
+                    case EMPTY -> "mismatch";
+                    default -> "gate";
+                };
             }
             case STORE -> {
-                tally = msg("arrival", stock(read.store()), read.trolley().pieces());
-                detail = state == State.FULL ? "release" : "collect";
+                var store = read.store();
+                if (store.limit() > 0) {
+                    tally = msg("scale", store.pieces(), store.limit(), read.trolley().pieces());
+                    detail = store.state() == State.FULL && store.pieces() == 0 ? "wrong" : "scale";
+                } else {
+                    tally = msg("arrival", stock(store), read.trolley().pieces());
+                    detail = state == State.FULL ? "release" : "collect";
+                }
             }
             case EXPAND -> {
                 tally = msg("limits", ClientEntry.MODULE.getTranslatedKeyMessage());
@@ -296,8 +374,10 @@ final class ValleyJournal extends Screen implements WorkshopSurface {
         var read = route;
         if (read == null) return title;
         var label = advice(read, selected(read));
-        return title.copy().append(". ").append(label.head()).append(". ").append(label.warning())
+        var speech = title.copy().append(". ").append(label.head()).append(". ").append(label.warning())
                 .append(". ").append(label.tally()).append(". ").append(label.tip());
+        if (drawing(selected(read), read) != null) speech.append(". ").append(msg("enter"));
+        return speech;
     }
 
     @Override public void extractRenderState(GuiGraphicsExtractor g) {
@@ -320,7 +400,22 @@ final class ValleyJournal extends Screen implements WorkshopSurface {
         bracket(g, focus, pinned == null ? BRASS : GREEN);
         right(g, msg(pinned == null ? "live" : "pin").getString(), 257, 8, 65, pinned == null ? BRASS : GREEN);
         var ticket = advice(read, focus);
-        line(g, ticket.head(), 20, 153, 166, PAPER);
+        boolean inspect = drawing(focus, read) != null;
+        line(g, ticket.head(), 20, 153, inspect ? 101 : 166, PAPER);
+        if (inspect) {
+            boolean hot = drawingAt(u, v);
+            int ink = hot || drawingDown == focus ? BRASS : GREEN;
+            rect(g, 123, 149, 70, 16, INK);
+            rect(g, 124, 150, 68, 14, hot ? 0xff2a4147 : 0xff1b303c);
+            // A return key with a folded edge, made at native GUI scale.
+            rect(g, 130, 157, 8, 1, ink);
+            rect(g, 137, 153, 1, 4, ink);
+            for (int i = 0; i < 3; i++) {
+                rect(g, 130 + i, 157 - i, 1, 1, ink);
+                rect(g, 130 + i, 157 + i, 1, 1, ink);
+            }
+            mid(g, msg("drawing").getString(), 165, 153, 49, ink);
+        }
         right(g, ticket.warning().getString(), 292, 153, 96, ticket.ink());
         line(g, ticket.tally(), 15, 172, 278, PAPER);
         line(g, ticket.tip(), 22, 194, 274, GREEN);

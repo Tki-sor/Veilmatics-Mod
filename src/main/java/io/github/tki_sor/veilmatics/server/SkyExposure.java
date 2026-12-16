@@ -5,6 +5,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.lighting.LightEngine;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -32,11 +33,15 @@ final class SkyExposure {
         var upper = Blocks.AIR.defaultBlockState();
         for (int y = top; y >= sampleY; --y) {
             var lower = chunk.getBlockState(cursor.setY(y));
-            if (lower.getLightDampening() != 0 || Shapes.faceShapeOccludes(
-                    LightEngine.getOcclusionShape(upper, Direction.DOWN),
-                    LightEngine.getOcclusionShape(lower, Direction.UP))) return false;
+            if (stops(upper, lower)) return false;
             upper = lower;
         }
         return true;
+    }
+
+    static boolean stops(BlockState upper, BlockState lower) {
+        return lower.getLightDampening() != 0 || Shapes.faceShapeOccludes(
+                LightEngine.getOcclusionShape(upper, Direction.DOWN),
+                LightEngine.getOcclusionShape(lower, Direction.UP));
     }
 }

@@ -22,12 +22,14 @@ import org.jspecify.annotations.Nullable;
 /// Only the local owner can ask for it, while the route book is open. Never
 /// hand a world, inventory, mutable position, or ItemStack to the GUI thread.
 public record ValleyReading(long time, Bin quay, Car rope, Bin landing, Cell first,
-                            Cell second, Bin pickup, Bin branch, Car trolley, Bin store) {
+                            Cell second, Bin pickup, Bin branch, Car trolley, Bin store, State collector) {
     public enum State {
         OFFLINE, MISSING, READY, WORK, EMPTY, FULL, POWER, DRIVE, STOPPED
     }
 
-    public record Bin(State state, int pieces) {}
+    public record Bin(State state, int pieces, int limit) {
+        Bin(State state, int pieces) { this(state, pieces, 0); }
+    }
     public record Car(State state, float position, int pieces) {}
     public record Dial(State state, int items, int shortfall) {}
     public record Flight(int n, int eighths, boolean waiting) {}
@@ -70,7 +72,16 @@ public record ValleyReading(long time, Bin quay, Car rope, Bin landing, Cell fir
         return new ValleyReading(world.getGameTime(), bin(world, INPUT, Items.IRON_INGOT), carriage(world),
                 bin(world, RECEIVER, Items.IRON_INGOT), mill(world, PRESS, false),
                 mill(world, east ? EXTRA.east(11) : PRESS.south(8), east),
-                bin(world, CRANE.below(2), trays), bin(world, EXTRA, trays), hoist(world), bin(world, OUTPUT, trays));
+                bin(world, CRANE.below(2), trays), bin(world, EXTRA, trays), hoist(world), bin(world, OUTPUT, trays), collector(world, trays));
+    }
+
+    private static State collector(ServerLevel world, Item product) {
+        var post = EXTRA.above(3);
+        if (!FreightBay.online(world, post) || !world.isAreaLoaded(post, 1)) return State.OFFLINE;
+        if (!(TransportBlockEntity.present(world, post) instanceof CraneStopEntity stop)
+                || !stop.getBlockState().getValue(CraneStopBlock.SOURCE)) return State.MISSING;
+        if (world.hasNeighborSignal(post)) return State.STOPPED;
+        return stop.item() == null || stop.item() == product ? State.READY : State.EMPTY;
     }
 
     private static Bin bin(ServerLevel world, BlockPos pos, Item item) {
@@ -80,7 +91,8 @@ public record ValleyReading(long time, Bin quay, Car rope, Bin landing, Cell fir
         if (box == null) return new Bin(State.STOPPED, 0);
         int pieces = box.countItem(item);
         return new Bin(FreightBay.capacity(box, new ItemStack(item)) <= 0
-                ? State.FULL : pieces == 0 ? State.EMPTY : State.READY, pieces);
+                ? State.FULL : pieces == 0 ? State.EMPTY : State.READY, pieces,
+                box instanceof WeighPanEntity pan ? pan.limit() : 0);
     }
 
     private static Car carriage(ServerLevel world) {

@@ -27,13 +27,14 @@ final class AssemblyRecovery {
             return !state.getValue(StockSensorBlock.SMART) && !state.getValue(StockSensorBlock.POWERED);
         if (state.getBlock() instanceof WorksCrateBlock) return FactoryModules.plainBarrel(source);
         var be = level.getBlockEntity(pos);
-        if (be == null || be.isRemoved() || be.getBlockState() != state) return false;
+        if (be == null || be.isRemoved() || be.getBlockState() != state || !be.components().isEmpty()) return false;
         long now = level.getGameTime();
         return switch (be) {
             case JigTableEntity table -> empty(table) && table.stowed(now)
                     && mate(source, false) && noOutsideDrum(source, table);
             case LocatorTableEntity bed -> empty(bed) && bed.stowed(now) && mate(source, true);
-            case TransferTrayEntity tray -> tray.getClass() == TransferTrayEntity.class && empty(tray);
+            case TransferTrayEntity tray -> tray.getClass() == TransferTrayEntity.class && empty(tray)
+                    && FactoryModules.clearHoist(source);
             case PickerArmEntity arm -> arm.stowed(now);
             case DemandFeederEntity feeder -> feeder.stowed(now) && pairedFeeder(source, false);
             case StockCarouselEntity wheel -> wheel.stowed(now) && pairedFeeder(source, true);

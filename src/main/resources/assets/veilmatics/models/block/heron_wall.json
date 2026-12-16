@@ -1,0 +1,13 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/heron_steel",
+    "steel": "veilmatics:block/heron_steel",
+    "collar": "veilmatics:block/heron_collar"
+  },
+  "elements": [
+    {"from":[4,8,15],"to":[12,15,16],"faces":{"down":{"texture":"#steel","uv":[4,0,12,1]},"up":{"texture":"#steel","uv":[4,15,12,16]},"north":{"texture":"#steel","uv":[4,8,12,15]},"south":{"texture":"#steel","uv":[4,1,12,8]},"east":{"texture":"#steel","uv":[0,1,1,8]},"west":{"texture":"#steel","uv":[15,1,16,8]}}},
+    {"from":[5,8,14],"to":[11,12,15],"faces":{"down":{"texture":"#collar","uv":[5,1,11,2]},"up":{"texture":"#collar","uv":[5,14,11,15]},"north":{"texture":"#collar","uv":[5,9,11,13]},"east":{"texture":"#collar","uv":[1,4,2,8]},"west":{"texture":"#collar","uv":[14,4,15,8]}}},
+    {"from":[6,11,12],"to":[10,12,14],"faces":{"up":{"texture":"#steel","uv":[6,12,10,14]},"east":{"texture":"#steel","uv":[2,4,4,5]},"west":{"texture":"#steel","uv":[12,4,14,5]}}}
+  ]
+}

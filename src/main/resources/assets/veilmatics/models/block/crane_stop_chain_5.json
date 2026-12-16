@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {"casting": "veilmatics:block/crane_stop", "particle": "#casting"},
+  "elements": [
+    {"from": [2.875, 4.5, 1.125], "to": [4.625, 5.5, 2.0], "faces": {"north": {"uv": [5, 5, 8, 7], "texture": "#casting"}, "south": {"uv": [5, 5, 8, 7], "texture": "#casting"}, "west": {"uv": [5, 5, 8, 7], "texture": "#casting"}, "east": {"uv": [5, 5, 8, 7], "texture": "#casting"}, "up": {"uv": [2, 5, 5, 6], "texture": "#casting"}}},
+    {"from": [11.375, 4.5, 14.0], "to": [13.125, 5.5, 14.875], "faces": {"north": {"uv": [5, 5, 8, 7], "texture": "#casting"}, "south": {"uv": [5, 5, 8, 7], "texture": "#casting"}, "west": {"uv": [5, 5, 8, 7], "texture": "#casting"}, "east": {"uv": [5, 5, 8, 7], "texture": "#casting"}, "up": {"uv": [2, 5, 5, 6], "texture": "#casting"}}},
+    {"from": [2.875, 4.5, 2.25], "to": [4.625, 5.5, 3.125], "faces": {"north": {"uv": [5, 5, 8, 7], "texture": "#casting"}, "south": {"uv": [5, 5, 8, 7], "texture": "#casting"}, "west": {"uv": [5, 5, 8, 7], "texture": "#casting"}, "east": {"uv": [5, 5, 8, 7], "texture": "#casting"}, "up": {"uv": [2, 5, 5, 6], "texture": "#casting"}}},
+    {"from": [11.375, 4.5, 12.875], "to": [13.125, 5.5, 13.75], "faces": {"north": {"uv": [5, 5, 8, 7], "texture": "#casting"}, "south": {"uv": [5, 5, 8, 7], "texture": "#casting"}, "west": {"uv": [5, 5, 8, 7], "texture": "#casting"}, "east": {"uv": [5, 5, 8, 7], "texture": "#casting"}, "up": {"uv": [2, 5, 5, 6], "texture": "#casting"}}},
+    {"from": [2.875, 4.5, 3.375], "to": [4.625, 5.5, 4.25], "faces": {"north": {"uv": [5, 5, 8, 7], "texture": "#casting"}, "south": {"uv": [5, 5, 8, 7], "texture": "#casting"}, "west": {"uv": [5, 5, 8, 7], "texture": "#casting"}, "east": {"uv": [5, 5, 8, 7], "texture": "#casting"}, "up": {"uv": [2, 5, 5, 6], "texture": "#casting"}}},
+    {"from": [11.375, 4.5, 11.75], "to": [13.125, 5.5, 12.625], "faces": {"north": {"uv": [5, 5, 8, 7], "texture": "#casting"}, "south": {"uv": [5, 5, 8, 7], "texture": "#casting"}, "west": {"uv": [5, 5, 8, 7], "texture": "#casting"}, "east": {"uv": [5, 5, 8, 7], "texture": "#casting"}, "up": {"uv": [2, 5, 5, 6], "texture": "#casting"}}}
+  ]
+}

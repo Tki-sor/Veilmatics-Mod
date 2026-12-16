@@ -33,7 +33,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -49,6 +53,8 @@ public final class WaterModuleGameTests {
     private static final WaterModules RULE = new WaterModules();
     private static final Identifier TURN = id("hydraulic_drawing");
     private static final Identifier CUT = id("hydraulic_cut");
+    private static final Identifier BRIDGE = id("hydraulic_bare_return");
+    private static final Identifier STEPS = id("hydraulic_walkway");
     private static final Identifier STACK = id("hydraulic_tower_purchase");
     private static Identifier id(String name) { return Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, name); }
 
@@ -56,20 +62,24 @@ public final class WaterModuleGameTests {
         event.register(Registries.TEST_FUNCTION, registry -> {
             registry.register(TURN, WaterModuleGameTests::turn);
             registry.register(CUT, WaterModuleGameTests::cut);
+            registry.register(BRIDGE, WaterModuleGameTests::returns);
+            registry.register(STEPS, WaterModuleGameTests::steps);
             registry.register(STACK, WaterModuleGameTests::stack);
         });
     }
 
     @SubscribeEvent public static void register(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(TURN);
-        for (var key : List.of(TURN,CUT,STACK)) {
+        for (var key : List.of(TURN,CUT,STACK,STEPS,BRIDGE)) {
             var data = new TestData<>(environment, id("workshop_test"), 100, 0, true);
             event.registerTest(key, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, key), data));
         }
     }
 
-    private record Plan(Map<BlockPos, BlockState> states, Map<BlockPos, MachinePorts> ports) implements ModuleRule.Draft {
-        Plan() { this(new HashMap<>(), new HashMap<>()); }
+    private record Plan(Map<BlockPos, BlockState> states, Map<BlockPos, MachinePorts> ports,
+                        Map<BlockPos, ModuleRule.Note> notes) implements ModuleRule.Draft {
+        Plan() { this(new HashMap<>(), new HashMap<>(), new HashMap<>()); }
+        public ModuleRule.Note plannedNote(BlockPos pos) { return notes.getOrDefault(pos, ModuleRule.Note.EMPTY); }
         public @Nullable BlockState planned(BlockPos pos) { return states.get(pos); }
         public @Nullable MachinePorts plannedPorts(BlockPos pos) { return ports.get(pos); }
         Site move(ServerLevel level, BlockPos from, BlockPos to) {
@@ -77,7 +87,8 @@ public final class WaterModuleGameTests {
             var source = new Source(level, from, old, MachinePorts.resolve(level, from, old), p -> false);
             var shell = RULE.rotate(RULE.shell(old), CLOCKWISE_90);
             states.put(to, shell);
-            return new Site(level, to, shell, RULE.read(source), CLOCKWISE_90, ports.get(to), this);
+            notes.put(to, RULE.read(source));
+            return new Site(level, to, shell, notes.get(to), CLOCKWISE_90, ports.get(to), this);
         }
     }
 
@@ -239,6 +250,103 @@ public final class WaterModuleGameTests {
         t.succeed();
     }
 
+    /// Drive a survival player's own step solver, not a shape-height proxy.
+    /// Two flights plus the flush grate reproduce the roof landing in miniature.
+    private static void steps(GameTestHelper t) {
+        var level = t.getLevel();
+        var from = t.absolutePos(new BlockPos(6, 1, 5));
+        var walker = t.makeMockPlayer(GameType.SURVIVAL);
+        var rule = new StructureModules();
+        var grate = SERVICE_DECK.get().defaultBlockState();
+        level.setBlockAndUpdate(from.below(), grate);
+        for (var up : Direction.Plane.HORIZONTAL) {
+            var flight = GALLERY_STEPS.get().defaultBlockState().setValue(GalleryStepsBlock.FACING, up);
+            var shell = rule.shell(flight.setValue(BlockStateProperties.WATERLOGGED, true));
+            t.assertTrue(rule.matches(flight) && shell == flight
+                    && rule.rotate(shell, CLOCKWISE_90).getValue(GalleryStepsBlock.FACING) == up.getClockWise(),
+                    "旋转只保留梯段朝向，不拷贝积水");
+            t.assertTrue(rule.removable(new Source(level, from, flight, null, p -> true))
+                    && !rule.removable(new Source(level, from, flight.setValue(BlockStateProperties.WATERLOGGED, true),
+                    null, p -> true)), "only dry steps return to the kit");
+            level.setBlockAndUpdate(from.relative(up), flight);
+            level.setBlockAndUpdate(from.relative(up, 2).above(), flight);
+            level.setBlockAndUpdate(from.relative(up, 3).above(), grate);
+
+            walker.setPos(Vec3.atBottomCenterOf(from));
+            walker.setOnGround(true);
+            for (int sign : new int[] {1, -1}) {
+                var stride = new Vec3(up.getStepX() * sign / 8.0, -0.16, up.getStepZ() * sign / 8.0);
+                for (int i = 0; i < 24; i++) {
+                    double last = walker.getY();
+                    walker.move(MoverType.SELF, stride);
+                    t.assertTrue(Math.abs(walker.getY() - last) <= 0.5001, "每级不超过半格");
+                }
+                // Feet leave a tread only once the whole 0.6-wide body
+                // clears it. Give gravity time to settle the last half step.
+                if (sign < 0) for (int i = 0; i < 3; i++) walker.move(MoverType.SELF, new Vec3(0, -0.16, 0));
+                var dest = sign > 0 ? from.relative(up, 3).above(2) : from;
+                t.assertTrue(walker.position().distanceTo(Vec3.atBottomCenterOf(dest)) < 0.001,
+                        "无跳跃往返栈桥 " + up + " " + sign + " " + walker.position());
+            }
+        }
+        t.succeed();
+    }
+
+    /// Nothing in the installed U bend has a hot or a cold terminal.
+    /// Adding both at once must be evaluated before the first block goes down.
+    private static void returns(GameTestHelper t) {
+        var level = t.getLevel();
+        var pad = t.absolutePos(new BlockPos(6, 1, 5));
+        var hose = FLUID_PIPE.get().defaultBlockState();
+        var jacket = ROCK_CONDENSER.get().defaultBlockState();
+        var cross = SADDLE_PIPE.get().defaultBlockState();
+        for (var turn : Rotation.values()) {
+            var left = turn.rotate(WEST);
+            var right = turn.rotate(EAST);
+            var nose = turn.rotate(NORTH);
+            var row = pad.relative(nose);
+            var bend = List.of(pad.relative(left), row.relative(left), row, row.relative(right), pad.relative(right));
+            for (var pos : bend) level.setBlockAndUpdate(pos, hose);
+            var drawing = new Plan();
+            var hot = MachinePorts.resolve(level, pad, jacket).with(WATER,left).with(MEDIUM,right);
+            drawing.states.put(pad, jacket);
+            drawing.ports.put(pad, hot);
+            var proposed = new Site(level, pad, jacket, ModuleRule.Note.EMPTY, turn, hot, drawing);
+            int both = bit(left) | bit(right);
+            t.assertValueEqual(WaterModules.terminalConflict(proposed), both, "bare return would join unlike ports " + turn);
+            t.assertTrue(level.isEmptyBlock(pad), "survey never commits a shell");
+            level.setBlockAndUpdate(row.relative(left), cross);
+            t.assertValueEqual(WaterModules.terminalConflict(proposed), 0, "separated bores are legal " + turn);
+            level.setBlockAndUpdate(row.relative(left), hose);
+            var cold = hot.with(MEDIUM, left);
+            drawing.ports.put(pad, cold);
+            t.assertValueEqual(WaterModules.terminalConflict(new Site(level, pad, jacket,
+                    ModuleRule.Note.EMPTY, turn, cold, drawing)), 0, "overlaid mouth remains water " + turn);
+
+            // Two separate drawn circuits can also reach the same dry
+            // external header, even if neither has its machine in the box.
+            drawing.states.clear();
+            drawing.ports.clear();
+            var one = row.relative(nose).relative(left);
+            var two = row.relative(nose).relative(right);
+            drawing.states.put(one, hose);
+            drawing.states.put(two, hose);
+            var water = ModuleRule.Note.of(bit(SOUTH), bit(SOUTH), 0);
+            var lava = ModuleRule.Note.of(bit(SOUTH), 0, bit(SOUTH));
+            var a = new Site(level, one, hose, water, turn, null, drawing);
+            var b = new Site(level, two, hose, lava, turn, null, drawing);
+            drawing.notes.put(one, water);
+            drawing.notes.put(two, lava);
+            int seam = bit(nose.getOpposite());
+            t.assertValueEqual(RULE.conflict(a), seam, "rotated wet route sees dry return " + turn);
+            t.assertValueEqual(RULE.conflict(b), seam, "rotated lava route sees dry return " + turn);
+            drawing.notes.put(two, water);
+            t.assertValueEqual(RULE.conflict(a), 0, "compatible water header " + turn);
+            for (var pos : bend) level.removeBlock(pos, false);
+        }
+        t.succeed();
+    }
+
     private static void cut(GameTestHelper t) {
         var crown = RAIN_CROWN.get().defaultBlockState();
         for (var phase : RainCrownBlock.Phase.values()) {
@@ -282,6 +390,29 @@ public final class WaterModuleGameTests {
                 null, cut::contains)), "rack and two independent bores may be recovered together");
         t.assertTrue(!RULE.removable(new Source(level,a,level.getBlockState(a),null,a::equals)),
                 "cannot leave either pipe outside a cut");
+        var supported = a.east();
+        var column = PIPE_STAND.get().defaultBlockState().setValue(PipeStandBlock.FACING, DOWN);
+        var rackSeat = PipeStandBlock.support(level, supported, level.getBlockState(supported), DOWN);
+        level.setBlockAndUpdate(supported.above(), column.setValue(PipeStandBlock.SEAT, rackSeat));
+        level.setBlockAndUpdate(supported.above(2), column);
+        var rack = new java.util.HashSet<>(cut);
+        rack.add(supported.above());
+        rack.add(supported.above(2));
+        for (var p : rack) t.assertTrue(RULE.removable(new Source(level, p, level.getBlockState(p),
+                null, rack::contains)), "bare tube and both dry brackets form one removable rack");
+        t.assertTrue(!RULE.removable(new Source(level, supported, level.getBlockState(supported), null, cut::contains)),
+                "no orphaned support");
+        rack.remove(supported.above(2));
+        t.assertTrue(!RULE.removable(new Source(level, supported.above(), level.getBlockState(supported.above()),
+                null, rack::contains)), "do not split the second post");
+        rack.add(supported.above(2));
+        t.assertTrue(!RULE.removable(new Source(level, supported.above(2),
+                column.setValue(BlockStateProperties.WATERLOGGED, true), null, rack::contains)), "do not drain a wet post");
+        level.setBlockAndUpdate(supported.above(3),
+                LINE_SEMAPHORE.get().defaultBlockState().setValue(LineSemaphoreBlock.FACING, DOWN));
+        t.assertTrue(!RULE.removable(new Source(level, supported.above(2), level.getBlockState(supported.above(2)),
+                null, rack::contains)), "a dark semaphore may still be connected");
+        for (int h = 3; h > 0; h--) level.removeBlock(supported.above(h), false);
         var gauge = DOSE_METER.get().defaultBlockState().setValue(DoseMeterBlock.FACING, DOWN);
         level.setBlockAndUpdate(a.above(), gauge);
         t.assertTrue(!RULE.removable(new Source(level,a,level.getBlockState(a),null,cut::contains)),

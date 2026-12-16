@@ -59,6 +59,7 @@ public interface ModuleRule {
     /// Keep neighbouring lines isolated; never write in a preview.
     default BlockState place(Site site) { return site.state(); }
     default boolean valid(Site site) { return true; }
+    default ModuleIssue readiness(Site site) { return valid(site) ? ModuleIssue.CLEAR : ModuleIssue.SUPPORT; }
     default int conflict(Site site) { return 0; }
 
     /// Run only after every shell is present and machine ports are in place.

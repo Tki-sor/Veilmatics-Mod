@@ -58,6 +58,17 @@ public final class WorkshopDockTest {
                 }
             }
         }
+        // An empty jig can be waiting on its neighbour. A locator can
+        // take any material at any one of three mouths. Neither case
+        // permits guessing a local bad socket from the colour of a label.
+        for (var station : new PortStencil[]{PortStencil.JIG, PortStencil.LOCATOR, PortStencil.PICKER}) {
+            for (int warning : new int[]{ProcessBuffer.UNPOWERED, ProcessBuffer.JAMMED, ProcessBuffer.NO_STOCK}) {
+                check(MachineRoleLabels.focused(station, warning, null) == null);
+                for (var port : station.roles()) check(!MachineRoleLabels.fault(station, warning, port, null));
+            }
+            check(MachineRoleLabels.focused(station, ProcessBuffer.UNPOWERED, Role.POWER) == Role.POWER);
+            check(MachineRoleLabels.fault(station, ProcessBuffer.UNPOWERED, Role.POWER, Role.POWER));
+        }
         check(MachineRoleLabels.focused(PortStencil.PUMP, ProcessBuffer.UNPOWERED, null) == null);
         check(MachineRoleLabels.focused(PortStencil.STEAM, ProcessBuffer.DRY, null) == null);
         check(MachineRoleLabels.focused(PortStencil.STEAM, ProcessBuffer.DRY, Role.MEDIUM) == null);
@@ -116,6 +127,7 @@ public final class WorkshopDockTest {
 
     public static void main(String[] args) {
         checkModuleTray();
+        checkPacking();
         check(Tool.LESS.context(true) == Tool.FLIP && Tool.MORE.context(true) == Tool.LATCH);
         check(Tool.LESS.context(false) == Tool.LESS && Tool.MORE.context(false) == Tool.MORE);
         for (var tool : BUILDERS) if (tool != Tool.LESS && tool != Tool.MORE)
@@ -173,6 +185,32 @@ public final class WorkshopDockTest {
                 beginFrame(layout);
                 check(layout.pick(103,70) == null);
             }
+        }
+    }
+
+    private static void checkPacking() {
+        for (int direct = 0; direct <= 25; direct++) for (int manual = 0; manual <= 25; manual++) {
+            if (direct + manual == 0) continue;
+            var source = new java.util.ArrayList<ModulePacking.Part>();
+            // Deliberately reverse catalogue entries and interleave manual parts.
+            for (int i = 0; i < Math.max(direct,manual); i++) {
+                if (i < manual) source.add(new ModulePacking.Part(100+i, i+1, -1));
+                if (i < direct) source.add(new ModulePacking.Part(1+i, 2, direct-1-i));
+            }
+            var book = new ModulePacking(source);
+            check(book.handKinds == manual && book.handCount == manual*(manual+1)/2);
+            check(book.benchPages == Math.ceilDiv(direct,12));
+            check(book.pages.size() == book.benchPages + Math.ceilDiv(manual,12));
+            int sequence = 0, seen = 0;
+            for (var page : book.pages) {
+                check(!page.entries().isEmpty() && page.entries().size() <= 12);
+                if (!page.bench()) check(page.order(1).isEmpty());
+                for (var p : page.entries()) {
+                    check(page.bench() ? p.code() == sequence++ : p.code() == -1 && sequence == direct);
+                    seen += p.count(32);
+                }
+            }
+            check(book.count == direct*2 + book.handCount && seen == book.count*32);
         }
     }
 

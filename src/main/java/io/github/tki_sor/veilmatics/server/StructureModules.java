@@ -15,6 +15,7 @@ final class StructureModules implements ModuleRule {
                 || state.is(ContentRegistry.SERVICE_DECK.get()) || state.is(ContentRegistry.GUARD_RAIL.get())
                 || state.is(ContentRegistry.PIER_COLUMN.get()) || state.is(ContentRegistry.GALLERY_TRUSS.get())
                 || state.is(ContentRegistry.GALLERY_STEPS.get())
+                || state.is(ContentRegistry.HERON_LAMP.get())
                 || state.is(ContentRegistry.WORK_LAMP.get()) || state.is(ContentRegistry.INSET_LAMP.get());
     }
 
@@ -27,11 +28,13 @@ final class StructureModules implements ModuleRule {
         return state.is(ContentRegistry.MILL_FLOOR.get()) || state.is(ContentRegistry.BAY_PANEL.get())
                 || state.is(ContentRegistry.SERVICE_DECK.get()) || state.is(ContentRegistry.GUARD_RAIL.get())
                 || state.is(ContentRegistry.PIER_COLUMN.get()) || state.is(ContentRegistry.GALLERY_TRUSS.get())
-                || state.is(ContentRegistry.INSET_LAMP.get());
+                || state.is(ContentRegistry.GALLERY_STEPS.get()) || state.is(ContentRegistry.INSET_LAMP.get());
     }
 
     @Override
     public BlockState shell(BlockState live) {
+        if (live.getBlock() instanceof HeronLampBlock)
+            return ModuleRule.keep(live, HeronLampBlock.MOUNT, HeronLampBlock.FACING, HeronLampBlock.AIM);
         if (live.getBlock() instanceof WorkLampBlock)
             return ModuleRule.keep(live, WorkLampBlock.FACING, WorkLampBlock.FOLLOW)
                     .setValue(WorkLampBlock.LIT, false);
@@ -57,6 +60,10 @@ final class StructureModules implements ModuleRule {
 
         // Newly copied edges join the *destination* even if the other
         // half of a bracket, fence or light strip lies outside the drawing.
+        if (live.getBlock() instanceof HeronLampBlock) {
+            HeronLampBlock.arm(level, pos, live);
+            return;
+        }
         BlockState fitted = live;
         if (live.getBlock() instanceof PierColumnBlock || live.getBlock() instanceof InsetLampBlock
                 || live.is(ContentRegistry.GUARD_RAIL.get())) {

@@ -37,6 +37,13 @@ public final class SandReservoir extends BlockEntity {
 
     int signal() { return ThermalSand.analog(grains); }
 
+    /// During a paid-shell transaction no client should see a half-built
+    /// array. The installer sends one normal update after the full commit.
+    void configure(boolean dayAssist) {
+        follow = dayAssist;
+        setChanged();
+    }
+
     void toggle(ServerLevel level) {
         follow = !follow;
         publish(level, signal());

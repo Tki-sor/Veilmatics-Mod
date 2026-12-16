@@ -129,6 +129,7 @@
     "veilmatics:service_deck",
     "veilmatics:guard_rail",
     "veilmatics:work_lamp",
+    "veilmatics:heron_lamp",
     "veilmatics:works_crate",
     "veilmatics:inset_lamp"
   ]

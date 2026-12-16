@@ -81,7 +81,7 @@ final class FactoryCatalog {
         tab(tabs, automation, "structures", GALLERY_TRUSS_ITEM,
                 MILL_FLOOR_ITEM, BAY_PANEL_ITEM, PIER_COLUMN_ITEM, GALLERY_TRUSS_ITEM, GALLERY_STEPS_ITEM,
                 SERVICE_DECK_ITEM, GUARD_RAIL_ITEM,
-                WORK_LAMP_ITEM, INSET_LAMP_ITEM, YARD_LIGHT_ITEM, YARD_LENS_ITEM);
+                WORK_LAMP_ITEM, INSET_LAMP_ITEM, HERON_LAMP_ITEM, YARD_LIGHT_ITEM, YARD_LENS_ITEM);
     }
 
     private static Identifier tab(DeferredRegister<CreativeModeTab> tabs, @Nullable Identifier previous, String path,

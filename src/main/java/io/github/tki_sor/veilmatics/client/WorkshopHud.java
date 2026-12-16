@@ -123,8 +123,15 @@ public final class WorkshopHud {
             if (summaryY + 18 < ceiling) {
                 Component summary = null;
                 if (building) {
-                    summary = pinning() ? label("pinning",WorkshopPlan.anchorCount())
-                            : label("spacing",WorkshopPlan.spacing(),WorkshopPlan.anchorCount());
+                    int pins = WorkshopPlan.anchorCount();
+                    if (pinning()) summary = label("pinning", pins);
+                    else if (WorkshopPlan.belt()) {
+                        if (WorkshopPlan.draggingBelt()) summary = label("belt_pull");
+                        else if (WorkshopPlan.latched()) summary = label("belt_end", pins);
+                        else if (pins == 0 && !mc.options.keyUse.isUnbound())
+                            summary = label("belt_start", mc.options.keyUse.getTranslatedKeyMessage());
+                        else summary = label("belt_pins", pins);
+                    } else summary = label("spacing", WorkshopPlan.spacing(), pins);
                 } else if (!stack.is(ContentRegistry.POWER_PROBE.get())) {
                     summary = itemHint(stack, FactoryPorts.active() ? null : label("choose"));
                 }

@@ -60,6 +60,7 @@ public final class WorkshopOverlay {
                 SectionPos.blockToSectionCoord(target.getX()), SectionPos.blockToSectionCoord(target.getZ()))) {
             var state = level.getBlockState(target);
             if (device(state)) highlight(target, state);
+            else if (state.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock) BucketPointer.mark(mc, target);
         }
 
         var path = WorkshopPlan.preview();

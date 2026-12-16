@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.simulation.HoistChain;
 import io.github.tki_sor.veilmatics.simulation.OverheadTravel;
 import io.github.tki_sor.veilmatics.simulation.OverheadTravel.Phase;
 import java.util.HashSet;
@@ -46,6 +47,7 @@ public final class BridgeCraneEntity extends BlockEntity {
     private int limit = DEFAULT_LOT;
     private int creditJ;
     private int runway;
+    private HoistChain chain = HoistChain.STANDARD;
     private boolean ordered;
     private int lastSource = -1;
     private long started = -1;
@@ -55,6 +57,7 @@ public final class BridgeCraneEntity extends BlockEntity {
         super(ContentRegistry.BRIDGE_CRANE_ENTITY.get(), pos, state);
     }
 
+    public HoistChain chain() { return chain; }
     public OverheadTravel travel() { return travel; }
 
     /// An empty approach must not announce a delivery at the far stop.
@@ -126,10 +129,11 @@ public final class BridgeCraneEntity extends BlockEntity {
             return (int) (OverheadTravel.PERIOD - (now - started));
         int signal = progress();
         var before = travel;
+        var winding = chain;
         var previous = status;
         int held = creditJ;
         run(level, now);
-        if (before != travel || status != previous) changed(level, signal != progress());
+        if (before != travel || winding != chain || status != previous) changed(level, signal != progress());
         else if (creditJ != held) level.blockEntityChanged(worldPosition);
         return atHome() && status != Status.WAIT_POWER ? OverheadTravel.IDLE_TICKS : OverheadTravel.PERIOD;
     }
@@ -151,8 +155,39 @@ public final class BridgeCraneEntity extends BlockEntity {
         if (span == 0) return;
         if (atHome()) {
             dispatch(level, span, now);
+        } else if (!shaftOpen(level, travel.column(), chain.depth(travel.phase()))) {
+            // Hold a paid step. Opening the shaft resumes exactly this lift.
+            return;
+        } else if (chain.extendsStroke(travel.phase())) {
+            int cost = chain.extensionCost(travel.phase());
+            if (!pay(level, cost) || !live(level) || trace(level) != span
+                    || !shaftOpen(level, travel.column(), chain.depth(travel.phase()))) return;
+            creditJ -= cost;
+            chain = chain.extend(travel.phase());
+            started = now;
+            status = Status.MOVING;
+        } else if (travel.phase() == Phase.SEEK && travel.column() == travel.span()) {
+            var plate = level.getBlockState(worldPosition.relative(direction(), travel.column()).above());
+            if (collects(plate) && CraneStopBlock.depth(plate) == chain.pickup()
+                    && shaftOpen(level, travel.column(), chain.pickup())) {
+                advance(travel.advance(), now);
+            } else if (pay(level, OverheadTravel.EMPTY_J) && live(level) && trace(level) == span) {
+                // The bay was rebuilt on approach. Do not lower into the new
+                // space, nor leave an empty hook blocking other senders.
+                lastSource = travel.column();
+                move(new OverheadTravel(Phase.BACK, travel.column() - 1, travel.span()), now, OverheadTravel.EMPTY_J);
+            }
+        } else if (travel.phase() == Phase.OUT && travel.column() == travel.span()) {
+            var plate = level.getBlockState(worldPosition.relative(direction(), travel.column()).above());
+            if (CraneStopBlock.depth(plate) != chain.delivery()) status = Status.STATION_CHANGED;
+            else if (shaftOpen(level, travel.column(), chain.delivery())) advance(travel.advance(), now);
         } else if (travel.phase() == Phase.DESCEND) {
-            load(level, travel.column(), span, now, inspect(level, travel.column(), span));
+            var pickup = inspect(level, travel.column(), span);
+            if (pickup != null && pickup.depth() != chain.pickup()) {
+                status = Status.STATION_CHANGED;
+                pickup = null;
+            }
+            load(level, travel.column(), span, now, pickup);
         } else if (travel.phase() == Phase.LOWER) {
             drop(level, now);
         } else if (pay(level, travel.nextCost()) && live(level)) {
@@ -197,7 +232,25 @@ public final class BridgeCraneEntity extends BlockEntity {
         return bay;
     }
 
-    private record Pick(int slot, int count, int target, boolean posted) {}
+    /// The first clearance cell is common to every position on a live
+    /// runway and was verified in trace. Extra drops stay in this chunk.
+    private boolean shaftOpen(ServerLevel level, int column, int depth) {
+        if (depth == HoistChain.SHALLOW) return true;
+        var beam = worldPosition.relative(direction(), column);
+        if (!level.isInWorldBounds(beam.below(depth))) {
+            status = Status.OBSTACLE;
+            return false;
+        }
+        for (int distance = HoistChain.SHALLOW; distance < depth; distance++) {
+            if (!level.getBlockState(beam.below(distance)).isAir()) {
+                status = Status.OBSTACLE;
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private record Pick(int slot, int count, int target, boolean posted, int depth) {}
 
     /// A signed column owns its product even when full or held by redstone.
     /// Try the next matching card, not the unlabelled end bin. On a plain line
@@ -264,7 +317,12 @@ public final class BridgeCraneEntity extends BlockEntity {
                         if (waiting == Status.EMPTY) waiting = Status.STATION_HELD;
                         break;
                     }
-                    bin = store(level, pos.below(2), Status.NO_DESTINATION);
+                    int depth = CraneStopBlock.depth(sign);
+                    if (!shaftOpen(level, i, depth)) {
+                        if (waiting == Status.EMPTY) waiting = status;
+                        break;
+                    }
+                    bin = store(level, pos.below(depth), Status.NO_DESTINATION);
                     if (bin == null) {
                         if (waiting == Status.EMPTY) waiting = status;
                         break;
@@ -286,7 +344,7 @@ public final class BridgeCraneEntity extends BlockEntity {
                 int space = FreightBay.capacity(bin, unit);
                 if (space > 0) {
                     int n = Math.min(unit.getCount(), Math.min(space, loose));
-                    return new Pick(slot, room < 0 ? n : Math.min(n, room), i, request != null);
+                    return new Pick(slot, room < 0 ? n : Math.min(n, room), i, request != null, CraneStopBlock.depth(sign));
                 }
                 if (waiting == Status.EMPTY) waiting = Status.FULL;
                 // Loose stock may still stack into an otherwise full warehouse.
@@ -296,7 +354,7 @@ public final class BridgeCraneEntity extends BlockEntity {
         return null;
     }
 
-    private record Consignment(Container source, Pick pick, @Nullable CraneStopEntity plate) {}
+    private record Consignment(Container source, Pick pick, @Nullable CraneStopEntity plate, int depth) {}
 
     /// Rotate the first chance to ship, not the order in which bays receive.
     /// Column zero is still the only source on an unmarked rail.
@@ -322,7 +380,9 @@ public final class BridgeCraneEntity extends BlockEntity {
             // Hoisting the open jaws costs no power. First prove there is
             // enough to leave the dock; the first SEEK step uses this credit.
             if (!pay(level, OverheadTravel.EMPTY_J) || !live(level) || trace(level) != span) return;
-            if (inspect(level, col, span) == null) return;
+            var checked = inspect(level, col, span);
+            if (checked == null) return;
+            chain = new HoistChain(checked.depth(), HoistChain.SHALLOW, 0);
             runway = span;
             move(OverheadTravel.approach(col), now, 0);
             return;
@@ -354,10 +414,12 @@ public final class BridgeCraneEntity extends BlockEntity {
             }
             card = sign;
         }
-        var source = store(level, rail.below(2), Status.NO_SOURCE);
+        int depth = card == null ? HoistChain.SHALLOW : CraneStopBlock.depth(card.getBlockState());
+        if (!shaftOpen(level, col, depth)) return null;
+        var source = store(level, rail.below(depth), Status.NO_SOURCE);
         if (source == null) return null;
         var choice = plan(level, source, span, col, card);
-        return choice == null ? null : new Consignment(source, choice, card);
+        return choice == null ? null : new Consignment(source, choice, card, depth);
     }
 
     /// A boiler can draw fuel from the source during payment. Nothing is
@@ -367,12 +429,14 @@ public final class BridgeCraneEntity extends BlockEntity {
         if (before != null) {
             if (!pay(level, travel.nextCost()) || !live(level) || trace(level) != span) return;
             var plan = inspect(level, col, span);
-            if (plan != null && plan.source() == before.source() && plan.plate() == before.plate()) {
+            if (plan != null && plan.source() == before.source() && plan.plate() == before.plate()
+                    && plan.depth() == before.depth()) {
                 var choice = plan.pick();
                 var source = plan.source();
                 var actual = source.getItem(choice.slot());
                 cargo = actual.copyWithCount(choice.count());
                 runway = span;
+                chain = new HoistChain(plan.depth(), choice.depth(), 0);
                 ordered = choice.posted();
                 lastSource = col;
                 advance(col == 0 ? OverheadTravel.pick(choice.target()) : travel.collect(choice.target()), now);
@@ -389,13 +453,18 @@ public final class BridgeCraneEntity extends BlockEntity {
     }
 
     private void drop(ServerLevel level, long now) {
-        var position = worldPosition.relative(direction(), travel.span()).below(2);
+        var beam = worldPosition.relative(direction(), travel.span());
+        var sign = beam.above();
+        if (CraneStopBlock.depth(level.getBlockState(sign)) != chain.delivery()) {
+            status = Status.STATION_CHANGED;
+            return;
+        }
+        var position = beam.below(chain.delivery());
         var end = store(level, position, Status.NO_DESTINATION);
         if (end == null) return;
         // A sign is a destination, not permission to reroute a moving hoist.
         // If someone edits a card or stocks the bay by hand, hold the entire
         // load in the tongs until that *same column* can accept the order.
-        var sign = position.above(3);
         CraneStopEntity stop = null;
         var state = level.getBlockState(sign);
         if (collects(state)) {
@@ -448,6 +517,7 @@ public final class BridgeCraneEntity extends BlockEntity {
     private void move(OverheadTravel step, long now, int debit) {
         creditJ -= debit;
         travel = step;
+        chain = atHome() ? HoistChain.STANDARD : chain.first();
         if (atHome()) {
             ordered = false;
             runway = 0;
@@ -484,6 +554,11 @@ public final class BridgeCraneEntity extends BlockEntity {
         output.putInt("span", travel.span());
         if (travel.origin() != 0) output.putInt("pickup_at", travel.origin());
         if (lastSource >= 0) output.putInt("last_pickup", lastSource);
+        if (!chain.equals(HoistChain.STANDARD)) {
+            output.putInt("load_depth", chain.pickup());
+            output.putInt("unload_depth", chain.delivery());
+            output.putInt("hoist_step", chain.index());
+        }
         output.putInt("runway", runway);
         output.putBoolean("ordered", ordered);
         output.putLong("start", started);
@@ -505,6 +580,9 @@ public final class BridgeCraneEntity extends BlockEntity {
             var phase = Phase.valueOf(input.getStringOr("phase", "HOME"));
             travel = new OverheadTravel(phase, input.getIntOr("step", 0), input.getIntOr("span", 0),
                     input.getIntOr("pickup_at", 0));
+            chain = new HoistChain(input.getIntOr("load_depth", HoistChain.SHALLOW),
+                    input.getIntOr("unload_depth", HoistChain.SHALLOW), input.getIntOr("hoist_step", 0));
+            if (!chain.valid(travel)) throw new IllegalArgumentException("bad winding");
             lastSource = Math.clamp(input.getIntOr("last_pickup", -1), -1, OverheadTravel.MAX_SPAN - 1);
             // Older saves only carried span, which was always the full runway.
             runway = Math.clamp(input.getIntOr("runway", travel.span()), travel.span(), OverheadTravel.MAX_SPAN);
@@ -512,6 +590,7 @@ public final class BridgeCraneEntity extends BlockEntity {
             status = Status.valueOf(input.getStringOr("state", "READY"));
         } catch (IllegalArgumentException badPosition) {
             travel = OverheadTravel.HOME;
+            chain = HoistChain.STANDARD;
             status = Status.UNKNOWN;
         }
     }

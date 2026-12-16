@@ -9,9 +9,13 @@ import io.github.tki_sor.veilmatics.client.FlowChartScreen;
 import io.github.tki_sor.veilmatics.client.SpliceScreen;
 import io.github.tki_sor.veilmatics.client.TraceScreen;
 import io.github.tki_sor.veilmatics.client.Fieldbook;
+import io.github.tki_sor.veilmatics.client.ValleyJournal;
 import io.github.tki_sor.veilmatics.client.MachinePortsScreen;
 import io.github.tki_sor.veilmatics.server.PowerProbeItem;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.IntPredicate;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.registration.IAdvancedRegistration;
@@ -44,11 +48,20 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
     @Override public void onRuntimeAvailable(IJeiRuntime runtime) {
         MachineBook.runtime(runtime);
         Fieldbook.ingredientKeys(() -> FieldbookLookup.keys(runtime.getKeyMappings()));
+        Map<String, IntPredicate> charts = new HashMap<>();
+        for (var type : List.of(MachineRecipe.Machine.PRESS, MachineRecipe.Machine.WAREHOUSING)) {
+            runtime.getRecipeManager().createRecipeLookup(type.type).get().map(MachineRecipe::id)
+                    .forEach(id -> charts.put(id.getPath(), limit -> MachineBook.open(id, plate -> {
+                        if (limit > 0 && plate instanceof WeighPlate pan) pan.preset(limit);
+                    })));
+        }
+        ValleyJournal.diagrams(charts);
     }
 
     @Override public void onRuntimeUnavailable() {
         MachineBook.runtime(null);
         Fieldbook.ingredientKeys(null);
+        ValleyJournal.diagrams(Map.of());
     }
 
     @Override public void registerCategories(IRecipeCategoryRegistration registration) {

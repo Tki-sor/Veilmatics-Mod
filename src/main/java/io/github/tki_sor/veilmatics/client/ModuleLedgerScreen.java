@@ -25,7 +25,7 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
     private static final int PANEL = 0xff101c22, BLUE = 0xff213744, RIM = 0xff41596a;
     private static final int TEXT = 0xffe6eee9, PALE = 0xff9db4bd, BRASS = 0xffffc079, MINT = 0xff68e7c5;
     private static final int MATERIAL = 0, RATE = 1, TRIAL = 2, PREV = 3, NEXT = 4, EXIT = 5;
-    private static final int SERVICE = 6, FEED = 7;
+    private static final int SERVICE = 6, KITS = 7, FEED = 8;
     private final ModulePlanner planner;
     private final Report survey;
     private final List<Group> feeds;
@@ -83,6 +83,7 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
             int row = page*ROWS + (int)(y-60)/22;
             if (row < feeds.size() && !feeds.get(row).affected().isEmpty()) return FEED+row;
         }
+        if (!rate && !parts.isEmpty() && y >= H-23 && y < H-4 && x >= 143 && x < 214) return KITS;
         if (y >= H-23 && y < H-4 && x >= W-72 && x < W-6) {
             if (x < W-53 && page > 0) return PREV;
             if (x >= W-25 && page+1 < pages()) return NEXT;
@@ -112,6 +113,7 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
                 Minecraft.getInstance().gui.setScreen(new ModuleServiceScreen(this,planner,survey));
             }
             case TRIAL -> trial();
+            case KITS -> ModulePackScreen.open(this, survey);
             case PREV -> page--;
             case NEXT -> page++;
             case EXIT -> onClose();
@@ -216,7 +218,14 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
         g.fill(x+8,y+172,x+W-8,y+173,RIM);
         Component summary = rate ? text("theory") : report.creative() ? text("creative")
                 : text("balance", report.missing());
-        WorkshopHud.text(g,summary,x+11,y+181,W-88,PALE);
+        WorkshopHud.text(g,summary,x+11,y+181,rate || parts.isEmpty() ? W-88 : 128,PALE);
+        if (!rate && !parts.isEmpty()) {
+            var clip = text("kit.label");
+            g.fill(x+143,y+H-23,x+214,y+H-4,hover == KITS ? 0xff31505c : BLUE);
+            g.fill(x+143,y+H-5,x+214,y+H-4,hover == KITS ? MINT : RIM);
+            WorkshopHud.text(g,clip,x+143+Math.max(3,(71-font.width(clip))/2),y+181,66,MINT);
+            if (hover == KITS) g.setTooltipForNextFrame(text("kit.tip"),g.mouseX(),g.mouseY());
+        }
         g.text(font,"<",x+W-66,y+181,page == 0 ? RIM : hover == PREV ? MINT : TEXT,false);
         var index = Component.literal((page+1)+"/"+pages());
         g.text(font,index,x+W-39-font.width(index)/2,y+181,PALE,false);

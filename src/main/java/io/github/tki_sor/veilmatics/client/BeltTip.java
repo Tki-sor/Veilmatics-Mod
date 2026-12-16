@@ -17,7 +17,19 @@ record BeltTip(BlockPos end, double x, double y) {
 
     /// A held use can add one far pin, never every cell crossed. Distinguish
     /// deliberate motion from a subpixel release or reprojected camera ray.
-    record Pull(int button, BlockPos start, double x, double y) {
+    record Pull(int button, BlockPos start, double x, double y, boolean bent) {
+        Pull(int button, BlockPos start, double x, double y) {
+            this(button, start, x, y, false);
+        }
+
+        Pull bend(BlockPos pos, double px, double py) {
+            return pos.equals(start) ? this : new Pull(button, pos.immutable(), px, py, true);
+        }
+
+        boolean closes(BlockPos end, double px, double py) {
+            return bent && start.equals(end) || spans(end, px, py);
+        }
+
         boolean spans(BlockPos end, double toX, double toY) {
             if (start.getX() == end.getX() && start.getZ() == end.getZ()) return false;
             double dx = toX - x, dy = toY - y;

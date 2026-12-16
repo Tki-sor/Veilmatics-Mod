@@ -1,0 +1,10 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/heron_steel",
+    "vane": "veilmatics:block/heron_vane"
+  },
+  "elements": [
+    {"from":[12,11,3],"to":[16,12,4],"faces":{"down":{"texture":"#vane","uv":[1,7,5,8]},"up":{"texture":"#vane","uv":[1,5,5,6]},"north":{"texture":"#vane","uv":[1,5,5,6]},"south":{"texture":"#vane","uv":[1,5,5,6]},"east":{"texture":"#vane","uv":[1,5,2,6]},"west":{"texture":"#vane","uv":[1,5,2,6]}},"light_emission":8,"shade":false}
+  ]
+}

@@ -70,6 +70,12 @@ final class ValleyBuildings {
             } else {
                 if (z == -2 && x > 1 && x < 19 && (x < 12 || x > 14) || z == 10 && x > -3 && x < 18) ground = deck;
                 if (z == 4 && x < -1 || z == -12 && x >= 0 && x <= 12) ground = deck;
+                // Small pools to either side of the installed line, not
+                // another stripe travelling through the actual cargo.
+                if ((z == -7 && (x == 2 || x == 8 || x == 13 || x == 16))
+                        || (z == -2 && (x == 4 || x == 10 || x == 17))
+                        || (z == 4 && (x == 4 || x == 10 || x == 16 || x == 21 || x == 28))
+                        || (z == 10 && (x == 2 || x == 12 || x == 25))) ground = lens;
                 if ((x == -3 || x == 19 || x == 32) && (z == -10 || z == 0 || z == 10)
                         || (z == -11 || z == 7) && (x == 1 || x == 8 || x == 15 || x == 24)
                         || x == -1 && (z == -8 || z == -4) || x == 18 && z == 7 || x == 33 && (z == 1 || z == 3)) ground = lens;
@@ -96,6 +102,15 @@ final class ValleyBuildings {
 
     private static void lamp(ServerLevel level, BlockPos at, Direction side) {
         level.setBlockAndUpdate(at, WORK_LAMP.get().defaultBlockState().setValue(WorkLampBlock.FACING, side));
+    }
+
+    /// Keep the light and the sightline to the side. Neither the mast nor
+    /// the mirror occupies a berth, a lifting clearance or the expansion jig.
+    private static void heron(ServerLevel level, BlockPos foot, Direction side, boolean watch) {
+        pier(level, foot, 3);
+        var light = HERON_LAMP.get().defaultBlockState().setValue(HeronLampBlock.FACING, side);
+        if (watch) light = light.setValue(HeronLampBlock.AIM, HeronLampBlock.OUTBOARD);
+        level.setBlockAndUpdate(foot.above(3), light);
     }
 
     private static void railing(ServerLevel level, BlockPos at) {
@@ -140,8 +155,12 @@ final class ValleyBuildings {
                 railing(level, new BlockPos(-6, DATUM + 1, z));
         }
         // Dock lights sit off the line of sight to the moving hanger.
-        for (var at : new BlockPos[] {new BlockPos(-33, LOWER + 1, -4), BASE.offset(-1, 1, -8),
-                BASE.offset(18, 1, -3), BASE.offset(18, 1, 5)}) {
+        heron(level, ValleyWorks.INPUT.north().below(), SOUTH, true);
+        heron(level, BASE.offset(6, 1, -10), SOUTH, false);
+        heron(level, BASE.offset(15, 1, -10), SOUTH, true);
+        heron(level, BASE.offset(18, 1, 5), WEST, true);
+        heron(level, BASE.offset(35, 1, 1), SOUTH, true);
+        for (var at : new BlockPos[] {BASE.offset(-1, 1, -8), BASE.offset(18, 1, -3)}) {
             pier(level, at, 3);
             lamp(level, at.above(3), UP);
         }

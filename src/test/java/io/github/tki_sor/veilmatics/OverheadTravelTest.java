@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics;
 
 import io.github.tki_sor.veilmatics.simulation.OverheadTravel;
 import io.github.tki_sor.veilmatics.simulation.CraneTour;
+import io.github.tki_sor.veilmatics.simulation.HoistRun;
 import io.github.tki_sor.veilmatics.simulation.PrismFlight;
 import io.github.tki_sor.veilmatics.simulation.OverheadTravel.Phase;
 
@@ -11,6 +12,7 @@ public final class OverheadTravelTest {
     private OverheadTravelTest() {}
 
     public static void main(String[] args) {
+        checkCutaway();
         orders();
         opticalRoutes();
         for (int span = 1; span <= OverheadTravel.MAX_SPAN; span++) {
@@ -193,5 +195,45 @@ public final class OverheadTravelTest {
                     throw new AssertionError("Unexpected destination");
             }
         }
+    }
+
+    private static void checkCutaway() {
+        int count = 0;
+        for (int in = 2; in <= 5; in++) for (int out = 2; out <= 5; out++) {
+            for (var held : new boolean[]{false, true}) {
+                var run = new HoistRun(in, out, held);
+                // Independent tick accounting. A pre-armed motor idles its
+                // open jaws, approaches by two rails, then lowers to the tray.
+                int pickup = (in + 2) * 10;
+                int received = pickup + ((in - 1) + 4 + (out - 1)) * 10 + (held ? 60 : 0);
+                int total = received + ((out - 1) + 6 + 1) * 10;
+                if (pickup != run.pickupTick() || received != run.arrivalTick() || total != run.ticks())
+                    throw new AssertionError("receipt time " + in + "/" + out);
+                int grid = 0, wait = 0, elapsed = 0;
+                for (int beat = 0; beat < run.size(); beat++, elapsed += 10) {
+                    var frame = run.beat(beat);
+                    grid += frame.drawnJ();
+                    if (frame.usedJ() != grid - (beat == 0 ? 100 : 0)) throw new AssertionError("credit");
+                    var owner = elapsed < pickup ? HoistRun.Owner.SOURCE
+                            : elapsed < received ? HoistRun.Owner.HOOK : HoistRun.Owner.RECEIVER;
+                    if (frame.owner() != owner || frame.car().loaded() != (owner == HoistRun.Owner.HOOK))
+                        throw new AssertionError("handoff");
+                    if (frame.waiting()) {
+                        wait += 10;
+                        if (frame.drawnJ() != 0 || frame.vertical(0) != frame.vertical(1)
+                                || frame.vertical(.5F) != 9.25F + (out - 2) * 16 || frame.grip(.5F) != 1)
+                            throw new AssertionError("waiting");
+                    }
+                    var next = run.beat((beat + 1) % run.size());
+                    if (frame.vertical(1) != next.vertical(0) || frame.grip(1) != next.grip(0)
+                            || frame.car().reach(1) != next.car().reach(0))
+                        throw new AssertionError("jump on " + frame);
+                    count++;
+                }
+                if (grid != 100 * (6 + out) + 500 * (3 + in) || grid != run.energyJ() || wait != (held ? 60 : 0))
+                    throw new AssertionError("work " + grid + " at " + in + "/" + out);
+            }
+        }
+        System.out.println("Checked " + count + " consecutive deep-hook intervals and all transaction boundaries");
     }
 }

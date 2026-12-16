@@ -15,6 +15,7 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.SimpleWaterloggedBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.material.FluidState;
@@ -73,6 +74,9 @@ public final class PierColumnBlock extends Block implements SimpleWaterloggedBlo
         }
         boolean cantilever = beside != null && (beside.getBlock() instanceof GalleryTrussBlock
                         && beside.getValue(GalleryTrussBlock.AXIS) == face.getAxis()
+                || beside.getBlock() instanceof HeronLampBlock
+                        && beside.getValue(HeronLampBlock.MOUNT) == AttachFace.WALL
+                        && beside.getValue(HeronLampBlock.FACING) == face
                 || beside.getBlock() instanceof CraneRailBlock || beside.getBlock() instanceof BridgeCraneBlock);
         return state.setValue(SOCKET.get(face), cantilever);
     }

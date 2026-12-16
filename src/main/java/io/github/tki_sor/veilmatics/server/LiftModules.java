@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.server;
 
+import io.github.tki_sor.veilmatics.simulation.HoistChain;
 import io.github.tki_sor.veilmatics.simulation.OverheadTravel;
 import io.github.tki_sor.veilmatics.simulation.RopeSpan;
 import java.util.List;
@@ -27,7 +28,7 @@ final class LiftModules implements ModuleRule {
     @Override public BlockState shell(BlockState live) {
         // Drop the arrival pulse, derive buffers after turning, and leave
         // both moving inventories in the world where the drawing was made.
-        return ModuleRule.keep(live, BridgeCraneBlock.FACING, CraneRailBlock.AXIS, CraneStopBlock.SOURCE);
+        return ModuleRule.keep(live, BridgeCraneBlock.FACING, CraneRailBlock.AXIS, CraneStopBlock.SOURCE, CraneStopBlock.DROP);
     }
 
     @Override public boolean complete(Source source) {
@@ -67,7 +68,14 @@ final class LiftModules implements ModuleRule {
             if (!source.inside(p) && !clearToStrip(source, p, side == Direction.DOWN)) return false;
         }
         if (block instanceof BridgeCraneBlock || block instanceof CraneRailBlock) {
-            var bay = pos.below(2);
+            var plate = PowerCableBlock.loaded(source.level(), pos.above());
+            if (plate == null) return false;
+            int depth = CraneStopBlock.depth(plate);
+            for (int i = HoistChain.SHALLOW; i < depth; i++) {
+                var gap = PowerCableBlock.loaded(source.level(), pos.below(i));
+                if (gap == null || !gap.isAir()) return false;
+            }
+            var bay = pos.below(depth);
             if (!source.inside(bay) && !clearToStrip(source, bay, true)) return false;
             if (block instanceof CraneRailBlock) return true;
             return TransportBlockEntity.present(source.level(), pos) instanceof BridgeCraneEntity crane
@@ -208,6 +216,8 @@ final class LiftModules implements ModuleRule {
         if (block instanceof LandingHeadBlock)
             return site.note().numbers().isEmpty() && site.note().ids().size() <= 1;
         if (block instanceof CraneStopBlock) {
+            for (int i = HoistChain.SHALLOW; i < CraneStopBlock.depth(site.state()); i++)
+                if (!clear(site, site.pos().below(i + 1))) return false;
             var base = site.planned(site.pos().below());
             return base != null && base.getBlock() instanceof CraneRailBlock
                     && base.getValue(CraneRailBlock.AXIS) == site.state().getValue(CraneStopBlock.AXIS)

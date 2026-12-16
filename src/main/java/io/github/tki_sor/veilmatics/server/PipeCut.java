@@ -43,8 +43,10 @@ final class PipeCut {
     /// lookups per cell, without walking a live network or draining a tank.
     static boolean isolated(Source s) {
         var live = s.live();
-        if (!bare(live) || live.hasBlockEntity() || !live.getFluidState().isEmpty()
+        if (live.hasBlockEntity() || !live.getFluidState().isEmpty()
                 || Transaction.getLifecycle() != Transaction.Lifecycle.NONE) return false;
+        if (live.getBlock() instanceof PipeStandBlock) return wholeStand(s);
+        if (!bare(live)) return false;
         int linked = links(live);
         int allowed = openings(live);
         for (var side : FluidPipeBlock.SIDES) {
@@ -53,12 +55,42 @@ final class PipeCut {
             if (other == null) return false;
             Direction back = side.getOpposite();
             if (other.getBlock() instanceof PipeFitting.Support && other.hasProperty(BlockStateProperties.FACING)
-                    && other.getValue(BlockStateProperties.FACING) == back) return false;
+                    && other.getValue(BlockStateProperties.FACING) == back
+                    && (!(other.getBlock() instanceof PipeStandBlock) || !s.inside(pos))) return false;
             // Never trust transient end caps while a neighbour notification
             // is still pending. A sealed joint, in contrast, is intentional.
             boolean joins = (allowed & bit(side)) != 0 && FluidPipeBlock.inlet(s.level(), pos, other, back);
             if (joins != ((linked & bit(side)) != 0)) return false;
             if (joins && (!s.inside(pos) || !bare(other) || !FluidPipeBlock.coupled(other, back))) return false;
+        }
+        return true;
+    }
+
+    /// A support can also be a signal-mast stem. Never detach an outside
+    /// clamp, split a column, or lift a bracket off someone else's tube.
+    /// Every included bracket or tube has to pass its own check as well.
+    private static boolean wholeStand(Source s) {
+        var facing = s.live().getValue(PipeStandBlock.FACING);
+        for (var side : FluidPipeBlock.SIDES) {
+            var at = s.pos().relative(side);
+            var other = PowerCableBlock.loaded(s.level(), at);
+            if (other == null) return false;
+            var neighbour = other.getBlock();
+            if (neighbour instanceof PipeStandBlock) {
+                var along = other.getValue(PipeStandBlock.FACING);
+                if ((along.getAxis() == side.getAxis() || facing.getAxis() == side.getAxis())
+                        && !s.inside(at)) return false;
+            } else if ((neighbour instanceof LineSemaphoreBlock || neighbour instanceof PipeFitting.Support)
+                    && other.hasProperty(BlockStateProperties.FACING)
+                    && other.getValue(BlockStateProperties.FACING) == side.getOpposite()) {
+                return false;
+            }
+            if (side != facing) continue;
+            if (!other.isAir() && (!(bare(other) || neighbour instanceof PipeStandBlock) || !s.inside(at)))
+                return false;
+            // A delayed support tick may still owe the player a change.
+            if (s.live().getValue(PipeStandBlock.SEAT) != PipeStandBlock.support(s.level(), at, other, facing))
+                return false;
         }
         return true;
     }
@@ -88,12 +120,32 @@ final class PipeCut {
         return WATER;
     }
 
+    /// A bare return bend can touch both sides of the prospective machine.
+    /// Surveying only what is already built would see two "empty" ports,
+    /// then silently bridge a cold main to its lava feed when we place it.
+    /// Include future cuts in the current bore, without entering the plan or
+    /// following the physically separate bore of a crossing.
+    private static int pending(Site site, BlockPos at, Direction back) {
+        var state = site.planned(at);
+        if (state == null) return CLOSED;
+        if (pipe(state)) {
+            var note = site.plannedNote(at);
+            int face = bit(back);
+            if ((turn(note.number(0), site.rotation()) & face) == 0) return CLOSED;
+            return ((turn(note.number(1), site.rotation()) & face) != 0 ? WATER : 0)
+                    | ((turn(note.number(2), site.rotation()) & face) != 0 ? LAVA : 0);
+        }
+        if (!FluidPipeBlock.hasTerminal(state)) return CLOSED;
+        var ports = site.plannedPorts(at);
+        return ports == null ? CLOSED : terminal(state, ports, back);
+    }
+
     private record Leg(BlockPos pos, int lane) {}
 
     /// Bounded fitting survey at a cut only. Both throws of a shuttle count:
     /// switching its pilot later must not turn a cold connection into a lava
     /// short. The two bores of an arch are deliberately *not* adjacent.
-    private static int medium(ServerLevel level, BlockPos first, Direction face) {
+    private static int medium(ServerLevel level, BlockPos first, Direction face, @Nullable Site site) {
         var state = PowerCableBlock.loaded(level, first);
         if (state == null) return UNSAFE;
         if (!pipe(state)) return FluidPipeBlock.hasTerminal(state)
@@ -110,6 +162,15 @@ final class PipeCut {
             if (seen.size() > FluidLine.MAX_PIPES) return UNSAFE;
             var piece = PowerCableBlock.loaded(level, leg.pos);
             if (piece == null || !pipe(piece)) return UNSAFE;
+            if (site != null) {
+                int potential = openings(piece) & leg.lane;
+                for (; potential != 0; potential &= potential - 1) {
+                    var side = FluidPipeBlock.SIDES[Integer.numberOfTrailingZeros(potential)];
+                    int proposal = pending(site, leg.pos.relative(side), side.getOpposite());
+                    if (proposal != CLOSED) result |= proposal;
+                    if (result == UNSAFE) return result;
+                }
+            }
             int mouths = links(piece) & leg.lane;
             for (; mouths != 0; mouths &= mouths - 1) {
                 var side = FluidPipeBlock.SIDES[Integer.numberOfTrailingZeros(mouths)];
@@ -138,8 +199,8 @@ final class PipeCut {
             int bit = bit(side);
             if ((linked & bit) == 0 || s.inside(s.pos().relative(side))) continue;
             boolean second = s.live().getBlock() instanceof SaddlePipeBlock && side.getAxis() == Direction.Axis.Z;
-            if (second && cross == CLOSED) cross = medium(s.level(), s.pos(), side);
-            if (!second && common == CLOSED) common = medium(s.level(), s.pos(), side);
+            if (second && cross == CLOSED) cross = medium(s.level(), s.pos(), side, null);
+            if (!second && common == CLOSED) common = medium(s.level(), s.pos(), side, null);
             int profile = second ? cross : common;
             if ((profile & WATER) != 0) cold |= bit;
             if ((profile & LAVA) != 0) hot |= bit;
@@ -225,7 +286,7 @@ final class PipeCut {
             int bit = bit(side);
             if ((keep & bit) == 0 || s.inside(at)) continue;
             int expected = ((cold & bit) != 0 ? WATER : 0) | ((hot & bit) != 0 ? LAVA : 0);
-            if (clashes(expected, medium(s.level(), at, side.getOpposite()))) bad |= bit;
+            if (clashes(expected, medium(s.level(), at, side.getOpposite(), s))) bad |= bit;
         }
         return bad;
     }
@@ -239,7 +300,7 @@ final class PipeCut {
             var at = s.pos().relative(side);
             if (s.inside(at)) continue;
             var other = PowerCableBlock.loaded(s.level(), at);
-            if (other == null || pipe(other) && clashes(expected, medium(s.level(), at, side.getOpposite())))
+            if (other == null || pipe(other) && clashes(expected, medium(s.level(), at, side.getOpposite(), s)))
                 bad |= bit(side);
         }
         return bad;

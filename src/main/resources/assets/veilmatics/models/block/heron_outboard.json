@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/heron_steel",
+    "collar": "veilmatics:block/heron_collar",
+    "vane": "veilmatics:block/heron_vane"
+  },
+  "elements": [
+    {"from":[2,11,2],"to":[4,12,5],"faces":{"up":{"texture":"#collar","uv":[2,2,4,5]},"north":{"texture":"#collar","uv":[12,4,14,5]},"south":{"texture":"#collar","uv":[2,4,4,5]},"east":{"texture":"#collar","uv":[11,4,14,5]},"west":{"texture":"#collar","uv":[2,4,5,5]}}},
+    {"from":[2,11,0],"to":[4,12,2],"faces":{"down":{"texture":"#vane","uv":[4,5,6,6]},"up":{"texture":"#vane","uv":[4,5,6,6]},"north":{"texture":"#vane","uv":[4,5,6,6]},"south":{"texture":"#vane","uv":[4,5,6,6]},"east":{"texture":"#vane","uv":[4,5,6,6]},"west":{"texture":"#vane","uv":[4,5,6,6]}}}
+  ]
+}

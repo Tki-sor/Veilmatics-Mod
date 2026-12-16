@@ -130,7 +130,7 @@ public final class ProductionPlanner extends WorkshopBoard {
         return !orders.isEmpty();
     }
 
-    /// Only called when the player personally unfolds a stamped sheet.
+    /// A player explicitly opens a stamped sheet, edits a docket or chooses a module equipment list.
     public static void adopt(io.github.tki_sor.veilmatics.server.KitDocketItem.Bill bill) {
         var connection = Minecraft.getInstance().getConnection();
         if (connection != null) BILLS.put(connection, bill.rows());

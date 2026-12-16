@@ -4,7 +4,6 @@ import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.client.FactorySpace.Focus;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.server.HydraulicDrive;
-import io.github.tki_sor.veilmatics.server.JigTableEntity;
 import io.github.tki_sor.veilmatics.server.MachinePorts;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock;
@@ -67,7 +66,7 @@ final class FactoryPorts {
         boolean configuring;
         @Nullable Component product, power, output;
         @Nullable Caption caption;
-        WorkcellLabels.@Nullable Die die;
+        WorkcellLabels.@Nullable Indicator station;
         int dwell;
         int program = -1;
 
@@ -81,11 +80,10 @@ final class FactoryPorts {
         }
 
         void refreshLabels() {
-            if (type == PortStencil.JIG) {
-                var next = level.getBlockEntity(pos) instanceof JigTableEntity jig
-                        ? WorkcellLabels.Die.read(jig, level.getGameTime()) : null;
-                if (!java.util.Objects.equals(next, die)) caption = null;
-                die = next;
+            if (type == PortStencil.JIG || type == PortStencil.LOCATOR || type == PortStencil.PICKER) {
+                var next = WorkcellLabels.read(level, pos, wiring);
+                if (!java.util.Objects.equals(next, station)) caption = null;
+                station = next;
             }
             int next = (type == PortStencil.ELECTROLYSIS || type == PortStencil.ASSEMBLER
                     || type == PortStencil.INFUSER)
@@ -120,10 +118,10 @@ final class FactoryPorts {
             if (caption != null && caption.mode == mode && caption.fault == fault
                     && caption.identified == identified) return caption;
             Component name = level.getBlockState(pos).getBlock().getName();
-            if (die != null) {
-                var state = die.status(pinned);
+            if (station != null) {
+                var state = station.status(pinned);
                 return caption = new Caption(mode, fault, identified, identified ? state : join(name, state),
-                        die.work(pinned), pinned ? die.draw() : null);
+                        station.work(pinned), pinned ? station.draw() : null);
             }
             Component state = press != null ? press.current().label
                     : mode >= 0 ? MachineRoleLabels.status(type,mode,pinned ? fault : null) : null;
@@ -150,7 +148,7 @@ final class FactoryPorts {
         }
 
         int mode() {
-            if (die != null) return die.mode();
+            if (station != null) return station.mode();
             if (press != null) {
                 var before = press.current();
                 var stage = level.getBlockState(pos).getValue(MechanicalPressBlock.PROGRESS);
@@ -167,7 +165,7 @@ final class FactoryPorts {
         }
 
         @Nullable Role faultPort(int mode) {
-            if (die != null) return die.fault();
+            if (station != null) return station.fault();
             if (mode != ProcessBuffer.NO_STOCK && mode != ProcessBuffer.JAMMED && mode != ProcessBuffer.DRY)
                 return null;
             return level.getBlockEntity(pos) instanceof ProcessBuffer unit ? unit.faultPort() : null;

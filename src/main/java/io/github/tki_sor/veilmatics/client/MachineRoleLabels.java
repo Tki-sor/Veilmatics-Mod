@@ -65,6 +65,9 @@ public final class MachineRoleLabels {
     /// devices only identify the affected family; never guess a stock count.
     static boolean fault(PortStencil machine, int mode, Role key, @Nullable Role checked) {
         if (checked != null) return checked == key;
+        // These machines emit a role only when the failing socket is known.
+        // A waiting assembly may be reporting its partner, not a local port.
+        if (machine == PortStencil.JIG || machine == PortStencil.LOCATOR || machine == PortStencil.PICKER) return false;
         return switch (mode) {
             case ProcessBuffer.NO_STOCK -> key == Role.FEED || key == Role.FUEL || key == Role.REAGENT;
             case ProcessBuffer.DRY -> key == Role.WATER || key == Role.MEDIUM;

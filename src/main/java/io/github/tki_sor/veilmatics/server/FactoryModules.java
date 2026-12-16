@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.simulation.HoistChain;
 import io.github.tki_sor.veilmatics.simulation.LotTicket;
 import io.github.tki_sor.veilmatics.simulation.PairIndex;
 import io.github.tki_sor.veilmatics.simulation.press.PressRule;
@@ -108,6 +109,14 @@ final class FactoryModules implements ModuleRule {
     static boolean clearHoist(Source source) {
         var world = source.level();
         var bay = source.pos();
+        // The original one-cell clearance is always protected. Also
+        // include deeper berths while a runway crosses the selection.
+        for (int i = HoistChain.SHALLOW + 1; i <= HoistChain.DEEP; i++) {
+            var high = bay.above(i);
+            if (source.inside(high) || !world.isInWorldBounds(high)) continue;
+            if (world.getBlockState(high).getBlock() instanceof CraneRailBlock
+                    && CraneStopBlock.depth(world.getBlockState(high.above())) == i) return false;
+        }
         var rail = bay.above(2);
         if (!source.inside(rail)) {
             var lift = world.getBlockState(rail).getBlock();

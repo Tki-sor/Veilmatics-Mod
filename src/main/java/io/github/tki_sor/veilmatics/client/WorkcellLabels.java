@@ -5,7 +5,10 @@ import io.github.tki_sor.veilmatics.server.DemandFeederEntity;
 import io.github.tki_sor.veilmatics.server.DieDrumBlock;
 import io.github.tki_sor.veilmatics.server.DieDrumEntity;
 import io.github.tki_sor.veilmatics.server.JigTableEntity;
+import io.github.tki_sor.veilmatics.server.LocatorTableEntity;
+import io.github.tki_sor.veilmatics.server.MachinePorts;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.server.PickerArmEntity;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.StockCarouselBlock;
 import io.github.tki_sor.veilmatics.server.StockCarouselEntity;
@@ -13,6 +16,7 @@ import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import java.util.Locale;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
@@ -33,17 +37,135 @@ final class WorkcellLabels {
         return item.getDefaultInstance().getHoverName();
     }
 
-    /// One small snapshot per client tick, only for the plate in focus.
-    /// Opening stock is included in quota fulfilment, not production.
-    record Die(JigTableEntity.Phase stage, Item product, int slot, Item part, int joules,
-               int slide, int goal, int filled, int motor) {
-        static Die read(JigTableEntity jig, long now) {
-            int slot = jig.issue();
-            return new Die(jig.phase(), jig.product(), slot, slot < 0 ? Items.AIR : jig.print(slot),
-                    jig.receivedJ(now), jig.slide(), jig.dialGoal(), jig.dialFilled(), jig.charge());
+    /// One small snapshot per client tick, only for the machine in focus.
+    /// The neighbour is read only for a mutually facing, waiting pair.
+    /// Never redirect an input warning to another machine's power socket.
+    sealed interface Indicator permits Die, Clamp, Wrist {
+        int mode();
+        @Nullable Role fault();
+        Component status(boolean pinned);
+        @Nullable Component work(boolean pinned);
+        default @Nullable Component draw() { return null; }
+    }
+
+    static @Nullable Indicator read(ClientLevel level, BlockPos pos, @Nullable MachinePorts wiring) {
+        long now = level.getGameTime();
+        return switch (level.getBlockEntity(pos)) {
+            case JigTableEntity jig -> Die.read(jig, now, preceding(level, pos, wiring, jig));
+            case LocatorTableEntity bed -> Clamp.read(bed, now);
+            case PickerArmEntity arm -> new Wrist(arm.phase(), arm.carrying(), arm.pattern());
+            case null, default -> null;
+        };
+    }
+
+    private static @Nullable Clamp preceding(ClientLevel level, BlockPos pos, @Nullable MachinePorts ports,
+                                              JigTableEntity jig) {
+        if (!jig.paired() || jig.phase() != JigTableEntity.Phase.PARTS || ports == null) return null;
+        // Direct loading still works on a paired table. A partially
+        // hand-filled die really is waiting for its own empty pockets.
+        for (int k = 0; k < 9; k++) if (jig.height(k) != 0) return null;
+        var side = ports.side(Role.FEED);
+        var first = pos.relative(side);
+        if (level.hasChunkAt(first) && level.getBlockEntity(first) instanceof LocatorTableEntity bed
+                && bed.direction() == side.getOpposite() && bed.product() == jig.product()
+                && bed.product() != Items.AIR) return Clamp.read(bed, level.getGameTime());
+        return null;
+    }
+
+    private static Component progress(int joules, int paid, int total) {
+        var power = EngineeringUnits.power(Electrical.watts(joules, JigTableEntity.STEP));
+        if (paid <= 0) return tag("drawing", power);
+        return tag("drawing", power).copy().append("  ·  ").append(EngineeringUnits.energy(paid))
+                .append(" / ").append(EngineeringUnits.energy(total));
+    }
+
+    record Wrist(PickerArmEntity.Phase stage, Item holding, Item pattern) implements Indicator {
+        @Override public int mode() {
+            return switch (stage) {
+                case POWER -> ProcessBuffer.UNPOWERED;
+                case BLOCKED -> ProcessBuffer.JAMMED;
+                case WAIT, FEED, NO_TRAY, CONFLICT -> ProcessBuffer.NO_STOCK;
+                case STOP -> ProcessBuffer.PAUSED;
+                case AIM, TAKEN, SENT -> ProcessBuffer.RUNNING;
+            };
         }
 
-        int mode() {
+        @Override public @Nullable Role fault() {
+            return switch (stage) {
+                case POWER -> Role.POWER;
+                case BLOCKED -> Role.PRODUCT;
+                case FEED, WAIT -> Role.FEED;
+                default -> null; // two taught tray slots or a shared face cannot be disambiguated
+            };
+        }
+
+        @Override public Component status(boolean pinned) {
+            return Component.translatable("status.veilmatics.picker." + stage.name().toLowerCase(Locale.ROOT));
+        }
+
+        @Override public @Nullable Component work(boolean pinned) {
+            if (holding != Items.AIR) return tag("in_jaws", name(holding));
+            if (pattern == Items.AIR) return null;
+            return stage == PickerArmEntity.Phase.WAIT ? tag("missing", name(pattern)) : tag("grip_filter", name(pattern));
+        }
+    }
+
+    record Clamp(LocatorTableEntity.Phase stage, Item product, int slot, Item part, int joules, int paid)
+            implements Indicator {
+        static Clamp read(LocatorTableEntity bed, long now) {
+            int slot = bed.issue();
+            return new Clamp(bed.phase(), bed.product(), slot, slot < 0 ? Items.AIR : bed.print(slot),
+                    bed.receivedJ(now), bed.charge());
+        }
+
+        @Override public int mode() {
+            return switch (stage) {
+                case NO_DIE, PARTS, EXTRA, UNSAFE -> ProcessBuffer.NO_STOCK;
+                case APART, BACKWARDS, OUTLET -> ProcessBuffer.JAMMED;
+                case POWER -> ProcessBuffer.UNPOWERED;
+                case PAUSE -> ProcessBuffer.PAUSED;
+                case CLAMP, SLIDE -> ProcessBuffer.RUNNING;
+                case HOLD, DONE -> ProcessBuffer.IDLE;
+            };
+        }
+
+        @Override public @Nullable Role fault() {
+            return switch (stage) {
+                case POWER -> Role.POWER;
+                case APART, BACKWARDS -> Role.PRODUCT;
+                default -> null;
+            };
+        }
+
+        @Override public Component status(boolean pinned) {
+            String key = "status.veilmatics.locator.";
+            if (stage == LocatorTableEntity.Phase.PARTS) {
+                if (slot < 0 || part == Items.AIR) return tag("feed");
+                return pinned ? Component.translatable(key + "parts", slot + 1, name(part)) : tag("missing", name(part));
+            }
+            return Component.translatable(key + stage.name().toLowerCase(Locale.ROOT));
+        }
+
+        @Override public @Nullable Component work(boolean pinned) {
+            return product == Items.AIR ? null : name(product);
+        }
+
+        @Override public @Nullable Component draw() {
+            return product == Items.AIR && paid == 0 ? null : progress(joules, paid, LocatorTableEntity.WORK_J);
+        }
+    }
+
+    /// Opening stock is included in quota fulfilment, not production.
+    record Die(JigTableEntity.Phase stage, Item product, int slot, Item part, int joules,
+               int slide, int goal, int filled, int motor, @Nullable Clamp first) implements Indicator {
+        static Die read(JigTableEntity jig, long now, @Nullable Clamp first) {
+            int slot = jig.issue();
+            return new Die(jig.phase(), jig.product(), slot, slot < 0 ? Items.AIR : jig.print(slot),
+                    jig.receivedJ(now), jig.slide(), jig.dialGoal(), jig.dialFilled(), jig.charge(), first);
+        }
+
+        @Override public int mode() {
+            if (first != null) return first.mode() == ProcessBuffer.RUNNING ? ProcessBuffer.IDLE : first.mode();
             return switch (stage) {
                 case POWER -> ProcessBuffer.UNPOWERED;
                 case BLOCKED -> ProcessBuffer.JAMMED;
@@ -54,7 +176,7 @@ final class WorkcellLabels {
             };
         }
 
-        @Nullable Role fault() {
+        @Override public @Nullable Role fault() {
             return switch (stage) {
                 case POWER -> Role.POWER;
                 case BLOCKED -> Role.PRODUCT;
@@ -62,7 +184,8 @@ final class WorkcellLabels {
             };
         }
 
-        Component status(boolean pinned) {
+        @Override public Component status(boolean pinned) {
+            if (first != null) return tag("waiting_clamp");
             String key = "status.veilmatics.jig.";
             return switch (stage) {
                 case BLANK -> tag("die_blank");
@@ -74,7 +197,8 @@ final class WorkcellLabels {
             };
         }
 
-        @Nullable Component work(boolean pinned) {
+        @Override public @Nullable Component work(boolean pinned) {
+            if (first != null) return first.status(pinned);
             if (product == Items.AIR) return null;
             var text = name(product).copy();
             if (pinned && goal > 0) text.append("  ").append(tag("die_quota", filled, goal));
@@ -82,12 +206,9 @@ final class WorkcellLabels {
             return text;
         }
 
-        @Nullable Component draw() {
-            if (product == Items.AIR) return null;
-            var text = tag("drawing", EngineeringUnits.power(Electrical.watts(joules, JigTableEntity.STEP))).copy();
-            if (motor > 0) text.append("  ·  ").append(EngineeringUnits.energy(motor))
-                    .append(" / ").append(EngineeringUnits.energy(JigTableEntity.WORK_J));
-            return text;
+        @Override public @Nullable Component draw() {
+            if (first != null) return product == Items.AIR ? null : name(product);
+            return product == Items.AIR && motor == 0 ? null : progress(joules, motor, JigTableEntity.WORK_J);
         }
     }
 

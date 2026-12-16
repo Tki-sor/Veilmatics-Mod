@@ -6,6 +6,7 @@ import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.BridgeCraneEntity;
+import io.github.tki_sor.veilmatics.simulation.HoistChain;
 import io.github.tki_sor.veilmatics.simulation.FreightSight;
 import io.github.tki_sor.veilmatics.simulation.OverheadTravel;
 import net.minecraft.client.core.registries.ClientRegistries;
@@ -69,7 +70,7 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
     @Override public AABB getRenderBoundingBox(BridgeCraneEntity crane) {
         var face = crane.direction();
         int length = crane.travel().span();
-        return new AABB(crane.getBlockPos()).expandTowards(face.getStepX() * length, -1, face.getStepZ() * length);
+        return new AABB(crane.getBlockPos()).expandTowards(face.getStepX() * length, 1 - HoistChain.DEEP, face.getStepZ() * length);
     }
 
     @Override
@@ -92,7 +93,7 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
         double dz = camera.z - pos.getZ() - .5 - face.getStepZ() * reach;
         double dy = camera.y - pos.getY();
         double d2 = dx * dx + dy * dy + dz * dz;
-        if (d2 > 52 * 52) return;
+        if (d2 > 52 * 52 && !CameraController.planning()) return;
 
         state.visible = true;
         state.near = d2 < 28 * 28;
@@ -103,8 +104,8 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
         state.yaw = -face.toYRot();
         state.run = reach * 16;
         state.loaded = stroke.loaded();
-        state.tray = -6.5F - 9.25F * stroke.lowered(t);
-        state.jaw = 5.25F - 1.625F * stroke.grip(t);
+        state.tray = -6.5F - crane.chain().payout(stroke, t);
+        state.jaw = 5.25F - 1.625F * crane.chain().grip(stroke, t);
         state.lens = switch (crane.status()) {
             case READY, EMPTY -> 0xFF63848C;
             case WAIT_POWER -> 0xFFFFB65A;

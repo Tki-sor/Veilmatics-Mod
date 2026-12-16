@@ -1,11 +1,13 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.simulation.SolarArc;
+import java.util.function.Function;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
 import static io.github.tki_sor.veilmatics.simulation.SolarArc.*;
@@ -71,13 +73,21 @@ public final class SolarField {
     /// aperture. Return the base for a structurally invalid path. Solid
     /// blocks remain opaque even when the player's cutaway hides them.
     public static @Nullable BlockPos obstruction(Level level, BlockPos base, int height, int ray, int step) {
+        return obstruction(level, base, height, ray, step, null);
+    }
+
+    /// A proposed location has to account for the other parts about to be
+    /// installed too. The ordinary running and drawing paths have no draft.
+    static @Nullable BlockPos obstruction(Level level, BlockPos base, int height, int ray, int step,
+            @Nullable Function<BlockPos, @Nullable BlockState> planned) {
         if (!inFocus(height, ray, step)) return base;
         var cursor = new BlockPos.MutableBlockPos();
         for (int i = step; i > 0; --i) {
             int top = high(height, step, i);
             for (int y = Math.max(0, low(height, step, i)); y <= top; y++) {
                 cursor.setWithOffset(base, i * east(ray), y, i * south(ray));
-                var state = PowerCableBlock.loaded(level, cursor);
+                var state = planned == null ? null : planned.apply(cursor);
+                if (state == null) state = PowerCableBlock.loaded(level, cursor);
                 if (state == null || !(state.isAir() || state.is(Blocks.GLASS)
                         || y == 0 && state.getBlock() instanceof HeliostatBlock
                         || y == 0 && i == 1 && state.getBlock() instanceof DuskGlassBlock
