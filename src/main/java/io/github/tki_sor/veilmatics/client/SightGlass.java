@@ -63,6 +63,21 @@ public final class SightGlass {
         StandingColumn.clear();
     }
 
+    /// Brief impact at a real water outlet, for a machine's intake lip. A refill elsewhere
+    /// on the same network, a reversed stroke or an idle pressure head cannot trigger it.
+    public static float delivery(Level level, BlockPos pipe, Direction outlet) {
+        if (world != level || !level.hasChunkAt(pipe)) return 0;
+        var stroke = ACTIVE.get(pipe);
+        if (stroke == null || stroke.hot) return 0;
+        int bit = 1 << outlet.ordinal();
+        if ((stroke.route & bit) != 0 || (stroke.route & bit << 6) == 0) return 0;
+        long time = level.getGameTime(), age = time - Math.max(stroke.start, stroke.last);
+        if (age < 0 || age >= 12 || time > stroke.end) return 0;
+        var state = level.getBlockState(pipe);
+        return state.getBlock() instanceof FluidPipeBlock && state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(outlet))
+                ? 1f - age / 12f : 0;
+    }
+
     private static void accept(Level level, BlockPos pos, int ports, int flow) {
         select(level);
         int side = flow & 7;
