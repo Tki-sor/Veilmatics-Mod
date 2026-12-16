@@ -8,6 +8,7 @@ import io.github.tki_sor.veilmatics.server.ConveyorGeometry;
 import io.github.tki_sor.veilmatics.server.LandingHeadBlock;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock;
 import io.github.tki_sor.veilmatics.server.BeltCrown;
+import io.github.tki_sor.veilmatics.server.SpurArmBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlockEntity;
 import io.github.tki_sor.veilmatics.server.TwinOutfeedEntity;
@@ -72,6 +73,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         RunLight.@org.jspecify.annotations.Nullable Lens brake;
         @org.jspecify.annotations.Nullable PairingDrumFace drum;
         @org.jspecify.annotations.Nullable LotGateFace lot;
+        @org.jspecify.annotations.Nullable SplitterFace guide;
         int stopSlope;
         Direction stopDirection;
         Direction pusher;
@@ -102,6 +104,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         state.brake = null;
         state.drum = null;
         state.lot = null;
+        state.guide = null;
         state.push = false;
         state.ejectLift = 0;
         state.carriage = false;
@@ -137,7 +140,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         float age = (level.getGameTime() - entity.receivedAt()) + partialTicks;
         float progress = Math.clamp(age / entity.travelTicks(), 0F, 1F);
         var block = entity.getBlockState();
-        boolean fromSorter = false, fromPress = false, fromWing = false;
+        boolean fromSorter = false, fromPress = false, fromWing = false, sidePush = false;
         float lateral = 0;
         float loaderY = Float.NaN;
         if (progress < 1 && entry.getAxis().isHorizontal()) {
@@ -154,8 +157,9 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
                 if (table.guide(1) == table.guide(2))
                     lateral = (table.loadMask() == 2 ? -1 : 1) * TwinOutfeedRenderer.TWIN_OFFSET / 16F;
             }
-            fromSorter = feeder.getBlock() instanceof TransportBlock.Splitter
-                    || BeltCrown.centered(level, source, feeder);
+            var head = BeltCrown.head(level, source, feeder);
+            fromSorter = feeder.getBlock() instanceof TransportBlock.Splitter || head != null;
+            sidePush = head != null && SpurArmBlock.sideTo(head, entry.getOpposite());
             // Keep custom side outlets legal: only an open throat shows the lower die.
             fromPress = feeder.getBlock() instanceof MechanicalPressBlock
                     && feeder.getValue(MechanicalPressBlock.FACING).getAxis() == entry.getAxis()
@@ -241,7 +245,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
             state.throwDistance = Math.min(.35F, progress + .5F) * release;
             state.ejectLift = lift * release;
         }
-        if (fromSorter && progress < .2F) {
+        if (fromSorter && !sidePush && progress < .2F) {
             // Drive only the outlet that actually accepted this item. Adjacent sorters
             // can select different branches in the same tick. No new packet or timer.
             state.pusher = entry.getOpposite();
@@ -265,6 +269,8 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
             if (seat > 0) wing(state, entry, seat, lateral);
             return;
         }
+        if (block.is(ContentRegistry.SPLITTER.get()))
+            state.guide = SplitterFace.capture(entity, camera, level.getGameTime(), partialTicks, age);
         if (bend) progress = ConveyorMotion.turn(progress);
         boolean moving = age < entity.travelTicks();
         boolean belt = block.is(ContentRegistry.BELT.get()) && !splitter;
@@ -410,6 +416,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         if (state.carriage) LiftCarriage.submit(state, poses, collector);
         if (state.ejectLift > .002F) fingerLift(state, poses, collector);
         if (state.push) shuttle(state, poses, collector);
+        if (state.guide != null) state.guide.draw(poses, collector, state.lightCoords);
         if (state.stopLift > 0) detent(state, poses, collector);
         poses.pushPose();
         poses.translate(state.x, state.y, state.z);

@@ -148,6 +148,8 @@ public final class SplitterGameTests {
                 .thenExecute(() -> test.assertValueEqual(use(test, false, ItemStack.EMPTY), rule, "运送中只显示筛选条件"))
                 .thenExecuteAfter(24, () -> {
                     test.assertTrue(line.left.isEmpty() && line.right.isEmpty(), "正面堵塞不绕行");
+                    test.assertValueEqual(test.getBlockEntity(POS, TransportBlockEntity.class).splitGuide(),
+                            TransportBlockEntity.SplitGuide.FRONT, "正面挡爪对应筛中货物");
                     test.assertTrue(ItemStack.matches(test.getBlockEntity(POS, TransportBlockEntity.class).cargo(), cargo), "保留原货");
                     test.assertValueEqual(use(test, false, ItemStack.EMPTY),
                             Component.translatable("status.veilmatics.splitter.wait_front", name), "铜粒等正面出口");
@@ -160,6 +162,8 @@ public final class SplitterGameTests {
                 .thenExecuteAfter(48, () -> {
                     test.assertTrue(ItemStack.matches(line.front.getItem(0), cargo), "按类型筛选但保留货物名称");
                     test.assertValueEqual(line.front.countItem(Items.IRON_NUGGET), 0, "侧面堵塞不直行");
+                    test.assertValueEqual(test.getBlockEntity(POS, TransportBlockEntity.class).splitGuide(),
+                            TransportBlockEntity.SplitGuide.SIDES, "侧面挡爪不误报正面");
                     test.assertBlockProperty(POS, TransportBlock.OCCUPIED, true);
                     test.assertValueEqual(use(test, false, ItemStack.EMPTY),
                             Component.translatable("status.veilmatics.splitter.wait_side", name), "铁粒等侧面，仍显示铜粒筛样");

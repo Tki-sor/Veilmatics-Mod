@@ -286,18 +286,15 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         if (boiler) {
             float elapsed = age + partial;
             state.shaftAngle = entity.boilerAngle(elapsed);
-            // No free-running fire, even with reserve steam. A fractional
-            // dispatch lights the grate only for the real paid stroke.
+            /// The grate follows paid work. Only the wheel and embers coast for two ticks.
+            boolean stroke = state.active && elapsed >= 0;
+            state.active = stroke && elapsed < PowerWindow.TICKS;
             state.time += Math.floorMod(state.blockPos.hashCode(), 48);
-            state.firing = state.active ? Math.clamp((12f - elapsed) * .5f, 0f, 1f)
+            state.firing = stroke ? Math.clamp((PowerWindow.TICKS + 2f - elapsed) * .5f, 0f, 1f)
                     * (.6f + .4f * Math.min(1f, entity.shaftJ() / (float) Electrical.STORAGE_STEP_J)) : 0;
             state.flicker = state.firing > 0 && !WorkshopMotion.reduced() ? state.firing : 0;
-            state.vent = state.firing > 0 && state.blockPos.distToCenterSqr(camera) < 18 * 18 && WorkDust.enabled();
-            state.pilot = switch (state.mode) {
-                case ProcessBuffer.RUNNING -> RunLight.WORK.still();
-                case ProcessBuffer.IDLE -> RunLight.IDLE.still();
-                default -> RunLight.OFF.still();
-            };
+            state.vent = state.active && state.blockPos.distToCenterSqr(camera) < 18 * 18 && WorkDust.enabled();
+            state.pilot = pilot(state, state.active, entity.joules() > 0);
         }
         state.phase = boiler ? Math.clamp((float) entity.joules() / Electrical.STEAM_BATCH_J, 0f, 1f)
                 : CellMotion.phase(state.active, state.boosted, entity.joules(), age, partial);

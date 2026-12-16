@@ -92,14 +92,18 @@ final class BoilerWorks {
         }
 
         private void header(VesselRenderer.State state, boolean close) {
-            // The small window on the steam union is the running signal.
-            // Keep it visible beyond the distance at which grate fins fade.
             var lens = state.pilot;
-            box(lens.light(light),13.03f,13.62f,6.25f,13.88f,14.03f,.88f,lens.side(),lens.top());
-            if (!close) return;
-            if (eye.y() > 10.66f) throughGrate(state.shaftAngle);
+            int lit = lens.light(light);
+            box(lit,13.03f,13.62f,6.25f,13.88f,14.03f,.88f,lens.side(),lens.top());
+            if (eye.y() > 10.66f) {
+                /// The header can hide its own window. Catch the same light below
+                /// the travelling fins so it remains visible from either catwalk.
+                if (state.active) LiquidMesh.cap(pose,out,lit,2.24f,9.2f,4.74f,5.76f,7.62f,lens.side());
+                if (close) throughGrate(state.shaftAngle);
+            }
+            if (!state.vent) return;
             float t = state.time % 48f;
-            if (!state.vent || t >= 6) return;
+            if (t >= 6) return;
             t /= 6;
             float size = .14f + t * .18f;
             float x = 13.49f + t * .48f;

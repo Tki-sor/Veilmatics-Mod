@@ -97,7 +97,7 @@ public record MachinePorts(@Nullable PortStencil type, Direction front, long ove
         PowerCableBlock.refreshMachinePorts(level,pos,state);
         FluidPipeBlock.refreshMachinePorts(level, pos, state);
         SteamDuctBlock.renew(level, pos, state);
-        if (type == PortStencil.TWIN)
+        if (type == PortStencil.TWIN || ProcessBuffer.thermalOutlet(state) && old.side(Role.PRODUCT) != side(Role.PRODUCT))
             level.sendBlockUpdated(pos, state, state, net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
         if (type == PortStencil.LOCATOR || type == PortStencil.JIG) {
             level.scheduleTick(pos, state.getBlock(), 1);

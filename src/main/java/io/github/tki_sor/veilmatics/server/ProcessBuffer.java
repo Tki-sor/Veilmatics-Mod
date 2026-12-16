@@ -207,15 +207,6 @@ public final class ProcessBuffer extends EnergyBuffer {
                        boolean accelerated, int outlets, int assemblyTicks, @Nullable Role faultPort) {
         var unit = get(level, pos, false);
         if (unit == null || mode < 0 || mode > PAUSED) return;
-        if (mode == JAMMED) {
-            var state = unit.getBlockState();
-            var block = state.getBlock();
-            if (block instanceof AlloyFurnaceBlock || block instanceof RockCondenserBlock || block instanceof LavaLadleBlock) {
-                var front = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
-                var outlet = MachinePorts.resolved(level, pos, Role.PRODUCT, front);
-                outlets = CellEnvelope.port(front, outlet).pack(CellMotion.Port.RIGHT, false);
-            }
-        }
         if (mode != RUNNING && mode == unit.lamp && unit.program == recipe && unit.boosted == accelerated
                 && unit.outlets == outlets && unit.faultPort == faultPort) return;
         long now = level.getGameTime();
@@ -242,7 +233,19 @@ public final class ProcessBuffer extends EnergyBuffer {
     /// Only the first blocked socket is exposed. No stack, filter or stock count.
     public @Nullable Role faultPort() { return faultPort; }
     public int recipe() { return program; }
-    public int outlets() { return outlets; }
+    static boolean thermalOutlet(BlockState state) {
+        var block = state.getBlock();
+        return block instanceof AlloyFurnaceBlock || block instanceof RockCondenserBlock || block instanceof LavaLadleBlock;
+    }
+
+    /// Read the same tap for a stalled, working or newly loaded machine.
+    public int outlets() {
+        if (!(level instanceof ServerLevel server) || !thermalOutlet(getBlockState())) return outlets;
+        var front = getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING);
+        var outlet = MachinePorts.resolved(server, worldPosition, Role.PRODUCT, front);
+        return CellEnvelope.port(front, outlet).pack(CellMotion.Port.RIGHT, false);
+    }
+
     public int assemblyTicks() { return assemblyTicks; }
     public boolean accelerated() { return boosted; }
     public long sampleTick() { return sampleTick; }
@@ -853,7 +856,10 @@ public final class ProcessBuffer extends EnergyBuffer {
         if (faultPort != null) tag.putByte("fault_port", (byte)faultPort.ordinal());
         if (level instanceof ServerLevel server && getBlockState().getBlock() instanceof SteamEngineBlock)
             tag.putByte("outlets", SteamEngineBlock.connections(server, worldPosition, getBlockState()));
-        else if (outlets != CellMotion.Port.DEFAULT) tag.putByte("outlets", (byte) outlets);
+        else {
+            int current = outlets();
+            if (current != CellMotion.Port.DEFAULT) tag.putByte("outlets", (byte) current);
+        }
         if (boosted) tag.putBoolean("boost", true);
         if (mode() == RUNNING) {
             tag.putLong("sample_tick", sampleTick);

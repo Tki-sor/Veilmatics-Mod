@@ -21,6 +21,12 @@ public final class BeltCrown {
     }
 
     public static boolean centered(BlockGetter world, BlockPos at, BlockState bed) {
-        return goodBed(bed) && fits(world.getBlockState(at.above()), bed);
+        return head(world, at, bed) != null;
+    }
+
+    public static @Nullable BlockState head(BlockGetter world, BlockPos at, BlockState bed) {
+        if (!goodBed(bed)) return null;
+        var head = world.getBlockState(at.above());
+        return fits(head, bed) ? head : null;
     }
 }

@@ -1,7 +1,6 @@
 package io.github.tki_sor.veilmatics.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
@@ -236,6 +235,8 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
             var rim = drive.rim();
             if (rim.needsContact(now)) rim.sample(now, torque(world, pos, axis));
             state.turns = rim.turns(now, partial);
+            state.eye = MillWheel.eye(axis, camera.x - pos.getX() - .5, camera.y - pos.getY() - .5,
+                    camera.z - pos.getZ() - .5, state.turns);
         } else {
             Direction front = block.getValue(RiverPumpBlock.FACING);
             state.yaw = yaw(front);
@@ -338,7 +339,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         } else if (state.wheel) {
             poses.last().rotateDegrees(Axis.ZP, 360 * state.turns);
             out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE),
-                    (p, sink) -> wheel(p, sink, state));
+                    (p, sink) -> MillWheel.draw(p, sink, state));
         } else {
             poses.translate(-8, -8, -8);
             out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE),
@@ -348,44 +349,5 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
                     });
         }
         poses.popPose();
-    }
-
-    private static void wheel(PoseStack.Pose pose, VertexConsumer sink, State s) {
-        int light = s.lightCoords;
-        var rotation = pose.copy();
-        int count = s.far ? 6 : 12;
-        for (int i = 0; i < count; i++) {
-            // Twelve hardwood buckets carried by six spokes. The dark lip is on the trailing edge.
-            if ((i & 1) == 0 || s.far) {
-                LiquidMesh.volume(rotation, sink, light, -.82f, 2.15f, -1.1f, .82f, 7.1f, 1.1f,
-                        0xffde9c5d, 0xffa26741, 0xff623a2b);
-                if (s.close) {
-                    LiquidMesh.volume(rotation, sink, light, -.55f, 2.6f, -1.4f, .55f, 4.6f, 1.4f,
-                            0xffbdd4ce, 0xff708382, 0xff334657);
-                    LiquidMesh.volume(rotation, sink, light, -.38f, 3.05f, -1.57f, .38f, 3.84f, 1.57f,
-                            0xffffd48b, 0xffd48b4e, 0xff723c2b);
-                }
-            }
-            float half = s.far ? 2.65f : 1.8f;
-            LiquidMesh.volume(rotation, sink, light, -half, 6.37f, -2.8f, half, s.far ? 7.48f : 7.76f, 2.8f,
-                    (i & 1) == 0 ? 0xffbc8458 : 0xffab6d45, 0xff82442d, 0xff482b22);
-            if (!s.far) {
-                // Keep one pale tally paddle: the rotation remains legible on a small screen.
-                LiquidMesh.cap(rotation, sink, light, .96f, 7.79f, -2.8f, half, 2.8f,
-                        i == 0 ? 0xffffde96 : 0xffd79e64);
-            }
-            if (s.close) {
-                LiquidMesh.volume(rotation, sink, light, -1.72f, 6.67f, -3, -.72f, 7.78f, 3,
-                        0xff5c9999, 0xff416e72, 0xff253f49);
-                LiquidMesh.cap(rotation, sink, light, -1.72f, 7.81f, -3, -1.43f, 3, 0xff97c7bb);
-                LiquidMesh.cap(rotation, sink, light, -1.46f, 7.84f, -2.45f, -.93f, -1.93f, 0xfff2ca87);
-                LiquidMesh.cap(rotation, sink, light, -1.46f, 7.84f, 1.93f, -.93f, 2.45f, 0xfff2ca87);
-                float grain = ((i * 5) % 7) * .12f - .47f;
-                LiquidMesh.cap(rotation, sink, light, grain, 7.79f, -1.5f, grain+.37f, 1.91f, 0xff8c5838);
-                LiquidMesh.volume(rotation, sink, light, -1.7f, 6.02f, -2.55f, 1.7f, 6.63f, 2.55f,
-                        0xffcb824b, 0xff80452b, 0xff472919);
-            }
-            rotation.rotateDegrees(Axis.ZP, 360f / count);
-        }
     }
 }

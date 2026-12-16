@@ -155,6 +155,18 @@ public final class TransportBlockEntity extends BlockEntity {
         return filterBand == 0 ? ParcelItem.carries(stack, sample) : ParcelItem.exact(stack, sample, filterBand);
     }
 
+    public enum SplitGuide { ANY, FRONT, SIDES, CLOSED }
+
+    /// A filter constrains which way this load can leave. An unguided hub
+    /// commits to a particular receiver only after the receiver accepts it.
+    public SplitGuide splitGuide() {
+        if (cargo.isEmpty()) return SplitGuide.CLOSED;
+        var sample = filterItem();
+        if (sample == null) return SplitGuide.ANY;
+        if (sample == Items.AIR) return SplitGuide.CLOSED;
+        return splitMatch(cargo, sample) ? SplitGuide.FRONT : SplitGuide.SIDES;
+    }
+
     Component splitLabel(Item sample) {
         return ParcelItem.description(sample, filterBand);
     }

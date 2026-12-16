@@ -3,7 +3,7 @@
   "textures": {
     "particle": "veilmatics:block/belt_side",
     "top": "veilmatics:block/splitter_top",
-    "arrow": "veilmatics:block/workshop_teal",
+    "arrow": "veilmatics:block/workshop_steel",
     "side": "veilmatics:block/belt_side"
   },
   "elements": [
