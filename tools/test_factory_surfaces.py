@@ -28,6 +28,19 @@ class WorkshopSurfaces(unittest.TestCase):
                              for k in range(3) if k != axis)
                 self.assertLessEqual(common, 1e-6, f"overlapping {side} faces on {i} and {j}")
 
+    def test_press_slideway_stays_open_in_both_head_assemblies(self):
+        frame = elements("mechanical_press")
+        # Swept volume includes the two return pins' entire travel, not just the end positions.
+        # The crown is square: its bottom must clear both quarter-turns of the bridge.
+        for start, end in ((3.37, 7.59), (8.41, 12.63)):
+            lo, hi = (start, 15.34, 6.95), (end, 15.68, 9.05)
+            for piece in frame + elements("moon_crown"):
+                gap = max(max(lo[i]-piece["to"][i], piece["from"][i]-hi[i]) for i in range(3))
+                self.assertGreaterEqual(gap, -1e-6, f"pin blocked by {piece['from']}")
+            self.assertTrue(any(abs(piece["to"][0]-start) < .001 or abs(piece["from"][0]-end) < .001
+                                for piece in frame if piece["to"][1] >= hi[1]),
+                            "at rest each pin must seat against a fixed bearing")
+
     def test_press_clears_each_blank_and_both_upgrade_states(self):
         frame = elements("mechanical_press")
         for piece in frame:

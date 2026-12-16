@@ -85,6 +85,10 @@ public final class PressRuleTest {
                     float x = n / 64f;
                     float depth = PressStroke.extension(height, step, x);
                     check(depth >= 0 && depth <= 1, "压头越过下模或上止点");
+                    float pin = PressStroke.wedgeTip(depth);
+                    check(pin >= PressStroke.WEDGE_SEAT && 16 - 2 * pin >= .8f, "顶楔不能越过支座或在桥心相撞");
+                    check(depth != 0 || pin == PressStroke.WEDGE_SEAT, "停机复位时不能遗留出楔");
+                    check(depth < .99f || 16 - 2 * pin < 1, "压至最低时两侧仍要接近");
                     if (x >= 1) check(depth <= next + .0001f, "失去动力后不得追加冲程");
                 }
                 check(PressStroke.extension(height, step, 2) == 0, "停转须复位");

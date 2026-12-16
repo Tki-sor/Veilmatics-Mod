@@ -23,6 +23,13 @@ public final class PressStroke {
         return from + (target - from) * ease(steps);
     }
 
+    /// Model pixels measured from the side of the bridge. The inner faces never meet, even at
+    /// maximum impression. Drive both from the existing paid stroke, never from elapsed world time.
+    public static final float WEDGE_SEAT = 3.37f;
+    public static float wedgeTip(float extension) {
+        return WEDGE_SEAT + 4.22f * extension;
+    }
+
     private static float ease(float t) {
         return t * t * (3 - 2 * t);
     }
