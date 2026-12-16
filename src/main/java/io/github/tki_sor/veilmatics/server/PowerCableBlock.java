@@ -46,7 +46,8 @@ public final class PowerCableBlock extends PipeBlock {
     }
 
     static boolean isConsumer(BlockState state) {
-        return state.getBlock() instanceof ElectricWorkshopBlock || state.getBlock() instanceof MoonResonatorBlock
+        return state.getBlock() instanceof PowerInlet
+                || state.getBlock() instanceof ElectricWorkshopBlock || state.getBlock() instanceof MoonResonatorBlock
                 || state.getBlock() instanceof PoweredMineBlock || state.getBlock() instanceof AlloyFurnaceBlock
                 || state.getBlock() instanceof ElectricMotorBlock || state.getBlock() instanceof AmethystCollectorBlock
                 || state.getBlock() instanceof RiverPumpBlock || state.getBlock() instanceof RelayPumpBlock
@@ -55,6 +56,7 @@ public final class PowerCableBlock extends PipeBlock {
 
     /// face 从设备指向外部。合金炉的前、后、顶留给物料。
     private static boolean inputSide(BlockState state, Direction face) {
+        if (state.getBlock() instanceof PowerInlet inlet) return inlet.acceptsPower(state, face);
         if (state.getBlock() instanceof RockCondenserBlock)
             return face == state.getValue(RockCondenserBlock.FACING).getOpposite();
         if (state.getBlock() instanceof PoweredMineBlock) {
@@ -85,7 +87,7 @@ public final class PowerCableBlock extends PipeBlock {
         return !(state.getBlock() instanceof RockCondenserBlock) && isConsumer(state) && inputSide(state, face);
     }
 
-    static boolean isConductor(BlockState state) {
+    public static boolean isConductor(BlockState state) {
         return state.getBlock() instanceof PowerCableBlock || state.getBlock() instanceof PowerDisconnectBlock
                 || state.getBlock() instanceof FeederGovernorBlock;
     }

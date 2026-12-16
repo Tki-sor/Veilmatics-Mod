@@ -7,6 +7,7 @@ import io.github.tki_sor.veilmatics.server.ElectricMotorBlock;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
 import io.github.tki_sor.veilmatics.server.MachinePortsMenu;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
+import io.github.tki_sor.veilmatics.server.PowerInlet;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.ConveyorRoute;
 import io.github.tki_sor.veilmatics.server.PortStencil;
@@ -91,7 +92,7 @@ public final class WorkshopTarget {
     private static boolean inspectable(Minecraft mc, BlockState state) {
         if (PortStencil.of(state) != null) return true;
         var block = state.getBlock();
-        return (block instanceof TransportBlock || block instanceof PowerCableBlock
+        return (block instanceof TransportBlock || block instanceof PowerInlet || PowerCableBlock.isConductor(state)
                 || block instanceof FluidPipeBlock || block instanceof ElectricMotorBlock || ConveyorRoute.dock(state))
                 && mc.player != null && mc.player.isHolding(ContentRegistry.POWER_PROBE.get());
     }

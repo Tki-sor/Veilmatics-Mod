@@ -5,6 +5,7 @@ import io.github.tki_sor.veilmatics.server.WorksCrateBlock;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.AmethystCollectorBlock;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
+import io.github.tki_sor.veilmatics.server.PowerInlet;
 import io.github.tki_sor.veilmatics.server.PoweredMineBlock;
 import io.github.tki_sor.veilmatics.server.ShaftElbowBlock;
 import io.github.tki_sor.veilmatics.server.SluiceBlock;
@@ -173,7 +174,8 @@ public final class PlanPlacement {
     static boolean powerPort(BlockState base, Direction face, ItemStack held) {
         /// 凝岩器背口只接受铜缆；闸刀接在铜缆之外。
         if (base.is(ContentRegistry.ROCK_CONDENSER.get()) && !held.is(ContentRegistry.POWER_CABLE_ITEM.get())) return false;
-        return (!base.hasBlockEntity() || base.is(ContentRegistry.POWER_ACCUMULATOR.get()))
+        return (!base.hasBlockEntity() || base.is(ContentRegistry.POWER_ACCUMULATOR.get())
+                || base.getBlock() instanceof PowerInlet)
                 && PowerCableBlock.connects(face.getOpposite(), base);
     }
 
