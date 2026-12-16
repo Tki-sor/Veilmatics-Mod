@@ -150,6 +150,8 @@ import io.github.tki_sor.veilmatics.server.DispatchTableEntity;
 import io.github.tki_sor.veilmatics.server.StackerBlock;
 import io.github.tki_sor.veilmatics.server.StackerEntity;
 import io.github.tki_sor.veilmatics.server.WorksCrateBlock;
+import io.github.tki_sor.veilmatics.server.WeighPanBlock;
+import io.github.tki_sor.veilmatics.server.WeighPanEntity;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
 import io.github.tki_sor.veilmatics.server.SteamDuctBlock;
 import io.github.tki_sor.veilmatics.server.SaddlePipeBlock;
@@ -376,7 +378,7 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> SUN_RISER_ITEM = ITEMS.registerSimpleBlockItem(SUN_RISER);
     public static final DeferredBlock<SunRiserBlock.Crown> SUN_CROWN = BLOCKS.registerBlock(
             "sun_crown", SunRiserBlock.Crown::new, p -> machine(p).noOcclusion()
-                    .lightLevel(state -> state.getValue(SunRiserBlock.Crown.LIT) ? 11 : 0));
+                    .lightLevel(SunRiserBlock.Crown::brightness));
     public static final DeferredItem<BlockItem> SUN_CROWN_ITEM = ITEMS.registerSimpleBlockItem(SUN_CROWN);
     public static final DeferredBlock<HeliostatBlock> HELIOSTAT = BLOCKS.registerBlock(
             "heliostat", HeliostatBlock::new, p -> machine(p).noOcclusion());
@@ -786,6 +788,11 @@ public final class ContentRegistry {
     public static final DeferredBlock<WorksCrateBlock> WORKS_CRATE = BLOCKS.registerBlock(
             "works_crate", WorksCrateBlock::new, ContentRegistry::machine);
     public static final DeferredItem<BlockItem> WORKS_CRATE_ITEM = ITEMS.registerSimpleBlockItem(WORKS_CRATE);
+    public static final DeferredBlock<WeighPanBlock> WEIGH_PAN = BLOCKS.registerBlock(
+            "weigh_pan", WeighPanBlock::new, properties -> machine(properties).noOcclusion());
+    public static final DeferredItem<BlockItem> WEIGH_PAN_ITEM = ITEMS.registerSimpleBlockItem(WEIGH_PAN);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<WeighPanEntity>> WEIGH_PAN_BED =
+            ENTITIES.register("weigh_pan_bed", () -> new BlockEntityType<>(WeighPanEntity::new, WEIGH_PAN.get()));
     public static final DeferredBlock<InsetLampBlock> INSET_LAMP = BLOCKS.registerBlock(
             "inset_lamp", InsetLampBlock::new,
             p -> machine(p).lightLevel(state -> state.getValue(WorkLampBlock.LIT) ? 11 : 0));

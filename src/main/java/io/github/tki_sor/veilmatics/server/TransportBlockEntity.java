@@ -352,6 +352,7 @@ public final class TransportBlockEntity extends BlockEntity {
         // general stockpile for the first belt on the output socket.
         if (endpoint instanceof AssemblyBed) return null;
         if (endpoint instanceof TransferTrayEntity tray) return tray.active(server) ? tray : null;
+        if (endpoint instanceof WeighPanEntity pan) return pan.active(server) ? pan : null;
         if (!(endpoint instanceof RandomizableContainerBlockEntity box) || box.getLootTable() != null) return null;
         var state = box.getBlockState();
         if (WorksCrateBlock.accepts(state)) return box.getType() == BlockEntityTypes.BARREL ? box : null;

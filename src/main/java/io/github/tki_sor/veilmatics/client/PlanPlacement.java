@@ -677,6 +677,28 @@ public final class PlanPlacement {
                 ? bounds.max(face.getAxis()) : bounds.min(face.getAxis()));
     }
 
+    /// An existing crossing can hide the offset normally used to express an
+    /// exit. A planned belt has an explicit direction, so a visible corner of
+    /// the same solid floor tile is just as good. Never try its neighbour or
+    /// a machine, nor reach through another belt. Keep the ordinary hit checks.
+    private static BlockHitResult floorCorner(ClientLevel level, BlockPos support,
+                                               Vec3 eye, BlockHitResult first) {
+        var player = Minecraft.getInstance().player;
+        int sx = eye.x < support.getX() + .5 ? 1 : -1;
+        int sz = eye.z < support.getZ() + .5 ? 1 : -1;
+        for (int i = 0; i < 4; i++) {
+            var point = Vec3.atCenterOf(support).add(
+                    (i & 1) == 0 ? sx * .375 : -sx * .375, .5,
+                    (i & 2) == 0 ? sz * .375 : -sz * .375);
+            if (!WorkshopPicking.inReach(eye, point, player.blockInteractionRange())) continue;
+            var end = point.add(point.subtract(eye).scale(.001));
+            var hit = level.clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
+            if (hit.getType() == HitResult.Type.BLOCK && !hit.isInside()
+                    && hit.getDirection() == Direction.UP && hit.getBlockPos().equals(support)) return hit;
+        }
+        return first;
+    }
+
     private static @Nullable Attempt against(BlockPos pos, Direction face, @Nullable BlockState projected,
                                               @Nullable BlockState desired, int lift, @Nullable Set<BlockPos> siblings) {
         if (desired != null && inlinePart(desired)
@@ -780,6 +802,12 @@ public final class PlanPlacement {
         if (!WorkshopPicking.inReach(eye, point, player.blockInteractionRange())) return null;
         var end = point.add(point.subtract(eye).scale(0.001));
         var hit = level.clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
+        if (projected == null && siblings == null && lift == 0 && face == Direction.UP
+                && desired != null && desired.is(ContentRegistry.BELT.get()) && !base.hasBlockEntity()
+                && hit.getType() == HitResult.Type.BLOCK && !hit.isInside()
+                && !support.equals(hit.getBlockPos()) && Block.isShapeFullBlock(shape)) {
+            hit = floorCorner(level, support, eye, hit);
+        }
         if (siblings != null) {
             var floor = base.getBlock().getClass();
             if (floor != Block.class && floor != RotatedPillarBlock.class && !base.is(Blocks.GRASS_BLOCK)) return null;

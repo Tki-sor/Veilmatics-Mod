@@ -1,10 +1,28 @@
 {
   "variants": {
-    "lit=false": {
+    "gain=0,lit=false": {
       "model": "veilmatics:block/sun_crown"
     },
-    "lit=true": {
+    "gain=1,lit=false": {
+      "model": "veilmatics:block/sun_crown"
+    },
+    "gain=2,lit=false": {
+      "model": "veilmatics:block/sun_crown"
+    },
+    "gain=3,lit=false": {
+      "model": "veilmatics:block/sun_crown"
+    },
+    "gain=0,lit=true": {
+      "model": "veilmatics:block/sun_crown_ember"
+    },
+    "gain=1,lit=true": {
+      "model": "veilmatics:block/sun_crown_brass"
+    },
+    "gain=2,lit=true": {
       "model": "veilmatics:block/sun_crown_live"
+    },
+    "gain=3,lit=true": {
+      "model": "veilmatics:block/sun_crown_noon"
     }
   }
 }

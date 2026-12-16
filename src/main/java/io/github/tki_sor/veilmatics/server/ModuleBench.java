@@ -15,7 +15,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 /// press share a drive but not two loads. A locator does not sell a second kit.
 public record ModuleBench(int itemId, int watts, int sampleTicks, int items, int batches,
                    int milliItemsPerMinute, Stop stop, int supply) {
-    public enum Stop { UNKNOWN, IDLE, RUNNING, MATERIAL, OUTPUT, POWER, WATER, PAUSED, AXLE, CALIBRATING, OUT_OF_REACH, REPLACED }
+    public enum Stop { UNKNOWN, IDLE, RUNNING, MATERIAL, OUTPUT, POWER, WATER, PAUSED, AXLE, CALIBRATING, OUT_OF_REACH, REPLACED, DRAWING }
 
     static final ModuleBench NONE = new ModuleBench(0, -1, 0, 0, 0, 0, Stop.UNKNOWN);
 

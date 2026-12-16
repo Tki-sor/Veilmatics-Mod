@@ -17,6 +17,18 @@ final class StructureModules implements ModuleRule {
                 || state.is(ContentRegistry.WORK_LAMP.get()) || state.is(ContentRegistry.INSET_LAMP.get());
     }
 
+    /// Plain steelwork and inset lenses have no inventory, order or controller.
+    /// A configurable work lamp is deliberately not a blank structural part.
+    /// Neither copy water into a refund nor erase a source when lifting a deck.
+    @Override public boolean removable(Source source) {
+        var state = source.live();
+        if (state.hasBlockEntity() || !state.getFluidState().isEmpty()) return false;
+        return state.is(ContentRegistry.MILL_FLOOR.get()) || state.is(ContentRegistry.BAY_PANEL.get())
+                || state.is(ContentRegistry.SERVICE_DECK.get()) || state.is(ContentRegistry.GUARD_RAIL.get())
+                || state.is(ContentRegistry.PIER_COLUMN.get()) || state.is(ContentRegistry.GALLERY_TRUSS.get())
+                || state.is(ContentRegistry.INSET_LAMP.get());
+    }
+
     @Override
     public BlockState shell(BlockState live) {
         if (live.getBlock() instanceof WorkLampBlock)

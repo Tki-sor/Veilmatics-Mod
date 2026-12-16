@@ -95,6 +95,47 @@ public final class PowerModuleTest {
         });
     }
 
+    private static boolean lift(GameTestHelper test, BlockPos local) {
+        var level = test.getLevel();
+        var pos = test.absolutePos(local);
+        return GRID.removable(new ModuleRule.Source(level, pos, level.getBlockState(pos), null, pos::equals));
+    }
+
+    private static void emptyRecovery(GameTestHelper test) {
+        var level = test.getLevel();
+        var wire = new BlockPos(3, 1, 11);
+        test.setBlock(wire, POWER_CABLE.get());
+        test.assertTrue(lift(test, wire), "Cold wire can be recovered");
+        var circuit = PowerCircuit.of(level, true);
+        var feeder = test.absolutePos(wire);
+        circuit.record(feeder, level.getGameTime(), 1, 1000, 1000, 0, 0);
+        test.assertTrue(!lift(test, wire), "A starved line is not idle");
+
+        var bridge = wire.east(2);
+        test.setBlock(bridge, WIRE_BRIDGE.get());
+        test.assertTrue(lift(test, bridge), "Idle crossover");
+        circuit.record(test.absolutePos(bridge), level.getGameTime(), 2, 500, 500, 100, 0, true);
+        test.assertTrue(!lift(test, bridge), "Current underneath must block recovery of both lanes");
+
+        var bank = bridge.east(2);
+        test.setBlock(bank, POWER_ACCUMULATOR.get());
+        var cabinet = test.absolutePos(bank);
+        var state = level.getBlockState(cabinet);
+        test.assertTrue(EnergyBuffer.storeJ(level, cabinet, state, 0) && lift(test, bank), "Empty cabinet");
+        test.assertTrue(EnergyBuffer.storeJ(level, cabinet, state, 1) && !lift(test, bank),
+                "One real joule matters even before the external indicator catches up");
+        test.assertValueEqual(EnergyBuffer.storedJ(level, cabinet, level.getBlockState(cabinet)), 1,
+                "Review cannot discharge stored energy");
+
+        var starter = bank.east(2);
+        test.setBlock(starter, FLYWHEEL_STARTER.get());
+        var spring = test.absolutePos(starter);
+        test.assertTrue(EnergyBuffer.storeJ(level, spring, level.getBlockState(spring), 1)
+                && !lift(test, starter), "A partially wound spring stays behind");
+        test.setBlock(starter.east(2), THERMAL_BREAKER.get());
+        test.assertTrue(!lift(test, starter.east(2)), "Devices with unaccounted thermal state stay installed");
+    }
+
     private static void check(GameTestHelper test) {
         var level = test.getLevel();
         var origin = new BlockPos(2, 2, 3);
@@ -134,6 +175,11 @@ public final class PowerModuleTest {
         test.setBlock(p.south(2), driver);
         var selected = Set.of(unit, unit.south(), unit.south(2));
         test.assertValueEqual(GRID.shell(driver).getValue(ElectricMotorBlock.WORK), 0, "Motor credit stays behind");
+        test.assertTrue(lift(test, p.south()), "Plain shaft has no variable stock");
+        test.assertTrue(!lift(test, p.south(2)), "Charged motor cannot be recovered");
+        test.setBlock(at.south(), ELECTRIC_MOTOR.get().defaultBlockState());
+        test.assertTrue(lift(test, at.south()), "No rotor credit and no load");
+        emptyRecovery(test);
         for (boolean fast : new boolean[]{false, true}) {
             var state = press.setValue(MechanicalPressBlock.UPGRADED, fast);
             var train = new ModuleRule.Source(level, unit, state, null, selected::contains);

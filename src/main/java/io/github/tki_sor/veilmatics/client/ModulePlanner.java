@@ -1,10 +1,12 @@
 package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.ModuleForecast;
 import io.github.tki_sor.veilmatics.server.ModuleIssue;
 import io.github.tki_sor.veilmatics.server.ModuleNet.Action;
 import io.github.tki_sor.veilmatics.server.ModuleNet.Report;
 import io.github.tki_sor.veilmatics.server.ModuleNet.Request;
+import io.github.tki_sor.veilmatics.server.ModuleShelf;
 import io.github.tki_sor.veilmatics.server.ModuleTrial;
 import io.github.tki_sor.veilmatics.simulation.ModuleSpan;
 import net.minecraft.client.Minecraft;
@@ -35,6 +37,7 @@ public final class ModulePlanner {
     private boolean dragging;
     @Nullable BlockPos origin, pointer, pinned;
     @Nullable Report source, review, shown;
+    private ModuleForecast.@Nullable Line highlight;
     @Nullable ModuleIssue notice;
     @Nullable BlockPos problem;
     int turns, gap = 1, built;
@@ -46,6 +49,9 @@ public final class ModulePlanner {
 
     @SubscribeEvent
     static void register(RegisterClientPayloadHandlersEvent event) {
+        event.register(ModuleShelf.Index.TYPE, (reply, context) -> {
+            if (Minecraft.getInstance().gui.screen() instanceof ModuleShelfScreen shelf) shelf.receive(reply);
+        });
         event.register(ModuleTrial.Log.TYPE, (report, context) -> {
             if (Minecraft.getInstance().gui.screen() instanceof ModuleTrialScreen book) book.receive(report);
         });
@@ -130,6 +136,31 @@ public final class ModulePlanner {
         }
     }
 
+    /// Filed sheets restore the stencil, never an old site's pin or price.
+    boolean recall(Report report, ModuleShelf.Binding layout) {
+        if (current() != this || busy() || report.action() != Action.CAPTURE || report.issue() != ModuleIssue.CLEAR
+                || report.cells().isEmpty() || report.ticket() <= 0) return false;
+        waiting = null;
+        pinned = origin = last = null;
+        dragging = false;
+        highlight = null;
+        source = report;
+        turns = layout.turns();
+        gap = layout.gap();
+        repeat = layout.repeat();
+        built = 0;
+        invalidate();
+        ModuleHud.firstPage();
+        return true;
+    }
+
+    void highlight(ModuleForecast.@Nullable Line line) {
+        if (source == null || line != null && !source.limits().contains(line)) return;
+        highlight = line;
+    }
+
+    ModuleForecast.@Nullable Line highlight() { return highlight; }
+
     private void invalidate() {
         review = shown = null;
         problem = null;
@@ -173,6 +204,7 @@ public final class ModulePlanner {
         waiting = null;
         if (report.action() == Action.CAPTURE) {
             if (report.issue() == ModuleIssue.CLEAR && !report.cells().isEmpty()) {
+                highlight = null;
                 source = report;
                 invalidate();
                 turns = 0;
@@ -241,6 +273,7 @@ public final class ModulePlanner {
         origin = pinned = last = null;
         turns = built = 0;
         source = null;
+        highlight = null;
         dragging = false;
         invalidate();
         ModuleHud.firstPage();
@@ -248,6 +281,7 @@ public final class ModulePlanner {
 
     void back() {
         if (busy()) return;
+        if (highlight != null) { highlight = null; return; }
         if (pinned != null) {
             pinned = last = null;
             invalidate();

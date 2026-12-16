@@ -69,7 +69,7 @@ public record ValleyReading(long time, Bin quay, Car rope, Bin landing, Cell fir
 
     private static Bin bin(ServerLevel world, BlockPos pos, Item item) {
         if (!FreightBay.online(world, pos)) return new Bin(State.OFFLINE, 0);
-        if (!world.getBlockState(pos).is(WORKS_CRATE.get())) return new Bin(State.MISSING, 0);
+        if (!WorksCrateBlock.dock(world.getBlockState(pos))) return new Bin(State.MISSING, 0);
         var box = FreightBay.find(world, pos);
         if (box == null) return new Bin(State.STOPPED, 0);
         int pieces = box.countItem(item);

@@ -47,6 +47,10 @@ public final class RopewayStationEntity extends BlockEntity {
     }
 
     public Direction face() { return getBlockState().getValue(RopewayStationBlock.FACING); }
+    boolean unriggedForRemoval() {
+        return span == null && joint == 0 && stroke == 0 && wallet == 0 && bill == 0 && basket.isEmpty();
+    }
+
     public @Nullable RopeSpan span() { return span; }
     public boolean drive() { return drive; }
     public boolean otherLane() { return otherLane; }

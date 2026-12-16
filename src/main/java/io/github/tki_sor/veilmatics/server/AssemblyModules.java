@@ -30,6 +30,7 @@ final class AssemblyModules implements ModuleRule {
             case StockGateBlock gate -> true;
             case StockSensorBlock sensor -> true;
             case WorksCrateBlock crate -> true;
+            case WeighPanBlock pan -> true;
             default -> false;
         };
     }
@@ -79,7 +80,8 @@ final class AssemblyModules implements ModuleRule {
             var face = state.getValue(TransferTrayBlock.FACE);
             return code + 1 + Math.floorMod(face.get2DDataValue() - side.get2DDataValue(), 4);
         }
-        if (WorksCrateBlock.accepts(state) || state.getBlock() instanceof PalletRackBlock) return BULK;
+        if (WorksCrateBlock.accepts(state) || state.getBlock() instanceof WeighPanBlock
+                || state.getBlock() instanceof PalletRackBlock) return BULK;
         if (state.getBlock() instanceof TransportBlock.Belt) {
             boolean fits = take ? TransportBlock.output(state) == side.getOpposite()
                     && ConveyorGeometry.slope(state) != TransportBlock.Slope.UP
@@ -155,6 +157,7 @@ final class AssemblyModules implements ModuleRule {
             case PalletRackEntity bay -> bay.isLocked() ? Note.EMPTY : dial(bay.tag());
             case StackerEntity fork -> dial(fork.sample(), fork.batch(), fork.sampleBand());
             case PickingEntity desk -> dial(desk.target(), desk.requested());
+            case WeighPanEntity pan -> Note.of(pan.limit());
             case StockGateEntity gate -> dial(gate.sample(), gate.dialReserve(), gate.lot());
             case BandingEntity band -> dial(band.sample(), band.lot());
             case null, default -> Note.EMPTY;
@@ -173,6 +176,9 @@ final class AssemblyModules implements ModuleRule {
 
     @Override public boolean valid(Site s) {
         for (var id : s.note().ids()) if (BuiltInRegistries.ITEM.getOptional(id).isEmpty()) return false;
+        if (s.state().getBlock() instanceof WeighPanBlock)
+            return s.note().ids().isEmpty() && s.note().numbers().size() == 1
+                    && s.note().number(0) >= 1 && s.note().number(0) <= WeighPanEntity.MAX;
         if (s.state().getBlock() instanceof PalletRackBlock) {
             var base = s.planned(s.pos().below());
             if (base != null && base.getBlock() instanceof PalletFrameBlock
@@ -208,6 +214,7 @@ final class AssemblyModules implements ModuleRule {
             case PalletRackEntity bay -> bay.label(s.level(), filter);
             case StackerEntity fork -> fork.installRequest(filter, note.number(0), note.number(1));
             case PickingEntity desk -> desk.installSample(filter, note.number(0));
+            case WeighPanEntity pan -> pan.isEmpty() && pan.setLimit(note.number(0));
             case StockGateEntity gate -> gate.installStop(filter, note.number(0), note.number(1));
             case BandingEntity band -> band.installJaw(filter, note.number(0));
             case null -> !s.state().hasBlockEntity();

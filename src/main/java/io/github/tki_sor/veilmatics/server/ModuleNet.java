@@ -51,7 +51,8 @@ public final class ModuleNet {
     public record Capacity(int item, int milliPerMinute) {}
     public record Report(int sequence, Action action, long ticket, int turns, BlockPos pin, BlockPos problem,
                          ModuleIssue issue, ModuleSpan span, List<Ink> cells, List<Material> parts,
-                         List<Capacity> products, int watts, int supply, boolean creative)
+                         List<Capacity> products, List<ModuleForecast.Line> limits,
+                         int watts, int supply, boolean creative)
             implements CustomPacketPayload {
         public static final Type<Report> TYPE = new Type<>(id("module_draft"));
         static final StreamCodec<ByteBuf, Report> CODEC = StreamCodec.of(ModuleNet::write, ModuleNet::read);
@@ -70,10 +71,12 @@ public final class ModuleNet {
     }
 
     @SubscribeEvent public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToServer(Request.TYPE, Request.CODEC, ModuleSession::receive)
+        event.registrar("2").playToServer(Request.TYPE, Request.CODEC, ModuleSession::receive)
                 .playToClient(Report.TYPE, Report.CODEC)
                 .playToServer(ModuleTrial.Ask.TYPE, ModuleTrial.Ask.CODEC, ModuleSession::compare)
-                .playToClient(ModuleTrial.Log.TYPE, ModuleTrial.Log.CODEC);
+                .playToClient(ModuleTrial.Log.TYPE, ModuleTrial.Log.CODEC)
+                .playToServer(ModuleShelf.Ask.TYPE, ModuleShelf.Ask.CODEC, ModuleSession::browse)
+                .playToClient(ModuleShelf.Index.TYPE, ModuleShelf.Index.CODEC);
     }
 
     private static void write(ByteBuf out, Report r) {
@@ -91,6 +94,14 @@ public final class ModuleNet {
         for (var row : r.parts) b.writeVarInt(row.item).writeVarInt(row.count).writeVarInt(row.held);
         b.writeVarInt(r.products.size());
         for (var product : r.products) b.writeVarInt(product.item).writeVarInt(product.milliPerMinute);
+        if (r.action == Action.CAPTURE) {
+            b.writeVarInt(r.limits.size());
+            for (var cap : r.limits) {
+                b.writeVarInt(cap.terminal()).writeVarInt(cap.limiting());
+                b.writeVarInt(cap.materialId()).writeVarInt(cap.itemId());
+                b.writeVarInt(cap.ratedMilli()).writeVarInt(cap.ceilingMilli());
+            }
+        }
         b.writeVarInt(r.watts).writeVarInt(r.supply).writeBoolean(r.creative);
     }
 
@@ -127,7 +138,18 @@ public final class ModuleNet {
         count = size(b, ModuleSpan.CELLS);
         var products = new ArrayList<Capacity>(count);
         for (int i = 0; i < count; i++) products.add(new Capacity(b.readVarInt(), b.readVarInt()));
+        count = action == Action.CAPTURE ? size(b, cells.size()) : 0;
+        var limits = new ArrayList<ModuleForecast.Line>(count);
+        for (int i = 0; i < count; i++) {
+            int terminal = b.readVarInt(), limiting = b.readVarInt(), material = b.readVarInt();
+            int item = b.readVarInt(), rated = b.readVarInt(), ceiling = b.readVarInt();
+            if (terminal < 0 || terminal >= cells.size() || limiting < 0 || limiting >= cells.size()
+                    || material < 0 || item <= 0 || ceiling <= 0 || ceiling >= rated)
+                throw new IllegalArgumentException("Invalid feed constraint");
+            limits.add(new ModuleForecast.Line(terminal,limiting,material,item,rated,ceiling));
+        }
         return new Report(sequence, action, ticket, turns, pin, problem, fault, span,
-                List.copyOf(cells), List.copyOf(parts), List.copyOf(products), b.readVarInt(), b.readVarInt(), b.readBoolean());
+                List.copyOf(cells), List.copyOf(parts), List.copyOf(products), List.copyOf(limits),
+                b.readVarInt(), b.readVarInt(), b.readBoolean());
     }
 }

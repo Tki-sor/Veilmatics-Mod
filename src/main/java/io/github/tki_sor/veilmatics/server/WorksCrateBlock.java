@@ -33,7 +33,8 @@ public final class WorksCrateBlock extends BarrelBlock {
     /// mechanics (facing, loot tables, furnace reserve) keep the strict check.
     public static boolean dock(BlockState state) {
         // Subclasses include closed process stations, not open storage.
-        return accepts(state) || state.getBlock().getClass() == TransferTrayBlock.class;
+        return accepts(state) || state.getBlock().getClass() == TransferTrayBlock.class
+                || state.getBlock() instanceof WeighPanBlock;
     }
 
     /// Keep automation's narrow whitelist. Other BarrelBlock subclasses can

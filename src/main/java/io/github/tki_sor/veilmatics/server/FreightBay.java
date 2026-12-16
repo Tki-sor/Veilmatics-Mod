@@ -23,6 +23,7 @@ final class FreightBay {
         if (!online(level, pos)) return null;
         var state = level.getBlockState(pos);
         var target = TransportBlockEntity.present(level, pos);
+        if (target instanceof WeighPanEntity pan) return pan.active(level) ? pan : null;
         if (target instanceof BaseContainerBlockEntity box && target.getBlockState() == state
                 && pos.equals(box.getBlockPos()) && box.getLevel() == level && !box.isLocked()) {
             if (box instanceof PalletRackEntity && state.is(ContentRegistry.PALLET_RACK.get())) return box;

@@ -139,6 +139,7 @@ public final class WorkshopItemTooltips {
                 about(YARD_LENS_ITEM, "line", "power"),
                 about(INSET_LAMP_ITEM, "strip", "tooltip.veilmatics.lamp.contact", "casing"),
                 about(WORKS_CRATE_ITEM, "casing"),
+                about(WEIGH_PAN_ITEM, "pan", "stop", "output"),
                 about(PALLET_RACK_ITEM, "doors", "ticket"),
                 about(DEMAND_FEEDER_ITEM, "route", "meter", "line"),
                 about(STOCK_CAROUSEL_ITEM, "stores", "power", "recover"),

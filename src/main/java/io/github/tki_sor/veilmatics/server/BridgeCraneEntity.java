@@ -113,6 +113,10 @@ public final class BridgeCraneEntity extends BlockEntity {
         if (comparator) ComparatorOutput.updateTransport(level, worldPosition, state.getBlock());
     }
 
+    boolean parkedForRemoval() {
+        return atHome() && cargo.isEmpty() && creditJ == 0 && !ordered && runway == 0 && status != Status.UNKNOWN;
+    }
+
     private boolean atHome() { return travel.phase() == Phase.HOME; }
 
     int step(ServerLevel level) {

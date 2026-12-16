@@ -35,7 +35,14 @@ public final class WorkshopGait {
         // quantisation at an arbitrary camera angle.
         if (Math.abs(gap) >= 179.9999f) gap = -180;
         float speed = Math.min(54, 8 + .56f * Math.abs(gap));
-        return from + Math.clamp(gap, -speed, speed);
+        return Mth.wrapDegrees(from + Math.clamp(gap, -speed, speed));
+    }
+
+    /// Keep both ends of a render span on the same revolution. If only
+    /// the current angle wraps, normal interpolation can take the long
+    /// way round; if neither wraps, laps accumulate into large floats.
+    static float previous(float from, float to) {
+        return to + Mth.wrapDegrees(from - to);
     }
 
     static void settle() {
@@ -46,9 +53,12 @@ public final class WorkshopGait {
         // bearing from velocity. At a reversal that velocity still points
         // backwards. Blend only the two rendering joints, using last
         // tick's pose so frame rate, pauses and key repeat cannot steer.
-        float yaw = player.getYRot();
+        float yaw = Mth.wrapDegrees(player.getYRot());
         float body = step(player.yBodyRotO, yaw);
+        float head = body + Math.clamp(Mth.wrapDegrees(yaw - body), -14, 14);
+        player.yBodyRotO = previous(player.yBodyRotO, body);
+        player.yHeadRotO = previous(player.yHeadRotO, head);
         player.setYBodyRot(body);
-        player.setYHeadRot(body + Math.clamp(Mth.wrapDegrees(yaw - body), -14, 14));
+        player.setYHeadRot(head);
     }
 }

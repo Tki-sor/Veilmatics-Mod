@@ -31,6 +31,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 
 @EventBusSubscriber(modid = Veilmatics.MOD_ID)
 public final class ModuleBuildTest {
+    private static final Identifier SHELF = id("module_shelf");
     private static final Identifier TRIAL = id("module_trial");
     private static final Identifier QUOTES = id("module_quotes");
     private static final Identifier FLOOR = id("module_floor");
@@ -40,6 +41,7 @@ public final class ModuleBuildTest {
 
     @SubscribeEvent public static void functions(RegisterEvent event) {
         event.register(Registries.TEST_FUNCTION, r -> {
+            r.register(SHELF, ModuleBuildTest::shelf);
             r.register(TRIAL, ModuleBuildTest::trial);
             r.register(TURN, ModuleBuildTest::turn);
             r.register(FLOOR, ModuleBuildTest::floor);
@@ -50,7 +52,7 @@ public final class ModuleBuildTest {
 
     @SubscribeEvent public static void register(RegisterGameTestsEvent event) {
         var env = event.registerEnvironment(TURN);
-        for (var key : List.of(TURN, EDGE, QUOTES, FLOOR, TRIAL)) {
+        for (var key : List.of(TURN, EDGE, QUOTES, FLOOR, TRIAL, SHELF)) {
             var test = new TestData<>(env, id("workshop_test"), 60, 0, true);
             event.registerTest(key, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, key), test));
         }
@@ -206,6 +208,101 @@ public final class ModuleBuildTest {
         var closed = command(forms,player,14,ModuleNet.Action.REVIEW,cut.ticket(),0,1,dst,dst);
         t.assertValueEqual(closed.issue(),ModuleIssue.EXPIRED,"Forgotten live drawings expire");
         System.out.println("MODULE/QUOTE wire=14 active=true refused_unpaid=true changed_cell=kept expired=true debit=1");
+        t.succeed();
+    }
+
+    private static ModuleShelf.Index browse(ModuleSession session, FakePlayer actor, ModuleShelf.Command command,
+            int slot, long revision, long ticket) {
+        actor.tickCount += 5;
+        var binding = new ModuleShelf.Binding(1, 7, SOUTH);
+        var ask = new ModuleShelf.Ask(actor.tickCount, command, slot, revision, ticket, binding, "  三号母线  ");
+        var result = session.browse(actor,wire(ModuleShelf.Ask.CODEC,ask));
+        if (result == null) throw new AssertionError("No filing reply for " + command);
+        return wire(ModuleShelf.Index.CODEC, result);
+    }
+
+    /// A nested data round trip, followed by paid construction from a new
+    /// receipt. Neither slot numbers nor old price keys authorise a build.
+    private static void shelf(GameTestHelper t) {
+        var level = t.getLevel();
+        var from = new BlockPos(2, 2, 2);
+        var to = new BlockPos(7, 2, 2);
+        var src = t.absolutePos(from);
+        var dst = t.absolutePos(to);
+        var player = worker(t, src.south(2).east(2));
+        var belt = BELT.get().defaultBlockState().setValue(TransportBlock.FACING, EAST).setValue(TransportBlock.UPGRADED, true);
+        var press = MECHANICAL_PRESS.get().defaultBlockState().setValue(MechanicalPressBlock.FACING, EAST)
+                .setValue(MechanicalPressBlock.UPGRADED, true).setValue(MechanicalPressBlock.PROGRESS, 5);
+        var split = SPLITTER.get().defaultBlockState().setValue(TransportBlock.FACING, EAST);
+        t.setBlock(from, belt);
+        t.setBlock(from.east(), press);
+        t.setBlock(from.east(2), split);
+        t.setBlock(from.east(3), Blocks.BARREL);
+        t.setBlock(from.east().above(2), CRANE_RAIL.get());
+        t.setBlock(to.south().above(2), CRANE_RAIL.get());
+        var marker = BuiltInRegistries.ITEM.getKey(Items.COPPER_INGOT);
+        var old = (TransportBlockEntity)level.getBlockEntity(src.east(2));
+        t.assertTrue(old != null && old.restoreFilter(marker, 12), "Source parcel label");
+        var bin = (Container)level.getBlockEntity(src.east(3));
+        bin.setItem(0, new ItemStack(Items.COPPER_INGOT, 17));
+        var wiring = MachinePorts.resolve(level, src.east(), press).with(FEED, UP).with(PRODUCT, SOUTH);
+        t.assertTrue(wiring.write(level, src.east(), press), "Explicit two-face press");
+        var group = ModuleDrawing.capture(player, src, src.east(3));
+        var session = new ModuleSession();
+        var draft = command(session,player,1,ModuleNet.Action.CAPTURE,0,0,0,src,src.east(3));
+        t.assertValueEqual(draft.issue(), ModuleIssue.CLEAR, "Survey before filing");
+        var id = draft.ticket();
+        var saved = browse(session,player,ModuleShelf.Command.KEEP,3,0,id);
+        t.assertValueEqual(saved.result(), ModuleShelf.Result.KEPT, "File survey, not inventory");
+        var entry = saved.at(3);
+        t.assertTrue(entry != null && entry.name().equals("三号母线") && entry.cells()==4 && entry.width()==1
+                && entry.depth()==4 && entry.rows().equals(List.of(1,1,1,1)) && entry.layout().gap()==7
+                && entry.layout().repeat()==SOUTH, "Thumbnail, gap and rotation");
+        long version = saved.revision();
+        var stranger = worker(t, src.south(2).east(3));
+        var hidden = browse(new ModuleSession(),stranger,ModuleShelf.Command.BROWSE,3,0,0);
+        t.assertTrue(hidden.cards().isEmpty() && hidden.revision()==0, "No other player's drawings");
+        var stale = browse(session,player,ModuleShelf.Command.ERASE,3,0,0);
+        t.assertTrue(stale.result()==ModuleShelf.Result.CHANGED && stale.at(3)!=null, "Old index cannot erase");
+        t.assertValueEqual(browse(session,player,ModuleShelf.Command.KEEP,5,0,id).result(),
+                ModuleShelf.Result.CHANGED,"Old index cannot replace");
+        t.assertValueEqual(browse(session,player,ModuleShelf.Command.KEEP,5,version,id+1).result(),
+                ModuleShelf.Result.EXPIRED,"Must have the exact cut");
+        var archive = ModuleArchive.shelf(player);
+        var encoded = ModuleArchive.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE,archive).getOrThrow();
+        var loaded = ModuleArchive.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE,encoded).getOrThrow();
+        var reopened = loaded.get(3);
+        t.assertTrue(reopened!=null && loaded.cards().equals(saved.cards())
+                && reopened.drawing().parts.equals(group.parts) && reopened.drawing().bill.equals(group.bill),
+                "Reload by block and role names, re-price with today's rules");
+        supply(player,group);
+        var offer = command(session,player,2,ModuleNet.Action.REVIEW,id,0,1,dst,dst);
+        t.assertValueEqual(offer.issue(),ModuleIssue.CLEAR,"First price");
+        var fetch = browse(session,player,ModuleShelf.Command.TAKE,3,version,0);
+        var cut = fetch.plan();
+        t.assertTrue(fetch.result()==ModuleShelf.Result.TAKEN && cut != null && cut.ticket()!=id
+                && cut.turns()==1 && cut.cells().size()==4 && cut.missing()==0, "New survey");
+        var fresh = cut.ticket();
+        var blocked = command(session,player,3,ModuleNet.Action.BUILD,fresh,2,1,dst,dst);
+        t.assertTrue(blocked.issue()==ModuleIssue.CHANGED && level.isEmptyBlock(dst)
+                && new ModuleStock(player,group.bill).missing==0,"An old quote is not a purchase order");
+        var quote = command(session,player,4,ModuleNet.Action.REVIEW,fresh,0,1,dst,dst);
+        t.assertValueEqual(quote.issue(),ModuleIssue.CLEAR,"New price");
+        var paid = command(session,player,5,ModuleNet.Action.BUILD,fresh,4,1,dst,dst);
+        var ports = MachinePorts.resolve(level,dst.south(),level.getBlockState(dst.south()));
+        var newSorter = (TransportBlockEntity)level.getBlockEntity(dst.south(2));
+        var newBin = (Container)level.getBlockEntity(dst.south(3));
+        t.assertTrue(paid.issue()==ModuleIssue.CLEAR && player.getInventory().isEmpty()
+                && ports.side(FEED)==UP && ports.side(PRODUCT)==WEST && newSorter!=null
+                && marker.equals(newSorter.filterKey()) && newSorter.parcelSize()==12
+                && bin.getItem(0).getCount()==17 && newBin!=null && newBin.isEmpty(),"Only the filed layout is paid for");
+        var read = reading(session,player,fresh,0).stations().getFirst();
+        t.assertTrue(read.initial().stop()==ModuleBench.Stop.DRAWING && read.origin().stop()==ModuleBench.Stop.DRAWING,
+                "Archived receipts cannot reveal a real source");
+        var removed = browse(session,player,ModuleShelf.Command.ERASE,3,version,0);
+        t.assertTrue(removed.result()==ModuleShelf.Result.ERASED && removed.cards().isEmpty()
+                && !level.isEmptyBlock(dst) && !level.isEmptyBlock(src),"Deleting a file does not touch the world");
+        System.out.println("MODULE/SHELF private=true rotated=1x4 receipt=paid old_quote=blocked source_ore=17 new_ore=0");
         t.succeed();
     }
 

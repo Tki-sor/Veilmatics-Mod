@@ -44,14 +44,21 @@ final class ModuleSession {
                     && now - tick >= 0 && now - tick <= QUOTE;
         }
     }
-    private record Plan(long ticket, ResourceKey<Level> dimension, ModuleDrawing sheet, ModuleLogbook trial) {}
+    private record Plan(long ticket, ResourceKey<Level> dimension, ModuleDrawing sheet, ModuleLogbook trial,
+                        List<ModuleForecast.Line> limits) {
+        static Plan survey(ServerPlayer actor, long ticket, ModuleDrawing drawing, ModuleLogbook book) {
+            // Static upper bounds are invariant under rotation and movement.
+            return new Plan(ticket, actor.level().dimension(), drawing, book,
+                    ModuleForecast.evaluate(actor.level(), drawing));
+        }
+    }
 
     private @Nullable Plan live;
     private @Nullable Price price;
     private int touched, lastQuery = -10, lastCut = -10;
     private long ticket;
     private @Nullable ModuleLogbook latest;
-    private int lastRead = -10;
+    private int lastRead = -10, lastFile = -10;
 
     @SubscribeEvent static void logout(PlayerEvent.PlayerLoggedOutEvent e) { WORKERS.remove(e.getEntity()); }
     @SubscribeEvent static void respawn(PlayerEvent.PlayerRespawnEvent e) { WORKERS.remove(e.getEntity()); }
@@ -62,6 +69,65 @@ final class ModuleSession {
         var state = WORKERS.computeIfAbsent(actor, unused -> new ModuleSession());
         var reply = state.handle(actor, ask);
         if (reply != null) ctx.reply(reply);
+    }
+
+    static void browse(ModuleShelf.Ask ask, IPayloadContext ctx) {
+        if (!(ctx.player() instanceof ServerPlayer actor)) return;
+        var state = WORKERS.computeIfAbsent(actor, unused -> new ModuleSession());
+        var index = state.browse(actor, ask);
+        if (index != null) ctx.reply(index);
+    }
+
+    ModuleShelf.@Nullable Index browse(ServerPlayer actor, ModuleShelf.Ask ask) {
+        int now = actor.tickCount;
+        if (ask.slot() < 0 || ask.slot() >= ModuleShelf.SLOTS || ask.serial() <= 0
+                || ask.revision() < 0 || ask.ticket() < 0 || !ModuleShelf.label(ask.name())
+                || now - lastFile >= 0 && now - lastFile < 2) return null;
+        lastFile = now;
+        if (!available(actor)) return new ModuleShelf.Index(ask.serial(), ModuleShelf.Result.FORBIDDEN, 0,
+                ask.slot(), List.of(), null);
+        var files = ModuleArchive.shelf(actor);
+        var result = ModuleShelf.Result.BROWSED;
+        Report cut = null;
+        int slot = ask.slot();
+        if (ask.command() != ModuleShelf.Command.BROWSE) {
+            if (ask.revision() != files.revision()) result = ModuleShelf.Result.CHANGED;
+            else switch (ask.command()) {
+                case KEEP -> {
+                    var plan = live;
+                    if (plan == null || ask.ticket() != plan.ticket || plan.dimension != actor.level().dimension()
+                            || now - touched < 0 || now - touched > SESSION) result = ModuleShelf.Result.EXPIRED;
+                    else {
+                        var page = new ModuleArchive.Page(ask.name().strip(), ask.layout(), plan.sheet);
+                        result = files.replace(slot, page) ? ModuleShelf.Result.KEPT : ModuleShelf.Result.DAMAGED;
+                    }
+                }
+                case ERASE -> {
+                    if (!files.occupied(slot)) result = ModuleShelf.Result.CHANGED;
+                    else {
+                        files.replace(slot, null);
+                        result = ModuleShelf.Result.ERASED;
+                    }
+                }
+                case TAKE -> {
+                    var page = files.get(slot);
+                    if (page == null) result = ModuleShelf.Result.DAMAGED;
+                    else {
+                        var sheet = page.drawing();
+                        var log = new ModuleLogbook(actor, ++ticket, null, sheet);
+                        live = Plan.survey(actor, ticket, sheet, log);
+                        price = null;
+                        touched = now;
+                        var request = new Request(ask.serial(), Action.CAPTURE.ordinal(), 0, 0,
+                                page.layout().turns(), BlockPos.ZERO, BlockPos.ZERO);
+                        cut = report(request, Action.CAPTURE, live, null, new ModuleStock(actor,sheet.bill));
+                        result = ModuleShelf.Result.TAKEN;
+                    }
+                }
+                case BROWSE -> throw new AssertionError();
+            }
+        }
+        return new ModuleShelf.Index(ask.serial(), result, files.revision(), slot, files.cards(), cut);
     }
 
     static void compare(ModuleTrial.Ask ask, IPayloadContext ctx) {
@@ -91,7 +157,7 @@ final class ModuleSession {
 
     private static Report failure(Request ask, Action action, Refused why) {
         return new Report(ask.sequence(), action, ask.ticket(), ask.turns(), ask.pin(),
-                why.where, why.issue, BLANK, List.of(), List.of(), List.of(), 0, 0, false);
+                why.where, why.issue, BLANK, List.of(), List.of(), List.of(), List.of(), 0, 0, false);
     }
 
     @Nullable Report handle(ServerPlayer actor, Request ask) {
@@ -115,7 +181,7 @@ final class ModuleSession {
                 if (ask.turns() != 0) return null;
                 var drawing = ModuleDrawing.capture(actor, ask.pin(), ask.corner());
                 var book = new ModuleLogbook(actor, ++ticket, ask.pin(), drawing);
-                live = new Plan(ticket, actor.level().dimension(), drawing, book);
+                live = Plan.survey(actor, ticket, drawing, book);
                 touched = now;
                 return report(ask, action, live, null, new ModuleStock(actor, drawing.bill));
             }
@@ -166,6 +232,7 @@ final class ModuleSession {
         var rates = sheet.rated.entrySet().stream().map(e -> new Capacity(e.getKey(), e.getValue())).toList();
         return new Report(ask.sequence(), action, plan.ticket, ask.turns(), ask.pin(),
                 site == null ? ask.pin() : site.problem, site == null ? CLEAR : site.issue,
-                sheet.span, List.copyOf(cells), need, rates, sheet.drawWatts, sheet.supplyWatts, stock.infinite);
+                sheet.span, List.copyOf(cells), need, rates, action == Action.CAPTURE ? plan.limits : List.of(),
+                sheet.drawWatts, sheet.supplyWatts, stock.infinite);
     }
 }

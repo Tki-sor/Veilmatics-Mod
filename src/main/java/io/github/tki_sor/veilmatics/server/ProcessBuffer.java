@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.simulation.PressureBank;
+import io.github.tki_sor.veilmatics.simulation.SolarOptics;
 import io.github.tki_sor.veilmatics.simulation.TowerHead;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
@@ -63,13 +64,20 @@ public final class ProcessBuffer extends EnergyBuffer {
     // It is deliberately absent from saveAdditional: a reloaded field must reheat.
     private long focus;
 
+    /// Solar heat accepted in the last one-second optical sweep. This is
+    /// not terminal output: turbine inventory and thermal storage are separate.
+    public int collectedW() { return SolarOptics.collected(focus); }
+
     public boolean reflects(int ray, int step, int height) {
-        return (focus >>> 48) == height
-                && (focus & io.github.tki_sor.veilmatics.simulation.SolarArc.bit(ray,step)) != 0;
+        return collectedW() > 0 && SolarOptics.tracks(focus, ray, step, height);
     }
 
-    void focus(boolean hot) {
-        long next = hot ? sun.mirrors() | (long) sun.height() << 48 : 0;
+    public int solarStrength(int ray, int step, int height) {
+        return SolarOptics.tracks(focus, ray, step, height) ? SolarOptics.sun(focus) : 0;
+    }
+
+    void focus(boolean open, int collected) {
+        long next = open ? SolarOptics.exposure(sun.mirrors(), sun.height(), sun.light(), collected) : 0;
         if (next == focus) return;
         focus = next;
         publish();

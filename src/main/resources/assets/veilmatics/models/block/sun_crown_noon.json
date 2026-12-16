@@ -1,0 +1,6 @@
+{
+  "parent": "veilmatics:block/sun_crown",
+  "textures": {
+    "core": "veilmatics:block/sun_crown_noon_core"
+  }
+}

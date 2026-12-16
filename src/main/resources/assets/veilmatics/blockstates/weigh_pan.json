@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/weigh_pan"
+    },
+    "facing=east": {
+      "model": "veilmatics:block/weigh_pan",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/weigh_pan",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/weigh_pan",
+      "y": 270
+    }
+  }
+}

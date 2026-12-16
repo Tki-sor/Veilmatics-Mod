@@ -14,6 +14,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.PipeBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /// What can actually touch the perimeter of a copied pipe rack? A plain
@@ -29,6 +31,36 @@ final class PipeCut {
     static boolean pipe(BlockState state) {
         return state.getBlock() instanceof FluidPipeBlock || state.getBlock() instanceof SaddlePipeBlock
                 || state.getBlock() instanceof ShuttleValveBlock;
+    }
+
+    private static boolean bare(BlockState state) {
+        return state.getBlock() instanceof FluidPipeBlock || state.getBlock() instanceof SaddlePipeBlock;
+    }
+
+    /// Recover only a disconnected rack. Each candidate cell checks its
+    /// immediate fittings; the caller requires consent from *every* cell
+    /// before changing any block. This proves a closed boundary in six
+    /// lookups per cell, without walking a live network or draining a tank.
+    static boolean isolated(Source s) {
+        var live = s.live();
+        if (!bare(live) || live.hasBlockEntity() || !live.getFluidState().isEmpty()
+                || Transaction.getLifecycle() != Transaction.Lifecycle.NONE) return false;
+        int linked = links(live);
+        int allowed = openings(live);
+        for (var side : FluidPipeBlock.SIDES) {
+            var pos = s.pos().relative(side);
+            var other = PowerCableBlock.loaded(s.level(), pos);
+            if (other == null) return false;
+            Direction back = side.getOpposite();
+            if (other.getBlock() instanceof PipeFitting.Support && other.hasProperty(BlockStateProperties.FACING)
+                    && other.getValue(BlockStateProperties.FACING) == back) return false;
+            // Never trust transient end caps while a neighbour notification
+            // is still pending. A sealed joint, in contrast, is intentional.
+            boolean joins = (allowed & bit(side)) != 0 && FluidPipeBlock.inlet(s.level(), pos, other, back);
+            if (joins != ((linked & bit(side)) != 0)) return false;
+            if (joins && (!s.inside(pos) || !bare(other) || !FluidPipeBlock.coupled(other, back))) return false;
+        }
+        return true;
     }
 
     static int links(BlockState state) {

@@ -79,6 +79,20 @@ public final class PowerCircuit {
         return window == null || window.acceptsBurst(level.getGameTime());
     }
 
+    /// Recovery is stricter than an opportunistic draw: a refused bid on
+    /// either lane is evidence of a running line even when it paid nothing.
+    static boolean settled(ServerLevel level, BlockPos pos) {
+        var grid = GRIDS.get(level);
+        if (grid == null) return true;
+        long at = pos.asLong();
+        long now = level.getGameTime();
+        return clear(grid.window(at, false), now) && clear(grid.window(at, true), now);
+    }
+
+    private static boolean clear(PowerWindow window, long now) {
+        return window == null || window.acceptsBurst(now) && window.requestedJ(now) == 0;
+    }
+
     public static int actualW(ServerLevel level, BlockPos pos) {
         return laneW(level, pos, false);
     }

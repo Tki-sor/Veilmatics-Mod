@@ -165,14 +165,14 @@ final class ModuleTrialScreen extends Screen implements WorkshopSurface {
     }
 
     private static boolean absent(ModuleBench reading) {
-        return switch (reading.stop()) { case OUT_OF_REACH, REPLACED -> true; default -> false; };
+        return switch (reading.stop()) { case OUT_OF_REACH, REPLACED, DRAWING -> true; default -> false; };
     }
 
     private static int tint(ModuleBench value) {
         return switch (value.stop()) {
             case RUNNING -> GREEN;
             case CALIBRATING -> BLUE;
-            case IDLE, UNKNOWN, REPLACED, OUT_OF_REACH -> PALE;
+            case IDLE, UNKNOWN, REPLACED, OUT_OF_REACH, DRAWING -> PALE;
             default -> GOLD;
         };
     }
@@ -224,6 +224,7 @@ final class ModuleTrialScreen extends Screen implements WorkshopSurface {
 
     private List<Component> details(Log data, Station row, int column) {
         var value = cell(row, column);
+        if (value.stop() == ModuleBench.Stop.DRAWING) return List.of(part(row.machine()), text("shelf.no_survey"));
         var spot = column < 2 ? data.origin().offset(row.offset())
                 : data.copy().offset(row.offset().rotate(data.turn()));
         var lines = new ArrayList<Component>();
@@ -251,7 +252,8 @@ final class ModuleTrialScreen extends Screen implements WorkshopSurface {
         int focus = g.mouseX() < x+LEFT ? -1 : Math.min(2,(g.mouseX()-x-LEFT)/COL);
         if (lit && focus == -1)
             g.setComponentTooltipForNextFrame(font, List.of(part(row.machine()),
-                    text("source", coordinates(data.origin().offset(row.offset())))), g.mouseX(),g.mouseY());
+                    row.origin().stop() == ModuleBench.Stop.DRAWING ? text("shelf.no_survey")
+                            : text("source", coordinates(data.origin().offset(row.offset())))), g.mouseX(),g.mouseY());
         for (int column = 0; column < 3; column++) {
             if (column == 2 && (data.count() == 0 || !current)) continue;
             var sample = cell(row,column);
@@ -298,7 +300,9 @@ final class ModuleTrialScreen extends Screen implements WorkshopSurface {
             int left = x+LEFT+j*COL;
             int shade = j == 2 ? GOLD : j == 1 ? GREEN : BLUE;
             g.fill(left,y+23,left+COL-1,y+36,HOT);
-            WorkshopHud.text(g,text("column."+j),left+3,y+25,COL-6,shade);
+            boolean archived = data.stations().getFirst().initial().stop() == ModuleBench.Stop.DRAWING;
+            String heading = archived && j < 2 ? "shelf.column."+j : "column."+j;
+            WorkshopHud.text(g,text(heading),left+3,y+25,COL-6,shade);
             if (j == 2 && (data.count() == 0 || !current)) continue;
             for (int i=0; i<2; i++)
                 WorkshopHud.text(g,Component.literal(total(data,j,i == 1)),left+3,y+39+11*i,COL-6,WHITE);

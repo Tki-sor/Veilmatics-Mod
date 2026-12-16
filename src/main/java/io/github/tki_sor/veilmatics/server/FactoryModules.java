@@ -3,9 +3,11 @@ package io.github.tki_sor.veilmatics.server;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.simulation.LotTicket;
 import io.github.tki_sor.veilmatics.simulation.PairIndex;
+import io.github.tki_sor.veilmatics.simulation.press.PressRule;
 import java.util.List;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import static io.github.tki_sor.veilmatics.server.ModuleRule.bit;
@@ -73,6 +75,52 @@ final class FactoryModules implements ModuleRule {
         return TransportBlockEntity.present(source.level(), source.pos()) instanceof TransportBlockEntity t
                 && t.getBlockState() == source.live() && t.parcelSize() >= 0 && t.parcelSize() <= 64
                 && t.parcelSize() != 1 && (t.parcelSize() == 0 || t.filterKey() != null);
+    }
+
+    /// Recovery never opens a container (including an unrolled vanilla loot
+    /// table) and never unwraps a named, locked or mod-decorated crate.
+    static boolean plainBarrel(Source source) {
+        if (!clearHoist(source) || source.live().getValueOrElse(BlockStateProperties.OPEN, false)
+                || !(TransportBlockEntity.present(source.level(), source.pos()) instanceof BarrelBlockEntity barrel)
+                || barrel.getBlockState() != source.live() || barrel.getLootTable() != null
+                || barrel.isLocked() || barrel.hasCustomName() || !barrel.isEmpty()) return false;
+        var fields = barrel.saveWithoutMetadata(source.level().registryAccess()).keySet();
+        return fields.isEmpty() || fields.size() == 1 && fields.contains("Items");
+    }
+
+    /// Empty hooks can still be out on the approach to a warehouse. Only
+    /// dismantle a berth with the corresponding idle head in the work order.
+    static boolean clearHoist(Source source) {
+        var world = source.level();
+        var bay = source.pos();
+        var rail = bay.above(2);
+        if (!source.inside(rail)) {
+            var lift = world.getBlockState(rail).getBlock();
+            if (lift instanceof BridgeCraneBlock || lift instanceof CraneRailBlock) return false;
+        }
+        if (!source.inside(bay.above())
+                && world.getBlockState(bay.above()).getBlock() instanceof RopewayStationBlock) return false;
+        for (var side : Direction.Plane.HORIZONTAL) {
+            var position = bay.relative(side);
+            if (source.inside(position)) continue;
+            var station = PowerCableBlock.loaded(world, position);
+            if (station == null || station.getBlock() instanceof RopewayStationBlock
+                    && station.getValue(RopewayStationBlock.FACING) == side) return false;
+        }
+        return true;
+    }
+
+    @Override public boolean removable(Source source) {
+        var state = source.live();
+        if (state.is(Blocks.BARREL)) return plainBarrel(source);
+        if (state.getBlock() instanceof MechanicalPressBlock)
+            return state.getValue(MechanicalPressBlock.PROGRESS) == PressRule.EMPTY;
+        if (state.getBlock() instanceof TransportBlock.Belt || state.getBlock() instanceof TransportBlock.Splitter
+                || state.is(ContentRegistry.CHUTE.get()))
+            return !state.getValue(TransportBlock.OCCUPIED)
+                    && TransportBlockEntity.present(source.level(), source.pos()) instanceof TransportBlockEntity tray
+                    && tray.getBlockState() == state && !tray.loadedTray();
+        return false;
     }
 
     @Override public Note read(Source source) {

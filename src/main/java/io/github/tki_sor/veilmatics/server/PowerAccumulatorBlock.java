@@ -97,7 +97,7 @@ public final class PowerAccumulatorBlock extends BaseEntityBlock implements Powe
             super(ContentRegistry.ACCUMULATOR_CLOCK.get(), pos, state);
         }
 
-        private boolean ready(long now) {
+        boolean ready(long now) {
             return now >= 0 && (lastOutput < 0 || now < lastOutput || now - lastOutput >= SteamGeneratorBlock.INTERVAL);
         }
 

@@ -275,7 +275,27 @@ public final class WaterModuleGameTests {
         level.setBlockAndUpdate(a, arch);
         level.setBlockAndUpdate(a.east(), FLUID_PIPE.get().defaultBlockState());
         level.setBlockAndUpdate(a.west(), FLUID_PIPE.get().defaultBlockState());
+        var cut = java.util.Set.of(a, a.east(), a.west());
+        for (var at : java.util.List.of(a.east(), a.west()))
+            level.setBlockAndUpdate(at, FluidPipeBlock.connections(level, at, level.getBlockState(at), java.util.Set.of()));
+        for (var at : cut) t.assertTrue(RULE.removable(new Source(level, at, level.getBlockState(at),
+                null, cut::contains)), "rack and two independent bores may be recovered together");
+        t.assertTrue(!RULE.removable(new Source(level,a,level.getBlockState(a),null,a::equals)),
+                "cannot leave either pipe outside a cut");
+        var gauge = DOSE_METER.get().defaultBlockState().setValue(DoseMeterBlock.FACING, DOWN);
+        level.setBlockAndUpdate(a.above(), gauge);
+        t.assertTrue(!RULE.removable(new Source(level,a,level.getBlockState(a),null,cut::contains)),
+                "leave a clamped meter undisturbed");
+        level.removeBlock(a.above(),false);
+        try (var tx = Transaction.openRoot()) {
+            t.assertTrue(!RULE.removable(new Source(level,a,level.getBlockState(a),null,cut::contains)),
+                    "the transfer may still roll back");
+        }
         tank(t,a.west(2), EAST);
+        t.assertTrue(!RULE.removable(new Source(level,a.west(),level.getBlockState(a.west()),null,p -> true)),
+                "a quiet supply is not a detached rack");
+        t.assertTrue(!RULE.removable(new Source(level,a.west(2),level.getBlockState(a.west(2)),null,p -> true)),
+                "no implicit tank evacuation");
         level.setBlockAndUpdate(a.north(), FLUID_PIPE.get().defaultBlockState());
         level.setBlockAndUpdate(a.south(), FLUID_PIPE.get().defaultBlockState());
         var quench = ROCK_CONDENSER.get().defaultBlockState();

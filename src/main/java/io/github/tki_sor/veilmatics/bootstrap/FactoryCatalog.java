@@ -46,7 +46,8 @@ final class FactoryCatalog {
                 CRANE_RAIL_ITEM, BRIDGE_CRANE_ITEM, CRANE_STOP_ITEM,
                 ROPEWAY_STATION_ITEM, ROPE_MAST_ITEM,
                 SHUTTLE_DOCK_ITEM, POINT_STAND_ITEM,
-                MOON_POST_ITEM, PRISM_MIRROR_ITEM, PRISM_SELECTOR_ITEM);
+                MOON_POST_ITEM, PRISM_MIRROR_ITEM, PRISM_SELECTOR_ITEM,
+                WEIGH_PAN_ITEM);
 
         var fluids = tab(tabs, logistics, "fluids", SURGE_TANK_ITEM,
                 RIVER_PUMP_ITEM, FLUID_PIPE_ITEM, PIPE_STAND_ITEM, SADDLE_PIPE_ITEM,

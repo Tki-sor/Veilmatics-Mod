@@ -31,7 +31,7 @@ public final class WorkshopGaitTest {
                     for (int i = 0; i < 6; i++) {
                         float next = WorkshopGait.step(body, heading);
                         float distance = Math.abs(Mth.wrapDegrees(heading - next));
-                        if (distance > remaining + .0001f || Math.abs(next-body) > 54.0001f)
+                        if (distance > remaining + .0001f || Math.abs(next - WorkshopGait.previous(body, next)) > 54.0001f)
                             throw new AssertionError("visual turn reversed or overshot");
                         remaining = distance;
                         body = next;
@@ -39,6 +39,21 @@ public final class WorkshopGaitTest {
                     if (remaining > .0001f) throw new AssertionError("failed to settle");
                 }
                 courses++;
+            }
+        }
+        // Walking laps continuously must not accumulate a fresh 360
+        // degrees each lap, even if the camera has a fractional yaw.
+        for (int stride : new int[]{-180, -90, -45, 45, 90, 180}) {
+            float body = .173f;
+            for (int tick = 0; tick < 72_000; ++tick) {
+                float target = Mth.wrapDegrees(.173f + stride * (1 + tick / 6 % 8));
+                float next = WorkshopGait.step(body, target);
+                float previous = WorkshopGait.previous(body, next);
+                if (Math.abs(next) > 180 || Math.abs(previous - next) > 54.0001f
+                        || Math.abs(Mth.wrapDegrees(previous - body)) > .0001f
+                        || tick % 6 == 5 && Math.abs(Mth.wrapDegrees(target - next)) > .0001f)
+                    throw new AssertionError("unbounded workshop joints at tick " + tick + " stride " + stride);
+                body = next;
             }
         }
         for (int bits = 0; bits < 128; bits++) {

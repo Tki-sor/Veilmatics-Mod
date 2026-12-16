@@ -72,6 +72,10 @@ final class WaterModules implements ModuleRule {
         return supported(s.live(), s.pos(), p -> s.inside(p) ? PowerCableBlock.loaded(s.level(), p) : null);
     }
 
+    @Override public boolean removable(Source source) {
+        return PipeCut.isolated(source);
+    }
+
     @Override public boolean valid(Site s) {
         return supported(s.state(), s.pos(), s::planned);
     }

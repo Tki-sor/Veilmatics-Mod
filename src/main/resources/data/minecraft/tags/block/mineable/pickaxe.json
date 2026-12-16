@@ -55,6 +55,7 @@
     "veilmatics:dispatch_table",
     "veilmatics:case_roller",
     "veilmatics:transfer_tray",
+    "veilmatics:weigh_pan",
     "veilmatics:jig_table",
     "veilmatics:locator_table",
     "veilmatics:die_drum",

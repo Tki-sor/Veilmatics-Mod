@@ -29,6 +29,13 @@ public interface ModuleRule {
     /// supported member in this drawing, not just its enclosing cuboid.
     default boolean complete(Source source) { return true; }
 
+    /// Opt-in to whole-cell recovery. The caller has checked the original
+    /// shell and settings, permissions and neighbouring supports. Return true
+    /// only if the installed unit is empty, settled, has no externally owned
+    /// work and can be removed *without* dropping anything by itself. The
+    /// refund is exactly material(shell,note) plus extras(shell,note).
+    default boolean removable(Source source) { return false; }
+
     /// Whitelist controls (e.g. a recipe number and a plain item filter).
     default Note read(Source source) { return Note.EMPTY; }
 

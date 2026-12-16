@@ -32,6 +32,36 @@ final class PowerModules implements ModuleRule {
                 || block instanceof MoonCellGeneratorBlock;
     }
 
+    /// Never infer emptiness from the copyable shell: work, stored charge,
+    /// and both recent crossing ledgers are deliberately absent from it.
+    @Override public boolean removable(Source source) {
+        var state = source.live();
+        var block = state.getBlock();
+        var level = source.level();
+        var pos = source.pos();
+        if (PowerCableBlock.loaded(level, pos) != state) return false;
+        if (state.is(ContentRegistry.SHAFT.get()) || block instanceof ShaftElbowBlock
+                || block instanceof ShaftForkBlock || block instanceof ShaftClutchBlock) return true;
+        if (!PowerCircuit.settled(level, pos)) return false;
+        if (block instanceof ElectricMotorBlock) return state.getValue(ElectricMotorBlock.WORK) == 0;
+        if (block instanceof PowerCableBlock || block instanceof PowerDisconnectBlock) return true;
+        if (block instanceof WireBridgeBlock)
+            return state.getValue(WireBridgeBlock.OVER) == 0 && state.getValue(WireBridgeBlock.UNDER) == 0;
+        if (block instanceof FeederGovernorBlock) return state.getValue(FeederGovernorBlock.LOAD) == 0;
+        if (block instanceof PowerAccumulatorBlock) {
+            return state.getValue(PowerAccumulatorBlock.CHARGE) == 0
+                    && TransportBlockEntity.present(level, pos) instanceof PowerAccumulatorBlock.OutputClock clock
+                    && clock.joules() == 0 && clock.ready(level.getGameTime());
+        }
+        if (block instanceof FlywheelStarterBlock)
+            return state.getValue(FlywheelStarterBlock.STAGE) == 0
+                    && TransportBlockEntity.present(level, pos) instanceof FlywheelStarterBlock.Spindle spindle
+                    && spindle.joules() == 0;
+        // No implicit opt-in for a new device, mounted accessory, history
+        // gauge, heated cutout or a machine that might be holding a cell.
+        return false;
+    }
+
     @Override public BlockState shell(BlockState live) {
         var block = live.getBlock();
         if (block instanceof PowerCableBlock) return block.defaultBlockState();

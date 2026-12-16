@@ -60,6 +60,11 @@ final class ModuleOverlay {
                 visible = true;
                 ghost(q, ink, turn, settled, m.pinned != null);
             }
+            var tip = m.highlight();
+            if (tip != null && color == MINT) {
+                mark(p.offset(sheet.cells().get(tip.terminal()).offset(sheet.span(),turn)), MINT);
+                mark(p.offset(sheet.cells().get(tip.limiting()).offset(sheet.span(),turn)), OPEN);
+            }
         }
         if (m.problem != null) cursor(m.problem, FAULT);
     }
@@ -93,6 +98,18 @@ final class ModuleOverlay {
                     connected || ink == FAULT ? 0x92000000 | ink : 0);
             Gizmos.rect(end.subtract(.122,.122,.122), end.add(.122,.122,.122), side, cap).setAlwaysOnTop();
         }
+    }
+
+    /// Two plumb bobs, never a straight "pipe" suggesting a wiring path.
+    private static void mark(BlockPos p, int hue) {
+        var a = Vec3.atBottomCenterOf(p).add(0,1.13,0);
+        int ink = 0xff000000 | hue;
+        Gizmos.cuboid(new AABB(p).inflate(.025), GizmoStyle.strokeAndFill(
+                ink, 2.6f, 0x22000000 | hue)).setAlwaysOnTop();
+        Gizmos.line(a, a.add(0,.72,0), 0xe1081218, 6f).setAlwaysOnTop();
+        Gizmos.line(a, a.add(0,.72,0), ink, 3f).setAlwaysOnTop();
+        Gizmos.cuboid(new AABB(a, a).move(0,.78,0).inflate(.137), GizmoStyle.strokeAndFill(
+                ink, 2f, 0xdb000000 | hue)).setAlwaysOnTop();
     }
 
     private static void cursor(BlockPos p, int color) {

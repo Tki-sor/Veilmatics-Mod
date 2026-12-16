@@ -9,6 +9,7 @@ import io.github.tki_sor.veilmatics.simulation.FlywheelRule;
 import io.github.tki_sor.veilmatics.simulation.GravityRule;
 import io.github.tki_sor.veilmatics.simulation.SpanLoss;
 import io.github.tki_sor.veilmatics.simulation.SolarArc;
+import io.github.tki_sor.veilmatics.simulation.SolarOptics;
 import io.github.tki_sor.veilmatics.simulation.SolarBench;
 import io.github.tki_sor.veilmatics.simulation.AfterglowTrial;
 import io.github.tki_sor.veilmatics.simulation.FeederTrial;
@@ -97,6 +98,48 @@ public final class ElectricalRuleTest {
                     throw new AssertionError("Day shift replay " + count + "/" + high + "/" + t + ": " + s);
                 last = s.paidJ();
             }
+        }
+    }
+
+    private static void optics() {
+        check(SolarOptics.exposure(-1L, 4, 0, 200) == 0);
+        check(SolarOptics.exposure(0L, 4, 8, 200) == 0);
+        check(SolarOptics.glow(0) == 0 && SolarOptics.glow(2_001) == 2
+                && SolarOptics.glow(6_000) == 3 && SolarOptics.glow(6_001) == 4);
+        long idle = SolarOptics.exposure(1L << 47, 4, 8, 0);
+        check(idle < 0 && SolarOptics.tracks(idle, 7, 5, 4)
+                && !SolarOptics.tracks(idle, 6, 8, 4) && SolarOptics.collected(idle) == 0);
+        int opened = 0;
+        for (int ray = 0; ray < SolarArc.RAYS; ray++) {
+            if (SolarOptics.opening(ray, 2, .14) == 1) opened++;
+            for (int d = SolarArc.start(ray); d <= SolarArc.reach(4, ray); d++) {
+                long seat = SolarArc.bit(ray, d);
+                long one = SolarOptics.exposure(seat, 4, 2, 45);
+                check(SolarOptics.sun(one) == 2 && SolarOptics.collected(one) == 64);
+                check(SolarOptics.tracks(one, ray, d, 4) && !SolarOptics.tracks(one, ray, d, 3));
+                check(SolarOptics.aim(ray, d, 4, 180, true).opening() == 0);
+                int sx = d * SolarArc.east(ray), sz = d * SolarArc.south(ray);
+                double length = Math.sqrt(sx * sx + sz * sz + 16);
+                // Reflect an incident ray through both physical axes. Each
+                // mirror must meet the crown rather than an arbitrary sky point.
+                for (int sun = -70; sun <= 70; sun += 5) {
+                    var pose = SolarOptics.aim(ray, d, 4, sun, true);
+                    double pitch = Math.toRadians(pose.pitch()), roll = Math.toRadians(pose.roll());
+                    double nx = -Math.sin(roll), ny = Math.cos(roll) * Math.cos(pitch);
+                    double nz = Math.cos(roll) * Math.sin(pitch);
+                    double x = Math.sin(Math.toRadians(sun)), y = -Math.cos(Math.toRadians(sun));
+                    double k = 2 * (x * nx + y * ny);
+                    check(Math.abs(x - k * nx - sx / length) < 1e-6);
+                    check(Math.abs(y - k * ny - 4 / length) < 1e-6);
+                    check(Math.abs(-k * nz - sz / length) < 1e-6);
+                }
+            }
+        }
+        check(opened > 0 && opened < SolarArc.RAYS);
+        for (int n = 1; n <= 384; ++n) {
+            long word = SolarOptics.exposure(-1, 4, 8, n);
+            check(SolarOptics.sun(word) == 8 && SolarOptics.collected(word) == n * 32);
+            check(SolarOptics.glow(n * 32) == Math.min(4, (n * 32 + 1999) / 2000));
         }
     }
 
@@ -434,6 +477,7 @@ public final class ElectricalRuleTest {
         afterglow();
         moonBench();
         sundial();
+        optics();
         thermalSand();
         demandWatch();
         demandTape();

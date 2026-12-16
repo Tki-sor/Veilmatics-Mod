@@ -1,0 +1,153 @@
+package io.github.tki_sor.veilmatics.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.WeighPanBlock;
+import io.github.tki_sor.veilmatics.server.WeighPanEntity;
+import net.minecraft.client.core.registries.ClientRegistries;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.client.renderer.item.ItemModelResolver;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.registries.RegisterEvent;
+
+/// Static enamel housing and scale marks are part of the chunk. The shoe,
+/// arrow and flag are driven by the real landing slot, even with HUD hidden.
+@EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
+public final class WeighPanRenderer implements BlockEntityRenderer<WeighPanEntity, WeighPanRenderer.State> {
+    private final ItemModelResolver models;
+
+    @SubscribeEvent
+    public static void register(RegisterEvent event) {
+        event.register(ClientRegistries.BLOCK_ENTITY_RENDERER, ContentRegistry.WEIGH_PAN_BED.getId(),
+                () -> (BlockEntityRendererProvider<WeighPanEntity, State>) WeighPanRenderer::new);
+    }
+
+    private WeighPanRenderer(BlockEntityRendererProvider.Context context) {
+        models = context.itemModelResolver();
+    }
+
+    public static final class State extends BlockEntityRenderState {
+        final ItemStackRenderState icon = new ItemStackRenderState();
+        SolidView eye = SolidView.RELATIVE;
+        boolean visible, full, near;
+        int count;
+        float turn, load, notch;
+    }
+
+    @Override public State createRenderState() { return new State(); }
+
+    @Override public void extractRenderState(WeighPanEntity pan, State state, float partial,
+                                             Vec3 camera, ModelFeatureRenderer.CrumblingOverlay overlay) {
+        BlockEntityRenderer.super.extractRenderState(pan, state, partial, camera, overlay);
+        state.icon.clear();
+        var level = pan.getLevel();
+        var pos = pan.getBlockPos();
+        state.visible = false;
+        if (level == null || pos.getY() > WorkshopCutaway.ceiling()) return;
+        state.visible = true;
+        var face = pan.getBlockState().getValue(WeighPanBlock.FACE);
+        state.turn = 180 - face.toYRot();
+        double x = camera.x - pos.getX() - .5;
+        double y = camera.y - pos.getY() - .5;
+        double z = camera.z - pos.getZ() - .5;
+        state.eye = SolidView.facing(x, y, z, face.getStepX(), face.getStepZ());
+        double distance = x * x + y * y + z * z;
+        state.near = distance < 17 * 17;
+        state.count = pan.count();
+        state.full = pan.count() >= pan.span();
+        state.load = WorkshopMotion.reduced()
+                ? Math.min(1, pan.count() / (float) pan.span())
+                : pan.compression(level.getGameTime(), partial);
+        // Seven brass nicks correspond to 1, 2, 4, 8, 16, 32 and 64.
+        int lo = Integer.highestOneBit(pan.setting());
+        state.notch = Integer.numberOfTrailingZeros(lo) + (pan.setting() - lo) / (float) lo;
+        if (pan.silhouette() != Items.AIR && distance < 30 * 30)
+            models.updateForTopItem(state.icon, new ItemStack(pan.silhouette()),
+                    ItemDisplayContext.FIXED, level, null, 0);
+    }
+
+    @Override public void submit(State state, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
+        if (!state.visible) return;
+        int light = state.lightCoords;
+        float load = state.load, top = 7.72F - 2.6F * load;
+        boolean full = state.full, near = state.near;
+        int count = state.count;
+        float stop = 14F - 2F * state.notch;
+        var eye = state.eye;
+        poses.pushPose();
+        poses.translate(.5F,.5F,.5F);
+        poses.rotateDegrees(Axis.YP, state.turn);
+        poses.scale(.0625F,.0625F,.0625F);
+        poses.translate(-8,-8,-8);
+        out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, mesh) -> {
+            final int black = 0xFF19232C, steel = 0xFF566E78, dark = 0xFF344853;
+            final int brass = 0xFFE8AF63, copper = 0xFFB26E42, brown = 0xFF684134;
+            final int lit = full ? 0xFFFF8761 : 0xFF89DFBE;
+            final int tint = full ? 0xFFBA4538 : 0xFF428A7C;
+            if (near && top > 5.18F) {
+                // Bellows between the fixed bed and the moving cradle.
+                LiquidMesh.solid(eye,pose,mesh,light,4,4.03F,3,12,top-.91F,10,steel,dark,black);
+                if (top > 6.11F)
+                    LiquidMesh.solid(eye,pose,mesh,light,3.8F,4.68F,2.8F,12.2F,5F,10.2F,copper,brown,dark);
+            }
+            // Chamfered plated rim, with one corner clear for the weight rod.
+            LiquidMesh.solid(eye,pose,mesh,light,2,top-.9F,.75F,14,top,11.85F,0xFF556B6F,steel,black);
+            LiquidMesh.solid(eye,pose,mesh,light,1,top-.75F,1.8F,2,top+.32F,10.85F,brass,copper,brown);
+            LiquidMesh.solid(eye,pose,mesh,light,14,top-.75F,1.8F,15,top+.32F,10.85F,brass,copper,brown);
+            if (near) {
+                LiquidMesh.solid(eye,pose,mesh,light,2,top,.75F,14,top+.32F,1.66F,brass,copper,brown);
+                LiquidMesh.solid(eye,pose,mesh,light,2,top,10.92F,14,top+.32F,11.85F,brass,copper,brown);
+                LiquidMesh.solid(eye,pose,mesh,light,2.85F,top,1.66F,13.15F,top+.09F,10.92F,dark,dark,black);
+                // A load needle below the adjustable brass stop, on the face
+                // and on the cap so it reads even from overhead.
+                float needle = 14F - 12F * load;
+                LiquidMesh.solid(eye,pose,mesh,light,needle-.42F,9.18F,11.57F,
+                        needle+.42F,11.88F,12F,lit,tint,black);
+                LiquidMesh.solid(eye,pose,mesh,light,needle-.42F,12.97F,12.02F,
+                        needle+.42F,13.3F,13.1F,lit,tint,black);
+                LiquidMesh.solid(eye,pose,mesh,light,stop-.65F,13,13.22F,stop+.65F,14,15.67F,
+                        0xFFF8DB90,copper,brown);
+                if (count > 1) {
+                    float bed = top + .1F;
+                    int layers = count < 5 ? 1 : count < 16 ? 2 : 3;
+                    for (int i = 0; i < layers; i++) {
+                        float layer = bed + .56F*i;
+                        LiquidMesh.solid(eye,pose,mesh,light,4,layer,2.5F,12,layer+.45F,10,
+                                0xFF94AEB1,steel,black);
+                    }
+                }
+            }
+            // This is a physical flag, not just a red/green pixel swap.
+            if (full) {
+                LiquidMesh.solid(eye,pose,mesh,light,.3F,7,12.3F,.92F,15.86F,13.46F,brass,copper,brown);
+                LiquidMesh.solid(eye,pose,mesh,light,.92F,14.1F,12.15F,4.1F,15.86F,13.62F,lit,tint,brown);
+                if (near) LiquidMesh.solid(eye,pose,mesh,light,2.4F,14.6F,12.1F,3.66F,15.36F,12.15F,
+                        0xFFF6DFA5,0xFFF6DFA5,brown);
+            }
+        });
+        if (!state.icon.isEmpty()) {
+            float layers = !near || count <= 1 ? 0 : count < 5 ? .56F : count < 16 ? 1.12F : 1.68F;
+            poses.translate(8, top + layers + 1.3F, 6.25F);
+            poses.rotateDegrees(Axis.XP,-90);
+            poses.scale(8.28F,8.28F,2.25F);
+            state.icon.submit(poses, out, light, OverlayTexture.NO_OVERLAY, 0);
+        }
+        poses.popPose();
+    }
+}

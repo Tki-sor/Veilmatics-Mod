@@ -98,8 +98,8 @@ public final class SunwellBlock extends Block implements PowerPlant, ProcessBuff
         if (!open) signal(level, pos, ProcessBuffer.PAUSED);
         else if (dry) signal(level, pos, ProcessBuffer.DRY);
         else if (tank.mode() != ProcessBuffer.RUNNING) signal(level, pos, ProcessBuffer.IDLE);
-        tank.focus(intercepted > 0);
-        if (field.height() > 0) SunRiserBlock.glow(level, pos.above(field.height()), intercepted > 0);
+        tank.focus(open, intercepted);
+        if (field.height() > 0) SunRiserBlock.glow(level, pos.above(field.height()), tank.collectedW());
         if (gauge(tank) != gauge) ComparatorOutput.update(level, pos, this);
     }
 
@@ -119,7 +119,7 @@ public final class SunwellBlock extends Block implements PowerPlant, ProcessBuff
         } else if (batch != null) batch.commit(level);
         if (batch == null) return direct;
         batch.publish(level);
-        // The mirror heads follow actual collected light. Steam raised
+        // Receiver brightness follows actual collected light. Steam raised
         // solely from the sand reserve never lights the receiver at night.
         return direct + batch.captured;
     }

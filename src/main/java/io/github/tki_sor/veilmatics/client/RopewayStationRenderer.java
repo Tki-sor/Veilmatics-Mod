@@ -7,6 +7,7 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.RopeMastBlock;
 import io.github.tki_sor.veilmatics.server.RopewayStationEntity;
+import io.github.tki_sor.veilmatics.simulation.GondolaRig;
 import io.github.tki_sor.veilmatics.simulation.RopeSpan;
 import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -31,7 +32,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 /// One basket per real inventory. Only the drive emits the two continuous ropes.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 public final class RopewayStationRenderer implements BlockEntityRenderer<RopewayStationEntity, RopewayStationRenderer.State> {
-    private static final float TRACK = 3.625F;
+    private static final float TRACK = GondolaRig.LANE;
     private final ItemModelResolver models;
 
     @SubscribeEvent
@@ -47,8 +48,11 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
     public static final class State extends BlockEntityRenderState {
         final ItemStackRenderState item = new ItemStackRenderState();
         RopeSpan span;
-        float yaw, x, y, z, size, arm, ceiling;
-        float mast, angle, drop, takeUp, slope, seat;
+        float yaw, x, y, z, arm, ceiling;
+        float mast, angle, drop, takeUp;
+        double eyeX, eyeY, eyeZ;
+        GondolaRig.Mount load;
+        int latch;
         int stationLight, cabinLight;
         int flag;
         boolean clearLine, active, cabin, freight, drive, amber;
@@ -77,7 +81,9 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
         BlockEntityRenderer.super.extractRenderState(station, s, sub, camera, overlay);
         s.item.clear();
         s.active = s.cabin = s.clearLine = s.drawLead = false;
-        s.size = s.drop = s.angle = s.arm = s.takeUp = 0;
+        s.drop = s.angle = s.arm = s.takeUp = 0;
+        s.load = null;
+        s.latch = 0;
         var level = station.getLevel();
         if (level == null) return;
         var pos = station.getBlockPos();
@@ -85,6 +91,13 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
         var head = pos.above(RopeMastBlock.height(level, pos));
         s.mast = (head.getY() - pos.getY()) * 16;
         s.yaw = -dir.toYRot();
+        // Keep the filament unbroken across a span by using its actual
+        // range at each shared edge, rather than the distance to either end.
+        double dx = camera.x - pos.getX() - .5;
+        double dz = camera.z - pos.getZ() - .5;
+        s.eyeX = dx * dir.getStepZ() - dz * dir.getStepX();
+        s.eyeY = camera.y - pos.getY();
+        s.eyeZ = dx * dir.getStepX() + dz * dir.getStepZ();
         s.stationLight = LightCoordsUtil.getLightCoords(level, head);
         s.ceiling = WorkshopCutaway.ceiling() == Integer.MAX_VALUE
                 ? 10000 : (WorkshopCutaway.ceiling() - pos.getY() + 1) * 16;
@@ -120,33 +133,29 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
         // Each station has both drums. After exchange the same two sheaves
         // reverse without snapping their spokes back to the start of a trip.
         double running = station.otherLane() ? s.span.run() - distance : distance;
-        s.arm = (float) Math.toDegrees(16 * running / 2.16) % 360;
-        s.takeUp = (float) Math.sin(Math.PI * running / s.span.run()) * .38F;
+        s.arm = (float) Math.toDegrees(16 * running / GondolaRig.DRUM) % 360;
+        s.takeUp = (float) Math.sin(Math.PI * running / s.span.run()) * GondolaRig.SLACK;
         var at = pos.relative(dir, (int) Math.round(distance)).above((int) Math.floor(y - drop - .3));
         if (s.y - s.drop + .72F >= s.ceiling || !level.hasChunkAt(at)) return;
         s.cabin = true;
         s.cabinLight = LightCoordsUtil.getLightCoords(level, at);
         var payload = station.cargo();
         s.freight = !payload.isEmpty();
-        s.detail = camera.distanceToSqr(Vec3.atCenterOf(at)) < 34 * 34;
-        if (!s.freight || !s.detail) return;
+        double square = camera.distanceToSqr(Vec3.atCenterOf(at));
+        s.detail = square < 30 * 30;
+        if (!s.freight) return;
+        s.latch = Math.min(4, Math.ceilDiv(payload.getCount(), 4));
+        if (square > 80 * 80) return;
         models.updateForTopItem(s.item, payload.copyWithCount(1), ItemDisplayContext.FIXED, level, null, 0);
         if (s.item.isEmpty()) return;
         var box = s.item.getModelBoundingBox();
-        // Tip flat ingot sprites back into the cradle so that a top-down
-        // player does not see a zero-width line. Keep all gear inside the rim.
-        double w = box.maxX - box.minX, h = box.maxY - box.minY, d = box.maxZ - box.minZ;
-        s.slope = d < .45 * Math.max(w, h) ? -33 : -9;
-        double sn = Math.abs(Math.sin(Math.toRadians(s.slope)));
-        double cs = Math.cos(Math.toRadians(s.slope));
-        double height = cs * h + sn * d;
-        double extent = Math.max(w, Math.max(height, cs * d + sn * h));
-        if (!Double.isFinite(extent) || extent <= .001) return;
-        s.size = (float) (4.45 / extent);
+        var mount = GondolaRig.saddle(box.maxX - box.minX, box.maxY - box.minY, box.maxZ - box.minZ,
+                s.detail ? payload.getCount() : 1);
+        if (mount.layers() == 0) return;
+        s.load = mount;
         s.cy = (box.minY + box.maxY) * -.5;
         s.cx = (box.minX + box.maxX) * -.5;
         s.cz = (box.minZ + box.maxZ) * -.5;
-        s.seat = (float) (height * s.size * .5 - 9.96);
     }
 
     @Override public void submit(State s, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
@@ -162,8 +171,13 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
             out.submitCustomGeometry(poses, metal, (p, mesh) -> crown(s,p,mesh));
             for (int side = -1; side <= 1; side += 2) {
                 poses.pushPose();
-                poses.translate(side * TRACK, 11.34F, -5.57F + s.takeUp);
+                poses.translate(side * TRACK, 11.34F, GondolaRig.REAR + s.takeUp);
                 poses.rotateDegrees(Axis.XP, side * s.arm);
+                if (s.close)
+                    out.submitCustomGeometry(poses, metal, (p, mesh) -> HaulWheel.draw(p,mesh,s.stationLight,true));
+                // The outboard flange shares exactly the rotation of the
+                // recessed sheave. Its exposed cheek faces the access road.
+                poses.translate(side * (7.05F - TRACK), 0, 0);
                 out.submitCustomGeometry(poses, metal, (p, mesh) -> HaulWheel.draw(p,mesh,s.stationLight,s.close));
                 poses.popPose();
             }
@@ -175,12 +189,18 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
             out.submitCustomGeometry(poses, metal, (p, mesh) -> grip(s,p,mesh));
             poses.rotateDegrees(Axis.XP, s.angle);
             out.submitCustomGeometry(poses, metal, (p, mesh) -> cage(s,p,mesh));
-            if (s.size > 0) {
-                poses.translate(0, s.seat, 0);
-                poses.rotateDegrees(Axis.XP, s.slope);
-                poses.scale(s.size, s.size, s.size);
-                poses.translate(s.cx, s.cy, s.cz);
-                s.item.submit(poses, out, s.cabinLight, OverlayTexture.NO_OVERLAY, 0);
+            if (s.load != null) {
+                var load = s.load;
+                poses.translate(0, load.seat(), 0);
+                poses.rotateDegrees(Axis.YP, 90);
+                poses.rotateDegrees(Axis.XP, load.pitch());
+                poses.scale(load.scale(), load.scale(), load.scale());
+                for (int i = 0; i < load.layers(); i++) {
+                    poses.pushPose();
+                    poses.translate(s.cx, s.cy, s.cz + load.centre(i));
+                    s.item.submit(poses, out, s.cabinLight, OverlayTexture.NO_OVERLAY, 0);
+                    poses.popPose();
+                }
             }
         }
         poses.popPose();
@@ -197,19 +217,25 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
         int light = s.stationLight;
         int key = s.drive ? 0xFFB97843 : 0xFF3C998F;
         int pilot = s.span != null ? LightCoordsUtil.lightCoordsWithEmission(light, 9) : light;
-        bar(p,v,light,-.61F,10.62F,-7.15F,.61F,14.8F,-5.1F,0xFF7B9CA6,0xFF354863);
-        float z = -5.57F + s.takeUp;
-        bar(p,v,light,-7,10.99F,z-.33F,7,11.69F,z+.33F,0xFFBAC5B9,0xFF536675);
+        bar(p,v,light,-.61F,10.62F,-7.15F,.61F,14.74F,-5.1F,0xFF7B9CA6,0xFF354863);
+        float z = GondolaRig.REAR + s.takeUp;
+        bar(p,v,light,-7.43F,10.99F,z-.33F,7.43F,11.69F,z+.33F,0xFFBAC5B9,0xFF536675);
+        bar(p,v,pilot,-.72F,15.62F,-6.68F,.72F,15.85F,-5.03F,s.flag,s.flag);
         for (int sign = -1; sign <= 1; sign += 2) {
             float x = sign * TRACK;
             float a = sign * 5.54F;
-            bar(p,v,light,a-1,10.04F,-7.4F,a+1,10.52F,-3.6F,0xFF79909C,0xFF344961);
-            bar(p,v,light,a-.76F,10.52F,z-.89F,a+.76F,12.12F,z+.89F,0xFFEDBC79,0xFF8A573E);
-            if (s.drawLead) wire(p,v,light,x,z,13.5F,0,13.5F);
+            bar(p,v,light,a-.76F,9.88F,-7.4F,a+.76F,10.38F,-3.31F,0xFF79909C,0xFF344961);
+            bar(p,v,light,a-.66F,10.38F,z-.88F,a+.66F,12.16F,z+.88F,0xFFEDBC79,0xFF8A573E);
+            if (!s.close) bar(p,v,light,x-.7F,9.29F,z-1.92F,x+.7F,13.45F,z+1.92F,0xFF95AAB4,0xFF846546);
+            if (s.drawLead) wire(s,p,v,light,x,z,13.5F,0,13.5F,s.mast);
             if (s.close) {
-                bar(p,v,light,a-.47F,10.94F,z+.89F,a+.47F,11.63F,-2.93F,0xFFAEBCBA,0xFF6A7474);
-                bar(p,v,light,a-.69F,10.73F,-3.53F,a+.69F,11.93F,-2.1F,0xFF637B8F,0xFF2B4257);
-                bar(p,v,light,a-.72F,10.11F,-3.02F,a+.72F,10.81F,-2.29F,0xFF8B9E9B,0xFF45566D);
+                // A polished ram disappears into the stationary damper.
+                // Its two copper collars close up as the car reaches midspan.
+                bar(p,v,light,a-.32F,10.99F,z+.88F,a+.32F,11.69F,-3.17F,0xFFBDD1CD,0xFF72868C);
+                bar(p,v,light,a-.51F,10.86F,z+.88F,a+.51F,11.82F,z+1.1F,0xFFFFD88C,0xFFA2613D);
+                bar(p,v,light,a-.59F,10.75F,-3.75F,a+.59F,11.95F,-1.42F,0xFF637B8F,0xFF2B4257);
+                bar(p,v,light,a-.65F,10.68F,-3.72F,a+.65F,12.04F,-3.19F,0xFFF6BF7A,0xFFA3613A);
+                bar(p,v,light,a-.38F,12.16F,z-.66F,a+.38F,12.42F,z+.47F,0xFFB6DDD4,0xFF24726D);
             }
             int colour = sign < 0 ? key : s.flag;
             bar(p,v,pilot,x-1.37F,14.96F,7.09F,x+1.37F,15.81F,7.24F,colour,colour);
@@ -229,8 +255,13 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
                 bar(p,v,light,x-.12F,.05F,-.13F,x+.12F,stop,.13F,0xFFC9DAD4,0xFF778F9A);
             }
         }
-        if (available > s.drop + .85F)
-            bar(p,v,light,-.98F,s.drop-.48F,-1.33F,.98F,s.drop+.8F,1.33F,0xFFBBC8C4,0xFF415D70);
+        if (available > s.drop + 1.1F) {
+            bar(p,v,light,-.92F,s.drop-.65F,-1.53F,.92F,s.drop+.69F,1.53F,0xFFA4BAB8,0xFF415D70);
+            if (s.detail) for (int sign = -1; sign <= 1; sign += 2) {
+                float z = .91F * sign;
+                bar(p,v,light,-1.03F,s.drop-.35F,z-.32F,1.03F,s.drop+.97F,z+.32F,0xFFEDBC71,0xFF985C37);
+            }
+        }
         bar(p,v,light,-.91F,-1.13F,-.91F,.91F,.31F,.91F,0xFFFAD58C,0xFF956437);
     }
 
@@ -247,14 +278,20 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
             bar(p,v,light,-2.93F,-10,z-.31F,2.93F,-8.83F,z+.31F,upper,side);
             if (s.detail) {
                 for (int end = -1; end <= 1; end += 2) brace(p,v,light,x,end);
-                bar(p,v,light,x-.36F,-9.72F,-2.335F,x+.36F,-8.91F,2.335F,0xFFABBFBB,0xFF536674);
+                // Folded sockets carry the underside. The exposed lock grows
+                // one notch for each group of four *actual* pieces on board.
+                bar(p,v,light,x-.36F,-9.99F,-2.335F,x+.36F,-8.86F,2.335F,0xFFABBFBB,0xFF374F65);
+                for (int notch = 0; notch < s.latch; notch++) {
+                    float mark = -.47F * 3 + .94F * notch;
+                    bar(p,v,light,x-.405F,-9.67F,mark-.33F,x+.405F,-9.16F,mark+.33F,upper,upper);
+                }
                 bar(p,v,light,x-.325F,-4.32F,-.5F,x+.325F,-3.45F,.5F,0xFFFFDA8E,0xFFB9703D);
                 bar(p,v,light,-1.12F,-10.8F,z-.25F,1.12F,-9.8F,z+.25F,0xFFFDE4A2,0xFF596673);
             } else {
                 bar(p,v,light,x-.28F,-9.99F,-.32F,x+.28F,-4.28F,.32F,0xFF99B2B3,0xFF506578);
             }
         }
-        if (s.freight && s.size == 0)
+        if (s.freight && s.load == null)
             bar(p,v,light,-2.15F,-10,-2.11F,2.15F,-5.57F,2.11F,0xFFF7DDA4,0xFF937444);
     }
 
@@ -294,25 +331,33 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
                 if (y0 > s.ceiling) { z0 = cut; y0 = s.ceiling; }
                 else { z1 = cut; y1 = s.ceiling; }
             }
-            wire(pose, mesh, s.stationLight, -TRACK, z0, y0, z1, y1);
-            wire(pose, mesh, s.stationLight, TRACK, z0, y0, z1, y1);
+            wire(s, pose, mesh, s.stationLight, -TRACK, z0, y0, z1, y1, 0);
+            wire(s, pose, mesh, s.stationLight, TRACK, z0, y0, z1, y1, 0);
         }
     }
 
     /// Equal end sections share four vertices exactly, with no caps or little
     /// copper bands per block. Dark seats and a narrow upper glint read at dusk.
-    private static void wire(PoseStack.Pose pose, VertexConsumer mesh, int light,
-                             float x, float z0, float y0, float z1, float y1) {
+    private static float thickness(State s, float x, float y, float z) {
+        double dx = s.eyeX - x / 16, dy = s.eyeY - y / 16, dz = s.eyeZ - z / 16;
+        return GondolaRig.thread(dx * dx + dy * dy + dz * dz);
+    }
+
+    private static void wire(State s, PoseStack.Pose pose, VertexConsumer mesh, int light,
+                             float x, float z0, float y0, float z1, float y1, float shift) {
+        float start = thickness(s, x, y0 + shift, z0), end = thickness(s, x, y1 + shift, z1);
         float slope = (y1 - y0) / Math.max(.001F, z1 - z0);
         float normal = (float) (1 / Math.sqrt(1 + slope * slope));
         for (int face = 0; face < 4; face++) {
             var quad = LiquidMesh.FACES[face];
-            int rgb = face == 0 ? 0xFF243449 : face == 1 ? 0xFFC6D2CA : 0xFF5B6A7D;
+            int rgb = face == 0 ? 0xFF192A42 : face == 1 ? 0xFFE1E7D5 : 0xFF475F79;
             float ny = quad[5] * normal;
             for (int i = 0; i < 4; i++) {
                 int v = quad[i];
-                float y = ((v & 4) == 0 ? y0 : y1) + ((v & 2) == 0 ? -.335F : .335F);
-                mesh.addVertex(pose, x + ((v & 1) == 0 ? -.315F : .315F), y, (v & 4) == 0 ? z0 : z1)
+                float gauge = (v & 4) == 0 ? start : end;
+                float y = ((v & 4) == 0 ? y0 : y1) + ((v & 2) == 0 ? -gauge : gauge);
+                y = Math.min(y, s.ceiling - shift);
+                mesh.addVertex(pose, x + ((v & 1) == 0 ? -gauge : gauge), y, (v & 4) == 0 ? z0 : z1)
                         .setColor(rgb).setUv(LiquidMesh.WHITE, LiquidMesh.WHITE)
                         .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
                         .setNormal(pose, quad[4], ny, -slope * ny);

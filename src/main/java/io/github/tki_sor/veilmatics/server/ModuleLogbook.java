@@ -13,11 +13,14 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Rotation;
+import org.jspecify.annotations.Nullable;
 
 /// Stick a brass tag on each metered site when cutting. Only successful paid
 /// placements add a destination. A tag records a position and expected block,
 /// not a block entity or inventory. The log has no tick listener.
 final class ModuleLogbook {
+    private static final ModuleBench DRAWING = unavailable(Stop.DRAWING);
+    private static final Rotation[] TURNS = Rotation.values();
     private static final ModuleBench DISTANT = unavailable(Stop.OUT_OF_REACH);
     private static final ModuleBench REPLACED = unavailable(Stop.REPLACED);
 
@@ -29,15 +32,16 @@ final class ModuleLogbook {
     private record Tag(BlockPos offset, Block machine, boolean supply, ModuleBench initial) {}
     final long ticket;
     final ResourceKey<Level> dimension;
-    final BlockPos origin;
+    private final @Nullable BlockPos origin;
+    private @Nullable Copy baseline;
     private final List<Tag> tags;
     private final List<Copy> copies = new ArrayList<>();
     private int count, lastBuild;
 
-    ModuleLogbook(ServerPlayer actor, long ticket, BlockPos origin, ModuleDrawing drawing) {
+    ModuleLogbook(ServerPlayer actor, long ticket, @Nullable BlockPos origin, ModuleDrawing drawing) {
         this.ticket = ticket;
         this.dimension = actor.level().dimension();
-        this.origin = origin.immutable();
+        this.origin = origin == null ? null : origin.immutable();
         var ground = new ModuleDatum(actor);
         var tags = new ArrayList<Tag>();
         for (var part : drawing.parts) {
@@ -50,7 +54,7 @@ final class ModuleLogbook {
             if (!supply && !(machine instanceof MechanicalPressBlock || machine instanceof PowerInlet
                     || machine instanceof ElectricMotorBlock || machine instanceof ElectricWorkshopBlock
                     || machine instanceof AlloyFurnaceBlock || machine instanceof RockCondenserBlock)) continue;
-            var sample = observe(actor, ground, origin.offset(part.offset()), machine);
+            var sample = origin == null ? DRAWING : observe(actor, ground, origin.offset(part.offset()), machine);
             tags.add(new Tag(part.offset(), machine, supply, sample));
         }
         this.tags = List.copyOf(tags);
@@ -60,6 +64,7 @@ final class ModuleLogbook {
     void built(int now, BlockPos pin, Rotation turn) {
         if (copies.size() == ModuleTrial.COPIES) copies.removeLast();
         copies.addFirst(new Copy(pin.immutable(), turn));
+        if (count == 0 && origin == null) baseline = copies.getFirst();
         count++;
         lastBuild = now;
     }
@@ -75,14 +80,21 @@ final class ModuleLogbook {
         var target = copies.isEmpty() ? null : copies.get(ask.previous());
         var ground = new ModuleDatum(actor);
         var live = new ArrayList<Station>(tags.size());
+        // A saved page has no world anchor. From the second stamp on, use
+        // the first paid placement as a reference, not a fictional source.
+        Copy first = baseline != null && count > 1 ? baseline : null;
+        var from = first != null ? first.pin : origin;
+        var turn = first != null ? first.turn : Rotation.NONE;
         for (var tag : tags) {
-            var here = observe(actor, ground, origin.offset(tag.offset), tag.machine);
+            var offset = tag.offset.rotate(turn);
+            var here = from == null ? DRAWING : observe(actor, ground, from.offset(offset), tag.machine);
             var there = target == null ? ModuleBench.NONE
                     : observe(actor, ground, target.pin.offset(tag.offset.rotate(target.turn)), tag.machine);
-            live.add(new Station(tag.offset, Item.getId(tag.machine.asItem()), tag.supply, tag.initial, here, there));
+            live.add(new Station(offset, Item.getId(tag.machine.asItem()), tag.supply, tag.initial, here, there));
         }
-        return new Log(ask.sequence(), ticket, count, ask.previous(), origin,
-                target == null ? BlockPos.ZERO : target.pin, target == null ? Rotation.NONE : target.turn,
+        var relative = target == null ? Rotation.NONE : TURNS[(target.turn.ordinal()-turn.ordinal()) & 3];
+        return new Log(ask.sequence(), ticket, count, ask.previous(), from == null ? BlockPos.ZERO : from,
+                target == null ? BlockPos.ZERO : target.pin, relative,
                 List.copyOf(live));
     }
 

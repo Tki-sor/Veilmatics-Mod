@@ -33,7 +33,8 @@ final class ModuleHud {
         MODULE, TURN, SIDE, LESS, MORE, BILL, BUILD, BACK, END;
 
         private boolean enabled(ModulePlanner m) {
-            if (this == MODULE || this == END) return true;
+            if (this == MODULE) return m == null || !m.busy();
+            if (this == END) return true;
             if (m == null || m.busy()) return false;
             if (this == BACK || this == BILL) return true;
             if (m.source == null) return false;
@@ -76,6 +77,7 @@ final class ModuleHud {
                 case BACK -> ClientEntry.UNDO;
                 case END -> ClientEntry.CLEAR;
             };
+            if (this == MODULE && m != null) return text("tool.shelf");
             if (this == BILL && m != null && m.source == null) return text("trial.last");
             Component title = text("tool." + name().toLowerCase(Locale.ROOT));
             if (this == SIDE && m != null) title = title.copy().append(" · ").append(direction(m));
@@ -110,10 +112,10 @@ final class ModuleHud {
         if (t == null) return false;
         var m = ModulePlanner.current();
         pressed = null;
-        if (t == Tool.MODULE) ModulePlanner.toggle();
+        if (t == Tool.MODULE && m == null) ModulePlanner.toggle();
         else if (t.enabled(m)) {
             switch (t) {
-                case MODULE -> { }
+                case MODULE -> ModuleShelfScreen.open(m);
                 case TURN -> m.rotate();
                 case SIDE -> m.side();
                 case LESS, MORE -> m.pitch(t == Tool.LESS ? -1 : 1);
@@ -215,6 +217,11 @@ final class ModuleHud {
                 }
             } else if (m.problem != null) note = note.copy().append("  " + m.problem.toShortString());
         }
+        var bottleneck = m.highlight();
+        if (bottleneck != null && !m.busy() && m.review != null && issue == ModuleIssue.CLEAR) {
+            hue = GOLD;
+            note = text("feed.overlay", EngineeringUnits.perMinute(bottleneck.ceilingMilli()/1000d));
+        }
         Component tag = r == null || r.watts() == 0 ? Component.empty()
                 : text("rated", EngineeringUnits.power(r.watts()));
         var font = Minecraft.getInstance().font;
@@ -262,6 +269,15 @@ final class ModuleHud {
     private static void icon(GuiGraphicsExtractor g, Tool t, int x, int y, int ink, ModulePlanner m) {
         switch (t) {
             case MODULE -> {
+                if (m != null) {
+                    g.fill(x+1,y+2,x+7,y+4,GOLD);
+                    g.fill(x+1,y+4,x+14,y+13,GOLD);
+                    g.fill(x+2,y+5,x+13,y+12,DARK);
+                    g.fill(x+4,y+4,x+12,y+8,WHITE);
+                    g.fill(x+2,y+7,x+15,y+14,ink);
+                    g.fill(x+3,y+8,x+14,y+13,FACE);
+                    return;
+                }
                 ring(g,x+1,y+1,10,GOLD); g.fill(x+5,y+5,x+15,y+15,FACE); ring(g,x+5,y+5,10,ink);
                 g.fill(x+8,y+8,x+10,y+12,ink); g.fill(x+11,y+10,x+12,y+12,ink);
             }

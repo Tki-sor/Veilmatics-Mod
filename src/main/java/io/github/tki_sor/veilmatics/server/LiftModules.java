@@ -53,6 +53,48 @@ final class LiftModules implements ModuleRule {
                 || post.mate(source.level()) != null && post.span().near() == height;
     }
 
+    /// Local recovery must not strand a trolley, silently drop the balance
+    /// of a paid stroke or leave a second player with one end of a link.
+    /// Only evaluate the selected island and its immediate contacts. A bay
+    /// under the hooks is separated from the rail by exactly one air gap.
+    @Override public boolean removable(Source source) {
+        if (!complete(source)) return false;
+        var state = source.live();
+        var block = state.getBlock();
+        var pos = source.pos();
+        for (var side : Direction.values()) {
+            var p = pos.relative(side);
+            if (!source.inside(p) && !clearToStrip(source, p, side == Direction.DOWN)) return false;
+        }
+        if (block instanceof BridgeCraneBlock || block instanceof CraneRailBlock) {
+            var bay = pos.below(2);
+            if (!source.inside(bay) && !clearToStrip(source, bay, true)) return false;
+            if (block instanceof CraneRailBlock) return true;
+            return TransportBlockEntity.present(source.level(), pos) instanceof BridgeCraneEntity crane
+                    && crane.parkedForRemoval();
+        }
+        if (block instanceof CraneStopBlock) return !state.getValue(CraneStopBlock.ARRIVAL);
+        if (block instanceof RopeMastBlock || block instanceof RopewayStationBlock) {
+            var base = block instanceof RopeMastBlock ? RopeMastBlock.foot(source.level(), pos) : pos;
+            return base != null && source.inside(base)
+                    && TransportBlockEntity.present(source.level(), base) instanceof RopewayStationEntity station
+                    && station.unriggedForRemoval();
+        }
+        if (block instanceof LandingHeadBlock && state.getValue(LandingHeadBlock.BYPASS)) return false;
+        return (block instanceof TransportBlock.Lift || block instanceof LandingHeadBlock)
+                && TransportBlockEntity.present(source.level(), pos) instanceof TransportBlockEntity lift
+                && lift.cargo().isEmpty();
+    }
+
+    private static boolean clearToStrip(Source source, BlockPos p, boolean mayBeFloor) {
+        var state = PowerCableBlock.loaded(source.level(), p);
+        if (state == null) return false;
+        if (state.isAir()) return true;
+        if (state.hasBlockEntity() || !state.getFluidState().isEmpty() || state.isSignalSource()) return false;
+        return mayBeFloor && state.isFaceSturdy(source.level(), p, Direction.UP)
+                && !(state.getBlock() instanceof TransportBlock);
+    }
+
     private static int trimmedFeeder(Source source) {
         int mask = 0;
         for (var side : Direction.values()) {

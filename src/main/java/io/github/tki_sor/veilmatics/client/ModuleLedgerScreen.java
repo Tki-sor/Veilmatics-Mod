@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.client;
 import static io.github.tki_sor.veilmatics.client.ModulePlanner.text;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import io.github.tki_sor.veilmatics.server.ModuleForecast.Line;
 import io.github.tki_sor.veilmatics.server.ModuleNet.Material;
 import io.github.tki_sor.veilmatics.server.ModuleNet.Report;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
@@ -24,9 +25,13 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
     private static final int PANEL = 0xff101c22, BLUE = 0xff213744, RIM = 0xff41596a;
     private static final int TEXT = 0xffe6eee9, PALE = 0xff9db4bd, BRASS = 0xffffc079, MINT = 0xff68e7c5;
     private static final int MATERIAL = 0, RATE = 1, TRIAL = 2, PREV = 3, NEXT = 4, EXIT = 5;
+    private static final int FEED = 6;
     private final ModulePlanner planner;
+    private final Report survey;
+    private final List<Group> feeds;
     private final Report report;
     private final List<Material> parts;
+    private record Group(int bound, List<Line> affected) {}
     private boolean rate;
     private int page, pressed = -1;
 
@@ -40,6 +45,15 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
         super(text("ledger"));
         planner = m;
         report = r;
+        // The survey has the original cell order; subsequent quotes only
+        // carry rotated shells. Group caps without claiming a common rate.
+        survey = m.source == null ? report : m.source;
+        feeds = report.products().stream().map(product -> {
+            var affected = survey.limits().stream().filter(l -> l.itemId() == product.item()).toList();
+            int bound = product.milliPerMinute();
+            for (var line : affected) bound -= line.ratedMilli() - line.ceilingMilli();
+            return new Group(bound, affected);
+        }).toList();
         var sorted = new ArrayList<>(report.parts());
         if (!report.creative())
             sorted.sort(Comparator.comparingInt(p -> Math.min(0,p.held()-p.count())));
@@ -64,6 +78,10 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
         double x = mouseX - (width - W)/2, y = mouseY - (height - H)/2;
         if (y >= 4 && y < 22 && x >= W-24 && x < W-4) return EXIT;
         if (y >= 24 && y < 42 && x >= 7 && x < W-7) return (int)(x-7)*3/(W-14);
+        if (rate && x >= 8 && x < W-8 && y >= 60 && y < 60+ROWS*22 && (y-60)%22 < 21) {
+            int row = page*ROWS + (int)(y-60)/22;
+            if (row < feeds.size() && !feeds.get(row).affected().isEmpty()) return FEED+row;
+        }
         if (y >= H-23 && y < H-4 && x >= W-72 && x < W-6) {
             if (x < W-53 && page > 0) return PREV;
             if (x >= W-25 && page+1 < pages()) return NEXT;
@@ -82,6 +100,10 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
         int tap = pressed;
         pressed = -1;
         if (tap != hit(event.x(), event.y())) return true;
+        if (tap >= FEED) {
+            Minecraft.getInstance().gui.setScreen(new ModuleLimitScreen(this, planner, survey, feeds.get(tap-FEED).affected()));
+            return true;
+        }
         switch (tap) {
             case MATERIAL, RATE -> { rate = tap == RATE; page = 0; }
             case TRIAL -> trial();
@@ -132,6 +154,7 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
         }
         int n = rate ? report.products().size() : parts.size();
         Component name = null;
+        List<Component> description = null;
         if (!rate) {
             g.text(font,text("part"),x+11,y+47,PALE,false);
             tail(g,text("available"),x+W-63,y+47,PALE);
@@ -154,8 +177,21 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
             if (rate) {
                 var value = report.products().get(row);
                 var throughput = Component.literal(EngineeringUnits.perMinute(value.milliPerMinute()/1000d));
-                WorkshopHud.text(g,stack.getHoverName(),x+33,t+6,W-50-font.width(throughput),TEXT);
-                tail(g,throughput,x+W-12,t+6,MINT);
+                var group = feeds.get(row);
+                if (group.affected().isEmpty()) {
+                    WorkshopHud.text(g,stack.getHoverName(),x+33,t+6,W-50-font.width(throughput),TEXT);
+                    tail(g,throughput,x+W-12,t+6,MINT);
+                } else {
+                    var bounded = text("feed.limit",EngineeringUnits.perMinute(group.bound()/1000d));
+                    var nominal = text("feed.rated",throughput);
+                    int wide = Math.max(font.width(bounded), font.width(nominal));
+                    WorkshopHud.text(g,stack.getHoverName(),x+33,t+6,W-50-wide,TEXT);
+                    tail(g,nominal,x+W-12,t+1,PALE);
+                    tail(g,bounded,x+W-12,t+11,BRASS);
+                    g.fill(x+7,t+1,x+9,t+19,BRASS);
+                    if (lit) description = List.of(stack.getHoverName(),nominal,bounded,
+                            text("feed.hint",group.affected().size()));
+                }
             } else {
                 var part = parts.get(row);
                 int lack = report.creative() ? 0 : Math.max(0,part.count() - part.held());
@@ -173,6 +209,7 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
         var index = Component.literal((page+1)+"/"+pages());
         g.text(font,index,x+W-39-font.width(index)/2,y+181,PALE,false);
         g.text(font,">",x+W-18,y+181,page+1>=pages() ? RIM : hover == NEXT ? MINT : TEXT,false);
-        if (name != null) g.setTooltipForNextFrame(name,g.mouseX(),g.mouseY());
+        if (description != null) g.setComponentTooltipForNextFrame(font,description,g.mouseX(),g.mouseY());
+        else if (name != null) g.setTooltipForNextFrame(name,g.mouseX(),g.mouseY());
     }
 }

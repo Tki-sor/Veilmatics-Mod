@@ -7,7 +7,45 @@ import java.util.Random;
 final class RopeRigTest {
     private RopeRigTest() {}
 
+    private static void keeper() {
+        float last = 0;
+        for (int n = 0; n <= 960; n++) {
+            float r = GondolaRig.thread(n*n / 100.);
+            if (r < last || r > .62 || r < .315) throw new AssertionError("rope leaves the keeper");
+            last = r;
+        }
+        var random = new Random(0x51ca1e);
+        for (int n = 0; n < 16000; n++) {
+            double w = n % 19 == 0 ? 0 : .05 + 1.3 * random.nextDouble();
+            double h = .05 + 1.4 * random.nextDouble();
+            double d = n % 3 != 0 ? 1.0/16 : random.nextDouble();
+            int units = 1 + n % RopeSpan.BATCH;
+            var rig = GondolaRig.saddle(w,h,d,units);
+            if (rig.layers() > units || rig.layers() == 0 || rig.layers() > 3)
+                throw new AssertionError("invented freight");
+            double a = Math.toRadians(rig.pitch());
+            for (int layer = 0; layer < rig.layers(); layer++) {
+                if (layer > 0 && rig.centre(layer) - rig.centre(layer-1) <= d)
+                    throw new AssertionError("sheets crossed");
+                for (int i = 0; i < 8; i++) {
+                    double x = ((i & 1) == 0 ? -.5 : .5) * w;
+                    double y = ((i & 2) == 0 ? -.5 : .5) * h;
+                    double z = ((i & 4) == 0 ? -.5 : .5) * d + rig.centre(layer);
+                    double up = rig.seat() + rig.scale() * (y*Math.cos(a) - z*Math.sin(a));
+                    double side = rig.scale() * (y*Math.sin(a) + z*Math.cos(a));
+                    if (up < -9.96 || up > -4 || Math.abs(side) > 2.17 || Math.abs(x * rig.scale()) > 2.17)
+                        throw new AssertionError("item escaped the sling");
+                }
+            }
+        }
+        if (GondolaRig.saddle(1,1,0,0).layers() != 0
+                || GondolaRig.saddle(Double.NaN,0,1,8).layers() != 0
+                || GondolaRig.saddle(1,1,1,8).layers() != 1)
+            throw new AssertionError("invalid manifest");
+    }
+
     static void check() {
+        keeper();
         int lines = 0;
         for (int run = 2; run <= 32; run++) for (int grade = -24; grade <= 24; grade++) {
             if (!RopeSpan.fits(run, grade)) continue;
