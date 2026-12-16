@@ -71,6 +71,7 @@ public final class WorkshopDockTest {
 
     public static void main(String[] args) {
         FactorySpaceTest.main(args);
+        InspectorLayoutTest.main(args);
         checkPortWarnings();
         check(!WorkshopHud.showTerrain(false, true, false, false));
         check(WorkshopHud.showTerrain(false, false, false, false));
