@@ -121,6 +121,8 @@ public record MachinePorts(@Nullable PortStencil type, Direction front, long ove
 
     private boolean refreshOutlet(ServerLevel level, BlockPos pos, BlockState state, MachinePorts old) {
         if (type == PortStencil.TWIN) return true;
+        if (type == PortStencil.ROLLER)
+            return level.getBlockEntity(pos) instanceof CaseRollerEntity roller && roller.releaseStop(this);
         if (ProcessBuffer.thermalOutlet(state)) return old.side(Role.PRODUCT) != side(Role.PRODUCT);
         if (!(state.getBlock() instanceof ElectricWorkshopBlock)
                 || !(level.getBlockEntity(pos) instanceof ProcessBuffer unit) || unit.mode() != ProcessBuffer.JAMMED)

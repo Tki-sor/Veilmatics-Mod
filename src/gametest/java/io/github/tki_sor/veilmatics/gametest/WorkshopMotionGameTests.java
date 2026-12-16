@@ -4,14 +4,19 @@ import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.*;
 import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.*;
 
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.CaseRollerEntity;
 import io.github.tki_sor.veilmatics.server.CellEnvelope;
 import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
 import io.github.tki_sor.veilmatics.server.EnergyBuffer;
 import io.github.tki_sor.veilmatics.server.GlassPulse;
+import io.github.tki_sor.veilmatics.server.KitDocketItem;
+import io.github.tki_sor.veilmatics.server.KitOrder;
 import io.github.tki_sor.veilmatics.server.MachinePorts;
 import io.github.tki_sor.veilmatics.server.MoonInfuserBlock;
+import io.github.tki_sor.veilmatics.server.PowerAccumulatorBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
+import io.github.tki_sor.veilmatics.server.SiteCaseItem;
 import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
 import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
@@ -55,6 +60,7 @@ public final class WorkshopMotionGameTests {
     private static final Identifier SHAPES = id("motion_footprints");
     private static final Identifier INLET = id("motion_inlet");
     private static final Identifier RESERVE = id("motion_reserve");
+    private static final Identifier CASE = id("motion_case");
     private static final Set<String> PUBLIC = Set.of("process_water", "wet_face", "joules", "lamp",
             "program", "outlets", "boost", "sample_tick", "assembly_t", "fault_port");
 
@@ -71,12 +77,13 @@ public final class WorkshopMotionGameTests {
             registry.register(SHAPES, WorkshopMotionGameTests::shapes);
             registry.register(INLET, WorkshopMotionGameTests::inlet);
             registry.register(RESERVE, WorkshopMotionGameTests::reserve);
+            registry.register(CASE, WorkshopMotionGameTests::cases);
         });
     }
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var group = event.registerEnvironment(QUAD);
-        for (var id : List.of(QUAD, ETCH, SHAPES, INLET, RESERVE)) {
+        for (var id : List.of(QUAD, ETCH, SHAPES, INLET, RESERVE, CASE)) {
             var data = new TestData<>(group, id("workshop_test"), 320, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
@@ -367,6 +374,47 @@ public final class WorkshopMotionGameTests {
                     t.assertValueEqual(EnergyBuffer.storedJ(level, source, t.getBlockState(supply)),
                             Electrical.STEAM_BATCH_J - 4 * Electrical.ELECTROLYSIS_J, "账面四次耗电");
                 }).thenSucceed();
+    }
+
+    private static void cases(GameTestHelper t) {
+        t.setBlock(SITE, CASE_ROLLER.get());
+        var roller = t.getBlockEntity(SITE, CaseRollerEntity.class);
+        var ship = new ItemStack(SITE_CASE.get());
+        var order = new KitOrder(POWER_CABLE_ITEM.get(), 8);
+        ship.set(CASE_PARTS.get(), new SiteCaseItem.Contents(new KitDocketItem.Bill(List.of(order))));
+        var source = store(t, Direction.SOUTH, ship);
+        full(t, Direction.WEST);
+        full(t, Direction.NORTH);
+        var loose = store(t, Direction.UP);
+        var empty = store(t, Direction.DOWN);
+        t.setBlock(SITE.east(2), POWER_ACCUMULATOR.get().defaultBlockState()
+                .setValue(PowerAccumulatorBlock.FACING, Direction.WEST).setValue(PowerAccumulatorBlock.CHARGE, 8));
+        t.setBlock(SITE.east(), POWER_CABLE.get());
+        t.startSequence()
+                .thenWaitUntil(() -> t.assertValueEqual(roller.phase(), CaseRollerEntity.Phase.JAM, "零件仓满"))
+                .thenExecute(() -> {
+                    t.assertValueEqual(roller.stoppedAt(), Direction.WEST, "只标出卸货口");
+                    route(t, REAGENT, Direction.UP);
+                    t.assertTrue(roller.stoppedAt() == null && roller.output() == 0, "改接不能亮旧灯或假装交付");
+                    t.assertValueEqual(SiteCaseItem.filled(source.getItem(0)), 8, "箱内零件未提前移动");
+                })
+                .thenWaitUntil(() -> t.assertValueEqual(loose.countItem(POWER_CABLE_ITEM.get()), 8, "向上卸完零件"))
+                .thenExecute(() -> {
+                    route(t, REAGENT, Direction.WEST);
+                    var dial = roller.getUpdateTag(t.getLevel().registryAccess());
+                    t.assertValueEqual(dial.getIntOr("phase", -1), CaseRollerEntity.Phase.SENT.ordinal(), "交付不被改接打断");
+                    t.assertValueEqual(dial.getIntOr("sides", 0) >> 6 & 7, Direction.UP.ordinal(), "沿付费时的方向呈现");
+                })
+                .thenWaitUntil(() -> t.assertValueEqual(roller.phase(), CaseRollerEntity.Phase.RETURN, "退箱仓满"))
+                .thenExecute(() -> {
+                    t.assertValueEqual(roller.stoppedAt(), Direction.NORTH, "退箱不能误报零件仓");
+                    route(t, PRODUCT, Direction.DOWN);
+                    t.assertTrue(roller.stoppedAt() == null && roller.output() == 0, "退箱口断开后撤回止挡");
+                })
+                .thenWaitUntil(() -> t.assertValueEqual(empty.countItem(SITE_CASE.get()), 1, "空箱向下回收"))
+                .thenExecute(() -> t.assertTrue(source.isEmpty() && SiteCaseItem.filled(empty.getItem(0)) == 0,
+                        "不复制箱或箱内零件"))
+                .thenSucceed();
     }
 
     private static void shapes(GameTestHelper t) {

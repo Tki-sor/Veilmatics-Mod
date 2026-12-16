@@ -67,6 +67,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         RunLight.Lens pilot = RunLight.OFF.still();
         public int mode, recipe, outlets;
         CellMotion.@Nullable Port intake;
+        boolean directValve;
         CellTray.@Nullable Frame cargo;
         AssemblyLoad.@Nullable Frame cassette;
         RunLight.Lens cellLens = RunLight.OFF.still();
@@ -114,6 +115,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         BlockEntityRenderer.super.extractRenderState(entity, state, partial, camera, overlay);
         state.kind = State.HIDDEN;
         state.intake = null;
+        state.directValve = false;
         state.cargo = null;
         state.arrival = 0;
         state.band = -1;
@@ -315,6 +317,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         if (impact == null) return;
         state.intake = CellEnvelope.port(state.facing, impact.side());
         state.arrival = impact.strength();
+        state.directValve = impact.directValve();
         state.band = impact.band();
     }
 

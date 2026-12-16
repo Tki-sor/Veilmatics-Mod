@@ -34,7 +34,7 @@ public final class CaseRollerEntity extends BlockEntity {
     public static int strokes(int units) { return Math.ceilDiv(units, LOT); }
     private static final String KEY = "status.veilmatics.roller.";
 
-    public enum Phase { FEED, BAY, RETURN, EMPTY, LOADED, JAM, SLIP, PAUSED, POWER, RUN, SENT }
+    public enum Phase { FEED, BAY, RETURN, EMPTY, LOADED, JAM, SLIP, PAUSED, POWER, RUN, SENT, IDLE }
     public enum Job { SEAL, OPEN, RETURN }
     private static final Direction[] SIDES = Direction.values();
     private Phase phase = Phase.FEED;
@@ -68,6 +68,16 @@ public final class CaseRollerEntity extends BlockEntity {
             default -> null;
         };
     }
+
+    /// Only a refused shipment goes stale when its bay moves. Leave any
+    /// paid movement, retained charge and the next dispatch time alone.
+    boolean releaseStop(MachinePorts next) {
+        if (stoppedAt() == null || origin == next.side(Role.FEED)
+                && hand == next.side(Role.REAGENT) && port == next.side(Role.PRODUCT)) return false;
+        phase = Phase.IDLE;
+        return true;
+    }
+
     public long movedAt() { return at; }
     public int output() {
         if (phase == Phase.SENT) return 15;
@@ -283,6 +293,7 @@ public final class CaseRollerEntity extends BlockEntity {
     }
 
     Component read() {
+        if (phase == Phase.IDLE) return Component.translatable("factory.veilmatics.hold");
         if (phase == Phase.SLIP && shortage != null) return shortage;
         if (phase == Phase.SENT && job == Job.OPEN)
             return Component.translatable(KEY + "contents", sample.getDefaultInstance().getHoverName(), units);

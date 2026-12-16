@@ -66,6 +66,7 @@ public final class TransportBlockEntity extends BlockEntity {
     private @Nullable Boolean lastWarehouseMatch;
     private Direction entrySide = Direction.UP;
     private boolean inletWaiting;
+    private byte liftRefusals;
     private @Nullable DeliveryWindow observation;
     private @Nullable DeliveryPulse telemetry;
 
@@ -148,7 +149,7 @@ public final class TransportBlockEntity extends BlockEntity {
     /// A single catalogue item can share a silhouette without exposing or
     /// copying the live stack. Anything carrying data still needs a snapshot.
     public @Nullable Item plainCargo() {
-        return cargo.getCount() == 1 && cargo.getComponentsPatch().isEmpty() ? cargo.getItem() : null;
+        return cargo.getCount() == 1 && cargo.isComponentsPatchEmpty() ? cargo.getItem() : null;
     }
 
     boolean sameSplitTag(ItemStack sample) {
@@ -689,7 +690,7 @@ public final class TransportBlockEntity extends BlockEntity {
         boolean arrived = waitingForOutput(server.getGameTime());
         if (arrived) {
             int landing = landingRoute(server);
-            if (landing == LandingDispatch.WAIT)
+            if (landing == LandingDispatch.WAIT || landing == BUSY_LANDING)
                 return withCargo(Component.translatable("status.veilmatics.landing.held"));
             if (landing >= 0) return null;
         }
@@ -943,7 +944,8 @@ public final class TransportBlockEntity extends BlockEntity {
             else if (matchesChuteFilter(key, cargo)) selected |= bit;
             if (head.cargo.isEmpty() && !state.getValue(TransportBlock.OCCUPIED)) ready |= bit;
         }
-        return LandingDispatch.route(selected, plain, ready, selector);
+        int route = LandingDispatch.route(selected, plain, ready, selector);
+        return route == LandingDispatch.WAIT ? BUSY_LANDING : route;
     }
 
     private boolean unloadAtFloor(ServerLevel server, int bay) {
@@ -960,36 +962,66 @@ public final class TransportBlockEntity extends BlockEntity {
         return true;
     }
 
-    /// 提升和侧卸都只在接货端就绪时取力。电机取电可能改写箱桶。
+    /// A missing chunk or an unreadable key also makes dispatch wait. Only a
+    /// known, occupied landing is a mechanical refusal.
+    private static final int BUSY_LANDING = -3;
+    private enum LiftStep { SENT, REST, REFUSED }
+
+    public boolean liftBlocked() {
+        return liftRefusals == 2;
+    }
+
+    /// Observe the real attempt, never query a second container or motor.
+    /// Publish just the two edges. A normal handoff clears the stop for free.
     private boolean raise(ServerLevel server) {
+        var step = liftStep(server);
+        if (step == LiftStep.SENT) return true;
+        if (isRemoved() || cargo.isEmpty()) return false;
+        boolean blocked = liftBlocked();
+        liftRefusals = step == LiftStep.REFUSED ? (byte) Math.min(2, liftRefusals + 1) : 0;
+        if (blocked != liftBlocked())
+            server.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        return false;
+    }
+
+    /// 提升和侧卸都只在接货端就绪时取力。电机取电可能改写箱桶。
+    private LiftStep liftStep(ServerLevel server) {
         int landing = landingRoute(server);
-        if (landing != LandingDispatch.RISE) return landing >= 0 && unloadAtFloor(server, landing);
+        if (landing == BUSY_LANDING) return LiftStep.REFUSED;
+        if (landing != LandingDispatch.RISE)
+            return landing >= 0 && unloadAtFloor(server, landing) ? LiftStep.SENT : LiftStep.REST;
         var target = worldPosition.above();
-        if (!available(server, target)) return false;
+        if (!available(server, target)) return LiftStep.REST;
         var endpoint = present(server, target);
-        if (endpoint == null) return false;
+        if (endpoint == null) return LiftStep.REST;
         boolean intoLift = false;
         Container destination = null;
         int slot = -1;
         if (endpoint instanceof TransportBlockEntity next) {
-            if (next.acceptance(server, this, Direction.UP, false) != Handoff.ACCEPTED) return false;
+            var result = next.acceptance(server, this, Direction.UP, false);
             intoLift = next.getBlockState().getBlock() instanceof TransportBlock.Lift;
+            if (result != Handoff.ACCEPTED)
+                return intoLift || result == Handoff.DEFERRED ? LiftStep.REST : LiftStep.REFUSED;
         } else if (endpoint instanceof ProcessBuffer tank) {
-            if (!WorkshopHatch.accepts(server, tank, Direction.DOWN, cargo, false)) return false;
+            if (!WorkshopHatch.accepts(server, tank, Direction.DOWN, cargo, false)) return LiftStep.REFUSED;
         } else if (endpoint instanceof HopperBlockEntity hopper) {
-            if (!hopperTurn(hopper, Direction.UP)
-                    || handoffToHopper(server, hopper, Direction.DOWN, false) != Handoff.ACCEPTED) return false;
+            if (!hopperTurn(hopper, Direction.UP)) return LiftStep.REST;
+            var result = handoffToHopper(server, hopper, Direction.DOWN, false);
+            if (result != Handoff.ACCEPTED)
+                return result == Handoff.REJECTED ? LiftStep.REFUSED : LiftStep.REST;
         } else {
             destination = storage(server, endpoint);
-            if (destination == null) return false;
+            if (destination == null) return LiftStep.REST;
             slot = findSlot(destination);
-            if (slot < 0 || !ComparatorOutput.canSetItem(server, target, destination, slot)) return false;
+            if (slot < 0) return LiftStep.REFUSED;
+            if (!ComparatorOutput.canSetItem(server, target, destination, slot)) return LiftStep.REST;
         }
         var drive = TransportBlock.Lift.draw(server, worldPosition, intoLift);
-        if (drive == null || !drive.running()) return false;
-        if (isRemoved() || cargo.isEmpty() || present(server, target) != endpoint) return false;
-        if (drive == Drive.RUNNING && destination != null) return placeOne(destination, slot);
-        return deliver(server, Direction.UP, false, endpoint) == Handoff.ACCEPTED;
+        if (drive == null || !drive.running()) return LiftStep.REST;
+        if (isRemoved() || cargo.isEmpty() || present(server, target) != endpoint) return LiftStep.REST;
+        boolean moved = drive == Drive.RUNNING && destination != null ? placeOne(destination, slot)
+                : deliver(server, Direction.UP, false, endpoint) == Handoff.ACCEPTED;
+        return moved ? LiftStep.SENT : LiftStep.REST;
     }
 
     private void pull(ServerLevel server, BlockPos pos, Direction entry, @Nullable Item sample) {
@@ -1500,6 +1532,7 @@ public final class TransportBlockEntity extends BlockEntity {
         if (isRemoved()) return;
         wakeInput();
         boolean occupied = !cargo.isEmpty();
+        liftRefusals = 0;
         if (occupied) inletWaiting = false;
         var state = getBlockState();
         /// 分流器和已有侧带等候的改装平带腾空时，给普通带留足一次重试间隔。
@@ -1551,6 +1584,8 @@ public final class TransportBlockEntity extends BlockEntity {
                 ? input.getIntOr("filter_band", 0) : 0;
         lastWarehouseMatch = filter != null && getBlockState().is(ContentRegistry.SPLITTER.get())
                 ? input.read("last_warehouse_match", Codec.BOOL).orElse(null) : null;
+        liftRefusals = getBlockState().getBlock() instanceof TransportBlock.Lift
+                && input.getBooleanOr("lift_blocked", false) ? (byte) 2 : 0;
         readyAt = input.getLongOr("ready_at", 0);
         travelTicks = Math.clamp(input.getIntOr("travel_ticks", TransportBlock.INTERVAL), 1, TransportBlock.Lift.TRAVEL_TICKS);
         entrySide = input.read("entry", Direction.CODEC).orElse(Direction.UP);
@@ -1578,6 +1613,8 @@ public final class TransportBlockEntity extends BlockEntity {
 
     @Override
     public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
-        return saveCustomOnly(registries);
+        var tag = saveCustomOnly(registries);
+        if (liftBlocked()) tag.putBoolean("lift_blocked", true);
+        return tag;
     }
 }

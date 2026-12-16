@@ -47,7 +47,7 @@ public final class BandingRenderer implements BlockEntityRenderer<BandingEntity,
         RunLight.Lens motor, outlet;
         SolidView eye = SolidView.RELATIVE;
         float close, squeeze, position, fill, crimp;
-        boolean detail, visible, wrapped;
+        boolean detail, visible, wrapped, blocked;
     }
 
     @Override public State createRenderState() { return new State(); }
@@ -92,6 +92,7 @@ public final class BandingRenderer implements BlockEntityRenderer<BandingEntity,
             default -> ticks >= 0 && age < 1 ? RunLight.WORK : RunLight.IDLE;
         };
         state.motor = mode.still();
+        state.blocked = machine.signal() == BandingEntity.State.BLOCKED;
         state.outlet = switch (machine.signal()) {
             case BLOCKED -> RunLight.BLOCKED.at(now, partial, pos);
             case READY -> RunLight.FULL.still();
@@ -126,7 +127,7 @@ public final class BandingRenderer implements BlockEntityRenderer<BandingEntity,
         var lamp = state.motor;
         var tray = state.outlet;
         var eye = state.eye;
-        boolean close = state.detail;
+        boolean close = state.detail, blocked = state.blocked;
         collector.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (m, out) -> {
             LiquidMesh.solid(eye, m, out, light, 6.78F, y + .7F, 7.24F, 9.22F, 12.72F, 8.76F,
                     0xFFE1EDF5, 0xFF899EAA, 0xFF3F4C55);
@@ -134,14 +135,21 @@ public final class BandingRenderer implements BlockEntityRenderer<BandingEntity,
                     0xFFFCC179, 0xFFCA743F, 0xFF5D3228);
             LiquidMesh.solid(eye, m, out, light, 3.9F, y - .4F, 6.88F, 12.1F, y, 9.12F,
                     0xFF536176, 0xFF314654, 0xFF111922);
-            LiquidMesh.solid(eye, m, out, lamp.light(light), 6.38F, 15.03F, 5.25F, 9.62F, 15.84F, 5.78F,
+            LiquidMesh.solid(eye, m, out, lamp.light(light), 6.32F, 14.76F, 5.22F, 9.68F, 15.85F, 10.78F,
                     lamp.top(), lamp.side(), lamp.shade());
             if (crimp >= 0)
                 WorkDust.CRIMP.drawPixels(m, out, light, 5.92F, contact, 6.76F, Direction.NORTH, crimp);
             if (filled > 0) {
-                if (eye.y() > 5.98)
-                    LiquidMesh.cap(m, out, tray.light(light), 13.4F, 5.98F, 3.62F - 3.02F * filled,
-                            14.6F, 3.62F, tray.top());
+                // The receiving crate can cover the entire front face. Raise
+                // the two rail catches only after an actual refusal.
+                for (int x = 2; x <= 14; x += 12) {
+                    if (blocked)
+                        LiquidMesh.solid(eye, m, out, tray.light(light), x - .64F, 5.94F, .6F,
+                                x + .64F, 6.89F, 3.62F, tray.top(), tray.side(), tray.shade());
+                    else if (eye.y() > 5.98)
+                        LiquidMesh.cap(m, out, tray.light(light), x - .6F, 5.98F, 3.62F - 3.02F * filled,
+                                x + .6F, 3.62F, tray.top());
+                }
                 if (close) LiquidMesh.solid(eye, m, out, tray.light(light), 3.2F, 1.3F, -.04F,
                         3.2F + 9.6F * filled, 1.91F, .12F, tray.top(), tray.side(), tray.shade());
             }

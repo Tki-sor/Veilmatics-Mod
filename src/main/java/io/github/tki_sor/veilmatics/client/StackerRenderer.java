@@ -17,7 +17,6 @@ import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
@@ -168,8 +167,7 @@ public final class StackerRenderer implements BlockEntityRenderer<StackerEntity,
         pose.pushPose();
         pose.translate(x, y, z);
         pose.rotateDegrees(Axis.YP, 180);
-        pose.scale(size, size, .2F);
-        item.submit(pose, collector, light, OverlayTexture.NO_OVERLAY, 0);
+        CarriedPart.hold(item, pose, collector, light, size, .2F, 90);
         pose.popPose();
     }
 }

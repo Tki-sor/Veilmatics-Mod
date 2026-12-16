@@ -2,10 +2,14 @@ package io.github.tki_sor.veilmatics.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.simulation.ConveyorMotion;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.phys.AABB;
 
 /// One orientation for the whole hand-off: cutout sprites face up, but a
 /// modeled plate already lies in XZ. Measure the baked silhouette, not the
@@ -13,6 +17,12 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 /// halfway into the metal if placed by its origin alone.
 final class CarriedPart {
     private CarriedPart() {}
+
+    /// A block with a flat inventory sprite still rides face up.
+    static boolean upright(Item kind, AABB box) {
+        return kind == ContentRegistry.PARCEL.get() || kind instanceof BlockItem
+                && box.getZsize() > .25 * Math.min(box.getXsize(), box.getYsize());
+    }
 
     /// The caller has pushed a pose at the top of the support, in texels.
     static void rest(ItemStackRenderState icon, PoseStack poses, SubmitNodeCollector out,
@@ -30,7 +40,12 @@ final class CarriedPart {
     /// The pivot sits between two gripper pads, or in the middle of a decal.
     static void hold(ItemStackRenderState icon, PoseStack poses, SubmitNodeCollector out,
                      int light, float span, float height, float tilt) {
-        fit(icon, poses, out, light, span, height, tilt, false, false);
+        hold(icon, poses, out, light, span, height, tilt, false);
+    }
+
+    static void hold(ItemStackRenderState icon, PoseStack poses, SubmitNodeCollector out,
+                     int light, float span, float height, float tilt, boolean upright) {
+        fit(icon, poses, out, light, span, height, tilt, false, upright);
     }
 
     private static float fit(ItemStackRenderState icon, PoseStack poses, SubmitNodeCollector out,

@@ -23,9 +23,23 @@ public final class ConveyorMotionTest {
         }
         check(ConveyorMotion.laidFlat(14, 2.1, 12)); // iron and steel plates
         check(ConveyorMotion.laidFlat(.875, .13125, .75));
+        check(ConveyorMotion.laidFlat(4, 4, 16));
+        check(ConveyorMotion.laidFlat(.25, .25, 1));
+        check(!ConveyorMotion.laidFlat(4, 16, 4));
         check(!ConveyorMotion.laidFlat(12, 12, 1)); // generated ingot sprite
         check(!ConveyorMotion.laidFlat(16, 16, 16));
         check(!ConveyorMotion.laidFlat(0, 0, 0));
+        for (boolean hub : new boolean[]{false, true}) {
+            float prior = ConveyorMotion.setDown(0, hub);
+            check(prior == 4F / 16);
+            for (int i = 1; i <= 512; i++) {
+                float p = ConveyorMotion.setDown(i / 512F, hub);
+                check(p > prior && p - prior <= 1F / 512);
+                if (i == 1 || i == 512 && hub) check(p - prior < 1e-5F);
+                prior = p;
+            }
+            check(prior == (hub ? .5F : 1F));
+        }
         for (boolean incoming : new boolean[]{false, true}) {
             for (boolean outgoing : new boolean[]{false, true}) {
                 float prior = ConveyorMotion.position(0, incoming, outgoing);

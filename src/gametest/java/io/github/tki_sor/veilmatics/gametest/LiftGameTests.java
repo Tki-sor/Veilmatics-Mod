@@ -124,6 +124,7 @@ public final class LiftGameTests {
                     test.assertValueEqual(input.countItem(Items.IRON_INGOT), 5, "断轴应保留原货并停抽");
                     var node = test.getBlockEntity(foot, TransportBlockEntity.class);
                     var registries = test.getLevel().registryAccess();
+                    test.assertTrue(!node.liftBlocked(), "断轴时不能误报出料堵塞");
                     var saved = (TransportBlockEntity) BlockEntity.loadStatic(test.absolutePos(foot), test.getBlockState(foot),
                             node.saveWithFullMetadata(registries), registries);
                     test.assertValueEqual(saved.cargo().getItem(), Items.IRON_INGOT, "断轴读档保留货物");
@@ -135,6 +136,12 @@ public final class LiftGameTests {
                 .thenExecuteAfter(60, () -> {
                     test.assertBlockProperty(foot, TransportBlock.OCCUPIED, true);
                     test.assertBlockProperty(foot.above(), TransportBlock.OCCUPIED, true);
+                    var head = test.getBlockEntity(foot.above(), TransportBlockEntity.class);
+                    var base = test.getBlockEntity(foot, TransportBlockEntity.class);
+                    var registries = test.getLevel().registryAccess();
+                    test.assertTrue(head.liftBlocked() && !base.liftBlocked(), "出口受阻只点亮最上面一节");
+                    test.assertTrue(head.getUpdateTag(registries).getBooleanOr("lift_blocked", false)
+                            && !head.saveWithFullMetadata(registries).contains("lift_blocked"), "止动信号只发给客户端");
                     test.assertValueEqual(input.countItem(Items.IRON_INGOT), 3, "两节提升机和一格平带只缓冲三件");
                     test.assertValueEqual(output.countItem(Items.STONE), output.getContainerSize() * 64, "满桶不得覆盖");
                     output.clearContent();
@@ -142,6 +149,8 @@ public final class LiftGameTests {
                 .thenWaitUntil(() -> test.assertValueEqual(output.countItem(Items.IRON_INGOT), 6, "重启后经上层平带交付"))
                 .thenExecuteAfter(24, () -> {
                     test.assertContainerEmpty(foot.below());
+                    test.assertTrue(!test.getBlockEntity(foot.above(), TransportBlockEntity.class).liftBlocked(),
+                            "出料后不残留堵塞信号");
                     for (int i = 0; i < 3; i++) test.assertBlockProperty(foot.above(i), TransportBlock.OCCUPIED, false);
                     test.assertItemEntityNotPresent(Items.IRON_INGOT);
                 })

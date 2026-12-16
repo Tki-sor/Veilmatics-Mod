@@ -42,7 +42,8 @@ public final class SightGlass {
     private static final ContextKey<Frame> KEY = new ContextKey<>(
             Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "sight_glass"));
     private static final Direction[] SIDES = Direction.values();
-    private static final LinkedHashMap<Object, Stroke> ACTIVE = new LinkedHashMap<>(128, .75f, true);
+    /// Only a new delivery renews a stroke. Looking at a tank must not change eviction or drawing order.
+    private static final LinkedHashMap<Object, Stroke> ACTIVE = new LinkedHashMap<>(128);
     private static @Nullable Level world;
     private static int lastVisible;
 
@@ -72,7 +73,7 @@ public final class SightGlass {
         StandingColumn.clear();
     }
 
-    record Impact(Direction side, float strength, int band) {}
+    record Impact(Direction side, float strength, int band, boolean directValve) {}
 
     /// Cull by actual deliveries before reading neighbours. Both the impulse
     /// and its volume come from the same arm of the same bore, never from the
@@ -85,17 +86,20 @@ public final class SightGlass {
         for (var side : SIDES) {
             cursor.setWithOffset(cell, side);
             if (cursor.getY() > ceiling) continue;
-            if (!ACTIVE.containsKey(cursor) && (!side.getAxis().isHorizontal() || !ACTIVE.containsKey(upper))) continue;
+            var stroke = ACTIVE.get(cursor);
+            if (stroke == null && (!side.getAxis().isHorizontal() || !ACTIVE.containsKey(upper))) continue;
             if (!level.hasChunkAt(cursor)) continue;
             var state = level.getBlockState(cursor);
             var outlet = side.getOpposite();
-            if (!FluidPipeBlock.coupled(state, outlet)) continue;
-            var key = state.getBlock() instanceof SaddlePipeBlock
-                    ? SaddleGlass.key(cursor, SaddleGlass.geometry(state), outlet) : cursor;
-            var stroke = ACTIVE.get(key);
+            boolean valve = state.getBlock() instanceof ShuttleValveBlock;
+            if (valve) {
+                if (!ShuttleValveBlock.passes(state, outlet)) continue;
+            } else if (!FluidPipeBlock.coupled(state, outlet)) continue;
+            if (state.getBlock() instanceof SaddlePipeBlock && state.getValue(SaddlePipeBlock.OVER) == side.getAxis())
+                stroke = ACTIVE.get(upper);
             if (stroke == null || stroke.hot) continue;
             float strength = stroke.motion.delivery(now, outlet.ordinal()) - partial / 12f;
-            if (strength > 0) return new Impact(side, strength, stroke.motion.deliveryBand(now, outlet.ordinal()));
+            if (strength > 0) return new Impact(side, strength, stroke.motion.deliveryBand(now, outlet.ordinal()), valve);
         }
         return null;
     }
@@ -186,8 +190,8 @@ public final class SightGlass {
         if (stroke == null || stroke.hot != hot) {
             if (stroke == null && ACTIVE.size() >= LIMIT) ACTIVE.pollFirstEntry();
             stroke = new Stroke(pos, new AABB(pos), hot, new GlassMotion());
-            ACTIVE.put(key, stroke);
         }
+        ACTIVE.putLast(key, stroke);
         stroke.motion.accept(level.getGameTime(), ports, flow);
     }
 

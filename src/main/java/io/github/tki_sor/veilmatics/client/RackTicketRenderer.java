@@ -14,7 +14,6 @@ import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
@@ -55,6 +54,9 @@ public final class RackTicketRenderer implements BlockEntityRenderer<PalletRackE
         if (bay.tag() == Items.AIR || level == null || pos.getY() > WorkshopCutaway.ceiling()
                 || pos.distToCenterSqr(camera) > 28 * 28) return;
         state.facing = bay.getBlockState().getValue(PalletFrameBlock.FACE);
+        double front = (camera.x() - pos.getX() - .5) * state.facing.getStepX()
+                + (camera.z() - pos.getZ() - .5) * state.facing.getStepZ();
+        if (front < 4.75 / 16) return;
         state.card = icons.icon(bay.tag(), level);
     }
 
@@ -64,10 +66,10 @@ public final class RackTicketRenderer implements BlockEntityRenderer<PalletRackE
         poses.pushPose();
         poses.translate(.5F, 13F / 16, .5F);
         poses.rotateDegrees(Axis.YP, 180 - state.facing.toYRot());
-        poses.translate(0, 0, -5F / 16);
+        poses.translate(0, 0, -4.875F / 16);
         poses.rotateDegrees(Axis.YP, 180);
-        poses.scale(5.4F / 16, 5.4F / 16, .18F / 16);
-        state.card.submit(poses, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
+        poses.scale(.0625F, .0625F, .0625F);
+        CarriedPart.hold(state.card, poses, collector, state.lightCoords, 3.75F, .18F, 90);
         poses.popPose();
     }
 }

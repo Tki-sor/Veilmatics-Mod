@@ -9,6 +9,15 @@ public final class ConveyorMotion {
 
     private ConveyorMotion() {}
 
+    /// A picker sets a load down four pixels past the seam. Leave the
+    /// jaws from rest and meet the next belt at its usual speed. A hub
+    /// receives the same placement but stops after another four pixels.
+    public static float setDown(float phase, boolean hub) {
+        float rest = 1 - phase;
+        if (hub) return .25F + .25F * phase * phase * (3 - 2 * phase);
+        return phase + .25F * rest * rest * rest * rest;
+    }
+
     /// A moving direction cue, not a supply estimate. There is exactly one
     /// owner of a seam. Work in local ticks so old worlds retain sub-tick motion.
     public static float trial(long ticks, float partial, int arrival, int departure, int total) {
@@ -81,10 +90,11 @@ public final class ConveyorMotion {
         return arc * arc * (4F / 3F);
     }
 
-    /// FIXED sprites stand in the XY plane. A modelled sheet, however, already
-    /// lies flat in XZ; turning it like a sprite would balance it on its edge.
+    /// FIXED sprites stand in XY. Sheets and long fittings already span XZ;
+    /// turning a cable like a sprite would show only its cut end.
     public static boolean laidFlat(double width, double height, double depth) {
-        return width > 0 && depth > 0 && 2 * height <= Math.min(width, depth);
+        return width > 0 && depth > 0
+                && (2 * height <= Math.min(width, depth) || depth > Math.max(width, height));
     }
 
     public static float terminal(float progress, float halfWidth, boolean corner) {

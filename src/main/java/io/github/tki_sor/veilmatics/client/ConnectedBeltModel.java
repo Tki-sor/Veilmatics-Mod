@@ -130,7 +130,7 @@ public final class ConnectedBeltModel implements BlockStateModel {
         /// Keep the upgrade shoe on a closed rail, never under entering stock.
         /// A four-way junction leaves just the four pixels of the rear cheek.
         private BakedQuad mount(BakedQuad q, int mask) {
-            if (mask == 0 || mask == 5) return q;
+            if (mask == 0 || mask == 1 || mask == 5) return q;
             var rail = right;
             var normal = q.direction();
             int turns = switch (mask) {
@@ -151,9 +151,7 @@ public final class ConnectedBeltModel implements BlockStateModel {
             float x = p.x() - .5F, z = p.z() - .5F;
             float edge = x * right.getStepX() + z * right.getStepZ();
             float along = z * right.getStepX() - x * right.getStepZ();
-            if (mask == 1) along -= 1F / 16F;
-            if (mask == 2) along += 1F / 16F;
-            if (mask == 7) along = along * (2F / 3F) + 6F / 16F;
+            if (mask == 7) along += 6F / 16F;
             return new Vector3f(.5F + edge * rail.getStepX() - along * rail.getStepZ(), p.y(),
                     .5F + edge * rail.getStepZ() + along * rail.getStepX());
         }

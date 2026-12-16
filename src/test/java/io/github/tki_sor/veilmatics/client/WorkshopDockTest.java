@@ -85,6 +85,8 @@ public final class WorkshopDockTest {
             check(FactoryInspection.weir(stage, 125, 125, false).readout() == null);
             check(FactoryInspection.weir(stage, 125, 125, true).readout() != null);
         }
+        var rewired = FactoryInspection.roller(CaseRollerEntity.Phase.IDLE, CaseRollerEntity.Job.OPEN, 8);
+        check(rewired.mode() == ProcessBuffer.IDLE && rewired.head().equals(Component.translatable("factory.veilmatics.hold")));
         check(FactoryInspection.roller(CaseRollerEntity.Phase.POWER, CaseRollerEntity.Job.SEAL, 8).head()
                 .equals(Component.translatable("factory.veilmatics.power")));
         MeterReadoutTest.run();

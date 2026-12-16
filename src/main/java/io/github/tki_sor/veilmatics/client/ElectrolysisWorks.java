@@ -45,10 +45,8 @@ final class ElectrolysisWorks {
                 if (!mid || (port != Port.UP && port != Port.REAR)) bath.barrier(CellShutter.trip(state.outlets), state.cellLens);
             } else bath.signal(state.mode, state.boosted, state.cellLens);
             if (mid) {
-                if (state.intake != null) {
-                    if (close && state.arrival > 0 && state.band >= 0 && state.level > 0)
-                        bath.inlet(state.intake, state.level, state.arrival, CellJet.dose(state.band));
-                }
+                if (close && state.intake != null && state.arrival > 0 && state.band >= 0 && state.level > 0)
+                    bath.inlet(state.intake, state.level, state.arrival, CellJet.dose(state.band), state.directValve);
                 bath.rakes(state.phase, state.level, close);
                 if (state.cargo != null) bath.work(state, state.cargo);
                 if (blocked) bath.barrier(CellShutter.parts(state.outlets), state.cellLens);
@@ -74,12 +72,13 @@ final class ElectrolysisWorks {
 
         /// The water inlet and the production stroke are independent. Only an observed,
         /// committed delivery can disturb the meniscus, even while the cell is idle.
-        private void inlet(Port side, float level, float strength, CellJet jet) {
+        /// A flush valve feeds through the wall; only a fitted pipe has a lip to drip from.
+        private void inlet(Port side, float level, float strength, CellJet jet, boolean directValve) {
             float surface = CellMotion.surface(level);
             var nozzle = CellSocket.spout(side);
             float x = nozzle.x(), z = nozzle.z(), tip = nozzle.lip(), gap = tip-surface;
             float age = 1-strength, r = jet.radius();
-            boolean submerged = gap < .38f;
+            boolean submerged = directValve || gap < .38f;
             if (!submerged && jet.drops() > 0) {
                 for (int i = 0; i < jet.drops(); i++) {
                     float f = jet.leading(age,i);

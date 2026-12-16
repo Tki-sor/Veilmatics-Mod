@@ -10,7 +10,9 @@ import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.PickerArmBlock;
 import io.github.tki_sor.veilmatics.server.PickerArmEntity;
 import io.github.tki_sor.veilmatics.server.PickerRoute.Tip;
+import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.simulation.GripperMotion;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.resources.Identifier;
@@ -22,7 +24,9 @@ import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -39,6 +43,8 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
     private static final KineticSkin PIN = cut(0, 0, 8, 8), RING = cut(8, 0, 16, 8);
     private static final KineticSkin NAVY = cut(0, 8, 8, 12), STEEL = cut(0, 12, 8, 16);
     private static final KineticSkin ENAMEL = cut(8, 8, 16, 11), BRASS = cut(8, 12, 16, 15);
+    static final float GRIP_SPAN = 2.65F, GRIP_HEIGHT = 1.65F;
+    private static final Tip[] LEVEL_DECK = deck(8), RAMP_DECK = deck(12);
     private final DeckIcons icons;
 
     @SubscribeEvent public static void register(RegisterEvent event) {
@@ -51,13 +57,13 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
     public static final class State extends BlockEntityRenderState {
         @Nullable ItemStackRenderState cargo, sample;
         GripperMotion.Pose pose, opposing;
-        float front, contactAge;
+        float front, contactAge, cargoTilt;
         Tip pickup, release;
         RunLight.Lens lamp, wrist;
         Direction facing;
         @Nullable Direction refused;
         SolidView rotary = SolidView.RELATIVE, other = SolidView.RELATIVE;
-        boolean draw, near, detailed, installed;
+        boolean draw, near, detailed, installed, upright;
     }
 
     @Override public State createRenderState() { return new State(); }
@@ -77,8 +83,9 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
         state.facing = arm.getBlockState().getValue(PickerArmBlock.FACING);
         state.front = 180 - state.facing.toYRot();
         state.near = camera.distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5) < 26 * 26;
-        var a = arm.from();
-        var b = arm.to();
+        var a = contact(level, pos, arm.from());
+        var b = contact(level, pos, arm.to());
+        var c = arm.rotary() ? contact(level, pos, arm.counter()) : arm.counter();
         boolean closed = arm.carrying() != Items.AIR;
         long now = level.getGameTime();
         float age = now - arm.movedAt() + partial;
@@ -91,7 +98,6 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
         else state.pose = GripperMotion.stroke(a.x(), a.y(), a.z(), b.x(), b.y(), b.z(),
                 state.front, elapsed, closed, arm.trimming());
         if (state.installed && arm.rotary()) {
-            var c = arm.counter();
             boolean returning = closed && !arm.trimming();
             state.opposing = transit && returning
                     ? GripperMotion.returning(c.x(), c.y(), c.z(), a.x(), a.y(), a.z(), b.x(), b.z(), elapsed)
@@ -105,7 +111,7 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
         if (state.detailed && age >= 0 && age < WorkDust.WINDOW && WorkDust.enabled()) {
             state.contactAge = age;
             if (closed && arm.phase() == PickerArmEntity.Phase.TAKEN) state.pickup = a;
-            if (arm.rotary() && arm.oppositeRelease()) state.release = arm.counter();
+            if (arm.rotary() && arm.oppositeRelease()) state.release = c;
             else if (!arm.rotary() && arm.phase() == PickerArmEntity.Phase.SENT) state.release = a;
         }
         state.rotary = viewpoint(dx, dy, dz, state.pose.yaw());
@@ -121,7 +127,36 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
         // A rejection before pickup does not strand anything in the jaws.
         state.wrist = signal == RunLight.BLOCKED && !closed ? RunLight.IDLE.still() : state.lamp;
         state.cargo = state.near && closed ? icons.icon(arm.carrying(), level) : null;
+        if (state.cargo != null) {
+            state.upright = CarriedPart.upright(arm.carrying(), state.cargo.getModelBoundingBox());
+            state.cargoTilt = 12;
+            if (a != arm.from())
+                state.cargoTilt = Mth.lerp(Math.clamp((elapsed - .12F) * 4, 0F, 1F), a.y() == 8 ? 0 : -45, 12);
+            if (b != arm.to())
+                state.cargoTilt = Mth.lerp(Math.clamp((elapsed - .63F) * 4, 0F, 1F), state.cargoTilt,
+                        b.y() == 8 ? 0 : -45);
+        }
         state.sample = state.detailed && arm.pattern() != Items.AIR ? icons.icon(arm.pattern(), level) : null;
+    }
+
+    /// The arm and the near pocket of a tray both use (12,6) in saved
+    /// routes. A belt is higher, and a sloped lip rises four more pixels
+    /// between the block edge and the jaw. Only move the rendered wrist.
+    private static Tip contact(Level level, BlockPos origin, Tip tip) {
+        if (tip.y() != 6 || Math.abs(tip.x()) + Math.abs(tip.z()) != 12) return tip;
+        var side = tip.x() == 0 ? tip.z() > 0 ? Direction.SOUTH : Direction.NORTH
+                : tip.x() > 0 ? Direction.EAST : Direction.WEST;
+        var state = level.getBlockState(origin.relative(side));
+        if (!(state.getBlock() instanceof TransportBlock.Belt)) return tip;
+        return (state.getValue(TransportBlock.SLOPE) == TransportBlock.Slope.FLAT
+                ? LEVEL_DECK : RAMP_DECK)[side.ordinal()];
+    }
+
+    private static Tip[] deck(int y) {
+        var stroke = new Tip[Direction.values().length];
+        for (var side : Direction.Plane.HORIZONTAL)
+            stroke[side.ordinal()] = new Tip(side.getStepX() * 12, y, side.getStepZ() * 12);
+        return stroke;
     }
 
     /// After arrival, keep the settled item exactly in its real pocket.
@@ -209,7 +244,8 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
         }
         wrist(poses, collector, light, state.rotary, state.pose, state.near, state.detailed,
                 second == null ? state.wrist : null);
-        if (state.cargo != null) CarriedPart.hold(state.cargo, poses, collector, light, 2.65F, 1.65F, 12);
+        if (state.cargo != null) CarriedPart.hold(state.cargo, poses, collector, light,
+                GRIP_SPAN, GRIP_HEIGHT, state.cargoTilt, state.upright);
         poses.popPose();
     }
 

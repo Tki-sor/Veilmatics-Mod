@@ -110,6 +110,8 @@ final class FactoryInspection {
     /// The case dial sends a band (0–15), not its stored charge in joules.
     /// Report the actual phase and cargo rather than decoding a fictitious meter.
     static Row roller(CaseRollerEntity.Phase phase, CaseRollerEntity.Job job, int units) {
+        if (phase == CaseRollerEntity.Phase.IDLE)
+            return new Row(ProcessBuffer.IDLE, Component.translatable("factory.veilmatics.hold"), null);
         int mode = switch (phase) {
             case RUN, SENT -> ProcessBuffer.RUNNING;
             case RETURN, JAM -> ProcessBuffer.JAMMED;

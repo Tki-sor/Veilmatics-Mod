@@ -7,6 +7,7 @@ import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.ConveyorGeometry;
 import io.github.tki_sor.veilmatics.server.LandingHeadBlock;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock;
+import io.github.tki_sor.veilmatics.server.PickerArmBlock;
 import io.github.tki_sor.veilmatics.server.BeltCrown;
 import io.github.tki_sor.veilmatics.server.SpurArmBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
@@ -32,7 +33,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -82,7 +82,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         Direction pusher;
         float throwDistance, hubY, ejectLift;
         boolean push, upright;
-        boolean carriage;
+        @org.jspecify.annotations.Nullable SolidView liftEye;
         RunLight.Lens liftLenses = RunLight.OFF.still();
         Direction fork;
         float forkOffset;
@@ -112,7 +112,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         state.guide = null;
         state.push = false;
         state.ejectLift = 0;
-        state.carriage = false;
+        state.liftEye = null;
         state.fork = null;
         if (state.ticket != null) state.ticket.clear();
         state.stamped = null;
@@ -152,11 +152,13 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         var block = entity.getBlockState();
         boolean fromSorter = false, fromPress = false, fromWing = false, sidePush = false;
         float lateral = 0;
+        boolean placed = false;
         float loaderY = Float.NaN;
         if (progress < 1 && entry.getAxis().isHorizontal()) {
             var source = entity.getBlockPos().relative(entry);
             if (grade(block, entry) > 0) source = source.above();
             var feeder = level.getBlockState(source);
+            placed = feeder.getBlock() instanceof PickerArmBlock && block.is(ContentRegistry.BELT.get());
             if (feeder.getBlock() instanceof RopeLoaderBlock
                     && feeder.getValue(RopeLoaderBlock.FACING) == entry.getOpposite()
                     && level.getBlockEntity(source) instanceof RopeLoaderEntity dock)
@@ -176,7 +178,10 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
                     && kind == ContentRegistry.IRON_PLATE.get();
         }
         float remainder = 1 - progress;
-        progress = fromPress ? ConveyorMotion.discharge(progress, splitter)
+        float grip = placed ? Math.max(0, 1 - 2 * progress) : 0;
+        grip *= grip * (3 - 2 * grip);
+        progress = placed ? ConveyorMotion.setDown(progress, splitter)
+                : fromPress ? ConveyorMotion.discharge(progress, splitter)
                 : ConveyorMotion.position(progress, fromSorter || Float.isFinite(loaderY), splitter);
         float seat = 0;
         if (fromWing) {
@@ -189,10 +194,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         state.tiltX = state.tiltZ = 0F;
         var box = state.item.getModelBoundingBox();
         float width = (float) box.getXsize(), height = (float) box.getYsize(), depth = (float) box.getZsize();
-        // Wrapped loads and modeled equipment travel on their bases.
-        // A block with a flat inventory sprite still rides face up.
-        state.upright = kind == ContentRegistry.PARCEL.get()
-                || kind instanceof BlockItem && depth > .25F * Math.min(width, height);
+        state.upright = CarriedPart.upright(kind, box);
         boolean flat = state.upright || ConveyorMotion.laidFlat(width, height, depth);
         float length = flat ? depth : height;
         float span = Math.max(width, length);
@@ -201,19 +203,24 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
             if (fromPress) scale = Mth.lerp(-2 * progress, scale, SCALE + .16F);
             if (Float.isFinite(loaderY)) scale = Mth.lerp(-2 * progress, scale, CableFeed.TRAY / 16F);
         }
+        if (grip > 0 && span > .001F)
+            scale = Mth.lerp(grip, scale, Math.min(9F, PickerArmRenderer.GRIP_SPAN / (16 * span)));
         state.span = span > .001F ? span * scale : SCALE;
         state.height = (flat ? height : depth) * scale;
+        if (grip > 0)
+            state.height = Mth.lerp(grip, state.height, Math.min(state.height, PickerArmRenderer.GRIP_HEIGHT / 16F));
         if (seat > 0) {
             state.span = Mth.lerp(seat, state.span, TwinOutfeedRenderer.LOAD_WIDTH / 16F);
             state.height = Mth.lerp(seat, state.height, TwinOutfeedRenderer.LOAD_HEIGHT / 16F);
             if (span > .001F) scale = state.span / span;
         }
         float halfX = scale * width / 2, halfZ = scale * length / 2;
-        // A car reaching the end of its paid stroke can wait either for the
-        // motor or for a floor. A stationary car alone cannot tell us which.
-        if (block.getBlock() instanceof LandingHeadBlock || block.getBlock() instanceof TransportBlock.Lift)
-            state.liftLenses = (age >= 0 && age < entity.travelTicks() ? RunLight.WORK : RunLight.OFF).still();
+        boolean raised = entry == Direction.DOWN
+                && level.getBlockState(entity.getBlockPos().below()).getBlock() instanceof TransportBlock.Lift;
+        if (raised || block.getBlock() instanceof TransportBlock.Lift || block.getBlock() instanceof LandingHeadBlock)
+            state.height = Math.min(state.height, LiftKinematics.CLEARANCE);
         if (block.getBlock() instanceof LandingHeadBlock) {
+            state.liftLenses = (age >= 0 && age < entity.travelTicks() ? RunLight.WORK : RunLight.OFF).still();
             // The landing, not the lift, knows the selected floor after a successful
             // hand-off. Carry the parcel from the actual shaft out over the rollers.
             var receiver = level.getBlockState(entity.getBlockPos().relative(exit));
@@ -234,12 +241,12 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
                             ? BeltContact.pressure(level.getGameTime(), partialTicks, entity.getBlockPos(),
                                     age, entity.travelTicks()) : RunLight.OFF.still();
             }
-            state.carriage = true;
             state.fork = exit;
             state.forkOffset = offset;
             state.x = .5F + offset * exit.getStepX();
             state.y = LiftKinematics.forkHeight(offset);
             state.z = .5F + offset * exit.getStepZ();
+            state.liftEye = LiftCarriage.view(state, camera, entity.getBlockPos());
             if (through && offset > .25F) {
                 int next = grade(receiver, exit.getOpposite());
                 if (next > 0) incline(state, exit, extent, .5F-offset, 0, next);
@@ -371,26 +378,22 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         };
         state.y = center + (edge - center) * offset * 2F;
         if (exit == Direction.UP) {
-            state.carriage = true;
-            boolean sideStop = block.getValueOrElse(TransportBlock.Lift.LANDINGS, 0) != 0;
-            if (entry == Direction.DOWN) {
-                boolean below = level.getBlockState(entity.getBlockPos().below())
-                        .getValueOrElse(TransportBlock.Lift.LANDINGS, 0) != 0;
-                state.y = LiftKinematics.rise(progress, below, sideStop);
-            } else if (sideStop && progress >= .5F) {
-                state.y = .5F + (LiftKinematics.LIP - .5F) * offset * 2F;
-            }
+            state.y = entry == Direction.DOWN ? LiftKinematics.rise(progress, raised, true)
+                    : LiftKinematics.seat(progress);
+            state.liftEye = LiftCarriage.view(state, camera, entity.getBlockPos());
+            if (entity.liftBlocked())
+                state.liftLenses = RunLight.BLOCKED.at(level.getGameTime(), partialTicks, entity.getBlockPos());
+            else if (age < 0 || age >= entity.travelTicks()) state.liftLenses = RunLight.OFF.still();
+            else state.liftLenses = (raised ? RunLight.WORK : RunLight.IDLE).still();
             return;
         }
-        if (side == Direction.DOWN && level.getBlockState(entity.getBlockPos().below())
-                .getValueOrElse(TransportBlock.Lift.LANDINGS, 0) != 0)
+        if (side == Direction.DOWN && raised)
             state.y += (LiftKinematics.LIP - 1F) * offset * 2F;
         if (side == Direction.DOWN && entity.getBlockState().is(ContentRegistry.BELT.get())
                 && grade(entity.getBlockState(), exit) > 0) {
             /// 货物从下方升起，半程时与坡面中心的高度和倾角一致。
             float rise = progress * 2F;
-            float start = level.getBlockState(entity.getBlockPos().below())
-                    .getValueOrElse(TransportBlock.Lift.LANDINGS, 0) == 0 ? 0 : LiftKinematics.LIP - 1;
+            float start = raised ? LiftKinematics.LIP - 1 : 0;
             state.y = start + (beltHeight + .5F - start) * rise;
             state.tiltX = -45F * rise * exit.getStepZ();
             state.tiltZ = 45F * rise * exit.getStepX();
@@ -406,6 +409,15 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
             incline(state, side, radius, distance, grade, next);
         }
         if (seat > 0) wing(state, entry, seat, lateral);
+        if (grip > 0) {
+            // Start directly between the fingers, not back at the seam.
+            state.y += grip * Math.max(0, 1F / 16F - .008F - state.height * .5F);
+            if (bend || splitter) {
+                state.x = Mth.lerp(grip, state.x, .5F + .25F * entry.getStepX());
+                state.z = Mth.lerp(grip, state.z, .5F + .25F * entry.getStepZ());
+                state.bearing += grip * Mth.wrapDegrees(-entry.getOpposite().toYRot() - state.bearing);
+            }
+        }
     }
 
     private static void wing(State state, Direction entry, float seat, float lateral) {
@@ -450,7 +462,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         if (state.chute != null) state.chute.draw(poses, collector, state.lightCoords, state.y);
         if (state.item == null) return;
         if (state.rollers != null) state.rollers.roll(poses, collector, state.lightCoords, state.fine);
-        if (state.carriage) LiftCarriage.submit(state, poses, collector);
+        if (state.liftEye != null) LiftCarriage.submit(state, poses, collector);
         if (state.ejectLift > .002F) fingerLift(state, poses, collector);
         if (state.push) shuttle(state, poses, collector);
         if (state.guide != null) state.guide.draw(poses, collector, state.lightCoords);
