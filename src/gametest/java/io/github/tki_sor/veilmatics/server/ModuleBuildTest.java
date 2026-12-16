@@ -281,8 +281,14 @@ public final class ModuleBuildTest {
         ticket = quote.ticket();
         t.assertValueEqual(serve(state,player,ticket,drives,0).result(), ModuleService.Result.FINISHED,"Skip fitted");
         var fresh = ModuleDrawing.capture(player,pin,pin.east(4));
+        var data = world.getBlockEntity(pin.east(4)).getPersistentData();
+        data.putInt("test_marker", 5);
+        var marked = serve(state,player,ticket,salvage,0);
+        t.assertTrue(marked.result()==ModuleService.Result.BUSY && pin.east(4).equals(marked.problem()),
+                "Extra persistent data cannot be turned into a plain barrel");
+        data.remove("test_marker");
         var ready = serve(state,player,ticket,salvage,0);
-        t.assertValueEqual(ready.result(),ModuleService.Result.READY,"Idle, settleable group");
+        t.assertValueEqual(ready.result(),ModuleService.Result.READY,"Idle, settleable group: "+ready.problem());
         bin.setItem(0,new ItemStack(Items.COPPER_INGOT,18));
         var full = serve(state,player,ticket,salvage,ready.serial());
         t.assertTrue(full.result()==ModuleService.Result.BUSY && full.problem().equals(pin.east(4))

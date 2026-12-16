@@ -24,6 +24,14 @@ public final class BuildRouteTest {
         check(!held.holds(78, 418.25, 248.5, true), "主动换层立即放开，不借旧层命中");
         check(!held.holds(77, Double.NaN, 0, false), "无效投影不得锁格");
         BlockPos o = BlockPos.ZERO;
+        var drag = new BeltTip.Pull(3, o, 10, 20);
+        check(!drag.spans(o, 100, 40), "同格内移动不另钉终点");
+        check(!drag.spans(o.above(), 100, 40), "相同平面坐标只换施工层不构成坡道");
+        check(!drag.spans(o.east(), 11, 21), "贴格边抖动仍是单击");
+        check(!drag.spans(o.south(), Double.NaN, 21), "无效坐标不成跨");
+        check(drag.spans(o.east(), 13, 20), "跨格拖动钉出料端");
+        check(drag.spans(o.west(2).below(), 6, 20), "下坡可以钉点");
+        check(drag.spans(o.north(2).above(), 10, 15), "上坡可以钉点");
         var pinned = List.of(o, o.east(3), o.east(5).north(2));
         check(BeltTip.bend(pinned, pinned.getLast()) == 1, "回到底栏后，最后跨折弯仍能编辑");
         check(BeltTip.bend(pinned, pinned.getLast().east()) == -1, "直行跨没有折弯动作");

@@ -72,6 +72,10 @@ public final class PickingEntity extends BlockEntity {
                 && server.getBlockEntity(worldPosition) == this;
     }
 
+    boolean stowed(long now) {
+        return !busy && !called && !onTable() && credit == 0 && AssemblyRecovery.still(now, lastStroke, 10);
+    }
+
     private boolean onTable() {
         for (var item : held) if (!item.isEmpty()) return true;
         return false;

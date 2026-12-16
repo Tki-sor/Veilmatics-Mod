@@ -66,6 +66,7 @@ public final class WorkshopPlan {
     private static int pipeCrossings;
     private static BlockPos lastTarget;
     private static BeltTip tip;
+    private static BeltTip.Pull pull;
     private static boolean latched;
     private static BlockState cursorState;
     private static BlockState pinnedState;
@@ -114,6 +115,7 @@ public final class WorkshopPlan {
     /// The dock's padlock fixes the last pin, not any intervening cells
     /// crossed while reaching the button. G resumes drawing explicitly.
     static void latch() {
+        pull = null;
         if (!editing() || !belt() || anchors.isEmpty()) return;
         latched = !latched;
         lastTarget = anchors.getLast();
@@ -196,6 +198,7 @@ public final class WorkshopPlan {
     }
 
     static void pause() {
+        pull = null;
         running = false;
         shown = false;
         snapshotFacing = null;
@@ -203,6 +206,7 @@ public final class WorkshopPlan {
     }
 
     public static void clear() {
+        pull = null;
         BeltDrawing.clear();
         latched = false;
         tip = null;
@@ -402,7 +406,40 @@ public final class WorkshopPlan {
         return cell.status() == Status.READY || cell.status() == Status.BUILT ? cell.state() : null;
     }
 
+    /// A click remains the ordinary pin gesture. Only a drag across
+    /// cells adds an end point on release; payment still requires Confirm.
+    public static void beginPin(int button) {
+        addAnchor();
+        if (anchors.isEmpty() || !belt() || !CameraController.worldPointer()
+                || !CameraController.projectionReady() || !CameraController.planning() || confirmed()
+                || !anchors.getLast().equals(lastTarget) || anchors.size() >= BuildRoute.MAX_CELLS) return;
+        pull = new BeltTip.Pull(button, anchors.getLast(), CameraController.cursorX(), CameraController.cursorY());
+    }
+
+    public static void endPin(int button) {
+        var stroke = pull;
+        if (stroke == null || stroke.button() != button) return;
+        pull = null;
+        var mc = Minecraft.getInstance();
+        if (!CameraController.worldPointer() || !CameraController.projectionReady()
+                || ModulePlanner.active() || !editing() || !belt() || anchors.isEmpty()
+                || !stroke.start().equals(anchors.getLast())) return;
+        // A quick press/move/release can all arrive before the next tick.
+        WorkshopPicking.update(mc);
+        var end = cursor();
+        if (end == null || !stroke.spans(end, CameraController.cursorX(), CameraController.cursorY())) return;
+        addAnchor();
+        if (!anchors.isEmpty() && end.equals(anchors.getLast())) latch();
+    }
+
+    /// Crossing a HUD control or starting a camera gesture releases the
+    /// pointer capture without adding any unseen belt segment.
+    public static void abortPin() { pull = null; }
+
+    public static boolean draggingBelt() { return pull != null; }
+
     public static void addAnchor() {
+        pull = null;
         if (!editing() || anchors.size() >= BuildRoute.MAX_CELLS) return;
         latched = false;
         tip = null;
@@ -447,6 +484,7 @@ public final class WorkshopPlan {
     }
 
     public static void undo() {
+        pull = null;
         if (awaitingRefill()) return;
         latched = false;
         tip = null;
@@ -497,6 +535,7 @@ public final class WorkshopPlan {
     }
 
     public static void confirm() {
+        pull = null;
         var mc = Minecraft.getInstance();
         if (awaitingRefill()) {
             int amount = trayAmount();
@@ -553,6 +592,7 @@ public final class WorkshopPlan {
             }
         }
         if (!CameraController.planning()) {
+            pull = null;
             shown = false;
             snapshotFacing = null;
             lastTarget = null;

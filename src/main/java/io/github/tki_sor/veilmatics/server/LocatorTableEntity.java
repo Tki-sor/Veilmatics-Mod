@@ -45,6 +45,10 @@ public final class LocatorTableEntity extends AssemblyBed {
     }
 
     @Override public int getMaxStackSize() { return DEPTH; }
+    boolean stowed(long now) {
+        return !busy && charge == 0 && AssemblyRecovery.still(now, handedAt, JigTableEntity.STEP);
+    }
+
     public int charge() { return charge; }
     public int issue() { return issue; }
     public Item product() { return product; }

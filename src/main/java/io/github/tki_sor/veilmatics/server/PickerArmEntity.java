@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.simulation.AssemblyClock;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.server.PickerRoute.Pickup;
 import io.github.tki_sor.veilmatics.server.PickerRoute.Tip;
@@ -31,8 +32,8 @@ import org.jspecify.annotations.Nullable;
 /// Redstone, a changed port, a full rack or a brownout can hold it mid-cycle.
 public final class PickerArmEntity extends BlockEntity {
     public enum Phase { WAIT, FEED, TAKEN, SENT, BLOCKED, NO_TRAY, CONFLICT, POWER, STOP, AIM }
-    public static final int HALF = 10;
-    public static final int STROKE_J = 200;
+    public static final int HALF = AssemblyClock.ARM_HALF_TICKS;
+    public static final int STROKE_J = AssemblyClock.ARM_HALF_J;
     static final String KEY = "status.veilmatics.picker.";
     private Phase phase = Phase.WAIT;
     private ItemStack held = ItemStack.EMPTY;
@@ -45,6 +46,10 @@ public final class PickerArmEntity extends BlockEntity {
 
     public PickerArmEntity(BlockPos pos, BlockState state) {
         super(ContentRegistry.PICKER_SERVO.get(), pos, state);
+    }
+
+    boolean stowed(long now) {
+        return !busy && held.isEmpty() && credit == 0 && AssemblyRecovery.still(now, moved, travelTicks());
     }
 
     public Phase phase() { return phase; }

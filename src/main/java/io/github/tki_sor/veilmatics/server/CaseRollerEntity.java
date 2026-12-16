@@ -50,6 +50,10 @@ public final class CaseRollerEntity extends BlockEntity {
         super(ContentRegistry.ROLLER_DRUM.get(), pos, state);
     }
 
+    boolean stowed(long now) {
+        return !busy && credit == 0 && AssemblyRecovery.still(now, at, INTERVAL);
+    }
+
     public Phase phase() { return phase; }
     public Job job() { return job; }
     public int units() { return units; }

@@ -34,7 +34,8 @@ public final class ModulePlanner {
     private final ClientLevel level;
     private @Nullable Request waiting;
     private int age, sent = -99, reviewed = -99;
-    private boolean dragging;
+    private boolean dragging, folded;
+    private double dragX, dragY;
     @Nullable BlockPos origin, pointer, pinned;
     @Nullable Report source, review, shown;
     private ModuleForecast.@Nullable Line highlight;
@@ -350,17 +351,38 @@ public final class ModulePlanner {
         if (m == null) return;
         if (left && release) ModuleHud.release();
         boolean drag = m.dragging;
-        m.dragging = false;
-        if (!WorkshopDock.visible() || !CameraController.worldPointer() || !CameraController.projectionReady()
-                || CameraController.orbiting() || m.busy()) return;
-        if (!left) { if (!release) m.back(); return; }
-        WorkshopPicking.update(Minecraft.getInstance());
-        var p = WorkshopPicking.target();
-        if (p == null) return;
-        m.point(p);
-        if (!release) {
-            m.dragging = m.origin == null && m.source == null;
-            m.pin();
-        } else if (drag && !p.equals(m.origin)) m.pin();
+        // Projection and picking must agree for the entire gesture, including
+        // a release arriving before the first frame with the tools folded.
+        try {
+            if (!WorkshopDock.visible() || !CameraController.worldPointer() || !CameraController.projectionReady()
+                    || CameraController.orbiting() || m.busy()) return;
+            if (!left) { if (!release) m.back(); return; }
+            WorkshopPicking.update(Minecraft.getInstance());
+            var p = WorkshopPicking.target();
+            if (p == null) return;
+            m.point(p);
+            if (!release) {
+                m.dragging = m.origin == null && m.source == null;
+                m.dragX = CameraController.cursorX();
+                m.dragY = CameraController.cursorY();
+                m.folded = false;
+                m.pin();
+            } else if (drag && !p.equals(m.origin)) m.pin();
+        } finally {
+            if (release || !left) m.dragging = false;
+        }
+    }
+
+    /// Once a world drag has travelled four GUI pixels, keep the module
+    /// tools out of its way even if the player doubles back to adjust.
+    static boolean measuring() {
+        var m = current();
+        if (m == null || !m.dragging || m.origin == null || m.source != null) return false;
+        if (!m.folded) {
+            double dx = CameraController.cursorX() - m.dragX;
+            double dy = CameraController.cursorY() - m.dragY;
+            m.folded = dx*dx + dy*dy >= 16.0;
+        }
+        return m.folded;
     }
 }

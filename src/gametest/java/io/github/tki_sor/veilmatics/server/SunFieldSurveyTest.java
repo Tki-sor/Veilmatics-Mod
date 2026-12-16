@@ -39,7 +39,9 @@ public final class SunFieldSurveyTest {
 
     private static void check(GameTestHelper t) {
         var level = t.getLevel();
-        var foot = new BlockPos(3, 1, 5);
+        // workshop_test is five blocks high. At y=1 the fourth-level ray
+        // would meet the game-test enclosure rather than open air.
+        var foot = new BlockPos(3, 0, 5);
         var receiver = t.absolutePos(foot);
         var seat = foot.east(6);
         var panel = t.absolutePos(seat);
@@ -65,7 +67,8 @@ public final class SunFieldSurveyTest {
         t.assertTrue(t.absolutePos(wall).equals(SolarField.obstruction(level, receiver, 3, east, 6)),
                 "Point at the occluder, not the receiver or the mirror");
         t.assertValueEqual(SolarField.inspect(level, receiver).issues(), SolarArc.BLOCKED, "Broken return path");
-        t.assertTrue(SolarField.clear(level, receiver, 4, east, 6), "Preview raising the crown over the wall");
+        var obstruction = SolarField.obstruction(level, receiver, 4, east, 6);
+        t.assertTrue(obstruction == null, "Preview raising the crown over the wall; blocked at " + obstruction);
         t.setBlock(foot.above(3), SUN_RISER.get());
         t.setBlock(foot.above(4), SUN_CROWN.get());
         t.assertValueEqual(SolarField.inspect(level, receiver).plates(), 1, "The same arm uses the higher path");

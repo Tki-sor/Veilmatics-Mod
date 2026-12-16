@@ -56,10 +56,12 @@ enum ProcessLayout {
     HOIST("crane", CranePlate::slots, CranePlate::new),
     ROPE("ropeway", RopePlate::slots, RopePlate::new),
     RAIL_YARD("rail_yard", RailPlate::slots, RailPlate::new),
+    CHECK_RAIL("weigh", WeighPlate::slots, WeighPlate::new),
     PRISM("prism", PrismPlate::slots, PrismPlate::new),
     RACK("warehouse", WarehousePlate::slots, WarehousePlate::new),
     PICKER("swing_picker", PickerPlate::slots, PickerPlate::new),
     DIE_TABLE("die_table", JigPlate::slots, JigPlate::new),
+    PAIRED_DIE("paired_die", PairedDiePlate::slots, PairedDiePlate::new),
     FOLLOWER("die_follower", FollowerPlate::slots, FollowerPlate::new),
     CASES("case_exchange", StowagePlate::slots, StowagePlate::new),
     PACK("banding", BandingPlate::slots, BandingPlate::new),
@@ -150,9 +152,11 @@ enum ProcessLayout {
             case "warehousing/replenishment" -> HOIST;
             case "warehousing/ropeway" -> ROPE;
             case "warehousing/rail_yard" -> RAIL_YARD;
+            case "warehousing/check_rail" -> CHECK_RAIL;
             case "warehousing/courier" -> PRISM;
             case "warehousing/swing_picker" -> PICKER;
             case "warehousing/die_table" -> DIE_TABLE;
+            case "warehousing/paired_die" -> PAIRED_DIE;
             case "warehousing/die_follower" -> FOLLOWER;
             case "warehousing/case_exchange" -> CASES;
             case "warehousing/banding" -> PACK;

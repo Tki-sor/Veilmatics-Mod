@@ -35,6 +35,30 @@ public final class ProcessControlTest {
         if (!pass) throw new AssertionError(message);
     }
 
+    private static void quantities(int left) {
+        var page = new WeighPlate(fixture("warehousing/check_rail", true).recipe);
+        page.preset(4);
+        var tape = page.preview();
+        check(tape.frame(ProcessPlate.now() + 900_000).phase() == 1 && tape.paused(),
+                "full pan silently emptied while off screen");
+        check(page.mouseClicked(18, 80, left) && page.mouseReleased(18, 80, left)
+                && tape.setting(0, 0) == 4, "moving the stop destroyed three receipts");
+        check(page.mouseClicked(120, 44, left) && page.mouseReleased(120, 44, left)
+                && tape.setting(1, 0) == 4 && !tape.paused(), "pan did not collect and restart");
+        check(page.mouseClicked(32, 80, left) && page.mouseDragged(144, 82, left, 112, 2)
+                && page.mouseReleased(144, 82, left) && tape.setting(0, 0) == 64,
+                "last engraved tick cannot be selected");
+        check(page.mouseClicked(151, 9, left) && page.mouseReleased(151, 9, left)
+                && page.upgraded() && tape.setting(1, 0) == 4,
+                "changing the belt revised an earlier receipt");
+        check(tape.frame(ProcessPlate.now() + 900_000).phase() == 1 && tape.paused(),
+                "an empty crate should end the run");
+        check(page.mouseClicked(120, 44, left) && page.mouseReleased(120, 44, left)
+                && tape.setting(1, 0) == 64 && tape.paused(), "last pickup refilled the crate");
+        check(page.mouseClicked(21, 44, left) && page.mouseReleased(21, 44, left)
+                && tape.setting(1, -1) == 0 && !tape.paused(), "refill lost the start control");
+    }
+
     private static void lostRelease(int left) {
         var plate = fixture();
         check(plate.mouseClicked(35,90,left), "seek not armed");
@@ -128,6 +152,7 @@ public final class ProcessControlTest {
         check(listener.mouseClicked(190,9,left) && listener.mouseReleased(190,9,left)
                 && !plate.preview().paused(), "resume failed");
         lostRelease(left);
+        quantities(left);
         history();
         System.out.println("JEI: controls, four edges, late variants, history and rejected lookups verified");
     }

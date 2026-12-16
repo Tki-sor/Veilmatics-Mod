@@ -8,6 +8,7 @@ import io.github.tki_sor.veilmatics.client.WorkshopDock.Layout;
 import io.github.tki_sor.veilmatics.server.ModuleIssue;
 import io.github.tki_sor.veilmatics.server.ModuleNet.Report;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
+import io.github.tki_sor.veilmatics.simulation.ModuleSpan;
 import java.util.Locale;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -101,7 +102,7 @@ final class ModuleHud {
     }
 
     private static Tool over(Layout l, double x, double y) {
-        if (!l.plan()) return null;
+        if (!l.plan() || ModulePlanner.measuring()) return null;
         if (!ModulePlanner.active()) return launcher(l).hit(x,y) ? Tool.MODULE : null;
         for (var tool : TOOLS) if (tool.button(l).hit(x,y)) return tool;
         return null;
@@ -139,9 +140,47 @@ final class ModuleHud {
             m.build();
     }
 
+    /// Ignore *only* the folding rail from the last drawn frame. View
+    /// controls, the hotbar and other visible panels stay protected.
+    static boolean withdrawn(Layout l, Button b) {
+        if (!l.plan() || !ModulePlanner.measuring()) return false;
+        if (annotation(l).equals(b)) return true;
+        for (var tool : TOOLS) if (tool.button(l).equals(b)) return true;
+        return false;
+    }
+
+    static Button ruler(Layout l, int mouseX, int mouseY, int textWidth) {
+        int width = Math.clamp(textWidth + 12, 44, l.width() - 8);
+        int top = Math.min(55, l.height() - 70);
+        int bottom = Math.max(top, l.height() - Math.max(59, l.statusHeight()) - 20);
+        int y = mouseY - 29;
+        if (y < top) y = mouseY + 13;
+        int x = Math.clamp(mouseX - width / 2, 4, l.width() - width - 4);
+        if (y > bottom && mouseY < bottom + 25)
+            x = mouseX >= l.width() / 2 ? Math.max(4, mouseX - width - 14)
+                    : Math.min(mouseX + 14, l.width() - width - 4);
+        return l.panel(x, Math.clamp(y, top, bottom), width, 17);
+    }
+
+    private static void tape(GuiGraphicsExtractor g, Layout l, ModulePlanner m) {
+        BlockPos a = m.origin, b = m.pointer;
+        if (a == null || b == null || !CameraController.worldPointer()) return;
+        var label = area(a,b);
+        int color = ModuleSpan.allowed((long)b.getX() - a.getX(), (long)b.getY() - a.getY(),
+                (long)b.getZ() - a.getZ()) ? TEAL : RED;
+        var tag = ruler(l, (int)CameraController.cursorX(), (int)CameraController.cursorY(),
+                Minecraft.getInstance().font.width(label));
+        block(g,tag,DARK,color);
+        write(g,label,tag.x()+6,tag.y()+4,tag.w()-12,color);
+    }
+
     static boolean draw(GuiGraphicsExtractor g, Layout l) {
         if (!l.plan()) return false;
         var m = ModulePlanner.current();
+        if (m != null && ModulePlanner.measuring()) {
+            tape(g,l,m);
+            return true;
+        }
         var hover = over(l, CameraController.cursorX(), CameraController.cursorY());
         for (var t : TOOLS) {
             if (t != Tool.MODULE && m == null) break;

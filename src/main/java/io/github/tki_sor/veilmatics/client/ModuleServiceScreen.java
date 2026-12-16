@@ -27,7 +27,7 @@ import org.jspecify.annotations.Nullable;
 
 /// Repair an existing line. Nothing in this screen refers to the relocated
 /// preview. A service request has no target field and cannot edit a saved card.
-final class ModuleServiceScreen extends Screen implements WorkshopSurface {
+public final class ModuleServiceScreen extends Screen implements WorkshopSurface {
     private static final int W = 302, H = 214, PLOT = 100, ROWS = 4;
     private static final int DRIVE = 0, SALVAGE = 1, BACK = 2, RECHECK = 3, HOLD = 4, PREV = 5, NEXT = 6;
     private static final int INK = 0xff101e26, SHADE = 0xff14262f, FACE = 0xff1d3440, HOT = 0xff294855;
@@ -43,7 +43,7 @@ final class ModuleServiceScreen extends Screen implements WorkshopSurface {
     private int age, page, task, sent, received, pressed = -1;
     private Job job = Job.DRIVES;
     private @Nullable Quote invoice;
-    private boolean signing, timeout, done;
+    private boolean signing, timeout, done, armed;
     private long began;
 
     ModuleServiceScreen(ModuleLedgerScreen back, ModulePlanner desk, Report survey) {
@@ -145,6 +145,7 @@ final class ModuleServiceScreen extends Screen implements WorkshopSurface {
         int target = hit(e.x(), e.y());
         if (target == HOLD && twice) return true;
         pressed = target;
+        armed = false;
         began = Util.getMillis();
         return true;
     }
@@ -155,6 +156,12 @@ final class ModuleServiceScreen extends Screen implements WorkshopSurface {
     }
 
     @Override public void mouseMoved(double x, double y) {
+        trackHold(x,y);
+    }
+
+    /// The renderer coalesces pointer events. Latch a cancellation even if
+    /// the pointer leaves and comes back during one slow frame.
+    public void trackHold(double x, double y) {
         if (pressed == HOLD && hit(x,y) != HOLD) pressed = -1;
     }
 
@@ -173,7 +180,7 @@ final class ModuleServiceScreen extends Screen implements WorkshopSurface {
             case RECHECK -> request(0);
             case HOLD -> {
                 long elapsed = Util.getMillis() - began;
-                if (elapsed >= 1000 && elapsed <= 6000 && current() && Minecraft.getInstance().isWindowActive())
+                if (armed && elapsed >= 1000 && elapsed <= 6000 && current() && Minecraft.getInstance().isWindowActive())
                     request(invoice.serial());
             }
         }
@@ -322,7 +329,10 @@ final class ModuleServiceScreen extends Screen implements WorkshopSurface {
             g.fill(x1,y+H-8,x2,y+H-6,RIM);
             g.fill(x1,y+H-8,x1+progress,y+H-6,ink);
         }
-        var confirm = text(elapsed>=1000 ? "service.release" : job==Job.DRIVES ? "service.up" : "service.down");
+        // A blocked render thread must not turn a short click into an
+        // unseen confirmation. Actually draw the release prompt first.
+        armed = hold && elapsed >= 1000;
+        var confirm = text(armed ? "service.release" : job==Job.DRIVES ? "service.up" : "service.down");
         center(g,confirm,x1,y+H-21,x2-x1,current() ? ink : RIM);
     }
 }

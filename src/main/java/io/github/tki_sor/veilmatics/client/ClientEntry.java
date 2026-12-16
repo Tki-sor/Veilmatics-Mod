@@ -105,7 +105,10 @@ public final class ClientEntry {
         boolean controls = CameraController.controlsActive();
         if (hadControls && !controls && CameraController.active()) WorkshopMode.interrupt(Minecraft.getInstance());
         hadControls = controls;
-        if (!Minecraft.getInstance().options.keyUse.isDown()) quickPinHeld = false;
+        if (quickPinHeld && !Minecraft.getInstance().options.keyUse.isDown()) {
+            WorkshopPlan.endPin(-1);
+            quickPinHeld = false;
+        }
         boolean toggle = pressed(TOGGLE);
         boolean plan = pressed(PLAN);
         boolean mode = pressed(MODE);
@@ -173,7 +176,7 @@ public final class ClientEntry {
                 || InputConstants.isKeyDown(InputConstants.KEY_RCONTROL))
                 && Minecraft.getInstance().player.getMainHandItem().getItem() instanceof BlockItem) {
             // Prevent vanilla held-use repeats from pinning every cell crossed.
-            if (!quickPinHeld) WorkshopPlan.addAnchor();
+            if (!quickPinHeld) WorkshopPlan.beginPin(-1);
             quickPinHeld = true;
             event.setSwingHand(false);
             event.setCanceled(true);

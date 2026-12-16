@@ -6,6 +6,8 @@ import io.github.tki_sor.veilmatics.simulation.PairIndex;
 import io.github.tki_sor.veilmatics.simulation.press.PressRule;
 import java.util.List;
 import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -66,7 +68,8 @@ final class FactoryModules implements ModuleRule {
     }
 
     private static boolean sample(BlockState state) {
-        return state.getBlock() instanceof TransportBlock.Splitter || state.getBlock() instanceof LotGateBlock
+        return state.getBlock() instanceof TransportBlock.Belt
+                || state.getBlock() instanceof TransportBlock.Splitter || state.getBlock() instanceof LotGateBlock
                 || state.is(ContentRegistry.CHUTE.get());
     }
 
@@ -84,8 +87,20 @@ final class FactoryModules implements ModuleRule {
                 || !(TransportBlockEntity.present(source.level(), source.pos()) instanceof BarrelBlockEntity barrel)
                 || barrel.getBlockState() != source.live() || barrel.getLootTable() != null
                 || barrel.isLocked() || barrel.hasCustomName() || !barrel.isEmpty()) return false;
-        var fields = barrel.saveWithoutMetadata(source.level().registryAccess()).keySet();
-        return fields.isEmpty() || fields.size() == 1 && fields.contains("Items");
+        if (!barrel.components().isEmpty()) return false;
+        // 26.4 also writes an empty components map for a completely
+        // plain barrel. Reading getPersistentData() can leave a second
+        // empty map. Neither can carry interesting data or be guessed
+        // from the inventory; reject every unknown or nonempty value.
+        var fields = barrel.saveWithoutMetadata(source.level().registryAccess());
+        for (String key : fields.keySet()) {
+            var value = fields.get(key);
+            if ("Items".equals(key) && value instanceof ListTag items && items.isEmpty()) continue;
+            if (("components".equals(key) || "NeoForgeData".equals(key))
+                    && value instanceof CompoundTag tags && tags.isEmpty()) continue;
+            return false;
+        }
+        return true;
     }
 
     /// Empty hooks can still be out on the approach to a warehouse. Only
@@ -140,6 +155,7 @@ final class FactoryModules implements ModuleRule {
                 return Note.of(ratio.brass(), ratio.enamel());
             }
             var key = node.filterKey();
+            if (key == null && b instanceof TransportBlock.Belt) return Note.EMPTY;
             return new Note(List.of(node.parcelSize(), b instanceof LotGateBlock ? node.ticket().goal() : 0),
                     key == null ? List.of() : List.of(key));
         }
@@ -230,6 +246,7 @@ final class FactoryModules implements ModuleRule {
     @Override public boolean install(Site site) {
         var state = site.state();
         var note = site.note();
+        if (state.getBlock() instanceof TransportBlock.Belt && note.ids().isEmpty()) return true;
         if (!sample(state) && !(state.getBlock() instanceof PairingDrumBlock)) return true;
         if (!(TransportBlockEntity.present(site.level(), site.pos()) instanceof TransportBlockEntity node)
                 || node.loadedTray()) return false;

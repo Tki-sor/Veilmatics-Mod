@@ -41,6 +41,12 @@ public final class DieDrumEntity extends BlockEntity {
         super(ContentRegistry.DIE_HEAD.get(), pos, state);
     }
 
+    boolean stowed(long now) {
+        // Clearing a trained order explicitly releases its place in the
+        // sequence. Demolition must not do this on the operator's behalf.
+        return !busy && bill == null && ticket == 0 && AssemblyRecovery.still(now, enteredAt, TURN);
+    }
+
     public Phase phase() { return phase; }
     public int line() { return row; }
     public int length() { return size; }

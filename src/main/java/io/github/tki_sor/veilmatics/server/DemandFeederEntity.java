@@ -51,6 +51,10 @@ public final class DemandFeederEntity extends BlockEntity {
         super(ContentRegistry.DEMAND_SHUTTLE.get(), pos, state);
     }
 
+    boolean stowed(long now) {
+        return !busy && AssemblyRecovery.still(now, stamped, travel);
+    }
+
     public Phase phase() { return phase; }
     public int pitch() { return pitch; }
     public Item part() { return part; }

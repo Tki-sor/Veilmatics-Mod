@@ -180,6 +180,14 @@ public final class WorkshopDockTest {
         for (int width : new int[]{320, 456, 854}) for (int height : new int[]{240, 276, 280, 480}) {
             for (int status : new int[]{39, 63, 78}) {
                 var layout = new Layout(width, height, true, status);
+                // A drag ending on the old left rail keeps its full pick
+                // rectangle. The floating tape never covers the end point.
+                for (int x : new int[]{0, 71, width/2, width-1}) for (int y=0; y<height; y++) {
+                    var tape = ModuleHud.ruler(layout, x, y, 112);
+                    check(!tape.hit(x+.5,y+.5));
+                    check(tape.x() >= 4 && tape.x()+tape.w() <= width-4);
+                    check(tape.y() > 51 && tape.y()+tape.h() <= height-Math.max(59,status));
+                }
                 var note = ModuleHud.annotation(layout);
                 check(note.x() >= 4 && note.x() + note.w() < width/2);
                 check(note.y() + note.h() <= height - Math.max(59, status) + 1);

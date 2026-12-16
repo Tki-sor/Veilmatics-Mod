@@ -1,6 +1,9 @@
 package io.github.tki_sor.veilmatics.client.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import io.github.tki_sor.veilmatics.client.BeltDrawing;
+import io.github.tki_sor.veilmatics.client.BucketPointer;
 import io.github.tki_sor.veilmatics.client.CameraController;
 import io.github.tki_sor.veilmatics.client.ClientEntry;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
@@ -62,6 +65,12 @@ abstract class PlacementMixin {
     }
 
     // MISS and PASS fall through to a separate packet with player rotation, not the cursor hit.
+    @WrapMethod(method = "useItem")
+    private InteractionResult veilmatics$useAtCursor(Player player, InteractionHand hand,
+                                                     Operation<InteractionResult> original) {
+        return BucketPointer.use(player, hand, original);
+    }
+
     @Inject(method = "useItem", at = @At("HEAD"), cancellable = true)
     private void veilmatics$guardFallback(Player player, InteractionHand hand,
                                           CallbackInfoReturnable<InteractionResult> cir) {

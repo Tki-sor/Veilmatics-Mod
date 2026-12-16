@@ -63,6 +63,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         Direction fork;
         float forkOffset;
         LandingTicket ticket;
+        Direction stamped;
     }
 
     @Override
@@ -83,11 +84,14 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         state.carriage = false;
         state.fork = null;
         if (state.ticket != null) state.ticket.clear();
+        state.stamped = null;
         var level = entity.getLevel();
         if (level == null || entity.getBlockPos().getY() > WorkshopCutaway.ceiling()) return;
-        if (entity.getBlockState().getBlock() instanceof LandingHeadBlock
+        var key = entity.intakeMark();
+        if ((key != null || entity.getBlockState().getBlock() instanceof LandingHeadBlock)
                 && entity.getBlockPos().closerToCenterThan(camera, 18)) {
-            var sample = entity.landingSample();
+            var sample = key != null ? key : entity.landingSample();
+            if (key != null) state.stamped = TransportBlock.output(entity.getBlockState());
             if (sample != null) {
                 if (state.ticket == null) state.ticket = new LandingTicket();
                 state.ticket.extract(sample, models, level, TransportBlock.output(entity.getBlockState()));
@@ -299,7 +303,8 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
 
     @Override
     public void submit(State state, PoseStack poses, SubmitNodeCollector collector, CameraRenderState camera) {
-        if (state.ticket != null) state.ticket.draw(poses, collector, state.lightCoords);
+        if (state.stamped != null) showStencil(state, poses, collector);
+        else if (state.ticket != null) state.ticket.draw(poses, collector, state.lightCoords);
         if (state.drum != null) state.drum.draw(poses, collector, state.lightCoords);
         if (state.lot != null) state.lot.draw(poses, collector, state.lightCoords);
         if (state.item.isEmpty()) return;
@@ -336,6 +341,26 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
                         0xFFF6C08F, 0xFFAF6744, 0xFF653B2F);
             }
         });
+        poses.popPose();
+    }
+
+    /// Enamel tab on the intake lip. Unlike cargo, a stencil is fixed
+    /// beside the roller and scaled to a little less than four texels.
+    private static void showStencil(State state, PoseStack poses, SubmitNodeCollector collector) {
+        int light = state.lightCoords;
+        poses.pushPose();
+        poses.translate(.5F, .4375F, .5F);
+        poses.rotateDegrees(Axis.YP, -state.stamped.toYRot());
+        poses.translate(-.363F, 0, -.286F);
+        collector.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, out) -> {
+            LiquidMesh.volume(pose, out, light, -.135F, -.04F, -.17F, .135F, .034F, .18F,
+                    0xFFD49050, 0xFF915135, 0xFF533531);
+            LiquidMesh.volume(pose, out, light, -.12F, .034F, -.146F, .12F, .052F, .11F,
+                    0xFF273941, 0xFF17242B, 0xFF0D1A23);
+            LiquidMesh.volume(pose, out, light, -.058F, .034F, .126F, .058F, .05F, .154F,
+                    0xFFFFE3A5, 0xFFD99B51, 0xFF7A4832);
+        });
+        state.ticket.drawAt(poses, collector, light, 0, .053F, -.018F, .221F);
         poses.popPose();
     }
 

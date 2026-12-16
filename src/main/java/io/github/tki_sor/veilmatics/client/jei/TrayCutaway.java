@@ -1,0 +1,161 @@
+package io.github.tki_sor.veilmatics.client.jei;
+
+import static io.github.tki_sor.veilmatics.client.process.ProcessArt.*;
+
+import io.github.tki_sor.veilmatics.simulation.AssemblyClock;
+import io.github.tki_sor.veilmatics.simulation.FittingMotion;
+import io.github.tki_sor.veilmatics.simulation.TrayRun;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+
+/// Cutaway, in integer GUI pixels. Each pickup makes two unloaded/loaded
+/// trips per cycle, even on the slower cold-press demonstration. The powered
+/// clamp and ram run at their own speeds, not in slow motion while waiting.
+final class TrayCutaway {
+    private static final int STEEL = 0xFF577081, SHADOW = 0xFF243E46, BRASS = 0xFFC57746;
+    private static final int SET = 0x3d; // N N / PSP
+    private static final int WINDOW = AssemblyClock.cycleTicks(true);
+
+    private TrayCutaway() {}
+
+    static void draw(GuiGraphicsExtractor g, TrayRun line, float phase) {
+        double tick = phase * line.periodTicks();
+        int interval = line.periodTicks() / 2;
+        approach(g, (tick % interval) / interval, true);
+        approach(g, phase, false);
+        if (line.usesArm()) arm(g, tick % interval, interval);
+        else {
+            g.fill(42, 61, 66, 68, INK);
+            g.fill(43, 21, 63, 41, 0x88233135);
+            g.fill(43, 40, 63, 41, MINT);
+            plate(g, 28 + (int) (44 * (tick % interval) / interval), 54);
+        }
+
+        var tool = line.flight(phase);
+        if (line.paired()) {
+            if (tool.aligning()) {
+                double t = tool.locator();
+                int gap = 11 - Math.round(5 * smooth((float) Math.min(t * 3, (1 - t) * 5)));
+                jaw(g, 92 - gap - 5);
+                jaw(g, 92 + gap);
+                int travel = Math.round(37 * smooth((float) ((t - .8) * 5)));
+                mix(g, 92 + travel, 56);
+            } else {
+                jaw(g, 76);
+                jaw(g, 103);
+            }
+        } else {
+            g.fill(74, 42, 111, 74, 0xFF11212A);
+            g.fill(82, 21, 102, 41, 0x88233135);
+            lane(g, tick / WINDOW);
+            if (tool.aligning()) mix(g, 132, 57);
+        }
+
+        if (tool.stamping()) {
+            if (tool.die() < .86) mix(g, 132, 57);
+            else finished(g, 132, 58);
+        }
+        // The previous order exits as soon as the press releases. No
+        // moving goods remain on a stopped slide during a long wait.
+        double sent = (tick + 2 * line.periodTicks() - 2 * WINDOW) % line.periodTicks();
+        if (sent < 8) finished(g, 144 + (int) (sent * 4), 57);
+        var paid = tool.stamping() ? .5 + .5 * tool.die()
+                : !line.paired() && tool.aligning() ? .5 * tool.locator() : 0;
+        var head = FittingMotion.sample(SET, (float) paid, line.paired() ? .5F : 0F, (float) sent / 5, -1);
+        int x = 132 + Math.round(head.x() * 1.5F);
+        int y = 48 + Math.round(head.depth() * 7);
+        g.fill(x - 4, 46, x + 4, y + 1, STEEL);
+        g.fill(x - 2, 46, x, y + 1, SILVER);
+        g.fill(x - 8, y, x + 8, y + 5, INK);
+        g.fill(x - 7, y, x + 7, y + 3, BRASS);
+        g.fill(x - 7, y, x + 7, y + 1, GOLD);
+        g.fill(x - 5, y + 3, x + 5, y + 4, SILVER);
+        light(g, 92, line.paired() && tool.aligning());
+        light(g, 132, tool.stamping() || !line.paired() && tool.aligning());
+    }
+
+    private static void light(GuiGraphicsExtractor g, int x, boolean working) {
+        g.fill(x - 8, 68, x + 8, 70, working ? MINT : SHADOW);
+    }
+
+    private static float smooth(float x) {
+        x = Math.clamp(x, 0F, 1F);
+        return x * x * (3 - 2 * x);
+    }
+
+    private static void jaw(GuiGraphicsExtractor g, int x) {
+        g.fill(x, 52, x + 4, 62, INK);
+        g.fill(x, 52, x + 3, 61, STEEL);
+        g.fill(x, 52, x + 1, 61, SILVER);
+        g.fill(x, 52, x + 3, 54, GOLD);
+    }
+
+    private static void plate(GuiGraphicsExtractor g, int x, int y) {
+        g.fill(x - 4, y, x + 4, y + 3, STEEL);
+        g.fill(x - 4, y, x + 4, y + 1, SILVER);
+    }
+
+    private static void finished(GuiGraphicsExtractor g, int x, int y) {
+        g.fill(x - 5, y, x + 5, y + 4, SHADOW);
+        g.fill(x - 5, y, x + 5, y + 1, SILVER);
+        g.fill(x - 4, y + 1, x + 4, y + 3, STEEL);
+        g.fill(x - 2, y + 2, x + 2, y + 3, MINT);
+    }
+
+    private static void mix(GuiGraphicsExtractor g, int x, int y) {
+        for (int u = x - 6; u <= x + 2; u += 8) {
+            g.fill(u, y, u + 4, y + 3, BRASS);
+            g.fill(u, y, u + 4, y + 1, GOLD);
+            g.fill(u, y + 3, u + 4, y + 5, SILVER);
+        }
+        g.fill(x - 1, y + 2, x + 1, y + 5, PAPER);
+    }
+
+    private static void lane(GuiGraphicsExtractor g, double t) {
+        g.fill(74, 53, 115, 62, INK);
+        g.fill(74, 54, 115, 60, SHADOW);
+        for (int x = 75 + (int) (t * 12) % 6; x < 114; x += 6) g.fill(x, 55, x + 1, 60, STEEL);
+    }
+
+    private static void approach(GuiGraphicsExtractor g, double fraction, boolean copper) {
+        // Centreline lengths of the two paths around the upper legend.
+        int d = Math.min(67, (int) (fraction * 68));
+        int x = 24 + Math.min(47, d), y = 79 - Math.max(0, d - 47);
+        if (copper) {
+            x = 24 + Math.min(d, 15) + Math.clamp(d - 26, 0, 32);
+            y = 31 + Math.clamp(d - 15, 0, 11) + Math.max(0, d - 58);
+        }
+        g.fill(x - 1, y - 1, x + 2, y + 2, copper ? BRASS : STEEL);
+        g.fill(x - 1, y - 1, x + 2, y, copper ? GOLD : SILVER);
+    }
+
+    private static void arm(GuiGraphicsExtractor g, double t, int interval) {
+        int swing = AssemblyClock.ARM_HALF_TICKS;
+        boolean loaded = t >= interval - swing;
+        float position = loaded ? smooth((float) ((t - interval + swing) / swing))
+                : 1 - smooth((float) (t / swing));
+        int x = 34 + Math.round(36 * position);
+        int y = 50 - Math.round(5 * (float) Math.sin(Math.PI * position));
+        int elbow = 51 + (x - 51) / 2;
+        link(g, 53, 61, elbow, 46);
+        link(g, elbow, 46, x, y);
+        g.fill(elbow - 3, 44, elbow + 3, 48, BRASS);
+        g.fill(elbow - 2, 43, elbow + 2, 49, BRASS);
+        g.fill(elbow - 1, 45, elbow + 1, 47, PAPER);
+        int gap = loaded ? 4 : 6;
+        g.fill(x - 3, y, x + 3, y + 3, SILVER);
+        g.fill(x - gap, y + 2, x + gap, y + 3, STEEL);
+        for (int j = x - gap; j <= x + gap; j += 2 * gap)
+            g.fill(j - 1, y + 2, j + 1, y + 6, GOLD);
+        if (loaded) plate(g, x, y + 4);
+        else if (t > interval - swing - 7) plate(g, 34 - (int) (interval - swing - t), 54);
+    }
+
+    private static void link(GuiGraphicsExtractor g, int x, int y, int u, int v) {
+        int steps = Math.max(1, Math.max(Math.abs(x - u), Math.abs(y - v)));
+        for (int i = 0; i <= steps; i++) {
+            int px = x + i * (u - x) / steps, py = y + i * (v - y) / steps;
+            g.fill(px - 2, py - 1, px + 2, py + 2, STEEL);
+            g.fill(px - 2, py - 2, px + 1, py - 1, SILVER);
+        }
+    }
+}

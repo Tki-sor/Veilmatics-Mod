@@ -174,6 +174,10 @@ final class AssemblyModules implements ModuleRule {
         };
     }
 
+    @Override public boolean removable(Source source) {
+        return AssemblyRecovery.permitted(source);
+    }
+
     @Override public boolean valid(Site s) {
         for (var id : s.note().ids()) if (BuiltInRegistries.ITEM.getOptional(id).isEmpty()) return false;
         if (s.state().getBlock() instanceof WeighPanBlock)

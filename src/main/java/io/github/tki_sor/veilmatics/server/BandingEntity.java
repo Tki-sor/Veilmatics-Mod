@@ -49,6 +49,10 @@ public final class BandingEntity extends BlockEntity {
         super(ContentRegistry.BANDING_DRIVE.get(), pos, state);
     }
 
+    boolean stowed(long now) {
+        return !clamped && !result && bed.isEmpty() && credit == 0 && AssemblyRecovery.still(now, lastStroke, 10);
+    }
+
     public State signal() { return signal; }
     public Item pallet() { return pallet; }
     public Item material() { return material; }

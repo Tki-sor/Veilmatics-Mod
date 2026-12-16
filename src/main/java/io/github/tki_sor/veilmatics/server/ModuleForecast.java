@@ -196,8 +196,16 @@ public final class ModuleForecast {
             }
             if (incoming == null) return bound;
             var upstream = parts.get(incoming);
-            if (WorksCrateBlock.accepts(upstream.shape()))
-                return bound.through(index, 1_000 * BeltTransfer.itemsPerMinute(state.getValue(TransportBlock.UPGRADED)));
+            if (TransportBlockEntity.storeMouth(upstream.shape())) {
+                // Only the active pull from a store is screened. A side
+                // merger above has already forced an unrestricted estimate.
+                int pull = 1_000 * BeltTransfer.itemsPerMinute(state.getValue(TransportBlock.UPGRADED));
+                if (cell.note().ids().isEmpty()) return bound.through(index, pull);
+                var sample = AssemblyModules.item(cell.note(), 0);
+                if (sample == Items.AIR || bound.filter != Items.AIR && bound.filter != sample)
+                    return null;
+                return bound.supplied(index, pull, sample);
+            }
             if (upstream.shape().getBlock() instanceof MechanicalPressBlock) {
                 var press = ModuleDemand.read(upstream.shape(), upstream.note());
                 if (press.itemId() > 0) return bound.supplied(incoming, press.milliItemsPerMinute(),

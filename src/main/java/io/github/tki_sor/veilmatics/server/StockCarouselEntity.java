@@ -48,6 +48,10 @@ public final class StockCarouselEntity extends BlockEntity {
         super(ContentRegistry.CAROUSEL_SPINDLE.get(), pos, state);
     }
 
+    boolean stowed(long now) {
+        return !busy && held.isEmpty() && credit == 0 && AssemblyRecovery.still(now, start, SWEEP);
+    }
+
     public Stage stage() { return stage; }
     public long start() { return start; }
     public int port() { return port; }

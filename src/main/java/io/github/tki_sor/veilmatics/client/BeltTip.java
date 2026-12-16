@@ -15,6 +15,16 @@ record BeltTip(BlockPos end, double x, double y) {
         return start.getX() != end.getX() && start.getZ() != end.getZ() ? span : -1;
     }
 
+    /// A held use can add one far pin, never every cell crossed. Distinguish
+    /// deliberate motion from a subpixel release or reprojected camera ray.
+    record Pull(int button, BlockPos start, double x, double y) {
+        boolean spans(BlockPos end, double toX, double toY) {
+            if (start.getX() == end.getX() && start.getZ() == end.getZ()) return false;
+            double dx = toX - x, dy = toY - y;
+            return Double.isFinite(dx) && Double.isFinite(dy) && dx * dx + dy * dy >= 9;
+        }
+    }
+
     boolean holds(int layer, double atX, double atY, boolean orbiting) {
         if (layer != end.getY()) return false;
         if (orbiting) return true;

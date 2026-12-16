@@ -173,7 +173,7 @@ public final class WorkshopPicking {
         } else {
             double length = origin.distanceTo(player.getEyePosition()) + Math.max(range, player.entityInteractionRange()) + 2;
             hit = level.clip(new ClipContext(origin, origin.add(ray.scale(length)),
-                    ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
+                    ClipContext.Block.OUTLINE, BucketPointer.cursor(player), player));
             // Clip the camera ray at the first block. A creature behind it cannot steal a click.
             Vec3 end = hit.getLocation();
             EntityHitResult nearest = null;
@@ -208,7 +208,7 @@ public final class WorkshopPicking {
             var end = hit.getLocation();
             if (exactCap) end = end.add(end.subtract(eye).scale(0.001));
             var first = level.clip(new ClipContext(eye, end,
-                    ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
+                    ClipContext.Block.OUTLINE, BucketPointer.cursor(player), player));
             if (exactCap && (first.getType() != HitResult.Type.BLOCK || first.isInside()
                     || first.getDirection() != hit.getDirection()
                     || mountedTarget != null && first.getLocation().distanceTo(hit.getLocation()) > 0.001)) return;

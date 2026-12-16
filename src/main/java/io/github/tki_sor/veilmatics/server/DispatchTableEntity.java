@@ -54,6 +54,10 @@ public final class DispatchTableEntity extends BlockEntity {
         super(ContentRegistry.DISPATCH_ARM.get(), pos, state);
     }
 
+    boolean stowed(long now) {
+        return !busy && credit == 0 && docket.isEmpty() && AssemblyRecovery.still(now, at, INTERVAL);
+    }
+
     public Phase phase() { return phase; }
     public Item sample() { return sample; }
     public Item thrown() { return thrown; }

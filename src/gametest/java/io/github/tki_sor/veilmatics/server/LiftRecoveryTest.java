@@ -43,7 +43,8 @@ public final class LiftRecoveryTest {
     }
 
     private static void checks(GameTestHelper t) {
-        var motor = new BlockPos(2, 4, 2);
+        // The built-in workshop is five cells high. Keep the sign and its clearance below the lid.
+        var motor = new BlockPos(2, 2, 2);
         var rail = motor.east();
         var end = rail.east();
         var sign = rail.above();

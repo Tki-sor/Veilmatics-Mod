@@ -104,7 +104,7 @@ public final class ValleyWorks {
         level.setBlockAndUpdate(PRESS.south(), shaft);
         level.setBlockAndUpdate(PRESS.south(2), shaft);
         level.setBlockAndUpdate(PRESS.south(3), ELECTRIC_MOTOR.get().defaultBlockState().setValue(ElectricMotorBlock.FACING, NORTH));
-        FittingWing.place(level, LOCATOR);
+        FittingWing.place(level, LOCATOR, 16, true);
 
         // Clear one full cell below the track. The second ground line can
         // terminate beneath the carrier without entering its live sweep.

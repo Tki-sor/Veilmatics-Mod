@@ -196,7 +196,7 @@ public final class TransportBlockEntity extends BlockEntity {
         if (!(level instanceof ServerLevel server) || isRemoved() || !cargo.isEmpty()
                 || present(server, worldPosition) != this || state.getValue(TransportBlock.OCCUPIED)) return false;
         boolean splitter = state.getBlock() instanceof TransportBlock.Splitter;
-        if (!splitter && !(state.getBlock() instanceof LandingHeadBlock)
+        if (!splitter && !flatBelt() && !(state.getBlock() instanceof LandingHeadBlock)
                 && !(state.getBlock() instanceof LotGateBlock) && !state.is(ContentRegistry.CHUTE.get())) return false;
         if (pieces != 0 && (!splitter || key == null || pieces < 2 || pieces > 64)) return false;
         filter = key;
@@ -233,6 +233,45 @@ public final class TransportBlockEntity extends BlockEntity {
                 || item == ContentRegistry.MOON_CELL.get() || item == ContentRegistry.CHARGED_MOON_CELL.get()
                 || item == ContentRegistry.STEEL_PLATE.get() || item == ContentRegistry.MOON_STEEL.get()
                 || item.builtInRegistryHolder().is(ItemTags.LOGS_THAT_BURN);
+    }
+
+    /// A stencil is a catalogue key on the first belt, not an item
+    /// in the store. It screens the belt's own pickup only: side feeds,
+    /// items already in motion and the other outlets of a store stay free.
+    static boolean stencilSample(ItemStack stack) {
+        return !stack.isEmpty() && stack.getComponentsPatch().isEmpty()
+                && !stack.is(Items.SHEARS) && !stack.is(ContentRegistry.PARCEL.get())
+                && stack.getMaxStackSize() > 1;
+    }
+
+    public @Nullable Item intakeMark() {
+        if (filter == null || !flatBelt()) return null;
+        var item = filterItem();
+        return item == Items.AIR ? null : item;
+    }
+
+    static boolean storeMouth(BlockState source) {
+        return WorksCrateBlock.accepts(source) || source.is(Blocks.CHEST);
+    }
+
+    private boolean drawingFromStore(ServerLevel server, Direction exit) {
+        var state = PowerCableBlock.loaded(server, worldPosition.relative(exit.getOpposite()));
+        return state != null && storeMouth(state);
+    }
+
+    Component toggleIntakeMark(ServerLevel server, ItemStack sample) {
+        if (!flatBelt() || !stencilSample(sample)) return Component.translatable(STATUS + "stencil.store");
+        boolean clear = filterItem() == sample.getItem() || filterItem() == Items.AIR;
+        if (!clear && !drawingFromStore(server, TransportBlock.output(getBlockState())))
+            return Component.translatable(STATUS + "stencil.store");
+        // Permitting a change while loaded would make the label disagree
+        // with a unit which has already left the warehouse.
+        if (!cargo.isEmpty() || getBlockState().getValue(TransportBlock.OCCUPIED))
+            return Component.translatable(STATUS + "stencil.busy");
+        setFilter(clear ? ItemStack.EMPTY : sample);
+        server.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        return clear ? Component.translatable(STATUS + "stencil.free")
+                : Component.translatable(STATUS + "stencil.set", sample.getHoverName());
     }
 
     static boolean chuteSample(ItemStack stack) {
@@ -372,6 +411,13 @@ public final class TransportBlockEntity extends BlockEntity {
     }
 
     Component readOutlet(ServerLevel server, Direction output) {
+        if (filter != null && flatBelt()) {
+            var sample = filterItem();
+            boolean connected = drawingFromStore(server, output);
+            if (sample == Items.AIR) return Component.translatable(STATUS + "stencil.invalid");
+            return Component.translatable(STATUS + (connected ? "stencil.read" : "stencil.loose"),
+                    sample.getDefaultInstance().getHoverName(), readPort(server, output, connected ? sample : null));
+        }
         Item sample = output == Direction.DOWN ? filterItem() : null;
         var reading = readPort(server, output, sample);
         if (sample == null || sample == Items.AIR) return reading;
@@ -870,7 +916,8 @@ public final class TransportBlockEntity extends BlockEntity {
             if (!server.getBlockState(pos).hasBlockEntity()) idlePulls = 1;
             return;
         }
-        Item chuteSample = entry == Direction.UP || getBlockState().getBlock() instanceof LotGateBlock
+        boolean stamped = sample != null && flatBelt() && storeMouth(endpoint.getBlockState());
+        Item chuteSample = entry == Direction.UP || stamped || getBlockState().getBlock() instanceof LotGateBlock
                 ? sample : null;
         if ((chuteSample != null || sample != null && paired(endpoint.getBlockState()))
                 && endpoint.getBlockState() != server.getBlockState(pos)) return;
@@ -917,7 +964,7 @@ public final class TransportBlockEntity extends BlockEntity {
         // Only a store feeding the actual next machine through this one
         // segment can choose a different source slot. In-flight cargo never
         // changes, and there is no search along the rest of the route.
-        if ((flatBelt() || chuteSample == null && entry == Direction.UP && getBlockState().is(ContentRegistry.CHUTE.get()))
+        if (chuteSample == null && (flatBelt() || entry == Direction.UP && getBlockState().is(ContentRegistry.CHUTE.get()))
                 && !(endpoint instanceof ProcessBuffer)
                 && present(server, worldPosition.relative(entry.getOpposite())) instanceof ProcessBuffer machine) {
             int chosen = WorkshopHatch.mixedSupply(server, machine, entry, source, slot);
@@ -1400,7 +1447,7 @@ public final class TransportBlockEntity extends BlockEntity {
                 ? PairIndex.unpack(input.getIntOr("pair_index", 0)).packed()
                 : Math.floorMod(input.getIntOr("next_port", 0),
                         getBlockState().getBlock() instanceof TransportBlock.Lift ? 4 : 3);
-        filter = getBlockState().getBlock() instanceof TransportBlock.Splitter
+        filter = flatBelt() || getBlockState().getBlock() instanceof TransportBlock.Splitter
                 || getBlockState().getBlock() instanceof LotGateBlock
                 || getBlockState().getBlock() instanceof LandingHeadBlock || getBlockState().is(ContentRegistry.CHUTE.get())
                 ? input.read("filter", Identifier.CODEC.orElse(Identifier.withDefaultNamespace("air"))).orElse(null)

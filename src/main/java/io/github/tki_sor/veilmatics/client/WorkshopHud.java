@@ -500,7 +500,7 @@ public final class WorkshopHud {
         } else if (t == Tool.LATCH && WorkshopPlan.latched()) {
             help = label("tip.release", ClientEntry.ANCHOR.getTranslatedKeyMessage());
         } else if (t == Tool.PIN) {
-            help = label("tip.pin", mc.options.keyUse.getTranslatedKeyMessage());
+            help = label(WorkshopPlan.belt() ? "tip.pin_belt" : "tip.pin", mc.options.keyUse.getTranslatedKeyMessage());
         } else if ((t == Tool.LESS || t == Tool.MORE) && WorkshopPlan.fixedSpacing()) {
             help = label("fixed");
         }

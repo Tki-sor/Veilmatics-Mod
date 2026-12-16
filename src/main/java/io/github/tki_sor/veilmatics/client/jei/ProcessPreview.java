@@ -29,6 +29,7 @@ final class ProcessPreview {
     private final int baseTicks, alternateTicks;
     private long anchor;
     private double position;
+    private boolean singlePass;
     private boolean paused, upgraded, perMinute, latched, covered;
     private int loadPercent = 100, strokeTicks, portions = -1, supplies;
     private boolean recirculation;
@@ -44,11 +45,20 @@ final class ProcessPreview {
         this.anchor = now;
     }
 
+    /// A limited receiving bay must hold its last load instead of silently
+    /// emptying itself at the loop boundary. Seeking still inspects any point.
+    void singlePass() { singlePass = true; }
+
     private void advance(long now) {
         long delta = Math.max(0, now - anchor);
         anchor = now;
         if (delta == 0 || stalled() || paused) return;
         double next = position + delta / millis();
+        if (singlePass && next >= 1) {
+            position = 1;
+            paused = true;
+            return;
+        }
         int finished = (int) Math.floor(next);
         if (portions >= 0 && !(recirculation && upgraded)) {
             portions = Math.max(0, portions - finished);
@@ -84,6 +94,7 @@ final class ProcessPreview {
     void togglePause(long now) {
         advance(now);
         if (stalled()) return;
+        if (singlePass && paused && position == 1) position = 0;
         paused = !paused;
     }
 

@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.simulation.AssemblyClock;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.MachineOutput;
 import java.util.Arrays;
@@ -30,7 +31,8 @@ import org.jspecify.annotations.Nullable;
 /// consumes the parts. Output blocked after that instant stays here on disk.
 public final class JigTableEntity extends AssemblyBed {
     public enum Phase { BLANK, PARTS, EXTRA, UNSAFE, STOP, BLOCKED, WORK, POWER, SENT, FILLED }
-    public static final int STEP = 10, STEP_J = 500, WORK_J = 4 * STEP_J;
+    public static final int STEP = AssemblyClock.STEP_TICKS, STEP_J = AssemblyClock.STEP_J,
+            WORK_J = AssemblyClock.BATCH_J;
     private static final String KEY = "status.veilmatics.jig.";
     private Item product = Items.AIR;
     private Item @Nullable [] imprint;
@@ -54,6 +56,11 @@ public final class JigTableEntity extends AssemblyBed {
     public JigTableEntity(BlockPos pos, BlockState state) {
         super(ContentRegistry.JIG_SHUTTLE.get(), pos, state);
         Arrays.fill(stencil, Items.AIR);
+    }
+
+    boolean stowed(long now) {
+        return !booked() && batch.isEmpty() && AssemblyRecovery.still(now, stamp, STEP)
+                && AssemblyRecovery.still(now, transferred, STEP);
     }
 
     public Phase phase() { return phase; }

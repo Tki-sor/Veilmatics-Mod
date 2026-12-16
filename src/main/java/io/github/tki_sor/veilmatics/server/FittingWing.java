@@ -21,6 +21,12 @@ public final class FittingWing {
     public static void place(ServerLevel level, BlockPos locator) { place(level, locator, 16); }
 
     public static void place(ServerLevel level, BlockPos locator, int spareBatches) {
+        place(level, locator, spareBatches, false);
+    }
+
+    /// Dedicated crate mouths are an explicit layout choice. A general
+    /// purpose cell can still draw any unmarked input from either store.
+    public static void place(ServerLevel level, BlockPos locator, int spareBatches, boolean markIntakes) {
         if (spareBatches < 0 || spareBatches > 32) throw new IllegalArgumentException("Oversized supply");
         // This is a one-time installation, never a restock on load. Reject
         // even an empty existing inventory rather than replacing a player build.
@@ -58,6 +64,14 @@ public final class FittingWing {
         }
         crate(level, locator.north(3), SOUTH, new ItemStack(Items.COPPER_INGOT, 2 * spareBatches));
         crate(level, locator.south(3), NORTH, new ItemStack(SHAFT_ITEM.get(), spareBatches));
+        if (markIntakes) {
+            stencil(level, locator.north(2), new ItemStack(Items.COPPER_INGOT));
+            stencil(level, locator.south(2), new ItemStack(SHAFT_ITEM.get()));
+        }
+    }
+
+    private static void stencil(ServerLevel level, BlockPos pos, ItemStack sample) {
+        if (level.getBlockEntity(pos) instanceof TransportBlockEntity mouth) mouth.toggleIntakeMark(level, sample);
     }
 
     private static boolean clear(ServerLevel level, BlockPos pos) {

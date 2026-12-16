@@ -169,7 +169,7 @@ public final class WorkshopDock {
             var control = controls(x,y);
             if (control != null) return control;
             if (equals(drawn)) {
-                for (var b : panels) if (b.hit(x,y)) return b;
+                for (var b : panels) if (b.hit(x,y) && !ModuleHud.withdrawn(this,b)) return b;
             }
             if (y >= height-22 && y < height && Minecraft.getInstance().player != null
                     && !Minecraft.getInstance().player.isSpectator())

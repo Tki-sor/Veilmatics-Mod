@@ -422,6 +422,17 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
                     return InteractionResult.FAIL;
                 return InteractionResult.SUCCESS;
             }
+            if (hand == InteractionHand.MAIN_HAND && stack.isEmpty() && player.isSecondaryUseActive()
+                    && state.getValue(SLOPE) == Slope.FLAT && TransportBlockEntity.stencilSample(player.getOffhandItem())) {
+                if (!player.getMainHandItem().isEmpty() || !canUseTransport(level, pos, player, true))
+                    return InteractionResult.FAIL;
+                if (level instanceof ServerLevel server) {
+                    var node = residentBelt(server, pos, state);
+                    if (node == null) return InteractionResult.FAIL;
+                    player.sendOverlayMessage(node.toggleIntakeMark(server, player.getOffhandItem()));
+                }
+                return InteractionResult.SUCCESS;
+            }
             if (stack.is(ContentRegistry.MOON_DRIVE.get()))
                 return installDrive(stack, state, level, pos, player, hand);
             return super.useItemOn(stack, state, level, pos, player, hand, hit);
@@ -596,6 +607,8 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
                     || target.getBlock() instanceof ShuttleDockBlock
                     || target.getBlock() instanceof PointStandBlock
                     || Belt.removable(target) && Belt.removeGesture(player)
+                    || target.getBlock() instanceof Belt && target.getValue(SLOPE) == Slope.FLAT
+                        && TransportBlockEntity.stencilSample(player.getOffhandItem())
                     || target.is(ContentRegistry.CHUTE.get()) && TransportBlockEntity.chuteSample(player.getOffhandItem())))
                 event.setUseBlock(TriState.TRUE);
         }

@@ -60,6 +60,12 @@ public final class StackerEntity extends BlockEntity {
         super(ContentRegistry.STACKER_CARRIAGE.get(), pos, state);
     }
 
+    boolean stowed(long now) {
+        return job == Operation.HOME && floor == 0 && credit == 0 && requestUntil < now
+                && receiving.isEmpty() && fork.isEmpty() && shipping.isEmpty()
+                && AssemblyRecovery.still(now, movedAt, STEP_TICKS);
+    }
+
     public int floor() { return floor; }
     public int from() { return from; }
     public long movedAt() { return movedAt; }

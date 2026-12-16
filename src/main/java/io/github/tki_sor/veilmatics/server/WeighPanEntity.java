@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.simulation.WeighLot;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -43,8 +44,7 @@ public final class WeighPanEntity extends BlockEntity implements Container {
     public int room() { return Math.max(0, stop() - goods.getCount()); }
     public int stop() { return goods.isEmpty() ? limit : getMaxStackSize(goods); }
     public int signal() {
-        // The final contact closes only on actual saturation, never on rounding.
-        return goods.isEmpty() ? 0 : Math.min(15, 1 + 14 * goods.getCount() / stop());
+        return WeighLot.signal(goods.getCount(), stop());
     }
 
     boolean active(ServerLevel server) {

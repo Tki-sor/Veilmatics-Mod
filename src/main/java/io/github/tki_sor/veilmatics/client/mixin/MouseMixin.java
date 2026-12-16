@@ -6,6 +6,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
 import io.github.tki_sor.veilmatics.client.CameraController;
 import io.github.tki_sor.veilmatics.client.ModulePlanner;
+import io.github.tki_sor.veilmatics.client.ModuleServiceScreen;
 import io.github.tki_sor.veilmatics.client.PauseLight;
 import io.github.tki_sor.veilmatics.client.WorkshopDock;
 import io.github.tki_sor.veilmatics.client.WorkshopPlan;
@@ -70,6 +71,7 @@ abstract class MouseMixin {
                 CameraController.orbit(accumulatedDX, accumulatedDY);
                 CameraController.stopOrbit();
             }
+            if (consumed && !middle) WorkshopPlan.endPin(info.button());
             if (consumed && info.isLeftMouse()) ModulePlanner.mouse(true, true);
             if (consumed) callback.cancel();
             return;
@@ -99,6 +101,7 @@ abstract class MouseMixin {
         callback.cancel();
         mc.getFramerateLimitTracker().onInputReceived();
         if (middle && world) {
+            WorkshopPlan.abortPin();
             if (CameraController.planning() && info.hasShiftDown()) {
                 CameraController.setDragging(true);
             } else {
@@ -111,7 +114,7 @@ abstract class MouseMixin {
             WorkshopPicking.update(mc);
             WorkshopTarget.pin(mc, mc.hitResult);
         } else if (quickPin) {
-            WorkshopPlan.addAnchor();
+            WorkshopPlan.beginPin(info.button());
         } else if (world) {
             WorkshopDock.pin();
         } else if (CameraController.controlsActive() && !CameraController.orbiting() && info.isLeftMouse()) {
@@ -124,8 +127,11 @@ abstract class MouseMixin {
     private void veilmatics$stopDrag(long handle, double x, double y, double dx, double dy, CallbackInfo callback) {
         var mc = Minecraft.getInstance();
         if (handle == 0 || handle != mc.getWindow().handle()) return;
+        if (mc.gui.screen() instanceof ModuleServiceScreen work)
+            work.trackHold(MouseHandler.getScaledXPos(mc.getWindow(), x), MouseHandler.getScaledYPos(mc.getWindow(), y));
         CameraController.drag();
         if (CameraController.controlsActive() && !CameraController.worldPointer()) {
+            if (CameraController.planning()) WorkshopPlan.abortPin();
             KeyMapping.set(InputConstants.Type.MOUSE.getOrCreate(InputConstants.MOUSE_BUTTON_LEFT), false);
             KeyMapping.set(InputConstants.Type.MOUSE.getOrCreate(InputConstants.MOUSE_BUTTON_RIGHT), false);
         }
