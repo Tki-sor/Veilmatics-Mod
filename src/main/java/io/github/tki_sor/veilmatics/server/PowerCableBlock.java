@@ -222,7 +222,7 @@ public final class PowerCableBlock extends PipeBlock {
     public enum Finding {
         READY, UNAVAILABLE, COOLING, SOURCE_COOLING, LENGTH_LIMIT, NODE_LIMIT,
         NO_FURNACE_CHIP, FURNACE_UNAVAILABLE, NO_RESONATOR_CHIP, OPEN_SWITCH, NO_CONTACT, SHARED_CELL_BOX,
-        STEAM_ONLY, REVERSED_INLET, BURST_LIMIT
+        STEAM_ONLY, REVERSED_INLET, BURST_LIMIT, WINDING, STARTER_LOCKED, STARTER_WAIT
     }
 
     /// hops 只数导体。未供电时只报告这次测量实际遇到的情况。
@@ -281,13 +281,21 @@ public final class PowerCableBlock extends PipeBlock {
     }
 
     /// 电从电机背面取。普通冲压只保留板位，直接进料和提升仍保护整组料口。
-    static boolean supplyForMotor(ServerLevel level, BlockPos motorPos, BlockPos inventoryOwner,
+    static Finding supplyForMotor(ServerLevel level, BlockPos motorPos, BlockPos inventoryOwner,
                                   @Nullable SlotChange plate, boolean run) {
-        if (!inBounds(level, inventoryOwner) || !activePosition(level, motorPos)) return false;
+        if (!inBounds(level, inventoryOwner) || !activePosition(level, motorPos)) return Finding.UNAVAILABLE;
         var motor = level.getBlockState(motorPos);
-        if (!(motor.getBlock() instanceof ElectricMotorBlock)) return false;
+        if (!(motor.getBlock() instanceof ElectricMotorBlock)) return Finding.UNAVAILABLE;
         return route(level, Link.load(motorPos, motor), run ? Request.DRAW : Request.CHECK,
-                null, inventoryOwner, plate).source() != null;
+                null, inventoryOwner, plate).finding();
+    }
+
+    /// Keep the press's reserved slot protected even on the starter's separate intake.
+    static int windUp(ServerLevel level, BlockPos pos, BlockState state, int demand, int nominal,
+                      BlockPos owner, @Nullable SlotChange reserved) {
+        var flow = new PowerDispatch(level, pos, demand, nominal, true, owner, reserved);
+        route(level, Link.load(pos, state), Request.DRAW, null, owner, reserved, flow);
+        return flow.finish();
     }
 
     private static boolean supply(ServerLevel level, BlockPos consumer, Request request, @Nullable Direction inlet) {
@@ -476,6 +484,13 @@ public final class PowerCableBlock extends PipeBlock {
                     noContact = false;
                     continue;
                 } else state = level.getBlockState(probe);
+                if (tail == start && flow == null && start.length == 0
+                        && start.state.getBlock() instanceof ElectricMotorBlock
+                        && state.getBlock() instanceof FlywheelStarterBlock) {
+                    if (state.getValue(FlywheelStarterBlock.FACING) != side.getOpposite()) return NO_CONTACT;
+                    return FlywheelStarterBlock.engage(level, probe.immutable(), state, start, commit,
+                            inventoryOwner, plate);
+                }
                 if (!isConductor(state) && !isSource(state)) continue;
                 // Freeze only possible electrical contacts. Air and ordinary blocks never escape.
                 var pos = probe.immutable();

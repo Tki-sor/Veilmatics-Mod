@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.server;
 
+import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.SlotChange;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock.Link;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.FeederShare;
@@ -17,6 +18,8 @@ final class PowerDispatch {
     private final ServerLevel level;
     private final @Nullable PowerCircuit grid;
     private final BlockPos load;
+    private final BlockPos inventoryOwner;
+    private final @Nullable SlotChange reserved;
     private final long now;
     private final long owner;
     private final int demand;
@@ -53,6 +56,13 @@ final class PowerDispatch {
     }
 
     PowerDispatch(ServerLevel level, BlockPos load, int demand, int rating, boolean commit) {
+        this(level, load, demand, rating, commit, load, null);
+    }
+
+    PowerDispatch(ServerLevel level, BlockPos load, int demand, int rating, boolean commit,
+                  BlockPos inventoryOwner, @Nullable SlotChange reserved) {
+        this.inventoryOwner = inventoryOwner;
+        this.reserved = reserved;
         this.level = level;
         this.grid = PowerCircuit.of(level, commit);
         this.now = level.getGameTime();
@@ -152,7 +162,7 @@ final class PowerDispatch {
             if (state.getBlock() instanceof SteamGeneratorBlock)
                 released = commit ? SteamGeneratorBlock.draw(level, pos, output) : SteamGeneratorBlock.canDraw(level, pos, output);
             else if (state.getBlock() instanceof MoonCellGeneratorBlock)
-                released = MoonCellGeneratorBlock.supply(level, pos, output, load, commit, null);
+                released = MoonCellGeneratorBlock.supply(level, pos, output, inventoryOwner, commit, reserved);
             else return 0;
             if (released) reserve += Electrical.STORAGE_STEP_J;
         }

@@ -395,6 +395,7 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
     enum Drive {
         NO_SHAFT("shaft"), MISALIGNED("axis"), CLUTCH("clutch"), NO_WATER("water"), RUNNING("ready"),
         MOTOR_READY("motor_ready"), MOTOR_POWER("motor_power"), MOTOR_AXIS("motor_axis"),
+        MOTOR_WINDING("motor_winding"),
         MOTOR_PAUSED("motor_paused"), MOTOR_BLOCKED("motor_blocked"), MOTOR_STANDBY("motor_standby"),
         PRESS_PAUSED("press_paused"), HOPPER_WAIT("hopper_wait"),
         NO_INPUT("no_input"), ORE_HEAT("ore_heat"), INTAKE_PAUSED("paused"), UNLOADED("unloaded");
@@ -466,7 +467,9 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
             Drive first = right.stroke(level, upgraded, inventoryOwner, plate, intent);
             if (first.running() || left.motor == null) return first;
             Drive second = left.stroke(level, upgraded, inventoryOwner, plate, intent);
-            if (intent == DriveIntent.RUN && first == Drive.MOTOR_POWER && !second.running()) return first;
+            if (intent == DriveIntent.RUN && !second.running()
+                    && (first == Drive.MOTOR_WINDING || first == Drive.MOTOR_POWER && second != Drive.MOTOR_WINDING))
+                return first;
             return second;
         }
         if (left.water == Drive.CLUTCH || right.water == Drive.CLUTCH) return Drive.CLUTCH;
@@ -522,7 +525,8 @@ public final class MechanicalPressBlock extends Block implements PowerProbeItem.
         for (var shaft : motors.values()) {
             Drive drive = ElectricMotorBlock.lift(level, shaft.motor, shaft.towardLoad, source, intent);
             if (drive.running() || intent == DriveIntent.LOCAL && drive == Drive.MOTOR_STANDBY) return drive;
-            if (drive == Drive.MOTOR_POWER || (drive == Drive.MOTOR_AXIS && issue == Drive.MOTOR_PAUSED)) {
+            if (drive == Drive.MOTOR_WINDING || drive == Drive.MOTOR_POWER && issue != Drive.MOTOR_WINDING
+                    || drive == Drive.MOTOR_AXIS && issue == Drive.MOTOR_PAUSED) {
                 issue = drive;
             }
         }

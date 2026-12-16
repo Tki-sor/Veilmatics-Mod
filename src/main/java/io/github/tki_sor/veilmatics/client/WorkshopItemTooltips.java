@@ -145,6 +145,7 @@ public final class WorkshopItemTooltips {
                 about(POWER_PROBE, "pin", "trace", "casing"),
                 about(METERED_FEEDER_ITEM, "sample"),
                 about(ELECTRIC_MOTOR_ITEM),
+                about(FLYWHEEL_STARTER_ITEM, "mount", "coil", "trip"),
                 about(AMETHYST_COLLECTOR_ITEM, "setup"),
                 about(RIVER_PUMP_ITEM, "drive", "relay"),
                 about(RELAY_PUMP_ITEM, "gear", "casing"),

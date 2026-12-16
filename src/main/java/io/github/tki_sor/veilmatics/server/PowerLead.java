@@ -36,7 +36,10 @@ public final class PowerLead {
             var state = PowerCableBlock.loaded(level, at);
             if (state == null) return End.UNKNOWN;
             for (int i = 0; i < count; i++) if (points[i].equals(at)) return End.UNKNOWN;
-            if (PowerCableBlock.isSource(state)) {
+            if (PowerCableBlock.isSource(state) || count == 1
+                    && state.getBlock() instanceof FlywheelStarterBlock
+                    && state.getValue(FlywheelStarterBlock.FACING) == heading.getOpposite()
+                    && level.hasChunkAt(load) && level.getBlockState(load).getBlock() instanceof ElectricMotorBlock) {
                 points[count++] = at;
                 return End.SOURCE;
             }

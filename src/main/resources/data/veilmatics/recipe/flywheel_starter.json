@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "S": "veilmatics:steel_plate",
+    "A": "veilmatics:shaft",
+    "E": "veilmatics:etched_crystal",
+    "P": "veilmatics:power_cable"
+  },
+  "pattern": [
+    "CSC",
+    "SAS",
+    "EPE"
+  ],
+  "result": {
+    "id": "veilmatics:flywheel_starter",
+    "count": 1
+  }
+}

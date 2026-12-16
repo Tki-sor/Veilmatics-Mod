@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.FeederShare;
+import io.github.tki_sor.veilmatics.simulation.FlywheelRule;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import java.util.Arrays;
 import java.util.Random;
@@ -25,6 +26,40 @@ public final class ElectricalRuleTest {
         mixedDrive();
         movingBoundary();
         governor();
+        flywheel();
+    }
+
+    private static void flywheel() {
+        check(FlywheelRule.CAPACITY_J == 5_000 && FlywheelRule.INPUT_J == 1_000);
+        check(FlywheelRule.START_J == PowerWindow.LINE_J && FlywheelRule.START_J == 4_000);
+        for (int held = 0, last = -1; held <= FlywheelRule.CAPACITY_J; held++) {
+            int draw = FlywheelRule.request(held);
+            int signal = FlywheelRule.signal(FlywheelRule.detent(held));
+            check(held + draw <= FlywheelRule.CAPACITY_J && draw <= 1_000);
+            check(signal >= last && (signal == 15) == (draw == 0));
+            last = signal;
+        }
+        for (int paid : new int[]{1, 175, 500, 999, 1_000}) {
+            int held = 0, rounds = 0;
+            while (held < FlywheelRule.CAPACITY_J) {
+                held += Math.min(FlywheelRule.request(held), paid);
+                check(++rounds <= 5_000);
+            }
+            check(rounds == Math.ceilDiv(FlywheelRule.CAPACITY_J, paid));
+            check(held - FlywheelRule.START_J == 1_000);
+        }
+        var sparse = new FlywheelRule.Spin();
+        var dense = new FlywheelRule.Spin();
+        for (int tick = 0; tick <= 70; tick++) {
+            int position = tick >= 60 ? 0 : tick / 10;
+            if (tick % 10 == 0) check(sparse.angle(tick, 0, position) == dense.angle(tick, 0, position));
+            for (int i = 1; i < 5; ++i) {
+                float phase = dense.angle(tick, i * .2f, position);
+                check(phase >= 0 && phase <= 1);
+            }
+        }
+        check(sparse.angle(71, .5f, 0) == sparse.angle(999_999, 0, 0));
+        check(sparse.angle(0, 0, 0) == 0);
     }
 
     private static void governor() {

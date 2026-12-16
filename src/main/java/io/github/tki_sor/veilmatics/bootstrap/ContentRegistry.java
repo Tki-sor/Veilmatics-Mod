@@ -4,6 +4,7 @@ import com.mojang.serialization.MapCodec;
 import io.github.tki_sor.veilmatics.server.AlloyFurnaceBlock;
 import io.github.tki_sor.veilmatics.server.AmethystCollectorBlock;
 import io.github.tki_sor.veilmatics.server.ElectricMotorBlock;
+import io.github.tki_sor.veilmatics.server.FlywheelStarterBlock;
 import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock;
 import io.github.tki_sor.veilmatics.server.EnergyBuffer;
 import io.github.tki_sor.veilmatics.server.GeologicSamplerItem;
@@ -226,6 +227,9 @@ public final class ContentRegistry {
     public static final DeferredBlock<ElectricMotorBlock> ELECTRIC_MOTOR = BLOCKS.registerBlock(
             "electric_motor", ElectricMotorBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> ELECTRIC_MOTOR_ITEM = ITEMS.registerSimpleBlockItem(ELECTRIC_MOTOR);
+    public static final DeferredBlock<FlywheelStarterBlock> FLYWHEEL_STARTER = BLOCKS.registerBlock(
+            "flywheel_starter", FlywheelStarterBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> FLYWHEEL_STARTER_ITEM = ITEMS.registerSimpleBlockItem(FLYWHEEL_STARTER);
 
     public static final DeferredBlock<AmethystCollectorBlock> AMETHYST_COLLECTOR = BLOCKS.registerBlock(
             "amethyst_collector", AmethystCollectorBlock::new, p -> machine(p).noOcclusion());
@@ -253,7 +257,8 @@ public final class ContentRegistry {
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<EnergyBuffer>> ENERGY_BUFFER =
             ENTITIES.register("energy_buffer", () -> new BlockEntityType<>(EnergyBuffer::mount,
-                    RIVER_PUMP.get(), RELAY_PUMP.get(), WATER_WHEEL.get(), RIDGE_TURBINE.get(), POWERED_MINE.get(), AMETHYST_COLLECTOR.get(), MOON_CELL_GENERATOR.get(),
+                    FLYWHEEL_STARTER.get(), RIVER_PUMP.get(), RELAY_PUMP.get(), WATER_WHEEL.get(), RIDGE_TURBINE.get(),
+                    POWERED_MINE.get(), AMETHYST_COLLECTOR.get(), MOON_CELL_GENERATOR.get(),
                     MOON_RESONATOR.get()));
 
     public static final DeferredBlock<PipeStandBlock> PIPE_STAND = BLOCKS.registerBlock(
@@ -376,6 +381,7 @@ public final class ContentRegistry {
                     output.accept(RESONANT_FLUX.get());
                     output.accept(AMETHYST_COLLECTOR_ITEM.get());
                     output.accept(ELECTRIC_MOTOR_ITEM.get());
+                    output.accept(FLYWHEEL_STARTER_ITEM.get());
                     output.accept(RIDGE_TURBINE_ITEM.get());
                     output.accept(ARCANE_ASSEMBLER_ITEM.get());
                     output.accept(GEOLOGIC_SAMPLER.get());

@@ -6,6 +6,7 @@ import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.EnergyBuffer;
+import io.github.tki_sor.veilmatics.server.FlywheelStarterBlock;
 import io.github.tki_sor.veilmatics.server.HydraulicDrive;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.RidgeDrive;
@@ -46,7 +47,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
     }
 
     public static final class State extends BlockEntityRenderState {
-        boolean wheel, wind, live, show, close, far, relay;
+        boolean wheel, wind, starter, live, show, close, far, relay;
         int gear;
         Port inlet = Port.REAR, outlet = Port.FRONT;
         float yaw, pitch, turns, head, discharge;
@@ -57,7 +58,9 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
     @Override public State createRenderState() { return new State(); }
 
     @Override public boolean shouldRender(EnergyBuffer entity, Vec3 camera) {
-        return (entity instanceof HydraulicDrive || entity instanceof RidgeDrive) && entity.getBlockPos().getY() <= WorkshopCutaway.ceiling()
+        return (entity instanceof HydraulicDrive || entity instanceof RidgeDrive
+                || entity instanceof FlywheelStarterBlock.Spindle)
+                && entity.getBlockPos().getY() <= WorkshopCutaway.ceiling()
                 && BlockEntityRenderer.super.shouldRender(entity, camera);
     }
 
@@ -77,6 +80,17 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         state.wheel = block.is(ContentRegistry.WATER_WHEEL.get());
         long now = world.getGameTime();
         state.wind = entity instanceof RidgeDrive;
+        state.starter = entity instanceof FlywheelStarterBlock.Spindle;
+        if (entity instanceof FlywheelStarterBlock.Spindle spindle) {
+            state.yaw = yaw(block.getValue(FlywheelStarterBlock.FACING));
+            state.lamp = block.getValue(FlywheelStarterBlock.STAGE);
+            state.turns = spindle.turns(now, partial, state.lamp);
+            double angle = Math.toRadians(state.yaw);
+            double dx = 16 * (camera.x - pos.getX() - .5), dz = 16 * (camera.z - pos.getZ() - .5);
+            double sin = Math.sin(angle), cos = Math.cos(angle);
+            state.eye = new SolidView(cos * dx - sin * dz, 16 * (camera.y - pos.getY() - .5), sin * dx + cos * dz);
+            return;
+        }
         if (entity instanceof RidgeDrive hub) {
             state.yaw = yaw(block.getValue(RidgeTurbineBlock.FACING));
             state.turns = hub.rotor().turns(now, partial);
@@ -150,7 +164,10 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         if (state.yaw != 0) poses.last().rotateDegrees(Axis.YP, state.yaw);
         if (state.pitch != 0) poses.last().rotateDegrees(Axis.XP, state.pitch);
         poses.scale(1f/16, 1f/16, 1f/16);
-        if (state.wind) {
+        if (state.starter) {
+            out.submitCustomGeometry(poses, RenderTypes.entitySolid(FlywheelWorks.SHEET),
+                    (p, sink) -> FlywheelWorks.draw(p, sink, state));
+        } else if (state.wind) {
             poses.last().rotateDegrees(Axis.ZP, 360 * state.turns);
             out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE),
                     (p, sink) -> RidgeRotor.draw(p, sink, state));

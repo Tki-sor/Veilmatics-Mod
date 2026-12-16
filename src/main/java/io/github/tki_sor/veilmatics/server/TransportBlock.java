@@ -532,7 +532,7 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
                             + (tracePower && (!arrived || inspectOutlet) ? "ready" : "connected");
                     case MOTOR_STANDBY -> prefix + "connected";
                     case MOTOR_AXIS, MOTOR_PAUSED -> prefix + drive.message;
-                    case NO_WATER, MISALIGNED, CLUTCH, MOTOR_POWER, UNLOADED -> "status.veilmatics.press." + drive.message;
+                    case NO_WATER, MISALIGNED, CLUTCH, MOTOR_POWER, MOTOR_WINDING, UNLOADED -> "status.veilmatics.press." + drive.message;
                     default -> prefix + "unpowered";
                 };
             }

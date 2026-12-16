@@ -1,0 +1,15 @@
+{
+  "model": {
+    "type": "minecraft:composite",
+    "models": [
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/flywheel_starter"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/flywheel_starter_wheel"
+      }
+    ]
+  }
+}

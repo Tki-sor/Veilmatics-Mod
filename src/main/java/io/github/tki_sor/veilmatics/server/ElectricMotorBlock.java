@@ -4,6 +4,7 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.Drive;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.DriveIntent;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.SlotChange;
+import io.github.tki_sor.veilmatics.server.PowerCableBlock.Finding;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.press.PressRule;
 import io.github.tki_sor.veilmatics.simulation.press.MotorTravel;
@@ -126,7 +127,11 @@ public final class ElectricMotorBlock extends Block implements PowerProbeItem.Lo
         boolean run = intent == DriveIntent.RUN || intent == DriveIntent.RUN_STORED;
         if (work < cost) {
             if (intent == DriveIntent.LOCAL || intent == DriveIntent.RUN_STORED) return Drive.MOTOR_STANDBY;
-            if (!pulse(level, pos, inventoryOwner, plate, run)) {
+            Finding outcome = pulse(level, pos, inventoryOwner, plate, run);
+            if (outcome == Finding.WINDING) return Drive.MOTOR_WINDING;
+            if (outcome == Finding.STARTER_LOCKED) return Drive.MOTOR_PAUSED;
+            if (outcome == Finding.STARTER_WAIT) return Drive.MOTOR_POWER;
+            if (outcome != Finding.READY) {
                 // A dry run, a jam or an idle press must not light the feeder.
                 // Only record the motor's own unmet stroke, not a phantom
                 // reservation on any wire it considered during the search.
@@ -147,10 +152,8 @@ public final class ElectricMotorBlock extends Block implements PowerProbeItem.Lo
         return Drive.MOTOR_READY;
     }
 
-    private static boolean pulse(ServerLevel level, BlockPos pos, @Nullable BlockPos inventoryOwner,
+    private static Finding pulse(ServerLevel level, BlockPos pos, @Nullable BlockPos inventoryOwner,
                                  @Nullable SlotChange plate, boolean run) {
-        if (inventoryOwner == null && plate == null)
-            return run ? PowerCableBlock.draw(level, pos) : PowerCableBlock.canDraw(level, pos);
         return PowerCableBlock.supplyForMotor(level, pos, inventoryOwner == null ? pos : inventoryOwner, plate, run);
     }
 
@@ -182,7 +185,13 @@ public final class ElectricMotorBlock extends Block implements PowerProbeItem.Lo
                 int cost = lift ? 1 : strokeCost(part.getValue(MechanicalPressBlock.UPGRADED));
                 if (state.getValue(WORK) >= cost) return "stored";
                 if (!inspectPower) return "standby";
-                return pulse(level, pos, lift ? target : null, null, false) ? "ready" : "power";
+                return switch (pulse(level, pos, lift ? target : null, null, false)) {
+                    case WINDING -> "winding";
+                    case STARTER_WAIT -> "starter";
+                    case STARTER_LOCKED -> "paused";
+                    case READY -> "ready";
+                    default -> "power";
+                };
             }
             Drive stop = ShaftClutchBlock.obstruction(level, target, part, front.getAxis());
             if (stop == Drive.CLUTCH || stop == Drive.UNLOADED) return stop.message;

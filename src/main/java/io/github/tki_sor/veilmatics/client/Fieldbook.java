@@ -550,7 +550,8 @@ public final class Fieldbook {
             if (item==ContentRegistry.MOON_CELL_GENERATOR_ITEM.get()) return CELLS;
             if (item==ContentRegistry.METERED_FEEDER_ITEM.get()
                     || held && (item==Items.CRAFTER || item==ContentRegistry.RESONANT_FLUX.get())) return FEED;
-            if (item==ContentRegistry.ELECTRIC_MOTOR_ITEM.get()) return MOTOR;
+            if (item==ContentRegistry.ELECTRIC_MOTOR_ITEM.get()
+                    || item==ContentRegistry.FLYWHEEL_STARTER_ITEM.get()) return MOTOR;
             if (item==ContentRegistry.MECHANICAL_LIFT_ITEM.get() || item==ContentRegistry.MOON_RESONATOR_ITEM.get()
                     || item==ContentRegistry.SHAFT_CLUTCH_ITEM.get() || item==ContentRegistry.SHAFT_ELBOW_ITEM.get()) return LIFT;
             if (item==ContentRegistry.ROCK_CONDENSER_ITEM.get()) return END;

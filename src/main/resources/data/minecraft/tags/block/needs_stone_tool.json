@@ -30,6 +30,7 @@
     "veilmatics:moon_cell_generator",
     "veilmatics:metered_feeder",
     "veilmatics:electric_motor",
+    "veilmatics:flywheel_starter",
     "veilmatics:amethyst_collector",
     "veilmatics:river_pump",
     "veilmatics:relay_pump",

@@ -3,6 +3,8 @@ package io.github.tki_sor.veilmatics.client;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.ElectricMotorBlock;
+import io.github.tki_sor.veilmatics.server.FlywheelStarterBlock;
+import io.github.tki_sor.veilmatics.simulation.FlywheelRule;
 import io.github.tki_sor.veilmatics.server.MachinePorts;
 import io.github.tki_sor.veilmatics.simulation.press.MotorTravel;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
@@ -22,6 +24,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -113,13 +116,14 @@ public final class PowerLineOverlay {
         var state = chosen != null && chosen.getY() <= ceiling && level.hasChunkAt(chosen)
                 ? level.getBlockState(chosen) : null;
         boolean motor = state != null && state.getBlock() instanceof ElectricMotorBlock;
-        if (!active && !motor) return;
+        boolean starter = state != null && state.getBlock() instanceof FlywheelStarterBlock;
+        if (!active && !motor && !starter) return;
         var g = event.getGuiGraphics();
         var view = PlantProjection.current(g);
         if (view == null) return;
         int work = motor ? state.getValue(ElectricMotorBlock.WORK) : -1;
         if (!active) {
-            idleMotor(g, view, level, chosen, work);
+            idleClutch(g, view, level, chosen, state, work);
             return;
         }
         boolean refresh = nodes.begin(view, ceiling, now, route.vertices());
@@ -132,8 +136,9 @@ public final class PowerLineOverlay {
         if (chosen != null && !focused) {
             for (int i = 0; i < count; i++) {
                 if (lines[i].link < 0 && lines[i].a.equals(chosen)) {
-                    isolated = cold.inspect(level, chosen, ceiling, now,
-                            motor ? state.getValue(ElectricMotorBlock.FACING).getOpposite() : null);
+                    Direction inlet = motor ? state.getValue(ElectricMotorBlock.FACING).getOpposite()
+                            : starter ? state.getValue(FlywheelStarterBlock.FACING).getOpposite() : null;
+                    isolated = cold.inspect(level, chosen, ceiling, now, inlet);
                     break;
                 }
             }
@@ -187,7 +192,7 @@ public final class PowerLineOverlay {
         long address = chosen.asLong();
         int vertex = route.vertex(address);
         if (vertex < 0 && !selectedVisible) {
-            if (motor) idleMotor(g, view, level, chosen, work);
+            if (motor || starter) idleClutch(g, view, level, chosen, state, work);
             return;
         }
         var target = vertex < 0 ? point(view, chosen) : nodes.screen(view, vertex, chosen);
@@ -234,11 +239,33 @@ public final class PowerLineOverlay {
         }
     }
 
-    private static void idleMotor(GuiGraphicsExtractor g, PlantProjection view, ClientLevel level,
-                                  BlockPos selected, int work) {
+    private static final Component[] RESERVE = new Component[FlywheelRule.READY + 1];
+
+    private static void idleClutch(GuiGraphicsExtractor g, PlantProjection view, ClientLevel level, BlockPos selected,
+                                   BlockState state, int work) {
         var point = point(view, selected);
-        if (point != null && sight(level, view.eye(), selected))
+        if (point == null || !sight(level, view.eye(), selected)) return;
+        int detent = -1;
+        if (work < 0) detent = state.getValue(FlywheelStarterBlock.STAGE);
+        else if (work == 0) {
+            Direction face = state.getValue(ElectricMotorBlock.FACING);
+            var rear = selected.relative(face.getOpposite());
+            var part = level.hasChunkAt(rear) ? level.getBlockState(rear) : null;
+            if (part != null && part.getBlock() instanceof FlywheelStarterBlock
+                    && part.getValue(FlywheelStarterBlock.FACING) == face
+                    && part.getValue(FlywheelStarterBlock.STAGE) > 0 && sight(level, view.eye(), rear))
+                detent = part.getValue(FlywheelStarterBlock.STAGE);
+        }
+        if (detent < 0) {
             FactoryLabels.submit(g, point.x(), point.y(), 0xFFE7D7AF, Recharge.RESERVE.label(work), 25);
+            return;
+        }
+        boolean full = detent == FlywheelRule.READY;
+        if (RESERVE[detent] == null) {
+            String key = full ? "full" : detent == 0 ? "idle" : "partial";
+            RESERVE[detent] = Component.translatable("meter.veilmatics.flywheel." + key, detent - 1, detent);
+        }
+        FactoryLabels.submit(g, point.x(), point.y(), full ? 0xFF7BE5CC : AMBER, RESERVE[detent], 25);
     }
 
     /// A grey, stationary continuity test is deliberately distinct from moving,
