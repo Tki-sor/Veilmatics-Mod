@@ -90,7 +90,8 @@ final class FluidLine {
                 boolean conduit = next.getBlock() instanceof FluidPipeBlock || next.getBlock() instanceof ShuttleValveBlock
                         || next.getBlock() instanceof SaddlePipeBlock;
                 if (!(conduit || next.getBlock() instanceof ProcessBuffer.Host
-                        || next.getBlock() instanceof RiverPumpBlock || next.getBlock() instanceof RelayPumpBlock)) continue;
+                        || next.getBlock() instanceof HeadRunnerBlock || next.getBlock() instanceof RiverPumpBlock
+                        || next.getBlock() instanceof RelayPumpBlock)) continue;
                 if (local ? !level.isInWorldBounds(cursor) || !level.getWorldBorder().isWithinBounds(cursor)
                         : !PowerCableBlock.activePosition(level, cursor)) continue;
                 Direction back = side.getOpposite();
@@ -132,7 +133,8 @@ final class FluidLine {
     private void offer(BlockPos pos, BlockState state, Direction side, int tube) {
         if (state.getBlock() instanceof RiserGlassBlock) return;
         var ports = MachinePorts.resolve(level, pos, state);
-        if (state.getBlock() instanceof RiverPumpBlock && ports.side(Role.PRODUCT) == side) waterRoot = true;
+        if ((state.getBlock() instanceof RiverPumpBlock || state.getBlock() instanceof HeadRunnerBlock)
+                && ports.side(Role.PRODUCT) == side) waterRoot = true;
         if (state.getBlock() instanceof RelayPumpBlock
                 && (ports.side(Role.PRODUCT) == side || ports.side(Role.WATER) == side)) waterRoot = true;
         if (!(state.getBlock() instanceof ProcessBuffer.Host host) || host.tankCapacity() <= 0) return;
@@ -166,6 +168,20 @@ final class FluidLine {
         }
         if (sinks.size() > 1) sinks.sort(DISPATCH);
     }
+    /// The high part of a crossing exists only on one axis. No second graph
+    /// search: take the crest of this bounded pressure zone, not a neighbour.
+    int crest16(BlockPos nozzle) {
+        int top = 16 * nozzle.getY() + 8;
+        for (var tube : tubes) {
+            int y = 16 * tube.pos.getY() + 8;
+            if (tube.block instanceof SaddlePipeBlock && y + 5 > top
+                    && SaddlePipeBlock.upper(level.getBlockState(tube.pos)) == tube.mask) y += 5;
+            top = Math.max(top, y);
+        }
+        for (var sink : sinks) top = Math.max(top, 16 * sink.pos.getY() + 8);
+        return top;
+    }
+
     int length() { return tubes.size(); }
     boolean hot() { return hot; }
     int machines() { return sinks.size(); }

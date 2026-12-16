@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "W": "veilmatics:water_wheel",
+    "G": "veilmatics:fluid_pipe",
+    "C": "veilmatics:power_cable",
+    "P": "veilmatics:iron_plate",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    " G ",
+    "CWR",
+    "PGP"
+  ],
+  "result": {
+    "id": "veilmatics:head_runner",
+    "count": 1
+  }
+}

@@ -138,7 +138,9 @@ public final class MachineRoleLabels {
             else if (machine == PortStencil.CONDENSER || machine == PortStencil.THERMO) token = "lava";
             else if (machine == PortStencil.PUMP) token = "intake";
             else if (machine == PortStencil.ASSEMBLER) token = "full_cell";
-        } else if (role == Role.PRODUCT && (machine == PortStencil.PUMP || machine == PortStencil.RELAY)) token = "delivery";
+        } else if (role == Role.PRODUCT && (machine == PortStencil.PUMP || machine == PortStencil.RELAY
+                || machine == PortStencil.RUNNER)) token = "delivery";
+        else if (role == Role.WATER && machine == PortStencil.RUNNER) token = "head_seat";
         else if (role == Role.WATER && machine == PortStencil.RELAY) token = "suction";
         return Component.translatable("machine_ports.veilmatics.role."+token);
     }
@@ -162,6 +164,7 @@ public final class MachineRoleLabels {
             default -> color(role);
         };
         if (machine == PortStencil.LADLE) return role == Role.MEDIUM ? 0xFFE8B070 : 0xFFFF8657;
+        if (machine == PortStencil.RUNNER && role == Role.PRODUCT) return 0xFF50CCC5;
         if ((machine == PortStencil.CONDENSER || machine == PortStencil.THERMO) && role == Role.MEDIUM) return 0xFFFF9052;
         return color(symbol(machine, role));
     }

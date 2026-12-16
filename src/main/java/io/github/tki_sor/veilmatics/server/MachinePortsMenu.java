@@ -210,6 +210,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             var buffer = ProcessBuffer.get(level, site, false);
             if (state.getBlock() instanceof MoonInfuserBlock || state.getBlock() instanceof ElectricWorkshopBlock
                     || state.getBlock() instanceof SteamGeneratorBlock
+                    || state.getBlock() instanceof RiffleBlock
                     || state.getBlock() instanceof AlloyFurnaceBlock) {
                 var hatch = buffer != null && data.get(MAY_EDIT) != 0 ? buffer.hatch : null;
                 for (int i = 0; i < WorkshopHatch.SLOT_COUNT; i++) {

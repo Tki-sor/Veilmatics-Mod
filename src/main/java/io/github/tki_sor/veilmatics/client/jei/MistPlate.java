@@ -42,7 +42,8 @@ final class MistPlate extends ProcessPlate {
     static void slots(IRecipeLayoutBuilder builder, MachineRecipe recipe, long bucket) {
         retained(builder, recipe.kept().getFirst(), 125, 24, text("mist.reservoir"));
         retained(builder, recipe.kept().get(1), 145, 24, text("mist.mount"));
-        ProcessLayout.medium(builder, Fluids.WATER, bucket, "mist", 14, 38, 14, 48, text("mist.reservoir"));
+        // Keep native JEI ingredient shortcuts on the droplet, off the draggable glass.
+        ProcessLayout.medium(builder, Fluids.WATER, bucket, "mist", 126, 45, 12, 11, text("mist.reservoir"));
     }
 
     @Override List<ServiceTag> tags() { return LINKS; }
@@ -101,7 +102,7 @@ final class MistPlate extends ProcessPlate {
     @Override int keyAt(double x, double y) {
         if (inside(x,y,50,22,66,70) || inside(x,y,128,98,72,20)) return LID;
         if (inside(x,y,6,21,42,14)) return SCALE;
-        if (inside(x,y,123,43,77,29)) return RESET;
+        if (inside(x,y,139,43,61,29)) return RESET;
         return -1;
     }
     @Override void pressKey(int key) {

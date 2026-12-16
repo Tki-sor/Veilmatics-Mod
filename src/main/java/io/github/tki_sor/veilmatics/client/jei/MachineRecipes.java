@@ -39,6 +39,7 @@ final class MachineRecipes {
             case MINING -> UtilityMachineRecipes.mining();
             case CONVEYING -> UtilityMachineRecipes.conveying();
             case WAREHOUSING -> WarehousePlate.recipes();
+            case THERMAL -> ThermalPlate.recipes();
             case POWER_GRID -> SolarPlate.recipes();
             case INTERLOCK -> InterlockPlate.recipes();
             case LAVA_BUCKETING -> UtilityMachineRecipes.lavaBucketing();

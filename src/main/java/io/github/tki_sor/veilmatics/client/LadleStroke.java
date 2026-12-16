@@ -2,7 +2,7 @@ package io.github.tki_sor.veilmatics.client;
 
 /// The moving cup is centred on its two trunnions. A free surface stays
 /// horizontal as the bowl tips, clipping first at the back, then at the lip.
-record LadleStroke(float angle, float nearY, float farY, float farZ, float stream) {
+public record LadleStroke(float angle, float nearY, float farY, float farZ, float stream) {
     static final float EDGE = 2.15f;
     static final float PIVOT = 12.25f;
     static final LadleStroke PARKED = new LadleStroke(0,-1,-1,-EDGE,0);
@@ -12,7 +12,7 @@ record LadleStroke(float angle, float nearY, float farY, float farZ, float strea
         return p*p*(3-2*p);
     }
 
-    static LadleStroke at(float phase) {
+    public static LadleStroke at(float phase) {
         if (phase <= 0 || phase >= 1) return PARKED;
         float angle = .13f*ramp(phase,0,.16f) - .91f*ramp(phase,.16f,.56f) + .78f*ramp(phase,.68f,1);
         float stream = ramp(phase,.295f,.425f) - ramp(phase,.57f,.74f);

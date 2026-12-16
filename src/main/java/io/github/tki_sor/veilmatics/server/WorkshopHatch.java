@@ -17,6 +17,7 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -224,6 +225,11 @@ final class WorkshopHatch {
     private static Admission routed(ProcessBuffer target, MachinePorts ports, Direction face,
                                     ItemStack stack, boolean commit) {
         var state = target.getBlockState();
+        if (state.getBlock() instanceof RiffleBlock) {
+            if (ports.side(FEED) != face) return Admission.WRONG_FACE;
+            return stack.is(Items.RAW_IRON) || stack.is(Items.RAW_COPPER)
+                    ? receive(target, FEED, 0, stack, commit) : Admission.WRONG_RECIPE;
+        }
         if (state.getBlock() instanceof SteamGeneratorBlock) {
             if (SteamGeneratorBlock.maintenance(state)) return Admission.PAUSED;
             if (ports.side(FUEL) != face) return Admission.WRONG_FACE;
@@ -417,6 +423,7 @@ final class WorkshopHatch {
     static @Nullable Container source(ServerLevel level, ProcessBuffer tank, Direction face, @Nullable Item filter) {
         if (tank.hatch == null || !(tank.getBlockState().getBlock() instanceof MoonInfuserBlock
                 || tank.getBlockState().getBlock() instanceof ElectricWorkshopBlock
+                || tank.getBlockState().getBlock() instanceof RiffleBlock
                 || tank.getBlockState().getBlock() instanceof AlloyFurnaceBlock)) return null;
         var ports = MachinePorts.resolve(level, tank.getBlockPos(), tank.getBlockState());
         for (Role role : OUTPUTS) {
@@ -489,6 +496,7 @@ final class WorkshopHatch {
         if (!(owner.getBlockState().getBlock() instanceof MoonInfuserBlock)
                 && !(owner.getBlockState().getBlock() instanceof ElectricWorkshopBlock)
                 && !(owner.getBlockState().getBlock() instanceof SteamGeneratorBlock)
+                && !(owner.getBlockState().getBlock() instanceof RiffleBlock)
                 && !(owner.getBlockState().getBlock() instanceof AlloyFurnaceBlock)) return null;
         var hatch = new WorkshopHatch(owner);
         boolean loaded = false;

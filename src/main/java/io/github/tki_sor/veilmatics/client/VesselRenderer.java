@@ -7,6 +7,7 @@ import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.AlloyFurnaceBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.SurgeTankBlock;
+import io.github.tki_sor.veilmatics.server.RiffleBlock;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import io.github.tki_sor.veilmatics.simulation.SteamMotion;
 import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
@@ -40,7 +41,8 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
     }
 
     public static final class State extends BlockEntityRenderState {
-        static final int HIDDEN = 0, TANK = 1, BOILER = 2, CELL = 3, ASSEMBLER = 4, FORGE = 5, QUENCH = 6, LADLE = 7, RISER = 8, SOLAR = 9, THERMO = 10;
+        static final int HIDDEN = 0, TANK = 1, BOILER = 2, CELL = 3, ASSEMBLER = 4, FORGE = 5,
+                QUENCH = 6, LADLE = 7, RISER = 8, SOLAR = 9, THERMO = 10, RIFFLE = 11;
         int kind;
         public float level, mark, phase, time, shaftAngle;
         public int mode, recipe, outlets;
@@ -77,6 +79,20 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         var world = entity.getLevel();
         if (world == null) return;
         var block = entity.getBlockState();
+        if (block.is(ContentRegistry.RIFFLE_TABLE.get())) {
+            state.kind = State.RIFFLE;
+            state.facing = block.getValue(RiffleBlock.FACING);
+            state.level = (float) entity.waterMb() / ProcessWater.CAPACITY_MB;
+            state.mode = entity.mode();
+            state.time = state.mode == ProcessBuffer.RUNNING
+                    ? (world.getGameTime() - entity.sampleTick()) + partial : 10;
+            state.active = state.time >= 0 && state.time < 10;
+            state.recipe = entity.recipe();
+            state.ejecting = state.active && (state.recipe & RiffleBlock.PAID) != 0;
+            if (!state.ejecting && (state.recipe & RiffleBlock.PAID) != 0) state.recipe = 0;
+            state.phase = Math.clamp((float) entity.joules() / RiffleBlock.WORK_J, 0f, 1f);
+            return;
+        }
         if (block.is(ContentRegistry.LAVA_LADLE.get())) {
             state.kind = State.LADLE;
             state.facing = block.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING);
@@ -174,6 +190,10 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
     }
 
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
+        if (state.kind == State.RIFFLE) {
+            RiffleWorks.submit(state, poses, out, camera);
+            return;
+        }
         if (state.kind == State.LADLE) {
             LadleWorks.submit(state, poses, out, camera);
             return;

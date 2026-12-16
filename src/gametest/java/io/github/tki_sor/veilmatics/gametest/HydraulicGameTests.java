@@ -80,6 +80,7 @@ public final class HydraulicGameTests {
     private static final Identifier HEAD = id("hydraulic_reserve_head");
     private static final Identifier SEAM = id("hydraulic_span_refit");
     private static final Identifier SHUTTLE = id("hydraulic_shuttle");
+    private static final Identifier RUNNER = id("hydraulic_head_runner");
     private static final Identifier WET = id("hydraulic_wet_tower");
     private static final Identifier FINS = id("hydraulic_exhaust");
     private static final Identifier TOWER = id("hydraulic_header_stack");
@@ -113,6 +114,7 @@ public final class HydraulicGameTests {
             registry.register(SEAM, HydraulicGameTests::seam);
             registry.register(MILL, HydraulicGameTests::mill);
             registry.register(SHUTTLE, HydraulicGameTests::shuttle);
+            registry.register(RUNNER, HydraulicGameTests::headRunner);
             registry.register(WET, HydraulicGameTests::wetTower);
             registry.register(FINS, HydraulicGameTests::fins);
             registry.register(TOWER, HydraulicGameTests::tower);
@@ -132,7 +134,7 @@ public final class HydraulicGameTests {
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(ROLLBACK);
-        for (var test : List.of(ROLLBACK, FACES, PRIORITY, LAVA, CROSS, RESERVE, COMMIT, TEMPER, HEAD, SEAM, MILL, METERS, SURVEY, PANEL, SOCKETS, DRIVE, GRID, VIEW, QUENCH, RELAY, FLOAT, SHUTTLE, WET, FINS, CAPTURE, TOWER)) {
+        for (var test : List.of(ROLLBACK, FACES, PRIORITY, LAVA, CROSS, RESERVE, COMMIT, TEMPER, HEAD, SEAM, MILL, METERS, SURVEY, PANEL, SOCKETS, DRIVE, GRID, VIEW, QUENCH, RELAY, FLOAT, SHUTTLE, RUNNER, WET, FINS, CAPTURE, TOWER)) {
             var data = new TestData<>(environment, id("press_test"), test.equals(CAPTURE) ? 560 : test.equals(QUENCH) ? 400 : 200, 0, true);
             event.registerTest(test, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, test), data));
         }
@@ -852,6 +854,64 @@ public final class HydraulicGameTests {
             t.assertValueEqual(out.countItem(STEEL_PLATE.get()), 1, "one net steel plate with no extra fuel");
             t.assertValueEqual(fuel.countItem(Items.COAL), 1, "boiler spent only its five coal");
             t.assertValueEqual(fuel.countItem(ETCHED_CRYSTAL.get()), 1, "condensing module was not fuel");
+        }).thenSucceed();
+    }
+
+    /// The last mB into a nearly full bath, a stopped branch, and a
+    /// forbidden tank-to-tank loop all share the same real outlet.
+    private static void headRunner(GameTestHelper t) {
+        var runner = PIPE;
+        var seat = runner.above();
+        var end = runner.east(2);
+        var level = t.getLevel();
+        var shaft = t.absolutePos(runner);
+        var turbine = HEAD_RUNNER.get();
+        var state = turbine.defaultBlockState();
+        t.setBlock(runner, state);
+        t.setBlock(seat, SURGE_TANK.get());
+        for (int i = 1; i <= 4; i++) t.setBlock(seat.above(i), RISER_GLASS.get());
+        t.setBlock(end, ELECTROLYSIS_CELL.get());
+        var site = t.absolutePos(end);
+        var recipient = t.getBlockState(end);
+        t.assertTrue(MachinePorts.resolve(level, site, recipient).with(MachinePorts.Role.MEDIUM, WEST)
+                .write(level, site, recipient), "lateral feed");
+        t.setBlock(runner.east(), FLUID_PIPE.get());
+        insert(t, tap(t,seat,DOWN), water(), 48_000, 48_000);
+        insert(t, tap(t,end,WEST), water(), 3_499, 3_499);
+        t.startSequence().thenExecuteAfter(13, () -> {
+            t.assertValueEqual(stored(t,end), 3999, "only half a bucket");
+            t.assertValueEqual(stored(t,seat.above(4)), 7500, "source top drained");
+            t.assertValueEqual(EnergyBuffer.storedJ(level,shaft,state), 500, "one joule per mB capped");
+            t.assertValueEqual(turbine.serve(level,shaft,state,NORTH,501,true,false), 0, "no overdraw");
+            t.assertValueEqual(turbine.serve(level,shaft,state,EAST,500,true,false), 0, "not a wire tap");
+            t.assertValueEqual(turbine.serve(level,shaft,state,NORTH,500,true,false), 500, "power preview");
+            t.assertValueEqual(turbine.serve(level,shaft,state,NORTH,500,true,true), 500, "metered output");
+            t.assertValueEqual(EnergyBuffer.storedJ(level,shaft,state), 0, "a single withdrawal");
+        }).thenExecuteAfter(10, () -> {
+            t.assertValueEqual(stored(t,end), 4000, "closed at capacity");
+            t.assertValueEqual(stored(t,seat.above(4)), 7499, "exact final millibucket");
+            t.assertValueEqual(EnergyBuffer.storedJ(level,shaft,state), 1, "only one joule");
+            // Clear the destination but connect an extra, empty reserve.
+            t.setBlock(end, Blocks.AIR);
+            t.setBlock(end, ELECTROLYSIS_CELL.get());
+            var cell = t.getBlockState(end);
+            t.assertTrue(MachinePorts.resolve(level,site,cell).with(MachinePorts.Role.MEDIUM,WEST)
+                    .write(level, site, cell), "new recipient");
+            t.setBlock(runner.east().above(), SURGE_TANK.get());
+        }).thenExecuteAfter(12, () -> {
+            t.assertValueEqual(stored(t, end), 0, "no store-to-store power loop");
+            t.assertValueEqual(stored(t, seat.above(4)), 7499, "no source debit");
+            t.setBlock(runner.east().above(), Blocks.AIR);
+            t.setBlock(runner.south(), Blocks.REDSTONE_BLOCK);
+        }).thenExecuteAfter(20, () -> {
+            t.assertValueEqual(stored(t, end), 0, "manual brake");
+            t.assertValueEqual(turbine.serve(level,shaft,state,NORTH,1,true,true), 0, "brake also isolates output");
+            t.setBlock(runner.south(), Blocks.AIR);
+            t.assertTrue(EnergyBuffer.storeJ(level,shaft,state,4000), "wind the spring");
+        }).thenExecuteAfter(20, () -> {
+            t.assertValueEqual(stored(t,end), 500, "water bypasses a full spring");
+            t.assertValueEqual(stored(t,seat.above(4)), 6999, "bypass also consumes water");
+            t.assertValueEqual(EnergyBuffer.storedJ(level,shaft,state), 4000, "no overcharge");
         }).thenSucceed();
     }
 

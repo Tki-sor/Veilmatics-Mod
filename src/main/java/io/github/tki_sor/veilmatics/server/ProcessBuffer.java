@@ -235,7 +235,8 @@ public final class ProcessBuffer extends EnergyBuffer {
             var buffer = get(server, pos, true);
             return buffer == null ? null : buffer.handler(side, false);
         }, ContentRegistry.ELECTROLYSIS_CELL.get(), ContentRegistry.STEAM_GENERATOR.get(), ContentRegistry.SUNWELL.get(),
-                ContentRegistry.ROCK_CONDENSER.get(), ContentRegistry.THERMOPILE.get(), ContentRegistry.ALLOY_FURNACE.get(), ContentRegistry.SURGE_TANK.get());
+                ContentRegistry.RIFFLE_TABLE.get(), ContentRegistry.ROCK_CONDENSER.get(), ContentRegistry.THERMOPILE.get(),
+                ContentRegistry.ALLOY_FURNACE.get(), ContentRegistry.SURGE_TANK.get());
         registry.registerBlock(Capabilities.Fluid.BLOCK, (world, pos, state, entity, side) ->
                 world instanceof ServerLevel server ? new PipeTap(server, pos.immutable(), side) : null,
                 ContentRegistry.FLUID_PIPE.get());

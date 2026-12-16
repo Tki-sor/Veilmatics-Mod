@@ -32,6 +32,7 @@ final class MachineRecipeCategory implements IRecipeCategory<MachineRecipe> {
         this.machine = machine;
         this.title = switch (machine) {
             case PUMPING -> MachineRecipe.text("pump.title");
+            case THERMAL -> MachineRecipe.text("thermal.title");
             case POWER_GRID -> MachineRecipe.text("grid.title");
             case INTERLOCK -> MachineRecipe.text("interlock.title");
             case WAREHOUSING -> MachineRecipe.text("crane.warehouse_title");
@@ -46,7 +47,7 @@ final class MachineRecipeCategory implements IRecipeCategory<MachineRecipe> {
         return switch (machine) {
             case ELECTROLYSIS, ASSEMBLY, INTERLOCK, POWER_GRID -> ProcessDesk.CURRENT;
             case WASHING, PUMPING, CONDENSING -> ProcessDesk.WATER;
-            case ALLOYING, LAVA_BUCKETING, STEAM_POWER -> ProcessDesk.FORGE;
+            case ALLOYING, LAVA_BUCKETING, STEAM_POWER, THERMAL -> ProcessDesk.FORGE;
             case PRESS, MINING, CONVEYING, WAREHOUSING -> ProcessDesk.MILL;
             case INFUSION, RESONANCE, CELL_POWER -> ProcessDesk.MOON;
         };

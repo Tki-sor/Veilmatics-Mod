@@ -81,6 +81,8 @@ public final class PowerProbeItem extends Item {
         if (source.is(ContentRegistry.THERMOPILE_ITEM.get())) return ContentRegistry.ROCK_CONDENSER_ITEM.get();
         if (source.is(ContentRegistry.METERED_FEEDER_ITEM.get())) return ContentRegistry.LAVA_LADLE_ITEM.get();
         if (source.is(ContentRegistry.LAVA_LADLE_ITEM.get())) return ContentRegistry.METERED_FEEDER_ITEM.get();
+        if (source.is(ContentRegistry.POWERED_MINE_ITEM.get())) return ContentRegistry.RIFFLE_TABLE_ITEM.get();
+        if (source.is(ContentRegistry.RIFFLE_TABLE_ITEM.get())) return ContentRegistry.POWERED_MINE_ITEM.get();
         if (source.is(ContentRegistry.RIVER_PUMP_ITEM.get())) return ContentRegistry.RELAY_PUMP_ITEM.get();
         if (source.is(ContentRegistry.RELAY_PUMP_ITEM.get())) return ContentRegistry.RIVER_PUMP_ITEM.get();
         if (source.is(Items.IRON_TRAPDOOR)) return ContentRegistry.FIN_BANK_ITEM.get();

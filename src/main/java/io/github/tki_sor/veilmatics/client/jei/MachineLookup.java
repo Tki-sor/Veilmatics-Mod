@@ -41,7 +41,7 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
         var glass = InstrumentArea.fluid(menu.machine(), screen.showingInstruments(),
                 x - screen.getLeftPos(), y - screen.getTopPos());
         if (glass != null) {
-            boolean hot = glass == InstrumentArea.CORE;
+            boolean hot = glass == InstrumentArea.CORE || glass == InstrumentArea.HOT_WELL;
             int amount = hot ? menu.lavaMb() : glass.waterMb(menu.waterMb(), menu.storedJ());
             if (amount <= 0) return Optional.empty();
             return factory.createBuilder(NeoForgeTypes.FLUID_STACK, new FluidStack(hot ? Fluids.LAVA : Fluids.WATER, amount))
@@ -73,6 +73,8 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
                     menu.jacketFinDiagram(), menu.jacketDucts()));
         if (mouseX < X || mouseY < Y || mouseX >= X + WIDTH || mouseY >= Y + HEIGHT) return List.of();
         ItemStack actual = screen.getMenu().displayItem();
+        if (actual.is(ContentRegistry.LAVA_LADLE_ITEM.get()))
+            return List.of(new Sheet(Machine.THERMAL, menu));
         if (actual.is(ContentRegistry.SURGE_TANK_ITEM.get()))
             return List.of(new Reservoir(screen.getMenu().floorBuckets()));
         if (!actual.isEmpty()) {
@@ -214,6 +216,15 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
             } else if (machine == Machine.CONDENSING) {
                 int inside = menu.programCode() & (RockCondenserBlock.WATER_INSIDE | RockCondenserBlock.LAVA_INSIDE);
                 if (MachineBook.open(machine.recipeId("cobblestone"), page -> page.selectSupplies(inside))) return;
+            } else if (machine == Machine.THERMAL) {
+                if (menu.machine() == PortStencil.LADLE) {
+                    if (MachineBook.open(machine.recipeId("ladle"))) return;
+                } else {
+                    int cold = menu.waterMb(), hot = menu.lavaMb(), charge = menu.storedJ(), demand = menu.watts();
+                    if (MachineBook.open(machine.recipeId("junction"), page -> {
+                        if (page instanceof ThermalPlate rig) rig.seed(cold, hot, charge, demand);
+                    })) return;
+                }
             } else if (machine == Machine.POWER_GRID) {
                 int code = menu.programCode();
                 long mirrors = menu.mirrorSites();

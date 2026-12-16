@@ -9,6 +9,7 @@ import io.github.tki_sor.veilmatics.client.jei.MachineRecipe.Liquid;
 import io.github.tki_sor.veilmatics.client.jei.MachineRecipe.Machine;
 import io.github.tki_sor.veilmatics.client.process.ProcessArt;
 import java.util.List;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.builder.IRecipeSlotBuilder;
@@ -58,6 +59,7 @@ enum ProcessLayout {
     SHUTTLE("shuttle_bench", ShuttlePlate::slots, ShuttlePlate::new),
     LEVEL("float_bench", FloatPlate::slots, FloatPlate::new),
     ECHO("echo_bench", EchoPlate::slots, EchoPlate::new),
+    EQUALIZER("level_bench", LevelPlate::slots, LevelPlate::new),
     GALLERY("gallery_bench", GalleryPlate::slots, GalleryPlate::new),
     WITNESS("witness_bench", WitnessPlate::slots, WitnessPlate::new),
     LOT("lot_bench", LotPlate::slots, LotPlate::new),
@@ -65,6 +67,7 @@ enum ProcessLayout {
     BALANCE("pair_rig", BalancePlate::slots, BalancePlate::new),
     TRACE("trace_bench", TracePlate::slots, TracePlate::new),
     BELL("bell_bench", BellPlate::slots, BellPlate::new),
+    THERMAL(ThermalPlate::sheet, ThermalPlate::slots, ThermalPlate::make),
     SUN("sundial", SolarPlate::slots, SolarPlate::new),
     NIGHT("dusk_glass", AfterglowPlate::slots, AfterglowPlate::new),
     FEEDER("span_yard", SpanPlate::slots, SpanPlate::new),
@@ -73,7 +76,7 @@ enum ProcessLayout {
 
     static final String MODULE = "veilmatics.module";
     static final String COOLANT = "veilmatics.coolant";
-    private final Function<MachineRecipe, Identifier> drawing;
+    private final BiConsumer<GuiGraphicsExtractor, MachineRecipe> drawing;
     private final Sockets sockets;
     private final Function<MachineRecipe, ProcessPlate> widget;
 
@@ -83,12 +86,17 @@ enum ProcessLayout {
 
     ProcessLayout(String name, Sockets sockets, Function<MachineRecipe, ProcessPlate> widget) {
         Identifier image = texture(name);
-        this.drawing = recipe -> image;
+        this.drawing = (g, recipe) -> ProcessArt.background(g, image);
         this.sockets = sockets;
         this.widget = widget;
     }
 
     ProcessLayout(Function<MachineRecipe, Identifier> drawing, Sockets sockets,
+                  Function<MachineRecipe, ProcessPlate> widget) {
+        this((g, recipe) -> ProcessArt.background(g, drawing.apply(recipe)), sockets, widget);
+    }
+
+    ProcessLayout(BiConsumer<GuiGraphicsExtractor, MachineRecipe> drawing, Sockets sockets,
                   Function<MachineRecipe, ProcessPlate> widget) {
         this.drawing = drawing;
         this.sockets = sockets;
@@ -112,6 +120,7 @@ enum ProcessLayout {
             case MINING -> QUARRY;
             case CONVEYING -> BELT;
             case WAREHOUSING -> RACK;
+            case THERMAL -> THERMAL;
             case POWER_GRID -> SUN;
             case INTERLOCK -> DRUM;
         };
@@ -139,6 +148,7 @@ enum ProcessLayout {
             case "pumping/saddle" -> ARCH;
             case "interlock/level" -> LEVEL;
             case "interlock/echo" -> ECHO;
+            case "interlock/equalizer" -> EQUALIZER;
             case "interlock/gallery" -> GALLERY;
             case "interlock/witness" -> WITNESS;
             case "interlock/lot_gate" -> LOT;
@@ -159,7 +169,7 @@ enum ProcessLayout {
     }
     void draw(GuiGraphicsExtractor g, MachineRecipe recipe) {
         var selected = card(recipe);
-        ProcessArt.background(g, selected.drawing.apply(recipe));
+        selected.drawing.accept(g, recipe);
         if (selected == JACKET) CoolingPlate.sockets(g);
     }
     ProcessPlate install(IRecipeExtrasBuilder extras, MachineRecipe recipe, IFocusGroup focuses) {

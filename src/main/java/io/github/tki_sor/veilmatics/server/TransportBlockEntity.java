@@ -560,7 +560,8 @@ public final class TransportBlockEntity extends BlockEntity {
         }
         if (box != null) return box.isEmpty() ? "empty" : "stock";
         var state = endpoint.getBlockState();
-        if (endpoint instanceof ProcessBuffer tank && (state.getBlock() instanceof ElectricWorkshopBlock
+        if (endpoint instanceof ProcessBuffer tank && (state.getBlock() instanceof RiffleBlock
+                || state.getBlock() instanceof ElectricWorkshopBlock
                 || state.getBlock() instanceof MoonInfuserBlock)) {
             var faces = MachinePorts.resolve(server, source, state);
             if (faces.side(MachinePorts.Role.PRODUCT) != entry.getOpposite()
@@ -644,7 +645,8 @@ public final class TransportBlockEntity extends BlockEntity {
         if (endpoint instanceof JigTableEntity jig) return jig.receive(server, -1, cargo, false) >= 0 ? "ready" : "full";
         if (endpoint instanceof BandingEntity press) return press.inlet(server, cargo);
         if (endpoint instanceof StackerEntity crane) return crane.inlet(server, cargo);
-        if (endpoint instanceof ProcessBuffer tank && (tank.getBlockState().getBlock() instanceof MoonInfuserBlock
+        if (endpoint instanceof ProcessBuffer tank && (tank.getBlockState().getBlock() instanceof RiffleBlock
+                || tank.getBlockState().getBlock() instanceof MoonInfuserBlock
                 || tank.getBlockState().getBlock() instanceof ElectricWorkshopBlock
                 || tank.getBlockState().getBlock() instanceof SteamGeneratorBlock))
             return WorkshopHatch.admission(server, tank, output.getOpposite(), cargo, false).phase;

@@ -16,7 +16,9 @@ public enum InstrumentArea {
     RECUPERATOR(107, 145, 125, 16),
     COURSES(55, 23, 36, 16),
     QUENCH(8, 98, 109, 15),
-    CORE(8, 115, 109, 15);
+    CORE(8, 115, 109, 15),
+    COLD_WELL(8, 66, 14, 60),
+    HOT_WELL(31, 66, 14, 60);
 
     static final int INSET_X = 20, INSET_Y = 34;
     private final int x, y, w, h;
@@ -38,6 +40,10 @@ public enum InstrumentArea {
     /// let a meter answer a lookup through the button covering it.
     public static @Nullable InstrumentArea fluid(@Nullable PortStencil type, boolean live, double mx, double my) {
         if (!live) {
+            if (type == PortStencil.THERMO) {
+                if (HOT_WELL.hit(mx,my)) return HOT_WELL;
+                return COLD_WELL.hit(mx,my) ? COLD_WELL : null;
+            }
             if (type != PortStencil.CONDENSER) return null;
             if (CORE.hit(mx,my)) return CORE;
             return QUENCH.hit(mx,my) ? QUENCH : null;

@@ -296,7 +296,7 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
     }
 
     /// 换井可固定两桶的物料，六粒主产和两粒伴产仍跟着矿种走。
-    private record SortedOutput(SortingRoute route, Item frontItem, int frontCount, Item topItem, int topCount) {
+    record SortedOutput(SortingRoute route, Item frontItem, int frontCount, Item topItem, int topCount) {
         static SortedOutput of(SortingRoute route, DeepLodes.Material ore, int amount) {
             boolean ironOre = ore == DeepLodes.Material.IRON;
             boolean ironFront = route == SortingRoute.IRON_FRONT || route == SortingRoute.DEFAULT && ironOre;

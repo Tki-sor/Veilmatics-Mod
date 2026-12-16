@@ -91,8 +91,9 @@ public final class WorkshopMeter {
             return reading(iron, -1, now, history, empty);
         }
         boolean furnace = block instanceof AlloyFurnaceBlock;
-        if (!furnace && !(block instanceof ElectricWorkshopBlock)) return Reading.NONE;
-        int selected = furnace ? Item.getId(ContentRegistry.STEEL_PLATE.get())
+        boolean table = block instanceof RiffleBlock;
+        if (!furnace && !table && !(block instanceof ElectricWorkshopBlock)) return Reading.NONE;
+        int selected = table ? 0 : furnace ? Item.getId(ContentRegistry.STEEL_PLATE.get())
                 : ((ElectricWorkshopBlock) block).lockedProductId(state);
         if (!meter && selected != 0) return name(selected);
         var buffer = TransportBlockEntity.present(level, pos);

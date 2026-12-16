@@ -16,6 +16,7 @@ import io.github.tki_sor.veilmatics.server.RidgeDrive;
 import io.github.tki_sor.veilmatics.server.RidgeTurbineBlock;
 import io.github.tki_sor.veilmatics.server.RiverPumpBlock;
 import io.github.tki_sor.veilmatics.server.RelayPumpBlock;
+import io.github.tki_sor.veilmatics.server.HeadRunnerBlock;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
 import io.github.tki_sor.veilmatics.server.CellEnvelope;
@@ -51,7 +52,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
     }
 
     public static final class State extends BlockEntityRenderState {
-        boolean mine, wheel, wind, starter, yoke, live, show, close, far, relay;
+        boolean mine, wheel, wind, starter, runner, yoke, live, show, close, far, relay;
         boolean prioritiseSecond, reserveLocked, wide;
         float extension;
         float contactA, contactB;
@@ -71,6 +72,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
 
     @Override public boolean shouldRender(EnergyBuffer entity, Vec3 camera) {
         return (entity instanceof MineHead || entity instanceof HydraulicDrive || entity instanceof RidgeDrive
+                || entity instanceof HeadRunnerBlock.Spindle
                 || entity instanceof FlywheelStarterBlock.Spindle || entity instanceof SupplyYokeBlock.ContactSet)
                 && entity.getBlockPos().getY() <= WorkshopCutaway.ceiling()
                 && BlockEntityRenderer.super.shouldRender(entity, camera);
@@ -92,10 +94,17 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         state.wheel = block.is(ContentRegistry.WATER_WHEEL.get());
         long now = world.getGameTime();
         state.wind = entity instanceof RidgeDrive;
+        state.runner = entity instanceof HeadRunnerBlock.Spindle;
         state.starter = entity instanceof FlywheelStarterBlock.Spindle;
         state.yoke = entity instanceof SupplyYokeBlock.ContactSet;
         state.mine = entity instanceof MineHead;
-        if (entity instanceof MineHead skip) {
+        if (entity instanceof HeadRunnerBlock.Spindle runner) {
+            state.yaw = yaw(block.getValue(HeadRunnerBlock.FACING));
+            state.lamp = runner.stage().ordinal();
+            state.gear = runner.notches();
+            state.turns = runner.turns(now, partial);
+            state.releaseMb = runner.lastMb(now);
+        } else if (entity instanceof MineHead skip) {
             state.yaw = yaw(block.getValue(PoweredMineBlock.FACING));
             state.turns = skip.phase(now, partial);
             state.discharge = skip.release(now, partial);
@@ -112,7 +121,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
             state.lamp = block.getValue(FlywheelStarterBlock.STAGE);
             state.turns = spindle.turns(now, partial, state.lamp);
         }
-        if (state.mine || state.yoke || state.starter) {
+        if (state.mine || state.yoke || state.runner || state.starter) {
             double angle = Math.toRadians(state.yaw);
             double dx = 16 * (camera.x - pos.getX() - .5), dz = 16 * (camera.z - pos.getZ() - .5);
             double sin = Math.sin(angle), cos = Math.cos(angle);
@@ -202,7 +211,10 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         if (state.yaw != 0) poses.last().rotateDegrees(Axis.YP, state.yaw);
         if (state.pitch != 0) poses.last().rotateDegrees(Axis.XP, state.pitch);
         poses.scale(1f/16, 1f/16, 1f/16);
-        if (state.mine) {
+        if (state.runner) {
+            out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE),
+                    (p, sink) -> RunnerWheel.draw(p, sink, state));
+        } else if (state.mine) {
             poses.translate(0, MineWorks.AXLE_HEIGHT, MineWorks.AXLE_DEPTH);
             out.submitCustomGeometry(poses, RenderTypes.entitySolid(MineWorks.SHEET),
                     (p, sink) -> MineWorks.draw(p, sink, state));

@@ -72,6 +72,9 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
                 new ItemStack(ContentRegistry.TRACE_ROLL.get())), text("echo.intro"), text("echo.safe"));
         registration.addItemStackInfo(List.of(new ItemStack(ContentRegistry.RATIO_BALANCE_ITEM.get())),
                 text("balance.tags"), text("balance.brakes"), text("balance.spare"));
+        registration.addItemStackInfo(List.of(new ItemStack(ContentRegistry.DEVIATION_RELAY_ITEM.get()),
+                new ItemStack(ContentRegistry.INDICATOR_ROD_ITEM.get())),
+                text("level.relay"), text("level.rod"), text("level.wiring"), text("level.alarm"));
         registration.addItemStackInfo(List.of(new ItemStack(ContentRegistry.ROUTE_FLAG_ITEM.get())),
                 text("walk.flag"), text("walk.deck"), text("walk.how"));
         registration.addItemStackInfo(List.of(new ItemStack(ContentRegistry.WITNESS_RELAY_ITEM.get())),
@@ -81,12 +84,15 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
         registration.addItemStackInfo(List.of(new ItemStack(ContentRegistry.SHIFT_CLOCK_ITEM.get()),
                 new ItemStack(ContentRegistry.SHIFT_CARD.get()), new ItemStack(ContentRegistry.FLAP_BOARD_ITEM.get())),
                 text("watch.clock"), text("watch.tags"), text("watch.real"));
+        fitting(registration, ContentRegistry.ROCK_CONDENSER_ITEM.get(), "thermopile");
+        fitting(registration, ContentRegistry.METERED_FEEDER_ITEM.get(), "ladle");
         fitting(registration, Items.BARREL, "store");
         fitting(registration, Items.COMPARATOR, "dose");
         fitting(registration, Items.IRON_TRAPDOOR, "fin");
         fitting(registration, Items.PISTON, "shuttle");
         fitting(registration, Items.REPEATER, "float");
         fitting(registration, ContentRegistry.RIVER_PUMP_ITEM.get(), "relay");
+        fitting(registration, ContentRegistry.POWERED_MINE_ITEM.get(), "riffle");
         fitting(registration, ContentRegistry.STOCK_SENSOR_ITEM.get(), "gate");
         fitting(registration, ContentRegistry.MECHANICAL_LIFT_ITEM.get(), "landing");
         fitting(registration, ContentRegistry.SPLITTER_ITEM.get(), "drum");
@@ -114,7 +120,8 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
         for (var machine : MachineRecipe.Machine.values()) {
             // Each interlock drawing indexes its own retained mechanisms. There is
             // no single crafting station, and no parts are consumed by a trace.
-            if (machine != MachineRecipe.Machine.INTERLOCK && machine != MachineRecipe.Machine.POWER_GRID)
+            if (machine != MachineRecipe.Machine.INTERLOCK && machine != MachineRecipe.Machine.POWER_GRID
+                    && machine != MachineRecipe.Machine.THERMAL)
                 registration.addCraftingStation(machine.type, machine.blockItem());
         }
     }

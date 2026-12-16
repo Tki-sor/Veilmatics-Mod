@@ -80,7 +80,7 @@ public final class PlanPlacement {
                 || state.is(ContentRegistry.FLYWHEEL_STARTER.get()) || state.is(ContentRegistry.SUPPLY_YOKE.get())
                 || state.getBlock() instanceof SpanMastBlock || state.is(ContentRegistry.GRAVITY_WINCH.get())
                 || state.is(ContentRegistry.ELECTRIC_MOTOR.get()) || state.is(ContentRegistry.RIVER_PUMP.get())
-                || state.is(ContentRegistry.RELAY_PUMP.get())
+                || state.is(ContentRegistry.RELAY_PUMP.get()) || state.is(ContentRegistry.HEAD_RUNNER.get())
                 || state.is(ContentRegistry.LAVA_LADLE.get())
                 || state.is(ContentRegistry.ROCK_CONDENSER.get())
                 || state.is(ContentRegistry.HEAT_BRIDGE.get()) || state.is(ContentRegistry.RIDGE_TURBINE.get())

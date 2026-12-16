@@ -4,6 +4,7 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -16,6 +17,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.Container;
 import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -97,27 +99,79 @@ public final class JigTableEntity extends TransferTrayEntity implements WorldlyC
         return die != null && die.fits(index, stack);
     }
 
+    /// The output slide is already paid for; only count uncut cycles.
+    private int uncut() {
+        return quota == 0 ? Integer.MAX_VALUE : Math.ceilDiv(Math.max(0, left() - batch.getCount()), die.amount());
+    }
+
+    /// One tie-break for an actual insertion and for a feeder's trial
+    /// replay. Never let the prediction differ from the hand-off rule.
+    private int pocket(ItemStack @Nullable [] view, int chosen, ItemStack one, int cycles) {
+        int slot = -1, least = Math.min(cycles, one.getMaxStackSize());
+        for (int i = 0; i < SLOTS; i++) {
+            if (chosen >= 0 && i != chosen || !die.fits(i, one)) continue;
+            var old = view == null ? getItem(i) : view[i];
+            if (old.getCount() >= least || !old.isEmpty() && !ItemStack.isSameItemSameComponents(old, one)) continue;
+            least = old.getCount();
+            slot = i;
+        }
+        return slot;
+    }
+
     /// Trained arms address one exact pocket. Untrained arms and belts
     /// fill the least-stocked compatible pocket first (C–P–C, not C×64).
     int receive(ServerLevel server, int chosen, ItemStack one, boolean commit) {
         if (busy || !active(server) || die == null || !die.current(server)
                 || chosen >= SLOTS || one.getCount() != 1 || !one.getComponentsPatch().isEmpty()) return -1;
-        // Every approved batch consumes one per occupied position.
-        // The output slide has already paid for its material, so deduct it.
-        int batches = quota == 0 ? Integer.MAX_VALUE : Math.ceilDiv(Math.max(0, left() - batch.getCount()), die.amount());
-        int slot = -1, least = Math.min(batches, one.getMaxStackSize());
-        for (int i = 0; i < SLOTS; i++) {
-            if (chosen >= 0 && i != chosen || !die.fits(i, one)) continue;
-            var old = getItem(i);
-            if (old.getCount() >= least || !old.isEmpty() && !ItemStack.isSameItemSameComponents(old, one)) continue;
-            least = old.getCount();
-            slot = i;
-        }
+        int slot = pocket(null, chosen, one, uncut());
         if (commit && slot >= 0) {
-            setItem(slot, one.copyWithCount(least + 1));
+            setItem(slot, one.copyWithCount(getItem(slot).getCount() + 1));
             setChanged();
         }
         return slot;
+    }
+
+    /// A single physical supply lane, listed from throat to die. Predict
+    /// the part that will land after the pieces already travelling on it.
+    /// No material, machine time or recipe progress changes during planning.
+    DemandFeederEntity.Pull request(ServerLevel server, List<ItemStack> traffic, int depth, Container store, int cursor) {
+        if (busy || !active(server) || die == null || !die.current(server) || server.hasNeighborSignal(worldPosition))
+            return DemandFeederEntity.Pull.IDLE;
+        int cycles = uncut();
+        if (cycles == 0) return DemandFeederEntity.Pull.READY;
+        var view = new ItemStack[SLOTS];
+        for (int i = 0; i < SLOTS; i++) view[i] = getItem(i);
+        for (var one : traffic.reversed()) {
+            if (one.getCount() != 1 || !one.getComponentsPatch().isEmpty()) return DemandFeederEntity.Pull.STRAY;
+            int to = pocket(view, -1, one, cycles);
+            if (to < 0) return DemandFeederEntity.Pull.STRAY;
+            view[to] = one.copyWithCount(view[to].getCount() + 1);
+        }
+
+        // Prefer an entire first set before a second, even when the
+        // warehouse sorts items by type. Equal choices rotate by source.
+        int max = Math.min(cycles, depth);
+        int low = max, chosen = -1, seat = -1;
+        int slots = store.getContainerSize();
+        for (int n = 0; n < slots; n++) {
+            int i = (cursor + n) % slots;
+            var stack = store.getItem(i);
+            if (stack.isEmpty() || !stack.getComponentsPatch().isEmpty()) continue;
+            int to = pocket(view, -1, stack.copyWithCount(1), low);
+            if (to < 0) continue;
+            chosen = i;
+            seat = to;
+            low = view[to].getCount();
+            if (low == 0) break;
+        }
+        if (chosen >= 0) return DemandFeederEntity.Pull.pick(chosen, store.getItem(chosen).getItem(), seat);
+        for (int i = 0; i < SLOTS; i++) {
+            if (stencil[i] == Items.AIR) continue;
+            var sample = view[i].isEmpty() ? stencil[i] : view[i].getItem();
+            if (view[i].getCount() < Math.min(max, sample.getDefaultInstance().getMaxStackSize()))
+                return DemandFeederEntity.Pull.shortage(sample, i);
+        }
+        return DemandFeederEntity.Pull.READY;
     }
 
     @Override public void onLoad() {
