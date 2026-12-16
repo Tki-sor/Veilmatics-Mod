@@ -28,7 +28,7 @@ final class PowerDispatch {
     private final boolean windOnly;
     private final boolean charging;
     private final boolean commit;
-    private @Nullable Long2IntOpenHashMap preview;
+    private @Nullable Long2IntOpenHashMap preview, lowerPreview;
     private int received;
     private boolean metGovernor;
     private long branch;
@@ -85,25 +85,32 @@ final class PowerDispatch {
     int finish() {
         if (commit && !charging) {
             grid.record(load, now, owner, rating, demand, received, priority);
+            if (received > 0) ShiftClockEntity.joules(level, load, received);
             if (received < demand) GridObservers.shortfall(level, load, demand - received);
         }
         return received;
     }
 
-    private int allowed(BlockPos pos, int limit, boolean protectedSpur) {
+    private int allowed(BlockPos pos, int limit, boolean protectedSpur, boolean lower) {
         int room = grid == null ? Math.min(limit, rating)
-                : protectedSpur ? grid.available(pos, now, branch, quota, limit, FeederShare.PROTECTED)
-                : grid.available(pos, now, owner, rating, limit, priority);
-        return preview == null ? room : Math.max(0, room - preview.get(pos.asLong()));
+                : protectedSpur ? grid.available(pos, now, branch, quota, limit, FeederShare.PROTECTED, lower)
+                : grid.available(pos, now, owner, rating, limit, priority, lower);
+        var debits = lower ? lowerPreview : preview;
+        return debits == null ? room : Math.max(0, room - debits.get(pos.asLong()));
     }
 
-    private void book(BlockPos pos, int amount, boolean protectedSpur) {
+    private void book(BlockPos pos, int amount, boolean protectedSpur, boolean lower) {
         if (commit) {
-            if (protectedSpur) grid.record(pos, now, branch, quota, quota, amount, FeederShare.PROTECTED);
-            else grid.record(pos, now, owner, rating, demand, amount, priority);
+            if (protectedSpur) grid.record(pos, now, branch, quota, quota, amount, FeederShare.PROTECTED, lower);
+            else grid.record(pos, now, owner, rating, demand, amount, priority, lower);
         } else if (amount > 0 && received + amount < demand) {
-            if (preview == null) preview = new Long2IntOpenHashMap();
-            preview.addTo(pos.asLong(), amount);
+            if (lower) {
+                if (lowerPreview == null) lowerPreview = new Long2IntOpenHashMap();
+                lowerPreview.addTo(pos.asLong(), amount);
+            } else {
+                if (preview == null) preview = new Long2IntOpenHashMap();
+                preview.addTo(pos.asLong(), amount);
+            }
         }
     }
 
@@ -114,10 +121,10 @@ final class PowerDispatch {
                 : PowerWindow.LINE_J;
         elect(link);
         boolean protectedSource = governedLength != Integer.MAX_VALUE;
-        int available = Math.min(demand - received, allowed(pos, sourceJ, protectedSource));
+        int available = Math.min(demand - received, allowed(pos, sourceJ, protectedSource, false));
         for (var step = link; step != null && step.length() > 0; step = step.previous()) {
             int capacity = metGovernor ? FeederGovernorBlock.limit(step.state()) : PowerWindow.LINE_J;
-            available = Math.min(available, allowed(step.pos(), capacity, step.length() > governedLength));
+            available = Math.min(available, allowed(step.pos(), capacity, step.length() > governedLength, step.lower()));
         }
         int supplied = 0;
         if (available > 0) {
@@ -139,14 +146,16 @@ final class PowerDispatch {
                 if (wind && supplied > 0) RidgeDrive.delivered(level, pos, false);
                 GridObservers.paid(level, pos, link, supplied);
             }
-            book(pos, supplied, protectedSource);
+            book(pos, supplied, protectedSource, false);
             BlockPos upstream = pos;
             for (var step = link; step != null && step.length() > 0; step = step.previous()) {
-                book(step.pos(), supplied, step.length() > governedLength);
+                book(step.pos(), supplied, step.length() > governedLength, step.lower());
                 if (commit && supplied > 0 && step.state().getBlock() instanceof FeederGovernorBlock)
                     FeederGovernorBlock.paid(level, step.pos(), step.state());
                 else if (commit && supplied > 0 && step.state().getBlock() instanceof ThermalBreakerBlock)
                     ThermalBreakerBlock.paid(level, step.pos(), supplied);
+                else if (commit && supplied > 0 && step.state().getBlock() instanceof WireBridgeBlock)
+                    WireBridgeBlock.paid(level, step.pos(), step.state());
                 else if (commit && supplied > 0 && step.state().getBlock() instanceof SupplyYokeBlock)
                     SupplyYokeBlock.paid(level, step.pos(), step.state(), upstream, supplied);
                 upstream = step.pos();

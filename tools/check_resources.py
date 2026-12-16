@@ -15,10 +15,10 @@ DATA = ROOT / "data/veilmatics"
 ELECTRIC = ("steam_generator", "power_cable", "electrolysis_cell", "arcane_assembler")
 EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "mechanical_press", "shaft",
                 "water_wheel", "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
-CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "supply_yoke", "span_mast", "line_winding", "gravity_winch", "weight_frame", "powered_mine", "power_accumulator", "tally_counter", "stock_sensor", "moon_cell_generator",
+CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "wire_bridge", "supply_yoke", "span_mast", "line_winding", "gravity_winch", "weight_frame", "powered_mine", "power_accumulator", "tally_counter", "stock_sensor", "moon_cell_generator",
           "metered_feeder", "electric_motor", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator",
-          "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "surge_tank", "riser_glass",
-          "service_deck", "guard_rail", "work_lamp", "yard_light", "yard_lens", "line_semaphore", "call_board", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop")
+          "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
+          "service_deck", "guard_rail", "work_lamp", "yard_light", "yard_lens", "line_semaphore", "call_board", "shift_clock", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "dispatch_table")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
 PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "fin_bank", "dose_meter", "float_switch", "shuttle_valve",
                       "relay_pump", "lava_ladle", "stock_gate", "landing_head", "pairing_drum", "crane_rail", "bander", "picking_bench")
@@ -57,7 +57,7 @@ def check_sprite(path):
         require((width, height) == (16, frames * 16), f"Wrong conveyor cadence: {path}")
         animation = load(path.with_suffix(".png.mcmeta")).get("animation")
         require(animation == {"frametime": 1, "interpolate": False}, f"Wrong conveyor metadata: {path}")
-    elif path.stem == "fin_current":
+    elif path.stem in ("fin_current", "rain_current"):
         require((width, height) == (16, 128), f"Expected eight header frames: {path}")
         animation = load(path.with_suffix(".png.mcmeta")).get("animation")
         require(animation == {"frametime": 3, "interpolate": False}, f"Wrong header cadence: {path}")
@@ -500,6 +500,11 @@ def check_blockstates():
     ], axis=switch, open=boolean, automatic=boolean, flow=("both", "positive", "negative"))
 
     governor = {"x": (0, 90), "y": (90, 0), "z": (0, 0)}
+    compare("wire_bridge", lambda axis, over, under: [
+        rotation("wire_bridge", *switch[axis]),
+        *([rotation(f"bridge_over_{over}", *switch[axis])] if over else []),
+        *([rotation(f"bridge_under_{under}", *switch[axis])] if under else [])
+    ], axis=switch, over=range(5), under=range(5))
     compare("thermal_breaker", lambda axis, open, rating, heat, retry: [
         rotation("thermal_breaker", *governor[axis]),
         rotation("strip_tripped" if open else "strip_seated", *governor[axis]),
@@ -566,6 +571,14 @@ def check_blockstates():
             **{side: boolean for side in branches})
     compare("surge_tank", lambda: [rotation("surge_tank")])
     compare("riser_glass", lambda: [rotation("riser_glass")])
+    caps = {"pause": "cover", "shut": "cover", "rain": "whorl", "frost": "ice", "full": "stop"}
+    compare("rain_crown", lambda phase, flow: [
+        rotation("rain_crown"),
+        *([rotation(f"rain_{caps[phase]}")] if phase in caps else []),
+    ], phase=("dry", *caps), flow=range(16))
+    horizontal("rain_trough", lambda route: [
+        "rain_trough", *(["rain_ribbon"] if route else []), *(["rain_splash"] if route == 2 else []),
+    ], route=range(3))
     compare("fin_bank", lambda facing, draft: [
         rotation("fin_bank", *branches[facing]),
         *(rotation(f"fin_bank_strip_{i}", *branches[facing]) for i in range(1, draft + 1)),
@@ -600,6 +613,10 @@ def check_blockstates():
         *([] if seat in ("none", "throat") else [rotation("pipe_stand_" + seat, *branches[facing])]),
         *([rotation("dose_meter_signal", *branches[facing])] if powered else []),
     ], facing=branches, seat=("none", "span", "band", "fitting", "cap", "valve", "throat"), powered=boolean)
+    compare("shift_clock", lambda facing, mark: [
+        rotation("shift_clock", y=branches[facing][1]), rotation("shift_mount", *branches[facing]),
+        rotation(f"shift_mark_{mark}", y=branches[facing][1]),
+    ], facing=branches, mark=range(6))
     compare("line_semaphore", lambda facing, flag, watch: [
         rotation("line_semaphore"), rotation("semaphore_socket", *branches[facing]),
         rotation("semaphore_" + flag),
@@ -639,6 +656,7 @@ def check_blockstates():
 
     compare("work_lamp", lamp, facing=branches, lit=boolean, follow=boolean)
     compare("inset_lamp", lamp, facing=branches, lit=boolean, follow=boolean, edges=range(16))
+    compare("dispatch_table", lambda facing: [rotation("dispatch_table")], facing=branches)
     compare("stock_gate", lambda facing: [rotation("stock_gate")], facing=branches)
     compare("works_crate", lambda facing, open: [rotation("works_crate_open" if open else "works_crate", *branches[facing])],
             facing=branches, open=boolean)
@@ -736,10 +754,12 @@ def check_recipes(client_files):
     require(shaped <= recipes.keys(), f"Missing shaped recipes: {sorted(shaped - recipes.keys())}")
     expected_output = {
         **{name: (f"veilmatics:{name}", 1) for name in (*CRAFTED_BLOCKS, "geologic_sampler", "power_probe")},
+        "rain_trough": ("veilmatics:rain_trough", 4),
         "belt": ("veilmatics:belt", 6), "power_cable": ("veilmatics:power_cable", 8),
         "moon_post": ("veilmatics:moon_post", 2), "prism_mirror": ("veilmatics:prism_mirror", 3),
         "prism_selector": ("veilmatics:prism_selector", 1),
         "span_mast": ("veilmatics:span_mast", 2),
+        "wire_bridge": ("veilmatics:wire_bridge", 2),
         "line_winding": ("veilmatics:line_winding", 2),
         "weight_frame": ("veilmatics:weight_frame", 2),
         "fluid_pipe": ("veilmatics:fluid_pipe", 8),
@@ -761,6 +781,9 @@ def check_recipes(client_files):
     require(expected_output.keys() <= recipes.keys(),
             f"Missing production recipes: {sorted(expected_output.keys() - recipes.keys())}")
     bills = {
+        "rain_crown": Counter({"veilmatics:fluid_pipe": 1, "veilmatics:iron_plate": 1,
+                               "minecraft:glass": 2, "minecraft:copper_ingot": 3}),
+        "rain_trough": Counter({"veilmatics:iron_plate": 3, "minecraft:copper_ingot": 2}),
         "riser_glass": Counter({"veilmatics:iron_plate": 4, "veilmatics:fluid_pipe": 2, "minecraft:glass": 2}),
         "recuperator": Counter({"veilmatics:heat_bridge": 1, "veilmatics:fluid_pipe": 2,
                                  "minecraft:copper_ingot": 4, "minecraft:calcite": 2}),

@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/bridge_ceramic",
+    "stone": "veilmatics:block/bridge_ceramic",
+    "ring": "veilmatics:block/bridge_crown"
+  },
+  "elements": [
+    {"light_emission": 8, "from": [6.125,14.05,6.95], "to": [9.875,14.32,9.05],
+      "faces": {"north":{"texture":"#ring","uv":[8,12,16,16]},"east":{"texture":"#ring","uv":[8,12,16,16]},"south":{"texture":"#ring","uv":[8,12,16,16]},"west":{"texture":"#ring","uv":[8,12,16,16]},"up":{"texture":"#stone","uv":[0,12,8,16]}}}
+  ]
+}

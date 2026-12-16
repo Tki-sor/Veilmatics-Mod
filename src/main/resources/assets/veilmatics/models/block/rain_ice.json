@@ -1,0 +1,14 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "pin": "veilmatics:block/rain_pin",
+    "sheet": "veilmatics:block/rain_leaf",
+    "particle": "#pin"
+  },
+  "elements": [
+    {"from":[0.4,4.51,3.01],"to":[4.81,4.99,5.95],"rotation":{"origin":[5.82,4.5,8],"axis":"z","angle":-22.5},"faces":{"north":{"texture":"#pin","uv":[0.18,11.05,3.83,15.82]},"south":{"texture":"#pin","uv":[0.18,11.05,3.83,15.82]},"west":{"texture":"#pin","uv":[0.18,11.05,3.83,15.82]},"east":{"texture":"#pin","uv":[0.18,11.05,3.83,15.82]},"up":{"texture":"#pin","uv":[1,0,3,0.87]}}},
+    {"from":[11.34,4.51,10.04],"to":[15.66,4.89,13.91],"rotation":{"origin":[10.18,4.5,8],"axis":"z","angle":22.5},"faces":{"north":{"texture":"#pin","uv":[0.18,11.05,3.83,15.82]},"south":{"texture":"#pin","uv":[0.18,11.05,3.83,15.82]},"west":{"texture":"#pin","uv":[0.18,11.05,3.83,15.82]},"east":{"texture":"#pin","uv":[0.18,11.05,3.83,15.82]},"up":{"texture":"#pin","uv":[1,0,4,0.79]}}},
+    {"from":[4.41,5.04,4.31],"to":[11.69,5.987,11.61],"faces":{"north":{"texture":"#pin","uv":[0.18,11.05,3.83,15.82]},"south":{"texture":"#pin","uv":[0.18,11.05,3.83,15.82]},"west":{"texture":"#pin","uv":[0.18,11.05,3.83,15.82]},"east":{"texture":"#pin","uv":[0.18,11.05,3.83,15.82]},"up":{"texture":"#pin","uv":[1,0,3,0.87]}}}
+  ]
+}

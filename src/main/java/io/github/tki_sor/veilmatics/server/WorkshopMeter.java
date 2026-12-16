@@ -38,6 +38,8 @@ public final class WorkshopMeter {
         if (machine.isRemoved()) return;
         if (machine.output == null) machine.output = new MachineOutput();
         machine.output.observe(tick, Item.getId(product), units, wired);
+        if (units > 0 && machine.getLevel() instanceof ServerLevel server)
+            ShiftClockEntity.receipt(server, machine.getBlockPos(), product, units);
     }
 
     private static @Nullable LevelChunk chunk(ServerLevel level, BlockPos pos) {
@@ -51,6 +53,7 @@ public final class WorkshopMeter {
         var history = receipts.get(pos.asLong());
         if (history == null) receipts.put(pos.asLong(), history = new MachineOutput());
         history.observe(level.getGameTime(), Item.getId(ContentRegistry.IRON_PLATE.get()), delivered ? 1 : 0, false);
+        if (delivered) ShiftClockEntity.receipt(level, pos, ContentRegistry.IRON_PLATE.get(), 1);
     }
 
     static void removePress(ServerLevel level, BlockPos pos) {

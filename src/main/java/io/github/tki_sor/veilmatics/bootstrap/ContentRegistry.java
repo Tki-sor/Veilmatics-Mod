@@ -22,6 +22,8 @@ import io.github.tki_sor.veilmatics.server.TapeSplicerBlock;
 import io.github.tki_sor.veilmatics.server.TapeSplicerEntity;
 import io.github.tki_sor.veilmatics.server.RatioBalanceBlock;
 import io.github.tki_sor.veilmatics.server.RatioBalanceEntity;
+import io.github.tki_sor.veilmatics.server.ShiftClockBlock;
+import io.github.tki_sor.veilmatics.server.ShiftClockEntity;
 import io.github.tki_sor.veilmatics.server.TapeDeckBlock;
 import io.github.tki_sor.veilmatics.server.TapeDeckEntity;
 import io.github.tki_sor.veilmatics.server.ChartRecorderBlock;
@@ -37,6 +39,7 @@ import io.github.tki_sor.veilmatics.server.TallyCounterEntity;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import io.github.tki_sor.veilmatics.server.PowerDisconnectBlock;
 import io.github.tki_sor.veilmatics.server.FeederGovernorBlock;
+import io.github.tki_sor.veilmatics.server.WireBridgeBlock;
 import io.github.tki_sor.veilmatics.server.ThermalBreakerBlock;
 import io.github.tki_sor.veilmatics.server.SupplyYokeBlock;
 import io.github.tki_sor.veilmatics.server.MastHead;
@@ -53,6 +56,8 @@ import io.github.tki_sor.veilmatics.server.RelayPumpBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.SurgeTankBlock;
 import io.github.tki_sor.veilmatics.server.RiserGlassBlock;
+import io.github.tki_sor.veilmatics.server.RainCrownBlock;
+import io.github.tki_sor.veilmatics.server.RainTroughBlock;
 import io.github.tki_sor.veilmatics.server.DoseMeter;
 import io.github.tki_sor.veilmatics.server.DoseMeterBlock;
 import io.github.tki_sor.veilmatics.server.ShuttleValveBlock;
@@ -76,6 +81,8 @@ import io.github.tki_sor.veilmatics.server.YardLightBlock;
 import io.github.tki_sor.veilmatics.server.InsetLampBlock;
 import io.github.tki_sor.veilmatics.server.PalletRackBlock;
 import io.github.tki_sor.veilmatics.server.PalletRackEntity;
+import io.github.tki_sor.veilmatics.server.DispatchTableBlock;
+import io.github.tki_sor.veilmatics.server.DispatchTableEntity;
 import io.github.tki_sor.veilmatics.server.StackerBlock;
 import io.github.tki_sor.veilmatics.server.StackerEntity;
 import io.github.tki_sor.veilmatics.server.WorksCrateBlock;
@@ -250,6 +257,9 @@ public final class ContentRegistry {
     public static final DeferredBlock<ThermalBreakerBlock> THERMAL_BREAKER = BLOCKS.registerBlock(
             "thermal_breaker", ThermalBreakerBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> THERMAL_BREAKER_ITEM = ITEMS.registerSimpleBlockItem(THERMAL_BREAKER);
+    public static final DeferredBlock<WireBridgeBlock> WIRE_BRIDGE = BLOCKS.registerBlock(
+            "wire_bridge", WireBridgeBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> WIRE_BRIDGE_ITEM = ITEMS.registerSimpleBlockItem(WIRE_BRIDGE);
     public static final DeferredBlock<SupplyYokeBlock> SUPPLY_YOKE = BLOCKS.registerBlock(
             "supply_yoke", SupplyYokeBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> SUPPLY_YOKE_ITEM = ITEMS.registerSimpleBlockItem(SUPPLY_YOKE);
@@ -419,6 +429,11 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> RATIO_BALANCE_ITEM = ITEMS.registerSimpleBlockItem(RATIO_BALANCE);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RatioBalanceEntity>> WEIGHBEAM =
             ENTITIES.register("weighbeam", () -> new BlockEntityType<>(RatioBalanceEntity::new, RATIO_BALANCE.get()));
+    public static final DeferredBlock<ShiftClockBlock> SHIFT_CLOCK = BLOCKS.registerBlock(
+            "shift_clock", ShiftClockBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> SHIFT_CLOCK_ITEM = ITEMS.registerSimpleBlockItem(SHIFT_CLOCK);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ShiftClockEntity>> SHIFT_ESCAPEMENT =
+            ENTITIES.register("shift_escapement", () -> new BlockEntityType<>(ShiftClockEntity::new, SHIFT_CLOCK.get()));
     public static final DeferredBlock<TapeDeckBlock> TAPE_DECK = BLOCKS.registerBlock(
             "tape_deck", TapeDeckBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> TAPE_DECK_ITEM = ITEMS.registerSimpleBlockItem(TAPE_DECK);
@@ -469,6 +484,12 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> PICKING_BENCH_ITEM = ITEMS.registerSimpleBlockItem(PICKING_BENCH);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PickingEntity>> PICKING_TRAY =
             ENTITIES.register("picking_tray", () -> new BlockEntityType<>(PickingEntity::new, PICKING_BENCH.get()));
+    public static final DeferredBlock<DispatchTableBlock> DISPATCH_TABLE = BLOCKS.registerBlock(
+            "dispatch_table", DispatchTableBlock::new, properties -> machine(properties).noOcclusion());
+    public static final DeferredItem<BlockItem> DISPATCH_TABLE_ITEM = ITEMS.registerSimpleBlockItem(DISPATCH_TABLE);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DispatchTableEntity>> DISPATCH_ARM =
+            ENTITIES.register("dispatch_arm", () -> new BlockEntityType<>(DispatchTableEntity::new, DISPATCH_TABLE.get()));
+
     public static final DeferredBlock<StackerBlock> STACKER = BLOCKS.registerBlock(
             "stacker", StackerBlock::new, properties -> machine(properties).noOcclusion());
     public static final DeferredItem<BlockItem> STACKER_ITEM = ITEMS.registerSimpleBlockItem(STACKER);
@@ -503,6 +524,12 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> DOSE_METER_ITEM = ITEMS.registerSimpleBlockItem(DOSE_METER);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DoseMeter>> DOSE_REGISTER =
             ENTITIES.register("dose_meter", () -> new BlockEntityType<>(DoseMeter::new, DOSE_METER.get()));
+    public static final DeferredBlock<RainCrownBlock> RAIN_CROWN = BLOCKS.registerBlock(
+            "rain_crown", RainCrownBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> RAIN_CROWN_ITEM = ITEMS.registerSimpleBlockItem(RAIN_CROWN);
+    public static final DeferredBlock<RainTroughBlock> RAIN_TROUGH = BLOCKS.registerBlock(
+            "rain_trough", RainTroughBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> RAIN_TROUGH_ITEM = ITEMS.registerSimpleBlockItem(RAIN_TROUGH);
     public static final DeferredBlock<RiserGlassBlock> RISER_GLASS = BLOCKS.registerBlock(
             "riser_glass", RiserGlassBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> RISER_GLASS_ITEM = ITEMS.registerSimpleBlockItem(RISER_GLASS);
@@ -582,6 +609,7 @@ public final class ContentRegistry {
                     output.accept(TRACE_ROLL.get());
                     output.accept(TAPE_SPLICER_ITEM.get());
                     output.accept(RATIO_BALANCE_ITEM.get());
+                    output.accept(SHIFT_CLOCK_ITEM.get());
                     output.accept(TAPE_DECK_ITEM.get());
                     output.accept(GAP_WATCH_ITEM.get());
                     output.accept(CALL_BOARD_ITEM.get());
@@ -590,6 +618,7 @@ public final class ContentRegistry {
                     output.accept(INSET_LAMP_ITEM.get());
                     output.accept(WORKS_CRATE_ITEM.get());
                     output.accept(PALLET_RACK_ITEM.get());
+                    output.accept(DISPATCH_TABLE_ITEM.get());
                     output.accept(STACKER_ITEM.get());
                     output.accept(FLUID_PIPE_ITEM.get());
                     output.accept(DOSE_METER_ITEM.get());
@@ -597,12 +626,15 @@ public final class ContentRegistry {
                     output.accept(SHUTTLE_VALVE_ITEM.get());
                     output.accept(SURGE_TANK_ITEM.get());
                     output.accept(RISER_GLASS_ITEM.get());
+                    output.accept(RAIN_CROWN_ITEM.get());
+                    output.accept(RAIN_TROUGH_ITEM.get());
                     output.accept(ROCK_CONDENSER_ITEM.get());
                     output.accept(LAVA_LADLE_ITEM.get());
                     output.accept(POWER_CABLE_ITEM.get());
                     output.accept(POWER_DISCONNECT_ITEM.get());
                     output.accept(FEEDER_GOVERNOR_ITEM.get());
                     output.accept(THERMAL_BREAKER_ITEM.get());
+                    output.accept(WIRE_BRIDGE_ITEM.get());
                     output.accept(SUPPLY_YOKE_ITEM.get());
                     output.accept(SPAN_MAST_ITEM.get());
                     output.accept(LINE_WINDING_ITEM.get());

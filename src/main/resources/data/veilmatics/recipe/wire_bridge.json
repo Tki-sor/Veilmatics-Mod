@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "minecraft:calcite",
+    "B": "veilmatics:power_cable",
+    "S": "veilmatics:steel_plate"
+  },
+  "pattern": [
+    " B ",
+    "BCB",
+    "SBS"
+  ],
+  "result": {
+    "id": "veilmatics:wire_bridge",
+    "count": 2
+  }
+}

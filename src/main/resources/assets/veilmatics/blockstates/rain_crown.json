@@ -1,0 +1,9 @@
+{
+  "multipart": [
+    {"apply":{"model":"veilmatics:block/rain_crown"}},
+    {"when":{"phase":"pause|shut"},"apply":{"model":"veilmatics:block/rain_cover"}},
+    {"when":{"phase":"full"},"apply":{"model":"veilmatics:block/rain_stop"}},
+    {"when":{"phase":"frost"},"apply":{"model":"veilmatics:block/rain_ice"}},
+    {"when":{"phase":"rain"},"apply":{"model":"veilmatics:block/rain_whorl"}}
+  ]
+}

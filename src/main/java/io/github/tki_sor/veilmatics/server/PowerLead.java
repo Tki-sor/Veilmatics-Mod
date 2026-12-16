@@ -35,7 +35,11 @@ public final class PowerLead {
             if (at.getY() > ceiling) return End.UNKNOWN;
             var state = PowerCableBlock.loaded(level, at);
             if (state == null) return End.UNKNOWN;
-            for (int i = 0; i < count; i++) if (points[i].equals(at)) return End.UNKNOWN;
+            for (int i = 0; i < count; i++) {
+                if (!points[i].equals(at)) continue;
+                if (i == 0 || !(state.getBlock() instanceof WireBridgeBlock)
+                        || at.get(heading.getAxis()) != points[i - 1].get(heading.getAxis())) return End.UNKNOWN;
+            }
             if (PowerCableBlock.isSource(state) || count == 1
                     && state.getBlock() instanceof FlywheelStarterBlock
                     && state.getValue(FlywheelStarterBlock.FACING) == heading.getOpposite()
@@ -50,10 +54,12 @@ public final class PowerLead {
                 return End.SOCKET;
             }
             if (count > PowerCableBlock.MAX_LENGTH) return End.LIMIT;
-            if ((gate || governor) && !PowerDisconnectBlock.port(state, heading))
+            boolean bridge = state.getBlock() instanceof WireBridgeBlock;
+            if ((gate || governor) && !PowerDisconnectBlock.port(state, heading)
+                    || bridge && !WireBridgeBlock.allows(state, heading))
                 return count == 1 ? End.SOCKET : End.CABLE;
             points[count++] = at;
-            if (governor) continue;
+            if (governor || bridge) continue;
             if (state.getBlock() instanceof SupplyYokeBlock) {
                 if (state.getValue(SupplyYokeBlock.FACING) != heading.getOpposite()) return End.REVERSED;
                 if (!state.getValue(SupplyYokeBlock.LOCK)) return End.FORK;

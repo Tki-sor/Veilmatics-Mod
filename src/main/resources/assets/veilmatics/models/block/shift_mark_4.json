@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "steel": "veilmatics:block/shift_clock",
+    "particle": "#steel"
+  },
+  "elements": [
+    {"name":"verdict lampshell","from":[6.25,10.6,0.15],"to":[9.75,11.1,0.91],"rotation":{"origin":[8,10,7],"axis":"x","angle":22.5},"faces":{"up":{"uv":[12,11,14,12],"texture":"#steel"},"north":{"uv":[12,10,16,12],"texture":"#steel"},"south":{"uv":[12,10,16,12],"texture":"#steel"},"east":{"uv":[12,10,16,12],"texture":"#steel"},"west":{"uv":[12,10,16,12],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"verdict vane","from":[6.35,11.1,0.22],"to":[9.65,11.8,0.95],"rotation":{"origin":[8,10,7],"axis":"x","angle":22.5},"light_emission":6,"faces":{"up":{"uv":[4,12,8,13],"texture":"#steel"},"north":{"uv":[4,12,8,16],"texture":"#steel"},"south":{"uv":[4,12,8,16],"texture":"#steel"},"east":{"uv":[4,12,8,16],"texture":"#steel"},"west":{"uv":[4,12,8,16],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}}
+  ]
+}

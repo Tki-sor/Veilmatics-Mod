@@ -8,12 +8,14 @@ import io.github.tki_sor.veilmatics.server.AmethystCollectorBlock;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import io.github.tki_sor.veilmatics.server.PowerInlet;
 import io.github.tki_sor.veilmatics.server.YardLightBlock;
+import io.github.tki_sor.veilmatics.server.WireBridgeBlock;
 import io.github.tki_sor.veilmatics.server.ShuttleValveBlock;
 import io.github.tki_sor.veilmatics.server.FloatSwitchBlock;
 import io.github.tki_sor.veilmatics.server.PoweredMineBlock;
 import io.github.tki_sor.veilmatics.server.ShaftElbowBlock;
 import io.github.tki_sor.veilmatics.server.SluiceBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
+import io.github.tki_sor.veilmatics.server.ShiftClockBlock;
 import io.github.tki_sor.veilmatics.server.LineSemaphoreBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock.Slope;
 import io.github.tki_sor.veilmatics.client.WorkshopPlan.Status;
@@ -102,6 +104,8 @@ public final class PlanPlacement {
             state = state.setValue(BlockStateProperties.HORIZONTAL_AXIS, axis);
         } else if (state.getBlock() instanceof SpanMastBlock mast) {
             state = mast.orient(player.level(), pos, player.getDirection().getOpposite(), player.isSecondaryUseActive());
+        } else if (state.getBlock() instanceof WireBridgeBlock) {
+            return WireBridgeBlock.align(player.level(), pos, state);
         } else if (state.getBlock() instanceof YardLightBlock || state.getBlock() instanceof YardLightBlock.Receiver) {
             state = YardLightBlock.orient(player.level(), pos, state, player.getDirection().getOpposite());
         } else if (frontOutputMachine(state) || state.is(ContentRegistry.SHAFT_ELBOW.get())
@@ -192,7 +196,7 @@ public final class PlanPlacement {
                 || block == ContentRegistry.PIPE_STAND.get() || block == ContentRegistry.FIN_BANK.get()
                 || block == ContentRegistry.POWER_CABLE.get() || block == ContentRegistry.POWER_DISCONNECT.get()
                 || block == ContentRegistry.FEEDER_GOVERNOR.get() || block == ContentRegistry.SUPPLY_YOKE.get()
-                || block == ContentRegistry.THERMAL_BREAKER.get();
+                || block == ContentRegistry.THERMAL_BREAKER.get() || block == ContentRegistry.WIRE_BRIDGE.get();
     }
 
     static boolean inlinePart(BlockState state) {
@@ -207,6 +211,7 @@ public final class PlanPlacement {
 
     static boolean powerPart(ItemStack stack) {
         return stack.is(ContentRegistry.POWER_CABLE_ITEM.get()) || inlinePart(stack)
+                || stack.is(ContentRegistry.WIRE_BRIDGE_ITEM.get())
                 || stack.is(ContentRegistry.SUPPLY_YOKE_ITEM.get()) || stack.is(ContentRegistry.SPAN_MAST_ITEM.get());
     }
 
@@ -227,16 +232,21 @@ public final class PlanPlacement {
                 || held.is(ContentRegistry.RATIO_BALANCE_ITEM.get())
                 || held.is(ContentRegistry.FLOAT_SWITCH_ITEM.get()) || held.is(ContentRegistry.CAM_DRUM_ITEM.get())
                 || held.is(ContentRegistry.RISER_GLASS_ITEM.get())
+                || held.is(ContentRegistry.RAIN_CROWN_ITEM.get()) || held.is(ContentRegistry.RAIN_TROUGH_ITEM.get())
                 || held.is(ContentRegistry.FIN_BANK_ITEM.get()) || held.is(ContentRegistry.RECUPERATOR_ITEM.get())
                 || held.is(ContentRegistry.PIPE_STAND_ITEM.get()) || held.is(ContentRegistry.DOSE_METER_ITEM.get())
                 || held.is(ContentRegistry.MOON_POST_ITEM.get()) || held.is(ContentRegistry.PRISM_MIRROR_ITEM.get())
                 || held.is(ContentRegistry.PRISM_SELECTOR_ITEM.get())
                 || held.is(ContentRegistry.CRANE_STOP_ITEM.get()) || held.is(ContentRegistry.LINE_WINDING_ITEM.get())
+                || held.is(ContentRegistry.SHIFT_CLOCK_ITEM.get())
                 || held.is(ContentRegistry.LANDING_HEAD_ITEM.get()) || held.is(ContentRegistry.LINE_SEMAPHORE_ITEM.get());
     }
 
     static boolean frameMount(BlockState base, ItemStack held, Direction face) {
-        if (held.is(ContentRegistry.RISER_GLASS_ITEM.get()))
+        if (held.is(ContentRegistry.RAIN_TROUGH_ITEM.get()))
+            return face.getAxis().isHorizontal()
+                    && (base.is(ContentRegistry.RAIN_CROWN.get()) || base.is(ContentRegistry.RAIN_TROUGH.get()));
+        if (held.is(ContentRegistry.RISER_GLASS_ITEM.get()) || held.is(ContentRegistry.RAIN_CROWN_ITEM.get()))
             return face == Direction.UP && (base.is(ContentRegistry.SURGE_TANK.get()) || base.is(ContentRegistry.RISER_GLASS.get()));
         if (held.is(ContentRegistry.RECUPERATOR_ITEM.get()))
             return face.getAxis().isHorizontal() && (base.is(ContentRegistry.SURGE_TANK.get())
@@ -270,12 +280,14 @@ public final class PlanPlacement {
                 return face == base.getValue(BlockStateProperties.HORIZONTAL_FACING).getOpposite();
             if (base.is(ContentRegistry.DOSE_METER.get()) || base.is(ContentRegistry.FLOAT_SWITCH.get()))
                 return face != base.getValue(BlockStateProperties.FACING);
-            if (base.is(ContentRegistry.LINE_SEMAPHORE.get())) return face == base.getValue(LineSemaphoreBlock.FACING).getOpposite();
+            if (base.is(ContentRegistry.SHIFT_CLOCK.get())) return face == base.getValue(ShiftClockBlock.FACING).getOpposite();
+        if (base.is(ContentRegistry.LINE_SEMAPHORE.get())) return face == base.getValue(LineSemaphoreBlock.FACING).getOpposite();
             if (base.is(ContentRegistry.RATIO_BALANCE.get()))
                 return face.getAxis() == base.getValue(BlockStateProperties.HORIZONTAL_FACING).getAxis();
             return (base.is(ContentRegistry.CAM_DRUM.get()) || base.is(ContentRegistry.GAP_WATCH.get()))
                     && face.getAxis() != base.getValue(BlockStateProperties.HORIZONTAL_FACING).getAxis();
         }
+        if (held.is(ContentRegistry.SHIFT_CLOCK_ITEM.get())) return ShiftClockBlock.accepts(base);
         if (held.is(ContentRegistry.LINE_SEMAPHORE_ITEM.get())) return LineSemaphoreBlock.accepts(base);
         if (held.is(ContentRegistry.DOSE_METER_ITEM.get()))
             return base.is(ContentRegistry.FLUID_PIPE.get()) || base.is(ContentRegistry.SERVICE_DECK.get())
@@ -414,6 +426,7 @@ public final class PlanPlacement {
         if (planned.is(ContentRegistry.STOCK_GATE.get()) || WorksCrateBlock.accepts(planned)
                 || planned.is(ContentRegistry.FIN_BANK.get())
                 || planned.is(ContentRegistry.PIPE_STAND.get()) || planned.is(ContentRegistry.DOSE_METER.get())
+                || planned.is(ContentRegistry.SHIFT_CLOCK.get())
                 || planned.is(ContentRegistry.FLOAT_SWITCH.get()) || planned.is(ContentRegistry.LINE_SEMAPHORE.get())
                 || planned.is(ContentRegistry.INSET_LAMP.get()) || planned.is(ContentRegistry.WORK_LAMP.get())) {
             return actual.getValue(BlockStateProperties.FACING) == planned.getValue(BlockStateProperties.FACING);
@@ -437,7 +450,7 @@ public final class PlanPlacement {
         }
         if (planned.is(ContentRegistry.SHAFT.get()) || planned.is(ContentRegistry.SHAFT_CLUTCH.get())
                 || planned.is(ContentRegistry.WATER_WHEEL.get())
-                || inlinePart(planned)) {
+                || planned.is(ContentRegistry.WIRE_BRIDGE.get()) || inlinePart(planned)) {
             return actual.getValue(BlockStateProperties.AXIS) == planned.getValue(BlockStateProperties.AXIS);
         }
         return true;
@@ -578,7 +591,7 @@ public final class PlanPlacement {
         if ((stack.is(ContentRegistry.STOCK_SENSOR_ITEM.get()) || stack.is(Items.CRAFTER))
                 && !stockSupport(base)) return null;
         boolean port = conductor && powerPort(base, face, stack);
-        if (conductor && !port && inlinePart(base)) return null;
+        if (conductor && !port && (inlinePart(base) || base.is(ContentRegistry.WIRE_BRIDGE.get()))) return null;
         boolean bridge = projected == null && stack.is(ContentRegistry.HEAT_BRIDGE_ITEM.get())
                 && bridgeSupport(base, face, player.getDirection().getOpposite());
         boolean shaft = projected == null && shaftMount(stack, base, face);

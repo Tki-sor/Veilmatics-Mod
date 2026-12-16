@@ -10,7 +10,31 @@ import java.util.HashSet;
 public final class CircuitTraceTest {
     private CircuitTraceTest() {}
 
+    private static void independentCrossing() {
+        var path = new TransferPath();
+        for (long pos : new long[]{0, Long.MIN_VALUE, Long.MAX_VALUE, -1, 716246412L}) {
+            path.clear();
+            long aux = CircuitTrace.lowerLane(pos);
+            int west = path.add(11, pos, 8_000);
+            int east = path.add(pos, 12, 8_000);
+            int north = path.add(21, aux, 2_000);
+            int south = path.add(aux, 22, 2_000);
+            check(path.throughput(pos) == 8_000 && path.throughput(aux) == 2_000);
+            check(path.select(12) && path.step(west) == -2 && path.step(east) == -1);
+            check(path.step(south) == 0 && path.step(north) == 0);
+            check(path.select(21) && path.step(north) == 1 && path.step(south) == 2);
+            check(path.step(west) == 0 && path.step(east) == 0);
+            check(path.selectBoth(pos, aux) && path.step(west) == -1 && path.step(east) == 1);
+            check(path.step(north) == -1 && path.step(south) == 1);
+            check(path.select(pos) && path.step(south) == 0 && path.step(north) == 0);
+            path.clear();
+            path.add(21, aux, 500);
+            check(path.selectBoth(pos, aux) && path.step(0) == -1);
+        }
+    }
+
     public static void main(String[] args) {
+        independentCrossing();
         branches();
         loopedNetworks();
         loadsAndHistory();

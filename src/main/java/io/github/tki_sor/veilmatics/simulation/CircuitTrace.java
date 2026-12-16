@@ -11,6 +11,13 @@ public final class CircuitTrace {
 
     private CircuitTrace() {}
 
+    /// Only for the transient HUD graph, never converted back to a world
+    /// position. Flipping the top X bit moves a key 2^25 cells away; a
+    /// single 30-block survey cannot contain that other physical cell.
+    public static long lowerLane(long position) {
+        return position ^ Long.MIN_VALUE;
+    }
+
     public static int pack(int x, int y, int z, int direction, int joules) {
         if (x < -32 || x > 31 || y < -16 || y > 15 || z < -32 || z > 31
                 || direction < 0 || direction > 5 || joules < 1 || joules > PowerWindow.LINE_J) return 0;

@@ -18,7 +18,7 @@ public final class TransferPath {
     private final int[] nextIn = new int[EDGES], nextOut = new int[EDGES];
     private final int[] depth = new int[NODES], queue = new int[NODES], steps = new int[EDGES];
     private int nodes, count;
-    private int selected = -2;
+    private int selected = -2, alternate = -1;
 
     public void clear() {
         Arrays.fill(lookup, 0);
@@ -112,16 +112,30 @@ public final class TransferPath {
     }
 
     public boolean select(long key) {
-        int start = node(key, false);
-        if (selected != start) {
+        return focus(node(key, false), -1);
+    }
+
+    /// Looking directly at a crossover may highlight both separate circuits.
+    /// Looking at either load must still visit only its own supply.
+    public boolean selectBoth(long key, long second) {
+        return focus(node(key, false), node(second, false));
+    }
+
+    private boolean focus(int start, int other) {
+        if (selected != start || alternate != other) {
             selected = start;
+            alternate = other;
             Arrays.fill(steps, 0, count, 0);
             if (start >= 0) {
                 walk(start, true);
                 walk(start, false);
             }
+            if (other >= 0 && other != start) {
+                walk(other, true);
+                walk(other, false);
+            }
         }
-        return start >= 0;
+        return start >= 0 || other >= 0;
     }
 
     private void walk(int start, boolean upstream) {

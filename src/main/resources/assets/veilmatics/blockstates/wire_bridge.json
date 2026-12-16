@@ -1,0 +1,31 @@
+{
+  "multipart": [
+    {"when":{"axis":"x"},"apply":{"model":"veilmatics:block/wire_bridge","x":90,"y":90}},
+    {"when":{"axis":"x","over":"1"},"apply":{"model":"veilmatics:block/bridge_over_1","x":90,"y":90}},
+    {"when":{"axis":"x","over":"2"},"apply":{"model":"veilmatics:block/bridge_over_2","x":90,"y":90}},
+    {"when":{"axis":"x","over":"3"},"apply":{"model":"veilmatics:block/bridge_over_3","x":90,"y":90}},
+    {"when":{"axis":"x","over":"4"},"apply":{"model":"veilmatics:block/bridge_over_4","x":90,"y":90}},
+    {"when":{"axis":"x","under":"1"},"apply":{"model":"veilmatics:block/bridge_under_1","x":90,"y":90}},
+    {"when":{"axis":"x","under":"2"},"apply":{"model":"veilmatics:block/bridge_under_2","x":90,"y":90}},
+    {"when":{"axis":"x","under":"3"},"apply":{"model":"veilmatics:block/bridge_under_3","x":90,"y":90}},
+    {"when":{"axis":"x","under":"4"},"apply":{"model":"veilmatics:block/bridge_under_4","x":90,"y":90}},
+    {"when":{"axis":"y"},"apply":{"model":"veilmatics:block/wire_bridge"}},
+    {"when":{"axis":"y","over":"1"},"apply":{"model":"veilmatics:block/bridge_over_1"}},
+    {"when":{"axis":"y","over":"2"},"apply":{"model":"veilmatics:block/bridge_over_2"}},
+    {"when":{"axis":"y","over":"3"},"apply":{"model":"veilmatics:block/bridge_over_3"}},
+    {"when":{"axis":"y","over":"4"},"apply":{"model":"veilmatics:block/bridge_over_4"}},
+    {"when":{"axis":"y","under":"1"},"apply":{"model":"veilmatics:block/bridge_under_1"}},
+    {"when":{"axis":"y","under":"2"},"apply":{"model":"veilmatics:block/bridge_under_2"}},
+    {"when":{"axis":"y","under":"3"},"apply":{"model":"veilmatics:block/bridge_under_3"}},
+    {"when":{"axis":"y","under":"4"},"apply":{"model":"veilmatics:block/bridge_under_4"}},
+    {"when":{"axis":"z"},"apply":{"model":"veilmatics:block/wire_bridge","x":90}},
+    {"when":{"axis":"z","over":"1"},"apply":{"model":"veilmatics:block/bridge_over_1","x":90}},
+    {"when":{"axis":"z","over":"2"},"apply":{"model":"veilmatics:block/bridge_over_2","x":90}},
+    {"when":{"axis":"z","over":"3"},"apply":{"model":"veilmatics:block/bridge_over_3","x":90}},
+    {"when":{"axis":"z","over":"4"},"apply":{"model":"veilmatics:block/bridge_over_4","x":90}},
+    {"when":{"axis":"z","under":"1"},"apply":{"model":"veilmatics:block/bridge_under_1","x":90}},
+    {"when":{"axis":"z","under":"2"},"apply":{"model":"veilmatics:block/bridge_under_2","x":90}},
+    {"when":{"axis":"z","under":"3"},"apply":{"model":"veilmatics:block/bridge_under_3","x":90}},
+    {"when":{"axis":"z","under":"4"},"apply":{"model":"veilmatics:block/bridge_under_4","x":90}}
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "pin": "veilmatics:block/rain_pin",
+    "sheet": "veilmatics:block/rain_leaf",
+    "particle": "#pin",
+    "wave": "veilmatics:block/rain_current"
+  },
+  "elements": [
+    {"from":[6.21,5.36,3.48],"to":[9.79,5.4,5.66],"faces":{"up":{"texture":"#wave","uv":[6,10,10,14]}}},
+    {"from":[3.48,5.36,6.210000000000001],"to":[5.66,5.4,9.79],"faces":{"up":{"texture":"#wave","uv":[6,10,10,14],"rotation":90}}},
+    {"from":[6.210000000000001,5.36,10.34],"to":[9.79,5.4,12.52],"faces":{"up":{"texture":"#wave","uv":[6,10,10,14],"rotation":180}}},
+    {"from":[10.34,5.36,6.21],"to":[12.52,5.4,9.79],"faces":{"up":{"texture":"#wave","uv":[6,10,10,14],"rotation":270}}},
+    {"from":[5.43,4.932,5.43],"to":[10.57,4.968,10.57],"faces":{"up":{"texture":"#wave","uv":[6,1,10,13]}}}
+  ]
+}

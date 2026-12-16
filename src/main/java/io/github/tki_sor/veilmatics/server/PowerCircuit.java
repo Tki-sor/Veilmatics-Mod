@@ -11,6 +11,9 @@ import net.minecraft.server.level.ServerLevel;
 public final class PowerCircuit {
     private static final Map<ServerLevel, PowerCircuit> GRIDS = new WeakHashMap<>();
     private final Long2ObjectOpenHashMap<PowerWindow> windows = new Long2ObjectOpenHashMap<>();
+    /// Only bridges have a second ledger. Keep the position intact, including
+    /// on worlds with custom heights; each lane owns the usual half-second cap.
+    private Long2ObjectOpenHashMap<PowerWindow> crossings;
     private long lastSweep;
 
     private PowerCircuit() {}
@@ -29,10 +32,22 @@ public final class PowerCircuit {
         if (now - lastSweep < 80 && now >= lastSweep) return;
         lastSweep = now;
         windows.values().removeIf(w -> now - w.touched() > 80 || now < w.touched());
+        if (crossings != null) {
+            crossings.values().removeIf(w -> now - w.touched() > 80 || now < w.touched());
+            if (crossings.isEmpty()) crossings = null;
+        }
+    }
+
+    private PowerWindow window(long key, boolean lower) {
+        return lower ? crossings == null ? null : crossings.get(key) : windows.get(key);
     }
 
     int available(BlockPos node, long now, long owner, int nominalJ, int capacityJ, int priority) {
-        var window = windows.get(node.asLong());
+        return available(node, now, owner, nominalJ, capacityJ, priority, false);
+    }
+
+    int available(BlockPos node, long now, long owner, int nominalJ, int capacityJ, int priority, boolean lower) {
+        var window = window(node.asLong(), lower);
         return window == null ? Math.min(nominalJ, capacityJ) : window.available(now, owner, nominalJ, capacityJ, priority);
     }
 
@@ -42,21 +57,35 @@ public final class PowerCircuit {
     }
 
     void record(BlockPos node, long now, long owner, int nominalJ, int requestJ, int amount, int priority) {
+        record(node, now, owner, nominalJ, requestJ, amount, priority, false);
+    }
+
+    void record(BlockPos node, long now, long owner, int nominalJ, int requestJ, int amount, int priority, boolean lower) {
         long key = node.asLong();
-        var window = windows.get(key);
-        if (window == null) windows.put(key, window = new PowerWindow());
+        if (lower && crossings == null) crossings = new Long2ObjectOpenHashMap<>();
+        var ledger = lower ? crossings : windows;
+        var window = ledger.get(key);
+        if (window == null) ledger.put(key, window = new PowerWindow());
         window.record(now, owner, nominalJ, requestJ, amount, priority);
     }
 
     static boolean idle(ServerLevel level, BlockPos pos) {
+        return idle(level, pos, false);
+    }
+
+    static boolean idle(ServerLevel level, BlockPos pos, boolean lower) {
         var grid = GRIDS.get(level);
-        var window = grid == null ? null : grid.windows.get(pos.asLong());
+        var window = grid == null ? null : grid.window(pos.asLong(), lower);
         return window == null || window.acceptsBurst(level.getGameTime());
     }
 
     public static int actualW(ServerLevel level, BlockPos pos) {
+        return laneW(level, pos, false);
+    }
+
+    static int laneW(ServerLevel level, BlockPos pos, boolean lower) {
         var grid = GRIDS.get(level);
-        var window = grid == null ? null : grid.windows.get(pos.asLong());
+        var window = grid == null ? null : grid.window(pos.asLong(), lower);
         return window == null ? 0 : 2 * window.actualJ(level.getGameTime());
     }
 

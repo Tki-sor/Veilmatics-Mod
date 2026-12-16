@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "B": "veilmatics:belt",
+    "S": "veilmatics:shaft",
+    "C": "veilmatics:arcane_chip",
+    "P": "veilmatics:iron_plate",
+    "T": "minecraft:piston"
+  },
+  "pattern": [
+    " T ",
+    "SCS",
+    "PBP"
+  ],
+  "result": {
+    "id": "veilmatics:dispatch_table",
+    "count": 1
+  }
+}
