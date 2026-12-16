@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics;
 
 import io.github.tki_sor.veilmatics.simulation.OverheadTravel;
 import io.github.tki_sor.veilmatics.simulation.CraneTour;
+import io.github.tki_sor.veilmatics.simulation.PrismFlight;
 import io.github.tki_sor.veilmatics.simulation.OverheadTravel.Phase;
 
 /// Replay the mechanical drawing as a player sees it. Compare travel and
@@ -11,6 +12,7 @@ public final class OverheadTravelTest {
 
     public static void main(String[] args) {
         orders();
+        opticalRoutes();
         for (int span = 1; span <= OverheadTravel.MAX_SPAN; span++) roundTrip(span);
         for (int i : new int[]{-1, 0, OverheadTravel.MAX_SPAN + 1}) {
             try {
@@ -18,6 +20,69 @@ public final class OverheadTravelTest {
                 throw new AssertionError("accepted span " + i);
             } catch (IllegalArgumentException expected) {}
         }
+    }
+
+    /// Keep packed directions, world positions, JEI, and shipping prices in step.
+    private static void opticalRoutes() {
+        for (int face = 0; face < 6; face++) {
+            for (int blocks = 1; blocks <= 16; blocks++) {
+                var straight = PrismFlight.EMPTY.extend(face, blocks);
+                trace(straight, blocks, 0);
+                final int ray = face;
+                invalid(() -> straight.extend(ray ^ 1, 3));
+                for (int bend = 0; bend < 6; bend++) {
+                    if (bend / 2 == face / 2) continue;
+                    var stair = straight.extend(bend, 1);
+                    trace(stair, blocks + 1, 1);
+                    for (int out = 0; out < 6; out++) {
+                        if (out / 2 == bend / 2) continue;
+                        var folded = stair.extend(out, 15);
+                        trace(folded, blocks + 16, 2);
+                        for (int last = 0; last < 6; last++) {
+                            if (last / 2 == out / 2) continue;
+                            var route = folded.extend(last, 16);
+                            trace(route, blocks + 32, 3);
+                            if (route.face(0) != face || route.face(1) != bend || route.face(2) != out
+                                    || route.face(3) != last || route.span(0) != blocks || route.span(1) != 1
+                                    || route.span(2) != 15 || route.span(3) != 16)
+                                throw new AssertionError("lost turns " + route);
+                        }
+                    }
+                }
+            }
+        }
+        invalid(() -> new PrismFlight(0x030005));
+        invalid(() -> new PrismFlight(0x0701));
+        invalid(() -> new PrismFlight(0x0081));
+        invalid(() -> PrismFlight.EMPTY.extend(0, 17));
+        invalid(() -> PrismFlight.EMPTY.extend(1, -1));
+        invalid(() -> PrismFlight.EMPTY.extend(2, 16).extend(1, 16).extend(5, 16).extend(0, 1));
+        invalid(() -> PrismFlight.EMPTY.extend(2, 2).extend(1, 1).extend(5, 1).extend(0, 2).extend(4, 1));
+    }
+
+    private static void trace(PrismFlight path, int length, int corners) {
+        int ticks = 8 + 2 * length + corners * 4;
+        if (path.distance() != length || path.ticks() != ticks || path.turns() != corners
+                || path.legs() != corners + 1 || path.joules(8) != 900 + length * 100 + corners * 350
+                || path.joules(64) != path.joules(8) + 2800 || !path.equals(new PrismFlight(path.code())))
+            throw new AssertionError(path);
+        int segment = 0, covered = 0, arrive = 4;
+        for (int frame = -6; frame <= ticks * 2 + 4; frame++) {
+            float time = frame * .5F;
+            if (segment < corners && time > arrive + 2 * path.span(segment)) {
+                covered += path.span(segment);
+                arrive = 4 + 2 * covered + 4 * ++segment;
+            }
+            float x = Math.clamp((time - arrive) * .5F, 0, path.span(segment));
+            close(path.distanceAt(time), covered + x);
+        }
+    }
+
+    private static void invalid(Runnable operation) {
+        try {
+            operation.run();
+            throw new AssertionError("illegal optical path");
+        } catch (IllegalArgumentException expected) {}
     }
 
     private static void close(float value, float expected) {

@@ -47,6 +47,7 @@ enum ProcessLayout {
     PACK("banding", BandingPlate::slots, BandingPlate::new),
     SHUTTLE("shuttle_bench", ShuttlePlate::slots, ShuttlePlate::new),
     LEVEL("float_bench", FloatPlate::slots, FloatPlate::new),
+    TRACE("trace_bench", TracePlate::slots, TracePlate::new),
     BELL("bell_bench", BellPlate::slots, BellPlate::new),
     DRUM("interlock", InterlockPlate::slots, InterlockPlate::new);
 
@@ -103,6 +104,7 @@ enum ProcessLayout {
             case "steam_power/surge_cooling" -> JACKET;
             case "pumping/surge_buffer" -> SURGE;
             case "interlock/level" -> LEVEL;
+            case "interlock/trace" -> TRACE;
             case "interlock/first_out" -> BELL;
             case "interlock/shuttle" -> SHUTTLE;
             case "condensing/prime_lines" -> ISOLATOR;
@@ -124,6 +126,7 @@ enum ProcessLayout {
         var plate = card(recipe).widget.apply(recipe);
         var slots = extras.getRecipeSlots().getSlots();
         if (plate instanceof BandingPlate line) line.focus(focuses);
+        if (plate instanceof TracePlate chart) chart.focus(focuses);
         var adjustable = slots.stream().filter(plate::adjustable).toList();
         if (!adjustable.isEmpty()) plate.adjustableSlots(adjustable);
         var optional = slots.stream().filter(ProcessLayout::isOptional).toList();

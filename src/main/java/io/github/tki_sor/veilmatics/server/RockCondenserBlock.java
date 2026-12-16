@@ -165,6 +165,8 @@ public final class RockCondenserBlock extends Block implements PowerProbeItem.Lo
             if (debit != null) debit.commit();
             GridWork.spend(level, pos, state, Electrical.STORAGE_STEP_J);
         }
+        // A single proof stroke, after the four stones actually cleared the die.
+        ProcessBuffer.signal(level, pos, ProcessBuffer.RUNNING, STONES, false);
         return Phase.READY;
     }
 

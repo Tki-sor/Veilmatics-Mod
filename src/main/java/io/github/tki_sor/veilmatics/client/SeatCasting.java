@@ -10,7 +10,7 @@ import static io.github.tki_sor.veilmatics.client.SeatCasting.Finish.*;
 /// a north-facing machine. Keep clear of the turbine, the crank slide and the
 /// pass-through billet; the pipe's retaining flange ends on the other side.
 final class SeatCasting {
-    enum Mill { CELL, BOILER, FURNACE, PUMP, RELAY }
+    enum Mill { CELL, BOILER, FURNACE, PUMP, RELAY, QUENCH }
     enum Finish { IRON, BLACK, BRASS, TEAL }
     record Piece(float x, float y, float z, float w, float h, float d, Finish finish, boolean detail) {
         Piece turn() {
@@ -50,8 +50,24 @@ final class SeatCasting {
         if (mill == Mill.BOILER) boiler(cast, face);
         else if (mill == Mill.PUMP) pump(cast, face);
         else if (mill == Mill.RELAY) relay(cast, face);
+        else if (mill == Mill.QUENCH) quench(cast, face);
         else furnace(cast, face);
         return List.copyOf(cast);
+    }
+
+    /// Either medium may arrive here. The boot ends on the inset receiver;
+    /// both concentric windows stay clear, even on a shared or rotated port.
+    private static void quench(List<Piece> cast, Port face) {
+        if (face == Port.UP) {
+            cast.add(new Piece(6.64f,14.25f,6.64f,2.72f,.86f,2.72f,IRON,false));
+            cast.add(new Piece(5.94f,15.11f,5.94f,4.12f,.37f,4.12f,BRASS,true));
+            cast.add(new Piece(5.4f,15.48f,5.4f,5.2f,.48f,5.2f,BLACK,false));
+        } else {
+            cast.add(new Piece(5.53f,5.53f,.04f,4.94f,4.94f,.46f,BLACK,false));
+            cast.add(new Piece(5.87f,5.87f,.5f,4.26f,4.26f,.44f,BRASS,true));
+            cast.add(new Piece(6.29f,6.29f,.94f,3.42f,3.42f,.56f,IRON,false));
+            for (int i=0; i<face.ordinal(); i++) cast.replaceAll(Piece::turn);
+        }
     }
 
     /// The upper neck arches around the two journals, leaving the gear glass

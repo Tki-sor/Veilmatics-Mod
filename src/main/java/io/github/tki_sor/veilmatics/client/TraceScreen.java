@@ -52,6 +52,10 @@ public final class TraceScreen extends AbstractContainerScreen<TraceMenu> implem
     private List<Graduation> divisions = List.of();
     private record Graduation(int x, Component tag) {}
 
+    private static final boolean JEI = net.neoforged.fml.ModList.get().isLoaded("jei");
+    public int point() { return cursor.point(); }
+    public int markTime() { return cursor.time(); }
+
     public TraceScreen(TraceMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, 264, 172);
         tape = menu.sheet();
@@ -208,7 +212,15 @@ public final class TraceScreen extends AbstractContainerScreen<TraceMenu> implem
         g.pose().pushMatrix();
         g.pose().translate(leftPos, topPos);
         g.blit(GuiPipeline.TEXTURED, SHEET, 0, 0, 0, 0, 264, 172, 264, 172);
-        WorkshopHud.text(g, title, 18, 8, 77, PAPER);
+        WorkshopHud.text(g, title, 18, 8, JEI ? 65 : 77, PAPER);
+        if (JEI && !tape.blank()) {
+            int edge = g.mouseX() - leftPos, height = g.mouseY() - topPos;
+            int tint = edge >= 9 && edge < 95 && height >= 4 && height < 19 ? PAPER : GOLD;
+            for (int i = 0; i < 3; i++) {
+                g.fill(87 + i, 9 + i, 88 + i, 14 - i, tint);
+                g.fill(91 + i, 9 + i, 92 + i, 14 - i, tint);
+            }
+        }
         ProcessArt.text(g, endLabel, 141, 8, 91, TINT);
         ProcessArt.text(g, absolute, 218, 8, 58, GOLD);
         drawRoll(g);

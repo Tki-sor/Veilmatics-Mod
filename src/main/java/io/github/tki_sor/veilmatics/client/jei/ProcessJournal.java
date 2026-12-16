@@ -16,6 +16,17 @@ public final class ProcessJournal {
     private static @Nullable Leaf current;
     private static List<Identifier> opening = List.of();
     private static @Nullable CamScore pattern;
+    private static TraceLookup.@Nullable Cue chart;
+
+    static void fromChart(TraceLookup.Cue entry, Runnable show) {
+        var parent = chart;
+        chart = entry;
+        try {
+            show.run();
+        } finally {
+            chart = parent;
+        }
+    }
 
     private ProcessJournal() {}
 
@@ -57,11 +68,13 @@ public final class ProcessJournal {
         var id = page.recipe.id();
         var previous = current.previews.putIfAbsent(id, page.preview());
         if (previous != null) page.restore(previous);
+        else if (current.chart != null && page instanceof TracePlate bench) bench.cue(current.chart);
         else if (current.pattern != null && page instanceof InterlockPlate bench) bench.seed(current.pattern);
         else if (current.boosted.contains(id)) page.selectUpgrade(true);
     }
 
     private static final class Leaf {
+        final TraceLookup.@Nullable Cue chart = ProcessJournal.chart;
         final List<Identifier> boosted;
         final Map<Identifier, ProcessPreview> previews = new HashMap<>();
 

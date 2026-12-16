@@ -45,6 +45,30 @@ public final class Playback {
         return new Playback(sheet, scale == 4 ? NORMAL : scale * 2);
     }
 
+    /// A tick at the trailing end means the deck has released all contacts.
+    public int indexAt(int tick) {
+        if (tick < 0 || tick >= ticks()) return -1;
+        int low = 0, high = length() - 1;
+        while (low < high) {
+            int mid = (low + high + 1) >>> 1;
+            if (at(mid) <= tick) low = mid;
+            else high = mid - 1;
+        }
+        return low;
+    }
+
+    /// -1 denotes either the idle frame (cursor) or all signals (lane).
+    public int step(int cursor, int lane, boolean forward) {
+        int direction = forward ? 1 : -1;
+        int at = cursor < 0 ? length() : cursor;
+        for (int seek = 1; seek <= length() + 1; seek++) {
+            int i = Math.floorMod(at + seek * direction, length() + 1);
+            if (lane < 0 || i > 0 && i < length() && sheet.moved(i, lane))
+                return i == length() ? -1 : i;
+        }
+        return cursor;
+    }
+
     /// Four little-endian nibbles in N E S W order. The top of the drawing
     /// follows the green tab on the deck, not the player's camera.
     public int drive(int index, int green) {

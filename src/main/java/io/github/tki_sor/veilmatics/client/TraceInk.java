@@ -3,6 +3,8 @@ package io.github.tki_sor.veilmatics.client;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.TraceRollItem;
 import io.github.tki_sor.veilmatics.simulation.TraceRoll;
+import io.github.tki_sor.veilmatics.simulation.Playback;
+import java.util.function.IntUnaryOperator;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.Font;
@@ -26,6 +28,16 @@ public final class TraceInk {
     final int start, length;
 
     TraceInk(TraceRoll tape, int start, int length, int width, int stride, int rise) {
+        this(tape, tape::time, start, length, width, stride, rise);
+    }
+
+    /// The playback head may stretch same-tick transitions. Its chart must
+    /// use the exact same per-contact schedule as the physical reproducer.
+    public TraceInk(Playback deck, int width, int stride, int rise) {
+        this(deck.sheet(), deck::at, 0, Math.max(1, deck.ticks()), width, stride, rise);
+    }
+
+    private TraceInk(TraceRoll tape, IntUnaryOperator timing, int start, int length, int width, int stride, int rise) {
         this.start = start;
         this.length = length;
         var pen = new ArrayList<Stroke>();
@@ -35,7 +47,7 @@ public final class TraceInk {
             int x = 0, y = base - rise * tape.level(first, side) / 15;
             for (int i = first + 1; i <= tape.changes(); i++) {
                 if (!tape.moved(i, side)) continue;
-                int time = tape.time(i);
+                int time = timing.applyAsInt(i);
                 if (time > start + length) break;
                 int next = Math.clamp(Math.round((time - start) * (width - 1f) / length), 0, width - 1);
                 int level = base - rise * tape.level(i, side) / 15;
@@ -50,9 +62,9 @@ public final class TraceInk {
         strokes = List.copyOf(pen);
     }
 
-    static int light(int pin) { return LIT[pin]; }
+    public static int light(int pin) { return LIT[pin]; }
 
-    void draw(GuiGraphicsExtractor g, int x, int y, int focus) {
+    public void draw(GuiGraphicsExtractor g, int x, int y, int focus) {
         for (int i = 0; i < strokes.size(); i++) {
             var s = strokes.get(i);
             int mark = INK[s.lane];

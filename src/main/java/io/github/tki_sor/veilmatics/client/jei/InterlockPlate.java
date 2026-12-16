@@ -44,7 +44,7 @@ final class InterlockPlate extends ProcessPlate {
     private RelayStrip strip;
 
     static List<MachineRecipe> recipes() {
-        return List.of(sample(false), sample(true), FloatPlate.lesson(), ShuttlePlate.lesson(), BellPlate.lesson());
+        return List.of(sample(false), sample(true), FloatPlate.lesson(), ShuttlePlate.lesson(), BellPlate.lesson(), TracePlate.lesson());
     }
 
     private static MachineRecipe sample(boolean fluid) {

@@ -5,6 +5,7 @@ import static io.github.tki_sor.veilmatics.client.jei.MachineRecipe.text;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.client.CamDrumScreen;
+import io.github.tki_sor.veilmatics.client.TraceScreen;
 import io.github.tki_sor.veilmatics.client.Fieldbook;
 import io.github.tki_sor.veilmatics.client.MachinePortsScreen;
 import io.github.tki_sor.veilmatics.server.PowerProbeItem;
@@ -33,6 +34,7 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
         registration.addGlobalGuiHandler(new FieldbookLookup());
         registration.addGuiContainerHandler(MachinePortsScreen.class, new MachineLookup());
         registration.addGuiContainerHandler(CamDrumScreen.class, new CamDrumLookup());
+        registration.addGuiContainerHandler(TraceScreen.class, new TraceLookup());
     }
 
     @Override public void onRuntimeAvailable(IJeiRuntime runtime) {
@@ -61,6 +63,9 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
         registration.addItemStackInfo(List.of(new ItemStack(Items.PAPER),
                         new ItemStack(ContentRegistry.CAM_DRUM_ITEM.get()), new ItemStack(ContentRegistry.PUNCHED_STRIP.get())),
                 text("interlock.punch"), text("interlock.readback"));
+        registration.addItemStackInfo(List.of(new ItemStack(Items.PAPER),
+                new ItemStack(ContentRegistry.CHART_RECORDER_ITEM.get()), new ItemStack(ContentRegistry.TRACE_ROLL.get()),
+                new ItemStack(ContentRegistry.TAPE_DECK_ITEM.get())), text("trace.instructions"), text("trace.once"));
         fitting(registration, Items.BARREL, "store");
         fitting(registration, Items.COMPARATOR, "dose");
         fitting(registration, Items.IRON_TRAPDOOR, "fin");

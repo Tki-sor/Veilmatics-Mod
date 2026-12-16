@@ -14,6 +14,7 @@ import io.github.tki_sor.veilmatics.server.DoseMeter;
 import io.github.tki_sor.veilmatics.server.DoseMeterBlock;
 import io.github.tki_sor.veilmatics.server.PortPlan;
 import io.github.tki_sor.veilmatics.server.FinBankBlock;
+import io.github.tki_sor.veilmatics.server.HeatBridgeBlock;
 import io.github.tki_sor.veilmatics.server.FloatSwitch;
 import io.github.tki_sor.veilmatics.server.FloatSwitchBlock;
 import io.github.tki_sor.veilmatics.server.FloatSwitchMenu;
@@ -77,6 +78,7 @@ public final class HydraulicGameTests {
     private static final Identifier SEAM = id("hydraulic_span_refit");
     private static final Identifier SHUTTLE = id("hydraulic_shuttle");
     private static final Identifier FINS = id("hydraulic_exhaust");
+    private static final Identifier CAPTURE = id("hydraulic_recuperator");
     private static final Identifier FLOAT = id("hydraulic_float_switch");
     private static final Identifier RELAY = id("hydraulic_relay_metered");
     private static final Identifier MILL = id("hydraulic_pump_rest");
@@ -106,6 +108,7 @@ public final class HydraulicGameTests {
             registry.register(MILL, HydraulicGameTests::mill);
             registry.register(SHUTTLE, HydraulicGameTests::shuttle);
             registry.register(FINS, HydraulicGameTests::fins);
+            registry.register(CAPTURE, HydraulicGameTests::recuperate);
             registry.register(FLOAT, HydraulicGameTests::floats);
             registry.register(RELAY, HydraulicGameTests::relay);
             registry.register(METERS, HydraulicGameTests::meters);
@@ -121,8 +124,8 @@ public final class HydraulicGameTests {
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(ROLLBACK);
-        for (var test : List.of(ROLLBACK, FACES, PRIORITY, LAVA, RESERVE, COMMIT, TEMPER, HEAD, SEAM, MILL, METERS, SURVEY, PANEL, SOCKETS, DRIVE, GRID, VIEW, QUENCH, RELAY, FLOAT, SHUTTLE, FINS)) {
-            var data = new TestData<>(environment, id("press_test"), test.equals(QUENCH) ? 400 : 200, 0, true);
+        for (var test : List.of(ROLLBACK, FACES, PRIORITY, LAVA, RESERVE, COMMIT, TEMPER, HEAD, SEAM, MILL, METERS, SURVEY, PANEL, SOCKETS, DRIVE, GRID, VIEW, QUENCH, RELAY, FLOAT, SHUTTLE, FINS, CAPTURE)) {
+            var data = new TestData<>(environment, id("press_test"), test.equals(CAPTURE) ? 560 : test.equals(QUENCH) ? 400 : 200, 0, true);
             event.registerTest(test, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, test), data));
         }
     }
@@ -652,6 +655,79 @@ public final class HydraulicGameTests {
         t.assertValueEqual(menu.lavaMb(), lava, "retained heat");
         var bin = t.getBlockEntity(CELL.north(), BarrelBlockEntity.class);
         t.assertValueEqual(bin.countItem(Items.COBBLESTONE), stones, "four stones per delivery");
+    }
+
+    /// Five genuine burns. The first four fill the cells; the fifth remains
+    /// in a sealed one-bucket tank until a real, fuel-less furnace needs heat.
+    private static void recuperate(GameTestHelper t) {
+        var tank = PIPE.west();
+        var boiler = tank.above();
+        var furnace = PIPE.east();
+        var latch = PIPE.south();
+        t.setBlock(tank, SURGE_TANK.get());
+        for (var side : List.of(NORTH, SOUTH, WEST, DOWN)) t.setBlock(tank.relative(side), Blocks.STONE);
+        t.setBlock(boiler, STEAM_GENERATOR.get());
+        t.setBlock(boiler.above(), Blocks.BARREL);
+        t.setBlock(PIPE, RECUPERATOR.get().defaultBlockState().setValue(HeatBridgeBlock.FACING, EAST));
+        t.setBlock(furnace, ALLOY_FURNACE.get());
+        t.setBlock(furnace.south(), Blocks.BARREL);
+        t.setBlock(furnace.north(), Blocks.BARREL);
+        var fuel = t.getBlockEntity(boiler.above(), BarrelBlockEntity.class);
+        var inlet = t.getBlockEntity(furnace.south(), BarrelBlockEntity.class);
+        var out = t.getBlockEntity(furnace.north(), BarrelBlockEntity.class);
+        fuel.setItem(0, new ItemStack(Items.COAL, 6));
+        fuel.setItem(1, new ItemStack(ETCHED_CRYSTAL.get()));
+        insert(t, tap(t, tank, DOWN), water(), 1000, 1000);
+        insert(t, tap(t, boiler, SOUTH), water(), 1000, 1000);
+        var level = t.getLevel();
+        var origin = t.absolutePos(tank);
+        var lens = operator(t, origin);
+        t.assertTrue(MachinePortsMenu.open(lens, origin), "tank instruments");
+        var view = (MachinePortsMenu) lens.containerMenu;
+        final class Bill {
+            int deliveries;
+            void pulse() {
+                var machine = origin.above();
+                int burns = deliveries == 0 ? 0 : Math.ceilDiv(deliveries, SteamGeneratorBlock.PULSES_PER_BATCH);
+                t.assertTrue(SteamGeneratorBlock.canDraw(level, machine, NORTH), "ready at " + deliveries);
+                view.broadcastChanges();
+                t.assertValueEqual(view.hotPlates(), Math.min(4, burns), "reading cannot add heat");
+                t.assertTrue(SteamGeneratorBlock.draw(level, machine, NORTH), "pulse " + deliveries);
+                deliveries++;
+                int actual = Math.ceilDiv(deliveries, SteamGeneratorBlock.PULSES_PER_BATCH);
+                view.broadcastChanges();
+                t.assertValueEqual(fuel.countItem(Items.COAL), 6 - actual, "fuel");
+                t.assertValueEqual(view.regenerators(), 1, "one real sink");
+                t.assertValueEqual(view.hotPlates(), Math.min(4, actual), "capture once per burn");
+                t.assertValueEqual(view.freePlates(), Math.max(0, 4 - actual), "remaining cells");
+                t.assertValueEqual(view.jacketHeatJ() + view.hotPlates() * 16_000, actual * 16_000, "no duplicate heat");
+                t.assertValueEqual(view.waterMb(), 1000, "retained coolant");
+                t.assertValueEqual(stored(t, boiler), 1000, "retained prime");
+            }
+        }
+        var bill = new Bill();
+        var sequence = t.startSequence();
+        for (int i = 0; i < 4 * SteamGeneratorBlock.PULSES_PER_BATCH + 1; ++i)
+            sequence.thenExecuteAfter(SteamGeneratorBlock.INTERVAL + 1, bill::pulse);
+        sequence.thenExecute(() -> {
+            t.setBlock(latch, Blocks.REDSTONE_BLOCK);
+            inlet.setItem(0, new ItemStack(IRON_PLATE.get(), 2));
+        }).thenExecuteAfter(18, () -> {
+            view.broadcastChanges();
+            t.assertValueEqual(view.hotPlates(), 4, "locked cells remain charged");
+            t.assertValueEqual(inlet.countItem(IRON_PLATE.get()), 2, "receiver blocked");
+            t.assertValueEqual(view.jacketHeatJ(), 16_000, "full jacket");
+            t.setBlock(latch, Blocks.AIR);
+        }).thenExecuteAfter(28, () -> {
+            view.broadcastChanges();
+            t.assertValueEqual(view.hotPlates(), 1, "one fifth charge reclaimed after the furnace opens");
+            t.assertValueEqual(view.jacketHeatJ(), 0, "not stored twice");
+            t.assertValueEqual(inlet.countItem(IRON_PLATE.get()), 1, "preheated one plate");
+        }).thenExecuteAfter(96, () -> {
+            t.assertValueEqual(out.countItem(STEEL_PLATE.get()), 1, "one net steel plate with no extra fuel");
+            t.assertValueEqual(fuel.countItem(Items.COAL), 1, "boiler spent only its five coal");
+            t.assertValueEqual(fuel.countItem(ETCHED_CRYSTAL.get()), 1, "condensing module was not fuel");
+        }).thenSucceed();
     }
 
     /// The east fin bank is the only heat path. Alter its *third* segment
