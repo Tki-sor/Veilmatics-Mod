@@ -10,6 +10,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import io.github.tki_sor.veilmatics.server.SpanMastBlock;
 import io.github.tki_sor.veilmatics.server.RidgeTurbineBlock;
+import io.github.tki_sor.veilmatics.server.YardLightBlock;
+import io.github.tki_sor.veilmatics.simulation.YardBeam;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -210,6 +212,8 @@ public final class WorkshopOverlay {
             if (WorkshopPlan.preview().isEmpty()) OpticalGuide.hover(pos, state);
         } else if (state.is(ContentRegistry.SPAN_MAST.get())) {
             overhead(pos, state, false);
+        } else if (state.getBlock() instanceof YardLightBlock || state.getBlock() instanceof YardLightBlock.Receiver) {
+            beamGuide(pos, state, false);
         } else if (PlanPlacement.frontOutputMachine(state)) {
             facingArrow(Vec3.atCenterOf(pos), state.getValue(BlockStateProperties.HORIZONTAL_FACING), 0xffffbf33);
         }
@@ -252,6 +256,27 @@ public final class WorkshopOverlay {
     // 只读预览状态。按模型的 1/16 格尺寸保留主要轮廓，避免每个虚影重建完整模型。
     /// Sketch only a possible single span, not a line of ghosts in the
     /// construction queue. A shaft or a wall cuts the guides off immediately.
+    /// The same sight check powers the reflector and the planning ray.
+    /// Draw on a prospective part, never across a running yard at rest.
+    private static void beamGuide(BlockPos pos, BlockState state, boolean placing) {
+        var level = Minecraft.getInstance().level;
+        if (level == null) return;
+        Direction face = state.getValue(YardLightBlock.FACING);
+        boolean dish = state.getBlock() instanceof YardLightBlock.Receiver;
+        int reach = YardLightBlock.reach(level, pos, face, dish);
+        Vec3 base = Vec3.atCenterOf(pos).add(0, .085, 0);
+        facingArrow(Vec3.atCenterOf(pos), face, reach > 0 ? 0xff77eacc : 0xffffc16c);
+        if (!placing && reach <= 0) return;
+        int distance = reach == 0 ? YardBeam.REACH : Math.abs(reach);
+        int color = reach > 0 ? 0xd070e7c8 : reach < 0 ? 0xaadc815c : 0xbfecc884;
+        Vec3 end = base.relative(face, distance);
+        Gizmos.line(base.relative(face, .4), end.relative(face, -.32), color, 1.75f);
+        if (reach != 0) {
+            Gizmos.cuboid(new AABB(end.add(-.3, -.3, -.3), end.add(.3, .3, .3)), GizmoStyle.strokeAndFill(color, 1.4f, 0));
+        }
+        if (dish) facingArrow(base.relative(face, -.54), face.getOpposite(), 0xffec7054);
+    }
+
     private static void overhead(BlockPos pos, BlockState state, boolean building) {
         var level = Minecraft.getInstance().level;
         if (level == null) return;
@@ -326,6 +351,10 @@ public final class WorkshopOverlay {
             state.getShape(EmptyBlockGetter.INSTANCE, pos).forAllBoxes((x, y, z, u, v, w) ->
                     Gizmos.cuboid(new AABB(x, y, z, u, v, w).move(pos), style).setAlwaysOnTop());
             overhead(pos, state, WorkshopPlan.preview().size() == 1);
+        } else if (state.getBlock() instanceof YardLightBlock || state.getBlock() instanceof YardLightBlock.Receiver) {
+            state.getShape(EmptyBlockGetter.INSTANCE, pos).forAllBoxes((x, y, z, u, v, w) ->
+                    Gizmos.cuboid(new AABB(x, y, z, u, v, w).move(pos), style));
+            beamGuide(pos, state, WorkshopPlan.preview().size() == 1);
         } else if (state.is(ContentRegistry.MECHANICAL_PRESS.get())) {
             press(center, state.getValue(BlockStateProperties.HORIZONTAL_FACING), style);
         } else if (state.is(ContentRegistry.MOON_INFUSER.get()) || state.is(ContentRegistry.SLUICE.get())) {

@@ -49,6 +49,7 @@ public final class PickingEntity extends BlockEntity {
     private boolean called;
     private boolean busy;
     private State phase = State.BLANK;
+    private long edition;
     private long lastStroke = Long.MIN_VALUE;
 
     public PickingEntity(BlockPos pos, BlockState state) {
@@ -93,6 +94,7 @@ public final class PickingEntity extends BlockEntity {
         boolean edge = signal && !high;
         high = signal;
         if (edge && target != Items.AIR && !called && !busy && !onTable()) {
+            edition++;
             called = true;
             server.blockEntityChanged(worldPosition);
             server.scheduleTick(worldPosition, getBlockState().getBlock(), 10);
@@ -118,6 +120,7 @@ public final class PickingEntity extends BlockEntity {
     void sample(ServerLevel server, ServerPlayer worker, ItemStack stack) {
         if (busy || onTable()) return;
         called = false;
+        edition++;
         target = stack.getItem();
         requested = stack.getCount();
         inspect(server, worker);
@@ -126,6 +129,7 @@ public final class PickingEntity extends BlockEntity {
 
     void clear(ServerLevel server) {
         if (busy || onTable()) return;
+        edition++;
         target = Items.AIR;
         requested = total = missing = 0;
         phase = State.BLANK;
@@ -204,6 +208,7 @@ public final class PickingEntity extends BlockEntity {
         try {
             if (target != Items.AIR && !onTable() && !order(server, player, false)) return false;
             if (!linked(server)) return false;
+            edition++;
             var provider = new SimpleMenuProvider((id, inv, user) -> new DeskGrid(id, inv, this, server),
                     getBlockState().getBlock().getName());
             if (player.openMenu(provider).isEmpty() || !(player.containerMenu instanceof DeskGrid grid)
@@ -228,10 +233,12 @@ public final class PickingEntity extends BlockEntity {
     /// handling all remain in force. Item ownership moves, never copies.
     private static final class DeskGrid extends CraftingMenu {
         final PickingEntity bench;
+        private long edition;
 
         DeskGrid(int id, Inventory inv, PickingEntity bench, ServerLevel server) {
             super(id, inv, ContainerLevelAccess.create(server, bench.worldPosition));
             this.bench = bench;
+            this.edition = bench.edition;
         }
 
         @Override public boolean stillValid(Player player) {
@@ -243,7 +250,8 @@ public final class PickingEntity extends BlockEntity {
 
         /// Bootstrap a first machine without owning one: the player's
         /// learned recipe book can supply the sample. Only an explicit
-        /// shift-selection on an unassigned, empty bench can take from bins.
+        /// shift-selection on an empty grid can take from bins. If another
+        /// worker opened or changed the order, this grid loses that privilege.
         /// Re-resolve the canonical recipe from the server registry. Never
         /// trust ingredients, amounts, or a player-supplied item stack.
         @Override public PostPlaceAction handlePlacement(boolean all, boolean creative, RecipeHolder<?> recipe,
@@ -251,12 +259,13 @@ public final class PickingEntity extends BlockEntity {
             if (!(owner() instanceof ServerPlayer worker) || worker.containerMenu != this
                     || worker.getInventory() != inventory || worker.level() != server || !stillValid(worker))
                 return PostPlaceAction.NOTHING;
-            if (all && craftSlots.isEmpty() && !bench.busy && bench.target == Items.AIR
+            if (all && craftSlots.isEmpty() && !bench.busy && edition == bench.edition
                     && !bench.onTable() && worker.getRecipeBook().contains(recipe.id())) {
                 Item sample = BuiltInRegistries.ITEM.getOptional(recipe.id().identifier()).orElse(Items.AIR);
                 if (sample != Items.AIR && PickSheet.find(server, sample, 1) != null) {
                     bench.busy = true;
                     try {
+                        edition = ++bench.edition;
                         bench.target = sample;
                         bench.requested = 1;
                         if (!bench.order(server, worker, false)) {

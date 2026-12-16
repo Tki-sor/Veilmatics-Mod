@@ -18,10 +18,10 @@ EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "me
 CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "supply_yoke", "span_mast", "gravity_winch", "weight_frame", "powered_mine", "power_accumulator", "tally_counter", "stock_sensor", "moon_cell_generator",
           "metered_feeder", "electric_motor", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "surge_tank",
-          "service_deck", "guard_rail", "work_lamp", "line_semaphore", "call_board", "tape_deck", "chart_recorder", "gap_watch", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "bridge_crane", "crane_stop")
+          "service_deck", "guard_rail", "work_lamp", "yard_light", "yard_lens", "line_semaphore", "call_board", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "bridge_crane", "crane_stop")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
 PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "fin_bank", "dose_meter", "float_switch", "shuttle_valve",
-                      "relay_pump", "stock_gate", "landing_head", "pairing_drum", "crane_rail", "bander", "picking_bench")
+                      "relay_pump", "lava_ladle", "stock_gate", "landing_head", "pairing_drum", "crane_rail", "bander", "picking_bench")
 BLOCKS = (*CRAFTED_BLOCKS, *PLACEMENT_VARIANTS)
 ITEMS = ("iron_plate", "moon_steel", "steel_plate", "moon_cell", "charged_moon_cell", "moon_drive", "etched_crystal",
          "arcane_chip", "resonant_flux", "geologic_sampler", "power_probe", "trace_roll", "punched_strip", "parcel")
@@ -350,6 +350,12 @@ def check_blockstates():
     horizontal("electric_motor", lambda work: ["electric_motor" + ("_reserve" if work else "")], work=range(18))
     horizontal("flywheel_starter", lambda stage: ["flywheel_starter"], stage=range(7))
     horizontal("gravity_winch", lambda: ["gravity_winch"])
+    horizontal("yard_light", lambda mode, stage: [
+        "yard_light", f"yard_switch_{mode}",
+        *(f"yard_beam_{i}" + ("_lit" if stage > i else "") for i in range(3)),
+        "yard_pilot_lit" if stage == 4 else "yard_pilot"
+    ], mode=range(3), stage=range(5))
+    horizontal("yard_lens", lambda lit: ["yard_lens", "yard_glass_lit" if lit else "yard_glass"], lit=boolean)
     compare("weight_frame", lambda head, pinned, released: [
         rotation("weight_frame"), *([rotation("weight_frame_head")] if head else []),
         *([rotation("weight_frame_free" if released else "weight_frame_catch")] if pinned else []),
@@ -429,6 +435,7 @@ def check_blockstates():
         *(["powered_mine_sort_junction"] if sorting else []),
     ], spent=boolean, rear_bore=boolean, sorting=boolean)
     horizontal("relay_pump", lambda gear: ["relay_pump"], gear=range(3))
+    horizontal("lava_ladle", lambda: ["lava_ladle"])
     horizontal("stacker", lambda: ["stacker"])
     horizontal("bander", lambda: ["bander"])
     horizontal("picking_bench", lambda: ["picking_bench"])
@@ -441,6 +448,11 @@ def check_blockstates():
         *(rotation(f"call_{stage}", y=90 * i) for i, stage in enumerate((north, east, south, west))),
         *([rotation("call_mute")] if damped else []),
     ], north=range(4), east=range(4), south=range(4), west=range(4), damped=boolean)
+    compare("tape_splicer", lambda spools: [
+        rotation("tape_splicer"),
+        *([rotation("splicer_a")] if spools & 1 else []),
+        *([rotation("splicer_b")] if spools & 2 else []),
+    ], spools=range(4))
     compare("tape_deck", lambda mode, green: [
         rotation("tape_deck"), rotation("deck_terminals", y=90 * green), rotation(f"deck_play_{mode}"),
     ], mode=range(3), green=range(4))

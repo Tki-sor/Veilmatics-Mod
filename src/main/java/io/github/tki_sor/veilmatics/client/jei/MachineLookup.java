@@ -54,6 +54,9 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
             MachinePortsScreen screen, double mouseX, double mouseY) {
         if (screen.draggingFloat()) return List.of();
         var menu = screen.getMenu();
+        if (screen.showingInstruments() && menu.machine() == PortStencil.TANK && menu.regenerators() > 0
+                && InstrumentArea.RECUPERATOR.hit(mouseX, mouseY))
+            return List.of(new Recovery(menu.hotPlates(), menu.freePlates(), Integer.bitCount(menu.jacketVentMask() & 63)));
         if (screen.showingInstruments() && menu.machine() == PortStencil.TANK
                 && menu.jacketDiagram() >= 0 && InstrumentArea.JACKET.hit(mouseX,mouseY))
             return List.of(new Jacket(menu.waterMb(), menu.jacketDiagram(), menu.jacketHeatJ(),
@@ -92,6 +95,21 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
         @Override public void onClick(IFocusFactory ignored, IRecipesGui gui) {
             MachineBook.open(Machine.STEAM_POWER.recipeId("surge_cooling"), page -> {
                 if (page instanceof CoolingPlate tank) tank.selectJacket(water, vents, heat, fitted, ducts);
+            });
+        }
+    }
+
+    /// This is a one-bank lesson, not an inventory snapshot. Copy only the air
+    /// setting (the other two faces of this demonstration have fixed equipment).
+    private record Recovery(int hot, int free, int open) implements IGuiClickableArea {
+        @Override public Rect2i getArea() { return InstrumentArea.RECUPERATOR.area(0,0); }
+        @Override public void getTooltip(ITooltipBuilder tip) {
+            tip.add(MachineRecipe.text("recover.real", hot, free));
+            tip.add(MachineRecipe.text("recover.try"));
+        }
+        @Override public void onClick(IFocusFactory ignored, IRecipesGui gui) {
+            MachineBook.open(Machine.STEAM_POWER.recipeId("heat_bank"), page -> {
+                if (page instanceof RecoveryPlate bank) bank.showCooling(open);
             });
         }
     }

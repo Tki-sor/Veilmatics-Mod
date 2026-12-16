@@ -39,6 +39,14 @@ public final class TraceRollItem extends Item {
         return stack;
     }
 
+    @Override public Component getName(ItemStack stack) {
+        return switch (read(stack).end()) {
+            case EMPTY -> Component.translatable("splice.veilmatics.blank");
+            case SPLICE -> Component.translatable("splice.veilmatics.product");
+            default -> Component.translatable("splice.veilmatics.original");
+        };
+    }
+
     @Override public Optional<TooltipComponent> getTooltipImage(ItemStack stack) {
         var chart = read(stack);
         return chart.blank() ? Optional.empty() : Optional.of(new Proof(chart));

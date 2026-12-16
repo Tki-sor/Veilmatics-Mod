@@ -10,7 +10,7 @@ import static io.github.tki_sor.veilmatics.client.SeatCasting.Finish.*;
 /// a north-facing machine. Keep clear of the turbine, the crank slide and the
 /// pass-through billet; the pipe's retaining flange ends on the other side.
 final class SeatCasting {
-    enum Mill { CELL, BOILER, FURNACE, PUMP, RELAY, QUENCH }
+    enum Mill { CELL, BOILER, FURNACE, PUMP, RELAY, QUENCH, LADLE }
     enum Finish { IRON, BLACK, BRASS, TEAL }
     record Piece(float x, float y, float z, float w, float h, float d, Finish finish, boolean detail) {
         Piece turn() {
@@ -50,7 +50,15 @@ final class SeatCasting {
         if (mill == Mill.BOILER) boiler(cast, face);
         else if (mill == Mill.PUMP) pump(cast, face);
         else if (mill == Mill.RELAY) relay(cast, face);
-        else if (mill == Mill.QUENCH) quench(cast, face);
+        else if (mill == Mill.LADLE && face == Port.UP) {
+            // The sleeve is carried on a yoke, not suspended on the moving bowl.
+            cast.add(new Piece(5.42f,15.47f,5.42f,5.16f,.49f,5.16f,BLACK,false));
+            cast.add(new Piece(5.88f,15.12f,5.88f,4.24f,.35f,4.24f,BRASS,true));
+            cast.add(new Piece(2.2f,14.97f,7.1f,11.6f,.4f,1.8f,IRON,false));
+            cast.add(new Piece(2.2f,13.75f,7.1f,1.16f,1.22f,1.8f,BLACK,false));
+            cast.add(new Piece(12.64f,13.75f,7.1f,1.16f,1.22f,1.8f,BLACK,false));
+        }
+        else if (mill == Mill.QUENCH || mill == Mill.LADLE) quench(cast, face);
         else furnace(cast, face);
         return List.copyOf(cast);
     }

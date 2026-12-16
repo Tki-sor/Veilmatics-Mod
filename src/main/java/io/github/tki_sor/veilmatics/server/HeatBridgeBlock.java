@@ -28,7 +28,7 @@ import org.jspecify.annotations.Nullable;
 
 /// 从合金炉出料或蒸汽机耗水点火中回收余热。
 public final class HeatBridgeBlock extends Block implements PowerProbeItem.LocalReadout {
-    static final int CAPACITY = 4;
+    static final int CAPACITY = io.github.tki_sor.veilmatics.simulation.CondensingJacket.BANK_SIZE;
     private static final int UPDATE = UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE;
     private static final String STATUS = "status.veilmatics.heat_bridge.";
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;

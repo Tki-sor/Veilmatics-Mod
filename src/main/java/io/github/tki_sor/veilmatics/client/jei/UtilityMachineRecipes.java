@@ -111,7 +111,13 @@ final class UtilityMachineRecipes {
                         text("steam.on_demand"), text("steam.loop")),
                 card(Machine.STEAM_POWER, "surge_cooling", "cooling.title",
                         List.of(), List.of(tank(), crystal), List.of(),
-                        ProcessStats.unpowered(duty.ticks() * 4), text("cooling.direct"), text("cooling.air")));
+                        ProcessStats.unpowered(duty.ticks() * 4), text("cooling.direct"), text("cooling.air")),
+                card(Machine.STEAM_POWER, "heat_bank", "recover.title", List.of(), List.of(
+                        stack(REAR, ContentRegistry.STEAM_GENERATOR_ITEM.get(), 1), crystal, tank(),
+                        stack(LEFT, ContentRegistry.RECUPERATOR_ITEM.get(), 1),
+                        stack(FRONT, ContentRegistry.ALLOY_FURNACE_ITEM.get(), 1)), List.of(),
+                        ProcessStats.unpowered(io.github.tki_sor.veilmatics.simulation.RecoveryTrial.TICKS),
+                        text("recover.guide"), text("recover.script")));
     }
 
     static List<MachineRecipe> condensing() {

@@ -1,0 +1,15 @@
+{
+  "model": {
+    "type": "minecraft:composite",
+    "models": [
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/lava_ladle"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/ladle_parked"
+      }
+    ]
+  }
+}

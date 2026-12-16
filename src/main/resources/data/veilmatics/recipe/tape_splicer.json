@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "S": "veilmatics:shaft",
+    "I": "veilmatics:iron_plate",
+    "F": "minecraft:shears",
+    "E": "veilmatics:etched_crystal"
+  },
+  "pattern": [
+    "S S",
+    "CFC",
+    "IEI"
+  ],
+  "result": {
+    "id": "veilmatics:tape_splicer",
+    "count": 1
+  }
+}

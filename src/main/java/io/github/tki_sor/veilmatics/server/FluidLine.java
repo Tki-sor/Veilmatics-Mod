@@ -40,18 +40,24 @@ final class FluidLine {
 
     private FluidLine(ServerLevel level) { this.level = level; }
 
-    static FluidLine fromPipe(ServerLevel level, BlockPos root) { return build(level, root, null); }
+    static FluidLine fromPipe(ServerLevel level, BlockPos root) { return build(level, root, null, false); }
 
     static FluidLine fromPump(ServerLevel level, BlockPos outlet, Direction supplySide) {
-        return build(level, outlet, supplySide);
+        return build(level, outlet, supplySide, true);
     }
 
-    private static FluidLine build(ServerLevel level, BlockPos root, @Nullable Direction from) {
+    /// The ladle references its real feed face for branch animation, without
+    /// claiming the graph for water. Other water sources still veto hot fills.
+    static FluidLine fromLadle(ServerLevel level, BlockPos outlet, Direction supplySide) {
+        return build(level, outlet, supplySide, false);
+    }
+
+    private static FluidLine build(ServerLevel level, BlockPos root, @Nullable Direction from, boolean waterSource) {
         var line = new FluidLine(level);
         if (!PowerCableBlock.activePosition(level, root)) return line;
         var first = PowerCableBlock.loaded(level, root);
         if (first == null || from != null && !FluidPipeBlock.inlet(level, root, first, from)) return line;
-        line.waterRoot = from != null;
+        line.waterRoot = waterSource;
         if (first.getBlock() instanceof FluidPipeBlock || from != null && first.getBlock() instanceof ShuttleValveBlock) {
             int passage = mask(first);
             if (from != null && (passage & (1 << from.ordinal())) == 0) return line;

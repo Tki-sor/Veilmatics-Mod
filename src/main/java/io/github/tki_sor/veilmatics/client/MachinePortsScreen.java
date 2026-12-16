@@ -266,6 +266,7 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
             g.text(font,status,x+235-font.width(status),y+8,copied < 0 ? 0xFFF48B66 : MARK,false);
         if (live.type() == PortStencil.VALVE) valve(g, live, x + 8, y + 81);
         if (live.type() == PortStencil.CONDENSER) QuenchGauge.draw(g, font, menu, x, y);
+        if (live.type() == PortStencil.LADLE) LadleGauge.draw(g, font, menu, x + 8, y + 67);
         if (live.type() == PortStencil.GRAVITY) WeightGauge.draw(g, menu, x + 8, y + 66);
         if (live.type() == PortStencil.PRESS && menu.editable())
             pressGauge.draw(g, font, menu.programCode(), x + 8, y + 66);

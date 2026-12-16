@@ -90,7 +90,7 @@ public final class FluidPipeBlock extends PipeBlock implements PowerProbeItem.Lo
             var relay = MachinePorts.resolve(level, pos, state);
             return relay.side(Role.WATER) == face || relay.side(Role.PRODUCT) == face;
         }
-        if (block instanceof RiverPumpBlock)
+        if (block instanceof RiverPumpBlock || block instanceof LavaLadleBlock)
             return MachinePorts.resolve(level, pos, state).side(Role.PRODUCT) == face;
         if (!(block instanceof ProcessBuffer.Host host) || host.tankCapacity() <= 0) return false;
         var ports = MachinePorts.resolve(level, pos, state);

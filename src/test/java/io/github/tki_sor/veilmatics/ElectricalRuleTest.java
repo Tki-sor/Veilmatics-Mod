@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics;
 
 import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.YardBeam;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.FeederShare;
 import io.github.tki_sor.veilmatics.simulation.FlywheelRule;
@@ -14,7 +15,28 @@ import java.util.Random;
 public final class ElectricalRuleTest {
     private ElectricalRuleTest() {}
 
+    private static void yardLight() {
+        for (int joules = -1; joules <= 100; joules++) {
+            int shutters = YardBeam.stage(joules);
+            if (shutters < 0 || shutters > 4 || (shutters == 4) != (joules >= 80))
+                throw new AssertionError("relay fired outside its budget: " + joules);
+            if (YardBeam.brightness(shutters) != (joules < 20 ? 0 : joules < 40 ? 8 : joules < 60 ? 12 : 15))
+                throw new AssertionError("lamp brightness: " + joules);
+        }
+        for (boolean night : new boolean[]{false, true}) {
+            for (boolean contact : new boolean[]{false, true}) {
+                if (YardBeam.switched(0, night, contact) != (night && !contact)
+                        || YardBeam.switched(1, night, contact) == contact
+                        || YardBeam.switched(2, night, contact) != contact)
+                    throw new AssertionError("lamp contacts");
+            }
+        }
+        if (YardBeam.demand(false) != 60 || YardBeam.demand(true) != 80)
+            throw new AssertionError("isolated pilot beam must draw no power");
+    }
+
     public static void main(String[] args) {
+        yardLight();
         check(Electrical.CABLE_W == 8_000 && Electrical.VOLTAGE * Electrical.CABLE_A == Electrical.CABLE_W);
         check(PowerWindow.LINE_J == 4_000 && PowerWindow.TICKS == 10);
         check(Electrical.workshopWatts(false) == 2_000 && Electrical.workshopWatts(true) == 4_000);

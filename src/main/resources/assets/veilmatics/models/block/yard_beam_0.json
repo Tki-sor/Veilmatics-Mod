@@ -1,0 +1,15 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/yard_steel",
+    "metal": "veilmatics:block/yard_steel",
+    "glass": "veilmatics:block/yard_optics"
+  },
+  "display": {"gui": {"rotation": [26,32,0], "scale": [0.81,0.81,0.81]}},
+  "elements": [
+    {"from": [2.8,4.95,2.75], "to": [13.2,7.65,5],
+      "faces": {"north":{"texture":"#glass","uv":[0,4,16,8]},"east":{"texture":"#metal","uv":[0,4,8,12]},"west":{"texture":"#metal","uv":[0,4,8,12]},"up":{"texture":"#metal","uv":[0,4,8,12]},"down":{"texture":"#metal","uv":[0,4,8,12]}}},
+    {"from": [2.76,6.64,2.48], "to": [13.24,7.5,2.75],
+      "faces": {"north":{"texture":"#metal","uv":[8,4,16,8]},"east":{"texture":"#metal","uv":[8,4,16,8]},"west":{"texture":"#metal","uv":[8,4,16,8]},"up":{"texture":"#metal","uv":[0,0,12,2]},"down":{"texture":"#metal","uv":[8,4,16,8]}}}
+  ]
+}

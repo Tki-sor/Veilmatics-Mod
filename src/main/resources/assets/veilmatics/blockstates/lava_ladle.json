@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/lava_ladle"
+    },
+    "facing=east": {
+      "model": "veilmatics:block/lava_ladle",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/lava_ladle",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/lava_ladle",
+      "y": 270
+    }
+  }
+}

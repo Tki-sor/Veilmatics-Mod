@@ -36,6 +36,7 @@ enum ProcessLayout {
     RESONATOR("resonance", ResonancePlate::slots, ResonancePlate::new),
     DISCHARGE("discharge", CellPowerPlate::slots, CellPowerPlate::new),
     TURBINE("steam", SteamPlate::slots, SteamPlate::new),
+    RECUPERATOR("recovery", RecoveryPlate::slots, RecoveryPlate::new),
     JACKET("cooling", CoolingPlate::slots, CoolingPlate::new),
     MAGMA("magma", LavaPlate::slots, LavaPlate::new),
     ROCK("condensing", CondensingPlate::slots, CondensingPlate::new),
@@ -102,6 +103,7 @@ enum ProcessLayout {
             case "warehousing/replenishment" -> HOIST;
             case "warehousing/banding" -> PACK;
             case "steam_power/surge_cooling" -> JACKET;
+            case "steam_power/heat_bank" -> RECUPERATOR;
             case "pumping/surge_buffer" -> SURGE;
             case "interlock/level" -> LEVEL;
             case "interlock/trace" -> TRACE;

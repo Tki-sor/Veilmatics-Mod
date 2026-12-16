@@ -1,0 +1,95 @@
+package io.github.tki_sor.veilmatics.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.util.LightCoordsUtil;
+
+/// A measured pour into the fixed sill, then out via the selected hot-line gland.
+/// Only the moving casting lives here. Both piers and the apron are chunk geometry.
+final class LadleWorks {
+    private static final int COPPER = 0xffc57646, GOLD = 0xffffc47a, PATINA = 0xff753c32;
+    private static final int INK = 0xff111b27, STEEL = 0xff415875, EDGE = 0xff96afba;
+    private static final int MELT = 0xffff9a30, FIRE = 0xffffdb83, DEEP = 0xffac3c21;
+
+    private LadleWorks() {}
+
+    static void submit(VesselRenderer.State s, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
+        double d2 = s.blockPos.distToCenterSqr(camera.pos);
+        if (d2 > 56*56) return;
+        var eye = SolidView.facing(camera.pos.x-s.blockPos.getX()-.5, camera.pos.y-s.blockPos.getY()-.5,
+                camera.pos.z-s.blockPos.getZ()-.5, s.facing.getStepX(), s.facing.getStepZ());
+        var stroke = s.active ? LadleStroke.at(s.phase) : LadleStroke.PARKED;
+        poses.pushPose();
+        poses.translate(.5f,0,.5f);
+        poses.rotateDegrees(Axis.YP, switch (s.facing) {
+            case EAST -> -90f;
+            case WEST -> 90f;
+            case SOUTH -> 180f;
+            default -> 0f;
+        });
+        poses.scale(.0625f,.0625f,.0625f);
+        poses.translate(0,LadleStroke.PIVOT,0);
+        out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose,sink) -> {
+            double dy = eye.y()-LadleStroke.PIVOT, dz = eye.z()-8;
+            float c = (float) Math.cos(stroke.angle()), sn = (float) Math.sin(stroke.angle());
+            int hot = LightCoordsUtil.lightCoordsWithEmission(s.lightCoords,11);
+            if (stroke.stream() > 0) {
+                float z = -4.05f*c+.18f*sn, h = .18f*c-4.05f*sn;
+                float width = stroke.stream()*.63f;
+                var local = new SolidView(eye.x()-8, dy, dz);
+                LiquidMesh.solid(local, pose,sink,hot,-width,-3.78f,z-.31f,width,h+.06f,z+.06f,FIRE,MELT,DEEP);
+                if (d2 < 22*22) LiquidMesh.solid(local,pose,sink,hot,-width,-3.77f,z-.38f,-width*.37f,h,z-.30f,
+                        FIRE,FIRE,DEEP);
+            }
+            var tilted = pose.copy();
+            tilted.rotate(Axis.XP,stroke.angle());
+            var view = new SolidView(eye.x()-8, dy*c+dz*sn, dz*c-dy*sn);
+            var cup = new Bowl(view,tilted,sink,s.lightCoords);
+            cup.casting(d2 < 27*27);
+            if (stroke.farZ() > -LadleStroke.EDGE) cup.surface(stroke,hot);
+        });
+        poses.popPose();
+    }
+
+    private record Bowl(SolidView eye, PoseStack.Pose pose, VertexConsumer sink, int light) {
+        private void plate(float x,float y,float z,float u,float v,float w,int up,int side) {
+            LiquidMesh.solid(eye,pose,sink,light,x,y,z,u,v,w,up,side,INK);
+        }
+
+        void casting(boolean detail) {
+            plate(-4.5f,-.45f,-.45f,-3.4f,.45f,.45f,EDGE,STEEL);
+            plate(3.4f,-.45f,-.45f,4.5f,.45f,.45f,EDGE,STEEL);
+            plate(-3.4f,-1.5f,-2.75f,3.4f,-1,2.75f,INK,PATINA);
+            plate(-3.4f,-1,-2.75f,-2.8f,1,2.75f,GOLD,COPPER);
+            plate(2.8f,-1,-2.75f,3.4f,1,2.75f,GOLD,COPPER);
+            plate(-2.8f,-1,2.15f,2.8f,1,2.75f,GOLD,COPPER);
+            plate(-2.8f,-1,-2.75f,-1.1f,1,-2.15f,GOLD,COPPER);
+            plate(1.1f,-1,-2.75f,2.8f,1,-2.15f,GOLD,COPPER);
+            plate(-1.1f,-1,-2.75f,1.1f,.2f,-2.15f,COPPER,PATINA);
+            plate(-1.1f,-.25f,-4.05f,1.1f,.2f,-2.75f,COPPER,PATINA);
+            if (detail) {
+                plate(-1.4f,-.1f,-4.05f,-1.1f,.6f,-2.75f,GOLD,COPPER);
+                plate(1.1f,-.1f,-4.05f,1.4f,.6f,-2.75f,GOLD,COPPER);
+                plate(-3.5f,.15f,-1.35f,-2.8f,1.2f,1.35f,EDGE,STEEL);
+                plate(2.8f,.15f,-1.35f,3.5f,1.2f,1.35f,EDGE,STEEL);
+            }
+        }
+
+        void surface(LadleStroke stroke, int hot) {
+            for (int i = 0; i < 4; ++i) {
+                boolean rear = i == 1 || i == 2;
+                sink.addVertex(pose,i < 2 ? -2.8f : 2.8f,rear ? stroke.farY() : stroke.nearY(),
+                                rear ? stroke.farZ() : -LadleStroke.EDGE)
+                        .setColor(rear ? DEEP : MELT).setUv(LiquidMesh.WHITE,LiquidMesh.WHITE)
+                        .setOverlay(OverlayTexture.NO_OVERLAY).setLight(hot).setNormal(pose,0,1,0);
+            }
+            if (stroke.stream() > 0)
+                LiquidMesh.cap(pose,sink,hot,-.9f,.222f,-4.06f,.9f,-2.16f,FIRE);
+        }
+    }
+}

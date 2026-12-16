@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "G": "minecraft:glass",
+    "E": "veilmatics:etched_crystal",
+    "R": "minecraft:redstone",
+    "S": "veilmatics:steel_plate"
+  },
+  "pattern": [
+    " G ",
+    "GEG",
+    "SRS"
+  ],
+  "result": {
+    "id": "veilmatics:yard_lens",
+    "count": 1
+  }
+}

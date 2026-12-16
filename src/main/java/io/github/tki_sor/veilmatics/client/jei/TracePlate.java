@@ -101,6 +101,11 @@ final class TracePlate extends ProcessPlate {
         playback.seek((deck.at(i) + hold + .25) / deck.ticks(), now());
     }
 
+    private Component spool() {
+        return source() == TAKEN && preview().chart.end() == TraceRoll.End.SPLICE
+                ? Component.translatable("chart.veilmatics.end.splice") : LABELS[source()];
+    }
+
     private int source() { return preview().setting(0, WATER); }
     private int anchor() { return preview().setting(2, 0); }
     private static Component duration(double ticks) {
@@ -185,7 +190,7 @@ final class TracePlate extends ProcessPlate {
             if (overKey(LANE + i)) focus = i;
             if (overKey(PIN + i)) focus = (i - anchor()) & 3;
         }
-        ProcessArt.text(g, LABELS[source()], 55, 28, 41, overKey(SOURCE) ? GOLD : source() == TAKEN ? MINT : PAPER);
+        ProcessArt.text(g, spool(), 55, 28, 41, overKey(SOURCE) ? GOLD : source() == TAKEN ? MINT : PAPER);
         ProcessArt.text(g, GEARS[Integer.numberOfTrailingZeros(run.scale())], 144, 28, 28, overKey(GEAR) ? GOLD : PAPER);
         int stripe = LEFT + Math.round(frame.phase() * (LENGTH - 1));
         int current = at < 0 ? deck.length() - 1 : at;
@@ -241,10 +246,10 @@ final class TracePlate extends ProcessPlate {
         if (key < 0) return;
         var deck = drive();
         if (key == SOURCE) {
-            tip.add(LABELS[source()]);
+            tip.add(spool());
             tip.add(text(switch (source()) {
                 case JAM -> "trace.belt_info";
-                case TAKEN -> "trace.measured_info";
+                case TAKEN -> preview().chart.end() == TraceRoll.End.SPLICE ? "trace.cut_info" : "trace.measured_info";
                 default -> "trace.water_info";
             }));
             tip.add(text("trace.next"));

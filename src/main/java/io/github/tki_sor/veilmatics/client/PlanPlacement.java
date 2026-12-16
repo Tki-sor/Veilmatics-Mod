@@ -7,6 +7,7 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.AmethystCollectorBlock;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import io.github.tki_sor.veilmatics.server.PowerInlet;
+import io.github.tki_sor.veilmatics.server.YardLightBlock;
 import io.github.tki_sor.veilmatics.server.ShuttleValveBlock;
 import io.github.tki_sor.veilmatics.server.FloatSwitchBlock;
 import io.github.tki_sor.veilmatics.server.PoweredMineBlock;
@@ -70,9 +71,11 @@ public final class PlanPlacement {
                 || state.is(ContentRegistry.SPAN_MAST.get()) || state.is(ContentRegistry.GRAVITY_WINCH.get())
                 || state.is(ContentRegistry.ELECTRIC_MOTOR.get()) || state.is(ContentRegistry.RIVER_PUMP.get())
                 || state.is(ContentRegistry.RELAY_PUMP.get())
+                || state.is(ContentRegistry.LAVA_LADLE.get())
                 || state.is(ContentRegistry.ROCK_CONDENSER.get())
                 || state.is(ContentRegistry.HEAT_BRIDGE.get()) || state.is(ContentRegistry.RIDGE_TURBINE.get())
-                || state.is(ContentRegistry.FOLDWING_TURBINE.get());
+                || state.is(ContentRegistry.FOLDWING_TURBINE.get())
+                || state.is(ContentRegistry.YARD_LIGHT.get()) || state.is(ContentRegistry.YARD_LENS.get());
     }
 
     /// 计件表和库存传感器朝向被读取的设备，红石从背面输出。
@@ -97,6 +100,8 @@ public final class PlanPlacement {
         } else if (state.is(ContentRegistry.CRANE_RAIL.get())) {
             var axis = preferred != null && preferred.isHorizontal() ? preferred : player.getDirection().getAxis();
             state = state.setValue(BlockStateProperties.HORIZONTAL_AXIS, axis);
+        } else if (state.getBlock() instanceof YardLightBlock || state.getBlock() instanceof YardLightBlock.Receiver) {
+            state = YardLightBlock.orient(player.level(), pos, state, player.getDirection().getOpposite());
         } else if (frontOutputMachine(state) || state.is(ContentRegistry.SHAFT_ELBOW.get())
                 || state.is(ContentRegistry.PICKING_BENCH.get())) {
             state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, player.getDirection().getOpposite());
@@ -208,7 +213,8 @@ public final class PlanPlacement {
 
     /// Pick a named anchor deliberately; other machines keep the normal clearance rules.
     static boolean anchorPart(ItemStack held) {
-        return held.is(ContentRegistry.CHART_RECORDER_ITEM.get()) || held.is(ContentRegistry.TAPE_DECK_ITEM.get()) || held.is(ContentRegistry.WEIGHT_FRAME_ITEM.get())
+        return held.is(ContentRegistry.CHART_RECORDER_ITEM.get()) || held.is(ContentRegistry.TAPE_DECK_ITEM.get())
+                || held.is(ContentRegistry.TAPE_SPLICER_ITEM.get()) || held.is(ContentRegistry.WEIGHT_FRAME_ITEM.get())
                 || held.is(ContentRegistry.CALL_BOARD_ITEM.get()) || held.is(ContentRegistry.GAP_WATCH_ITEM.get())
                 || held.is(ContentRegistry.FLOAT_SWITCH_ITEM.get()) || held.is(ContentRegistry.CAM_DRUM_ITEM.get())
                 || held.is(ContentRegistry.FIN_BANK_ITEM.get()) || held.is(ContentRegistry.RECUPERATOR_ITEM.get())
@@ -242,7 +248,7 @@ public final class PlanPlacement {
             return face.getAxis().isHorizontal() && base.is(ContentRegistry.MECHANICAL_LIFT.get());
         if (held.is(ContentRegistry.CAM_DRUM_ITEM.get()) || held.is(ContentRegistry.CALL_BOARD_ITEM.get())
                 || held.is(ContentRegistry.GAP_WATCH_ITEM.get()) || held.is(ContentRegistry.CHART_RECORDER_ITEM.get())
-                || held.is(ContentRegistry.TAPE_DECK_ITEM.get())) {
+                || held.is(ContentRegistry.TAPE_DECK_ITEM.get()) || held.is(ContentRegistry.TAPE_SPLICER_ITEM.get())) {
             if (!face.getAxis().isHorizontal()) return false;
             if (readsStock(base))
                 return face == base.getValue(BlockStateProperties.HORIZONTAL_FACING).getOpposite();

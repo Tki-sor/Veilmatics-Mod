@@ -40,7 +40,7 @@ public final class RecuperatorBlock extends Block implements PowerProbeItem.Loca
     private static final int AT_REST = 0, IN = 1, OUT = 2, LOCK = 3;
     public static final IntegerProperty SHUTTLE = IntegerProperty.create("shuttle", AT_REST, LOCK);
     private static final int UPDATE = UPDATE_KNOWN_SHAPE | UPDATE_CLIENTS;
-    private static final int ADVANCE = 6;
+    private static final int ADVANCE = io.github.tki_sor.veilmatics.simulation.CondensingJacket.REARM_TICKS;
 
     public RecuperatorBlock(Properties properties) {
         super(properties);

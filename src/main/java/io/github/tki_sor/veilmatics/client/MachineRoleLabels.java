@@ -121,6 +121,8 @@ public final class MachineRoleLabels {
             case BYPRODUCT -> "valve_shift";
             default -> role.name().toLowerCase(Locale.ROOT);
         });
+        if (machine == PortStencil.LADLE) return Component.translatable(
+                role == Role.MEDIUM ? "machine_ports.veilmatics.role.ladle_pot" : "machine_ports.veilmatics.role.ladle_out");
         String token = role.name().toLowerCase(Locale.ROOT);
         if (machine == PortStencil.MOON && role == Role.FUEL
                 || (machine == PortStencil.INFUSER || machine == PortStencil.ASSEMBLER)
@@ -155,6 +157,7 @@ public final class MachineRoleLabels {
             case BYPRODUCT -> 0xFFFFAB56;
             default -> color(role);
         };
+        if (machine == PortStencil.LADLE) return role == Role.MEDIUM ? 0xFFE8B070 : 0xFFFF8657;
         if (machine == PortStencil.CONDENSER && role == Role.MEDIUM) return 0xFFFF9052;
         return color(symbol(machine, role));
     }

@@ -2,6 +2,8 @@ package io.github.tki_sor.veilmatics.simulation;
 
 /// 水量决定瞬时热容量。敞开的罐壁和贯通翅片的穿堂风负责排热。
 public record CondensingJacket(int waterMb, int heatJ, int openFaces, int ducts) {
+    public static final int BANK_SIZE = 4;
+    public static final int REARM_TICKS = 6;
     public static final int MAX_FINS = 4;
     public static final int DUCT_W = 500;
     public CondensingJacket(int waterMb, int heatJ, int openFaces) { this(waterMb, heatJ, openFaces, 0); }

@@ -1,0 +1,31 @@
+{
+  "model": {
+    "type": "minecraft:composite",
+    "models": [
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/yard_light"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/yard_switch_0"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/yard_beam_0_lit"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/yard_beam_1_lit"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/yard_beam_2_lit"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/yard_pilot_lit"
+      }
+    ]
+  }
+}

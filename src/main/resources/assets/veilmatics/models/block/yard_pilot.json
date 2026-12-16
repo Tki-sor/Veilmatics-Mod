@@ -1,0 +1,16 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/yard_steel",
+    "metal": "veilmatics:block/yard_steel"
+  },
+  "display": {"gui": {"rotation": [26,32,0], "scale": [0.81,0.81,0.81]}},
+  "elements": [
+    {"from": [1.25,15.1,2], "to": [2.55,15.6,6],
+      "faces": {"north":{"texture":"#metal","uv":[0,12,8,16]},"east":{"texture":"#metal","uv":[0,12,8,16]},"south":{"texture":"#metal","uv":[0,12,8,16]},"west":{"texture":"#metal","uv":[0,12,8,16]},"up":{"texture":"#metal","uv":[0,12,8,16]}}},
+    {"from": [13.45,15.1,2], "to": [14.75,15.6,6],
+      "faces": {"north":{"texture":"#metal","uv":[0,12,8,16]},"east":{"texture":"#metal","uv":[0,12,8,16]},"south":{"texture":"#metal","uv":[0,12,8,16]},"west":{"texture":"#metal","uv":[0,12,8,16]},"up":{"texture":"#metal","uv":[0,12,8,16]}}},
+    {"from": [6.2,12.25,13.75], "to": [9.8,13.25,14.2],
+      "faces": {"east":{"texture":"#metal","uv":[0,12,8,16]},"south":{"texture":"#metal","uv":[0,12,8,16]},"west":{"texture":"#metal","uv":[0,12,8,16]},"up":{"texture":"#metal","uv":[0,12,8,16]},"down":{"texture":"#metal","uv":[0,12,8,16]}}}
+  ]
+}

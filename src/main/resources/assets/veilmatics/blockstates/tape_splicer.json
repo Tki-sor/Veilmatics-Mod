@@ -1,0 +1,7 @@
+{
+  "multipart": [
+    {"apply":{"model":"veilmatics:block/tape_splicer"}},
+    {"when":{"spools":"1|3"},"apply":{"model":"veilmatics:block/splicer_a"}},
+    {"when":{"spools":"2|3"},"apply":{"model":"veilmatics:block/splicer_b"}}
+  ]
+}

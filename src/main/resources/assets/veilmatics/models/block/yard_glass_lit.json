@@ -1,0 +1,24 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/yard_steel",
+    "metal": "veilmatics:block/yard_steel",
+    "hardware": "veilmatics:block/yard_coil",
+    "glass": "veilmatics:block/yard_optics"
+  },
+  "display": {"gui": {"rotation": [26,32,0], "scale": [0.81,0.81,0.81]}},
+  "elements": [
+    {"light_emission": 15, "shade": false, "from": [5.8,4.4,2.25], "to": [10.2,6.2,2.5],
+      "faces": {"north":{"texture":"#glass","uv":[10,14,14,16]},"east":{"texture":"#glass","uv":[0,0,16,4]},"west":{"texture":"#glass","uv":[0,0,16,4]},"down":{"texture":"#metal","uv":[0,12,8,16]}}},
+    {"light_emission": 15, "shade": false, "from": [3.5,6.2,2.25], "to": [12.5,11.8,2.5],
+      "faces": {"north":{"texture":"#glass","uv":[8,10,16,14]},"east":{"texture":"#glass","uv":[0,0,16,4]},"west":{"texture":"#glass","uv":[0,0,16,4]},"up":{"texture":"#glass","uv":[0,0,16,4]},"down":{"texture":"#metal","uv":[0,12,8,16]}}},
+    {"light_emission": 15, "shade": false, "from": [5.8,11.8,2.25], "to": [10.2,13.6,2.5],
+      "faces": {"north":{"texture":"#glass","uv":[10,8,14,10]},"east":{"texture":"#glass","uv":[0,0,16,4]},"west":{"texture":"#glass","uv":[0,0,16,4]},"up":{"texture":"#glass","uv":[0,0,16,4]}}},
+    {"light_emission": 15, "shade": false, "from": [6.4,7.4,1.78], "to": [9.6,10.6,2.25],
+      "faces": {"north":{"texture":"#glass","uv":[8,8,16,16]},"east":{"texture":"#glass","uv":[0,0,16,4]},"west":{"texture":"#glass","uv":[0,0,16,4]},"up":{"texture":"#glass","uv":[0,0,16,4]},"down":{"texture":"#glass","uv":[0,0,16,4]}}},
+    {"light_emission": 15, "shade": false, "from": [6.55,4.45,12.6], "to": [9.45,4.95,14.7],
+      "faces": {"north":{"texture":"#hardware","uv":[8,12,16,16]},"east":{"texture":"#hardware","uv":[8,12,16,16]},"south":{"texture":"#hardware","uv":[8,12,16,16]},"west":{"texture":"#hardware","uv":[8,12,16,16]},"up":{"texture":"#hardware","uv":[8,12,16,16]}}},
+    {"light_emission": 15, "shade": false, "from": [6.65,15,3.35], "to": [9.35,15.53,6.45],
+      "faces": {"north":{"texture":"#glass","uv":[0,0,16,4]},"east":{"texture":"#glass","uv":[0,0,16,4]},"south":{"texture":"#glass","uv":[0,0,16,4]},"west":{"texture":"#glass","uv":[0,0,16,4]},"up":{"texture":"#glass","uv":[0,0,16,4]}}}
+  ]
+}

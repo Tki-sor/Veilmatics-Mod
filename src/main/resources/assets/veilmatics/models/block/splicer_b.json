@@ -1,0 +1,14 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "steel": "veilmatics:block/tape_splicer",
+    "particle": "#steel"
+  },
+  "elements": [
+    {"name":"Loaded paper","from":[9.56,5.61,2.8],"to":[13.9,8.28,7.37],"faces":{"up":{"uv":[0,0,12,6],"texture":"#steel"},"north":{"uv":[0,0,12,6],"texture":"#steel"},"south":{"uv":[0,0,12,6],"texture":"#steel"},"east":{"uv":[0,0,12,6],"texture":"#steel"},"west":{"uv":[0,0,12,6],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"Writing","from":[9.57,5.02,3.61],"to":[13.89,8.87,6.55],"faces":{"up":{"uv":[0,0,12,6],"texture":"#steel"},"north":{"uv":[0,2,12,3],"texture":"#steel"},"south":{"uv":[0,2,12,3],"texture":"#steel"},"east":{"uv":[0,2,12,3],"texture":"#steel"},"west":{"uv":[0,2,12,3],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"Lead","from":[9.88,5.13,6.48],"to":[13.58,5.39,8.73],"faces":{"up":{"uv":[0,3,12,8],"texture":"#steel"},"north":{"uv":[3,0,4,1],"texture":"#steel"},"south":{"uv":[3,0,4,1],"texture":"#steel"},"east":{"uv":[3,0,4,1],"texture":"#steel"},"west":{"uv":[3,0,4,1],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"Tail","from":[8.72,5.16,8.53],"to":[13,5.38,10.29],"faces":{"up":{"uv":[0,0,12,6],"texture":"#steel"},"north":{"uv":[3,0,4,1],"texture":"#steel"},"south":{"uv":[3,0,4,1],"texture":"#steel"},"east":{"uv":[3,0,4,1],"texture":"#steel"},"west":{"uv":[3,0,4,1],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}}
+  ]
+}
