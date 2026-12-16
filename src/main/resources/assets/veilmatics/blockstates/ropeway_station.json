@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/ropeway_station"
+    },
+    "facing=east": {
+      "model": "veilmatics:block/ropeway_station",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/ropeway_station",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/ropeway_station",
+      "y": 270
+    }
+  }
+}

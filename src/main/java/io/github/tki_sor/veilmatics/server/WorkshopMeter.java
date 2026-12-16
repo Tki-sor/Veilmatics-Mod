@@ -76,7 +76,7 @@ public final class WorkshopMeter {
         if (state == null) return Reading.NONE;
         var block = state.getBlock();
         if (block instanceof SteamGeneratorBlock || block instanceof MoonCellGeneratorBlock
-                || block instanceof RidgeTurbineBlock)
+                || block instanceof RidgeTurbineBlock || block instanceof PowerPlant)
             return meter ? new Reading(0, PowerCircuit.actualW(level, pos), 0, 0, 0) : Reading.NONE;
         long now = level.getGameTime();
         if (block instanceof MechanicalPressBlock) {

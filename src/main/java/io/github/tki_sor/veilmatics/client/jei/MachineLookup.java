@@ -54,6 +54,9 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
             MachinePortsScreen screen, double mouseX, double mouseY) {
         if (screen.draggingFloat()) return List.of();
         var menu = screen.getMenu();
+        if (screen.showingInstruments() && menu.machine() == PortStencil.TANK && menu.courses() > 0
+                && InstrumentArea.COURSES.hit(mouseX, mouseY) && mouseX < 55 + 9 * menu.courses())
+            return List.of(new Catchment(menu.courses(), menu.waterMb() + menu.overheadMb()));
         if (screen.showingInstruments() && menu.machine() == PortStencil.TANK && menu.regenerators() > 0
                 && InstrumentArea.RECUPERATOR.hit(mouseX, mouseY))
             return List.of(new Recovery(menu.hotPlates(), menu.freePlates(), Integer.bitCount(menu.jacketVentMask() & 63)));
@@ -110,6 +113,19 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
         @Override public void onClick(IFocusFactory ignored, IRecipesGui gui) {
             MachineBook.open(Machine.STEAM_POWER.recipeId("heat_bank"), page -> {
                 if (page instanceof RecoveryPlate bank) bank.showCooling(open);
+            });
+        }
+    }
+
+    private record Catchment(int courses, int initial) implements IGuiClickableArea {
+        @Override public Rect2i getArea() { return new Rect2i(55, 23, 9 * courses, 16); }
+        @Override public void getTooltip(ITooltipBuilder tip) {
+            tip.add(MachineRecipe.text("rain.real", courses, EngineeringUnits.volume(initial)));
+            tip.add(MachineRecipe.text("rain.try"));
+        }
+        @Override public void onClick(IFocusFactory ignored, IRecipesGui gui) {
+            MachineBook.open(Machine.PUMPING.recipeId("rain_catchment"), page -> {
+                if (page instanceof CanopyPlate roof) roof.startTower(courses, initial);
             });
         }
     }

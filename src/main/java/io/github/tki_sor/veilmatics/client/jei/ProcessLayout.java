@@ -30,6 +30,7 @@ enum ProcessLayout {
     HEARTH(AlloyPlate::background, AlloyPlate::slots, AlloyPlate::new),
     SLUICE(WashPlate::background, WashPlate::slots, WashPlate::new),
     PUMP("pump", PumpPlate::slots, PumpPlate::new),
+    CANOPY("canopy", CanopyPlate::slots, CanopyPlate::new),
     SURGE("surge", SurgePlate::slots, SurgePlate::new),
     SKY("skylight", SkyPlate::slots, SkyPlate::new),
     MOON("infusion", InfusionPlate::slots, InfusionPlate::new),
@@ -109,6 +110,7 @@ enum ProcessLayout {
             case "steam_power/surge_cooling" -> JACKET;
             case "steam_power/heat_bank" -> RECUPERATOR;
             case "pumping/surge_buffer" -> SURGE;
+            case "pumping/rain_catchment" -> CANOPY;
             case "interlock/level" -> LEVEL;
             case "interlock/echo" -> ECHO;
             case "interlock/balance" -> BALANCE;

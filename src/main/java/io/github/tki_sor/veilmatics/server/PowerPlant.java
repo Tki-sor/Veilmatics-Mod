@@ -1,0 +1,40 @@
+package io.github.tki_sor.veilmatics.server;
+
+import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.PowerWindow;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.state.BlockState;
+
+/// An additional local source on the common 200 V bus. The normal outlet
+/// is HORIZONTAL_FACING. A player's POWER_OUT binding always takes precedence.
+/// Half-second limits and route accounting stay inside the grid dispatcher.
+public interface PowerPlant {
+    int ratedW();
+
+    /// Deliver no more than the request. An exact draw is all-or-nothing.
+    /// In a preview, never create a block entity, spend fuel, move fluid,
+    /// advance a mechanism or emit a signal.
+    int generate(ServerLevel level, BlockPos pos, BlockState state, Direction output,
+                 int joules, boolean exact, boolean commit);
+
+    default int ceilingJ() {
+        return Math.clamp((long) ratedW() * PowerWindow.TICKS / Electrical.TICKS_PER_SECOND, 0, PowerWindow.LINE_J);
+    }
+
+    /// Both tracing and production use the same physical contacts. A
+    /// 4 kW head cannot be used as an instantaneous 8 kW motor starter.
+    default int serve(ServerLevel level, BlockPos pos, BlockState state, Direction output,
+                      int joules, boolean exact, boolean commit) {
+        int amount = Math.min(joules, ceilingJ());
+        if (amount <= 0 || exact && amount != joules || state.getBlock() != this
+                || !PowerCableBlock.activePosition(level, pos) || PowerCableBlock.loaded(level, pos) != state
+                || !PowerCableBlock.supplyPort(level, pos, state, output.getOpposite())
+                || !PowerDispatch.terminalOpen(level, pos)) return 0;
+        int delivered = generate(level, pos, state, output, amount, exact, commit);
+        if (delivered < 0 || delivered > amount || exact && delivered > 0 && delivered != amount)
+            throw new IllegalStateException("Invalid generator delivery: " + delivered + "/" + amount);
+        return delivered;
+    }
+}

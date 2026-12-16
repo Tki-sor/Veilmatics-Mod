@@ -4,6 +4,9 @@ import io.github.tki_sor.veilmatics.server.WorksCrateBlock;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.AmethystCollectorBlock;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
+import io.github.tki_sor.veilmatics.server.KitOrder;
+import io.github.tki_sor.veilmatics.server.SiteCaseItem;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -95,6 +98,24 @@ public final class WorkshopPlan {
         var player = Minecraft.getInstance().player;
         return confirmed() && player != null && player.getInventory().getSelectedSlot() == slot
                 && player.getMainHandItem().isEmpty() && !waiting();
+    }
+
+    /// Only a confirmed route can request an exact number of replacement
+    /// parts. Other routes and other materials remain under manual control.
+    static int trayAmount() {
+        if (!awaitingRefill() || running || turned() || invalidBelt || overflow
+                || material.isEmpty() || SiteCaseItem.token(material) < 0) return 0;
+        var mc = Minecraft.getInstance();
+        if (world != mc.level || mc.player.isSpectator() || mc.player.hasInfiniteMaterials()
+                || mc.isPaused() || !CameraController.controlsActive() || !CameraController.planning()) return 0;
+        int wanted = count(Status.MISSING);
+        if (wanted <= 0) return 0;
+        int packed = SiteCaseItem.packed(mc.player.getInventory(), material.getItem());
+        return Math.min(material.getMaxStackSize(), Math.min(packed, wanted));
+    }
+
+    static net.minecraft.network.chat.Component trayHint() {
+        return WorkshopDock.label("tip.tray", trayAmount(), material.getHoverName());
     }
 
     private static boolean sameMaterialRefill(Inventory inventory, int target) {
@@ -374,6 +395,15 @@ public final class WorkshopPlan {
 
     public static void confirm() {
         var mc = Minecraft.getInstance();
+        if (awaitingRefill()) {
+            int amount = trayAmount();
+            if (amount > 0 && shown && !mc.gui.hud.isHidden() && CameraController.projectionReady()
+                    && snapshotLayer == CameraController.layer() && snapshotFacing == mc.player.getDirection()) {
+                int expected = new KitOrder(material.getItem(), amount).button();
+                ClientPacketDistributor.sendToServer(new SiteCaseItem.Pick(slot, -2, expected));
+            }
+            return;
+        }
         if (!sync(mc) || !CameraController.planning() || running || anchors.isEmpty()
                 || !shown || mc.gui.hud.isHidden() || mc.isPaused() || !CameraController.projectionReady() || snapshotLayer != CameraController.layer()
                 || snapshotFacing != mc.player.getDirection() || turned() || PlacementAck.pending()) return;

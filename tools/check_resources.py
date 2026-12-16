@@ -18,7 +18,7 @@ EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "me
 CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "wire_bridge", "supply_yoke", "span_mast", "line_winding", "gravity_winch", "weight_frame", "powered_mine", "power_accumulator", "tally_counter", "stock_sensor", "moon_cell_generator",
           "metered_feeder", "electric_motor", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
-          "service_deck", "guard_rail", "work_lamp", "yard_light", "yard_lens", "line_semaphore", "call_board", "shift_clock", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "dispatch_table")
+          "service_deck", "guard_rail", "work_lamp", "yard_light", "yard_lens", "line_semaphore", "call_board", "shift_clock", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "dispatch_table", "ropeway_station")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
 PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "fin_bank", "dose_meter", "float_switch", "shuttle_valve",
                       "relay_pump", "lava_ladle", "stock_gate", "landing_head", "pairing_drum", "crane_rail", "bander", "picking_bench")
@@ -625,6 +625,7 @@ def check_blockstates():
     ], facing=branches,
        flag=("dark", "idle", "run", "billet", "plate", "stop", "short", "dry", "hot_core", "reserve", "drive", "queue", "jam", "tail"),
        watch=("quiet", "fault", "stock", "fluid", "power", "output", "work", "pickup"))
+    horizontal("ropeway_station", lambda: ["ropeway_station"])
     horizontal("bridge_crane", lambda: ["bridge_crane"])
     compare("crane_stop", lambda axis, triggered: [
         rotation("crane_stop", y=90 if axis == "x" else 0),
@@ -769,6 +770,7 @@ def check_recipes(client_files):
         "work_lamp": ("veilmatics:work_lamp", 4),
         "chute": ("veilmatics:chute", 4), "chute_from_steel": ("veilmatics:chute", 8),
         "shaft": ("veilmatics:shaft", 4), "shaft_from_plates": ("veilmatics:shaft", 8),
+        "ropeway_station": ("veilmatics:ropeway_station", 2),
         "mechanical_lift": ("veilmatics:mechanical_lift", 2),
         "moon_cell": ("veilmatics:moon_cell", 2), "moon_drive": ("veilmatics:moon_drive", 4),
         "resonant_flux": ("veilmatics:resonant_flux", 24),
@@ -800,6 +802,8 @@ def check_recipes(client_files):
         "prism_mirror": Counter({"minecraft:amethyst_shard": 1, "minecraft:glass": 2,
                                   "veilmatics:moon_steel": 2, "veilmatics:etched_crystal": 1}),
         "prism_selector": Counter({"veilmatics:prism_mirror": 1, "minecraft:comparator": 1, "veilmatics:moon_steel": 2}),
+        "ropeway_station": Counter({"veilmatics:electric_motor": 1, "veilmatics:mechanical_lift": 2,
+                                    "veilmatics:shaft": 1, "veilmatics:power_cable": 2, "veilmatics:steel_plate": 2}),
         "bridge_crane": Counter({"veilmatics:electric_motor": 1, "veilmatics:mechanical_lift": 1,
                                  "veilmatics:shaft": 1, "veilmatics:power_cable": 2, "veilmatics:steel_plate": 2}),
         "service_deck": Counter({"veilmatics:shaft": 3, "veilmatics:steel_plate": 2}),

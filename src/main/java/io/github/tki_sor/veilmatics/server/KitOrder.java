@@ -35,8 +35,14 @@ public record KitOrder(Item item, int target) {
         return list.size() == entries.size() ? List.copyOf(entries) : List.of();
     }
 
+    /// Actual parts already travelling with the builder count. The dock slip
+    /// itself specifies targets, never materials, and does not count as stock.
+    public static int carrying(Inventory inventory, Item product) {
+        return inventory.countItem(product) + SiteCaseItem.packed(inventory, product);
+    }
+
     public int count(Inventory inventory) {
-        return inventory.countItem(item);
+        return carrying(inventory, item);
     }
 
     public int needed(Inventory inventory) {

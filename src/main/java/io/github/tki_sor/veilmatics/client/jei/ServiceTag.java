@@ -18,6 +18,7 @@ record ServiceTag(int x, int y, Route route, @Nullable Component detail, Consume
     enum Route {
         PIPE(0, PUMPING.recipeId("pipe_water"), "pump.pipe"),
         BUCKET(1, PUMPING.recipeId("fill_bucket"), "pump.fill"),
+        CANOPY(0, PUMPING.recipeId("rain_catchment"), "rain.title"),
         BUFFER(2, PUMPING.recipeId("surge_buffer"), "surge.title"),
         RECUPERATOR(6, STEAM_POWER.recipeId("heat_bank"), "recover.title"),
         WARM_STOCK(8, PRESS.recipeId("hot_iron_ingot"), "press.preheat"),

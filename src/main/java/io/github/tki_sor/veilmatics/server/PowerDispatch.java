@@ -118,7 +118,7 @@ final class PowerDispatch {
         boolean wind = source.getBlock() instanceof RidgeTurbineBlock;
         if (windOnly && !wind && !SpanMastBlock.supplies(source)) return false;
         int sourceJ = wind ? Electrical.windStepJ(now, level.isRaining(), RidgeTurbineBlock.wide(source))
-                : PowerWindow.LINE_J;
+                : source.getBlock() instanceof PowerPlant plant ? plant.ceilingJ() : PowerWindow.LINE_J;
         elect(link);
         boolean protectedSource = governedLength != Integer.MAX_VALUE;
         int available = Math.min(demand - received, allowed(pos, sourceJ, protectedSource, false));
@@ -133,6 +133,8 @@ final class PowerDispatch {
             } else if (SpanMastBlock.supplies(source)) {
                 supplied = SpanMastBlock.deliver(level, pos, source, output, available,
                         commit, inventoryOwner, reserved);
+            } else if (source.getBlock() instanceof PowerPlant plant) {
+                supplied = plant.serve(level, pos, source, output, available, false, commit);
             } else if (source.getBlock() instanceof GravityWinchBlock) {
                 supplied = GravityWinchBlock.release(level, pos, source, output, available, false, commit);
             } else if (source.getBlock() instanceof PowerAccumulatorBlock) {

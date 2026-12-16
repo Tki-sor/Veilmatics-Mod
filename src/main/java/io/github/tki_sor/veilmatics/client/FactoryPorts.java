@@ -96,10 +96,9 @@ final class FactoryPorts {
             reading = next;
             caption = null;
             product = next.itemId() <= 0 ? null : Item.byId(next.itemId()).getDefaultInstance().getHoverName();
-            power = next.watts() < 0 ? null : line(switch (type) {
-                case STEAM, RIDGE, FOLDWING, MOON -> "delivering";
-                default -> "drawing";
-            }, EngineeringUnits.power(next.watts()));
+            power = next.watts() < 0 ? null : line(
+                    type.roles().contains(Role.POWER_OUT) && !type.roles().contains(Role.POWER)
+                            ? "delivering" : "drawing", EngineeringUnits.power(next.watts()));
             // A finished plate every three seconds must not alternate between
             // 15/min and 30/min as receipts enter and leave a four-second bin.
             output = next.milliItemsPerMinute() > 0

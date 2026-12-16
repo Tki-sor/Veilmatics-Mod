@@ -15,6 +15,21 @@ final class WorkshopGlyph {
     private static final int[] PIN = {496,1016,1820,1548,1644,1548,1820,1016,496,224,224,64,64};
     private static final int[] BEND = {0,0,28,4088,4092,3100,3080,3072,3072,7680,7680,7680,0};
     private static final int[] SPACING = {0,0,0,0,6243,6243,7167,7167,6243,6243,0,0,0};
+    private static final int[] CASE = {
+        0b0000111110000,
+        0b0001100011000,
+        0b0001100011000,
+        0b0111111111110,
+        0b1100000000011,
+        0b1100011100011,
+        0b1111111111111,
+        0b1100011100011,
+        0b1100000000011,
+        0b1100000000011,
+        0b1100000000011,
+        0b0111111111110,
+        0
+    };
     private static final int[] CHECK = {0,0,3,7,14,28,6200,7280,3808,1984,896,256,0};
     private static final int[] BIN = {496,496,4094,4094,0,1756,1756,1756,1756,1756,1548,2044,1016};
 
@@ -59,7 +74,7 @@ final class WorkshopGlyph {
             case PIN -> PIN;
             case BEND -> BEND;
             case MORE, LESS -> SPACING;
-            case BUILD -> CHECK;
+            case BUILD -> WorkshopPlan.trayAmount() > 0 ? CASE : CHECK;
             case CANCEL -> BIN;
             default -> throw new IllegalArgumentException(tool.name());
         };

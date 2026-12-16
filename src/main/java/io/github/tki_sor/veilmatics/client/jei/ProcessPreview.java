@@ -27,7 +27,7 @@ final class ProcessPreview {
     private int loadPercent = 100, strokeTicks, portions = -1, supplies;
     private boolean recirculation;
     // Independent page-specific controls travel with the native JEI history entry.
-    private final int[] settings = {-1, -1, -1};
+    private final int[] settings = {-1, -1, -1, -1, -1};
     int setting(int key, int fallback) { return settings[key] < 0 ? fallback : settings[key]; }
     void settingAt(int key, int value) { settings[key] = value; }
 

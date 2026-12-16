@@ -16,6 +16,8 @@ import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.MineCycle;
 import io.github.tki_sor.veilmatics.simulation.MoonCycle;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
+import io.github.tki_sor.veilmatics.simulation.CanopyTrial;
+import io.github.tki_sor.veilmatics.simulation.RainDeck;
 import java.util.List;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import net.minecraft.world.item.Items;
@@ -47,7 +49,14 @@ final class UtilityMachineRecipes {
                         text("pump.source"), text("pump.bins")),
                 card(Machine.PUMPING, "surge_buffer", "surge.title", List.of(), List.of(tank(), pipe()),
                         List.of(), ProcessStats.unpowered(12 * ProcessWater.EMERGENCY_TICKS),
-                        text("surge.rule"), text("surge.lock")));
+                        text("surge.rule"), text("surge.lock")),
+                card(Machine.PUMPING, "rain_catchment", "rain.title", List.of(), List.of(
+                        stack(REAR, ContentRegistry.RAIN_CROWN_ITEM.get(), 1),
+                        stack(FRONT, ContentRegistry.RAIN_TROUGH_ITEM.get(), RainDeck.AREA - 1), tank(),
+                        stack(LEFT, ContentRegistry.RISER_GLASS_ITEM.get(), 1)), List.of(),
+                        ProcessStats.unpowered(CanopyTrial.TICKS),
+                        List.of(new Liquid(RecipeIngredientRole.OUTPUT, Fluids.WATER, RainDeck.AREA * RainDeck.RAIN_MB)),
+                        text("rain.rule"), text("rain.cover")));
     }
 
     static List<MachineRecipe> infusion() {

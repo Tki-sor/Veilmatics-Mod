@@ -71,6 +71,8 @@ import io.github.tki_sor.veilmatics.server.ServiceDeckBlock;
 import io.github.tki_sor.veilmatics.server.CraneRailBlock;
 import io.github.tki_sor.veilmatics.server.CraneStopBlock;
 import io.github.tki_sor.veilmatics.server.CraneStopEntity;
+import io.github.tki_sor.veilmatics.server.RopewayStationEntity;
+import io.github.tki_sor.veilmatics.server.RopewayStationBlock;
 import io.github.tki_sor.veilmatics.server.BridgeCraneBlock;
 import io.github.tki_sor.veilmatics.server.MoonPostBlock;
 import io.github.tki_sor.veilmatics.server.MoonPostEntity;
@@ -414,6 +416,11 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> CRANE_STOP_ITEM = ITEMS.registerSimpleBlockItem(CRANE_STOP);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CraneStopEntity>> CRANE_STOP_ENTITY =
             ENTITIES.register("crane_stop", () -> new BlockEntityType<>(CraneStopEntity::new, CRANE_STOP.get()));
+    public static final DeferredBlock<RopewayStationBlock> ROPEWAY_STATION = BLOCKS.registerBlock(
+            "ropeway_station", RopewayStationBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> ROPEWAY_STATION_ITEM = ITEMS.registerSimpleBlockItem(ROPEWAY_STATION);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RopewayStationEntity>> ROPEWAY_STATION_ENTITY =
+            ENTITIES.register("ropeway_station", () -> new BlockEntityType<>(RopewayStationEntity::new, ROPEWAY_STATION.get()));
     public static final DeferredBlock<BridgeCraneBlock> BRIDGE_CRANE = BLOCKS.registerBlock(
             "bridge_crane", BridgeCraneBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> BRIDGE_CRANE_ITEM = ITEMS.registerSimpleBlockItem(BRIDGE_CRANE);
@@ -612,6 +619,7 @@ public final class ContentRegistry {
                     output.accept(PRISM_MIRROR_ITEM.get());
                     output.accept(PRISM_SELECTOR_ITEM.get());
                     output.accept(CRANE_RAIL_ITEM.get());
+                    output.accept(ROPEWAY_STATION_ITEM.get());
                     output.accept(BRIDGE_CRANE_ITEM.get());
                     output.accept(CRANE_STOP_ITEM.get());
                     output.accept(GUARD_RAIL_ITEM.get());

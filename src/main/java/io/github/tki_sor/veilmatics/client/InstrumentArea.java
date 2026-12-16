@@ -14,6 +14,7 @@ public enum InstrumentArea {
     RESERVOIR(165, 29, 69, 17),
     JACKET(107, 119, 125, 26),
     RECUPERATOR(107, 145, 125, 16),
+    COURSES(55, 23, 36, 16),
     QUENCH(8, 98, 109, 15),
     CORE(8, 115, 109, 15);
 

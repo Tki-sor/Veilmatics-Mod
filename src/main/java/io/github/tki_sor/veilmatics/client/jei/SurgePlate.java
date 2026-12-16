@@ -20,7 +20,8 @@ import io.github.tki_sor.veilmatics.simulation.ReserveValve;
 /// One route draining a small receiver. The float only limits automatic discharge;
 /// a locked outlet never stops the main supply filling this vessel.
 final class SurgePlate extends ProcessPlate {
-    private static final List<ServiceTag> LINKS = List.of(Route.PIPE.at(71, 73), Route.JACKET.at(132, 73));
+    private static final List<ServiceTag> LINKS = List.of(Route.PIPE.at(71, 73), Route.JACKET.at(132, 73),
+            Route.CANOPY.at(132, 22, text("rain.try")));
 
     SurgePlate(MachineRecipe recipe) { super(recipe, null, new Track(77, 93, 64)); }
 

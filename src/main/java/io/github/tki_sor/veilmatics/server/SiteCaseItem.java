@@ -29,7 +29,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
-import org.jspecify.annotations.Nullable;
 
 /// A parts tray, not a general inventory. A row is just a registered plant
 /// component number and a positive count; nested items cannot enter a case.
@@ -69,8 +68,9 @@ public final class SiteCaseItem extends Item {
         @Override public Type<Open> type() { return TYPE; }
     }
 
-    /// A negative index requests a withdrawal. A non-negative index points
-    /// at the player's own quick bar. Neither message contains arbitrary items.
+    /// -1 takes parts from the held case. -2 supplies the selected empty
+    /// slot from packed stock in the owner's inventory. A non-negative index
+    /// packs from that quick slot. None of these messages contain item stacks.
     public record Pick(int handSlot, int index, int expected) implements CustomPacketPayload {
         public static final Type<Pick> TYPE =
                 new Type<>(Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "pick_site_case"));
@@ -190,11 +190,51 @@ public final class SiteCaseItem extends Item {
         return empty;
     }
 
+    public static int packed(Inventory inventory, Item product) {
+        int count = 0;
+        for (int i = 0; i < Inventory.INVENTORY_SIZE; i++) {
+            var box = inventory.getItem(i);
+            if (!box.is(ContentRegistry.SITE_CASE.get())) continue;
+            for (var entry : rows(box)) if (entry.item() == product) count += entry.target();
+        }
+        return count;
+    }
+
+    /// A replenishment is an explicit inventory move. Never build a block,
+    /// swap a held tool or infer the count from an untrusted client stack.
+    private static void supply(ServerPlayer worker, int token) {
+        var stock = KitOrder.parse(token);
+        if (stock == null || !worker.getMainHandItem().isEmpty() || worker.hasInfiniteMaterials()
+                || !worker.mayBuild() || stock.target() > LIMIT
+                || stock.target() > stock.item().getDefaultInstance().getMaxStackSize()) return;
+        var inventory = worker.getInventory();
+        int due = stock.target();
+        if (packed(inventory, stock.item()) < due) return;
+        for (int i = 0; i < Inventory.INVENTORY_SIZE && due > 0; i++) {
+            var box = inventory.getItem(i);
+            if (!box.is(ContentRegistry.SITE_CASE.get())) continue;
+            for (var row : rows(box)) if (row.item() == stock.item()) {
+                int amount = Math.min(due, row.target());
+                adjust(box, row.item(), -amount);
+                due -= amount;
+                break;
+            }
+        }
+        if (due == stock.target()) return;
+        inventory.setItem(inventory.getSelectedSlot(), new ItemStack(stock.item(), stock.target() - due));
+        inventory.setChanged();
+        worker.inventoryMenu.broadcastChanges();
+    }
+
     private static void take(ServerPlayer worker, Pick action) {
         Inventory inventory = worker.getInventory();
         var box = worker.getMainHandItem();
-        if (!ready(worker) || action.handSlot != inventory.getSelectedSlot() || units(box) <= 0
-                || action.expected < 0) return;
+        if (!ready(worker) || action.handSlot != inventory.getSelectedSlot() || action.expected < 0) return;
+        if (action.index == -2) {
+            supply(worker, action.expected);
+            return;
+        }
+        if (units(box) <= 0) return;
         if (action.index == -1) {
             var product = KitOrder.parse(action.expected);
             if (product == null || !rows(box).contains(product)) return;

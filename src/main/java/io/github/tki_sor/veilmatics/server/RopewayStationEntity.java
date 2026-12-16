@@ -1,0 +1,396 @@
+package io.github.tki_sor.veilmatics.server;
+
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.simulation.RopeSpan;
+import java.lang.ref.WeakReference;
+import java.util.Locale;
+import java.util.Map;
+import java.util.WeakHashMap;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.HolderGetter;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import org.jspecify.annotations.Nullable;
+
+/// A cable is a relationship, not an inventory. Each end holds *its own*
+/// outgoing basket until the instant the opposite landing actually accepts it.
+/// Cutting the cable can therefore never be a free delivery to the other end.
+public final class RopewayStationEntity extends BlockEntity {
+    public enum State { OPEN, READY, EMPTY, NO_BAY, BLOCKED, ASLEEP, BROKEN, BRAKED, POWER, MOVING, FULL, ARRIVED }
+    private static final String KEY = "status.veilmatics.ropeway.";
+    private record Survey(WeakReference<RopewayStationEntity> post, long until) {}
+    private static final Map<Player, Survey> FIRST = new WeakHashMap<>();
+    private @Nullable RopeSpan span;
+    private long joint;
+    private boolean drive;
+    private boolean otherLane;
+    private ItemStack basket = ItemStack.EMPTY;
+    private State state = State.OPEN;
+    private int stroke;
+    private int wallet;
+    private int bill;
+    private int rated;
+    private long movedAt = -1;
+
+    public RopewayStationEntity(BlockPos pos, BlockState state) {
+        super(ContentRegistry.ROPEWAY_STATION_ENTITY.get(), pos, state);
+    }
+
+    public Direction face() { return getBlockState().getValue(RopewayStationBlock.FACING); }
+    public @Nullable RopeSpan span() { return span; }
+    public boolean drive() { return drive; }
+    public boolean otherLane() { return otherLane; }
+    public State state() { return state; }
+    public ItemStack cargo() { return basket.copy(); }
+    public double location(long time, float partial) {
+        if (stroke == 0) return 0;
+        if (movedAt < 0 || state != State.MOVING) return stroke;
+        return stroke - 1 + Math.clamp(((time - movedAt) + partial) / RopeSpan.PERIOD, 0, 1);
+    }
+
+    public int signal() {
+        if (span == null || bill == 0) return 0;
+        return 1 + 14 * stroke / span.strokes();
+    }
+
+    public Component readout() {
+        var action = Component.translatable(KEY + state.name().toLowerCase(Locale.ROOT));
+        if (span == null) return action;
+        return Component.translatable(KEY + (drive ? "drive" : "idler"), span.run(), span.rise(),
+                stroke, span.strokes(), bill, action);
+    }
+
+    private boolean live(ServerLevel server) {
+        return !isRemoved() && level == server && TransportBlockEntity.present(server, worldPosition) == this;
+    }
+
+    private BlockPos target() {
+        return span == null ? worldPosition : worldPosition.relative(face(), span.run()).above(span.rise());
+    }
+
+    private @Nullable RopewayStationEntity mate(ServerLevel server) {
+        var pos = target();
+        if (joint == 0 || !TransportBlockEntity.available(server, pos)) return null;
+        if (TransportBlockEntity.present(server, pos) instanceof RopewayStationEntity post
+                && post.joint == joint && post.drive != drive && !post.isRemoved()
+                && post.target().equals(worldPosition)) return post;
+        return null;
+    }
+
+    /// Both endpoints must be clicked in reach. A proposed span cannot survive
+    /// replacing the first post, changing dimension, signing off or timing out.
+    Component rig(ServerLevel server, Player player) {
+        if (span != null || !basket.isEmpty()) {
+            FIRST.remove(player);
+            if (!TransportBlockEntity.available(server, target())) return label(State.ASLEEP);
+            var remote = mate(server);
+            if (remote != null) {
+                if (!server.mayInteract(player, remote.worldPosition)) return label(State.BRAKED);
+                if (bill > 0 || remote.bill > 0 || !basket.isEmpty() || !remote.basket.isEmpty())
+                    return Component.translatable(KEY + "busy");
+                remote.release(server);
+            }
+            release(server);
+            return label(State.OPEN);
+        }
+        var survey = FIRST.get(player);
+        var first = survey == null ? null : survey.post.get();
+        if (first == null || server.getGameTime() > survey.until || !first.live(server)
+                || first.span != null || !first.basket.isEmpty()) {
+            FIRST.put(player, new Survey(new WeakReference<>(this), server.getGameTime() + 1800));
+            return Component.translatable(KEY + "start");
+        }
+        if (first == this) {
+            FIRST.remove(player);
+            return label(State.OPEN);
+        }
+        if (!server.mayInteract(player, first.worldPosition)) return label(State.BRAKED);
+        var result = first.link(server, this);
+        if (result == State.READY) FIRST.remove(player);
+        return result == State.READY ? first.readout() : label(result);
+    }
+
+    private static Component label(State state) {
+        return Component.translatable(KEY + state.name().toLowerCase(Locale.ROOT));
+    }
+
+    State link(ServerLevel server, RopewayStationEntity remote) {
+        if (!live(server) || !remote.live(server) || span != null || remote.span != null
+                || !basket.isEmpty() || !remote.basket.isEmpty()) return State.BROKEN;
+        BlockPos delta = remote.worldPosition.subtract(worldPosition);
+        int dx = delta.getX(), dz = delta.getZ(), dy = delta.getY(), run = Math.abs(dx) + Math.abs(dz);
+        if ((dx != 0 && dz != 0) || !RopeSpan.fits(run, dy)) return State.OPEN;
+        var direction = dx > 0 ? Direction.EAST : dx < 0 ? Direction.WEST : dz > 0 ? Direction.SOUTH : Direction.NORTH;
+        var path = new RopeSpan(run, dy);
+        var obstruction = clear(server, direction, path);
+        if (obstruction != null) return obstruction;
+        if (!FreightBay.online(server, worldPosition) || !FreightBay.online(server, remote.worldPosition))
+            return State.ASLEEP;
+        turn(server, direction);
+        remote.turn(server, direction.getOpposite());
+        if (!live(server) || !remote.live(server) || face() != direction || remote.face() != direction.getOpposite())
+            return State.BROKEN;
+        long token = server.getRandom().nextLong() | 1L;
+        couple(path, token, true);
+        remote.couple(path.reverse(), token, false);
+        report(server, remote, State.READY, true);
+        schedule(server);
+        return State.READY;
+    }
+
+    private void turn(ServerLevel server, Direction direction) {
+        server.setBlock(worldPosition, getBlockState().setValue(RopewayStationBlock.FACING, direction), Block.UPDATE_ALL);
+    }
+
+    private void couple(@Nullable RopeSpan path, long token, boolean powered) {
+        joint = token;
+        drive = powered;
+        span = path;
+        stroke = wallet = bill = rated = 0;
+        movedAt = -1;
+        otherLane = false;
+    }
+
+    private void release(ServerLevel server) {
+        var saved = basket;
+        basket = ItemStack.EMPTY;
+        couple(null, 0, false);
+        state = State.OPEN;
+        publish(server);
+        if (!saved.isEmpty()) Block.popResource(server, worldPosition, saved);
+    }
+
+    private @Nullable State clear(ServerLevel server, Direction direction, RopeSpan path) {
+        for (int i = 1; i < path.run(); i++) {
+            var col = worldPosition.relative(direction, i);
+            int high = path.ceiling(i);
+            for (int y = path.floor(i); y <= high; y++) {
+                var pos = col.above(y);
+                if (!TransportBlockEntity.available(server, pos)) return State.ASLEEP;
+                if (!server.getBlockState(pos).isAir()) return State.BLOCKED;
+            }
+        }
+        return null;
+    }
+
+    @Override public void onLoad() {
+        super.onLoad();
+        if (level instanceof ServerLevel server) schedule(server);
+    }
+
+    private void schedule(ServerLevel server) {
+        if (drive && span != null && live(server)
+                && !server.getBlockTicks().hasScheduledTick(worldPosition, getBlockState().getBlock()))
+            server.scheduleTick(worldPosition, getBlockState().getBlock(), RopeSpan.PERIOD);
+    }
+
+    /// Only the drive is scheduled. Both posts receive the same progress but
+    /// independent baskets, with no ticking entities between the supports.
+    void advance(ServerLevel server) {
+        if (span == null || !drive || !live(server)) return;
+        var remote = mate(server);
+        if (remote == null) {
+            State missing = TransportBlockEntity.available(server, target()) ? State.BROKEN : State.ASLEEP;
+            if (missing != state) {
+                state = missing;
+                publish(server);
+            }
+            schedule(server);
+            return;
+        }
+
+        int before = signal();
+        State next = driveLine(server, remote);
+        if (live(server) && mate(server) == remote) {
+            report(server, remote, next, next == State.MOVING || before != signal());
+        }
+        schedule(server);
+    }
+
+    private State driveLine(ServerLevel server, RopewayStationEntity remote) {
+        if (span == null || remote.stroke != stroke || remote.bill != bill || remote.otherLane != otherLane)
+            return State.BROKEN;
+        if (!FreightBay.online(server, worldPosition) || !FreightBay.online(server, remote.worldPosition))
+            return State.ASLEEP;
+        if (server.hasNeighborSignal(worldPosition) || server.hasNeighborSignal(remote.worldPosition))
+            return State.BRAKED;
+        State obstruction = clear(server, face(), span);
+        if (obstruction != null) return obstruction;
+
+        if (bill == 0) {
+            if (!basket.isEmpty() || !remote.basket.isEmpty()) return State.BROKEN;
+            State a = load(server, remote);
+            if (!live(server) || mate(server) != remote) return State.BROKEN;
+            State b = remote.load(server, this);
+            if (!live(server) || mate(server) != remote) return State.BROKEN;
+            if (basket.isEmpty() && remote.basket.isEmpty()) {
+                if (a == State.FULL || b == State.FULL) return State.FULL;
+                return a == State.EMPTY || b == State.EMPTY ? State.EMPTY : State.NO_BAY;
+            }
+            bill = remote.bill = span.energyJ(units(), remote.units());
+            stroke = remote.stroke = wallet = 0;
+            rated = remote.rated = Math.max(1, Math.ceilDiv(bill, span.strokes()));
+        }
+
+        if (stroke == span.strokes()) {
+            boolean out = land(server, remote);
+            if (!live(server) || mate(server) != remote) return State.BROKEN;
+            boolean back = remote.land(server, this);
+            if (!out || !back) return State.FULL;
+            exchange();
+            remote.exchange();
+            return State.ARRIVED;
+        }
+        int due = span.nextCost(bill, stroke);
+        if (wallet < due) {
+            int paid = PowerCableBlock.transfer(server, worldPosition, null, due - wallet, rated, true);
+            if (paid > 0) {
+                wallet += paid;
+                server.blockEntityChanged(worldPosition);
+            }
+            if (wallet < due) return State.POWER;
+        }
+        wallet -= due;
+        movedAt = remote.movedAt = server.getGameTime();
+        stroke++;
+        remote.stroke = stroke;
+        return State.MOVING;
+    }
+
+    private void exchange() {
+        otherLane = !otherLane;
+        stroke = wallet = bill = rated = 0;
+        movedAt = -1;
+    }
+
+    private int units() {
+        return basket.isEmpty() ? 0 : CraneManifest.units(basket);
+    }
+
+    private State load(ServerLevel server, RopewayStationEntity remote) {
+        var source = FreightBay.find(server, worldPosition.relative(face().getOpposite()));
+        var destination = FreightBay.find(server, remote.worldPosition.below());
+        if (source == null || destination == null) return State.NO_BAY;
+        State result = State.EMPTY;
+        for (int i = 0; i < source.getContainerSize(); i++) {
+            var stack = source.getItem(i);
+            if (CraneManifest.direct(stack) == null) continue;
+            int amount = Math.min(RopeSpan.BATCH, Math.min(stack.getCount(), FreightBay.capacity(destination, stack)));
+            if (amount <= 0) {
+                result = State.FULL;
+                continue;
+            }
+            // Publish ownership before a stock change can fire a comparator.
+            basket = stack.copyWithCount(amount);
+            server.blockEntityChanged(worldPosition);
+            source.setItem(i, stack.copyWithCount(stack.getCount() - amount));
+            source.setChanged();
+            return State.READY;
+        }
+        return result;
+    }
+
+    private boolean land(ServerLevel server, RopewayStationEntity remote) {
+        if (basket.isEmpty()) return true;
+        var destination = FreightBay.find(server, remote.worldPosition.below());
+        if (destination == null) return false;
+        int slot = FreightBay.landing(destination, basket);
+        if (slot < 0) return false;
+        var merged = basket.copyWithCount(basket.getCount() + destination.getItem(slot).getCount());
+        basket = ItemStack.EMPTY;
+        // Another landing may remain blocked. This release must be visible
+        // immediately and never be offered again on a later attempt.
+        publish(server);
+        destination.setItem(slot, merged);
+        destination.setChanged();
+        return true;
+    }
+
+    private void report(ServerLevel server, RopewayStationEntity remote, State next, boolean force) {
+        if (!force && state == next && remote.state == next) return;
+        state = remote.state = next;
+        publish(server);
+        remote.publish(server);
+    }
+
+    private int lastSignal = -1;
+    private void publish(ServerLevel server) {
+        if (!live(server)) return;
+        server.blockEntityChanged(worldPosition);
+        var block = getBlockState();
+        server.sendBlockUpdated(worldPosition, block, block, Block.UPDATE_CLIENTS);
+        if (lastSignal != signal()) {
+            lastSignal = signal();
+            ComparatorOutput.updateTransport(server, worldPosition, block.getBlock());
+        }
+    }
+
+    @Override public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        if (level instanceof ServerLevel server) {
+            var remote = mate(server);
+            if (remote != null) remote.release(server);
+            var saved = basket;
+            basket = ItemStack.EMPTY;
+            if (!saved.isEmpty()) Block.popResource(server, pos, saved);
+        }
+        super.preRemoveSideEffects(pos, state);
+    }
+
+    @Override protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        if (span != null) {
+            output.putInt("run", span.run());
+            output.putInt("rise", span.rise());
+            output.putLong("joint", joint);
+            output.putBoolean("drive", drive);
+            output.putBoolean("lane", otherLane);
+            output.putInt("stroke", stroke);
+            output.putLong("moved", movedAt);
+            output.putInt("bill", bill);
+            output.putInt("paid", wallet);
+            output.putString("state", state.name());
+        }
+        output.store("basket", ItemStack.OPTIONAL_CODEC, basket);
+    }
+
+    @Override protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        basket = input.read("basket", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        int run = input.getIntOr("run", 0);
+        int rise = input.getIntOr("rise", 0);
+        couple(null, 0, false);
+        state = State.OPEN;
+        if (!RopeSpan.fits(run, rise)) return;
+        var path = new RopeSpan(run, rise);
+        couple(path, input.getLongOr("joint", 0), input.getBooleanOr("drive", false));
+        otherLane = input.getBooleanOr("lane", false);
+        movedAt = input.getLongOr("moved", -1);
+        bill = Math.clamp(input.getIntOr("bill", 0), 0, 16384);
+        rated = Math.ceilDiv(bill, path.strokes());
+        stroke = Math.clamp(input.getIntOr("stroke", 0), 0, path.strokes());
+        wallet = Math.clamp(input.getIntOr("paid", 0), 0, rated);
+        try {
+            state = State.valueOf(input.getStringOr("state", "READY"));
+        } catch (IllegalArgumentException unknown) {
+            state = State.BROKEN;
+        }
+    }
+
+    @Override public ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
+        return saveCustomOnly(registries);
+    }
+}

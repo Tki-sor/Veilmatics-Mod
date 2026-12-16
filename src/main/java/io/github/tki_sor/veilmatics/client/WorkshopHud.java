@@ -465,6 +465,8 @@ public final class WorkshopHud {
             help = WorkshopPlan.refillSource(mc.player.getInventory(), b.slot()) >= 0
                     ? label("tip.refill") : itemHint(stack, help);
             key = mc.options.keyHotbarSlots[b.slot()].getTranslatedKeyMessage();
+        } else if (t == Tool.BUILD && WorkshopPlan.trayAmount() > 0) {
+            help = WorkshopPlan.trayHint();
         } else if (t == Tool.PIN) {
             help = label("tip.pin", mc.options.keyUse.getTranslatedKeyMessage());
         } else if ((t == Tool.LESS || t == Tool.MORE) && WorkshopPlan.fixedSpacing()) {

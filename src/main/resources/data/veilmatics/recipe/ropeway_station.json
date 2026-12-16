@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "M": "veilmatics:electric_motor",
+    "L": "veilmatics:mechanical_lift",
+    "S": "veilmatics:steel_plate",
+    "C": "veilmatics:power_cable",
+    "A": "veilmatics:shaft"
+  },
+  "pattern": [
+    "CAC",
+    "LML",
+    "S S"
+  ],
+  "result": {
+    "id": "veilmatics:ropeway_station",
+    "count": 2
+  }
+}

@@ -117,6 +117,8 @@ public final class PowerCableBlock extends PipeBlock {
         if (neighbor.getBlock() instanceof MoonCellGeneratorBlock) {
             return neighbor.getValue(MoonCellGeneratorBlock.FACING) == side.getOpposite();
         }
+        if (neighbor.getBlock() instanceof PowerPlant)
+            return neighbor.getValue(SteamGeneratorBlock.FACING) == side.getOpposite();
         if (neighbor.getBlock() instanceof GravityWinchBlock)
             return neighbor.getValue(GravityWinchBlock.FACING) == side.getOpposite();
         if (neighbor.getBlock() instanceof RidgeTurbineBlock) {
@@ -147,7 +149,8 @@ public final class PowerCableBlock extends PipeBlock {
     static boolean isSource(BlockState state) {
         return state.getBlock() instanceof SteamGeneratorBlock || state.getBlock() instanceof MoonCellGeneratorBlock
                 || state.getBlock() instanceof PowerAccumulatorBlock || state.getBlock() instanceof RidgeTurbineBlock
-                || state.getBlock() instanceof GravityWinchBlock || SpanMastBlock.supplies(state);
+                || state.getBlock() instanceof GravityWinchBlock || state.getBlock() instanceof PowerPlant
+                || SpanMastBlock.supplies(state);
     }
 
     static boolean supplyPort(Level level, BlockPos pos, BlockState state, Direction side) {
@@ -677,6 +680,9 @@ public final class PowerCableBlock extends PipeBlock {
                     if (request == Request.PROBE && !sawNonSteamPort && supplyPort(level, pos, state, side))
                         sawNonSteamPort = true;
                     continue;
+                } else if (state.getBlock() instanceof PowerPlant plant) {
+                    int ask = partial ? 1 : PowerWindow.LINE_J;
+                    supplied = plant.serve(level, pos, state, output, ask, !partial, commit) == ask;
                 } else if (state.getBlock() instanceof GravityWinchBlock) {
                     int ask = partial ? 1 : PowerWindow.LINE_J;
                     supplied = GravityWinchBlock.release(level, pos, state, output, ask, !partial, commit) == ask;

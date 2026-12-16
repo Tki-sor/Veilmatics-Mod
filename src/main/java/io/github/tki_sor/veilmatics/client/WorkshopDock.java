@@ -40,7 +40,7 @@ public final class WorkshopDock {
                 case LESS -> editable && !WorkshopPlan.fixedSpacing() && WorkshopPlan.spacing() > 1;
                 case MORE -> editable && !WorkshopPlan.fixedSpacing() && WorkshopPlan.spacing() < BuildRoute.MAX_SPACING;
                 case BUILD -> started && !WorkshopPlan.invalidBelt() && !WorkshopPlan.overflow() && !WorkshopPlan.running()
-                        && !WorkshopPlan.waiting() && !WorkshopPlan.awaitingRefill()
+                        && !WorkshopPlan.waiting() && (!WorkshopPlan.awaitingRefill() || WorkshopPlan.trayAmount() > 0)
                         && !WorkshopPlan.turned() && CameraController.projectionReady();
                 case BACK -> (started || WorkshopPlan.confirmed()) && !WorkshopPlan.awaitingRefill();
                 case CANCEL -> started || WorkshopPlan.confirmed() || placing;
@@ -79,7 +79,7 @@ public final class WorkshopDock {
                 case STANCE -> label(WorkshopMode.combat() ? "stance_attack" : "stance_build");
                 case MODE -> label(CameraController.planning() ? "track" : "plan");
                 case BEND -> Component.literal(WorkshopPlan.xFirst() ? "X>Z" : "Z>X");
-                case BUILD -> label(WorkshopPlan.confirmed() ? "again" : "build");
+                case BUILD -> label(WorkshopPlan.trayAmount() > 0 ? "tray" : WorkshopPlan.confirmed() ? "again" : "build");
                 case BACK -> label(WorkshopPlan.confirmed() ? "edit" : "back");
                 default -> label(name().toLowerCase(java.util.Locale.ROOT));
             };

@@ -8,6 +8,7 @@ import io.github.tki_sor.veilmatics.simulation.FlywheelRule;
 import io.github.tki_sor.veilmatics.server.MachinePorts;
 import io.github.tki_sor.veilmatics.simulation.press.MotorTravel;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
+import io.github.tki_sor.veilmatics.server.PowerPlant;
 import io.github.tki_sor.veilmatics.server.PowerLead;
 import io.github.tki_sor.veilmatics.server.WireBridgeBlock;
 import io.github.tki_sor.veilmatics.server.PowerDisconnectBlock;
@@ -238,8 +239,9 @@ public final class PowerLineOverlay {
             return;
         }
         int watts = Math.max(taken, sent);
-        boolean rated = ratedLine(level, chosen);
-        boolean warning = missing > 0 || rated && watts >= Electrical.CABLE_W;
+        int rated = state != null && state.getBlock() instanceof PowerPlant plant ? plant.ratedW()
+                : ratedLine(level, chosen) ? Electrical.CABLE_W : 0;
+        boolean warning = missing > 0 || rated > 0 && watts >= rated;
         int samples = history.read(address, serial, last, watts);
         var text = reading(taken, sent, missing, rated);
         if (distant) FactoryLabels.submit(g, target.x(), target.y(), warning ? RED : AMBER, text, 25);
@@ -395,11 +397,11 @@ public final class PowerLineOverlay {
     private static int lastOver, lastUnder;
     private static @Nullable Component bridgeLabel;
     private static int priorTaken, priorSent, priorMissing;
-    private static boolean priorRated;
+    private static int priorRated;
     private static @Nullable Component label;
 
     /// Avoid formatting engineering units and assembling components on every camera frame.
-    private static Component reading(int taken, int sent, int missing, boolean rated) {
+    private static Component reading(int taken, int sent, int missing, int rated) {
         if (label == null || taken != priorTaken || sent != priorSent || missing != priorMissing || rated != priorRated) {
             priorTaken = taken;
             priorSent = sent;
@@ -408,9 +410,9 @@ public final class PowerLineOverlay {
             int watts = Math.max(taken, sent);
             if (missing > 0) label = Component.translatable("meter.veilmatics.deficit",
                     EngineeringUnits.power(taken), EngineeringUnits.power(taken + missing));
-            else if (!rated && sent > 0 && taken > 0)
+            else if (rated == 0 && sent > 0 && taken > 0)
                 label = Component.literal("↓ " + EngineeringUnits.power(taken) + "  ↑ " + EngineeringUnits.power(sent));
-            else if (rated) label = Component.literal(EngineeringUnits.power(watts) + " / " + EngineeringUnits.power(Electrical.CABLE_W));
+            else if (rated > 0) label = Component.literal(EngineeringUnits.power(watts) + " / " + EngineeringUnits.power(rated));
             else label = Component.literal(EngineeringUnits.power(watts));
         }
         return label;
