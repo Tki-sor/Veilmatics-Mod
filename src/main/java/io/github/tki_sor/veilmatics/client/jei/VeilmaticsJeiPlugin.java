@@ -129,7 +129,7 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
             // Each interlock drawing indexes its own retained mechanisms. There is
             // no single crafting station, and no parts are consumed by a trace.
             if (machine != MachineRecipe.Machine.INTERLOCK && machine != MachineRecipe.Machine.POWER_GRID
-                    && machine != MachineRecipe.Machine.THERMAL)
+                    && machine != MachineRecipe.Machine.LUNAR && machine != MachineRecipe.Machine.THERMAL)
                 registration.addCraftingStation(machine.type, machine.blockItem());
         }
     }

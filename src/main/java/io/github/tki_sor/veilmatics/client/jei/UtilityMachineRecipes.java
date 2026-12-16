@@ -145,7 +145,8 @@ final class UtilityMachineRecipes {
                         stack(LEFT, ContentRegistry.RECUPERATOR_ITEM.get(), 1),
                         stack(FRONT, ContentRegistry.ALLOY_FURNACE_ITEM.get(), 1)), List.of(),
                         ProcessStats.unpowered(io.github.tki_sor.veilmatics.simulation.RecoveryTrial.TICKS),
-                        text("recover.guide"), text("recover.script")));
+                        text("recover.guide"), text("recover.script")),
+                ImpulsePlate.card(), DrumPlate.card());
     }
 
     static List<MachineRecipe> condensing() {

@@ -30,7 +30,37 @@ public final class ExpansionTest {
         }
         route();
         pressure();
-        System.out.println("Compound steam: 18 full charges, idle, legacy carry, all 256 grades, turns and rate limits passed.");
+        header();
+        System.out.println("Compound steam: 18 full charges, idle, legacy carry, all 256 grades, 1022 stepped twin trials, turns and rate limits passed.");
+    }
+
+    private static void header() {
+        int combinations=0;
+        for (int fill=0;fill<=PressureBank.SLOTS;fill++) {
+            for (int mask=0;mask<1<<fill;mask++) {
+                var vessel=new PressureBank(fill,mask,PressureBank.NONE,PressureBank.NONE);
+                for (boolean open:new boolean[]{false,true}) {
+                    var sample=new SteamTrial(vessel,open);
+                    int work=0, full=0;
+                    for (int i=0;i<SteamTrial.PEAK_WINDOWS;i++) {
+                        var phase=sample.trace(i);
+                        check(!phase.stored() || open);
+                        check(phase.aJ()>=0 && phase.bJ()>=0 && phase.aJ()<=PowerWindow.LINE_J && phase.bJ()<=PowerWindow.LINE_J);
+                        check(phase.valveA()!=SteamTrial.PRESSED || phase.valveB()!=SteamTrial.PRESSED);
+                        if (phase.watts()==RATED_W*2) full+=SteamTrial.PERIOD;
+                        work+=phase.aJ()+phase.bJ();
+                        check(work==phase.deliveredJ());
+                        check(work+phase.remainingJ()==BATCH_J+vessel.energyJ());
+                    }
+                    check(full==sample.bothTicks());
+                    check(sample.totalJ()==work && sample.at(1).watts()==0);
+                    if (!open) check(work==BATCH_J && sample.at(1).bank().equals(vessel));
+                    combinations++;
+                }
+            }
+        }
+        var peak=new SteamTrial(SteamTrial.initial(8),true);
+        check(combinations==1022 && peak.bothTicks()==100 && peak.totalJ()==80_000);
     }
 
     private static void pressure() {

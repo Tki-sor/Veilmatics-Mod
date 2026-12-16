@@ -118,11 +118,10 @@ public final class HeadRunnerBlock extends Block implements EnergyBuffer.Host, P
         var ports = MachinePorts.resolve(level, pos, state);
         Direction feed = ports.side(Role.WATER), spout = ports.side(Role.PRODUCT);
         if (feed == spout) return Stage.LOOP;
-        var seat = pos.relative(feed);
-        if (!PowerCableBlock.activePosition(level, seat)
-                || !(level.getBlockState(seat).getBlock() instanceof SurgeTankBlock)) return Stage.SEAT;
-        var supply = FluidLine.fromPump(level, seat, feed.getOpposite());
-        if (!supply.hasReserve()) return Stage.SEAT;
+        var lift = FluidLine.gravity(level,pos.relative(feed),feed.getOpposite());
+        if (lift == null) return Stage.SEAT;
+        var seat = lift.seat();
+        var supply = lift.line();
         var tank = ProcessBuffer.get(level, seat, false);
         if (tank == null) return Stage.EMPTY;
         spindle.sourceMb = tank.stock(level);

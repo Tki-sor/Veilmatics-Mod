@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_part": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "veilmatics:flow_vane"
+          }
+        ]
+      }
+    },
+    "crafted": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipes": "veilmatics:split_yoke"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_part",
+      "crafted"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "veilmatics:split_yoke"
+    ]
+  }
+}

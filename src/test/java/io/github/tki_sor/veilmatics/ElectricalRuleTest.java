@@ -18,6 +18,9 @@ import io.github.tki_sor.veilmatics.simulation.DemandTape;
 import io.github.tki_sor.veilmatics.simulation.DemandTrial;
 import io.github.tki_sor.veilmatics.simulation.TransferContacts;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
+import io.github.tki_sor.veilmatics.simulation.MoonCycle;
+import io.github.tki_sor.veilmatics.simulation.PhaseWheel;
+import io.github.tki_sor.veilmatics.simulation.MoonBench;
 import java.util.Arrays;
 import java.util.Random;
 
@@ -73,6 +76,28 @@ public final class ElectricalRuleTest {
                 || AfterglowTrial.at(42, true, false, false, 125).usableSeconds() != 125
                 || AfterglowTrial.at(10, false, false, false, 125).usableSeconds() != 125)
             throw new AssertionError("critical mirror counts");
+    }
+
+    private static void moonBench() {
+        for (int count = 1; count <= PhaseWheel.SEATS; count++) for (boolean high : new boolean[]{false,true}) {
+            int last = 0, ticks = MoonBench.duration(count,high);
+            int horizon = MoonBench.dawn(count);
+            if (ticks != horizon + count * (high ? 50 : 100) + PowerWindow.TICKS) throw new AssertionError();
+            for (int t = 0; t <= ticks; t++) {
+                MoonBench.State s = MoonBench.read(count,high,t);
+                int charged = Math.min(count,t/MoonCycle.cellChargeTicks());
+                int expected = charged * Electrical.CELL_BATCH_J;
+                int step = s.paidJ()-last;
+                if (PhaseWheel.cells(s.wheel()) != count || s.paidJ() + s.remainingJ() != expected
+                        || s.reserveJ() < 0 || s.reserveJ() >= Electrical.CELL_BATCH_J
+                        || step < 0 || step > PowerWindow.LINE_J || t <= horizon && s.paidJ() != 0
+                        || s.stroke() < 0 || s.night() != (t < horizon)
+                        || t == horizon && PhaseWheel.charged(s.wheel()) != count
+                        || t == ticks && s.remainingJ() != 0)
+                    throw new AssertionError("Day shift replay " + count + "/" + high + "/" + t + ": " + s);
+                last = s.paidJ();
+            }
+        }
     }
 
     private static void sundial() {
@@ -407,6 +432,7 @@ public final class ElectricalRuleTest {
         mirrorField();
         feederTrial();
         afterglow();
+        moonBench();
         sundial();
         thermalSand();
         demandWatch();

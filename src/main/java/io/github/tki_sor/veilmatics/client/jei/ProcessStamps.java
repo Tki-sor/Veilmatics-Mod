@@ -31,6 +31,7 @@ final class ProcessStamps {
             case CONVEYING -> new Mark(13);
             case WAREHOUSING -> new Mark("warehouse_mark");
             case THERMAL -> new ThermalPlate.Mark();
+            case LUNAR -> new Mark("orb_mark");
             case POWER_GRID -> new Mark("grid_mark");
             case INTERLOCK -> new Mark("interlock_mark");
         };

@@ -174,6 +174,7 @@ public final class FluidPipeBlock extends PipeBlock implements PowerProbeItem.Lo
             if (state == null) continue;
             BlockState updated;
             if (state.getBlock() instanceof FluidPipeBlock) updated = connections(level, other, state, Set.of());
+            else if (state.getBlock() instanceof PenstockBlock) updated = PenstockBlock.connect(level, other, state);
             else if (state.getBlock() instanceof SaddlePipeBlock) updated = SaddlePipeBlock.connect(level, other, state);
             else continue;
             if (updated != state) {

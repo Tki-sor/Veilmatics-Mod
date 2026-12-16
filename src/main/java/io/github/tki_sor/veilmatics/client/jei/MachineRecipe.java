@@ -41,6 +41,7 @@ record MachineRecipe(Identifier id, Component title, List<Stack> inputs, List<St
         CONVEYING("conveying", ContentRegistry.BELT_ITEM::get),
         WAREHOUSING("warehousing", ContentRegistry.STACKER_ITEM::get),
         THERMAL("thermoelectric", ContentRegistry.THERMOPILE_ITEM::get),
+        LUNAR("moon_room", ContentRegistry.MOON_LENS_ITEM::get),
         POWER_GRID("power_grid", ContentRegistry.SUNWELL_ITEM::get),
         INTERLOCK("interlock", ContentRegistry.CAM_DRUM_ITEM::get);
 

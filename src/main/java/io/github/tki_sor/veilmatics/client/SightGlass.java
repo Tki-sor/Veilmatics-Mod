@@ -7,6 +7,7 @@ import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
 import io.github.tki_sor.veilmatics.server.SaddlePipeBlock;
 import io.github.tki_sor.veilmatics.server.ShuttleValveBlock;
 import io.github.tki_sor.veilmatics.server.GlassPulse;
+import io.github.tki_sor.veilmatics.server.PenstockBlock;
 import io.github.tki_sor.veilmatics.simulation.GlassMotion;
 import io.github.tki_sor.veilmatics.simulation.ReserveGlass;
 import java.util.ArrayDeque;
@@ -94,6 +95,7 @@ public final class SightGlass {
     }
 
     static int bore(BlockState state) {
+        if (state.getBlock() instanceof PenstockBlock) return PenstockBlock.bore(state);
         if (state.getBlock() instanceof SaddlePipeBlock) return SaddleGlass.geometry(state);
         if (state.getBlock() instanceof ShuttleValveBlock) return ShuttleValveBlock.passage(state);
         return state.getBlock() instanceof FluidPipeBlock ? ConnectedPipeModel.ports(state) : 0;

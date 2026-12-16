@@ -13,7 +13,7 @@ import org.jspecify.annotations.Nullable;
 /// inventory and resolves the active recipe independently at every press.
 public record KitOrder(Item item, int target) {
     private static final int TOKEN = 0x4B000000;
-    private static final int AMOUNT = (1 << 20) - 1;
+    public static final int AMOUNT = (1 << 20) - 1;
     // Keep all twelve original 0x4B ticket codes unchanged; the unused
     // nibble values 12..15 are still invalid. Extended rows use 0x5, an
     // eight-bit device offset and the same twenty-bit quantity. The row

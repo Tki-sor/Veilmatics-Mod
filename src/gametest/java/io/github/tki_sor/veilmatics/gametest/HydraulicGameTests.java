@@ -82,6 +82,7 @@ public final class HydraulicGameTests {
     private static final Identifier SHUTTLE = id("hydraulic_shuttle");
     private static final Identifier RUNNER = id("hydraulic_head_runner");
     private static final Identifier WEIR = id("hydraulic_spill_weir");
+    private static final Identifier HIGH = id("hydraulic_penstock");
     private static final Identifier WET = id("hydraulic_wet_tower");
     private static final Identifier FINS = id("hydraulic_exhaust");
     private static final Identifier TOWER = id("hydraulic_header_stack");
@@ -117,6 +118,7 @@ public final class HydraulicGameTests {
             registry.register(SHUTTLE, HydraulicGameTests::shuttle);
             registry.register(RUNNER, HydraulicGameTests::headRunner);
             registry.register(WEIR, HydraulicGameTests::spillWeir);
+            registry.register(HIGH, HydraulicGameTests::penstock);
             registry.register(WET, HydraulicGameTests::wetTower);
             registry.register(FINS, HydraulicGameTests::fins);
             registry.register(TOWER, HydraulicGameTests::tower);
@@ -136,7 +138,7 @@ public final class HydraulicGameTests {
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(ROLLBACK);
-        for (var test : List.of(ROLLBACK, FACES, PRIORITY, LAVA, CROSS, RESERVE, COMMIT, TEMPER, HEAD, SEAM, MILL, METERS, SURVEY, PANEL, SOCKETS, DRIVE, GRID, VIEW, QUENCH, RELAY, FLOAT, SHUTTLE, RUNNER, WEIR, WET, FINS, CAPTURE, TOWER)) {
+        for (var test : List.of(ROLLBACK, FACES, PRIORITY, LAVA, CROSS, RESERVE, COMMIT, TEMPER, HEAD, SEAM, MILL, METERS, SURVEY, PANEL, SOCKETS, DRIVE, GRID, VIEW, QUENCH, RELAY, FLOAT, SHUTTLE, RUNNER, WEIR, HIGH, WET, FINS, CAPTURE, TOWER)) {
             var data = new TestData<>(environment, id("press_test"), test.equals(CAPTURE) ? 560 : test.equals(QUENCH) ? 400 : 200, 0, true);
             event.registerTest(test, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, test), data));
         }
@@ -861,6 +863,67 @@ public final class HydraulicGameTests {
 
     /// The last mB into a nearly full bath, a stopped branch, and a
     /// forbidden tank-to-tank loop all share the same real outlet.
+    private static void penstock(GameTestHelper t) {
+        var level=t.getLevel();
+        var turbine=PIPE;
+        var upper=PIPE.above(2);
+        var split=upper.west();
+        var header=PIPE.above(5);
+        var lower=turbine.east();
+        var blue=split.north();
+        var amber=split.south();
+        t.setBlock(turbine,HEAD_RUNNER.get());
+        t.setBlock(header,SURGE_TANK.get());
+        for(int i=1;i<=4;i++) t.setBlock(turbine.above(i),PENSTOCK.get());
+        t.setBlock(split,SPILL_WEIR.get());
+        var fork=t.getBlockState(split);
+        var forkAt=t.absolutePos(split);
+        t.assertTrue(MachinePorts.resolve(level,forkAt,fork).with(MachinePorts.Role.WATER,EAST)
+                .with(MachinePorts.Role.PRODUCT,NORTH).with(MachinePorts.Role.BYPRODUCT,SOUTH)
+                .write(level,forkAt,fork),"side inlet and two open flumes");
+        for(var end:List.of(lower,blue,amber)){
+            t.setBlock(end,ELECTROLYSIS_CELL.get());
+            var cell=t.getBlockState(end);
+            var at=t.absolutePos(end);
+            var face=end.equals(lower)?WEST:end.equals(blue)?SOUTH:NORTH;
+            t.assertTrue(MachinePorts.resolve(level,at,cell).with(MachinePorts.Role.MEDIUM,face)
+                    .write(level,at,cell),"wet receiver " + face);
+        }
+        insert(t,tap(t,header,DOWN),water(),16000,16000);
+        insert(t,tap(t,blue,SOUTH),water(),875,875);
+        var root=t.absolutePos(turbine);
+        var state=t.getBlockState(turbine);
+        t.startSequence().thenExecuteAfter(13,()->{
+            t.assertValueEqual(stored(t,header),15000,"one real 16 B source");
+            t.assertValueEqual(stored(t,lower),500,"bottom stroke");
+            t.assertValueEqual(stored(t,blue),1000,"raised branch working level");
+            t.assertValueEqual(stored(t,amber),375,"raised branch overflow");
+            t.assertValueEqual(EnergyBuffer.storedJ(level,root,state),500,"four sections give capped head");
+            t.assertTrue(t.getBlockState(upper).getValue(net.minecraft.world.level.block.PipeBlock.WEST),"wet seat");
+            t.assertTrue(level.getBlockEntity(t.absolutePos(upper))==null,"no entity in the shaft");
+            t.setBlock(turbine.above(),Blocks.AIR);
+        }).thenExecuteAfter(10,()->{
+            t.assertValueEqual(stored(t,header),14500,"top draw undisturbed");
+            t.assertValueEqual(stored(t,lower),500,"no jump across a gap");
+            t.assertValueEqual(stored(t,amber),875,"upper tap still open");
+            t.setBlock(turbine.above(),PENSTOCK.get());
+        }).thenExecuteAfter(21,()->{
+            t.assertTrue(stored(t,lower)>500,"reconnected bottom tap");
+            var site=t.absolutePos(header);
+            var tank=t.getBlockState(header);
+            t.assertTrue(MachinePorts.resolve(level,site,tank).with(MachinePorts.Role.WATER,EAST)
+                    .write(level,site,tank),"rotate source away");
+        }).thenExecuteAfter(12,()->{
+            t.assertTrue(!t.getBlockState(header.below()).getValue(net.minecraft.world.level.block.PipeBlock.UP),"blanked feed");
+            t.assertValueEqual(stored(t,header)+stored(t,blue)+stored(t,lower)+stored(t,amber),16875,"no ghost water");
+            int stock=stored(t,header);
+            t.runAfterDelay(16,()->{
+                t.assertValueEqual(stored(t,header),stock,"turning the tank shuts the whole column");
+                t.succeed();
+            });
+        });
+    }
+
     private static void spillWeir(GameTestHelper t) {
         var level = t.getLevel();
         var inlet = PIPE.above();

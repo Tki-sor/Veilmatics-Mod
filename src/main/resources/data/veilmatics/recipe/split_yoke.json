@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "R": "minecraft:redstone",
+    "C": "minecraft:copper_ingot",
+    "S": "veilmatics:flow_vane",
+    "G": "veilmatics:ratio_balance",
+    "P": "minecraft:iron_ingot"
+  },
+  "pattern": [
+    "SGS",
+    "CPC",
+    " R "
+  ],
+  "result": {
+    "id": "veilmatics:split_yoke",
+    "count": 1
+  }
+}

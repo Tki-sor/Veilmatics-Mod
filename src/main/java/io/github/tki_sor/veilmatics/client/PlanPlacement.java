@@ -277,6 +277,7 @@ public final class PlanPlacement {
                 || held.is(ContentRegistry.WET_TOWER_ITEM.get())
                 || held.is(ContentRegistry.PIPE_STAND_ITEM.get()) || held.is(ContentRegistry.DOSE_METER_ITEM.get())
                 || held.is(ContentRegistry.FLOW_VANE_ITEM.get())
+                || held.is(ContentRegistry.SPLIT_YOKE_ITEM.get())
                 || held.is(ContentRegistry.FLOW_PLOTTER_ITEM.get())
                 || held.is(ContentRegistry.MOON_POST_ITEM.get()) || held.is(ContentRegistry.PRISM_MIRROR_ITEM.get())
                 || held.is(ContentRegistry.PRISM_SELECTOR_ITEM.get())
@@ -341,6 +342,7 @@ public final class PlanPlacement {
             if (readsStock(base))
                 return face == base.getValue(BlockStateProperties.HORIZONTAL_FACING).getOpposite();
             if (base.is(ContentRegistry.DOSE_METER.get()) || base.is(ContentRegistry.FLOAT_SWITCH.get())
+                    || base.is(ContentRegistry.SPLIT_YOKE.get())
                     || base.is(ContentRegistry.FLOW_VANE.get()))
                 return face != base.getValue(BlockStateProperties.FACING);
             if (base.is(ContentRegistry.SHIFT_CLOCK.get())) return face == base.getValue(ShiftClockBlock.FACING).getOpposite();
@@ -362,6 +364,7 @@ public final class PlanPlacement {
         if (held.is(ContentRegistry.ROUTE_FLAG_ITEM.get())) return face == Direction.UP && RouteFlagBlock.mount(base);
         if (held.is(ContentRegistry.LINE_SEMAPHORE_ITEM.get())) return LineSemaphoreBlock.accepts(base);
         if (held.is(ContentRegistry.DOSE_METER_ITEM.get()) || held.is(ContentRegistry.FLOW_VANE_ITEM.get())
+                || held.is(ContentRegistry.SPLIT_YOKE_ITEM.get())
                 || held.is(ContentRegistry.FLOW_PLOTTER_ITEM.get()))
             return base.is(ContentRegistry.FLUID_PIPE.get()) || base.is(ContentRegistry.SERVICE_DECK.get())
                     || base.getBlock() instanceof ShuttleValveBlock;
@@ -506,6 +509,7 @@ public final class PlanPlacement {
                 || planned.is(ContentRegistry.FIN_BANK.get())
                 || planned.is(ContentRegistry.PIPE_STAND.get()) || planned.is(ContentRegistry.DOSE_METER.get())
                 || planned.is(ContentRegistry.FLOW_VANE.get())
+                || planned.is(ContentRegistry.SPLIT_YOKE.get())
                 || planned.is(ContentRegistry.FLOW_PLOTTER.get())
                 || planned.is(ContentRegistry.INDICATOR_ROD.get())
                 || planned.is(ContentRegistry.FLAP_BOARD.get())

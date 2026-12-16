@@ -183,6 +183,7 @@ registerMainTest('processControlTest', 'client.jei.ProcessControlTest', sourceSe
 registerMainTest('jacketFacesTest', 'server.JacketFacesTest', sourceSets.test.runtimeClasspath)
 registerMainTest('frontierPauseLayoutTest', 'client.FrontierPauseLayoutTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('cameraControllerTest', 'client.CameraControllerTest', sourceSets.test.runtimeClasspath)
+registerMainTest('mineralOrderTest', 'MineralOrderTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('buildRouteTest', 'client.BuildRouteTest', sourceSets.test.runtimeClasspath)
 registerMainTest('placementAckTest', 'client.PlacementAckTest', sourceSets.test.runtimeClasspath)
 registerMainTest('frontierOrdersTest', 'server.FrontierOrdersTest', sourceSets.test.runtimeClasspath)

@@ -17,7 +17,7 @@ public final class RunnerTrial {
         public Setup {
             sourceMb = Math.clamp(sourceMb, 0, TowerHead.MAX_MB);
             protectedMb = Math.clamp(protectedMb, 0, RESERVE_MB);
-            delta16 = Math.clamp(delta16, -2_048, BASE_DELTA);
+            delta16 = Math.clamp(delta16, -2_048, BASE_DELTA + 16 * MAX_PENSTOCK);
         }
     }
 

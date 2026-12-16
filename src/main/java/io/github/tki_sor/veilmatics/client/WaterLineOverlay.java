@@ -3,6 +3,9 @@ package io.github.tki_sor.veilmatics.client;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
+import io.github.tki_sor.veilmatics.server.PenstockBlock;
+import io.github.tki_sor.veilmatics.server.WeirBlock;
+import io.github.tki_sor.veilmatics.server.HeadRunnerBlock;
 import io.github.tki_sor.veilmatics.server.SaddlePipeBlock;
 import io.github.tki_sor.veilmatics.server.ShuttleValveBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
@@ -97,10 +100,11 @@ public final class WaterLineOverlay {
             if (!FluidPipeBlock.coupled(state, face)) return 0;
             return SaddlePipeBlock.passage(face) == SaddlePipeBlock.upper(state) ? 1 : -1;
         }
-        if (state.getBlock() instanceof FluidPipeBlock)
+        if (state.getBlock() instanceof FluidPipeBlock || state.getBlock() instanceof PenstockBlock)
             return state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(face)) ? 1 : 0;
         if (state.getBlock() instanceof ShuttleValveBlock) return ShuttleValveBlock.passes(state, face) ? 1 : 0;
         return state.getBlock() instanceof ProcessBuffer.Host || state.getBlock() instanceof RiverPumpBlock
+                || state.getBlock() instanceof HeadRunnerBlock || state.getBlock() instanceof WeirBlock
                 || state.getBlock() instanceof RelayPumpBlock ? 1 : 0;
     }
 
@@ -266,6 +270,8 @@ public final class WaterLineOverlay {
             return;
         }
         if (!(state.getBlock() instanceof FluidPipeBlock || state.getBlock() instanceof ShuttleValveBlock
+                || state.getBlock() instanceof HeadRunnerBlock || state.getBlock() instanceof WeirBlock
+                || state.getBlock() instanceof PenstockBlock
                 || state.getBlock() instanceof RiverPumpBlock
                 || state.getBlock() instanceof RelayPumpBlock || state.getBlock() instanceof ProcessBuffer.Host)) return;
         boolean bath = state.is(ContentRegistry.ELECTROLYSIS_CELL.get());

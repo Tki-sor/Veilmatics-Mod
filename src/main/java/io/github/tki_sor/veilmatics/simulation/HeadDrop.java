@@ -5,6 +5,7 @@ package io.github.tki_sor.veilmatics.simulation;
 /// 1 J: at most half the work of a powered lift. No return to another reservoir.
 public final class HeadDrop {
     public static final int TICKS = 10;
+    public static final int MAX_PENSTOCK = 12;
     public static final int STROKE_MB = 500;
     public static final int CAPACITY_J = 4_000;
     public static final int MAX_STEPS = 16;

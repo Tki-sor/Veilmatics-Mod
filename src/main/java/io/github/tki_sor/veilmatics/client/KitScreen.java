@@ -42,7 +42,7 @@ public final class KitScreen extends CraftingScreen implements WorkshopSurface {
     private static final int MINT = 0xFF8FDFC5;
 
     private static final String KIT = "screen.veilmatics.kit.";
-    private final List<KitOrder> bill = ProductionPlanner.equipment();
+    private List<KitOrder> bill = ProductionPlanner.equipment();
     private final Inventory pack;
     private int selected, pressed, pending, stamp;
     private @Nullable KitShort slip;
@@ -55,10 +55,30 @@ public final class KitScreen extends CraftingScreen implements WorkshopSurface {
     private KitScreen(CraftingMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
         pack = inventory;
+        firstDue();
+    }
+
+    private void firstDue() {
+        selected = 0;
         for (int i = 0; i < bill.size(); i++) if (bill.get(i).needed(pack) > 0) {
             selected = i;
             break;
         }
+    }
+
+    boolean atBench() {
+        var player = minecraft.player;
+        return player != null && player.isAlive() && player.containerMenu == menu;
+    }
+
+    void file(List<KitOrder> next) {
+        if (!atBench() || !idle() || next.isEmpty()) return;
+        var order = new KitDocketItem.Bill(next);
+        ProductionPlanner.adopt(order);
+        bill = order.rows();
+        pending = stamp = pressed = 0;
+        slip = null;
+        firstDue();
     }
 
     @SubscribeEvent public static void opened(ScreenEvent.Opening event) {
@@ -93,7 +113,7 @@ public final class KitScreen extends CraftingScreen implements WorkshopSurface {
             drawOrder(g);
         } else if (result.isEmpty()) {
             WorkshopHud.text(g, EMPTY, 97, 14, 67, 0xFFB2CCD1);
-            if (squares == 0) WorkshopHud.text(g, BOOK, 79, 74, 90, MINT);
+            if (squares == 0 && idle()) edit(g, null);
         } else {
             int batch = result.getCount();
             if (sets == Integer.MAX_VALUE || !BuiltInRegistries.ITEM.getKey(result.getItem())
@@ -133,7 +153,11 @@ public final class KitScreen extends CraftingScreen implements WorkshopSurface {
     }
 
     private boolean canRequest() {
-        return !bill.isEmpty() && imageWidth == 176 && imageHeight == 166
+        return !bill.isEmpty() && idle();
+    }
+
+    private boolean idle() {
+        return imageWidth == 176 && imageHeight == 166
                 && !(width < 379 && minecraft.player != null
                 && minecraft.player.getRecipeBook().isOpen(RecipeBookType.CRAFTING))
                 && menu.getCarried().isEmpty() && gridEmpty();
@@ -145,6 +169,7 @@ public final class KitScreen extends CraftingScreen implements WorkshopSurface {
     }
 
     private int action(double x, double y) {
+        if (x >= 78 && x < 169 && y >= 72 && y < 84 && idle()) return 5;
         if (!canRequest()) return 0;
         if (x >= 90 && x < 165 && y >= 55 && y < 71) return 4;
         if (x < 88 || x >= 173 || y < 4 || y >= 24) return 0;
@@ -166,6 +191,10 @@ public final class KitScreen extends CraftingScreen implements WorkshopSurface {
         int key = pressed;
         pressed = 0;
         if (key != action(event.x() - leftPos, event.y() - topPos)) return true;
+        if (key == 5) {
+            minecraft.gui.pushScreenLayer(new DocketDesk(this, pack, bill));
+            return true;
+        }
         if (key == 4) {
             if (stamp == 0 && minecraft.player != null && KitDocketItem.hasSheet(minecraft.player)
                     && KitDocketItem.fits(minecraft.player)) {
@@ -213,6 +242,20 @@ public final class KitScreen extends CraftingScreen implements WorkshopSurface {
         }
     }
 
+    private void edit(GuiGraphicsExtractor g, @Nullable Component warning) {
+        boolean over = action(g.mouseX() - leftPos, g.mouseY() - topPos) == 5;
+        int tint = warning != null && !over ? 0xFFFF9F6A : over ? PAPER : MINT;
+        g.fill(78, 72, 169, 83, over ? 0xFF375252 : 0xFF132830);
+        g.fill(78, 72, 80, 83, over ? PAPER : 0xFF548983);
+        int dy = pressed == 5 && over ? 1 : 0;
+        WorkshopHud.text(g, warning != null && !over ? warning : Component.translatable(KIT + "draft"),
+                83, 74 + dy, 74, tint);
+        // The small pencil is deliberately clear of the recipe grid and the first pack slot.
+        for (int i = 0; i < 6; i++) g.fill(159 + i, 79 - i + dy, 161 + i, 81 - i + dy, i < 2 ? PAPER : tint);
+        if (over) g.setComponentTooltipForNextFrame(font, List.of(Component.translatable(KIT + "unbound"), BOOK),
+                g.mouseX(), g.mouseY());
+    }
+
     private void drawOrder(GuiGraphicsExtractor g) {
         var entry = bill.get(selected);
         int need = entry.needed(pack);
@@ -247,7 +290,7 @@ public final class KitScreen extends CraftingScreen implements WorkshopSurface {
         }
         var card = slip;
         if (card == null) {
-            WorkshopHud.text(g, BOOK, 79, 74, 90, MINT);
+            edit(g, null);
             return;
         }
         for (int i = 0; i < 9; i++) {
@@ -265,8 +308,7 @@ public final class KitScreen extends CraftingScreen implements WorkshopSurface {
                         Component.translatable(KIT + (shortOn ? "miss" : "available"), card.sets())),
                         g.mouseX(), g.mouseY());
         }
-        WorkshopHud.text(g, Component.translatable(KIT + (card.shortMask() == 0 ? "mismatch" : "short")),
-                79, 74, 90, ink);
+        edit(g, Component.translatable(KIT + (card.shortMask() == 0 ? "mismatch" : "short")));
     }
 
     @Override protected void extractLabels(GuiGraphicsExtractor g) {

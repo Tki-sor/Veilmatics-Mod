@@ -43,6 +43,8 @@ import io.github.tki_sor.veilmatics.server.FlowVaneBlock;
 import io.github.tki_sor.veilmatics.server.FlowVane;
 import io.github.tki_sor.veilmatics.server.FlowPlotterBlock;
 import io.github.tki_sor.veilmatics.server.FlowPlotter;
+import io.github.tki_sor.veilmatics.server.SplitYokeBlock;
+import io.github.tki_sor.veilmatics.server.SplitYoke;
 import io.github.tki_sor.veilmatics.server.TapeDeckBlock;
 import io.github.tki_sor.veilmatics.server.TapeDeckEntity;
 import io.github.tki_sor.veilmatics.server.ChartRecorderBlock;
@@ -86,6 +88,7 @@ import io.github.tki_sor.veilmatics.server.LavaLadleBlock;
 import io.github.tki_sor.veilmatics.server.RelayPumpBlock;
 import io.github.tki_sor.veilmatics.server.HeadRunnerBlock;
 import io.github.tki_sor.veilmatics.server.WeirBlock;
+import io.github.tki_sor.veilmatics.server.PenstockBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.SurgeTankBlock;
 import io.github.tki_sor.veilmatics.server.RiserGlassBlock;
@@ -474,6 +477,9 @@ public final class ContentRegistry {
     public static final DeferredBlock<WeirBlock> SPILL_WEIR = BLOCKS.registerBlock(
             "spill_weir", WeirBlock::new, ContentRegistry::machine);
     public static final DeferredItem<BlockItem> SPILL_WEIR_ITEM = ITEMS.registerSimpleBlockItem(SPILL_WEIR);
+    public static final DeferredBlock<PenstockBlock> PENSTOCK = BLOCKS.registerBlock(
+            "penstock", PenstockBlock::new, ContentRegistry::machine);
+    public static final DeferredItem<BlockItem> PENSTOCK_ITEM = ITEMS.registerSimpleBlockItem(PENSTOCK);
 
     public static final DeferredBlock<RiverPumpBlock> RIVER_PUMP = BLOCKS.registerBlock(
             "river_pump", RiverPumpBlock::new, p -> machine(p).noOcclusion());
@@ -627,6 +633,11 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> FLOW_PLOTTER_ITEM = ITEMS.registerSimpleBlockItem(FLOW_PLOTTER);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FlowPlotter>> PLOT_DRUM =
             ENTITIES.register("plot_drum", () -> new BlockEntityType<>(FlowPlotter::new, FLOW_PLOTTER.get()));
+    public static final DeferredBlock<SplitYokeBlock> SPLIT_YOKE = BLOCKS.registerBlock(
+            "split_yoke", SplitYokeBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> SPLIT_YOKE_ITEM = ITEMS.registerSimpleBlockItem(SPLIT_YOKE);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SplitYoke>> YOKE_PIVOT =
+            ENTITIES.register("yoke_pivot", () -> new BlockEntityType<>(SplitYoke::new, SPLIT_YOKE.get()));
     public static final DeferredBlock<TapeDeckBlock> TAPE_DECK = BLOCKS.registerBlock(
             "tape_deck", TapeDeckBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> TAPE_DECK_ITEM = ITEMS.registerSimpleBlockItem(TAPE_DECK);
@@ -842,6 +853,7 @@ public final class ContentRegistry {
                     output.accept(RELAY_PUMP_ITEM.get());
                     output.accept(HEAD_RUNNER_ITEM.get());
                     output.accept(SPILL_WEIR_ITEM.get());
+                    output.accept(PENSTOCK_ITEM.get());
                     output.accept(PIPE_STAND_ITEM.get());
                     output.accept(FIN_BANK_ITEM.get());
                     output.accept(WET_TOWER_ITEM.get());
@@ -874,6 +886,7 @@ public final class ContentRegistry {
                     output.accept(DEVIATION_RELAY_ITEM.get());
                     output.accept(FLOW_VANE_ITEM.get());
                     output.accept(FLOW_PLOTTER_ITEM.get());
+                    output.accept(SPLIT_YOKE_ITEM.get());
                     output.accept(TAPE_DECK_ITEM.get());
                     output.accept(GAP_WATCH_ITEM.get());
                     output.accept(CALL_BOARD_ITEM.get());

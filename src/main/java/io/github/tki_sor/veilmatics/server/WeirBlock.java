@@ -99,11 +99,10 @@ public final class WeirBlock extends Block implements EnergyBuffer.Host, PowerPr
         var ports = MachinePorts.resolve(level, pos, state);
         Direction inlet = ports.side(Role.WATER), blue = ports.side(Role.PRODUCT), amber = ports.side(Role.BYPRODUCT);
         if (inlet == blue || inlet == amber || blue == amber) return Stage.CROSS;
-        var seat = pos.relative(inlet);
-        if (!PowerCableBlock.activePosition(level,seat)
-                || !(level.getBlockState(seat).getBlock() instanceof SurgeTankBlock)) return Stage.TANK;
-        var source = FluidLine.fromPump(level,seat,inlet.getOpposite());
-        if (!source.hasReserve()) return Stage.TANK;
+        var lift = FluidLine.gravity(level,pos.relative(inlet),inlet.getOpposite());
+        if (lift == null) return Stage.TANK;
+        var seat = lift.seat();
+        var source = lift.line();
         var tank = ProcessBuffer.get(level,seat,false);
         if (tank == null || source.available() == 0) return Stage.EMPTY;
         var main = FluidLine.fromPump(level,pos.relative(blue),blue.getOpposite());

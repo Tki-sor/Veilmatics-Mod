@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "steel": "veilmatics:block/split_yoke",
+    "particle": "#steel"
+  },
+  "elements": [
+    {"name":"charged","from":[6.85,13.58,6.48],"to":[9.15,14.48,7.48],"light_emission":9,"faces":{"up":{"uv":[8,12,12,16],"texture":"#steel"},"north":{"uv":[8,12,12,16],"texture":"#steel"},"south":{"uv":[8,12,12,16],"texture":"#steel"},"east":{"uv":[8,12,12,16],"texture":"#steel"},"west":{"uv":[8,12,12,16],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"ruby","from":[7.17,14.01,7.47],"to":[8.83,14.27,7.68],"light_emission":11,"faces":{"up":{"uv":[12,4,16,6],"texture":"#steel"},"north":{"uv":[12,12,16,14],"texture":"#steel"},"south":{"uv":[12,12,16,14],"texture":"#steel"},"east":{"uv":[12,12,16,14],"texture":"#steel"},"west":{"uv":[12,12,16,14],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}}
+  ]
+}

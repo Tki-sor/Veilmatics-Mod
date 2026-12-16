@@ -39,6 +39,12 @@ final class SwagePlate extends ProcessPlate {
     private static final Component AGAIN = text("swage.double"), SOURCE = text("swage.upstream");
     private final int focus;
     private int slide;
+    private final MineralDraft order = new MineralDraft();
+    private static final Component BLEND = text("swage.paper.open");
+    private boolean drafting;
+
+    @Override boolean stalled() { return drafting || super.stalled(); }
+    @Override Component displayTitle() { return drafting ? order.title() : super.displayTitle(); }
 
     static MachineRecipe recipe(boolean iron) {
         var die = iron ? Die.IRON : Die.COPPER;
@@ -88,6 +94,8 @@ final class SwagePlate extends ProcessPlate {
     }
 
     @Override int keyAt(double x, double y) {
+        if (drafting) return order.keyAt(x, y);
+        if (inside(x, y, 76, 48, 52, 12)) return 5;
         for (int i = 0; i <= 1; i++) {
             if (inside(x, y, 130, 24 + 36 * i, 31, 24)) return i;
             if (i != focus && (inside(x, y, 3, 25 + 36 * i, 22, 22)
@@ -98,6 +106,12 @@ final class SwagePlate extends ProcessPlate {
     }
 
     @Override void pressKey(int key) {
+        if (key == 5) {
+            drafting = !drafting;
+            if (drafting) order.open(charge(0), charge(1));
+            return;
+        }
+        if (drafting) { order.press(key); return; }
         if (key == 3) {
             MachineBook.open(Machine.MINING.recipeId(focus == 0 ? "riffle_iron" : "riffle_copper"));
             return;
@@ -115,13 +129,16 @@ final class SwagePlate extends ProcessPlate {
     }
 
     @Override boolean regulator(double x, double y) {
+        if (drafting) return order.slider(x, y);
         return inside(x, y, 27, 22, 47, 28) || inside(x, y, 27, 58, 47, 28);
     }
     @Override void beginAdjust(double x, double y) {
+        if (drafting) { order.begin(x, y); return; }
         slide = y < 54 ? 0 : 1;
         adjust(x, y);
     }
     @Override void adjust(double x, double y) {
+        if (drafting) { order.adjust(x); return; }
         preview().settingAt(slide, Math.clamp((int) Math.round((x - 30) * 9 / 41), 0, 9));
         sync();
     }
@@ -134,7 +151,9 @@ final class SwagePlate extends ProcessPlate {
 
     @Override void describeProcess(ITooltipBuilder tip, double x, double y) {
         int key = keyAt(x, y);
-        if (key == 2) tip.add(text("swage.fill"));
+        if (drafting) { order.describe(tip, key, x, y); return; }
+        if (key == 5) tip.add(text("swage.paper.hint"));
+        else if (key == 2) tip.add(text("swage.fill"));
         else if (key == 3) tip.add(text("swage.source"));
         else if (key == 4) tip.add(text("swage.other"));
         else if (key != -1) tip.add(text(closed(key) ? "swage.resume" : "swage.stop"));
@@ -143,6 +162,9 @@ final class SwagePlate extends ProcessPlate {
     }
 
     @Override void drawProcess(GuiGraphicsExtractor g, ProcessPreview.Frame frame) {
+        if (drafting) { order.draw(g, this); return; }
+        g.fill(76, 48, 128, 60, overKey(5) ? 0xff805937 : 0xff48362d);
+        ProcessArt.text(g, BLEND, 102, 50, 48, GOLD);
         int active = cycle(frame.phase());
         float half = tandem() ? (frame.phase() < .5f ? frame.phase() * 2f : frame.phase() * 2f - 1f) : frame.phase();
         for (int side = 0; side < 2; side++) {

@@ -43,6 +43,8 @@ enum ProcessLayout {
     TURBINE("steam", SteamPlate::slots, SteamPlate::new),
     RECUPERATOR("recovery", RecoveryPlate::slots, RecoveryPlate::new),
     MIST("mist_bench", MistPlate::slots, MistPlate::new),
+    EXPANDER(ImpulsePlate::sheet, ImpulsePlate::slots, ImpulsePlate::new),
+    HEADER(DrumPlate::sheet, DrumPlate::slots, DrumPlate::new),
     JACKET("cooling", CoolingPlate::slots, CoolingPlate::new),
     MAGMA("magma", LavaPlate::slots, LavaPlate::new),
     ROCK("condensing", CondensingPlate::slots, CondensingPlate::new),
@@ -74,6 +76,8 @@ enum ProcessLayout {
     TRACE("trace_bench", TracePlate::slots, TracePlate::new),
     BELL("bell_bench", BellPlate::slots, BellPlate::new),
     THERMAL(ThermalPlate::sheet, ThermalPlate::slots, ThermalPlate::make),
+    OBSERVATORY("night_house", LensPlate::slots, LensPlate::new),
+    ORRERY("orrery", CarouselPlate::slots, CarouselPlate::new),
     SUN("sundial", SolarPlate::slots, SolarPlate::new),
     NIGHT("dusk_glass", AfterglowPlate::slots, AfterglowPlate::new),
     FEEDER("span_yard", SpanPlate::slots, SpanPlate::new),
@@ -127,6 +131,7 @@ enum ProcessLayout {
             case CONVEYING -> BELT;
             case WAREHOUSING -> RACK;
             case THERMAL -> THERMAL;
+            case LUNAR -> OBSERVATORY;
             case POWER_GRID -> SUN;
             case INTERLOCK -> DRUM;
         };
@@ -135,6 +140,7 @@ enum ProcessLayout {
     private ProcessLayout card(MachineRecipe recipe) {
         String path = recipe.id().getPath();
         return switch (path) {
+            case "moon_room/carousel" -> ORRERY;
             case "power_grid/night" -> NIGHT;
             case "power_grid/span" -> FEEDER;
             case "power_grid/relay" -> DEMAND;
@@ -152,6 +158,8 @@ enum ProcessLayout {
             case "steam_power/surge_cooling" -> JACKET;
             case "steam_power/wet_tower" -> MIST;
             case "steam_power/heat_bank" -> RECUPERATOR;
+            case "steam_power/expansion" -> EXPANDER;
+            case "steam_power/header" -> HEADER;
             case "pumping/surge_buffer" -> SURGE;
             case "pumping/rain_catchment" -> CANOPY;
             case "pumping/spill_weir" -> WEIR;

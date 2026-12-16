@@ -24,7 +24,7 @@ import net.minecraft.resources.Identifier;
 final class RunnerPlate extends ProcessPlate {
     private static final Identifier TEETH = texture("head_scoops");
     private static final List<ServiceTag> LINKS = List.of(Route.BUFFER.at(166,25), Route.ARCH.at(185,25));
-    private static final int STOCK = 0, FLOOR = 1, RISE = 2;
+    private static final int STOCK = 0, FLOOR = 1, RISE = 2, DROP = 3;
     private int handle;
     private RunnerTrial trial;
     private int last = -1;
@@ -45,15 +45,17 @@ final class RunnerPlate extends ProcessPlate {
         preview().settingAt(STOCK,source);
         preview().settingAt(FLOOR,floor);
         preview().settingAt(RISE,Math.max(0,BASE_DELTA - delta16));
+        preview().settingAt(DROP,Math.max(0,delta16 - BASE_DELTA));
         selectUpgrade(false);
     }
     RunnerTrial run() {
         var seed = new Setup(preview().setting(STOCK,TowerHead.MAX_MB),preview().setting(FLOOR,0),
-                BASE_DELTA-preview().setting(RISE,0),upgraded());
+                BASE_DELTA+preview().setting(DROP,0)-preview().setting(RISE,0),upgraded());
         if (trial == null || !trial.settings().equals(seed)) {
             trial = new RunnerTrial(seed);
             last = -1;
-            rise = text("runner.rise",number((BASE_DELTA - seed.delta16())/16.0));
+            int offset = seed.delta16()-BASE_DELTA;
+            rise = text(offset>0 ? "runner.drop" : "runner.rise",number(Math.abs(offset)/16.0));
         }
         return trial;
     }
@@ -113,7 +115,7 @@ final class RunnerPlate extends ProcessPlate {
         int floor=84-seed.protectedMb()/1000;
         g.fill(6,floor-1,14,floor+1,GOLD);
         for (int x=14;x<31;x+=4) g.fill(x,floor,x+2,floor+1,GOLD);
-        int valve = Math.clamp(Math.round(101-(BASE_DELTA-seed.delta16())*.625f),51,101);
+        int valve = Math.clamp(Math.round(101-preview().setting(RISE,0)*.625f),51,101);
         boolean active = p.movedMb()>0;
         for(int k=3;k>=0;k--) {
             int ink = switch (k) {
@@ -191,7 +193,9 @@ final class RunnerPlate extends ProcessPlate {
             tip.add(text("runner.reset"));
         } else if (regulator(x,y)) {
             if (x>=39) {
-                tip.add(text("runner.crest",number((BASE_DELTA-s.delta16())/16.0)));
+                tip.add(text("runner.crest",number(preview().setting(RISE,0)/16.0)));
+                if (preview().setting(DROP,0)>0)
+                    tip.add(text("runner.primed",number(preview().setting(DROP,0)/16.0)));
                 tip.add(text("runner.price"));
             } else tip.add(text(x<13?"runner.floor":"runner.level",
                     volume(x<13?s.protectedMb():s.sourceMb())));

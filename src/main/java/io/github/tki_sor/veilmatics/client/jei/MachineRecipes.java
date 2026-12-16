@@ -40,6 +40,7 @@ final class MachineRecipes {
             case CONVEYING -> UtilityMachineRecipes.conveying();
             case WAREHOUSING -> WarehousePlate.recipes();
             case THERMAL -> ThermalPlate.recipes();
+            case LUNAR -> List.of(LensPlate.card(), CarouselPlate.card());
             case POWER_GRID -> SolarPlate.recipes();
             case INTERLOCK -> InterlockPlate.recipes();
             case LAVA_BUCKETING -> UtilityMachineRecipes.lavaBucketing();

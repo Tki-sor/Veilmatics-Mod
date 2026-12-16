@@ -75,6 +75,8 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
                     menu.jacketFinDiagram(), menu.jacketDucts()));
         if (mouseX < X || mouseY < Y || mouseX >= X + WIDTH || mouseY >= Y + HEIGHT) return List.of();
         ItemStack actual = screen.getMenu().displayItem();
+        if (actual.is(ContentRegistry.IMPULSE_TURBINE_ITEM.get()) || actual.is(ContentRegistry.STEAM_DRUM_ITEM.get()))
+            return List.of(new Sheet(Machine.STEAM_POWER, menu));
         if (actual.is(ContentRegistry.LAVA_LADLE_ITEM.get()))
             return List.of(new Sheet(Machine.THERMAL, menu));
         if (actual.is(ContentRegistry.SWAGE_MILL_ITEM.get()))
@@ -280,6 +282,14 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
                 long mirrors = menu.mirrorSites();
                 if (MachineBook.open(machine.recipeId("field"), page -> {
                     if (page instanceof SolarPlate sun) sun.seed(code, mirrors);
+                })) return;
+            } else if (machine == Machine.STEAM_POWER && menu.machine()==PortStencil.THROTTLE) {
+                if (MachineBook.open(machine.recipeId("expansion"))) return;
+            } else if (machine == Machine.STEAM_POWER && menu.machine()==PortStencil.DRUM) {
+                int initial=menu.programCode();
+                boolean locked=menu.paused();
+                if (MachineBook.open(machine.recipeId("header"),page -> {
+                    if (page instanceof DrumPlate drum) drum.snapshot(initial,locked);
                 })) return;
             } else if (machine == Machine.STEAM_POWER && menu.mode() == ProcessBuffer.RUNNING) {
                 boolean condense = menu.recipe() == 1;

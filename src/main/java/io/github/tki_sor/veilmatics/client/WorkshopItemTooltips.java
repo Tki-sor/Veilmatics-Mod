@@ -112,6 +112,7 @@ public final class WorkshopItemTooltips {
                 about(SHUTTLE_VALVE_ITEM, "pair", "stop", "casing"),
                 about(FLOW_PLOTTER_ITEM, "roll", "lock", "save"),
                 about(FLOW_CHART, "cursors", "incident", "convert"),
+                about(SPLIT_YOKE_ITEM, "weights", "trip", "read"),
                 about(FLOW_VANE_ITEM, "port", "watch", "meter"),
                 about(DOSE_METER_ITEM, "step", "casing"),
                 about(FIN_BANK_ITEM, "air", "casing"),
@@ -225,6 +226,7 @@ public final class WorkshopItemTooltips {
                 about(ROCK_CONDENSER_ITEM, "material", "couple"),
                 about(THERMOPILE_ITEM, "supply", "control", "casing"),
                 about(SPILL_WEIR_ITEM, "connect", "adjust", "topoff"),
+                about(PENSTOCK_ITEM, "join", "tap", "stock"),
                 about(HEAT_BRIDGE_ITEM),
                 about(RIDGE_TURBINE_ITEM, "survey"),
                 about(FOLDWING_TURBINE_ITEM, "sweep", "survey", "power")

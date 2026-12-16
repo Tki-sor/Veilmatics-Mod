@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {"metal":"veilmatics:block/runner_steel","tie":"veilmatics:block/penstock","glass":"veilmatics:block/penstock_lite","particle":"#tie"},
+  "elements": [
+    {"from":[4.67,4.67,0.01],"to":[11.33,11.33,0.77],"faces":{"north":{"texture":"#metal","uv":[0,0,16,6]},"south":{"texture":"#metal","uv":[0,0,16,6]},"east":{"texture":"#metal","uv":[0,0,16,6]},"west":{"texture":"#metal","uv":[0,0,16,6]},"up":{"texture":"#metal","uv":[4.25,15.25,4.75,15.75]},"down":{"texture":"#metal","uv":[1.25,15.25,1.75,15.75]}}},
+    {"from":[5.7,5.7,0],"to":[10.3,10.3,0.01],"faces":{"north":{"texture":"#metal","uv":[1.25,15.25,1.75,15.75]},"south":{"texture":"#metal","uv":[1.25,15.25,1.75,15.75]},"east":{"texture":"#metal","uv":[1.25,15.25,1.75,15.75]},"west":{"texture":"#metal","uv":[1.25,15.25,1.75,15.75]},"up":{"texture":"#metal","uv":[4.25,15.25,4.75,15.75]},"down":{"texture":"#metal","uv":[1.25,15.25,1.75,15.75]}}}
+  ]
+}
