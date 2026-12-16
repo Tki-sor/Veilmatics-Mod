@@ -104,6 +104,8 @@
   "factory.veilmatics.check_fuel": "查燃料口",
   "factory.veilmatics.check_reagent": "查辅料口",
   "factory.veilmatics.pause": "暂停",
+  "factory.veilmatics.billet": "坯料在制",
+  "factory.veilmatics.awaiting_pickup": "待送出",
   "jei.veilmatics.desk.plan": "推算产线",
   "jei.veilmatics.desk.scene": "查看结构",
   "jei.veilmatics.plate.step.wash_iron": "沉积铁粒",

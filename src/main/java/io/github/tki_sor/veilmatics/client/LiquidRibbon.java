@@ -53,7 +53,8 @@ final class LiquidRibbon {
 
     static void draw(PoseStack.Pose pose, VertexConsumer out, int light, int shape, int side,
                      boolean incoming, float x, float y, float z, float r, float distance,
-                     boolean hot, float phase, int speed) {
+                     WaterInk tone, float phase, int speed) {
+        boolean hot = tone == WaterInk.LAVA;
         var panes = CURVES[shape];
         int offset = 0, count = 8;
         if (panes == null) {
@@ -72,14 +73,13 @@ final class LiquidRibbon {
         boolean close = distance < 18*18;
         boolean mid = distance < 25*25;
         if (!mid && (a >= .5f || b <= 0)) return;
-        int ink = hot ? mid ? 0xFFAD3614 : 0xFFE06A24
-                : distance > 30*30 ? 0xFF66D3EF : mid ? 0xFFA7F5FA : 0xFF89E5F5;
+        int ink = mid ? tone.trail() : hot || distance > 30*30 ? tone.distant() : tone.echo();
         for (int i = offset; i < offset+count; i++) {
             var face = panes[i];
             if (!face.visible(x,y,z,rim)) continue;
             if (mid) {
                 // Dark meniscus against the inside of the glass, not a per-block outline.
-                int shade = hot ? 0xFFC2521C : face.n.y > .3 ? 0xFF288FB0 : 0xFF2066A2;
+                int shade = face.n.y > .3 ? tone.rim() : tone.shadow();
                 face.strip(pose,out,light,x,y,z,rim,0,.5f,-.985f*r,-.68f*r,shade);
             }
             if (b > 0 && a < .5f) {
@@ -87,15 +87,15 @@ final class LiquidRibbon {
                 face.strip(pose,out,light,x,y,z,rim,a,b,-width,width,ink);
                 if (hot && mid) {
                     float spark = incoming ? a : b-.052f;
-                    face.strip(pose,out,light,x,y,z,rim,spark,spark+.052f,width,.52f*r,0xFFFFE691);
+                    face.strip(pose,out,light,x,y,z,rim,spark,spark+.052f,width,.52f*r,tone.glint());
                 }
             }
             if (close && !hot && fleck < .5f && fleck+.038f > 0) {
-                face.strip(pose,out,light,x,y,z,rim,fleck,fleck+.038f,.31f*r,.66f*r,0xFFD6FCFF);
+                face.strip(pose,out,light,x,y,z,rim,fleck,fleck+.038f,.31f*r,.66f*r,tone.glint());
             }
             if (speed >= 3 && mid && echo < .5f && echo+.065f > 0) {
                 face.strip(pose,out,light,x,y,z,rim,echo,echo+.065f,-.50f*r,-.27f*r,
-                        hot ? 0xFFFFC840 : 0xFF8DE9F1);
+                        tone.echo());
             }
         }
     }

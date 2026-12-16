@@ -5,7 +5,8 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.core.Direction;
 
 /// The centre and both arms of a run share one cuboid. At a junction the longest axis wins;
-/// the remaining arms terminate exactly against it. No allocation and no coplanar skin.
+/// the remaining arms terminate exactly against it. Coordinates are camera-relative;
+/// the opaque core can skip its far walls. The translucent shell is separate.
 final class GlassBore {
     private static final int DOWN = 1 << Direction.DOWN.ordinal(), UP = 1 << Direction.UP.ordinal();
     private static final int NORTH = 1 << Direction.NORTH.ordinal(), SOUTH = 1 << Direction.SOUTH.ordinal();
@@ -16,27 +17,28 @@ final class GlassBore {
     /// Only the arms which are really moving at full width continue through
     /// the bore. A decaying leg at a tee must not inherit the live leg's radius.
     static void pulse(PoseStack.Pose pose, VertexConsumer out, int light, int ports,
-                      float x, float y, float z, float r, int widths, int top, int side, int bottom) {
+                      float x, float y, float z, float r, int widths, int widest, boolean held, WaterInk ink) {
         int smaller = 0;
-        int widest = Math.round(r * (31 / GlassHighlight.RADIUS));
         for (int bits = ports; bits != 0; bits &= bits - 1) {
             int i = Integer.numberOfTrailingZeros(bits);
             if ((widths >>> (i*5) & 31) < widest) smaller |= 1 << i;
         }
-        draw(pose,out,light,ports & ~smaller,x,y,z,r,.5f,top,side,bottom);
+        draw(pose,out,light,ports & ~smaller,x,y,z,r,.5f,ink.roof(),ink.wall(),ink.base());
         for (; smaller != 0; smaller &= smaller-1) {
             int index = Integer.numberOfTrailingZeros(smaller);
-            float leg = (widths >>> (index*5) & 31) * (GlassHighlight.RADIUS / 31);
-            if (leg <= 0) continue;
+            int strength = widths >>> (index*5) & 31;
+            if (strength == 0) continue;
+            float leg = WaterInk.radius(strength,held);
+            var tone = WaterInk.moving(ink == WaterInk.LAVA,held,strength);
             var face = PipeProfile.FACES[index];
             int a = face.getStepX(), b = face.getStepY(), c = face.getStepZ();
-            LiquidMesh.volume(pose, out, light,
+            LiquidMesh.solid(SolidView.RELATIVE, pose, out, light,
                     x + (a == 0 ? -leg : a > 0 ? r : -.5f),
                     y + (b == 0 ? -leg : b > 0 ? r : -.5f),
                     z + (c == 0 ? -leg : c > 0 ? r : -.5f),
                     x + (a == 0 ? leg : a > 0 ? .5f : -r),
                     y + (b == 0 ? leg : b > 0 ? .5f : -r),
-                    z + (c == 0 ? leg : c > 0 ? .5f : -r), top,side,bottom);
+                    z + (c == 0 ? leg : c > 0 ? .5f : -r), tone.roof(),tone.wall(),tone.base());
         }
     }
 
@@ -49,7 +51,7 @@ final class GlassBore {
         float low = y - r, high = Math.min(head, y + r);
         if (head <= low) {
             // A tank level below this junction can wet the riser without wetting the tee.
-            LiquidMesh.volume(pose, out, light, l,foot,n, h,head,s, top,side,bottom);
+            LiquidMesh.solid(SolidView.RELATIVE, pose, out, light, l,foot,n, h,head,s, top,side,bottom);
             return;
         }
         float west = (ports & WEST) == 0 ? l : x - .5f;
@@ -61,23 +63,23 @@ final class GlassBore {
         int az = Integer.bitCount(ports & (NORTH | SOUTH));
         int ay = (foot < low ? 1 : 0) + (head > high ? 1 : 0);
         if (ax >= ay && ax >= az) {
-            LiquidMesh.volume(pose, out, light, west,low,n, east,high,s, top,side,bottom);
+            LiquidMesh.solid(SolidView.RELATIVE, pose, out, light, west,low,n, east,high,s, top,side,bottom);
             west = l;
             east = h;
         } else if (az >= ay) {
-            LiquidMesh.volume(pose, out, light, l,low,north, h,high,south, top,side,bottom);
+            LiquidMesh.solid(SolidView.RELATIVE, pose, out, light, l,low,north, h,high,south, top,side,bottom);
             north = n;
             south = s;
         } else {
-            LiquidMesh.volume(pose, out, light, l,foot,n, h,head,s, top,side,bottom);
+            LiquidMesh.solid(SolidView.RELATIVE, pose, out, light, l,foot,n, h,head,s, top,side,bottom);
             foot = low;
             head = high;
         }
-        if (west < l) LiquidMesh.volume(pose, out, light, west,low,n, l,high,s, top,side,bottom);
-        if (east > h) LiquidMesh.volume(pose, out, light, h,low,n, east,high,s, top,side,bottom);
-        if (north < n) LiquidMesh.volume(pose, out, light, l,low,north, h,high,n, top,side,bottom);
-        if (south > s) LiquidMesh.volume(pose, out, light, l,low,s, h,high,south, top,side,bottom);
-        if (foot < low) LiquidMesh.volume(pose, out, light, l,foot,n, h,low,s, top,side,bottom);
-        if (head > high) LiquidMesh.volume(pose, out, light, l,high,n, h,head,s, top,side,bottom);
+        if (west < l) LiquidMesh.solid(SolidView.RELATIVE, pose, out, light, west,low,n, l,high,s, top,side,bottom);
+        if (east > h) LiquidMesh.solid(SolidView.RELATIVE, pose, out, light, h,low,n, east,high,s, top,side,bottom);
+        if (north < n) LiquidMesh.solid(SolidView.RELATIVE, pose, out, light, l,low,north, h,high,n, top,side,bottom);
+        if (south > s) LiquidMesh.solid(SolidView.RELATIVE, pose, out, light, l,low,s, h,high,south, top,side,bottom);
+        if (foot < low) LiquidMesh.solid(SolidView.RELATIVE, pose, out, light, l,foot,n, h,low,s, top,side,bottom);
+        if (head > high) LiquidMesh.solid(SolidView.RELATIVE, pose, out, light, l,high,n, h,head,s, top,side,bottom);
     }
 }

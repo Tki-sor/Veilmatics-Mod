@@ -8,6 +8,7 @@ import io.github.tki_sor.veilmatics.simulation.MachineOutput;
 import io.github.tki_sor.veilmatics.server.HydraulicDrive;
 import io.github.tki_sor.veilmatics.server.MachinePorts;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.server.MechanicalPressBlock;
 import io.github.tki_sor.veilmatics.server.PortPlan;
 import io.github.tki_sor.veilmatics.server.PortReadout;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
@@ -59,6 +60,7 @@ final class FactoryPorts {
         final BlockPos pos;
         final PortStencil type;
         final Component[] labels;
+        final @Nullable PressWatch press;
         @Nullable MachinePorts wiring;
         Reading reading = Reading.NONE;
         boolean pinned;
@@ -73,6 +75,7 @@ final class FactoryPorts {
             this.level = level;
             this.pos = pos.immutable();
             this.type = type;
+            press = type == PortStencil.PRESS ? new PressWatch() : null;
             labels = new Component[type.roles().size()];
             refreshLabels();
         }
@@ -111,7 +114,8 @@ final class FactoryPorts {
             if (caption != null && caption.mode == mode && caption.fault == fault
                     && caption.identified == identified) return caption;
             Component name = level.getBlockState(pos).getBlock().getName();
-            Component state = mode >= 0 ? MachineRoleLabels.status(type,mode,pinned ? fault : null) : null;
+            Component state = press != null ? press.current().label
+                    : mode >= 0 ? MachineRoleLabels.status(type,mode,pinned ? fault : null) : null;
             Component head = identified && state != null ? state : join(name,state);
             Component lower = product;
             Component meter = null;
@@ -135,6 +139,13 @@ final class FactoryPorts {
         }
 
         int mode() {
+            if (press != null) {
+                var before = press.current();
+                var stage = level.getBlockState(pos).getValue(MechanicalPressBlock.PROGRESS);
+                var phase = press.observe(stage, level.getGameTime());
+                if (phase != before) caption = null;
+                return phase.mode;
+            }
             if (type == PortStencil.PUMP && level.getBlockEntity(pos) instanceof HydraulicDrive pump) return pump.mode();
             if (type != PortStencil.ELECTROLYSIS && type != PortStencil.ASSEMBLER
                     && type != PortStencil.FURNACE && type != PortStencil.STEAM && type != PortStencil.INFUSER) return -1;

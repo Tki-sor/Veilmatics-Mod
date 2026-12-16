@@ -5,6 +5,13 @@ package io.github.tki_sor.veilmatics.simulation.press;
 public final class PressStroke {
     private PressStroke() {}
 
+    /// Leave room for two ordinary five-tick strokes and update jitter.
+    /// A finished plate awaiting collection is not a stopped ram.
+    public static boolean still(int progress, long unchangedTicks) {
+        return progress > PressRule.EMPTY && progress < PressRule.READY
+                && unchangedTicks > PressRule.STEP_TICKS * 2L + 2;
+    }
+
     public static int duration(int progress, boolean upgraded) {
         return upgraded ? 2 + ((progress - 1) & 1) : PressRule.STEP_TICKS;
     }

@@ -46,6 +46,11 @@ final class MitredBore {
         float front = w.y > 0 ? Math.min(top, radius) : radius;
         float rear = w.y < 0 ? -Math.min(top, radius) : -radius;
         if (front - rear < EPS) return;
+        // The frame is camera-relative. Project the eye into the elbow once;
+        // all three mitres share this coordinate system, including a wet riser.
+        float eyeW = (float) -(cx*w.x + cy*w.y + cz*w.z);
+        float eyeX = (float) -(cx*a.x + cy*a.y + cz*a.z);
+        float eyeZ = (float) -(cx*b.x + cy*b.y + cz*b.z);
         for (int index = 0; index < 3; index++) {
             float p = DISTANCE[index], q = DISTANCE[index + 1];
             float low = Math.max(start, p), high = Math.min(end, q);
@@ -60,14 +65,15 @@ final class MitredBore {
             // The near and far faces of a five-sided sliver need one extra triangle.
             for (int i = 1; i < n - 1; i += 2) {
                 int last = Math.min(i + 2, n - 1);
-                face(pose, out, light, front, 0, i, i + 1, last, 1,
+                if (eyeW > front) face(pose, out, light, front, 0, i, i + 1, last, 1,
                         colour((float)w.y, upper, side, lower));
-                face(pose, out, light, rear, 0, last, i + 1, i, -1,
+                if (eyeW < rear) face(pose, out, light, rear, 0, last, i + 1, i, -1,
                         colour((float)-w.y, upper, side, lower));
             }
             for (int i = 0, j = n - 1; i < n; j = i++) {
                 if (edge[i] == AXIAL) continue;
                 float nx = z[i] - z[j], nz = x[j] - x[i];
+                if (nx*(eyeX-x[i]) + nz*(eyeZ-z[i]) <= 0) continue;
                 float length = (float) Math.sqrt(nx * nx + nz * nz);
                 if (length < EPS) continue;
                 nx /= length;

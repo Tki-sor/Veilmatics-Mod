@@ -9,6 +9,7 @@ import io.github.tki_sor.veilmatics.simulation.GlassTransit;
 /// parity so a mark does not restart on the other side of a seam or a chunk.
 final class GlassHighlight {
     static final int HEAT = 1 << 12;
+    static final int HELD = 1 << 26;
     static final float RADIUS = 3f / 32;
 
     private GlassHighlight() {}
@@ -24,6 +25,7 @@ final class GlassHighlight {
         int incoming = flags >>> 6 & 63;
         int odd = flags >>> 25 & 1;
         boolean hot = (flags & HEAT) != 0;
+        boolean held = (flags & HELD) != 0;
         float distance = x*x + y*y + z*z;
         if (distance >= 34*34) return;
         int arms = (flags & 63) & ~(flags >>> 13);
@@ -38,7 +40,7 @@ final class GlassHighlight {
             float head = GlassFilm.phase(tick,partial,odd,speed,brake,hot,offset);
             boolean entering = (incoming & 1 << i) != 0;
             LiquidRibbon.draw(pose,output,light,shape,i,entering,x,y,z,
-                    width * (RADIUS / 31),distance,hot,head,speed);
+                    WaterInk.radius(width,held),distance,WaterInk.moving(hot,held,width),head,speed);
         }
     }
 }

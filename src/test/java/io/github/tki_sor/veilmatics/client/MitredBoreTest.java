@@ -13,7 +13,7 @@ final class MitredBoreTest implements VertexConsumer {
     private static final float EPS = 2e-5f;
     private final Vec3[] quad = new Vec3[4];
     private Vec3 first, last, normal;
-    private int vertices, samples;
+    private int vertices, samples, ox, oy, oz;
     private boolean start, end;
     private float fill, radius;
 
@@ -29,8 +29,18 @@ final class MitredBoreTest implements VertexConsumer {
         radius = r;
         start = end = false;
         vertices = 0;
-        bore.draw(pose, this, 0, path, 0,0,0,r,top,lo,hi,2,1,0);
-        require((vertices & 3) == 0, "Unterminated quad");
+        // Opposing oblique views put the eye on opposite sides of every
+        // possible plane. Between the two views each face must be sent once.
+        for (int sign : new int[]{1,-1}) {
+            ox = sign;
+            oy = 2*sign;
+            oz = 3*sign;
+            int firstVertex = vertices;
+            bore.draw(pose, this, 0, path, ox,oy,oz,r,top,lo,hi,2,1,0);
+            require((vertices & 3) == 0, "Unterminated quad");
+            if (top == .5f && lo == 0 && hi == 1)
+                require(vertices - firstVertex == 24, "Elbow did not skip hidden skin");
+        }
         if (lo == 0 && hi == 1) {
             boolean shouldBeWet = top > (first.y < 0 ? -.5f : -r);
             require(shouldBeWet == (vertices > 0), "Wet / dry crossing");
@@ -44,12 +54,12 @@ final class MitredBoreTest implements VertexConsumer {
     }
 
     @Override public VertexConsumer addVertex(float x, float y, float z) {
-        var point = new Vec3(x, y, z);
+        var point = new Vec3(x-ox, y-oy, z-oz);
         double a = point.dot(first), b = point.dot(last), w = point.dot(normal);
         double m = Math.sqrt(2) - 1, turn = 2.5 / 16;
         double inward = a - m*b >= turn ? b : b - m*a >= turn ? a : (a + b - turn) / (1 + m);
         require(Math.max(a, b) <= .5 + EPS, "Extends through block face");
-        require(y <= fill + EPS, "Liquid above reserve level");
+        require(point.y <= fill + EPS, "Liquid above reserve level");
         require(Math.abs(inward) <= radius + EPS && Math.abs(w) <= radius + EPS, "Cuts into an elbow rail");
         start |= a > .5 - EPS;
         end |= b > .5 - EPS;
@@ -60,6 +70,7 @@ final class MitredBoreTest implements VertexConsumer {
     @Override public VertexConsumer setNormal(float x, float y, float z) {
         if ((vertices & 3) == 0) {
             var axis = new Vec3(x,y,z);
+            require(axis.dot(quad[0].add(ox,oy,oz)) < EPS, "Back plane submitted");
             var diagonal = quad[2].subtract(quad[0]);
             var normal = quad[1].subtract(quad[0]).cross(diagonal)
                     .add(diagonal.cross(quad[3].subtract(quad[0])));

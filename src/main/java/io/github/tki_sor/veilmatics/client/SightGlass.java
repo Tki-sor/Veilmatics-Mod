@@ -176,48 +176,59 @@ public final class SightGlass {
         if (ACTIVE.isEmpty() && resting.isEmpty()) return;
         float partial = event.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         var camera = event.getCamera().position();
-        var frame = new Frame(Math.min(96, ACTIVE.size() + resting.size()), time, partial);
-        var sample = new GlassMotion.Snapshot();
+        Frame frame = null;
+        int ceiling = WorkshopCutaway.ceiling();
+        int capacity = Math.min(96, ACTIVE.size() + resting.size());
+        GlassMotion.Snapshot sample = null;
         for (var iterator = ACTIVE.values().iterator(); iterator.hasNext();) {
             var stroke = iterator.next();
             var pos = stroke.pos;
-            if (!stroke.motion.alive(time) || !level.hasChunkAt(pos)) {
+            if (!stroke.motion.alive(time)) {
                 iterator.remove();
                 continue;
             }
-            if (pos.getY() > WorkshopCutaway.ceiling()
-                    || !event.getFrustum().isVisible(stroke.bounds)) continue;
+            if (pos.getY() > ceiling || !event.getFrustum().isVisible(stroke.bounds)) continue;
+            if (!level.hasChunkAt(pos)) {
+                iterator.remove();
+                continue;
+            }
             var state = level.getBlockState(pos);
             if (!(state.getBlock() instanceof FluidPipeBlock)) {
                 iterator.remove();
                 continue;
             }
             int ports = ConnectedPipeModel.ports(state);
+            if (sample == null) sample = new GlassMotion.Snapshot();
             stroke.motion.sample(time, partial, ports, sample);
-            if (sample.arms() == 0) continue;
+            var reserve = stroke.hot || resting.isEmpty() || sample.covers(ports) ? null : StandingColumn.at(pos);
+            int arms = sample.arms();
+            if (arms == 0 && reserve == null) continue;
+            boolean full = reserve != null && WaterInk.full(ports, reserve.surface());
             int light = stroke.hot ? LightCoordsUtil.FULL_BRIGHT : LightCoordsUtil.getLightCoords(level, pos);
             float x = (float) (pos.getX() + .5 - camera.x);
             float y = (float) (pos.getY() + .5 - camera.y);
             float z = (float) (pos.getZ() + .5 - camera.z);
-            int odd = (pos.getX() ^ pos.getY() ^ pos.getZ()) & 1;
-            frame.add(x,y,z,ports,sample.arms(),sample.route(),sample.fullness(),light,stroke.hot,
-                    sample.widths(),sample.rates(),sample.brakes(),odd,sample.offsets());
+            if (frame == null) frame = new Frame(capacity, time, partial);
+            if (arms != 0) {
+                int odd = (pos.getX() ^ pos.getY() ^ pos.getZ()) & 1;
+                frame.add(x,y,z,ports,arms,sample.route(),sample.fullness(),light,stroke.hot,full,
+                        sample.widths(),sample.rates(),sample.brakes(),odd,sample.offsets());
+            }
+            // The still branch of a tee, a partially filled riser, or the interval
+            // before the front arrives. Reuse this sample, mask, frustum check and light.
+            if (reserve != null && (!full || arms != ports))
+                frame.add(x,y,z,ports,ports,0,reserve.surface(),light,false,false,0,0,0,0,0);
         }
         for (var span : resting) {
             var pos = span.pos();
-            if (pos.getY() > WorkshopCutaway.ceiling()
-                    || !event.getFrustum().isVisible(span.bounds()) || !level.hasChunkAt(pos)
-                    || !(level.getBlockState(pos).getBlock() instanceof FluidPipeBlock)) continue;
-            var stroke = ACTIVE.get(pos);
-            if (stroke != null) {
-                stroke.motion.sample(time, partial, span.ports(), sample);
-                if (stroke.hot || sample.covers(span.ports())) continue;
-            }
+            if (pos.getY() > ceiling || ACTIVE.containsKey(pos)
+                    || !event.getFrustum().isVisible(span.bounds()) || !level.hasChunkAt(pos)) continue;
+            if (frame == null) frame = new Frame(capacity, time, partial);
             frame.add((float) (pos.getX() + .5 - camera.x), (float) (pos.getY() + .5 - camera.y),
                     (float) (pos.getZ() + .5 - camera.z), span.ports(), span.ports(), 0, span.surface(),
-                    LightCoordsUtil.getLightCoords(level, pos), false,0,0,0,0,0);
+                    LightCoordsUtil.getLightCoords(level, pos), false,false,0,0,0,0,0);
         }
-        if (frame.count != 0) event.getRenderState().setRenderData(KEY, frame);
+        if (frame != null) event.getRenderState().setRenderData(KEY, frame);
     }
     @SubscribeEvent public static void submit(SubmitCustomGeometryEvent event) {
         var snapshot = event.getLevelRenderState().getRenderData(KEY);
@@ -239,7 +250,7 @@ public final class SightGlass {
             data = new float[capacity * WIDTH];
         }
         void add(float x, float y, float z, int shape, int ports, int route, float fill, int light,
-                 boolean hot, int widths, int rates, int brakes, int odd, long shift) {
+                 boolean hot, boolean held, int widths, int rates, int brakes, int odd, long shift) {
             if (count + WIDTH > data.length) {
                 data = Arrays.copyOf(data, data.length * 2);
                 if (phaseShifts != null) phaseShifts = Arrays.copyOf(phaseShifts, data.length / WIDTH);
@@ -253,7 +264,8 @@ public final class SightGlass {
             data[count++] = y;
             data[count++] = z;
             // A hand-filling point or a tee may have more connected arms than moving arms.
-            data[count++] = Float.intBitsToFloat(GlassHighlight.flags(ports, route, hot) | shape << 19 | odd << 25);
+            data[count++] = Float.intBitsToFloat(GlassHighlight.flags(ports, route, hot) | shape << 19
+                    | odd << 25 | (held ? GlassHighlight.HELD : 0));
             data[count++] = fill;
             data[count++] = Float.intBitsToFloat(widths);
             data[count++] = Float.intBitsToFloat(light);
@@ -270,20 +282,20 @@ public final class SightGlass {
                 var bend = PipeProfile.bend(flags >>> 19);
                 boolean still = widths == 0;
                 boolean hot = (flags & GlassHighlight.HEAT) != 0;
-                int top = still ? 0xFF459EB9 : hot ? 0xFFFFAB39 : 0xFF52CAEC;
-                int wall = still ? 0xFF225D85 : hot ? 0xFFEB5D18 : 0xFF188BDD;
-                int bottom = still ? 0xFF183858 : hot ? 0xFFA82910 : 0xFF1C5EAF;
-                float r = still ? ReserveGlass.RADIUS : fill * GlassHighlight.RADIUS;
+                boolean held = (flags & GlassHighlight.HELD) != 0;
+                int peak = still ? 0 : Math.round(fill * 31);
+                var ink = still ? WaterInk.STILL : WaterInk.moving(hot,held,peak);
+                float r = still ? ReserveGlass.RADIUS : WaterInk.radius(peak,held);
                 float surface = still ? fill : .5f;
                 if (bend != null) {
                     if (elbow == null) elbow = new MitredBore();
                     float lo = (ports & PipeProfile.bit(bend.first())) == 0 ? .5f : 0;
                     float hi = (ports & PipeProfile.bit(bend.last())) == 0 ? .5f : 1;
-                    elbow.draw(pose,output,light,bend,x,y,z,r,surface,lo,hi,top,wall,bottom);
+                    elbow.draw(pose,output,light,bend,x,y,z,r,surface,lo,hi,ink.roof(),ink.wall(),ink.base());
                 } else if (still) {
-                    GlassBore.draw(pose,output,light,ports,x,y,z,r,surface,top,wall,bottom);
+                    GlassBore.draw(pose,output,light,ports,x,y,z,r,surface,ink.roof(),ink.wall(),ink.base());
                 } else {
-                    GlassBore.pulse(pose,output,light,ports,x,y,z,r,widths,top,wall,bottom);
+                    GlassBore.pulse(pose,output,light,ports,x,y,z,r,widths,peak,held,ink);
                 }
                 if (!still && x*x + y*y + z*z <= 34*34) {
                     int rates = Float.floatToRawIntBits(data[i + 7]);

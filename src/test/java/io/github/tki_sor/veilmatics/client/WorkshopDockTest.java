@@ -12,7 +12,30 @@ import net.minecraft.network.chat.Component;
 public final class WorkshopDockTest {
     private WorkshopDockTest() {}
 
+    private static void checkPress() {
+        var watch = new PressWatch();
+        // Initial observation is not evidence of rotation. Repeated frames
+        // in one tick and time resets cannot produce a false positive either.
+        check(watch.observe(3, 100) == PressWatch.Phase.BILLET);
+        check(watch.observe(3, 100) == PressWatch.Phase.BILLET);
+        check(watch.observe(3, 112) == PressWatch.Phase.BILLET);
+        check(watch.observe(3, 113) == PressWatch.Phase.STILL);
+        check(watch.observe(4, 115) == PressWatch.Phase.STROKE);
+        check(watch.observe(4, 12) == PressWatch.Phase.BILLET);
+        check(watch.observe(4, 25) == PressWatch.Phase.STILL);
+        check(watch.observe(9, 30) == PressWatch.Phase.PLATE);
+        check(watch.observe(9, 3000) == PressWatch.Phase.PLATE);
+        check(watch.observe(0, 3002) == PressWatch.Phase.EMPTY);
+        check(watch.observe(0, 5000) == PressWatch.Phase.EMPTY);
+        check(watch.observe(5, 5002) == PressWatch.Phase.STROKE);
+        check(watch.observe(5, 5014) == PressWatch.Phase.STROKE);
+        check(watch.observe(5, 5015) == PressWatch.Phase.STILL);
+        for (var phase : PressWatch.Phase.values())
+            check(MachineRoleLabels.focused(PortStencil.PRESS, phase.mode, null) == null);
+    }
+
     private static void checkPortWarnings() {
+        checkPress();
         // Never rely exclusively on the tint for sockets that may sit on
         // the same face. Every live role has a distinct geometric stamp.
         for (var machine : PortStencil.values()) {

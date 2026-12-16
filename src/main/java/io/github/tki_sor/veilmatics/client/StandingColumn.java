@@ -161,6 +161,8 @@ final class StandingColumn {
         if (!rebuild && CHUNKS.contains(chunk.pack())) rebuild = true;
     }
 
+    static @Nullable Span at(BlockPos pipe) { return WET.get(pipe); }
+
     static boolean charged(Level level, long now, BlockPos pipe) {
         sample(level, now);
         return WET.containsKey(pipe);
@@ -174,6 +176,8 @@ final class StandingColumn {
     }
 
     static Collection<Span> sample(Level level, long now) {
+        if (SOURCES.isEmpty() || !rebuild && PENDING.isEmpty() && now >= checkedAt && now-checkedAt < 120)
+            return WET.values();
         return sample(now, pos -> read(level, pos));
     }
 

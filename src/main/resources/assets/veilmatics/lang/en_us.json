@@ -104,6 +104,8 @@
   "factory.veilmatics.check_fuel": "Check fuel",
   "factory.veilmatics.check_reagent": "Check reagent",
   "factory.veilmatics.pause": "Paused",
+  "factory.veilmatics.billet": "In die",
+  "factory.veilmatics.awaiting_pickup": "Awaiting pickup",
   "jei.veilmatics.desk.plan": "Plan production",
   "jei.veilmatics.desk.scene": "View in 3D",
   "jei.veilmatics.plate.step.wash_iron": "Iron settling",

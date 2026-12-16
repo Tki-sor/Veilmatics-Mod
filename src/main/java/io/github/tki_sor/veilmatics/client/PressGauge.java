@@ -34,7 +34,7 @@ final class PressGauge {
             last = stage;
         }
         float ram = extension(stage, plated, at, client.getDeltaTracker().getGameTimeDeltaPartialTick(false));
-        boolean stalled = stage > 0 && stage < PressRule.READY && at - changed > 12;
+        boolean stalled = PressStroke.still(stage, at - changed);
         String label = blocked ? "blocked" : stage == PressRule.READY ? "plate"
                 : stalled ? "paused" : stage != 0 ? "stroke"
                 : held ? "locked" : cold ? "cold" : batch == 0 ? "idle" : "staged";
