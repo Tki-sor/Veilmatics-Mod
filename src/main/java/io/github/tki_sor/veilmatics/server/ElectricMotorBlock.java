@@ -4,6 +4,7 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.Drive;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.DriveIntent;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.SlotChange;
+import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.press.PressRule;
 import io.github.tki_sor.veilmatics.simulation.press.MotorTravel;
 import net.minecraft.core.BlockPos;
@@ -122,7 +123,17 @@ public final class ElectricMotorBlock extends Block implements PowerProbeItem.Lo
         boolean run = intent == DriveIntent.RUN || intent == DriveIntent.RUN_STORED;
         if (work < cost) {
             if (intent == DriveIntent.LOCAL || intent == DriveIntent.RUN_STORED) return Drive.MOTOR_STANDBY;
-            if (!pulse(level, pos, inventoryOwner, plate, run)) return Drive.MOTOR_POWER;
+            if (!pulse(level, pos, inventoryOwner, plate, run)) {
+                // A dry run, a jam or an idle press must not light the feeder.
+                // Only record the motor's own unmet stroke, not a phantom
+                // reservation on any wire it considered during the search.
+                if (run) {
+                    PowerCircuit.of(level, true).record(pos, level.getGameTime(), pos.asLong(),
+                            Electrical.MOTOR_J, Electrical.MOTOR_J, 0, 0);
+                    GridObservers.shortfall(level, pos, Electrical.MOTOR_J);
+                }
+                return Drive.MOTOR_POWER;
+            }
             work += PER_PULSE;
         }
         if (run) {

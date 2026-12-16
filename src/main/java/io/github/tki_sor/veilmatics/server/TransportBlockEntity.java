@@ -334,8 +334,7 @@ public final class TransportBlockEntity extends BlockEntity {
     }
 
     private BlockPos inlet(Direction entry) {
-        var source = worldPosition.relative(entry);
-        return slope() == TransportBlock.Slope.DOWN ? source.above() : source;
+        return ConveyorGeometry.inlet(getBlockState(), worldPosition, entry);
     }
 
     /// Use the real input check for the first-batch diagnosis. In particular

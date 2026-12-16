@@ -11,6 +11,7 @@ import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
 import io.github.tki_sor.veilmatics.server.PortPlan;
 import io.github.tki_sor.veilmatics.server.PortStencil;
 import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
+import io.github.tki_sor.veilmatics.server.TransportBlock;
 import java.lang.ref.WeakReference;
 import java.util.Locale;
 import net.minecraft.client.Minecraft;
@@ -24,6 +25,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.PipeBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -74,6 +76,34 @@ public final class BankProjection {
         return Component.translatable("workbench.veilmatics.site."+key,args);
     }
 
+    private static Component compass(Direction side) {
+        return Component.translatable("machine_ports.veilmatics.world."+side.getName());
+    }
+
+    /// Prefer an action over a generic mismatch, especially when the real
+    /// arrow is under a second floor or the player has rotated the camera.
+    private static Component repair(Slot slot, BlockState actual, Fit fit) {
+        var state = slot.part().state();
+        var name = state.getBlock().getName();
+        if (fit == Fit.TURN) {
+            var face = slot.face();
+            if (face != null && actual.getValue(BlockStateProperties.HORIZONTAL_FACING) != face)
+                return words("face",name,compass(face));
+            var axis = slot.axis();
+            if (axis != null) {
+                var along = Direction.fromAxisAndDirection(axis,Direction.AxisDirection.POSITIVE);
+                return words("align",name,compass(along),compass(along.getOpposite()));
+            }
+            if (state.getBlock() instanceof TransportBlock && state.getValue(TransportBlock.SLOPE) == TransportBlock.Slope.FLAT)
+                return words("flatten",name);
+        }
+        if (fit == Fit.CLOSED) {
+            var arm = slot.blockedFace(actual);
+            if (arm != null) return words("unseal",name,compass(arm));
+        }
+        return words(fit.name().toLowerCase(Locale.ROOT),name);
+    }
+
     private static final class Visit {
         final WeakReference<ClientLevel> world;
         final BankSite site;
@@ -121,7 +151,8 @@ public final class BankProjection {
                     unseen++;
                     continue;
                 }
-                var fit = slot.inspect(level.getBlockState(at));
+                var actual = level.getBlockState(at);
+                var fit = slot.inspect(actual);
                 fits[i++] = fit;
                 if (fit == Fit.PRESENT) placed++;
                 else if (fit == Fit.ABSENT) {
@@ -129,7 +160,7 @@ public final class BankProjection {
                 } else if (fit == Fit.UPGRADE) {
                     if (upgrade == null) upgrade = slot;
                 } else if (hint == null) {
-                    hint = new Hint(at, words(fit.name().toLowerCase(Locale.ROOT),slot.part().state().getBlock().getName()),WARN);
+                    hint = new Hint(at,repair(slot,actual,fit),WARN);
                 }
                 if (intake == null && slot.part().state().is(ContentRegistry.RIVER_PUMP.get())) {
                     var source = at.below();
@@ -218,10 +249,17 @@ public final class BankProjection {
                 absent ? 1.1f : 2f, rgb | (absent ? 0x16000000 : 0x2E000000));
         var bounds = new AABB(p.add(-half,-.5,-half),p.add(half,top,half));
         Gizmos.cuboid(bounds,style);
-        if (expected.hasProperty(BlockStateProperties.HORIZONTAL_FACING)) {
-            Direction face = slot.side(expected.getValue(BlockStateProperties.HORIZONTAL_FACING));
+        Direction face = slot.face();
+        if (face != null) {
             var q = p.add(0,top+.055,0);
             Gizmos.arrow(q.relative(face,-.22), q.relative(face,.27),color & 0xDCFFFFFF,1.45f);
+        } else {
+            var axis = slot.axis();
+            if (axis != null) {
+                var along = Direction.fromAxisAndDirection(axis,Direction.AxisDirection.POSITIVE);
+                var q = p.add(0,top+.035,0);
+                Gizmos.line(q.relative(along,-.39),q.relative(along,.39),color & 0xDCFFFFFF,1.8f);
+            }
         }
     }
 

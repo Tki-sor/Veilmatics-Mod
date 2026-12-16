@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.server.MoonInfuserBlock;
 import io.github.tki_sor.veilmatics.server.PortStencil;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import java.util.Locale;
@@ -25,6 +26,12 @@ public final class MachineRoleLabels {
     private static final Component NO_DRIVE = Component.translatable("machine_ports.veilmatics.gauge.no_drive");
     private static final Component PUMP_FULL = Component.translatable("machine_ports.veilmatics.gauge.pump_full");
     private static final Component COLD = Component.translatable("factory.veilmatics.cold_end");
+    private static final Component RESIDUE = lamp("residue_jam");
+    private static final Component RETURN = lamp("return_jam");
+    private static final Component CHARGE = lamp("cell_wait");
+    private static final Component NO_ROOM = lamp("charged_jam");
+    private static final Component FUEL = lamp("check_fuel");
+    private static final Component REAGENT = lamp("check_reagent");
 
     static Component status(PortStencil type, int mode, @Nullable Role checked) {
         if (type == PortStencil.PUMP) {
@@ -34,6 +41,23 @@ public final class MachineRoleLabels {
             if (mode == ProcessBuffer.JAMMED) return PUMP_FULL;
         }
         if (checked == Role.COOLING && mode == ProcessBuffer.DRY) return COLD;
+        // A main product can have a completely free exit while a residual
+        // fitting blocks the batch. A refused hand-off is not proof of a full chest.
+        if (mode == ProcessBuffer.JAMMED && checked == Role.BYPRODUCT) {
+            if (type == PortStencil.ELECTROLYSIS) return RESIDUE;
+            if (type == PortStencil.ASSEMBLER || type == PortStencil.INFUSER) return RETURN;
+        }
+        // Shared barrels return empties through CELL when making steel,
+        // but a full charged cell through FEED while capturing moonlight.
+        if (type == PortStencil.INFUSER && mode == ProcessBuffer.JAMMED) {
+            if (checked == Role.CELL) return RETURN;
+            if (checked == Role.FEED) return NO_ROOM;
+        }
+        if (mode == ProcessBuffer.NO_STOCK) {
+            if (checked == Role.MEDIUM && type == PortStencil.ASSEMBLER) return CHARGE;
+            if (checked == Role.FUEL) return FUEL;
+            if (checked == Role.REAGENT) return REAGENT;
+        }
         return mode < 0 || mode >= MODES.length ? MODES[0] : MODES[mode];
     }
 
@@ -57,6 +81,12 @@ public final class MachineRoleLabels {
     }
 
     public static Component name(PortStencil machine, Role role, int program) {
+        if (machine == PortStencil.INFUSER && role == Role.FEED) {
+            if (program == MoonInfuserBlock.FILL_CELL)
+                return Component.translatable("machine_ports.veilmatics.role.empty_cell");
+            if (program == MoonInfuserBlock.MAKE_STEEL || program == MoonInfuserBlock.DRAW_CELL)
+                return Component.translatable("item.veilmatics.iron_plate");
+        }
         if (program > 0 && (role == Role.FEED || role == Role.REAGENT)
                 && (machine == PortStencil.ASSEMBLER || machine == PortStencil.ELECTROLYSIS)) {
             var workshop = machine == PortStencil.ELECTROLYSIS
@@ -70,7 +100,8 @@ public final class MachineRoleLabels {
     public static Component name(PortStencil machine, Role role) {
         String token = role.name().toLowerCase(Locale.ROOT);
         if (machine == PortStencil.MOON && role == Role.FUEL
-                || machine == PortStencil.INFUSER && role == Role.BYPRODUCT) token = "return_cell";
+                || (machine == PortStencil.INFUSER || machine == PortStencil.ASSEMBLER)
+                && role == Role.BYPRODUCT) token = "return_cell";
         else if ((machine == PortStencil.MOON || machine == PortStencil.INFUSER) && role == Role.CELL)
             token = "full_cell";
         else if (role == Role.MEDIUM) {
@@ -93,7 +124,10 @@ public final class MachineRoleLabels {
         return machine == PortStencil.ASSEMBLER && role == Role.MEDIUM ? Role.CELL : role;
     }
 
-    public static int color(PortStencil machine, Role role) { return color(symbol(machine, role)); }
+    public static int color(PortStencil machine, Role role) {
+        if (machine == PortStencil.CONDENSER && role == Role.MEDIUM) return 0xFFFF9052;
+        return color(symbol(machine, role));
+    }
 
     public static int color(Role role) {
         return switch (role) {

@@ -15,10 +15,13 @@ DATA = ROOT / "data/veilmatics"
 ELECTRIC = ("steam_generator", "power_cable", "electrolysis_cell", "arcane_assembler")
 EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "mechanical_press", "shaft",
                 "water_wheel", "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
-BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "powered_mine", "power_accumulator", "stock_sensor", "moon_cell_generator",
+CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "powered_mine", "power_accumulator", "stock_sensor", "moon_cell_generator",
           "metered_feeder", "electric_motor", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge",
           "ridge_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "surge_tank",
           "service_deck", "guard_rail", "work_lamp")
+# Alternate placement forms keep the full block, loot and item contract, not a new recipe.
+PLACEMENT_VARIANTS = ()
+BLOCKS = (*CRAFTED_BLOCKS, *PLACEMENT_VARIANTS)
 ITEMS = ("iron_plate", "moon_steel", "steel_plate", "moon_cell", "charged_moon_cell", "moon_drive", "etched_crystal",
          "arcane_chip", "resonant_flux", "geologic_sampler", "power_probe")
 DIRECTIONS = ("north", "east", "south", "west")
@@ -434,6 +437,15 @@ def item_ref(item, client_files, where):
         require((ROOT / path).is_file(), f"Missing ingredient or output {item} in {where}")
 
 
+def check_placement_variants(recipes):
+    for name in PLACEMENT_VARIANTS:
+        require(name not in CRAFTED_BLOCKS, f"Crafted block marked as a placement variant: {name}")
+        require(name not in recipes, f"Placement variant has its own crafting route: {name}")
+    forbidden = {f"veilmatics:{name}" for name in PLACEMENT_VARIANTS}
+    for name, data in recipes.items():
+        require(data["result"]["id"] not in forbidden, f"Crafting skips the placement form: {name}")
+
+
 def check_recipes(client_files):
     # Machine products cannot be crafted around their production steps.
     routes = [
@@ -452,11 +464,12 @@ def check_recipes(client_files):
     recipes = {path.stem: load(path) for path in (DATA / "recipe").glob("*.json")}
     unlocks = {path.stem: load(path) for path in (DATA / "advancement/recipes").glob("*.json")}
     require(recipes.keys() == unlocks.keys(), f"Recipes and unlocks must match: {sorted(recipes.keys() ^ unlocks.keys())}")
-    shaped = {*BLOCKS, "shaft_from_plates", "moon_cell", "moon_drive", "geologic_sampler", "power_probe",
+    check_placement_variants(recipes)
+    shaped = {*CRAFTED_BLOCKS, "shaft_from_plates", "moon_cell", "moon_drive", "geologic_sampler", "power_probe",
               "scaffolding_from_shafts", "chute_from_steel", "comparator_from_arcane_chip", "daylight_detector_from_crystals"}
     require(shaped <= recipes.keys(), f"Missing shaped recipes: {sorted(shaped - recipes.keys())}")
     expected_output = {
-        **{name: (f"veilmatics:{name}", 1) for name in (*BLOCKS, "geologic_sampler", "power_probe")},
+        **{name: (f"veilmatics:{name}", 1) for name in (*CRAFTED_BLOCKS, "geologic_sampler", "power_probe")},
         "belt": ("veilmatics:belt", 6), "power_cable": ("veilmatics:power_cable", 8),
         "fluid_pipe": ("veilmatics:fluid_pipe", 8),
         "service_deck": ("veilmatics:service_deck", 16),
@@ -688,9 +701,14 @@ def check_language():
         require(format_keys[key] == arguments(zh[key], key), f"Check translation arguments: {key}")
     contracts = {
         "jei.veilmatics.lookup": {1, 2},
+        "machine_ports.veilmatics.quench.stored": {1, 2, 3},
+        **{f"machine_ports.veilmatics.quench.{name}": {1}
+           for name in ("need_lava", "need_water", "batches")},
         "tooltip.veilmatics.item.belt.travel": {1, 2},
         **{f"status.veilmatics.moon.{phase}": {1, 2}
            for phase in ("cell_power", "cell_return", "wait", "world", "roof")},
+        **{f"status.veilmatics.moon.{mode}cell_barrel{step}": {1} for mode in ("", "fill_")
+           for step in ("", "_wait", "_full", "_ready")},
         "status.veilmatics.alloy_furnace.summary": {1, 2, 3},
         "status.veilmatics.moon_resonator.status": {1, 2},
         "status.veilmatics.steam_generator.summary": {1, 2, 3},

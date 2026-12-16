@@ -203,6 +203,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                 put(HEAT, buffer.jacket(level).heatJ());
                 data.set(AIR, readJacket(level, site));
             }
+            if (state.getBlock() instanceof SteamGeneratorBlock)
+                data.set(PROGRAM, buffer == null ? 0 : buffer.boilerFeed(level.getGameTime()));
             if (state.getBlock() instanceof MoonInfuserBlock) data.set(PROGRAM, MoonInfuserBlock.dial(state));
             if (state.getBlock() instanceof AlloyFurnaceBlock)
                 data.set(PROGRAM, AlloyFurnaceBlock.pipedQuench(level, site) ? 0x20 : 0);

@@ -2,7 +2,9 @@ package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.ElectricMotorBlock;
 import io.github.tki_sor.veilmatics.server.MachinePorts;
+import io.github.tki_sor.veilmatics.simulation.press.MotorTravel;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import io.github.tki_sor.veilmatics.server.PowerLead;
 import io.github.tki_sor.veilmatics.server.PowerDisconnectBlock;
@@ -103,15 +105,23 @@ public final class PowerLineOverlay {
     public static void draw(RenderHudEvent.Post event) {
         var mc = Minecraft.getInstance();
         var level = mc.level;
-        if (level == null || mc.player == null || count == 0 || level != seen.get()
-                || !mc.player.isHolding(ContentRegistry.POWER_PROBE.get())) return;
+        if (level == null || mc.player == null || !mc.player.isHolding(ContentRegistry.POWER_PROBE.get())) return;
         long now = level.getGameTime();
-        if (now < last || now - last > PowerWindow.TICKS + 4) return;
+        boolean active = count > 0 && level == seen.get() && now >= last && now - last <= PowerWindow.TICKS + 4;
+        var chosen = target(mc);
+        int ceiling = WorkshopCutaway.ceiling();
+        var state = chosen != null && chosen.getY() <= ceiling && level.hasChunkAt(chosen)
+                ? level.getBlockState(chosen) : null;
+        boolean motor = state != null && state.getBlock() instanceof ElectricMotorBlock;
+        if (!active && !motor) return;
         var g = event.getGuiGraphics();
         var view = PlantProjection.current(g);
         if (view == null) return;
-        var chosen = target(mc);
-        int ceiling = WorkshopCutaway.ceiling();
+        int work = motor ? state.getValue(ElectricMotorBlock.WORK) : -1;
+        if (!active) {
+            idleMotor(g, view, level, chosen, work);
+            return;
+        }
         boolean refresh = nodes.begin(view, ceiling, now, route.vertices());
         int missing = 0;
         boolean focused = chosen != null && route.select(chosen.asLong());
@@ -122,7 +132,8 @@ public final class PowerLineOverlay {
         if (chosen != null && !focused) {
             for (int i = 0; i < count; i++) {
                 if (lines[i].link < 0 && lines[i].a.equals(chosen)) {
-                    isolated = cold.inspect(level, chosen, ceiling, now);
+                    isolated = cold.inspect(level, chosen, ceiling, now,
+                            motor ? state.getValue(ElectricMotorBlock.FACING).getOpposite() : null);
                     break;
                 }
             }
@@ -133,13 +144,19 @@ public final class PowerLineOverlay {
         for (int i = 0; i < count; i++) {
             var edge = lines[i];
             if (edge.link < 0) {
+                // Deficits have no route vertex. Invalidate even when this pass hides the
+                // marker (off-screen, different floor, or an isolated branch in focus).
+                if (refresh) edge.inspected = false;
                 boolean outlet = edge.a.equals(chosen);
+                // A lift may retry before the observation window closes.
+                // One successful recharge supersedes that earlier refusal.
+                if (outlet && motor && focused) continue;
                 if (outlet) missing += edge.watts;
                 else if (isolated) continue;
                 if (edge.a.getY() > ceiling) continue;
                 var point = point(view, edge.a);
                 if (point == null) continue;
-                if (refresh || !edge.inspected) {
+                if (!edge.inspected) {
                     edge.visible = sight(level, view.eye(), edge.a);
                     edge.inspected = true;
                 }
@@ -169,10 +186,19 @@ public final class PowerLineOverlay {
         // visible terminal's meter must still include the charge it received.
         long address = chosen.asLong();
         int vertex = route.vertex(address);
-        if (vertex < 0 && !selectedVisible) return;
+        if (vertex < 0 && !selectedVisible) {
+            if (motor) idleMotor(g, view, level, chosen, work);
+            return;
+        }
         var target = vertex < 0 ? point(view, chosen) : nodes.screen(view, vertex, chosen);
         if (target == null || vertex >= 0 && !nodes.visible(level, vertex, chosen)) return;
         int taken = route.received(address), sent = route.delivered(address);
+        if (motor) {
+            FactoryLabels.submit(g, target.x(), target.y(), missing > 0 ? RED : AMBER,
+                    (taken > 0 ? Recharge.CHARGED : Recharge.WAITING).label(work), 25);
+            if (isolated) cold.draw(g, level, view, target, refresh);
+            return;
+        }
         int watts = Math.max(taken, sent);
         boolean rated = ratedLine(level, chosen);
         boolean warning = missing > 0 || rated && watts >= Electrical.CABLE_W;
@@ -188,6 +214,33 @@ public final class PowerLineOverlay {
         }
     }
 
+    /// The motor stores indexed mechanical travel, not a steady 8 kW load.
+    /// Show joules only on a real charge or refusal. The public work counter
+    /// stays readable between strokes, even on a quiet isolated line.
+    private enum Recharge {
+        RESERVE("reserve"), CHARGED("charged"), WAITING("waiting");
+
+        private final Component[] labels = new Component[MotorTravel.STEPS];
+        private final String key;
+
+        Recharge(String status) {
+            key = "meter.veilmatics.motor." + status;
+        }
+
+        Component label(int work) {
+            if (labels[work] == null) labels[work] = Component.translatable(key,
+                    work, MotorTravel.STEPS, EngineeringUnits.energy(Electrical.MOTOR_J));
+            return labels[work];
+        }
+    }
+
+    private static void idleMotor(GuiGraphicsExtractor g, PlantProjection view, ClientLevel level,
+                                  BlockPos selected, int work) {
+        var point = point(view, selected);
+        if (point != null && sight(level, view.eye(), selected))
+            FactoryLabels.submit(g, point.x(), point.y(), 0xFFE7D7AF, Recharge.RESERVE.label(work), 25);
+    }
+
     /// A grey, stationary continuity test is deliberately distinct from moving,
     /// paid energy. Do it only for a selected, measured shortfall on a known socket.
     private static final class ColdLead {
@@ -200,10 +253,12 @@ public final class PowerLineOverlay {
         private boolean checkView;
         private Component caption = Component.empty();
 
-        private boolean inspect(ClientLevel level, BlockPos selected, int top, long now) {
-            var ports = FactoryPorts.wiring(selected);
-            if (ports == null || ports.type() == null || !ports.type().roles().contains(MachinePorts.Role.POWER)) return false;
-            var inlet = ports.side(MachinePorts.Role.POWER);
+        private boolean inspect(ClientLevel level, BlockPos selected, int top, long now, @Nullable Direction inlet) {
+            if (inlet == null) {
+                var ports = FactoryPorts.wiring(selected);
+                if (ports == null || ports.type() == null || !ports.type().roles().contains(MachinePorts.Role.POWER)) return false;
+                inlet = ports.side(MachinePorts.Role.POWER);
+            }
             if (!selected.equals(load) || inlet != socket || serial != sweep || ceiling != top
                     || now < sampled || now - sampled >= 4) {
                 load = selected;

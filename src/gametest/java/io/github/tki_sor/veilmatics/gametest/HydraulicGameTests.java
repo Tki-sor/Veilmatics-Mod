@@ -1,10 +1,15 @@
 package io.github.tki_sor.veilmatics.gametest;
 
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.*;
+import static io.github.tki_sor.veilmatics.server.RockCondenserBlock.LAVA_INSIDE;
+import static io.github.tki_sor.veilmatics.server.RockCondenserBlock.WATER_INSIDE;
+import static io.github.tki_sor.veilmatics.server.RockCondenserBlock.LAVA_READY;
+import static io.github.tki_sor.veilmatics.server.RockCondenserBlock.WATER_READY;
 import static net.minecraft.core.Direction.*;
 
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
+import io.github.tki_sor.veilmatics.server.GlassPulse;
 import io.github.tki_sor.veilmatics.server.IntakeCheck;
 import io.github.tki_sor.veilmatics.server.EnergyBuffer;
 import io.github.tki_sor.veilmatics.server.HydraulicDrive;
@@ -51,6 +56,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
 public final class HydraulicGameTests {
     private static Identifier id(String name) { return Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, name); }
     private static final Identifier ROLLBACK = id("hydraulic_nested_transfer");
+    private static final Identifier FACES = id("hydraulic_measured_split");
     private static final Identifier PRIORITY = id("hydraulic_working_priority");
     private static final Identifier LAVA = id("hydraulic_lava_isolation");
     private static final Identifier RESERVE = id("hydraulic_valve_floor");
@@ -64,6 +70,8 @@ public final class HydraulicGameTests {
     private static final Identifier PANEL = id("hydraulic_live_panel");
     private static final Identifier DRIVE = id("hydraulic_meter_reload");
     private static final Identifier GRID = id("hydraulic_closed_mesh");
+    private static final Identifier QUENCH = id("hydraulic_quench_switch");
+    private static final Identifier VIEW = id("hydraulic_observer_sync");
     private static final Identifier SOCKETS = id("hydraulic_turned_ports");
     private static final BlockPos PIPE = new BlockPos(2, 1, 2);
     private static final BlockPos CELL = PIPE.above();
@@ -72,6 +80,7 @@ public final class HydraulicGameTests {
     @SubscribeEvent public static void registerFunctions(RegisterEvent event) {
         event.register(Registries.TEST_FUNCTION, registry -> {
             registry.register(ROLLBACK, HydraulicGameTests::rollback);
+            registry.register(FACES, HydraulicGameTests::faces);
             registry.register(PRIORITY, HydraulicGameTests::priority);
             registry.register(LAVA, HydraulicGameTests::lava);
             registry.register(RESERVE, HydraulicGameTests::reserve);
@@ -86,13 +95,15 @@ public final class HydraulicGameTests {
             registry.register(SOCKETS, HydraulicGameTests::sockets);
             registry.register(DRIVE, HydraulicGameTests::dial);
             registry.register(GRID, HydraulicBenchChecks::manifold);
+            registry.register(VIEW, HydraulicGameTests::observers);
+            registry.register(QUENCH, HydraulicGameTests::quench);
         });
     }
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(ROLLBACK);
-        for (var test : List.of(ROLLBACK, PRIORITY, LAVA, RESERVE, COMMIT, TEMPER, HEAD, SEAM, MILL, METERS, SURVEY, PANEL, SOCKETS, DRIVE, GRID)) {
-            var data = new TestData<>(environment, id("press_test"), 200, 0, true);
+        for (var test : List.of(ROLLBACK, FACES, PRIORITY, LAVA, RESERVE, COMMIT, TEMPER, HEAD, SEAM, MILL, METERS, SURVEY, PANEL, SOCKETS, DRIVE, GRID, VIEW, QUENCH)) {
+            var data = new TestData<>(environment, id("press_test"), test.equals(QUENCH) ? 400 : 200, 0, true);
             event.registerTest(test, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, test), data));
         }
     }
@@ -133,6 +144,46 @@ public final class HydraulicGameTests {
         }
         t.assertValueEqual(stored(t, CELL), 0, "根回滚还原工作液");
         t.assertValueEqual(stored(t, RESERVOIR), 0, "根回滚还原备用罐");
+        t.succeed();
+    }
+
+    private static void faces(GameTestHelper t) {
+        setup(t);
+        t.setBlock(PIPE.west(), FLUID_PIPE.get());
+        t.setBlock(CELL.west(), ELECTROLYSIS_CELL.get());
+        var root = t.absolutePos(PIPE);
+        var port = tap(t, PIPE, SOUTH);
+        insert(t, tap(t, CELL, DOWN), water(), 3_900, 3_900);
+        record Reading(BlockPos pipe, Direction face, boolean out, int mb, boolean lava) {}
+        var events = new java.util.ArrayList<Reading>();
+        try (var meter = GlassPulse.watch(t.getLevel(), (pipe, face, out, mb, lava) ->
+                events.add(new Reading(pipe, face, out, mb, lava)))) {
+            try (var trial = Transaction.openRoot()) {
+                t.assertValueEqual(port.insert(0, water(), 700, trial), 700, "可试送");
+                t.assertTrue(events.isEmpty(), "试送不能改变流量表");
+            }
+            t.assertTrue(events.isEmpty(), "回滚不能留下水纹");
+            insert(t, port, water(), 700, 700);
+            t.assertValueEqual(events.size(), 4, "只记录实际通过的面");
+            t.assertTrue(events.containsAll(List.of(
+                    new Reading(root, UP, true, 100, false), new Reading(root, WEST, true, 600, false),
+                    new Reading(root.west(), EAST, false, 600, false), new Reading(root.west(), UP, true, 600, false))),
+                    "三通分支用各自的 100、600 mB，而不是按总量、均值或档位计量");
+            insert(t, port, water(), 4_000, 4_000);
+            t.assertValueEqual(stored(t, RESERVOIR), 600, "余量入调蓄");
+            events.clear();
+            try (var draw = Transaction.openRoot()) {
+                t.assertValueEqual(port.extract(0, water(), 300, draw), 300, "反抽");
+                draw.commit();
+            }
+            t.assertValueEqual(events.size(), 3, "反向只经过调蓄支路");
+            t.assertTrue(events.containsAll(List.of(
+                    new Reading(root.east(), UP, false, 300, false), new Reading(root.east(), WEST, true, 300, false),
+                    new Reading(root, EAST, false, 300, false))), "抽取时反向，不把两个工作仓算在内");
+        }
+        events.clear();
+        insert(t, port, water(), 1, 1);
+        t.assertTrue(events.isEmpty(), "关闭探针即停");
         t.succeed();
     }
 
@@ -266,6 +317,121 @@ public final class HydraulicGameTests {
         }).thenSucceed();
     }
 
+    /// One live condenser, one steam charge and four successive paid deliveries.
+    /// Move the sources without opening a second menu or rewriting the block entity.
+    private static void quench(GameTestHelper t) {
+        var steam = CELL.south(2);
+        var stream = CELL.west();
+        var core = CELL.east();
+        t.setBlock(steam.above(), Blocks.BARREL);
+        t.setBlock(steam, STEAM_GENERATOR.get());
+        t.getBlockEntity(steam.above(), BarrelBlockEntity.class).setItem(0, new ItemStack(Items.COAL));
+        insert(t, tap(t, steam, SOUTH), water(), 1000, 1000);
+        t.setBlock(CELL.north(), Blocks.BARREL);
+        t.setBlock(CELL.south(), POWER_CABLE.get());
+        t.setBlock(CELL, ROCK_CONDENSER.get());
+
+        var pos = t.absolutePos(CELL);
+        var viewer = operator(t, pos);
+        t.assertTrue(MachinePortsMenu.open(viewer, pos), "open condenser");
+        var gauge = (MachinePortsMenu) viewer.containerMenu;
+        var inlet = tap(t, CELL, WEST);
+        var hot = tap(t, CELL, EAST);
+        var lava = FluidResource.of(Fluids.LAVA);
+        int inside = WATER_INSIDE | LAVA_INSIDE, ready = WATER_READY | LAVA_READY;
+        gauge(t, gauge, inside, 0, 0, 0);
+        insert(t, inlet, water(), 249, 249);
+        insert(t, hot, lava, 999, 999);
+        t.setBlock(stream, Blocks.WATER);
+        gauge(t, gauge, inside, 249, 999, 0);
+        t.setBlock(stream, Blocks.AIR);
+        insert(t, hot, lava, 1, 1);
+        gauge(t, gauge, inside | LAVA_READY, 249, 1000, 0);
+        insert(t, inlet, water(), 251, 251);
+        gauge(t, gauge, inside | ready, 500, 1000, 0);
+        t.startSequence().thenExecuteAfter(45, () -> {
+            gauge(t, gauge, inside | ready, 500, 1000, 0);
+            t.assertTrue(EnergyBuffer.storedJ(t.getLevel(), pos, t.getBlockState(CELL)) > 0, "work begun");
+        }).thenExecuteAfter(40, () -> {
+            gauge(t, gauge, inside | ready, 250, 1000, 4);
+            t.setBlock(core, Blocks.LAVA_CAULDRON);
+            gauge(t, gauge, WATER_INSIDE | ready, 250, 1000, 4);
+        }).thenExecuteAfter(80, () -> {
+            gauge(t, gauge, WATER_INSIDE | LAVA_READY, 0, 1000, 8);
+            // Feed falling water from a boxed source. The outlet and copper cable remain dry.
+            t.setBlock(stream.below(), Blocks.STONE);
+            for (var side : List.of(WEST, NORTH, SOUTH)) {
+                t.setBlock(stream.relative(side), Blocks.STONE);
+                t.setBlock(stream.above().relative(side), Blocks.STONE);
+            }
+            t.setBlock(CELL.above(), Blocks.STONE);
+            t.setBlock(stream.above(), Blocks.WATER);
+            t.setBlock(stream, Blocks.WATER.defaultBlockState().setValue(
+                    net.minecraft.world.level.block.state.properties.BlockStateProperties.LEVEL, 8));
+            gauge(t, gauge, ready, 0, 1000, 8);
+        }).thenExecuteAfter(80, () -> {
+            gauge(t, gauge, ready, 0, 1000, 12);
+            t.setBlock(core, Blocks.AIR);
+            insert(t, inlet, water(), 250, 250);
+            gauge(t, gauge, LAVA_INSIDE | ready, 250, 1000, 12);
+        }).thenExecuteAfter(80, () -> {
+            gauge(t, gauge, LAVA_INSIDE | ready, 250, 1000, 16);
+            t.setBlock(stream.above(), Blocks.AIR);
+            t.setBlock(stream, Blocks.AIR);
+            gauge(t, gauge, inside | ready, 250, 1000, 16);
+        }).thenSucceed();
+    }
+
+    private static void gauge(GameTestHelper t, MachinePortsMenu menu, int program,
+                              int water, int lava, int stones) {
+        menu.broadcastChanges();
+        t.assertValueEqual(menu.programCode(), program, "actual sources");
+        t.assertValueEqual(menu.waterMb(), water, "process water");
+        t.assertValueEqual(menu.lavaMb(), lava, "retained heat");
+        var bin = t.getBlockEntity(CELL.north(), BarrelBlockEntity.class);
+        t.assertValueEqual(bin.countItem(Items.COBBLESTONE), stones, "four stones per delivery");
+    }
+
+    private static void observers(GameTestHelper t) {
+        t.startSequence().thenExecute(() -> {
+            t.setBlock(CELL, SURGE_TANK.get());
+            var world = t.getLevel();
+            var site = t.absolutePos(CELL);
+            var tank = t.getBlockEntity(CELL, ProcessBuffer.class);
+            var first = operator(t, site);
+            t.assertTrue(MachinePortsMenu.open(first, site), "first gauge");
+            var gauge = (MachinePortsMenu) first.containerMenu;
+            insert(t, tap(t, CELL, DOWN), water(), 8000, 8000);
+            t.assertTrue(gauge.clickMenuButton(first, gauge.requestFloor(8)), "hold 8 B");
+            HydraulicWatchCheck.same(t, tank, 8000, 8, -1);
+
+            // The second observer arrives after the original valve edit.
+            var late = operator(t, site);
+            t.assertTrue(MachinePortsMenu.open(late, site), "late gauge");
+            var second = (MachinePortsMenu) late.containerMenu;
+            var state = world.getBlockState(site);
+            var ports = MachinePorts.resolve(world, site, state);
+            t.assertTrue(ports.with(MachinePorts.Role.WATER, EAST).write(world, site, state), "rotate in place");
+            insert(t, tap(t, CELL, EAST), water(), 1, 1);
+            HydraulicWatchCheck.same(t, tank, 8001, 8, EAST.ordinal());
+            t.setBlock(CELL.west(), Blocks.REDSTONE_BLOCK);
+            HydraulicWatchCheck.same(t, tank, 8001, 8, -1);
+            for (var menu : List.of(gauge,second)) {
+                menu.broadcastChanges();
+                t.assertTrue(menu.paused(), "both see the closed outlet");
+                t.assertValueEqual(menu.floorBuckets(), 8, "both see the holdback");
+                t.assertValueEqual(menu.waterMb(), 8001, "both see the 1 mB change");
+                t.assertValueEqual(menu.ports().side(MachinePorts.Role.WATER), EAST, "both see the new outlet");
+            }
+            t.setBlock(CELL.west(), Blocks.AIR);
+            HydraulicWatchCheck.same(t, tank, 8001, 8, EAST.ordinal());
+            t.assertTrue(second.clickMenuButton(late, second.requestFloor(9)), "late edit");
+            gauge.broadcastChanges();
+            t.assertValueEqual(gauge.floorBuckets(), 9, "original gauge follows late edit");
+            HydraulicWatchCheck.same(t, tank, 8001, 9, -1);
+        }).thenSucceed();
+    }
+
     private static void reserve(GameTestHelper t) {
         setup(t);
         t.assertTrue(ProcessBuffer.adjustValve(t.getLevel(), t.absolutePos(RESERVOIR), 2), "保留两桶");
@@ -299,12 +465,22 @@ public final class HydraulicGameTests {
         t.assertTrue(!SteamGeneratorBlock.draw(level, pos, NORTH), "差一毫桶也不扣煤");
         t.assertValueEqual(box.countItem(Items.COAL), 2, "燃料未扣");
         insert(t, inlet, water(), 1, 1);
+        var viewer = operator(t, pos);
+        t.assertTrue(MachinePortsMenu.open(viewer, pos), "打开蒸汽仪表");
+        var meter = (MachinePortsMenu) viewer.containerMenu;
         t.assertTrue(SteamGeneratorBlock.canDraw(level, pos, NORTH), "预览可开炉");
+        meter.broadcastChanges();
+        t.assertValueEqual(meter.programCode(), 0, "预览不产生流动");
         t.assertValueEqual(stored(t, PIPE), 1000, "预览不耗水");
         t.assertTrue(SteamGeneratorBlock.draw(level, pos, NORTH), "供电后取水");
         t.assertValueEqual(stored(t, PIPE), 0, "只扣整桶");
         t.assertValueEqual(box.countItem(Items.COAL), 1, "只扣一次煤");
-        t.succeed();
+        meter.broadcastChanges();
+        t.assertTrue(meter.programCode() > 0 && meter.waterMb() == 0, "最后一桶实际进水可见");
+        t.startSequence().thenExecuteAfter(11, () -> {
+            meter.broadcastChanges();
+            t.assertValueEqual(meter.programCode(), 0, "炉内余电不会持续吸水");
+        }).thenSucceed();
     }
 
     private static void meters(GameTestHelper t) {

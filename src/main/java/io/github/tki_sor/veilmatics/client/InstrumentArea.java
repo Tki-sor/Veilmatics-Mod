@@ -12,7 +12,9 @@ public enum InstrumentArea {
     BOILER(6, 38, 30, 39),
     PUMP(107, 23, 69, 40),
     RESERVOIR(165, 29, 69, 17),
-    JACKET(107, 119, 125, 26);
+    JACKET(107, 119, 125, 26),
+    QUENCH(8, 98, 109, 15),
+    CORE(8, 115, 109, 15);
 
     static final int INSET_X = 20, INSET_Y = 34;
     private final int x, y, w, h;
@@ -28,7 +30,19 @@ public enum InstrumentArea {
         return mx >= x && my >= y && mx < x + w && my < y + h;
     }
 
-    private boolean inset() { return this != RESERVOIR && this != JACKET; }
+    private boolean inset() { return this == CELL || this == BOILER || this == PUMP; }
+
+    /// Pipe connections and the live drawing are different sheets; never
+    /// let a meter answer a lookup through the button covering it.
+    public static @Nullable InstrumentArea fluid(@Nullable PortStencil type, boolean live, double mx, double my) {
+        if (!live) {
+            if (type != PortStencil.CONDENSER) return null;
+            if (CORE.hit(mx,my)) return CORE;
+            return QUENCH.hit(mx,my) ? QUENCH : null;
+        }
+        var glass = water(type);
+        return glass != null && glass.hit(mx,my) ? glass : null;
+    }
 
     public boolean hit(double mx, double my) {
         return inset() ? contains(mx - INSET_X, my - INSET_Y) : contains(mx,my);

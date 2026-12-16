@@ -14,6 +14,7 @@ import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.simulation.CondensingJacket;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.ReserveValve;
+import io.github.tki_sor.veilmatics.simulation.SteamMotion;
 import io.github.tki_sor.veilmatics.simulation.StrokeDial;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -322,11 +323,13 @@ final class HydraulicBench {
     private void boiler(GuiGraphicsExtractor g, MachinePortsMenu m, boolean running, double now) {
         background(g,STEAM);
         int capacity = Electrical.STEAM_BATCH_J;
-        // One revolution of the rotor per 4 kJ, driven by the real fall of the energy reserve.
+        // One revolution of the rotor per second at full load, driven by the real fall of the energy reserve.
         float paid = flywheel.sample(capacity - m.storedJ(),running,now);
         boolean loop = m.recipe() == 1;
-        boolean wet = m.waterMb() >= STEAM_MB;
-        var inlet = running && wet ? Transmission.Charge.through(Math.min(1,paid * 4),24,12)
+        // Remaining water is not proof of inflow. The last bucket is visible
+        // even after the tank empties; closed-loop priming never consumes it.
+        var inlet = running && !loop
+                ? Transmission.Charge.through(SteamMotion.feedProgress(now,m.programCode()),24,12)
                 : Transmission.Charge.EMPTY;
         inlet.across(g,27,53,24,0);
         Transmission.collar(g,32,53);
@@ -341,7 +344,7 @@ final class HydraulicBench {
             g.fill(52,50,53,74,0x6ADFFFFF);
         }
         if (running) SteamTurbine.fire(g,paid * 4);
-        SteamTurbine.draw(g,paid * (capacity / (float)Electrical.STORAGE_STEP_J));
+        SteamTurbine.draw(g,SteamMotion.turns(paid));
         drive(g,m,144,26,51,true);
         tray(g,m,Role.FUEL,12,86);
         var insert = m.staged(Role.FUEL,1);

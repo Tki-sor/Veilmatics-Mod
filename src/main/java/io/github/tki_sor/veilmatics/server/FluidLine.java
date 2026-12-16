@@ -232,8 +232,9 @@ final class FluidLine {
         private final boolean reverse;
         private final int[] load = new int[tubes.size()];
         private final int[] exits = new int[tubes.size()];
-        // Only an active handheld inspector needs the exact split across terminal faces.
-        private final int @Nullable [] sent = GridObservers.enabled(level) ? new int[sinks.size()] : null;
+        // Preserve the exact split at the terminal faces only while somebody is metering it.
+        private final boolean inspected = GlassPulse.watched(level);
+        private final int @Nullable [] sent = inspected || GridObservers.enabled(level) ? new int[sinks.size()] : null;
         Stroke(boolean reverse) { this.reverse = reverse; }
         void book(int index, int amount) {
             if (sent != null) sent[index] += amount;
@@ -264,6 +265,8 @@ final class FluidLine {
                     var terminal = sinks.get(i);
                     var inlet = terminal.pipe < 0 ? terminal.pos.relative(terminal.face) : tubes.get(terminal.pipe).pos;
                     edge(inlet, terminal.pos, sent[i]);
+                    if (inspected && terminal.pipe >= 0)
+                        GlassPulse.face(level, inlet, terminal.face.getOpposite(), !reverse, sent[i], hot);
                 }
             }
             for (int i = 0; i < load.length; i++) {
@@ -272,6 +275,11 @@ final class FluidLine {
                 if (sent != null && tube.from != null) {
                     var inlet = tube.parent < 0 ? tube.pos.relative(tube.from) : tubes.get(tube.parent).pos;
                     edge(inlet, tube.pos, load[i]);
+                    if (inspected) {
+                        GlassPulse.face(level, tube.pos, tube.from, reverse, load[i], hot);
+                        if (tube.parent >= 0)
+                            GlassPulse.face(level, inlet, tube.from.getOpposite(), !reverse, load[i], hot);
+                    }
                 }
                 GlassPulse.commit(level, tube.pos, tube.from, exits[i], load[i], tube.depth, reverse, hot);
             }

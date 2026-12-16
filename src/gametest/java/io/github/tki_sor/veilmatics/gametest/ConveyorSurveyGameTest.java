@@ -18,7 +18,10 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestData;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.state.properties.ChestType;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
@@ -30,16 +33,23 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 public final class ConveyorSurveyGameTest {
     private static final Identifier ID = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "survey_material_routes");
 
+    private static final Identifier DOCKS = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "survey_depot_press");
+
     private ConveyorSurveyGameTest() {}
 
     @SubscribeEvent public static void registerFunctions(RegisterEvent event) {
-        event.register(Registries.TEST_FUNCTION, registry -> registry.register(ID, ConveyorSurveyGameTest::routes));
+        event.register(Registries.TEST_FUNCTION, registry -> {
+            registry.register(ID, ConveyorSurveyGameTest::routes);
+            registry.register(DOCKS, ConveyorSurveyGameTest::docks);
+        });
     }
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var group = event.registerEnvironment(ID);
         var map = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test");
         event.registerTest(ID, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, ID),
+                new TestData<>(group, map, 80, 0, true)));
+        event.registerTest(DOCKS, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, DOCKS),
                 new TestData<>(group, map, 80, 0, true)));
     }
 
@@ -55,6 +65,48 @@ public final class ConveyorSurveyGameTest {
             t.assertTrue(previous == null, "A segment was visited twice");
         }
         return trace;
+    }
+
+    private static void docks(GameTestHelper t) {
+        var dock = new BlockPos(4, 2, 4);
+        var absolute = t.absolutePos(dock);
+        var in = dock.west().below();
+        var out = dock.east().below();
+        var flank = dock.north();
+        t.setBlock(dock, Blocks.BARREL);
+        belt(t, in, EAST, TransportBlock.Slope.UP);
+        belt(t, out, EAST, TransportBlock.Slope.DOWN);
+        belt(t, flank, EAST, TransportBlock.Slope.FLAT);
+        t.assertValueEqual(scan(t, dock, null), Map.of(in, -1, out, 1),
+                "No sideways pulls from a barrel; follow real ramps on both sides");
+        t.setBlock(flank, Blocks.AIR);
+        t.setBlock(out, Blocks.AIR);
+        var mate = dock.east();
+        var take = mate.east();
+        belt(t, take, EAST, TransportBlock.Slope.FLAT);
+        var chest = Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, NORTH);
+        int silent = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+        t.getLevel().setBlock(absolute, chest.setValue(ChestBlock.TYPE, ChestType.LEFT), silent);
+        t.getLevel().setBlock(absolute.east(), chest.setValue(ChestBlock.TYPE, ChestType.RIGHT), silent);
+        var both = Map.of(in, -1, take, 1);
+        t.assertValueEqual(scan(t, dock, null), both, "Inspect a double chest from its left half");
+        t.assertValueEqual(scan(t, mate, null), both, "Inspect a double chest from its right half");
+        t.getLevel().setBlock(absolute.east(), Blocks.AIR.defaultBlockState(), silent);
+        t.assertTrue(scan(t, dock, null).isEmpty(), "Do not infer the outlets of an incomplete chest");
+        t.setBlock(take, Blocks.AIR);
+        t.setBlock(dock, MECHANICAL_PRESS.get());
+        belt(t, out, EAST, TransportBlock.Slope.DOWN);
+        var state = t.getBlockState(dock);
+        var press = MachinePorts.resolve(t.getLevel(), absolute, state).with(FEED, WEST).with(PRODUCT, EAST);
+        t.assertTrue(press.write(t.getLevel(), absolute, state), "Re-route a press");
+        t.assertTrue(scan(t, dock, null).isEmpty(), "The press must wait for confirmed wiring");
+        t.assertValueEqual(scan(t, dock, press), Map.of(in, -1, out, 1), "Press billet feed and plate ramp");
+        t.setBlock(out, Blocks.AIR);
+        belt(t, mate, SOUTH, TransportBlock.Slope.FLAT);
+        t.assertValueEqual(scan(t, dock, press), Map.of(in, -1, mate, 1), "A press can push a plate sideways");
+        t.setBlock(mate, SPLITTER.get().defaultBlockState().setValue(TransportBlock.FACING, EAST));
+        t.assertValueEqual(scan(t, dock, press), Map.of(in, -1), "No press ejection onto a splitter");
+        t.succeed();
     }
 
     private static void routes(GameTestHelper t) {
