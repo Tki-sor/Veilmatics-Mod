@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
+import io.github.tki_sor.veilmatics.server.ShuttleValveBlock;
 import io.github.tki_sor.veilmatics.server.GlassPulse;
 import io.github.tki_sor.veilmatics.simulation.GlassMotion;
 import io.github.tki_sor.veilmatics.simulation.ReserveGlass;
@@ -90,11 +91,16 @@ public final class SightGlass {
                 ? stroke.motion.deliveryBand(level.getGameTime(), outlet.ordinal()) : -1;
     }
 
+    static int bore(BlockState state) {
+        if (state.getBlock() instanceof ShuttleValveBlock) return ShuttleValveBlock.passage(state);
+        return state.getBlock() instanceof FluidPipeBlock ? ConnectedPipeModel.ports(state) : 0;
+    }
+
     /// Invalidate on the *change*, not the next visible frame: a hidden pipe can
     /// be removed and replaced between two visits to the same cutaway layer.
     public static void revise(ClientLevel level, BlockPos pos, BlockState before, BlockState after) {
-        int old = before.getBlock() instanceof FluidPipeBlock ? ConnectedPipeModel.ports(before) : 0;
-        int next = after.getBlock() instanceof FluidPipeBlock ? ConnectedPipeModel.ports(after) : 0;
+        int old = bore(before);
+        int next = bore(after);
         if (old == next && before.getBlock() == after.getBlock()) return; // collar only
         WaterLineOverlay.topologyChanged(level, pos);
         if (level != world) return;
@@ -193,11 +199,11 @@ public final class SightGlass {
                 continue;
             }
             var state = level.getBlockState(pos);
-            if (!(state.getBlock() instanceof FluidPipeBlock)) {
+            int ports = bore(state);
+            if (ports == 0) {
                 iterator.remove();
                 continue;
             }
-            int ports = ConnectedPipeModel.ports(state);
             if (sample == null) sample = new GlassMotion.Snapshot();
             stroke.motion.sample(time, partial, ports, sample);
             var reserve = stroke.hot || resting.isEmpty() || sample.covers(ports) ? null : StandingColumn.at(pos);

@@ -1,0 +1,16 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/workshop_steel",
+    "glass": "veilmatics:block/fluid_pipe_span",
+    "iron": "veilmatics:block/fluid_pipe"
+  },
+  "elements": [
+    {"from": [5.94,5.94,3.93], "to": [10.06,10.06,4.32],
+      "faces": {
+        "north": {"texture":"#iron","uv":[8.25,0.25,8.75,0.75]},
+        "south": {"texture":"#iron","uv":[9.25,0.25,9.75,0.75]}
+      }
+    }
+  ]
+}

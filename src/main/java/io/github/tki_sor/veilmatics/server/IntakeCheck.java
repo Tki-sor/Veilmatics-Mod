@@ -39,6 +39,15 @@ public final class IntakeCheck {
         for (int length = 0; length < FluidLine.MAX_PIPES; ++length) {
             if (!level.hasChunkAt(pos)) return null;
             var part = level.getBlockState(pos);
+            if (part.getBlock() instanceof ShuttleValveBlock) {
+                Direction back = forward.getOpposite();
+                if ((ShuttleValveBlock.sockets(part) & (1 << back.ordinal())) == 0) return null;
+                int through = ShuttleValveBlock.passage(part);
+                if ((through & (1 << back.ordinal())) == 0) return new Break(pos.relative(back), pos, forward, true);
+                forward = SIDES[Integer.numberOfTrailingZeros(through & ~(1 << back.ordinal()))];
+                pos = pos.relative(forward);
+                continue;
+            }
             if (!(part.getBlock() instanceof FluidPipeBlock) || !coupled(part, forward.getOpposite())) return null;
             Direction next = null;
             for (var side : SIDES) {

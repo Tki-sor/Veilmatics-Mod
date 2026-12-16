@@ -48,6 +48,7 @@ public final class FluidPipeBlock extends PipeBlock implements PowerProbeItem.Lo
         Joint(Direction axis, Direction opposite) { this(bit(axis) | bit(opposite)); }
         Joint(Direction cap) { this(63 ^ bit(cap)); }
         private static int bit(Direction side) { return 1 << side.ordinal(); }
+        int mask() { return mask; }
         public boolean passes(Direction side) { return (mask & bit(side)) != 0; }
         private static Joint find(int mask) {
             for (Joint joint : values()) if (joint.mask == mask) return joint;
@@ -84,6 +85,7 @@ public final class FluidPipeBlock extends PipeBlock implements PowerProbeItem.Lo
     static boolean inlet(Level level, BlockPos pos, BlockState state, Direction face) {
         var block = state.getBlock();
         if (block instanceof FluidPipeBlock) return state.getValue(JOINT).passes(face);
+        if (block instanceof ShuttleValveBlock) return (ShuttleValveBlock.sockets(state) & (1 << face.ordinal())) != 0;
         if (block instanceof RelayPumpBlock) {
             var relay = MachinePorts.resolve(level, pos, state);
             return relay.side(Role.WATER) == face || relay.side(Role.PRODUCT) == face;

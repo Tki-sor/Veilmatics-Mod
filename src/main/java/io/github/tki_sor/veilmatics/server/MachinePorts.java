@@ -47,6 +47,7 @@ public record MachinePorts(@Nullable PortStencil type, Direction front, long ove
     }
 
     public static MachinePorts resolve(Level level, BlockPos pos, BlockState state) {
+        if (state.getBlock() instanceof ShuttleValveBlock) return ShuttleValveBlock.ports(state);
         var type = PortStencil.of(state);
         var front = state.getValueOrElse(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH);
         var ports = new MachinePorts(type,front,0);
@@ -91,6 +92,7 @@ public record MachinePorts(@Nullable PortStencil type, Direction front, long ove
                 || level.getBlockState(pos) != state || state.getValueOrElse(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH) != front) return false;
         var old = resolve(level,pos,state);
         if (old.equals(this)) return true;
+        if (type == PortStencil.VALVE) return ShuttleValveBlock.wire(level, pos, state, this);
         if (overrides == 0) removed(level,pos);
         else {
             var data = level.getDataStorage().computeIfAbsent(region(pos));

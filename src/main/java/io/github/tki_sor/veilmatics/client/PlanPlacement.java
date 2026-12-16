@@ -7,6 +7,7 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.AmethystCollectorBlock;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import io.github.tki_sor.veilmatics.server.PowerInlet;
+import io.github.tki_sor.veilmatics.server.ShuttleValveBlock;
 import io.github.tki_sor.veilmatics.server.FloatSwitchBlock;
 import io.github.tki_sor.veilmatics.server.PoweredMineBlock;
 import io.github.tki_sor.veilmatics.server.ShaftElbowBlock;
@@ -221,9 +222,11 @@ public final class PlanPlacement {
         }
         if (held.is(ContentRegistry.LINE_SEMAPHORE_ITEM.get())) return LineSemaphoreBlock.accepts(base);
         if (held.is(ContentRegistry.DOSE_METER_ITEM.get()))
-            return base.is(ContentRegistry.FLUID_PIPE.get()) || base.is(ContentRegistry.SERVICE_DECK.get());
+            return base.is(ContentRegistry.FLUID_PIPE.get()) || base.is(ContentRegistry.SERVICE_DECK.get())
+                    || base.getBlock() instanceof ShuttleValveBlock;
         return held.is(ContentRegistry.PIPE_STAND_ITEM.get())
                 && (base.is(ContentRegistry.FLUID_PIPE.get()) || base.is(ContentRegistry.PIPE_STAND.get())
+                || base.getBlock() instanceof ShuttleValveBlock
                 || base.is(ContentRegistry.SERVICE_DECK.get()));
     }
 
@@ -343,6 +346,9 @@ public final class PlanPlacement {
         if (!actual.is(planned.getBlock())) return false;
         if (planned.is(ContentRegistry.CRANE_RAIL.get()))
             return actual.getValue(BlockStateProperties.HORIZONTAL_AXIS) == planned.getValue(BlockStateProperties.HORIZONTAL_AXIS);
+        if (planned.getBlock() instanceof ShuttleValveBlock) {
+            return actual.setValue(ShuttleValveBlock.POWERED, planned.getValue(ShuttleValveBlock.POWERED)) == planned;
+        }
         if (planned.is(Blocks.CRAFTER)) {
             return actual.getValue(BlockStateProperties.ORIENTATION) == planned.getValue(BlockStateProperties.ORIENTATION);
         }
@@ -549,7 +555,7 @@ public final class PlanPlacement {
         var bounds = shape.bounds().move(support);
         var eye = player.getEyePosition();
         boolean hub = cable || base.is(ContentRegistry.SHAFT_ELBOW.get())
-                || mount && base.is(ContentRegistry.FLUID_PIPE.get());
+                || mount && (base.is(ContentRegistry.FLUID_PIPE.get()) || base.getBlock() instanceof ShuttleValveBlock);
         // Re-clip a pinned contact from the current eye. A nearby floor may not steal the stand.
         var point = mount && seat != null ? seat.point() : supportPoint(support, bounds, face, hub);
         // Aim at the output side of the support. The actual clipped hit must reproduce the preview.

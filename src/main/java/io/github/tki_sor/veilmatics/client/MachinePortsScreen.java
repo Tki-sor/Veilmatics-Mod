@@ -16,6 +16,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import io.github.tki_sor.veilmatics.simulation.ReserveValve;
 import io.github.tki_sor.veilmatics.simulation.RelayGear;
 import io.github.tki_sor.veilmatics.server.RelayPumpBlock;
+import io.github.tki_sor.veilmatics.server.ShuttleValveBlock;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -121,6 +122,11 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
                 key.role = role;
                 y += 17;
             }
+            if (type == PortStencil.VALVE) {
+                var swap = key(8, 113, 109, 17, word("valve.swap"),
+                        () -> submit(PortPlan.of(ShuttleValveBlock.reverse(live))));
+                swap.enabled = () -> menu.editable() && live.side(Role.PRODUCT) != live.side(Role.BYPRODUCT);
+            }
             face(151,38,Direction.UP);
             face(124,65,Direction.WEST);
             face(151,65,Direction.NORTH);
@@ -214,8 +220,15 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
         minecraft.gameMode.handleInventoryButtonClick(menu.containerId,menu.request(next));
     }
 
+    // A loose valve has no built-in front. Use the same cardinal letters as
+    // the sighting overlay instead of pretending the room has a fixed front.
+    private static Component faceLabel(PortStencil machine, Direction side) {
+        return machine == PortStencil.VALVE ? Component.translatable("factory.veilmatics.side." + side.getName())
+                : MachineRoleLabels.relative(side);
+    }
+
     private void face(int x,int y,Direction local) {
-        var key = key(x,y,26,26,MachineRoleLabels.relative(local),
+        var key = key(x,y,26,26,faceLabel(live.type(),local),
                 () -> submit(PortPlan.of(live.with(picked,PortPlan.world(live.front(),local)))));
         key.side = local;
         key.enabled = menu::editable;
@@ -251,6 +264,7 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
         var status = !menu.editable() ? word("locked") : copied != 0 ? word(copied > 0 ? "copied" : "failed") : word("headline");
         if (!HydraulicBench.supports(live.type()))
             g.text(font,status,x+235-font.width(status),y+8,copied < 0 ? 0xFFF48B66 : MARK,false);
+        if (live.type() == PortStencil.VALVE) valve(g, live, x + 8, y + 81);
         if (live.type() == PortStencil.CONDENSER) QuenchGauge.draw(g, font, menu, x, y);
         if (live.type() == PortStencil.PRESS && menu.editable())
             pressGauge.draw(g, font, menu.programCode(), x + 8, y + 66);
@@ -273,6 +287,45 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
             var side = live.side(picked);
             var cardinal = word("world."+side.getName());
             g.text(font,cardinal,x+231-font.width(cardinal),y+119,MachineRoleLabels.color(live.type(), picked),false);
+        }
+    }
+
+    /// The switch-contact drawing is driven by the same pilot bit as the in-world plunger.
+    /// Port previews don't move the physical contact before the server accepts the edit.
+    private void valve(GuiGraphicsExtractor g, MachinePorts ports, int x, int y) {
+        boolean shifted = menu.programCode() != 0;
+        Role active = shifted ? Role.BYPRODUCT : Role.PRODUCT;
+        int a = MachineRoleLabels.color(PortStencil.VALVE, Role.PRODUCT);
+        int b = MachineRoleLabels.color(PortStencil.VALVE, Role.BYPRODUCT);
+        boolean shut = ports.side(active) == ports.side(Role.WATER);
+        int steel = 0xFF405760, link = shut ? steel : shifted ? b : a;
+        g.fill(x, y, x + 109, y + 30, DARK);
+        g.text(font, Component.literal("C"), x + 4, y + 11, PAPER, false);
+        g.fill(x + 13, y + 13, x + 31, y + 17, shut ? steel : 0xFFDFDBB5);
+        for (int branch = 0; branch < 2; branch++) {
+            int ink = branch == 0 ? a : b;
+            int line = y + 8 + 14 * branch;
+            boolean in = (branch != 0) == shifted;
+            g.fill(x + 53, line - 2, x + 64, line + 2, in ? link : steel);
+            g.text(font, Component.literal(branch == 0 ? "A" : "B"), x + 67, line - 4, ink, false);
+            if (in) {
+                Component label = word(shut ? "valve.closed" : "valve.open");
+                WorkshopHud.text(g, label, x + 76, line - 4, 31, shut ? 0xFFFF8265 : ink);
+            }
+        }
+        for (int i = 0; i <= 7; i++) {
+            int centre = y + 15 + (shifted ? i : -i);
+            g.fill(x + 30 + 3*i, centre - 2, x + 34 + 3*i, centre + 2, link);
+        }
+        if (shut) {
+            g.fill(x + 19, y + 10, x + 25, y + 20, 0xFF171D22);
+            g.fill(x + 21, y + 10, x + 23, y + 20, 0xFFFF8265);
+        }
+        g.fill(x + 27, y + 11, x + 35, y + 19, 0xFFAE6443);
+        g.fill(x + 28, y + 11, x + 34, y + 17, 0xFFF2BF76);
+        if (g.mouseX() >= x && g.mouseX() < x + 109 && g.mouseY() >= y && g.mouseY() < y + 30) {
+            g.setComponentTooltipForNextFrame(font, List.of(
+                    word(shifted ? "valve.powered" : "valve.spring"), word("valve.shutoff")), g.mouseX(), g.mouseY());
         }
     }
 
@@ -403,7 +456,7 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
                     g.fill(x+1,y+11,x+3,y+13,0xFFFFB475);
                 }
                 if (menu.occupied(role)) g.fill(x+5,y+12,x+12,y+14,color);
-                var mark = MachineRoleLabels.relative(PortPlan.local(ports.front(),ports.side(role)));
+                var mark = faceLabel(ports.type(), PortPlan.local(ports.front(),ports.side(role)));
                 int span = Math.min(39, font.width(mark)), room = w-23-span;
                 WorkshopHud.text(g,getMessage(),x+15,y+4,room,ink);
                 WorkshopHud.text(g,mark,x+w-span-4,y+4,span,ports.side(role) != live.side(role) ? MARK : MUTED);

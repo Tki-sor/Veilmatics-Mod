@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.client;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
+import io.github.tki_sor.veilmatics.server.ShuttleValveBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.IntakeCheck;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
@@ -82,6 +83,7 @@ public final class WaterLineOverlay {
         var state = level.getBlockState(pos);
         if (state.getBlock() instanceof FluidPipeBlock)
             return state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(face));
+        if (state.getBlock() instanceof ShuttleValveBlock) return ShuttleValveBlock.passes(state, face);
         return state.getBlock() instanceof ProcessBuffer.Host || state.getBlock() instanceof RiverPumpBlock
                 || state.getBlock() instanceof RelayPumpBlock;
     }
@@ -231,7 +233,8 @@ public final class WaterLineOverlay {
         int water = waterMeter.volume();
         int lava = hotMeter.volume();
         var state = world.getBlockState(target);
-        if (!(state.getBlock() instanceof FluidPipeBlock || state.getBlock() instanceof RiverPumpBlock
+        if (!(state.getBlock() instanceof FluidPipeBlock || state.getBlock() instanceof ShuttleValveBlock
+                || state.getBlock() instanceof RiverPumpBlock
                 || state.getBlock() instanceof RelayPumpBlock || state.getBlock() instanceof ProcessBuffer.Host)) return;
         boolean bath = state.is(ContentRegistry.ELECTROLYSIS_CELL.get());
         if ((bath || state.is(ContentRegistry.STEAM_GENERATOR.get()))
@@ -286,8 +289,9 @@ public final class WaterLineOverlay {
             // itself, naming the correct service level rather than drawing through the ceiling.
             p = machine;
         }
+        boolean selector = level.hasChunkAt(fault.at()) && level.getBlockState(fault.at()).getBlock() instanceof ShuttleValveBlock;
         FactoryLabels.submit(g, p.x(), p.y(), alert, Component.translatable(
-                "factory.veilmatics.flow." + (fault.capped() ? "cap" : "gap"), fault.at().getY()), 33);
+                "factory.veilmatics.flow." + (selector ? "valve" : fault.capped() ? "cap" : "gap"), fault.at().getY()), 33);
     }
 
     private static PlantProjection.Point project(PlantProjection view, BlockPos pos) {

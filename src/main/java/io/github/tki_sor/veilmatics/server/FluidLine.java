@@ -9,6 +9,7 @@ import java.util.Comparator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.transfer.ResourceHandler;
@@ -29,7 +30,11 @@ final class FluidLine {
     private final ArrayList<Sink> sinks = new ArrayList<>();
     private boolean hot, waterRoot, exhausted;
     private int room, capacity, available;
-    private record Tube(BlockPos pos, FluidPipeBlock.Joint joint, int parent, @Nullable Direction from, int depth) {}
+    private record Tube(BlockPos pos, Block block, int mask, int parent, @Nullable Direction from, int depth) {}
+    private static int mask(BlockState state) {
+        return state.getBlock() instanceof ShuttleValveBlock
+                ? ShuttleValveBlock.passage(state) : state.getValue(FluidPipeBlock.JOINT).mask();
+    }
     private record Sink(BlockPos pos, Direction face, int pipe, boolean core, boolean reserve,
                         int room, int available, int volume, int capacity) {}
 
@@ -47,8 +52,10 @@ final class FluidLine {
         var first = PowerCableBlock.loaded(level, root);
         if (first == null || from != null && !FluidPipeBlock.inlet(level, root, first, from)) return line;
         line.waterRoot = from != null;
-        if (first.getBlock() instanceof FluidPipeBlock) {
-            line.tubes.add(new Tube(root.immutable(), first.getValue(FluidPipeBlock.JOINT), -1, from, 0));
+        if (first.getBlock() instanceof FluidPipeBlock || from != null && first.getBlock() instanceof ShuttleValveBlock) {
+            int passage = mask(first);
+            if (from != null && (passage & (1 << from.ordinal())) == 0) return line;
+            line.tubes.add(new Tube(root.immutable(), first.getBlock(), passage, -1, from, 0));
             line.scan();
         } else if (from != null) line.offer(root.immutable(), first, from, -1);
         line.finish();
@@ -66,20 +73,21 @@ final class FluidLine {
             var chunk = level.getChunkSource().getChunkNow(cx, cz);
             if (chunk == null) continue;
             for (Direction side : FluidPipeBlock.SIDES) {
-                if (side == tube.from || !tube.joint.passes(side)) continue;
+                if (side == tube.from || (tube.mask & (1 << side.ordinal())) == 0) continue;
                 cursor.setWithOffset(tube.pos, side);
                 if (seen == null ? alreadySeen(cursor) : seen.contains(cursor.asLong())) continue;
                 boolean local = cursor.getX() >> 4 == cx && cursor.getZ() >> 4 == cz;
                 var next = local ? chunk.getBlockState(cursor) : PowerCableBlock.loaded(level, cursor);
                 if (next == null || next.isAir()) continue;
-                if (!(next.getBlock() instanceof FluidPipeBlock || next.getBlock() instanceof ProcessBuffer.Host
+                boolean conduit = next.getBlock() instanceof FluidPipeBlock || next.getBlock() instanceof ShuttleValveBlock;
+                if (!(conduit || next.getBlock() instanceof ProcessBuffer.Host
                         || next.getBlock() instanceof RiverPumpBlock || next.getBlock() instanceof RelayPumpBlock)) continue;
                 if (local ? !level.isInWorldBounds(cursor) || !level.getWorldBorder().isWithinBounds(cursor)
                         : !PowerCableBlock.activePosition(level, cursor)) continue;
                 Direction back = side.getOpposite();
-                if (next.getBlock() instanceof FluidPipeBlock) {
-                    var joint = next.getValue(FluidPipeBlock.JOINT);
-                    if (!joint.passes(back)) continue;
+                if (conduit) {
+                    int passage = mask(next);
+                    if ((passage & (1 << back.ordinal())) == 0) continue;
                     if (tubes.size() >= MAX_PIPES) {
                         exhausted = true;
                         sinks.clear();
@@ -90,7 +98,7 @@ final class FluidLine {
                         for (var prior : tubes) seen.add(prior.pos.asLong());
                     }
                     if (seen != null) seen.add(cursor.asLong());
-                    tubes.add(new Tube(cursor.immutable(), joint, index, back, tube.depth + 1));
+                    tubes.add(new Tube(cursor.immutable(), next.getBlock(), passage, index, back, tube.depth + 1));
                 } else {
                     offer(cursor.immutable(), next, back, index);
                 }
@@ -331,7 +339,7 @@ final class FluidLine {
                     }
                 }
                 DoseMeter.record(level, tube.pos, hot, load[i]);
-                GlassPulse.commit(level, tube.pos, tube.from, exits[i], load[i], tube.depth, reverse, hot);
+                GlassPulse.commit(level, tube.pos, tube.block, tube.from, exits[i], load[i], tube.depth, reverse, hot);
             }
         }
     }

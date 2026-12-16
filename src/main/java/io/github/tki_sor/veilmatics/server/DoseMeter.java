@@ -24,6 +24,7 @@ public final class DoseMeter extends BlockEntity {
     private static final InstrumentMounts SITES = new InstrumentMounts();
     private static final int HOLD_TICKS = DoseRegister.HOLD_TICKS;
     private final DoseRegister dial = new DoseRegister();
+    private final InstrumentMounts.Token clip = new InstrumentMounts.Token();
     private @Nullable Direction mounted;
     private int lastReading;
     private long earliestBeat;
@@ -35,12 +36,20 @@ public final class DoseMeter extends BlockEntity {
 
     private void watch(@Nullable Direction next) {
         if (!(level instanceof ServerLevel server) || mounted == next) return;
-        SITES.remount(server, worldPosition, mounted, next);
+        SITES.remount(server, worldPosition, clip, mounted, next);
         mounted = next;
+    }
+
+    /// A bucket can be poured immediately after installation, before onLoad.
+    @Override public void clearRemoved() {
+        super.clearRemoved();
+        if (level instanceof ServerLevel server && server.getServer().isSameThread())
+            watch(getBlockState().getValue(DoseMeterBlock.FACING));
     }
 
     @Override public void onLoad() {
         super.onLoad();
+        if (isRemoved()) return;
         var state = getBlockState();
         watch(state.getValue(DoseMeterBlock.FACING));
         lastReading = dial.comparator();

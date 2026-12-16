@@ -20,8 +20,8 @@ CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "supply_
           "ridge_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "surge_tank",
           "service_deck", "guard_rail", "work_lamp", "line_semaphore", "pallet_rack", "stacker", "cam_drum", "bridge_crane")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
-PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "dose_meter", "float_switch", "relay_pump",
-                      "stock_gate", "landing_head", "pairing_drum", "crane_rail")
+PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "dose_meter", "float_switch", "shuttle_valve",
+                      "relay_pump", "stock_gate", "landing_head", "pairing_drum", "crane_rail")
 BLOCKS = (*CRAFTED_BLOCKS, *PLACEMENT_VARIANTS)
 ITEMS = ("iron_plate", "moon_steel", "steel_plate", "moon_cell", "charged_moon_cell", "moon_drive", "etched_crystal",
          "arcane_chip", "resonant_flux", "geologic_sampler", "power_probe", "punched_strip")
@@ -476,17 +476,34 @@ def check_blockstates():
     compare("surge_tank", lambda: [rotation("surge_tank")])
     compare("pipe_stand", lambda facing, seat, waterlogged: [
         rotation("pipe_stand", *branches[facing]),
-        *([] if seat == "none" else [rotation("pipe_stand_" + seat, *branches[facing])]),
-    ], facing=branches, seat=("none", "span", "band", "fitting", "cap"), waterlogged=boolean)
+        *([] if seat in ("none", "throat") else [rotation("pipe_stand_" + seat, *branches[facing])]),
+    ], facing=branches, seat=("none", "span", "band", "fitting", "cap", "valve", "throat"), waterlogged=boolean)
+    # C, A and B may coincide. Always one socket per face, never one per role.
+    def selector(common, rest, shift, powered):
+        active = shift if powered else rest
+        blanked = {rest, shift} - {active, common}
+        if active == common:
+            blanked.add(common)
+        mounted = {rest, shift, common}
+        return [
+            rotation("shuttle_valve"), rotation("shuttle_driven" if powered else "shuttle_spring"),
+            rotation("shuttle_common", *branches[common]),
+            rotation("shuttle_a_in" if powered else "shuttle_a_out", *branches[rest]),
+            rotation("shuttle_b_out" if powered else "shuttle_b_in", *branches[shift]),
+            *(rotation("shuttle_seal", *branches[face]) for face in blanked),
+            *(rotation("shuttle_boss" if face in mounted else "shuttle_eye" if face == "up"
+                       else "shuttle_blank", *branches[face]) for face in branches),
+        ]
+    compare("shuttle_valve", selector, common=branches, rest=branches, shift=branches, powered=boolean)
     compare("float_switch", lambda facing, powered: [
         rotation("float_switch", *branches[facing]),
         *([rotation("float_switch_signal", *branches[facing])] if powered else []),
     ], facing=branches, powered=boolean)
     compare("dose_meter", lambda facing, seat, powered: [
         rotation("dose_meter", *branches[facing]),
-        *([] if seat == "none" else [rotation("pipe_stand_" + seat, *branches[facing])]),
+        *([] if seat in ("none", "throat") else [rotation("pipe_stand_" + seat, *branches[facing])]),
         *([rotation("dose_meter_signal", *branches[facing])] if powered else []),
-    ], facing=branches, seat=("none", "span", "band", "fitting", "cap"), powered=boolean)
+    ], facing=branches, seat=("none", "span", "band", "fitting", "cap", "valve", "throat"), powered=boolean)
     compare("line_semaphore", lambda facing, flag, watch: [
         rotation("line_semaphore"), rotation("semaphore_socket", *branches[facing]),
         rotation("semaphore_" + flag),

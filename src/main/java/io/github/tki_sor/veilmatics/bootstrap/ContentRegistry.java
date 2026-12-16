@@ -31,6 +31,7 @@ import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.SurgeTankBlock;
 import io.github.tki_sor.veilmatics.server.DoseMeter;
 import io.github.tki_sor.veilmatics.server.DoseMeterBlock;
+import io.github.tki_sor.veilmatics.server.ShuttleValveBlock;
 import io.github.tki_sor.veilmatics.server.FloatSwitch;
 import io.github.tki_sor.veilmatics.server.FloatSwitchBlock;
 import io.github.tki_sor.veilmatics.server.LandingHeadBlock;
@@ -337,6 +338,9 @@ public final class ContentRegistry {
     public static final DeferredBlock<FluidPipeBlock> FLUID_PIPE = BLOCKS.registerBlock(
             "fluid_pipe", FluidPipeBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> FLUID_PIPE_ITEM = ITEMS.registerSimpleBlockItem(FLUID_PIPE);
+    public static final DeferredBlock<ShuttleValveBlock> SHUTTLE_VALVE = BLOCKS.registerBlock(
+            "shuttle_valve", ShuttleValveBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> SHUTTLE_VALVE_ITEM = ITEMS.registerSimpleBlockItem(SHUTTLE_VALVE);
     public static final DeferredBlock<FloatSwitchBlock> FLOAT_SWITCH = BLOCKS.registerBlock(
             "float_switch", FloatSwitchBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> FLOAT_SWITCH_ITEM = ITEMS.registerSimpleBlockItem(FLOAT_SWITCH);
@@ -417,6 +421,7 @@ public final class ContentRegistry {
                     output.accept(FLUID_PIPE_ITEM.get());
                     output.accept(DOSE_METER_ITEM.get());
                     output.accept(FLOAT_SWITCH_ITEM.get());
+                    output.accept(SHUTTLE_VALVE_ITEM.get());
                     output.accept(SURGE_TANK_ITEM.get());
                     output.accept(ROCK_CONDENSER_ITEM.get());
                     output.accept(POWER_CABLE_ITEM.get());

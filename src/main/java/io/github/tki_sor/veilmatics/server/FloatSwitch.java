@@ -24,6 +24,7 @@ public final class FloatSwitch extends BlockEntity {
     private static final InstrumentMounts MOUNTS = new InstrumentMounts();
     private static final int SCALE = 256;
 
+    private final InstrumentMounts.Token clip = new InstrumentMounts.Token();
     private @Nullable Direction mounted;
     private FloatContact dogs = FloatContact.FACTORY;
     private int latch, capacity, amount, revision;
@@ -49,12 +50,20 @@ public final class FloatSwitch extends BlockEntity {
 
     private void watch(@Nullable Direction next) {
         if (!(level instanceof ServerLevel server) || mounted == next) return;
-        MOUNTS.remount(server, worldPosition, mounted, next);
+        MOUNTS.remount(server, worldPosition, clip, mounted, next);
         mounted = next;
+    }
+
+    /// A bucket can be poured immediately after installation, before onLoad.
+    @Override public void clearRemoved() {
+        super.clearRemoved();
+        if (level instanceof ServerLevel server && server.getServer().isSameThread())
+            watch(getBlockState().getValue(FloatSwitchBlock.FACING));
     }
 
     @Override public void onLoad() {
         super.onLoad();
+        if (isRemoved()) return;
         watch(getBlockState().getValue(FloatSwitchBlock.FACING));
         if (level instanceof ServerLevel server) server.scheduleTick(worldPosition, getBlockState().getBlock(), 1);
     }

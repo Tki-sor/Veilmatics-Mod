@@ -1,6 +1,6 @@
 package io.github.tki_sor.veilmatics.server;
 
-import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import net.minecraft.world.level.block.Block;
 import io.github.tki_sor.veilmatics.simulation.GlassDose;
 import java.util.ArrayList;
 import java.util.Map;
@@ -79,14 +79,14 @@ public final class GlassPulse {
     public static void receiveOnClient(Listener bridge) { listener = bridge; }
     private GlassPulse() {}
 
-    static void commit(ServerLevel level, BlockPos pos, @Nullable Direction from, int exits,
+    static void commit(ServerLevel level, BlockPos pos, Block block, @Nullable Direction from, int exits,
                        int amount, int depth, boolean reverse, boolean hot) {
         int source = from == null ? GlassDose.UNSPECIFIED : from.ordinal();
         int flags = (hot ? 64 : 0) | (reverse ? 128 : 0);
         while ((exits & GlassDose.SIDES) != 0) {
             int event = GlassDose.group(exits, source, depth, amount);
             int mask = event & GlassDose.SIDES;
-            level.blockEvent(pos, ContentRegistry.FLUID_PIPE.get(), mask | flags, event >>> 6);
+            level.blockEvent(pos, block, mask | flags, event >>> 6);
             exits &= ~mask;
             source = GlassDose.UNSPECIFIED;
         }

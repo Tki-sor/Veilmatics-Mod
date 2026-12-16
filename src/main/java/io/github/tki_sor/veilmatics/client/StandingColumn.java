@@ -1,6 +1,5 @@
 package io.github.tki_sor.veilmatics.client;
 
-import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
 import io.github.tki_sor.veilmatics.server.SurgeTankBlock;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import io.github.tki_sor.veilmatics.simulation.ReserveGlass;
@@ -172,7 +171,7 @@ final class StandingColumn {
         if (!level.hasChunkAt(pos)) return 0;
         var state = level.getBlockState(pos);
         if (state.getBlock() instanceof SurgeTankBlock) return RESERVE;
-        return state.getBlock() instanceof FluidPipeBlock ? ConnectedPipeModel.ports(state) : 0;
+        return SightGlass.bore(state);
     }
 
     static Collection<Span> sample(Level level, long now) {

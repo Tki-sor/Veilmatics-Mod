@@ -33,7 +33,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 /// never acquires a pipe connection, a collision surface or an automatic support beneath it.
 public final class PipeStandBlock extends Block implements SimpleWaterloggedBlock, PipeFitting.Support {
     public enum Seat implements StringRepresentable {
-        NONE, SPAN, BAND, FITTING, CAP;
+        NONE, SPAN, BAND, FITTING, CAP, VALVE, THROAT;
         @Override public String getSerializedName() { return name().toLowerCase(Locale.ROOT); }
     }
 
@@ -63,13 +63,15 @@ public final class PipeStandBlock extends Block implements SimpleWaterloggedBloc
         var backing = level.getBlockState(pos.relative(normal.getOpposite()));
         // Grow a bracket out of a wall, or back away from an existing tube. The second
         // case also permits continuing a downward post without manually turning it over.
-        boolean hanging = backing.getBlock() instanceof FluidPipeBlock
+        boolean hanging = backing.getBlock() instanceof FluidPipeBlock || backing.getBlock() instanceof ShuttleValveBlock
                 || backing.is(this) && backing.getValue(FACING) == normal.getOpposite();
         return refresh(level, pos, defaultBlockState().setValue(FACING, hanging ? normal.getOpposite() : normal)
                 .setValue(WATERLOGGED, level.getFluidState(pos).is(Fluids.WATER)));
     }
 
-    static Seat shoe(BlockGetter world, BlockPos pos, BlockState pipe) {
+    static Seat shoe(BlockGetter world, BlockPos pos, BlockState pipe, Direction toward) {
+        if (pipe.getBlock() instanceof ShuttleValveBlock)
+            return (ShuttleValveBlock.sockets(pipe) & (1 << toward.getOpposite().ordinal())) == 0 ? Seat.VALVE : Seat.THROAT;
         return switch (PipeFitting.metal(world, pos, pipe)) {
             case NONE -> Seat.NONE;
             case SPAN -> Seat.SPAN;
@@ -86,7 +88,7 @@ public final class PipeStandBlock extends Block implements SimpleWaterloggedBloc
     private static BlockState refresh(Level level, BlockPos pos, BlockState state) {
         var at = pos.relative(state.getValue(FACING));
         var other = PowerCableBlock.loaded(level, at);
-        return other == null ? state : state.setValue(SEAT, shoe(level, at, other));
+        return other == null ? state : state.setValue(SEAT, shoe(level, at, other, state.getValue(FACING)));
     }
 
     @Override
@@ -100,7 +102,7 @@ public final class PipeStandBlock extends Block implements SimpleWaterloggedBloc
                                      BlockPos pos, Direction face, BlockPos neighbor, BlockState other,
                                      RandomSource random) {
         if (state.getValue(WATERLOGGED)) ticks.scheduleTick(pos, Fluids.WATER, Fluids.WATER.getTickDelay(level));
-        return face == state.getValue(FACING) ? state.setValue(SEAT, shoe(level, neighbor, other)) : state;
+        return face == state.getValue(FACING) ? state.setValue(SEAT, shoe(level, neighbor, other, face)) : state;
     }
 
     @Override

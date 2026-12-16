@@ -8,6 +8,11 @@ import static io.github.tki_sor.veilmatics.server.RockCondenserBlock.WATER_READY
 import static net.minecraft.core.Direction.*;
 
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.ShuttleValveBlock;
+import io.github.tki_sor.veilmatics.server.PipeStandBlock;
+import io.github.tki_sor.veilmatics.server.DoseMeter;
+import io.github.tki_sor.veilmatics.server.DoseMeterBlock;
+import io.github.tki_sor.veilmatics.server.PortPlan;
 import io.github.tki_sor.veilmatics.server.FloatSwitch;
 import io.github.tki_sor.veilmatics.server.FloatSwitchBlock;
 import io.github.tki_sor.veilmatics.server.FloatSwitchMenu;
@@ -69,6 +74,7 @@ public final class HydraulicGameTests {
     private static final Identifier TEMPER = id("hydraulic_temper_fallback");
     private static final Identifier HEAD = id("hydraulic_reserve_head");
     private static final Identifier SEAM = id("hydraulic_span_refit");
+    private static final Identifier SHUTTLE = id("hydraulic_shuttle");
     private static final Identifier FLOAT = id("hydraulic_float_switch");
     private static final Identifier RELAY = id("hydraulic_relay_metered");
     private static final Identifier MILL = id("hydraulic_pump_rest");
@@ -96,6 +102,7 @@ public final class HydraulicGameTests {
             registry.register(HEAD, HydraulicGameTests::head);
             registry.register(SEAM, HydraulicGameTests::seam);
             registry.register(MILL, HydraulicGameTests::mill);
+            registry.register(SHUTTLE, HydraulicGameTests::shuttle);
             registry.register(FLOAT, HydraulicGameTests::floats);
             registry.register(RELAY, HydraulicGameTests::relay);
             registry.register(METERS, HydraulicGameTests::meters);
@@ -111,7 +118,7 @@ public final class HydraulicGameTests {
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(ROLLBACK);
-        for (var test : List.of(ROLLBACK, FACES, PRIORITY, LAVA, RESERVE, COMMIT, TEMPER, HEAD, SEAM, MILL, METERS, SURVEY, PANEL, SOCKETS, DRIVE, GRID, VIEW, QUENCH, RELAY, FLOAT)) {
+        for (var test : List.of(ROLLBACK, FACES, PRIORITY, LAVA, RESERVE, COMMIT, TEMPER, HEAD, SEAM, MILL, METERS, SURVEY, PANEL, SOCKETS, DRIVE, GRID, VIEW, QUENCH, RELAY, FLOAT, SHUTTLE)) {
             var data = new TestData<>(environment, id("press_test"), test.equals(QUENCH) ? 400 : 200, 0, true);
             event.registerTest(test, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, test), data));
         }
@@ -139,6 +146,86 @@ public final class HydraulicGameTests {
         t.setBlock(PIPE.east(), FLUID_PIPE.get());
         t.setBlock(RESERVOIR, SURGE_TANK.get());
     }
+    /// Keep the very same capability open through a live water / heat change,
+    /// a blocked throw, a reverse stroke and an edit race. The tee stores nothing.
+    private static void shuttle(GameTestHelper t) {
+        var level = t.getLevel();
+        var here = t.absolutePos(PIPE);
+        var jack = PIPE.east();
+        var core = PIPE.west();
+        var molten = FluidResource.of(Fluids.LAVA);
+        t.setBlock(core, ROCK_CONDENSER.get());
+        t.setBlock(CELL, ELECTROLYSIS_CELL.get());
+        t.setBlock(PIPE, SHUTTLE_VALVE.get().defaultBlockState().setValue(ShuttleValveBlock.COMMON, EAST)
+                .setValue(ShuttleValveBlock.REST, UP).setValue(ShuttleValveBlock.SHIFT, WEST));
+        t.setBlock(jack, FLUID_PIPE.get());
+        t.setBlock(PIPE.south(), DOSE_METER.get().defaultBlockState().setValue(DoseMeterBlock.FACING, NORTH));
+        t.setBlock(PIPE.below(), PIPE_STAND.get());
+        var meter = t.getBlockEntity(PIPE.south(), DoseMeter.class);
+        var port = tap(t, jack, EAST);
+        var tech = operator(t, here);
+        var second = operator(t, here);
+        t.assertTrue(MachinePortsMenu.open(tech, here) && MachinePortsMenu.open(second, here), "换向阀开面板");
+        var menu = (MachinePortsMenu) tech.containerMenu;
+        var other = (MachinePortsMenu) second.containerMenu;
+        var drawing = menu.ports();
+        t.assertTrue(drawing != null && drawing.side(MachinePorts.Role.WATER) == EAST, "共口不受默认朝向影响");
+        var inverted = PortPlan.of(ShuttleValveBlock.reverse(drawing));
+        int stale = other.request(inverted);
+        insert(t, port, molten, 1000, 0);
+        insert(t, port, water(), 250, 250);
+        t.assertValueEqual(meter.total(false), 250L, "阀口只计一次");
+        t.setBlock(PIPE.north(), Blocks.REDSTONE_BLOCK);
+        t.startSequence().thenExecuteAfter(3, () -> {
+            menu.broadcastChanges();
+            t.assertValueEqual(menu.programCode(), 1, "红石换位");
+            t.assertValueEqual(level.getBlockState(t.absolutePos(PIPE.below())).getValue(PipeStandBlock.SEAT),
+                    PipeStandBlock.Seat.VALVE, "支架压在阀盖");
+            t.assertValueEqual(level.getBlockState(t.absolutePos(PIPE.south())).getValue(DoseMeterBlock.SEAT),
+                    PipeStandBlock.Seat.VALVE, "定量表贴阀盖");
+            insert(t, port, water(), 1000, 0);
+            try (var tx = Transaction.openRoot()) {
+                t.assertValueEqual(port.insert(0, molten, 1000, tx), 1000, "整桶热芯预演成功");
+            }
+            t.assertValueEqual(meter.total(true), 0L, "回滚不经过计量");
+            insert(t, port, molten, 813, 813);
+            t.assertValueEqual(ProcessBuffer.lava(level, t.absolutePos(core)), 813, "换向后只装内热");
+            t.assertValueEqual(stored(t, CELL), 250, "冷支路隔离");
+            t.assertValueEqual(meter.total(true), 813L, "热量程独立");
+            t.setBlock(PIPE.north(), Blocks.AIR);
+        }).thenExecuteAfter(3, () -> {
+            menu.broadcastChanges();
+            t.assertValueEqual(menu.programCode(), 0, "失电回常位");
+            var dead = drawing.with(MachinePorts.Role.PRODUCT, EAST);
+            t.assertTrue(menu.clickMenuButton(tech,menu.request(PortPlan.of(dead))),"A 口落在共口，常位关断");
+            t.assertFalse(other.clickMenuButton(second, stale), "旧图不得覆盖");
+            insert(t,port,water(),1,0);
+            insert(t,port,molten,1,0);
+            t.assertTrue(menu.clickMenuButton(tech, menu.request(inverted)), "交换两支路");
+            insert(t,port,molten,1000,187);
+            t.assertValueEqual(meter.total(true), 1000L, "不超过热芯上限");
+            t.setBlock(CELL, SURGE_TANK.get());
+            insert(t, tap(t,CELL,DOWN), water(), 1000, 1000);
+            t.assertTrue(menu.clickMenuButton(tech,menu.request(PortPlan.of(drawing))), "复原水路");
+            try (var tx = Transaction.openRoot()) {
+                t.assertValueEqual(port.extract(0, water(), 337, tx), 337, "反向抽水");
+                tx.commit();
+            }
+            t.assertValueEqual(stored(t,CELL), 663, "无隐性管存");
+            t.assertValueEqual(meter.total(false), 587L, "同口正反都按实收");
+            var shared = drawing.with(MachinePorts.Role.BYPRODUCT, UP);
+            t.assertTrue(menu.clickMenuButton(tech,menu.request(PortPlan.of(shared))), "A 和 B 共用出口");
+            insert(t,port,water(),37,37);
+            t.setBlock(PIPE.north(), Blocks.REDSTONE_BLOCK);
+        }).thenExecuteAfter(3, () -> {
+            t.assertTrue(level.getBlockState(here).getValue(ShuttleValveBlock.POWERED), "共用出口时也响应换向");
+            insert(t, port, water(), 300, 300);
+            t.assertValueEqual(stored(t,CELL),1000,"共用出口不重算");
+            t.assertValueEqual(meter.total(false),924L,"计量连续");
+            t.assertValueEqual(ProcessBuffer.lava(level,t.absolutePos(core)),1000,"原支路悬空后热芯不流失");
+        }).thenSucceed();
+    }
+
     private static void rollback(GameTestHelper t) {
         setup(t);
         var port = tap(t, PIPE, SOUTH);

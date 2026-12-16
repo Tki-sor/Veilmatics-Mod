@@ -115,6 +115,12 @@ public final class MachineRoleLabels {
     }
 
     public static Component name(PortStencil machine, Role role) {
+        if (machine == PortStencil.VALVE) return Component.translatable("machine_ports.veilmatics.role." + switch (role) {
+            case WATER -> "valve_common";
+            case PRODUCT -> "valve_rest";
+            case BYPRODUCT -> "valve_shift";
+            default -> role.name().toLowerCase(Locale.ROOT);
+        });
         String token = role.name().toLowerCase(Locale.ROOT);
         if (machine == PortStencil.MOON && role == Role.FUEL
                 || (machine == PortStencil.INFUSER || machine == PortStencil.ASSEMBLER)
@@ -143,6 +149,12 @@ public final class MachineRoleLabels {
     }
 
     public static int color(PortStencil machine, Role role) {
+        if (machine == PortStencil.VALVE) return switch (role) {
+            case WATER -> 0xFFDFDBB5;
+            case PRODUCT -> 0xFF65DACF;
+            case BYPRODUCT -> 0xFFFFAB56;
+            default -> color(role);
+        };
         if (machine == PortStencil.CONDENSER && role == Role.MEDIUM) return 0xFFFF9052;
         return color(symbol(machine, role));
     }

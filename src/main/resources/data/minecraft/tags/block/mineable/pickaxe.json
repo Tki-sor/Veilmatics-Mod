@@ -46,6 +46,7 @@
     "veilmatics:fluid_pipe",
     "veilmatics:dose_meter",
     "veilmatics:float_switch",
+    "veilmatics:shuttle_valve",
     "veilmatics:surge_tank",
     "veilmatics:pipe_stand",
     "veilmatics:service_deck",

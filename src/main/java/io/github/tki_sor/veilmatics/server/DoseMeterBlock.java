@@ -64,7 +64,7 @@ public final class DoseMeterBlock extends Block implements EntityBlock, PipeFitt
     private static BlockState fit(Level level, BlockPos pos, BlockState state) {
         var at = pos.relative(state.getValue(FACING));
         var pipe = PowerCableBlock.loaded(level, at);
-        return pipe == null ? state : state.setValue(SEAT, PipeStandBlock.shoe(level, at, pipe));
+        return pipe == null ? state : state.setValue(SEAT, PipeStandBlock.shoe(level, at, pipe, state.getValue(FACING)));
     }
 
     @Override public BlockState getStateForPlacement(BlockPlaceContext context) {
@@ -74,7 +74,8 @@ public final class DoseMeterBlock extends Block implements EntityBlock, PipeFitt
         // Aim at a pane in either build mode. If the player uses a wall first,
         // point out from the wall so a future tube meets the sensing shoe.
         var backing = PowerCableBlock.loaded(world, pos.relative(toward));
-        if (backing == null || !(backing.getBlock() instanceof FluidPipeBlock)) toward = toward.getOpposite();
+        if (backing == null || !(backing.getBlock() instanceof FluidPipeBlock
+                || backing.getBlock() instanceof ShuttleValveBlock)) toward = toward.getOpposite();
         return fit(world, pos, defaultBlockState().setValue(FACING, toward));
     }
 
@@ -85,7 +86,7 @@ public final class DoseMeterBlock extends Block implements EntityBlock, PipeFitt
     @Override protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks,
             BlockPos pos, Direction side, BlockPos other, BlockState neighbor, RandomSource random) {
         return side == state.getValue(FACING)
-                ? state.setValue(SEAT, PipeStandBlock.shoe(level, other, neighbor)) : state;
+                ? state.setValue(SEAT, PipeStandBlock.shoe(level, other, neighbor, side)) : state;
     }
     @Override protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         var actual = fit(level, pos, state);
