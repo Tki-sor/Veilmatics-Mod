@@ -35,13 +35,15 @@ final class FactoryModules implements ModuleRule {
                 || b instanceof ImpulseTurbineBlock || b instanceof SteamDrumBlock
                 || b instanceof SteamDuctBlock || b instanceof TransportBlock.Belt
                 || b instanceof TransportBlock.Splitter || b instanceof PairingDrumBlock
-                || b instanceof LotGateBlock || b instanceof SpurArmBlock || live.is(ContentRegistry.CHUTE.get())
+                || b instanceof LotGateBlock || b instanceof SpurArmBlock || b instanceof RollStandBlock
+                || live.is(ContentRegistry.CHUTE.get())
                 || live.is(Blocks.BARREL);
     }
 
     @Override public BlockState shell(BlockState live) {
         var b = live.getBlock();
         if (b instanceof SpurArmBlock) return keep(live, HORIZONTAL_FACING, SpurArmBlock.CAM);
+        if (b instanceof RollStandBlock) return keep(live, HORIZONTAL_FACING, RollStandBlock.FINISH);
         if (b instanceof TransportBlock)
             return keep(live, HORIZONTAL_FACING, TransportBlock.UPGRADED, TransportBlock.SLOPE);
         if (b instanceof MechanicalPressBlock)
@@ -138,11 +140,16 @@ final class FactoryModules implements ModuleRule {
     @Override public boolean removable(Source source) {
         var state = source.live();
         if (state.is(Blocks.BARREL)) return plainBarrel(source);
+        if (state.getBlock() instanceof RollStandBlock)
+            return TransportBlockEntity.present(source.level(), source.pos()) instanceof RollStandBlock.Spindle spindle
+                    && spindle.getBlockState() == state && spindle.joules() == 0
+                    && TransportBlockEntity.present(source.level(), source.pos().below()) instanceof TransportBlockEntity tray
+                    && !tray.loadedTray();
         if (state.getBlock() instanceof SpurArmBlock)
             return TransportBlockEntity.present(source.level(), source.pos()) instanceof SpurArmEntity arm
                     && arm.getBlockState() == state;
         if (state.getBlock() instanceof TransportBlock.Belt && !source.inside(source.pos().above())
-                && source.level().getBlockState(source.pos().above()).getBlock() instanceof SpurArmBlock) return false;
+                && BeltCrown.centered(source.level(), source.pos(), state)) return false;
         if (state.getBlock() instanceof MechanicalPressBlock)
             return state.getValue(MechanicalPressBlock.PROGRESS) == PressRule.EMPTY;
         if (state.getBlock() instanceof TransportBlock.Belt || state.getBlock() instanceof TransportBlock.Splitter
@@ -156,6 +163,10 @@ final class FactoryModules implements ModuleRule {
     @Override public Note read(Source source) {
         var live = source.live();
         var b = live.getBlock();
+        if (b instanceof RollStandBlock) {
+            var bed = source.pos().below();
+            return Note.of(source.inside(bed) && source.level().getBlockState(bed).getValueOrElse(TransportBlock.UPGRADED, false) ? 1 : 0);
+        }
         if (b instanceof MechanicalPressBlock)
             return Note.of(0, live.getValue(MechanicalPressBlock.UPGRADED) ? 1 : 0, PowerModules.pressWatts(source));
         if (b instanceof ElectricWorkshopBlock) {
@@ -200,6 +211,10 @@ final class FactoryModules implements ModuleRule {
         var b = shell.getBlock();
         if (b instanceof SteamDuctBlock) return note.number(0);
         if (b instanceof SpurArmBlock) return bit(Direction.DOWN);
+        if (b instanceof RollStandBlock) {
+            var front = shell.getValue(HORIZONTAL_FACING);
+            return bit(Direction.UP) | bit(Direction.DOWN) | bit(front.getClockWise()) | bit(front.getCounterClockWise());
+        }
         if (b instanceof TransportBlock) {
             var front = TransportBlock.output(shell);
             int mask = bit(front);
@@ -239,10 +254,10 @@ final class FactoryModules implements ModuleRule {
     }
 
     @Override public boolean valid(Site site) {
-        if (site.state().getBlock() instanceof SpurArmBlock) {
+        if (site.state().getBlock() instanceof SpurArmBlock || site.state().getBlock() instanceof RollStandBlock) {
             var bed = site.pos().below();
             var support = site.planned(bed);
-            return !BeltLayout.inHoistWay(site.level(), site.pos()) && SpurArmBlock.fits(site.state(),
+            return !BeltLayout.inHoistWay(site.level(), site.pos()) && BeltCrown.fits(site.state(),
                     support != null ? support : PowerCableBlock.loaded(site.level(), bed));
         }
         if (ConveyorGeometry.slope(site.state()) == TransportBlock.Slope.FLAT) return true;

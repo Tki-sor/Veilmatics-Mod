@@ -21,12 +21,12 @@ CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "shaft_fork", "fluid_pipe", "saddle_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
           "mill_floor", "bay_panel", "azimuth_tile",
           "pier_column", "gallery_truss", "gallery_steps",
-          "service_deck", "guard_rail", "work_lamp", "heron_lamp", "spur_arm", "yard_light", "yard_lens", "line_semaphore", "call_board", "indicator_rod", "flap_board", "shift_clock", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "witness_relay", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "crane_indexer", "dispatch_table", "case_roller", "transfer_tray", "twin_outfeed", "weigh_pan", "picker_arm", "lot_gate", "shuttle_dock", "ropeway_station", "rope_mast", "rope_turn", "point_stand", "jig_table", "locator_table", "route_flag", "die_drum", "deviation_relay", "demand_feeder", "stock_carousel", "penstock")
+          "service_deck", "guard_rail", "work_lamp", "heron_lamp", "spur_arm", "roll_stand", "yard_light", "yard_lens", "line_semaphore", "call_board", "indicator_rod", "flap_board", "shift_clock", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "witness_relay", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "crane_indexer", "dispatch_table", "case_roller", "transfer_tray", "twin_outfeed", "weigh_pan", "picker_arm", "lot_gate", "shuttle_dock", "ropeway_station", "rope_mast", "rope_turn", "point_stand", "jig_table", "locator_table", "route_flag", "die_drum", "deviation_relay", "demand_feeder", "stock_carousel", "penstock")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
 PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "fin_bank", "dose_meter", "float_switch", "shuttle_valve",
                       "relay_pump", "lava_ladle", "thermopile", "stock_gate", "riffle_table", "swage_mill", "landing_head", "pairing_drum", "crane_rail", "bander", "picking_bench")
 BLOCKS = (*CRAFTED_BLOCKS, *PLACEMENT_VARIANTS)
-ITEMS = ("iron_plate", "moon_steel", "steel_plate", "moon_cell", "charged_moon_cell", "moon_drive", "etched_crystal",
+ITEMS = ("iron_plate", "iron_blank", "copper_strip", "moon_steel", "steel_plate", "moon_cell", "charged_moon_cell", "moon_drive", "etched_crystal",
          "arcane_chip", "resonant_flux", "geologic_sampler", "power_probe", "demand_slip", "flow_chart", "shift_card", "trace_roll", "punched_strip", "parcel", "site_docket", "site_case")
 DIRECTIONS = ("north", "east", "south", "west")
 
@@ -818,6 +818,9 @@ def check_blockstates():
             lamp.append("blind" if gauge == 16 else "clear" if not gauge else "full" if gauge == 15 else "cargo")
         return [rotation("heron_" + part, 0, yaw) for part in lamp]
 
+    compare("roll_stand", lambda facing, finish: [
+        rotation("roll_finish" if finish else "roll_stand", y=DIRECTIONS.index(facing) * 90)],
+            facing=DIRECTIONS, finish=boolean)
     compare("spur_arm", lambda facing, cam: [
         rotation(name, y=DIRECTIONS.index(facing) * 90) for name in ("spur_yoke", f"spur_cam_{cam}")],
             facing=DIRECTIONS, cam=range(5))
@@ -903,6 +906,8 @@ def check_recipes(client_files):
     # Machine products cannot be crafted around their production steps.
     routes = [
         ("veilmatics:iron_plate", {"veilmatics:shaft", "veilmatics:water_wheel", "veilmatics:mechanical_press"}),
+        ("veilmatics:iron_blank", {"veilmatics:roll_stand", "minecraft:iron_ingot"}),
+        ("veilmatics:copper_strip", {"veilmatics:roll_stand", "minecraft:copper_ingot"}),
         ("veilmatics:moon_steel", {"veilmatics:moon_infuser", "veilmatics:iron_plate"}),
         ("veilmatics:steel_plate", {"veilmatics:alloy_furnace", "veilmatics:iron_plate"}),
         ("veilmatics:charged_moon_cell", {"veilmatics:moon_infuser", "veilmatics:moon_cell"}),
@@ -919,7 +924,7 @@ def check_recipes(client_files):
     require(recipes.keys() == unlocks.keys(), f"Recipes and unlocks must match: {sorted(recipes.keys() ^ unlocks.keys())}")
     check_placement_variants(recipes)
     shaped = {*CRAFTED_BLOCKS, "site_case", "shaft_from_plates", "moon_cell", "moon_drive", "geologic_sampler", "power_probe",
-              "scaffolding_from_shafts", "chute_from_steel", "comparator_from_arcane_chip", "daylight_detector_from_crystals"}
+              "cable_from_strip", "scaffolding_from_shafts", "chute_from_steel", "comparator_from_arcane_chip", "daylight_detector_from_crystals"}
     require(shaped <= recipes.keys(), f"Missing shaped recipes: {sorted(shaped - recipes.keys())}")
     expected_output = {
         **{name: (f"veilmatics:{name}", 1) for name in (*CRAFTED_BLOCKS, "geologic_sampler", "power_probe", "site_case")},
@@ -950,6 +955,7 @@ def check_recipes(client_files):
         "work_lamp": ("veilmatics:work_lamp", 4),
         "heron_lamp": ("veilmatics:heron_lamp", 1),
         "spur_arm": ("veilmatics:spur_arm", 1),
+        "cable_from_strip": ("veilmatics:power_cable", 8),
         "chute": ("veilmatics:chute", 4), "chute_from_steel": ("veilmatics:chute", 8),
         "shaft": ("veilmatics:shaft", 4), "shaft_from_plates": ("veilmatics:shaft", 8),
         "shuttle_dock": ("veilmatics:shuttle_dock", 2),
@@ -969,6 +975,9 @@ def check_recipes(client_files):
     require(expected_output.keys() <= recipes.keys(),
             f"Missing production recipes: {sorted(expected_output.keys() - recipes.keys())}")
     bills = {
+        "roll_stand": Counter({"veilmatics:electric_motor": 1, "veilmatics:shaft": 2,
+                               "veilmatics:steel_plate": 2, "minecraft:copper_ingot": 2}),
+        "cable_from_strip": Counter({"veilmatics:copper_strip": 1, "veilmatics:iron_plate": 1}),
         "steam_engine": Counter({"veilmatics:steel_plate": 2, "veilmatics:steam_duct": 1, "minecraft:piston": 2,
                                  "veilmatics:shaft": 1, "minecraft:copper_ingot": 3}),
         "steam_drum": Counter({"veilmatics:steel_plate": 4, "veilmatics:steam_duct": 1, "minecraft:piston": 1,

@@ -43,7 +43,8 @@ record MachineRecipe(Identifier id, Component title, List<Stack> inputs, List<St
         THERMAL("thermoelectric", ContentRegistry.THERMOPILE_ITEM::get),
         LUNAR("moon_room", ContentRegistry.MOON_LENS_ITEM::get),
         POWER_GRID("power_grid", ContentRegistry.SUNWELL_ITEM::get),
-        INTERLOCK("interlock", ContentRegistry.CAM_DRUM_ITEM::get);
+        INTERLOCK("interlock", ContentRegistry.CAM_DRUM_ITEM::get),
+        ROLLING("rolling", ContentRegistry.ROLL_STAND_ITEM::get);
 
         private final String path;
         private final Supplier<? extends ItemLike> blockItem;

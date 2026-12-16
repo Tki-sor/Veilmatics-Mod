@@ -31,6 +31,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 
 @EventBusSubscriber(modid = Veilmatics.MOD_ID)
 public final class ModuleBuildTest {
+    private static final Identifier SECTION = id("module_section");
     private static final Identifier CASES = id("module_cases");
     private static final Identifier SERVICE = id("module_service");
     private static final Identifier SHELF = id("module_shelf");
@@ -43,6 +44,7 @@ public final class ModuleBuildTest {
 
     @SubscribeEvent public static void functions(RegisterEvent event) {
         event.register(Registries.TEST_FUNCTION, r -> {
+            r.register(SECTION, ModuleBuildTest::section);
             r.register(CASES, ModuleBuildTest::cases);
             r.register(SERVICE, ModuleBuildTest::service);
             r.register(SHELF, ModuleBuildTest::shelf);
@@ -56,7 +58,7 @@ public final class ModuleBuildTest {
 
     @SubscribeEvent public static void register(RegisterGameTestsEvent event) {
         var env = event.registerEnvironment(TURN);
-        for (var key : List.of(TURN, EDGE, QUOTES, FLOOR, TRIAL, SHELF, SERVICE, CASES)) {
+        for (var key : List.of(TURN, EDGE, QUOTES, FLOOR, TRIAL, SHELF, SERVICE, CASES, SECTION)) {
             var test = new TestData<>(env, id("workshop_test"), 60, 0, true);
             event.registerTest(key, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, key), test));
         }
@@ -657,6 +659,60 @@ public final class ModuleBuildTest {
         t.assertTrue(level.getBlockState(dst).getValue(TransportBlock.FACING) == SOUTH
                 && actor.getInventory().getItem(9).isEmpty(), "Reconnect and pay once");
         System.out.println("MODULE/FLOOR steps=24 height=6 rejected=25 cable=no-bridge broken_link=unpaid");
+        t.succeed();
+    }
+
+    /// Start at the high / far corner. A failed slice leaves the full plan
+    /// usable. A successful one must reevaluate both sites, not delete rows.
+    private static void section(GameTestHelper t) {
+        var level = t.getLevel();
+        var from = new BlockPos(2, 2, 2);
+        var src = t.absolutePos(from);
+        var dest = src.south(3);
+        var roof = src.east(2).above(2);
+        var actor = worker(t,src.east().south());
+        var belt = BELT.get().defaultBlockState().setValue(TransportBlock.FACING, EAST);
+        for (int i=0;i<3;i++) t.setBlock(from.east(i),belt);
+        t.setBlock(from.east().above(2),CRANE_RAIL.get());
+        t.setBlock(from.south(3).east().above(2),CRANE_RAIL.get());
+        var session = new ModuleSession();
+        var cut = ModuleNet.Action.CAPTURE;
+        var review = ModuleNet.Action.REVIEW;
+        var book = command(session,actor,1,cut,0,0,0,roof,src);
+        var id = book.ticket();
+        t.assertTrue(book.issue() == ModuleIssue.CLEAR && book.cells().size() == 4 && book.span().y() == -2,
+                "Measure tracks and floor from negative offsets");
+        var middle = command(session,actor,2,cut,id,0,0,roof.below(),src.above());
+        t.assertValueEqual(middle.issue(),ModuleIssue.EMPTY,"The intermediate floor contains no devices");
+        var shifted = command(session,actor,3,cut,id,0,0,roof.below(2).east(),src);
+        t.assertValueEqual(shifted.issue(),ModuleIssue.SIZE,"A height edit may not move a corner horizontally");
+        var reversed = command(session,actor,4,cut,id,0,0,roof.below(2),src.above(2));
+        t.assertValueEqual(reversed.issue(),ModuleIssue.SIZE,"A height edit may not invert the pivot");
+        var stale = command(session,actor,5,cut,id+1,0,0,roof.below(2),src);
+        t.assertValueEqual(stale.issue(),ModuleIssue.EXPIRED,"Do not edit a different survey");
+        var full = command(session,actor,6,review,id,0,2,dest.above(2),dest.above(2));
+        t.assertTrue(full.cells().size() == 4 && full.cells().stream().anyMatch(c -> c.issue() == ModuleIssue.OBSTRUCTED),
+                "Old drawing intact; its track hits an occupied cell");
+        // This change came after the first measurement.
+        t.setBlock(from.east(2), belt.setValue(TransportBlock.FACING,NORTH));
+        var floor = command(session,actor,7,cut,id,0,0,roof.below(2),src);
+        t.assertTrue(floor.issue() == ModuleIssue.CLEAR && floor.ticket()!=id && floor.span().height()==1
+                && floor.cells().size()==3 && floor.parts().size()==1 && floor.parts().getFirst().count()==3,
+                "Ground-only survey has a fresh ticket and a shorter bill");
+        t.assertValueEqual(command(session,actor,8,review,id,0,2,dest,dest).issue(), ModuleIssue.EXPIRED,
+                "A successful change replaces the old ticket");
+        actor.getInventory().setItem(9,new ItemStack(BELT_ITEM.get(),3));
+        var proof = command(session,actor,9,review,floor.ticket(),0,2,dest,dest);
+        t.assertValueEqual(proof.issue(),ModuleIssue.CLEAR,"Only the ground unit fits");
+        var build = command(session,actor,10,ModuleNet.Action.BUILD,floor.ticket(),9,2,dest,dest);
+        t.assertTrue(build.issue()==ModuleIssue.CLEAR && actor.getInventory().getItem(9).isEmpty()
+                && level.getBlockState(dest).getValue(TransportBlock.FACING)==SOUTH
+                && level.getBlockState(dest.east().above(2)).is(CRANE_RAIL.get())
+                && level.getBlockState(src.east().above(2)).is(CRANE_RAIL.get()),
+                "New facing reflects current equipment, both overhead rails remain");
+        t.assertValueEqual(command(session,actor,11,cut,floor.ticket(),0,0,roof.below(2),src).issue(),
+                ModuleIssue.REFUSED,"Never detach a paid run from its original bill");
+        System.out.println("MODULE/SECTION downward=4 empty=kept shifted=kept reread=3 rejected=old paid=3 rails=2");
         t.succeed();
     }
 

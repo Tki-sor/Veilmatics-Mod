@@ -1,5 +1,7 @@
 package io.github.tki_sor.veilmatics;
 
+import io.github.tki_sor.veilmatics.simulation.press.RollPass;
+
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.ThermalStrip;
 import io.github.tki_sor.veilmatics.simulation.YardBeam;
@@ -489,7 +491,26 @@ public final class ElectricalRuleTest {
         }
     }
 
+    private static void rollingOnOneBelt() {
+        for (int index = 0; index < 2; index++) {
+            boolean fast = index == 1;
+            int step = fast ? 4 : 8;
+            check(RollPass.cribTicks(fast) == step * 3);
+            check(RollPass.cribOutput(fast) == (fast ? 100 : 50));
+            check(RollPass.ticks(fast) == step * 2);
+            check(RollPass.ratedW(fast) == (fast ? 3000 : 2000));
+            check(RollPass.meanW(fast) == (fast ? 2500 : 1250));
+            int credit = 0;
+            for (int t = 0; t <= 3 * step; t++) {
+                if (t == step || t == 2 * step) credit += RollPass.request(credit);
+                check(credit == RollPass.indexedJ((double) t / (3 * step)));
+            }
+            check(credit == RollPass.WORK_J && RollPass.request(credit) == 0);
+        }
+    }
+
     public static void main(String[] args) {
+        rollingOnOneBelt();
         twinWinding();
         thermalStrip();
         yardLight();

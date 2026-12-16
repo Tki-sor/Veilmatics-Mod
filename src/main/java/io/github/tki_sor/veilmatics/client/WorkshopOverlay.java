@@ -47,6 +47,7 @@ public final class WorkshopOverlay {
     @SubscribeEvent
     public static void draw(RenderFrameEvent.Pre event) {
         submitted = null;
+        CanopyDraft.frame(false);
         ModuleOverlay.begin();
         var mc = Minecraft.getInstance();
         var frame = mc.gameRenderer.gameRenderState();
@@ -67,6 +68,7 @@ public final class WorkshopOverlay {
         }
 
         var path = WorkshopPlan.preview();
+        int roof = 0;
         var frustum = frame.levelRenderState.cameraRenderState.cullFrustum;
         boolean visible = false;
         Vec3 previous = null;
@@ -85,10 +87,12 @@ public final class WorkshopOverlay {
             if (belt && cell.status() == WorkshopPlan.Status.READY) rgb = 0x68ffed;
             boolean endpoint = index == 0 || index == path.size() - 1;
             if (frustum.isVisible(new AABB(cell.pos()).expandTowards(0, 0.5, 0))) {
-                if (belt) BeltGhost.draw(path, index, rgb);
+                if (CanopyDraft.active()) { CanopyDraft.tile(cell, rgb); roof++; }
+                else if (belt) BeltGhost.draw(path, index, rgb);
                 else ghost(cell.pos(), cell.state(), rgb, endpoint, cell.status() == WorkshopPlan.Status.SUPPORT_NEEDED);
                 visible = true;
             }
+            if (CanopyDraft.active()) continue;
             Vec3 node = Vec3.atCenterOf(cell.pos()).add(0, 0.78, 0);
             boolean pipe = PipeGhost.shows(cell.state());
             if (!RunwayDraft.active() && !belt && !pipe && previous != null && !previous.equals(node) && !PlanPlacement.verticalTransport(cell.state().getBlock())
@@ -104,6 +108,8 @@ public final class WorkshopOverlay {
             index++;
         }
         RunwayDraft.draw();
+        if (roof > 0) CanopyDraft.frame(roof == path.size());
+        CanopyDraft.draw();
         if (visible && CameraController.planning()) {
             submitted = path;
             if (path.size() == 1 && WorkshopPlan.anchorCount() == 1 && !WorkshopPlan.confirmed()) {

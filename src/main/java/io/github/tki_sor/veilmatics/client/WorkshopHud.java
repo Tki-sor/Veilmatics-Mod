@@ -124,7 +124,10 @@ public final class WorkshopHud {
                 Component summary = null;
                 if (building) {
                     int pins = WorkshopPlan.anchorCount();
-                    if (RunwayDraft.active()) summary = RunwayDraft.title();
+                    if (CanopyDraft.active()) summary = CanopyDraft.title();
+                    else if (pins == 0 && io.github.tki_sor.veilmatics.server.CanopyPermit.holds(stack))
+                        summary = label("apron_start", ClientEntry.ANCHOR.getTranslatedKeyMessage());
+                    else if (RunwayDraft.active()) summary = RunwayDraft.title();
                     else if (pins == 0 && io.github.tki_sor.veilmatics.server.RunwayPermit.rail(stack))
                         summary = label("beam_start", ClientEntry.ANCHOR.getTranslatedKeyMessage());
                     else if (pinning()) summary = label("pinning", pins);
@@ -442,7 +445,10 @@ public final class WorkshopHud {
         }
         Component detail = warnings;
         var key = ClientEntry.CONFIRM.getTranslatedKeyMessage();
-        if (RunwayDraft.active()) detail = RunwayDraft.hint();
+        if (CanopyDraft.active()) {
+            total = CanopyDraft.total().copy();
+            detail = CanopyDraft.hint();
+        } else if (RunwayDraft.active()) detail = RunwayDraft.hint();
         else if (WorkshopPlan.invalidBelt()) detail = BeltDrawing.problem();
         else if (WorkshopPlan.overflow()) detail = hud("limit", BuildRoute.MAX_CELLS);
         else if (WorkshopPlan.invalidPipe())
@@ -507,6 +513,10 @@ public final class WorkshopHud {
             key = mc.options.keyHotbarSlots[b.slot()].getTranslatedKeyMessage();
         } else if (t == Tool.BUILD && WorkshopPlan.trayAmount() > 0) {
             help = WorkshopPlan.trayHint();
+        } else if (CanopyDraft.active() && (t == Tool.LESS || t == Tool.MORE || t == Tool.BEND
+                || t == Tool.PIN || t == Tool.BUILD)) {
+            help = label(t == Tool.BEND ? "apron_turn" : t == Tool.PIN ? "apron_cut"
+                    : t == Tool.BUILD ? "apron_place" : "apron_size");
         } else if (t == Tool.BEND && WorkshopPlan.belt() && BeltDrawing.single()) {
             help = label("tip.rotate");
         } else if (t == Tool.BEND && WorkshopPlan.bridgeKey()) {

@@ -16,7 +16,6 @@ import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
@@ -116,9 +115,7 @@ public final class StockCarouselRenderer implements BlockEntityRenderer<StockCar
         });
         if (!s.sample.isEmpty()) {
             pose.translate(0,10.5F+lift,-5.42F);
-            pose.rotateDegrees(Axis.XP, -90);
-            pose.scale(5.02F,5.02F,1.8F);
-            s.sample.submit(pose, collector, light, OverlayTexture.NO_OVERLAY, 0);
+            CarriedPart.hold(s.sample, pose, collector, light, 3.76F, 1.8F, 0);
         }
         pose.popPose();
     }

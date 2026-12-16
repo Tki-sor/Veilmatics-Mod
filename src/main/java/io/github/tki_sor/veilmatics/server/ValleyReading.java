@@ -112,14 +112,14 @@ public record ValleyReading(long time, Bin quay, Car rope, Bin landing, Cell fir
             var at = origin.south(i);
             var belt = PowerCableBlock.loaded(level, at);
             if (belt == null || !FreightBay.online(level, at)) offline = true;
-            else if (!SpurArmBlock.goodBed(belt) || TransportBlock.output(belt) != Direction.SOUTH)
+            else if (!BeltCrown.goodBed(belt) || TransportBlock.output(belt) != Direction.SOUTH)
                 gaps |= 1 << (i - 1);
             else sampleFlight(level, at, i, cargo);
         }
-        Path path = !SpurArmBlock.goodBed(source) || TransportBlock.output(source) != Direction.EAST ? Path.BED
+        Path path = !BeltCrown.goodBed(source) || TransportBlock.output(source) != Direction.EAST ? Path.BED
                 : !SpurArmBlock.sideTo(head, Direction.SOUTH) ? Path.BACKWARDS
                 : gaps != 0 ? Path.TURN
-                : !SpurArmBlock.goodBed(end) || TransportBlock.output(end) != Direction.EAST ? Path.END : Path.FORK;
+                : !BeltCrown.goodBed(end) || TransportBlock.output(end) != Direction.EAST ? Path.END : Path.FORK;
         State state = offline || source == null || end == null || !FreightBay.online(level, origin.south(8))
                 ? State.OFFLINE : path != Path.FORK ? State.MISSING : SpurArmBlock.bypass(level, top) ? State.STOPPED
                 : cargo.size() == 7 && cargo.getFirst().waiting() ? State.FULL

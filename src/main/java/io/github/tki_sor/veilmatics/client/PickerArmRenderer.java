@@ -20,7 +20,6 @@ import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -121,8 +120,7 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
                         lamp, lamp, 0xFF2A262C));
         if (!state.sample.isEmpty()) {
             poses.translate(0, 4.83F, 6.43F);
-            poses.rotateDegrees(Axis.XP, -65);
-            held(state.sample, poses, collector, light, 2.2F, .6F);
+            CarriedPart.hold(state.sample, poses, collector, light, 2.2F, .6F, 25);
         }
         poses.popPose();
 
@@ -166,25 +164,9 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
             }
         });
         if (!state.cargo.isEmpty()) {
-            poses.rotateDegrees(Axis.XP, -78);
-            held(state.cargo, poses, collector, light, 2.65F, 1.65F);
+            CarriedPart.hold(state.cargo, poses, collector, light, 2.65F, 1.65F, 12);
         }
         poses.popPose();
-    }
-
-    /// Fit the baked silhouette into the two pads. A thin plate and a
-    /// miniature machine block do not share the same item transform.
-    private static void held(ItemStackRenderState item, PoseStack poses, SubmitNodeCollector collector,
-                             int light, float span, float depth) {
-        var b = item.getModelBoundingBox();
-        double extent = Math.max(b.getXsize(), b.getYsize());
-        if (Double.isFinite(extent) && extent > .001 && Double.isFinite(b.getZsize())) {
-            float xy = (float) Math.min(7D, span / extent);
-            poses.scale(xy, xy, (float) Math.min(xy, depth / Math.max(.001D, b.getZsize())));
-            poses.translate((float) (-(b.minX + b.maxX) / 2), (float) (-(b.minY + b.maxY) / 2),
-                    (float) (-(b.minZ + b.maxZ) / 2));
-        } else poses.scale(span, span, depth);
-        item.submit(poses, collector, light, OverlayTexture.NO_OVERLAY, 0);
     }
 
     /// Pivot at the centre of the octagonal axle. The upper member is a

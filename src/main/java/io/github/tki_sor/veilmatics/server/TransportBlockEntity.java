@@ -543,6 +543,10 @@ public final class TransportBlockEntity extends BlockEntity {
         Billet(String phase) { this.phase = phase; }
     }
 
+    private boolean reservedByRoller(ServerLevel level) {
+        return flatBelt() && RollStandBlock.product(level.getBlockState(worldPosition.above()), cargo) != null;
+    }
+
     Billet intakeReason(ServerLevel server, BlockPos press) {
         if (!(getBlockState().getBlock() instanceof TransportBlock.Belt) || !available(server, worldPosition)
                 || getLevel() != server || isRemoved() || present(server, worldPosition) != this
@@ -553,6 +557,7 @@ public final class TransportBlockEntity extends BlockEntity {
         if (!cargo.is(Items.IRON_INGOT)) return Billet.MISMATCH;
         if (cargo.getCount() != 1 || !ItemStack.isSameItemSameComponents(cargo, Items.IRON_INGOT.getDefaultInstance()))
             return Billet.CUSTOM;
+        if (reservedByRoller(server)) return Billet.WAITING;
         if (!ComparatorOutput.canNotify(server, worldPosition)) return Billet.UNLOADED;
         return waitingForOutput(server.getGameTime()) ? Billet.READY : Billet.WAITING;
     }
@@ -566,6 +571,7 @@ public final class TransportBlockEntity extends BlockEntity {
                 || !outlet(TransportBlock.output(getBlockState())).equals(arm)
                 || !clear(level) || !waitingForOutput(level.getGameTime()) || cargo.getCount() != 1
                 || !ComparatorOutput.canNotify(level, worldPosition)) return ItemStack.EMPTY;
+        if (reservedByRoller(level)) return ItemStack.EMPTY;
         if (required == null) return cargo.copy();
         if (!ItemStack.isSameItemSameComponents(required, cargo)) return ItemStack.EMPTY;
         ItemStack taken = cargo;
@@ -788,16 +794,35 @@ public final class TransportBlockEntity extends BlockEntity {
             return;
         }
         if (output == Direction.DOWN && chuteHold(server) != null) return;
+        // Both retrofits share this single upper-cell query. The belt remains
+        // the sole owner throughout. A formed product no longer matches the
+        // die, even if it spends many ticks waiting for a free exit.
+        var crown = flatBelt() ? server.getBlockState(worldPosition.above()) : null;
+        var formed = crown == null ? null : RollStandBlock.product(crown, cargo);
+        if (formed != null) {
+            var before = cargo;
+            var bed = getBlockState();
+            var spindle = RollStandBlock.index(server, worldPosition.above(), crown, bed);
+            if (spindle == null || cargo != before || isRemoved() || getBlockState() != bed
+                    || RollStandBlock.product(crown, cargo) != formed) return;
+            cargo = formed.getDefaultInstance();
+            server.blockEntityChanged(worldPosition);
+            spindle.worked(server, formed);
+        }
         Item dispatched = cargo.getItem();
         boolean moved;
         if (getBlockState().getBlock() instanceof TransportBlock.Splitter) moved = split(server, output, sample);
-        else if (flatBelt() && server.getBlockState(worldPosition.above()).getBlock() instanceof SpurArmBlock)
+        else if (crown != null && crown.getBlock() instanceof SpurArmBlock)
             moved = withFork(server, output);
         else moved = output == Direction.UP ? raise(server) : push(server, output);
         if (moved) {
             if (drum) selector = indexPlate().delivered(entrySide == output.getCounterClockWise()).packed();
             recordDelivery(server, dispatched);
             publish(server);
+        } else if (formed != null && !isRemoved()) {
+            // Do not restart the already completed hand-off timer.
+            var bed = getBlockState();
+            server.sendBlockUpdated(worldPosition, bed, bed, Block.UPDATE_CLIENTS);
         }
     }
 

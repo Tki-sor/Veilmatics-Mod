@@ -128,9 +128,7 @@ public final class PickingRenderer implements BlockEntityRenderer<PickingEntity,
             poses.pushPose();
             poses.translate(12 - (i % 3) * 4, 11.17F + .35F * (1 - state.press), 10.5F - (i / 3) * 4);
             poses.rotateDegrees(Axis.YP, 180);
-            poses.rotateDegrees(Axis.XP, -90);
-            poses.scale(scale, scale, .84F);
-            state.cells[i].submit(poses, collector, light, OverlayTexture.NO_OVERLAY, 0);
+            CarriedPart.hold(state.cells[i], poses, collector, light, scale, .84F, 0);
             poses.popPose();
         }
         poses.popPose();

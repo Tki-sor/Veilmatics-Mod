@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "A": "veilmatics:shaft",
+    "M": "veilmatics:electric_motor",
+    "C": "minecraft:copper_ingot"
+  },
+  "pattern": [
+    "SAS",
+    "CMC",
+    " A "
+  ],
+  "result": {
+    "id": "veilmatics:roll_stand",
+    "count": 1
+  }
+}

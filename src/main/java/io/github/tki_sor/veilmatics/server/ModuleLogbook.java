@@ -62,6 +62,7 @@ final class ModuleLogbook {
     }
 
     @Nullable BlockPos origin() { return origin; }
+    boolean hasPlacement() { return count > 0; }
 
     /// Freeze the same pair as the visible page. A completed run is never
     /// silently reassigned when an additional placement shifts the list.

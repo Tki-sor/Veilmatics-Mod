@@ -86,6 +86,7 @@ enum ProcessLayout {
     NIGHT("dusk_glass", AfterglowPlate::slots, AfterglowPlate::new),
     FEEDER("span_yard", SpanPlate::slots, SpanPlate::new),
     DEMAND("relay_bench", DemandPlate::slots, DemandPlate::new),
+    ROLLS(RollPlate::paint, RollPlate::slots, RollPlate::new),
     DRUM("interlock", InterlockPlate::slots, InterlockPlate::new);
 
     static final String MODULE = "veilmatics.module";
@@ -138,6 +139,7 @@ enum ProcessLayout {
             case LUNAR -> OBSERVATORY;
             case POWER_GRID -> SUN;
             case INTERLOCK -> DRUM;
+            case ROLLING -> ROLLS;
         };
     }
 

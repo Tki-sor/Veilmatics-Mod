@@ -53,9 +53,12 @@ public final class WorkshopDock {
                         || WorkshopPlan.canBend() || WorkshopPlan.bridgeKey());
                 case FLIP -> editable && WorkshopPlan.belt() && WorkshopPlan.anchorCount() > 1;
                 case LATCH -> editable && WorkshopPlan.belt() && started;
-                case LESS -> editable && !WorkshopPlan.fixedSpacing() && WorkshopPlan.spacing() > 1;
-                case MORE -> editable && !WorkshopPlan.fixedSpacing() && WorkshopPlan.spacing() < BuildRoute.MAX_SPACING;
+                case LESS -> editable && (CanopyDraft.active() ? CanopyDraft.wide()
+                        : !WorkshopPlan.fixedSpacing() && WorkshopPlan.spacing() > 1);
+                case MORE -> editable && (CanopyDraft.active() ? !CanopyDraft.wide()
+                        : !WorkshopPlan.fixedSpacing() && WorkshopPlan.spacing() < BuildRoute.MAX_SPACING);
                 case BUILD -> started && (!RunwayDraft.active() || RunwayDraft.ready())
+                        && (!CanopyDraft.active() || CanopyDraft.ready())
                         && !WorkshopPlan.invalidBelt() && !WorkshopPlan.invalidPipe() && !WorkshopPlan.overflow() && !WorkshopPlan.running()
                         && !WorkshopPlan.waiting() && (!WorkshopPlan.awaitingRefill() || WorkshopPlan.trayAmount() > 0)
                         && !WorkshopPlan.turned() && CameraController.projectionReady();
@@ -97,7 +100,10 @@ public final class WorkshopDock {
             return switch (this) {
                 case STANCE -> label(WorkshopMode.combat() ? "stance_attack" : "stance_build");
                 case MODE -> label(CameraController.planning() ? "track" : "plan");
-                case BEND -> WorkshopPlan.belt() && BeltDrawing.single() ? label("rotate")
+                case LESS -> CanopyDraft.active() ? Component.literal("3×3") : label("less");
+                case MORE -> CanopyDraft.active() ? Component.literal("5×5") : label("more");
+                case BEND -> CanopyDraft.active() ? label("apron_axis")
+                        : WorkshopPlan.belt() && BeltDrawing.single() ? label("rotate")
                         : WorkshopPlan.bridgeKey() ? label(WorkshopPlan.raised() ? "flatten" : "span")
                         : Component.literal(WorkshopPlan.xFirst() ? "X>Z" : "Z>X");
                 case LATCH -> label(WorkshopPlan.latched() ? "release" : "latch");

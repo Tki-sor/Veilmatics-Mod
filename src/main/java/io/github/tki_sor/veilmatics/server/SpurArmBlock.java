@@ -2,6 +2,8 @@ package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.simulation.SpurRatchet;
 import java.util.Map;
+
+import static io.github.tki_sor.veilmatics.server.BeltCrown.goodBed;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -60,11 +62,6 @@ public final class SpurArmBlock extends BaseEntityBlock implements PowerProbeIte
         return SHAPES.get(state.getValue(FACING));
     }
 
-    static boolean goodBed(@Nullable BlockState belt) {
-        return belt != null && belt.getBlock() instanceof TransportBlock.Belt
-                && ConveyorGeometry.slope(belt) == TransportBlock.Slope.FLAT;
-    }
-
     static boolean fits(BlockState head, @Nullable BlockState belt) {
         return belt != null && goodBed(belt)
                 && head.getValue(FACING).getAxis() != TransportBlock.output(belt).getAxis();
@@ -72,12 +69,6 @@ public final class SpurArmBlock extends BaseEntityBlock implements PowerProbeIte
 
     public static boolean sideTo(BlockState head, Direction toward) {
         return head.getBlock() instanceof SpurArmBlock && head.getValue(FACING) == toward;
-    }
-
-    public static boolean attached(BlockGetter world, BlockPos at, BlockState belt) {
-        if (!goodBed(belt)) return false;
-        var head = world.getBlockState(at.above());
-        return head.getBlock() instanceof SpurArmBlock && fits(head, belt);
     }
 
     static boolean opens(BlockGetter world, BlockPos at, BlockState belt, Direction toward) {

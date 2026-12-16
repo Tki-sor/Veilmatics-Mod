@@ -118,12 +118,10 @@ public final class BandingRenderer implements BlockEntityRenderer<BandingEntity,
         if (!state.pile.isEmpty()) {
             poses.pushPose();
             poses.translate(8, state.wrapped ? 7.31F : 6.17F, state.position);
-            if (state.wrapped) poses.scale(6.25F, 6.25F, 6.25F);
-            else {
-                poses.rotateDegrees(Axis.XP, -90);
-                poses.scale(6.3F, 6.3F, 1.1F);
-            }
-            state.pile.submit(poses, collector, light, OverlayTexture.NO_OVERLAY, 0);
+            if (state.wrapped) {
+                poses.scale(6.25F, 6.25F, 6.25F);
+                state.pile.submit(poses, collector, light, OverlayTexture.NO_OVERLAY, 0);
+            } else CarriedPart.hold(state.pile, poses, collector, light, 5.4F, 1.1F, 0);
             poses.popPose();
         }
         if (!state.label.isEmpty()) {

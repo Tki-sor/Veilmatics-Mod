@@ -16,7 +16,6 @@ import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -143,10 +142,8 @@ public final class WeighPanRenderer implements BlockEntityRenderer<WeighPanEntit
         });
         if (!state.icon.isEmpty()) {
             float layers = !near || count <= 1 ? 0 : count < 5 ? .56F : count < 16 ? 1.12F : 1.68F;
-            poses.translate(8, top + layers + 1.3F, 6.25F);
-            poses.rotateDegrees(Axis.XP,-90);
-            poses.scale(8.28F,8.28F,2.25F);
-            state.icon.submit(poses, out, light, OverlayTexture.NO_OVERLAY, 0);
+            poses.translate(8, top + layers + .15F, 6.25F);
+            CarriedPart.rest(state.icon, poses, out, light, 7.76F, 2.25F);
         }
         poses.popPose();
     }

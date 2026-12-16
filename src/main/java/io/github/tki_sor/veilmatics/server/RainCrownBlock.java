@@ -69,7 +69,7 @@ public final class RainCrownBlock extends Block implements PowerProbeItem.LocalR
         return null;
     }
 
-    private static @Nullable ProcessBuffer footing(ServerLevel level, BlockPos pos) {
+    static @Nullable ProcessBuffer footing(ServerLevel level, BlockPos pos) {
         var at = pos.below();
         var state = PowerCableBlock.loaded(level, at);
         if (state == null) return null;

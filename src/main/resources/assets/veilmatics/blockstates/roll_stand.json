@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=north,finish=false": {
+      "model": "veilmatics:block/roll_stand"
+    },
+    "facing=north,finish=true": {
+      "model": "veilmatics:block/roll_finish"
+    },
+    "facing=east,finish=false": {
+      "model": "veilmatics:block/roll_stand",
+      "y": 90
+    },
+    "facing=east,finish=true": {
+      "model": "veilmatics:block/roll_finish",
+      "y": 90
+    },
+    "facing=south,finish=false": {
+      "model": "veilmatics:block/roll_stand",
+      "y": 180
+    },
+    "facing=south,finish=true": {
+      "model": "veilmatics:block/roll_finish",
+      "y": 180
+    },
+    "facing=west,finish=false": {
+      "model": "veilmatics:block/roll_stand",
+      "y": 270
+    },
+    "facing=west,finish=true": {
+      "model": "veilmatics:block/roll_finish",
+      "y": 270
+    }
+  }
+}

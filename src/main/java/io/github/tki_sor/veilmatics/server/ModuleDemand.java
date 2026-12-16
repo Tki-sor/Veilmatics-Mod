@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.server;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.press.PressRule;
+import io.github.tki_sor.veilmatics.simulation.press.RollPass;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.block.state.BlockState;
@@ -31,6 +32,12 @@ record ModuleDemand(int watts, int milliItemsPerMinute, int itemId) {
 
     static ModuleDemand read(BlockState shell, ModuleRule.Note note) {
         var block = shell.getBlock();
+        if (block instanceof RollStandBlock) {
+            boolean fast = note.number(0) == 1;
+            int peak = RollPass.ratedW(fast);
+            return shell.getValue(RollStandBlock.FINISH)
+                    ? batch(peak, ContentRegistry.IRON_PLATE.get(), 1, RollPass.ticks(fast)) : power(peak);
+        }
         if (block instanceof MechanicalPressBlock) {
             boolean fast = shell.getValue(MechanicalPressBlock.UPGRADED);
             return batch(note.number(2), ContentRegistry.IRON_PLATE.get(), 1, pressTicks(fast));

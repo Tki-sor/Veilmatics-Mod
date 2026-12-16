@@ -77,7 +77,10 @@ public final class WorkshopPicking {
             int layer = CameraController.layer();
             Vec3 point = layerPoint(origin, ray, layer);
             if (point == null) return;
-            if (ModulePlanner.active()) {
+            if (ModulePlanner.active() || CanopyDraft.active()) {
+                // The lip sits above the layer floor. At a shallow camera
+                // angle the two projections can be a whole tile apart.
+                if (!ModulePlanner.active()) point = point.add(ray.scale(CanopyDraft.LIP / ray.y));
                 target = layerCell(point, layer);
                 reachable = player.isWithinBlockInteractionRange(target, 0);
                 return;

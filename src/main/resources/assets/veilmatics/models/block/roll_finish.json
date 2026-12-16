@@ -1,0 +1,6 @@
+{
+  "parent": "veilmatics:block/roll_stand",
+  "textures": {
+    "letter": "veilmatics:block/roll_finish"
+  }
+}

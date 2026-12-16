@@ -9,6 +9,7 @@ import io.github.tki_sor.veilmatics.server.ModuleNet.Capacity;
 import io.github.tki_sor.veilmatics.server.ModuleNet.Ink;
 import io.github.tki_sor.veilmatics.server.ModuleNet.Report;
 import io.github.tki_sor.veilmatics.server.ModuleNet.Request;
+import io.github.tki_sor.veilmatics.simulation.ModulePlot;
 import io.github.tki_sor.veilmatics.simulation.ModuleSpan;
 import java.util.ArrayList;
 import java.util.List;
@@ -251,6 +252,22 @@ final class ModuleSession {
                 why.where, why.issue, BLANK, List.of(), List.of(), List.of(), List.of(), 0, 0, false);
     }
 
+    /// A narrowed selection is a fresh physical survey, never a splice of
+    /// cached parts. An invalid cut must not discard the player's drawing.
+    private void validateCut(ServerPlayer actor, Request ask, int now) {
+        var plan = live;
+        if (plan == null || plan.ticket != ask.ticket() || plan.dimension != actor.level().dimension()
+                || now - touched < 0 || now - touched > SESSION) throw new Refused(EXPIRED, ask.pin());
+        var first = plan.trial.origin();
+        if (first == null || plan.trial.hasPlacement()) throw new Refused(REFUSED, ask.pin());
+        var span = plan.sheet.span;
+        var end = ask.corner();
+        if (ask.pin().getX() != first.getX() || ask.pin().getZ() != first.getZ()
+                || end.getX() != first.getX() + span.x() || end.getZ() != first.getZ() + span.z()
+                || !new ModulePlot(span,0).narrower(ask.pin().getY() - first.getY(),end.getY() - first.getY()))
+            throw new Refused(SIZE, ask.pin());
+    }
+
     @Nullable Report handle(ServerPlayer actor, Request ask) {
         int now = actor.tickCount;
         if (ask.action() < 0 || ask.action() >= ACTIONS.length || ask.sequence() <= 0
@@ -267,17 +284,25 @@ final class ModuleSession {
             return failure(ask, action, new Refused(PROTECTED, ask.pin()));
         try {
             if (action == Action.CAPTURE) {
-                if (now - lastCut >= 0 && now - lastCut < 5) return null;
+                boolean crop = ask.ticket() != 0;
+                if (now - lastCut >= 0 && now - lastCut < 5)
+                    return crop ? failure(ask,action,new Refused(CHANGED,ask.pin())) : null;
                 lastCut = now;
-                dial.close();
-                live = null;
                 price = null;
                 if (ask.turns() != 0 || ask.cases()) return null;
+                if (crop) validateCut(actor,ask,now);
+                else {
+                    dial.close();
+                    live = null;
+                }
                 var drawing = ModuleDrawing.capture(actor, ask.pin(), ask.corner());
                 var book = new ModuleLogbook(actor, ++ticket, ask.pin(), drawing);
-                live = Plan.survey(actor, ticket, drawing, book);
+                var fresh = Plan.survey(actor, ticket, drawing, book);
+                var result = report(ask, action, fresh, null, new ModuleStock(actor, drawing.bill));
+                if (crop) dial.close();
+                live = fresh;
                 touched = now;
-                return report(ask, action, live, null, new ModuleStock(actor, drawing.bill));
+                return result;
             }
             var plan = live;
             if (plan == null || ask.ticket() != plan.ticket || plan.dimension != actor.level().dimension()

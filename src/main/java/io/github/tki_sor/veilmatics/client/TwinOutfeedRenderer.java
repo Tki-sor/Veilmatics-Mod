@@ -1,7 +1,6 @@
 package io.github.tki_sor.veilmatics.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.TwinOutfeedEntity;
@@ -15,7 +14,6 @@ import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
@@ -140,10 +138,8 @@ public final class TwinOutfeedRenderer implements BlockEntityRenderer<TwinOutfee
         });
         if (!carrying || state.icon.isEmpty()) return;
         poses.pushPose();
-        poses.translate(x, y+1.82F, z);
-        poses.rotateDegrees(Axis.XP,-90);
-        poses.scale(6.36F,6.36F,2.24F);
-        state.icon.submit(poses, out, light, OverlayTexture.NO_OVERLAY, 0);
+        poses.translate(x, y + .66F, z);
+        CarriedPart.rest(state.icon, poses, out, light, 3.54F, 1.8F);
         poses.popPose();
     }
 

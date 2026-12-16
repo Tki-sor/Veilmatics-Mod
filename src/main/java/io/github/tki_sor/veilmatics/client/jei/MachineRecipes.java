@@ -28,6 +28,7 @@ final class MachineRecipes {
             case ELECTROLYSIS -> workshop(machine, ContentRegistry.ELECTROLYSIS_CELL.get());
             case ASSEMBLY -> workshop(machine, ContentRegistry.ARCANE_ASSEMBLER.get());
             case PRESS -> MetallurgyRecipes.press();
+            case ROLLING -> RollPlate.recipes();
             case ALLOYING -> MetallurgyRecipes.alloy();
             case WASHING -> WashPlate.recipes();
             case PUMPING -> UtilityMachineRecipes.pumping();

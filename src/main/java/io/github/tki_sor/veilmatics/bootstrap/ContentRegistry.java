@@ -111,6 +111,7 @@ import io.github.tki_sor.veilmatics.server.GalleryStepsBlock;
 import io.github.tki_sor.veilmatics.server.GalleryTrussBlock;
 import io.github.tki_sor.veilmatics.server.ServiceDeckBlock;
 import io.github.tki_sor.veilmatics.server.CraneRailBlock;
+import io.github.tki_sor.veilmatics.server.RollStandBlock;
 import io.github.tki_sor.veilmatics.server.SpurArmBlock;
 import io.github.tki_sor.veilmatics.server.SpurArmEntity;
 import io.github.tki_sor.veilmatics.server.CraneIndexerBlock;
@@ -300,6 +301,8 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> WATER_WHEEL_ITEM = ITEMS.registerSimpleBlockItem(WATER_WHEEL);
     public static final DeferredItem<BlockItem> MECHANICAL_PRESS_ITEM = ITEMS.registerSimpleBlockItem(MECHANICAL_PRESS);
     public static final DeferredItem<Item> IRON_PLATE = ITEMS.registerSimpleItem("iron_plate");
+    public static final DeferredItem<Item> IRON_BLANK = ITEMS.registerSimpleItem("iron_blank");
+    public static final DeferredItem<Item> COPPER_STRIP = ITEMS.registerSimpleItem("copper_strip");
 
     public static final DeferredBlock<MoonInfuserBlock> MOON_INFUSER = BLOCKS.registerBlock(
             "moon_infuser", MoonInfuserBlock::new, p -> p.mapColor(MapColor.METAL).sound(BlockSoundSets.METAL)
@@ -547,10 +550,14 @@ public final class ContentRegistry {
             "foldwing_turbine", p -> new RidgeTurbineBlock(p, true), p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> FOLDWING_TURBINE_ITEM = ITEMS.registerSimpleBlockItem(FOLDWING_TURBINE);
 
+    public static final DeferredBlock<RollStandBlock> ROLL_STAND = BLOCKS.registerBlock(
+            "roll_stand", RollStandBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> ROLL_STAND_ITEM = ITEMS.registerSimpleBlockItem(ROLL_STAND);
+
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<EnergyBuffer>> ENERGY_BUFFER =
             ENTITIES.register("energy_buffer", () -> new BlockEntityType<>(EnergyBuffer::mount,
                     FLYWHEEL_STARTER.get(), SUPPLY_YOKE.get(), RIVER_PUMP.get(), RELAY_PUMP.get(), HEAD_RUNNER.get(), SPILL_WEIR.get(), WATER_WHEEL.get(), RIDGE_TURBINE.get(),
-                    FOLDWING_TURBINE.get(), THERMAL_BREAKER.get(),
+                    FOLDWING_TURBINE.get(), THERMAL_BREAKER.get(), ROLL_STAND.get(),
                     POWERED_MINE.get(), AMETHYST_COLLECTOR.get(), MOON_CELL_GENERATOR.get(),
                     MOON_RESONATOR.get()));
 

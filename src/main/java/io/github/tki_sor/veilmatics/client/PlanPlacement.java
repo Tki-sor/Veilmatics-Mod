@@ -116,6 +116,9 @@ public final class PlanPlacement {
                     ? below.getValue(guide) : direction(player).getOpposite());
         } else if (state.is(ContentRegistry.ROUTE_FLAG.get())) {
             state = RouteFlagBlock.orient(player.level(), pos, state, direction(player).getOpposite());
+        } else if (state.is(ContentRegistry.ROLL_STAND.get())) {
+            state = io.github.tki_sor.veilmatics.server.RollStandBlock.align(player.level(), pos, state);
+            if (state == null) return null;
         } else if (state.is(ContentRegistry.SPUR_ARM.get())) {
             var bed = player.level().getBlockState(pos.below());
             if (!bed.is(ContentRegistry.BELT.get()) || bed.getValue(TransportBlock.SLOPE) != Slope.FLAT) return null;
@@ -305,7 +308,7 @@ public final class PlanPlacement {
                 || held.is(ContentRegistry.FLOW_PLOTTER_ITEM.get())
                 || held.is(ContentRegistry.MOON_POST_ITEM.get()) || held.is(ContentRegistry.PRISM_MIRROR_ITEM.get())
                 || held.is(ContentRegistry.PRISM_SELECTOR_ITEM.get())
-                || held.is(ContentRegistry.SPUR_ARM_ITEM.get())
+                || held.is(ContentRegistry.SPUR_ARM_ITEM.get()) || held.is(ContentRegistry.ROLL_STAND_ITEM.get())
                 || held.is(ContentRegistry.CRANE_STOP_ITEM.get()) || held.is(ContentRegistry.CRANE_INDEXER_ITEM.get())
                 || held.is(ContentRegistry.LINE_WINDING_ITEM.get())
                 || held.is(ContentRegistry.INDICATOR_ROD_ITEM.get())
@@ -355,7 +358,7 @@ public final class PlanPlacement {
         if (held.is(ContentRegistry.PRISM_MIRROR_ITEM.get())
                 || held.is(ContentRegistry.PRISM_SELECTOR_ITEM.get()))
             return base.is(ContentRegistry.SERVICE_DECK.get()) || base.is(ContentRegistry.CRANE_RAIL.get());
-        if (held.is(ContentRegistry.SPUR_ARM_ITEM.get()))
+        if (held.is(ContentRegistry.SPUR_ARM_ITEM.get()) || held.is(ContentRegistry.ROLL_STAND_ITEM.get()))
             return face == Direction.UP && base.is(ContentRegistry.BELT.get())
                     && base.getValue(TransportBlock.SLOPE) == Slope.FLAT;
         if (held.is(ContentRegistry.CRANE_INDEXER_ITEM.get()))
@@ -526,6 +529,7 @@ public final class PlanPlacement {
     /// 比对安装方向，不把进度、阈值或采样结果视作重装要求。
     private static boolean matches(BlockState actual, BlockState planned) {
         if (!actual.is(planned.getBlock())) return false;
+        if (planned.is(ContentRegistry.ROLL_STAND.get())) return planned == actual;
         if (planned.is(ContentRegistry.MOON_POST.get()) || planned.is(ContentRegistry.PRISM_MIRROR.get())
                 || planned.is(ContentRegistry.PRISM_SELECTOR.get()))
             return planned == actual;

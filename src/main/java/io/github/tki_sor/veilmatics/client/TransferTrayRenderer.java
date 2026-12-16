@@ -19,7 +19,6 @@ import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -194,8 +193,7 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
                     poses.pushPose();
                     float age = state.cargoAge;
                     poses.translate(lip.cargoX(age), lip.cargoY(age), lip.cargoZ(age));
-                    poses.rotateDegrees(Axis.XP, -90);
-                    stamp(state.finished, poses, collector, light, 2.34F, 1.15F);
+                    CarriedPart.hold(state.finished, poses, collector, light, 2.34F, 1.15F, 0);
                     poses.popPose();
                 }
             }
@@ -246,29 +244,16 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
             boolean printed = (hints & (1 << i)) != 0;
             if (pile == 0 && (!printed || state.locating || state.coupled) || state.icons[i] == null || state.icons[i].isEmpty()) continue;
             poses.pushPose();
-            poses.translate((i % 3 - 1) * 4F, 4.18F + pile * .58F, (i / 3 - 1) * 4F);
-            poses.rotateDegrees(Axis.XP, -90);
-            if (printed) poses.scale(.54F, .54F, .08F);
-            stamp(state.icons[i], poses, collector, light, 3.28F, 1.44F);
+            float x = (i % 3 - 1) * 4F, z = (i / 3 - 1) * 4F;
+            if (printed) {
+                poses.translate(x, 4.18F, z);
+                CarriedPart.hold(state.icons[i], poses, collector, light, 1.77F, .115F, 0);
+            } else {
+                poses.translate(x, 3.38F + pile * .58F, z);
+                CarriedPart.rest(state.icons[i], poses, collector, light, 3.28F, 1.44F);
+            }
             poses.popPose();
         }
         poses.popPose();
-    }
-
-    private static void stamp(ItemStackRenderState icon, PoseStack poses, SubmitNodeCollector collector, int light,
-                              float size, float height) {
-        // Thin shafts, bent pipe fittings and flat tags have very
-        // different FIXED transforms. Centre the baked silhouette, not
-        // the block's invisible 16 px cube, inside a single pocket.
-        var box = icon.getModelBoundingBox();
-        double width = Math.max(box.getXsize(), box.getYsize());
-        if (Double.isFinite(width) && width > .001 && Double.isFinite(box.getZsize())) {
-            float xy = (float) Math.min(8D, size / width);
-            float depth = (float) Math.min(3.4D, height / Math.max(.001D, box.getZsize()));
-            poses.scale(xy, xy, depth);
-            poses.translate((float) (-(box.minX + box.maxX) / 2), (float) (-(box.minY + box.maxY) / 2),
-                    (float) (-(box.minZ + box.maxZ) / 2));
-        } else poses.scale(size, size, height);
-        icon.submit(poses, collector, light, OverlayTexture.NO_OVERLAY, 0);
     }
 }

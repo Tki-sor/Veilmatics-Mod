@@ -1,0 +1,53 @@
+package io.github.tki_sor.veilmatics.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import io.github.tki_sor.veilmatics.simulation.ConveyorMotion;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+
+/// One orientation for the whole hand-off: cutout sprites face up, but a
+/// modeled plate already lies in XZ. Measure the baked silhouette, not the
+/// block cube. A tray whose origin is below its rim would float or disappear
+/// halfway into the metal if placed by its origin alone.
+final class CarriedPart {
+    private CarriedPart() {}
+
+    /// The caller has pushed a pose at the top of the support, in texels.
+    static void rest(ItemStackRenderState icon, PoseStack poses, SubmitNodeCollector out,
+                     int light, float span, float height) {
+        fit(icon, poses, out, light, span, height, 0, true);
+    }
+
+    /// The pivot sits between two gripper pads, or in the middle of a decal.
+    static void hold(ItemStackRenderState icon, PoseStack poses, SubmitNodeCollector out,
+                     int light, float span, float height, float tilt) {
+        fit(icon, poses, out, light, span, height, tilt, false);
+    }
+
+    private static void fit(ItemStackRenderState icon, PoseStack poses, SubmitNodeCollector out,
+                            int light, float span, float height, float tilt, boolean seated) {
+        var box = icon.getModelBoundingBox();
+        double w = box.getXsize(), h = box.getYsize(), d = box.getZsize();
+        boolean flat = ConveyorMotion.laidFlat(w, h, d);
+        double extent = Math.max(w, flat ? d : h);
+        double thickness = flat ? h : d;
+        if (Double.isFinite(extent) && extent > .001 && Double.isFinite(thickness) && thickness >= 0) {
+            float across = (float) Math.min(9, span / extent);
+            float scaleY = (float) Math.min(across, height / Math.max(.001, thickness));
+            if (seated) poses.translate(0, (float) (thickness * scaleY / 2), 0);
+            if (tilt != 0 || !flat) poses.rotateDegrees(Axis.XP, flat ? tilt : tilt - 90);
+            if (flat) poses.scale(across, scaleY, across);
+            else poses.scale(across, across, scaleY);
+            poses.translate((float) (-(box.minX + box.maxX) / 2), (float) (-(box.minY + box.maxY) / 2),
+                    (float) (-(box.minZ + box.maxZ) / 2));
+        } else {
+            // Some component-driven models do not expose a useful box.
+            if (seated) poses.translate(0, height / 2, 0);
+            poses.rotateDegrees(Axis.XP, tilt - 90);
+            poses.scale(span, span, height);
+        }
+        icon.submit(poses, out, light, OverlayTexture.NO_OVERLAY, 0);
+    }
+}

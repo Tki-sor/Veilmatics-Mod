@@ -18,7 +18,7 @@ final class FactoryCatalog {
 
     static void register(DeferredRegister<CreativeModeTab> tabs) {
         var materials = tab(tabs, null, "materials", IRON_PLATE,
-                IRON_PLATE, STEEL_PLATE, MOON_STEEL,
+                IRON_PLATE, IRON_BLANK, COPPER_STRIP, STEEL_PLATE, MOON_STEEL,
                 RESONANT_FLUX, ETCHED_CRYSTAL, ARCANE_CHIP,
                 MOON_CELL, CHARGED_MOON_CELL);
 
@@ -37,7 +37,7 @@ final class FactoryCatalog {
                 JIG_TABLE_ITEM, LOCATOR_TABLE_ITEM, DIE_DRUM_ITEM, DEMAND_FEEDER_ITEM);
 
         var logistics = tab(tabs, main, "logistics", BELT_ITEM,
-                BELT_ITEM, SPLITTER_ITEM, SPUR_ARM_ITEM, CHUTE_ITEM,
+                BELT_ITEM, SPLITTER_ITEM, SPUR_ARM_ITEM, ROLL_STAND_ITEM, CHUTE_ITEM,
                 MECHANICAL_LIFT_ITEM, LANDING_HEAD_ITEM,
                 TRANSFER_TRAY_ITEM, PICKER_ARM_ITEM, TWIN_OUTFEED_ITEM, PAIRING_DRUM_ITEM,
                 WORKS_CRATE_ITEM, STOCK_SENSOR_ITEM, STOCK_GATE_ITEM,

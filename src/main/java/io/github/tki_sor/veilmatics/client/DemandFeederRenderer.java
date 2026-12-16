@@ -16,7 +16,6 @@ import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
@@ -114,10 +113,8 @@ public final class DemandFeederRenderer implements BlockEntityRenderer<DemandFee
             }
         });
         if (!s.sample.isEmpty()) {
-            pose.translate(6.02F,10.83F,z+2.76F);
-            pose.rotateDegrees(Axis.XP, -90);
-            pose.scale(5.32F,5.32F,1.43F);
-            s.sample.submit(pose, collector, light, OverlayTexture.NO_OVERLAY, 0);
+            pose.translate(6.02F, 10.41F, z + 2.76F);
+            CarriedPart.rest(s.sample, pose, collector, light, 4.04F, 1.43F);
         }
         pose.popPose();
     }

@@ -93,6 +93,16 @@ public record ModuleBench(int itemId, int watts, int sampleTicks, int items, int
             });
             return NONE;
         }
+        if (machine instanceof RollStandBlock) {
+            var receipt = WorkshopMeter.read(level, pos);
+            if (level.isAreaLoaded(pos, 1) && level.hasNeighborSignal(pos)) return observed(receipt, Stop.PAUSED);
+            var bed = TransportBlockEntity.present(level, pos.below());
+            if (!(bed instanceof TransportBlockEntity tray) || !tray.loadedTray()) return observed(receipt, Stop.IDLE);
+            if (RollStandBlock.product(state, tray.cargo()) == null)
+                return observed(receipt, tray.waitingForOutput(level.getGameTime()) ? Stop.OUTPUT : Stop.RUNNING);
+            return observed(receipt, receipt.watts() == 0 && tray.waitingForOutput(level.getGameTime())
+                    ? Stop.POWER : Stop.RUNNING);
+        }
         boolean table = machine instanceof RiffleBlock || machine instanceof SwageBlock;
         if (machine instanceof ElectricMotorBlock || machine instanceof PowerInlet && !table) {
             int watts = PowerCircuit.actualW(level, pos);

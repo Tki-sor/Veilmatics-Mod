@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "veilmatics:copper_strip",
+    "P": "veilmatics:iron_plate"
+  },
+  "pattern": [
+    "CP"
+  ],
+  "result": {
+    "id": "veilmatics:power_cable",
+    "count": 8
+  }
+}
