@@ -134,6 +134,7 @@ abstract class ProcessPlate implements ISlottedRecipeWidget, IJeiGuiEventListene
     Component displayTitle() { return recipe.title(); }
     Component inspectionLabel(double phase) { return Component.literal(playback.clockAt(phase)); }
     Component stage(double phase) { return text("plate.step." + step(phase)); }
+    void describePosition(ITooltipBuilder tip, double phase) {}
     String step(double phase) {
         return sections().isEmpty() ? "run" : CycleSection.at(sections(), phase).key;
     }
@@ -265,6 +266,7 @@ abstract class ProcessPlate implements ISlottedRecipeWidget, IJeiGuiEventListene
             if (!stalled()) {
                 double phase = track.fraction(x, y);
                 tip.add(text("plate.locate", stage(phase), inspectionLabel(phase)));
+                describePosition(tip, phase);
                 tip.add(text("plate.seek"));
             } else tip.add(text("plate.stopped"));
         } else if (target == Action.MEASURE) describeMeasure(tip);

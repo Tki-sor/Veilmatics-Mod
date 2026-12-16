@@ -112,20 +112,14 @@ public final class DispatchTableEntity extends BlockEntity {
         if (bay == null || worker != null && (!server.mayInteract(worker, target) || !bay.stillValid(worker)))
             return new Pending(Component.translatable(key + "closed"));
 
-        int pages = Math.ceilDiv(goal, SiteCaseItem.LIMIT);
+        var bill = docket.get(ContentRegistry.EQUIPMENT_BILL.get());
+        if (bill == null) return new Pending(Component.translatable(key + "insert"));
+        int pages = bill.pages();
         int current = Math.clamp(page, 0, pages - 1);
-        int skip = current * SiteCaseItem.LIMIT;
-        int remaining = SiteCaseItem.LIMIT;
-        var list = new java.util.ArrayList<KitOrder>();
+        var load = bill.page(current);
         int[] deductions = new int[bay.getContainerSize()];
-        for (var row : rows) {
-            if (skip >= row.target()) {
-                skip -= row.target();
-                continue;
-            }
-            int amount = Math.min(remaining, row.target() - skip);
-            skip = 0;
-            int due = amount;
+        for (var row : load.stock().rows()) {
+            int due = row.target();
             for (int i = 0; i < deductions.length && due > 0; i++) {
                 var stock = bay.getItem(i);
                 if (!stock.is(row.item()) || !stock.getComponentsPatch().isEmpty()) continue;
@@ -134,11 +128,7 @@ public final class DispatchTableEntity extends BlockEntity {
             }
             if (due > 0) return new Pending(Component.translatable(key + "waiting", current + 1, pages, due,
                     row.item().getDefaultInstance().getHoverName()));
-            list.add(new KitOrder(row.item(), amount));
-            remaining -= amount;
-            if (remaining == 0) break;
         }
-        var load = new SiteCaseItem.Contents(new KitDocketItem.Bill(list));
         return new Page(current, pages, bay, deductions, load);
     }
 

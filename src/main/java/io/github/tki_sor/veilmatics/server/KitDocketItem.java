@@ -44,6 +44,34 @@ public final class KitDocketItem extends Item {
             }
         }
 
+        public int total() {
+            int count = 0;
+            for (var row : rows) count += row.target();
+            return count;
+        }
+
+        public int pages() { return Math.ceilDiv(total(), SiteCaseItem.LIMIT); }
+
+        /// Resolve a single page in O(rows), even for a six-figure site plan.
+        /// The manual issue, motorized roller and JEI all use this cut list.
+        public SiteCaseItem.Contents page(int index) {
+            if (index < 0 || index >= pages()) throw new IllegalArgumentException("No such case");
+            int skip = index * SiteCaseItem.LIMIT, remaining = SiteCaseItem.LIMIT;
+            var list = new ArrayList<KitOrder>();
+            for (var row : rows) {
+                if (skip >= row.target()) {
+                    skip -= row.target();
+                    continue;
+                }
+                int amount = Math.min(remaining, row.target() - skip);
+                list.add(new KitOrder(row.item(), amount));
+                skip = 0;
+                remaining -= amount;
+                if (remaining == 0) break;
+            }
+            return new SiteCaseItem.Contents(new Bill(list));
+        }
+
         private List<Integer> pack() {
             return rows.stream().map(KitOrder::button).toList();
         }
@@ -115,7 +143,7 @@ public final class KitDocketItem extends Item {
         return slot >= 0 && !player.hasInfiniteMaterials() && inventory.getItem(slot).getCount() == 1;
     }
 
-    static ItemStack issue(Bill bill) {
+    public static ItemStack issue(Bill bill) {
         var note = new ItemStack(ContentRegistry.SITE_DOCKET.get());
         note.set(ContentRegistry.EQUIPMENT_BILL.get(), bill);
         return note;

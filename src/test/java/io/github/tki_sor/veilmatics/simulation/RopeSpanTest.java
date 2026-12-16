@@ -14,6 +14,10 @@ public final class RopeSpanTest {
                 profiles++;
                 var span = new RopeSpan(run, rise);
                 var back = span.reverse();
+                for (int load : new int[]{1, 4, 8, 16, 32, 64}) {
+                    checkRun(span, load, 16, true);
+                    checkRun(span, load, 16, false);
+                }
                 if (span.strokes() != back.strokes()) throw new AssertionError("asynchronous drums");
                 for (int column = 1; column < run; column++) {
                     int lo = span.floor(column);
@@ -44,5 +48,26 @@ public final class RopeSpanTest {
             }
         }
         System.out.println("Ropeway: " + profiles + " reciprocal spans, joint and independent loads");
+    }
+
+    private static void checkRun(RopeSpan span, int forward, int back, boolean separate) {
+        RopeRun line = new RopeRun(span, forward, back, separate);
+        int n = span.strokes();
+        int end = separate ? n * 2 + 1 : n;
+        if (line.arrivalTicks() != end * 10 || line.savedJ() <= 0)
+            throw new AssertionError("wrong turn");
+        int spent = 0;
+        for (int i = 0; i <= end; i++) {
+            if (i < n) spent += span.nextCost(span.energyJ(forward, separate ? 0 : back), i);
+            if (i > n && i < end) spent += span.nextCost(span.energyJ(0, back), i - n - 1);
+            var flight = line.sample((i + .25) / end);
+            boolean a = i < n;
+            boolean b = separate ? i > n && i < end : a;
+            if (a != flight.firstLoaded() || b != flight.secondLoaded() || flight.docked() != (!a && !b)
+                    || flight.spentJ() != spent || flight.outward() < 0 || flight.outward() > span.run())
+                throw new AssertionError("unpaid or missing car at " + i);
+        }
+        if (spent != line.joules() || line.sample(1).spentJ() != spent)
+            throw new AssertionError("terminal hold changed the bill");
     }
 }

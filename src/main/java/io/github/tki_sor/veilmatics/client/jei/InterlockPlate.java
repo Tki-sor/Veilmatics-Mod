@@ -45,7 +45,7 @@ final class InterlockPlate extends ProcessPlate {
 
     static List<MachineRecipe> recipes() {
         return List.of(sample(false), sample(true), FloatPlate.lesson(), ShuttlePlate.lesson(), BellPlate.lesson(),
-                TracePlate.lesson(), EchoPlate.lesson(), BalancePlate.lesson());
+                TracePlate.lesson(), EchoPlate.lesson(), BalancePlate.lesson(), ShiftPlate.lesson());
     }
 
     private static MachineRecipe sample(boolean fluid) {

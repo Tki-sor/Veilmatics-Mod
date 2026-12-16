@@ -21,7 +21,7 @@ public final class SolarField {
         public int code() { return SolarArc.encode(height, light, issues); }
     }
 
-    static int roof(Level level, BlockPos base) {
+    public static int roof(Level level, BlockPos base) {
         for (int h = 1; h <= HEIGHT; h++) {
             var part = PowerCableBlock.loaded(level, base.above(h));
             if (part == null || !(part.getBlock() instanceof SunRiserBlock riser)) return 0;

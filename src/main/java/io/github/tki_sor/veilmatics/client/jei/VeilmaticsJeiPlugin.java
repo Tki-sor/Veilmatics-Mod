@@ -72,6 +72,9 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
                 new ItemStack(ContentRegistry.TRACE_ROLL.get())), text("echo.intro"), text("echo.safe"));
         registration.addItemStackInfo(List.of(new ItemStack(ContentRegistry.RATIO_BALANCE_ITEM.get())),
                 text("balance.tags"), text("balance.brakes"), text("balance.spare"));
+        registration.addItemStackInfo(List.of(new ItemStack(ContentRegistry.SHIFT_CLOCK_ITEM.get()),
+                new ItemStack(ContentRegistry.SHIFT_CARD.get()), new ItemStack(ContentRegistry.FLAP_BOARD_ITEM.get())),
+                text("watch.clock"), text("watch.tags"), text("watch.real"));
         fitting(registration, Items.BARREL, "store");
         fitting(registration, Items.COMPARATOR, "dose");
         fitting(registration, Items.IRON_TRAPDOOR, "fin");

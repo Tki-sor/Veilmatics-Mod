@@ -39,24 +39,18 @@ public final class SiteCaseItem extends Item {
 
     public record Contents(KitDocketItem.Bill stock) implements TooltipComponent {
         public Contents {
-            if (total(stock) > LIMIT) throw new IllegalArgumentException("Parts tray exceeds its carrying limit");
+            if (stock.total() > LIMIT) throw new IllegalArgumentException("Parts tray exceeds its carrying limit");
         }
 
-        private static int total(KitDocketItem.Bill bill) {
-            int size = 0;
-            for (var row : bill.rows()) size += row.target();
-            return size;
-        }
-
-        public int size() { return total(stock); }
+        public int size() { return stock.total(); }
 
         private static Contents network(KitDocketItem.Bill bill) {
-            if (total(bill) > LIMIT) throw new DecoderException("Oversize site case");
+            if (bill.total() > LIMIT) throw new DecoderException("Oversize site case");
             return new Contents(bill);
         }
 
         public static final Codec<Contents> CODEC = KitDocketItem.Bill.CODEC.comapFlatMap(
-                bill -> total(bill) > LIMIT ? DataResult.error(() -> "Oversize site case")
+                bill -> bill.total() > LIMIT ? DataResult.error(() -> "Oversize site case")
                         : DataResult.success(new Contents(bill)), Contents::stock);
         public static final StreamCodec<ByteBuf, Contents> STREAM =
                 KitDocketItem.Bill.STREAM.map(Contents::network, Contents::stock);

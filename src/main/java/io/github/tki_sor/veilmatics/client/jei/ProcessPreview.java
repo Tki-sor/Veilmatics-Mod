@@ -1,14 +1,17 @@
 package io.github.tki_sor.veilmatics.client.jei;
 
+import io.github.tki_sor.veilmatics.server.ShiftCardItem;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import io.github.tki_sor.veilmatics.simulation.TraceRoll;
+import org.jspecify.annotations.Nullable;
 
 /// A local, reversible workshop trial. No inventory, world time or source recipe is ever edited.
 /// Keep the phase, not a frame counter: a faster shaft must not jump when the operator changes gear.
 final class ProcessPreview {
     TraceRoll chart = TraceRoll.BLANK;
+    ShiftCardItem.@Nullable Card report;
 
     enum Switch { NONE, CELL_BUCKET, STEAM_BUCKET, CELL_GATE, PIPE_JOIN, BELT_BACKUP, FLUME, CORE,
         SURGE_FEED, SURGE_LOCK, COVER, TWIN, FLOOR, GRID, BYPASS, GRADE, STORE, TUNED }

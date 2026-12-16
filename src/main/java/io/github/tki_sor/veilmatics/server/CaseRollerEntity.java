@@ -30,7 +30,8 @@ public final class CaseRollerEntity extends BlockEntity {
     public static final int LOT = DispatchTableEntity.LOT;
     public static final int INTERVAL = DispatchTableEntity.INTERVAL;
     public static final int STEP_J = DispatchTableEntity.STEP_J;
-    private static final int LIMIT_J = Math.ceilDiv(SiteCaseItem.LIMIT, LOT) * STEP_J;
+    private static final int LIMIT_J = strokes(SiteCaseItem.LIMIT) * STEP_J;
+    public static int strokes(int units) { return Math.ceilDiv(units, LOT); }
     private static final String KEY = "status.veilmatics.roller.";
 
     public enum Phase { FEED, BAY, RETURN, EMPTY, LOADED, JAM, SLIP, PAUSED, POWER, RUN, SENT }
@@ -79,7 +80,7 @@ public final class CaseRollerEntity extends BlockEntity {
     // Only retained within one synchronous step. A page is quoted again
     // after the power network has finished sending any block updates.
     private record Stroke(Job job, Item sample, int units, int slot, Runnable deliver) {
-        int cost() { return Math.ceilDiv(units, LOT) * STEP_J; }
+        int cost() { return strokes(units) * STEP_J; }
     }
 
     private @Nullable Stroke seal(ServerLevel server, Container source, Container exit, DispatchTableEntity desk) {

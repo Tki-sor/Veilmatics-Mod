@@ -34,6 +34,20 @@ public final class RopeSurveyor {
     private static @Nullable BlockPos start;
     private static WeakReference<ClientLevel> owner = new WeakReference<>(null);
     private static long expires;
+    private static WeakReference<RopewayStationEntity> reading = new WeakReference<>(null);
+    private static long readUntil;
+
+    /// Never look up another chunk, a private inventory, or an offline world.
+    /// Show the drive station on the left even when inspecting the return end.
+    public static @Nullable RopeSpan measured() {
+        var level = Minecraft.getInstance().level;
+        var station = reading.get();
+        if (level == null || station == null || station.getLevel() != level || station.isRemoved()
+                || level.getGameTime() > readUntil || !WorkshopPicking.loaded(level, station.getBlockPos())
+                || level.getBlockEntity(station.getBlockPos()) != station) return null;
+        var line = station.span();
+        return line == null || station.drive() ? line : line.reverse();
+    }
     private record Hint(Vec3 spot, int ink, Component text) {}
     private static @Nullable Hint note;
 
@@ -65,6 +79,10 @@ public final class RopeSurveyor {
                     || !level.getBlockState(cursor).is(ContentRegistry.ROPEWAY_STATION.get())) return;
             if ((held.is(ContentRegistry.POWER_PROBE.get()) || CameraController.planning())
                     && level.getBlockEntity(cursor) instanceof RopewayStationEntity post && post.span() != null) {
+                if (held.is(ContentRegistry.POWER_PROBE.get())) {
+                    if (reading.get() != post) reading = new WeakReference<>(post);
+                    readUntil = level.getGameTime() + 1200;
+                }
                 sockets(cursor, post.face(), post.drive());
             }
             return;

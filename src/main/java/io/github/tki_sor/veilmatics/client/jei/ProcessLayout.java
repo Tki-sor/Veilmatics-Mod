@@ -45,12 +45,15 @@ enum ProcessLayout {
     QUARRY("mining", MiningPlate::slots, MiningPlate::new),
     BELT("line", ConveyorPlate::slots, ConveyorPlate::new),
     HOIST("crane", CranePlate::slots, CranePlate::new),
+    ROPE("ropeway", RopePlate::slots, RopePlate::new),
     PRISM("prism", PrismPlate::slots, PrismPlate::new),
     RACK("warehouse", WarehousePlate::slots, WarehousePlate::new),
+    CASES("case_exchange", StowagePlate::slots, StowagePlate::new),
     PACK("banding", BandingPlate::slots, BandingPlate::new),
     SHUTTLE("shuttle_bench", ShuttlePlate::slots, ShuttlePlate::new),
     LEVEL("float_bench", FloatPlate::slots, FloatPlate::new),
     ECHO("echo_bench", EchoPlate::slots, EchoPlate::new),
+    SHIFT("shift_bench", ShiftPlate::slots, ShiftPlate::new),
     BALANCE("pair_rig", BalancePlate::slots, BalancePlate::new),
     TRACE("trace_bench", TracePlate::slots, TracePlate::new),
     BELL("bell_bench", BellPlate::slots, BellPlate::new),
@@ -105,7 +108,9 @@ enum ProcessLayout {
         String path = recipe.id().getPath();
         return switch (path) {
             case "warehousing/replenishment" -> HOIST;
+            case "warehousing/ropeway" -> ROPE;
             case "warehousing/courier" -> PRISM;
+            case "warehousing/case_exchange" -> CASES;
             case "warehousing/banding" -> PACK;
             case "steam_power/surge_cooling" -> JACKET;
             case "steam_power/heat_bank" -> RECUPERATOR;
@@ -113,6 +118,7 @@ enum ProcessLayout {
             case "pumping/rain_catchment" -> CANOPY;
             case "interlock/level" -> LEVEL;
             case "interlock/echo" -> ECHO;
+            case "interlock/shift" -> SHIFT;
             case "interlock/balance" -> BALANCE;
             case "interlock/trace" -> TRACE;
             case "interlock/first_out" -> BELL;
@@ -135,7 +141,9 @@ enum ProcessLayout {
     ProcessPlate install(IRecipeExtrasBuilder extras, MachineRecipe recipe, IFocusGroup focuses) {
         var plate = card(recipe).widget.apply(recipe);
         var slots = extras.getRecipeSlots().getSlots();
+        if (plate instanceof StowagePlate bench) bench.focus(focuses);
         if (plate instanceof BandingPlate line) line.focus(focuses);
+        if (plate instanceof ShiftPlate clock) clock.focus(focuses);
         if (plate instanceof TracePlate chart) chart.focus(focuses);
         if (plate instanceof EchoPlate echo) echo.focus(focuses);
         var adjustable = slots.stream().filter(plate::adjustable).toList();

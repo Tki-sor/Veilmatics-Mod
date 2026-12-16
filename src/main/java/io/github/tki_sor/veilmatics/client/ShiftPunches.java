@@ -12,7 +12,7 @@ import net.minecraft.network.chat.Component;
 
 /// At 13 pixels per bar there is room for the ten actual observations.
 /// The lower row belongs to the comparison card only. Gaps are not zeros.
-final class ShiftPunches {
+public final class ShiftPunches {
     static final int FIRST = 100, PREV = FIRST + ShiftStrip.SIZE;
     private static final int NO_INK = 0xffb8a47c;
     private final ShiftClockMenu menu;
@@ -68,7 +68,7 @@ final class ShiftPunches {
         return 102 + (sample / ShiftStrip.PER_BIN) * 13 + sample % ShiftStrip.PER_BIN;
     }
 
-    static int color(int mark) {
+    public static int color(int mark) {
         return switch (ShiftStrip.flag(mark)) {
             case ShiftStrip.RUN -> 0xff227456;
             case ShiftStrip.MATERIAL -> 0xffa76e24;
@@ -120,24 +120,26 @@ final class ShiftPunches {
         return key >= PREV ? menu.before(ShiftBook.MODEL) : menu.at(ShiftBook.MODEL);
     }
 
-    private Component state(int key) {
-        int value = read(key);
+    private Component state(int key) { return state(model(key), read(key)); }
+
+    public static Component state(int model, int value) {
         return switch (ShiftStrip.flag(value)) {
             case 0 -> text("unknown");
             case ShiftStrip.BILLET -> text("billet");
             case ShiftStrip.FORMED -> text("formed");
-            default -> MachineRoleLabels.status(ShiftWatch.family(model(key)), ShiftStrip.flag(value) - 1,
+            default -> MachineRoleLabels.status(ShiftWatch.family(model), ShiftStrip.flag(value) - 1,
                     ShiftWatch.pin(value));
         };
     }
 
-    private Component port(int key) {
-        int word = read(key);
+    private Component port(int key) { return port(model(key), read(key)); }
+
+    public static Component port(int model, int word) {
         var role = ShiftWatch.pin(word);
         var side = ShiftWatch.face(word);
         if (role == null || side == null) return text("snapshot");
         var point = Component.translatable("machine_ports.veilmatics.world." + side.getName());
-        var label = MachineRoleLabels.name(ShiftWatch.family(model(key)), role, ShiftStrip.recipe(word));
+        var label = MachineRoleLabels.name(ShiftWatch.family(model), role, ShiftStrip.recipe(word));
         return text("port", point, label);
     }
 
