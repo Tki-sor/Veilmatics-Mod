@@ -525,7 +525,7 @@
   "dock.veilmatics.fixed": "Place these blocks side by side without gaps.",
   "dock.veilmatics.belt": "One straight ramp per level. Keep turns flat. No overlaps.",
   "dock.veilmatics.tip.refill": "Select this matching stack to keep the route. Review the new preview, then click Build to resume.",
-  "dock.veilmatics.tip.mode": "Middle-drag to orbit; scroll to zoom. Shift + middle-drag pans in Plan. Ctrl + left-click a machine to pin or unpin. Click a port to reroute it.",
+  "dock.veilmatics.tip.mode": "Middle-drag to orbit; scroll to zoom. Shift + middle-drag pans in Plan. Ctrl + click to pin or release a machine. Open the sliders to see its ports.",
   "dock.veilmatics.tip.down": "Lower the build plane. Shift + scroll down.",
   "dock.veilmatics.tip.up": "Raise the build plane. Shift + scroll up.",
   "dock.veilmatics.tip.exit": "Leave workshop view. Use the same key to return.",

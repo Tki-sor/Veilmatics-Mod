@@ -13,6 +13,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import io.github.tki_sor.veilmatics.client.WorkshopPlan.Status;
+import org.jspecify.annotations.Nullable;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -101,23 +102,23 @@ public final class WorkshopHud {
             int y = layout.base();
             var mc = Minecraft.getInstance();
             var stack = mc.player.getMainHandItem();
-            // Inspection is a valid plan-view action. The selected route already
-            // has its own label; compact screens still need the current Y layer.
-            boolean probing = stack.is(ContentRegistry.POWER_PROBE.get());
-            if (summaryY+18 < ceiling && (!probing || rail.narrow())) {
-                Component summary;
-                if (probing) {
-                    summary = Component.literal("Y" + CameraController.layer());
-                } else {
-                    var info = pinning() ? label("pinning",WorkshopPlan.anchorCount())
+            // A socket readout is a complete action, even with an empty hand.
+            // Preserve real placement or fitting hints and the compact Y ruler.
+            if (summaryY + 18 < ceiling) {
+                Component summary = null;
+                if (building) {
+                    summary = pinning() ? label("pinning",WorkshopPlan.anchorCount())
                             : label("spacing",WorkshopPlan.spacing(),WorkshopPlan.anchorCount());
-                    summary = stack.getItem() instanceof BlockItem ? info : itemHint(stack, label("choose"));
-                    if (rail.narrow()) summary = Component.literal("Y" + CameraController.layer() + "  ·  ").append(summary);
+                } else if (!stack.is(ContentRegistry.POWER_PROBE.get())) {
+                    summary = itemHint(stack, FactoryPorts.active() ? null : label("choose"));
+                }
+                if (rail.narrow()) {
+                    var level = Component.literal("Y" + CameraController.layer());
+                    summary = summary == null ? level : level.append("  ·  ").append(summary);
                 }
                 int left = rail.narrow() ? 4 : 53;
-                if (rail.clearCaption(left, summaryY, mc.font.width(summary)+14)) {
+                if (summary != null && rail.clearCaption(left, summaryY, mc.font.width(summary)+14))
                     chip(g,layout,left,summaryY,summary,TEXT);
-                }
             }
             for (int i=0; i<BUILDERS.length; i++) {
                 var b = layout.build(i);
@@ -159,7 +160,7 @@ public final class WorkshopHud {
         text(g,c,x+7,y+5,w-12,color);
     }
 
-    private static Component itemHint(ItemStack stack, Component fallback) {
+    private static @Nullable Component itemHint(ItemStack stack, @Nullable Component fallback) {
         if (stack.is(ContentRegistry.MOON_CELL.get())) return label("cell_empty");
         if (stack.is(ContentRegistry.CHARGED_MOON_CELL.get())) return label("cell_charged");
         boolean drive = stack.is(ContentRegistry.MOON_DRIVE.get());
