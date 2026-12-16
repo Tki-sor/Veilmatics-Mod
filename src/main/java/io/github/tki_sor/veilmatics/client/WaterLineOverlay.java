@@ -53,7 +53,9 @@ public final class WaterLineOverlay {
     private static @Nullable TankDial lastTank;
     private WaterLineOverlay() {}
 
-    private record Joint(BlockPos from, Direction direction, boolean hot) {}
+    private record Joint(BlockPos from, int face, boolean hot) {
+        boolean local() { return face >= SIDES.length; }
+    }
 
     private static final class Reading {
         final Joint joint;
@@ -64,12 +66,13 @@ public final class WaterLineOverlay {
         long at;
         Reading(Joint joint) {
             this.joint = joint;
-            to = joint.from.relative(joint.direction);
+            to = joint.local() ? joint.from : joint.from.relative(SIDES[joint.face]);
         }
 
         boolean installed(ClientLevel level) {
-            return connects(level, joint.from, joint.direction)
-                    && connects(level, to, joint.direction.getOpposite());
+            if (joint.local()) return false;
+            var side = SIDES[joint.face];
+            return connects(level, joint.from, side) && connects(level, to, side.getOpposite());
         }
     }
 
@@ -114,7 +117,7 @@ public final class WaterLineOverlay {
                 int address = FlowReadings.route(sample);
                 BlockPos start = sweep.centre().offset(CircuitTrace.dx(address), CircuitTrace.dy(address),
                         CircuitTrace.dz(address));
-                var joint = new Joint(start, SIDES[CircuitTrace.direction(address)], FlowReadings.hot(address));
+                var joint = new Joint(start, CircuitTrace.direction(address), FlowReadings.hot(address));
                 var reading = history.computeIfAbsent(joint, Reading::new);
                 if (history.size() > CircuitTrace.LIMIT) {
                     var dropped = history.pollFirstEntry();
@@ -122,7 +125,7 @@ public final class WaterLineOverlay {
                 }
                 reading.window.record(interval, FlowReadings.amount(sample));
                 reading.at = now;
-                reading.detached = false;
+                reading.detached = joint.local();
             }
             dirty = true;
         });
@@ -198,8 +201,8 @@ public final class WaterLineOverlay {
             // neighbour still delivered to the selected machine. Only their lines are hidden.
             if (target != null) {
                 var meter = joint.hot ? hotMeter : waterMeter;
-                if (edge.to.equals(target)) meter.include(edge.window, true);
-                else if (joint.from.equals(target)) meter.include(edge.window, false);
+                if (joint.from.equals(target)) meter.include(edge.window, joint.face == FlowReadings.TAP_IN);
+                else if (edge.to.equals(target)) meter.include(edge.window, true);
             }
             if (edge.route < 0 || Math.max(joint.from.getY(), edge.to.getY()) > height) continue;
             int step = focused ? path.step(edge.route) : 0;

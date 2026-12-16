@@ -6,6 +6,10 @@ import java.util.Arrays;
 /// never clamped to the size of one pump: several pumps can feed one trunk together.
 public final class FlowReadings {
     public static final int HISTORY = ProcessWater.PUMP_TICKS / PowerWindow.TICKS;
+    /// Face codes 0…5 are actual links. The two remaining codes are local:
+    /// a capability exchanged liquid with the root pipe, not a seventh neighbour.
+    public static final int TAP_IN = 6, TAP_OUT = 7;
+    private static final int FACE_BITS = 7 << 17;
     public static final int HOT = 1 << 20;
     private static final int MASK = 2 * HOT - 1;
     private static final int LIMIT = CircuitTrace.LIMIT;
@@ -17,8 +21,13 @@ public final class FlowReadings {
         return !CircuitTrace.valid(geometry) ? -1 : lava ? geometry : geometry & (HOT - 1);
     }
 
+    public static int tap(int x, int y, int z, boolean drawing, boolean lava) {
+        int origin = address(x, y, z, 0, lava);
+        return origin < 0 ? -1 : origin | (drawing ? TAP_OUT : TAP_IN) << 17;
+    }
+
     public static boolean valid(int address) {
-        return (address & ~MASK) == 0 && CircuitTrace.direction(address) < 6 && CircuitTrace.valid(address | HOT);
+        return (address & ~MASK) == 0 && CircuitTrace.valid((address & ~FACE_BITS) | HOT);
     }
 
     public static int route(long sample) { return (int) sample & MASK; }

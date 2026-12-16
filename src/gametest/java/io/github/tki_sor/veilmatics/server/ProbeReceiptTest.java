@@ -33,6 +33,10 @@ public final class ProbeReceiptTest {
                         var a = centre.offset(dx, 0, dz);
                         boolean at = visible(a, previous) && visible(a, current);
                         if (GridObservers.inView(centre, shared, loss) != at) test.fail("欠供点越界 " + a);
+                        int rootIn = FlowReadings.tap(dx, 0, dz, false, false);
+                        int rootOut = FlowReadings.tap(dx, 0, dz, true, true);
+                        if (GridObservers.inView(centre, shared, rootIn) != at ||
+                                GridObservers.inView(centre, shared, rootOut) != at) test.fail("管端计量越界 " + a);
                         for (Direction face : Direction.values()) {
                             var b = a.relative(face);
                             boolean both = at && visible(b, previous) && visible(b, current);

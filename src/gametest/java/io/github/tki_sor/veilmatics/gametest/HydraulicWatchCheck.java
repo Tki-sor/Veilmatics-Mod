@@ -30,7 +30,9 @@ final class HydraulicWatchCheck {
         test.assertValueEqual(empty.samples().length, 0, "no fake transfer");
         var samples = new long[] {
                 FlowReadings.measured(FlowReadings.address(-16, -2, -1, 5, false), 2000),
-                FlowReadings.measured(FlowReadings.address(5, 3, 10, 4, true), 750)
+                FlowReadings.measured(FlowReadings.address(5, 3, 10, 4, true), 750),
+                FlowReadings.measured(FlowReadings.tap(5, 3, 10, false, true), 750),
+                FlowReadings.measured(FlowReadings.tap(-7, 1, -16, true, false), 125)
         };
         for (int mask : new int[]{0, all ^ FlowReadings.Coverage.bit(1, -1), all}) {
             var measured = through(test, WaterSweep.CODEC, new WaterSweep(origin, tick, mask, samples));

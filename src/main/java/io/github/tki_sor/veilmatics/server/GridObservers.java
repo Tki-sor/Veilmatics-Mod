@@ -33,7 +33,7 @@ public final class GridObservers {
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
         event.registrar("1").playToClient(PowerSweep.TYPE, PowerSweep.CODEC);
-        event.registrar("2").playToClient(WaterSweep.TYPE, WaterSweep.CODEC);
+        event.registrar("3").playToClient(WaterSweep.TYPE, WaterSweep.CODEC);
     }
 
     static int footprint(BlockPos centre, ChunkTrackingView view) {
@@ -46,13 +46,13 @@ public final class GridObservers {
     }
 
     /// Only spans still visible at both ends may leave the server when the view changes.
-    /// The electrical shortfall marker has a single endpoint. All coordinates remain
+    /// Metered taps and electrical deficits only have one endpoint. All coordinates remain
     /// relative to the observer's original position for this half-second.
     static boolean inView(BlockPos centre, int tracked, int address) {
         int x = (centre.getX() & 15) + CircuitTrace.dx(address);
         int z = (centre.getZ() & 15) + CircuitTrace.dz(address);
         if ((tracked & FlowReadings.Coverage.bit(x >> 4, z >> 4)) == 0) return false;
-        if (CircuitTrace.deficient(address)) return true;
+        if (CircuitTrace.direction(address) >= FACES.length) return true;
         var face = FACES[CircuitTrace.direction(address)];
         return (tracked & FlowReadings.Coverage.bit((x + face.getStepX()) >> 4, (z + face.getStepZ()) >> 4)) != 0;
     }
@@ -159,6 +159,21 @@ public final class GridObservers {
 
     static boolean enabled(ServerLevel level) {
         return ACTIVE.containsKey(level);
+    }
+
+    /// A PipeTap may be sided or unsided, but it is not itself an attached pipe.
+    /// Only observe the committed exchange at that position, never an invented neighbour.
+    static void wetTap(ServerLevel level, BlockPos pos, int amount, boolean drawing, boolean hot) {
+        var viewers = ACTIVE.get(level);
+        if (viewers == null || amount <= 0) return;
+        for (int i = 0; i < viewers.size(); i++) {
+            var observer = viewers.get(i);
+            if (!observer.chunks.contains(pos.getX() >> 4, pos.getZ() >> 4)) continue;
+            var centre = observer.centre;
+            int address = FlowReadings.tap(pos.getX() - centre.getX(), pos.getY() - centre.getY(),
+                    pos.getZ() - centre.getZ(), drawing, hot);
+            observer.water.add(address, amount);
+        }
     }
 
     static void wetEdge(ServerLevel level, BlockPos from, BlockPos to, int amount, boolean hot) {

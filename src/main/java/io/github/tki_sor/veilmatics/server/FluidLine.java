@@ -273,7 +273,11 @@ final class FluidLine {
             for (int i = 0; i < load.length; i++) {
                 if (load[i] <= 0) continue;
                 var tube = tubes.get(i);
-                if (sent != null && tube.from != null) {
+                // An external capability can both fill and draw through this root
+                // within ten ticks. Balance its missing face without a phantom pipe.
+                if (sent != null && tube.from == null) {
+                    GridObservers.wetTap(level, tube.pos, load[i], reverse, hot);
+                } else if (sent != null) {
                     var inlet = tube.parent < 0 ? tube.pos.relative(tube.from) : tubes.get(tube.parent).pos;
                     edge(inlet, tube.pos, load[i]);
                     if (inspected) {

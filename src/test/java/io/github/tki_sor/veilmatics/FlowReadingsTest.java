@@ -16,6 +16,7 @@ public final class FlowReadingsTest {
         turnaround();
         io.github.tki_sor.veilmatics.simulation.GlassMotionTest.run();
         branchMeter();
+        capabilityMeter();
         coverage();
         int mapped = 0;
         for (int x = -31; x <= 31; x++) for (int y = -16; y < 16; y++)
@@ -32,7 +33,7 @@ public final class FlowReadingsTest {
                 expect(FlowReadings.amount(event) == 72_000);
                 mapped++;
             }
-        expect(!FlowReadings.valid(6 << 17) && !FlowReadings.valid(-1));
+        expect(!FlowReadings.valid(1 << 21) && !FlowReadings.valid(-1));
         var meter = new FlowReadings.Batch();
         int main = FlowReadings.address(0, 0, 0, 0, false);
         int hot = FlowReadings.address(0, 0, 0, 0, true);
@@ -172,6 +173,56 @@ public final class FlowReadingsTest {
                 }
             }
             expect(seen.complete(7, x, y, z) == available);
+        }
+    }
+
+    private static void capabilityMeter() {
+        int supply = FlowReadings.address(0, 1, 0, 4, false);
+        int returnLine = FlowReadings.address(-1, 1, 0, 5, false);
+        int feed = FlowReadings.tap(0, 1, 0, false, false);
+        int draw = FlowReadings.tap(0, 1, 0, true, false);
+        expect(FlowReadings.valid(feed) && CircuitTrace.direction(feed) == FlowReadings.TAP_IN);
+        expect(FlowReadings.valid(draw) && CircuitTrace.direction(draw) == FlowReadings.TAP_OUT);
+        expect(FlowReadings.hot(FlowReadings.tap(0, 1, 0, false, true)));
+        expect(FlowReadings.tap(30, 0, 1, true, false) == -1);
+        expect(FlowReadings.tap(0, -17, 0, true, true) == -1);
+        expect(FlowReadings.address(0, 1, 0, 6, false) == -1); // still not a neighbour
+
+        // Actual reversal sequence: inject 190 mB, draw 410, inject 230 in one bin.
+        // The end pipe needs both local receipts; its one physical joint carries 420/410.
+        var batch = new FlowReadings.Batch();
+        var inlet = new FlowReadings.Window();
+        var outlet = new FlowReadings.Window();
+        var toStorage = new FlowReadings.Window();
+        var fromStorage = new FlowReadings.Window();
+        var root = new FlowReadings.Section();
+        var ledger = new int[8];
+        var random = new Random(830);
+        for (int slot = 0; slot < 2_048; slot++) {
+            batch.clear();
+            int turn = slot & 7;
+            int[] transactions = slot == 0 ? new int[]{190, -410, 230}
+                    : random.ints(random.nextInt(11), -750, 751).toArray();
+            ledger[turn] = 0;
+            for (int q : transactions) {
+                if (q == 0) continue;
+                batch.add(q > 0 ? feed : draw, Math.abs(q));
+                batch.add(q > 0 ? supply : returnLine, Math.abs(q));
+                ledger[turn] += Math.abs(q);
+            }
+            for (long sample : batch.snapshot()) {
+                int a = FlowReadings.route(sample);
+                var window = a == feed ? inlet : a == draw ? outlet : a == supply ? toStorage : fromStorage;
+                window.record(slot, FlowReadings.amount(sample));
+            }
+            root.begin(slot);
+            root.include(inlet, true);
+            root.include(outlet, false);
+            root.include(fromStorage, true);
+            root.include(toStorage, false);
+            expect(root.volume() == java.util.Arrays.stream(ledger).sum());
+            expect(root.received() == root.released());
+            if (slot == 0) expect(root.volume() == 830);
         }
     }
 
