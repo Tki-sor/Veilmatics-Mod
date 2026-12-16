@@ -163,7 +163,7 @@ final class ImpulsePlate extends ProcessPlate {
             g.fill(x,88,x+3,94,i<strokes?COPPER:INK);
             if (i<strokes) g.fill(x,88,x+3,90,GOLD);
         }
-        ProcessArt.text(g,WATER_CHARGE,17,45,26,WATER);
+        ProcessArt.text(g,WATER_CHARGE,26,45,20,WATER);
         // The bypass is a different continuous shaft, not a second source.
         int wire=bypass ? MINT : EDGE;
         g.fill(48,90,52,107,wire);

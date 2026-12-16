@@ -12,6 +12,7 @@ import org.jspecify.annotations.Nullable;
 /// Keep the phase, not a frame counter: a faster shaft must not jump when the operator changes gear.
 final class ProcessPreview {
     TraceRoll chart = TraceRoll.BLANK;
+    io.github.tki_sor.veilmatics.simulation.@Nullable FlowChart hydraulic;
     @Nullable DemandTrial demand;
     ShiftCardItem.@Nullable Card report;
 

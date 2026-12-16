@@ -1,6 +1,6 @@
 # 玻璃管：能看出的流向和速度
 
-[接管手册](Hydraulics.md) · [较早的水路验证](WaterValidation.md) · [厂区机组](MillSide.md)
+[接管手册](Hydraulics.md) · [较早的水路验证](WaterValidation.md) · [厂区机组](MillSide.md) · [分流工位：称量与事故回放](WaterInstruments.md)
 
 ## 先看动静，再查数字
 

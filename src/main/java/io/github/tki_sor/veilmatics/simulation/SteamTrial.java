@@ -4,8 +4,9 @@ import static io.github.tki_sor.veilmatics.simulation.Expansion.*;
 
 /**
  * Small, immutable oscilloscope tape. Both engines share one boiler. They take
- * turns calling for a full cable window. The first engine to need a stroke
- * opens the boiler; the other can only coast or draw from the accumulator.
+ * turns calling for a full cable window. Finish a hot fire first. The
+ * drum can cover the initial demand alone, but its second valve only
+ * opens if there is no boiler available.
  * Replay, inspection and a meter attached to a real plant all use the same
  * admission/guard and the same old-vs-expanded grade FIFO as the live blocks.
  */
@@ -50,7 +51,8 @@ public final class SteamTrial {
                 int stroke=0;
                 source[i]=0;
                 if (idle[i]<WINDOW_J) {
-                    if (ready && fire>0) {
+                    boolean primary = open && bank.peek(now)>0 && !bank.secondValve(now);
+                    if (ready && fire>0 && (fire<ADMISSIONS || !primary)) {
                         fire--;
                         ready=false;
                         stroke=EXPANDED_J;

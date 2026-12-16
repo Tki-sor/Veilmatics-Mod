@@ -50,6 +50,11 @@ public record PressureBank(int strokes, int grades, long previous, long latest) 
         return previous!=NONE && previous<=tick && previous>tick-RECOVERY_TICKS;
     }
 
+    /// The second seat is for surge demand when no live boiler is free.
+    public boolean secondValve(long tick) {
+        return latest!=NONE && latest<=tick && latest>tick-RECOVERY_TICKS;
+    }
+
     public int peek(long tick) {
         return strokes==0 || recovering(tick) ? 0 : Expansion.delivered(expanded(0));
     }

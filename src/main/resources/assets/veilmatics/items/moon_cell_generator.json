@@ -1,6 +1,6 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "veilmatics:block/moon_cell_generator"
+    "model": "veilmatics:block/moon_cell_generator_carried"
   }
 }

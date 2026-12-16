@@ -49,11 +49,13 @@ final class DrumWorks {
                     boolean high=bank.expanded(i);
                     int tip=high ? HONEY : TIN, side=high ? COPPER : STEEL, shadow=high ? BRONZE : DARK;
                     LiquidMesh.solid(eye,pose,sink,light,3.12f,y,4.13f,12.88f,top,11.87f,tip,side,shadow);
-                    LiquidMesh.solid(eye,pose,sink,light,4.13f,y,3.12f,11.87f,top,12.88f,tip,side,shadow);
+                    LiquidMesh.solid(eye,pose,sink,light,4.13f,y,3.12f,11.87f,top,4.13f,tip,side,shadow);
+                    LiquidMesh.solid(eye,pose,sink,light,4.13f,y,11.87f,11.87f,top,12.88f,tip,side,shadow);
                 }
             }
             LiquidMesh.solid(eye,pose,sink,light,3.16f,crown,3.84f,12.84f,crown+.87f,12.16f,CREAM,HONEY,BRONZE);
-            LiquidMesh.solid(eye,pose,sink,light,3.84f,crown,3.16f,12.16f,crown+.87f,12.84f,CREAM,HONEY,BRONZE);
+            LiquidMesh.solid(eye,pose,sink,light,3.84f,crown,3.16f,12.16f,crown+.87f,3.84f,CREAM,HONEY,BRONZE);
+            LiquidMesh.solid(eye,pose,sink,light,3.84f,crown,12.16f,12.16f,crown+.87f,12.84f,CREAM,HONEY,BRONZE);
             LiquidMesh.solid(eye,pose,sink,light,6.6f,crown+.87f,6.6f,9.4f,14.6f,9.4f,TIN,STEEL,DARK);
             LiquidMesh.solid(eye,pose,sink,light,6.76f,crown+.24f,1.83f,9.24f,crown+.82f,3.16f,CREAM,JADE,DARK);
             if (d2>24*24) return;

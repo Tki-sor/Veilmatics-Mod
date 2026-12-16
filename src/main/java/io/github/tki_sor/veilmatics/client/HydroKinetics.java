@@ -10,6 +10,8 @@ import io.github.tki_sor.veilmatics.server.FlywheelStarterBlock;
 import io.github.tki_sor.veilmatics.server.SupplyYokeBlock;
 import io.github.tki_sor.veilmatics.server.HydraulicDrive;
 import io.github.tki_sor.veilmatics.server.MineHead;
+import io.github.tki_sor.veilmatics.server.MoonArmature;
+import io.github.tki_sor.veilmatics.server.MoonCellGeneratorBlock;
 import io.github.tki_sor.veilmatics.server.PoweredMineBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.RidgeDrive;
@@ -53,7 +55,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
     }
 
     public static final class State extends BlockEntityRenderState {
-        boolean mine, wheel, wind, starter, runner, weir, yoke, live, show, close, far, relay;
+        boolean armature, mine, wheel, wind, starter, runner, weir, yoke, live, show, close, far, relay;
         boolean prioritiseSecond, reserveLocked, wide;
         float extension;
         float contactA, contactB;
@@ -73,7 +75,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
     }
 
     @Override public boolean shouldRender(EnergyBuffer entity, Vec3 camera) {
-        return (entity instanceof MineHead || entity instanceof HydraulicDrive || entity instanceof RidgeDrive
+        return (entity instanceof MoonArmature || entity instanceof MineHead || entity instanceof HydraulicDrive || entity instanceof RidgeDrive
                 || entity instanceof HeadRunnerBlock.Spindle || entity instanceof WeirBlock.Flume
                 || entity instanceof FlywheelStarterBlock.Spindle || entity instanceof SupplyYokeBlock.ContactSet)
                 && entity.getBlockPos().getY() <= WorkshopCutaway.ceiling()
@@ -101,7 +103,13 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         state.starter = entity instanceof FlywheelStarterBlock.Spindle;
         state.yoke = entity instanceof SupplyYokeBlock.ContactSet;
         state.mine = entity instanceof MineHead;
-        if (entity instanceof WeirBlock.Flume weir) {
+        state.armature = entity instanceof MoonArmature;
+        if (entity instanceof MoonArmature rotor) {
+            state.yaw = yaw(block.getValue(MoonCellGeneratorBlock.FACING));
+            state.turns = rotor.turns(now, partial);
+            state.gear = rotor.indicatedJ();
+            state.live = rotor.live(now);
+        } else if (entity instanceof WeirBlock.Flume weir) {
             Direction front = block.getValue(WeirBlock.FACING);
             state.yaw = yaw(front);
             int pins = weir.pins();
@@ -141,7 +149,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
             state.lamp = block.getValue(FlywheelStarterBlock.STAGE);
             state.turns = spindle.turns(now, partial, state.lamp);
         }
-        if (state.mine || state.yoke || state.runner || state.weir || state.starter) {
+        if (state.armature || state.mine || state.yoke || state.runner || state.weir || state.starter) {
             double angle = Math.toRadians(state.yaw);
             double dx = 16 * (camera.x - pos.getX() - .5), dz = 16 * (camera.z - pos.getZ() - .5);
             double sin = Math.sin(angle), cos = Math.cos(angle);
@@ -231,7 +239,10 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         if (state.yaw != 0) poses.last().rotateDegrees(Axis.YP, state.yaw);
         if (state.pitch != 0) poses.last().rotateDegrees(Axis.XP, state.pitch);
         poses.scale(1f/16, 1f/16, 1f/16);
-        if (state.weir) {
+        if (state.armature) {
+            out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE),
+                    (p, sink) -> MoonWinding.draw(p, sink, state));
+        } else if (state.weir) {
             out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE),
                     (p, sink) -> WeirWorks.draw(p, sink, state));
         } else if (state.runner) {

@@ -50,6 +50,7 @@ public final class SteamMain {
 
     private @Nullable Feed best;
     private boolean finish;
+    private boolean secondary;
     private boolean charging;
     private int sources, ready, uses;
     private Phase reason = Phase.DETACHED;
@@ -104,10 +105,12 @@ public final class SteamMain {
             return;
         }
         ready++;
-        // Consume the least distant ready charge. A cold boiler is a fallback.
+        // Avoid exhausting both seats of a drum before we light a fire:
+        // an empty drum cannot cover a second engine during the boiler's cooldown.
         boolean burning = state.getValue(SteamGeneratorBlock.CHARGE)>0;
-        if (best==null || !best.ready() || !finish && burning) {
+        if (best==null || !best.ready() || secondary || !finish && burning) {
             best = end;
+            secondary = false;
             finish = burning;
         }
     }
@@ -119,9 +122,12 @@ public final class SteamMain {
             return;
         }
         ready++;
-        // Finish a hot boiler before opening the reserve. Use the oldest
-        // ready reserve stroke before firing cold boilers on this header.
-        if (!finish && (best==null || best.phase()!=Phase.STORED)) {
+        // A single engine takes already-paid steam before burning coal. If a
+        // second engine needs a stroke in the same window, prefer the boiler.
+        // The second drum valve remains available when the boiler is dry or shut.
+        boolean spare = SteamDrumBlock.reserve(level,pos).secondValve(level.getGameTime());
+        if (best==null || !best.ready() || !finish && !spare && (secondary || best.phase()!=Phase.STORED)) {
+            secondary = spare;
             best = new Feed(pos,side.getOpposite(),SteamCourse.extend(path,side.ordinal()),Phase.STORED);
         }
     }

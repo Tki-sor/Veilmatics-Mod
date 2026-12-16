@@ -53,6 +53,10 @@ public final class MoonCellGeneratorBlock extends Block implements PowerProbeIte
         registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH).setValue(CHARGE, 0));
     }
 
+    @Override public MoonArmature newBlockEntity(BlockPos pos, BlockState state) {
+        return new MoonArmature(pos, state);
+    }
+
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(FACING, CHARGE);
@@ -114,6 +118,16 @@ public final class MoonCellGeneratorBlock extends Block implements PowerProbeIte
 
     static boolean supply(ServerLevel level, BlockPos pos, Direction output,
                           @Nullable BlockPos consumer, boolean commit, @Nullable SlotChange plate) {
+        boolean success = supplyTerminal(level, pos, output, consumer, commit, plate);
+        if (success && commit && level.getBlockEntity(pos) instanceof MoonArmature rotor)
+            rotor.deliver(level, level.getGameTime(), io.github.tki_sor.veilmatics.simulation.Electrical.STORAGE_STEP_J);
+        return success;
+    }
+
+    /// A fractional consumer publishes only what leaves its terminal, not
+    /// the whole quantum released internally to meet the current demand.
+    static boolean supplyTerminal(ServerLevel level, BlockPos pos, Direction output,
+                                  @Nullable BlockPos consumer, boolean commit, @Nullable SlotChange plate) {
         if ((commit && consumer == null) || !PowerCableBlock.activePosition(level, pos)) return false;
         BlockState state = level.getBlockState(pos);
         if (!(state.getBlock() instanceof MoonCellGeneratorBlock source) || MachinePorts.resolved(level, pos, Role.POWER_OUT, state.getValue(FACING)) != output) return false;

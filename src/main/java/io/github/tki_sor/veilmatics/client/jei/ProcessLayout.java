@@ -66,6 +66,7 @@ enum ProcessLayout {
     SHUTTLE("shuttle_bench", ShuttlePlate::slots, ShuttlePlate::new),
     LEVEL("float_bench", FloatPlate::slots, FloatPlate::new),
     ECHO("echo_bench", EchoPlate::slots, EchoPlate::new),
+    WEIGH("yoke_bench", YokePlate::slots, YokePlate::new),
     TEE_VANE("vane_bench", VanePlate::slots, VanePlate::new),
     EQUALIZER("level_bench", LevelPlate::slots, LevelPlate::new),
     GALLERY("gallery_bench", GalleryPlate::slots, GalleryPlate::new),
@@ -167,6 +168,7 @@ enum ProcessLayout {
             case "pumping/saddle" -> ARCH;
             case "interlock/level" -> LEVEL;
             case "interlock/echo" -> ECHO;
+            case "interlock/distributor" -> WEIGH;
             case "interlock/sight_glass" -> TEE_VANE;
             case "interlock/equalizer" -> EQUALIZER;
             case "interlock/gallery" -> GALLERY;
@@ -200,6 +202,7 @@ enum ProcessLayout {
         if (plate instanceof WitnessPlate relay) relay.focus(focuses);
         if (plate instanceof LotPlate lot) lot.focus(focuses);
         if (plate instanceof ShiftPlate clock) clock.focus(focuses);
+        if (plate instanceof YokePlate yoke) yoke.focus(focuses);
         if (plate instanceof TracePlate chart) chart.focus(focuses);
         if (plate instanceof DemandPlate load) load.focus(focuses);
         if (plate instanceof EchoPlate echo) echo.focus(focuses);

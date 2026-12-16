@@ -54,6 +54,8 @@ public final class FlowChartScreen extends AbstractContainerScreen<FlowChartMenu
         return punched;
     }
 
+    public int selectedPort() { return lane; }
+    public int point() { return cursor; }
     public int trialTime() { return (cursor - Math.min(cursor,pin)) * FlowChart.STEP; }
 
     private void prepare() {
@@ -197,7 +199,7 @@ public final class FlowChartScreen extends AbstractContainerScreen<FlowChartMenu
 
     private int target(double x, double y) {
         if (x < 7 || x >= W-7 || y < 3 || y >= H-4) return 0;
-        if (cutting && x >= 9 && x < 95 && y >= 4 && y < 19) return 0;
+        if (x >= 9 && x < 95 && y >= 4 && y < 19) return 0;
         if (y >= 132 && y < 147 && x >= 202) return CHANGE;
         if (y >= 147 && cutting) return x < 202 ? RACK : y < 164 ? GAIN : PRINT;
         if (y >= 147) return x < 47 ? FULL : x < 91 ? PAUSE : x < 134 ? FOLLOW : GUIDE;

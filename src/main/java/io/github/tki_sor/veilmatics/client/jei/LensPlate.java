@@ -122,7 +122,12 @@ final class LensPlate extends ProcessPlate {
     @Override Component displayTitle() { return stalled() ? stage(0) : super.displayTitle(); }
 
     @Override void drawProcess(GuiGraphicsExtractor g, ProcessPreview.Frame frame) {
-        if (upgraded()) part(g, 0, 19, 0, 0, 75, 47);
+        if (upgraded()) part(g, 0, 19, 0, 0, 92, 47);
+        if (upgraded()) {
+            g.fill(81, 52, 88, 66, 0xff0a1019);
+            g.fill(77, 52, 79, 66, 0xff3c3d60);
+            g.fill(89, 52, 91, 66, 0xff3c3d60);
+        }
         boolean aligned = !stalled();
         int trace = aligned ? 0xff8e87db : 0xff474758;
         int core = aligned ? LILAC : 0xff867d86;

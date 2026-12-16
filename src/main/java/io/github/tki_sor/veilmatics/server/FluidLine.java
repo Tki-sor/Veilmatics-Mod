@@ -42,7 +42,7 @@ final class FluidLine {
 
     private FluidLine(ServerLevel level) { this.level = level; }
 
-    record Gravity(BlockPos seat, FluidLine line) {}
+    record Gravity(BlockPos seat, FluidLine line, boolean closed) {}
 
     /// Follow the sealed upstream stem only. No lateral recursion, no ordinary
     /// pipes on the suction side. Keep the real tank coordinate for pressure
@@ -50,6 +50,7 @@ final class FluidLine {
     static @Nullable Gravity gravity(ServerLevel level, BlockPos root, Direction from) {
         var line = new FluidLine(level);
         var seat = root.immutable();
+        boolean closed = false;
         line.waterRoot = true;
         for (int depth = 0; depth <= PenstockBlock.LIMIT; depth++) {
             if (!PowerCableBlock.activePosition(level,seat)) return null;
@@ -58,9 +59,10 @@ final class FluidLine {
                 if (!FluidPipeBlock.inlet(level,seat,state,from)) return null;
                 line.offer(seat,state,from,depth-1);
                 line.finish();
-                return line.hasReserve() ? new Gravity(seat,line) : null;
+                return line.hasReserve() ? new Gravity(seat,line,closed) : null;
             }
             if (!(state.getBlock() instanceof PenstockBlock) || from == Direction.UP) return null;
+            closed |= PenstockBlock.closed(state);
             line.tubes.add(new Tube(seat,state.getBlock(),PenstockBlock.bore(state),depth-1,from,depth));
             seat = seat.above();
             from = Direction.DOWN;

@@ -162,7 +162,17 @@ final class SwagePlate extends ProcessPlate {
     }
 
     @Override void drawProcess(GuiGraphicsExtractor g, ProcessPreview.Frame frame) {
-        if (drafting) { order.draw(g, this); return; }
+        if (drafting) {
+            // R and U still refer to the real native slots for the focused
+            // metal. The other pair identifies the second row, not a recipe.
+            int y = 28 + 36 * (1 - focus);
+            g.item(EXAMPLE[2 * (1 - focus)], 6, y);
+            g.item(EXAMPLE[2 * (1 - focus) + 1], 182, y);
+            g.fill(4, y - 2, 24, y + 18, 0x4413232d);
+            g.fill(180, y - 2, 200, y + 18, 0x4413232d);
+            order.draw(g, this);
+            return;
+        }
         g.fill(76, 48, 128, 60, overKey(5) ? 0xff805937 : 0xff48362d);
         ProcessArt.text(g, BLEND, 102, 50, 48, GOLD);
         int active = cycle(frame.phase());

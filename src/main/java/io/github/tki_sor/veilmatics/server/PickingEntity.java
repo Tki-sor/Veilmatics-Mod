@@ -233,6 +233,15 @@ public final class PickingEntity extends BlockEntity {
 
     /// Signing a paper list is independent of the permanent physical sample.
     /// It cannot prepare a batch, alter any crate or act through a stale menu.
+    /// A quote is a read-only lookup. It cannot prime the grid, take stock,
+    /// acquire the issue lock, change the current edition, or delay printing.
+    static boolean mayQuote(ServerPlayer worker, int id) {
+        if (!(worker.containerMenu instanceof DeskGrid desk) || desk.containerId != id
+                || !desk.stillValid(worker) || !desk.canEstimate(worker)) return false;
+        desk.nextEstimate = worker.tickCount + 5;
+        return true;
+    }
+
     static void print(ServerPlayer worker, int id, KitDocketItem.Bill bill) {
         if (!(worker.containerMenu instanceof DeskGrid desk) || desk.containerId != id
                 || !desk.stillValid(worker) || !desk.readyForPrint(worker)) return;
@@ -252,6 +261,12 @@ public final class PickingEntity extends BlockEntity {
         final PickingEntity bench;
         private long edition;
         private int nextPrint;
+        private int nextEstimate;
+
+        private boolean canEstimate(ServerPlayer worker) {
+            return worker == owner() && worker.tickCount >= nextEstimate
+                    && craftSlots.isEmpty() && getCarried().isEmpty();
+        }
 
         private boolean readyForPrint(ServerPlayer worker) {
             return worker == owner() && worker.tickCount >= nextPrint && edition == bench.edition

@@ -60,6 +60,8 @@ public final class ExpansionTest {
             }
         }
         var peak=new SteamTrial(SteamTrial.initial(8),true);
+        check(peak.trace(0).valveA()==SteamTrial.DRAWN && peak.trace(0).valveB()==SteamTrial.PRESSED);
+        check(peak.trace(1).valveA()==SteamTrial.PRESSED && peak.trace(1).valveB()==SteamTrial.DRAWN);
         check(combinations==1022 && peak.bothTicks()==100 && peak.totalJ()==80_000);
     }
 
@@ -96,7 +98,10 @@ public final class ExpansionTest {
             check(drum.fill(STANDARD_J).fill(EXPANDED_J).grades()==2);
         }
         var twin=PressureBank.EMPTY.fill(EXPANDED_J).fill(STANDARD_J).fill(EXPANDED_J);
-        twin=twin.release(20).release(20);
+        check(!twin.secondValve(20));
+        twin=twin.release(20);
+        check(twin.secondValve(20) && twin.secondValve(29) && !twin.secondValve(30));
+        twin=twin.release(20);
         check(twin.peek(29)==0 && twin.peek(30)==EXPANDED_J);
         check(PressureBank.read(0xfff).energyJ()==BATCH_J);
     }

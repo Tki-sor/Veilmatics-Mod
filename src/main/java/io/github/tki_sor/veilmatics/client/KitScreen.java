@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.client;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.client.planner.ProductionPlanner;
 import io.github.tki_sor.veilmatics.server.KitOrder;
+import io.github.tki_sor.veilmatics.server.KitQuote;
 import io.github.tki_sor.veilmatics.server.KitDocketItem;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
@@ -143,6 +144,9 @@ public final class KitScreen extends CraftingScreen implements WorkshopSurface {
 
 
     @SubscribeEvent public static void slips(RegisterClientPayloadHandlersEvent event) {
+        event.register(KitQuote.TYPE, (quote, context) -> {
+            if (Minecraft.getInstance().gui.screen() instanceof DocketDesk editor) editor.accept(quote);
+        });
         event.register(KitShort.TYPE, (card, context) -> {
             if (Minecraft.getInstance().gui.screen() instanceof KitScreen desk && desk.menu.containerId == card.menuId()
                     && desk.pending == card.button() && desk.canRequest()) {

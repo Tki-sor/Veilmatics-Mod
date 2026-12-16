@@ -2,6 +2,10 @@ package io.github.tki_sor.veilmatics.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.tki_sor.veilmatics.server.KitOrder;
+import io.github.tki_sor.veilmatics.server.KitDocketItem;
+import io.github.tki_sor.veilmatics.server.KitQuote;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import org.jspecify.annotations.Nullable;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -19,10 +23,14 @@ import static io.github.tki_sor.veilmatics.client.WorkshopHud.text;
 /// then explicitly requests stock or stamps a paper copy.
 final class DocketDesk extends Screen implements WorkshopSurface {
     private static final int W = 308, H = 187;
+    private static final int LOOKUP = 0x550;
     private static final int TABS = 0x100, LINE = 0x200;
     private static final int BACK = 0x400, RESTORE = BACK + 1, CLEAR = BACK + 2, USE = BACK + 3;
     private static final int LESS = BACK + 4, MORE = BACK + 5, FIELD = BACK + 6;
-    private static final int PER_PAGE = 12;
+    private static final int PER_PAGE = 12, ESTIMATE = 0x500;
+    private @Nullable DocketMargin margin;
+    private KitDocketItem.@Nullable Bill pending;
+    private int timeout;
     private static final int FRINGE = 0xFF08141B, NAVY = 0xFF162932, BLUE = 0xFF253E47, EDGE = 0xFF58727A;
     private static final int TITLE = 0xFFFFE4B5, MINT = 0xFF87E4CD, GHOST = 0xFFABC0C4, COPPER = 0xFFFFAB64;
     private static final int PAPER = 0xFFF0DEB7, RULE = 0xFFCDB98F, INK = 0xFF3D3531, WRITING = 0xFF065A52;
@@ -30,6 +38,7 @@ final class DocketDesk extends Screen implements WorkshopSurface {
     private final Inventory pack;
     private final DocketLayout draft;
     private final int pages = Math.ceilDiv(KitOrder.capacity(), PER_PAGE);
+    private final DocketIndex search;
     private final ItemStack[] parts = new ItemStack[KitOrder.capacity()];
     private int page, pressed = -1, button;
     private float scale;
@@ -42,6 +51,7 @@ final class DocketDesk extends Screen implements WorkshopSurface {
         this.draft = new DocketLayout(original);
         page = draft.selected() / PER_PAGE;
         for (int i = 0; i < parts.length; i++) parts[i] = KitOrder.catalog(i).getDefaultInstance();
+        search = new DocketIndex(parts);
     }
 
     private static Component tr(String key, Object... args) {
@@ -49,6 +59,7 @@ final class DocketDesk extends Screen implements WorkshopSurface {
     }
 
     @Override protected void init() {
+        search.refresh();
         scale = Math.min(1f, Math.min(width / (float) W, height / (float) H));
         x = Math.round((width - W * scale) / 2);
         y = Math.round((height - H * scale) / 2);
@@ -62,15 +73,45 @@ final class DocketDesk extends Screen implements WorkshopSurface {
 
     @Override public void tick() {
         if (!bench.atBench()) onClose();
+        if (margin != null) margin.tick();
+        if (timeout > 0 && --timeout == 0) pending = null;
+    }
+
+    void accept(KitQuote quote) {
+        if (pending == null || !bench.atBench() || bench.getMenu().containerId != quote.menuId()
+                || !pending.equals(quote.bill())) return;
+        pending = null;
+        timeout = 0;
+        pressed = -1;
+        margin = new DocketMargin(quote, pack, parts);
+    }
+
+    private void estimate() {
+        if (margin != null || pending != null) {
+            margin = null;
+            pending = null;
+            return;
+        }
+        var rows = draft.seal();
+        if (rows.isEmpty() || !bench.atBench()) return;
+        pending = new KitDocketItem.Bill(rows);
+        timeout = 60;
+        ClientPacketDistributor.sendToServer(new KitQuote.Ask(bench.getMenu().containerId, pending));
     }
 
     private int hit(double mx, double my) {
         int a = (int) Math.floor((mx - x) / scale), b = (int) Math.floor((my - y) / scale);
-        if (a >= 7 && a < 7 + pages * 18 && b >= 7 && b < 29) return TABS + (a - 7) / 18;
-        if (a >= 7 && a < 151 && b >= 46 && b < 136) {
-            int id = page * PER_PAGE + 4 * ((b - 46) / 30) + (a - 7) / 36;
-            return id < parts.length ? id : -1;
+        if (a >= 165 && a < 241 && b >= 9 && b < 30) return ESTIMATE;
+        if (pending != null && a < 280) return -1;
+        if (margin != null || pending != null) {
+            if (a < 154) return margin != null ? margin.hit(a, b) : -1;
+            if (a >= 165 && a < 297 && b >= 128 && b < 146) return ESTIMATE;
+            if (a < 280 && b < 32) return -1;
         }
+        if (a >= 7 && a < 7 + pages * 18 && b >= 7 && b < 29) return TABS + (a - 7) / 18;
+        if (a >= 7 && a < 151 && b >= 29 && b < 45) return LOOKUP;
+        if (a >= 7 && a < 151 && b >= 46 && b < 136)
+            return search.id(4 * ((b - 46) / 30) + (a - 7) / 36, page);
         if (a >= 244 && a < 298 && b >= 10 && b < 28) {
             return switch ((a - 244) / 18) {
                 case 0 -> RESTORE;
@@ -89,6 +130,10 @@ final class DocketDesk extends Screen implements WorkshopSurface {
     }
 
     private void turn(int dest) {
+        if (search.filtered()) {
+            search.turn(dest - page);
+            return;
+        }
         page = Math.floorMod(dest, pages);
         draft.select(page * PER_PAGE);
     }
@@ -122,10 +167,27 @@ final class DocketDesk extends Screen implements WorkshopSurface {
         int key = pressed;
         pressed = -1;
         if (key < 0 || key != hit(event.x(), event.y())) return true;
+        if (key == LOOKUP) {
+            if (event.isRightMouse() || event.x() >= x + 104 * scale && search.active()) search.clear();
+            else search.start();
+            return true;
+        }
+        search.finish();
+        if (key == ESTIMATE) {
+            if (event.isLeftMouse()) estimate();
+            return true;
+        }
+        if (pending != null && key != BACK) return true;
+        if (margin != null && key != BACK && key != USE) {
+            if (key >= LINE && key < BACK) margin.focus(key - LINE);
+            else if (event.isLeftMouse()) margin.press(key);
+            return true;
+        }
         int step = event.hasShiftDown() ? 8 : 1;
         if (key < TABS) {
             amend(key, event.isRightMouse() ? -step : step);
         } else if (key >= LINE && key < BACK) {
+            search.clear();
             int id = key - LINE;
             if (event.isRightMouse()) amend(id, -draft.quantity(id));
             else {
@@ -140,7 +202,10 @@ final class DocketDesk extends Screen implements WorkshopSurface {
                 case USE -> commit();
                 case LESS, MORE -> amend(draft.selected(), key == MORE ? step : -step);
                 case FIELD -> draft.select(draft.selected());
-                default -> turn(key - TABS);
+                default -> {
+                    search.clear();
+                    turn(key - TABS);
+                }
             }
         }
         return true;
@@ -151,6 +216,10 @@ final class DocketDesk extends Screen implements WorkshopSurface {
         pressed = -1;
         int key = hit(mx, my);
         int step = dy > 0 ? 1 : -1;
+        if (margin != null || pending != null) {
+            if (margin != null) margin.turn(-step);
+            return true;
+        }
         if (key == FIELD || key == MORE || key == LESS) amend(draft.selected(), step);
         else if (key >= LINE && key < BACK) amend(key - LINE, step);
         else if (mx >= x && mx < x + 154 * scale && my >= y && my < y + H * scale) turn(page - step);
@@ -158,6 +227,12 @@ final class DocketDesk extends Screen implements WorkshopSurface {
     }
 
     @Override public boolean charTyped(CharacterEvent input) {
+        if (pending != null || margin != null) return true;
+        if (search.editing()) {
+            pressed = -1;
+            search.type(input.codepoint());
+            return true;
+        }
         if (input.codepoint() >= '0' && input.codepoint() <= '9') {
             pressed = -1;
             draft.digit(input.codepoint() - '0');
@@ -167,8 +242,42 @@ final class DocketDesk extends Screen implements WorkshopSurface {
 
     @Override public boolean keyPressed(KeyEvent event) {
         pressed = -1;
+        if (pending == null && margin == null) {
+            if (event.key() == InputConstants.KEY_F && event.hasControlDown()) {
+                search.start();
+                return true;
+            }
+            if (search.active() && event.key() == InputConstants.KEY_ESCAPE) {
+                search.clear();
+                return true;
+            }
+            if (search.editing()) {
+                switch (event.key()) {
+                    case InputConstants.KEY_BACKSPACE -> search.type(8);
+                    case InputConstants.KEY_DELETE -> search.clear();
+                    case InputConstants.KEY_LEFT -> turn(page - 1);
+                    case InputConstants.KEY_RIGHT -> turn(page + 1);
+                    case InputConstants.KEY_RETURN -> {
+                        int first = search.id(0, page);
+                        if (first >= 0) {
+                            amend(first, 1);
+                            search.finish();
+                        }
+                    }
+                }
+                return true;
+            }
+        }
         if (event.key() == InputConstants.KEY_ESCAPE || minecraft.options.keyInventory.matches(event)) {
-            onClose();
+            if (pending != null || margin != null) estimate();
+            else onClose();
+            return true;
+        }
+        if (pending != null) return true;
+        if (margin != null) {
+            if (event.key() == InputConstants.KEY_LEFT) margin.turn(-1);
+            if (event.key() == InputConstants.KEY_RIGHT) margin.turn(1);
+            if (event.key() == InputConstants.KEY_RETURN) estimate();
             return true;
         }
         int step = event.hasShiftDown() ? 8 : 1;
@@ -219,7 +328,8 @@ final class DocketDesk extends Screen implements WorkshopSurface {
             box(g, 154, j, 2, 14, 0xFFE3A05D);
             box(g, 154, j + 1, 2, 2, TITLE);
         }
-        index(g, over, stock);
+        if (margin != null) margin.draw(g, over);
+        else index(g, over, stock);
         ticket(g, over);
         g.pose().popMatrix();
         if (over >= 0) help(g, over);
@@ -228,23 +338,22 @@ final class DocketDesk extends Screen implements WorkshopSurface {
     private void index(GuiGraphicsExtractor g, int over, int carried) {
         for (int i = 0; i < pages; i++) {
             int a = 7 + 18 * i;
-            boolean here = i == page;
+            boolean here = i == page && !search.filtered();
             box(g, a, 7, 17, 21, here ? BLUE : over == TABS + i ? EDGE : FRINGE);
             g.item(parts[i * PER_PAGE], a + 1, here ? 7 : 9);
             if (here) box(g, a + 1, 25, 15, 2, MINT);
         }
         int id = draft.selected();
         int qty = draft.quantity(id);
-        text(g, tr("tab." + page), 10, 33, 110, TITLE);
-        middle(g, Component.literal((page + 1) + "/" + pages), 120, 33, 32, GHOST);
+        searchLine(g, over == LOOKUP);
         box(g, 7, 44, 144, 93, FRINGE);
         for (int i = 0; i < PER_PAGE; i++) {
-            int key = page * PER_PAGE + i;
+            int key = search.id(i, page);
             int a = 7 + (i % 4) * 36, b = 46 + (i / 4) * 30;
             boolean hover = key == over;
             boolean selected = key == id;
             int shade = hover ? EDGE : selected ? 0xFF295149 : BLUE;
-            if (key >= parts.length) {
+            if (key < 0) {
                 box(g, a + 1, b, 34, 28, NAVY);
                 box(g, a + 12, b + 13, 10, 1, BLUE);
                 continue;
@@ -261,10 +370,32 @@ final class DocketDesk extends Screen implements WorkshopSurface {
                 middle(g, shortCount(n), a + 6, b + 19, 23, MINT);
             }
         }
+        if (search.filtered() && search.pages() == 0)
+            middle(g, tr("absent"), 7, 88, 143, GHOST);
         middle(g, parts[id].getHoverName(), 8, 140, 142, TITLE);
         middle(g, tr("carried", carried, Math.max(0, qty - carried)), 8, 154, 142, GHOST);
         box(g, 7, 167, 144, 13, FRINGE);
         middle(g, draft.full(id) ? tr("twelve") : tr("hint"), 9, 169, 140, draft.full(id) ? COPPER : MINT);
+    }
+
+    private void searchLine(GuiGraphicsExtractor g, boolean over) {
+        boolean on = search.active();
+        if (on || over) box(g, 7, 30, 111, 13, FRINGE);
+        if (on) {
+            String value = search.input();
+            while (font.width(value) > 88 && !value.isEmpty()) value = value.substring(value.offsetByCodePoints(0, 1));
+            text(g, value.isEmpty() ? tr("filter") : Component.literal(value), 10, 33, 94, MINT);
+            if (search.editing()) box(g, 8, 42, 95, 1, MINT);
+            middle(g, Component.literal("×"), 104, 33, 13, COPPER);
+        } else {
+            text(g, tr("tab." + page), 10, 33, 94, TITLE);
+            box(g, 106, 32, 6, 6, over ? TITLE : GHOST);
+            box(g, 107, 33, 4, 4, over ? FRINGE : NAVY);
+            for (int j = 0; j < 3; j++) box(g, 111 + j, 37 + j, 2, 1, over ? TITLE : GHOST);
+        }
+        int total = search.filtered() ? search.pages() : pages;
+        int current = search.filtered() ? search.page() : page;
+        middle(g, Component.literal(total == 0 ? "0/0" : current + 1 + "/" + total), 120, 33, 32, GHOST);
     }
 
     private void ticket(GuiGraphicsExtractor g, int over) {
@@ -276,11 +407,14 @@ final class DocketDesk extends Screen implements WorkshopSurface {
             box(g, 161, b + 6, 2, 7, RULE);
             box(g, 161, b + 6, 2, 5, INK);
         }
-        text(g, title, 165, 11, 75, INK);
-        text(g, tr("kinds", draft.size()), 165, 21, 75, WRITING);
+        boolean estimate = pending != null || margin != null;
+        box(g, 165, 10, 75, 18, over == ESTIMATE ? TITLE : RULE);
+        box(g, 165, 10, 2, 18, WRITING);
+        text(g, tr(estimate ? "return" : "estimate"), 170, 15, 44, WRITING);
+        text(g, Component.literal(draft.size() + "/12"), 212, 15, 28, INK);
         for (int i = 0; i < 3; i++) {
             int a = 244 + i * 18, key = RESTORE + i;
-            boolean allowed = i == 0 ? draft.canUndo() : i == 1 ? draft.size() > 0 : true;
+            boolean allowed = i == 2 || !estimate && (i == 0 ? draft.canUndo() : draft.size() > 0);
             int ink = !allowed ? 0xFFA99475 : i == 2 ? 0xFF9A3730 : INK;
             int b = 10 + (over == key && pressed == key ? 1 : 0);
             box(g, a + 1, b, 16, 17, over == key && allowed ? TITLE : RULE);
@@ -310,7 +444,7 @@ final class DocketDesk extends Screen implements WorkshopSurface {
                 for (int d = 3; d <= 37; d += 5) box(g, a + d, b + 10, 2, 1, RULE);
                 continue;
             }
-            boolean selected = id == draft.selected();
+            boolean selected = id == (margin == null ? draft.selected() : margin.focus());
             box(g, a, b, 42, 21, over == LINE + id ? TITLE : selected ? 0xFFBDD1AA : PAPER);
             if (selected) box(g, a, b, 2, 21, WRITING);
             g.item(parts[id], a + 3, b + 2);
@@ -320,6 +454,18 @@ final class DocketDesk extends Screen implements WorkshopSurface {
             box(g, 166, 66, 129, 23, PAPER);
             middle(g, tr("newDraft"), 166, 72, 129, INK);
         }
+        if (estimate) {
+            box(g, 165, 128, 132, 18, over == ESTIMATE ? TITLE : RULE);
+            middle(g, tr(pending != null ? "checking" : "resume"), 166, 133, 130, WRITING);
+        } else dial(g, over);
+        int pencil = draft.size() == 0 ? RULE : over == USE ? 0xFF145C54 : 0xFF277163;
+        box(g, 247, 150, 50, 23, pencil);
+        box(g, 248, 171, 48, 2, draft.size() == 0 ? RULE : INK);
+        middle(g, tr("apply"), 248, 156 + (over == USE && pressed == USE ? 1 : 0), 48, draft.size() == 0 ? INK : PAPER);
+        text(g, tr("total", draft.total(), draft.cases()), 165, 156, 80, INK);
+    }
+
+    private void dial(GuiGraphicsExtractor g, int over) {
         text(g, tr("qty"), 165, 133, 30, INK);
         box(g, 197, 128, 100, 18, INK);
         box(g, 215, 129, 64, 16, draft.typing() || over == FIELD ? 0xFF315453 : NAVY);
@@ -333,14 +479,18 @@ final class DocketDesk extends Screen implements WorkshopSurface {
             box(g, a + 4, 136, 8, 2, active ? INK : PAPER);
             if (i == 1) box(g, a + 7, 133, 2, 8, active ? INK : PAPER);
         }
-        int pencil = draft.size() == 0 ? RULE : over == USE ? 0xFF145C54 : 0xFF277163;
-        box(g, 247, 150, 50, 23, pencil);
-        box(g, 248, 171, 48, 2, draft.size() == 0 ? RULE : INK);
-        middle(g, tr("apply"), 248, 156 + (over == USE && pressed == USE ? 1 : 0), 48, draft.size() == 0 ? INK : PAPER);
-        text(g, tr("total", draft.total(), draft.cases()), 165, 156, 80, INK);
     }
 
     private void help(GuiGraphicsExtractor g, int over) {
+        if (over == ESTIMATE) {
+            g.setTooltipForNextFrame(tr(margin != null || pending != null ? "resume"
+                    : draft.size() == 0 ? "newDraft" : "estimateHelp"), g.mouseX(), g.mouseY());
+            return;
+        }
+        if (margin != null && over != BACK && over != USE) {
+            if (!margin.detail(g, over)) g.setTooltipForNextFrame(margin.help(over), g.mouseX(), g.mouseY());
+            return;
+        }
         if (over < TABS || over >= LINE && over < BACK) {
             int id = over < TABS ? over : over - LINE;
             int have = KitOrder.carrying(pack, parts[id].getItem()), n = draft.quantity(id);
@@ -351,6 +501,7 @@ final class DocketDesk extends Screen implements WorkshopSurface {
             return;
         }
         Component label = switch (over) {
+            case LOOKUP -> tr("lookup");
             case BACK -> tr("close");
             case RESTORE -> tr("undo");
             case CLEAR -> tr("wipe");

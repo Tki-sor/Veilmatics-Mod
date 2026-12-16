@@ -226,7 +226,7 @@ public final class WorkshopItemTooltips {
                 about(ROCK_CONDENSER_ITEM, "material", "couple"),
                 about(THERMOPILE_ITEM, "supply", "control", "casing"),
                 about(SPILL_WEIR_ITEM, "connect", "adjust", "topoff"),
-                about(PENSTOCK_ITEM, "join", "tap", "stock"),
+                about(PENSTOCK_ITEM, "join", "tap", "stock", "gate"),
                 about(HEAT_BRIDGE_ITEM),
                 about(RIDGE_TURBINE_ITEM, "survey"),
                 about(FOLDWING_TURBINE_ITEM, "sweep", "survey", "power")

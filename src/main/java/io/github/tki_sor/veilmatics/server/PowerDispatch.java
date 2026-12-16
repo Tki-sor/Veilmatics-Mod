@@ -187,7 +187,7 @@ final class PowerDispatch {
             if (state.getBlock() instanceof SteamGeneratorBlock)
                 released = commit ? SteamGeneratorBlock.draw(level, pos, output) : SteamGeneratorBlock.canDraw(level, pos, output);
             else if (state.getBlock() instanceof MoonCellGeneratorBlock)
-                released = MoonCellGeneratorBlock.supply(level, pos, output, inventoryOwner, commit, reserved);
+                released = MoonCellGeneratorBlock.supplyTerminal(level, pos, output, inventoryOwner, commit, reserved);
             else return 0;
             if (released) reserve += Electrical.STORAGE_STEP_J;
         }
@@ -197,6 +197,8 @@ final class PowerDispatch {
             if (!live.is(state.getBlock()) || !EnergyBuffer.storeRemainder(level, pos, live, reserve - delivered)) return 0;
             // A 2 kW load takes four draws to spend one 4 kJ release. Keep the
             // shaft live for each paid draw, not for probes or an idle reserve.
+            if (live.getBlock() instanceof MoonCellGeneratorBlock
+                    && level.getBlockEntity(pos) instanceof MoonArmature rotor) rotor.deliver(level, now, delivered);
             if (live.getBlock() instanceof SteamGeneratorBlock
                     && level.getBlockEntity(pos) instanceof ProcessBuffer boiler) {
                 boiler.deliverSteam(now, delivered);

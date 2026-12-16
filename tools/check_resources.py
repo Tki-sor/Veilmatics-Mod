@@ -380,6 +380,8 @@ def check_blockstates():
     horizontal("sunwell", lambda: ["sunwell"])
     horizontal("dusk_glass", lambda: ["dusk_glass"])
     horizontal("demand_watch", lambda powered: ["demand_watch"], powered=boolean)
+    require(load(ASSETS / "items/moon_cell_generator.json")["model"]["model"] == "veilmatics:block/moon_cell_generator_carried",
+            "The cell generator should show all five coils in item and JEI previews")
     horizontal("moon_lens", lambda: ["moon_lens"])
     compare("moon_carousel", lambda powered: [
         rotation("moon_carousel_hold" if powered else "moon_carousel")], powered=boolean)
@@ -636,11 +638,12 @@ def check_blockstates():
         *(rotation("steam_duct_arm" if faces[side] else "steam_duct_stop", *angles)
           for side, angles in branches.items())
     ], closed=boolean, **{side: boolean for side in branches})
-    compare("penstock", lambda **faces: [
+    compare("penstock", lambda shut, powered, **faces: [
         rotation("penstock"),
         *(rotation("penstock_port", *branches[side]) for side in DIRECTIONS if faces[side]),
-        *(rotation("penstock_cap", *branches[side]) for side in ("up", "down") if not faces[side])
-    ], **{side: boolean for side in branches})
+        *(rotation("penstock_cap", *branches[side]) for side in ("up", "down") if not faces[side]),
+        *([rotation("penstock_brake")] if shut or powered else [])
+    ], shut=boolean, powered=boolean, **{side: boolean for side in branches})
     compare("fluid_pipe", lambda joint, span, **faces: [
         rotation("fluid_pipe_span", *(branches["north" if faces["north"] else "east" if faces["east"] else "down"]))
     ] if span else [

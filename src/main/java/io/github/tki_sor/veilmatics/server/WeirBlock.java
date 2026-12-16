@@ -101,6 +101,7 @@ public final class WeirBlock extends Block implements EnergyBuffer.Host, PowerPr
         if (inlet == blue || inlet == amber || blue == amber) return Stage.CROSS;
         var lift = FluidLine.gravity(level,pos.relative(inlet),inlet.getOpposite());
         if (lift == null) return Stage.TANK;
+        if (lift.closed()) return Stage.OFF;
         var seat = lift.seat();
         var source = lift.line();
         var tank = ProcessBuffer.get(level,seat,false);

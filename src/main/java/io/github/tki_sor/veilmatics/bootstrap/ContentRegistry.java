@@ -430,7 +430,7 @@ public final class ContentRegistry {
             ENTITIES.register("stock_gate", () -> new BlockEntityType<>(StockGateEntity::new, STOCK_GATE.get()));
 
     public static final DeferredBlock<MoonCellGeneratorBlock> MOON_CELL_GENERATOR = BLOCKS.registerBlock(
-            "moon_cell_generator", MoonCellGeneratorBlock::new, ContentRegistry::machine);
+            "moon_cell_generator", MoonCellGeneratorBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> MOON_CELL_GENERATOR_ITEM = ITEMS.registerSimpleBlockItem(MOON_CELL_GENERATOR);
 
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<SiteCaseItem.Contents>> CASE_PARTS =

@@ -100,6 +100,7 @@ public final class WaterLineOverlay {
             if (!FluidPipeBlock.coupled(state, face)) return 0;
             return SaddlePipeBlock.passage(face) == SaddlePipeBlock.upper(state) ? 1 : -1;
         }
+        if (state.getBlock() instanceof PenstockBlock && PenstockBlock.closed(state)) return 0;
         if (state.getBlock() instanceof FluidPipeBlock || state.getBlock() instanceof PenstockBlock)
             return state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(face)) ? 1 : 0;
         if (state.getBlock() instanceof ShuttleValveBlock) return ShuttleValveBlock.passes(state, face) ? 1 : 0;

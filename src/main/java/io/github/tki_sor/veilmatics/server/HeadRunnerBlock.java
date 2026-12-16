@@ -120,6 +120,7 @@ public final class HeadRunnerBlock extends Block implements EnergyBuffer.Host, P
         if (feed == spout) return Stage.LOOP;
         var lift = FluidLine.gravity(level,pos.relative(feed),feed.getOpposite());
         if (lift == null) return Stage.SEAT;
+        if (lift.closed()) return Stage.HOLD;
         var seat = lift.seat();
         var supply = lift.line();
         var tank = ProcessBuffer.get(level, seat, false);

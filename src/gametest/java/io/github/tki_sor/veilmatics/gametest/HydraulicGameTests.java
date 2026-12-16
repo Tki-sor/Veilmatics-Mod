@@ -909,6 +909,23 @@ public final class HydraulicGameTests {
             t.setBlock(turbine.above(),PENSTOCK.get());
         }).thenExecuteAfter(21,()->{
             t.assertTrue(stored(t,lower)>500,"reconnected bottom tap");
+            t.setBlock(turbine.above().south(),Blocks.REDSTONE_BLOCK);
+        }).thenExecuteAfter(12,()->{
+            t.assertTrue(t.getBlockState(turbine.above()).getValue(
+                    io.github.tki_sor.veilmatics.server.PenstockBlock.POWERED),"red pilot closes bottom only");
+            t.assertValueEqual(stored(t,lower),1000,"lower wheel held closed");
+            t.assertValueEqual(stored(t,amber),2375,"upper keeps drawing");
+            t.setBlock(turbine.above(),t.getBlockState(turbine.above()).setValue(
+                    io.github.tki_sor.veilmatics.server.PenstockBlock.SHUT,true));
+            t.setBlock(turbine.above().south(),Blocks.AIR);
+        }).thenExecuteAfter(20,()->{
+            t.assertTrue(!t.getBlockState(turbine.above()).getValue(
+                    io.github.tki_sor.veilmatics.server.PenstockBlock.POWERED),"red pilot released");
+            t.assertValueEqual(stored(t,lower),1000,"local latch survives signal release");
+            t.setBlock(turbine.above(),t.getBlockState(turbine.above()).setValue(
+                    io.github.tki_sor.veilmatics.server.PenstockBlock.SHUT,false));
+        }).thenExecuteAfter(22,()->{
+            t.assertTrue(stored(t,lower)>1000,"unlock both keys");
             var site=t.absolutePos(header);
             var tank=t.getBlockState(header);
             t.assertTrue(MachinePorts.resolve(level,site,tank).with(MachinePorts.Role.WATER,EAST)

@@ -57,6 +57,23 @@
         "model": "veilmatics:block/penstock_cap",
         "x": 90
       }
+    },
+    {
+      "when": {
+        "shut": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/penstock_brake"
+      }
+    },
+    {
+      "when": {
+        "shut": "false",
+        "powered": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/penstock_brake"
+      }
     }
   ]
 }

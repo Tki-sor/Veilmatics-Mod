@@ -35,13 +35,13 @@ final class CarouselPlate extends ProcessPlate {
     private static final int FULL = PhaseWheel.SEATS;
     private int lastEnergy = -1;
     private Component energy = Component.empty();
-    private static final Component[] TALLY = new Component[FULL+1];
+    private static final Component[][] TALLY = new Component[FULL+1][FULL+1];
     private static final Component[] FIT = new Component[FULL+1];
     private static final Component[][] CLOCK = new Component[3][FULL+1];
     private static final Component STOP = text("luna.lock"), FREE = text("luna.run");
     static {
         for (int i = 0; i <= FULL; i++) {
-            TALLY[i] = Component.literal(Integer.toString(i));
+            for (int full = 0; full <= i; full++) TALLY[i][full] = Component.literal(full + "/" + i);
             FIT[i] = Component.literal("×" + i);
             CLOCK[0][i] = duration(MoonBench.dawn(i));
             CLOCK[1][i] = duration(MoonBench.discharge(i, false));
@@ -179,7 +179,7 @@ final class CarouselPlate extends ProcessPlate {
             energy = Component.literal(EngineeringUnits.energy(total));
             lastEnergy = total;
         }
-        ProcessArt.text(g,TALLY[PhaseWheel.charged(p.wheel())],X,Y-10,23,MOON);
+        ProcessArt.text(g,TALLY[count()][PhaseWheel.charged(p.wheel())],X,Y-10,23,MOON);
         ProcessArt.text(g,energy,X,Y+2,28,lit);
         for (int i = 0; i < MoonCycle.CAPACITY; i++) {
             int x = 6 + i*5;

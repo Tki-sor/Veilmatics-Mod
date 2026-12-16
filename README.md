@@ -23,6 +23,8 @@
 
 **接着让旧厂用上电。** 打开[工业篇五项任务](docs/Industry.md)，用蒸汽发电机和铜缆给电解槽供电。第一片蚀刻晶片造装配机，第二片用来自动装出两个空匣。把匣子送回旧厂，充能、换匣，等同一台灌注机交付魔钢。完成后按 `K` 翻到[四工位回匣图](docs/Industry.md#loop)，试着用一批铜缆接通整间厂房。
 
+**想挑一条能自己验货的产线？** 试试[双槽分水、混矿湿选和结锭](docs/FactoryViews.md)。先停掉一台电解槽，看三通另一边能否继续送水。再投粗铁、粗铜各 5 份，看两条带如何凑出各 4 锭，最后那几粒为什么要晚一步才到。文中附格位、接线、用水用电和实机读数。
+
 ![开拓营地](docs/screenshots/frontier-camp.png)
 
 [新建世界](docs/screenshots/frontier-create.png) · [开拓手册](docs/screenshots/frontier-guide.png) · [物流连接](docs/screenshots/frontier-belt.png)
