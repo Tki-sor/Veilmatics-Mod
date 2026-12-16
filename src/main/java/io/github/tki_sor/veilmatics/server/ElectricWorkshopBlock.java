@@ -116,6 +116,11 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         return mode == AUTO ? null : Component.translatable(STATUS + "mode." + recipe(mode).key);
     }
 
+    int lockedProductId(BlockState state) {
+        int mode = state.getValue(recipeProperty());
+        return mode == AUTO ? 0 : Item.getId(recipe(mode).product());
+    }
+
     public @Nullable Item lockedSample(BlockState state) {
         if (!state.is(this)) return null;
         int mode = state.getValue(recipeProperty());
@@ -167,7 +172,15 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         } finally {
             if (tank != null) tank.checkingOutputs = false;
         }
-        boolean produced = cycle.mode != AUTO && cycle.phase.equals(recipe(cycle.mode).key);
+        Recipe active = cycle.mode == AUTO ? null : recipe(cycle.mode);
+        boolean produced = active != null && cycle.phase.equals(active.key);
+        if (tank != null && active != null && !cycle.phase.equals("unloaded") && !cycle.phase.equals("paused")) {
+            // Only the charged-cell path sets assemblyTicks. Its one accepted
+            // stroke releases four chips, not four separate electric batches.
+            boolean cell = cycle.assemblyTicks > 0 || cycle.phase.startsWith("quad_");
+            int delivered = !produced ? 0 : cell ? CHIPS_PER_CELL : active.outputAmount;
+            WorkshopMeter.observe(tank, level.getGameTime(), active.product(), delivered, !cell);
+        }
         boolean blockedResidue = switch (cycle.phase) {
             case "byproduct", "iron_byproduct", "plate_byproduct", "nugget_drop_wait", "flux_full", "quad_return" -> true;
             default -> false;

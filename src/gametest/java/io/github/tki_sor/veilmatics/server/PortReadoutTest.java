@@ -273,6 +273,14 @@ public final class PortReadoutTest {
                 .thenExecuteAfter(60, () -> {
                     test.assertTrue(supply.isEmpty() && legacy.countItem(charged.getItem()) == 1, "仅从重设的仓储面取匣");
                     test.assertValueEqual(product.countItem(ARCANE_CHIP.get()), 4, "首批四联完工");
+                    var glance = WorkshopMeter.read(level, pos, false);
+                    var actual = WorkshopMeter.read(level, pos);
+                    test.assertTrue(glance.itemId() == net.minecraft.world.item.Item.getId(ARCANE_CHIP.get())
+                            && glance.watts() == -1 && glance.items() == 0 && glance.sampleTicks() == 0,
+                            "悬停只回报正在制作的芯片");
+                    test.assertTrue(actual.itemId() == glance.itemId() && actual.items() == 4
+                            && actual.batches() == 1 && actual.watts() == -1,
+                            "四联交付一批四件，不虚报电网输入");
                     test.assertValueEqual(returns.countItem(MOON_CELL.get()), 1, "首批退空匣");
                     test.setBlock(SITE.below(), Blocks.AIR);
                     test.assertTrue(WorkshopHatch.accepts(level, buffer, Direction.DOWN, charged, true), "带送一匣");
@@ -318,6 +326,25 @@ public final class PortReadoutTest {
         test.assertFalse(PortReadout.allowed(player, read), "未进入工厂视角");
         WorkshopReach.update(player.getAttribute(Attributes.BLOCK_INTERACTION_RANGE), true);
         test.assertTrue(PortReadout.allowed(player, read), "近处可读朝向");
+        var inspect = new Probe(pos, 9, ELECTROLYSIS.ordinal(), 0, true);
+        test.assertTrue(PortReadout.allowed(player, inspect), "选中同一设备可计量");
+        test.assertFalse(PortReadout.allowed(player, new Probe(pos, 9, ELECTROLYSIS.ordinal(), 1, true)),
+                "读数请求不得同时打开面板");
+        var atRest = WorkshopMeter.read(level, pos, false);
+        test.assertTrue(atRest.equals(WorkshopMeter.Reading.NONE), "空机悬停不猜产物或负荷");
+        var wire = io.netty.buffer.Unpooled.buffer();
+        try {
+            for (var entry : new WorkshopMeter.Reading[]{atRest, new WorkshopMeter.Reading(7,0,80,0,0),
+                    new WorkshopMeter.Reading(8,2000,80,2,2), new WorkshopMeter.Reading(1000,-1,53,4,1)}) {
+                wire.clear();
+                PortReadout.READING.encode(wire, entry);
+                test.assertTrue(wire.readableBytes() <= 7, "增量读数保持紧凑");
+                test.assertTrue(PortReadout.READING.decode(wire).equals(entry) && !wire.isReadable(),
+                        "额定不适用、实测零、连产和满匣各自保真");
+            }
+        } finally {
+            wire.release();
+        }
         int count = ELECTROLYSIS.roles().size();
         for (int row = 1; row <= count; row++) {
             test.assertTrue(PortReadout.allowed(player, new Probe(pos, 9, ELECTROLYSIS.ordinal(), row)), "可查看第 " + row + " 行");
@@ -330,6 +357,7 @@ public final class PortReadoutTest {
         test.setBlock(SITE.south(), Blocks.STONE);
         test.setBlock(SITE.south().above(), Blocks.STONE);
         test.assertFalse(PortReadout.allowed(player, read), "不可隔墙读取");
+        test.assertFalse(PortReadout.allowed(player, inspect), "不可隔墙读功率与产出");
         test.setBlock(SITE.south(), Blocks.AIR);
         test.setBlock(SITE.south().above(), Blocks.AIR);
         player.setPos(near.add(12, 0, 0));

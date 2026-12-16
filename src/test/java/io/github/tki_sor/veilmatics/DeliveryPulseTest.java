@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics;
 
 import io.github.tki_sor.veilmatics.simulation.DeliveryPulse;
+import io.github.tki_sor.veilmatics.simulation.MachineOutput;
 import java.util.Random;
 
 public final class DeliveryPulseTest {
@@ -65,5 +66,51 @@ public final class DeliveryPulseTest {
             }
         }
         System.out.println("Belt readout agrees with the 120,000 tick transfer ledger");
+        machineReceipts();
+    }
+    /// The control loop may idle; there is no implicit production between observations.
+    private static void machineReceipts() {
+        var meter = new MachineOutput();
+        check(meter.sampleTicks(10) == 0 && meter.items(10) == 0);
+        meter.observe(17, 1, 0, true);
+        meter.observe(27, 1, 8, true);
+        meter.observe(27, 1, 8, true);
+        check(meter.items(27) == 8 && meter.batches(27) == 1 && meter.sampleTicks(27) == 11);
+        meter.observe(57, 1, 0, true);
+        check(meter.items(106) == 8 && meter.sampleTicks(106) == 80 && meter.items(107) == 0);
+        meter.observe(117, 2, 4, false);
+        check(meter.itemId() == 2 && !meter.wired() && meter.batches(117) == 1 && meter.items(117) == 4);
+        meter.observe(127, 3, 0, true);
+        check(meter.batches(127) == 0 && meter.sampleTicks(127) == 1 && meter.wired());
+        meter.observe(11, 3, 1, true);
+        check(meter.sampleTicks(11) == 1 && meter.items(11) == 1 && meter.sampleTicks(91) == 0);
+
+        final int steps = 120_000;
+        int[] issued = new int[steps];
+        Random random = new Random(3107);
+        int product = 7, first = 0, last = -1;
+        for (int now = 0, at = 0; now < steps; now++) {
+            if (now == at) {
+                if (random.nextInt(31) == 0) {
+                    first = now;
+                    product++;
+                }
+                if (now - last >= MachineOutput.TICKS) first = now;
+                int quantity = random.nextBoolean() ? 0 : 1 << random.nextInt(4);
+                issued[now] = quantity;
+                meter.observe(now, product, quantity, true);
+                last = now;
+                at += random.nextInt(17) == 0 ? 100 : 10 + random.nextInt(5);
+            }
+            int items = 0, batches = 0;
+            for (int j = Math.max(first, now - MachineOutput.TICKS + 1); j <= now; ++j) {
+                items += issued[j];
+                if (issued[j] > 0) batches++;
+            }
+            int observed = now - last >= MachineOutput.TICKS ? 0 : Math.min(MachineOutput.TICKS, now - first + 1);
+            if (meter.items(now) != items || meter.batches(now) != batches || meter.sampleTicks(now) != observed
+                    || meter.itemId() != product) throw new AssertionError("Machine ledger at tick " + now);
+        }
+        System.out.println("Primary output matches 120,000 receipt ticks including stops, selection changes and skips");
     }
 }

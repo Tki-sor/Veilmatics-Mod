@@ -2,14 +2,18 @@ package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
 import java.util.Map;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.PipeBlock;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jspecify.annotations.Nullable;
 
 /// North-facing bench, sight glass, two side clamps and the rear rectifier.
 /// Only the fixed shell participates in collisions; raising a plate cannot move an entity.
-final class CellEnvelope {
+public final class CellEnvelope {
     private static final Map<Direction, VoxelShape> FACES = Shapes.rotateHorizontal(Shapes.or(
             Block.box(0, 0, 0, 16, 3, 16),
             Block.box(1, 3, 1, 15, 10, 12),
@@ -26,7 +30,29 @@ final class CellEnvelope {
             Block.box(10, 12, 4, 14, 15, 10),
             Block.box(6, 14, 9, 10, 16, 13)));
 
+    private static final Direction[] CHECK_ORDER = {
+            Direction.DOWN, Direction.WEST, Direction.EAST, Direction.NORTH, Direction.SOUTH, Direction.UP
+    };
+
     private CellEnvelope() {}
+
+    /// The server has already resolved the configurable MEDIUM face when it baked the
+    /// neighbour's connection mask. Do not guess from the machine's default port, query
+    /// inventories, or follow a pipe beyond this one shared face. No client-side network.
+    public static @Nullable Direction connectedPipe(Level level, BlockPos cell, int ceiling) {
+        var cursor = new BlockPos.MutableBlockPos();
+        for (Direction side : CHECK_ORDER) {
+            cursor.setWithOffset(cell, side);
+            if (cursor.getY() > ceiling || !level.isInWorldBounds(cursor)) continue;
+            boolean across = (cell.getX() >> 4) != (cursor.getX() >> 4)
+                    || (cell.getZ() >> 4) != (cursor.getZ() >> 4);
+            if (across && !level.hasChunkAt(cursor)) continue;
+            var pipe = level.getBlockState(cursor);
+            if (pipe.getBlock() instanceof FluidPipeBlock
+                    && pipe.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(side.getOpposite()))) return side;
+        }
+        return null;
+    }
 
     static int outlets(MachinePorts ports, boolean blockedResidue) {
         Direction front = ports.front();
@@ -35,7 +61,7 @@ final class CellEnvelope {
         return main.pack(waste, blockedResidue);
     }
 
-    private static Port port(Direction front, Direction side) {
+    public static Port port(Direction front, Direction side) {
         if (side == Direction.UP) return Port.UP;
         if (side == Direction.DOWN) return Port.DOWN;
         if (side == front) return Port.FRONT;

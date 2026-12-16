@@ -1,0 +1,30 @@
+package io.github.tki_sor.veilmatics.client;
+
+import snownee.jade.api.BlockAccessor;
+import snownee.jade.api.IWailaClientRegistration;
+import snownee.jade.api.IWailaPlugin;
+import snownee.jade.api.WailaPlugin;
+
+/// Optional, observation-only integration. Never move the player's overlay or
+/// replace Jade's camera ray with the workstation's independent picking ray.
+@WailaPlugin
+public final class WorkshopJade implements IWailaPlugin {
+    @Override
+    public void registerClient(IWailaClientRegistration registry) {
+        FactoryLabels.identificationAvailable();
+        registry.addAfterRenderCallback((box, animation, graphics, accessor) -> {
+            if (animation.showHideAlpha <= 0 || animation.alpha <= 0 || !WorkshopDock.visible()) return;
+            var current = animation.rect;
+            var expected = animation.expectedRect;
+            var bounds = FactorySpace.swept(graphics.guiWidth(), graphics.guiHeight(),
+                    current.getX(), current.getY(), current.getRight(), current.getBottom(),
+                    expected.getX(), expected.getY(), expected.getRight(), expected.getBottom());
+            if (bounds == null) return;
+            // During fade-out the old tooltip is still an obstacle, not a label
+            // for a new target. Keep the full machine name until it is legible.
+            var pos = accessor instanceof BlockAccessor block && animation.showHideAlpha >= .85F
+                    ? block.getPosition() : null;
+            FactoryLabels.identification(bounds, pos);
+        });
+    }
+}
