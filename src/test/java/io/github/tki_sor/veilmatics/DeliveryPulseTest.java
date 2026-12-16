@@ -69,7 +69,50 @@ public final class DeliveryPulseTest {
         machineReceipts();
     }
     /// The control loop may idle; there is no implicit production between observations.
+    private static void steadyRhythm() {
+        var press = new MachineOutput();
+        for (int tick = 0; tick < 1_200; tick++) {
+            if (tick % 60 == 0) press.observe(tick, 1, 1, false);
+            check(press.milliItemsPerMinute(tick) == (tick < 60 ? 0 : 20_000));
+        }
+        check(press.items(1_140) == 2 && press.items(1_199) == 1);
+        check(press.milliItemsPerMinute(1_206) == 0 && press.items(1_206) == 1);
+        press.observe(1_220, 1, 1, false);
+        check(press.milliItemsPerMinute(1_220) == 0);
+        press.observe(1_280, 1, 1, false);
+        check(press.milliItemsPerMinute(1_280) == 20_000);
+        press.interrupt();
+        check(press.milliItemsPerMinute(1_280) == 0 && press.items(1_280) == 2);
+
+        var shop = new MachineOutput();
+        for (int tick = 0; tick <= 240; tick += 10) {
+            shop.observe(tick, 3, tick % 80 == 0 ? 1 : 0, true);
+            check(shop.milliItemsPerMinute(tick) == (tick < 80 ? 0 : 15_000));
+        }
+        shop.observe(280, 3, 1, true);
+        check(shop.milliItemsPerMinute(280) == 30_000);
+        shop.observe(300, 3, 1, true);
+        check(shop.milliItemsPerMinute(300) == 60_000);
+        shop.observe(310, 3, 0, false);
+        check(shop.milliItemsPerMinute(310) == 0);
+        shop.observe(340, 3, 4, false);
+        check(shop.milliItemsPerMinute(340) == 0 && shop.items(340) == 6);
+        shop.observe(380, 3, 4, false);
+        check(shop.milliItemsPerMinute(380) == 120_000 && shop.batches(380) == 2);
+        shop.observe(420, 3, 1, false);
+        check(shop.milliItemsPerMinute(420) == 0);
+        shop.observe(460, 4, 1, false);
+        check(shop.milliItemsPerMinute(460) == 0 && shop.items(460) == 1);
+        shop.observe(500, 4, 1, false);
+        shop.observe(542, 4, 1, false);
+        check(shop.milliItemsPerMinute(542) == 29_268);
+        shop.observe(5, 4, 1, false);
+        check(shop.milliItemsPerMinute(5) == 0 && shop.items(5) == 1);
+        System.out.println("Live pace uses completed hands: 60t press, 80/40/20t furnace, four-up and interrupted production");
+    }
+
     private static void machineReceipts() {
+        steadyRhythm();
         var meter = new MachineOutput();
         check(meter.sampleTicks(10) == 0 && meter.items(10) == 0);
         meter.observe(17, 1, 0, true);

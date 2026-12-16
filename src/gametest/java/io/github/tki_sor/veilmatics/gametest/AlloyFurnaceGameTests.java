@@ -94,6 +94,7 @@ public final class AlloyFurnaceGameTests {
                     test.assertValueEqual(row.watts(), -1, "燃料冶炼无电表");
                     test.assertValueEqual(row.items(), 1, "正好四秒前的上一张板已移出窗口");
                     test.assertValueEqual(row.sampleTicks(), 80, "连续两炉样本已满");
+                    test.assertValueEqual(row.milliItemsPerMinute(), 15_000, "连续 80 刻一炉，恰好 15 张每分");
                 })
                 .thenWaitUntil(() -> test.assertValueEqual(output.countItem(steel), 4, "一份煤应产四张钢板"))
                 .thenExecuteAfter(30, () -> {
@@ -101,6 +102,8 @@ public final class AlloyFurnaceGameTests {
                     test.assertBlockProperty(POS, AlloyFurnaceBlock.HEAT, 0);
                     test.assertBlockProperty(POS, AlloyFurnaceBlock.PROGRESS, 0);
                     test.assertValueEqual(input.countItem(iron), 1, "断燃料时不取第五张板");
+                    test.assertValueEqual(WorkshopMeter.read(test.getLevel(), test.absolutePos(POS)).milliItemsPerMinute(),
+                            0, "断燃料时撤下节拍");
                     fuel.setItem(0, new ItemStack(Items.CHARCOAL, 2));
                 })
                 .thenWaitUntil(() -> test.assertValueEqual(output.countItem(steel), 5, "木炭应接替煤继续生产"))

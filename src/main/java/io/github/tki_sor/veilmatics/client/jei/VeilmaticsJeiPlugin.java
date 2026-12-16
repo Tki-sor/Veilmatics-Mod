@@ -6,6 +6,7 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.client.Fieldbook;
 import io.github.tki_sor.veilmatics.client.MachinePortsScreen;
+import io.github.tki_sor.veilmatics.server.PowerProbeItem;
 import java.util.List;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
@@ -16,6 +17,7 @@ import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -54,6 +56,22 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
         var collector = new ItemStack(ContentRegistry.AMETHYST_COLLECTOR_ITEM.get());
         registration.addItemStackInfo(List.of(collector, new ItemStack(Items.AMETHYST_SHARD)),
                 text("source.amethyst", collector.getHoverName()));
+        fitting(registration, Items.BARREL, "store");
+        fitting(registration, ContentRegistry.WORK_LAMP_ITEM.get(), "light");
+        fitting(registration, ContentRegistry.GUARD_RAIL_ITEM.get(), "brace");
+    }
+
+    /// Both finishes and the tool lead to JEI's information tab. There is
+    /// no crafting recipe to transfer, nor is the probe an ingredient.
+    private static void fitting(IRecipeRegistration registration, Item plain, String use) {
+        var stock = new ItemStack(plain);
+        var alternate = PowerProbeItem.alternateCasing(stock);
+        if (alternate == null) return;
+        var fitted = new ItemStack(alternate);
+        var probe = new ItemStack(ContentRegistry.POWER_PROBE.get());
+        registration.addItemStackInfo(List.of(stock, fitted, probe),
+                text("fitting.exchange", stock.getHoverName(), fitted.getHoverName()),
+                text("fitting.action", probe.getHoverName()), text("fitting." + use));
     }
 
     @Override public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {

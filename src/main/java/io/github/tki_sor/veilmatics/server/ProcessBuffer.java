@@ -140,6 +140,9 @@ public final class ProcessBuffer extends EnergyBuffer {
                 && unit.outlets == outlets && unit.faultPort == faultPort) return;
         long now = level.getGameTime();
         if (unit.sampleTick == now && unit.lamp == RUNNING && mode != RUNNING) return;
+        // No new delivery interval spans a change of stock, water, redstone or a jam.
+        // A real but limited power feed may still deliver steadily at a slower rate.
+        if (mode != RUNNING && mode != UNPOWERED && unit.output != null) unit.output.interrupt();
         unit.sampleTick = now;
         unit.lamp = mode;
         unit.faultPort = faultPort;

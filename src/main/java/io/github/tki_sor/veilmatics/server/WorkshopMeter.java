@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.simulation.MachineOutput;
+import io.github.tki_sor.veilmatics.simulation.press.PressRule;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -24,7 +25,12 @@ public final class WorkshopMeter {
 
     /// A zero item means no known product. A negative wattage means no grid meter,
     /// not a measured idle machine. Neither reading is a nominal nameplate rate.
-    public record Reading(int itemId, int watts, int sampleTicks, int items, int batches) {
+    /// A zero cadence is unknown or interrupted, not a zero-speed measurement.
+    public record Reading(int itemId, int watts, int sampleTicks, int items, int batches, int milliItemsPerMinute) {
+        public Reading(int itemId, int watts, int sampleTicks, int items, int batches) {
+            this(itemId, watts, sampleTicks, items, batches, 0);
+        }
+
         public static final Reading NONE = new Reading(0, -1, 0, 0, 0);
     }
 
@@ -74,7 +80,12 @@ public final class WorkshopMeter {
             int iron = Item.getId(ContentRegistry.IRON_PLATE.get());
             if (!meter) return name(iron);
             var receipts = PRESSES.get(chunk(level, pos));
-            return reading(iron, -1, now, receipts == null ? null : receipts.get(pos.asLong()));
+            var history = receipts == null ? null : receipts.get(pos.asLong());
+            // One retry is normal when recharging the motor. An empty bed after two
+            // retry periods is no longer operating; keep the real recent receipts.
+            boolean empty = history != null && state.getValue(MechanicalPressBlock.PROGRESS) == PressRule.EMPTY
+                    && now - history.lastStepTick() >= 2 * MechanicalPressBlock.RETRY_TICKS;
+            return reading(iron, -1, now, history, empty);
         }
         boolean furnace = block instanceof AlloyFurnaceBlock;
         if (!furnace && !(block instanceof ElectricWorkshopBlock)) return Reading.NONE;
@@ -93,16 +104,17 @@ public final class WorkshopMeter {
         if (furnace) {
             if (watts == 0 && !(buffer instanceof ProcessBuffer tank && tank.recipe() == 1)) watts = -1;
         } else if (history != null && !history.wired()) watts = -1;
-        return reading(product, watts, now, history);
+        return reading(product, watts, now, history, false);
     }
 
     private static Reading name(int product) {
         return product == 0 ? Reading.NONE : new Reading(product, -1, 0, 0, 0);
     }
 
-    private static Reading reading(int product, int watts, long now, @Nullable MachineOutput history) {
+    private static Reading reading(int product, int watts, long now, @Nullable MachineOutput history, boolean idle) {
         int sampled = history == null ? 0 : history.sampleTicks(now);
         if (sampled == 0) return new Reading(product, watts, 0, 0, 0);
-        return new Reading(product, watts, sampled, history.items(now), history.batches(now));
+        return new Reading(product, watts, sampled, history.items(now), history.batches(now),
+                idle ? 0 : history.milliItemsPerMinute(now));
     }
 }

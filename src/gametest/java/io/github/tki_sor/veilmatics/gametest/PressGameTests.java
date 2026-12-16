@@ -99,9 +99,13 @@ public final class PressGameTests {
                     test.assertValueEqual(meter.itemId(), Item.getId(ContentRegistry.IRON_PLATE.get()), "压床识别铁板");
                     test.assertValueEqual(meter.watts(), -1, "不为轴驱压床捏造电表");
                     test.assertValueEqual(meter.items(), 0, "完成待交不计产出");
+                    test.assertValueEqual(meter.milliItemsPerMinute(), 0, "堵料不捏造正常节拍");
                     output.clearContent();
                 })
                 .thenWaitUntil(() -> test.assertValueEqual(output.countItem(ContentRegistry.IRON_PLATE.get()), 8, "应产出八张铁板"))
+                .thenExecute(() -> test.assertValueEqual(
+                        WorkshopMeter.read(test.getLevel(), test.absolutePos(press)).milliItemsPerMinute(), 24_000,
+                        "稳定水轮每 50 刻交一板，不让四秒边界把 24/min 变成 15 或 30/min"))
                 .thenExecuteAfter(20, () -> {
                     test.assertContainerEmpty(press.south());
                     test.assertBlockProperty(press, MechanicalPressBlock.PROGRESS, PressRule.EMPTY);
@@ -110,6 +114,7 @@ public final class PressGameTests {
                     test.assertValueEqual(meter.sampleTicks(), 80, "连续压床覆盖四秒");
                     test.assertValueEqual(meter.items(), 2, "四秒仅包含近两件，不把总库存当产量");
                     test.assertValueEqual(meter.batches(), 2, "一批一张，不把冲次算作件数");
+                    test.assertValueEqual(meter.milliItemsPerMinute(), 0, "空床两次复查后仍保留件数，撤下节拍");
                     test.setBlock(press, Blocks.AIR);
                     test.setBlock(press, ContentRegistry.MECHANICAL_PRESS.get());
                     var replaced = WorkshopMeter.read(test.getLevel(), test.absolutePos(press));

@@ -15,7 +15,7 @@ public final class MachineOutput {
     private long first, last = -1;
     private long[] at;
     private final byte[] units = new byte[SLOTS];
-    private int next;
+    private int next, consecutive;
 
     /// A zero count is an observed machine step without a completed batch.
     /// Never call this for menu previews or neighbour checks.
@@ -25,20 +25,23 @@ public final class MachineOutput {
         if (itemId != product || tick < last || tick - last >= TICKS) {
             itemId = product;
             first = tick;
-            next = 0;
+            next = consecutive = 0;
             Arrays.fill(units, (byte) 0);
         } else if (tick == last) {
             return;
         }
+        if (this.wired != wired) interrupt();
         last = tick;
         this.wired = wired;
         if (count == 0) return;
         if (at == null) at = new long[SLOTS];
         at[next] = tick;
         units[next] = (byte) count;
+        consecutive = Math.min(SLOTS, consecutive + 1);
         next = (next + 1) % SLOTS;
     }
 
+    public long lastStepTick() { return last; }
     public int itemId() { return itemId; }
     public boolean wired() { return wired; }
 
@@ -50,6 +53,35 @@ public final class MachineOutput {
 
     public int items(long now) { return recent(now, false); }
     public int batches(long now) { return recent(now, true); }
+
+    /// Invalidate cadence without erasing units that really entered the outlet.
+    public void interrupt() { consecutive = 0; }
+
+    /// A press delivering every 60 ticks alternates between one and two sheets in
+    /// a rolling 80-tick window. Neither 15 nor 30/min is its observed pace. Use up
+    /// to four completed, comparable intervals, not the position of the window edge.
+    /// Zero means no defensible cadence; the caller can still report actual receipts.
+    public int milliItemsPerMinute(long now) {
+        if (consecutive < 2 || at == null || sampleTicks(now) == 0) return 0;
+        int index = (next + SLOTS - 1) % SLOTS;
+        long newest = at[index], oldest = newest;
+        int quantity = units[index], cycles = 0;
+        for (int n = 1; n < consecutive && n <= 4; n++) {
+            index = (index + SLOTS - 1) % SLOTS;
+            long period = oldest - at[index];
+            if (period < PowerWindow.TICKS || period > TICKS || units[index] != quantity) break;
+            // Do not average the previous drive or batch rhythm into a speed change.
+            if (cycles != 0 && Math.abs(period * cycles - (newest - oldest)) > cycles * PowerWindow.TICKS / 2) break;
+            oldest = at[index];
+            cycles++;
+        }
+        if (cycles == 0) return 0;
+        long elapsed = newest - oldest;
+        // A missed handoff retires the live speed even if the entry is still in history.
+        if (now - newest > Math.ceilDiv(elapsed, cycles) + PowerWindow.TICKS / 2) return 0;
+        long unitsPerMinute = (long) quantity * cycles * Electrical.TICKS_PER_SECOND * 60 * 1_000;
+        return (int) ((unitsPerMinute + elapsed / 2) / elapsed);
+    }
 
     private int recent(long now, boolean batches) {
         if (at == null || sampleTicks(now) == 0) return 0;

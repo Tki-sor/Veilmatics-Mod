@@ -226,6 +226,16 @@ def check_models(client):
     require(item_models == expected, f"Missing or unexpected item definitions: {sorted(item_models ^ expected)}")
     for name in sorted(expected):
         require("model" in load(ASSETS / f"items/{name}.json"), f"Missing item model: {name}")
+    # The loose tube really is hollow. A flat translucent sprite across either
+    # mouth turns into a solid plug when rendered among other inventory items.
+    require(load(ASSETS / "items/fluid_pipe.json")["model"]["model"] == "veilmatics:item/fluid_pipe",
+            "The loose pipe must not inherit a sealed world fitting")
+    tube = load(ASSETS / "models/item/fluid_pipe.json")
+    require(tube["textures"]["case"] == "veilmatics:block/fluid_pipe", "Pipe finishes must match the world")
+    for part in tube["elements"]:
+        low, high, faces = part["from"], part["to"], part["faces"]
+        if {"north", "south"} & faces.keys():
+            require(any(low[i] >= 10 or high[i] <= 6 for i in (0, 1)), "Inventory pipe has a blocked bore")
     # In-world UVs move at the transport cadence. The inventory sample has no powered drive.
     held = load(ASSETS / "items/belt.json")["model"]["model"]
     require(held == "veilmatics:item/belt", "Belt inventory model may not borrow the live block")
