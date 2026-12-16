@@ -76,6 +76,7 @@
   "factory.veilmatics.show_ports": "显示各面接口",
   "factory.veilmatics.close_ports": "收起接口",
   "factory.veilmatics.details": "查看接口详情",
+  "factory.veilmatics.focus": "检查%s  ·  %s",
   "factory.veilmatics.missing": "缺少%s",
   "factory.veilmatics.drawing": "耗电 %s",
   "factory.veilmatics.delivering": "发电 %s",

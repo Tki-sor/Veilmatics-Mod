@@ -374,14 +374,15 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
             if (role != null) {
                 var checked = menu.faultPort();
                 boolean stopped = MachineRoleLabels.fault(ports.type(),menu.mode(),role,checked);
+                SocketGlyph.of(ports.type(),role).draw(g,x+5,y+4,color);
                 if (stopped) {
-                    g.fill(x+3,y+3,x+5,y+9,0xFFFFB475);
-                    g.fill(x+3,y+11,x+5,y+13,0xFFFFB475);
-                } else g.fill(x+3,y+4,x+5,y+h-4,color);
-                if (menu.occupied(role)) g.fill(x+5,y+6,x+7,y+10,color);
+                    g.fill(x+1,y+3,x+3,y+9,0xFFFFB475);
+                    g.fill(x+1,y+11,x+3,y+13,0xFFFFB475);
+                }
+                if (menu.occupied(role)) g.fill(x+5,y+12,x+12,y+14,color);
                 var mark = MachineRoleLabels.relative(PortPlan.local(ports.front(),ports.side(role)));
-                int span = Math.min(39, font.width(mark)), room = w-17-span;
-                WorkshopHud.text(g,getMessage(),x+9,y+4,room,ink);
+                int span = Math.min(39, font.width(mark)), room = w-23-span;
+                WorkshopHud.text(g,getMessage(),x+15,y+4,room,ink);
                 WorkshopHud.text(g,mark,x+w-span-4,y+4,span,ports.side(role) != live.side(role) ? MARK : MUTED);
                 boolean paired = (role == Role.FEED || role == Role.REAGENT)
                         && (ports.type() == PortStencil.ELECTROLYSIS || ports.type() == PortStencil.ASSEMBLER)

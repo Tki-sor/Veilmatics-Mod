@@ -13,8 +13,21 @@ public final class WorkshopDockTest {
     private WorkshopDockTest() {}
 
     private static void checkPortWarnings() {
+        // Never rely exclusively on the tint for sockets that may sit on
+        // the same face. Every live role has a distinct geometric stamp.
+        for (var machine : PortStencil.values()) {
+            var used = java.util.EnumSet.noneOf(SocketGlyph.class);
+            for (var role : machine.roles()) check(used.add(SocketGlyph.of(machine,role)));
+        }
+        check(SocketGlyph.of(PortStencil.MOON,Role.FUEL) == SocketGlyph.BYPRODUCT);
+        check(SocketGlyph.of(PortStencil.ASSEMBLER,Role.MEDIUM) == SocketGlyph.CELL);
+        check(SocketGlyph.of(PortStencil.PUMP,Role.MEDIUM) == SocketGlyph.INTAKE);
+        check(SocketGlyph.of(PortStencil.ELECTROLYSIS,Role.MEDIUM) == SocketGlyph.WATER);
         for (var machine : PortStencil.values()) {
             for (var checked : machine.roles()) {
+                for (int warning : new int[]{ProcessBuffer.JAMMED, ProcessBuffer.DRY, ProcessBuffer.NO_STOCK})
+                    check(MachineRoleLabels.focused(machine, warning, checked) == checked);
+                check(MachineRoleLabels.focused(machine, ProcessBuffer.RUNNING, checked) == null);
                 for (var shown : machine.roles()) {
                     for (int mode : new int[]{ProcessBuffer.JAMMED, ProcessBuffer.DRY, ProcessBuffer.NO_STOCK})
                         check(MachineRoleLabels.fault(machine, mode, shown, checked) == (shown == checked));
@@ -22,6 +35,15 @@ public final class WorkshopDockTest {
                 }
             }
         }
+        check(MachineRoleLabels.focused(PortStencil.PUMP, ProcessBuffer.UNPOWERED, null) == null);
+        check(MachineRoleLabels.focused(PortStencil.STEAM, ProcessBuffer.DRY, null) == null);
+        check(MachineRoleLabels.focused(PortStencil.STEAM, ProcessBuffer.DRY, Role.MEDIUM) == null);
+        check(MachineRoleLabels.focused(PortStencil.ELECTROLYSIS, ProcessBuffer.DRY, null) == Role.MEDIUM);
+        check(MachineRoleLabels.focused(PortStencil.ELECTROLYSIS, ProcessBuffer.JAMMED, null) == null);
+        check(MachineRoleLabels.focused(PortStencil.ASSEMBLER, ProcessBuffer.NO_STOCK, null) == null);
+        check(MachineRoleLabels.focused(PortStencil.FURNACE, ProcessBuffer.JAMMED, null) == Role.PRODUCT);
+        for (var machine : new PortStencil[]{PortStencil.ELECTROLYSIS, PortStencil.ASSEMBLER, PortStencil.FURNACE})
+            check(MachineRoleLabels.focused(machine, ProcessBuffer.UNPOWERED, null) == Role.POWER);
         check(MachineRoleLabels.status(PortStencil.STEAM, ProcessBuffer.DRY, Role.COOLING)
                 .equals(Component.translatable("factory.veilmatics.cold_end")));
         check(MachineRoleLabels.status(PortStencil.STEAM, ProcessBuffer.DRY, Role.WATER)

@@ -52,6 +52,7 @@ final class FactoryPorts {
     private static final Caption SOCKETS = new Caption(-1,null,false,line("sockets"),null,null);
     private static @Nullable InspectorLayout previous;
     private static boolean previousPlan;
+    private static @Nullable Role previousFocus;
     private static int ticket, requestAt = -100, previousWidth, previousHeight;
     private static final class Target {
         final ClientLevel level;
@@ -260,10 +261,9 @@ final class FactoryPorts {
             return true;
         }
         if (index == InspectorLayout.PANEL) {
-            // A warning opens the socket actually reported by the server.
-            // A normal click opens the detailed table at its first row.
-            var fault = target.faultPort(target.mode());
-            index = fault == null ? 0 : Math.max(0,target.type.roles().indexOf(fault));
+            // Match the label the player clicked, even if the next batch has
+            // just started. Redrawing a different target invalidates previous.
+            index = previousFocus == null ? 0 : Math.max(0,target.type.roles().indexOf(previousFocus));
         }
         ClientPacketDistributor.sendToServer(new PortReadout.Probe(target.pos, ++ticket,
                 target.type.ordinal(), index + 1));
@@ -379,7 +379,7 @@ final class FactoryPorts {
             var role = target.type.roles().get(i);
             FactoryLabels.leader(g,space,key,pin.x(),pin.y(),MachineRoleLabels.color(target.type,role));
         }
-        plate(g,layout,caption,ink,hover);
+        plate(g,layout,caption,ink,hover,target.type);
         for (int i = 0; i < layout.keys().length; ++i) {
             var key = layout.keys()[i];
             var role = target.type.roles().get(i);
@@ -390,7 +390,7 @@ final class FactoryPorts {
             g.fill(left,top+1,right,bottom-1,hover == i ? 0xFF285154 : PANEL);
             g.fill(left+1,top,right-1,top+1,hover == i ? PAPER : front ? color : 0xFF566D74);
             g.fill(left+1,bottom-1,right-1,bottom,front ? 0xFF172731 : color);
-            glyph(g,left+(key.w()-7)/2,top+(key.h()-7)/2,MachineRoleLabels.symbol(target.type,role),color);
+            SocketGlyph.of(target.type,role).draw(g, left+(key.w()-7)/2, top+(key.h()-7)/2, color);
             if (stopped) {
                 g.fill(right-3,top,right,top+5,0xFF552F1E);
                 g.fill(right-2,top,right,top+3,ALERT);
@@ -400,6 +400,7 @@ final class FactoryPorts {
         previousWidth = g.guiWidth();
         previousHeight = g.guiHeight();
         previousPlan = CameraController.planning();
+        previousFocus = config ? null : MachineRoleLabels.focused(target.type, mode, fault);
         previous = layout;
         Component detail = null;
         if (hover >= 0) {
@@ -411,13 +412,15 @@ final class FactoryPorts {
             ink = MachineRoleLabels.color(target.type,role);
         } else if (hover == InspectorLayout.SWITCH) detail = line(config ? "close_ports" : "show_ports");
         else if (hover == InspectorLayout.PANEL) {
-            var hint = line("details");
+            var hint = previousFocus == null ? line("details") : line("focus",
+                    MachineRoleLabels.name(target.type, previousFocus), SIDES.get(target.wiring.side(previousFocus)));
             detail = layout.label().w() < caption.width(mc.font,true) ? caption.full().copy().append("\n").append(hint) : hint;
         }
         if (detail != null) expanded(g,space,detail,ink,(int)mx,(int)my,x,y,radius);
     }
 
-    private static void plate(GuiGraphicsExtractor g, InspectorLayout layout, Caption caption, int ink, int hover) {
+    private static void plate(GuiGraphicsExtractor g, InspectorLayout layout, Caption caption,
+                              int ink, int hover, PortStencil machine) {
         var b = layout.label();
         var toggle = layout.toggle();
         int x = b.x(), y = b.y();
@@ -428,12 +431,13 @@ final class FactoryPorts {
             WorkshopHud.text(g,caption.head,x+6,y+4,width,ink);
             if (caption.product != null) {
                 y += 11;
-                glyph(g,x+6,y+4,Role.PRODUCT,MINT);
+                SocketGlyph.PRODUCT.draw(g,x+6,y+4,MINT);
                 WorkshopHud.text(g,caption.product,x+17,y+4,b.w()-22,PAPER);
             }
             if (caption.power != null) {
                 y += 11;
-                glyph(g,x+6,y+4,Role.POWER,ALERT);
+                var arrow = machine.roles().contains(Role.POWER_OUT) ? SocketGlyph.POWER_OUT : SocketGlyph.POWER;
+                arrow.draw(g,x+6,y+4,ALERT);
                 WorkshopHud.text(g,caption.power,x+17,y+4,b.w()-22,PAPER);
             }
         }
@@ -473,65 +477,6 @@ final class FactoryPorts {
             }
             space.reserve(box);
             return;
-        }
-    }
-
-    /// Shape carries the same information as colour, even without a hue cue.
-    private static void glyph(GuiGraphicsExtractor g, int x, int y, Role role, int color) {
-        switch (role) {
-            case CELL -> {
-                g.fill(x+2, y, x+5, y+1, color);
-                g.fill(x+1, y+1, x+6, y+7, color);
-                g.fill(x+2, y+2, x+5, y+6, PANEL);
-                g.fill(x+2, y+3, x+5, y+6, color);
-            }
-            case WATER, COOLING, MEDIUM -> {
-                g.fill(x+3, y, x+4, y+7, color);
-                g.fill(x+2, y+2, x+5, y+7, color);
-                g.fill(x+1, y+4, x+6, y+6, color);
-                g.fill(x+2, y+5, x+3, y+6, PAPER);
-            }
-            case SHAFT -> {
-                g.fill(x,y+2,x+7,y+5,color);
-                g.fill(x+1,y,x+2,y+7,color);
-                g.fill(x+5,y,x+6,y+7,color);
-            }
-            case FUEL -> {
-                g.fill(x+3,y,x+4,y+2,color);
-                g.fill(x+2,y+1,x+5,y+6,color);
-                g.fill(x+1,y+3,x+6,y+6,color);
-                g.fill(x+2,y+5,x+5,y+7,PAPER);
-            }
-            case BYPRODUCT -> {
-                g.fill(x,y,x+1,y+5,color);
-                g.fill(x+1,y+2,x+5,y+3,color);
-                g.fill(x+4,y+2,x+5,y+7,color);
-                g.fill(x+2,y+4,x+3,y+5,color);
-                g.fill(x+6,y+4,x+7,y+5,color);
-                g.fill(x+3,y+5,x+6,y+6,color);
-            }
-            case REAGENT -> {
-                g.fill(x+1,y+3,x+6,y+4,color);
-                g.fill(x+3,y+1,x+4,y+6,color);
-                g.fill(x+1,y+6,x+6,y+7,color);
-            }
-            case POWER, POWER_OUT, HEAT_IN, HEAT_OUT -> {
-                for (int i = 0; i < 4; i++) {
-                    g.fill(x+3-i, y+i, x+6-i, y+i+1, color);
-                    g.fill(x+4-i, y+3+i, x+7-i, y+4+i, color);
-                }
-            }
-            default -> {
-                boolean output = role == Role.PRODUCT || role == Role.BYPRODUCT;
-                int stem = output ? x : x + 6;
-                g.fill(stem, y+1, stem+1, y+6, color);
-                g.fill(x+1, y+3, x+6, y+4, color);
-                for (int i = 0; i <= 2; i++) {
-                    int px = output ? x+6-i : x+5-i;
-                    g.fill(px, y+3-i, px+1, y+4-i, color);
-                    g.fill(px, y+3+i, px+1, y+4+i, color);
-                }
-            }
         }
     }
 }

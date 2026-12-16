@@ -63,6 +63,14 @@ public final class InspectorLayoutTest {
                                 check(open.at(k.right()-.01,k.bottom()-.01)==i);
                                 check(open.at(k.right(),k.y())==InspectorLayout.NONE);
                                 check(open.at(k.x(),k.bottom())==InspectorLayout.NONE);
+                                // A tiny rotation can put a caption where an
+                                // actionable socket had been on the last frame.
+                                int nx=x+4,ny=y-3;
+                                var nudged=InspectorLayout.arrange(FactorySpaceTest.obstacles(w,h,plan,jade),
+                                        nx,ny,radius,112,1,true,projection(nx,ny,n,radius,grouping),
+                                        open,k.x()+4,k.y()+4);
+                                if(nudged==null || nudged.at(k.x()+4,k.y()+4)!=i)
+                                    throw fail(w,h,x,y,n,variant,grouping,"lost socket "+i);
                                 hits++;
                             }
                             check(!area.visible(open.toggle().x(),open.toggle().y()));
@@ -78,6 +86,17 @@ public final class InspectorLayoutTest {
         check(small!=null && small.keys().length==0 && narrow.mark()==1);
         var first=InspectorLayout.arrange(new FactorySpace(384,240),199,120,29,100,1,true,
                 projection(199,120,6,29,1),null,0,0);
+        // A delivery meter can appear after the status lamp. Its extra line
+        // should not dislodge a terminal while the user is aiming at it.
+        var t=first.toggle();
+        var grew=InspectorLayout.arrange(new FactorySpace(384,240),200,121,29,126,3,true,
+                InspectorLayout.CLOSED,first,t.x()+4,t.y()+4);
+        check(grew.at(t.x()+4,t.y()+4)==InspectorLayout.SWITCH);
+        check(grew.label().h()==39 && grew.toggle().equals(t));
+        var b=grew.label();
+        var shrank=InspectorLayout.arrange(new FactorySpace(384,240),201,120,29,74,1,true,
+                InspectorLayout.CLOSED,grew,b.x()+4,b.bottom()-3);
+        check(shrank.at(b.x()+4,b.bottom()-3)==InspectorLayout.PANEL && shrank.label().h()==17);
         for(int i=0;i<6;i++) {
             var hit=first.keys()[i];
             int x=hit.x()+5,y=hit.y()+5;

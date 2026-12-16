@@ -5,6 +5,7 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.ElectricMotorBlock;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
+import io.github.tki_sor.veilmatics.server.MachinePortsMenu;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.ConveyorRoute;
@@ -117,33 +118,48 @@ public final class WorkshopTarget {
     }
 
     static BlockPos blockPosition(Minecraft mc) {
-        validate(mc);
-        return current == null || cut(current) ? null : current.pos;
+        var s = validate(mc);
+        return s == null || cut(s) ? null : s.pos;
     }
 
     static BlockState blockState(Minecraft mc) {
-        validate(mc);
-        return current == null || current.pos == null || cut(current) ? null : mc.level.getBlockState(current.pos);
+        var s = validate(mc);
+        return s == null || s.pos == null || cut(s) ? null : mc.level.getBlockState(s.pos);
     }
 
     static Entity entity(Minecraft mc) {
-        validate(mc);
-        return current == null ? null : current.entity;
+        var s = validate(mc);
+        return s == null ? null : s.entity;
     }
 
-    private static void validate(Minecraft mc) {
+    /// The machine sheet borrows the cursor, not the pin. Never expose the
+    /// sleeping selection to picking, outlines or packet senders. A removed
+    /// machine, a different player, or an unrelated screen still cancels it.
+    private static Selection validate(Minecraft mc) {
         var s = current;
-        if (s == null) return;
-        if (!CameraController.controlsActive() || mc.player != s.player || mc.level != s.level
+        if (s == null) return null;
+        if (mc.player != s.player || mc.level != s.level
                 || (s.entity != null ? !pickable(s.entity) || s.entity.level() != s.level
                 : !WorkshopPicking.loaded(s.level, s.pos) || !s.level.getBlockState(s.pos).is(s.block))
-                || CameraController.planning() && (s.pos == null || !inspectable(mc, s.level.getBlockState(s.pos)))) clear();
+                || CameraController.planning() && (s.pos == null || !inspectable(mc, s.level.getBlockState(s.pos)))) {
+            clear();
+            return null;
+        }
+        if (CameraController.controlsActive()) return s;
+        if (s.pos != null && CameraController.active() && mc.gui.screen() != null
+                && mc.player.containerMenu instanceof MachinePortsMenu menu) {
+            var type = PortStencil.of(s.level.getBlockState(s.pos));
+            // The model word can arrive one tick after the screen.
+            if (type != null && (menu.machine() == null || menu.machine() == type)) return null;
+        }
+        clear();
+        return null;
     }
 
     public static Component name() {
-        validate(Minecraft.getInstance());
-        if (current == null || cut(current)) return null;
-        return current.entity != null ? current.entity.getName() : current.block.getName();
+        var s = validate(Minecraft.getInstance());
+        if (s == null || cut(s)) return null;
+        return s.entity != null ? s.entity.getName() : s.block.getName();
     }
 
     @SubscribeEvent
@@ -180,8 +196,7 @@ public final class WorkshopTarget {
     @SubscribeEvent
     public static void draw(RenderFrameEvent.Pre event) {
         var mc = Minecraft.getInstance();
-        validate(mc);
-        var s = current;
+        var s = validate(mc);
         if (s == null || cut(s) || mc.gui.hud.isHidden() || !mc.gameRenderer.gameRenderState().shouldRenderLevel) return;
         if (s.entity != null) {
             if (s.entity.isInvisibleTo(s.player)) return;

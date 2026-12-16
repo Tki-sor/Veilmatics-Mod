@@ -36,6 +36,16 @@ final class MachineRecipeCategory implements IRecipeCategory<MachineRecipe> {
         this.bucket = bucket;
     }
 
+    ProcessDesk desk() {
+        return switch (machine) {
+            case ELECTROLYSIS, ASSEMBLY -> ProcessDesk.CURRENT;
+            case WASHING, PUMPING, CONDENSING -> ProcessDesk.WATER;
+            case ALLOYING, LAVA_BUCKETING, STEAM_POWER -> ProcessDesk.FORGE;
+            case PRESS, MINING, CONVEYING -> ProcessDesk.MILL;
+            case INFUSION, RESONANCE, CELL_POWER -> ProcessDesk.MOON;
+        };
+    }
+
     @Override public IRecipeType<MachineRecipe> getRecipeType() { return machine.type; }
     @Override public Component getTitle() { return title; }
     @Override public int getWidth() { return 204; }

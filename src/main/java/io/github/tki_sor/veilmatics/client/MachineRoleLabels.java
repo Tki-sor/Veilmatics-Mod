@@ -74,6 +74,23 @@ public final class MachineRoleLabels {
         };
     }
 
+    /// Only jump from a warning to an unambiguous socket. The pump can take
+    /// either drive; a missing prime and missing coolant are also distinct.
+    static @Nullable Role focused(PortStencil machine, int mode, @Nullable Role reported) {
+        if (mode != ProcessBuffer.NO_STOCK && mode != ProcessBuffer.DRY
+                && mode != ProcessBuffer.UNPOWERED && mode != ProcessBuffer.JAMMED) return null;
+        if (reported != null) return machine.roles().contains(reported) ? reported : null;
+        return switch (mode) {
+            case ProcessBuffer.UNPOWERED -> switch (machine) {
+                case ELECTROLYSIS, ASSEMBLER, FURNACE -> Role.POWER;
+                default -> null;
+            };
+            case ProcessBuffer.DRY -> machine == PortStencil.ELECTROLYSIS ? Role.MEDIUM : null;
+            case ProcessBuffer.JAMMED -> machine == PortStencil.FURNACE ? Role.PRODUCT : null;
+            default -> null;
+        };
+    }
+
     public static Component name(Item machine, Role role) {
         var id = BuiltInRegistries.ITEM.getKey(machine);
         for (var type : PortStencil.values()) if (type.id().equals(id)) return name(type,role);

@@ -76,6 +76,7 @@
   "factory.veilmatics.show_ports": "Show face bindings",
   "factory.veilmatics.close_ports": "Hide bindings",
   "factory.veilmatics.details": "Inspect ports",
+  "factory.veilmatics.focus": "Inspect %s  ·  %s",
   "factory.veilmatics.missing": "Needs %s",
   "factory.veilmatics.drawing": "Draw %s",
   "factory.veilmatics.delivering": "Supply %s",
