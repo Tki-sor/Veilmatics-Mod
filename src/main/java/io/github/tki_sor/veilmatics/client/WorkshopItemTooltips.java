@@ -148,6 +148,7 @@ public final class WorkshopItemTooltips {
                 about(STOCK_GATE_ITEM, "amount", "casing"),
                 about(TALLY_COUNTER_ITEM, "batch", "sample", "zero"),
                 about(LINE_SEMAPHORE_ITEM, "post", "watch", "reset"),
+                about(GAP_WATCH_ITEM, "limit", "learn", "trip", "stop"),
                 about(CALL_BOARD_ITEM, "wire", "answer", "order", "stamp"),
                 about(CAM_DRUM_ITEM, "wire", "reset", "wind", "paper"),
                 about(PUNCHED_STRIP, "copy", "draft"),

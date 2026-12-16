@@ -68,6 +68,9 @@ public final class CallBoardEntity extends BlockEntity {
             var input = server.getBlockState(pin);
             if (input.getBlock() instanceof LineSemaphoreBlock && input.getValue(LineSemaphoreBlock.FACING) == side) {
                 labels |= input.getValue(LineSemaphoreBlock.FLAG).signal() << (i * 4);
+            } else if (input.getBlock() instanceof GapWatchBlock && input.getValue(GapWatchBlock.PHASE) == GapWatchBlock.LATE
+                    && input.getValue(GapWatchBlock.FACING).getAxis() != side.getAxis()) {
+                labels |= CallBoardBlock.MISSED << (i * 4);
             }
         }
         save(server, calls.sample(visible, high, labels));

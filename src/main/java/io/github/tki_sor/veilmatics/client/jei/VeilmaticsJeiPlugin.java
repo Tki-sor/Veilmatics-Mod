@@ -63,6 +63,7 @@ public final class VeilmaticsJeiPlugin implements IModPlugin {
                 text("interlock.punch"), text("interlock.readback"));
         fitting(registration, Items.BARREL, "store");
         fitting(registration, Items.COMPARATOR, "dose");
+        fitting(registration, Items.PISTON, "shuttle");
         fitting(registration, Items.REPEATER, "float");
         fitting(registration, ContentRegistry.RIVER_PUMP_ITEM.get(), "relay");
         fitting(registration, ContentRegistry.STOCK_SENSOR_ITEM.get(), "gate");

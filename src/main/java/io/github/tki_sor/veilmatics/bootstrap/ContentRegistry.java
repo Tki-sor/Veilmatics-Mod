@@ -15,6 +15,8 @@ import io.github.tki_sor.veilmatics.server.PowerAccumulatorBlock;
 import io.github.tki_sor.veilmatics.server.LineSemaphoreBlock;
 import io.github.tki_sor.veilmatics.server.CallBoardBlock;
 import io.github.tki_sor.veilmatics.server.CallBoardEntity;
+import io.github.tki_sor.veilmatics.server.GapWatchBlock;
+import io.github.tki_sor.veilmatics.server.GapWatchEntity;
 import io.github.tki_sor.veilmatics.server.CamDrumBlock;
 import io.github.tki_sor.veilmatics.server.CamDrumEntity;
 import io.github.tki_sor.veilmatics.server.PunchedStripItem;
@@ -322,6 +324,11 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> CALL_BOARD_ITEM = ITEMS.registerSimpleBlockItem(CALL_BOARD);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CallBoardEntity>> CALL_FRAME =
             ENTITIES.register("call_frame", () -> new BlockEntityType<>(CallBoardEntity::new, CALL_BOARD.get()));
+    public static final DeferredBlock<GapWatchBlock> GAP_WATCH = BLOCKS.registerBlock(
+            "gap_watch", GapWatchBlock::new, p -> machine(p).noOcclusion().lightLevel(GapWatchBlock::light));
+    public static final DeferredItem<BlockItem> GAP_WATCH_ITEM = ITEMS.registerSimpleBlockItem(GAP_WATCH);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<GapWatchEntity>> GAP_DRIVE =
+            ENTITIES.register("gap_drive", () -> new BlockEntityType<>(GapWatchEntity::new, GAP_WATCH.get()));
     public static final DeferredBlock<CamDrumBlock> CAM_DRUM = BLOCKS.registerBlock(
             "cam_drum", CamDrumBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> CAM_DRUM_ITEM = ITEMS.registerSimpleBlockItem(CAM_DRUM);
@@ -434,6 +441,7 @@ public final class ContentRegistry {
                     output.accept(GUARD_RAIL_ITEM.get());
                     output.accept(WORK_LAMP_ITEM.get());
                     output.accept(LINE_SEMAPHORE_ITEM.get());
+                    output.accept(GAP_WATCH_ITEM.get());
                     output.accept(CALL_BOARD_ITEM.get());
                     output.accept(CAM_DRUM_ITEM.get());
                     output.accept(PUNCHED_STRIP.get());

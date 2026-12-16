@@ -24,6 +24,7 @@
     "veilmatics:tally_counter",
     "veilmatics:line_semaphore",
     "veilmatics:call_board",
+    "veilmatics:gap_watch",
     "veilmatics:cam_drum",
     "veilmatics:power_disconnect",
     "veilmatics:feeder_governor",

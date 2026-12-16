@@ -18,7 +18,7 @@ EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "me
 CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "supply_yoke", "span_mast", "powered_mine", "power_accumulator", "tally_counter", "stock_sensor", "moon_cell_generator",
           "metered_feeder", "electric_motor", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge",
           "ridge_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "surge_tank",
-          "service_deck", "guard_rail", "work_lamp", "line_semaphore", "call_board", "pallet_rack", "stacker", "cam_drum", "bridge_crane", "crane_stop")
+          "service_deck", "guard_rail", "work_lamp", "line_semaphore", "call_board", "gap_watch", "pallet_rack", "stacker", "cam_drum", "bridge_crane", "crane_stop")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
 PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "dose_meter", "float_switch", "shuttle_valve",
                       "relay_pump", "stock_gate", "landing_head", "pairing_drum", "crane_rail")
@@ -425,6 +425,7 @@ def check_blockstates():
         *(rotation(f"call_{stage}", y=90 * i) for i, stage in enumerate((north, east, south, west))),
         *([rotation("call_mute")] if damped else []),
     ], north=range(4), east=range(4), south=range(4), west=range(4), damped=boolean)
+    horizontal("gap_watch", lambda phase: ["gap_watch", f"gap_lamp_{phase}"], phase=range(7))
     horizontal("cam_drum", lambda jade, brass: [
         "cam_drum",
         *(["cam_drum_jade"] if jade else []),

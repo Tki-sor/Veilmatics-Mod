@@ -1,0 +1,17 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "steel": "veilmatics:block/gap_watch",
+    "particle": "#steel"
+  },
+  "elements": [
+    {"name":"Trip east","from":[14.879999999999999,5.48,7.38],"to":[15.6,7.46,8.62],"faces":{"up":{"uv":[12,0,16,1],"texture":"#steel"},"east":{"uv":[12,8,16,12],"texture":"#steel"},"west":{"uv":[12,8,16,12],"texture":"#steel"},"south":{"uv":[12,8,16,12],"texture":"#steel"},"north":{"uv":[12,8,16,12],"texture":"#steel"}}},
+    {"name":"Alarm east","from":[14.78,7.2,5.8],"to":[15.97,8.8,10.2],"light_emission":13,"faces":{"up":{"uv":[8,12,12,13],"texture":"#steel"},"east":{"uv":[8,12,12,16],"texture":"#steel"},"west":{"uv":[8,12,12,16],"texture":"#steel"},"south":{"uv":[8,12,12,16],"texture":"#steel"},"north":{"uv":[8,12,12,16],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"Trip west","from":[0.40000000000000036,5.48,7.380000000000001],"to":[1.120000000000001,7.46,8.620000000000001],"faces":{"up":{"uv":[12,0,16,1],"texture":"#steel"},"west":{"uv":[12,8,16,12],"texture":"#steel"},"east":{"uv":[12,8,16,12],"texture":"#steel"},"north":{"uv":[12,8,16,12],"texture":"#steel"},"south":{"uv":[12,8,16,12],"texture":"#steel"}}},
+    {"name":"Alarm west","from":[0.02999999999999936,7.2,5.800000000000001],"to":[1.2200000000000006,8.8,10.2],"light_emission":13,"faces":{"up":{"uv":[8,12,12,13],"texture":"#steel"},"west":{"uv":[8,12,12,16],"texture":"#steel"},"east":{"uv":[8,12,12,16],"texture":"#steel"},"north":{"uv":[8,12,12,16],"texture":"#steel"},"south":{"uv":[8,12,12,16],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"Beat","from":[6.34,5.48,14.9],"to":[7.18,5.86,15.69],"light_emission":10,"faces":{"up":{"uv":[12,12,16,13],"texture":"#steel"},"north":{"uv":[8,12,12,16],"texture":"#steel"},"south":{"uv":[8,12,12,16],"texture":"#steel"},"east":{"uv":[8,12,12,16],"texture":"#steel"},"west":{"uv":[8,12,12,16],"texture":"#steel"}}},
+    {"name":"Beat","from":[7.57,5.48,14.9],"to":[8.41,5.86,15.69],"light_emission":10,"faces":{"up":{"uv":[12,12,16,13],"texture":"#steel"},"north":{"uv":[8,12,12,16],"texture":"#steel"},"south":{"uv":[8,12,12,16],"texture":"#steel"},"east":{"uv":[8,12,12,16],"texture":"#steel"},"west":{"uv":[8,12,12,16],"texture":"#steel"}}},
+    {"name":"Beat","from":[8.8,5.48,14.9],"to":[9.64,5.86,15.69],"light_emission":10,"faces":{"up":{"uv":[12,12,16,13],"texture":"#steel"},"north":{"uv":[8,12,12,16],"texture":"#steel"},"south":{"uv":[8,12,12,16],"texture":"#steel"},"east":{"uv":[8,12,12,16],"texture":"#steel"},"west":{"uv":[8,12,12,16],"texture":"#steel"}}}
+  ]
+}
