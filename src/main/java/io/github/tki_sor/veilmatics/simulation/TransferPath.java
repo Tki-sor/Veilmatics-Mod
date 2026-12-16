@@ -37,6 +37,16 @@ public final class TransferPath {
     public int sink(int link) { return sinks[link]; }
     public int vertex(long address) { return node(address, false); }
 
+    /// Whether a link is represented in either direction. A physical join can carry
+    /// another medium, or reverse, inside a single meter window.
+    public boolean spans(long a, long b) {
+        int i = node(a, false);
+        if (i < 0) return false;
+        for (int e = incoming[i]; e >= 0; e = nextIn[e]) if (keys[sources[e]] == b) return true;
+        for (int e = outgoing[i]; e >= 0; e = nextOut[e]) if (keys[sinks[e]] == b) return true;
+        return false;
+    }
+
     /// Returns the edge's index. Two readings of the same link may have separate metadata.
     public int add(long from, long to) {
         return add(from, to, 0);

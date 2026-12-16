@@ -2,7 +2,9 @@ package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.client.FactorySpace.Focus;
-import io.github.tki_sor.veilmatics.client.FactorySpace.Legend;
+import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
+import io.github.tki_sor.veilmatics.simulation.MachineOutput;
 import io.github.tki_sor.veilmatics.server.HydraulicDrive;
 import io.github.tki_sor.veilmatics.server.MachinePorts;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
@@ -14,6 +16,8 @@ import io.github.tki_sor.veilmatics.server.WorkshopMeter.Reading;
 import java.util.EnumMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.Font;
+import net.minecraft.world.item.Item;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -30,7 +34,7 @@ import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlers
 import org.jspecify.annotations.Nullable;
 
 /// The selection is local. Face bindings are server data and are never guessed
-/// from a default diagram. Selecting a row opens the real menu on that role;
+/// from a default diagram. Selecting a pin opens the real menu on that role;
 /// the normal serial check there still guards every edit.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 final class FactoryPorts {
@@ -44,7 +48,10 @@ final class FactoryPorts {
     }
 
     private static @Nullable Target selected;
-    private static @Nullable Legend previous;
+    private static final int ALERT = 0xFFFFB475, MINT = 0xFF96EDDF;
+    private static final Caption SOCKETS = new Caption(-1,null,false,line("sockets"),null,null);
+    private static @Nullable InspectorLayout previous;
+    private static boolean previousPlan;
     private static int ticket, requestAt = -100, previousWidth, previousHeight;
     private static final class Target {
         final ClientLevel level;
@@ -55,10 +62,11 @@ final class FactoryPorts {
         Reading reading = Reading.NONE;
         boolean pinned;
         int refreshed;
-        int missed;
+        boolean configuring;
+        @Nullable Component product, power, output;
+        @Nullable Caption caption;
         int dwell;
         int program = -1;
-        final FactorySpace.Approach approach = new FactorySpace.Approach();
 
         Target(ClientLevel level, BlockPos pos, PortStencil type) {
             this.level = level;
@@ -74,8 +82,55 @@ final class FactoryPorts {
                     && level.getBlockEntity(pos) instanceof ProcessBuffer machine ? machine.recipe() : 0;
             if (next == program) return;
             program = next;
+            caption = null;
             for (int i = 0; i < labels.length; i++)
                 labels[i] = MachineRoleLabels.name(type, type.roles().get(i), program);
+        }
+
+        /// The server decides what product is running. A recipe picture is not
+        /// a production count; and a negative wattage is not a stopped grid.
+        void reading(Reading next) {
+            if (reading.equals(next)) return;
+            reading = next;
+            caption = null;
+            product = next.itemId() <= 0 ? null : Item.byId(next.itemId()).getDefaultInstance().getHoverName();
+            power = next.watts() < 0 ? null : line(switch (type) {
+                case STEAM, RIDGE, MOON -> "delivering";
+                default -> "drawing";
+            }, EngineeringUnits.power(next.watts()));
+            output = next.sampleTicks() >= MachineOutput.TICKS
+                    ? Component.literal(EngineeringUnits.perMinute(next.items() * 60.0
+                            * Electrical.TICKS_PER_SECOND / MachineOutput.TICKS))
+                    : next.items() > 0 ? line("made", next.items()) : null;
+        }
+
+        /// A plate can remain on-screen for thousands of frames. Rebuild the
+        /// display only on a change of program, lamp, reading or Jade target.
+        Caption describe(int mode, @Nullable Role fault, boolean identified) {
+            if (caption != null && caption.mode == mode && caption.fault == fault
+                    && caption.identified == identified) return caption;
+            Component name = level.getBlockState(pos).getBlock().getName();
+            Component state = mode >= 0 ? MachineRoleLabels.status(type,mode,pinned ? fault : null) : null;
+            Component head = identified && state != null ? state : join(name,state);
+            Component lower = product;
+            Component meter = null;
+            if (pinned) {
+                lower = product == null ? null : join(product,output);
+                meter = power;
+                int index = fault == null ? -1 : type.roles().indexOf(fault);
+                if (index >= 0 && mode == ProcessBuffer.NO_STOCK
+                        && (fault == Role.FEED || fault == Role.REAGENT)) {
+                    var material = labels[index];
+                    head = join(identified ? null : name,line("missing",material));
+                }
+            }
+            return caption = new Caption(mode,fault,identified,head,lower,meter);
+        }
+
+        private static @Nullable Component join(@Nullable Component left, @Nullable Component right) {
+            if (left == null) return right;
+            if (right == null) return left;
+            return left.copy().append("  ·  ").append(right);
         }
 
         int mode() {
@@ -114,8 +169,9 @@ final class FactoryPorts {
             var wiring = new MachinePorts(target.type, front, msg.overrides());
             if (!wiring.valid()) return;
             target.refreshed = mc.player.tickCount;
+            if (!wiring.equals(target.wiring)) previous = null;
             target.wiring = wiring;
-            target.reading = msg.reading();
+            target.reading(msg.reading());
         });
     }
 
@@ -138,14 +194,6 @@ final class FactoryPorts {
         var player = mc.player;
         var pos = WorkshopTarget.blockPosition(mc);
         boolean pinned = pos != null;
-        if (selected != null) {
-            double x = CameraController.cursorX(), y = CameraController.cursorY();
-            var window = mc.getWindow();
-            boolean live = !pinned && previous != null && selected.wiring != null && selected.present(mc)
-                    && window.getGuiScaledWidth() == previousWidth && window.getGuiScaledHeight() == previousHeight;
-            boolean approaching = selected.approach.heading(live ? previous : null, x, y);
-            if (live && (approaching || previous.at(x, y) >= 0)) pos = selected.pos;
-        }
         if (pos == null) pos = WorkshopPicking.target();
         if (pos != null && pos.getY() > WorkshopCutaway.ceiling()) {
             selected = null;
@@ -154,11 +202,8 @@ final class FactoryPorts {
         }
         var type = pos != null && mc.level.hasChunkAt(pos) ? PortStencil.of(mc.level.getBlockState(pos)) : null;
         if (pos == null || type == null || !player.isWithinBlockInteractionRange(pos, 0)) {
-            // Allow a short crossing over bare terrain on the way to a displaced row.
-            if (selected != null && (selected.missed++ >= 4 || !selected.present(mc))) {
-                selected = null;
-                previous = null;
-            }
+            selected = null;
+            previous = null;
             return;
         }
         if (selected == null || selected.type != type || !selected.pos.equals(pos) || selected.level != mc.level) {
@@ -166,13 +211,14 @@ final class FactoryPorts {
             previous = null;
             ++ticket;
         }
-        selected.missed = 0;
         selected.refreshLabels();
         if (selected.pinned != pinned) {
             selected.pinned = pinned;
             // Ignore a late hover-only answer after selection and vice versa.
             ++ticket;
-            selected.reading = Reading.NONE;
+            selected.reading(Reading.NONE);
+            selected.caption = null;
+            selected.configuring = false;
             selected.dwell = 0;
             previous = null;
         }
@@ -191,33 +237,36 @@ final class FactoryPorts {
         ClientPacketDistributor.sendToServer(new PortReadout.Probe(pos, ticket, type.ordinal(), 0, pinned));
     }
 
-    private static int row(double x, double y) {
+    private static int action(double x, double y) {
         var mc = Minecraft.getInstance();
         var window = mc.getWindow();
-        if (previous == null || selected == null || selected.wiring == null
+        if (previous == null || selected == null || !selected.pinned || selected.wiring == null
+                || !WorkshopDock.visible() || previousPlan != CameraController.planning()
                 || window.getGuiScaledWidth() != previousWidth || window.getGuiScaledHeight() != previousHeight
-                || !selected.present(mc)) return -1;
-        return previous.at(x, y);
+                || !selected.present(mc) || mc.player.tickCount - selected.refreshed > MAX_AGE
+                || !selected.pos.equals(WorkshopTarget.blockPosition(mc))) return InspectorLayout.NONE;
+        return previous.at(x,y);
     }
 
-    static boolean contains(double x, double y) { return row(x, y) >= 0; }
-
-    static @Nullable Component pointHint() {
-        int i = row(CameraController.cursorX(), CameraController.cursorY());
-        if (i < 0 || selected == null || selected.wiring == null) return null;
-        // Long names can fill a whole row. The call to action must survive even
-        // then. Translate the compass into the exact face used by the editor.
-        var wiring = selected.wiring;
-        var role = selected.type.roles().get(i);
-        Direction local = PortPlan.local(wiring.front(), wiring.side(role));
-        return Component.translatable("factory.veilmatics.inspect", MachineRoleLabels.relative(local));
-    }
+    static boolean contains(double x, double y) { return action(x,y) != InspectorLayout.NONE; }
 
     static boolean click(double x, double y) {
-        int index = row(x, y);
-        if (index < 0 || selected == null) return false;
+        int index = action(x,y);
         var target = selected;
-        ClientPacketDistributor.sendToServer(new PortReadout.Probe(target.pos, ++ticket, target.type.ordinal(), index + 1));
+        if (index == InspectorLayout.NONE || target == null) return false;
+        if (index == InspectorLayout.SWITCH) {
+            target.configuring = !target.configuring;
+            previous = null;
+            return true;
+        }
+        if (index == InspectorLayout.PANEL) {
+            // A warning opens the socket actually reported by the server.
+            // A normal click opens the detailed table at its first row.
+            var fault = target.faultPort(target.mode());
+            index = fault == null ? 0 : Math.max(0,target.type.roles().indexOf(fault));
+        }
+        ClientPacketDistributor.sendToServer(new PortReadout.Probe(target.pos, ++ticket,
+                target.type.ordinal(), index + 1));
         return true;
     }
 
@@ -235,21 +284,6 @@ final class FactoryPorts {
         return target.wiring;
     }
 
-    static @Nullable Component state(@Nullable BlockPos pos) {
-        if (!targets(pos) || selected == null || !selected.present(Minecraft.getInstance())) return null;
-        int mode = selected.mode();
-        return mode < 0 ? null : MachineRoleLabels.status(selected.type, mode, selected.faultPort(mode));
-    }
-
-    static int hue(@Nullable BlockPos pos, int fallback) {
-        if (!targets(pos) || selected == null || !selected.present(Minecraft.getInstance())) return fallback;
-        return switch (selected.mode()) {
-            case ProcessBuffer.IDLE, ProcessBuffer.PAUSED -> 0xFFC1CDD0;
-            case ProcessBuffer.NO_STOCK, ProcessBuffer.DRY, ProcessBuffer.UNPOWERED, ProcessBuffer.JAMMED -> 0xFFFFB475;
-            default -> fallback;
-        };
-    }
-
     static @Nullable Focus focus(GuiGraphicsExtractor g) {
         var target = selected;
         if (target == null || target.wiring == null || !WorkshopDock.visible()
@@ -265,6 +299,44 @@ final class FactoryPorts {
         return Math.clamp((int)Math.round(1.2 * height / Math.max(1, distance)), 12, 42);
     }
 
+    private static Component line(String id, Object... args) {
+        return Component.translatable("factory.veilmatics." + id,args);
+    }
+
+    private record Caption(int mode, @Nullable Role fault, boolean identified, Component head,
+                           @Nullable Component product, @Nullable Component power) {
+        int lines() { return 1 + (product == null ? 0 : 1) + (power == null ? 0 : 1); }
+
+        int width(Font font, boolean pinned) {
+            int title = font.width(head) + (pinned ? 19 : 0);
+            return 11 + Math.max(title, Math.max(product == null ? 0 : font.width(product) + 11,
+                    power == null ? 0 : font.width(power) + 11));
+        }
+
+        Component full() {
+            var text = head.copy();
+            if (product != null) text.append("\n").append(product);
+            if (power != null) text.append("\n").append(power);
+            return text;
+        }
+    }
+
+    private static InspectorLayout.Pin[] pins(PlantProjection projection, Vec3 center,
+                                             PlantProjection.Point anchor, Target target) {
+        if (!target.configuring || !target.pinned || target.wiring == null) return InspectorLayout.CLOSED;
+        var pins = new InspectorLayout.Pin[target.labels.length];
+        for (int i=0; i<pins.length; ++i) {
+            var side = target.wiring.side(target.type.roles().get(i));
+            var face = projection.project(center.relative(side,.53));
+            if (face == null) face = anchor;
+            Vec3 eye = projection.eye();
+            boolean front = (eye.x-center.x)*side.getStepX() + (eye.y-center.y)*side.getStepY()
+                    + (eye.z-center.z)*side.getStepZ() > .5;
+            pins[i] = new InspectorLayout.Pin(face.x(),face.y(),side.ordinal(),front);
+        }
+        return pins;
+    }
+
     static void draw(GuiGraphicsExtractor g, FactorySpace space) {
         var target = selected;
         var old = previous;
@@ -278,81 +350,109 @@ final class FactoryPorts {
         var center = Vec3.atCenterOf(target.pos);
         var anchor = projection.project(center);
         if (anchor == null) return;
-        var font = mc.font;
-        int width = 0;
-        for (int i = 0; i < target.labels.length; i++) {
-            Direction side = target.wiring.side(target.type.roles().get(i));
-            width = Math.max(width, 23 + font.width(target.labels[i]) + font.width(SIDES.get(side)));
-        }
-        double mx = CameraController.cursorX(), my = CameraController.cursorY();
-        // Keep a hovered key still while the camera eases, but never when another
-        // HUD element needs its space or when the GUI scale has changed.
-        int clearance = clearance(g.guiHeight(), anchor.distance());
-        int midX = anchor.x(), midY = anchor.y();
-        var legend = old != null && old.at(mx, my) >= 0 && g.guiWidth() == previousWidth
-                && g.guiHeight() == previousHeight && space.free(old.rect())
-                ? old : space.legend(anchor.x(), anchor.y(), width, target.labels.length, clearance);
-        if (legend == null) return;
-        int hovered = legend.at(mx, my);
-        if (hovered >= 0) {
-            var side = target.wiring.side(target.type.roles().get(hovered));
-            var face = projection.project(center.relative(side, .53));
-            if (face != null) anchor = face;
-        }
-        // A corner of a projected housing may be visible even when its centre
-        // is under the status band. Use the nearest exposed point on the lid.
-        if (!space.visible(anchor.x(), anchor.y())) {
-            int best = Integer.MAX_VALUE;
-            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
-                var top = projection.project(center.x + .43*dx, center.y + .48, center.z + .43*dz);
-                if (top == null || !space.clear(top.x()-1, top.y()-1, top.x()+2, top.y()+2)) continue;
-                int distance = dx*dx + dz*dz;
-                if (distance < best) { best = distance; anchor = top; }
-            }
-        }
-        int ink = hovered < 0 ? 0xFF96EDDF : MachineRoleLabels.color(target.type, target.type.roles().get(hovered));
-        FactoryLabels.leader(g, space, legend.rect(), anchor.x(), anchor.y(), ink);
-        int w = legend.columnWidth(), h = legend.rowHeight();
+        int x = anchor.x(), y = anchor.y(), radius = clearance(g.guiHeight(),anchor.distance());
         int mode = target.mode();
-        Role checked = target.faultPort(mode);
-        Component detail = null;
-        for (int i = 0; i < target.labels.length; i++) {
-            int x = legend.x(i), y = legend.y(i);
+        Role fault = target.faultPort(mode);
+        boolean config = target.configuring;
+        int ink = switch (mode) {
+            case ProcessBuffer.IDLE, ProcessBuffer.PAUSED -> 0xFFB6CED1;
+            case ProcessBuffer.NO_STOCK, ProcessBuffer.DRY, ProcessBuffer.UNPOWERED, ProcessBuffer.JAMMED -> ALERT;
+            default -> MINT;
+        };
+        var caption = config ? SOCKETS : target.describe(mode,fault,FactoryLabels.identifies(target.pos));
+        var points = pins(projection,center,anchor,target);
+        double mx = CameraController.cursorX(), my = CameraController.cursorY();
+        if (g.guiWidth()!=previousWidth || g.guiHeight()!=previousHeight || previousPlan!=CameraController.planning())
+            old = null;
+        var layout = InspectorLayout.arrange(space,x,y,radius,caption.width(mc.font,target.pinned),
+                caption.lines(),target.pinned,points,old,mx,my);
+        if (layout == null) return;
+        int hover = layout.at(mx,my);
+        if (layout.keys().length == 0) FactoryLabels.leader(g,space,layout.label(),x,y,ink);
+        else for (int i=0; i<points.length; ++i) {
+            var key = layout.keys()[i];
+            var pin = points[i];
+            if (key.hits(pin.x(),pin.y())) continue;
+            // If the machine itself is beneath a toolbar avoid six long
+            // crossing wires. Illuminate only the selected one at that scale.
+            if (hover != i && !key.touches(pin.x(),pin.y(),1,1,46)) continue;
             var role = target.type.roles().get(i);
-            var symbol = MachineRoleLabels.symbol(target.type, role);
-            int color = MachineRoleLabels.color(target.type, role);
-            var side = SIDES.get(target.wiring.side(role));
-            int compass = font.width(side);
-            g.fill(x, y, x+w-1, y+h, i == hovered ? 0xFC315056 : PANEL);
-            boolean stopped = MachineRoleLabels.fault(target.type, mode, role, checked);
-            boolean slim = w < 50 && !stopped;
-            if (i == hovered) g.fill(x, y, x+2, y+h, color);
+            FactoryLabels.leader(g,space,key,pin.x(),pin.y(),MachineRoleLabels.color(target.type,role));
+        }
+        plate(g,layout,caption,ink,hover);
+        for (int i = 0; i < layout.keys().length; ++i) {
+            var key = layout.keys()[i];
+            var role = target.type.roles().get(i);
+            int color = MachineRoleLabels.color(target.type,role);
+            boolean front = points[i].front();
+            boolean stopped = MachineRoleLabels.fault(target.type,mode,role,fault);
+            int left = key.x(), top = key.y(), right = key.right(), bottom = key.bottom();
+            g.fill(left,top+1,right,bottom-1,hover == i ? 0xFF285154 : PANEL);
+            g.fill(left+1,top,right-1,top+1,hover == i ? PAPER : front ? color : 0xFF566D74);
+            g.fill(left+1,bottom-1,right-1,bottom,front ? 0xFF172731 : color);
+            glyph(g,left+(key.w()-7)/2,top+(key.h()-7)/2,MachineRoleLabels.symbol(target.type,role),color);
             if (stopped) {
-                int top = y + (h - 8) / 2;
-                g.fill(x+6, top, x+8, top+5, 0xFFFFBC70);
-                g.fill(x+6, top+6, x+8, top+8, PAPER);
-            } else if (slim) {
-                g.fill(x+2,y+2,x+3,y+h-2,color);
-            } else glyph(g, x+4, y+(h-7)/2, symbol, color);
-            int line = y + (h-8)/2, inset = slim ? 5 : 14;
-            int room = w - inset - 6 - compass;
-            if (i == hovered) {
-                if (stopped) detail = MachineRoleLabels.status(target.type, mode, checked)
-                        .copy().append(" · ").append(target.labels[i]);
-                else if (font.width(target.labels[i]) > room) detail = target.labels[i];
+                g.fill(right-3,top,right,top+5,0xFF552F1E);
+                g.fill(right-2,top,right,top+3,ALERT);
+                g.fill(right-2,top+4,right,top+5,PAPER);
             }
-            WorkshopHud.text(g, target.labels[i], x+inset, line, room, i == hovered ? color : PAPER);
-            g.text(font, side, x+w-compass-4, line, color, false);
         }
         previousWidth = g.guiWidth();
         previousHeight = g.guiHeight();
-        previous = legend;
-        space.reserve(legend.rect());
-        if (detail != null) expanded(g, space, detail, ink, (int)mx, (int)my, midX, midY, clearance);
+        previousPlan = CameraController.planning();
+        previous = layout;
+        Component detail = null;
+        if (hover >= 0) {
+            var role = target.type.roles().get(hover);
+            var side = target.wiring.side(role);
+            var local = PortPlan.local(target.wiring.front(),side);
+            detail = target.labels[hover].copy().append("  ·  ").append(SIDES.get(side))
+                    .append("\n").append(line("inspect",MachineRoleLabels.relative(local)));
+            ink = MachineRoleLabels.color(target.type,role);
+        } else if (hover == InspectorLayout.SWITCH) detail = line(config ? "close_ports" : "show_ports");
+        else if (hover == InspectorLayout.PANEL) {
+            var hint = line("details");
+            detail = layout.label().w() < caption.width(mc.font,true) ? caption.full().copy().append("\n").append(hint) : hint;
+        }
+        if (detail != null) expanded(g,space,detail,ink,(int)mx,(int)my,x,y,radius);
+    }
+
+    private static void plate(GuiGraphicsExtractor g, InspectorLayout layout, Caption caption, int ink, int hover) {
+        var b = layout.label();
+        var toggle = layout.toggle();
+        int x = b.x(), y = b.y();
+        g.fill(x,y,b.right(),b.bottom(),hover == InspectorLayout.PANEL ? 0xF622343A : PANEL);
+        if (b.w() > 17) {
+            g.fill(x,y+3,x+2,b.bottom()-3,ink);
+            int width = b.w()-11-(toggle == null ? 0 : 19);
+            WorkshopHud.text(g,caption.head,x+6,y+4,width,ink);
+            if (caption.product != null) {
+                y += 11;
+                glyph(g,x+6,y+4,Role.PRODUCT,MINT);
+                WorkshopHud.text(g,caption.product,x+17,y+4,b.w()-22,PAPER);
+            }
+            if (caption.power != null) {
+                y += 11;
+                glyph(g,x+6,y+4,Role.POWER,ALERT);
+                WorkshopHud.text(g,caption.power,x+17,y+4,b.w()-22,PAPER);
+            }
+        }
+        if (toggle == null) return;
+        int left = toggle.x(), top = toggle.y();
+        boolean active = layout.keys().length > 0;
+        int tone = active ? MINT : PAPER;
+        g.fill(left,top,toggle.right(),toggle.bottom(),hover == InspectorLayout.SWITCH ? 0xFF315E5A : 0xFF25373F);
+        // Three terminal studs attached to a busbar, not a text-only action.
+        for (int i=0; i<3; ++i) {
+            int row = top + 3 + 4*i;
+            g.fill(left+4,row+1,left+13,row+2,0xFF94AEA9);
+            int stud = left + ((i==1)^active ? 9 : 5);
+            g.fill(stud,row,stud+3,row+3,tone);
+        }
     }
 
     /// Hover, never a new permanent strip. This note has no hitbox and only
-    /// appears in a vacant pocket next to the original, unchanged row.
+    /// appears in a vacant pocket next to the original, unchanged pin.
     private static void expanded(GuiGraphicsExtractor g, FactorySpace space, Component detail,
                                  int ink, int mx, int my, int x, int y, int gap) {
         var font = Minecraft.getInstance().font;
@@ -391,7 +491,31 @@ final class FactoryPorts {
                 g.fill(x+1, y+4, x+6, y+6, color);
                 g.fill(x+2, y+5, x+3, y+6, PAPER);
             }
-            case POWER, POWER_OUT, HEAT_IN, HEAT_OUT, FUEL, SHAFT -> {
+            case SHAFT -> {
+                g.fill(x,y+2,x+7,y+5,color);
+                g.fill(x+1,y,x+2,y+7,color);
+                g.fill(x+5,y,x+6,y+7,color);
+            }
+            case FUEL -> {
+                g.fill(x+3,y,x+4,y+2,color);
+                g.fill(x+2,y+1,x+5,y+6,color);
+                g.fill(x+1,y+3,x+6,y+6,color);
+                g.fill(x+2,y+5,x+5,y+7,PAPER);
+            }
+            case BYPRODUCT -> {
+                g.fill(x,y,x+1,y+5,color);
+                g.fill(x+1,y+2,x+5,y+3,color);
+                g.fill(x+4,y+2,x+5,y+7,color);
+                g.fill(x+2,y+4,x+3,y+5,color);
+                g.fill(x+6,y+4,x+7,y+5,color);
+                g.fill(x+3,y+5,x+6,y+6,color);
+            }
+            case REAGENT -> {
+                g.fill(x+1,y+3,x+6,y+4,color);
+                g.fill(x+3,y+1,x+4,y+6,color);
+                g.fill(x+1,y+6,x+6,y+7,color);
+            }
+            case POWER, POWER_OUT, HEAT_IN, HEAT_OUT -> {
                 for (int i = 0; i < 4; i++) {
                     g.fill(x+3-i, y+i, x+6-i, y+i+1, color);
                     g.fill(x+4-i, y+3+i, x+7-i, y+4+i, color);

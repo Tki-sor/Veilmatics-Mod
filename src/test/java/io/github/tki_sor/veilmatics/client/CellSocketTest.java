@@ -44,7 +44,32 @@ public final class CellSocketTest {
         }
     }
 
+    private static void jets() {
+        float lastRadius = 0;
+        for (int band = 0; band < 8; band++) {
+            var jet = CellJet.dose(band);
+            require(jet.radius() > lastRadius, "actual delivery grades increase the bore");
+            lastRadius = jet.radius();
+            require((jet.drops() > 0) == (band < 3), "small doses are discrete");
+            for (var face : Port.values()) {
+                var spout = CellSocket.spout(face);
+                require(spout.x()-lastRadius > 1.55f && spout.x()+lastRadius < 14.45f
+                        && spout.z()-lastRadius > 1.45f && spout.z()+lastRadius < 10.62f, "inside bath");
+                require(jet.ripple() <= 1, "splash within glass");
+            }
+            for (int i = 0; i <= 120; i++) {
+                float t = i / 120f;
+                float head = jet.leading(t, 0);
+                require(head >= jet.trailing(t), "the tail cannot overtake the leading front");
+                if (head < 1) require(jet.impact(t,false) == 0, "do not splash in mid-air");
+            }
+            require(jet.impact(.1f,true) > 0, "submerged spout needs no fall");
+            require(jet.impact(1,false) == 1 && jet.trailing(1) == 1, "impact finishes in twelve ticks");
+        }
+    }
+
     public static void main(String[] args) {
+        jets();
         shutters();
         for (var face : Port.values()) {
             var pieces = CellSocket.pieces(face);
@@ -88,6 +113,6 @@ public final class CellSocketTest {
             }
             require(Math.abs(closest - .04f) < .001f && centred, "flange centre / offset " + face);
         }
-        System.out.println("CellSocket: six faces; cached, centred, recessed and inside the existing footprint; 72 gate settings.");
+        System.out.println("CellSocket: six faces; cached, centred, recessed and inside the existing footprint; 72 gate settings; eight calibrated inlet doses.");
     }
 }

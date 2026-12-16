@@ -3,6 +3,8 @@ package io.github.tki_sor.veilmatics;
 import io.github.tki_sor.veilmatics.simulation.CircuitTrace;
 import io.github.tki_sor.veilmatics.simulation.FlowReadings;
 import io.github.tki_sor.veilmatics.simulation.GlassTransit;
+import io.github.tki_sor.veilmatics.simulation.TransferPath;
+import java.util.LinkedHashMap;
 import java.util.Random;
 
 /// Run without the game: terminal split sums, map boundaries and asynchronous delivery timing.
@@ -11,8 +13,10 @@ public final class FlowReadingsTest {
 
     public static void main(String[] args) {
         glass();
+        turnaround();
         io.github.tki_sor.veilmatics.simulation.GlassMotionTest.run();
         branchMeter();
+        coverage();
         int mapped = 0;
         for (int x = -31; x <= 31; x++) for (int y = -16; y < 16; y++)
             for (int z = -31; z <= 31; z++) for (int side = 0; side < 6; side++) {
@@ -34,14 +38,16 @@ public final class FlowReadingsTest {
         int hot = FlowReadings.address(0, 0, 0, 0, true);
         int bend = FlowReadings.address(0, 0, 0, 3, false);
         meter.add(main, 333); meter.add(bend, 666); meter.add(main, 333); meter.add(hot, 1000); meter.add(main, 334);
-        expect(meter.size() == 3 && FlowReadings.amount(meter.snapshot()[0]) == 1_000);
-        expect(FlowReadings.amount(meter.snapshot()[1]) == 666 && FlowReadings.hot(FlowReadings.route(meter.snapshot()[2])));
+        expect(meter.size() == 3 && FlowReadings.amount(meter.snapshot()[2]) == 1_000);
+        expect(FlowReadings.amount(meter.snapshot()[0]) == 666 && FlowReadings.hot(FlowReadings.route(meter.snapshot()[1])));
         meter.clear();
         for (int x = -11; x <= 11; x++) for (int z = -10; z < 10; z++)
             meter.add(FlowReadings.address(x, 1, z, 0, false), 1000);
-        expect(meter.size() == CircuitTrace.LIMIT);
+        expect(meter.size() == CircuitTrace.LIMIT && meter.clipped());
         meter.clear();
+        expect(!meter.clipped());
         meter.add(main, Integer.MAX_VALUE); meter.add(main, 1);
+        expect(meter.clipped());
         expect(FlowReadings.amount(meter.snapshot()[0]) == Integer.MAX_VALUE);
 
         var window = new FlowReadings.Window();
@@ -61,7 +67,112 @@ public final class FlowReadingsTest {
         window.record(10_010, 1000);
         window.record(10_002, 999);
         expect(window.read(10_017) == 1000 && window.read(10_018) == 0);
-        System.out.println(mapped + " directed addresses, 10,000 real-time windows and collector bounds passed");
+        System.out.println(mapped + " directed addresses, 10,000 real-time windows, 25,000 coverage surveys, 1,024 direction histories and collector bounds passed");
+    }
+
+
+    private static void turnaround() {
+        int a = FlowReadings.address(0, 0, 0, 5, false), b = FlowReadings.address(1, 0, 0, 4, false);
+        var batch = new FlowReadings.Batch();
+        var path = new TransferPath();
+        batch.add(a, 150);
+        batch.add(b, 500);
+        batch.add(a, 100);
+        long[] samples = batch.snapshot();
+        // Last actual delivery wins, not the largest volume or the first seen direction.
+        expect(samples.length == 2 && FlowReadings.route(samples[1]) == a);
+        expect(FlowReadings.amount(samples[1]) == 250 && FlowReadings.amount(samples[0]) == 500);
+        expect(!path.spans(0, 1) && path.vertices() == 0);
+        path.add(0, 1);
+        path.add(0, 2);
+        path.add(3, 1);
+        expect(path.spans(0, 1) && path.spans(1, 0) && !path.spans(1, 2));
+        path.clear();
+        expect(!path.spans(1, 0));
+
+        var random = new Random(0x7524AC);
+        var expected = new LinkedHashMap<Integer, Integer>(512, .75f, true);
+        int[] routes = new int[CircuitTrace.LIMIT];
+        for (int i = 0; i < routes.length; i++)
+            routes[i] = FlowReadings.address(i % 16 - 8, 0, i / 16 - 12, i % 6, (i & 1) == 1);
+        for (int pass = 0; pass < 1_024; pass++) {
+            batch.clear();
+            expected.clear();
+            int n = pass % 2 == 0 ? routes.length : pass % 97 + 1;
+            for (int i = 0; i < n * 5; i++) {
+                int address = routes[i < n ? i : random.nextInt(n)];
+                int amount = random.nextInt(1, 4097);
+                batch.add(address, amount);
+                expected.merge(address, amount, Integer::sum);
+            }
+            int cursor = 0;
+            long[] vector = batch.snapshot();
+            expect(!batch.clipped() && vector.length == n);
+            for (var entry : expected.entrySet())
+                expect(vector[cursor++] == FlowReadings.measured(entry.getKey(), entry.getValue()));
+        }
+    }
+
+    private static void coverage() {
+        int all = FlowReadings.Coverage.ALL;
+        var seen = new FlowReadings.Coverage();
+        for (int n = 1; n <= 8; n++) {
+            expect(seen.receipt(n, -16, 70, 0, all));
+            expect(seen.complete(n, -16, 70, 0) == (n == 8));
+        }
+        // Eight explicit zero-delivery receipts are proof; silence or a gap is not.
+        expect(seen.slot(7) == 8 && seen.slot(9) == 8 && !seen.complete(seen.slot(10), -16, 70, 0));
+        expect(!seen.receipt(8, -16, 70, 0, all) && !seen.receipt(7, 0, 0, 0, all));
+        expect(seen.complete(8, 13, 70, 0) && !seen.complete(8, 14, 70, 0));
+        expect(seen.complete(8, -16, 84, 0) && !seen.complete(8, -16, 85, 0));
+        expect(seen.complete(8, -16, 55, 0) && !seen.complete(8, -16, 54, 0));
+        for (int n = 10; n <= 17; n++) {
+            expect(seen.receipt(n, -16, 70, 0, all));
+            expect(seen.complete(n, -16, 70, 0) == (n == 17));
+        }
+        var removed = new FlowReadings.Window();
+        removed.record(13, 750);
+        seen.lost(removed);
+        expect(!seen.complete(17, -16, 70, 0));
+        for (int n = 18; n <= 21; n++) {
+            expect(seen.receipt(n, -16, 70, 0, all));
+            expect(seen.complete(n, -16, 70, 0) == (n == 21));
+        }
+        // A player walked out of range of the trunk. Another station stayed in reach.
+        expect(seen.receipt(22, 14, 70, 0, all));
+        expect(!seen.complete(22, -16, 70, 0) && seen.complete(22, 0, 70, 0));
+        expect(seen.receipt(23, 14, 70, 0, 0));
+        expect(!seen.complete(23, 0, 70, 0));
+        seen.clear();
+        expect(!seen.complete(23, 0, 70, 0));
+        int withoutWest = all ^ FlowReadings.Coverage.bit(-1, 0);
+        for (int n = 0; n < 8; n++) expect(seen.receipt(n, -16, 10, 3, withoutWest));
+        expect(!seen.complete(7, -16, 10, 3) && seen.complete(7, -15, 10, 3));
+        expect(!seen.receipt(8, 0, 0, 0, 1 << 26));
+
+        // Compare the fast signed-distance and chunk test with a literal six-face survey,
+        // including negative chunk boundaries and top/bottom address limits.
+        var random = new Random(96321);
+        int[][] offsets = {{0,0,0},{0,-1,0},{0,1,0},{0,0,-1},{0,0,1},{-1,0,0},{1,0,0}};
+        for (int t = 0; t < 25_000; t++) {
+            int cx = random.nextInt(4000) - 2000, cy = random.nextInt(310) - 50, cz = random.nextInt(4000) - 2000;
+            int x = cx + random.nextInt(65) - 32, y = cy + random.nextInt(39) - 19, z = cz + random.nextInt(65) - 32;
+            int mask = random.nextBoolean() ? all : random.nextInt() & all;
+            seen.clear();
+            for (int n = 0; n < 8; n++) expect(seen.receipt(n, cx, cy, cz, mask));
+            boolean available = true;
+            for (var d : offsets) {
+                int px = x + d[0], py = y + d[1], pz = z + d[2];
+                int address = FlowReadings.address(px - cx, py - cy, pz - cz, 0, false);
+                int tx = Math.floorDiv(px, 16) - Math.floorDiv(cx, 16);
+                int tz = Math.floorDiv(pz, 16) - Math.floorDiv(cz, 16);
+                if (!FlowReadings.valid(address) || (mask & FlowReadings.Coverage.bit(tx, tz)) == 0) {
+                    available = false;
+                    break;
+                }
+            }
+            expect(seen.complete(7, x, y, z) == available);
+        }
     }
 
     private static void branchMeter() {

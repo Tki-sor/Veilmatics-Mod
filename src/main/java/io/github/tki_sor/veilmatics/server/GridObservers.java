@@ -7,6 +7,7 @@ import io.github.tki_sor.veilmatics.simulation.CircuitTrace;
 import io.github.tki_sor.veilmatics.simulation.FlowReadings;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
@@ -24,6 +25,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 @EventBusSubscriber(modid = Veilmatics.MOD_ID)
 public final class GridObservers {
+    private static final Direction[] FACES = Direction.values();
     private static final Map<ServerLevel, ArrayList<Observer>> ACTIVE = new WeakHashMap<>();
 
     private GridObservers() {}
@@ -31,7 +33,28 @@ public final class GridObservers {
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
         event.registrar("1").playToClient(PowerSweep.TYPE, PowerSweep.CODEC);
-        event.registrar("1").playToClient(WaterSweep.TYPE, WaterSweep.CODEC);
+        event.registrar("2").playToClient(WaterSweep.TYPE, WaterSweep.CODEC);
+    }
+
+    static int footprint(BlockPos centre, ChunkTrackingView view) {
+        int mask = 0;
+        for (int dz = -2; dz <= 2; dz++) for (int dx = -2; dx <= 2; dx++) {
+            if (view.contains((centre.getX() >> 4) + dx, (centre.getZ() >> 4) + dz))
+                mask |= FlowReadings.Coverage.bit(dx, dz);
+        }
+        return mask;
+    }
+
+    /// Only spans still visible at both ends may leave the server when the view changes.
+    /// The electrical shortfall marker has a single endpoint. All coordinates remain
+    /// relative to the observer's original position for this half-second.
+    static boolean inView(BlockPos centre, int tracked, int address) {
+        int x = (centre.getX() & 15) + CircuitTrace.dx(address);
+        int z = (centre.getZ() & 15) + CircuitTrace.dz(address);
+        if ((tracked & FlowReadings.Coverage.bit(x >> 4, z >> 4)) == 0) return false;
+        if (CircuitTrace.deficient(address)) return true;
+        var face = FACES[CircuitTrace.direction(address)];
+        return (tracked & FlowReadings.Coverage.bit((x + face.getStepX()) >> 4, (z + face.getStepZ()) >> 4)) != 0;
     }
 
     private static final class Observer {
@@ -41,6 +64,7 @@ public final class GridObservers {
         BlockPos centre;
         ChunkTrackingView chunks;
         boolean wasVisible;
+        private int tracked;
         long tick;
 
         Observer(ServerPlayer player, long tick) {
@@ -50,21 +74,38 @@ public final class GridObservers {
 
         private void begin(ServerPlayer target, long tick) {
             this.tick = tick;
-            centre = target.blockPosition().immutable();
-            chunks = target.getChunkTrackingView();
+            var pos = target.blockPosition();
+            var view = target.getChunkTrackingView();
+            if (centre == null || (centre.getX() >> 4) != (pos.getX() >> 4)
+                    || (centre.getZ() >> 4) != (pos.getZ() >> 4) || !view.equals(chunks)) {
+                tracked = footprint(pos, view);
+            }
+            centre = pos.immutable();
+            chunks = view;
             batch.clear();
             water.clear();
         }
 
         private void flush(ServerPlayer target, long now) {
-            if ((wasVisible || batch.size() > 0 || water.size() > 0) && centre.closerThan(target.blockPosition(), 10)
-                    && target.getChunkTrackingView().equals(chunks)) {
+            if (centre.closerThan(target.blockPosition(), 10)) {
+                var view = target.getChunkTrackingView();
+                // Crossing a chunk border need not discard nearby chunks in
+                // common, but neither a new chunk nor one that just left is covered.
+                int shared = view.equals(chunks) ? tracked : tracked & footprint(centre, view);
                 if (wasVisible || batch.size() > 0) {
-                    PacketDistributor.sendToPlayer(target, new PowerSweep(centre, batch.snapshot()));
-                    wasVisible = batch.size() > 0;
+                    int[] power = batch.snapshot();
+                    if (shared != tracked && power.length != 0)
+                        power = Arrays.stream(power).filter(s -> inView(centre, shared, s)).toArray();
+                    PacketDistributor.sendToPlayer(target, new PowerSweep(centre, power));
+                    wasVisible = power.length > 0;
                 }
-                if (water.size() > 0)
-                    PacketDistributor.sendToPlayer(target, new WaterSweep(centre, now, water.snapshot()));
+                // A dry half-second still needs a receipt. Only players actually holding
+                // a probe receive it, twice per second, with no visit to the pipe network.
+                long[] samples = water.snapshot();
+                if (shared != tracked && samples.length != 0)
+                    samples = Arrays.stream(samples).filter(s -> inView(centre, shared, FlowReadings.route(s))).toArray();
+                PacketDistributor.sendToPlayer(target, new WaterSweep(centre, now,
+                        water.clipped() ? 0 : shared, samples));
             }
             begin(target, now);
         }

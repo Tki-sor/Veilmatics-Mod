@@ -7,8 +7,12 @@ import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
 import io.github.tki_sor.veilmatics.server.GlassPulse;
 import io.github.tki_sor.veilmatics.simulation.GlassMotion;
 import io.github.tki_sor.veilmatics.simulation.ReserveGlass;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -17,6 +21,7 @@ import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.context.ContextKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.PipeBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -24,6 +29,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ExtractLevelRenderStateEvent;
 import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
+import net.neoforged.neoforge.event.level.ChunkEvent;
 import org.jspecify.annotations.Nullable;
 
 /// A transfer creates a travelling liquid front, not an additional simulated inventory.
@@ -73,6 +79,80 @@ public final class SightGlass {
                 ? stroke.motion.delivery(level.getGameTime(), outlet.ordinal()) : 0;
     }
 
+    /// -1 means no delivery. Positive and zero grades are the outlet's own volume
+    /// bins (GlassDose.band); an inlet or a stationary full branch never splashes.
+    public static int deliveryBand(Level level, BlockPos pipe, Direction outlet) {
+        if (world != level || !level.hasChunkAt(pipe)) return -1;
+        var stroke = ACTIVE.get(pipe);
+        if (stroke == null || stroke.hot) return -1;
+        var state = level.getBlockState(pipe);
+        return state.getBlock() instanceof FluidPipeBlock && state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(outlet))
+                ? stroke.motion.deliveryBand(level.getGameTime(), outlet.ordinal()) : -1;
+    }
+
+    /// Invalidate on the *change*, not the next visible frame: a hidden pipe can
+    /// be removed and replaced between two visits to the same cutaway layer.
+    public static void revise(ClientLevel level, BlockPos pos, BlockState before, BlockState after) {
+        int old = before.getBlock() instanceof FluidPipeBlock ? ConnectedPipeModel.ports(before) : 0;
+        int next = after.getBlock() instanceof FluidPipeBlock ? ConnectedPipeModel.ports(after) : 0;
+        if (old == next && before.getBlock() == after.getBlock()) return; // collar only
+        WaterLineOverlay.topologyChanged(level, pos);
+        if (level != world) return;
+        StandingColumn.changed();
+        int gone = old & ~next;
+        if (gone != 0 && !ACTIVE.isEmpty()) disconnect(ACTIVE, pos, gone, level.getGameTime());
+    }
+
+    private record Cut(BlockPos pos, int mask) {}
+
+    /// Follow cached deliveries only. No chunk, machine, path or inventory reads.
+    /// Each physical arm is detached at most once, including loops and reversals.
+    static void disconnect(LinkedHashMap<BlockPos, Stroke> active, BlockPos pos, int mask, long now) {
+        var pending = new ArrayDeque<Cut>();
+        pending.add(new Cut(pos, mask));
+        boolean first = true;
+        while (!pending.isEmpty()) {
+            var cut = pending.removeFirst();
+            var stroke = active.get(cut.pos);
+            int lost = 0;
+            if (stroke != null) {
+                lost = stroke.motion.unplug(cut.mask, now);
+                if (!stroke.motion.alive(now)) active.remove(cut.pos);
+            }
+            // A centre marker may have aged out before either of its neighbours.
+            lost = first ? lost | mask : lost & ~cut.mask;
+            first = false;
+            for (; lost != 0; lost &= lost - 1) {
+                var side = SIDES[Integer.numberOfTrailingZeros(lost)];
+                var next = cut.pos.relative(side);
+                if (active.containsKey(next))
+                    pending.add(new Cut(next, 1 << side.getOpposite().ordinal()));
+            }
+        }
+    }
+
+    @SubscribeEvent public static void loaded(ChunkEvent.Load event) {
+        if (event.getLevel() instanceof ClientLevel level) {
+            Minecraft.getInstance().execute(() -> {
+                if (world == level) StandingColumn.changed();
+            });
+        }
+    }
+
+    @SubscribeEvent public static void unloaded(ChunkEvent.Unload event) {
+        if (!(event.getLevel() instanceof ClientLevel level)) return;
+        var chunk = event.getChunk().getPos();
+        Minecraft.getInstance().execute(() -> {
+            if (world != level) return;
+            StandingColumn.changed();
+            if (ACTIVE.isEmpty()) return;
+            var gone = new ArrayList<BlockPos>();
+            for (var pos : ACTIVE.keySet()) if (chunk.contains(pos)) gone.add(pos);
+            for (var pos : gone)
+                if (ACTIVE.containsKey(pos)) disconnect(ACTIVE, pos, 63, level.getGameTime());
+        });
+    }
+
     private static void accept(Level level, BlockPos pos, int ports, int flow) {
         select(level);
         boolean hot = (ports & 64) != 0;
@@ -111,9 +191,7 @@ public final class SightGlass {
                 iterator.remove();
                 continue;
             }
-            int ports = 0;
-            for (var side : SIDES)
-                if (state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(side))) ports |= 1 << side.ordinal();
+            int ports = ConnectedPipeModel.ports(state);
             stroke.motion.sample(time, partial, ports, sample);
             if (sample.arms() == 0) continue;
             int light = stroke.hot ? LightCoordsUtil.FULL_BRIGHT : LightCoordsUtil.getLightCoords(level, pos);

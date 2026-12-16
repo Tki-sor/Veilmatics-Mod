@@ -45,6 +45,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         public int mode, recipe, outlets;
         CellMotion.@Nullable Port intake;
         float arrival;
+        int band;
         public boolean active, cooling, boosted, ejecting, quartet;
         public Direction facing = Direction.NORTH;
     }
@@ -57,6 +58,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         state.kind = State.HIDDEN;
         state.intake = null;
         state.arrival = 0;
+        state.band = -1;
         state.level = state.mark = state.phase = 0;
         state.active = state.cooling = state.boosted = state.ejecting = state.quartet = false;
         if (entity.getBlockPos().getY() > WorkshopCutaway.ceiling()) return;
@@ -110,8 +112,11 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
                 // Only a measured transfer out of this pipe and into this adjoining face
                 // gets a splash. The bath can still run from its reserve after disconnection.
                 if (state.level > 0 && state.blockPos.distToCenterSqr(camera) < 20 * 20) {
-                    float delivered = SightGlass.delivery(world, state.blockPos.relative(side), side.getOpposite());
+                    var pipe = state.blockPos.relative(side);
+                    var outlet = side.getOpposite();
+                    float delivered = SightGlass.delivery(world, pipe, outlet);
                     state.arrival = Math.max(0f, delivered - partial / 12f);
+                    if (state.arrival > 0) state.band = SightGlass.deliveryBand(world, pipe, outlet);
                 }
             }
         }
