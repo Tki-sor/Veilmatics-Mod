@@ -1,0 +1,171 @@
+package io.github.tki_sor.veilmatics.client;
+
+import static io.github.tki_sor.veilmatics.client.ModulePlanner.text;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import io.github.tki_sor.veilmatics.server.ModuleNet.Material;
+import io.github.tki_sor.veilmatics.server.ModuleNet.Report;
+import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Item;
+
+/// Read-only BOM frozen to the last estimate. No slot or ghost item here
+/// can be picked up. Re-open after a placement for the next copy's deficit.
+final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
+    private static final int W = 292, H = 199, ROWS = 5;
+    private static final int PANEL = 0xff101c22, BLUE = 0xff213744, RIM = 0xff41596a;
+    private static final int TEXT = 0xffe6eee9, PALE = 0xff9db4bd, BRASS = 0xffffc079, MINT = 0xff68e7c5;
+    private static final int MATERIAL = 0, RATE = 1, PREV = 2, NEXT = 3, EXIT = 4;
+    private final ModulePlanner planner;
+    private final Report report;
+    private final List<Material> parts;
+    private boolean rate;
+    private int page, pressed = -1;
+
+    static void open(ModulePlanner m) {
+        var r = m.review != null && !m.review.cells().isEmpty() ? m.review : m.source;
+        if (r != null) Minecraft.getInstance().gui.setScreen(new ModuleLedgerScreen(m,r));
+    }
+
+    private ModuleLedgerScreen(ModulePlanner m, Report r) {
+        super(text("ledger"));
+        planner = m;
+        report = r;
+        var sorted = new ArrayList<>(report.parts());
+        if (!report.creative())
+            sorted.sort(Comparator.comparingInt(p -> Math.min(0,p.held()-p.count())));
+        parts = List.copyOf(sorted);
+    }
+
+    @Override public boolean isPauseScreen() { return false; }
+
+    @Override public void tick() {
+        if (planner != ModulePlanner.current()) onClose();
+    }
+
+    private int pages() {
+        return Math.max(1,Math.ceilDiv(rate ? report.products().size() : parts.size(), ROWS));
+    }
+
+    private int hit(double mouseX, double mouseY) {
+        double x = mouseX - (width - W)/2, y = mouseY - (height - H)/2;
+        if (y >= 4 && y < 22 && x >= W-24 && x < W-4) return EXIT;
+        if (y >= 24 && y < 42 && x >= 7 && x < W-7) return x < W/2 ? MATERIAL : RATE;
+        if (y >= H-23 && y < H-4 && x >= W-72 && x < W-6) {
+            if (x < W-53 && page > 0) return PREV;
+            if (x >= W-25 && page+1 < pages()) return NEXT;
+        }
+        return -1;
+    }
+
+    @Override public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
+        if (!event.isLeftMouse()) return super.mouseClicked(event, twice);
+        pressed = hit(event.x(), event.y());
+        return pressed >= 0 || super.mouseClicked(event, twice);
+    }
+
+    @Override public boolean mouseReleased(MouseButtonEvent event) {
+        if (!event.isLeftMouse() || pressed < 0) return super.mouseReleased(event);
+        int tap = pressed;
+        pressed = -1;
+        if (tap != hit(event.x(), event.y())) return true;
+        switch (tap) {
+            case MATERIAL, RATE -> { rate = tap == RATE; page = 0; }
+            case PREV -> page--;
+            case NEXT -> page++;
+            case EXIT -> onClose();
+        }
+        return true;
+    }
+
+    @Override public boolean keyPressed(KeyEvent e) {
+        if (Minecraft.getInstance().options.keyInventory.matches(e)) { onClose(); return true; }
+        switch (e.key()) {
+            case InputConstants.KEY_LEFT -> page = Math.max(0, page - 1);
+            case InputConstants.KEY_RIGHT -> page = Math.min(pages() - 1, page + 1);
+            case InputConstants.KEY_TAB -> { rate = !rate; page = 0; }
+            default -> { return super.keyPressed(e); }
+        }
+        return true;
+    }
+
+    private void tail(GuiGraphicsExtractor g, Component label, int x, int y, int color) {
+        g.text(font,label,x-font.width(label),y,color,false);
+    }
+
+    @Override public void extractRenderState(GuiGraphicsExtractor g) {
+        int x = (width-W)/2, y = (height-H)/2;
+        int hover = hit(g.mouseX(), g.mouseY());
+        g.fill(0,0,width,height,0x8a040c13);
+        g.fill(x+4,y,x+W-4,y+H,PANEL);
+        g.fill(x,y+4,x+4,y+H-4,PANEL);
+        g.fill(x+W-4,y+4,x+W,y+H-4,PANEL);
+        g.fill(x+5,y,x+51,y+2,BRASS);
+        g.fill(x+52,y,x+W-5,y+1,RIM);
+        g.text(font,title,x+10,y+9,TEXT,false);
+        var span = report.span().turn(planner.turns);
+        tail(g,Component.literal(span.width()+"×"+span.depth()+"×"+span.height()+"   /   "+report.cells().size()),
+                x+W-31,y+9,PALE);
+        g.text(font,"×",x+W-17,y+9,hover == EXIT ? BRASS : TEXT,false);
+        for (int k = 0; k < 2; k++) {
+            int a = x + 7 + (W/2-7)*k, w = W/2-7;
+            boolean active = rate == (k == RATE);
+            g.fill(a,y+24,a+w-1,y+42,active || hover == k ? BLUE : 0xff182830);
+            if (active) g.fill(a+3,y+41,a+w-4,y+42,MINT);
+            Component tab = text(k == RATE ? "nameplate" : "materials");
+            g.text(font,tab,a+(w-font.width(tab))/2,y+29,active ? MINT : PALE,false);
+        }
+        int n = rate ? report.products().size() : parts.size();
+        Component name = null;
+        if (!rate) {
+            g.text(font,text("part"),x+11,y+47,PALE,false);
+            tail(g,text("available"),x+W-63,y+47,PALE);
+            tail(g,text("deficit"),x+W-12,y+47,BRASS);
+        } else {
+            var load = text("power", EngineeringUnits.power(report.watts()));
+            var generation = text("supply", EngineeringUnits.power(report.supply()));
+            WorkshopHud.text(g,load,x+11,y+47,W/2-15,BRASS);
+            tail(g,generation,x+W-12,y+47,MINT);
+        }
+        if (n == 0) WorkshopHud.text(g,text("unrated"),x+13,y+101,W-26,PALE);
+        for (int i = 0; i < ROWS && i + page*ROWS < n; i++) {
+            int row = page*ROWS + i, t = y + 60 + i * 22;
+            int item = rate ? report.products().get(row).item() : parts.get(row).item();
+            var stack = Item.byId(item).getDefaultInstance();
+            boolean lit = g.mouseX() >= x+8 && g.mouseX() < x+W-8 && g.mouseY() >= t && g.mouseY() < t+21;
+            if (lit) name = stack.getHoverName();
+            g.fill(x+7,t,x+W-7,t+21,lit ? BLUE : (i & 1) == 0 ? 0xff18272e : 0xff14212a);
+            g.item(stack, x+11,t+2);
+            if (rate) {
+                var value = report.products().get(row);
+                var throughput = Component.literal(EngineeringUnits.perMinute(value.milliPerMinute()/1000d));
+                WorkshopHud.text(g,stack.getHoverName(),x+33,t+6,W-50-font.width(throughput),TEXT);
+                tail(g,throughput,x+W-12,t+6,MINT);
+            } else {
+                var part = parts.get(row);
+                int lack = report.creative() ? 0 : Math.max(0,part.count() - part.held());
+                var count = Component.literal((report.creative() ? "∞" : String.valueOf(part.held()))+" / "+part.count());
+                WorkshopHud.text(g,stack.getHoverName(),x+33,t+6,W-104-font.width(count),TEXT);
+                tail(g,count,x+W-63,t+6,PALE);
+                tail(g,Component.literal(lack == 0 ? "—" : "+"+lack),x+W-12,t+6,lack == 0 ? MINT : BRASS);
+            }
+        }
+        g.fill(x+8,y+172,x+W-8,y+173,RIM);
+        Component summary = rate ? text("theory") : report.creative() ? text("creative")
+                : text("balance", report.missing());
+        WorkshopHud.text(g,summary,x+11,y+181,W-88,PALE);
+        g.text(font,"<",x+W-66,y+181,page == 0 ? RIM : hover == PREV ? MINT : TEXT,false);
+        var index = Component.literal((page+1)+"/"+pages());
+        g.text(font,index,x+W-39-font.width(index)/2,y+181,PALE,false);
+        g.text(font,">",x+W-18,y+181,page+1>=pages() ? RIM : hover == NEXT ? MINT : TEXT,false);
+        if (name != null) g.setTooltipForNextFrame(name,g.mouseX(),g.mouseY());
+    }
+}

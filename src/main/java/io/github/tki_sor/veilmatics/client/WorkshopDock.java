@@ -220,9 +220,15 @@ public final class WorkshopDock {
     public static boolean contains(double x, double y) { return hit(x,y) != null; }
 
     public static void click(double x, double y) {
-        if (visible() && FactoryPorts.click(x,y)) return;
+        if (visible()) {
+            var w = Minecraft.getInstance().getWindow();
+            if (ModuleHud.click(current(w.getGuiScaledWidth(),w.getGuiScaledHeight()),x,y)) return;
+            if (FactoryPorts.click(x,y)) return;
+        }
         Button b = hit(x,y);
         if (b == null || !b.tool.enabled()) return;
+        if (ModulePlanner.active() && b.tool != Tool.UP && b.tool != Tool.DOWN
+                && b.tool != Tool.EXIT && b.tool != Tool.MODE && b.tool != Tool.SLOT) return;
         pressed = b;
         pressedAt = System.nanoTime();
         if (b.tool == Tool.CANCEL || b.tool == Tool.BUILD || b.tool == Tool.SLOT

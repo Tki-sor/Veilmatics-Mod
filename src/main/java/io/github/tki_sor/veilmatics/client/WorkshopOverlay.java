@@ -46,10 +46,13 @@ public final class WorkshopOverlay {
     @SubscribeEvent
     public static void draw(RenderFrameEvent.Pre event) {
         submitted = null;
+        ModuleOverlay.begin();
         var mc = Minecraft.getInstance();
         var frame = mc.gameRenderer.gameRenderState();
         if (!frame.shouldRenderLevel || mc.isPaused() || mc.gui.hud.isHidden()
                 || !CameraController.controlsActive() || !CameraController.projectionReady()) return;
+        var module = ModulePlanner.current();
+        if (module != null) { ModuleOverlay.draw(module); return; }
         var level = mc.level;
         var target = WorkshopPicking.target();
         if (target != null && level.isInWorldBounds(target) && level.getChunkSource().hasChunk(
@@ -189,6 +192,7 @@ public final class WorkshopOverlay {
     // 在原版完成绘制后才允许确认，不能把排队中的图元或已被替换的快照当成已显示。
     @SubscribeEvent
     public static void afterFrame(RenderFrameEvent.Post event) {
+        ModuleOverlay.finish();
         if (submitted != null && submitted == WorkshopPlan.preview()) WorkshopPlan.markShown();
         submitted = null;
     }
@@ -358,7 +362,7 @@ public final class WorkshopOverlay {
         Gizmos.cuboid(new AABB(.03,.85,.03,.97,1,.97).move(foot.above(shown)), BARREL_GUIDE);
     }
 
-    private static void ghost(BlockPos pos, BlockState state, int rgb, boolean endpoint, boolean supportNeeded) {
+    static void ghost(BlockPos pos, BlockState state, int rgb, boolean endpoint, boolean supportNeeded) {
         var style = GizmoStyle.strokeAndFill((endpoint || supportNeeded ? 0xff000000 : 0xd8000000) | rgb,
                 (endpoint ? 2.7f : 1.45f) + (supportNeeded ? 0.7f : 0), (endpoint ? 0x4c000000 : 0x35000000) | rgb);
         Vec3 center = Vec3.atCenterOf(pos);

@@ -7,10 +7,10 @@ public final class ConveyorMotion {
 
     private ConveyorMotion() {}
 
-    /// One exposed grease point every four straight sections. Stagger adjacent lanes;
+    /// One exposed grease point every eight straight sections. Stagger adjacent lanes;
     /// shortening a run, reversing it, or crossing a chunk border must not move the hardware.
     public static boolean serviceBearing(int along, int lane) {
-        return (along & 3) == ((lane & 1) == 0 ? 2 : 0);
+        return (along & 7) == ((lane & 1) == 0 ? 4 : 0);
     }
 
     /// Distance along the receiving track, with the entry seam at 0 and exit seam at 1.

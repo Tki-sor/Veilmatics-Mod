@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
 import io.github.tki_sor.veilmatics.client.CameraController;
+import io.github.tki_sor.veilmatics.client.ModulePlanner;
 import io.github.tki_sor.veilmatics.client.WorkshopDock;
 import io.github.tki_sor.veilmatics.client.WorkshopPlan;
 import io.github.tki_sor.veilmatics.client.WorkshopPicking;
@@ -66,11 +67,19 @@ abstract class MouseMixin {
                 CameraController.orbit(accumulatedDX, accumulatedDY);
                 CameraController.stopOrbit();
             }
+            if (consumed && info.isLeftMouse()) ModulePlanner.mouse(true, true);
             if (consumed) callback.cancel();
             return;
         }
         if (!CameraController.active() || mc.gui.screen() != null || mc.gui.overlay() != null) return;
         boolean world = CameraController.worldPointer();
+        if (world && ModulePlanner.active() && (info.isLeftMouse() || info.isRightMouse())) {
+            veilmatics$consumed |= mask;
+            callback.cancel();
+            mc.getFramerateLimitTracker().onInputReceived();
+            ModulePlanner.mouse(info.isLeftMouse(), false);
+            return;
+        }
         // 按下时锁定 Ctrl + 使用键，避免松开 Ctrl 后原版队列或长按重试触发放置。
         boolean quickPin = world && CameraController.planning() && info.hasControlDown()
                 && mc.options.keyUse.isActiveAndMatches(InputConstants.Type.MOUSE.getOrCreate(info.button()))

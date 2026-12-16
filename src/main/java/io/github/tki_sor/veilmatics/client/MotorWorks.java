@@ -175,7 +175,7 @@ public final class MotorWorks {
                 if (!level.hasChunkAt(link.pos) || level.getBlockState(link.pos) != link.state) break;
                 if (link.state.getBlock() instanceof ShaftElbowBlock) continue;
                 var kind = link.state.getBlock() instanceof ShaftClutchBlock ? Kind.CLUTCH
-                        : link.state.getBlock() instanceof ShaftForkBlock ? Kind.CROWN : Kind.COLLAR;
+                        : link.state.getBlock() instanceof ShaftForkBlock ? Kind.CROWN : Kind.KEYWAY;
                 frame.add(event, link.pos, link.axis, kind, link.gear ? -angle : angle, amount, 0);
             }
         }
@@ -188,7 +188,7 @@ public final class MotorWorks {
                 RenderTypes.entitySolid(LiquidMesh.SPRITE), frame::draw);
     }
 
-    private enum Kind { MOTOR, COLLAR, CLUTCH, CROWN }
+    private enum Kind { MOTOR, KEYWAY, CLUTCH, CROWN }
 
     private static final class Frame {
         final ArrayList<Part> parts = new ArrayList<>();
@@ -270,7 +270,15 @@ public final class MotorWorks {
                     pin.rotateDegrees(Axis.ZP, 360f/pieces);
                 }
             } else {
-                float z0 = kind == Kind.CLUTCH ? -5.8f : -.79f;
+                if (kind == Kind.KEYWAY) {
+                    // One continuous milled flat, not another pair of bright
+                    // rings at every block boundary. The end seats hide it.
+                    float lift = 2.04f + .74f * amount;
+                    LiquidMesh.volume(pin, out, light, -.56f, 1.86f, -7.98f, .56f, lift, 7.98f,
+                            0xff93b8bc, 0xff577788, 0xff263a4d);
+                    return;
+                }
+                float z0 = -5.8f;
                 float reach = 2.2f + 1.55f*amount;
                 LiquidMesh.volume(pin, out, light, -.68f, 2, z0, .68f, reach, z0+1.58f,
                         0xffffe4a3, 0xffe28c44, 0xff9b4732);

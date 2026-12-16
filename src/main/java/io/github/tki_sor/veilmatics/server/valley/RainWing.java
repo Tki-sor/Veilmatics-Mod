@@ -12,6 +12,7 @@ import java.util.LinkedHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -36,14 +37,28 @@ public final class RainWing {
                 NORTH + RainDeck.REACH + (bay >> 1) * RainDeck.SIDE);
     }
 
+    /// No tickets and no edits while waiting for an arriving player's active
+    /// footprint. A loaded but inactive riser cannot yet accept an initial fill.
+    public static boolean ready(ServerLevel level, BlockPos base) {
+        if (Transaction.getLifecycle() != Transaction.Lifecycle.NONE) return false;
+        for (int bay = 0; bay < PRIME_MB.length; bay++) {
+            var at = footing(base, bay);
+            if (!level.isLoaded(at) || !level.isPositionTickingWithEntitiesLoaded(ChunkPos.pack(at))) return false;
+        }
+        BlockPos first = base.offset(16, -1, 13), last = base.offset(33, ROOF, 32);
+        if (!level.isInWorldBounds(first) || !level.isInWorldBounds(last)
+                || !level.getWorldBorder().isWithinBounds(first) || !level.getWorldBorder().isWithinBounds(last))
+            return false;
+        for (int x = first.getX() >> 4; x <= last.getX() >> 4; x++)
+            for (int z = first.getZ() >> 4; z <= last.getZ() >> 4; z++)
+                if (level.getChunkSource().getChunkNow(x, z) == null) return false;
+        return true;
+    }
+
     /// All water after the initial 87 B must enter a real machine inlet.
     /// The warm aisle and pipe inspection grilles share the workshop datum.
     public static void place(ServerLevel level, BlockPos base) {
-        if (level.isOutsideBuildHeight(base.below()) || level.isOutsideBuildHeight(base.above(ROOF)))
-            throw new IllegalStateException("Rain wing out of bounds");
-        for (var position : BlockPos.betweenClosed(base.offset(16, 0, 13), base.offset(33, 0, 32))) {
-            if (!level.hasChunkAt(position)) throw new IllegalStateException("Rain wing not loaded");
-        }
+        if (!ready(level, base)) throw new IllegalStateException("Rain wing not ready");
         for (var position : BlockPos.betweenClosed(base.offset(WEST, 1, NORTH),
                 base.offset(WEST + WIDTH - 1, ROOF, NORTH + WIDTH - 1))) {
             if (!level.getBlockState(position).isAir())

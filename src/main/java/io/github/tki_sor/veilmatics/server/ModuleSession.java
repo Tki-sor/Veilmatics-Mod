@@ -1,0 +1,141 @@
+package io.github.tki_sor.veilmatics.server;
+
+import static io.github.tki_sor.veilmatics.server.ModuleIssue.*;
+
+import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.ModuleDrawing.Refused;
+import io.github.tki_sor.veilmatics.server.ModuleNet.Action;
+import io.github.tki_sor.veilmatics.server.ModuleNet.Capacity;
+import io.github.tki_sor.veilmatics.server.ModuleNet.Ink;
+import io.github.tki_sor.veilmatics.server.ModuleNet.Material;
+import io.github.tki_sor.veilmatics.server.ModuleNet.Report;
+import io.github.tki_sor.veilmatics.server.ModuleNet.Request;
+import io.github.tki_sor.veilmatics.simulation.ModuleSpan;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Rotation;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+import org.jspecify.annotations.Nullable;
+
+/// The player owns one live drawing. Quotes are exact, disposable and
+/// server-side, never retained with a player, inventory or level reference.
+@EventBusSubscriber(modid = Veilmatics.MOD_ID)
+final class ModuleSession {
+    private static final Map<ServerPlayer, ModuleSession> WORKERS = new WeakHashMap<>();
+    private static final int SESSION = 12_000, QUOTE = 100;
+    private static final Rotation[] TURNS = Rotation.values();
+    private static final Action[] ACTIONS = Action.values();
+    private static final ModuleSpan BLANK = new ModuleSpan(0, 0, 0);
+
+    private record Price(int id, int tick, BlockPos pin, int turns, List<ModulePlacement.Mark> marks) {
+        boolean current(Request ask, int now) {
+            return ask.quote() == id && ask.turns() == turns && ask.pin().equals(pin)
+                    && now - tick >= 0 && now - tick <= QUOTE;
+        }
+    }
+    private record Plan(long ticket, ResourceKey<Level> dimension, ModuleDrawing sheet) {}
+
+    private @Nullable Plan live;
+    private @Nullable Price price;
+    private int touched, lastQuery = -10, lastCut = -10;
+    private long ticket;
+
+    @SubscribeEvent static void logout(PlayerEvent.PlayerLoggedOutEvent e) { WORKERS.remove(e.getEntity()); }
+    @SubscribeEvent static void respawn(PlayerEvent.PlayerRespawnEvent e) { WORKERS.remove(e.getEntity()); }
+    @SubscribeEvent static void moved(PlayerEvent.PlayerChangedDimensionEvent e) { WORKERS.remove(e.getEntity()); }
+
+    static void receive(Request ask, IPayloadContext ctx) {
+        if (!(ctx.player() instanceof ServerPlayer actor)) return;
+        var state = WORKERS.computeIfAbsent(actor, unused -> new ModuleSession());
+        var reply = state.handle(actor, ask);
+        if (reply != null) ctx.reply(reply);
+    }
+
+    private static Report failure(Request ask, Action action, Refused why) {
+        return new Report(ask.sequence(), action, ask.ticket(), ask.turns(), ask.pin(),
+                why.where, why.issue, BLANK, List.of(), List.of(), List.of(), 0, 0, false);
+    }
+
+    @Nullable Report handle(ServerPlayer actor, Request ask) {
+        int now = actor.tickCount;
+        if (ask.action() < 0 || ask.action() >= ACTIONS.length || ask.sequence() <= 0
+                || ask.turns() < 0 || ask.turns() > 3) return null;
+        var action = ACTIONS[ask.action()];
+        if (action == Action.RELEASE) {
+            live = null;
+            price = null;
+            return null;
+        }
+        if (!WorkshopReach.active(actor) || actor.containerMenu != actor.inventoryMenu || actor.isSleeping()
+                || !actor.isAlive() || actor.isSpectator() || !actor.mayBuild())
+            return failure(ask, action, new Refused(PROTECTED, ask.pin()));
+        try {
+            if (action == Action.CAPTURE) {
+                if (now - lastCut >= 0 && now - lastCut < 5) return null;
+                lastCut = now;
+                live = null;
+                price = null;
+                if (ask.turns() != 0) return null;
+                var drawing = ModuleDrawing.capture(actor, ask.pin(), ask.corner());
+                live = new Plan(++ticket, actor.level().dimension(), drawing);
+                touched = now;
+                return report(ask, action, live, null, new ModuleStock(actor, drawing.bill));
+            }
+            var plan = live;
+            if (plan == null || ask.ticket() != plan.ticket || plan.dimension != actor.level().dimension()
+                    || now - touched < 0 || now - touched > SESSION) throw new Refused(EXPIRED, ask.pin());
+            if (action == Action.REVIEW) {
+                if (now - lastQuery >= 0 && now - lastQuery < 3) return null;
+                lastQuery = now;
+            }
+            var previous = price;
+            price = null; // consume even a rejected placement; every retry needs a fresh survey
+            if (action == Action.BUILD && (previous == null || !previous.current(ask, now)))
+                throw new Refused(CHANGED, ask.pin());
+            var site = new ModulePlacement(actor, plan.sheet, ask.pin(), TURNS[ask.turns()]);
+            touched = now;
+            if (site.issue == CLEAR) {
+                if (action == Action.REVIEW) {
+                    price = new Price(ask.sequence(), now, ask.pin(), ask.turns(), site.marks);
+                } else {
+                    if (previous == null || !previous.marks.equals(site.marks)) throw new Refused(CHANGED, ask.pin());
+                    site.build();
+                }
+            }
+            return report(ask, action, plan, site, action == Action.BUILD && site.issue == CLEAR
+                    ? new ModuleStock(actor, plan.sheet.bill) : site.stock);
+        } catch (Refused stop) {
+            return failure(ask, action, stop);
+        }
+    }
+
+    private static Report report(Request ask, Action action, Plan plan, @Nullable ModulePlacement site, ModuleStock stock) {
+        var sheet = plan.sheet;
+        var cells = new ArrayList<Ink>(sheet.parts.size());
+        for (int i = 0; i < sheet.parts.size(); i++) {
+            var part = sheet.parts.get(i);
+            var p = part.offset();
+            int key = sheet.span.pack(p.getX(), p.getY(), p.getZ());
+            if (site == null) cells.add(new Ink(key, part.shape(), CLEAR, part.open(), 0, 0));
+            else {
+                var mark = site.marks.get(i);
+                cells.add(new Ink(key, mark.state(), mark.issue(), mark.pending(), mark.joined(), mark.conflict()));
+            }
+        }
+        var need = stock.rows.stream().map(row -> new Material(Item.getId(row.item()), row.needed(), row.held())).toList();
+        var rates = sheet.rated.entrySet().stream().map(e -> new Capacity(e.getKey(), e.getValue())).toList();
+        return new Report(ask.sequence(), action, plan.ticket, ask.turns(), ask.pin(),
+                site == null ? ask.pin() : site.problem, site == null ? CLEAR : site.issue,
+                sheet.span, List.copyOf(cells), need, rates, sheet.drawWatts, sheet.supplyWatts, stock.infinite);
+    }
+}

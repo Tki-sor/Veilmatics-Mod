@@ -1,0 +1,268 @@
+package io.github.tki_sor.veilmatics.client;
+
+import static io.github.tki_sor.veilmatics.client.ModulePlanner.text;
+import static io.github.tki_sor.veilmatics.client.WorkshopDock.protect;
+
+import io.github.tki_sor.veilmatics.client.WorkshopDock.Button;
+import io.github.tki_sor.veilmatics.client.WorkshopDock.Layout;
+import io.github.tki_sor.veilmatics.server.ModuleIssue;
+import io.github.tki_sor.veilmatics.server.ModuleNet.Report;
+import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
+import java.util.Locale;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Item;
+
+/// The module rail replaces the route rail while editing. Picking and drawing
+/// use the same coordinates, even if the native armour / mount HUD changes.
+final class ModuleHud {
+    private static final int DARK = 0xe6101e26, FACE = 0xf3243946, TEAL = 0xff73ebcd, QUIET = 0xff8299a3;
+    private static final int GOLD = 0xffffc073, WHITE = 0xffe9f2ee, RED = 0xffff8b72;
+    private static final int BUTTON = 24;
+    private static Report pressed;
+    private static Layout pressedLayout;
+
+    private ModuleHud() {}
+
+    static void firstPage() { pressed = null; }
+
+    enum Tool {
+        MODULE, TURN, SIDE, LESS, MORE, BILL, BUILD, BACK, END;
+
+        private boolean enabled(ModulePlanner m) {
+            if (this == MODULE || this == END) return true;
+            if (m == null || m.busy()) return false;
+            if (this == BACK) return true;
+            if (m.source == null) return false;
+            return switch (this) {
+                case LESS -> m.gap > 0;
+                case MORE -> m.gap < 32;
+                case BUILD -> m.canBuild();
+                default -> true;
+            };
+        }
+
+        private Button button(Layout l) {
+            int x = l.start() - 27 + ordinal() * 25;
+            return l.panel(x, l.base(), BUTTON, BUTTON);
+        }
+
+        private Component label(ModulePlanner m) {
+            KeyMapping key = switch (this) {
+                case MODULE -> ClientEntry.MODULE;
+                case TURN -> ClientEntry.AXIS;
+                case LESS -> ClientEntry.DECREASE;
+                case MORE -> ClientEntry.INCREASE;
+                case SIDE, BILL -> null;
+                case BUILD -> ClientEntry.CONFIRM;
+                case BACK -> ClientEntry.UNDO;
+                case END -> ClientEntry.CLEAR;
+            };
+            Component title = text("tool." + name().toLowerCase(Locale.ROOT));
+            if (this == SIDE && m != null) title = title.copy().append(" · ").append(direction(m));
+            return key != null && !key.isUnbound() ? title.copy().append("   [").append(key.getTranslatedKeyMessage()).append("]") : title;
+        }
+    }
+
+    private static final Tool[] TOOLS = Tool.values();
+
+    private static Tool over(Layout l, double x, double y) {
+        if (!l.plan()) return null;
+        if (Tool.MODULE.button(l).hit(x,y)) return Tool.MODULE;
+        if (!ModulePlanner.active()) return null;
+        for (var tool : TOOLS) if (tool.button(l).hit(x,y)) return tool;
+        return null;
+    }
+
+    static boolean click(Layout l, double x, double y) {
+        var t = over(l, x, y);
+        if (t == null) return false;
+        var m = ModulePlanner.current();
+        pressed = null;
+        if (t == Tool.MODULE) ModulePlanner.toggle();
+        else if (t.enabled(m)) {
+            switch (t) {
+                case MODULE -> { }
+                case TURN -> m.rotate();
+                case SIDE -> m.side();
+                case LESS, MORE -> m.pitch(t == Tool.LESS ? -1 : 1);
+                case BILL -> ModuleLedgerScreen.open(m);
+                case BUILD -> { pressed = m.review; pressedLayout = l; }
+                case BACK -> m.back();
+                case END -> ModulePlanner.close();
+            }
+        }
+        return true;
+    }
+
+    static void release() {
+        var before = pressed;
+        pressed = null;
+        var m = ModulePlanner.current();
+        if (before == null || m == null || before != m.review || !WorkshopDock.visible()) return;
+        var window = Minecraft.getInstance().getWindow();
+        var l = WorkshopDock.current(window.getGuiScaledWidth(), window.getGuiScaledHeight());
+        if (l.equals(pressedLayout) && over(l, CameraController.cursorX(), CameraController.cursorY()) == Tool.BUILD)
+            m.build();
+    }
+
+    static boolean draw(GuiGraphicsExtractor g, Layout l) {
+        if (!l.plan()) return false;
+        var m = ModulePlanner.current();
+        var hover = over(l, CameraController.cursorX(), CameraController.cursorY());
+        for (var t : TOOLS) {
+            if (t != Tool.MODULE && m == null) break;
+            Button b = t.button(l);
+            protect(b);
+            int hue = t == Tool.MODULE && m != null ? TEAL : !t.enabled(m) ? QUIET
+                    : t == Tool.BUILD ? TEAL : t == Tool.END ? RED : t == Tool.SIDE || t == Tool.TURN ? GOLD : WHITE;
+            block(g, b, t == hover || t == Tool.MODULE && m != null ? FACE : DARK, hue);
+            icon(g, t, b.x()+4, b.y()+4, hue, m);
+        }
+        if (m != null) {
+            summary(g, l, m, hover);
+        } else if (hover == Tool.MODULE) {
+            var label = hover.label(null);
+            int width = Math.clamp(Minecraft.getInstance().font.width(label)+12, 80, Math.min(192,l.width()-8));
+            var tip = l.panel(Tool.MODULE.button(l).x(), l.base()-20, width, 18);
+            protect(tip);
+            block(g, tip, DARK, TEAL);
+            write(g,label,tip.x()+6,tip.y()+5,tip.w()-12,TEAL);
+        }
+        return m != null;
+    }
+
+    private static Component direction(ModulePlanner m) {
+        return text("side." + m.repeat.getSerializedName());
+    }
+
+    private static Component area(BlockPos a, BlockPos b) {
+        return Component.literal((Math.abs(a.getX() - b.getX()) + 1) + "×"
+                + (Math.abs(a.getZ() - b.getZ()) + 1) + "   Y" + Math.min(a.getY(),b.getY())
+                + (a.getY() == b.getY() ? "" : "–" + Math.max(a.getY(),b.getY())));
+    }
+
+    private static void summary(GuiGraphicsExtractor g, Layout l, ModulePlanner m, Tool hover) {
+        int width = Math.min(300, l.width()-8);
+        int x = (l.width()-width)/2, y = l.base()-32;
+        var zone = l.panel(x,y,width,30);
+        protect(zone);
+        BlockPos p = m.anchor();
+        var r = m.review != null && !m.review.cells().isEmpty() ? m.review : m.source;
+        ModuleIssue issue = m.notice != null ? m.notice : m.review != null ? m.review.issue() : ModuleIssue.CLEAR;
+        int hue = switch (issue) {
+            case CLEAR -> m.busy() ? QUIET : TEAL;
+            case RANGE, STOCK -> GOLD;
+            default -> RED;
+        };
+        block(g,zone,DARK,hue);
+        Component line = text("select", CameraController.layer());
+        Component note = text("first");
+        if (m.origin != null && p != null) {
+            line = area(m.origin, p);
+            note = text("second");
+        }
+        if (r != null) {
+            var span = r.span().turn(m.turns);
+            line = Component.literal(span.width()+"×"+span.depth()+" · Y"+(p == null ? "?" : p.getY())
+                    +" · "+m.turns*90+"°   ").append(direction(m)).append(" +"+m.gap);
+            note = m.pinned == null ? text("pin") : m.review == null ? text("assess")
+                    : text("fits", m.built, count(r,false), count(r,true));
+        }
+        if (m.busy()) note = text("working");
+        else if (issue != ModuleIssue.CLEAR) {
+            note = Component.translatable(issue.title());
+            if (issue == ModuleIssue.STOCK && r != null) {
+                for (var part : r.parts()) {
+                    int deficit = part.count() - part.held();
+                    if (deficit > 0) {
+                        note = note.copy().append(" · ").append(Item.byId(part.item()).getDefaultInstance().getHoverName()).append(" ×"+deficit);
+                        break;
+                    }
+                }
+            } else if (m.problem != null) note = note.copy().append("  " + m.problem.toShortString());
+        }
+        Component tag = r == null ? Component.empty() :
+                text("rated",EngineeringUnits.power(r.watts()));
+        int right = Math.min(width/3, Minecraft.getInstance().font.width(tag)+1);
+        write(g, line, x+6, y+5, width-14-right, WHITE);
+        write(g, tag, x+width-6-right, y+5, right, GOLD);
+        if (hover != null && (hover != Tool.BUILD || m.canBuild())) {
+            note = hover.label(m);
+            hue = hover.enabled(m) ? TEAL : QUIET;
+        }
+        write(g,note,x+6,y+17,width-12,hue);
+    }
+
+    static int count(Report r, boolean connected) {
+        int count = 0;
+        for (var cell : r.cells()) count += Integer.bitCount(connected ? cell.joined() : cell.pending());
+        return count;
+    }
+
+    private static void block(GuiGraphicsExtractor g, Button b, int face, int hue) {
+        int x = b.x(), y = b.y(), w = b.w(), h = b.h();
+        g.fill(x+1,y,x+w-1,y+h,face);
+        g.fill(x,y+2,x+1,y+h-2,face);
+        g.fill(x+w-1,y+2,x+w,y+h-2,face);
+        g.fill(x+2,y,x+w-2,y+1,0x84546972);
+        g.fill(x+2,y+h-2,x+(w > 24 ? 16 : 8),y+h-1,hue);
+    }
+
+    private static void write(GuiGraphicsExtractor g, Component c, int x, int y, int width, int color) {
+        WorkshopHud.text(g, c, x, y, width, color);
+    }
+
+    private static void ring(GuiGraphicsExtractor g, int x, int y, int n, int ink) {
+        g.fill(x+1,y,x+n-1,y+1,ink); g.fill(x+1,y+n-1,x+n-1,y+n,ink);
+        g.fill(x,y+1,x+1,y+n-1,ink); g.fill(x+n-1,y+1,x+n,y+n-1,ink);
+    }
+
+    /// Compact cut marks, quarter turn and pitch. Use pixels, not arrows
+    /// from a font: some language packs substitute very different glyphs.
+    private static void icon(GuiGraphicsExtractor g, Tool t, int x, int y, int ink, ModulePlanner m) {
+        switch (t) {
+            case MODULE -> {
+                ring(g,x+1,y+1,10,GOLD); g.fill(x+5,y+5,x+15,y+15,FACE); ring(g,x+5,y+5,10,ink);
+                g.fill(x+8,y+8,x+10,y+12,ink); g.fill(x+11,y+10,x+12,y+12,ink);
+            }
+            case TURN -> {
+                g.fill(x+3,y+3,x+12,y+5,ink); g.fill(x+2,y+4,x+4,y+12,ink);
+                g.fill(x+3,y+11,x+8,y+13,ink); g.fill(x+11,y+4,x+13,y+10,ink);
+                for (int i=0; i<4; i++) g.fill(x+9+i,y+8+i,x+16-i,y+9+i,ink);
+            }
+            case SIDE -> {
+                ring(g,x+1,y+1,14,ink);
+                write(g,direction(m),x+5,y+4,10,ink);
+            }
+            case LESS, MORE -> {
+                g.fill(x+3,y+7,x+13,y+9,ink);
+                if (t == Tool.MORE) g.fill(x+7,y+3,x+9,y+13,ink);
+            }
+            case BILL -> {
+                ring(g,x+1,y+2,13,ink); g.fill(x+5,y+1,x+10,y+4,GOLD);
+                for (int i=5; i<13; i+=3) {
+                    g.fill(x+4,y+i,x+5,y+i+1,ink); g.fill(x+7,y+i,x+12,y+i+1,ink);
+                }
+            }
+            case BUILD -> {
+                for (int i=0; i<5; i++) g.fill(x+1+i,y+7+i,x+3+i,y+9+i,ink);
+                for (int i=0; i<9; i++) g.fill(x+5+i,y+11-i,x+7+i,y+13-i,ink);
+            }
+            case BACK -> {
+                for (int i=0; i<5; i++) g.fill(x+2+i,y+6-i,x+3+i,y+7+i,ink);
+                g.fill(x+7,y+5,x+13,y+7,ink); g.fill(x+12,y+6,x+14,y+12,ink);
+                g.fill(x+5,y+11,x+13,y+13,ink);
+            }
+            case END -> {
+                for (int i=0;i<10;i++) {
+                    g.fill(x+3+i,y+3+i,x+5+i,y+5+i,ink);
+                    g.fill(x+3+i,y+12-i,x+5+i,y+14-i,ink);
+                }
+            }
+        }
+    }
+}

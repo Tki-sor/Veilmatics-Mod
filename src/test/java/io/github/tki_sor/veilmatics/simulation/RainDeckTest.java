@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.simulation;
 
 import static io.github.tki_sor.veilmatics.simulation.RainDeck.*;
+import static io.github.tki_sor.veilmatics.simulation.RainSeam.*;
 
 import java.util.Random;
 
@@ -23,6 +24,18 @@ public final class RainDeckTest {
             else if (x(cell) != 0) require(branches == 4);
             else require(branches == (Math.abs(z(cell)) == 1 ? 7 : 3));
         }
+        var feeder = new Tile(0, 2, 0);
+        require(between(feeder, 0, VOID).cut() == Cut.STOP);
+        require(between(feeder, 0, new Tile(2, 2, 7)).cut() == Cut.STOP);
+        require(between(feeder, 0, new Tile(1, 1, 1)).cut() == Cut.OUTLET);
+        require(between(feeder, 0, new Tile(1, 1, 2)).cut() == Cut.POURING);
+        require(between(feeder, 0, new Tile(1, 1, 2)).size() == Size.SPUR);
+        require(between(feeder, 0, new Tile(0, 1, 4)).size() == Size.RUN);
+        require(between(feeder, 0, WET).size() == Size.MAIN);
+        require(between(feeder, 0, DRY).cut() == Cut.OUTLET);
+        require(!between(new Tile(0, 0, 7), 0, WET).cut().wet());
+        int[] faces = new int[AREA];
+        var tiles = new Tile[AREA];
         int checks = 0;
         var r = new Random(0x2a25);
         int[] dx = {0,1,0,-1,0}, dz = {-1,0,1,0,0}, neighbours = new int[AREA];
@@ -31,6 +44,7 @@ public final class RainDeckTest {
             boolean storm = r.nextBoolean();
             for (int i = 0; i < AREA; i++) {
                 int d = r.nextInt(5);
+                faces[i] = d;
                 deck.aim(i,dx[d],dz[d]);
                 neighbours[i] = d == 4 ? -1 : index(x(i)+dx[d],z(i)+dz[d]);
             }
@@ -55,6 +69,27 @@ public final class RainDeckTest {
                 } while (cur >= 0);
             }
             require(touched == report.pouring());
+            for (int i = 0; i < AREA; i++) {
+                int layer = (report.washed() & 1 << i) != 0 ? 2 : (touched & 1 << i) != 0 ? 1 : 0;
+                tiles[i] = i == CENTER ? (expected > 0 ? WET : DRY)
+                        : new Tile(faces[i] & 3, layer, deck.inlets(i, touched));
+            }
+            // For every view of both sides of each shared edge, both halves
+            // must have exactly the same width and agree on the directed film.
+            for (int i = 0; i < AREA; i++) for (int side = 0; side < 4; side++) {
+                int j = index(x(i) + dx[side], z(i) + dz[side]);
+                var edge = between(tiles[i], side, j < 0 ? VOID : tiles[j]);
+                if (j < 0) {
+                    require(!edge.cut().wet());
+                    continue;
+                }
+                var reverse = between(tiles[j], side ^ 2, tiles[i]);
+                require(edge.size() == reverse.size());
+                require(edge.cut().wet() == reverse.cut().wet());
+                boolean delivered = i != CENTER && neighbours[i] == j && (touched & 1 << i) != 0;
+                require((edge.cut() == Cut.POURING) == delivered);
+                require((reverse.cut() == Cut.RECEIVING) == delivered);
+            }
             for (int i = 0; i < AREA; i++) {
                 int limbs = 0;
                 if (i != CENTER) for (int j = 0; j < AREA; j++)

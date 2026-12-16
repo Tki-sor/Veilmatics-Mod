@@ -28,6 +28,7 @@ public final class ClientEntry {
     public static final KeyMapping TOGGLE = key("toggle", InputConstants.KEY_V);
     public static final KeyMapping MODE = key("mode", InputConstants.KEY_H);
     public static final KeyMapping PLAN = key("plan", InputConstants.KEY_B);
+    static final KeyMapping MODULE = key("module", InputConstants.KEY_M);
     static final KeyMapping ANCHOR = key("anchor", InputConstants.KEY_G);
     static final KeyMapping AXIS = key("axis", InputConstants.KEY_R);
     static final KeyMapping DECREASE = key("decrease", InputConstants.KEY_LBRACKET);
@@ -66,6 +67,7 @@ public final class ClientEntry {
         event.register(TOGGLE);
         event.register(PLAN);
         event.register(MODE);
+        event.register(MODULE);
         event.register(ANCHOR);
         event.register(AXIS);
         event.register(DECREASE);
@@ -95,6 +97,7 @@ public final class ClientEntry {
         boolean toggle = pressed(TOGGLE);
         boolean plan = pressed(PLAN);
         boolean mode = pressed(MODE);
+        boolean module = pressed(MODULE);
         boolean anchor = pressed(ANCHOR);
         boolean axis = pressed(AXIS);
         boolean decrease = pressed(DECREASE);
@@ -111,14 +114,16 @@ public final class ClientEntry {
         if (!CameraController.active()) return;
         var mc = Minecraft.getInstance();
         if (plan) CameraController.togglePlan(mc.player.position(), mc.level);
-        else if (mode && !toggle) WorkshopMode.toggle(mc);
+        else if (module && !toggle) ModulePlanner.toggle();
+        else if (mode && !toggle && !ModulePlanner.active()) WorkshopMode.toggle(mc);
         // 水平放置方向由原版玩家朝向决定。不要把俯视镜头的俯角写入玩家。
         if (mc.player.getYRot() != CameraController.yaw() && !mc.player.isPassenger()) {
             mc.player.setYRot(CameraController.yaw());
             mc.player.setYHeadRot(CameraController.yaw());
         }
         if (CameraController.planning()) {
-            if (clear) WorkshopPlan.clear();
+            if (ModulePlanner.active()) ModulePlanner.keys(clear, undo, anchor, axis, decrease, increase, confirm);
+            else if (clear) WorkshopPlan.clear();
             else if (undo) WorkshopPlan.undo();
             else {
                 if (axis) WorkshopPlan.toggleAxis();
@@ -137,13 +142,15 @@ public final class ClientEntry {
 
     @SubscribeEvent
     public static void updatePlan(ClientTickEvent.Post event) {
-        WorkshopPlan.tick();
+        ModulePlanner.tick();
+        if (!ModulePlanner.active()) WorkshopPlan.tick();
     }
 
     // handleKeybinds 先于本帧 Camera.update，避免在切换时用上一帧的射线交互。
     @SubscribeEvent
     public static void guardProjection(InputEvent.InteractionKeyMappingTriggered event) {
-        if ((!CameraController.projectionReady() && CameraController.inGame())
+        if ((ModulePlanner.active() && CameraController.controlsActive())
+                || (!CameraController.projectionReady() && CameraController.inGame())
                 || (CameraController.active() && !CameraController.worldPointer())) {
             event.setSwingHand(false);
             event.setCanceled(true);
@@ -167,6 +174,7 @@ public final class ClientEntry {
         WorkshopMode.reset();
         WorkshopTarget.clear();
         WorkshopDock.stopPinning();
+        ModulePlanner.reset();
         WorkshopPlan.reset();
         CameraController.recenter();
     }
@@ -178,6 +186,7 @@ public final class ClientEntry {
         WorkshopMode.reset();
         WorkshopTarget.clear();
         WorkshopDock.stopPinning();
+        ModulePlanner.reset();
         WorkshopPlan.reset();
         HELD.clear();
         CameraController.reset();

@@ -1,0 +1,131 @@
+package io.github.tki_sor.veilmatics.server;
+
+import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.simulation.ModuleSpan;
+import io.netty.buffer.ByteBuf;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+
+/// Client -> server includes only two locations, a quarter-turn and the
+/// survey/quote numbers issued to that player. No material, NBT or state ID
+/// can enter the world through this protocol.
+@EventBusSubscriber(modid = Veilmatics.MOD_ID)
+public final class ModuleNet {
+    private ModuleNet() {}
+    public enum Action { CAPTURE, REVIEW, BUILD, RELEASE }
+
+    public record Request(int sequence, int action, long ticket, int quote, int turns,
+                          BlockPos pin, BlockPos corner) implements CustomPacketPayload {
+        static final Type<Request> TYPE = new Type<>(id("module_cut"));
+        static final StreamCodec<ByteBuf, Request> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Request::sequence, ByteBufCodecs.VAR_INT, Request::action,
+                ByteBufCodecs.VAR_LONG, Request::ticket, ByteBufCodecs.VAR_INT, Request::quote,
+                ByteBufCodecs.VAR_INT, Request::turns, BlockPos.STREAM_CODEC, Request::pin,
+                BlockPos.STREAM_CODEC, Request::corner, Request::new);
+
+        @Override public Type<Request> type() { return TYPE; }
+    }
+
+    /// Packed relative cell (14 bits), three 6-bit face sets, visual shell.
+    /// Even the largest survey never includes a live block entity or tag.
+    public record Ink(int key, BlockState shape, ModuleIssue issue, int pending, int joined, int conflict) {
+        public BlockPos offset(ModuleSpan span, Rotation turn) {
+            return new BlockPos(span.dx(key), span.dy(key), span.dz(key)).rotate(turn);
+        }
+        int sigil() { return key | pending << 14 | joined << 20 | conflict << 26; }
+    }
+
+    public record Material(int item, int count, int held) {}
+    public record Capacity(int item, int milliPerMinute) {}
+    public record Report(int sequence, Action action, long ticket, int turns, BlockPos pin, BlockPos problem,
+                         ModuleIssue issue, ModuleSpan span, List<Ink> cells, List<Material> parts,
+                         List<Capacity> products, int watts, int supply, boolean creative)
+            implements CustomPacketPayload {
+        public static final Type<Report> TYPE = new Type<>(id("module_draft"));
+        static final StreamCodec<ByteBuf, Report> CODEC = StreamCodec.of(ModuleNet::write, ModuleNet::read);
+        @Override public Type<Report> type() { return TYPE; }
+
+        public int missing() {
+            if (creative) return 0;
+            int count = 0;
+            for (var row : parts) count += Math.max(0, row.count - row.held);
+            return count;
+        }
+    }
+
+    private static Identifier id(String name) {
+        return Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, name);
+    }
+
+    @SubscribeEvent public static void register(RegisterPayloadHandlersEvent event) {
+        event.registrar("1").playToServer(Request.TYPE, Request.CODEC, ModuleSession::receive)
+                .playToClient(Report.TYPE, Report.CODEC);
+    }
+
+    private static void write(ByteBuf out, Report r) {
+        var b = new FriendlyByteBuf(out);
+        b.writeVarInt(r.sequence).writeEnum(r.action).writeVarLong(r.ticket);
+        b.writeByte(r.turns);
+        b.writeBlockPos(r.pin).writeBlockPos(r.problem).writeEnum(r.issue);
+        b.writeByte(r.span.x()); b.writeByte(r.span.y()); b.writeByte(r.span.z());
+        b.writeVarInt(r.cells.size());
+        for (var cell : r.cells) {
+            b.writeInt(cell.sigil());
+            b.writeVarInt(Block.getId(cell.shape)).writeEnum(cell.issue);
+        }
+        b.writeVarInt(r.parts.size());
+        for (var row : r.parts) b.writeVarInt(row.item).writeVarInt(row.count).writeVarInt(row.held);
+        b.writeVarInt(r.products.size());
+        for (var product : r.products) b.writeVarInt(product.item).writeVarInt(product.milliPerMinute);
+        b.writeVarInt(r.watts).writeVarInt(r.supply).writeBoolean(r.creative);
+    }
+
+    private static int size(FriendlyByteBuf b, int cap) {
+        int n = b.readVarInt();
+        if (n < 0 || n > cap) throw new IllegalArgumentException("Invalid drawing length");
+        return n;
+    }
+
+    private static Report read(ByteBuf source) {
+        var b = new FriendlyByteBuf(source);
+        int sequence = b.readVarInt();
+        var action = b.readEnum(Action.class);
+        long ticket = b.readVarLong();
+        int turns = b.readUnsignedByte();
+        if (turns > 3) throw new IllegalArgumentException("Invalid drawing direction");
+        var pin = b.readBlockPos();
+        var problem = b.readBlockPos();
+        var fault = b.readEnum(ModuleIssue.class);
+        var span = new ModuleSpan(b.readByte(), b.readByte(), b.readByte());
+        int count = size(b, ModuleSpan.CELLS);
+        var cells = new ArrayList<Ink>(count);
+        for (int i = 0; i < count; i++) {
+            int value = b.readInt();
+            int key = value & 16383;
+            if (!span.valid(key)) throw new IllegalArgumentException("Invalid survey offset");
+            cells.add(new Ink(key, Block.stateById(b.readVarInt()), b.readEnum(ModuleIssue.class),
+                    value >>> 14 & 63, value >>> 20 & 63, value >>> 26));
+        }
+        count = size(b, 2 * ModuleSpan.CELLS);
+        var parts = new ArrayList<Material>(count);
+        for (int i = 0; i < count; i++)
+            parts.add(new Material(b.readVarInt(), b.readVarInt(), b.readVarInt()));
+        count = size(b, ModuleSpan.CELLS);
+        var products = new ArrayList<Capacity>(count);
+        for (int i = 0; i < count; i++) products.add(new Capacity(b.readVarInt(), b.readVarInt()));
+        return new Report(sequence, action, ticket, turns, pin, problem, fault, span,
+                List.copyOf(cells), List.copyOf(parts), List.copyOf(products), b.readVarInt(), b.readVarInt(), b.readBoolean());
+    }
+}

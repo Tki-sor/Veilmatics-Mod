@@ -212,7 +212,7 @@ final class FactoryPorts {
     @SubscribeEvent
     static void tick(ClientTickEvent.Post event) {
         var mc = Minecraft.getInstance();
-        if (!WorkshopDock.visible() || mc.level == null || mc.player == null) {
+        if (ModulePlanner.active() || !WorkshopDock.visible() || mc.level == null || mc.player == null) {
             selected = null;
             previous = null;
             return;

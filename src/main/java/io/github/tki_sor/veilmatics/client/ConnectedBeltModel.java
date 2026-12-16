@@ -66,7 +66,7 @@ public final class ConnectedBeltModel implements BlockStateModel {
         String track = state.getValue(TransportBlock.UPGRADED) ? "block/belt_run_" : "block/belt_move_";
         var drum = atlas.getSprite(Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, track + "drum"));
         var rail = atlas.getSprite(Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, track + "idler"));
-        var shell = new Shell(flat, quads, high, facing.getClockWise(), top, side);
+        var shell = new Shell(flat, quads, high, facing.getClockWise(), top, side, drum);
         /// Keep the warm paired edge studs directly above the oiler. Between
         /// service points only the slats move; the recessed rails stay put.
         var keyed = atlas.getSprite(Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, track + 0));
@@ -87,13 +87,16 @@ public final class ConnectedBeltModel implements BlockStateModel {
     /// The side UVs occupy rows 8..14. Pack the oiler in 0..6 of the same animation
     /// so all straight rails, inclines and corners share a single ticking sprite.
     private record Shell(BlockStateModel flat, List<BakedQuad> quads, Direction high, Direction right,
-                         TextureAtlasSprite top, TextureAtlasSprite side) {
+                         TextureAtlasSprite top, TextureAtlasSprite side, TextureAtlasSprite end) {
         Part skin(TextureAtlasSprite deck, TextureAtlasSprite rail, float rowOffset) {
             var faces = quads.stream().map(q -> {
                 var face = q.materialInfo().sprite();
                 if (face == top) return transform(q, high, deck, false, 0);
                 if (face == side && q.direction().getAxis() == right.getAxis())
                     return transform(q, high, rail, q.direction() == right, rowOffset);
+                // Feed ends and the underside share the matte return panel. The
+                // oiler belongs on a side bearing, not on the terminal apron.
+                if (face == side) return transform(q, high, end, false, -.5F);
                 return high == null ? q : shear(q, high);
             }).toList();
             return new Part(faces, flat.particleMaterial(), flat.materialFlags());

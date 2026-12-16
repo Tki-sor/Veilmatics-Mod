@@ -31,6 +31,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 
 @EventBusSubscriber(modid = Veilmatics.MOD_ID)
 public final class ModuleBuildTest {
+    private static final Identifier QUOTES = id("module_quotes");
     private static final Identifier TURN = id("module_paid_turn");
     private static final Identifier EDGE = id("module_seams");
     private static Identifier id(String name) { return Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, name); }
@@ -38,13 +39,14 @@ public final class ModuleBuildTest {
     @SubscribeEvent public static void functions(RegisterEvent event) {
         event.register(Registries.TEST_FUNCTION, r -> {
             r.register(TURN, ModuleBuildTest::turn);
+            r.register(QUOTES, ModuleBuildTest::quotes);
             r.register(EDGE, ModuleBuildTest::edge);
         });
     }
 
     @SubscribeEvent public static void register(RegisterGameTestsEvent event) {
         var env = event.registerEnvironment(TURN);
-        for (var key : List.of(TURN, EDGE)) {
+        for (var key : List.of(TURN, EDGE, QUOTES)) {
             var test = new TestData<>(env, id("workshop_test"), 60, 0, true);
             event.registerTest(key, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, key), test));
         }
@@ -61,6 +63,78 @@ public final class ModuleBuildTest {
     private static void supply(FakePlayer player, ModuleDrawing plan) {
         int index = 9;
         for (var need : plan.bill) player.getInventory().setItem(index++, new ItemStack(need.item(), need.count()));
+    }
+
+    private static <T> T wire(net.minecraft.network.codec.StreamCodec<io.netty.buffer.ByteBuf,T> codec, T value) {
+        var bytes = io.netty.buffer.Unpooled.buffer();
+        try {
+            codec.encode(bytes,value);
+            var result = codec.decode(bytes);
+            if (!value.equals(result) || bytes.isReadable()) throw new AssertionError("Drawing packet lost a field");
+            return result;
+        } finally {
+            bytes.release();
+        }
+    }
+
+    private static ModuleNet.Report command(ModuleSession session, FakePlayer p, int id, ModuleNet.Action action,
+                                             long cut, int quote, int turn, BlockPos pin, BlockPos corner) {
+        p.tickCount += 5;
+        var req = new ModuleNet.Request(id, action.ordinal(), cut, quote, turn, pin, corner);
+        var view = session.handle(p,wire(ModuleNet.Request.CODEC,req));
+        if (view == null) throw new AssertionError("Missing reply for " + action);
+        return wire(ModuleNet.Report.CODEC,view);
+    }
+
+    private static void quotes(GameTestHelper t) {
+        var level = t.getLevel();
+        var from = new BlockPos(2,2,2);
+        var to = new BlockPos(5,2,3);
+        var src = t.absolutePos(from);
+        var dst = t.absolutePos(to);
+        var player = worker(t,src.south(2).east(1));
+        t.setBlock(from, BELT.get().defaultBlockState().setValue(TransportBlock.FACING,EAST));
+        var forms = new ModuleSession();
+        var camera = player.getAttribute(Attributes.BLOCK_INTERACTION_RANGE);
+        WorkshopReach.update(camera,false);
+        var disabled = command(forms,player,1,ModuleNet.Action.CAPTURE,0,0,0,src,src);
+        t.assertValueEqual(disabled.issue(),ModuleIssue.PROTECTED,"Ordinary play has no copy authority");
+        WorkshopReach.update(camera,true);
+        var cut = command(forms,player,2,ModuleNet.Action.CAPTURE,0,0,0,src,src);
+        t.assertValueEqual(cut.issue(),ModuleIssue.CLEAR,"Small survey approved");
+        t.assertValueEqual(cut.missing(),1,"Real survey reports the missing belt");
+        var bill = command(forms,player,3,ModuleNet.Action.REVIEW,cut.ticket(),0,1,dst,dst);
+        t.assertValueEqual(bill.issue(),ModuleIssue.STOCK,"Unpaid survey cannot be built");
+        player.getInventory().setItem(11,new ItemStack(BELT.get(),2));
+        var forged = command(forms,player,4,ModuleNet.Action.BUILD,cut.ticket(),3,1,dst,dst);
+        t.assertValueEqual(forged.issue(),ModuleIssue.CHANGED,"A failed estimate is never a permit");
+        var seen = command(forms,player,5,ModuleNet.Action.REVIEW,cut.ticket(),0,1,dst,dst);
+        t.assertValueEqual(seen.issue(),ModuleIssue.CLEAR,"Corrected estimate");
+        var moved = command(forms,player,6,ModuleNet.Action.BUILD,cut.ticket(),5,1,dst.south(),dst);
+        t.assertValueEqual(moved.issue(),ModuleIssue.CHANGED,"Cannot slide an approved placement");
+        command(forms,player,7,ModuleNet.Action.REVIEW,cut.ticket(),0,1,dst,dst);
+        t.setBlock(to,Blocks.BRICKS);
+        var blocked = command(forms,player,8,ModuleNet.Action.BUILD,cut.ticket(),7,1,dst,dst);
+        t.assertValueEqual(blocked.issue(),ModuleIssue.OBSTRUCTED,"A later placement wins");
+        t.assertTrue(level.getBlockState(dst).is(Blocks.BRICKS) && player.getInventory().getItem(11).getCount()==2,
+                "No overwrite or lost stock");
+        t.setBlock(to,Blocks.AIR);
+        command(forms,player,9,ModuleNet.Action.REVIEW,cut.ticket(),0,1,dst,dst);
+        player.tickCount += 101;
+        var late = command(forms,player,10,ModuleNet.Action.BUILD,cut.ticket(),9,1,dst,dst);
+        t.assertValueEqual(late.issue(),ModuleIssue.CHANGED,"A stale quote can never spend stock");
+        command(forms,player,11,ModuleNet.Action.REVIEW,cut.ticket(),0,1,dst,dst);
+        var built = command(forms,player,12,ModuleNet.Action.BUILD,cut.ticket(),11,1,dst,dst);
+        t.assertValueEqual(built.issue(),ModuleIssue.CLEAR,"One explicit placement approved");
+        t.assertTrue(level.getBlockState(dst).getValue(TransportBlock.FACING)==SOUTH
+                && player.getInventory().getItem(11).getCount()==1,"One quarter turn costs exactly one belt");
+        var replay = command(forms,player,13,ModuleNet.Action.BUILD,cut.ticket(),11,1,dst,dst);
+        t.assertValueEqual(replay.issue(),ModuleIssue.CHANGED,"Old quote was spent");
+        player.tickCount += 12001;
+        var closed = command(forms,player,14,ModuleNet.Action.REVIEW,cut.ticket(),0,1,dst,dst);
+        t.assertValueEqual(closed.issue(),ModuleIssue.EXPIRED,"Forgotten live drawings expire");
+        System.out.println("MODULE/QUOTE wire=14 active=true refused_unpaid=true changed_cell=kept expired=true debit=1");
+        t.succeed();
     }
 
     private static void turn(GameTestHelper t) {

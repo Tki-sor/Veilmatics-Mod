@@ -9,10 +9,10 @@ public final class ConveyorMotionTest {
         for (int lane = -18; lane <= 18; lane++) {
             for (int origin = -64; origin <= 64; origin++) {
                 int points = 0;
-                for (int step = 0; step < 4; step++) {
+                for (int step = 0; step < 8; step++) {
                     if (!ConveyorMotion.serviceBearing(origin + step, lane)) continue;
                     check(!ConveyorMotion.serviceBearing(origin + step, lane + 1));
-                    check(ConveyorMotion.serviceBearing(origin + step + 2, lane + 1));
+                    check(ConveyorMotion.serviceBearing(origin + step + 4, lane + 1));
                     check(ConveyorMotion.serviceBearing(origin + step - 16, lane));
                     points++;
                 }

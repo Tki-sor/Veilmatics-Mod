@@ -77,6 +77,11 @@ public final class WorkshopPicking {
             int layer = CameraController.layer();
             Vec3 point = layerPoint(origin, ray, layer);
             if (point == null) return;
+            if (ModulePlanner.active()) {
+                target = layerCell(point, layer);
+                reachable = player.isWithinBlockInteractionRange(target, 0);
+                return;
+            }
             var context = CollisionContext.of(player);
             hit = layerHit(origin, ray, layer, point, pos -> {
                 if (!loaded(level, pos)) return null;

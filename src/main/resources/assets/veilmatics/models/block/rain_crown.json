@@ -4,7 +4,9 @@
   "textures": {
     "pin": "veilmatics:block/rain_pin",
     "sheet": "veilmatics:block/rain_leaf",
-    "particle": "#pin"
+    "fold": "veilmatics:block/apron_fold",
+    "enamel": "veilmatics:block/works_enamel",
+    "particle": "#fold"
   },
   "elements": [
     {"from":[0.05,2.79,0.05],"to":[15.95,3.56,15.95],"faces":{"north":{"texture":"#pin","uv":[0.1,0.1,15.9,4.8999999999999995]},"south":{"texture":"#pin","uv":[0.1,0.1,15.9,4.8999999999999995]},"west":{"texture":"#pin","uv":[0.1,0.1,15.9,4.8999999999999995]},"east":{"texture":"#pin","uv":[0.1,0.1,15.9,4.8999999999999995]},"up":{"texture":"#sheet","uv":[0,0,16,16]},"down":{"texture":"#pin","uv":[2.1,1.1,5.9,3.9]}}},
