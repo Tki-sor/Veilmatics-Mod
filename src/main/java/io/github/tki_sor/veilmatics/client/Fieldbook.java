@@ -308,7 +308,7 @@ public final class Fieldbook {
         return p.camp();
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOW)
     public static void hud(RenderHudEvent.Post event) {
         var mc=Minecraft.getInstance();
         var reading=snapshot;
