@@ -16,6 +16,8 @@ final class LiftCarriage {
         float retract = landing ? LiftKinematics.returnStroke(state.forkOffset) : 0F;
         if (retract >= 1) return;
         int light = state.lightCoords;
+        var lamps = state.liftLenses;
+        int pilot = lamps.light(light);
         poses.pushPose();
         if (landing) {
             poses.translate(.5F, state.y - retract*.094F, .5F);
@@ -37,8 +39,8 @@ final class LiftCarriage {
                 float x = rail * sign;
                 LiquidMesh.volume(pose, mesh, light, x-.051F,-.052F,-span,x+.051F,0,span,
                         0xFFDBB074,0xFFA66037,0xFF59392F);
-                LiquidMesh.volume(pose, mesh, light, x-.044F,-.026F,span,x+.044F,.016F,span+.032F,
-                        0xFF9EEEE0,0xFF289588,0xFF163A44);
+                LiquidMesh.volume(pose, mesh, pilot, x-.044F,-.026F,span,x+.044F,.016F,span+.032F,
+                        lamps.top(),lamps.side(),lamps.shade());
                 if (landing) {
                     if (extension > 0) LiquidMesh.volume(pose, mesh, light, x-.023F,-.092F,.059F,
                             x+.023F,-.064F,.09F+extension,0xFFADC5CA,0xFF628497,0xFF304656);

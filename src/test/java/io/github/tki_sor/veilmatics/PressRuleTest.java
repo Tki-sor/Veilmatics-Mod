@@ -98,6 +98,9 @@ public final class PressRuleTest {
                     float cap = PressStroke.crown(step, depth, x < 1);
                     check(PressStroke.dieY(depth) >= top + cap, "压头穿过铁坯");
                     check(cap >= 0 && (x < 1 || cap == 0), "回弹不能增厚坯料");
+                    if (step == PressRule.HOT_FIRST_STROKE && x >= PressStroke.CONTACT_PHASE && x <= 1
+                            || step == PressRule.HOT_FIRST_STROKE + 1 && x <= .125f)
+                        check(depth == 1 && cap == 0, "压板接触下模后应短暂停留，再回弹");
                     if (step >= 2 && step <= 5 && x == 1)
                         check(PressStroke.dieY(depth) - top < .02f, "压头未触料，铁坯已经变形");
                     if (step >= 3 && step <= 5 && x == 0)

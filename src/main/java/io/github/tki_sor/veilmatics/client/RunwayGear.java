@@ -27,6 +27,8 @@ final class RunwayGear {
         // legs run on the outside and the drums hang below the crossplate.
         LiquidMesh.solid(eye,pose,v,l, -4.625F,6.625F,-3.875F,4.625F,8.75F,3.875F,
                 MINT,0xFF284A61,SHADE);
+        var lens = s.lens;
+        int pilot = lens.light(l);
         float rotation = s.run / RADIUS;
         float keyY = WHEEL_Y + .68F * (float) Math.cos(rotation);
         float keyZ = .68F * (float) Math.sin(rotation);
@@ -38,6 +40,12 @@ final class RunwayGear {
             float x = side * 5.125F;
             LiquidMesh.solid(eye,pose,v,l, x-.5F,6.75F,-3.5F,x+.5F,8.625F,3.5F,
                     MINT,STEEL,SHADE);
+            // Put the existing pair of glass strips between the wheel legs,
+            // just outside the flange. End-on lamps under the beam disappear
+            // from the construction camera. The two shoes survive at low LOD.
+            float slit = side * 5.625F;
+            LiquidMesh.solid(eye,pose,v,pilot, slit-.875F,8.625F,-1.875F,slit+.875F,9.5F,1.875F,
+                    lens.top(),lens.side(),lens.shade());
             for (int end = -1; end <= 1; end += 2) {
                 float z = end * 2.75F;
                 LiquidMesh.solid(eye,pose,v,l, x-.5F,8.625F,z-.75F,x+.5F,12.75F,z+.75F,
@@ -67,9 +75,6 @@ final class RunwayGear {
                                 end+.125F,stripeY+.25F,mark+.25F,MINT,0xFF4E372B,SHADE);
                     }
                 }
-                float lens = 4F * side;
-                LiquidMesh.solid(eye,pose,v,l, -2.625F,7.125F,lens-.125F,2.625F,8.25F,lens+.125F,
-                        s.lens,s.lens,0xFF263F4C);
             } else {
                 LiquidMesh.solid(eye,pose,v,l, -3.75F,3.875F,z-1.25F,3.75F,6.625F,z+1.25F,
                         BRASS,0xFFA96C39,SHADE);

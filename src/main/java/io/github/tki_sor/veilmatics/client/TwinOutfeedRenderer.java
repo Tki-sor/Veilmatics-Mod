@@ -93,6 +93,20 @@ public final class TwinOutfeedRenderer implements BlockEntityRenderer<TwinOutfee
         });
     }
 
+    /// At rest each shoe straddles the programmed feed port. The same
+    /// offsets are used by the empty construction preview.
+    static float homeX(Direction home, float hand) {
+        return 4.32F * home.getStepX() + hand * 2.75F * (home.getStepY() != 0 ? 1 : home.getStepZ());
+    }
+
+    static float homeZ(Direction home, float hand) {
+        return 4.32F * home.getStepZ() - hand * 2.75F * home.getStepX();
+    }
+
+    static float deckY(float rise) {
+        return 7.46F + 3.42F * rise;
+    }
+
     private static void shoe(State state, int bit, PoseStack poses, SubmitNodeCollector out) {
         boolean carrying = (state.load & bit) != 0;
         boolean first = bit == 1;
@@ -103,12 +117,8 @@ public final class TwinOutfeedRenderer implements BlockEntityRenderer<TwinOutfee
         float t = a * a * (3 - 2 * a);
         boolean cross = carrying && state.crossing;
         if (cross) home = first ? state.right : state.left;
-        float x0 = (cross ? 5.38F : 4.32F) * home.getStepX();
-        float z0 = (cross ? 5.38F : 4.32F) * home.getStepZ();
-        if (!cross) {
-            x0 += hand * 2.75F * (home.getStepY() != 0 ? 1 : home.getStepZ());
-            z0 -= hand * 2.75F * home.getStepX();
-        }
+        float x0 = cross ? 5.38F * home.getStepX() : homeX(home, hand);
+        float z0 = cross ? 5.38F * home.getStepZ() : homeZ(home, hand);
         float x1 = guide.getStepX() * 5.38F, z1 = guide.getStepZ() * 5.38F;
         if (guide.getStepY() != 0 || state.left == state.right) {
             x1 += 2.35F * hand * (guide.getStepX() == 0 ? 1 : 0);
@@ -116,7 +126,7 @@ public final class TwinOutfeedRenderer implements BlockEntityRenderer<TwinOutfee
         }
         float x = 8 + x0 + (x1 - x0) * t, z = 8 + z0 + (z1 - z0) * t;
         float rise = (1 - t) * Math.max(0, home.getStepY()) + t * Math.max(0, guide.getStepY());
-        float y = 7.46F + 3.42F * rise + 3.7F * t * (1 - t);
+        float y = deckY(rise) + 3.7F * t * (1 - t);
         int light = state.lightCoords;
         int color = carrying && state.blocked ? 0xFFFF9068 : first ? COOL : WARM;
         int mid = carrying && state.blocked ? 0xFF9B4733 : first ? PATINA : BRASS;

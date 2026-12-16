@@ -47,8 +47,7 @@ final class HydroGhost {
         if (source.layout() != 0 && (block instanceof SurgeTankBlock || block instanceof RelayPumpBlock
                 || block instanceof WeirBlock || block instanceof RiverPumpBlock)) {
             var intake = block instanceof RiverPumpBlock ? Role.MEDIUM : Role.WATER;
-            for (var side : SIDES)
-                if ((source.rolesOn(side,turn) & (1 << intake.ordinal())) != 0) return bit(side);
+            return source.faceMask(intake, turn);
         }
         return 0;
     }

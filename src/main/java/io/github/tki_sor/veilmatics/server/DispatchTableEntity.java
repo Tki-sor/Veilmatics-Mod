@@ -64,8 +64,8 @@ public final class DispatchTableEntity extends BlockEntity {
     public Direction source() { return source; }
     public long movedAt() { return at; }
     public int units() { return units; }
-    int dialGoal() { return goal; }
-    int dialFilled() { return filled; }
+    public int dialGoal() { return goal; }
+    public int dialFilled() { return filled; }
     public int output() {
         if (goal <= 0 || filled <= 0) return 0;
         return filled >= goal ? 15 : Math.clamp(15L * filled / goal, 1, 14);

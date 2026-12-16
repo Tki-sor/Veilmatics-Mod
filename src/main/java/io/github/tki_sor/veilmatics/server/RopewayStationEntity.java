@@ -61,6 +61,14 @@ public final class RopewayStationEntity extends BlockEntity {
     public boolean otherLane() { return otherLane; }
     public State state() { return state; }
     public ItemStack cargo() { return basket.copy(); }
+    public int basketSize() { return basket.getCount(); }
+    /// Read only the same stroke already synchronized to the suspension.
+    public boolean transmitting(long now) {
+        return state == State.MOVING && stroke != 0 && movedAt >= 0 && now >= movedAt && now - movedAt < RopeSpan.PERIOD;
+    }
+    public boolean awaitingLanding() {
+        return state == State.FULL && !basket.isEmpty() && span != null && stroke == span.strokes();
+    }
     public double location(long time, float partial) {
         if (stroke == 0) return 0;
         if (movedAt < 0 || state != State.MOVING) return stroke;

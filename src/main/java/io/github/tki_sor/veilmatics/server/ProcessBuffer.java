@@ -247,6 +247,18 @@ public final class ProcessBuffer extends EnergyBuffer {
         return shaftTick == sampleTick ? shaftJ : io.github.tki_sor.veilmatics.simulation.Electrical.STORAGE_STEP_J;
     }
 
+    // Lazily materialized only by the client renderer. Not saved or synced.
+    private SteamMotion.@Nullable Flywheel gaugeWheel;
+
+    public float boilerAngle(float age) {
+        if (mode() != RUNNING) {
+            gaugeWheel = null;
+            return SteamMotion.radians(joules(), 0, 0);
+        }
+        if (gaugeWheel == null) gaugeWheel = new SteamMotion.Flywheel();
+        return gaugeWheel.angle(sampleTick, joules(), shaftJ(), age);
+    }
+
     private @Nullable FlowLog flow;
     private FlowLog flowLog() {
         if (flow == null) flow = new FlowLog();

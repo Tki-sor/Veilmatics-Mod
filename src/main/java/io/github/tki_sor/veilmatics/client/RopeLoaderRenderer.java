@@ -50,6 +50,7 @@ public final class RopeLoaderRenderer implements BlockEntityRenderer<RopeLoaderE
         boolean active, loaded, near, receiver;
         int goal, count, lane;
         float turn, load, placing;
+        RunLight.Lens needle = RunLight.IDLE.still();
     }
 
     @Override public State createRenderState() { return new State(); }
@@ -83,7 +84,12 @@ public final class RopeLoaderRenderer implements BlockEntityRenderer<RopeLoaderE
         s.lane = table.lane();
         s.placing = WorkshopMotion.reduced() || (s.receiver && pos.getY() >= WorkshopCutaway.ceiling())
                 ? 1 : table.placing(level.getGameTime(), partial);
-        s.load = WorkshopMotion.reduced() ? s.count : table.scale(level.getGameTime(), partial);
+        float travelling = table.scale(level.getGameTime(), partial);
+        s.load = WorkshopMotion.reduced() ? s.count : travelling;
+        // A batch-size mark is not an error. Only move the colour when a
+        // count change actually moves the pan; never infer a jam from age.
+        s.needle = (Math.abs(travelling - s.count) > .001F ? RunLight.WORK
+                : s.loaded && (s.receiver || s.count >= s.goal) ? RunLight.FULL : RunLight.IDLE).still();
         if (s.loaded && table.article() != Items.AIR)
             models.updateForTopItem(s.icon, new ItemStack(table.article()), ItemDisplayContext.FIXED, level, null, 0);
     }
@@ -119,7 +125,9 @@ public final class RopeLoaderRenderer implements BlockEntityRenderer<RopeLoaderE
             for (int i = 0; i < 2; i++) {
                 float x = i == 0 ? .14F : 14.18F;
                 LiquidMesh.solid(eye,p,m,light,x,3.12F,12.15F,x+1.68F,gauge,13.07F,edge,plate,dark);
-                LiquidMesh.solid(eye,p,m,light,x,gauge,11.72F,x+1.68F,gauge+.78F,13.2F,mint,jade,deep);
+                var needle = state.needle;
+                LiquidMesh.solid(eye,p,m,needle.light(light),x,gauge,11.72F,x+1.68F,gauge+.78F,13.2F,
+                        needle.top(),needle.side(),needle.shade());
                 if (!receiver)
                     LiquidMesh.solid(eye,p,m,light,x,marker,13.09F,x+1.68F,marker+.72F,15.77F,brass,cu,umber);
                 if (!detail) continue;

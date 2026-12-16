@@ -45,7 +45,8 @@ public final class RopeTurnRenderer implements BlockEntityRenderer<RopeTurnEntit
     public static final class State extends BlockEntityRenderState {
         final ItemStackRenderState icon = new ItemStackRenderState();
         SolidView eye = SolidView.RELATIVE;
-        boolean active, loaded, near, paired;
+        boolean active, loaded, near;
+        RunLight.Lens pawl = RunLight.OFF.still();
         int lines;
         float turn, stroke;
     }
@@ -76,8 +77,10 @@ public final class RopeTurnRenderer implements BlockEntityRenderer<RopeTurnEntit
         s.near = distance < 14*14;
         s.turn = 180 - face.toYRot();
         s.eye = SolidView.facing(x, y, z, face.getStepX(), face.getStepZ());
-        s.paired = RopeTurnEntity.opposite(level, pos, face);
-        float phase = s.paired ? table.stroke(level.getGameTime(), partial) : 0;
+        boolean paired = RopeTurnEntity.opposite(level, pos, face);
+        float phase = paired ? table.stroke(level.getGameTime(), partial) : 0;
+        s.pawl = (!paired ? RunLight.OFF : phase > 0 && phase < 1 ? RunLight.WORK
+                : s.loaded ? RunLight.FULL : RunLight.IDLE).still();
         s.stroke = WorkshopMotion.reduced() ? (s.loaded && phase >= 1 ? 1 : 0) : phase;
         s.lines = Math.min(4, (table.displayed() + 3) / 4);
         if (s.loaded && table.article() != Items.AIR)
@@ -86,7 +89,7 @@ public final class RopeTurnRenderer implements BlockEntityRenderer<RopeTurnEntit
 
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
         if (!state.active) return;
-        boolean loaded = state.loaded, detail = state.near, paired = state.paired;
+        boolean loaded = state.loaded, detail = state.near;
         float phase = state.stroke;
         float z = 8 - 16 * phase, y = 5.65F - 1.72F * phase;
         int light = state.lightCoords, rows = state.lines;
@@ -122,8 +125,9 @@ public final class RopeTurnRenderer implements BlockEntityRenderer<RopeTurnEntit
             // side is free. Its colour distinguishes an unpaired bed.
             float sill = 8.1F + (loaded ? 2.5F : 0F);
             LiquidMesh.solid(eye,p,m,light,2.2F,4.3F,13.65F,2.99F,sill,14.55F,rail,body,dark);
-            LiquidMesh.solid(eye,p,m,light,2.03F,sill,13.33F,5.44F,sill+1,14.79F,
-                    paired ? teal : brass, paired ? jade : cu, paired ? ink : umber);
+            var tip = state.pawl;
+            LiquidMesh.solid(eye,p,m,tip.light(light),2.03F,sill,13.33F,5.44F,sill+1,14.79F,
+                    tip.top(),tip.side(),tip.shade());
         });
         if (!state.icon.isEmpty()) {
             poses.translate(4.84F,y+2.87F,z);

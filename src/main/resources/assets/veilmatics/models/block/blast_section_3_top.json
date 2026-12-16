@@ -20,6 +20,10 @@
     "crown": "veilmatics:block/blast_crown"
   },
   "elements": [
-    {"from":[2,15.95,2],"to":[14,16,14],"faces":{"up":{"uv":[0,0,16,16],"texture":"#crown"}}}
+    {"from":[2,14.19,2],"to":[14,16,4],"faces":{"up":{"uv":[2,2,14,4],"texture":"#crown"},"south":{"uv":[4,4,8,8],"texture":"#lining"}}},
+    {"from":[2,14.19,12],"to":[14,16,14],"faces":{"up":{"uv":[2,12,14,14],"texture":"#crown"},"north":{"uv":[4,4,8,8],"texture":"#lining"}}},
+    {"from":[2,14.19,4],"to":[4,16,12],"faces":{"up":{"uv":[2,4,4,12],"texture":"#crown"},"east":{"uv":[4,4,8,8],"texture":"#lining"}}},
+    {"from":[12,14.19,4],"to":[14,16,12],"faces":{"up":{"uv":[12,4,14,12],"texture":"#crown"},"west":{"uv":[4,4,8,8],"texture":"#lining"}}},
+    {"from":[4,14.06,4],"to":[12,14.22,12],"faces":{"up":{"uv":[4,4,8,8],"texture":"#lining"}}}
   ]
 }

@@ -72,11 +72,7 @@ final class ModuleLinks {
 
     private static boolean exits(BlockState state, Direction face, boolean product) {
         var b = state.getBlock();
-        if (b instanceof TransportBlock) {
-            var out = TransportBlock.output(state);
-            return out == face || b instanceof TransportBlock.Splitter && face.getAxis().isHorizontal()
-                    && out != face.getOpposite();
-        }
+        if (b instanceof TransportBlock) return BeltSeam.sends(state, face);
         if (b instanceof MeteredFeederBlock) return state.getValue(MeteredFeederBlock.FACING) == face;
         return product && !(b instanceof ShuttleValveBlock || b instanceof WeirBlock
                 || b instanceof RelayPumpBlock || b instanceof HeadRunnerBlock || b instanceof LavaLadleBlock);
@@ -107,11 +103,31 @@ final class ModuleLinks {
                     if (from == null || ConveyorGeometry.raisedEnd(from.shape()) != toward) continue;
                 } else if (ConveyorGeometry.raisedEnd(from.shape()) == toward) continue;
                 int roles = from.rolesOn(toward, Rotation.NONE);
-                if (exits(from.shape(), toward, (roles & products) != 0)
-                        || toward == exit && warehouse(from.shape())) in[i] |= bit(face);
+                var shape = from.shape();
+                if (shape.getBlock() instanceof TransportBlock && BeltSeam.sends(shape, toward)
+                        || shape.getBlock() instanceof RopeLoaderBlock && shape.getValue(RopeLoaderBlock.FACING) == toward
+                        && deliversFromAbove(at.get(lip.above()))
+                        || (roles & products) != 0 && BeltSeam.supported(shape)
+                        && !(shape.getBlock() instanceof LocatorTableBlock)
+                        || toward == exit && pullsFrom(shape, toward)) in[i] |= bit(face);
             }
         }
         return in;
+    }
+
+    private static boolean deliversFromAbove(ModuleNet.@Nullable Ink ink) {
+        return ink != null && ink.shape().getBlock() instanceof RopewayStationBlock;
+    }
+
+    /// Only a real store or dispenser can be tapped by a belt. In
+    /// particular both assembly beds inherit TransferTrayBlock, but they
+    /// explicitly opt out of TransportBlockEntity.storage.
+    private static boolean pullsFrom(BlockState source, Direction toward) {
+        var b = source.getBlock();
+        if (b instanceof StockGateBlock) return source.getValue(StockGateBlock.SOURCE) != toward;
+        return WorksCrateBlock.accepts(source) || source.is(Blocks.CHEST) || b instanceof WeighPanBlock
+                || b instanceof BandingBlock || b instanceof StackerBlock
+                || b instanceof TransferTrayBlock && !(b instanceof JigTableBlock || b instanceof LocatorTableBlock);
     }
 
     private static boolean enters(BlockState state, @Nullable MachinePorts ports, Direction face) {
@@ -125,7 +141,8 @@ final class ModuleLinks {
         if (ports != null && ports.type() != null) for (var role : ports.type().roles()) {
             if (ports.side(role) != face) continue;
             if (role == Role.FEED || role == Role.FUEL || role == Role.REAGENT || role == Role.CELL
-                    || role == Role.MEDIUM && ports.type() == PortStencil.ASSEMBLER) return true;
+                    || role == Role.MEDIUM && (ports.type() == PortStencil.ASSEMBLER || ports.type() == PortStencil.LOCATOR)
+                    || role == Role.COOLING && ports.type() == PortStencil.FURNACE) return true;
         }
         return false;
     }
@@ -141,6 +158,19 @@ final class ModuleLinks {
     static boolean goods(BlockState a, @Nullable MachinePorts aPorts, Direction side,
                                  BlockState b, @Nullable MachinePorts bPorts) {
         var back = side.getOpposite();
+        if (a.getBlock() instanceof TransportBlock && bPorts != null)
+            return BeltSeam.meets(bPorts, back, a);
+        if (b.getBlock() instanceof TransportBlock && aPorts != null)
+            return BeltSeam.meets(aPorts, side, b);
+        if (a.getBlock() instanceof LocatorTableBlock) {
+            if (b.getBlock() instanceof LocatorTableBlock) return false;
+            if (b.getBlock() instanceof JigTableBlock && terminal(aPorts, Role.PRODUCT, side)
+                    && terminal(bPorts, Role.FEED, back)) return true;
+            return (b.getBlock() instanceof PickerArmBlock || b.getBlock() instanceof TwinOutfeedBlock
+                    || b.getBlock() instanceof JigTableBlock) && exits(b, bPorts, back)
+                    && aPorts != null && (BeltSeam.socket(aPorts, side) & BeltSeam.IN) != 0;
+        }
+        if (b.getBlock() instanceof LocatorTableBlock) return goods(b, bPorts, back, a, aPorts);
         // An outfeed bolts directly to a die, not to an arbitrary goods
         // source. Do not treat a store abutting its input as an active pull.
         if (a.getBlock() instanceof TwinOutfeedBlock) {
@@ -158,6 +188,22 @@ final class ModuleLinks {
         return PortStencil.of(state) == null ? null : MachinePorts.resolve(level, p, state);
     }
 
+    /// The two identical trays on a cable line face away from the station.
+    /// Only one discharges onto this belt. Survey its actual backstop without
+    /// binding a copied station to a warehouse or querying any inventory.
+    private static boolean ropeContact(ServerLevel level, BlockPos pos, BlockState state,
+                                       Direction side, Contact next) {
+        if (!(next.state.getBlock() instanceof RopeLoaderBlock)
+                || !(state.getBlock() instanceof TransportBlock.Belt)
+                || pos.getY() != next.pos.getY() || !side.getAxis().isHorizontal()) return false;
+        var flow = TransportBlock.output(state);
+        return switch (LiftModules.mouth(level, next.pos, next.state, side.getOpposite())) {
+            case BeltSeam.IN -> flow == side && ConveyorGeometry.slope(state) == TransportBlock.Slope.FLAT;
+            case BeltSeam.OUT -> ConveyorGeometry.takesFromMachine(state, pos, next.pos, flow.getOpposite());
+            default -> false;
+        };
+    }
+
     static int contacts(Source source) {
         var state = source.live();
         if (!(state.getBlock() instanceof TransportBlock || state.getBlock() instanceof MeteredFeederBlock
@@ -165,8 +211,9 @@ final class ModuleLinks {
         int result = 0;
         for (var side : FACES) {
             var next = contact(source.level(), neighbor(source.pos(), state, side), side, source.included());
-            if (next != null && goods(state, source.ports(), side,
-                    next.state, ports(source.level(), next.pos, next.state))) result |= bit(side);
+            if (next != null && (goods(state, source.ports(), side,
+                    next.state, ports(source.level(), next.pos, next.state))
+                    || ropeContact(source.level(), source.pos(), state, side, next))) result |= bit(side);
         }
         return result;
     }
@@ -193,6 +240,7 @@ final class ModuleLinks {
             var b = s.state().getBlock();
             var neighborPorts = ports(s.level(), to, other);
             if (goods(s.state(), ports, side, other, neighborPorts)
+                    || ropeContact(s.level(), s.pos(), s.state(), side, next)
                     || (PipeCut.pipe(s.state()) || ports != null && FluidPipeBlock.hasTerminal(s.state())
                     && FluidPipeBlock.terminal(s.state(), side, ports))
                     && FluidPipeBlock.inlet(s.level(), to, other, side.getOpposite())

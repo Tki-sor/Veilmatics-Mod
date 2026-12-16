@@ -13,7 +13,9 @@ import net.minecraft.world.item.Items;
 /// A small live die, not a loop. The marker follows the same paid strokes as the ram in the world.
 final class PressGauge {
     private static final int PAPER = 0xFFF4E6C6, BRASS = 0xFFEEAC5C, ON = 0xFF70DBCA, IDLE = 0xFF607783;
+    private final PressWatch watch = new PressWatch();
     private int last = -1;
+    private boolean witnessed;
     private long changed;
     private float from;
 
@@ -28,20 +30,25 @@ final class PressGauge {
         var client = Minecraft.getInstance();
         if (client.level == null) return;
         long at = client.level.getGameTime();
-        if (stage != last) {
-            from = last < 1 ? 0 : extension(last, plated, at, 0);
+        var phase = watch.observe(stage, at);
+        if (stage != last || at < changed) {
+            from = last < 1 || at < changed ? 0 : extension(last, plated, at, 0);
+            // Opening a window is not a production event.
+            witnessed = phase == PressWatch.Phase.STROKE || phase == PressWatch.Phase.PLATE;
             changed = at;
             last = stage;
         }
         float ram = extension(stage, plated, at, client.getDeltaTracker().getGameTimeDeltaPartialTick(false));
-        boolean stalled = PressStroke.still(stage, at - changed);
+        boolean stalled = phase == PressWatch.Phase.STILL;
+        boolean staticStock = phase == PressWatch.Phase.BILLET;
         String label = blocked ? "blocked" : stage == PressRule.READY ? "plate"
                 : stalled ? "paused" : stage != 0 ? "stroke"
                 : held ? "locked" : cold ? "cold" : batch == 0 ? "idle" : "staged";
-        int ink = blocked || stalled || cold || stage == 0 && held ? BRASS : stage == 0 && batch == 0 ? PAPER : ON;
+        int ink = blocked || stalled || cold || stage == 0 && held ? BRASS
+                : staticStock || stage == 0 && batch == 0 ? PAPER : ON;
         g.fill(x,y,x+109,y+64,0xFF0A141A);
         g.fill(x,y,x+2,y+64,ink);
-        var tag = Component.translatable("machine_ports.veilmatics.press."+label);
+        var tag = staticStock ? phase.label : Component.translatable("machine_ports.veilmatics.press."+label);
         int end = x + 103;
         var total = stage + "/" + PressRule.READY;
         g.text(font, total, end-font.width(total), y+5, PAPER, false);
@@ -82,6 +89,6 @@ final class PressGauge {
     }
 
     private float extension(int stage, boolean upgraded, long now, float partial) {
-        return PressStroke.extension(from, stage, (now-changed+partial)/PressStroke.duration(stage, upgraded));
+        return witnessed ? PressStroke.extension(from, stage, (now-changed+partial)/PressStroke.duration(stage, upgraded)) : 0;
     }
 }

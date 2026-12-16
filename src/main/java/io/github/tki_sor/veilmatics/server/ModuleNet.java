@@ -101,13 +101,21 @@ public final class ModuleNet {
             var roles = type.roles();
             var main = roles.contains(MachinePorts.Role.POWER_OUT) ? MachinePorts.Role.POWER_OUT
                     : type == PortStencil.CRANK ? MachinePorts.Role.SHAFT : MachinePorts.Role.PRODUCT;
-            int mark = outputBit(roles.indexOf(main), turn);
+            int mark = faceBit(roles.indexOf(main), turn);
             if (type == PortStencil.WEIR || type == PortStencil.TWIN)
-                mark |= outputBit(roles.indexOf(MachinePorts.Role.BYPRODUCT), turn);
+                mark |= faceBit(roles.indexOf(MachinePorts.Role.BYPRODUCT), turn);
             return mark;
         }
 
-        private int outputBit(int index, Rotation turn) {
+        /// Resolve a saved terminal without looking up another nearby
+        /// machine or re-reading a six-direction mask once per direction.
+        public int faceMask(MachinePorts.Role role, Rotation turn) {
+            if (layout == 0) return 0;
+            var type = PortStencil.of(shape);
+            return type == null ? 0 : faceBit(type.roles().indexOf(role), turn);
+        }
+
+        private int faceBit(int index, Rotation turn) {
             if (index < 0) return 0;
             return 1 << turn.rotate(FACES[(layout >>> (index * 3)) & 7]).ordinal();
         }

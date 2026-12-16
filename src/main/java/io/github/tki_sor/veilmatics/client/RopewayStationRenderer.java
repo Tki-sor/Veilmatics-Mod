@@ -59,7 +59,7 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
         GondolaRig.Mount load;
         int latch;
         int stationLight, cabinLight;
-        int flag;
+        RunLight.Lens flag = RunLight.OFF.still();
         boolean clearLine, active, cabin, freight, drive, amber;
         boolean detail, close, drawLead;
         double cx, cy, cz;
@@ -122,13 +122,7 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
         s.close = camera.distanceToSqr(Vec3.atCenterOf(head)) < 21 * 21;
         s.drive = station.drive();
         s.span = station.span();
-        s.flag = switch (station.state()) {
-            case OPEN, EMPTY -> 0xFF587483;
-            case MOVING -> 0xFF61E2C5;
-            case READY, ARRIVED -> 0xFF86C2B5;
-            case POWER, BRAKED -> 0xFFFFBD60;
-            default -> 0xFFD55837;
-        };
+        s.flag = RunLight.OFF.still();
         if (s.span == null) return;
         var end = pos.relative(dir, s.span.run()).above(s.span.baseRise());
         if (!level.hasChunkAt(end) || !(level.getBlockEntity(end) instanceof RopewayStationEntity other)
@@ -137,6 +131,17 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
         s.clearLine = s.drive;
         s.drawLead = true;
         long now = level.getGameTime();
+        // A failed exchange belongs to the *receiving* mouth. If a load
+        // is refused before departure the common status contains no side,
+        // so keep both indicators steady rather than invent a fault site.
+        RunLight signal = switch (station.state()) {
+            case EMPTY, READY, ARRIVED -> RunLight.IDLE;
+            case MOVING -> station.transmitting(now) ? RunLight.WORK : RunLight.IDLE;
+            case FULL -> other.awaitingLanding() ? RunLight.BLOCKED
+                    : station.awaitingLanding() ? RunLight.IDLE : RunLight.FULL;
+            default -> RunLight.OFF;
+        };
+        s.flag = signal.at(now, sub, pos);
         double stroke = station.location(now, sub);
         double distance = s.span.distance(stroke);
         double y = s.span.height(distance);
@@ -156,21 +161,23 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
         if (s.y - s.drop + .72F >= s.ceiling || !level.hasChunkAt(at)) return;
         s.cabin = true;
         s.cabinLight = LightCoordsUtil.getLightCoords(level, at);
-        var payload = station.cargo();
-        s.freight = !payload.isEmpty();
+        int quantity = station.basketSize();
+        s.freight = quantity > 0;
         s.shade.basket(level, pos, dir, camera, s.x / 16d,
                 SuspendedFoot.keel(y - drop, s.angle), SuspendedFoot.underBasket(distance, s.angle),
                 s.freight);
         double square = camera.distanceToSqr(Vec3.atCenterOf(at));
         s.detail = square < 30 * 30;
         if (!s.freight) return;
-        s.latch = Math.min(4, Math.ceilDiv(payload.getCount(), 4));
+        s.latch = Math.min(4, Math.ceilDiv(quantity, 4));
         if (square > 80 * 80) return;
-        models.updateForTopItem(s.item, payload.copyWithCount(1), ItemDisplayContext.FIXED, level, null, 0);
+        var payload = station.cargo();
+        payload.setCount(1);
+        models.updateForTopItem(s.item, payload, ItemDisplayContext.FIXED, level, null, 0);
         if (s.item.isEmpty()) return;
         var box = s.item.getModelBoundingBox();
         var mount = GondolaRig.saddle(box.maxX - box.minX, box.maxY - box.minY, box.maxZ - box.minZ,
-                s.detail ? payload.getCount() : 1);
+                s.detail ? quantity : 1);
         if (mount.layers() == 0) return;
         s.load = mount;
         s.loading = station.dockedAt() < 0 || WorkshopMotion.reduced()
@@ -259,11 +266,12 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
     private static void crown(State s, PoseStack.Pose p, VertexConsumer v) {
         int light = s.stationLight;
         int key = s.drive ? 0xFFB97843 : 0xFF3C998F;
-        int pilot = s.span != null ? LightCoordsUtil.lightCoordsWithEmission(light, 9) : light;
+        var lens = s.flag;
+        int pilot = lens.light(light);
         bar(p,v,light,-.61F,10.62F,-7.15F,.61F,14.74F,-5.1F,0xFF7B9CA6,0xFF354863);
         float z = GondolaRig.REAR + s.takeUp;
         bar(p,v,light,-7.43F,10.99F,z-.33F,7.43F,11.69F,z+.33F,0xFFBAC5B9,0xFF536675);
-        bar(p,v,pilot,-.72F,15.62F,-6.68F,.72F,15.85F,-5.03F,s.flag,s.flag);
+        bar(p,v,pilot,-.72F,15.62F,-6.68F,.72F,15.85F,-5.03F,lens.top(),lens.side());
         for (int sign = -1; sign <= 1; sign += 2) {
             float x = sign * TRACK;
             float a = sign * 5.54F;
@@ -280,10 +288,11 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
                 bar(p,v,light,a-.65F,10.68F,-3.72F,a+.65F,12.04F,-3.19F,0xFFF6BF7A,0xFFA3613A);
                 bar(p,v,light,a-.38F,12.16F,z-.66F,a+.38F,12.42F,z+.47F,0xFFB6DDD4,0xFF24726D);
             }
-            int colour = sign < 0 ? key : s.flag;
-            bar(p,v,pilot,x-1.37F,14.96F,7.09F,x+1.37F,15.81F,7.24F,colour,colour);
+            // The drive and idler key is paint, not a second work light.
+            bar(p,v,sign < 0 ? light : pilot,x-1.37F,14.96F,7.09F,x+1.37F,15.81F,7.24F,
+                    sign < 0 ? key : lens.top(),sign < 0 ? key : lens.side());
         }
-        bar(p,v,pilot,-1.13F,14.97F,7.745F,1.13F,15.71F,7.86F,s.flag,s.flag);
+        bar(p,v,pilot,-1.13F,14.97F,7.745F,1.13F,15.71F,7.86F,lens.top(),lens.side());
     }
 
     /// The grip remains on the haul wire while the winch lowers the sling.

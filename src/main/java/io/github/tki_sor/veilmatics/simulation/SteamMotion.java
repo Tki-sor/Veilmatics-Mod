@@ -41,6 +41,54 @@ public final class SteamMotion {
         return (spent - outstanding(strokeJ, ticksSinceDraw)) * (2f * (float) Math.PI / PER_TURN_J);
     }
 
+    /// Local drawing state only. Ease into a paid stroke over two ticks and
+    /// spend its final two ticks coasting. At the next payment carry exactly
+    /// the remaining angle AND its velocity, so a steady 8 kW supply does not
+    /// stop and accelerate again at each dispatch boundary.
+    public static final class Flywheel {
+        private static final int RUN = PowerWindow.TICKS, RAMP = 2;
+        private long paidAt;
+        private int reserve = -1, stroke;
+        private float start, speed;
+
+        public float angle(long stamp, int remainingJ, int paidJ, float age) {
+            int next = Math.clamp(remainingJ, 0, Electrical.STEAM_BATCH_J);
+            int span = Math.clamp(paidJ, 0, PER_TURN_J);
+            if (stamp != paidAt || next != reserve || span != stroke) {
+                long dt = stamp - paidAt;
+                int debit = Math.floorMod(reserve - next, Electrical.STEAM_BATCH_J);
+                float debt = span;
+                float initial = 0;
+                // Do not replay missed charges after a reload or a late packet.
+                if (reserve >= 0 && dt >= 0 && dt < RUN + RAMP
+                        && Math.round(outstanding(stroke, dt)) + debit == span) {
+                    debt = left(dt) + debit;
+                    initial = Math.min(velocity(dt), debt * (2f / RAMP));
+                }
+                // Area of the start ramp, steady interval and end ramp.
+                start = initial;
+                speed = Math.max(0, (debt - start * (RAMP * .5f)) / RUN);
+                paidAt = stamp;
+                reserve = next;
+                stroke = span;
+            }
+            float spent = Electrical.STEAM_BATCH_J - next - left(Math.max(0, age));
+            return spent * (2f * (float) Math.PI / PER_TURN_J);
+        }
+
+        private float velocity(float t) {
+            if (t < RAMP) return start + (speed - start) * (t / RAMP);
+            return t <= RUN ? speed : speed * ((RUN + RAMP - t) / RAMP);
+        }
+
+        private float left(float t) {
+            if (t >= RUN + RAMP) return 0;
+            if (t > RUN) return .5f * velocity(t) * (RUN + RAMP - t);
+            if (t >= RAMP) return speed * (RUN + .5f * RAMP - t);
+            return speed * RUN + .5f * start * RAMP - .5f * (start + velocity(t)) * t;
+        }
+    }
+
     private static float outstanding(int strokeJ, float age) {
         return Math.clamp(strokeJ, 0, PER_TURN_J) * (1f - Math.clamp(age / PowerWindow.TICKS, 0f, 1f));
     }

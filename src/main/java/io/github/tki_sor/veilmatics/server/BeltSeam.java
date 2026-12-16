@@ -10,7 +10,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /// Dock answers concern only a face, never the recipe, filter or contents behind it.
 public final class BeltSeam {
-    public static final int UNKNOWN = -1, CLOSED = 0, IN = 1, OUT = 2;
+    public static final int PENDING = -2, UNKNOWN = -1, CLOSED = 0, IN = 1, OUT = 2;
     static final int ORIGINAL = 8;
     private static final int OPEN = 4;
     private BeltSeam() {}
@@ -25,7 +25,10 @@ public final class BeltSeam {
     }
 
     public static boolean supported(BlockState state) {
-        var type = PortStencil.of(state);
+        return supported(PortStencil.of(state));
+    }
+
+    private static boolean supported(PortStencil type) {
         return type != null && switch (type) {
             case PRESS, ELECTROLYSIS, ASSEMBLER, INFUSER, FURNACE, STEAM, SWAGE, RIFFLE, BLAST, JIG, LOCATOR,
                     PICKER, TWIN -> true;
@@ -44,11 +47,52 @@ public final class BeltSeam {
                 case REAGENT, CELL, FUEL -> IN;
                 case MEDIUM -> type == PortStencil.ASSEMBLER || type == PortStencil.LOCATOR ? IN : 0;
                 case COOLING -> type == PortStencil.FURNACE ? IN : 0;
-                case PRODUCT, BYPRODUCT -> OUT;
+                // Locator output is an unfinished set inside the paired die, never belt cargo.
+                case PRODUCT, BYPRODUCT -> type == PortStencil.LOCATOR ? 0 : OUT;
                 default -> 0;
             };
         }
         return role;
+    }
+
+    /// A locator slides an unfinished set directly into the die. A gripper
+    /// reaches into its own layer only; a press and process trays can instead
+    /// meet a raised belt lip. Stock, drive and filter state are not sockets.
+    private static boolean beyondReach(PortStencil type, Slope slope, boolean fromMachine) {
+        return fromMachine ? slope == Slope.DOWN &&
+                (type == PortStencil.PICKER || type == PortStencil.JIG || type == PortStencil.TWIN)
+                : type == PortStencil.PICKER && slope == Slope.UP;
+    }
+
+    static boolean sends(BlockState track, Direction side) {
+        var forward = TransportBlock.output(track);
+        return forward == side || track.getBlock() instanceof TransportBlock.Splitter
+                && side.getAxis().isHorizontal() && forward != side.getOpposite();
+    }
+
+    /// M surveys both directions of a contact, including lateral loads.
+    /// Face points from the machine toward the track. A splitter can push
+    /// to a process hatch, but has no exposed billet for a press or picker.
+    static boolean meets(MachinePorts ports, Direction face, BlockState track) {
+        var type = ports.type();
+        if (!supported(type)) return false;
+        var kind = track.getBlock();
+        var slope = ConveyorGeometry.slope(track);
+        boolean deck = kind instanceof TransportBlock.Belt;
+        int port = socket(ports, face);
+        if ((port & IN) != 0 && sends(track, face.getOpposite())
+                && !beyondReach(type, slope, false)) {
+            if (type == PortStencil.PICKER || type == PortStencil.PRESS) return deck;
+            if (type != PortStencil.JIG && type != PortStencil.LOCATOR || !(kind instanceof TransportBlock.Lift))
+                return true;
+        }
+        if ((port & OUT) == 0 || beyondReach(type, slope, true)
+                || kind instanceof LandingHeadBlock || kind instanceof PairingDrumBlock) return false;
+        if (!deck && (type == PortStencil.PRESS || type == PortStencil.PICKER
+                || type == PortStencil.JIG || type == PortStencil.TWIN)) return false;
+        var flow = TransportBlock.output(track);
+        return flow == face || deck && slope == Slope.FLAT && face.getAxis().isHorizontal()
+                && flow.getAxis() != face.getAxis();
     }
 
     private static int track(BlockState live) {
@@ -81,8 +125,10 @@ public final class BeltSeam {
                     if (grade == Slope.UP && exit == toward.getOpposite() || grade == Slope.DOWN && exit == toward)
                         mask |= 1 << exit.get2DDataValue();
                 }
-            } else if (supported(state)) {
-                int port = sockets.at(next, state, toward.getOpposite());
+            } else if (supported(state) || state.getBlock() instanceof RopeLoaderBlock) {
+                int port = state.getBlock() instanceof RopeLoaderBlock
+                        ? LiftModules.mouth(level, next, state, toward.getOpposite())
+                        : sockets.at(next, state, toward.getOpposite());
                 if (port == IN) mask |= 1 << toward.get2DDataValue();
                 if (port == OUT) mask |= 1 << toward.getOpposite().get2DDataValue();
                 if (port == (IN | OUT)) return current;
@@ -113,6 +159,8 @@ public final class BeltSeam {
                 if (ConveyorGeometry.slope(below) != Slope.UP || TransportBlock.output(below) != flow) return End.FREE;
                 return new End(Fault.NONE, track(below));
             }
+            if (ConveyorGeometry.slope(below) == Slope.UP && TransportBlock.output(below) == flow.getOpposite())
+                return new End(Fault.REVERSED, track(below));
             if (ConveyorGeometry.slope(below) != Slope.DOWN) return End.FREE;
             return new End(ConveyorGeometry.admits(below, flow, true, false) ? Fault.NONE : Fault.RAMP, track(below));
         }
@@ -129,7 +177,8 @@ public final class BeltSeam {
         if (!supported(state)) return End.FREE;
         int port = sockets.at(pos, state, inlet ? flow : flow.getOpposite());
         if (port == UNKNOWN) return End.PENDING;
-        if ((port & (inlet ? OUT : IN)) != 0) return new End(Fault.NONE, port);
+        if ((port & (inlet ? OUT : IN)) != 0)
+            return new End(beyondReach(PortStencil.of(state), step.grade(), inlet) ? Fault.RAMP : Fault.NONE, port);
         return new End(port == CLOSED ? Fault.CLOSED : inlet ? Fault.INPUT : Fault.OUTPUT, port);
     }
 }

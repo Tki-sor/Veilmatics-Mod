@@ -36,6 +36,11 @@ public final class PressStroke {
         return REST - STROKE * extension;
     }
 
+    /// Reach the final gauge partway through the fifth paid step, hold to
+    /// the start of the next, then lift. No extra tick is charged for dwell.
+    public static final float CONTACT_PHASE = .625f;
+    private static final float RELEASE_PHASE = .125f;
+
     public static float extension(float from, int progress, float steps) {
         if (progress <= PressRule.EMPTY || progress > PressRule.READY || steps >= 2 || steps < 0) return 0;
         float target = switch (progress) {
@@ -48,11 +53,16 @@ public final class PressStroke {
             default -> 0;
         };
         if (steps >= 1) return target * (1 - ease(steps - 1));
-        // The spring unloads quickly after bottom dead centre, then seats gently.
-        float left = 1 - steps;
-        float phase = progress == PressRule.HOT_FIRST_STROKE + 1 && from > target
-                ? 1 - left * left * left : ease(steps);
-        return from + (target - from) * phase;
+        if (progress == PressRule.HOT_FIRST_STROKE) {
+            if (steps >= CONTACT_PHASE) return target;
+            steps /= CONTACT_PHASE;
+        } else if (progress == PressRule.HOT_FIRST_STROKE + 1 && from > target) {
+            if (steps <= RELEASE_PHASE) return from;
+            // The spring breaks away briskly without snapping the previous pose.
+            float remaining = (1 - steps) / (1 - RELEASE_PHASE);
+            steps = 1 - remaining * remaining;
+        }
+        return from + (target - from) * ease(steps);
     }
 
     /// The static mesh is already the accepted new gauge. Show only the excess

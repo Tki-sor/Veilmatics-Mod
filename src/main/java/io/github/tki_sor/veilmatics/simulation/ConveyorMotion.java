@@ -28,7 +28,8 @@ public final class ConveyorMotion {
     /// rests at its hub. The selected branch takes it from -1/2, not out of thin air at 0.
     /// Its short push stroke blends back to ordinary belt velocity at the far seam.
     public static float position(float phase, boolean fromSorter, boolean intoSorter) {
-        if (!fromSorter) return intoSorter ? phase * .5F : phase;
+        // Match the incoming belt at the seam, then roll to rest at the hub.
+        if (!fromSorter) return intoSorter ? phase * (1F - .5F * phase) : phase;
         float left = 1F - phase;
         return intoSorter ? .5F - left * left : phase - .5F * left * left;
     }
@@ -55,6 +56,13 @@ public final class ConveyorMotion {
         return 1 - t * t * (3 - 2 * t);
     }
 
+    /// The quarter circle is only π/4 blocks long. Approach it and leave it at
+    /// full belt speed, giving up speed in the middle instead of lurching at
+    /// either seam. Endpoints, entry tangents, arc and total travel time stay put.
+    public static float turn(float progress) {
+        return progress + (float) (4 / Math.PI - 1) * progress * (1 - progress) * (1 - 2 * progress);
+    }
+
     /// Offset from the block centre towards the inlet. Run backwards to get the
     /// projection on the outlet axis. The normal distance to that joint is .5 - offset.
     public static float cornerOffset(float phase) {
@@ -71,6 +79,17 @@ public final class ConveyorMotion {
         float clearance = Math.clamp(halfWidth + 1F / 32F, .06F, .30F);
         float limit = corner ? (float) (Math.acos(2 * clearance) * 2 / Math.PI) : 1 - clearance;
         return Math.min(progress, limit);
+    }
+
+    /// Ease the last fraction of a cell into an end stop. Keep the leading
+    /// edge on this belt even at the outside of a bend. In particular, do
+    /// not leave the penultimate frame at the seam and pull it back one tick later.
+    public static float coast(float progress, float stop) {
+        float shoulder = Math.min(.12F, Math.min(stop - .5F, 1F - stop));
+        float over = progress - (stop - shoulder);
+        if (over <= 0) return progress;
+        if (progress >= stop + shoulder) return stop;
+        return progress - over * over / (4 * shoulder);
     }
 
     public static float rollerLift(float age, int travelTicks) {

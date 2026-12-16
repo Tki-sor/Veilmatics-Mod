@@ -36,6 +36,7 @@ public final class FactoryLabels {
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void clear(RenderHudEvent.Pre event) {
         notes.clear();
+        BeltGhost.clearDeck();
         // Jade runs at NORMAL in Post. LOW captions and LOWEST machine overlays
         // only consume measurements from this extraction, never the last world.
         WorkshopNotices.clear(identification,event.getGuiGraphics().guiWidth());

@@ -426,20 +426,20 @@ public final class WorkshopOverlay {
     }
 
     static void ghost(BlockPos pos, BlockState state, int rgb, boolean endpoint, boolean supportNeeded,
-                      int outlets, int water) {
+                      int outlets, int inlet) {
         boolean casing = outlets == SHOW_CASING;
         double height = 1;
         var style = GizmoStyle.strokeAndFill((endpoint || supportNeeded ? 0xff000000 : 0xd8000000) | rgb,
                 (endpoint ? 2.7f : 1.45f) + (supportNeeded ? 0.7f : 0), (endpoint ? 0x4c000000 : 0x35000000) | rgb);
         Vec3 center = Vec3.atCenterOf(pos);
         if (HoistGhost.draw(center, state, style)) return;
-        if (PipeGhost.shows(state)) PipeGhost.draw(pos, state, style, endpoint, water != HydroGhost.NEW_PART);
+        if (PipeGhost.shows(state)) PipeGhost.draw(pos, state, style, endpoint, inlet != HydroGhost.NEW_PART);
         else if (state.is(ContentRegistry.WEIGHT_FRAME.get()) || state.is(ContentRegistry.GRAVITY_WINCH.get())) {
             profile(pos, state, style, false);
             if (casing && state.is(ContentRegistry.GRAVITY_WINCH.get()))
                 facingArrow(center, state.getValue(BlockStateProperties.HORIZONTAL_FACING), style.stroke());
         } else if (PlanPlacement.transport(state) || state.is(ContentRegistry.POWER_CABLE.get())
-                || PlanPlacement.inlinePart(state) || state.is(ContentRegistry.SHAFT_ELBOW.get())
+                || state.is(ContentRegistry.SHAFT_ELBOW.get())
                 || state.is(ContentRegistry.SHAFT_CLUTCH.get())) {
             profile(pos, state, style, true);
             if (PlanPlacement.transport(state) && !WorkshopPlan.invalidBelt()) outputArrow(center, state, style.stroke());
@@ -467,15 +467,18 @@ public final class WorkshopOverlay {
         } else if (state.getBlock() instanceof YardLightBlock || state.getBlock() instanceof YardLightBlock.Receiver) {
             profile(pos, state, style, false);
             beamGuide(pos, state, WorkshopPlan.preview().size() == 1);
+        } else if (CircuitGhost.shows(state)) {
+            height = CircuitGhost.draw(center, state, style, inlet);
+            outlets = CircuitGhost.outputs(state, outlets);
         } else if (RackGhost.shows(state)) {
-            height = RackGhost.draw(center, state, style);
+            height = RackGhost.draw(center, state, style, inlet);
             if (casing) outlets = RackGhost.standard(state);
         } else if (state.getBlock() instanceof PickerArmBlock || state.getBlock() instanceof TransferTrayBlock) {
             height = BenchGhost.draw(center, state, style);
             if (casing && !state.is(ContentRegistry.TRANSFER_TRAY.get()))
                 nose(center.add(0,height-1,0), state.getValue(BlockStateProperties.HORIZONTAL_FACING), style.stroke());
         } else if (HydroGhost.shows(state)) {
-            outlets = HydroGhost.draw(center, state, style, outlets, water);
+            outlets = HydroGhost.draw(center, state, style, outlets, inlet);
         } else if (state.getBlock() instanceof GalleryStepsBlock || state.getBlock() instanceof ServiceDeckBlock) {
             GalleryGhost.floor(pos, state, style);
         } else if (state.getBlock() instanceof GalleryTrussBlock) {

@@ -78,7 +78,9 @@ public final class PowerDisconnectBlock extends RotatedPillarBlock implements Po
         return automatic(live) ? copy : copy.setValue(OPEN, live.getValue(OPEN));
     }
 
-    private static @Nullable Direction output(BlockState state) {
+    /// Configured forward end, or null on a two-way switch. This is a
+    /// direction mark, not a reading of the present redstone or line load.
+    public static @Nullable Direction output(BlockState state) {
         return switch (state.getValue(FLOW)) {
             case BOTH -> null;
             case POSITIVE -> state.getValue(AXIS).getPositive();

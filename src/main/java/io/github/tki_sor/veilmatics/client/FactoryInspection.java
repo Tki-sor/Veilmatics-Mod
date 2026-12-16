@@ -150,13 +150,16 @@ final class FactoryInspection {
         if (type == PortStencil.ACCUMULATOR)
             return MeterReadouts.battery(state.getValue(PowerAccumulatorBlock.CHARGE),
                     PowerAccumulatorBlock.target(state), details);
-        if (!state.hasBlockEntity() || !level.hasChunkAt(pos)) return null;
+        if (!state.hasBlockEntity()) return HydraulicReadouts.read(state, null, details);
+        if (!level.hasChunkAt(pos)) return null;
         if (type == PortStencil.PICKER || type == PortStencil.JIG || type == PortStencil.LOCATOR) {
             var cell = WorkcellLabels.read(level, pos, FactoryPorts.wiring(pos));
             if (cell == null) return null;
             return new Row(cell.mode(), cell.status(details), details ? cell.work(true) : null);
         }
         var device = level.getBlockEntity(pos);
+        var gaugeRow = HydraulicReadouts.read(state, device, details);
+        if (gaugeRow != null) return gaugeRow;
         if (device instanceof FloatSwitch gauge && state.getBlock() instanceof FloatSwitchBlock)
             return MeterReadouts.contact(state.getValue(FloatSwitchBlock.POWERED), gauge.visible(), gauge.setting(), details);
         if (details && device instanceof ProcessBuffer tank && state.getBlock() instanceof ProcessBuffer.Host host

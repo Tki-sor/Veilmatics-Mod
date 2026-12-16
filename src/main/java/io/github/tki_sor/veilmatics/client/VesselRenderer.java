@@ -29,6 +29,7 @@ import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -38,9 +39,15 @@ import org.jspecify.annotations.Nullable;
 
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, VesselRenderer.State> {
+    private final CellTray tray;
+
+    private VesselRenderer(BlockEntityRendererProvider.Context context) {
+        tray = new CellTray(context.itemModelResolver());
+    }
+
     @SubscribeEvent public static void register(RegisterEvent event) {
         event.register(ClientRegistries.BLOCK_ENTITY_RENDERER, ContentRegistry.PROCESS_BUFFER.getId(),
-                () -> (BlockEntityRendererProvider<ProcessBuffer, State>) context -> new VesselRenderer());
+                () -> (BlockEntityRendererProvider<ProcessBuffer, State>) VesselRenderer::new);
     }
 
     public static final class State extends BlockEntityRenderState {
@@ -48,9 +55,17 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
                 QUENCH = 6, LADLE = 7, RISER = 8, SOLAR = 9, THERMO = 10, RIFFLE = 11, THROTTLE = 12, DRUM = 13, SWAGE = 14, CRANK = 15, BLAST = 16;
         int kind;
         int towerLinks;
+        int blastCourses, crownLight;
+        RunLight.Lens tapLens = RunLight.OFF.still();
         public float level, mark, phase, time, shaftAngle;
+        float firing, flicker;
+        boolean vent;
+        RunLight.Lens pilot = RunLight.OFF.still();
         public int mode, recipe, outlets;
         CellMotion.@Nullable Port intake;
+        CellTray.@Nullable Frame cargo;
+        RunLight.Lens cellLens = RunLight.OFF.still();
+        boolean effervescent;
         float arrival;
         int band;
         public boolean active, cooling, boosted, ejecting, quartet;
@@ -59,11 +74,18 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
 
     @Override public State createRenderState() { return new State(); }
 
+    @Override public AABB getRenderBoundingBox(ProcessBuffer entity) {
+        var bounds = BlockEntityRenderer.super.getRenderBoundingBox(entity);
+        if (!(entity.getBlockState().getBlock() instanceof BlastFoundryBlock)) return bounds;
+        return bounds.expandTowards(0, Math.min(entity.recipe() & 7, HotBlast.MAX), 0);
+    }
+
     @Override public void extractRenderState(ProcessBuffer entity, State state, float partial, Vec3 camera,
                                              ModelFeatureRenderer.CrumblingOverlay overlay) {
         BlockEntityRenderer.super.extractRenderState(entity, state, partial, camera, overlay);
         state.kind = State.HIDDEN;
         state.intake = null;
+        state.cargo = null;
         state.arrival = 0;
         state.band = -1;
         state.level = state.mark = state.phase = 0;
@@ -108,6 +130,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             state.ejecting = state.active && (state.recipe & HotBlast.POURED) != 0;
             state.phase = Math.clamp((float) entity.joules() / HotBlast.WORK_J, 0f, 1f);
             state.outlets = entity.outlets();
+            BlastWorks.sample(state, world, partial);
             return;
         }
         if (block.is(ContentRegistry.RIFFLE_TABLE.get())) {
@@ -230,11 +253,30 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         received(world, state, camera, partial);
         state.ejecting = !boiler && state.active && entity.joules() == 0;
         if (boiler) {
-            state.shaftAngle = SteamMotion.radians(entity.joules(), state.active ? entity.shaftJ() : 0,
-                    age + partial);
+            float elapsed = age + partial;
+            state.shaftAngle = entity.boilerAngle(elapsed);
+            // No free-running fire, even with reserve steam. A fractional
+            // dispatch lights the grate only for the real paid stroke.
+            state.time += Math.floorMod(state.blockPos.hashCode(), 48);
+            state.firing = state.active ? Math.clamp((12f - elapsed) * .5f, 0f, 1f)
+                    * (.6f + .4f * Math.min(1f, entity.shaftJ() / (float) Electrical.STORAGE_STEP_J)) : 0;
+            state.flicker = state.firing > 0 && !WorkshopMotion.reduced() ? state.firing : 0;
+            state.vent = state.firing > 0 && state.blockPos.distToCenterSqr(camera) < 18 * 18 && WorkDust.enabled();
+            state.pilot = switch (state.mode) {
+                case ProcessBuffer.RUNNING -> RunLight.WORK.still();
+                case ProcessBuffer.IDLE -> RunLight.IDLE.still();
+                default -> RunLight.OFF.still();
+            };
         }
         state.phase = boiler ? Math.clamp((float) entity.joules() / Electrical.STEAM_BATCH_J, 0f, 1f)
                 : CellMotion.phase(state.active, state.boosted, entity.joules(), age, partial);
+        if (!boiler) {
+            state.cellLens = CellTray.lens(state.mode, world.getGameTime(), partial, state);
+            double range = state.blockPos.distToCenterSqr(camera);
+            state.effervescent = state.active && range < 20 * 20 && state.level > 0 && !WorkshopMotion.reduced();
+            if (state.active && range < 36 * 36)
+                state.cargo = tray.pose(state, (ElectricWorkshopBlock) block.getBlock(), world, range < 20 * 20);
+        }
     }
 
     /// The coupling itself is chunk geometry. Only read the one adjacent water

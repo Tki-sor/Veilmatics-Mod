@@ -41,8 +41,8 @@ public final class CellMotion {
     }
 
     public static float trayY(float level, float phase) {
-        float engaged = Math.clamp(surface(level) - .65f, 4.10f, 6.03f);
-        return 10.78f + stroke(phase) * (engaged - 10.78f);
+        float engaged = Math.clamp(surface(level) - .32f, 4.10f, 8.78f);
+        return 10.86f + stroke(phase) * (engaged - 10.86f);
     }
 
     /// Relative to the same north-facing model used by CellEnvelope. These are

@@ -4,11 +4,17 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.BlastSectionBlock;
+import io.github.tki_sor.veilmatics.server.CellEnvelope;
+import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.simulation.HotBlast;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.world.level.Level;
 
 import static io.github.tki_sor.veilmatics.client.KineticSkin.box;
 import static io.github.tki_sor.veilmatics.client.KineticSkin.cut;
@@ -26,13 +32,33 @@ final class BlastWorks {
 
     private BlastWorks() {}
 
+    /// The hearth is the sole source of timing and work. Do not animate an old
+    /// crown for the interval between changing its stack and the next paid beat.
+    static void sample(VesselRenderer.State s, Level level, float partial) {
+        var lamp = switch (s.mode) {
+            case ProcessBuffer.UNPOWERED, ProcessBuffer.PAUSED -> RunLight.OFF;
+            case ProcessBuffer.JAMMED -> RunLight.BLOCKED;
+            default -> s.active ? RunLight.WORK : RunLight.IDLE;
+        };
+        s.tapLens = lamp.at(level.getGameTime(), partial, s.blockPos);
+        s.blastCourses = 0;
+        int n = s.recipe & 7;
+        if (n < 1 || n > HotBlast.MAX || s.blockPos.getY() + n > WorkshopCutaway.ceiling()) return;
+        var top = s.blockPos.above(n);
+        var state = level.getBlockState(top);
+        if (!(state.getBlock() instanceof BlastSectionBlock) || !state.getValue(BlastSectionBlock.CROWN)
+                || state.getValue(BlastSectionBlock.COURSE) != n) return;
+        s.blastCourses = n;
+        s.crownLight = LightCoordsUtil.getLightCoords(level, top);
+    }
+
     static void submit(VesselRenderer.State s, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
         double range = s.blockPos.distToCenterSqr(camera.pos);
         if (range > 48 * 48) return;
         var eye = SolidView.facing(camera.pos.x - s.blockPos.getX() - .5,
                 camera.pos.y - s.blockPos.getY() - .5, camera.pos.z - s.blockPos.getZ() - .5,
                 s.facing.getStepX(), s.facing.getStepZ());
-        if (eye.z() > 5 || eye.y() < 1) return;
+        boolean front = eye.z() <= 5 && eye.y() >= 1;
         boolean close = range < 22 * 22;
         poses.pushPose();
         poses.translate(.5f, 0, .5f);
@@ -44,9 +70,77 @@ final class BlastWorks {
         });
         poses.scale(.0625f, .0625f, .0625f);
         poses.translate(-8, 0, -8);
-        out.submitCustomGeometry(poses, RenderTypes.entitySolid(METAL), (pose, sink) ->
+        if (front) out.submitCustomGeometry(poses, RenderTypes.entitySolid(METAL), (pose, sink) ->
                 pit(s, pose, sink, eye, close));
+        out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, sink) -> {
+            pilot(s, pose, sink, eye);
+            if (s.blastCourses > 0) damper(s, pose, sink, eye, close);
+        });
         poses.popPose();
+    }
+
+    /// The blast damper is sunk into the top flange; neither leaf nor its
+    /// guides protrude through a supply crate sitting directly on the crown.
+    private static void damper(VesselRenderer.State s, PoseStack.Pose pose, VertexConsumer sink,
+                               SolidView eye, boolean close) {
+        float y = (s.blastCourses + 1) * 16f;
+        if (eye.y() <= y - 1.9f) return;
+        int light = s.crownLight;
+        float p = Math.clamp(s.time * .1f, 0f, 1f);
+        float stroke = !s.active ? 0 : !close || WorkshopMotion.reduced() ? .7f
+                : (float) Math.sin(p * Math.PI);
+        float gap = .18f + (s.ejecting ? 2.64f : 1.94f) * stroke * stroke;
+        if (s.active) {
+            int heat = LightCoordsUtil.lightCoordsWithEmission(light, 9);
+            LiquidMesh.cap(pose, sink, heat, 5.1f, y - 1.68f, 5.12f, 10.9f, 10.88f,
+                    s.ejecting ? 0xffd68049 : 0xffa25338);
+            if (close) LiquidMesh.cap(pose, sink, heat, 6.9f, y - 1.65f, 5.38f, 9.1f, 10.62f,
+                    s.ejecting ? 0xffecac63 : 0xffbc6941);
+        }
+        // A widening split in two iron leaves is visible even without bloom.
+        for (int side = -1; side <= 1; side += 2) {
+            float x0 = side < 0 ? 4.06f : 8 + gap;
+            float x1 = side < 0 ? 8 - gap : 11.94f;
+            LiquidMesh.solid(eye, pose, sink, light, x0, y - 1.48f, 4.1f, x1, y - .56f, 11.9f,
+                    0xff455e68, 0xff2c4049, 0xff1c3039);
+            if (!close) continue;
+            float toe = side < 0 ? x1 - .82f : x0;
+            LiquidMesh.solid(eye, pose, sink, light, toe, y - .57f, 4.94f, toe + .82f, y - .27f, 11.06f,
+                    0xffb7744c, 0xff774132, 0xff512f28);
+        }
+    }
+
+    /// Both lights are physical fittings, not HUD markers. In particular a
+    /// blocked tap stays on the actual outlet, even after it was rerouted.
+    private static void pilot(VesselRenderer.State s, PoseStack.Pose pose, VertexConsumer sink,
+                              SolidView eye) {
+        var side = CellEnvelope.port(s.facing, Direction.from3DDataValue(s.outlets & 7));
+        var lens = s.tapLens;
+        int light = lens.light(s.lightCoords);
+        if (side.y != 0) {
+            float y = side.y > 0 ? 14.68f : 1.38f;
+            LiquidMesh.solid(eye, pose, sink, light, 5.62f, y, -.04f, 10.38f, y + .92f, .05f,
+                    lens.top(), lens.side(), lens.shade());
+        } else {
+            strip(eye, pose, sink, light, lens, side.x, side.z, 0, 14.65f, 15.55f);
+        }
+        if (s.blastCourses == 0 || side.y < 0 && s.mode == ProcessBuffer.JAMMED) return;
+        float rim = s.blastCourses - 1;
+        float y = (s.blastCourses + 1) * 16f;
+        strip(eye, pose, sink, lens.light(s.crownLight), lens, side.x, side.y == 0 ? side.z : -1,
+                rim, y - 1.16f, y + .018f);
+    }
+
+    private static void strip(SolidView eye, PoseStack.Pose pose, VertexConsumer sink, int light,
+                              RunLight.Lens lens, int dx, int dz, float inset, float bottom, float top) {
+        float outer = inset - .025f;
+        float inner = inset + 1.27f;
+        float x0 = dx < 0 ? outer : dx > 0 ? 16 - inner : 5.5f;
+        float z0 = dz < 0 ? outer : dz > 0 ? 16 - inner : 5.5f;
+        float x1 = dx < 0 ? inner : dx > 0 ? 16 - outer : 10.5f;
+        float z1 = dz < 0 ? inner : dz > 0 ? 16 - outer : 10.5f;
+        LiquidMesh.solid(eye, pose, sink, light, x0, bottom, z0, x1, top, z1,
+                lens.top(), lens.side(), lens.shade());
     }
 
     private static void pit(VesselRenderer.State s, PoseStack.Pose pose, VertexConsumer sink,
@@ -61,7 +155,7 @@ final class BlastWorks {
         float p = Math.clamp(s.time / 10, 0f, 1f);
         float lift = s.ejecting ? 1.8f * (float) Math.sin(p * Math.PI) : 0;
         box(pose, sink, light, eye, 6.5f, 9.35f + lift, 1.8f, 9.5f, 11.5f + lift, 3.1f, EDGE, SEAL);
-        if (s.active || s.phase > 0) {
+        if (s.active || s.phase > 0 && (s.recipe & HotBlast.METAL) != 0 && s.mode != ProcessBuffer.NO_STOCK) {
             int glow = s.active ? HOT : light;
             float band = s.ejecting ? 1 - p : s.phase;
             box(pose, sink, glow, eye, 5.13f, 6.15f, 4.7f, 10.87f, 7 + band * 3, 5.8f, GOLD, s.active ? HONEY : SLAG);

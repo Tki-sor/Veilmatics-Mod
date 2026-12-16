@@ -56,6 +56,10 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         final ItemStackRenderState item = new ItemStackRenderState();
         float x, y, z, tiltX, tiltZ, thicknessOffset;
         float stopLift;
+        float shoeAngle;
+        boolean fine;
+        RunLight.@org.jspecify.annotations.Nullable Lens shoe;
+        RunLight.@org.jspecify.annotations.Nullable Lens brake;
         @org.jspecify.annotations.Nullable PairingDrumFace drum;
         @org.jspecify.annotations.Nullable LotGateFace lot;
         int stopSlope;
@@ -64,6 +68,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         float throwDistance, hubY, ejectLift, scale;
         boolean push, laidFlat;
         boolean carriage;
+        RunLight.Lens liftLenses = RunLight.OFF.still();
         Direction fork;
         float forkOffset;
         LandingTicket ticket;
@@ -81,6 +86,8 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         BlockEntityRenderer.super.extractRenderState(entity, state, partialTicks, camera, overlay);
         state.item.clear();
         state.stopLift = 0;
+        state.shoe = null;
+        state.brake = null;
         state.drum = null;
         state.lot = null;
         state.push = false;
@@ -150,6 +157,10 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         float halfX = state.scale * (float) Math.max(-bounds.minX, bounds.maxX);
         float halfZ = state.scale * (float) (state.laidFlat ? Math.max(-bounds.minZ, bounds.maxZ)
                 : Math.max(-bounds.minY, bounds.maxY));
+        // A car reaching the end of its paid stroke can wait either for the
+        // motor or for a floor. A stationary car alone cannot tell us which.
+        if (block.getBlock() instanceof LandingHeadBlock || block.getBlock() instanceof TransportBlock.Lift)
+            state.liftLenses = (age >= 0 && age < entity.travelTicks() ? RunLight.WORK : RunLight.OFF).still();
         if (block.getBlock() instanceof LandingHeadBlock) {
             // The landing, not the lift, knows the selected floor after a successful
             // hand-off. Carry the parcel from the actual shaft out over the rollers.
@@ -159,10 +170,17 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
             float extent = exit.getAxis() == Direction.Axis.X ? halfX : halfZ;
             float offset = LiftKinematics.catchOffset(progress);
             if (!through) {
-                offset = ConveyorMotion.terminal(offset + .5F, extent, false) - .5F;
+                float contact = ConveyorMotion.terminal(1F, extent, false);
+                offset = ConveyorMotion.coast(offset + .5F, contact) - .5F;
                 state.stopDirection = exit;
                 state.stopSlope = 0;
                 state.stopLift = ConveyorMotion.rollerLift(age, entity.travelTicks());
+                // The head owns the parcel only once the shaft motor paid
+                // for it. A raised detent means this *outlet* is waiting.
+                if (state.stopLift > 0)
+                    state.brake = level.hasChunkAt(entity.getBlockPos().relative(exit))
+                            ? BeltContact.pressure(level.getGameTime(), partialTicks, entity.getBlockPos(),
+                                    age, entity.travelTicks()) : RunLight.OFF.still();
             }
             state.carriage = true;
             state.fork = exit;
@@ -208,7 +226,10 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         }
         boolean bend = !splitter && exit.getAxis().isHorizontal() && entry.getAxis().isHorizontal()
                 && entry.getAxis() != exit.getAxis();
-        if (progress >= .5F && (entity.getBlockState().is(ContentRegistry.BELT.get())
+        if (bend) progress = ConveyorMotion.turn(progress);
+        boolean moving = age < entity.travelTicks();
+        boolean belt = block.is(ContentRegistry.BELT.get()) && !splitter;
+        if (progress >= .5F && (belt
                 || block.is(ContentRegistry.LOT_GATE.get())
                 || entity.getBlockState().is(ContentRegistry.PAIRING_DRUM.get()))) {
             int rise = grade(entity.getBlockState(), exit);
@@ -222,11 +243,21 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
                 progress = Math.min(progress, Math.max(.5F, .88F - extent));
             } else if (!(receiver.getBlock() instanceof TransportBlock) || !ConveyorGeometry.admits(receiver, exit, down, false)) {
                 float extent = exit.getAxis() == Direction.Axis.X ? halfX : halfZ;
-                progress = ConveyorMotion.terminal(progress, extent, bend);
+                float stop = ConveyorMotion.terminal(1F, extent, bend);
+                progress = ConveyorMotion.coast(progress, stop);
+                moving &= progress < stop;
                 state.stopDirection = exit;
                 state.stopSlope = rise;
                 state.stopLift = ConveyorMotion.rollerLift(age, entity.travelTicks());
+                if (belt && state.stopLift > 0)
+                    state.brake = level.getChunkSource().hasChunk(next.getX() >> 4, next.getZ() >> 4)
+                            ? BeltContact.pressure(level.getGameTime(), partialTicks, entity.getBlockPos(),
+                                    age, entity.travelTicks()) : RunLight.OFF.still();
             }
+        }
+        if (belt && (entry.getAxis().isHorizontal() || progress >= .5F)) {
+            BeltContact.take(state, entry, exit, progress, bend, moving,
+                    entity.getBlockPos().distToCenterSqr(camera) < 24 * 24);
         }
         Direction side = splitter || progress < 0.5F ? entry : exit;
         float offset = Math.abs(progress - 0.5F);
@@ -330,6 +361,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         poses.translate(state.x, state.y, state.z);
         if (state.tiltX != 0F) poses.rotateDegrees(Axis.XP, state.tiltX);
         if (state.tiltZ != 0F) poses.rotateDegrees(Axis.ZP, state.tiltZ);
+        if (state.shoe != null) BeltContact.tread(state, poses, collector);
         poses.translate(0, state.thicknessOffset, 0);
         if (!state.laidFlat) poses.rotateDegrees(Axis.XP, 90F);
         poses.scale(state.scale, state.scale, state.scale);
@@ -406,6 +438,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         float height = ConveyorMotion.DECK + (state.stopSlope == 0 ? 0 : .5F + state.stopSlope * .405F);
         float top = height + state.stopLift * .165F;
         int light = state.lightCoords;
+        var lens = state.brake;
         poses.pushPose();
         poses.translate(.5F, 0, .5F);
         poses.rotateDegrees(Axis.YP, -state.stopDirection.toYRot());
@@ -413,9 +446,15 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
             for (int i = -1; i <= 1; i += 2) {
                 float x = i * .34F;
                 LiquidMesh.volume(pose, out, light, x-.075F,height-.05F,.337F,x+.075F,top,.465F,
-                        0xFFFCAC54,0xFFB64A31,0xFF603125);
-                LiquidMesh.volume(pose, out, light, x-.047F,top,.344F,x+.047F,top+.027F,.451F,
-                        0xFFFFEBA0,0xFFFFCF74,0xFFBC552D);
+                        lens == null ? 0xFFFCAC54 : 0xff89624b,
+                        lens == null ? 0xFFB64A31 : 0xff61433a,
+                        lens == null ? 0xFF603125 : 0xff362e2f);
+                if (lens != null)
+                    LiquidMesh.volume(pose, out, lens.light(light), x-.055F,top,.344F,x+.055F,top+.036F,.451F,
+                            lens.top(), lens.side(), lens.shade());
+                else
+                    LiquidMesh.volume(pose, out, light, x-.047F,top,.344F,x+.047F,top+.027F,.451F,
+                            0xFFFFEBA0,0xFFFFCF74,0xFFBC552D);
             }
         });
         poses.popPose();

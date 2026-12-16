@@ -52,7 +52,7 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
         float yaw, run, jaw, tray, size, pitch;
         int layers;
         double x, y, z;
-        int lens;
+        RunLight.Lens lens = RunLight.OFF.still();
         boolean visible, near, detail, loaded, lieFlat;
     }
 
@@ -108,13 +108,16 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
         state.loaded = stroke.loaded();
         state.tray = -6.5F - crane.chain().payout(stroke, t);
         state.jaw = 5.25F - 1.625F * crane.chain().grip(stroke, t);
-        state.lens = switch (crane.status()) {
-            case READY, EMPTY -> 0xFF63848C;
-            case WAIT_POWER -> 0xFFFFB65A;
-            case STOPPED -> 0xFFE3C193;
-            case MOVING -> state.loaded ? 0xFF5CE4CD : 0xFF6BA5B5;
-            default -> 0xFFD86343;
+        // A paid step may outlive its server tick (sleeping chunk or a late
+        // update). The trolley must not advertise motion after its jaws stop.
+        RunLight signal = switch (crane.status()) {
+            case READY, EMPTY, WHOLE_LOT -> RunLight.IDLE;
+            case MOVING -> t >= 0 && t < 1 ? RunLight.WORK : RunLight.IDLE;
+            case STOCKED -> RunLight.FULL;
+            case FULL -> RunLight.BLOCKED;
+            default -> RunLight.OFF;
         };
+        state.lens = signal.at(level.getGameTime(), partialTicks, pos);
         state.shade.grip(level, pos, face, camera, state.tray / 16d, reach, state.jaw, state.loaded);
         if (!state.loaded || !state.near) return;
         var item = crane.cargo();

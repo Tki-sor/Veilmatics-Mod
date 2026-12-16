@@ -22,6 +22,8 @@ import net.minecraft.world.phys.Vec3;
 /// A locker door or lift guide is not a fixed item output. Show its actual
 /// opening, with the carrier parked at floor zero and all shelves empty.
 final class RackGhost {
+    private static final Direction[] FACES = Direction.values();
+
     private RackGhost() {}
 
     static boolean shows(BlockState state) {
@@ -36,7 +38,7 @@ final class RackGhost {
         return 1 << twin.standard(Role.PRODUCT, front).ordinal() | 1 << twin.standard(Role.BYPRODUCT, front).ordinal();
     }
 
-    static double draw(Vec3 c, BlockState state, GizmoStyle ink) {
+    static double draw(Vec3 c, BlockState state, GizmoStyle ink, int inlet) {
         boolean near = Minecraft.getInstance().gameRenderer.mainCamera().position().distanceToSqr(c) < 28 * 28;
         var lip = GizmoStyle.strokeAndFill(0xb0000000 | (ink.stroke() & 0xffffff), 1, ink.fill());
         if (WorksCrateBlock.accepts(state)) {
@@ -55,7 +57,18 @@ final class RackGhost {
                 part(c,face,lip, 1,0,12, 15,1.35,15);
                 part(c,face,lip, 7.44,4.5,10.6, 8.56,6.72,14);
             }
-            return 6.9/16;
+            if (inlet == 0) return 6.9/16;
+            var home = inlet < 0 ? PortStencil.TWIN.standard(Role.FEED, face)
+                    : FACES[Integer.numberOfTrailingZeros(inlet)];
+            double y = TwinOutfeedRenderer.deckY(Math.max(0,home.getStepY()));
+            for (int hand = -1; hand <= 1; hand += 2) {
+                // home is already in world axes. Do not rotate it with the
+                // casing again after the player has moved the feed port.
+                double x = 8 + TwinOutfeedRenderer.homeX(home, hand);
+                double z = 8 + TwinOutfeedRenderer.homeZ(home, hand);
+                part(c,Direction.NORTH,ink, x-2.24,y,z-2.24, x+2.24,y+1.03,z+2.24);
+            }
+            return (y+1.03)/16;
         }
         var face = state.getValue(PalletFrameBlock.FACE);
         if (state.getBlock() instanceof PalletRackBlock) {

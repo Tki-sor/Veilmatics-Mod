@@ -13,6 +13,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
@@ -20,6 +21,20 @@ import org.jspecify.annotations.Nullable;
 /// Never bind a copied station to a live cable or attach a hoist to an
 /// existing runway, even if a matching end happens to stand next to it.
 final class LiftModules implements ModuleRule {
+    /// Same geometry as RopeLoaderEntity: a station above always unloads
+    /// first, even when a second station is mounted behind the tray.
+    static int mouth(Level level, BlockPos pos, BlockState state, Direction face) {
+        if (!(state.getBlock() instanceof RopeLoaderBlock)) return BeltSeam.UNKNOWN;
+        if (state.getValue(RopeLoaderBlock.FACING) != face) return BeltSeam.CLOSED;
+        var above = PowerCableBlock.loaded(level, pos.above());
+        if (above == null) return BeltSeam.PENDING;
+        if (above.getBlock() instanceof RopewayStationBlock) return BeltSeam.OUT;
+        var rear = face.getOpposite();
+        var station = PowerCableBlock.loaded(level, pos.relative(rear));
+        return station != null && station.getBlock() instanceof RopewayStationBlock
+                && station.getValue(RopewayStationBlock.FACING) == rear ? BeltSeam.IN : BeltSeam.PENDING;
+    }
+
     @Override public boolean matches(BlockState state) {
         var block = state.getBlock();
         return block instanceof RopeLoaderBlock || block instanceof RopeTurnBlock || block instanceof RopewayStationBlock || block instanceof RopeMastBlock

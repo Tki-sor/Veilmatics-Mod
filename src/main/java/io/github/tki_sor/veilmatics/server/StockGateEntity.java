@@ -44,7 +44,7 @@ public final class StockGateEntity extends BlockEntity {
     /// Mirror the gate's latest exact measurement; signs do not reopen its inventory.
     private int dialQuantity = -1;
     int dialQuantity() { return dialQuantity; }
-    int dialReserve() { return order.reserve(); }
+    public int dialReserve() { return order.reserve(); }
     public int marks() { return marks; }
     public int lot() { return order.batch(); }
     public int pending() { return order.pending(); }

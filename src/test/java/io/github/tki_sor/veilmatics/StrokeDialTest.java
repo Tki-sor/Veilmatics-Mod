@@ -25,6 +25,16 @@ public final class StrokeDialTest {
             float phase = spent / (float) Electrical.STEAM_BATCH_J;
             close(SteamMotion.turns(phase), SteamMotion.radians(Electrical.STEAM_BATCH_J-spent,0,0)/(2*Math.PI));
         }
+        var wheel = new SteamMotion.Flywheel();
+        close(wheel.angle(0, 28_000, 4_000, 0), 0);
+        close(wheel.angle(0, 28_000, 4_000, 1), Math.PI / 40);
+        // No angular jump or speed notch when the next delivery arrives.
+        close(wheel.angle(0, 28_000, 4_000, 10), .9 * Math.PI);
+        close(wheel.angle(10, 24_000, 4_000, 0), .9 * Math.PI);
+        close(wheel.angle(10, 24_000, 4_000, 1), Math.PI);
+        close(wheel.angle(10, 24_000, 4_000, 11), 1.975 * Math.PI);
+        close(wheel.angle(10, 24_000, 4_000, 12), 2 * Math.PI);
+        close(wheel.angle(10, 24_000, 4_000, 112), 2 * Math.PI);
         var dial = new StrokeDial(4000, 8);
         close(dial.sample(0,false,7),0);
         close(dial.sample(1000,true,8),0);

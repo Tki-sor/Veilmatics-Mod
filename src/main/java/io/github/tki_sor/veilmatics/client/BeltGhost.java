@@ -20,6 +20,7 @@ import net.minecraft.gizmos.Gizmos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /// The preview is a transfer stencil: a square heel, a continuous chalk stripe and
 /// a pointed toe. Draw a quiet rail between the marks, not one arrow per block.
@@ -30,7 +31,15 @@ final class BeltGhost {
     private static final int ERROR = 0xffff775e;
     private static final int SHADE = 0xe0132430;
 
+    // Both the left captions and the later world legend ask for the same projected
+    // deck. Share only screen rectangles within this extraction, never a world or path.
+    private static @Nullable List<FactorySpace.Rect> hudBounds;
+
     private BeltGhost() {}
+
+    static void clearDeck() {
+        hudBounds = null;
+    }
 
     static boolean shown() {
         // HUD extraction may precede this frame's gizmo pass. Check the same live
@@ -193,6 +202,7 @@ final class BeltGhost {
     }
 
     private static List<FactorySpace.Rect> deck(PlantProjection view, List<Cell> path) {
+        if (hudBounds != null) return hudBounds;
         final int count = 12;
         int h = Minecraft.getInstance().getWindow().getGuiScaledHeight();
         int stride = Math.max(1, Math.ceilDiv(h, count));
@@ -206,8 +216,9 @@ final class BeltGhost {
             boolean clipped = false;
             for (int corner = 0; corner < (clipped ? 5 : 4); corner++) {
                 var edge = corner < 2 ? back : front;
-                var p = view.project(corner == 4 ? top(cell)
-                        : edge.relative(right, (corner & 1) == 0 ? -.47 : .47));
+                double offset = (corner & 1) == 0 ? -.47 : .47;
+                var p = corner == 4 ? view.project(top(cell))
+                        : view.project(edge.x + right.getStepX()*offset, edge.y, edge.z + right.getStepZ()*offset);
                 if (p == null) {
                     clipped = true;
                     continue;
@@ -232,6 +243,8 @@ final class BeltGhost {
         var boxes = new ArrayList<FactorySpace.Rect>(count + 1);
         for (int i = 0; i < bands.length; i += 4) if (bands[i+3] != 0)
             boxes.add(new FactorySpace.Rect(bands[i], bands[i+1], bands[i+2]-bands[i], bands[i+3]-bands[i+1]));
+        avoidPlayer(boxes, view);
+        hudBounds = boxes;
         return boxes;
     }
 
@@ -252,7 +265,6 @@ final class BeltGhost {
         if (view == null || !shown()) return;
         var path = WorkshopPlan.preview();
         var boxes = deck(view, path);
-        avoidPlayer(boxes, view);
         boolean one = path.size() == 1;
         var issue = BeltDrawing.issue();
         var first = path.getFirst();

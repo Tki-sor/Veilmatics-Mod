@@ -3,7 +3,6 @@ package io.github.tki_sor.veilmatics.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -41,28 +40,34 @@ final class BoilerWorks {
         poses.scale(.0625f,.0625f,.0625f);
         poses.translate(-8,0,-8);
         out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose,sink) -> {
+            int warmth = state.firing > 0 ? Math.round(18 * state.firing
+                    + 3 * state.flicker * (float) Math.sin(.32f * state.time)) : 0;
+            int emission = state.firing > 0 ? 10 + warmth / 6 : state.phase > 0 ? 4 : 0;
+            int hearth = LightCoordsUtil.lightCoordsWithEmission(state.lightCoords, emission);
             var shop = new Boiler(pose, sink, state.lightCoords, eye);
-            int light = state.active ? 13 : state.phase>0 ? 6 : 0;
-            int hearth = LightCoordsUtil.lightCoordsWithEmission(state.lightCoords,light);
             float spin = state.shaftAngle;
-            if (cross > -2.5) shop.end(state,hearth,close,spin,2.86f,-1);
-            if (cross <  2.5) shop.end(state,hearth,close,spin,13.14f,1);
-            shop.header(state,hearth,close);
+            if (cross > -2.5) shop.end(state, hearth, warmth, close, spin, 2.86f, -1);
+            if (cross <  2.5) shop.end(state, hearth, warmth, close, spin, 13.14f, 1);
+            shop.header(state, close);
         });
         poses.popPose();
     }
 
     private record Boiler(PoseStack.Pose pose, VertexConsumer out, int light, SolidView eye) {
-        private void end(VesselRenderer.State state, int hearth, boolean close, float spin, float center, int sign) {
+        private void end(VesselRenderer.State state, int hearth, int warmth, boolean close,
+                         float spin, float center, int sign) {
             var level = Math.clamp(state.level,0f,1f);
-            int fire = state.active ? 0xFFFF9A35 : state.phase>0 ? 0xFFAD4921 : 0xFF352B2A;
-            int glow = state.active ? 0xFFFFE5A4 : state.phase>0 ? 0xFFD2743C : 0xFF57433D;
+            // One restrained warm ramp shared by both doors. Stored steam
+            // is a steady ember, never a moving flame or a running light.
+            int fire = state.firing > 0 ? 0xFFE07528 + 0x010201 * warmth : state.phase>0 ? 0xFF883F26 : 0xFF352B2A;
+            int glow = state.firing > 0 ? 0xFFFCBD68 + 0x000203 * warmth : state.phase>0 ? 0xFFB55A33 : 0xFF57433D;
             float z=center+sign*.93f;
             box(hearth,9.4f,2.88f,z,14.6f,4.77f,.28f,fire,glow);
             if (close) {
                 for (int i=0;i<5;i++) {
                     float x=9.74f+1.04f*i;
-                    float h=state.active?.92f+.65f*(float)Math.sin(.6f*state.time+2.9f*i):.5f;
+                    float h = .46f + .56f * state.firing;
+                    if (state.flicker > 0) h += .39f * state.flicker * (float) Math.sin(.48f * state.time + 2.9f * i);
                     box(hearth,x,2.94f,z+sign*.18f,x+.43f,3.02f+h,.17f,glow,glow);
                     box(light,x+.51f,2.7f,z+sign*.28f,x+.74f,5.1f,.32f,0xFF482F28,OXIDE);
                 }
@@ -86,21 +91,15 @@ final class BoilerWorks {
             wheel(center, spin, close, sign);
         }
 
-        private void header(VesselRenderer.State state,int hearth,boolean close) {
-            int colour = switch(state.mode) {
-                case ProcessBuffer.RUNNING -> state.cooling?0xFF77EECF:0xFFFFAF46;
-                case ProcessBuffer.NO_STOCK -> 0xFFCA4931;
-                case ProcessBuffer.DRY -> 0xFF459CCF;
-                case ProcessBuffer.PAUSED -> 0xFFE8D6A4;
-                default -> 0xFF334349;
-            };
-            // The outboard tip of the pipe union carries the existing status
-            // glass. Keep the short vent puff off the crown and below y=16.
-            box(hearth,13.09f,13.84f,6.25f,13.70f,14.04f,.64f,colour,colour);
+        private void header(VesselRenderer.State state, boolean close) {
+            // The small window on the steam union is the running signal.
+            // Keep it visible beyond the distance at which grate fins fade.
+            var lens = state.pilot;
+            box(lens.light(light),13.03f,13.62f,6.25f,13.88f,14.03f,.88f,lens.side(),lens.top());
             if (!close) return;
             if (eye.y() > 10.66f) throughGrate(state.shaftAngle);
-            float t = state.time % 42f;
-            if (!state.active || t >= 6) return;
+            float t = state.time % 48f;
+            if (!state.vent || t >= 6) return;
             t /= 6;
             float size = .14f + t * .18f;
             float x = 13.49f + t * .48f;

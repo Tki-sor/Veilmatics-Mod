@@ -1,8 +1,11 @@
 package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.server.ConveyorGeometry;
+import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.server.ModuleIssue;
+import io.github.tki_sor.veilmatics.server.PowerAccumulatorBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
+import io.github.tki_sor.veilmatics.server.TwinOutfeedBlock;
 import io.github.tki_sor.veilmatics.server.ModuleNet.Ink;
 import io.github.tki_sor.veilmatics.server.ModuleNet.Report;
 import io.github.tki_sor.veilmatics.simulation.ModuleSpan;
@@ -106,8 +109,8 @@ final class ModuleOverlay {
                         rotated |= 1 << turn.rotate(face).ordinal();
                     in = rotated;
                 }
-                int water = match ? HydroGhost.fittings(stamp, turn) : 0;
-                ghost(q, ink, turn, settled, m.pinned != null, outlets, in, water, badges);
+                int inlet = match ? inlet(stamp, turn) : 0;
+                ghost(q, ink, turn, settled, m.pinned != null, outlets, in, inlet, badges);
             }
             var tip = m.highlight();
             if (tip != null && settled && sheet.issue() == ModuleIssue.CLEAR) {
@@ -118,8 +121,14 @@ final class ModuleOverlay {
         }
     }
 
+    private static int inlet(Ink stamp, Rotation turn) {
+        if (stamp.shape().getBlock() instanceof TwinOutfeedBlock) return stamp.faceMask(Role.FEED, turn);
+        if (stamp.shape().getBlock() instanceof PowerAccumulatorBlock) return stamp.faceMask(Role.POWER, turn);
+        return HydroGhost.fittings(stamp, turn);
+    }
+
     private static void ghost(BlockPos pos, Ink cell, Rotation rotation, boolean settled, boolean pinned,
-                              int outlets, int intakes, int water, List<Badge> badges) {
+                              int outlets, int intakes, int inlet, List<Badge> badges) {
         boolean conflict = settled && cell.issue() != ModuleIssue.CLEAR
                 && cell.issue() != ModuleIssue.RANGE && cell.issue() != ModuleIssue.STOCK;
         int hue = conflict ? FAULT : cell.issue() == ModuleIssue.RANGE ? OPEN
@@ -127,7 +136,7 @@ final class ModuleOverlay {
         var state = settled ? cell.shape() : cell.shape().rotate(rotation);
         boolean belt = state.getBlock() instanceof TransportBlock.Belt;
         if (belt) BeltGhost.module(pos, state, hue, conflict, intakes | (settled ? cell.joined() : 0));
-        else WorkshopOverlay.ghost(pos, state, hue, conflict, false, outlets, water);
+        else WorkshopOverlay.ghost(pos, state, hue, conflict, false, outlets, inlet);
         int mask = cell.pending() | cell.joined() | cell.conflict();
         if (mask != 0 || conflict) badges.add(new Badge(pos, cell, mask, conflict, settled ? Rotation.NONE : rotation));
     }
