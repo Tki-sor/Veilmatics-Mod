@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "R": "minecraft:redstone",
+    "G": "minecraft:glass",
+    "C": "minecraft:copper_ingot",
+    "I": "veilmatics:iron_plate",
+    "E": "veilmatics:etched_crystal"
+  },
+  "pattern": [
+    "RGR",
+    "IEI",
+    "C C"
+  ],
+  "result": {
+    "id": "veilmatics:flap_board",
+    "count": 2
+  }
+}

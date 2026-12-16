@@ -1,0 +1,11 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "steel": "veilmatics:block/flap_board",
+    "particle": "#steel"
+  },
+  "elements": [
+    {"name":"chosen page","from":[3.395,9.09,2.61],"to":[4.84,9.45,3.6],"rotation":{"axis":"x","angle":45,"origin":[8,9,8]},"light_emission":8,"faces":{"up":{"uv":[12,12,16,13],"texture":"#steel"},"north":{"uv":[12,0,16,4],"texture":"#steel"},"south":{"uv":[12,0,16,4],"texture":"#steel"},"east":{"uv":[12,0,16,4],"texture":"#steel"},"west":{"uv":[12,0,16,4],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}}
+  ]
+}

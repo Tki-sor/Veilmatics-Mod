@@ -32,6 +32,15 @@ class ResourceValidationTests(unittest.TestCase):
         })
         return parent_path
 
+    def test_invalid_alternative_on_a_reachable_part(self):
+        domains = {"fold": ["north_east", "north_west"], "second": [True, False]}
+        valid = {"when": {"fold": "north_east|north_west", "second": "!false"}}
+        check.validate_terms("switch", [valid], domains)
+        invalid = {"when": {"second": "true", "fold": "north_east|north_south|north_west"}}
+        self.assertTrue(check.applies(invalid, {"fold": "north_east", "second": "true"}))
+        with self.assertRaisesRegex(ValueError, "invalid fold value north_south"):
+            check.validate_terms("switch", [invalid], domains)
+
     def test_child_resolves_parent_texture(self):
         sprite = self.assets / "textures/block/port.png"
         sprite.parent.mkdir(parents=True)

@@ -19,7 +19,7 @@ CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal
            "sunwell", "sun_riser", "sun_crown", "heliostat", "powered_mine", "power_accumulator", "tally_counter", "stock_sensor", "moon_cell_generator",
           "metered_feeder", "electric_motor", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
-          "service_deck", "guard_rail", "work_lamp", "yard_light", "yard_lens", "line_semaphore", "call_board", "shift_clock", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "dispatch_table", "case_roller", "ropeway_station")
+          "service_deck", "guard_rail", "work_lamp", "yard_light", "yard_lens", "line_semaphore", "call_board", "flap_board", "shift_clock", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "dispatch_table", "case_roller", "ropeway_station")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
 PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "fin_bank", "dose_meter", "float_switch", "shuttle_valve",
                       "relay_pump", "lava_ladle", "stock_gate", "landing_head", "pairing_drum", "crane_rail", "bander", "picking_bench")
@@ -70,6 +70,17 @@ def check_sprite(path):
         require((width, height) == (16, 16), f"Expected 16x16, got {width}x{height}: {path}")
 
 
+def validate_terms(name, parts, domains):
+    # The native multipart loader validates every alternative before matching.
+    # A valid arm cannot rescue an invalid sibling in the same OR expression.
+    allowed = {k: {str(value).lower() for value in values} for k, values in domains.items()}
+    for part in parts:
+        for key, terms in part.get("when", {}).items():
+            require(key in allowed, f"{name}: unknown property {key}")
+            for term in terms.split("|"):
+                require(term.removeprefix("!") in allowed[key], f"{name}: invalid {key} value {term}")
+
+
 def applies(part, state):
     for key, terms in part.get("when", {}).items():
         require(key in state, f"Unknown property {key} in {part}")
@@ -84,6 +95,7 @@ def check_cable():
     parts = load(ASSETS / "blockstates/power_cable.json")["multipart"]
     rotations = {"north": (0, 0), "east": (0, 90), "south": (0, 180),
                  "west": (0, 270), "up": (270, 0), "down": (90, 0)}
+    validate_terms("power_cable", parts, dict.fromkeys(rotations, ("false", "true")))
     for flags in product(("false", "true"), repeat=len(rotations)):
         state = dict(zip(rotations, flags))
         active = [p["apply"] for p in parts if applies(p, state)]
@@ -310,6 +322,7 @@ def check_blockstates():
             ]
         else:
             parts = definition["multipart"]
+        validate_terms(name, parts, domains)
         matched = set()
         for values in product(*domains.values()):
             concrete = dict(zip(domains, values))
@@ -623,6 +636,12 @@ def check_blockstates():
         *([] if seat in ("none", "throat") else [rotation("pipe_stand_" + seat, *branches[facing])]),
         *([rotation("dose_meter_signal", *branches[facing])] if powered else []),
     ], facing=branches, seat=("none", "span", "band", "fitting", "cap", "valve", "throat"), powered=boolean)
+    compare("flap_board", lambda facing, back, page: [
+        rotation("flap_board", y=branches[back][1]),
+        (rotation("flap_bail", y=branches[back][1]) if facing == "up" else
+         rotation("flap_base") if facing == "down" else rotation("flap_link", y=branches[facing][1])),
+        rotation(f"flap_key_{page}", y=branches[back][1]),
+    ], facing=branches, back=DIRECTIONS, page=range(4))
     compare("shift_clock", lambda facing, mark: [
         rotation("shift_clock", y=branches[facing][1]), rotation("shift_mount", *branches[facing]),
         rotation(f"shift_mark_{mark}", y=branches[facing][1]),
@@ -769,6 +788,7 @@ def check_recipes(client_files):
         "belt": ("veilmatics:belt", 6), "power_cable": ("veilmatics:power_cable", 8),
         "moon_post": ("veilmatics:moon_post", 2), "prism_mirror": ("veilmatics:prism_mirror", 3),
         "prism_selector": ("veilmatics:prism_selector", 1),
+        "flap_board": ("veilmatics:flap_board", 2),
         "span_mast": ("veilmatics:span_mast", 2),
         "wire_bridge": ("veilmatics:wire_bridge", 2),
         "sun_riser": ("veilmatics:sun_riser", 2), "heliostat": ("veilmatics:heliostat", 4),

@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "steel": "veilmatics:block/flap_board",
+    "particle": "#steel"
+  },
+  "elements": [
+    {"name":"hanging foot","from":[5.84,14.99,1.6],"to":[10.16,16,4.06],"faces":{"up":{"uv":[12,1,16,4],"texture":"#steel"},"north":{"uv":[12,0,16,4],"texture":"#steel"},"south":{"uv":[12,0,16,4],"texture":"#steel"},"east":{"uv":[12,0,16,4],"texture":"#steel"},"west":{"uv":[12,0,16,4],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"hanger","from":[6.73,10.55,2.1],"to":[9.27,14.99,3.32],"faces":{"up":{"uv":[12,4,16,8],"texture":"#steel"},"north":{"uv":[12,6,16,8],"texture":"#steel"},"south":{"uv":[12,6,16,8],"texture":"#steel"},"east":{"uv":[12,6,16,8],"texture":"#steel"},"west":{"uv":[12,6,16,8],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}}
+  ]
+}

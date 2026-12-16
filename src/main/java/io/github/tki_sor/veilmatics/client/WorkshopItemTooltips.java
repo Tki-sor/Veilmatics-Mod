@@ -177,6 +177,7 @@ public final class WorkshopItemTooltips {
                 about(TAPE_SPLICER_ITEM, "load", "edit", "print"),
                 about(RATIO_BALANCE_ITEM, "dial", "pins", "mark", "clear"),
                 about(SHIFT_CLOCK_ITEM, "touch", "goal", "hands", "verdict"),
+                about(FLAP_BOARD_ITEM, "touch", "chain", "controls", "scale"),
                 about(TAPE_DECK_ITEM, "load", "start", "set", "order"),
                 about(GAP_WATCH_ITEM, "limit", "learn", "trip", "stop"),
                 about(CALL_BOARD_ITEM, "wire", "answer", "order", "stamp"),

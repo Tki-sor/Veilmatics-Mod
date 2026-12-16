@@ -25,6 +25,8 @@ import io.github.tki_sor.veilmatics.server.RatioBalanceEntity;
 import io.github.tki_sor.veilmatics.server.ShiftClockBlock;
 import io.github.tki_sor.veilmatics.server.ShiftCardItem;
 import io.github.tki_sor.veilmatics.server.ShiftClockEntity;
+import io.github.tki_sor.veilmatics.server.FlapBoardBlock;
+import io.github.tki_sor.veilmatics.server.FlapBoardEntity;
 import io.github.tki_sor.veilmatics.server.TapeDeckBlock;
 import io.github.tki_sor.veilmatics.server.TapeDeckEntity;
 import io.github.tki_sor.veilmatics.server.ChartRecorderBlock;
@@ -472,6 +474,11 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> SHIFT_CLOCK_ITEM = ITEMS.registerSimpleBlockItem(SHIFT_CLOCK);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ShiftClockEntity>> SHIFT_ESCAPEMENT =
             ENTITIES.register("shift_escapement", () -> new BlockEntityType<>(ShiftClockEntity::new, SHIFT_CLOCK.get()));
+    public static final DeferredBlock<FlapBoardBlock> FLAP_BOARD = BLOCKS.registerBlock(
+            "flap_board", FlapBoardBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> FLAP_BOARD_ITEM = ITEMS.registerSimpleBlockItem(FLAP_BOARD);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FlapBoardEntity>> FLAP_REGISTER =
+            ENTITIES.register("flap_register", () -> new BlockEntityType<>(FlapBoardEntity::new, FLAP_BOARD.get()));
     public static final DeferredBlock<TapeDeckBlock> TAPE_DECK = BLOCKS.registerBlock(
             "tape_deck", TapeDeckBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> TAPE_DECK_ITEM = ITEMS.registerSimpleBlockItem(TAPE_DECK);
@@ -658,6 +665,7 @@ public final class ContentRegistry {
                     output.accept(TAPE_SPLICER_ITEM.get());
                     output.accept(RATIO_BALANCE_ITEM.get());
                     output.accept(SHIFT_CLOCK_ITEM.get());
+                    output.accept(FLAP_BOARD_ITEM.get());
                     output.accept(TAPE_DECK_ITEM.get());
                     output.accept(GAP_WATCH_ITEM.get());
                     output.accept(CALL_BOARD_ITEM.get());

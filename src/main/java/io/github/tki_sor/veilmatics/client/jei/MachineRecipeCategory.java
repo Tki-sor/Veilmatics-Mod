@@ -31,6 +31,7 @@ final class MachineRecipeCategory implements IRecipeCategory<MachineRecipe> {
     MachineRecipeCategory(MachineRecipe.Machine machine, long bucket) {
         this.machine = machine;
         this.title = switch (machine) {
+            case PUMPING -> MachineRecipe.text("pump.title");
             case INTERLOCK -> MachineRecipe.text("interlock.title");
             case WAREHOUSING -> MachineRecipe.text("crane.warehouse_title");
             default -> new ItemStack(machine.blockItem()).getHoverName();

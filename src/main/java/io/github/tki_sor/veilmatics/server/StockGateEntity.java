@@ -41,6 +41,10 @@ public final class StockGateEntity extends BlockEntity {
 
     public Item sample() { return item; }
     public Phase phase() { return phase; }
+    /// Mirror the gate's latest exact measurement; signs do not reopen its inventory.
+    private int dialQuantity = -1;
+    int dialQuantity() { return dialQuantity; }
+    int dialReserve() { return order.reserve(); }
     public int marks() { return marks; }
     public int lot() { return order.batch(); }
     public int pending() { return order.pending(); }
@@ -117,6 +121,7 @@ public final class StockGateEntity extends BlockEntity {
     }
 
     private void update(ServerLevel server, int count, boolean forced) {
+        dialQuantity = count;
         var current = phase(server, count);
         int next = count < 0 ? 0 : order.graduations(count);
         if (!forced && phase == current && marks == next) return;

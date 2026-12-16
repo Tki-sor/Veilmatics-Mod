@@ -1,0 +1,11 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "steel": "veilmatics:block/flap_board",
+    "particle": "#steel"
+  },
+  "elements": [
+    {"name":"bottom contact","from":[5.54,0,6.02],"to":[10.46,0.35,9.98],"faces":{"up":{"uv":[12,4,16,8],"texture":"#steel"},"north":{"uv":[12,6,16,8],"texture":"#steel"},"south":{"uv":[12,6,16,8],"texture":"#steel"},"east":{"uv":[12,6,16,8],"texture":"#steel"},"west":{"uv":[12,6,16,8],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}}
+  ]
+}

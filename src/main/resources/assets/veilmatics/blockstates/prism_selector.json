@@ -804,7 +804,7 @@
     },
     {
       "when": {
-        "fold": "north_east|north_south|north_west|north_up|north_down"
+        "fold": "north_east|north_west|north_up|north_down"
       },
       "apply": {
         "model": "veilmatics:block/selector_collar"
@@ -812,7 +812,7 @@
     },
     {
       "when": {
-        "fold": "east_north|east_south|east_west|east_up|east_down"
+        "fold": "east_north|east_south|east_up|east_down"
       },
       "apply": {
         "model": "veilmatics:block/selector_collar",
@@ -821,7 +821,7 @@
     },
     {
       "when": {
-        "fold": "south_north|south_east|south_west|south_up|south_down"
+        "fold": "south_east|south_west|south_up|south_down"
       },
       "apply": {
         "model": "veilmatics:block/selector_collar",
@@ -830,7 +830,7 @@
     },
     {
       "when": {
-        "fold": "west_north|west_east|west_south|west_up|west_down"
+        "fold": "west_north|west_south|west_up|west_down"
       },
       "apply": {
         "model": "veilmatics:block/selector_collar",
@@ -839,7 +839,7 @@
     },
     {
       "when": {
-        "fold": "up_north|up_east|up_south|up_west|up_down"
+        "fold": "up_north|up_east|up_south|up_west"
       },
       "apply": {
         "model": "veilmatics:block/selector_collar",
@@ -848,7 +848,7 @@
     },
     {
       "when": {
-        "fold": "down_north|down_east|down_south|down_west|down_up"
+        "fold": "down_north|down_east|down_south|down_west"
       },
       "apply": {
         "model": "veilmatics:block/selector_collar",

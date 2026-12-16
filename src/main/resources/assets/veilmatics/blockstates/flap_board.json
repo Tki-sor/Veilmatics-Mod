@@ -1,0 +1,33 @@
+{
+  "multipart": [
+    {"when":{"back":"north"},"apply":{"model":"veilmatics:block/flap_board","y":0}},
+    {"when":{"back":"east"},"apply":{"model":"veilmatics:block/flap_board","y":90}},
+    {"when":{"back":"south"},"apply":{"model":"veilmatics:block/flap_board","y":180}},
+    {"when":{"back":"west"},"apply":{"model":"veilmatics:block/flap_board","y":270}},
+    {"when":{"facing":"north"},"apply":{"model":"veilmatics:block/flap_link","y":0}},
+    {"when":{"facing":"east"},"apply":{"model":"veilmatics:block/flap_link","y":90}},
+    {"when":{"facing":"south"},"apply":{"model":"veilmatics:block/flap_link","y":180}},
+    {"when":{"facing":"west"},"apply":{"model":"veilmatics:block/flap_link","y":270}},
+    {"when":{"facing":"up","back":"north"},"apply":{"model":"veilmatics:block/flap_bail","y":0}},
+    {"when":{"facing":"up","back":"east"},"apply":{"model":"veilmatics:block/flap_bail","y":90}},
+    {"when":{"facing":"up","back":"south"},"apply":{"model":"veilmatics:block/flap_bail","y":180}},
+    {"when":{"facing":"up","back":"west"},"apply":{"model":"veilmatics:block/flap_bail","y":270}},
+    {"when":{"facing":"down"},"apply":{"model":"veilmatics:block/flap_base"}},
+    {"when":{"back":"north","page":"0"},"apply":{"model":"veilmatics:block/flap_key_0","y":0}},
+    {"when":{"back":"east","page":"0"},"apply":{"model":"veilmatics:block/flap_key_0","y":90}},
+    {"when":{"back":"south","page":"0"},"apply":{"model":"veilmatics:block/flap_key_0","y":180}},
+    {"when":{"back":"west","page":"0"},"apply":{"model":"veilmatics:block/flap_key_0","y":270}},
+    {"when":{"back":"north","page":"1"},"apply":{"model":"veilmatics:block/flap_key_1","y":0}},
+    {"when":{"back":"east","page":"1"},"apply":{"model":"veilmatics:block/flap_key_1","y":90}},
+    {"when":{"back":"south","page":"1"},"apply":{"model":"veilmatics:block/flap_key_1","y":180}},
+    {"when":{"back":"west","page":"1"},"apply":{"model":"veilmatics:block/flap_key_1","y":270}},
+    {"when":{"back":"north","page":"2"},"apply":{"model":"veilmatics:block/flap_key_2","y":0}},
+    {"when":{"back":"east","page":"2"},"apply":{"model":"veilmatics:block/flap_key_2","y":90}},
+    {"when":{"back":"south","page":"2"},"apply":{"model":"veilmatics:block/flap_key_2","y":180}},
+    {"when":{"back":"west","page":"2"},"apply":{"model":"veilmatics:block/flap_key_2","y":270}},
+    {"when":{"back":"north","page":"3"},"apply":{"model":"veilmatics:block/flap_key_3","y":0}},
+    {"when":{"back":"east","page":"3"},"apply":{"model":"veilmatics:block/flap_key_3","y":90}},
+    {"when":{"back":"south","page":"3"},"apply":{"model":"veilmatics:block/flap_key_3","y":180}},
+    {"when":{"back":"west","page":"3"},"apply":{"model":"veilmatics:block/flap_key_3","y":270}}
+  ]
+}

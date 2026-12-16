@@ -91,7 +91,7 @@ public final class RopewayStationEntity extends BlockEntity {
     /// replacing the first post, changing dimension, signing off or timing out.
     Component rig(ServerLevel server, Player player) {
         if (span != null || !basket.isEmpty()) {
-            FIRST.remove(player);
+            finish(player);
             if (!TransportBlockEntity.available(server, target())) return label(State.ASLEEP);
             var remote = mate(server);
             if (remote != null) {
@@ -107,17 +107,22 @@ public final class RopewayStationEntity extends BlockEntity {
         var first = survey == null ? null : survey.post.get();
         if (first == null || server.getGameTime() > survey.until || !first.live(server)
                 || first.span != null || !first.basket.isEmpty()) {
-            FIRST.put(player, new Survey(new WeakReference<>(this), server.getGameTime() + 1800));
+            FIRST.put(player, new Survey(new WeakReference<>(this), server.getGameTime() + RopeSurvey.LIFETIME));
+            RopeSurvey.send(player, worldPosition, true);
             return Component.translatable(KEY + "start");
         }
         if (first == this) {
-            FIRST.remove(player);
+            finish(player);
             return label(State.OPEN);
         }
         if (!server.mayInteract(player, first.worldPosition)) return label(State.BRAKED);
         var result = first.link(server, this);
-        if (result == State.READY) FIRST.remove(player);
+        if (result == State.READY) finish(player);
         return result == State.READY ? first.readout() : label(result);
+    }
+
+    private static void finish(Player player) {
+        if (FIRST.remove(player) != null) RopeSurvey.send(player, BlockPos.ZERO, false);
     }
 
     private static Component label(State state) {
