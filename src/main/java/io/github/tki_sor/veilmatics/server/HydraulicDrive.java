@@ -37,6 +37,11 @@ public final class HydraulicDrive extends EnergyBuffer {
     private int endPhase, lastStep, mode, discharged;
     private int releaseMark, relayPhase, couplings;
 
+    // Snapshot from the last work check, read only by an open menu. No
+    // rescan for a player (or several players) looking at the instrument.
+    int drawBudget = -1;
+    int receivingSpace = -1;
+
     public int relayPhase() { return relayPhase; }
     public int couplings() { return couplings; }
 

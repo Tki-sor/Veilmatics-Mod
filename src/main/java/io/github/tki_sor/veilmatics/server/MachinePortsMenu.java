@@ -34,7 +34,9 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     private static final int MODEL = 0, FRONT = 1, DRAWING = 2, SERIAL = 4, MAY_EDIT = 5,
             WATER = 6, LAVA = 7, PROGRAM = 8, LOAD = 9, DEMAND = 11, STOCK = 13, FLOOR = 15, HEAT = 16,
             AIR = 18, INTAKE = 19, DELIVERY = 21, SIGNAL = 23, HATCH = 24;
-    private static final int FLOOR_REQUEST = 0xF000;
+    private static final int FLOOR_REQUEST = 0xF000, GEAR_REQUEST = 0xF020;
+    // A relay has neither its own inlet tank nor a cooling jacket.
+    private static final int DRAW_BUDGET = INTAKE, RECEIVING_SPACE = HEAT;
     private static final int PROCESS = HATCH + 2 * WorkshopHatch.SLOT_COUNT;
     private static final int TAKE = 0xF100, RECEIPT = PROCESS + 1;
     private static final int POCKET_NOTE = RECEIPT + WorkshopHatch.SLOT_COUNT;
@@ -112,7 +114,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         int code = request & 0xFFFF;
         boolean take = code >= TAKE && code < TAKE + WorkshopHatch.SLOT_COUNT;
         if (request >>> 16 != data.get(take ? RECEIPT + code - TAKE : SERIAL) || !now.equals(seen) || now.type() == null
-                || now.type() == PortStencil.TANK && ProcessBuffer.valve(level, site).floorBuckets() != floorBuckets()) {
+                || now.type() == PortStencil.TANK && ProcessBuffer.valve(level, site).floorBuckets() != floorBuckets()
+                || now.type() == PortStencil.RELAY && state.getValue(RelayPumpBlock.GEAR) != relayGear()) {
             broadcastChanges();
             return false;
         }
@@ -129,6 +132,11 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         }
         if (now.type() == PortStencil.TANK && code >= FLOOR_REQUEST && code <= FLOOR_REQUEST + 16) {
             if (!ProcessBuffer.adjustValve(level, site, code - FLOOR_REQUEST)) return false;
+            broadcastChanges();
+            return true;
+        }
+        if (now.type() == PortStencil.RELAY && code >= GEAR_REQUEST && code <= GEAR_REQUEST + 2) {
+            if (!RelayPumpBlock.shift(level, site, state, code - GEAR_REQUEST)) return false;
             broadcastChanges();
             return true;
         }
@@ -149,11 +157,12 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         var level = owner.level();
         var state = level.getBlockState(site);
         var current = MachinePorts.resolve(level,site,state);
-        // Another operator may adjust the cold reserve without moving a connection.
+        // Another operator may adjust a gear or the cold reserve without moving a connection.
         // Give both controls the same optimistic lock, but never invalidate an edit because the water level moved.
         boolean rewired = !current.equals(seen);
         if (rewired || current.type() == PortStencil.TANK
-                && ProcessBuffer.valve(level, site).floorBuckets() != floorBuckets()) {
+                && ProcessBuffer.valve(level, site).floorBuckets() != floorBuckets()
+                || current.type() == PortStencil.RELAY && state.getValue(RelayPumpBlock.GEAR) != relayGear()) {
             data.set(FRONT,current.front().ordinal());
             put(DRAWING,PortPlan.of(current).code());
             data.set(SERIAL,data.get(SERIAL) % 0x7FFF + 1);
@@ -165,9 +174,18 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         data.set(MAY_EDIT,MachinePorts.permitted(owner,level,site) ? 1 : 0);
         if (state.getBlock() instanceof MechanicalPressBlock)
             data.set(PROGRAM, MechanicalPressBlock.program(level, site, state, data.get(MAY_EDIT) != 0));
-        if (state.getBlock() instanceof RiverPumpBlock) {
+        boolean relay = state.getBlock() instanceof RelayPumpBlock;
+        if (relay || state.getBlock() instanceof RiverPumpBlock) {
             var drive = TransportBlockEntity.present(level, site) instanceof HydraulicDrive unit ? unit : null;
-            data.set(PROCESS, drive == null ? 0 : drive.mode());
+            int process = drive == null ? 0 : drive.mode();
+            if (relay) {
+                data.set(FLOOR, state.getValue(RelayPumpBlock.GEAR));
+                put(DRAW_BUDGET, drive == null ? -1 : drive.drawBudget);
+                put(RECEIVING_SPACE, drive == null ? -1 : drive.receivingSpace);
+                var phase = RelayPumpBlock.Phase.byCode(drive == null ? 0 : drive.relayPhase());
+                process |= (phase.ordinal() << 4) | (phase.faultRow() << 12);
+            }
+            data.set(PROCESS, process);
             data.set(PROGRAM, drive == null ? 0 : drive.meter());
             put(DELIVERY, drive == null ? 0 : drive.recent(level.getGameTime()));
         }
@@ -351,8 +369,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     public boolean accelerated() { return (data.get(PROCESS) & 8) != 0; }
     public int recipe() { return (data.get(PROCESS) >>> 4) & 0xFF; }
     public boolean editable() { return data.get(MAY_EDIT) == 1; }
-    public int floorBuckets() { return data.get(FLOOR); }
-    public int jacketHeatJ() { return read(HEAT); }
+    public int floorBuckets() { return machine() == PortStencil.TANK ? data.get(FLOOR) : 0; }
+    public int jacketHeatJ() { return machine() == PortStencil.RELAY ? 0 : read(HEAT); }
     /// Stable direction order if two boilers share this tank. Only examine
     /// the same six neighbours used by the thermometer. No stock inspection.
     static int readJacket(ServerLevel level, BlockPos tank) {
@@ -372,7 +390,14 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
 
     public int jacketVentMask() { return data.get(AIR) & 63; }
     public int jacketDiagram() { return JacketFaces.diagram(data.get(AIR)); }
-    public int intakeMb() { return read(INTAKE); }
+    public int relayGear() { return machine() == PortStencil.RELAY ? data.get(FLOOR) : -1; }
+    public int drawBudgetMb() { return machine() == PortStencil.RELAY ? read(DRAW_BUDGET) : -1; }
+    public int receivingSpaceMb() { return machine() == PortStencil.RELAY ? read(RECEIVING_SPACE) : -1; }
+    public int requestGear(int index) {
+        if (machine() != PortStencil.RELAY || !editable() || index < 0 || index > 2) return -1;
+        return (data.get(SERIAL) << 16) | (GEAR_REQUEST + index);
+    }
+    public int intakeMb() { return machine() == PortStencil.RELAY ? deliveryMb() : read(INTAKE); }
     public int deliveryMb() { return read(DELIVERY); }
     public boolean paused() { return data.get(SIGNAL) != 0; }
     public int requestFloor(int buckets) {

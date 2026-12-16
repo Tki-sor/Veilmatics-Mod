@@ -14,6 +14,8 @@ import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
 import io.github.tki_sor.veilmatics.simulation.ReserveValve;
+import io.github.tki_sor.veilmatics.simulation.RelayGear;
+import io.github.tki_sor.veilmatics.server.RelayPumpBlock;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -94,6 +96,16 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
             if (HydraulicBench.supports(type)) {
                 tab(131, true, "tab.instruments");
                 tab(184, false, "tab.ports");
+                if (type == PortStencil.RELAY) {
+                    for (var gear : RelayGear.values()) {
+                        var control = key(InstrumentArea.INSET_X + gear.ordinal() * RelayConsole.WIDTH,
+                                InstrumentArea.INSET_Y + RelayConsole.TRACK, RelayConsole.WIDTH, 31,
+                                RelayPumpBlock.rating(gear), () -> changeGear(gear));
+                        control.instrumentKey = true;
+                        control.gear = gear;
+                        control.enabled = menu::editable;
+                    }
+                }
                 if (type == PortStencil.TANK) {
                     var lower = key(11,142,19,17,word("lower"),() -> moveMark(menu.floorBuckets() - 1));
                     lower.instrumentKey = true;
@@ -153,6 +165,12 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
         });
         button.isTab = true;
         button.instrumentKey = instrumentKey;
+    }
+
+    private void changeGear(RelayGear next) {
+        if (minecraft.gameMode == null || menu.relayGear() == next.ordinal()) return;
+        int token = menu.requestGear(next.ordinal());
+        if (token >= 0) minecraft.gameMode.handleInventoryButtonClick(menu.containerId,token);
     }
 
     private void moveMark(int next) {
@@ -337,6 +355,7 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
     private final class Key extends Button.Plain {
         BooleanSupplier enabled = () -> true;
         boolean isTab, instrumentKey;
+        @Nullable RelayGear gear;
         @Nullable Direction side;
         @Nullable Role role;
 
@@ -353,6 +372,10 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
             var ports = preview();
             if (ports == null) return;
             int x=getX(), y=getY(), w=getWidth(), h=getHeight();
+            if (gear != null) {
+                RelayConsole.detent(g,x,y,gear,gear.ordinal() == menu.relayGear(),isHovered() || isFocused(),active);
+                return;
+            }
             if (isTab) {
                 boolean chosen = instruments == instrumentKey;
                 if (isHovered() || isFocused()) g.fill(x,y,x+w,y+h,0xFF355059);

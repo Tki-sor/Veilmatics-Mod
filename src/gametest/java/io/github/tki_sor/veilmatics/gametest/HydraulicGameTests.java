@@ -15,6 +15,7 @@ import io.github.tki_sor.veilmatics.server.EnergyBuffer;
 import io.github.tki_sor.veilmatics.server.HydraulicDrive;
 import io.github.tki_sor.veilmatics.server.HydraulicBenchChecks;
 import io.github.tki_sor.veilmatics.server.RiverPumpBlock;
+import io.github.tki_sor.veilmatics.server.RelayPumpBlock;
 import io.github.tki_sor.veilmatics.server.MachinePorts;
 import io.github.tki_sor.veilmatics.server.MachinePortsMenu;
 import com.mojang.authlib.GameProfile;
@@ -64,6 +65,7 @@ public final class HydraulicGameTests {
     private static final Identifier TEMPER = id("hydraulic_temper_fallback");
     private static final Identifier HEAD = id("hydraulic_reserve_head");
     private static final Identifier SEAM = id("hydraulic_span_refit");
+    private static final Identifier RELAY = id("hydraulic_relay_metered");
     private static final Identifier MILL = id("hydraulic_pump_rest");
     private static final Identifier METERS = id("hydraulic_boiler_meters");
     private static final Identifier SURVEY = id("hydraulic_locate_break");
@@ -89,6 +91,7 @@ public final class HydraulicGameTests {
             registry.register(HEAD, HydraulicGameTests::head);
             registry.register(SEAM, HydraulicGameTests::seam);
             registry.register(MILL, HydraulicGameTests::mill);
+            registry.register(RELAY, HydraulicGameTests::relay);
             registry.register(METERS, HydraulicGameTests::meters);
             registry.register(SURVEY, HydraulicGameTests::survey);
             registry.register(PANEL, HydraulicGameTests::panel);
@@ -102,7 +105,7 @@ public final class HydraulicGameTests {
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(ROLLBACK);
-        for (var test : List.of(ROLLBACK, FACES, PRIORITY, LAVA, RESERVE, COMMIT, TEMPER, HEAD, SEAM, MILL, METERS, SURVEY, PANEL, SOCKETS, DRIVE, GRID, VIEW, QUENCH)) {
+        for (var test : List.of(ROLLBACK, FACES, PRIORITY, LAVA, RESERVE, COMMIT, TEMPER, HEAD, SEAM, MILL, METERS, SURVEY, PANEL, SOCKETS, DRIVE, GRID, VIEW, QUENCH, RELAY)) {
             var data = new TestData<>(environment, id("press_test"), test.equals(QUENCH) ? 400 : 200, 0, true);
             event.registerTest(test, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, test), data));
         }
@@ -268,6 +271,91 @@ public final class HydraulicGameTests {
         };
         player.setPos(Vec3.atBottomCenterOf(location.south(2)));
         return player;
+    }
+
+    /// One boiler powers two isolated glass lines through a reversible river-pump
+    /// retrofit. Charge a one-millibucket tail exactly; lock, short, then reopen.
+    private static void relay(GameTestHelper t) {
+        var level = t.getLevel();
+        var pos = t.absolutePos(CELL);
+        var source = CELL.west(2);
+        var target = CELL.east(2);
+        var steam = CELL.south(2);
+        t.setBlock(steam.above(), Blocks.BARREL);
+        t.setBlock(steam, STEAM_GENERATOR.get());
+        t.getBlockEntity(steam.above(), BarrelBlockEntity.class).setItem(0, new ItemStack(Items.COAL));
+        insert(t,tap(t,steam,SOUTH),water(),1000,1000);
+        t.setBlock(CELL.south(), POWER_CABLE.get());
+        t.setBlock(CELL, RELAY_PUMP.get().defaultBlockState().setValue(RelayPumpBlock.FACING, EAST));
+        t.setBlock(CELL.west(), FLUID_PIPE.get());
+        t.setBlock(CELL.east(), FLUID_PIPE.get());
+        for (var end : List.of(source,target)) {
+            t.setBlock(end,SURGE_TANK.get());
+            var p = t.absolutePos(end);
+            var state = level.getBlockState(p);
+            t.assertTrue(MachinePorts.resolve(level,p,state).with(MachinePorts.Role.WATER,end == source ? EAST : WEST)
+                    .write(level,p,state),"两只调蓄罐从相对侧连接");
+        }
+        insert(t,tap(t,source,EAST),water(),1756,1756);
+        insert(t,tap(t,target,WEST),water(),15249,15249);
+        t.assertTrue(ProcessBuffer.adjustValve(level,t.absolutePos(source),1),"留足一桶");
+        var first = operator(t, pos);
+        var second = operator(t, pos);
+        t.assertTrue(MachinePortsMenu.open(first, pos) && MachinePortsMenu.open(second, pos),"两人同时调速");
+        var a = (MachinePortsMenu) first.containerMenu;
+        var b = (MachinePortsMenu) second.containerMenu;
+        int stale = b.requestGear(2);
+        t.assertTrue(a.clickMenuButton(first,a.requestGear(0)),"切慢档");
+        t.assertFalse(b.clickMenuButton(second,stale),"旧档位操作拒绝");
+        t.assertValueEqual(b.relayGear(),0,"冲突刷新");
+        t.assertValueEqual(a.requestGear(3),-1,"拒绝越档");
+        t.assertValueEqual(a.requestFloor(0),-1,"不能改罐阀");
+        t.startSequence().thenExecuteAfter(13, () -> {
+            a.broadcastChanges();
+            t.assertValueEqual(stored(t,target),15374,"半秒 125 mB");
+            t.assertValueEqual(a.drawBudgetMb(),631,"余可抽量");
+            t.assertValueEqual(a.receivingSpaceMb(),626,"余可装量");
+            t.assertTrue(a.clickMenuButton(first,a.requestGear(2)),"切快档");
+        }).thenExecuteAfter(10, () -> {
+            t.assertValueEqual(stored(t,target),15874,"半秒 500 mB");
+            t.assertTrue(a.clickMenuButton(first,a.requestGear(0)),"切回慢档");
+        }).thenExecuteAfter(20, () -> {
+            a.broadcastChanges();
+            t.assertValueEqual(stored(t,target),16000,"末次只收 1 mB");
+            t.assertValueEqual(stored(t,source),1005,"上游扣水不多不少");
+            t.assertValueEqual(a.deliveryMb(),751,"四秒窗真实交付");
+            t.assertValueEqual(EnergyBuffer.storedJ(level,t.absolutePos(steam),t.getBlockState(steam)),
+                    32000-1502,"每毫桶 2 J，不虚扣整档");
+        }).thenExecuteAfter(10, () -> {
+            a.broadcastChanges();
+            t.assertValueEqual(a.recipe(),RelayPumpBlock.Phase.FULL.ordinal(),"满水停泵");
+            t.setBlock(CELL.above(),Blocks.REDSTONE_BLOCK);
+            var end = tap(t,target,WEST);
+            try (var tx = Transaction.openRoot()) {
+                t.assertValueEqual(end.extract(0,water(),500,tx),500,"下游开阀");
+                tx.commit();
+            }
+        }).thenExecuteAfter(20, () -> {
+            t.assertValueEqual(stored(t,target),15500,"红石制动不耗水");
+            t.setBlock(CELL.above(),Blocks.AIR);
+        }).thenExecuteAfter(20, () -> {
+            t.assertValueEqual(stored(t,target),15505,"仅余 5 mB");
+            t.assertValueEqual(stored(t,source),1000,"保留线不动");
+        }).thenExecuteAfter(13, () -> {
+            a.broadcastChanges();
+            t.assertValueEqual(a.recipe(),RelayPumpBlock.Phase.RESERVE.ordinal(),"保留线停泵");
+            for (int i=-1;i<=1;i++) t.setBlock(CELL.north().east(i),FLUID_PIPE.get());
+            t.assertTrue(ProcessBuffer.adjustValve(level,t.absolutePos(source),0),"解除保护");
+        }).thenExecuteAfter(22, () -> {
+            a.broadcastChanges();
+            t.assertValueEqual(a.recipe(),RelayPumpBlock.Phase.RETURN.ordinal(),"环网不空转");
+            t.assertValueEqual(EnergyBuffer.storedJ(level,t.absolutePos(steam),t.getBlockState(steam)),30488,"锁水和空转不耗电");
+            t.assertValueEqual(stored(t,source),1000,"环网不转移水量");
+            t.setBlock(CELL.north(),Blocks.AIR);
+        }).thenExecuteAfter(21, () -> {
+            t.assertValueEqual(stored(t,source),875,"分网后恢复");
+            t.assertValueEqual(stored(t,target),15630,"两侧恢复同账");
+        }).thenSucceed();
     }
 
     private static void dial(GameTestHelper t) {

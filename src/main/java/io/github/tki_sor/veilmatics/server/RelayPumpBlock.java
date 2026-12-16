@@ -69,6 +69,14 @@ public final class RelayPumpBlock extends Block implements HydraulicDrive.Host, 
 
         final int mode;
         Phase(int mode) { this.mode = mode; }
+        int faultRow() {
+            return switch (this) {
+                case INLET, FILL, RESERVE -> PortStencil.RELAY.roles().indexOf(Role.WATER) + 1;
+                case RETURN, OUTLET, FULL, RANGE -> PortStencil.RELAY.roles().indexOf(Role.PRODUCT) + 1;
+                case VOLTAGE -> PortStencil.RELAY.roles().indexOf(Role.POWER) + 1;
+                default -> 0;
+            };
+        }
         public Component message() {
             return Component.translatable("status.veilmatics.relay_pump." + name().toLowerCase(Locale.ROOT));
         }
@@ -99,6 +107,8 @@ public final class RelayPumpBlock extends Block implements HydraulicDrive.Host, 
     /// Neither an outlet shortage nor a plumbing loop may become a power sink.
     /// The live drive keeps any work paid just before the grid or the recipient changed.
     static Phase cycle(ServerLevel level, BlockPos pos, BlockState state, boolean apply) {
+        var gauge = apply && TransportBlockEntity.present(level, pos) instanceof HydraulicDrive drive ? drive : null;
+        if (gauge != null) gauge.drawBudget = gauge.receivingSpace = -1;
         if (!level.isAreaLoaded(pos,1) || Transaction.getLifecycle() != Transaction.Lifecycle.NONE) return Phase.WAIT;
         if (level.hasNeighborSignal(pos)) return Phase.HOLD;
         var ports = MachinePorts.resolve(level,pos,state);
@@ -107,12 +117,14 @@ public final class RelayPumpBlock extends Block implements HydraulicDrive.Host, 
         if (inlet == outlet) return Phase.RETURN;
         var supply = FluidLine.fromPump(level,pos.relative(inlet),inlet.getOpposite());
         if (supply.exhausted()) return Phase.RANGE;
+        if (gauge != null) gauge.drawBudget = supply.available();
         if (!supply.hasReserve()) return Phase.INLET;
         if (supply.available() == 0) return supply.hasReserveWater() ? Phase.RESERVE : Phase.FILL;
         var delivery = FluidLine.fromPump(level,pos.relative(outlet),outlet.getOpposite());
         if (delivery.exhausted()) return Phase.RANGE;
         if (supply.sharesCircuit(delivery)) return Phase.RETURN;
         if (delivery.capacity() == 0 || delivery.hot()) return Phase.OUTLET;
+        if (gauge != null) gauge.receivingSpace = delivery.room();
         if (delivery.room() == 0) return Phase.FULL;
 
         RelayGear gear = RelayGear.at(state.getValue(GEAR));
@@ -134,6 +146,10 @@ public final class RelayPumpBlock extends Block implements HydraulicDrive.Host, 
         int actual = supply.passTo(delivery,amount);
         if (actual == 0) return Phase.WAIT;
         GridWork.spend(level,pos,state,actual*RelayGear.J_PER_MB);
+        if (gauge != null) {
+            gauge.drawBudget -= actual;
+            gauge.receivingSpace -= actual;
+        }
         return Phase.FLOW;
     }
 

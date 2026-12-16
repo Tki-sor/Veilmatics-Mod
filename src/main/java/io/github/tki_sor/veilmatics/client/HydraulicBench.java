@@ -32,6 +32,7 @@ final class HydraulicBench {
     private static final int STEEL = 0xFF466570, COPPER = 0xFFBE7142, BLUE = 0xFF267888, SHADOW = 0xFF0B141A;
     private static final int GLASS_TOP = 42, GLASS_BOTTOM = 138;
     private static final int X = InstrumentArea.INSET_X, Y = InstrumentArea.INSET_Y;
+    private final RelayConsole relay = new RelayConsole();
     private final StrokeDial cell = new StrokeDial(Electrical.ELECTROLYSIS_J, 8);
     private final StrokeDial pump = new StrokeDial(Electrical.PUMP_J, 8);
     private final StrokeDial flywheel = new StrokeDial(Electrical.STEAM_BATCH_J, 10);
@@ -40,7 +41,7 @@ final class HydraulicBench {
     private @Nullable List<Component> tip;
 
     static boolean supports(@Nullable PortStencil machine) {
-        return machine == PortStencil.TANK || machine == PortStencil.PUMP
+        return machine == PortStencil.TANK || machine == PortStencil.PUMP || machine == PortStencil.RELAY
                 || machine == PortStencil.ELECTROLYSIS || machine == PortStencil.STEAM;
     }
 
@@ -78,10 +79,14 @@ final class HydraulicBench {
             } else {
                 double now = level.getGameTime() + (double)mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
                 boolean running = m.mode() == ProcessBuffer.RUNNING;
-                if (machine == PortStencil.PUMP) river(g,m,running,now);
-                else if (machine == PortStencil.STEAM) boiler(g,m,running,now);
-                else bath(g,m,running,now);
-                lamp(g,m,machine);
+                if (machine == PortStencil.RELAY) {
+                    tip = relay.draw(g,m,mouseX,mouseY,now);
+                } else {
+                    if (machine == PortStencil.PUMP) river(g,m,running,now);
+                    else if (machine == PortStencil.STEAM) boiler(g,m,running,now);
+                    else bath(g,m,running,now);
+                    lamp(g,m,machine);
+                }
             }
         } finally {
             g.pose().popMatrix();
