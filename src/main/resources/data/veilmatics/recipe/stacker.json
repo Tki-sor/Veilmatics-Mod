@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "L": "veilmatics:mechanical_lift",
+    "S": "veilmatics:shaft",
+    "C": "veilmatics:arcane_chip",
+    "P": "veilmatics:steel_plate"
+  },
+  "pattern": [
+    " L ",
+    "SCS",
+    "PLP"
+  ],
+  "result": {
+    "id": "veilmatics:stacker",
+    "count": 1
+  }
+}

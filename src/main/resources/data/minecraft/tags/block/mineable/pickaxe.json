@@ -26,6 +26,7 @@
     "veilmatics:stock_sensor",
     "veilmatics:stock_gate",
     "veilmatics:pairing_drum",
+    "veilmatics:stacker",
     "veilmatics:pallet_rack",
     "veilmatics:moon_cell_generator",
     "veilmatics:metered_feeder",

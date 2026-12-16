@@ -11,7 +11,9 @@ import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -41,6 +43,46 @@ public final class PalletRackEntity extends BaseContainerBlockEntity implements 
     @Override public int[] getSlotsForFace(Direction face) { return CLOSED; }
     @Override public boolean canPlaceItemThroughFace(int slot, ItemStack item, Direction face) { return false; }
     @Override public boolean canTakeItemThroughFace(int slot, ItemStack item, Direction face) { return false; }
+
+    /// Prefer filling a matching stack. Do not reserve a particular slot:
+    /// a player can still move or lock stock while the fork is in transit.
+    int freeSlot(ItemStack cargo) {
+        if (isLocked()) return -1;
+        int vacant = -1;
+        for (int slot = 0; slot < SLOTS; slot++) {
+            var stored = goods.get(slot);
+            if (stored.isEmpty()) {
+                if (vacant < 0) vacant = slot;
+            } else if (ItemStack.isSameItemSameComponents(stored, cargo)
+                    && stored.getCount() < getMaxStackSize(stored)) return slot;
+        }
+        return vacant;
+    }
+
+    int pickSlot(@Nullable Item sample) {
+        if (isLocked()) return -1;
+        for (int slot = 0; slot < SLOTS; slot++) {
+            var stored = goods.get(slot);
+            if (!stored.isEmpty() && (sample == null || stored.is(sample) && stored.getComponentsPatch().isEmpty()))
+                return slot;
+        }
+        return -1;
+    }
+
+    void unload(ItemStack fork) {
+        boolean changed = false;
+        while (!fork.isEmpty()) {
+            int slot = freeSlot(fork);
+            if (slot < 0) break;
+            var old = goods.get(slot);
+            int add = Math.min(fork.getCount(), getMaxStackSize(fork) - old.getCount());
+            if (add <= 0) break;
+            goods.set(slot, fork.copyWithCount(old.getCount() + add));
+            fork.shrink(add);
+            changed = true;
+        }
+        if (changed) setChanged();
+    }
 
     @Override
     public void clearContent() {

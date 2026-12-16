@@ -114,6 +114,7 @@ public final class WorkshopItemTooltips {
                 about(INSET_LAMP_ITEM, "casing"),
                 about(WORKS_CRATE_ITEM, "casing"),
                 about(PALLET_RACK_ITEM, "doors"),
+                about(STACKER_ITEM, "shaft", "select", "take"),
                 about(WATER_WHEEL_ITEM),
                 about(MECHANICAL_PRESS_ITEM),
                 about(MOON_INFUSER_ITEM, "mode"),

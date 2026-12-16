@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.client;
 
+import io.github.tki_sor.veilmatics.server.PalletFrameBlock;
 import io.github.tki_sor.veilmatics.server.StockGateBlock;
 import io.github.tki_sor.veilmatics.server.WorksCrateBlock;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
@@ -78,7 +79,13 @@ public final class PlanPlacement {
         var player = Minecraft.getInstance().player;
         if (player == null || !(player.getMainHandItem().getItem() instanceof BlockItem item)) return null;
         var state = item.getBlock().defaultBlockState();
-        if (frontOutputMachine(state) || state.is(ContentRegistry.SHAFT_ELBOW.get())) {
+        if (state.getBlock() instanceof PalletFrameBlock) {
+            var below = Minecraft.getInstance().level.getBlockState(pos.below());
+            var guide = BlockStateProperties.HORIZONTAL_FACING;
+            state = state.setValue(guide, state.is(ContentRegistry.PALLET_RACK.get())
+                    && below.getBlock() instanceof PalletFrameBlock
+                    ? below.getValue(guide) : player.getDirection().getOpposite());
+        } else if (frontOutputMachine(state) || state.is(ContentRegistry.SHAFT_ELBOW.get())) {
             state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, player.getDirection().getOpposite());
         } else if (state.is(ContentRegistry.STOCK_GATE.get())) {
             state = state.setValue(StockGateBlock.SOURCE, player.getDirection());

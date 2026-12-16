@@ -483,6 +483,7 @@ public final class TransportBlockEntity extends BlockEntity {
             return sample == null ? "furnace" : "filtered";
         }
         if (endpoint instanceof StockGateEntity gate) return gate.intake(server, entry.getOpposite(), sample);
+        if (endpoint instanceof StackerEntity crane) return crane.outlet(server, sample);
         var box = endpoint instanceof ProcessBuffer buffer
                 ? WorkshopHatch.source(server, buffer, entry.getOpposite(), sample) : storage(server, endpoint);
         if (box != null && sample != null) {
@@ -570,6 +571,7 @@ public final class TransportBlockEntity extends BlockEntity {
             return hold == null ? "ready" : hold.key;
         }
         if (descending) return "missing";
+        if (endpoint instanceof StackerEntity crane) return crane.inlet(server, cargo);
         if (endpoint instanceof ProcessBuffer tank && (tank.getBlockState().getBlock() instanceof MoonInfuserBlock
                 || tank.getBlockState().getBlock() instanceof ElectricWorkshopBlock
                 || tank.getBlockState().getBlock() instanceof SteamGeneratorBlock))
@@ -772,9 +774,10 @@ public final class TransportBlockEntity extends BlockEntity {
             if (furnacePort(furnace)) pullFromFurnace(server, furnace, chuteSample);
             return;
         }
-        if (endpoint instanceof StockGateEntity gate) {
+        if (endpoint instanceof StockGateEntity || endpoint instanceof StackerEntity) {
             if (!pickupOpen(server, entry) || yieldToChute(server, entry)) return;
-            var unit = gate.take(server, entry.getOpposite(), chuteSample);
+            var unit = endpoint instanceof StockGateEntity gate ? gate.take(server, entry.getOpposite(), chuteSample)
+                    : ((StackerEntity) endpoint).collect(server, chuteSample);
             if (unit.isEmpty()) {
                 idlePulls = 1;
                 return;
@@ -1064,6 +1067,11 @@ public final class TransportBlockEntity extends BlockEntity {
             next.entrySide = output.getOpposite();
             cargo = ItemStack.EMPTY;
             next.publish(server);
+            return Handoff.ACCEPTED;
+        }
+        if (endpoint instanceof StackerEntity crane) {
+            if (descending || !crane.receive(server, cargo)) return Handoff.REJECTED;
+            cargo = ItemStack.EMPTY;
             return Handoff.ACCEPTED;
         }
         if (endpoint instanceof ProcessBuffer buffer) {

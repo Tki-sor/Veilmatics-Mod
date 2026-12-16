@@ -34,6 +34,8 @@ import io.github.tki_sor.veilmatics.server.WorkLampBlock;
 import io.github.tki_sor.veilmatics.server.InsetLampBlock;
 import io.github.tki_sor.veilmatics.server.PalletRackBlock;
 import io.github.tki_sor.veilmatics.server.PalletRackEntity;
+import io.github.tki_sor.veilmatics.server.StackerBlock;
+import io.github.tki_sor.veilmatics.server.StackerEntity;
 import io.github.tki_sor.veilmatics.server.WorksCrateBlock;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
 import io.github.tki_sor.veilmatics.server.RockCondenserBlock;
@@ -284,6 +286,11 @@ public final class ContentRegistry {
             p -> machine(p).noOcclusion().lightLevel(state -> state.getValue(WorkLampBlock.LIT) ? 14 : 0));
     public static final DeferredItem<BlockItem> WORK_LAMP_ITEM = ITEMS.registerSimpleBlockItem(WORK_LAMP);
 
+    public static final DeferredBlock<StackerBlock> STACKER = BLOCKS.registerBlock(
+            "stacker", StackerBlock::new, properties -> machine(properties).noOcclusion());
+    public static final DeferredItem<BlockItem> STACKER_ITEM = ITEMS.registerSimpleBlockItem(STACKER);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<StackerEntity>> STACKER_CARRIAGE =
+            ENTITIES.register("stacker_carriage", () -> new BlockEntityType<>(StackerEntity::new, STACKER.get()));
     public static final DeferredBlock<PalletRackBlock> PALLET_RACK = BLOCKS.registerBlock(
             "pallet_rack", PalletRackBlock::new, properties -> machine(properties).noOcclusion());
     public static final DeferredItem<BlockItem> PALLET_RACK_ITEM = ITEMS.registerSimpleBlockItem(PALLET_RACK);
@@ -368,6 +375,7 @@ public final class ContentRegistry {
                     output.accept(INSET_LAMP_ITEM.get());
                     output.accept(WORKS_CRATE_ITEM.get());
                     output.accept(PALLET_RACK_ITEM.get());
+                    output.accept(STACKER_ITEM.get());
                     output.accept(FLUID_PIPE_ITEM.get());
                     output.accept(DOSE_METER_ITEM.get());
                     output.accept(SURGE_TANK_ITEM.get());
