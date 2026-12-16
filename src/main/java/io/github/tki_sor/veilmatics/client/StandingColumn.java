@@ -2,59 +2,163 @@ package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
 import io.github.tki_sor.veilmatics.server.SurgeTankBlock;
+import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import io.github.tki_sor.veilmatics.simulation.ReserveGlass;
-import java.util.ArrayDeque;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.List;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.function.ToIntFunction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.PipeBlock;
 import net.minecraft.world.phys.AABB;
+import org.jspecify.annotations.Nullable;
 
 /// The sight glass shares the real free surface of a connected reserve. A wet span
 /// is not another extractable tank. No velocity is inferred from the surface.
+/// Rebuild the small reciprocal graph on connection changes, not on each delivery.
 final class StandingColumn {
+    static final int RESERVE = -1;
+    private static final float DRY = -1;
     private static final int LIMIT = 2_048;
-    private static final int LENGTH = 64;
     private static final int ROOT_LIMIT = 512;
     private static final Direction[] SIDES = Direction.values();
+    private static final Comparator<Head> HIGHEST = Comparator.comparingDouble((Head h) -> h.height).reversed();
     private static final Map<BlockPos, Head> SOURCES = new LinkedHashMap<>();
-    private static final Map<BlockPos, Span> WET = new HashMap<>();
-    private static long sampledAt = Long.MIN_VALUE;
-    private static boolean dirty;
+    private static final Map<BlockPos, Span> WET = new LinkedHashMap<>();
+    // Include dry crests and the first missing neighbour. A chunk arriving there can complete a line.
+    private static final Map<BlockPos, Integer> CHECKED = new HashMap<>();
+    private static final LongOpenHashSet CHUNKS = new LongOpenHashSet();
+    private static final LinkedHashSet<Line> PENDING = new LinkedHashSet<>();
+    private static long checkedAt;
+    private static boolean rebuild;
 
     private StandingColumn() {}
-    record Span(BlockPos pos, AABB bounds, int ports, float surface) {}
-    private record Head(BlockPos tank, Direction side, double height) {}
-    private record Step(BlockPos pos, Direction back, int depth) {}
+
+    static final class Span {
+        private final BlockPos pos;
+        private final AABB bounds;
+        private final int ports;
+        private final Line line;
+        private final Span[] exits = new Span[6];
+        private float surface = DRY;
+        private boolean wet;
+
+        Span(BlockPos pos, int ports, Line line) {
+            this.pos = pos;
+            this.bounds = new AABB(pos);
+            this.ports = ports;
+            this.line = line;
+        }
+
+        BlockPos pos() { return pos; }
+        AABB bounds() { return bounds; }
+        int ports() { return ports; }
+        float surface() { return surface; }
+    }
+
+    private static final class Head {
+        final BlockPos tank;
+        final Direction side;
+        double height;
+        @Nullable Span start;
+
+        Head(BlockPos tank, Direction side, double height) {
+            this.tank = tank;
+            this.side = side;
+            this.height = height;
+        }
+    }
+
+    private static final class Line {
+        final ArrayList<Span> spans = new ArrayList<>();
+        final ArrayList<Head> heads = new ArrayList<>();
+        boolean oversize;
+
+        /// Resolve only this component. Higher pressure wins, even when the strongest
+        /// head changes between deliveries. A dry crest isolates the two sides.
+        void update(Span[] queue) {
+            if (oversize) return;
+            for (int i = 0; i < spans.size(); i++) spans.get(i).surface = DRY;
+            if (heads.size() > 1) heads.sort(HIGHEST);
+            for (int r = 0; r < heads.size(); r++) {
+                var head = heads.get(r);
+                Span start = head.start;
+                if (start == null || !enter(start, head.side.getOpposite(), head.height)) continue;
+                queue[0] = start;
+                int count = 1;
+                for (int j = 0; j < count; j++) {
+                    var cell = queue[j];
+                    if (cell.surface <= -ReserveGlass.RADIUS) continue;
+                    for (var side : SIDES) {
+                        var next = cell.exits[side.ordinal()];
+                        if (next == null || side == Direction.UP && cell.surface < .5f) continue;
+                        if (enter(next, side.getOpposite(), head.height)) queue[count++] = next;
+                    }
+                }
+            }
+            for (int i = 0; i < spans.size(); i++) {
+                var cell = spans.get(i);
+                boolean visible = cell.surface > DRY;
+                if (visible == cell.wet) continue;
+                cell.wet = visible;
+                if (visible) WET.put(cell.pos, cell);
+                else WET.remove(cell.pos);
+            }
+        }
+
+        private static boolean enter(Span cell, Direction back, double head) {
+            if (cell.surface != DRY) return false;
+            float h = (float) Math.min(.5, head - cell.pos.getY() - .5);
+            if (h <= -.5f || h <= -ReserveGlass.RADIUS && back != Direction.DOWN) return false;
+            cell.surface = h;
+            return true;
+        }
+    }
 
     static void clear() {
         SOURCES.clear();
         WET.clear();
-        dirty = false;
-        sampledAt = Long.MIN_VALUE;
+        CHECKED.clear();
+        CHUNKS.clear();
+        PENDING.clear();
+        rebuild = false;
     }
 
     static void set(BlockPos tank, int face, int amount) {
         if (face < 0 || face >= SIDES.length || amount <= 0) {
-            dirty |= SOURCES.remove(tank) != null;
+            if (SOURCES.remove(tank) != null) {
+                if (SOURCES.isEmpty()) clear();
+                else rebuild = true;
+            }
             return;
         }
-        if (!SOURCES.containsKey(tank) && SOURCES.size() >= ROOT_LIMIT)
-            SOURCES.remove(SOURCES.keySet().iterator().next());
         double level = tank.getY() + ReserveGlass.surface(amount);
+        var old = SOURCES.get(tank);
+        if (old != null && old.side == SIDES[face]) {
+            if (old.height == level) return;
+            old.height = level;
+            if (old.start != null) PENDING.add(old.start.line);
+            return;
+        }
+        if (old == null && SOURCES.size() >= ROOT_LIMIT) SOURCES.remove(SOURCES.keySet().iterator().next());
         var head = new Head(tank.immutable(), SIDES[face], level);
-        dirty |= !head.equals(SOURCES.put(head.tank(), head));
+        SOURCES.put(head.tank, head);
+        rebuild = true;
     }
 
-    /// A change can affect the upper wet limit even outside the camera. Sources
-    /// already mark themselves dirty; ordinary pipe and chunk changes are coalesced.
-    static void changed() {
-        if (!SOURCES.isEmpty() || !WET.isEmpty()) dirty = true;
+    static void changed(BlockPos pipe) {
+        if (!rebuild && CHECKED.containsKey(pipe)) rebuild = true;
+    }
+
+    static void changed(ChunkPos chunk) {
+        if (!rebuild && CHUNKS.contains(chunk.pack())) rebuild = true;
     }
 
     static boolean charged(Level level, long now, BlockPos pipe) {
@@ -62,48 +166,103 @@ final class StandingColumn {
         return WET.containsKey(pipe);
     }
 
-    static java.util.Collection<Span> sample(Level level, long now) {
-        if (SOURCES.isEmpty() && WET.isEmpty()) return List.of();
-        // The long fallback is only for missed third-party terrain replacements.
-        if (!dirty && sampledAt != Long.MIN_VALUE && now >= sampledAt && now - sampledAt < 120)
-            return WET.values();
-        sampledAt = now;
-        dirty = false;
-        WET.clear();
-        if (SOURCES.isEmpty()) return List.of();
-        // Flood from the highest head first. Water can rise only to that surface, never over a dry crest.
-        var heads = SOURCES.values().toArray(Head[]::new);
-        java.util.Arrays.sort(heads, Comparator.comparingDouble(Head::height).reversed());
-        var todo = new ArrayDeque<Step>();
-        for (var source : heads) {
-            if (WET.size() >= LIMIT) break;
-            var tank = source.tank();
-            if (!level.hasChunkAt(tank) || !(level.getBlockState(tank).getBlock() instanceof SurgeTankBlock)) continue;
-            todo.clear();
-            todo.add(new Step(tank.relative(source.side()), source.side().getOpposite(), 1));
-            int touched = 0;
-            while (!todo.isEmpty() && touched < LENGTH && WET.size() < LIMIT) {
-                var step = todo.removeFirst();
-                var pos = step.pos();
-                if (WET.containsKey(pos) || !level.hasChunkAt(pos)) continue;
-                var state = level.getBlockState(pos);
-                if (!(state.getBlock() instanceof FluidPipeBlock)
-                        || !state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(step.back()))) continue;
-                float height = (float) Math.min(.5, source.height() - pos.getY() - .5);
-                if (height <= -.5f || height <= -ReserveGlass.RADIUS && step.back() != Direction.DOWN) continue;
-                int ports = 0;
-                for (var side : SIDES) {
-                    if (!state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(side))) continue;
-                    ports |= 1 << side.ordinal();
-                    if (side == step.back() || step.depth() == LENGTH || height <= -ReserveGlass.RADIUS
-                            || side == Direction.UP && height < .5f) continue;
-                    var next = pos.relative(side);
-                    if (!WET.containsKey(next)) todo.addLast(new Step(next, side.getOpposite(), step.depth()+1));
-                }
-                WET.put(pos, new Span(pos, new AABB(pos), ports, height));
-                touched++;
+    private static int read(Level level, BlockPos pos) {
+        if (!level.hasChunkAt(pos)) return 0;
+        var state = level.getBlockState(pos);
+        if (state.getBlock() instanceof SurgeTankBlock) return RESERVE;
+        return state.getBlock() instanceof FluidPipeBlock ? ConnectedPipeModel.ports(state) : 0;
+    }
+
+    static Collection<Span> sample(Level level, long now) {
+        return sample(now, pos -> read(level, pos));
+    }
+
+    static Collection<Span> sample(long now, ToIntFunction<BlockPos> geometry) {
+        if (SOURCES.isEmpty()) return WET.values();
+        // Rare fallback for terrain changes which did not pass through the client update hook.
+        if (!rebuild && (now < checkedAt || now - checkedAt >= 120)) {
+            checkedAt = now;
+            for (var entry : CHECKED.entrySet()) {
+                if (geometry.applyAsInt(entry.getKey()) == entry.getValue()) continue;
+                rebuild = true;
+                break;
             }
         }
+        if (rebuild) {
+            rebuild(geometry);
+            checkedAt = now;
+            rebuild = false;
+        }
+        if (!PENDING.isEmpty()) {
+            Span[] queue = new Span[ProcessWater.PIPE_LIMIT];
+            for (var line : PENDING) line.update(queue);
+            PENDING.clear();
+        }
         return WET.values();
+    }
+
+    private static int inspect(ToIntFunction<BlockPos> geometry, BlockPos pos) {
+        var previous = CHECKED.get(pos);
+        if (previous != null) return previous;
+        CHUNKS.add(ChunkPos.pack(pos));
+        int ports = geometry.applyAsInt(pos);
+        CHECKED.put(pos, ports);
+        return ports;
+    }
+
+    private static void rebuild(ToIntFunction<BlockPos> geometry) {
+        WET.clear();
+        CHECKED.clear();
+        CHUNKS.clear();
+        PENDING.clear();
+        var index = new HashMap<BlockPos, Span>();
+        for (var head : SOURCES.values()) {
+            head.start = null;
+            if (inspect(geometry, head.tank) != RESERVE) continue;
+            var inlet = head.tank.relative(head.side);
+            int mask = inspect(geometry, inlet);
+            if (mask <= 0 || (mask & 1 << head.side.getOpposite().ordinal()) == 0) continue;
+            Span start = index.get(inlet);
+            if (start == null) {
+                if (index.size() >= LIMIT) continue;
+                var line = new Line();
+                start = new Span(inlet, mask, line);
+                index.put(inlet, start);
+                line.spans.add(start);
+                connect(line, geometry, index);
+                if (!line.oversize) PENDING.add(line);
+            }
+            if (start.line.oversize) continue;
+            head.start = start;
+            start.line.heads.add(head);
+        }
+    }
+
+    private static void connect(Line line, ToIntFunction<BlockPos> geometry, Map<BlockPos, Span> index) {
+        for (int i = 0; i < line.spans.size(); i++) {
+            var cell = line.spans.get(i);
+            for (var side : SIDES) {
+                int id = side.ordinal();
+                if ((cell.ports & 1 << id) == 0 || cell.exits[id] != null) continue;
+                var pos = cell.pos.relative(side);
+                int ports = inspect(geometry, pos);
+                int back = side.getOpposite().ordinal();
+                if (ports <= 0 || (ports & 1 << back) == 0) continue;
+                var other = index.get(pos);
+                // Do not pretend the first 64 spans of a rejected line are a working branch.
+                if (other == null && (line.spans.size() >= ProcessWater.PIPE_LIMIT || index.size() >= LIMIT)
+                        || other != null && other.line != line) {
+                    line.oversize = true;
+                    return;
+                }
+                if (other == null) {
+                    other = new Span(pos, ports, line);
+                    index.put(pos, other);
+                    line.spans.add(other);
+                }
+                cell.exits[id] = other;
+                other.exits[back] = cell;
+            }
+        }
     }
 }

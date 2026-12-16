@@ -98,7 +98,7 @@ public final class SightGlass {
         if (old == next && before.getBlock() == after.getBlock()) return; // collar only
         WaterLineOverlay.topologyChanged(level, pos);
         if (level != world) return;
-        StandingColumn.changed();
+        StandingColumn.changed(pos);
         int gone = old & ~next;
         if (gone != 0 && !ACTIVE.isEmpty()) disconnect(ACTIVE, pos, gone, level.getGameTime());
     }
@@ -133,8 +133,9 @@ public final class SightGlass {
 
     @SubscribeEvent public static void loaded(ChunkEvent.Load event) {
         if (event.getLevel() instanceof ClientLevel level) {
+            var chunk = event.getChunk().getPos();
             Minecraft.getInstance().execute(() -> {
-                if (world == level) StandingColumn.changed();
+                if (world == level) StandingColumn.changed(chunk);
             });
         }
     }
@@ -144,7 +145,7 @@ public final class SightGlass {
         var chunk = event.getChunk().getPos();
         Minecraft.getInstance().execute(() -> {
             if (world != level) return;
-            StandingColumn.changed();
+            StandingColumn.changed(chunk);
             if (ACTIVE.isEmpty()) return;
             var gone = new ArrayList<BlockPos>();
             for (var pos : ACTIVE.keySet()) if (chunk.contains(pos)) gone.add(pos);

@@ -21,7 +21,7 @@ import org.jspecify.annotations.Nullable;
 /// A single, bounded stroke of an actual pump or valve, not a background network.
 /// The route is a rooted breadth-first tree. Shared pipes pulse once for the sum of all downstream sinks.
 final class FluidLine {
-    static final int MAX_PIPES = 64;
+    static final int MAX_PIPES = ProcessWater.PIPE_LIMIT;
     private static final Comparator<Sink> DISPATCH =
             Comparator.comparing(Sink::reserve).thenComparingInt(Sink::room);
     private final ServerLevel level;

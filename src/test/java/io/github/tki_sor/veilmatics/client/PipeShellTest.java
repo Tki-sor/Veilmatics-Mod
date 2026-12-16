@@ -57,6 +57,7 @@ public final class PipeShellTest {
         MitredBoreTest.run();
         GlassDisconnectTest.run();
         ReserveWindowTest.run();
+        StandingColumnTest.run();
         int turns = 0;
         for (int mask = 0; mask <= ALL; mask++) {
             new PipeShellTest().checkBody(mask);
