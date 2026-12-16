@@ -71,6 +71,13 @@ final class BoilerWorks {
                 float top=6.04f+level*5.08f;
                 box(light,11.35f,6f,z+.78f*-sign,12.65f,top,.76f,0xFF2585A3,SKY);
                 box(light,11.3f,Math.max(6f,top-.29f),z+.78f*-sign,12.7f,top+.06f,.84f,0xFF66DBDE,SKY);
+                if (state.arrival > 0) {
+                    // A short glint crosses the gauge. Keep the meniscus exactly
+                    // on the true boiler level, including retained cooling water.
+                    float x = 11.4f + (.88f * (1-state.arrival));
+                    float width = .13f + .035f * state.band;
+                    box(light,x,Math.max(6,top-.24f),z-.33f*sign,x+width,top+.064f,.08f,0xFFE3FFF6,0xFFE3FFF6);
+                }
             }
             if (close) {
                 for (float x=10.98f;x<13f;x+=1.74f)

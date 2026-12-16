@@ -42,7 +42,7 @@ final class AlloyWorks {
             if (jam) bed.stop();
             if (lost) bed.openLink();
             if (s.active) bed.inductor(s.recipe, (int) s.phase, stroke, s.cooling, close);
-            if (close && s.level > 0) bed.glass(s.level);
+            if (close && s.level > 0) bed.glass(s.level, s.arrival, s.band);
         });
         poses.popPose();
     }
@@ -98,9 +98,14 @@ final class AlloyWorks {
             }
         }
 
-        void glass(float fill) {
+        void glass(float fill, float arrival, int band) {
             float top = 12.37f + 1.78f * Math.clamp(fill, 0, 1);
             box(7, .8f, 12.37f, 1.08f, 2.56f, top, 1.32f, 0xFF88E9F3, 0xFF218AC3);
+            if (arrival > 0) {
+                float x = .86f + 1.15f*arrival;
+                box(7, x, Math.max(12.37f,top-.37f), 1.035f,
+                        x+.16f+.04f*band, top+.025f, 1.09f, 0xFFE4FFF4, 0xFF8CE6E7);
+            }
         }
 
         void stop() {

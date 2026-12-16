@@ -72,8 +72,16 @@ public final class PipeShellTest {
             new PipeShell(gland::face).gland(dir);
             require(gland.edges[dir.ordinal()] == 8, "Machine sleeve missing");
             if (positive(dir) == dir) {
-                new PipeShell(new PipeShellTest()::face).clamp(dir);
-                new PipeShell(new PipeShellTest()::face).glint(dir);
+                var clamp = new PipeShellTest();
+                new PipeShell(clamp::face).clamp(dir);
+                for (var side : FACES) {
+                    if (side.getAxis() == dir.getAxis()) continue;
+                    double reach = clamp.seen.stream().flatMap(Set::stream)
+                            .mapToDouble(v -> v.dot(vector(side))).max().orElseThrow();
+                    require(reach == 3, "Clamp must reach the supporting cradle exactly");
+                }
+                new PipeShell(new PipeShellTest()::face).glint(dir,false);
+                new PipeShell(new PipeShellTest()::face).glint(dir,true);
             }
         }
         System.out.println("64 masks, 12 mitred bends, 6 glands, 3 clamp axes: " + checked + " faces checked");
