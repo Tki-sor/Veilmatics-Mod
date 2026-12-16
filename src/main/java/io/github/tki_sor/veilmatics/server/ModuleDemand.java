@@ -1,0 +1,53 @@
+package io.github.tki_sor.veilmatics.server;
+
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.press.PressRule;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.ItemLike;
+import net.minecraft.world.level.block.state.BlockState;
+
+/// A single *installed* nameplate. Unknown/automatic products do not become
+/// iron or copper merely because those happened to be in a source buffer.
+/// Positive watts are demand; negative watts are generation capacity, never
+/// stored joules. The two must be summed into separate totals by the reader.
+record ModuleDemand(int watts, int milliItemsPerMinute, int itemId) {
+    static final ModuleDemand NONE = new ModuleDemand(0, 0, 0);
+
+    static int pressTicks(boolean fast) {
+        int ticks = (PressRule.READY + 1) * PressRule.STEP_TICKS;
+        return fast ? ticks / 2 : ticks;
+    }
+
+    private static ModuleDemand power(int watts) {
+        return watts == 0 ? NONE : new ModuleDemand(watts, 0, 0);
+    }
+
+    private static ModuleDemand batch(int watts, ItemLike product, int count, int ticks) {
+        int raw = Item.getId(product.asItem());
+        if (raw <= 0 || count <= 0 || ticks <= 0) return power(watts);
+        long perMinute = (60_000L * Electrical.TICKS_PER_SECOND * count + ticks / 2) / ticks;
+        return new ModuleDemand(watts, Math.toIntExact(perMinute), raw);
+    }
+
+    static ModuleDemand read(BlockState shell, ModuleRule.Note note) {
+        var block = shell.getBlock();
+        if (block instanceof MechanicalPressBlock) {
+            boolean fast = shell.getValue(MechanicalPressBlock.UPGRADED);
+            return batch(note.number(2), ContentRegistry.IRON_PLATE.get(), 1, pressTicks(fast));
+        }
+        if (block instanceof ElectricWorkshopBlock workshop) {
+            // A cold copy does not include the neighbour's coolant or cell.
+            int watts = Electrical.workshopWatts(false);
+            var output = workshop.fixedOutput(note.number(0));
+            if (output == null) return power(watts);
+            return batch(watts, output.alternatives().getFirst(), output.count(), Electrical.workshopTicks(false));
+        }
+        if (block instanceof SteamGeneratorBlock) return power(-Electrical.STEAM_W);
+        if (block instanceof MoonCellGeneratorBlock) return power(-Electrical.CELL_W);
+        if (block instanceof RockCondenserBlock) return power(Electrical.ROCK_W);
+        if (block instanceof PoweredMineBlock) return power(Electrical.MINE_W);
+        if (block instanceof AmethystCollectorBlock) return power(Electrical.GROWTH_W);
+        return NONE;
+    }
+}

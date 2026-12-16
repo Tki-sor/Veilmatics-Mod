@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/bay_panel_north"
+    },
+    "facing=east": {
+      "model": "veilmatics:block/bay_panel_east"
+    },
+    "facing=south": {
+      "model": "veilmatics:block/bay_panel_south"
+    },
+    "facing=west": {
+      "model": "veilmatics:block/bay_panel_west"
+    }
+  }
+}

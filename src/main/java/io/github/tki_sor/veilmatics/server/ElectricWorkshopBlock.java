@@ -392,6 +392,13 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         };
     }
 
+    /// Cold-copy capacity uses the selected base recipe, never the last product seen in a hopper.
+    @Nullable RecipeStack fixedOutput(int program) {
+        if (recipeFamily(program) == null) return null;
+        var selected = recipe(program);
+        return new RecipeStack(RecipePort.FRONT, selected.product(), selected.outputAmount);
+    }
+
     public List<RecipeDescription> recipeDescriptions() {
         var entries = new ArrayList<RecipeDescription>();
         int last = assemblesCells ? BELT : SPECIAL;

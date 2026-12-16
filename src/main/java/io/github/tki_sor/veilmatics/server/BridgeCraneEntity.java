@@ -74,7 +74,9 @@ public final class BridgeCraneEntity extends BlockEntity {
         changed(level, false);
     }
 
-    private @Nullable Item selected() {
+    int batchLimit() { return limit; }
+
+    @Nullable Item selected() {
         return filter == null ? null : BuiltInRegistries.ITEM.getOptional(filter).orElse(Items.AIR);
     }
 

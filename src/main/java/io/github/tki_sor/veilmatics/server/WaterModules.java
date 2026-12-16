@@ -1,0 +1,152 @@
+package io.github.tki_sor.veilmatics.server;
+
+import static io.github.tki_sor.veilmatics.server.ModuleRule.bit;
+import static io.github.tki_sor.veilmatics.server.ModuleRule.keep;
+
+import io.github.tki_sor.veilmatics.simulation.BranchBeam;
+import io.github.tki_sor.veilmatics.simulation.DoseRegister;
+import io.github.tki_sor.veilmatics.simulation.FloatContact;
+import io.github.tki_sor.veilmatics.simulation.TowerHead;
+import io.github.tki_sor.veilmatics.simulation.VaneWindow;
+import java.util.Set;
+import java.util.function.Function;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import org.jspecify.annotations.Nullable;
+
+/// A plant drawing is a bill of fittings and their setpoints. Water, heat,
+/// in-flight doses, pilot signals and machinery work never leave the old plant.
+final class WaterModules implements ModuleRule {
+    @Override public boolean matches(BlockState live) {
+        var b = live.getBlock();
+        return PipeCut.pipe(live) || b instanceof PenstockBlock || b instanceof PipeStandBlock
+                || b instanceof SurgeTankBlock || b instanceof RiserGlassBlock
+                || b instanceof RainTroughBlock || b instanceof RainCrownBlock
+                || b instanceof FinBankBlock || b instanceof WetTowerBlock
+                || b instanceof RiverPumpBlock || b instanceof RelayPumpBlock || b instanceof LavaLadleBlock
+                || b instanceof HeadRunnerBlock || b instanceof WeirBlock
+                || b instanceof FloatSwitchBlock || b instanceof DoseMeterBlock || b instanceof PipePickupBlock;
+    }
+
+    @Override public BlockState shell(BlockState live) {
+        var b = live.getBlock();
+        if (b instanceof FluidPipeBlock) return keep(live, FluidPipeBlock.JOINT);
+        if (b instanceof SaddlePipeBlock) return keep(live, SaddlePipeBlock.OVER);
+        if (b instanceof ShuttleValveBlock) return keep(live, ShuttleValveBlock.COMMON,
+                ShuttleValveBlock.REST, ShuttleValveBlock.SHIFT);
+        if (b instanceof PenstockBlock) return keep(live, PenstockBlock.SHUT);
+        if (b instanceof WetTowerBlock) return keep(live, WetTowerBlock.FACING, WetTowerBlock.FLUSH);
+        if (b instanceof RelayPumpBlock) return keep(live, RelayPumpBlock.FACING, RelayPumpBlock.GEAR);
+        if (b instanceof WeirBlock) return keep(live, WeirBlock.FACING, WeirBlock.MARK);
+        return keep(live, BlockStateProperties.FACING, BlockStateProperties.HORIZONTAL_FACING);
+    }
+
+    @Override public BlockState rotate(BlockState shell, Rotation turn) {
+        if (shell.getBlock() instanceof FluidPipeBlock)
+            return shell.setValue(FluidPipeBlock.JOINT, shell.getValue(FluidPipeBlock.JOINT).turn(turn::rotate));
+        return ModuleRule.turn(shell, turn);
+    }
+
+    /// A loose piece of roof can be kept for extension. A tower course or
+    /// funnel cannot be bought and installed on air or on someone else's tank.
+    private static boolean supported(BlockState state, BlockPos here,
+                                     Function<BlockPos, @Nullable BlockState> included) {
+        boolean crown = state.getBlock() instanceof RainCrownBlock;
+        if (!crown && !(state.getBlock() instanceof RiserGlassBlock)) return true;
+        for (int i = 1; i <= TowerHead.COURSES + (crown ? 1 : 0); i++) {
+            var below = included.apply(here.below(i));
+            if (below == null) return false;
+            if (below.getBlock() instanceof SurgeTankBlock) return true;
+            if (!(below.getBlock() instanceof RiserGlassBlock)) return false;
+        }
+        return false;
+    }
+
+    @Override public boolean complete(Source s) {
+        return supported(s.live(), s.pos(), p -> s.inside(p) ? PowerCableBlock.loaded(s.level(), p) : null);
+    }
+
+    @Override public boolean valid(Site s) {
+        return supported(s.state(), s.pos(), s::planned);
+    }
+
+    @Override public Note read(Source s) {
+        var b = s.live().getBlock();
+        if (PipeCut.pipe(s.live())) return PipeCut.read(s);
+        if (b instanceof PenstockBlock) return Note.of(PipeCut.links(s.live()));
+        if (b instanceof SurgeTankBlock) return Note.of(ProcessBuffer.valve(s.level(), s.pos()).floorBuckets());
+        if (!(b instanceof DoseMeterBlock || b instanceof FloatSwitchBlock || b instanceof PipePickupBlock))
+            return Note.EMPTY;
+        var entity = TransportBlockEntity.present(s.level(), s.pos());
+        if (entity instanceof DoseMeter dose) return Note.of(dose.stepMb());
+        if (entity instanceof FloatSwitch contact) return Note.of(contact.setting().code());
+        if (entity instanceof FlowVane vane) return Note.of(vane.throat(), vane.trip().ordinal());
+        if (entity instanceof SplitYoke yoke) return Note.of(yoke.choice(), yoke.ratio().ordinal());
+        return Note.EMPTY; // a plotter has no setpoints, only a trace of the old line
+    }
+
+    @Override public int sockets(BlockState shell, Note note) {
+        var b = shell.getBlock();
+        if (PipeCut.pipe(shell) || b instanceof PenstockBlock) return note.number(0) & 63;
+        if (b instanceof RainTroughBlock) return bit(shell.getValue(RainTroughBlock.FACING));
+        if (b instanceof WetTowerBlock) return bit(shell.getValue(WetTowerBlock.FACING));
+        if (b instanceof DoseMeterBlock || b instanceof FloatSwitchBlock || b instanceof PipePickupBlock
+                || b instanceof PipeStandBlock || b instanceof FinBankBlock) return bit(shell.getValue(BlockStateProperties.FACING));
+        return 0;
+    }
+
+    @Override public BlockState place(Site s) { return PipeCut.place(s); }
+
+    @Override public int conflict(Site s) { return PipeCut.conflict(s); }
+
+    /// Also checked on process machines handled by the assembly and power rules.
+    static int terminalConflict(Site s) { return PipeCut.terminalConflict(s); }
+
+    private static int turn(int side, Rotation rotation) {
+        return side < 0 || side >= 6 ? -1 : rotation.rotate(FluidPipeBlock.SIDES[side]).ordinal();
+    }
+
+    private static int turnPair(int pair, Rotation rotation) {
+        if (pair < 0) return -1;
+        int a = turn(pair & 7, rotation), b = turn(pair >>> 3, rotation);
+        return a < 0 || b < 0 || a == b ? -1 : a | b << 3;
+    }
+
+    @Override public boolean install(Site s) {
+        var level = s.level();
+        var b = s.state().getBlock();
+        var note = s.note();
+        if (b instanceof SurgeTankBlock) return ProcessBuffer.adjustValve(level, s.pos(), note.number(0));
+        if (!(b instanceof DoseMeterBlock || b instanceof FloatSwitchBlock || b instanceof FlowVaneBlock
+                || b instanceof SplitYokeBlock)) return true;
+        var entity = level.getBlockEntity(s.pos());
+        if (entity instanceof DoseMeter dose) dose.setScale(level, DoseRegister.Scale.of(note.number(0)));
+        else if (entity instanceof FloatSwitch contact)
+            contact.fitStops(level, FloatContact.decode(note.number(0, FloatContact.FACTORY.code())));
+        else if (entity instanceof FlowVane vane)
+            vane.setThroat(level, turn(note.number(0, -1), s.rotation()), VaneWindow.Trip.of(note.number(1)));
+        else if (entity instanceof SplitYoke yoke)
+            yoke.setChoice(level, turnPair(note.number(0, -1), s.rotation()), BranchBeam.Ratio.read(note.number(1)));
+        else return false;
+        return true;
+    }
+
+    @Override public void ready(Site s) {
+        var server = s.level();
+        var state = server.getBlockState(s.pos());
+        var b = state.getBlock();
+        if (b != s.state().getBlock()) return;
+        var next = state;
+        if (b instanceof FluidPipeBlock) next = FluidPipeBlock.connections(server, s.pos(), state, Set.of());
+        else if (b instanceof SaddlePipeBlock) next = SaddlePipeBlock.connect(server, s.pos(), state);
+        else if (b instanceof PenstockBlock) next = PenstockBlock.connect(server, s.pos(), state);
+        else if (b instanceof PipeStandBlock || b instanceof DoseMeterBlock || b instanceof PipePickupBlock)
+            server.scheduleTick(s.pos(), b, 1);
+        if (state != next) server.setBlock(s.pos(), next, Block.UPDATE_CLIENTS);
+        if (PipeCut.pipe(state) || b instanceof PenstockBlock || FluidPipeBlock.hasTerminal(state))
+            FluidPipeBlock.refreshMachinePorts(server, s.pos(), next);
+    }
+}

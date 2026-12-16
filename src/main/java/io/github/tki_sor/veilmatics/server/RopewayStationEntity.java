@@ -74,11 +74,11 @@ public final class RopewayStationEntity extends BlockEntity {
         return !isRemoved() && level == server && TransportBlockEntity.present(server, worldPosition) == this;
     }
 
-    private BlockPos target() {
+    BlockPos target() {
         return span == null ? worldPosition : worldPosition.relative(face(), span.run()).above(span.rise());
     }
 
-    private @Nullable RopewayStationEntity mate(ServerLevel server) {
+    @Nullable RopewayStationEntity mate(ServerLevel server) {
         var pos = target();
         if (joint == 0 || !TransportBlockEntity.available(server, pos)) return null;
         if (TransportBlockEntity.present(server, pos) instanceof RopewayStationEntity post

@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "veilmatics:block/bay_se",
+    "bottom": "veilmatics:block/mill_floor",
+    "side": "veilmatics:block/mill_skirt",
+    "particle": "veilmatics:block/bay_se"
+  }
+}

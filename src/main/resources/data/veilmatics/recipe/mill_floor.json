@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "I": "veilmatics:iron_plate",
+    "S": "minecraft:stone"
+  },
+  "pattern": [
+    "SSS",
+    "I I",
+    "SSS"
+  ],
+  "result": {
+    "id": "veilmatics:mill_floor",
+    "count": 32
+  }
+}

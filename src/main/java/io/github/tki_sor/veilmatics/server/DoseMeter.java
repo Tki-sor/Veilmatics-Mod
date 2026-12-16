@@ -122,6 +122,13 @@ public final class DoseMeter extends BlockEntity {
         wake(level);
     }
 
+    /// A copied register inherits the drum size, never turns or queued contacts.
+    void setScale(ServerLevel level, DoseRegister.Scale scale) {
+        if (dial.scale() == scale) return;
+        dial.select(scale);
+        wake(level);
+    }
+
     public long total(boolean hot) { return dial.volume(hot); }
     public int signal() { return dial.comparator(); }
     public long pending() { return dial.pending(); }

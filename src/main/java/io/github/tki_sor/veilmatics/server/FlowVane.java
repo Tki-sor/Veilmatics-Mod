@@ -55,6 +55,17 @@ public final class FlowVane extends PipePickup {
         attached = live;
     }
 
+    int throat() { return port; }
+    Trip trip() { return trip; }
+
+    /// A moved pickup keeps the selected physical throat, not its alarm history.
+    void setThroat(ServerLevel server, int throat, Trip alarm) {
+        port = throat;
+        trip = alarm;
+        server.blockEntityChanged(worldPosition);
+        server.scheduleTick(worldPosition, getBlockState().getBlock(), 1);
+    }
+
     int signal() { return strength; }
 
     Sample sample(ServerLevel server) {

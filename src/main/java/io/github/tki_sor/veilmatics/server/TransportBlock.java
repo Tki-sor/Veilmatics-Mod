@@ -415,7 +415,7 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
     }
 
     public static final class Lift extends TransportBlock {
-        private static final int MAX_HEIGHT = 4;
+        static final int MAX_HEIGHT = 4;
         static final int TRAVEL_TICKS = 12;
 
         public Lift(Properties properties) {
@@ -431,7 +431,7 @@ public class TransportBlock extends BaseEntityBlock implements PowerProbeItem.Lo
 
         static Direction direction(int index) { return BAY[index]; }
 
-        private static int contact(int mask, Direction side, @Nullable BlockState neighbor) {
+        static int contact(int mask, Direction side, @Nullable BlockState neighbor) {
             if (!side.getAxis().isHorizontal()) return mask;
             int bit = 1 << ((side.get2DDataValue() + 2) & 3);
             return neighbor != null && neighbor.getBlock() instanceof LandingHeadBlock

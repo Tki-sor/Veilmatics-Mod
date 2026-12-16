@@ -142,6 +142,10 @@ public final class PowerCableBlock extends PipeBlock {
         return socket == null ? inputSide(state, face) : socket == face;
     }
 
+    static BlockState sleeve(BlockState cable, Direction side, boolean connected) {
+        return cable.setValue(PROPERTY_BY_DIRECTION.get(side), connected);
+    }
+
     static boolean joined(BlockState state, Direction side) {
         return state.getValue(PROPERTY_BY_DIRECTION.get(side));
     }

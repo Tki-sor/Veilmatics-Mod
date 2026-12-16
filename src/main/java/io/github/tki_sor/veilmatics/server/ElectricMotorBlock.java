@@ -95,7 +95,7 @@ public final class ElectricMotorBlock extends Block implements PowerProbeItem.Lo
         if (state.getValue(WORK) > 0) ComparatorOutput.update(level, pos, this);
     }
 
-    private static int strokeCost(boolean upgraded) {
+    static int strokeCost(boolean upgraded) {
         return upgraded ? 1 : 2;
     }
 

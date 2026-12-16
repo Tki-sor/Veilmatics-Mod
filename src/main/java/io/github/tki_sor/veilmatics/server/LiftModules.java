@@ -1,0 +1,240 @@
+package io.github.tki_sor.veilmatics.server;
+
+import io.github.tki_sor.veilmatics.simulation.OverheadTravel;
+import io.github.tki_sor.veilmatics.simulation.RopeSpan;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.state.BlockState;
+import org.jspecify.annotations.Nullable;
+
+/// Only settings that could be made with an empty hand and a plain sample.
+/// Never bind a copied station to a live cable or attach a hoist to an
+/// existing runway, even if a matching end happens to stand next to it.
+final class LiftModules implements ModuleRule {
+    @Override public boolean matches(BlockState state) {
+        var block = state.getBlock();
+        return block instanceof RopewayStationBlock || block instanceof BridgeCraneBlock
+                || block instanceof CraneRailBlock || block instanceof CraneStopBlock
+                || block instanceof TransportBlock.Lift || block instanceof LandingHeadBlock;
+    }
+
+    @Override public BlockState shell(BlockState live) {
+        // Drop the arrival pulse, derive buffers after turning, and leave
+        // both moving inventories in the world where the drawing was made.
+        return ModuleRule.keep(live, BridgeCraneBlock.FACING, CraneRailBlock.AXIS);
+    }
+
+    @Override public boolean complete(Source source) {
+        var block = source.live().getBlock();
+        if (block instanceof CraneRailBlock || block instanceof TransportBlock.Lift) return true;
+        var unit = TransportBlockEntity.present(source.level(), source.pos());
+        if (block instanceof LandingHeadBlock)
+            return unit instanceof TransportBlockEntity gate && (gate.filterKey() != null) == source.live().getValue(LandingHeadBlock.KEYED);
+        if (block instanceof CraneStopBlock)
+            return source.inside(source.pos().below()) && unit instanceof CraneStopEntity sign && sign.item() != Items.AIR;
+        if (block instanceof BridgeCraneBlock)
+            return unit instanceof BridgeCraneEntity hoist && hoist.selected() != Items.AIR;
+        return unit instanceof RopewayStationEntity post && (post.span() == null || !source.inside(post.target())
+                || post.mate(source.level()) != null);
+    }
+
+    @Override public Note read(Source source) {
+        if (source.live().getBlock() instanceof CraneRailBlock) return Note.EMPTY;
+        var unit = TransportBlockEntity.present(source.level(), source.pos());
+        if (unit instanceof TransportBlockEntity gate && source.live().getBlock() instanceof LandingHeadBlock)
+            return gate.filterKey() == null ? Note.EMPTY : new Note(List.of(), List.of(gate.filterKey()));
+        if (unit instanceof CraneStopEntity sign) return order(sign.item(), sign.goal());
+        if (unit instanceof BridgeCraneEntity hoist) return order(hoist.selected(), hoist.batchLimit());
+        if (unit instanceof RopewayStationEntity post && post.span() != null && source.inside(post.target())) {
+            // Local run and rise are invariant under a quarter turn. New
+            // stations negotiate their own link token only after placement.
+            return Note.of(post.span().run(), post.span().rise(), post.drive() ? 1 : 0);
+        }
+        return Note.EMPTY;
+    }
+
+    private static Note order(@Nullable Item item, int count) {
+        return item == null ? Note.EMPTY : new Note(List.of(count), List.of(BuiltInRegistries.ITEM.getKey(item)));
+    }
+
+    private static boolean plainOrder(Note note) {
+        return note.equals(Note.EMPTY) || note.numbers().size() == 1 && note.ids().size() == 1
+                && note.number(0) > 0 && note.number(0) <= 64
+                && BuiltInRegistries.ITEM.getOptional(note.ids().getFirst()).orElse(Items.AIR) != Items.AIR;
+    }
+
+    @Override public int sockets(BlockState shell, Note note) {
+        if (shell.getBlock() instanceof TransportBlock.Lift)
+            return ModuleRule.bit(Direction.DOWN) | ModuleRule.bit(Direction.UP);
+        if (shell.getBlock() instanceof LandingHeadBlock) {
+            var face = shell.getValue(TransportBlock.FACING);
+            return ModuleRule.bit(face) | ModuleRule.bit(face.getOpposite());
+        }
+        if (shell.getBlock() instanceof CraneStopBlock) return ModuleRule.bit(Direction.DOWN);
+        if (shell.getBlock() instanceof CraneRailBlock)
+            return shell.getValue(CraneRailBlock.AXIS) == Direction.Axis.X
+                    ? ModuleRule.bit(Direction.WEST) | ModuleRule.bit(Direction.EAST)
+                    : ModuleRule.bit(Direction.NORTH) | ModuleRule.bit(Direction.SOUTH);
+        var front = shell.getValue(BridgeCraneBlock.FACING);
+        if (shell.getBlock() instanceof BridgeCraneBlock) return 63;
+        int mount = ModuleRule.bit(front) | ModuleRule.bit(front.getOpposite()) | ModuleRule.bit(Direction.DOWN);
+        // The landing has no traction motor; only the drive needs a wire.
+        return note.number(2, 1) == 1 ? 63 : mount;
+    }
+
+    @Override public BlockState place(Site site) {
+        var state = site.state();
+        if (state.getBlock() instanceof TransportBlock.Lift) {
+            int mask = 0;
+            for (var side : Direction.Plane.HORIZONTAL) {
+                var next = site.planned(site.pos().relative(side));
+                mask = TransportBlock.Lift.contact(mask, side, next);
+            }
+            return state.setValue(TransportBlock.Lift.LANDINGS, mask);
+        }
+        if (state.getBlock() instanceof LandingHeadBlock) {
+            // The old floor may have been forced to bypass. Re-read local
+            // power after all shells are placed; the circuit is not copied.
+            return state.setValue(LandingHeadBlock.KEYED, site.note().id(0) != null);
+        }
+        if (!(state.getBlock() instanceof CraneRailBlock)) return state;
+        var low = state.getValue(CraneRailBlock.AXIS) == Direction.Axis.X ? Direction.WEST : Direction.NORTH;
+        var high = low.getOpposite();
+        return state.setValue(CraneRailBlock.LOW, CraneRailBlock.buffer(site.planned(site.pos().relative(low)), low))
+                .setValue(CraneRailBlock.HIGH, CraneRailBlock.buffer(site.planned(site.pos().relative(high)), high));
+    }
+
+    @Override public boolean valid(Site site) {
+        var block = site.state().getBlock();
+        if (block instanceof TransportBlock.Lift) {
+            int count = 1;
+            for (var side : Direction.Plane.VERTICAL)
+                for (int step = 1; count <= TransportBlock.Lift.MAX_HEIGHT; step++) {
+                    var next = site.planned(site.pos().relative(side, step));
+                    if (next == null || !(next.getBlock() instanceof TransportBlock.Lift)) break;
+                    count++;
+                }
+            return count <= TransportBlock.Lift.MAX_HEIGHT && site.note().equals(Note.EMPTY);
+        }
+        if (block instanceof LandingHeadBlock)
+            return site.note().numbers().isEmpty() && site.note().ids().size() <= 1;
+        if (block instanceof CraneStopBlock) {
+            var base = site.planned(site.pos().below());
+            return base != null && base.getBlock() instanceof CraneRailBlock
+                    && base.getValue(CraneRailBlock.AXIS) == site.state().getValue(CraneStopBlock.AXIS)
+                    && plainOrder(site.note());
+        }
+        if (block instanceof RopewayStationBlock) return validLink(site);
+        if (!clear(site, site.pos().below())) return false;
+        if (block instanceof CraneRailBlock) return site.note().equals(Note.EMPTY);
+        Direction front = site.state().getValue(BridgeCraneBlock.FACING);
+        for (int steps = 1; steps <= OverheadTravel.MAX_SPAN + 1; steps++) {
+            var next = site.planned(site.pos().relative(front, steps));
+            if (!CraneRailBlock.continuous(next, front)) {
+                if (next != null && next.getBlock() instanceof BridgeCraneBlock
+                        && next.getValue(BridgeCraneBlock.FACING) == front.getOpposite()) return false;
+                return plainOrder(site.note());
+            }
+        }
+        return false;
+    }
+
+    private static boolean clear(Site site, BlockPos pos) {
+        return !site.inside(pos) && TransportBlockEntity.available(site.level(), pos)
+                && site.level().getWorldBorder().isWithinBounds(pos)
+                && site.level().getBlockState(pos).isAir();
+    }
+
+    private static boolean validLink(Site site) {
+        var note = site.note();
+        if (note.equals(Note.EMPTY)) return true;
+        int run = note.number(0), rise = note.number(1), role = note.number(2);
+        if (note.numbers().size() != 3 || !note.ids().isEmpty() || !RopeSpan.fits(run, rise)
+                || (role != 0 && role != 1)) return false;
+        var front = site.state().getValue(RopewayStationBlock.FACING);
+        var other = site.pos().relative(front, run).above(rise);
+        var end = site.planned(other);
+        if (end == null || !(end.getBlock() instanceof RopewayStationBlock)
+                || end.getValue(RopewayStationBlock.FACING) != front.getOpposite()
+                || !site.plannedNote(other).equals(Note.of(run, -rise, 1-role))) return false;
+        if (role == 0) return true;
+        var line = new RopeSpan(run, rise);
+        for (int i = 1; i < run; i++) {
+            var pos = site.pos().relative(front, i);
+            int top = line.ceiling(i);
+            for (int dy = line.floor(i); dy <= top; dy++)
+                if (!clear(site, pos.above(dy))) return false;
+        }
+        return true;
+    }
+
+    @Override public int conflict(Site site) {
+        var block = site.state().getBlock();
+        if (block instanceof TransportBlock.Lift || block instanceof LandingHeadBlock) return liftConflict(site);
+        if (!(block instanceof CraneRailBlock || block instanceof BridgeCraneBlock)) return 0;
+        int forbidden = 0;
+        for (var side : Direction.Plane.HORIZONTAL) {
+            if (block instanceof BridgeCraneBlock && site.state().getValue(BridgeCraneBlock.FACING) != side) continue;
+            if (block instanceof CraneRailBlock && site.state().getValue(CraneRailBlock.AXIS) != side.getAxis()) continue;
+            var pos = site.pos().relative(side);
+            if (site.inside(pos)) continue;
+            var neighbor = PowerCableBlock.loaded(site.level(), pos);
+            if (neighbor == null || !CraneRailBlock.buffer(neighbor, side)) forbidden |= ModuleRule.bit(side);
+        }
+        return forbidden;
+    }
+
+    private static int liftConflict(Site site) {
+        boolean shaft = site.state().getBlock() instanceof TransportBlock.Lift;
+        int mask = 0;
+        for (var side : Direction.values()) {
+            if (!shaft && side != site.state().getValue(TransportBlock.FACING).getOpposite()) continue;
+            var pos = site.pos().relative(side);
+            if (site.inside(pos)) continue;
+            var neighbor = PowerCableBlock.loaded(site.level(), pos);
+            if (neighbor == null || (!shaft || side.getAxis().isVertical())
+                    && neighbor.getBlock() instanceof TransportBlock.Lift
+                    || shaft && TransportBlock.Lift.contact(0, side, neighbor) != 0)
+                mask |= ModuleRule.bit(side);
+        }
+        return mask;
+    }
+
+    @Override public void ready(Site site) {
+        if (!(site.state().getBlock() instanceof LandingHeadBlock)) return;
+        var level = site.level();
+        var live = level.getBlockState(site.pos());
+        if (!(live.getBlock() instanceof LandingHeadBlock) || !level.isAreaLoaded(site.pos(), 2)) return;
+        var state = live.setValue(LandingHeadBlock.BYPASS, level.hasNeighborSignal(site.pos()));
+        if (live != state) level.setBlock(site.pos(), state, net.minecraft.world.level.block.Block.UPDATE_CLIENTS
+                | net.minecraft.world.level.block.Block.UPDATE_KNOWN_SHAPE);
+    }
+
+    @Override public boolean install(Site site) {
+        if (site.note().equals(Note.EMPTY)) return true;
+        var unit = TransportBlockEntity.present(site.level(), site.pos());
+        if (unit instanceof RopewayStationEntity post) {
+            if (!validLink(site)) return false;
+            if (site.note().number(2) == 0) return true;
+            if (post.getBlockState() != site.state()) return false;
+            var other = site.pos().relative(post.face(), site.note().number(0)).above(site.note().number(1));
+            return TransportBlockEntity.present(site.level(), other) instanceof RopewayStationEntity end
+                    && end.getBlockState() == site.planned(other)
+                    && post.link(site.level(), end) == RopewayStationEntity.State.READY;
+        }
+        if (site.state().getBlock() instanceof LandingHeadBlock)
+            return unit instanceof TransportBlockEntity node && node.restoreFilter(site.note().id(0), 0);
+        if (!plainOrder(site.note())) return false;
+        var requested = new ItemStack(BuiltInRegistries.ITEM.getOptional(site.note().ids().getFirst())
+                .orElse(Items.AIR), site.note().number(0));
+        if (unit instanceof BridgeCraneEntity hoist) hoist.sample(site.level(), requested);
+        else if (unit instanceof CraneStopEntity sign) sign.configure(site.level(), requested);
+        else return false;
+        return true;
+    }
+}

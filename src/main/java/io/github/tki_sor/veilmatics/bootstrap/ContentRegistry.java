@@ -104,6 +104,7 @@ import io.github.tki_sor.veilmatics.server.LandingHeadBlock;
 import io.github.tki_sor.veilmatics.server.FinBankBlock;
 import io.github.tki_sor.veilmatics.server.WetTowerBlock;
 import io.github.tki_sor.veilmatics.server.PipeStandBlock;
+import io.github.tki_sor.veilmatics.server.BayPanelBlock;
 import io.github.tki_sor.veilmatics.server.ServiceDeckBlock;
 import io.github.tki_sor.veilmatics.server.CraneRailBlock;
 import io.github.tki_sor.veilmatics.server.CraneStopBlock;
@@ -185,6 +186,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.FenceBlock;
 import net.minecraft.world.level.block.sounds.BlockSoundSets;
@@ -583,6 +585,12 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> BRIDGE_CRANE_ITEM = ITEMS.registerSimpleBlockItem(BRIDGE_CRANE);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BridgeCraneEntity>> BRIDGE_CRANE_ENTITY =
             ENTITIES.register("bridge_crane", () -> new BlockEntityType<>(BridgeCraneEntity::new, BRIDGE_CRANE.get()));
+    public static final DeferredBlock<Block> MILL_FLOOR = BLOCKS.registerBlock(
+            "mill_floor", Block::new, ContentRegistry::machine);
+    public static final DeferredItem<BlockItem> MILL_FLOOR_ITEM = ITEMS.registerSimpleBlockItem(MILL_FLOOR);
+    public static final DeferredBlock<BayPanelBlock> BAY_PANEL = BLOCKS.registerBlock(
+            "bay_panel", BayPanelBlock::new, ContentRegistry::machine);
+    public static final DeferredItem<BlockItem> BAY_PANEL_ITEM = ITEMS.registerSimpleBlockItem(BAY_PANEL);
     public static final DeferredBlock<ServiceDeckBlock> SERVICE_DECK = BLOCKS.registerBlock(
             "service_deck", ServiceDeckBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> SERVICE_DECK_ITEM = ITEMS.registerSimpleBlockItem(SERVICE_DECK);
@@ -861,6 +869,8 @@ public final class ContentRegistry {
                     output.accept(PIPE_STAND_ITEM.get());
                     output.accept(FIN_BANK_ITEM.get());
                     output.accept(WET_TOWER_ITEM.get());
+                    output.accept(MILL_FLOOR_ITEM.get());
+                    output.accept(BAY_PANEL_ITEM.get());
                     output.accept(SERVICE_DECK_ITEM.get());
                     output.accept(MOON_POST_ITEM.get());
                     output.accept(PRISM_MIRROR_ITEM.get());

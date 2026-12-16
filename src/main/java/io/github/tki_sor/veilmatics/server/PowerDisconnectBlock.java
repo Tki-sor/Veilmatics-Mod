@@ -72,6 +72,12 @@ public final class PowerDisconnectBlock extends RotatedPillarBlock implements Po
         return state.getValue(AXIS) == side.getAxis();
     }
 
+    static BlockState layout(BlockState live) {
+        var copy = ModuleRule.keep(live, AXIS, AUTOMATIC, FLOW);
+        // A manual knife is a setpoint; an automatic knife follows the new circuit.
+        return automatic(live) ? copy : copy.setValue(OPEN, live.getValue(OPEN));
+    }
+
     private static @Nullable Direction output(BlockState state) {
         return switch (state.getValue(FLOW)) {
             case BOTH -> null;

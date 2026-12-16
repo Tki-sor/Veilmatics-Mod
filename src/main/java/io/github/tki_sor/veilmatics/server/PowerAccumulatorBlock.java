@@ -148,6 +148,10 @@ public final class PowerAccumulatorBlock extends BaseEntityBlock implements Powe
         return entity instanceof OutputClock clock && !clock.isRemoved() ? clock : null;
     }
 
+    static BlockState layout(BlockState live) {
+        return ModuleRule.keep(live, FACING, TARGET);
+    }
+
     private static int target(BlockState state) {
         return state.getValue(TARGET).pulses;
     }

@@ -84,7 +84,7 @@ public final class PenstockBlock extends PipeBlock implements PowerProbeItem.Loc
         return mask;
     }
 
-    private static boolean joins(Level level, BlockPos neighbour, BlockState state, Direction side) {
+    static boolean joins(Level level, BlockPos neighbour, BlockState state, Direction side) {
         if (state.getBlock() instanceof PenstockBlock) return side.getAxis().isVertical();
         if (side == Direction.UP) {
             if (!(state.getBlock() instanceof SurgeTankBlock)) return false;

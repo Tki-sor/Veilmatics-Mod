@@ -1,0 +1,203 @@
+package io.github.tki_sor.veilmatics.server;
+
+import static io.github.tki_sor.veilmatics.server.ModuleRule.bit;
+import static io.github.tki_sor.veilmatics.server.ModuleRule.turn;
+
+import io.github.tki_sor.veilmatics.server.FluidPipeBlock.Joint;
+import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.server.ModuleRule.Note;
+import io.github.tki_sor.veilmatics.server.ModuleRule.Site;
+import io.github.tki_sor.veilmatics.server.ModuleRule.Source;
+import java.util.ArrayDeque;
+import java.util.HashSet;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.PipeBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import org.jspecify.annotations.Nullable;
+
+/// What can actually touch the perimeter of a copied pipe rack? A plain
+/// pipe has six *potential* fittings but usually only two designed sockets.
+/// An idle pipe is still connected. Never use a transient stroke, a rendered
+/// water column, a container's contents or inventory NBT as a blueprint.
+final class PipeCut {
+    private static final int CLOSED = -1, EMPTY = 0, WATER = 1, LAVA = 2, UNSAFE = WATER | LAVA;
+    private static final Joint[] JOINTS = Joint.values();
+
+    private PipeCut() {}
+
+    static boolean pipe(BlockState state) {
+        return state.getBlock() instanceof FluidPipeBlock || state.getBlock() instanceof SaddlePipeBlock
+                || state.getBlock() instanceof ShuttleValveBlock;
+    }
+
+    static int links(BlockState state) {
+        if (state.getBlock() instanceof ShuttleValveBlock) return ShuttleValveBlock.sockets(state);
+        if (state.getBlock() instanceof SaddlePipeBlock) return SaddlePipeBlock.sockets(state);
+        int linked = 0;
+        for (var side : FluidPipeBlock.SIDES)
+            if (state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(side))) linked |= bit(side);
+        return linked;
+    }
+
+    private static int openings(BlockState state) {
+        if (state.getBlock() instanceof FluidPipeBlock) return state.getValue(FluidPipeBlock.JOINT).mask();
+        if (state.getBlock() instanceof SaddlePipeBlock) return SaddlePipeBlock.X | SaddlePipeBlock.Z;
+        return ShuttleValveBlock.sockets(state);
+    }
+
+    /// The water port wins when someone deliberately stacks both ports on
+    /// the same face, just as in FluidLine.offer. An empty tank has a medium.
+    private static int terminal(BlockState state, MachinePorts ports, Direction face) {
+        if (!FluidPipeBlock.terminal(state, face, ports)) return CLOSED;
+        if (state.getBlock() instanceof LavaLadleBlock) return LAVA;
+        if (state.getBlock() instanceof ProcessBuffer.Host tank && tank.hasCore()
+                && ports.side(tank.tankPort()) != face) return LAVA;
+        return WATER;
+    }
+
+    private record Leg(BlockPos pos, int lane) {}
+
+    /// Bounded fitting survey at a cut only. Both throws of a shuttle count:
+    /// switching its pilot later must not turn a cold connection into a lava
+    /// short. The two bores of an arch are deliberately *not* adjacent.
+    private static int medium(ServerLevel level, BlockPos first, Direction face) {
+        var state = PowerCableBlock.loaded(level, first);
+        if (state == null) return UNSAFE;
+        if (!pipe(state)) return FluidPipeBlock.hasTerminal(state)
+                ? terminal(state, MachinePorts.resolve(level, first, state), face) : CLOSED;
+        if ((openings(state) & bit(face)) == 0) return CLOSED;
+        var todo = new ArrayDeque<Leg>();
+        var seen = new HashSet<Leg>();
+        int lane = state.getBlock() instanceof SaddlePipeBlock ? SaddlePipeBlock.passage(face) : 63;
+        todo.add(new Leg(first, lane));
+        int result = EMPTY;
+        while (!todo.isEmpty()) {
+            Leg leg = todo.removeFirst();
+            if (!seen.add(leg)) continue;
+            if (seen.size() > FluidLine.MAX_PIPES) return UNSAFE;
+            var piece = PowerCableBlock.loaded(level, leg.pos);
+            if (piece == null || !pipe(piece)) return UNSAFE;
+            int mouths = links(piece) & leg.lane;
+            for (; mouths != 0; mouths &= mouths - 1) {
+                var side = FluidPipeBlock.SIDES[Integer.numberOfTrailingZeros(mouths)];
+                var other = leg.pos.relative(side);
+                var back = side.getOpposite();
+                var next = PowerCableBlock.loaded(level, other);
+                if (next == null) return UNSAFE;
+                if (pipe(next)) {
+                    if ((openings(next) & bit(back)) == 0) continue;
+                    int bore = next.getBlock() instanceof SaddlePipeBlock ? SaddlePipeBlock.passage(back) : 63;
+                    todo.add(new Leg(other, bore));
+                } else if (FluidPipeBlock.hasTerminal(next)) {
+                    int profile = terminal(next, MachinePorts.resolve(level, other, next), back);
+                    if (profile != CLOSED) result |= profile;
+                    if (result == UNSAFE) return result;
+                }
+            }
+        }
+        return result;
+    }
+
+    static Note read(Source s) {
+        int linked = links(s.live()), cold = 0, hot = 0;
+        int common = CLOSED, cross = CLOSED;
+        for (var side : FluidPipeBlock.SIDES) {
+            int bit = bit(side);
+            if ((linked & bit) == 0 || s.inside(s.pos().relative(side))) continue;
+            boolean second = s.live().getBlock() instanceof SaddlePipeBlock && side.getAxis() == Direction.Axis.Z;
+            if (second && cross == CLOSED) cross = medium(s.level(), s.pos(), side);
+            if (!second && common == CLOSED) common = medium(s.level(), s.pos(), side);
+            int profile = second ? cross : common;
+            if ((profile & WATER) != 0) cold |= bit;
+            if ((profile & LAVA) != 0) hot |= bit;
+        }
+        return Note.of(linked, cold, hot);
+    }
+
+    /// Restrict only the new fitting. Never relax a chosen stop, close an
+    /// intended mouth, or edit the player's existing line across the gap.
+    static @Nullable Joint restrict(Joint old, int keep, int unwanted) {
+        if ((old.mask() & unwanted) == 0) return old;
+        Joint best = null;
+        for (var joint : JOINTS) {
+            int mask = joint.mask();
+            if ((mask & ~old.mask()) != 0 || (mask & unwanted) != 0 || (mask & keep) != keep) continue;
+            if (best == null || Integer.bitCount(mask) > Integer.bitCount(best.mask())) best = joint;
+        }
+        return best;
+    }
+
+    private static int extra(Site s, int keep) {
+        int mask = openings(s.state()) & ~keep;
+        int stray = 0;
+        for (; mask != 0; mask &= mask - 1) {
+            var side = FluidPipeBlock.SIDES[Integer.numberOfTrailingZeros(mask)];
+            var at = s.pos().relative(side);
+            if (s.inside(at)) continue;
+            var other = PowerCableBlock.loaded(s.level(), at);
+            if (other == null || FluidPipeBlock.inlet(s.level(), at, other, side.getOpposite())) stray |= bit(side);
+        }
+        return stray;
+    }
+
+    static BlockState place(Site s) {
+        var shell = s.state();
+        if (!(shell.getBlock() instanceof FluidPipeBlock)) return shell;
+        int keep = turn(s.note().number(0), s.rotation());
+        var joint = restrict(shell.getValue(FluidPipeBlock.JOINT), keep, extra(s, keep));
+        return joint == null ? shell : shell.setValue(FluidPipeBlock.JOINT, joint);
+    }
+
+    private static boolean clashes(int expected, int found) {
+        if (found == CLOSED) return false;
+        if (found == UNSAFE || expected == UNSAFE) return true;
+        return found != EMPTY && found != expected;
+    }
+
+    static int conflict(Site s) {
+        if (s.state().getBlock() instanceof PenstockBlock) return riserConflict(s);
+        if (!pipe(s.state())) return terminalConflict(s);
+        int keep = turn(s.note().number(0), s.rotation());
+        int stray = extra(s, keep);
+        int bad = stray != 0 && (!(s.state().getBlock() instanceof FluidPipeBlock)
+                || restrict(s.state().getValue(FluidPipeBlock.JOINT), keep, stray) == null) ? stray : 0;
+        int cold = turn(s.note().number(1), s.rotation());
+        int hot = turn(s.note().number(2), s.rotation());
+        for (var side : FluidPipeBlock.SIDES) {
+            var at = s.pos().relative(side);
+            int bit = bit(side);
+            if ((keep & bit) == 0 || s.inside(at)) continue;
+            int expected = ((cold & bit) != 0 ? WATER : 0) | ((hot & bit) != 0 ? LAVA : 0);
+            if (clashes(expected, medium(s.level(), at, side.getOpposite()))) bad |= bit;
+        }
+        return bad;
+    }
+
+    static int terminalConflict(Site s) {
+        if (!FluidPipeBlock.hasTerminal(s.state()) || s.ports() == null) return 0;
+        int bad = 0;
+        for (var side : FluidPipeBlock.SIDES) {
+            int expected = terminal(s.state(), s.ports(), side);
+            if (expected == CLOSED) continue;
+            var at = s.pos().relative(side);
+            if (s.inside(at)) continue;
+            var other = PowerCableBlock.loaded(s.level(), at);
+            if (other == null || pipe(other) && clashes(expected, medium(s.level(), at, side.getOpposite())))
+                bad |= bit(side);
+        }
+        return bad;
+    }
+
+    private static int riserConflict(Site s) {
+        int keep = turn(s.note().number(0), s.rotation()), bad = 0;
+        for (var side : FluidPipeBlock.SIDES) {
+            var at = s.pos().relative(side);
+            if ((keep & bit(side)) != 0 || s.inside(at)) continue;
+            var other = PowerCableBlock.loaded(s.level(), at);
+            if (other == null || PenstockBlock.joins(s.level(), at, other, side)) bad |= bit(side);
+        }
+        return bad;
+    }
+}

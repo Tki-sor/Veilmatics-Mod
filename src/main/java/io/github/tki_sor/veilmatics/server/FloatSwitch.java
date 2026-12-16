@@ -123,6 +123,15 @@ public final class FloatSwitch extends BlockEntity {
         latch = dogs.latch(latch, amount, capacity);
     }
 
+    /// Called only for a new installation. A missing source keeps the design
+    /// (including a lava contact) but cannot import a high latch from the old site.
+    void fitStops(ServerLevel server, FloatContact setting) {
+        dogs = setting;
+        latch = FloatContact.INITIAL;
+        server.blockEntityChanged(worldPosition);
+        server.scheduleTick(worldPosition, getBlockState().getBlock(), 1);
+    }
+
     boolean set(ServerLevel server, FloatContact next) {
         if (isRemoved() || level != server || dogs.equals(next) || next.hot() && !twin) return false;
         if (next.hot() != dogs.hot()) latch = FloatContact.INITIAL;

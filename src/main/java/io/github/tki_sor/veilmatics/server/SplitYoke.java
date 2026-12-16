@@ -93,6 +93,18 @@ public final class SplitYoke extends PipePickup {
         return AUTO;
     }
 
+    int choice() { return fixed; }
+    Ratio ratio() { return ratio; }
+
+    /// Never save an inferred pair as a manual choice. A new tee must learn
+    /// its own inlet and a shuttle must start with its actual A and B throws.
+    void setChoice(ServerLevel server, int selected, Ratio teeth) {
+        fixed = valid(selected) ? selected : AUTO;
+        ratio = teeth;
+        server.blockEntityChanged(worldPosition);
+        server.scheduleTick(worldPosition, getBlockState().getBlock(), 1);
+    }
+
     private int nextPair(int ports) {
         for (int n = fixed + 1; n < 48; n++) if (available(ports,n)) return n;
         return AUTO;

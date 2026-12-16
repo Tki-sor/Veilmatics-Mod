@@ -47,7 +47,7 @@ public final class CraneRailBlock extends Block {
         return state != null && state.getBlock() instanceof CraneRailBlock && state.getValue(AXIS) == side.getAxis();
     }
 
-    private static boolean buffer(@Nullable BlockState neighbor, Direction side) {
+    static boolean buffer(@Nullable BlockState neighbor, Direction side) {
         return !continuous(neighbor, side)
                 && (neighbor == null || !(neighbor.getBlock() instanceof BridgeCraneBlock)
                 || neighbor.getValue(BridgeCraneBlock.FACING) != side.getOpposite());

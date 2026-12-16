@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "F": "veilmatics:mill_floor"
+  },
+  "pattern": [
+    " F ",
+    "FSF",
+    " F "
+  ],
+  "result": {
+    "id": "veilmatics:bay_panel",
+    "count": 8
+  }
+}

@@ -118,6 +118,8 @@
     "veilmatics:penstock",
     "veilmatics:spill_weir",
     "veilmatics:pipe_stand",
+    "veilmatics:mill_floor",
+    "veilmatics:bay_panel",
     "veilmatics:service_deck",
     "veilmatics:guard_rail",
     "veilmatics:work_lamp",

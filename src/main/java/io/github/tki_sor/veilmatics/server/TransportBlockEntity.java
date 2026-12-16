@@ -185,6 +185,29 @@ public final class TransportBlockEntity extends BlockEntity {
         return sample == Items.AIR ? null : sample;
     }
 
+    /// The duplication tool needs the catalogue key, not a sample stack.
+    /// An unresolved key stays closed, rather than becoming an open intake.
+    @Nullable Identifier filterKey() { return filter; }
+
+    int parcelSize() { return filterBand; }
+
+    boolean restoreFilter(@Nullable Identifier key, int pieces) {
+        var state = getBlockState();
+        if (!(level instanceof ServerLevel server) || isRemoved() || !cargo.isEmpty()
+                || present(server, worldPosition) != this || state.getValue(TransportBlock.OCCUPIED)) return false;
+        boolean splitter = state.getBlock() instanceof TransportBlock.Splitter;
+        if (!splitter && !(state.getBlock() instanceof LandingHeadBlock)
+                && !(state.getBlock() instanceof LotGateBlock) && !state.is(ContentRegistry.CHUTE.get())) return false;
+        if (pieces != 0 && (!splitter || key == null || pieces < 2 || pieces > 64)) return false;
+        filter = key;
+        filterBand = pieces;
+        lastWarehouseMatch = null;
+        wakeInput();
+        server.blockEntityChanged(worldPosition);
+        server.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
+        return true;
+    }
+
     @Nullable Item filterItem() {
         if (filter == null) return null;
         Item item = BuiltInRegistries.ITEM.getOptional(filter).orElse(Items.AIR);
