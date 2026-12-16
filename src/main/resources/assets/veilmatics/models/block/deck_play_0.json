@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "steel": "veilmatics:block/tape_deck",
+    "particle": "#steel"
+  },
+  "elements": [
+    {"name":"Pilot","from":[7.53,8.87,11.65],"to":[8.47,8.95,12.28],"faces":{"up":{"uv":[12,1,16,4],"texture":"#steel"},"north":{"uv":[12,10,16,12],"texture":"#steel"},"south":{"uv":[12,10,16,12],"texture":"#steel"},"east":{"uv":[12,10,16,12],"texture":"#steel"},"west":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"Counter","from":[5.1,6.33,12.61],"to":[6.44,6.47,13.07],"faces":{"up":{"uv":[12,10,16,12],"texture":"#steel"},"north":{"uv":[12,9,16,12],"texture":"#steel"},"south":{"uv":[12,9,16,12],"texture":"#steel"},"east":{"uv":[12,9,16,12],"texture":"#steel"},"west":{"uv":[12,9,16,12],"texture":"#steel"}}}
+  ]
+}

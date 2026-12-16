@@ -48,7 +48,7 @@ enum ProcessTool implements IRecipeButtonControllerFactory, IDrawable {
             if (tool == SCENE) ProcessSceneScreen.open(parent, id, plate.upgraded(), plate.loadPercent(),
                     plate.supplies(), plate.focusStep());
             else if (plate instanceof CoolingPlate jacket)
-                ProductionPlanner.openCooling(parent, jacket.waterMb(), jacket.openFaces(), jacket.initialHeatJ());
+                ProductionPlanner.openCooling(parent, jacket.duty());
             else if (plate instanceof SurgePlate tank) ProductionPlanner.openReserve(parent, tank.floorBuckets());
             else ProductionPlanner.open(parent, id, plate.upgraded(), plate.loadPercent());
             return true;

@@ -24,6 +24,7 @@
     "veilmatics:tally_counter",
     "veilmatics:line_semaphore",
     "veilmatics:call_board",
+    "veilmatics:tape_deck",
     "veilmatics:chart_recorder",
     "veilmatics:gap_watch",
     "veilmatics:cam_drum",

@@ -17,6 +17,8 @@ import io.github.tki_sor.veilmatics.server.CallBoardBlock;
 import io.github.tki_sor.veilmatics.server.CallBoardEntity;
 import io.github.tki_sor.veilmatics.server.GapWatchBlock;
 import io.github.tki_sor.veilmatics.server.GapWatchEntity;
+import io.github.tki_sor.veilmatics.server.TapeDeckBlock;
+import io.github.tki_sor.veilmatics.server.TapeDeckEntity;
 import io.github.tki_sor.veilmatics.server.ChartRecorderBlock;
 import io.github.tki_sor.veilmatics.server.ChartRecorderEntity;
 import io.github.tki_sor.veilmatics.server.TraceRollItem;
@@ -355,6 +357,11 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> CALL_BOARD_ITEM = ITEMS.registerSimpleBlockItem(CALL_BOARD);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CallBoardEntity>> CALL_FRAME =
             ENTITIES.register("call_frame", () -> new BlockEntityType<>(CallBoardEntity::new, CALL_BOARD.get()));
+    public static final DeferredBlock<TapeDeckBlock> TAPE_DECK = BLOCKS.registerBlock(
+            "tape_deck", TapeDeckBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> TAPE_DECK_ITEM = ITEMS.registerSimpleBlockItem(TAPE_DECK);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<TapeDeckEntity>> TAPE_DRIVE =
+            ENTITIES.register("tape_drive", () -> new BlockEntityType<>(TapeDeckEntity::new, TAPE_DECK.get()));
     public static final DeferredBlock<ChartRecorderBlock> CHART_RECORDER = BLOCKS.registerBlock(
             "chart_recorder", ChartRecorderBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> CHART_RECORDER_ITEM = ITEMS.registerSimpleBlockItem(CHART_RECORDER);
@@ -488,6 +495,7 @@ public final class ContentRegistry {
                     output.accept(LINE_SEMAPHORE_ITEM.get());
                     output.accept(CHART_RECORDER_ITEM.get());
                     output.accept(TRACE_ROLL.get());
+                    output.accept(TAPE_DECK_ITEM.get());
                     output.accept(GAP_WATCH_ITEM.get());
                     output.accept(CALL_BOARD_ITEM.get());
                     output.accept(CAM_DRUM_ITEM.get());

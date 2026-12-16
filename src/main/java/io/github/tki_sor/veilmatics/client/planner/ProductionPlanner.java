@@ -140,8 +140,12 @@ public final class ProductionPlanner extends WorkshopBoard {
     public static void openCooling(Screen parent, int waterMb, int openFaces) { openCooling(parent, waterMb, openFaces, 0); }
 
     public static void openCooling(Screen parent, int waterMb, int openFaces, int heatJ) {
+        openCooling(parent, new CondenserDuty(waterMb, openFaces, heatJ));
+    }
+
+    public static void openCooling(Screen parent, CondenserDuty setup) {
         var board = new ProductionPlanner(parent, id(COOLING), true, 100);
-        board.cooler = new CondenserDuty(waterMb, openFaces, heatJ);
+        board.cooler = setup;
         board.trace = Trace.POWER;
         board.compute();
         display(board);
@@ -418,7 +422,11 @@ public final class ProductionPlanner extends WorkshopBoard {
             }
             case POWER -> {
                 if (cooler != null) {
-                    adjust(h - 46, () -> tr("open", cooler.openFaces()), () -> tr("open.hint"),
+                    adjust(h - 46, () -> cooler.finFaces() == 0 ? tr("open", cooler.openFaces())
+                                    : tr("draft", cooler.openFaces(), cooler.ducts()),
+                            () -> cooler.finFaces() == 0 ? tr("open.hint")
+                                    : tr("draft.hint", cooler.finFaces(), cooler.ducts(),
+                                            power(cooler.atStart().rejectionW())),
                             () -> cool(-1, 0), () -> cool(1, 0));
                     adjust(h - 65, () -> tr("tank", fluid(cooler.waterMb())), () -> tr("tank.hint"),
                             () -> cool(0, -250), () -> cool(0, 250));
@@ -474,8 +482,7 @@ public final class ProductionPlanner extends WorkshopBoard {
     }
 
     private void cool(int faces, int water) {
-        cooler = new CondenserDuty(Math.clamp(cooler.waterMb() + water, 0, RESERVE_MB),
-                Math.clamp(cooler.openFaces() + faces, 0, 5), cooler.heatJ());
+        cooler = cooler.adjust(faces, water);
         compute();
     }
 

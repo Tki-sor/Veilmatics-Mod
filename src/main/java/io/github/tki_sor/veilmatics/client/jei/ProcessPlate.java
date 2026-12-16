@@ -62,6 +62,7 @@ abstract class ProcessPlate implements ISlottedRecipeWidget, IJeiGuiEventListene
     private final Scrubber track;
     private ProcessPreview playback;
     private List<IRecipeSlotDrawable> optional = List.of();
+    private List<IRecipeSlotDrawable> adjustable = List.of();
     private final Ratings basic, alternate;
     private Object hover = Switch.NONE, pressed = Switch.NONE;
     private enum Action { PAUSE, BASE, BOOST, SEEK, MEASURE, ADJUST, TITLE }
@@ -88,6 +89,12 @@ abstract class ProcessPlate implements ISlottedRecipeWidget, IJeiGuiEventListene
     }
 
     final void optional(List<IRecipeSlotDrawable> slots) { this.optional = List.copyOf(slots); }
+
+    /// A changing order still uses JEI's real item slot and tooltip. Only
+    /// its published display stack changes; the indexed recipe remains intact.
+    boolean adjustable(IRecipeSlotDrawable slot) { return false; }
+    final void adjustableSlots(List<IRecipeSlotDrawable> slots) { adjustable = List.copyOf(slots); }
+    void displayOrder(IRecipeSlotDrawable slot) {}
     static long now() { return System.nanoTime() / 1_000_000; }
     final ProcessPreview preview() { return playback; }
     final void restore(ProcessPreview held) { playback = held; }
@@ -145,6 +152,8 @@ abstract class ProcessPlate implements ISlottedRecipeWidget, IJeiGuiEventListene
     @Override public final ScreenRectangle getArea() { return PAGE; }
 
     @Override public final Optional<RecipeSlotUnderMouse> getSlotUnderMouse(double x, double y) {
+        for (var slot : adjustable)
+            if (slot.isMouseOver(x, y)) return Optional.of(new RecipeSlotUnderMouse(slot, 0, 0));
         if (upgraded()) for (var slot : optional)
             if (slot.isMouseOver(x, y)) return Optional.of(new RecipeSlotUnderMouse(slot, 0, 0));
         return Optional.empty();
@@ -186,6 +195,10 @@ abstract class ProcessPlate implements ISlottedRecipeWidget, IJeiGuiEventListene
         hover = hit(x, y);
         var frame = playback.frame(now());
         drawProcess(g, frame);
+        for (var slot : adjustable) {
+            displayOrder(slot);
+            slot.draw(g, false);
+        }
         if (upgraded()) for (var slot : optional) slot.draw(g, false);
         for (var tag : tags()) tag.draw(g, tag.equals(hover), tag.equals(pressed));
         if (!stalled() && hover instanceof CycleSection section) {

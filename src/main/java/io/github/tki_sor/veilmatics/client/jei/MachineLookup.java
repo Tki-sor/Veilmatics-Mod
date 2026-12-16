@@ -56,7 +56,8 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
         var menu = screen.getMenu();
         if (screen.showingInstruments() && menu.machine() == PortStencil.TANK
                 && menu.jacketDiagram() >= 0 && InstrumentArea.JACKET.hit(mouseX,mouseY))
-            return List.of(new Jacket(menu.waterMb(),menu.jacketDiagram(),menu.jacketHeatJ()));
+            return List.of(new Jacket(menu.waterMb(), menu.jacketDiagram(), menu.jacketHeatJ(),
+                    menu.jacketFinDiagram(), menu.jacketDucts()));
         if (mouseX < X || mouseY < Y || mouseX >= X + WIDTH || mouseY >= Y + HEIGHT) return List.of();
         ItemStack actual = screen.getMenu().displayItem();
         if (actual.is(ContentRegistry.SURGE_TANK_ITEM.get()))
@@ -78,17 +79,19 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
     }
 
     /// Inspection copies a point in time, never a live menu or writable tank.
-    private record Jacket(int water, int vents, int heat) implements IGuiClickableArea {
+    private record Jacket(int water, int vents, int heat, int fitted, int ducts) implements IGuiClickableArea {
         @Override public Rect2i getArea() { return InstrumentArea.JACKET.area(0,0); }
 
         @Override public void getTooltip(ITooltipBuilder tip) {
             tip.add(MachineRecipe.text("desk.cooling", EngineeringUnits.volume(water),
                     EngineeringUnits.energy(heat), Integer.bitCount(vents)));
+            if (fitted != 0) tip.add(MachineRecipe.text("cooling.flux", Integer.bitCount(fitted), ducts,
+                    EngineeringUnits.power(ducts * io.github.tki_sor.veilmatics.simulation.CondensingJacket.DUCT_W)));
         }
 
         @Override public void onClick(IFocusFactory ignored, IRecipesGui gui) {
             MachineBook.open(Machine.STEAM_POWER.recipeId("surge_cooling"), page -> {
-                if (page instanceof CoolingPlate tank) tank.selectJacket(water, vents, heat);
+                if (page instanceof CoolingPlate tank) tank.selectJacket(water, vents, heat, fitted, ducts);
             });
         }
     }

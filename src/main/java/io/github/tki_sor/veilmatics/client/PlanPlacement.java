@@ -205,7 +205,7 @@ public final class PlanPlacement {
 
     /// Pick a named anchor deliberately; other machines keep the normal clearance rules.
     static boolean anchorPart(ItemStack held) {
-        return held.is(ContentRegistry.CHART_RECORDER_ITEM.get()) || held.is(ContentRegistry.WEIGHT_FRAME_ITEM.get())
+        return held.is(ContentRegistry.CHART_RECORDER_ITEM.get()) || held.is(ContentRegistry.TAPE_DECK_ITEM.get()) || held.is(ContentRegistry.WEIGHT_FRAME_ITEM.get())
                 || held.is(ContentRegistry.CALL_BOARD_ITEM.get()) || held.is(ContentRegistry.GAP_WATCH_ITEM.get())
                 || held.is(ContentRegistry.FLOAT_SWITCH_ITEM.get()) || held.is(ContentRegistry.CAM_DRUM_ITEM.get())
                 || held.is(ContentRegistry.FIN_BANK_ITEM.get())
@@ -230,7 +230,8 @@ public final class PlanPlacement {
         if (held.is(ContentRegistry.LANDING_HEAD_ITEM.get()))
             return face.getAxis().isHorizontal() && base.is(ContentRegistry.MECHANICAL_LIFT.get());
         if (held.is(ContentRegistry.CAM_DRUM_ITEM.get()) || held.is(ContentRegistry.CALL_BOARD_ITEM.get())
-                || held.is(ContentRegistry.GAP_WATCH_ITEM.get()) || held.is(ContentRegistry.CHART_RECORDER_ITEM.get())) {
+                || held.is(ContentRegistry.GAP_WATCH_ITEM.get()) || held.is(ContentRegistry.CHART_RECORDER_ITEM.get())
+                || held.is(ContentRegistry.TAPE_DECK_ITEM.get())) {
             if (!face.getAxis().isHorizontal()) return false;
             if (readsStock(base))
                 return face == base.getValue(BlockStateProperties.HORIZONTAL_FACING).getOpposite();

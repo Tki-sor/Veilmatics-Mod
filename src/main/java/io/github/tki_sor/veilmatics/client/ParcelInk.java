@@ -38,7 +38,7 @@ public enum ParcelInk implements ItemTintSource {
         return lot == null ? 0xFFFFFFFF : color(lot.material().value());
     }
 
-    static int color(Item item) {
+    public static int color(Item item) {
         if (item == Items.RAW_COPPER || item == Items.COPPER_NUGGET || item == Items.COPPER_INGOT) return 0xFFFF9555;
         if (item == Items.RAW_GOLD || item == Items.GOLD_NUGGET || item == Items.GOLD_INGOT) return 0xFFFFD850;
         if (item == Items.COAL || item == Items.CHARCOAL) return 0xFF55505E;

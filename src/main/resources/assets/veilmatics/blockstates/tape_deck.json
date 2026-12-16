@@ -1,0 +1,12 @@
+{
+  "multipart": [
+    {"apply":{"model":"veilmatics:block/tape_deck"}},
+    {"when":{"green":"0"},"apply":{"model":"veilmatics:block/deck_terminals","y":0}},
+    {"when":{"green":"1"},"apply":{"model":"veilmatics:block/deck_terminals","y":90}},
+    {"when":{"green":"2"},"apply":{"model":"veilmatics:block/deck_terminals","y":180}},
+    {"when":{"green":"3"},"apply":{"model":"veilmatics:block/deck_terminals","y":270}},
+    {"when":{"mode":"0"},"apply":{"model":"veilmatics:block/deck_play_0"}},
+    {"when":{"mode":"1"},"apply":{"model":"veilmatics:block/deck_play_1"}},
+    {"when":{"mode":"2"},"apply":{"model":"veilmatics:block/deck_play_2"}}
+  ]
+}

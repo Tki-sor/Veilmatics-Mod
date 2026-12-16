@@ -44,6 +44,7 @@ enum ProcessLayout {
     BELT("line", ConveyorPlate::slots, ConveyorPlate::new),
     HOIST("crane", CranePlate::slots, CranePlate::new),
     RACK("warehouse", WarehousePlate::slots, WarehousePlate::new),
+    PACK("banding", BandingPlate::slots, BandingPlate::new),
     SHUTTLE("shuttle_bench", ShuttlePlate::slots, ShuttlePlate::new),
     LEVEL("float_bench", FloatPlate::slots, FloatPlate::new),
     BELL("bell_bench", BellPlate::slots, BellPlate::new),
@@ -98,6 +99,7 @@ enum ProcessLayout {
         String path = recipe.id().getPath();
         return switch (path) {
             case "warehousing/replenishment" -> HOIST;
+            case "warehousing/banding" -> PACK;
             case "steam_power/surge_cooling" -> JACKET;
             case "pumping/surge_buffer" -> SURGE;
             case "interlock/level" -> LEVEL;
@@ -114,17 +116,23 @@ enum ProcessLayout {
         card(recipe).sockets.add(builder, recipe, bucket);
     }
     void draw(GuiGraphicsExtractor g, MachineRecipe recipe) {
-        ProcessArt.background(g, card(recipe).drawing.apply(recipe));
+        var selected = card(recipe);
+        ProcessArt.background(g, selected.drawing.apply(recipe));
+        if (selected == JACKET) CoolingPlate.sockets(g);
     }
     ProcessPlate install(IRecipeExtrasBuilder extras, MachineRecipe recipe, IFocusGroup focuses) {
         var plate = card(recipe).widget.apply(recipe);
         var slots = extras.getRecipeSlots().getSlots();
+        if (plate instanceof BandingPlate line) line.focus(focuses);
+        var adjustable = slots.stream().filter(plate::adjustable).toList();
+        if (!adjustable.isEmpty()) plate.adjustableSlots(adjustable);
         var optional = slots.stream().filter(ProcessLayout::isOptional).toList();
         if (!optional.isEmpty()) {
             plate.optional(optional);
             if (upgradeFocused(slots, focuses)) plate.selectUpgrade(true);
-            extras.addSlottedWidget(plate, optional);
-        } else extras.addWidget(plate);
+        }
+        if (optional.isEmpty() && adjustable.isEmpty()) extras.addWidget(plate);
+        else extras.addSlottedWidget(plate, java.util.stream.Stream.concat(optional.stream(), adjustable.stream()).toList());
         extras.addGuiEventListener(plate);
         return plate;
     }
