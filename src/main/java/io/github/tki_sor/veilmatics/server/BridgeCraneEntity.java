@@ -273,7 +273,12 @@ public final class BridgeCraneEntity extends BlockEntity {
         }
         HashSet<Item> claimed = null;
         Status waiting = Status.EMPTY;
-        for (int i = 1; i <= span; i++) {
+        int order = CraneIndexerBlock.order(level.getBlockState(worldPosition.above()), span);
+        // If scanning out of sequence, revisit an unsigned end bay only
+        // after every posted (including held) station has claimed its stock.
+        int passes = order == 0 ? span : span + 1;
+        for (int step = 1; step <= passes; step++) {
+            int i = CraneIndexerBlock.column(order, span, step);
             var pos = worldPosition.relative(direction(), i);
             var above = pos.above();
             Item request = null;
@@ -303,7 +308,7 @@ public final class BridgeCraneEntity extends BlockEntity {
             }
             // A later pickup cannot deliver backwards. Upstream orders
             // still claim their goods; never leak them to an unposted tail.
-            if (i <= col || stop == null && i < span) continue;
+            if (i <= col || (stop == null ? step < passes : step > span)) continue;
             Container bin = null;
             int room = -1;
             for (int slot = 0; slot < source.getContainerSize(); slot++) {
@@ -504,9 +509,11 @@ public final class BridgeCraneEntity extends BlockEntity {
             return;
         }
         var toPlace = cargo.copyWithCount(cargo.getCount() + end.getItem(slot).getCount());
+        int berth = travel.span();
         cargo = ItemStack.EMPTY;
         advance(travel.advance(), now);
         end.setItem(slot, toPlace);
+        CraneIndexerBlock.received(level, this, berth);
         if (stop != null) CraneStopBlock.received(level, stop);
     }
 

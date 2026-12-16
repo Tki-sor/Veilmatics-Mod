@@ -3,7 +3,11 @@ package io.github.tki_sor.veilmatics.server;
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.RAIN_CROWN;
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.RAIN_TROUGH;
 
+import io.github.tki_sor.veilmatics.simulation.CanopyTrial;
 import io.github.tki_sor.veilmatics.simulation.RainDeck;
+import io.netty.buffer.Unpooled;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.world.level.block.Blocks;
 import java.util.ArrayList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -18,6 +22,33 @@ final class RoofServiceCheck {
     private static Direction direction(BlockPos start, BlockPos end) {
         for (var side : Direction.Plane.HORIZONTAL) if (start.relative(side).equals(end)) return side;
         throw new AssertionError("Discontinuous spiral");
+    }
+
+    /// A receipt must sketch this bay, not the symmetrically pre-wired
+    /// lesson. Byte checks are independent of game time or weather.
+    private static CanopyTrial.Settings inspect(GameTestHelper t, BlockPos center, int linked) {
+        var survey = RainSurvey.take(t.getLevel(), center.below(), 0);
+        t.assertTrue(survey != null, "crown can be surveyed");
+        var bytes = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            survey.write(bytes);
+            t.assertValueEqual(bytes.readableBytes(), 17, "single compact sheet");
+            var replay = RainSurvey.read(bytes);
+            t.assertTrue(replay != null && replay.plan().equals(survey.plan())
+                    && replay.signal() == survey.signal(), "same aperture after transport");
+            var plan = replay.plan().withWater(15000);
+            var trial = new CanopyTrial(plan);
+            t.assertValueEqual(trial.attached(), linked, "pointed rain follows real spouts");
+            t.assertValueEqual(trial.exposed(), replay.working(), "shade and turns agree");
+            t.assertValueEqual(trial.at(0).volume(), 15000, "trial water belongs to this view only");
+            t.assertTrue(RainSurvey.read(bytes) == null, "empty menu (no roof)");
+            bytes.readerIndex(0);
+            bytes.setInt(13, RainDeck.HUB);
+            t.assertTrue(RainSurvey.read(bytes) == null, "missing hub cannot bear a survey");
+            return plan;
+        } finally {
+            bytes.release();
+        }
     }
 
     static void verify(GameTestHelper t) {
@@ -45,6 +76,18 @@ final class RoofServiceCheck {
                 level.setBlockAndUpdate(here, tray.setValue(RainTroughBlock.FACING, direction(here, chain.get(i + 1))));
             }
             int last = chain.size() - 1;
+            var covered = chain.get(16).above();
+            level.setBlockAndUpdate(covered, Blocks.STONE.defaultBlockState());
+            var start = inspect(t, center, 25);
+            t.assertTrue(start.shaded(RainDeck.index(covered.getX()-center.getX(),covered.getZ()-center.getZ())),
+                    "real obstruction above the gutter");
+            level.removeBlock(covered, false);
+            level.setBlockAndUpdate(center, crown.setValue(RainCrownBlock.PHASE, RainCrownBlock.Phase.SHUT));
+            t.assertTrue(inspect(t,center,25).latched(), "manual lid");
+            level.setBlockAndUpdate(center, crown);
+            level.setBlockAndUpdate(center.above(), Blocks.REDSTONE_BLOCK.defaultBlockState());
+            t.assertTrue(inspect(t,center,25).latched(), "powered lid");
+            level.removeBlock(center.above(), false);
             for (int i = 0; i < chain.size(); i++) {
                 var row = RainTroughBlock.trace(level, chain.get(i));
                 t.assertValueEqual(row.end(), RainTroughBlock.End.CROWN, "actual drainage " + turn);
@@ -66,6 +109,12 @@ final class RoofServiceCheck {
             t.assertValueEqual(run.end(), RainTroughBlock.End.GAP, "not the raised neighbour");
             t.assertValueEqual(run.length(), 8, "first gap");
             t.assertValueEqual(run.at(), cut, "repair address");
+            var cutSheet = inspect(t, center, 16);
+            int aperture = RainDeck.index(cut.getX() - center.getX(),cut.getZ() - center.getZ());
+            t.assertTrue(cutSheet.missing(aperture), "no tile at this height");
+            var patched = new CanopyTrial(cutSheet.turn(aperture));
+            t.assertValueEqual(patched.attached(), 25, "choose a working neighbour");
+            t.assertTrue(level.isEmptyBlock(cut) && cutSheet.missing(aperture), "paper patch only");
             for (int i = 0; i < last; i++) if (i != 8)
                 t.assertValueEqual(level.getBlockState(chain.get(i)).getValue(RainTroughBlock.ROUTE),
                         i < 8 ? 0 : 1, "shed only disconnected runoff");
@@ -75,6 +124,9 @@ final class RoofServiceCheck {
             t.assertValueEqual(run.end(), RainTroughBlock.End.LOOP, "find first return");
             t.assertValueEqual(run.at(), before, "turning cell");
             t.assertValueEqual(run.length(), 9, "not a timeout");
+            var loop = inspect(t,center,16);
+            t.assertTrue(!loop.missing(aperture) && new CanopyTrial(loop).fault(aperture),
+                    "broken return is a turn, not a gap");
             level.setBlockAndUpdate(cut, old);
             var outside = chain.getFirst().relative(turn.rotate(Direction.WEST));
             level.setBlockAndUpdate(outside, tray.setValue(RainTroughBlock.FACING, turn.rotate(Direction.EAST)));

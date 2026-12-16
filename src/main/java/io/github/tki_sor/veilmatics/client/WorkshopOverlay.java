@@ -384,6 +384,7 @@ public final class WorkshopOverlay {
             if (state.is(ContentRegistry.GRAVITY_WINCH.get()))
                 facingArrow(center, state.getValue(BlockStateProperties.HORIZONTAL_FACING), style.stroke());
         } else if (state.is(ContentRegistry.CRANE_RAIL.get()) || state.is(ContentRegistry.BRIDGE_CRANE.get())
+                || state.is(ContentRegistry.CRANE_INDEXER.get())
                 || PlanPlacement.transport(state) || state.is(ContentRegistry.POWER_CABLE.get())
                 || PlanPlacement.inlinePart(state) || state.is(ContentRegistry.SHAFT_ELBOW.get())
                 || state.is(ContentRegistry.SHAFT_CLUTCH.get())) {

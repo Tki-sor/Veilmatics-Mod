@@ -117,6 +117,20 @@ public final class WorkshopPickingTest {
         check(first != null && first.getBlockPos().equals(BlockPos.ZERO)
                 && first.getDirection() == Direction.UP && !first.isInside(), "先命中前格顶面");
         close(first.getLocation(), top);
+        var dial = new BlockPos(0, -6, 3);
+        var down = new Vec3(0, -2, 1).normalize();
+        var read = WorkshopPicking.lowerFace(down, new Vec3(.5, 0, .8),
+                p -> p.equals(dial) ? Shapes.block() : Shapes.empty());
+        check(read != null && read.getBlockPos().equals(dial) && read.getDirection() == Direction.UP, "穿过空层命中分度板");
+        var cover = new BlockPos(0, -4, 2);
+        var roof = WorkshopPicking.lowerFace(down, new Vec3(.5, 0, .8),
+                p -> p.equals(cover) || p.equals(dial) ? Shapes.block() : Shapes.empty());
+        check(roof != null && roof.getBlockPos().equals(cover), "玻璃和屋顶都挡住探笔");
+        var gap = WorkshopPicking.lowerFace(down, new Vec3(.5, 0, .8),
+                p -> p.equals(cover) ? null : p.equals(dial) ? Shapes.block() : Shapes.empty());
+        check(gap != null && gap.getType() == net.minecraft.world.phys.HitResult.Type.MISS, "未载入格不透视");
+        check(WorkshopPicking.lowerFace(down, new Vec3(.5, 0, .8), p -> p.getY() < -10
+                ? Shapes.block() : Shapes.empty()) == null, "测量深度有上限");
         var side = WorkshopPicking.layerHit(origin, ray, 0, bottom,
                 pos -> pos.equals(rear) ? Shapes.block() : Shapes.empty());
         check(side != null && side.getBlockPos().equals(rear)

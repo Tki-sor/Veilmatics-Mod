@@ -135,6 +135,7 @@ public final class WorkshopItemTooltips {
                 about(ROPE_MAST_ITEM, "mount"),
                 about(BRIDGE_CRANE_ITEM, "mount", "sample", "power", "case"),
                 about(SPUR_ARM_ITEM, "mount", "ratio", "switch"),
+                about(CRANE_INDEXER_ITEM, "mount", "order", "output"),
                 about(CRANE_STOP_ITEM, "mount", "chain", "order", "output"),
                 about(GUARD_RAIL_ITEM, "casing"),
                 about(HERON_LAMP_ITEM, "mirror", "gauge"),

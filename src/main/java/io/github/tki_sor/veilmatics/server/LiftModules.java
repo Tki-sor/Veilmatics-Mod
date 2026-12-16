@@ -21,19 +21,24 @@ final class LiftModules implements ModuleRule {
     @Override public boolean matches(BlockState state) {
         var block = state.getBlock();
         return block instanceof RopewayStationBlock || block instanceof RopeMastBlock || block instanceof BridgeCraneBlock
-                || block instanceof CraneRailBlock || block instanceof CraneStopBlock
+                || block instanceof CraneRailBlock || block instanceof CraneStopBlock || block instanceof CraneIndexerBlock
                 || block instanceof TransportBlock.Lift || block instanceof LandingHeadBlock;
     }
 
     @Override public BlockState shell(BlockState live) {
         // Drop the arrival pulse, derive buffers after turning, and leave
         // both moving inventories in the world where the drawing was made.
-        return ModuleRule.keep(live, BridgeCraneBlock.FACING, CraneRailBlock.AXIS, CraneStopBlock.SOURCE, CraneStopBlock.DROP);
+        return ModuleRule.keep(live, BridgeCraneBlock.FACING, CraneRailBlock.AXIS, CraneStopBlock.SOURCE,
+                CraneStopBlock.DROP, CraneIndexerBlock.POLICY);
     }
 
     @Override public boolean complete(Source source) {
         var block = source.live().getBlock();
         if (block instanceof CraneRailBlock || block instanceof TransportBlock.Lift) return true;
+        if (block instanceof CraneIndexerBlock) {
+            var below = source.pos().below();
+            return source.inside(below) && source.level().getBlockState(below).getBlock() instanceof BridgeCraneBlock;
+        }
         if (block instanceof RopeMastBlock) {
             var foot = RopeMastBlock.foot(source.level(), source.pos());
             return foot != null && source.inside(foot);
@@ -81,6 +86,7 @@ final class LiftModules implements ModuleRule {
             return TransportBlockEntity.present(source.level(), pos) instanceof BridgeCraneEntity crane
                     && crane.parkedForRemoval();
         }
+        if (block instanceof CraneIndexerBlock) return !state.getValue(CraneIndexerBlock.TRIP);
         if (block instanceof CraneStopBlock) return !state.getValue(CraneStopBlock.ARRIVAL);
         if (block instanceof RopeMastBlock || block instanceof RopewayStationBlock) {
             var base = block instanceof RopeMastBlock ? RopeMastBlock.foot(source.level(), pos) : pos;
@@ -166,7 +172,7 @@ final class LiftModules implements ModuleRule {
             var face = shell.getValue(TransportBlock.FACING);
             return ModuleRule.bit(face) | ModuleRule.bit(face.getOpposite());
         }
-        if (shell.getBlock() instanceof RopeMastBlock) return 0;
+        if (shell.getBlock() instanceof RopeMastBlock || shell.getBlock() instanceof CraneIndexerBlock) return 0;
         if (shell.getBlock() instanceof CraneStopBlock) return ModuleRule.bit(Direction.DOWN);
         if (shell.getBlock() instanceof CraneRailBlock) return note.number(0);
         var front = shell.getValue(BridgeCraneBlock.FACING);
@@ -215,6 +221,10 @@ final class LiftModules implements ModuleRule {
         }
         if (block instanceof LandingHeadBlock)
             return site.note().numbers().isEmpty() && site.note().ids().size() <= 1;
+        if (block instanceof CraneIndexerBlock) {
+            var drive = site.planned(site.pos().below());
+            return site.note().equals(Note.EMPTY) && drive != null && drive.getBlock() instanceof BridgeCraneBlock;
+        }
         if (block instanceof CraneStopBlock) {
             for (int i = HoistChain.SHALLOW; i < CraneStopBlock.depth(site.state()); i++)
                 if (!clear(site, site.pos().below(i + 1))) return false;

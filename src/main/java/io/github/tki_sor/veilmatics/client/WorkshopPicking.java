@@ -87,6 +87,17 @@ public final class WorkshopPicking {
                 if (!loaded(level, pos)) return null;
                 return level.getBlockState(pos).getShape(level, pos, context);
             });
+            // Keep a full-height mirror court visible while reading its
+            // ground scale. Only an actual visible tile can extend a probe
+            // pick. Never change a build target or bypass the hand check.
+            if (hit == null && !player.isSecondaryUseActive() &&
+                    (player.getMainHandItem().is(ContentRegistry.POWER_PROBE.get())
+                    || player.getMainHandItem().isEmpty() && player.getOffhandItem().is(ContentRegistry.POWER_PROBE.get()))) {
+                var dial = lowerFace(ray, point, pos -> loaded(level, pos)
+                        ? level.getBlockState(pos).getShape(level, pos, context) : null);
+                if (dial != null && dial.getType() == HitResult.Type.BLOCK
+                        && level.getBlockState(dial.getBlockPos()).is(ContentRegistry.AZIMUTH_TILE.get())) hit = dial;
+            }
             if (hit != null) {
                 target = hit.getBlockPos();
                 var face = hit.getDirection();
@@ -290,6 +301,19 @@ public final class WorkshopPicking {
             if (pos.getY() != layer) return null;
             var shape = shapes.apply(pos);
             return shape == null ? null : shape.clip(start, bottom, pos);
+        }, ignored -> null);
+    }
+
+    /// Probe from the open cut towards the first surface. A missing
+    /// chunk is a hard stop, not a window through a nearer roof.
+    static BlockHitResult lowerFace(Vec3 ray, Vec3 cut, Function<BlockPos, VoxelShape> outline) {
+        if (ray.y >= -1.0e-6 || !ray.isFinite() || !cut.isFinite()) return null;
+        Vec3 start = cut.subtract(ray.scale(.003));
+        Vec3 end = cut.add(ray.scale(Math.min(24, -9 / ray.y)));
+        return BlockGetter.traverseBlocks(start, end, outline, (shapes, pos) -> {
+            var shape = shapes.apply(pos);
+            if (shape == null) return BlockHitResult.miss(start, Direction.UP, pos);
+            return shape.clip(start, end, pos);
         }, ignored -> null);
     }
 

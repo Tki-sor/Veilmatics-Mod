@@ -7,6 +7,7 @@ import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.BridgeCraneBlock;
 import io.github.tki_sor.veilmatics.server.BridgeCraneEntity;
 import io.github.tki_sor.veilmatics.server.CraneRailBlock;
+import io.github.tki_sor.veilmatics.server.CraneIndexerBlock;
 import io.github.tki_sor.veilmatics.server.CraneStopBlock;
 import io.github.tki_sor.veilmatics.server.CraneStopEntity;
 import io.github.tki_sor.veilmatics.server.EnergyBuffer;
@@ -50,6 +51,7 @@ public final class CraneOrderGameTests {
     private static final Identifier LOTS = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "crane_band_receipt");
     private static final Identifier COLLECT = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "crane_collection");
     private static final Identifier DEEP = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "crane_long_chain");
+    private static final Identifier INDEX = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "crane_indexer");
     private static final Identifier SEATS = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "crane_bearing");
     private static final BlockPos MOTOR = new BlockPos(3, 2, 5);
     private static final BlockPos BOILER = MOTOR.west(2);
@@ -61,6 +63,7 @@ public final class CraneOrderGameTests {
     @SubscribeEvent public static void registerFunctions(RegisterEvent event) {
         event.register(Registries.TEST_FUNCTION, registry -> {
             registry.register(DEEP, CraneOrderGameTests::deep);
+            registry.register(INDEX, CraneOrderGameTests::index);
             registry.register(SEATS, CraneOrderGameTests::supports);
             registry.register(COLLECT, CraneOrderGameTests::collect);
             registry.register(ID, CraneOrderGameTests::line);
@@ -70,8 +73,8 @@ public final class CraneOrderGameTests {
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var template = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test");
-        for (var id : new Identifier[] { ID, LOTS, COLLECT, SEATS, DEEP }) {
-            var data = new TestData<>(event.registerEnvironment(id), template, id == COLLECT ? 980 : 650, 0, true);
+        for (var id : new Identifier[] { ID, LOTS, COLLECT, SEATS, DEEP, INDEX }) {
+            var data = new TestData<>(event.registerEnvironment(id), template, id == COLLECT || id == INDEX ? 980 : 650, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
     }
@@ -417,6 +420,77 @@ public final class CraneOrderGameTests {
                     t.assertValueEqual(left, 28_000 - 2 * 2_900 - 400 - 2 * 2_100, "空跑与取货按段计价，重载不重付");
                     t.succeed();
                 }
+            }
+        });
+    }
+
+    /// Both presses pull the ingot immediately. An always-empty first bay
+    /// must no longer starve its neighbour; the unmarked tail never takes
+    /// either order, even if both signs temporarily close.
+    private static void index(GameTestHelper t) {
+        var source = crate(t, 0);
+        var near = crate(t, 2);
+        var far = crate(t, 4);
+        var tail = crate(t, 6);
+        source.setItem(0, new ItemStack(Items.COPPER_INGOT, 5));
+        for (int i = 1; i <= 6; i++)
+            t.setBlock(MOTOR.east(i), CRANE_RAIL.get().defaultBlockState().setValue(CraneRailBlock.AXIS, Direction.Axis.X));
+        var marker = CRANE_STOP.get().defaultBlockState().setValue(CraneStopBlock.AXIS, Direction.Axis.X);
+        t.setBlock(A, marker);
+        t.setBlock(B, marker);
+        card(t, A, 1);
+        card(t, B, 1);
+        t.setBlock(BOILER, STEAM_GENERATOR.get().defaultBlockState()
+                .setValue(SteamGeneratorBlock.FACING, Direction.EAST).setValue(SteamGeneratorBlock.CHARGE, 7));
+        t.setBlock(MOTOR.west(), POWER_CABLE.get());
+        t.setBlock(MOTOR, BRIDGE_CRANE.get().defaultBlockState().setValue(BridgeCraneBlock.FACING, Direction.EAST));
+        t.setBlock(MOTOR.above(), CRANE_INDEXER.get());
+        var crane = t.getBlockEntity(MOTOR, BridgeCraneEntity.class);
+        var player = new FakePlayer(t.getLevel(), new GameProfile(UUID.randomUUID(), "index"));
+        var pos = t.absolutePos(MOTOR.above());
+        player.setPos(Vec3.atBottomCenterOf(pos.south(2).below()));
+        var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.SOUTH, pos, false);
+        t.onEachTick(new Runnable() {
+            int stage, last, ticks, blocked;
+            final int[] expected = {2, 4, 4, 2};
+
+            private void change(boolean clear) {
+                player.setShiftKeyDown(clear);
+                var result = player.gameMode.useItemOn(player, t.getLevel(), ItemStack.EMPTY, InteractionHand.MAIN_HAND, hit);
+                t.assertTrue(result.consumesAction(), "实际空手拨盘");
+            }
+
+            @Override public void run() {
+                var index = t.getBlockState(MOTOR.above());
+                var cargo = crane.cargo();
+                int a = near.countItem(Items.COPPER_INGOT), b = far.countItem(Items.COPPER_INGOT);
+                t.assertValueEqual(source.countItem(Items.COPPER_INGOT) + stage + a + b + cargo.getCount(), 5, "逐刻守恒");
+                t.assertTrue(tail.isEmpty(), "轮送不可将已认领货物投入无牌尾仓");
+                if (stage == expected.length) {
+                    t.assertTrue(cargo.isEmpty(), "双牌闭锁不再交货");
+                    if (++blocked == 190) {
+                        change(true);
+                        t.assertValueEqual(t.getBlockState(MOTOR.above()).getValue(CraneIndexerBlock.BERTH), 0, "清盘");
+                        t.assertValueEqual(ticks, 40, "每趟一次十刻脉冲");
+                        t.succeed();
+                    } else if (index.getValue(CraneIndexerBlock.TRIP)) ticks++;
+                    return;
+                }
+                if (!cargo.isEmpty()) t.assertValueEqual(crane.travel().span(), expected[stage], "实际分配站");
+                if (a + b > 0) {
+                    t.assertValueEqual(a + b, 1, "只补一个");
+                    last = a > 0 ? 2 : 4;
+                    t.assertValueEqual(last, expected[stage], "近远轮送与换档");
+                    (a > 0 ? near : far).removeItem(0, 1);
+                    stage++;
+                    if (stage == 2 || stage == 3) change(false);
+                    if (stage == expected.length) {
+                        t.setBlock(A.above(), Blocks.REDSTONE_BLOCK);
+                        t.setBlock(B.above(), Blocks.REDSTONE_BLOCK);
+                    }
+                }
+                t.assertValueEqual(index.getValue(CraneIndexerBlock.BERTH), last, "未交货不变针");
+                if (index.getValue(CraneIndexerBlock.TRIP)) ticks++;
             }
         });
     }

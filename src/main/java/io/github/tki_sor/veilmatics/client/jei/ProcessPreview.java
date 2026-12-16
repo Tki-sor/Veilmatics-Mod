@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.client.jei;
 
 import io.github.tki_sor.veilmatics.server.ShiftCardItem;
+import io.github.tki_sor.veilmatics.simulation.CanopyTrial;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
@@ -14,6 +15,9 @@ final class ProcessPreview {
     TraceRoll chart = TraceRoll.BLANK;
     io.github.tki_sor.veilmatics.simulation.@Nullable FlowChart hydraulic;
     @Nullable DemandTrial demand;
+    // Preserve the opening survey across JEI back/forward independently
+    // of the operator's disposable plan.
+    CanopyTrial.@Nullable Settings roofAtOpen, rainPlan;
     ShiftCardItem.@Nullable Card report;
 
     enum Switch { NONE, CELL_BUCKET, STEAM_BUCKET, CELL_GATE, PIPE_JOIN, BELT_BACKUP, FLUME, CORE,

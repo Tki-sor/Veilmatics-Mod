@@ -82,6 +82,11 @@ public final class RainCrownBlock extends Block implements PowerProbeItem.LocalR
         return pos.offset(RainDeck.x(cell), 0, RainDeck.z(cell));
     }
 
+    static boolean openSky(ServerLevel level, BlockPos at) {
+        return !level.isOutsideBuildHeight(at)
+                && level.getHeight(Heightmap.Types.MOTION_BLOCKING, at.getX(), at.getZ()) <= at.getY();
+    }
+
     /// Each route must end at this drain while staying inside its own footprint.
     /// A missing chunk cuts the route; never ask the weather service about it.
     private record Survey(RainDeck deck, int connected, int exposed, int rain, int frost, boolean thunder) {
@@ -99,8 +104,7 @@ public final class RainCrownBlock extends Block implements PowerProbeItem.LocalR
             for (int bits = connected; bits != 0; bits &= bits - 1) {
                 int i = Integer.numberOfTrailingZeros(bits);
                 var at = tile(pos, i).above();
-                if (level.isOutsideBuildHeight(at) ||
-                        level.getHeight(Heightmap.Types.MOTION_BLOCKING, at.getX(), at.getZ()) > at.getY()) continue;
+                if (!openSky(level, at)) continue;
                 exposed |= 1 << i;
                 if (level.isRainingAt(at)) rain |= 1 << i;
                 else if (level.isRaining() && level.precipitationAt(at) == Biome.Precipitation.SNOW) frost |= 1 << i;
@@ -118,7 +122,7 @@ public final class RainCrownBlock extends Block implements PowerProbeItem.LocalR
         }
     }
 
-    private static boolean held(ServerLevel level, BlockPos pos) {
+    static boolean held(ServerLevel level, BlockPos pos) {
         return !level.isAreaLoaded(pos, 1) || level.hasNeighborSignal(pos);
     }
     private static int feed(@Nullable ProcessBuffer tank, int available) {

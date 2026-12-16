@@ -1,0 +1,23 @@
+{
+  "model": {
+    "type": "minecraft:composite",
+    "models": [
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/crane_indexer"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/crane_indexer_policy_0"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/crane_indexer_latched"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/crane_indexer_pin_0"
+      }
+    ]
+  }
+}

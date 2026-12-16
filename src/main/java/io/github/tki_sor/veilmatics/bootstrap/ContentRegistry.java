@@ -113,6 +113,7 @@ import io.github.tki_sor.veilmatics.server.ServiceDeckBlock;
 import io.github.tki_sor.veilmatics.server.CraneRailBlock;
 import io.github.tki_sor.veilmatics.server.SpurArmBlock;
 import io.github.tki_sor.veilmatics.server.SpurArmEntity;
+import io.github.tki_sor.veilmatics.server.CraneIndexerBlock;
 import io.github.tki_sor.veilmatics.server.CraneStopBlock;
 import io.github.tki_sor.veilmatics.server.CraneStopEntity;
 import io.github.tki_sor.veilmatics.server.PointStandBlock;
@@ -577,6 +578,9 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> SPUR_ARM_ITEM = ITEMS.registerSimpleBlockItem(SPUR_ARM);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SpurArmEntity>> SPUR_ARM_ENTITY =
             ENTITIES.register("spur_arm", () -> new BlockEntityType<>(SpurArmEntity::new, SPUR_ARM.get()));
+    public static final DeferredBlock<CraneIndexerBlock> CRANE_INDEXER = BLOCKS.registerBlock(
+            "crane_indexer", CraneIndexerBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> CRANE_INDEXER_ITEM = ITEMS.registerSimpleBlockItem(CRANE_INDEXER);
     public static final DeferredBlock<CraneStopBlock> CRANE_STOP = BLOCKS.registerBlock(
             "crane_stop", CraneStopBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> CRANE_STOP_ITEM = ITEMS.registerSimpleBlockItem(CRANE_STOP);

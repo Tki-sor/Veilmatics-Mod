@@ -25,7 +25,60 @@ public final class CanopyTrial {
 
     /// Two direction bit planes (N/E/S/W), an independent occlusion mask and
     /// the tower seed. The central cell has no outlet; its low bit latches shut.
-    public record Settings(int low, int high, int covers, int tower, boolean storm) {
+    public record Settings(int low, int high, int covers, int tower, boolean storm, int gaps) {
+        public Settings(int low, int high, int covers, int tower, boolean storm) {
+            this(low, high, covers, tower, storm, 0);
+        }
+        public Settings {
+            // No vacant centre can masquerade as a working roof.
+            gaps &= ALL & ~HUB;
+            low &= ~gaps;
+            high &= ~gaps;
+        }
+
+        public Settings withStorm(boolean thunder) {
+            return new Settings(low, high, covers, tower, thunder, gaps);
+        }
+        public Settings withCourses(int courses) {
+            return new Settings(low, high, covers, seed(courses, initial()), storm, gaps);
+        }
+        public Settings withWater(int water) {
+            return new Settings(low, high, covers, seed(courses(), water), storm, gaps);
+        }
+        public boolean missing(int i) { return (gaps & 1 << i) != 0; }
+        public int installed() { return AREA - Integer.bitCount(gaps); }
+        private RainDeck deck() {
+            var roof = new RainDeck();
+            for (int i = 0; i < AREA; i++) {
+                if (missing(i)) continue;
+                int d = direction(i);
+                roof.aim(i, d == 1 ? 1 : d == 3 ? -1 : 0, d == 2 ? 1 : d == 0 ? -1 : 0);
+            }
+            return roof;
+        }
+        public int connected() { return deck().connected(); }
+        public int rainRate() {
+            return latched() ? 0 : Integer.bitCount(connected() & ~covers) * drops(storm);
+        }
+
+        /// A loose patch is trial-fitted to a known-good adjacent run,
+        /// preferring the inward spout. Never change the rest of the roof.
+        private Settings fit(int i) {
+            int network = connected();
+            int inward = (DEFAULT_LOW >>> i & 1) | (DEFAULT_HIGH >>> i & 1) << 1;
+            int outlet = inward;
+            for (int turn = 0; turn < 4; turn++) {
+                int d = (inward + turn) & 3;
+                int j = index(x(i) + (d == 1 ? 1 : d == 3 ? -1 : 0), z(i) + (d == 2 ? 1 : d == 0 ? -1 : 0));
+                if (j >= 0 && (network & 1 << j) != 0) {
+                    outlet = d;
+                    break;
+                }
+            }
+            return new Settings(low | (outlet & 1) << i, high | (outlet >> 1) << i,
+                    covers, tower, storm, gaps & ~(1 << i));
+        }
+
         public static int seed(int courses, int water) {
             int height = Math.clamp(courses, 0, TowerHead.COURSES);
             return height << 16 | Math.clamp(water, 0, TowerHead.capacity(height));
@@ -37,11 +90,12 @@ public final class CanopyTrial {
         public int initial() { return tower & 65535; }
         public int capacity() { return TowerHead.capacity(courses()); }
         public Settings turn(int i) {
+            if (missing(i)) return fit(i);
             int bit = 1 << i;
-            return new Settings(low ^ bit, i == CENTER ? high : high ^ (low & bit), covers, tower, storm);
+            return new Settings(low ^ bit, i == CENTER ? high : high ^ (low & bit), covers, tower, storm, gaps);
         }
         public Settings shade(int i) {
-            return new Settings(low, high, covers ^ 1 << i, tower, storm);
+            return new Settings(low, high, covers ^ 1 << i, tower, storm, gaps);
         }
     }
 
@@ -57,11 +111,7 @@ public final class CanopyTrial {
 
     public CanopyTrial(Settings plan) {
         this.plan = plan;
-        var roof = new RainDeck();
-        for (int i = 0; i < AREA; i++) {
-            int d = plan.direction(i);
-            roof.aim(i, d == 1 ? 1 : d == 3 ? -1 : 0, d == 2 ? 1 : d == 0 ? -1 : 0);
-        }
+        var roof = plan.deck();
         connected = roof.connected();
         int stops = 0;
         for (int start = 0; start < AREA; start++) {

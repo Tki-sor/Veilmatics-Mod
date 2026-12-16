@@ -7,6 +7,7 @@ import io.github.tki_sor.veilmatics.client.jei.MachineRecipe.Machine;
 import io.github.tki_sor.veilmatics.server.MachinePorts;
 import io.github.tki_sor.veilmatics.server.MachinePortsMenu;
 import io.github.tki_sor.veilmatics.server.RiffleBlock;
+import io.github.tki_sor.veilmatics.simulation.CanopyTrial;
 import io.github.tki_sor.veilmatics.server.MoonInfuserBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.RockCondenserBlock;
@@ -59,9 +60,17 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
             MachinePortsScreen screen, double mouseX, double mouseY) {
         if (screen.draggingFloat()) return List.of();
         var menu = screen.getMenu();
-        if (screen.showingInstruments() && menu.machine() == PortStencil.TANK && menu.courses() > 0
-                && InstrumentArea.COURSES.hit(mouseX, mouseY) && mouseX < 55 + 9 * menu.courses())
-            return List.of(new Catchment(menu.courses(), menu.waterMb() + menu.overheadMb()));
+        if (screen.showingInstruments() && menu.machine() == PortStencil.TANK) {
+            var roof = menu.roof();
+            boolean tile = roof != null && InstrumentArea.APRON.hit(mouseX, mouseY);
+            if (tile || InstrumentArea.COURSES.hit(mouseX, mouseY) && mouseX < 55 + 8 * menu.courses()) {
+                int volume = menu.waterMb() + menu.overheadMb();
+                var plan = roof == null ? new CanopyTrial.Settings(CanopyTrial.DEFAULT_LOW, CanopyTrial.DEFAULT_HIGH,
+                        0, CanopyTrial.Settings.seed(menu.courses(), volume), false) : roof.plan().withWater(volume);
+                var area = tile ? InstrumentArea.APRON.area(0,0) : new Rect2i(55, 23, 8 * menu.courses(), 16);
+                return List.of(new Catchment(plan, roof != null, area));
+            }
+        }
         if (screen.showingInstruments() && menu.machine() == PortStencil.TANK && menu.jacketMistMask() != 0) {
             var seat = Evaporator.at(menu, mouseX, mouseY);
             if (seat.isPresent()) return List.of(seat.get());
@@ -170,15 +179,15 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
         }
     }
 
-    private record Catchment(int courses, int initial) implements IGuiClickableArea {
-        @Override public Rect2i getArea() { return new Rect2i(55, 23, 9 * courses, 16); }
+    private record Catchment(CanopyTrial.Settings plan, boolean surveyed, Rect2i area) implements IGuiClickableArea {
+        @Override public Rect2i getArea() { return area; }
         @Override public void getTooltip(ITooltipBuilder tip) {
-            tip.add(MachineRecipe.text("rain.real", courses, EngineeringUnits.volume(initial)));
-            tip.add(MachineRecipe.text("rain.try"));
+            tip.add(MachineRecipe.text("rain.real", plan.courses(), EngineeringUnits.volume(plan.initial())));
+            tip.add(MachineRecipe.text(surveyed ? "rain.survey" : "rain.try"));
         }
         @Override public void onClick(IFocusFactory ignored, IRecipesGui gui) {
             MachineBook.open(Machine.PUMPING.recipeId("rain_catchment"), page -> {
-                if (page instanceof CanopyPlate roof) roof.startTower(courses, initial);
+                if (page instanceof CanopyPlate roof) roof.startTower(plan);
             });
         }
     }

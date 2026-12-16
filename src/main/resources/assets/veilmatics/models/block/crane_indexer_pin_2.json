@@ -1,0 +1,235 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "#case",
+    "face": "veilmatics:block/crane_indexer_face",
+    "case": "veilmatics:block/crane_indexer_case",
+    "brass": "veilmatics:block/crane_indexer_brass"
+  },
+  "elements": [
+    {
+      "from": [
+        8.82,
+        6.4399999999999995,
+        7.41
+      ],
+      "to": [
+        10.0,
+        7.04,
+        8.59
+      ],
+      "faces": {
+        "down": {
+          "texture": "#brass",
+          "uv": [
+            1,
+            5,
+            7,
+            8
+          ]
+        },
+        "up": {
+          "texture": "#brass",
+          "uv": [
+            3,
+            0,
+            7,
+            1
+          ]
+        },
+        "north": {
+          "texture": "#brass",
+          "uv": [
+            1,
+            5,
+            7,
+            8
+          ]
+        },
+        "south": {
+          "texture": "#brass",
+          "uv": [
+            1,
+            5,
+            7,
+            8
+          ]
+        },
+        "east": {
+          "texture": "#brass",
+          "uv": [
+            1,
+            5,
+            7,
+            8
+          ]
+        },
+        "west": {
+          "texture": "#brass",
+          "uv": [
+            1,
+            5,
+            7,
+            8
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        9.98,
+        6.529999999999999,
+        7.36
+      ],
+      "to": [
+        11.26,
+        7.13,
+        8.64
+      ],
+      "faces": {
+        "down": {
+          "texture": "#brass",
+          "uv": [
+            1,
+            5,
+            7,
+            8
+          ]
+        },
+        "up": {
+          "texture": "#brass",
+          "uv": [
+            3,
+            0,
+            7,
+            1
+          ]
+        },
+        "north": {
+          "texture": "#brass",
+          "uv": [
+            1,
+            5,
+            7,
+            8
+          ]
+        },
+        "south": {
+          "texture": "#brass",
+          "uv": [
+            1,
+            5,
+            7,
+            8
+          ]
+        },
+        "east": {
+          "texture": "#brass",
+          "uv": [
+            1,
+            5,
+            7,
+            8
+          ]
+        },
+        "west": {
+          "texture": "#brass",
+          "uv": [
+            1,
+            5,
+            7,
+            8
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        11.14,
+        6.619999999999999,
+        7.31
+      ],
+      "to": [
+        12.52,
+        7.220000000000001,
+        8.69
+      ],
+      "faces": {
+        "down": {
+          "texture": "#brass",
+          "uv": [
+            0,
+            0,
+            12,
+            4
+          ]
+        },
+        "up": {
+          "texture": "#brass",
+          "uv": [
+            3,
+            10,
+            9,
+            14
+          ]
+        },
+        "north": {
+          "texture": "#brass",
+          "uv": [
+            0,
+            0,
+            12,
+            4
+          ]
+        },
+        "south": {
+          "texture": "#brass",
+          "uv": [
+            0,
+            0,
+            12,
+            4
+          ]
+        },
+        "east": {
+          "texture": "#brass",
+          "uv": [
+            0,
+            0,
+            12,
+            4
+          ]
+        },
+        "west": {
+          "texture": "#brass",
+          "uv": [
+            0,
+            0,
+            12,
+            4
+          ]
+        }
+      }
+    }
+  ],
+  "display": {
+    "gui": {
+      "rotation": [
+        32,
+        225,
+        0
+      ],
+      "translation": [
+        0,
+        2,
+        0
+      ],
+      "scale": [
+        0.79,
+        0.79,
+        0.79
+      ]
+    }
+  }
+}

@@ -22,8 +22,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 /// A five-by-five rooftop, one orientable gutter per tile. The tests here
-/// change only the diagram. An open machine can seed its tower height and
-/// volume but never grants this lesson access to its surroundings.
+/// change only the diagram. An open machine can seed an immutable survey
+/// and water level; this page never queries a world or writes to a machine.
 final class CanopyPlate extends ProcessPlate {
     private static final Identifier PARTS = texture("canopy_parts");
     private static final List<ServiceTag> LINKS = List.of(Route.BUFFER.at(181,24));
@@ -36,7 +36,10 @@ final class CanopyPlate extends ProcessPlate {
     private final Component[] readings = new Component[4];
     private CanopyTrial film;
     private Frame observed;
-    private int seed = Settings.seed(1, DEFAULT_WATER);
+    private static final Settings SAMPLE = new Settings(DEFAULT_LOW, DEFAULT_HIGH,
+            0, Settings.seed(1, DEFAULT_WATER), false);
+    private Settings inspected;
+    private int lastCell, lastTool, afterTurn;
 
     CanopyPlate(MachineRecipe recipe) {
         super(recipe, new Modes(text("rain.rain"), text("rain.storm")), new Track(89,112,108), TICKS);
@@ -49,31 +52,40 @@ final class CanopyPlate extends ProcessPlate {
         builder.addInvisibleIngredients(water.role()).add(water.fluid(), bucket * water.millibuckets() / ProcessWater.BUCKET_MB);
     }
 
-    void startTower(int courses, int waterMb) {
-        seed = Settings.seed(courses, waterMb);
+    void startTower(Settings actual) {
+        preview().roofAtOpen = actual;
         reset();
     }
     private int tool() { return preview().setting(4, TURN); }
     private void reset() {
-        preview().settingAt(0, DEFAULT_LOW);
-        preview().settingAt(1, DEFAULT_HIGH);
-        preview().settingAt(2, 0);
-        preview().settingAt(3, seed);
-        preview().settingAt(4, TURN);
-        selectUpgrade(false);
-        preview().seek(0, now());
-        preview().togglePause(now());
+        var view = preview();
+        view.rainPlan = view.roofAtOpen == null ? SAMPLE : view.roofAtOpen;
+        view.settingAt(4, TURN);
+        selectUpgrade(view.rainPlan.storm());
+        view.seek(0, now());
+        view.togglePause(now());
     }
 
     private CanopyTrial run() {
         var view = preview();
-        int low = view.setting(0, DEFAULT_LOW), high = view.setting(1, DEFAULT_HIGH);
-        int covers = view.setting(2, 0), tower = view.setting(3, seed);
-        var last = film == null ? null : film.plan();
-        if (last == null || last.low() != low || last.high() != high || last.covers() != covers
-                || last.tower() != tower || last.storm() != upgraded())
-            film = new CanopyTrial(new Settings(low, high, covers, tower, upgraded()));
+        var roof = view.rainPlan == null ? SAMPLE : view.rainPlan;
+        if (roof.storm() != upgraded()) roof = view.rainPlan = roof.withStorm(upgraded());
+        if (film == null || film.plan() != roof) film = new CanopyTrial(roof);
         return film;
+    }
+    private Settings change(Settings plan, int key) {
+        return tool() == AWNING ? plan.shade(key) : plan.turn(key);
+    }
+    /// Project just the throughput delta, once per detail pointed at.
+    /// Hovering must never advance, rewind or rebuild the running film.
+    private int after(Settings plan, int key) {
+        if (inspected != plan || lastCell != key || lastTool != tool()) {
+            inspected = plan;
+            lastCell = key;
+            lastTool = tool();
+            afterTurn = change(plan, key).rainRate();
+        }
+        return afterTurn;
     }
     @Override List<ServiceTag> tags() { return LINKS; }
     @Override int keyAt(double x, double y) {
@@ -89,20 +101,15 @@ final class CanopyPlate extends ProcessPlate {
     @Override void pressKey(int key) {
         var p = run().plan();
         if (key >= 0 && key < AREA) {
-            if (tool() == AWNING) preview().settingAt(2, p.shade(key).covers());
-            else {
-                var spun = p.turn(key);
-                preview().settingAt(0, spun.low());
-                preview().settingAt(1, spun.high());
-            }
+            preview().rainPlan = change(p, key);
         } else if (key == TURN || key == AWNING) preview().settingAt(4, key);
         else if (key == RESTORE) reset();
         else if (key == BASE) {
             int volume = p.initial() == 0 ? DEFAULT_WATER : p.initial() < p.capacity() ? p.capacity() : 0;
-            preview().settingAt(3, Settings.seed(p.courses(), volume));
+            preview().rainPlan = p.withWater(volume);
         } else if (key > BASE && key < RATE) {
             int n = key - BASE;
-            preview().settingAt(3, Settings.seed(n == p.courses() ? n-1 : n, p.initial()));
+            preview().rainPlan = p.withCourses(n == p.courses() ? n-1 : n);
         } else if (key >= RATE && key <= RATE+3) {
             // Inspect the last receipt before the tower fills, then its stop.
             var study = run();
@@ -120,7 +127,9 @@ final class CanopyPlate extends ProcessPlate {
         if (run.plan().latched()) return text("rain.shut");
         if (run.exposed() == 0) return text("rain.dry");
         if (q.volume() == run.plan().capacity()) return text("rain.full");
-        if (run.attached() < AREA) return text("rain.stranded", AREA - run.attached());
+        int placed = run.plan().installed();
+        if (run.attached() < placed) return text("rain.stranded", placed - run.attached());
+        if (placed < AREA) return text("rain.openings", AREA - placed);
         return text("rain.collect");
     }
     @Override Component inspectionLabel(double phase) { return Component.literal(run().at(phase).second() + " s"); }
@@ -148,7 +157,15 @@ final class CanopyPlate extends ProcessPlate {
             int x = 6+15*(i%SIDE), y = 23+15*(i/SIDE), d = p.direction(i);
             boolean pours = (pouring & 1 << i) != 0;
             if (i == CENTER) cut(g, x, y, 62+15*(p.latched()?2:pours?3:p.shaded(i)?1:0), 0, 15, 15);
-            else {
+            else if (p.missing(i)) {
+                // Leave a dark open socket; a row of warning signs on a
+                // deliberately small canopy looks like a mechanical fault.
+                g.fill(x, y, x+15, y+15, 0xFF27363D);
+                g.fill(x+1, y+1, x+14, y+14, INK);
+                int color = overKey(i) || (path & 1 << i) != 0 ? GOLD : 0xFF58727C;
+                g.fill(x+4, y+7, x+11, y+8, color);
+                g.fill(x+7, y+4, x+8, y+11, color);
+            } else {
                 cut(g, x, y, 15*d, 15*(!run.connected(i)?2:pours?3:p.shaded(i)?1:0), 15, 15);
                 if (pours) {
                     int dx = x + 7 + DX[d]*step, dy = y + 7 + DY[d]*step;
@@ -166,7 +183,7 @@ final class CanopyPlate extends ProcessPlate {
             if ((path & 1 << i) != 0) {
                 g.fill(x+4, y+12, x+11, y+13, run.connected(i) ? MINT : GOLD);
             }
-            if (run.fault(i)) {
+            if (run.fault(i) && !p.missing(i)) {
                 // Disconnected branches are rust. Only the break or cycle
                 // itself has a gold socket: that is where a repair can start.
                 g.fill(x+10, y+2, x+13, y+7, INK);
@@ -218,11 +235,18 @@ final class CanopyPlate extends ProcessPlate {
         if (k == -1) return;
         if (k < AREA) {
             if (k == CENTER) tip.add(text(p.latched() ? "rain.open" : "rain.close"));
+            else if (p.missing(k)) tip.add(text("rain.gap"));
             else tip.add(text("rain.direction", text(DIRECTIONS[p.direction(k)])));
-            if (!trial.connected(k)) tip.add(text(trial.fault(k) ? "rain.fault" : "rain.cut"));
+            if (p.missing(k)) {
+                if (p.shaded(k)) tip.add(text("rain.roofed_gap"));
+            } else if (!trial.connected(k)) tip.add(text(trial.fault(k) ? "rain.fault" : "rain.cut"));
             else if (p.shaded(k)) tip.add(text("rain.shade"));
             else tip.add(text("rain.gain",flow(drops(p.storm()))));
-            tip.add(text(tool() == AWNING ? "rain.awning" : k==CENTER ? "rain.lock" : "rain.turn"));
+            tip.add(text(tool() == AWNING ? "rain.awning"
+                    : p.missing(k) ? "rain.fit" : k == CENTER ? "rain.lock" : "rain.turn"));
+            int result = after(p,k);
+            if (result != trial.potential())
+                tip.add(text("rain.delta", flow(trial.potential()), flow(result)));
         } else if (k <= RESTORE) {
             tip.add(text(k == TURN ? "rain.spout" : k == AWNING ? "rain.awning" : "rain.reset"));
         } else if (k == BASE) {

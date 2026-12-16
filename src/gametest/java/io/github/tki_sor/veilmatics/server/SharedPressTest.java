@@ -36,19 +36,25 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 @EventBusSubscriber(modid = Veilmatics.MOD_ID)
 public final class SharedPressTest {
     private static final Identifier TEST = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "valley_shared_press");
+    private static final Identifier SLIDE = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "valley_dispatch");
     private static final Identifier SITE = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test");
 
     private SharedPressTest() {}
 
     @SubscribeEvent
     public static void functions(RegisterEvent event) {
-        event.register(Registries.TEST_FUNCTION, registry -> registry.register(TEST, SharedPressTest::check));
+        event.register(Registries.TEST_FUNCTION, registry -> {
+            registry.register(TEST, SharedPressTest::check);
+            registry.register(SLIDE, SharedPressTest::dispatch);
+        });
     }
 
     @SubscribeEvent
     public static void register(RegisterGameTestsEvent event) {
         var data = new TestData<>(event.registerEnvironment(TEST), SITE, 800, 0, true);
         event.registerTest(TEST, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, TEST), data));
+        event.registerTest(SLIDE, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, SLIDE),
+                new TestData<>(event.registerEnvironment(SLIDE), SITE, 80, 0, true)));
     }
 
     private static final int ENERGY = 32_000;
@@ -75,6 +81,49 @@ public final class SharedPressTest {
         var lines = ModuleForecast.evaluate(t.getLevel(), plan);
         t.assertValueEqual(lines.size(), 2, "Two receivers, even with a common press");
         return ModuleForecast.group(lines, i -> plan.parts.get(i).shape().is(MECHANICAL_PRESS.get()));
+    }
+
+    private static void speed(ServerLevel level, BlockPos belt, boolean fast) {
+        level.setBlockAndUpdate(belt, level.getBlockState(belt).setValue(TransportBlock.UPGRADED, fast));
+    }
+
+    private static void dispatch(GameTestHelper t) {
+        var level = t.getLevel();
+        var bed = t.absolutePos(new BlockPos(6, 2, 5));
+        var actor = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "roller"));
+        actor.setPos(Vec3.atBottomCenterOf(bed.south()));
+        WorkshopReach.update(actor.getAttribute(Attributes.BLOCK_INTERACTION_RANGE), true);
+        FittingWing.place(level, bed, 0, true);
+        level.setBlockAndUpdate(bed.west(2), WORKS_CRATE.get().defaultBlockState());
+        belt(level, bed.west(), EAST);
+        speed(level, bed.west(), true);
+        ((TransportBlockEntity)level.getBlockEntity(bed.west())).toggleIntakeMark(level, new ItemStack(IRON_PLATE.get()));
+
+        var first = bed.west(2).north(3);
+        var last = bed.east(2).south(3);
+        var end = bed.east(2);
+        var copper = bed.north(2);
+        belt(level, end, EAST);
+        var slow = ModuleForecast.evaluate(level, ModuleDrawing.capture(actor, first, last)).getFirst();
+        t.assertValueEqual(slow.materialId(), Item.getId(Items.COPPER_INGOT), "Slow copper beats the single chute");
+        t.assertValueEqual(slow.ceilingMilli(), 75_000, "Copper mouth limits the other two lanes");
+
+        speed(level, copper, true);
+        for (boolean fast : new boolean[]{false, true}) {
+            speed(level, end, fast);
+            var plan = ModuleDrawing.capture(actor, first, last);
+            var roll = ModuleForecast.evaluate(level, plan).getFirst();
+            t.assertValueEqual(roll.materialId(), Item.getId(TRANSFER_TRAY_ITEM.get()), "The two-piece output now binds");
+            t.assertValueEqual(roll.ceilingMilli(), 80_000, "The table, not the rubber, meters out the second tray");
+            t.assertTrue(plan.parts.get(roll.limiting()).offset().equals(end.subtract(first)), "Highlight the actual slide");
+        }
+
+        level.setBlockAndUpdate(end, WORKS_CRATE.get().defaultBlockState());
+        var direct = ModuleDrawing.capture(actor, first, last);
+        t.assertTrue(ModuleForecast.evaluate(level, direct).isEmpty(), "Direct storage accepts both at once");
+        t.assertValueEqual(direct.rated.getOrDefault(Item.getId(TRANSFER_TRAY_ITEM.get()), 0).intValue(),
+                120_000, "No external slide charged to the paired table");
+        t.succeed();
     }
 
     private static void check(GameTestHelper t) {

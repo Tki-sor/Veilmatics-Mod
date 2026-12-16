@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "P": "minecraft:redstone_torch",
+    "C": "minecraft:copper_ingot",
+    "S": "veilmatics:shaft",
+    "I": "veilmatics:iron_plate"
+  },
+  "pattern": [
+    " P ",
+    "CSC",
+    " I "
+  ],
+  "result": {
+    "id": "veilmatics:crane_indexer",
+    "count": 1
+  }
+}

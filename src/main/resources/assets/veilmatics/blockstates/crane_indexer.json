@@ -1,0 +1,154 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "veilmatics:block/crane_indexer"
+      }
+    },
+    {
+      "when": {
+        "policy": "0"
+      },
+      "apply": {
+        "model": "veilmatics:block/crane_indexer_policy_0"
+      }
+    },
+    {
+      "when": {
+        "policy": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/crane_indexer_policy_1"
+      }
+    },
+    {
+      "when": {
+        "policy": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/crane_indexer_policy_2"
+      }
+    },
+    {
+      "when": {
+        "berth": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/crane_indexer_pin_0"
+      }
+    },
+    {
+      "when": {
+        "berth": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/crane_indexer_pin_1"
+      }
+    },
+    {
+      "when": {
+        "berth": "3"
+      },
+      "apply": {
+        "model": "veilmatics:block/crane_indexer_pin_2"
+      }
+    },
+    {
+      "when": {
+        "berth": "4"
+      },
+      "apply": {
+        "model": "veilmatics:block/crane_indexer_pin_0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "berth": "5"
+      },
+      "apply": {
+        "model": "veilmatics:block/crane_indexer_pin_1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "berth": "6"
+      },
+      "apply": {
+        "model": "veilmatics:block/crane_indexer_pin_2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "berth": "7"
+      },
+      "apply": {
+        "model": "veilmatics:block/crane_indexer_pin_0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "berth": "8"
+      },
+      "apply": {
+        "model": "veilmatics:block/crane_indexer_pin_1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "berth": "9"
+      },
+      "apply": {
+        "model": "veilmatics:block/crane_indexer_pin_2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "berth": "10"
+      },
+      "apply": {
+        "model": "veilmatics:block/crane_indexer_pin_0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "berth": "11"
+      },
+      "apply": {
+        "model": "veilmatics:block/crane_indexer_pin_1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "berth": "12"
+      },
+      "apply": {
+        "model": "veilmatics:block/crane_indexer_pin_2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "triggered": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/crane_indexer_latched"
+      }
+    },
+    {
+      "when": {
+        "triggered": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/crane_indexer_upraised"
+      }
+    }
+  ]
+}

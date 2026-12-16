@@ -4,7 +4,9 @@ import static io.github.tki_sor.veilmatics.client.process.ProcessArt.*;
 import static io.github.tki_sor.veilmatics.simulation.EngineeringUnits.*;
 import static io.github.tki_sor.veilmatics.simulation.ProcessWater.*;
 
+import io.github.tki_sor.veilmatics.simulation.RainDeck;
 import io.github.tki_sor.veilmatics.simulation.TowerHead;
+import io.github.tki_sor.veilmatics.server.RainSurvey;
 import io.github.tki_sor.veilmatics.client.process.ElectrolysisChamber;
 import io.github.tki_sor.veilmatics.client.process.SteamTurbine;
 import io.github.tki_sor.veilmatics.client.process.Transmission;
@@ -109,6 +111,28 @@ final class HydraulicBench {
         text(g,lit(data),199,row,68,ink);
     }
 
+    /// North up. This shows drainage, not current rainfall: it stays useful
+    /// at night, in dry weather, on a full tower and without the recipe book.
+    private void apron(GuiGraphicsExtractor g, RainSurvey view) {
+        var roof = view.plan();
+        g.fill(87,24,101,38,SHADOW);
+        g.fill(88,25,100,37,STEEL);
+        g.fill(93,23,95,25,PAPER);
+        for (int i = 0; i < RainDeck.AREA; ++i) {
+            int x = 89 + 2 * (i % RainDeck.SIDE), y = 26 + 2 * (i / RainDeck.SIDE);
+            boolean linked = (view.connected() & 1 << i) != 0;
+            int ink = i == RainDeck.CENTER ? (roof.latched() ? RED : GOLD) : roof.missing(i) ? SHADOW
+                    : !linked ? COPPER : roof.shaded(i) ? SILVER : WATER;
+            g.fill(x,y,x+2,y+2,ink);
+        }
+        if (InstrumentArea.APRON.hit(mouseX,mouseY)) {
+            int connected = Integer.bitCount(view.connected());
+            tip = List.of(line("apron", connected, roof.installed()),
+                    line("apron_loss", RainDeck.AREA - roof.installed(), connected - view.working()),
+                    line(view.signal() ? "apron_signal" : roof.latched() ? "apron_shutter" : "apron_key"));
+        }
+    }
+
     private void tank(GuiGraphicsExtractor g, MachinePortsMenu m, int preview) {
         var water = m.waterMb();
         int courses = m.courses(), total = water + m.overheadMb(), capacity = TowerHead.capacity(courses);
@@ -122,26 +146,28 @@ final class HydraulicBench {
         int surfaceColor = m.paused() || room == 0 ? 0xFF6D97AA : WATER;
         // A cut glass tube with a brass float. The darker column is water that
         // cannot be drawn automatically, not empty space below the intake.
-        if (courses > 0) {
+        var roof = m.roof();
+        if (courses > 0 || roof != null) {
             // Course indicators are deliberately separate from the draggable
             // base. Floor and cooling capacity both belong to the jacket.
             text(g, m.editable() ? line("limit") : line("read_only"),32,28,43,amber);
             for (int i = 1; i <= courses; i++) {
-                int x = 55 + 9 * (i - 1);
+                int x = 55 + 8 * (i - 1);
                 int fill = Math.ceilDiv(TowerHead.slice(total, i) * 10, TowerHead.COURSE_MB);
-                g.fill(x,24,x+8,38,SHADOW);
-                g.fill(x+1,25,x+7,37,STEEL);
-                g.fill(x+1,26,x+7,36,INK);
+                g.fill(x,24,x+7,38,SHADOW);
+                g.fill(x+1,25,x+6,37,STEEL);
+                g.fill(x+1,26,x+6,36,INK);
                 if (fill > 0) {
-                    g.fill(x+1,36-fill,x+7,36,BLUE);
-                    g.fill(x+1,36-fill,x+7,37-fill,surfaceColor);
+                    g.fill(x+1,36-fill,x+6,36,BLUE);
+                    g.fill(x+1,36-fill,x+6,37-fill,surfaceColor);
                     g.fill(x+2,36-fill,x+3,36,0x885EC9D5);
                 }
-                if (over(x,23,9,16)) tip = List.of(
+                if (over(x,23,8,16)) tip = List.of(
                         line("course",i,volume(TowerHead.slice(total,i)),volume(TowerHead.COURSE_MB)),
                         line("tower",volume(total),volume(capacity),flow(TowerHead.rate(total))),
                         line("sump",volume(water),volume(RESERVE_MB)));
             }
+            if (roof != null) apron(g,roof);
         } else text(g, m.editable() ? line("limit") : line("read_only"),51,28,80,amber);
         g.fill(u-3,GLASS_TOP-3,v+3,h+3,SHADOW);
         g.fill(u-2,GLASS_TOP-2,v+2,h+2,STEEL);

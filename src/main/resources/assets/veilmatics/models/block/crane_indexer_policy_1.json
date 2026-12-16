@@ -1,0 +1,149 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "#case",
+    "face": "veilmatics:block/crane_indexer_face",
+    "case": "veilmatics:block/crane_indexer_case",
+    "brass": "veilmatics:block/crane_indexer_brass"
+  },
+  "elements": [
+    {
+      "from": [
+        9.85,
+        5.7,
+        13.7
+      ],
+      "to": [
+        12.15,
+        6.5,
+        14.95
+      ],
+      "faces": {
+        "up": {
+          "texture": "#brass",
+          "uv": [
+            3,
+            0,
+            7,
+            1
+          ]
+        },
+        "north": {
+          "texture": "#brass",
+          "uv": [
+            0,
+            0,
+            12,
+            4
+          ]
+        },
+        "south": {
+          "texture": "#brass",
+          "uv": [
+            0,
+            0,
+            12,
+            4
+          ]
+        },
+        "east": {
+          "texture": "#brass",
+          "uv": [
+            0,
+            0,
+            12,
+            4
+          ]
+        },
+        "west": {
+          "texture": "#brass",
+          "uv": [
+            0,
+            0,
+            12,
+            4
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        10.35,
+        6.5,
+        13.9
+      ],
+      "to": [
+        11.65,
+        7.2,
+        14.9
+      ],
+      "faces": {
+        "up": {
+          "texture": "#brass",
+          "uv": [
+            3,
+            0,
+            7,
+            1
+          ]
+        },
+        "north": {
+          "texture": "#brass",
+          "uv": [
+            3,
+            0,
+            7,
+            1
+          ]
+        },
+        "south": {
+          "texture": "#brass",
+          "uv": [
+            3,
+            0,
+            7,
+            1
+          ]
+        },
+        "east": {
+          "texture": "#brass",
+          "uv": [
+            3,
+            0,
+            7,
+            1
+          ]
+        },
+        "west": {
+          "texture": "#brass",
+          "uv": [
+            3,
+            0,
+            7,
+            1
+          ]
+        }
+      }
+    }
+  ],
+  "display": {
+    "gui": {
+      "rotation": [
+        32,
+        225,
+        0
+      ],
+      "translation": [
+        0,
+        2,
+        0
+      ],
+      "scale": [
+        0.79,
+        0.79,
+        0.79
+      ]
+    }
+  }
+}

@@ -8,6 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -29,7 +30,11 @@ import org.jspecify.annotations.Nullable;
 @EventBusSubscriber(modid = Veilmatics.MOD_ID)
 public final class MachinePortsMenu extends AbstractContainerMenu {
     public static final MenuType<MachinePortsMenu> TYPE = IMenuTypeExtension.create(
-            (id,inventory,buffer) -> new MachinePortsMenu(id,null,BlockPos.ZERO,null,0));
+            (id,inventory,buffer) -> {
+                var menu = new MachinePortsMenu(id,null,BlockPos.ZERO,null,0);
+                menu.roof = RainSurvey.read(buffer);
+                return menu;
+            });
     private static final PortStencil[] MACHINES = PortStencil.values();
     private static final Direction[] FACES = Direction.values();
     private static final int MODEL = 0, FRONT = 1, DRAWING = 2, SERIAL = 4, MAY_EDIT = 5,
@@ -54,6 +59,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     private final @Nullable ServerLevel origin;
     private final @Nullable MachinePorts starting;
     private @Nullable MachinePorts seen;
+    private @Nullable RainSurvey roof;
     private ItemStack display = ItemStack.EMPTY;
 
     @SubscribeEvent
@@ -80,7 +86,18 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         var ports = MachinePorts.resolve(level,pos,state);
         if (ports.type() == null || row < 0 || row >= ports.type().roles().size()) return false;
         return player.openMenu(new SimpleMenuProvider((id,inv,who) ->
-                new MachinePortsMenu(id, player, pos, ports, direct ? row | 0x40 : row),state.getBlock().getName())).isPresent();
+                new MachinePortsMenu(id, player, pos, ports, direct ? row | 0x40 : row),state.getBlock().getName()) {
+            @Override public void writeClientSideData(ServerPlayer viewer, AbstractContainerMenu menu,
+                                                      RegistryFriendlyByteBuf out) {
+                // One compact snapshot for a permitted tank only. Never poll
+                // 25 columns from collect(), which also runs on ordinary pumps.
+                if (menu instanceof MachinePortsMenu bench && viewer == player
+                        && bench.machine() == PortStencil.TANK && bench.editable()) {
+                    var survey = RainSurvey.take(level, pos, bench.courses());
+                    if (survey != null) survey.write(out);
+                }
+            }
+        }).isPresent();
     }
 
     private MachinePortsMenu(int id, @Nullable ServerPlayer owner, BlockPos pos, @Nullable MachinePorts ports, int row) {
@@ -556,6 +573,10 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     public int programCode() { return data.get(PROGRAM); }
     public int crankJ() { return programCode() % Electrical.PUMP_J; }
     public int releaseMark() { return programCode() / Electrical.PUMP_J; }
+    public @Nullable RainSurvey roof() {
+        return roof != null && editable() && machine() == PortStencil.TANK
+                && roof.plan().courses() == courses() ? roof : null;
+    }
     public int courses() { return machine() == PortStencil.TANK ? data.get(COURSES) : 0; }
     public int overheadMb() { return machine() == PortStencil.TANK ? data.get(COLUMN) : 0; }
     public int waterMb() { return data.get(WATER); }

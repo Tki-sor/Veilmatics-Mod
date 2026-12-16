@@ -21,7 +21,7 @@ CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "shaft_fork", "fluid_pipe", "saddle_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
           "mill_floor", "bay_panel", "azimuth_tile",
           "pier_column", "gallery_truss", "gallery_steps",
-          "service_deck", "guard_rail", "work_lamp", "heron_lamp", "spur_arm", "yard_light", "yard_lens", "line_semaphore", "call_board", "indicator_rod", "flap_board", "shift_clock", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "witness_relay", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "dispatch_table", "case_roller", "transfer_tray", "weigh_pan", "picker_arm", "lot_gate", "shuttle_dock", "ropeway_station", "rope_mast", "point_stand", "jig_table", "locator_table", "route_flag", "die_drum", "deviation_relay", "demand_feeder", "stock_carousel", "penstock")
+          "service_deck", "guard_rail", "work_lamp", "heron_lamp", "spur_arm", "yard_light", "yard_lens", "line_semaphore", "call_board", "indicator_rod", "flap_board", "shift_clock", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "witness_relay", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "crane_indexer", "dispatch_table", "case_roller", "transfer_tray", "weigh_pan", "picker_arm", "lot_gate", "shuttle_dock", "ropeway_station", "rope_mast", "point_stand", "jig_table", "locator_table", "route_flag", "die_drum", "deviation_relay", "demand_feeder", "stock_carousel", "penstock")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
 PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "fin_bank", "dose_meter", "float_switch", "shuttle_valve",
                       "relay_pump", "lava_ladle", "thermopile", "stock_gate", "riffle_table", "swage_mill", "landing_head", "pairing_drum", "crane_rail", "bander", "picking_bench")
@@ -754,6 +754,11 @@ def check_blockstates():
     for name in ("ropeway_station", "rope_mast"):
         horizontal(name, lambda crown: [name if crown else name + "_open"], crown=boolean)
     horizontal("bridge_crane", lambda: ["bridge_crane"])
+    compare("crane_indexer", lambda policy, berth, triggered: [
+        rotation("crane_indexer"), rotation(f"crane_indexer_policy_{policy}"),
+        rotation("crane_indexer_upraised" if triggered else "crane_indexer_latched"),
+    ] + ([rotation(f"crane_indexer_pin_{(berth-1) % 3}", y=90 * ((berth-1) // 3))] if berth else []),
+            policy=range(3), berth=range(13), triggered=boolean)
     compare("crane_stop", lambda axis, triggered, collect, drop: [
         rotation("crane_stop", y=90 if axis == "x" else 0),
         rotation(("crane_stop_pickup_sent" if triggered else "crane_stop_pickup")
@@ -984,6 +989,8 @@ def check_recipes(client_files):
                             "veilmatics:arcane_chip": 1, "veilmatics:steel_plate": 2}),
         "pallet_rack": Counter({"minecraft:barrel": 2, "veilmatics:shaft": 2,
                                 "veilmatics:iron_plate": 2, "veilmatics:steel_plate": 1}),
+        "crane_indexer": Counter({"minecraft:redstone_torch": 1, "minecraft:copper_ingot": 2,
+                                  "veilmatics:shaft": 1, "veilmatics:iron_plate": 1}),
         "crane_stop": Counter({"minecraft:glass": 1, "minecraft:copper_ingot": 2,
                                "veilmatics:stock_sensor": 1, "veilmatics:iron_plate": 1}),
         "moon_post": Counter({"veilmatics:arcane_chip": 1, "veilmatics:moon_steel": 2,
