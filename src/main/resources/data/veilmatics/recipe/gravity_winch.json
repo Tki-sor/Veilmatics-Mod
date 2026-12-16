@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "veilmatics:power_cable",
+    "S": "veilmatics:steel_plate",
+    "E": "veilmatics:etched_crystal",
+    "M": "veilmatics:electric_motor",
+    "P": "veilmatics:shaft"
+  },
+  "pattern": [
+    "SSS",
+    "CEC",
+    "PMP"
+  ],
+  "result": {
+    "id": "veilmatics:gravity_winch",
+    "count": 1
+  }
+}

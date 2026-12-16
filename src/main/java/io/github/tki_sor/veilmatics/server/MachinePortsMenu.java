@@ -170,7 +170,17 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         }
         put(LOAD,PowerCircuit.actualW(level,site));
         put(DEMAND,PowerCircuit.requestedW(level,site));
-        put(STOCK,EnergyBuffer.storedJ(level,site,state));
+        if (state.getBlock() instanceof GravityWinchBlock && TransportBlockEntity.present(level, site) instanceof Counterweight winch) {
+            var rack = winch.rack(level);
+            var phase = winch.state(level, rack);
+            data.set(PROGRAM, phase.encode(rack));
+            put(STOCK, winch.joules());
+            int lifting = winch.liftW(level.getGameTime());
+            if (lifting > 0) {
+                put(LOAD, lifting);
+                put(DEMAND, lifting);
+            }
+        } else put(STOCK,EnergyBuffer.storedJ(level,site,state));
         data.set(MAY_EDIT,MachinePorts.permitted(owner,level,site) ? 1 : 0);
         if (state.getBlock() instanceof ShuttleValveBlock)
             data.set(PROGRAM, state.getValue(ShuttleValveBlock.POWERED) ? 1 : 0);
@@ -220,7 +230,10 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             put(DELIVERY, buffer == null ? 0 : buffer.recent(level.getGameTime(), false));
             data.set(SIGNAL, SurgeTankBlock.paused(level, site) ? 1 : 0);
             if (state.getBlock() instanceof SurgeTankBlock && buffer != null) {
-                put(HEAT, buffer.jacket(level).heatJ());
+                var jacket = buffer.jacket(level);
+                put(HEAT, jacket.heatJ());
+                // Tanks have no recipe: six low bits mark exchanger positions, then their shared air paths.
+                data.set(PROGRAM, buffer.finRoots() | (jacket.ducts() << 6));
                 data.set(AIR, readJacket(level, site));
             }
             if (state.getBlock() instanceof SteamGeneratorBlock)
@@ -391,6 +404,9 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     }
 
     public int jacketVentMask() { return data.get(AIR) & 63; }
+    public int jacketFinMask() { return machine() == PortStencil.TANK ? programCode() & 63 : 0; }
+    public int jacketDucts() { return machine() == PortStencil.TANK ? programCode() >>> 6 & 63 : 0; }
+    public int jacketFinDiagram() { return JacketFaces.diagram((data.get(AIR) & ~63) | jacketFinMask()); }
     public int jacketDiagram() { return JacketFaces.diagram(data.get(AIR)); }
     public int relayGear() { return machine() == PortStencil.RELAY ? data.get(FLOOR) : -1; }
     public int drawBudgetMb() { return machine() == PortStencil.RELAY ? read(DRAW_BUDGET) : -1; }

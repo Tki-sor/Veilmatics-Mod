@@ -547,6 +547,7 @@ public final class Fieldbook {
             if (item==ContentRegistry.STOCK_SENSOR_ITEM.get()) return STOCK;
             if (item==ContentRegistry.POWER_DISCONNECT_ITEM.get() || item==ContentRegistry.FEEDER_GOVERNOR_ITEM.get()
                     || item==ContentRegistry.SUPPLY_YOKE_ITEM.get() || item==ContentRegistry.SPAN_MAST_ITEM.get()
+                    || item==ContentRegistry.GRAVITY_WINCH_ITEM.get() || item==ContentRegistry.WEIGHT_FRAME_ITEM.get()
                     || item==ContentRegistry.POWER_ACCUMULATOR_ITEM.get()) return POWER;
             if (item==ContentRegistry.MOON_CELL_GENERATOR_ITEM.get()) return CELLS;
             if (item==ContentRegistry.METERED_FEEDER_ITEM.get()

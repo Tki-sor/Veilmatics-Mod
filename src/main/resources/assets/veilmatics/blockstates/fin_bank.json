@@ -1,0 +1,22 @@
+{
+  "multipart": [
+    {"when":{"facing":"north"},"apply":{"model":"veilmatics:block/fin_bank"}},
+    {"when":{"facing":"north","draft":"1|2"},"apply":{"model":"veilmatics:block/fin_bank_strip_1"}},
+    {"when":{"facing":"north","draft":"2"},"apply":{"model":"veilmatics:block/fin_bank_strip_2"}},
+    {"when":{"facing":"east"},"apply":{"model":"veilmatics:block/fin_bank","y":90}},
+    {"when":{"facing":"east","draft":"1|2"},"apply":{"model":"veilmatics:block/fin_bank_strip_1","y":90}},
+    {"when":{"facing":"east","draft":"2"},"apply":{"model":"veilmatics:block/fin_bank_strip_2","y":90}},
+    {"when":{"facing":"south"},"apply":{"model":"veilmatics:block/fin_bank","y":180}},
+    {"when":{"facing":"south","draft":"1|2"},"apply":{"model":"veilmatics:block/fin_bank_strip_1","y":180}},
+    {"when":{"facing":"south","draft":"2"},"apply":{"model":"veilmatics:block/fin_bank_strip_2","y":180}},
+    {"when":{"facing":"west"},"apply":{"model":"veilmatics:block/fin_bank","y":270}},
+    {"when":{"facing":"west","draft":"1|2"},"apply":{"model":"veilmatics:block/fin_bank_strip_1","y":270}},
+    {"when":{"facing":"west","draft":"2"},"apply":{"model":"veilmatics:block/fin_bank_strip_2","y":270}},
+    {"when":{"facing":"up"},"apply":{"model":"veilmatics:block/fin_bank","x":270}},
+    {"when":{"facing":"up","draft":"1|2"},"apply":{"model":"veilmatics:block/fin_bank_strip_1","x":270}},
+    {"when":{"facing":"up","draft":"2"},"apply":{"model":"veilmatics:block/fin_bank_strip_2","x":270}},
+    {"when":{"facing":"down"},"apply":{"model":"veilmatics:block/fin_bank","x":90}},
+    {"when":{"facing":"down","draft":"1|2"},"apply":{"model":"veilmatics:block/fin_bank_strip_1","x":90}},
+    {"when":{"facing":"down","draft":"2"},"apply":{"model":"veilmatics:block/fin_bank_strip_2","x":90}}
+  ]
+}

@@ -15,16 +15,16 @@ DATA = ROOT / "data/veilmatics"
 ELECTRIC = ("steam_generator", "power_cable", "electrolysis_cell", "arcane_assembler")
 EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "mechanical_press", "shaft",
                 "water_wheel", "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
-CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "supply_yoke", "span_mast", "powered_mine", "power_accumulator", "tally_counter", "stock_sensor", "moon_cell_generator",
+CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "supply_yoke", "span_mast", "gravity_winch", "weight_frame", "powered_mine", "power_accumulator", "tally_counter", "stock_sensor", "moon_cell_generator",
           "metered_feeder", "electric_motor", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge",
           "ridge_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "surge_tank",
           "service_deck", "guard_rail", "work_lamp", "line_semaphore", "call_board", "gap_watch", "pallet_rack", "stacker", "cam_drum", "bridge_crane", "crane_stop")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
-PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "dose_meter", "float_switch", "shuttle_valve",
-                      "relay_pump", "stock_gate", "landing_head", "pairing_drum", "crane_rail")
+PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "fin_bank", "dose_meter", "float_switch", "shuttle_valve",
+                      "relay_pump", "stock_gate", "landing_head", "pairing_drum", "crane_rail", "bander")
 BLOCKS = (*CRAFTED_BLOCKS, *PLACEMENT_VARIANTS)
 ITEMS = ("iron_plate", "moon_steel", "steel_plate", "moon_cell", "charged_moon_cell", "moon_drive", "etched_crystal",
-         "arcane_chip", "resonant_flux", "geologic_sampler", "power_probe", "punched_strip")
+         "arcane_chip", "resonant_flux", "geologic_sampler", "power_probe", "punched_strip", "parcel")
 DIRECTIONS = ("north", "east", "south", "west")
 
 
@@ -57,6 +57,10 @@ def check_sprite(path):
         require((width, height) == (16, frames * 16), f"Wrong conveyor cadence: {path}")
         animation = load(path.with_suffix(".png.mcmeta")).get("animation")
         require(animation == {"frametime": 1, "interpolate": False}, f"Wrong conveyor metadata: {path}")
+    elif path.stem == "fin_current":
+        require((width, height) == (16, 128), f"Expected eight header frames: {path}")
+        animation = load(path.with_suffix(".png.mcmeta")).get("animation")
+        require(animation == {"frametime": 3, "interpolate": False}, f"Wrong header cadence: {path}")
     elif path.stem == "lunarium_focus":
         require((width, height) == (16, 160), f"Expected one 10-tick optical sweep: {path}")
         animation = load(path.with_suffix(".png.mcmeta")).get("animation")
@@ -345,6 +349,11 @@ def check_blockstates():
     ], charge=range(9))
     horizontal("electric_motor", lambda work: ["electric_motor" + ("_reserve" if work else "")], work=range(18))
     horizontal("flywheel_starter", lambda stage: ["flywheel_starter"], stage=range(7))
+    horizontal("gravity_winch", lambda: ["gravity_winch"])
+    compare("weight_frame", lambda head, pinned, released: [
+        rotation("weight_frame"), *([rotation("weight_frame_head")] if head else []),
+        *([rotation("weight_frame_free" if released else "weight_frame_catch")] if pinned else []),
+    ], head=boolean, pinned=boolean, released=boolean)
     horizontal("span_mast", lambda receive, foot, load: [
         "span_mast", "span_mast_receive" if receive else "span_mast_send",
         "span_mast_foot" if foot else "span_mast_local", f"span_mast_level_{load}"
@@ -416,6 +425,7 @@ def check_blockstates():
     ], spent=boolean, rear_bore=boolean, sorting=boolean)
     horizontal("relay_pump", lambda gear: ["relay_pump"], gear=range(3))
     horizontal("stacker", lambda: ["stacker"])
+    horizontal("bander", lambda: ["bander"])
     horizontal("pallet_rack", lambda bays: [
         "pallet_rack", *[f"pallet_rack_tier_{i}" for i in range(1, bays + 1)]
     ], bays=range(4))
@@ -484,6 +494,10 @@ def check_blockstates():
     ], span=boolean, joint=("auto", "sealed", "along_x", "along_y", "along_z", *(f"skip_{side}" for side in branches)),
             **{side: boolean for side in branches})
     compare("surge_tank", lambda: [rotation("surge_tank")])
+    compare("fin_bank", lambda facing, draft: [
+        rotation("fin_bank", *branches[facing]),
+        *(rotation(f"fin_bank_strip_{i}", *branches[facing]) for i in range(1, draft + 1)),
+    ], facing=branches, draft=range(3))
     compare("pipe_stand", lambda facing, seat, waterlogged: [
         rotation("pipe_stand", *branches[facing]),
         *([] if seat in ("none", "throat") else [rotation("pipe_stand_" + seat, *branches[facing])]),
@@ -652,6 +666,7 @@ def check_recipes(client_files):
         **{name: (f"veilmatics:{name}", 1) for name in (*CRAFTED_BLOCKS, "geologic_sampler", "power_probe")},
         "belt": ("veilmatics:belt", 6), "power_cable": ("veilmatics:power_cable", 8),
         "span_mast": ("veilmatics:span_mast", 2),
+        "weight_frame": ("veilmatics:weight_frame", 2),
         "fluid_pipe": ("veilmatics:fluid_pipe", 8),
         "service_deck": ("veilmatics:service_deck", 16),
         "guard_rail": ("veilmatics:guard_rail", 12),

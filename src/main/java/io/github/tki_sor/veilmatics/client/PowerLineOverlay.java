@@ -353,7 +353,7 @@ public final class PowerLineOverlay {
         var block = level.getBlockState(pos).getBlock();
         return block instanceof PowerCableBlock || block instanceof PowerDisconnectBlock
                 || block == ContentRegistry.FEEDER_GOVERNOR.get() || block == ContentRegistry.SUPPLY_YOKE.get()
-                || block == ContentRegistry.SPAN_MAST.get()
+                || block == ContentRegistry.SPAN_MAST.get() || block == ContentRegistry.GRAVITY_WINCH.get()
                 || block == ContentRegistry.STEAM_GENERATOR.get() || block == ContentRegistry.MOON_CELL_GENERATOR.get();
     }
 

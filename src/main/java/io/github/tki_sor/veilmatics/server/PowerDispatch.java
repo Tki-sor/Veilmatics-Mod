@@ -25,6 +25,8 @@ final class PowerDispatch {
     private final int demand;
     private final int rating;
     private final int priority;
+    private final boolean windOnly;
+    private final boolean charging;
     private final boolean commit;
     private @Nullable Long2IntOpenHashMap preview;
     private int received;
@@ -70,12 +72,18 @@ final class PowerDispatch {
         this.owner = load.asLong();
         this.demand = Math.min(demand, PowerWindow.LINE_J);
         this.rating = Math.min(rating, PowerWindow.LINE_J);
-        this.priority = level.getBlockState(load).getBlock() instanceof PowerAccumulatorBlock ? -1 : 0;
+        var destination = level.getBlockState(load).getBlock();
+        boolean lifting = destination instanceof GravityWinchBlock;
+        this.charging = lifting || destination instanceof PowerAccumulatorBlock;
+        /// Preserve the caller's wind-only contract across one overhead span.
+        var client = destination instanceof SpanMastBlock ? PowerCableBlock.loaded(level, inventoryOwner) : null;
+        this.windOnly = lifting || client != null && client.getBlock() instanceof GravityWinchBlock;
+        this.priority = charging || windOnly ? -1 : 0;
         this.commit = commit;
     }
 
     int finish() {
-        if (commit && priority >= 0) {
+        if (commit && !charging) {
             grid.record(load, now, owner, rating, demand, received, priority);
             if (received < demand) GridObservers.shortfall(level, load, demand - received);
         }
@@ -101,6 +109,7 @@ final class PowerDispatch {
 
     boolean visit(Link link, BlockPos pos, BlockState source, Direction output) {
         boolean wind = source.getBlock() instanceof RidgeTurbineBlock;
+        if (windOnly && !wind && !SpanMastBlock.supplies(source)) return false;
         int sourceJ = wind ? windStep() : PowerWindow.LINE_J;
         elect(link);
         boolean protectedSource = governedLength != Integer.MAX_VALUE;
@@ -116,6 +125,8 @@ final class PowerDispatch {
             } else if (SpanMastBlock.supplies(source)) {
                 supplied = SpanMastBlock.deliver(level, pos, source, output, available,
                         commit, inventoryOwner, reserved);
+            } else if (source.getBlock() instanceof GravityWinchBlock) {
+                supplied = GravityWinchBlock.release(level, pos, source, output, available, false, commit);
             } else if (source.getBlock() instanceof PowerAccumulatorBlock) {
                 supplied = PowerAccumulatorBlock.release(level, pos, source, output, available, commit);
             } else {

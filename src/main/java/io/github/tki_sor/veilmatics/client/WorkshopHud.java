@@ -224,6 +224,8 @@ public final class WorkshopHud {
             }
         } else if (block instanceof PalletFrameBlock) {
             facing = hud("stacker_guide", hud(state.getValue(BlockStateProperties.HORIZONTAL_FACING).getSerializedName()));
+        } else if (block == ContentRegistry.BANDER.get()) {
+            facing = hud("bander_out", hud(state.getValue(BlockStateProperties.HORIZONTAL_FACING).getSerializedName()));
         } else if (block == ContentRegistry.STOCK_GATE.get()) {
             facing = hud("gate_faces", hud(state.getValue(BlockStateProperties.FACING).getSerializedName()));
         } else if (PlanPlacement.readsStock(state)) {

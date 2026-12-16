@@ -28,6 +28,9 @@ import io.github.tki_sor.veilmatics.server.PowerDisconnectBlock;
 import io.github.tki_sor.veilmatics.server.FeederGovernorBlock;
 import io.github.tki_sor.veilmatics.server.SupplyYokeBlock;
 import io.github.tki_sor.veilmatics.server.MastHead;
+import io.github.tki_sor.veilmatics.server.GravityWinchBlock;
+import io.github.tki_sor.veilmatics.server.WeightFrameBlock;
+import io.github.tki_sor.veilmatics.server.Counterweight;
 import io.github.tki_sor.veilmatics.server.SpanMastBlock;
 import io.github.tki_sor.veilmatics.server.PoweredMineBlock;
 import io.github.tki_sor.veilmatics.server.RidgeTurbineBlock;
@@ -41,6 +44,7 @@ import io.github.tki_sor.veilmatics.server.ShuttleValveBlock;
 import io.github.tki_sor.veilmatics.server.FloatSwitch;
 import io.github.tki_sor.veilmatics.server.FloatSwitchBlock;
 import io.github.tki_sor.veilmatics.server.LandingHeadBlock;
+import io.github.tki_sor.veilmatics.server.FinBankBlock;
 import io.github.tki_sor.veilmatics.server.PipeStandBlock;
 import io.github.tki_sor.veilmatics.server.ServiceDeckBlock;
 import io.github.tki_sor.veilmatics.server.CraneRailBlock;
@@ -69,6 +73,9 @@ import net.minecraft.world.level.biome.BiomeSource;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock;
 import io.github.tki_sor.veilmatics.server.MeteredFeederBlock;
 import io.github.tki_sor.veilmatics.server.PowerProbeItem;
+import io.github.tki_sor.veilmatics.server.ParcelItem;
+import io.github.tki_sor.veilmatics.server.BandingBlock;
+import io.github.tki_sor.veilmatics.server.BandingEntity;
 import io.github.tki_sor.veilmatics.server.MoonCellGeneratorBlock;
 import io.github.tki_sor.veilmatics.server.MoonInfuserBlock;
 import io.github.tki_sor.veilmatics.server.MoonResonatorBlock;
@@ -223,6 +230,15 @@ public final class ContentRegistry {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MastHead>> MAST_HEAD =
             ENTITIES.register("mast_head", () -> new BlockEntityType<>(MastHead::new, SPAN_MAST.get()));
 
+    public static final DeferredBlock<GravityWinchBlock> GRAVITY_WINCH = BLOCKS.registerBlock(
+            "gravity_winch", GravityWinchBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> GRAVITY_WINCH_ITEM = ITEMS.registerSimpleBlockItem(GRAVITY_WINCH);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<Counterweight>> COUNTERWEIGHT =
+            ENTITIES.register("counterweight", () -> new BlockEntityType<>(Counterweight::new, GRAVITY_WINCH.get()));
+    public static final DeferredBlock<WeightFrameBlock> WEIGHT_FRAME = BLOCKS.registerBlock(
+            "weight_frame", WeightFrameBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> WEIGHT_FRAME_ITEM = ITEMS.registerSimpleBlockItem(WEIGHT_FRAME);
+
     public static final DeferredBlock<PoweredMineBlock> POWERED_MINE = BLOCKS.registerBlock(
             "powered_mine", PoweredMineBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> POWERED_MINE_ITEM = ITEMS.registerSimpleBlockItem(POWERED_MINE);
@@ -253,6 +269,11 @@ public final class ContentRegistry {
             "moon_cell_generator", MoonCellGeneratorBlock::new, ContentRegistry::machine);
     public static final DeferredItem<BlockItem> MOON_CELL_GENERATOR_ITEM = ITEMS.registerSimpleBlockItem(MOON_CELL_GENERATOR);
 
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<ParcelItem.Lot>> PARCEL_LOT =
+            COMPONENTS.registerComponentType("parcel_lot", p -> p.persistent(ParcelItem.Lot.CODEC)
+                    .networkSynchronized(ParcelItem.Lot.STREAM));
+    public static final DeferredItem<ParcelItem> PARCEL =
+            ITEMS.registerItem("parcel", ParcelItem::new, p -> p.stacksTo(1));
     public static final DeferredItem<PowerProbeItem> POWER_PROBE =
             ITEMS.registerItem("power_probe", PowerProbeItem::new, p -> p.stacksTo(1));
 
@@ -297,6 +318,9 @@ public final class ContentRegistry {
                     POWERED_MINE.get(), AMETHYST_COLLECTOR.get(), MOON_CELL_GENERATOR.get(),
                     MOON_RESONATOR.get()));
 
+    public static final DeferredBlock<FinBankBlock> FIN_BANK = BLOCKS.registerBlock(
+            "fin_bank", FinBankBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> FIN_BANK_ITEM = ITEMS.registerSimpleBlockItem(FIN_BANK);
     public static final DeferredBlock<PipeStandBlock> PIPE_STAND = BLOCKS.registerBlock(
             "pipe_stand", PipeStandBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> PIPE_STAND_ITEM = ITEMS.registerSimpleBlockItem(PIPE_STAND);
@@ -345,6 +369,11 @@ public final class ContentRegistry {
             p -> machine(p).noOcclusion().lightLevel(state -> state.getValue(WorkLampBlock.LIT) ? 14 : 0));
     public static final DeferredItem<BlockItem> WORK_LAMP_ITEM = ITEMS.registerSimpleBlockItem(WORK_LAMP);
 
+    public static final DeferredBlock<BandingBlock> BANDER = BLOCKS.registerBlock(
+            "bander", BandingBlock::new, properties -> machine(properties).noOcclusion());
+    public static final DeferredItem<BlockItem> BANDER_ITEM = ITEMS.registerSimpleBlockItem(BANDER);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BandingEntity>> BANDING_DRIVE =
+            ENTITIES.register("banding_drive", () -> new BlockEntityType<>(BandingEntity::new, BANDER.get()));
     public static final DeferredBlock<StackerBlock> STACKER = BLOCKS.registerBlock(
             "stacker", StackerBlock::new, properties -> machine(properties).noOcclusion());
     public static final DeferredItem<BlockItem> STACKER_ITEM = ITEMS.registerSimpleBlockItem(STACKER);
@@ -413,6 +442,7 @@ public final class ContentRegistry {
                     output.accept(SHAFT_CLUTCH_ITEM.get());
                     output.accept(SHAFT_ELBOW_ITEM.get());
                     output.accept(MECHANICAL_PRESS_ITEM.get());
+                    output.accept(BANDER_ITEM.get());
                     output.accept(IRON_PLATE.get());
                     output.accept(MOON_INFUSER_ITEM.get());
                     output.accept(MOON_STEEL.get());
@@ -434,6 +464,7 @@ public final class ContentRegistry {
                     output.accept(RIVER_PUMP_ITEM.get());
                     output.accept(RELAY_PUMP_ITEM.get());
                     output.accept(PIPE_STAND_ITEM.get());
+                    output.accept(FIN_BANK_ITEM.get());
                     output.accept(SERVICE_DECK_ITEM.get());
                     output.accept(CRANE_RAIL_ITEM.get());
                     output.accept(BRIDGE_CRANE_ITEM.get());
@@ -460,6 +491,8 @@ public final class ContentRegistry {
                     output.accept(FEEDER_GOVERNOR_ITEM.get());
                     output.accept(SUPPLY_YOKE_ITEM.get());
                     output.accept(SPAN_MAST_ITEM.get());
+                    output.accept(GRAVITY_WINCH_ITEM.get());
+                    output.accept(WEIGHT_FRAME_ITEM.get());
                     output.accept(ELECTROLYSIS_CELL_ITEM.get());
                     output.accept(ETCHED_CRYSTAL.get());
                     output.accept(ARCANE_CHIP.get());

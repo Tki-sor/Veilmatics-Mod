@@ -79,12 +79,16 @@ public final class PowerProbeItem extends Item {
         if (source.isEmpty() || !source.getComponentsPatch().isEmpty()) return null;
         if (source.is(ContentRegistry.RIVER_PUMP_ITEM.get())) return ContentRegistry.RELAY_PUMP_ITEM.get();
         if (source.is(ContentRegistry.RELAY_PUMP_ITEM.get())) return ContentRegistry.RIVER_PUMP_ITEM.get();
+        if (source.is(Items.IRON_TRAPDOOR)) return ContentRegistry.FIN_BANK_ITEM.get();
+        if (source.is(ContentRegistry.FIN_BANK_ITEM.get())) return Items.IRON_TRAPDOOR;
         if (source.is(Items.PISTON)) return ContentRegistry.SHUTTLE_VALVE_ITEM.get();
         if (source.is(ContentRegistry.SHUTTLE_VALVE_ITEM.get())) return Items.PISTON;
         if (source.is(Items.REPEATER)) return ContentRegistry.FLOAT_SWITCH_ITEM.get();
         if (source.is(ContentRegistry.FLOAT_SWITCH_ITEM.get())) return Items.REPEATER;
         if (source.is(Items.COMPARATOR)) return ContentRegistry.DOSE_METER_ITEM.get();
         if (source.is(ContentRegistry.DOSE_METER_ITEM.get())) return Items.COMPARATOR;
+        if (source.is(ContentRegistry.MECHANICAL_PRESS_ITEM.get())) return ContentRegistry.BANDER_ITEM.get();
+        if (source.is(ContentRegistry.BANDER_ITEM.get())) return ContentRegistry.MECHANICAL_PRESS_ITEM.get();
         if (source.is(ContentRegistry.SPLITTER_ITEM.get())) return ContentRegistry.PAIRING_DRUM_ITEM.get();
         if (source.is(ContentRegistry.PAIRING_DRUM_ITEM.get())) return ContentRegistry.SPLITTER_ITEM.get();
         if (source.is(ContentRegistry.STOCK_SENSOR_ITEM.get())) return ContentRegistry.STOCK_GATE_ITEM.get();
@@ -156,7 +160,8 @@ public final class PowerProbeItem extends Item {
                 player.sendOverlayMessage(endpoint instanceof TransportBlockEntity node
                         && node.getType() == ContentRegistry.TRANSPORT.get() && node.getBlockState() == target
                         ? node.observeDeliveries(server) : Component.translatable(STATUS + "unloaded"));
-            } else if (local != null && (!circuit || secondary || local instanceof SpanMastBlock)) {
+            } else if (local != null && (!circuit || secondary
+                    || local instanceof SpanMastBlock || local instanceof GravityWinchBlock)) {
                 player.sendOverlayMessage(local instanceof AmethystCollectorBlock collector
                         ? collector.readStatus(server, pos, target, player) : local.readStatus(server, pos, target));
             } else if (!secondary && cellDriven(server, pos, target, player)) {

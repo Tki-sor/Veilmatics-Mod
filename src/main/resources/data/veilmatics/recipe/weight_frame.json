@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "A": "veilmatics:shaft",
+    "C": "minecraft:copper_ingot"
+  },
+  "pattern": [
+    "S S",
+    "ACA",
+    "S S"
+  ],
+  "result": {
+    "id": "veilmatics:weight_frame",
+    "count": 2
+  }
+}

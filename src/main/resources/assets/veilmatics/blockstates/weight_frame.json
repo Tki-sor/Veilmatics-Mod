@@ -1,0 +1,35 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "veilmatics:block/weight_frame"
+      }
+    },
+    {
+      "when": {
+        "head": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/weight_frame_head"
+      }
+    },
+    {
+      "when": {
+        "pinned": "true",
+        "released": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/weight_frame_catch"
+      }
+    },
+    {
+      "when": {
+        "pinned": "true",
+        "released": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/weight_frame_free"
+      }
+    }
+  ]
+}

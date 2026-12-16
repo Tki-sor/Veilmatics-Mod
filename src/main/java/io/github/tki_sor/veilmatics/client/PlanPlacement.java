@@ -67,7 +67,7 @@ public final class PlanPlacement {
                 || state.is(ContentRegistry.POWERED_MINE.get()) || state.is(ContentRegistry.POWER_ACCUMULATOR.get())
                 || state.is(ContentRegistry.MOON_CELL_GENERATOR.get()) || state.is(ContentRegistry.METERED_FEEDER.get())
                 || state.is(ContentRegistry.FLYWHEEL_STARTER.get()) || state.is(ContentRegistry.SUPPLY_YOKE.get())
-                || state.is(ContentRegistry.SPAN_MAST.get())
+                || state.is(ContentRegistry.SPAN_MAST.get()) || state.is(ContentRegistry.GRAVITY_WINCH.get())
                 || state.is(ContentRegistry.ELECTRIC_MOTOR.get()) || state.is(ContentRegistry.RIVER_PUMP.get())
                 || state.is(ContentRegistry.RELAY_PUMP.get())
                 || state.is(ContentRegistry.ROCK_CONDENSER.get())
@@ -100,7 +100,7 @@ public final class PlanPlacement {
             state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, player.getDirection().getOpposite());
         } else if (state.is(ContentRegistry.STOCK_GATE.get())) {
             state = state.setValue(StockGateBlock.SOURCE, player.getDirection());
-        } else if (readsStock(state) || state.is(ContentRegistry.LANDING_HEAD.get())
+        } else if (readsStock(state) || state.is(ContentRegistry.LANDING_HEAD.get()) || state.is(ContentRegistry.BANDER.get())
                 || state.is(ContentRegistry.CAM_DRUM.get()) || state.is(ContentRegistry.GAP_WATCH.get())
                 || state.is(ContentRegistry.BRIDGE_CRANE.get())) {
             state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, player.getDirection());
@@ -176,7 +176,7 @@ public final class PlanPlacement {
                 || type == StairBlock.class || type == SlabBlock.class || block == Blocks.GRASS_BLOCK
                 || block == ContentRegistry.SHAFT.get() || block == ContentRegistry.WATER_WHEEL.get()
                 || block == ContentRegistry.CRANE_RAIL.get()
-                || block == ContentRegistry.PIPE_STAND.get()
+                || block == ContentRegistry.PIPE_STAND.get() || block == ContentRegistry.FIN_BANK.get()
                 || block == ContentRegistry.POWER_CABLE.get() || block == ContentRegistry.POWER_DISCONNECT.get()
                 || block == ContentRegistry.FEEDER_GOVERNOR.get() || block == ContentRegistry.SUPPLY_YOKE.get();
     }
@@ -207,12 +207,16 @@ public final class PlanPlacement {
     static boolean anchorPart(ItemStack held) {
         return held.is(ContentRegistry.CALL_BOARD_ITEM.get()) || held.is(ContentRegistry.GAP_WATCH_ITEM.get())
                 || held.is(ContentRegistry.FLOAT_SWITCH_ITEM.get()) || held.is(ContentRegistry.CAM_DRUM_ITEM.get())
+                || held.is(ContentRegistry.FIN_BANK_ITEM.get())
                 || held.is(ContentRegistry.PIPE_STAND_ITEM.get()) || held.is(ContentRegistry.DOSE_METER_ITEM.get())
                 || held.is(ContentRegistry.CRANE_STOP_ITEM.get())
                 || held.is(ContentRegistry.LANDING_HEAD_ITEM.get()) || held.is(ContentRegistry.LINE_SEMAPHORE_ITEM.get());
     }
 
     static boolean frameMount(BlockState base, ItemStack held, Direction face) {
+        if (held.is(ContentRegistry.FIN_BANK_ITEM.get()))
+            return base.is(ContentRegistry.SURGE_TANK.get()) || base.is(ContentRegistry.FIN_BANK.get())
+                    && face == base.getValue(BlockStateProperties.FACING).getOpposite();
         if (held.is(ContentRegistry.FLOAT_SWITCH_ITEM.get())) return FloatSwitchBlock.accepts(base);
         if (held.is(ContentRegistry.CRANE_STOP_ITEM.get()))
             return face == Direction.UP && base.is(ContentRegistry.CRANE_RAIL.get());
@@ -365,6 +369,7 @@ public final class PlanPlacement {
             return actual.getValue(BlockStateProperties.ORIENTATION) == planned.getValue(BlockStateProperties.ORIENTATION);
         }
         if (planned.is(ContentRegistry.STOCK_GATE.get()) || WorksCrateBlock.accepts(planned)
+                || planned.is(ContentRegistry.FIN_BANK.get())
                 || planned.is(ContentRegistry.PIPE_STAND.get()) || planned.is(ContentRegistry.DOSE_METER.get())
                 || planned.is(ContentRegistry.FLOAT_SWITCH.get()) || planned.is(ContentRegistry.LINE_SEMAPHORE.get())
                 || planned.is(ContentRegistry.INSET_LAMP.get()) || planned.is(ContentRegistry.WORK_LAMP.get())) {

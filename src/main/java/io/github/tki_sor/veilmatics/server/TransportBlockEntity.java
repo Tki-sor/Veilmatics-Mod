@@ -483,6 +483,7 @@ public final class TransportBlockEntity extends BlockEntity {
             return sample == null ? "furnace" : "filtered";
         }
         if (endpoint instanceof StockGateEntity gate) return gate.intake(server, entry.getOpposite(), sample);
+        if (endpoint instanceof BandingEntity press) return press.outlet(server, sample);
         if (endpoint instanceof StackerEntity crane) return crane.outlet(server, sample);
         var box = endpoint instanceof ProcessBuffer buffer
                 ? WorkshopHatch.source(server, buffer, entry.getOpposite(), sample) : storage(server, endpoint);
@@ -571,6 +572,7 @@ public final class TransportBlockEntity extends BlockEntity {
             return hold == null ? "ready" : hold.key;
         }
         if (descending) return "missing";
+        if (endpoint instanceof BandingEntity press) return press.inlet(server, cargo);
         if (endpoint instanceof StackerEntity crane) return crane.inlet(server, cargo);
         if (endpoint instanceof ProcessBuffer tank && (tank.getBlockState().getBlock() instanceof MoonInfuserBlock
                 || tank.getBlockState().getBlock() instanceof ElectricWorkshopBlock
@@ -774,9 +776,10 @@ public final class TransportBlockEntity extends BlockEntity {
             if (furnacePort(furnace)) pullFromFurnace(server, furnace, chuteSample);
             return;
         }
-        if (endpoint instanceof StockGateEntity || endpoint instanceof StackerEntity) {
+        if (endpoint instanceof StockGateEntity || endpoint instanceof StackerEntity || endpoint instanceof BandingEntity) {
             if (!pickupOpen(server, entry) || yieldToChute(server, entry)) return;
             var unit = endpoint instanceof StockGateEntity gate ? gate.take(server, entry.getOpposite(), chuteSample)
+                    : endpoint instanceof BandingEntity press ? press.collect(server, chuteSample)
                     : ((StackerEntity) endpoint).collect(server, chuteSample);
             if (unit.isEmpty()) {
                 idlePulls = 1;
@@ -1067,6 +1070,11 @@ public final class TransportBlockEntity extends BlockEntity {
             next.entrySide = output.getOpposite();
             cargo = ItemStack.EMPTY;
             next.publish(server);
+            return Handoff.ACCEPTED;
+        }
+        if (endpoint instanceof BandingEntity press) {
+            if (descending || !press.receive(server, cargo)) return Handoff.REJECTED;
+            cargo = ItemStack.EMPTY;
             return Handoff.ACCEPTED;
         }
         if (endpoint instanceof StackerEntity crane) {

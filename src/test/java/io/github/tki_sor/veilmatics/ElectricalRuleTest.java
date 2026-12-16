@@ -4,6 +4,7 @@ import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.FeederShare;
 import io.github.tki_sor.veilmatics.simulation.FlywheelRule;
+import io.github.tki_sor.veilmatics.simulation.GravityRule;
 import io.github.tki_sor.veilmatics.simulation.SpanLoss;
 import io.github.tki_sor.veilmatics.simulation.TransferContacts;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
@@ -31,6 +32,7 @@ public final class ElectricalRuleTest {
         flywheel();
         transferContacts();
         overhead();
+        counterweight();
     }
 
     private static void flywheel() {
@@ -94,6 +96,50 @@ public final class ElectricalRuleTest {
         check(blade.sample(10, 0, true) == 0 && blade.sample(11, 0, true) == .5f);
         check(blade.sample(12, 0, true) == 1 && blade.sample(13, 0, false) == 1);
         check(blade.sample(15, 0, false) == .5f && blade.sample(17, 0, false) == 0);
+    }
+
+    private static void counterweight() {
+        var top = new GravityRule.Stack(8, 0);
+        int weight = 0, paid = 0;
+        while (top.request(weight) > 0) {
+            int take = Math.min((paid % 131) + 1, top.request(weight));
+            paid += take;
+            weight = top.raised(weight, take);
+        }
+        check(paid == 80000 && top.available(weight) == 64000 && top.signal(weight) == 15);
+        for (int floor = 1; floor <= GravityRule.LEVELS; floor++) {
+            var tower = new GravityRule.Stack(floor, 0);
+            int stored = tower.capacity() * 5;
+            int picture = tower.display(stored);
+            check(GravityRule.blocks(picture) == floor && GravityRule.height(picture) == floor);
+            var missing = new GravityRule.Stack(floor - 1, 0);
+            check(missing.braked(stored) && missing.request(stored) == 0 && missing.available(stored) == 0);
+            check(missing.signal(stored) == 0 && GravityRule.braked(missing.display(stored)));
+            check(missing.raised(stored, 0) == stored && missing.lowered(stored, 0) == stored);
+            for (int catchAt = 0; catchAt <= floor; catchAt++) {
+                var brake = new GravityRule.Stack(floor, catchAt);
+                check(GravityRule.latch(brake.display(stored)) == catchAt);
+                int rest = brake.lowered(stored, brake.available(stored));
+                check(rest == 40000 * catchAt && brake.signal(rest) == 0 && brake.available(rest) == 0);
+                check(tower.available(rest) == 8000 * catchAt);
+                for (var phase : GravityRule.Phase.values()) {
+                    int code = phase.encode(brake);
+                    check(GravityRule.Phase.decode(code) == phase && (code & 15) == floor && (code >> 4 & 15) == catchAt);
+                }
+            }
+        }
+        // Alternating tiny top-ups and drains must never manufacture a joule.
+        int in = 0, out = 0;
+        weight = 0;
+        for (int i = 0; i < 10000; i++) {
+            int add = Math.min(i % 37, top.request(weight));
+            weight = top.raised(weight, add);
+            int sent = Math.min(i % 19, top.available(weight));
+            weight = top.lowered(weight, sent);
+            in += add;
+            out += sent;
+            check(weight >= 0 && weight <= GravityRule.MAX_WEIGHT && out * 5 + weight <= in * 4);
+        }
     }
 
     private static void overhead() {

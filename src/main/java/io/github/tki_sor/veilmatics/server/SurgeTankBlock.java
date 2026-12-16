@@ -93,6 +93,10 @@ public final class SurgeTankBlock extends Block implements ProcessBuffer.Host, P
         int amount = ProcessBuffer.water(level, pos);
         int floor = ProcessBuffer.valve(level, pos).floorMb();
         var jacket = ProcessBuffer.cooling(level, pos);
+        if (jacket != null && jacket.ducts() > 0)
+            return Component.translatable("status.veilmatics.surge.fins", EngineeringUnits.volume(amount),
+                    EngineeringUnits.volume(floor), jacket.ducts(), EngineeringUnits.power(jacket.rejectionW()),
+                    Component.translatable("status.veilmatics.surge." + (paused(level, pos) ? "held" : "feed")));
         return Component.translatable("status.veilmatics.surge." + (paused(level, pos) ? "closed" : "open"),
                 EngineeringUnits.volume(amount), EngineeringUnits.volume(floor),
                 jacket == null ? 0 : jacket.openFaces());

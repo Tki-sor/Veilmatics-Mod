@@ -76,7 +76,7 @@ public final class ProcessBuffer extends EnergyBuffer {
     private final Chamber supply;
     private final @Nullable Chamber core;
     private ReserveValve valve = ReserveValve.OPEN;
-    private int heat, openings;
+    private int heat, openings, finDucts, finRoots;
     private long cooledAt;
     private boolean reserved;
     private int wetFace = -1;
@@ -307,17 +307,26 @@ public final class ProcessBuffer extends EnergyBuffer {
         return tank == null ? new CondensingJacket(0, 0, 0) : tank.jacket(level);
     }
 
+    int finRoots() { return finRoots; }
+
     CondensingJacket jacket(ServerLevel server) {
         long now = server.getGameTime();
-        if (heat > 0 && cooledAt != 0) heat = new CondensingJacket(waterMb(), heat, openings).afterTicks(now - cooledAt);
+        if (heat > 0 && cooledAt != 0) heat = new CondensingJacket(waterMb(), heat, openings, finDucts).afterTicks(now - cooledAt);
         int count = 0;
+        finDucts = finRoots = 0;
         for (var side : Direction.values()) {
-            var neighbor = PowerCableBlock.loaded(server, worldPosition.relative(side));
-            if (neighbor != null && neighbor.isAir()) count++;
+            var at = worldPosition.relative(side);
+            var neighbor = PowerCableBlock.loaded(server, at);
+            if (neighbor == null) continue;
+            if (neighbor.isAir()) count++;
+            else if (FinBankBlock.seated(neighbor, side.getOpposite())) {
+                finRoots |= 1 << side.ordinal();
+                finDucts += FinBankBlock.draft(server, at, side, neighbor, heat > 0);
+            }
         }
         openings = count;
         cooledAt = now;
-        return new CondensingJacket(waterMb(), heat, openings);
+        return new CondensingJacket(waterMb(), heat, openings, finDucts);
     }
 
     static boolean absorb(ServerLevel level, BlockPos pos) {
@@ -325,6 +334,7 @@ public final class ProcessBuffer extends EnergyBuffer {
         if (tank == null || !(tank.getBlockState().getBlock() instanceof SurgeTankBlock)
                 || !tank.jacket(level).canAccept()) return false;
         tank.heat += CondensingJacket.HEAT_PER_BATCH_J;
+        if (tank.heat == CondensingJacket.HEAT_PER_BATCH_J && tank.finRoots != 0) tank.jacket(level);
         tank.publish();
         return true;
     }
@@ -467,7 +477,7 @@ public final class ProcessBuffer extends EnergyBuffer {
         if (valve.floorBuckets() != 0) output.putInt("valve_b", valve.floorBuckets());
         if (heat > 0) {
             int current = level instanceof ServerLevel server && cooledAt != 0
-                    ? new CondensingJacket(waterMb(), heat, openings).afterTicks(server.getGameTime() - cooledAt) : heat;
+                    ? new CondensingJacket(waterMb(), heat, openings, finDucts).afterTicks(server.getGameTime() - cooledAt) : heat;
             if (current > 0) output.putInt("jacket_j", current);
         }
     }

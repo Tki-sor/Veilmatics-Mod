@@ -34,7 +34,8 @@ public enum PortStencil {
     PRESS("mechanical_press", port(FEED,SOUTH), port(PRODUCT,NORTH)),
     INFUSER("moon_infuser", port(FEED,SOUTH), port(CELL,WEST), port(PRODUCT,NORTH), port(BYPRODUCT,EAST)),
     RELAY("relay_pump", port(WATER,SOUTH), port(PRODUCT,NORTH), port(POWER,EAST)),
-    VALVE("shuttle_valve", port(WATER,SOUTH), port(PRODUCT,NORTH), port(BYPRODUCT,EAST));
+    VALVE("shuttle_valve", port(WATER,SOUTH), port(PRODUCT,NORTH), port(BYPRODUCT,EAST)),
+    GRAVITY("gravity_winch", port(POWER_OUT,NORTH), port(POWER,SOUTH));
 
     private record Port(Role role,Direction side) {}
     private static Port port(Role role, Direction side) { return new Port(role,side); }

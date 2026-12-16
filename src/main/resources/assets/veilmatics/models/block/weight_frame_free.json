@@ -1,0 +1,22 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/weight_steel",
+    "iron": "veilmatics:block/weight_steel",
+    "mass": "veilmatics:block/weight_mass"
+  },
+  "elements": [
+    {"from": [2.875,3,0.25], "to": [13.125,5.5,2.75],
+      "faces": {"north":{"texture":"#mass","uv":[0,8,8,12]},"east":{"texture":"#mass","uv":[0,8,8,12]},"south":{"texture":"#mass","uv":[0,8,8,12]},"west":{"texture":"#mass","uv":[0,8,8,12]},"up":{"texture":"#mass","uv":[8,4,16,8]},"down":{"texture":"#mass","uv":[0,8,8,12]}}},
+    {"from": [10,2.625,0], "to": [12.75,5.875,3],
+      "faces": {"north":{"texture":"#iron","uv":[8,12,16,16]},"east":{"texture":"#iron","uv":[8,12,16,16]},"south":{"texture":"#iron","uv":[8,12,16,16]},"west":{"texture":"#iron","uv":[8,12,16,16]},"up":{"texture":"#iron","uv":[8,12,16,16]},"down":{"texture":"#iron","uv":[8,12,16,16]}}},
+    {"from": [2.875,3,13.25], "to": [13.125,5.5,15.75],
+      "faces": {"north":{"texture":"#mass","uv":[0,8,8,12]},"east":{"texture":"#mass","uv":[0,8,8,12]},"south":{"texture":"#mass","uv":[0,8,8,12]},"west":{"texture":"#mass","uv":[0,8,8,12]},"up":{"texture":"#mass","uv":[8,4,16,8]},"down":{"texture":"#mass","uv":[0,8,8,12]}}},
+    {"from": [10,2.625,13], "to": [12.75,5.875,16],
+      "faces": {"north":{"texture":"#iron","uv":[8,12,16,16]},"east":{"texture":"#iron","uv":[8,12,16,16]},"south":{"texture":"#iron","uv":[8,12,16,16]},"west":{"texture":"#iron","uv":[8,12,16,16]},"up":{"texture":"#iron","uv":[8,12,16,16]},"down":{"texture":"#iron","uv":[8,12,16,16]}}},
+    {"from": [0.75,3,2.75], "to": [2.25,5.5,13.25],
+      "faces": {"east":{"texture":"#iron","uv":[8,12,16,16]},"west":{"texture":"#iron","uv":[8,12,16,16]},"up":{"texture":"#iron","uv":[8,12,16,16]},"down":{"texture":"#iron","uv":[8,12,16,16]}}},
+    {"from": [13.75,3,2.75], "to": [15.25,5.5,13.25],
+      "faces": {"east":{"texture":"#iron","uv":[8,12,16,16]},"west":{"texture":"#iron","uv":[8,12,16,16]},"up":{"texture":"#iron","uv":[8,12,16,16]},"down":{"texture":"#iron","uv":[8,12,16,16]}}}
+  ]
+}

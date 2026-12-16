@@ -1,0 +1,19 @@
+{
+  "model": {
+    "type": "minecraft:composite",
+    "models": [
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/weight_frame"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/weight_frame_head"
+      },
+      {
+        "type": "minecraft:model",
+        "model": "veilmatics:block/weight_frame_catch"
+      }
+    ]
+  }
+}

@@ -111,7 +111,7 @@ final class HydraulicBench {
         var water = m.waterMb();
         var valve = new ReserveValve(preview < 0 ? m.floorBuckets() : preview);
         var room = m.paused() ? 0 : valve.available(water);
-        var hot = new CondensingJacket(water,m.jacketHeatJ(),Integer.bitCount(m.jacketVentMask() & 63));
+        var hot = new CondensingJacket(water,m.jacketHeatJ(),Integer.bitCount(m.jacketVentMask() & 63),m.jacketDucts());
         int cursor = GLASS_BOTTOM - valve.floorBuckets() * 6;
         int top = GLASS_BOTTOM - Math.ceilDiv(water * (GLASS_BOTTOM - GLASS_TOP), RESERVE_MB);
         int u = 18, v = 78, h = GLASS_BOTTOM;
@@ -178,16 +178,21 @@ final class HydraulicBench {
             int q = 107 + i*11;
             boolean open = (m.jacketVentMask() & (1 << i)) != 0;
             g.fill(q,132,q+9,144,SHADOW);
-            for (int row = 0; row < 3; ++row)
-                g.fill(q+1,133+row*4,q+8,135+row*4,open ? MINT : STEEL);
+            boolean fins = (m.jacketFinMask() & (1 << i)) != 0;
+            for (int row = 0; row < 3; ++row) {
+                if (fins) g.fill(q+1+row*3,133,q+2+row*3,143,hot.heatJ() == 0 ? COPPER : GOLD);
+                else g.fill(q+1,133+row*4,q+8,135+row*4,open ? MINT : STEEL);
+            }
         }
         text(g,lit(power(hot.rejectionW())),203,134,57,SILVER);
-        var note = !hot.primed() ? line("heat_low") : hot.openFaces() == 0 ? line("heat_novent")
+        var note = !hot.primed() ? line("heat_low") : hot.rejectionW() == 0 ? line("heat_novent")
                 : hot.waitTicks() > 0 ? line("hot",duration(hot.waitTicks()/20d))
                 : line("heat_hold",hot.batchesReady());
         text(g, note,169,148,135,hot.waitTicks() > 0 ? GOLD : SILVER);
         if (over(102,100,134,62)) tip = List.of(line("heat_rack",energy(hot.heatJ()),energy(hot.capacityJ())),
-                line("cooling",power(hot.rejectionW())),line("jacket",power(hot.continuousW())));
+                m.jacketFinMask() == 0 ? line("cooling",power(hot.rejectionW()))
+                        : line("fins", hot.openFaces(), hot.ducts(), power(hot.rejectionW())),
+                line("jacket",power(hot.continuousW())));
     }
 
     private void gauge(GuiGraphicsExtractor g, MachinePortsMenu m, int top, int height, int dose) {

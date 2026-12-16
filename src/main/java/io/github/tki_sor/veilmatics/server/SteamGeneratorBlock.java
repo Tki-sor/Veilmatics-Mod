@@ -201,7 +201,9 @@ public final class SteamGeneratorBlock extends Block implements PowerProbeItem.L
         }
         if (pulse.cauldron != null) pulse.cauldron.publish(level);
         if (pulse.fuel != null && !"recycling".equals(pulse.phase))
-            HeatBridgeBlock.recoverSteam(level, pos, output);
+            // The boiler saddle follows the casing, not its configurable
+            // power lead. The lead may also point straight up or down.
+            HeatBridgeBlock.recoverSteam(level, pos, state.getValue(FACING));
         ProcessBuffer.signal(level, pos, ProcessBuffer.RUNNING, "recycling".equals(pulse.phase) ? 1 : 0, false);
         level.updateNeighbourForOutputSignal(pos, source);
         return true;
