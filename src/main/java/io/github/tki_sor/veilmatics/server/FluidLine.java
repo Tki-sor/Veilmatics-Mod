@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.simulation.GlassDose;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
@@ -241,7 +242,7 @@ final class FluidLine {
             var sink = sinks.get(index);
             if (sink.pipe < 0) return;
             load[sink.pipe] += amount;
-            exits[sink.pipe] |= 1 << sink.face.getOpposite().ordinal();
+            exits[sink.pipe] |= GlassDose.outlet(sink.face.getOpposite().ordinal(), amount);
         }
         void finish(TransactionContext tx) {
             if (load.length == 0 && sent == null) return;
@@ -249,7 +250,7 @@ final class FluidLine {
                 if (load[i] <= 0) continue;
                 var tube = tubes.get(i);
                 load[tube.parent] += load[i];
-                exits[tube.parent] |= 1 << tube.from.getOpposite().ordinal();
+                exits[tube.parent] |= GlassDose.outlet(tube.from.getOpposite().ordinal(), load[i]);
             }
             updateSnapshots(tx);
         }

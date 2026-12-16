@@ -34,6 +34,7 @@ import org.jspecify.annotations.Nullable;
 
 /// All shells are static chunk geometry. Only 64 bodies, six equipment faces, three
 /// retainers and three reflection strips are baked, regardless of stopcock state.
+/// The recessed faces of a reservoir also get a pre-baked wall penetration.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 @SuppressWarnings("deprecation")
 public final class ConnectedPipeModel implements BlockStateModel {
@@ -54,6 +55,14 @@ public final class ConnectedPipeModel implements BlockStateModel {
             int mask = ports(state);
             if (bodies[mask] == null) bodies[mask] = new ConnectedPipeModel(mask, fittings);
             models.put(state, bodies[mask]);
+        }
+        var seats = new BlockStateModelPart[6];
+        for (var face : FACES) {
+            if (face != Direction.DOWN) seats[face.ordinal()] = fittings.bake(pipe -> pipe.reservoir(face));
+        }
+        for (var state : ContentRegistry.SURGE_TANK.get().getStateDefinition().getPossibleStates()) {
+            var original = models.get(state);
+            if (original != null) models.put(state, IntakeShell.wrap(original, seats));
         }
     }
 

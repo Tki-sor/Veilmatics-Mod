@@ -39,17 +39,18 @@ final class ElectrolysisWorks {
         poses.translate(-8, 0, -8);
         out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, sink) -> {
             var bath = new Bath(pose, sink, state.lightCoords, eye);
-            if (!mid || state.mode != ProcessBuffer.JAMMED || Port.blocked(state.outlets) != Port.UP)
+            if (!mid || state.mode != ProcessBuffer.JAMMED
+                    || (Port.blocked(state.outlets) != Port.UP && Port.blocked(state.outlets) != Port.REAR))
                 bath.signal(state.mode, state.boosted);
             if (mid) {
                 if (state.intake != null) {
                     bath.socket(state.intake, close);
-                    if (close && state.arrival > 0 && state.level > 0)
-                        bath.inlet(state.intake, state.level, state.arrival);
+                    if (close && state.arrival > 0 && state.band >= 0 && state.level > 0)
+                        bath.inlet(state.intake, state.level, state.arrival, CellJet.dose(state.band));
                 }
                 bath.rakes(state.phase, state.level, close);
                 if (state.active) bath.work(state, close);
-                if (state.mode == ProcessBuffer.JAMMED) bath.backup(Port.blocked(state.outlets), close);
+                if (state.mode == ProcessBuffer.JAMMED) bath.backup(state.outlets);
             }
             if (state.level > 0 && !close) bath.water(state.level, false);
         });
@@ -90,17 +91,33 @@ final class ElectrolysisWorks {
 
         /// The water inlet and the production stroke are independent. Only an observed,
         /// committed delivery can disturb the meniscus, even while the cell is idle.
-        private void inlet(Port side, float level, float strength) {
+        private void inlet(Port side, float level, float strength, CellJet jet) {
             float surface = CellMotion.surface(level);
             var nozzle = CellSocket.spout(side);
-            float x = nozzle.x(), z = nozzle.z(), tip = nozzle.lip();
-            if (surface + .21f < tip) {
-                float half = .12f + .18f * strength;
-                solid(x-half,surface,z-half,2*half,tip-surface,2*half,0xFFAAE9EF,0xFF58C4D5);
+            float x = nozzle.x(), z = nozzle.z(), tip = nozzle.lip(), gap = tip-surface;
+            float age = 1-strength, r = jet.radius();
+            boolean submerged = gap < .38f;
+            if (!submerged && jet.drops() > 0) {
+                for (int i = 0; i < jet.drops(); i++) {
+                    float f = jet.leading(age,i);
+                    if (f <= 0 || f >= 1) continue;
+                    float h = Math.min(gap*.86f, r*(2 + f));
+                    float y = tip-h - (gap-h)*f;
+                    solid(x-r,y,z-r,2*r,h,2*r,0xFFCAF5F4,0xFF64C6DC);
+                }
+            } else if (!submerged) {
+                float front = tip-gap*jet.leading(age,0), back = tip-gap*jet.trailing(age);
+                if (back-front > .025f) {
+                    solid(x-r,front,z-r,2*r,back-front,2*r,0xFFAAE9EF,0xFF53BBCF);
+                    if (r > .25f && back-front > .08f)
+                        solid(x-r*.5f,front+.015f,z-r-.025f,r*.52f,back-front-.03f,.035f,0xFFCCF9FA,0xFFA2E8EC);
+                }
             }
-            float swell = .38f + .62f * (1 - strength);
+            float impact = jet.impact(age,submerged);
+            if (impact == 0) return;
+            float swell = (.40f + .60f * impact) * jet.ripple();
             float rx = swell * nozzle.radiusX(), rz = swell * nozzle.radiusZ();
-            float width = .24f * strength;
+            float width = (.126f + .37f*r) * (1-impact);
             if (width < .035f) return;
             // A broken glint, not a persistent flowing texture on stationary water.
             float y = surface + .061f;
@@ -189,23 +206,20 @@ final class ElectrolysisWorks {
             }
         }
 
-        private void backup(Port port, boolean close) {
-            // A raised stop-gate at the jam, not counterfeit stacks on every face.
-            // Bottom outlet repeats its warning at the front skirt for top-down viewing.
-            int red = 0xFFFF6942;
-            for (int i = 0; i < 3; i++) {
-                float edge = 5.69f + 1.75f * i;
-                if (port.x != 0) {
-                    lamp(port.x < 0 ? .26f : 14.91f, 9.53f, edge, .83f, 1.68f, 1.1f, red, 8);
-                } else if (port == Port.UP) {
-                    lamp(5.94f + 1.55f * i, 14.02f, 12.89f, 1.02f, 1.84f, 1.03f, red, 8);
-                } else if (port == Port.DOWN) {
-                    lamp(edge, 2.65f, .15f, 1.06f, 1.2f, .64f, red, 8);
-                } else if (port == Port.REAR) {
-                    lamp(edge, 12.84f, 14.24f, 1.1f, 1.83f, .67f, red, 8);
-                } else if (close) {
-                    lamp(edge, 7.16f, .42f, 1.1f, 2, .45f, red, 8);
-                }
+        private void backup(int outlets) {
+            // A belt or the top rail used to conceal a stopped side, especially the
+            // front one. The bar rises above both, without drawing any phantom cargo.
+            var parts = CellShutter.parts(outlets);
+            int lit = LightCoordsUtil.lightCoordsWithEmission(light, 8);
+            for (int i = 0; i < parts.size(); i++) {
+                var part = parts.get(i);
+                boolean frame = part.face() == CellShutter.Face.FRAME;
+                boolean ivory = part.face() == CellShutter.Face.IVORY;
+                int top = frame ? 0xFF4F6579 : ivory ? 0xFFFFF1C1 : 0xFFFF7746;
+                int wall = frame ? DARK : ivory ? 0xFFE2CE97 : 0xFFFF4826;
+                LiquidMesh.solid(eye, pose, sink, frame ? light : lit,
+                        part.x(), part.y(), part.z(), part.x()+part.w(), part.y()+part.h(), part.z()+part.d(),
+                        top, wall, DARK);
             }
         }
 
@@ -218,16 +232,24 @@ final class ElectrolysisWorks {
                     if (boosted) lamp(6.4f,14.02f,12.85f,3.2f,.4f,.42f,LIVE,7);
                 }
                 case ProcessBuffer.DRY -> {
-                    lamp(2.6f,10.31f,1.33f,2.4f,.34f,.62f,0xFF69C8FF,7);
-                    lamp(11f,10.31f,1.33f,2.4f,.34f,.62f,0xFF69C8FF,7);
-                    lamp(1.44f,9.28f,14f,1.14f,2.35f,.49f,0xFF69C8FF,7);
-                    lamp(13.42f,9.28f,14f,1.14f,2.35f,.49f,0xFF69C8FF,7);
+                    // A dry cut-out opens like the empty sight glass. From behind,
+                    // both prongs are above the cap instead of buried below a belt.
+                    int dry = 0xFF62BAFF;
+                    lamp(6.36f,14.07f,12.90f,3.28f,.49f,.95f,dry,8);
+                    for (int i = 0; i < 2; i++) {
+                        lamp(6.36f+i*2.54f,14.56f,12.90f,.74f,1.24f,.95f,dry,8);
+                        lamp(2.85f+i*8.32f,10.30f,1.11f,1.98f,.65f,.93f,dry,7);
+                    }
                 }
                 case ProcessBuffer.UNPOWERED -> {
-                    lamp(2.88f,14.49f,9.28f,2.24f,.68f,.87f,BRASS,8);
-                    lamp(10.88f,14.49f,9.28f,2.24f,.68f,.87f,BRASS,8);
+                    // Open knife contacts, one on each busbar. No working glow or arc.
+                    for (int i = 0; i < 2; i++) {
+                        float x = 3.13f + i * 8;
+                        lamp(x,14.54f,8.78f,1.74f,.73f,.83f,BRASS,8);
+                        lamp(x,14.87f,10.70f,1.74f,.99f,.80f,BRASS,8);
+                    }
                 }
-                case ProcessBuffer.JAMMED -> lamp(6.37f,14.02f,12.68f,3.26f,1.72f,.95f,0xFFFF5234,9);
+                case ProcessBuffer.JAMMED -> lamp(6.37f,14.07f,12.92f,3.26f,.73f,.95f,0xFFFF5234,9);
                 case ProcessBuffer.NO_STOCK -> lamp(7.2f,14.03f,13.29f,1.6f,.41f,.83f,NICKEL,3);
                 case ProcessBuffer.PAUSED -> {
                     lamp(6.92f,14.02f,12.85f,.62f,.66f,1.16f,SILVER,3);

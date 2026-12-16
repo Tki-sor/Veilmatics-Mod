@@ -525,7 +525,7 @@
   "dock.veilmatics.fixed": "该设备必须连续铺设。",
   "dock.veilmatics.belt": "每层需一格直坡，转角须水平，禁止重叠。",
   "dock.veilmatics.tip.refill": "选这格同料，保留已确认路线。查看新预览后，点「确认」继续施工。",
-  "dock.veilmatics.tip.mode": "中键拖动旋转，滚轮缩放；规划时 Shift + 中键平移。Ctrl + 左键锁定机器，再点同一台解除。点接口名可调方向。",
+  "dock.veilmatics.tip.mode": "中键旋转，滚轮缩放。规划时 Shift + 中键平移。Ctrl + 左键锁定或松开机器，点滑杆图标查看接口。",
   "dock.veilmatics.tip.down": "降低施工层。Shift + 滚轮向下。",
   "dock.veilmatics.tip.up": "抬高施工层。Shift + 滚轮向上。",
   "dock.veilmatics.tip.exit": "退出作坊视角。按同一快捷键可重新进入。",

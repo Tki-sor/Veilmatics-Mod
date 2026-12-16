@@ -3,6 +3,8 @@ package io.github.tki_sor.veilmatics;
 import io.github.tki_sor.veilmatics.simulation.CircuitTrace;
 import io.github.tki_sor.veilmatics.simulation.FlowReadings;
 import io.github.tki_sor.veilmatics.simulation.GlassTransit;
+import io.github.tki_sor.veilmatics.simulation.TransferPath;
+import java.util.LinkedHashMap;
 import java.util.Random;
 
 /// Run without the game: terminal split sums, map boundaries and asynchronous delivery timing.
@@ -11,6 +13,8 @@ public final class FlowReadingsTest {
 
     public static void main(String[] args) {
         glass();
+        turnaround();
+        io.github.tki_sor.veilmatics.simulation.GlassMotionTest.run();
         branchMeter();
         coverage();
         int mapped = 0;
@@ -34,8 +38,8 @@ public final class FlowReadingsTest {
         int hot = FlowReadings.address(0, 0, 0, 0, true);
         int bend = FlowReadings.address(0, 0, 0, 3, false);
         meter.add(main, 333); meter.add(bend, 666); meter.add(main, 333); meter.add(hot, 1000); meter.add(main, 334);
-        expect(meter.size() == 3 && FlowReadings.amount(meter.snapshot()[0]) == 1_000);
-        expect(FlowReadings.amount(meter.snapshot()[1]) == 666 && FlowReadings.hot(FlowReadings.route(meter.snapshot()[2])));
+        expect(meter.size() == 3 && FlowReadings.amount(meter.snapshot()[2]) == 1_000);
+        expect(FlowReadings.amount(meter.snapshot()[0]) == 666 && FlowReadings.hot(FlowReadings.route(meter.snapshot()[1])));
         meter.clear();
         for (int x = -11; x <= 11; x++) for (int z = -10; z < 10; z++)
             meter.add(FlowReadings.address(x, 1, z, 0, false), 1000);
@@ -63,9 +67,51 @@ public final class FlowReadingsTest {
         window.record(10_010, 1000);
         window.record(10_002, 999);
         expect(window.read(10_017) == 1000 && window.read(10_018) == 0);
-        System.out.println(mapped + " directed addresses, 10,000 real-time windows, 25,000 coverage surveys and collector bounds passed");
+        System.out.println(mapped + " directed addresses, 10,000 real-time windows, 25,000 coverage surveys, 1,024 direction histories and collector bounds passed");
     }
 
+
+    private static void turnaround() {
+        int a = FlowReadings.address(0, 0, 0, 5, false), b = FlowReadings.address(1, 0, 0, 4, false);
+        var batch = new FlowReadings.Batch();
+        var path = new TransferPath();
+        batch.add(a, 150);
+        batch.add(b, 500);
+        batch.add(a, 100);
+        long[] samples = batch.snapshot();
+        // Last actual delivery wins, not the largest volume or the first seen direction.
+        expect(samples.length == 2 && FlowReadings.route(samples[1]) == a);
+        expect(FlowReadings.amount(samples[1]) == 250 && FlowReadings.amount(samples[0]) == 500);
+        expect(!path.spans(0, 1) && path.vertices() == 0);
+        path.add(0, 1);
+        path.add(0, 2);
+        path.add(3, 1);
+        expect(path.spans(0, 1) && path.spans(1, 0) && !path.spans(1, 2));
+        path.clear();
+        expect(!path.spans(1, 0));
+
+        var random = new Random(0x7524AC);
+        var expected = new LinkedHashMap<Integer, Integer>(512, .75f, true);
+        int[] routes = new int[CircuitTrace.LIMIT];
+        for (int i = 0; i < routes.length; i++)
+            routes[i] = FlowReadings.address(i % 16 - 8, 0, i / 16 - 12, i % 6, (i & 1) == 1);
+        for (int pass = 0; pass < 1_024; pass++) {
+            batch.clear();
+            expected.clear();
+            int n = pass % 2 == 0 ? routes.length : pass % 97 + 1;
+            for (int i = 0; i < n * 5; i++) {
+                int address = routes[i < n ? i : random.nextInt(n)];
+                int amount = random.nextInt(1, 4097);
+                batch.add(address, amount);
+                expected.merge(address, amount, Integer::sum);
+            }
+            int cursor = 0;
+            long[] vector = batch.snapshot();
+            expect(!batch.clipped() && vector.length == n);
+            for (var entry : expected.entrySet())
+                expect(vector[cursor++] == FlowReadings.measured(entry.getKey(), entry.getValue()));
+        }
+    }
 
     private static void coverage() {
         int all = FlowReadings.Coverage.ALL;

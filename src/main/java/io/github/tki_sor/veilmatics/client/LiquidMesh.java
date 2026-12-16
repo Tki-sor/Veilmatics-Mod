@@ -9,7 +9,7 @@ import net.minecraft.resources.Identifier;
 /// Small solid volumes behind translucent glass. Single atlas sample leaves the pixel art edges crisp.
 final class LiquidMesh {
     static final Identifier SPRITE = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "textures/block/fluid_pipe.png");
-    private static final float WHITE = 15.5f / 16;
+    static final float WHITE = 15.5f / 16;
     private static final int[][] FACES = {
             {0, 1, 5, 4, 0,-1, 0}, {2, 6, 7, 3, 0, 1, 0},
             {0, 4, 6, 2,-1, 0, 0}, {1, 3, 7, 5, 1, 0, 0},

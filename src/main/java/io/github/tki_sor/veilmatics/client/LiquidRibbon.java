@@ -1,0 +1,133 @@
+package io.github.tki_sor.veilmatics.client;
+
+import static io.github.tki_sor.veilmatics.client.PipeProfile.*;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.world.phys.Vec3;
+
+/// A narrow film on each visible pane of liquid, not a luminous collar or a particle.
+/// One precomputed sweep per face. On a turn, the two halves meet on the bisector
+/// of the diagonal and use the exact planes of the steel shell and the inner bore.
+final class LiquidRibbon {
+    private static final Pane[][] STRAIGHT = new Pane[6][];
+    private static final Pane[][] CURVES = new Pane[64][];
+    static {
+        for (var face : FACES) {
+            Pane[] panes = STRAIGHT[face.ordinal()] = new Pane[4];
+            section(panes,0,plane(face,0),plane(face,8),0,.5f);
+        }
+        for (int mask = 0; mask < 64; mask++) {
+            var curve = bend(mask);
+            if (curve == null) continue;
+            Pane[] panes = CURVES[mask] = new Pane[16];
+            var mid = new Ring(curve.b().centre().lerp(curve.c().centre(),.5),
+                    curve.b().u().lerp(curve.c().u(),.5),curve.a().v());
+            float split = .5f - MitredBore.knot(1);
+            section(panes, 0,mid,curve.b(),0,split);
+            section(panes, 4,curve.b(),curve.a(),split,.5f);
+            section(panes, 8,mid,curve.c(),0,split);
+            section(panes,12,curve.c(),curve.d(),split,.5f);
+        }
+    }
+
+    private LiquidRibbon() {}
+
+    private static void section(Pane[] data, int off, Ring a, Ring b, float start, float end) {
+        for (int i = 0; i < 4; i++, a = a.next(), b = b.next()) {
+            Vec3 u = a.u();
+            Vec3 n = u.cross(b.centre().subtract(a.centre())).normalize();
+            if (n.dot(a.v()) < 0) n = n.scale(-1);
+            // A global transverse sign also aligns the off-axis glint on the
+            // two opposing halves of a straight passage.
+            boolean flip = u.x + u.y + u.z < 0;
+            Vec3 ua = flip ? u.scale(-1) : u;
+            Vec3 ub = flip ? b.u().scale(-1) : b.u();
+            Vec3 c = a.centre().scale(1./16);
+            Vec3 d = b.centre().scale(1./16).subtract(c);
+            data[off+i] = new Pane(c,d,ua,ub.subtract(ua),a.v(),b.v().subtract(a.v()),
+                    n,start,end,ua.cross(d).dot(n) < 0);
+        }
+    }
+
+    static void draw(PoseStack.Pose pose, VertexConsumer out, int light, int shape, int side,
+                     boolean incoming, float x, float y, float z, float r, float distance,
+                     boolean hot, float phase, int speed) {
+        var panes = CURVES[shape];
+        int offset = 0, count = 8;
+        if (panes == null) {
+            panes = STRAIGHT[side];
+            count = 4;
+        } else if (side != Integer.numberOfTrailingZeros(shape)) offset = 8;
+        float rim = r + .0026f;
+        float length = (.106f + speed*.020f) * (hot ? 1.28f : 1);
+        // Convert a centred two-cell coordinate to a radial interval on this arm.
+        float a = incoming ? .5f-phase : phase-.5f-length;
+        float b = a + length;
+        float fleck = incoming ? b + .064f : a - .096f;
+        float second = phase + .88f;
+        if (second >= 2) second -= 2;
+        float echo = incoming ? .5f - second : second - .565f;
+        boolean close = distance < 18*18;
+        boolean mid = distance < 25*25;
+        if (!mid && (a >= .5f || b <= 0)) return;
+        int ink = hot ? mid ? 0xFFAD3614 : 0xFFE06A24
+                : distance > 30*30 ? 0xFF66D3EF : mid ? 0xFFA7F5FA : 0xFF89E5F5;
+        for (int i = offset; i < offset+count; i++) {
+            var face = panes[i];
+            if (!face.visible(x,y,z,rim)) continue;
+            if (mid) {
+                // Dark meniscus against the inside of the glass, not a per-block outline.
+                int shade = hot ? 0xFFC2521C : face.n.y > .3 ? 0xFF288FB0 : 0xFF2066A2;
+                face.strip(pose,out,light,x,y,z,rim,0,.5f,-.985f*r,-.68f*r,shade);
+            }
+            if (b > 0 && a < .5f) {
+                float width = r * (mid ? .22f : .30f);
+                face.strip(pose,out,light,x,y,z,rim,a,b,-width,width,ink);
+                if (hot && mid) {
+                    float spark = incoming ? a : b-.052f;
+                    face.strip(pose,out,light,x,y,z,rim,spark,spark+.052f,width,.52f*r,0xFFFFE691);
+                }
+            }
+            if (close && !hot && fleck < .5f && fleck+.038f > 0) {
+                face.strip(pose,out,light,x,y,z,rim,fleck,fleck+.038f,.31f*r,.66f*r,0xFFD6FCFF);
+            }
+            if (speed >= 3 && mid && echo < .5f && echo+.065f > 0) {
+                face.strip(pose,out,light,x,y,z,rim,echo,echo+.065f,-.50f*r,-.27f*r,
+                        hot ? 0xFFFFC840 : 0xFF8DE9F1);
+            }
+        }
+    }
+
+    /// All vectors here are static geometry. The hot path writes only primitives.
+    private record Pane(Vec3 c, Vec3 dc, Vec3 u, Vec3 du, Vec3 v, Vec3 dv, Vec3 n,
+                        float start, float end, boolean reverse) {
+        boolean visible(float x, float y, float z, float r) {
+            return (x+c.x)*n.x + (y+c.y)*n.y + (z+c.z)*n.z < -r;
+        }
+
+        void strip(PoseStack.Pose pose, VertexConsumer out, int light, float x,float y,float z,
+                   float r, float a, float b, float left, float right, int colour) {
+            float lo = Math.max(start,a);
+            float hi = Math.min(end,b);
+            if (hi-lo < 1e-6f) return;
+            float p = (lo-start)/(end-start), q = (hi-start)/(end-start);
+            if (reverse) { float saved = p; p = q; q = saved; }
+            point(pose,out,light,x,y,z,r,p,left,colour);
+            point(pose,out,light,x,y,z,r,p,right,colour);
+            point(pose,out,light,x,y,z,r,q,right,colour);
+            point(pose,out,light,x,y,z,r,q,left,colour);
+        }
+
+        private void point(PoseStack.Pose pose, VertexConsumer out, int light, float x,float y,float z,
+                           float r, float t, float k, int colour) {
+            float a = (float)(x + c.x + dc.x*t + (u.x+du.x*t)*k + (v.x+dv.x*t)*r);
+            float b = (float)(y + c.y + dc.y*t + (u.y+du.y*t)*k + (v.y+dv.y*t)*r);
+            float d = (float)(z + c.z + dc.z*t + (u.z+du.z*t)*k + (v.z+dv.z*t)*r);
+            out.addVertex(pose,a,b,d).setColor(colour).setUv(LiquidMesh.WHITE,LiquidMesh.WHITE)
+                    .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
+                    .setNormal(pose,(float)n.x,(float)n.y,(float)n.z);
+        }
+    }
+}

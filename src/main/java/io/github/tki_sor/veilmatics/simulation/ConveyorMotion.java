@@ -7,6 +7,12 @@ public final class ConveyorMotion {
 
     private ConveyorMotion() {}
 
+    /// One exposed grease point every four straight sections. Stagger adjacent lanes;
+    /// shortening a run, reversing it, or crossing a chunk border must not move the hardware.
+    public static boolean serviceBearing(int along, int lane) {
+        return (along & 3) == ((lane & 1) == 0 ? 2 : 0);
+    }
+
     /// Distance along the receiving track, with the entry seam at 0 and exit seam at 1.
     /// A sorter decides its outlet only on a successful hand-off. Until then the parcel
     /// rests at its hub. The selected branch takes it from -1/2, not out of thin air at 0.

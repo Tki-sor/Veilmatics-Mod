@@ -72,7 +72,8 @@ public final class CellMotion {
 
         public static Port product(int bits) { return unpack(bits, FRONT); }
         public static Port residue(int bits) { return unpack(bits >>> 3, RIGHT); }
-        public static Port blocked(int bits) { return (bits & 64) == 0 ? product(bits) : residue(bits); }
+        public static boolean blockedResidue(int bits) { return (bits & 64) != 0; }
+        public static Port blocked(int bits) { return blockedResidue(bits) ? residue(bits) : product(bits); }
     }
 
     public static float eased(float t, float from, float to) {

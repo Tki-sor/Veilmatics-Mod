@@ -129,7 +129,9 @@ public final class WaterLineOverlay {
         int old = count;
         count = 0;
         path.clear();
-        for (var it = history.values().iterator(); it.hasNext();) {
+        // Most recently delivered first. Preserve the opposite stroke in the
+        // four-second meter, but never leave two moving heads on a single join.
+        for (var it = history.reversed().values().iterator(); it.hasNext();) {
             var reading = it.next();
             if (reading.window.read(current) == 0) {
                 it.remove();
@@ -137,15 +139,23 @@ public final class WaterLineOverlay {
             }
             // A dismantled edge still delivered liquid in this window. Keep that
             // amount at its terminals, but never draw the line through a missing pipe.
-            if (!reading.detached && !reading.installed(level)) reading.detached = true;
-            reading.route = !reading.detached
-                    ? path.add(reading.joint.from.asLong(), reading.to.asLong()) : -1;
+            long a = reading.joint.from.asLong(), b = reading.to.asLong();
+            if (!reading.detached && (path.spans(a, b) || !reading.installed(level))) reading.detached = true;
+            reading.route = !reading.detached ? path.add(a, b) : -1;
             visible[count++] = reading;
         }
         for (int i = count; i < old; i++) visible[i] = null;
         dirty = false;
         slot = current;
         nodes.invalidate();
+    }
+
+    /// Recheck a visible joint next frame, rather than keeping a dotted span
+    /// across a cut until the next network sample. Do not forget delivered mB.
+    public static void topologyChanged(ClientLevel level, BlockPos pos) {
+        if (level != seen.get()) return;
+        inspected = null;
+        if (!dirty && count != 0 && path.vertex(pos.asLong()) >= 0) dirty = true;
     }
 
     /// F1 suppresses HUD events. Clear the probe immediately on release even while filming.
