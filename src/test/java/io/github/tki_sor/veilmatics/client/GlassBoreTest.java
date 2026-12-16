@@ -2,9 +2,11 @@ package io.github.tki_sor.veilmatics.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import io.github.tki_sor.veilmatics.simulation.GlassTransit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 
 /// Count actual submitted vertices, not an estimate from the branch count. The independent
@@ -46,8 +48,88 @@ public final class GlassBoreTest {
                 }
             }
         }
+        checkMark(capture, pose);
+        checkJunctions(capture, pose);
         System.out.println("Glass: " + runs + " level/port combinations; straight 72 -> 24; all 63 full bodies "
                 + before + " -> " + after + " vertices");
+    }
+
+    /// A stripe crossing a boundary is clipped in both cells without gaining or losing length.
+    /// Sample every arm at 1/8-tick intervals, including the centreline and negative coordinates.
+    private static void checkMark(Capture capture, PoseStack.Pose pose) {
+        int total = 0;
+        for (var side : Direction.values()) {
+            var back = side.getOpposite();
+            int outlet = 1 << side.ordinal();
+            int ports = outlet | 1 << back.ordinal();
+            int route = GlassTransit.route(back.ordinal(), outlet, false);
+            int reverse = GlassTransit.route(back.ordinal(), outlet, true);
+            for (int i = 0; i < 256; i++) {
+                float length = 0;
+                for (int n = -32; n < 32; n++) {
+                    var pos = BlockPos.ZERO.relative(side, n);
+                    float phase = GlassHighlight.phase((1L << 46) + i / 8, (i & 7) * .125f, pos);
+                    int flags = GlassHighlight.flags(ports, route, (i & 1) != 0);
+                    capture.clear();
+                    GlassHighlight.draw(pose, capture, 0, flags, 0,0,0, .09375f, phase);
+                    float mark = i / 128f + (n & 1);
+                    if (mark >= 2) mark -= 2;
+                    float lo = Math.max(0, mark - GlassHighlight.WIDTH);
+                    float hi = Math.min(1, mark);
+                    check(capture.vertices == (hi <= lo ? 0 : 24), ports, phase);
+                    if (hi > lo) {
+                        var body = capture.boxes.getFirst();
+                        float a = .5f - body.edge(back);
+                        float b = .5f + body.edge(side);
+                        check(a == lo && b == hi, ports, phase);
+                        length += b - a;
+                    }
+                    total += capture.vertices;
+                    // Neither opposing deliveries nor an inactive arm may imply a direction.
+                    capture.clear();
+                    int disputed = GlassHighlight.flags(ports, route | reverse, false);
+                    GlassHighlight.draw(pose, capture, 0, disputed, 0,0,0, .09375f, phase);
+                    check(capture.vertices == 0, ports, phase);
+                }
+                check(length == 32 * GlassHighlight.WIDTH, ports, i);
+            }
+        }
+        System.out.println("Sight-glass marks: six directions x 64 spans x 256 frames; " + total + " vertices");
+    }
+
+    /// A real tee can receive two opposing transfers and lose another branch between
+    /// extraction and the next frame. Decode the geometry instead of reading packed flags.
+    private static void checkJunctions(Capture capture, PoseStack.Pose pose) {
+        var sides = Direction.values();
+        int samples = 0;
+        for (int in = 0; in < 64; in++) for (int out = 0; out < 64; out++) {
+            int route = GlassTransit.route(6, out, false) | GlassTransit.route(6, in, true);
+            for (int ports = 0; ports < 64; ports++) {
+                int active = GlassTransit.arms(route) & ports;
+                int flags = GlassHighlight.flags(active, route, (ports & 1) != 0);
+                for (int pass = 0; pass < 2; pass++) {
+                    float phase = pass == 0 ? .25f : .75f;
+                    float tip = pass == 0 ? .25f + GlassHighlight.WIDTH : .25f;
+                    capture.clear();
+                    GlassHighlight.draw(pose, capture, 0, flags, 0,0,0, 3f/32, phase);
+                    int seen = 0;
+                    for (var box : capture.boxes) {
+                        int arm = 0;
+                        for (var side : sides) {
+                            if (box.edge(side) <= .125f) continue;
+                            check(box.edge(side) == tip && arm == 0, flags, phase);
+                            arm = 1 << side.ordinal();
+                        }
+                        check(arm != 0 && (seen & arm) == 0, flags, phase);
+                        seen |= arm;
+                    }
+                    int certain = pass == 0 ? in & ~out : out & ~in;
+                    check(seen == (certain & ports), flags, phase);
+                    samples++;
+                }
+            }
+        }
+        System.out.println("Sight-glass junctions: " + samples + " inlet/outlet/attachment samples");
     }
 
     private static void check(boolean valid, int mask, float surface) {
@@ -65,6 +147,16 @@ public final class GlassBoreTest {
     private static boolean connected(int ports, Direction face) { return (ports & 1 << face.ordinal()) != 0; }
 
     private record Box(float x0, float y0, float z0, float x1, float y1, float z1) {
+        float edge(Direction face) {
+            return switch (face) {
+                case DOWN -> -y0;
+                case UP -> y1;
+                case NORTH -> -z0;
+                case SOUTH -> z1;
+                case WEST -> -x0;
+                case EAST -> x1;
+            };
+        }
         boolean covers(float x, float y, float z) {
             return x >= x0 && x <= x1 && y >= y0 && y <= y1 && z >= z0 && z <= z1;
         }

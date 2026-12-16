@@ -17,6 +17,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
@@ -82,10 +83,19 @@ public final class GridObservers {
     }
 
     @SubscribeEvent
+    public static void unload(LevelEvent.Unload event) {
+        if (event.getLevel() instanceof ServerLevel level) {
+            GlassPulse.expire(level, Long.MAX_VALUE);
+            ACTIVE.remove(level);
+        }
+    }
+
+    @SubscribeEvent
     public static void observe(LevelTickEvent.Post event) {
         if (!(event.getLevel() instanceof ServerLevel level)) return;
         long now = level.getGameTime();
         if (now % PowerWindow.TICKS != 0) return;
+        GlassPulse.expire(level, now);
         var viewers = ACTIVE.get(level);
         for (var player : level.players()) {
             if (!player.isAlive() || !player.isHolding(ContentRegistry.POWER_PROBE.get())) continue;

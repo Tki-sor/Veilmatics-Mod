@@ -144,6 +144,7 @@ registerMainTest('glassBoreTest', 'client.GlassBoreTest', sourceSets.test.runtim
 registerMainTest('conveyorMotionTest', 'ConveyorMotionTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('deliveryPulseTest', 'DeliveryPulseTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('cellMotionTest', 'CellMotionTest', files(sourceSets.main.output, sourceSets.test.output))
+registerMainTest('cellSocketTest', 'client.CellSocketTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('assemblyMotionTest', 'AssemblyMotionTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('alloyStrokeTest', 'AlloyStrokeTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('alloyFurnaceRuleTest', 'AlloyFurnaceRuleTest', files(sourceSets.main.output, sourceSets.test.output))

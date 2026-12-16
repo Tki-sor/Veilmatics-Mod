@@ -24,6 +24,7 @@ abstract class BenchScreen extends Screen implements WorkshopSurface {
     int accent;
     float yaw, pitch, zoom = 1, zoomGoal = 1;
     double phase;
+    long completedBatches;
     boolean playing = true;
     private long previous = 0;
     private enum Gesture {
@@ -99,10 +100,10 @@ abstract class BenchScreen extends Screen implements WorkshopSurface {
     void step(int target) { seek((target+.5)/steps()); }
 
     private void toggle() {
-        if (phase>=1) phase=0;
+        if (phase>=1) { phase=0; completedBatches++; }
         playing=!playing;
     }
-    private void again() { phase=0; playing=true; }
+    private void again() { phase=0; completedBatches=0; playing=true; }
     final void seek(double t) { phase=Math.clamp(t,0,1);playing=false; }
     final int step() { return Math.min(steps()-1,(int)(phase*steps())); }
     final int toolY() { return y+29; }
@@ -140,7 +141,12 @@ abstract class BenchScreen extends Screen implements WorkshopSurface {
         long now=System.nanoTime();
         double dt=previous==0?0:Math.clamp((now-previous)*1e-9,0,.12);
         previous=now;
-        if (playing && seconds()>0) phase=(phase+dt/seconds())%1;
+        double duration=seconds();
+        if (playing && duration>0) {
+            phase+=dt/duration;
+            completedBatches+=(long)phase;
+            phase%=1;
+        }
         zoom+=(zoomGoal-zoom)*(float)(1-Math.exp(-dt*16));
         if (!entry) { entryX=g.mouseX();entryY=g.mouseY();entry=true; }
         moved|=entryX!=g.mouseX() || entryY!=g.mouseY();

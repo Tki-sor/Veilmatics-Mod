@@ -16,12 +16,15 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestData;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -34,6 +37,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 /// client cannot ask about invisible sites, or supply edits via its choice of row.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID)
 public final class PortReadoutTest {
+    private static final Identifier INFUSER = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "live_port_infuser");
     private static final Identifier TEST = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "live_port_readout");
     private static final Identifier CHARGE = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "live_port_cell_inlet");
     private static final Identifier JACKET = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "live_port_jacket");
@@ -45,6 +49,7 @@ public final class PortReadoutTest {
     @SubscribeEvent
     public static void registerFunctions(RegisterEvent event) {
         event.register(Registries.TEST_FUNCTION, registry -> {
+            registry.register(INFUSER, PortReadoutTest::infuser);
             registry.register(TEST, PortReadoutTest::check);
             registry.register(CHARGE, PortReadoutTest::charge);
             registry.register(JACKET, PortReadoutTest::jacket);
@@ -54,11 +59,93 @@ public final class PortReadoutTest {
 
     @SubscribeEvent
     public static void registerTests(RegisterGameTestsEvent event) {
-        var data = new TestData<>(event.registerEnvironment(TEST), TEMPLATE, 200, 0, true);
+        var environment = event.registerEnvironment(TEST);
+        var data = new TestData<>(environment, TEMPLATE, 200, 0, true);
+        var sky = new TestData<>(environment, Level.OVERWORLD, TEMPLATE, 200,
+                5, true, Rotation.NONE, false, 1, 1, true, 0);
+        event.registerTest(INFUSER, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, INFUSER), sky));
         event.registerTest(TEST, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, TEST), data));
         event.registerTest(JACKET, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, JACKET), data));
         event.registerTest(FAULT, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, FAULT), data));
         event.registerTest(CHARGE, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, CHARGE), data));
+    }
+
+    /// A charging barrel exchanges a cell at FEED, a foundry exchanges one
+    /// at CELL. The same failure must light opposite ports after a remap.
+    private static void infuser(GameTestHelper test) {
+        var block = MOON_INFUSER.get();
+        var role = block.getStateDefinition().getProperty("role");
+        var steel = block.defaultBlockState().cycle(role);
+        var charger = steel.cycle(role).setValue(MoonInfuserBlock.CHARGE, MoonInfuserBlock.moonChargeCapacity());
+        var pos = test.absolutePos(SITE);
+        var level = test.getLevel();
+        var empty = MOON_CELL.get();
+        var full = CHARGED_MOON_CELL.get();
+        var feed = MachinePorts.Role.FEED;
+        var cell = MachinePorts.Role.CELL;
+        test.setBlock(SITE, charger);
+        test.assertTrue(MachinePorts.resolve(level, pos, charger).with(feed, Direction.WEST).with(cell, Direction.EAST)
+                .write(level, pos, charger), "把共桶充匣口改到西面");
+        var supply = box(test, SITE.west());
+        test.setBlock(SITE.west().below(), CHUTE.get());
+        test.getBlockEntity(SITE.west().below(), TransportBlockEntity.class).setFilter(full.getDefaultInstance());
+        test.assertTrue(MoonCellBarrel.chargingPort(level, pos.west(), pos.north()), "满匣筛样与独立进料口");
+        test.assertTrue(SkyExposure.above(level, pos), "露天充匣");
+        for (var first : new ItemStack[]{ItemStack.EMPTY, Items.COBBLESTONE.getDefaultInstance()}) {
+            supply.setItem(0, first);
+            test.tickBlock(SITE);
+            assertPort(test, test.getBlockEntity(SITE, ProcessBuffer.class), ProcessBuffer.NO_STOCK, feed,
+                    PortStencil.INFUSER, MoonInfuserBlock.FILL_CELL);
+        }
+        for (int i = 0; i < supply.getContainerSize(); i++) supply.setItem(i, new ItemStack(empty, 2));
+        test.tickBlock(SITE);
+        var buffer = test.getBlockEntity(SITE, ProcessBuffer.class);
+        assertPort(test, buffer, ProcessBuffer.JAMMED, feed, PortStencil.INFUSER, MoonInfuserBlock.FILL_CELL);
+        test.assertValueEqual(block.readStatus(level, pos, level.getBlockState(pos)),
+                Component.translatable("status.veilmatics.moon.status", MoonInfuserBlock.moonChargeCapacity(), 0,
+                        Component.translatable("status.veilmatics.moon.role.charge").append(" · ")
+                                .append(Component.translatable("status.veilmatics.moon.fill_cell_barrel_full",
+                                        Component.translatable("hud.veilmatics.west")))),
+                "充匣同桶提示必须指进料口");
+        test.assertBlockProperty(SITE, MoonInfuserBlock.CHARGE, MoonInfuserBlock.moonChargeCapacity());
+        test.assertValueEqual(supply.countItem(empty), 54, "无空位不得扣匣");
+        supply.setItem(0, ItemStack.EMPTY);
+        test.tickBlock(SITE);
+        test.assertTrue(buffer.mode() == ProcessBuffer.RUNNING && buffer.faultPort() == null, "充匣恢复后熄灭警告");
+        test.assertValueEqual(supply.countItem(empty), 51, "同桶只取一空匣");
+        test.assertValueEqual(supply.countItem(full), 1, "同桶交付一满匣");
+        test.assertBlockProperty(SITE, MoonInfuserBlock.CHARGE, 0);
+
+        supply.clearContent();
+        test.setBlock(SITE, Blocks.AIR);
+        test.setBlock(SITE, steel);
+        test.setBlock(SITE.above(), Blocks.STONE);
+        test.assertTrue(MachinePorts.resolve(level, pos, steel).with(cell, Direction.EAST)
+                .with(MachinePorts.Role.BYPRODUCT, Direction.WEST).write(level, pos, steel), "改为东侧同桶换匣");
+        test.setBlock(SITE.west(), Blocks.AIR);
+        box(test, SITE.south()).setItem(0, IRON_PLATE.get().getDefaultInstance());
+        box(test, SITE.north());
+        var swap = box(test, SITE.east());
+        test.tickBlock(SITE);
+        buffer = test.getBlockEntity(SITE, ProcessBuffer.class);
+        assertPort(test, buffer, ProcessBuffer.NO_STOCK, cell, PortStencil.INFUSER, MoonInfuserBlock.DRAW_CELL);
+        for (int i = 0; i < swap.getContainerSize(); i++) swap.setItem(i, new ItemStack(full, 2));
+        test.tickBlock(SITE);
+        assertPort(test, buffer, ProcessBuffer.JAMMED, cell, PortStencil.INFUSER, MoonInfuserBlock.DRAW_CELL);
+        test.assertValueEqual(block.readStatus(level, pos, level.getBlockState(pos)),
+                Component.translatable("status.veilmatics.moon.status", 0, 0,
+                        Component.translatable("status.veilmatics.moon.role.steel").append(" · ")
+                                .append(Component.translatable("status.veilmatics.moon.cell_barrel_full",
+                                        Component.translatable("hud.veilmatics.east")))),
+                "灌钢同桶提示必须指满匣口");
+        test.assertValueEqual(swap.countItem(full), 54, "无退匣空位不取满匣");
+        swap.setItem(0, ItemStack.EMPTY);
+        test.tickBlock(SITE);
+        test.assertTrue(buffer.mode() == ProcessBuffer.RUNNING && buffer.faultPort() == null, "灌钢换匣后熄灭警告");
+        test.assertValueEqual(swap.countItem(full), 51, "同桶只取一满匣");
+        test.assertValueEqual(swap.countItem(empty), 1, "同桶退一空匣");
+        test.assertBlockProperty(SITE, MoonInfuserBlock.CHARGE, MoonInfuserBlock.moonChargeCapacity());
+        test.succeed();
     }
 
     private static void jacket(GameTestHelper test) {
@@ -134,10 +221,16 @@ public final class PortReadoutTest {
     }
 
     private static void assertPort(GameTestHelper test, ProcessBuffer machine, int mode, MachinePorts.Role role) {
-        test.assertTrue(machine.mode() == mode && machine.faultPort() == role, "当前故障口 " + role);
-        int word = (short) MachinePortsMenu.processWord(PortStencil.ASSEMBLER, machine);
-        test.assertTrue(MachinePortsMenu.faultPort(PortStencil.ASSEMBLER, word) == role
-                && (word & 7) == mode && (word >>> 4 & 255) == 4, "面板与现场同一故障口、同一工艺");
+        assertPort(test, machine, mode, role, PortStencil.ASSEMBLER, 4);
+    }
+
+    private static void assertPort(GameTestHelper test, ProcessBuffer machine, int mode, MachinePorts.Role role,
+                                   PortStencil type, int recipe) {
+        test.assertTrue(machine.mode() == mode && machine.faultPort() == role,
+                "预期 " + mode + "/" + role + "，实际 " + machine.mode() + "/" + machine.faultPort());
+        int word = (short) MachinePortsMenu.processWord(type, machine);
+        test.assertTrue(MachinePortsMenu.faultPort(type, word) == role
+                && (word & 7) == mode && (word >>> 4 & 255) == recipe, "面板与现场同一故障口、同一工艺");
         var tag = machine.getUpdateTag(test.getLevel().registryAccess());
         test.assertTrue(tag.getByteOr("fault_port", (byte)-1) == role.ordinal(), "只传故障口编号");
     }

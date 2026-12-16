@@ -28,9 +28,13 @@ public final class MachineBook {
     /// Keep every visible variant of the server's active program. For example,
     /// knowing it is a copper line does not tell us it is consuming flux right now.
     static boolean program(MachineRecipe.Machine machine, String family, boolean accelerated) {
-        if (runtime == null || Minecraft.getInstance().level == null) return false;
+        return program(machine, List.of(family, family + "_flux", family + "_cell"), accelerated);
+    }
+
+    static boolean program(MachineRecipe.Machine machine, List<String> candidates, boolean accelerated) {
+        if (candidates.isEmpty() || runtime == null || Minecraft.getInstance().level == null) return false;
         var manager = runtime.getRecipeManager();
-        var ids = List.of(machine.recipeId(family), machine.recipeId(family + "_flux"), machine.recipeId(family + "_cell"));
+        var ids = candidates.stream().map(machine::recipeId).toList();
         var pages = manager.createRecipeLookup(machine.type).get()
                 .filter(recipe -> ids.contains(recipe.id())).toList();
         if (pages.isEmpty()) return false;

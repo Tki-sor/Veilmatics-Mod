@@ -53,7 +53,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         Direction stopDirection;
         Direction pusher;
         float throwDistance, hubY;
-        boolean push;
+        boolean push, laidFlat;
     }
 
     @Override
@@ -89,9 +89,15 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         }
         progress = ConveyorMotion.position(progress, fromSorter, splitter);
         state.tiltX = state.tiltZ = 0F;
-        // With FIXED rotated 90 degrees around X the lowest point is the largest local Z.
         var bounds = state.item.getModelBoundingBox();
-        state.thicknessOffset = (float) bounds.maxZ * SCALE + .004F;
+        state.laidFlat = ConveyorMotion.laidFlat(bounds.maxX - bounds.minX,
+                bounds.maxY - bounds.minY, bounds.maxZ - bounds.minZ);
+        // Use the same pose for the bottom contact, ramp lips and end stops.
+        // A sprite turned 90 degrees around X rests on maxZ, a sheet on minY.
+        state.thicknessOffset = (float) (state.laidFlat ? -bounds.minY : bounds.maxZ) * SCALE + .004F;
+        float halfX = SCALE * (float) Math.max(-bounds.minX, bounds.maxX);
+        float halfZ = SCALE * (float) (state.laidFlat ? Math.max(-bounds.minZ, bounds.maxZ)
+                : Math.max(-bounds.minY, bounds.maxY));
         if (fromSorter && progress < .2F) {
             // Drive only the outlet that actually accepted this item. Adjacent sorters
             // can select different branches in the same tick. No new packet or timer.
@@ -106,8 +112,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
             int entryGrade = grade(block, entry);
             state.y = ConveyorMotion.DECK + (entryGrade > 0 ? 1F : 0F);
             if (entryGrade != 0) {
-                float radius = SCALE * (float) (entry.getAxis() == Direction.Axis.X
-                        ? Math.max(-bounds.minX, bounds.maxX) : Math.max(-bounds.minY, bounds.maxY));
+                float radius = entry.getAxis() == Direction.Axis.X ? halfX : halfZ;
                 if (-progress < radius) incline(state, entry.getOpposite(), radius, -progress, 0, -entryGrade);
             }
             return;
@@ -122,8 +127,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
             boolean down = receiver.isAir();
             if (down) receiver = level.getBlockState(next.below());
             if (!(receiver.getBlock() instanceof TransportBlock) || !ConveyorGeometry.admits(receiver, exit, down, false)) {
-                float extent = SCALE * (float) (exit.getAxis() == Direction.Axis.X
-                        ? Math.max(-bounds.minX, bounds.maxX) : Math.max(-bounds.minY, bounds.maxY));
+                float extent = exit.getAxis() == Direction.Axis.X ? halfX : halfZ;
                 progress = ConveyorMotion.terminal(progress, extent, bend);
                 state.stopDirection = exit;
                 state.stopSlope = rise;
@@ -138,9 +142,11 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         state.z = 0.5F + side.getStepZ() * offset;
         if (bend) {
             // Quarter circle tangent to both belt centres at the shared block boundaries.
-            double angle = progress * Math.PI / 2;
-            float a = (float) (1 - Math.sin(angle)) * .5F;
-            float b = (float) (1 - Math.cos(angle)) * .5F;
+            float a = ConveyorMotion.cornerOffset(progress);
+            float b = ConveyorMotion.cornerOffset(1F - progress);
+            // At a ramp the parcel must rock on the actual lip of the curve, not
+            // on a straight track travelling at the same fraction of a step.
+            offset = progress < .5F ? a : b;
             state.x = .5F + entry.getStepX() * a + exit.getStepX() * b;
             state.z = .5F + entry.getStepZ() * a + exit.getStepZ() * b;
         }
@@ -160,8 +166,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         } else if (side.getAxis().isHorizontal() && exit.getAxis().isHorizontal()) {
             int grade = grade(block, side);
             if (grade != 0) state.y += .5F + grade * offset;
-            float radius = SCALE * (float) (side.getAxis() == Direction.Axis.X
-                    ? Math.max(-bounds.minX, bounds.maxX) : Math.max(-bounds.minY, bounds.maxY));
+            float radius = side.getAxis() == Direction.Axis.X ? halfX : halfZ;
             float distance = .5F - offset;
             int next = grade;
             if (distance < radius) {
@@ -209,7 +214,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         if (state.tiltX != 0F) poses.rotateDegrees(Axis.XP, state.tiltX);
         if (state.tiltZ != 0F) poses.rotateDegrees(Axis.ZP, state.tiltZ);
         poses.translate(0, state.thicknessOffset, 0);
-        poses.rotateDegrees(Axis.XP, 90F);
+        if (!state.laidFlat) poses.rotateDegrees(Axis.XP, 90F);
         poses.scale(SCALE, SCALE, SCALE);
         state.item.submit(poses, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
         poses.popPose();

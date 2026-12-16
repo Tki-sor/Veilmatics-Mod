@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.client.jei;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import io.github.tki_sor.veilmatics.server.MoonInfuserBlock;
 import java.util.List;
 import mezz.jei.api.gui.builder.ITooltipBuilder;
 import mezz.jei.api.gui.inputs.IJeiGuiEventListener;
@@ -98,6 +99,13 @@ public final class ProcessControlTest {
     }
 
     public static void main(String[] args) {
+        check(MachineLookup.infusionVariants(0).isEmpty(), "unknown charge mistaken for a production job");
+        check(MachineLookup.infusionVariants(MoonInfuserBlock.FILL_CELL).equals(List.of("moonlight_cell")),
+                "empty-cell charger offered a steel recipe");
+        check(MachineLookup.infusionVariants(MoonInfuserBlock.DRAW_CELL).equals(List.of("cell_steel")),
+                "charged-cell exchange offered the empty-cell recipe");
+        check(MachineLookup.infusionVariants(MoonInfuserBlock.MAKE_STEEL).equals(List.of("moonlight_steel", "cell_steel")),
+                "ambiguous charge source falsely narrowed to a single steel recipe");
         var plate = fixture();
         IJeiGuiEventListener listener = plate;
         var event = new MouseButtonEvent(150, 9, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT,0));

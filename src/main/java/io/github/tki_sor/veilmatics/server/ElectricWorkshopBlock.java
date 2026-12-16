@@ -293,6 +293,19 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
         };
     }
 
+    /// A single auxiliary port may service two consumables, or keep one
+    /// component fitted while the other is replaced each batch. Ordinary
+    /// single-material intakes retain their one-piece queue on the belt.
+    boolean mixedReagent(BlockState state, Item head) {
+        int mode = state.getValue(recipeProperty());
+        if (mode == AUTO) return false;
+        if (head == ContentRegistry.ARCANE_CHIP.get()) return true;
+        return switch (recipe(mode)) {
+            case ARCANE_CHIP, MOON_DRIVE, BELT, REFINING_IRON, REFINING_COPPER -> true;
+            default -> false;
+        };
+    }
+
     /// 输入只收当前工艺使用的原料、模具或升级件。各端口可共用一条混料带。
     int inletLimit(BlockState state, Role role, Item item) {
         int lock = state.getValue(recipeProperty());
@@ -1046,9 +1059,14 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
             // it so that two roles on a single fitting cannot book the same slot.
             if (box instanceof CompoundContainer && TransportBlockEntity.present(level, port) instanceof Container half) {
                 for (var change : changes)
-                    if (change.box() instanceof CompoundContainer pair && pair.contains(half)) return reserve(pair, item, count);
+                    if (change.box() instanceof CompoundContainer pair && pair.contains(half)) {
+                        box = pair;
+                        break;
+                    }
             }
-            return reserve(box, item, count);
+            if (reserve(box, item, count)) return true;
+            if (!(box instanceof WorkshopHatch.Tray)) WorkshopHatch.full(level, machine, role, port);
+            return false;
         }
 
         boolean direct() {

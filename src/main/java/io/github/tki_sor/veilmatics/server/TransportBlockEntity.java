@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.server;
 
 import com.mojang.serialization.Codec;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.server.MachinePortsMenu.OutletWait;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock.Drive;
 import io.github.tki_sor.veilmatics.simulation.DeliveryPulse;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
@@ -164,6 +165,8 @@ public final class TransportBlockEntity extends BlockEntity {
         return item == Items.BUCKET || item == Items.WATER_BUCKET || ore(item)
                 || item == Items.COAL || item == Items.CHARCOAL || item == Items.LAVA_BUCKET
                 || item == Items.COPPER_INGOT || item == ContentRegistry.SHAFT_ITEM.get()
+                || item == Items.AMETHYST_SHARD || item == ContentRegistry.IRON_PLATE.get()
+                || item == ContentRegistry.ETCHED_CRYSTAL.get() || item == ContentRegistry.ARCANE_CHIP.get()
                 || item == Items.IRON_NUGGET || item == Items.COPPER_NUGGET
                 || item == ContentRegistry.MOON_CELL.get() || item == ContentRegistry.CHARGED_MOON_CELL.get()
                 || item == ContentRegistry.STEEL_PLATE.get() || item == ContentRegistry.MOON_STEEL.get()
@@ -331,15 +334,26 @@ public final class TransportBlockEntity extends BlockEntity {
     }
 
     private BlockPos inlet(Direction entry) {
-        var source = worldPosition.relative(entry);
-        return slope() == TransportBlock.Slope.DOWN ? source.above() : source;
+        return ConveyorGeometry.inlet(getBlockState(), worldPosition, entry);
     }
 
-    boolean drawsFrom(ServerLevel level, BlockPos source, Item item) {
+    /// Use the real input check for the first-batch diagnosis. In particular
+    /// an empty chute is not an open route if it is locked or filtered.
+    OutletWait intake(ServerLevel level, BlockPos source, Item item) {
+        if (isRemoved()) return OutletWait.UNLOADED;
         Direction entry = TransportBlock.output(getBlockState()).getOpposite();
-        if (isRemoved() || !cargo.isEmpty() || !clear(level) || !attached(source, entry)) return false;
-        if (entry == Direction.UP && !matchesChuteFilter(filterItem(), item.getDefaultInstance())) return false;
-        return loadStatus(level) == Handoff.ACCEPTED;
+        if (!attached(source, entry)) return OutletWait.REVERSED;
+        if (!clear(level)) return OutletWait.COVERED;
+        if (!cargo.isEmpty()) return OutletWait.BELT;
+        var sample = filterItem();
+        if (sample == Items.AIR) return entry == Direction.UP ? OutletWait.BAD_SAMPLE : OutletWait.BAD_SPLITTER;
+        if (entry == Direction.UP && sample != null && !matchesChuteFilter(sample, item.getDefaultInstance()))
+            return OutletWait.FILTER;
+        return switch (loadStatus(level)) {
+            case ACCEPTED -> OutletWait.QUEUED;
+            case DEFERRED -> OutletWait.UNLOADED;
+            case REJECTED -> entry == Direction.UP ? OutletWait.LOCKED : OutletWait.DRIVE;
+        };
     }
 
     private boolean attached(BlockPos source, Direction rear) {
@@ -390,7 +404,7 @@ public final class TransportBlockEntity extends BlockEntity {
     boolean receivePlate(ServerLevel level, BlockPos press, Direction output, boolean commit) {
         if (!(getBlockState().getBlock() instanceof TransportBlock.Belt)
                 || getLevel() != level || level.getBlockState(worldPosition) != getBlockState()
-                || !drawsFrom(level, press, ContentRegistry.IRON_PLATE.get())
+                || intake(level, press, ContentRegistry.IRON_PLATE.get()) != OutletWait.QUEUED
                 || !ComparatorOutput.canNotify(level, worldPosition)) return false;
         if (getBlockState().getValue(TransportBlock.FACING) != output && yieldsToOpposite(level, output, true)) return false;
         if (commit) {

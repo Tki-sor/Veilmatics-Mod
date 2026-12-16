@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.client;
 import static io.github.tki_sor.veilmatics.client.WorkshopDock.*;
 
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.server.MoonInfuserBlock;
 import io.github.tki_sor.veilmatics.server.PortStencil;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import net.minecraft.network.chat.Component;
@@ -25,10 +26,47 @@ public final class WorkshopDockTest {
                 .equals(Component.translatable("factory.veilmatics.cold_end")));
         check(MachineRoleLabels.status(PortStencil.STEAM, ProcessBuffer.DRY, Role.WATER)
                 .equals(Component.translatable("factory.veilmatics.water")));
+        check(MachineRoleLabels.status(PortStencil.ELECTROLYSIS, ProcessBuffer.JAMMED, Role.BYPRODUCT)
+                .equals(Component.translatable("factory.veilmatics.residue_jam")));
+        check(MachineRoleLabels.status(PortStencil.ELECTROLYSIS, ProcessBuffer.JAMMED, Role.PRODUCT)
+                .equals(Component.translatable("factory.veilmatics.full")));
+        check(MachineRoleLabels.status(PortStencil.ELECTROLYSIS, ProcessBuffer.JAMMED, null)
+                .equals(Component.translatable("factory.veilmatics.full")));
+        check(MachineRoleLabels.status(PortStencil.ASSEMBLER, ProcessBuffer.JAMMED, Role.BYPRODUCT)
+                .equals(Component.translatable("factory.veilmatics.return_jam")));
+        check(MachineRoleLabels.status(PortStencil.ASSEMBLER, ProcessBuffer.NO_STOCK, Role.MEDIUM)
+                .equals(Component.translatable("factory.veilmatics.cell_wait")));
+        check(MachineRoleLabels.status(PortStencil.ASSEMBLER, ProcessBuffer.NO_STOCK, Role.REAGENT)
+                .equals(Component.translatable("factory.veilmatics.check_reagent")));
+        check(MachineRoleLabels.status(PortStencil.STEAM, ProcessBuffer.NO_STOCK, Role.FUEL)
+                .equals(Component.translatable("factory.veilmatics.check_fuel")));
+        check(MachineRoleLabels.status(PortStencil.ELECTROLYSIS, ProcessBuffer.NO_STOCK, Role.FEED)
+                .equals(Component.translatable("factory.veilmatics.feed")));
+        check(MachineRoleLabels.status(PortStencil.ELECTROLYSIS, ProcessBuffer.RUNNING, Role.BYPRODUCT)
+                .equals(Component.translatable("factory.veilmatics.active")));
         check(MachineRoleLabels.fault(PortStencil.PUMP, ProcessBuffer.UNPOWERED, Role.SHAFT, null));
         check(MachineRoleLabels.fault(PortStencil.PUMP, ProcessBuffer.UNPOWERED, Role.POWER, null));
         check(MachineRoleLabels.symbol(PortStencil.MOON, Role.FUEL) == Role.BYPRODUCT);
         check(MachineRoleLabels.symbol(PortStencil.ASSEMBLER, Role.MEDIUM) == Role.CELL);
+        for (var machine : new PortStencil[]{PortStencil.ASSEMBLER, PortStencil.INFUSER}) {
+            check(MachineRoleLabels.name(machine, Role.BYPRODUCT)
+                    .equals(Component.translatable("machine_ports.veilmatics.role.return_cell")));
+            check(MachineRoleLabels.status(machine, ProcessBuffer.JAMMED, Role.BYPRODUCT)
+                    .equals(Component.translatable("factory.veilmatics.return_jam")));
+        }
+        check(MachineRoleLabels.status(PortStencil.INFUSER, ProcessBuffer.JAMMED, Role.CELL)
+                .equals(Component.translatable("factory.veilmatics.return_jam")));
+        check(MachineRoleLabels.status(PortStencil.INFUSER, ProcessBuffer.JAMMED, Role.FEED)
+                .equals(Component.translatable("factory.veilmatics.charged_jam")));
+        check(MachineRoleLabels.name(PortStencil.INFUSER, Role.FEED, MoonInfuserBlock.FILL_CELL)
+                .equals(Component.translatable("machine_ports.veilmatics.role.empty_cell")));
+        for (int recipe : new int[]{MoonInfuserBlock.MAKE_STEEL, MoonInfuserBlock.DRAW_CELL})
+            check(MachineRoleLabels.name(PortStencil.INFUSER, Role.FEED, recipe)
+                    .equals(Component.translatable("item.veilmatics.iron_plate")));
+        check(MachineRoleLabels.name(PortStencil.INFUSER, Role.FEED, 0)
+                .equals(Component.translatable("machine_ports.veilmatics.role.feed")));
+        check(MachineRoleLabels.name(PortStencil.ELECTROLYSIS, Role.BYPRODUCT)
+                .equals(Component.translatable("machine_ports.veilmatics.role.byproduct")));
     }
 
     public static void main(String[] args) {
