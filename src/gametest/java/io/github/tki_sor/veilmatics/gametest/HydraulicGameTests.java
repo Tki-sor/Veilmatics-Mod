@@ -9,6 +9,7 @@ import static net.minecraft.core.Direction.*;
 
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
+import io.github.tki_sor.veilmatics.server.GlassPulse;
 import io.github.tki_sor.veilmatics.server.IntakeCheck;
 import io.github.tki_sor.veilmatics.server.EnergyBuffer;
 import io.github.tki_sor.veilmatics.server.HydraulicDrive;
@@ -55,6 +56,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
 public final class HydraulicGameTests {
     private static Identifier id(String name) { return Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, name); }
     private static final Identifier ROLLBACK = id("hydraulic_nested_transfer");
+    private static final Identifier FACES = id("hydraulic_measured_split");
     private static final Identifier PRIORITY = id("hydraulic_working_priority");
     private static final Identifier LAVA = id("hydraulic_lava_isolation");
     private static final Identifier RESERVE = id("hydraulic_valve_floor");
@@ -78,6 +80,7 @@ public final class HydraulicGameTests {
     @SubscribeEvent public static void registerFunctions(RegisterEvent event) {
         event.register(Registries.TEST_FUNCTION, registry -> {
             registry.register(ROLLBACK, HydraulicGameTests::rollback);
+            registry.register(FACES, HydraulicGameTests::faces);
             registry.register(PRIORITY, HydraulicGameTests::priority);
             registry.register(LAVA, HydraulicGameTests::lava);
             registry.register(RESERVE, HydraulicGameTests::reserve);
@@ -99,7 +102,7 @@ public final class HydraulicGameTests {
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(ROLLBACK);
-        for (var test : List.of(ROLLBACK, PRIORITY, LAVA, RESERVE, COMMIT, TEMPER, HEAD, SEAM, MILL, METERS, SURVEY, PANEL, SOCKETS, DRIVE, GRID, VIEW, QUENCH)) {
+        for (var test : List.of(ROLLBACK, FACES, PRIORITY, LAVA, RESERVE, COMMIT, TEMPER, HEAD, SEAM, MILL, METERS, SURVEY, PANEL, SOCKETS, DRIVE, GRID, VIEW, QUENCH)) {
             var data = new TestData<>(environment, id("press_test"), test.equals(QUENCH) ? 400 : 200, 0, true);
             event.registerTest(test, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, test), data));
         }
@@ -141,6 +144,46 @@ public final class HydraulicGameTests {
         }
         t.assertValueEqual(stored(t, CELL), 0, "根回滚还原工作液");
         t.assertValueEqual(stored(t, RESERVOIR), 0, "根回滚还原备用罐");
+        t.succeed();
+    }
+
+    private static void faces(GameTestHelper t) {
+        setup(t);
+        t.setBlock(PIPE.west(), FLUID_PIPE.get());
+        t.setBlock(CELL.west(), ELECTROLYSIS_CELL.get());
+        var root = t.absolutePos(PIPE);
+        var port = tap(t, PIPE, SOUTH);
+        insert(t, tap(t, CELL, DOWN), water(), 3_900, 3_900);
+        record Reading(BlockPos pipe, Direction face, boolean out, int mb, boolean lava) {}
+        var events = new java.util.ArrayList<Reading>();
+        try (var meter = GlassPulse.watch(t.getLevel(), (pipe, face, out, mb, lava) ->
+                events.add(new Reading(pipe, face, out, mb, lava)))) {
+            try (var trial = Transaction.openRoot()) {
+                t.assertValueEqual(port.insert(0, water(), 700, trial), 700, "可试送");
+                t.assertTrue(events.isEmpty(), "试送不能改变流量表");
+            }
+            t.assertTrue(events.isEmpty(), "回滚不能留下水纹");
+            insert(t, port, water(), 700, 700);
+            t.assertValueEqual(events.size(), 4, "只记录实际通过的面");
+            t.assertTrue(events.containsAll(List.of(
+                    new Reading(root, UP, true, 100, false), new Reading(root, WEST, true, 600, false),
+                    new Reading(root.west(), EAST, false, 600, false), new Reading(root.west(), UP, true, 600, false))),
+                    "三通分支用各自的 100、600 mB，而不是按总量、均值或档位计量");
+            insert(t, port, water(), 4_000, 4_000);
+            t.assertValueEqual(stored(t, RESERVOIR), 600, "余量入调蓄");
+            events.clear();
+            try (var draw = Transaction.openRoot()) {
+                t.assertValueEqual(port.extract(0, water(), 300, draw), 300, "反抽");
+                draw.commit();
+            }
+            t.assertValueEqual(events.size(), 3, "反向只经过调蓄支路");
+            t.assertTrue(events.containsAll(List.of(
+                    new Reading(root.east(), UP, false, 300, false), new Reading(root.east(), WEST, true, 300, false),
+                    new Reading(root, EAST, false, 300, false))), "抽取时反向，不把两个工作仓算在内");
+        }
+        events.clear();
+        insert(t, port, water(), 1, 1);
+        t.assertTrue(events.isEmpty(), "关闭探针即停");
         t.succeed();
     }
 
@@ -360,6 +403,7 @@ public final class HydraulicGameTests {
             var gauge = (MachinePortsMenu) first.containerMenu;
             insert(t, tap(t, CELL, DOWN), water(), 8000, 8000);
             t.assertTrue(gauge.clickMenuButton(first, gauge.requestFloor(8)), "hold 8 B");
+            HydraulicWatchCheck.sweep(t);
             HydraulicWatchCheck.same(t, tank, 8000, 8, -1);
 
             // The second observer arrives after the original valve edit.

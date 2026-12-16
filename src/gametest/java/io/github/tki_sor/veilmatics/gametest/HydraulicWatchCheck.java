@@ -1,6 +1,8 @@
 package io.github.tki_sor.veilmatics.gametest;
 
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
+import io.github.tki_sor.veilmatics.server.WaterSweep;
+import io.github.tki_sor.veilmatics.simulation.FlowReadings;
 import io.netty.buffer.Unpooled;
 import java.util.Set;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -13,6 +15,28 @@ import net.neoforged.neoforge.network.connection.ConnectionType;
 /// Compare the two vanilla wire paths, not two calls to the same tag builder.
 final class HydraulicWatchCheck {
     private HydraulicWatchCheck() {}
+
+    /// A positive record carries committed mB; an empty packet is an actual dry interval.
+    /// Clipped frames must remain distinguishable from both after crossing the wire.
+    static void sweep(GameTestHelper test) {
+        var origin = test.absolutePos(net.minecraft.core.BlockPos.ZERO);
+        int all = FlowReadings.Coverage.ALL;
+        long tick = 1L << 34;
+        var empty = through(test, WaterSweep.CODEC, new WaterSweep(origin, tick, all, new long[0]));
+        test.assertValueEqual(empty.centre(), origin, "probe position");
+        test.assertValueEqual(empty.tick(), tick, "observation time");
+        test.assertValueEqual(empty.tracked(), all, "fully visible, no deliveries");
+        test.assertValueEqual(empty.samples().length, 0, "no fake transfer");
+        var samples = new long[] {
+                FlowReadings.measured(FlowReadings.address(-16, -2, -1, 5, false), 2000),
+                FlowReadings.measured(FlowReadings.address(5, 3, 10, 4, true), 750)
+        };
+        for (int mask : new int[]{0, all ^ FlowReadings.Coverage.bit(1, -1), all}) {
+            var measured = through(test, WaterSweep.CODEC, new WaterSweep(origin, tick, mask, samples));
+            test.assertValueEqual(measured.tracked(), mask, "partial instrument coverage");
+            test.assertTrue(java.util.Arrays.equals(measured.samples(), samples), "liquid, face and quantity");
+        }
+    }
 
     static void same(GameTestHelper test, ProcessBuffer tank, int amount, int floor, int face) {
         var site = tank.getBlockPos();

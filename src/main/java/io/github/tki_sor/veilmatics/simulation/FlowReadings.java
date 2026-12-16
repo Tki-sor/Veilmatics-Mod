@@ -35,11 +35,14 @@ public final class FlowReadings {
         private final long[] readings = new long[LIMIT];
         private final int[] table = new int[1024];
         private int count;
+        private boolean clipped;
+        public boolean clipped() { return clipped; }
         public int size() { return count; }
         public long[] snapshot() { return Arrays.copyOf(readings, count); }
         public void clear() {
             if (count != 0) Arrays.fill(table, 0);
             count = 0;
+            clipped = false;
         }
 
         public void add(int address, int amountMb) {
@@ -48,13 +51,18 @@ public final class FlowReadings {
             while (table[slot] != 0) {
                 int i = table[slot] - 1;
                 if (route(readings[i]) == address) {
-                    int sum = (int) Math.min(Integer.MAX_VALUE, (long) amount(readings[i]) + amountMb);
+                    long total = (long) amount(readings[i]) + amountMb;
+                    if (total > Integer.MAX_VALUE) clipped = true;
+                    int sum = (int) Math.min(Integer.MAX_VALUE, total);
                     readings[i] = measured(address, sum);
                     return;
                 }
                 slot = slot + 1 & 1023;
             }
-            if (count >= LIMIT) return;
+            if (count >= LIMIT) {
+                clipped = true;
+                return;
+            }
             readings[count++] = measured(address, amountMb);
             table[slot] = count;
         }
@@ -81,6 +89,74 @@ public final class FlowReadings {
             if (validThrough[i] != expires) volumes[i] = 0;
             validThrough[i] = expires;
             volumes[i] = (int) Math.min(Integer.MAX_VALUE, (long) volumes[i] + amount);
+        }
+    }
+
+    /// A receipt for each completed half-second. No delivery in a covered interval is
+    /// a real zero. No packet, leaving the survey radius, or a clipped route table is not.
+    /// The selected section can change between frames: keep the centres of all eight
+    /// intervals rather than assuming that a player holding the pen stayed put.
+    public static final class Coverage {
+        /// A 30-block probe reaches at most two chunk boundaries in each direction.
+        public static final int ALL = (1 << 25) - 1;
+        private final long[] expires = new long[HISTORY];
+        private final int[] cx = new int[HISTORY], cy = new int[HISTORY], cz = new int[HISTORY];
+        private final int[] tracked = new int[HISTORY];
+        private long latest = -1;
+
+        public static int bit(int dx, int dz) {
+            return dx < -2 || dx > 2 || dz < -2 || dz > 2 ? 0 : 1 << (dx + 2 + 5 * (dz + 2));
+        }
+
+        public void clear() {
+            Arrays.fill(expires, 0);
+            latest = -1;
+        }
+
+        public boolean receipt(long slot, int x, int y, int z, int chunks) {
+            if (slot < 0 || slot <= latest || (chunks & ~ALL) != 0) return false;
+            int i = Math.floorMod(slot, HISTORY);
+            cx[i] = x;
+            cy[i] = y;
+            cz[i] = z;
+            tracked[i] = chunks;
+            expires[i] = slot + HISTORY;
+            latest = slot;
+            return true;
+        }
+
+        /// Do not turn a local LRU eviction into a zero in a supposedly complete window.
+        public void lost(Window removed) {
+            for (int i = 0; i < HISTORY; i++)
+                if (expires[i] == removed.validThrough[i]) tracked[i] = 0;
+        }
+
+        /// The newest packet can follow the local clock boundary by a tick, or lead it.
+        /// Beyond one interval, let history age out even if delivery stopped altogether.
+        public long slot(long clientSlot) {
+            return latest >= 0 && Math.abs(clientSlot - latest) <= 1 ? latest : clientSlot;
+        }
+
+        public boolean complete(long slot, int x, int y, int z) {
+            if (slot < 0 || slot != latest) return false;
+            for (int i = 0; i < HISTORY; i++) {
+                if (expires[i] <= slot || tracked[i] == 0) return false;
+                int dx = x - cx[i], dy = y - cy[i], dz = z - cz[i];
+                if (dx <= -CircuitTrace.RADIUS || dx >= CircuitTrace.RADIUS
+                        || dz <= -CircuitTrace.RADIUS || dz >= CircuitTrace.RADIUS || dy < -15 || dy > 14) return false;
+                // Either endpoint can be the source. Include the furthest adjacent
+                // position in the encoded radius, not only the centre of the block.
+                int far = Math.max(Math.abs(dy), Math.max(Math.abs(dx), Math.abs(dz)));
+                if (dx*dx + dy*dy + dz*dz + 2*far + 1 > CircuitTrace.RADIUS * CircuitTrace.RADIUS) return false;
+                if (tracked[i] == ALL) continue;
+                int ox = cx[i] >> 4, oz = cz[i] >> 4;
+                int chunkX = (x >> 4) - ox, chunkZ = (z >> 4) - oz;
+                int required = bit(chunkX, chunkZ) | bit(((x - 1) >> 4) - ox, chunkZ)
+                        | bit(((x + 1) >> 4) - ox, chunkZ) | bit(chunkX, ((z - 1) >> 4) - oz)
+                        | bit(chunkX, ((z + 1) >> 4) - oz);
+                if ((tracked[i] & required) != required) return false;
+            }
+            return true;
         }
     }
 
