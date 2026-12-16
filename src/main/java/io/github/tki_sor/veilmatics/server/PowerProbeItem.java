@@ -134,6 +134,8 @@ public final class PowerProbeItem extends Item {
         boolean circuit = PowerCableBlock.isProbeTarget(target);
         var local = target.getBlock() instanceof LocalReadout reader ? reader : null;
         boolean secondary = context.isSecondaryUseActive();
+        if (secondary && target.getBlock() instanceof CraneStopBlock card)
+            return card.reverse(level, pos, player, target);
         if (secondary && target.getBlock() instanceof FluidPipeBlock pipe)
             return pipe.useItemOn(context.getItemInHand(), target, level, pos, player, context.getHand(),
                     new net.minecraft.world.phys.BlockHitResult(context.getClickLocation(),

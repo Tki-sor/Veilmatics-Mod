@@ -115,6 +115,7 @@ public final class WorkshopDockTest {
     }
 
     public static void main(String[] args) {
+        checkModuleTray();
         FactorySpaceTest.main(args);
         InspectorLayoutTest.main(args);
         checkPortWarnings();
@@ -167,6 +168,26 @@ public final class WorkshopDockTest {
                 check(layout.pick(104,71) == null);
                 beginFrame(layout);
                 check(layout.pick(103,70) == null);
+            }
+        }
+    }
+
+    private static void checkModuleTray() {
+        for (int width : new int[]{320, 456, 854}) for (int height : new int[]{240, 276, 280, 480}) {
+            for (int status : new int[]{39, 63, 78}) {
+                var layout = new Layout(width, height, true, status);
+                var note = ModuleHud.annotation(layout);
+                check(note.x() >= 4 && note.x() + note.w() < width/2);
+                check(note.y() + note.h() <= height - Math.max(59, status) + 1);
+                for (var tool : ModuleHud.Tool.values()) {
+                    var b = tool.button(layout);
+                    check(b.x() >= 4 && b.y() > 51 && b.x()+b.w() <= 78 && b.y()+b.h() <= note.y());
+                    for (int x=b.x(); x<b.x()+b.w(); x++) for (int y=b.y(); y<b.y()+b.h(); y++) {
+                        check(b.hit(x+.5,y+.5));
+                        for (var other : ModuleHud.Tool.values())
+                            if (tool != other) check(!other.button(layout).hit(x+.5,y+.5));
+                    }
+                }
             }
         }
     }

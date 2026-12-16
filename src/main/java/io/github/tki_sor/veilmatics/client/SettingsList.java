@@ -19,6 +19,25 @@ public final class SettingsList extends OptionsList {
     private final boolean accessibility;
     private int left, rowWidth = super.getRowWidth(), stride;
     private int lastSection;
+    private int pitch = 1;
+
+    /// Position in rows rather than pixels, so GUI scale changes keep the same
+    /// option near the top. At the last stop the bottom edge takes precedence.
+    public record Anchor(double rows, boolean bottom, int section) {}
+
+    Anchor anchor() {
+        return new Anchor(scrollAmount() / pitch, maxScrollAmount() > 0 && scrollAmount() >= maxScrollAmount() - .5,
+                sections.isEmpty() ? -1 : section());
+    }
+
+    void restore(Anchor anchor) {
+        setScrollAmount(anchor.bottom ? maxScrollAmount() : anchor.rows * pitch);
+        if (anchor.section >= 0 && anchor.section < sections.size()) {
+            lastSection = anchor.section;
+            lastScroll = scrollAmount();
+        }
+    }
+
     private double lastScroll = -1;
 
     public SettingsList(Minecraft minecraft, int width, OptionsSubScreen screen) {
@@ -84,6 +103,7 @@ public final class SettingsList extends OptionsList {
         if (split >= 0) step = Math.clamp((room + 19) / (count + 1), 24, step);
         int gap = count * step + step - 19 <= room ? step - 19 : 0;
 
+        this.pitch = step;
         this.left = left;
         this.stride = stride;
         for (int i = 0; i < count; i++) {

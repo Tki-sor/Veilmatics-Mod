@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {"service": "veilmatics:block/crane_gate", "particle": "#service"},
+  "elements": [
+    {"from": [1.75, 5, 5.625], "to": [4.25, 6, 9.875], "faces": {"up": {"uv": [1, 0, 4, 2], "texture": "#service"}, "north": {"uv": [0, 2, 5, 4], "texture": "#service"}, "south": {"uv": [0, 2, 5, 4], "texture": "#service"}, "east": {"uv": [0, 2, 5, 4], "texture": "#service"}, "west": {"uv": [0, 2, 5, 4], "texture": "#service"}}},
+    {"from": [2, 6, 5.625], "to": [4, 7.25, 6.875], "faces": {"up": {"uv": [1, 0, 3, 1], "texture": "#service"}, "north": {"uv": [5, 0, 7, 3], "texture": "#service"}, "south": {"uv": [5, 0, 7, 3], "texture": "#service"}, "east": {"uv": [5, 0, 7, 3], "texture": "#service"}, "west": {"uv": [5, 0, 7, 3], "texture": "#service"}}},
+    {"from": [2, 6, 8.625], "to": [4, 7.25, 9.875], "faces": {"up": {"uv": [1, 0, 3, 1], "texture": "#service"}, "north": {"uv": [5, 0, 7, 3], "texture": "#service"}, "south": {"uv": [5, 0, 7, 3], "texture": "#service"}, "east": {"uv": [5, 0, 7, 3], "texture": "#service"}, "west": {"uv": [5, 0, 7, 3], "texture": "#service"}}},
+    {"from": [11.75, 5, 5.625], "to": [14.25, 6, 9.875], "faces": {"up": {"uv": [1, 0, 4, 2], "texture": "#service"}, "north": {"uv": [0, 2, 5, 4], "texture": "#service"}, "south": {"uv": [0, 2, 5, 4], "texture": "#service"}, "east": {"uv": [0, 2, 5, 4], "texture": "#service"}, "west": {"uv": [0, 2, 5, 4], "texture": "#service"}}},
+    {"from": [12, 6, 5.625], "to": [14, 7.25, 6.875], "faces": {"up": {"uv": [1, 0, 3, 1], "texture": "#service"}, "north": {"uv": [5, 0, 7, 3], "texture": "#service"}, "south": {"uv": [5, 0, 7, 3], "texture": "#service"}, "east": {"uv": [5, 0, 7, 3], "texture": "#service"}, "west": {"uv": [5, 0, 7, 3], "texture": "#service"}}},
+    {"from": [12, 6, 8.625], "to": [14, 7.25, 9.875], "faces": {"up": {"uv": [1, 0, 3, 1], "texture": "#service"}, "north": {"uv": [5, 0, 7, 3], "texture": "#service"}, "south": {"uv": [5, 0, 7, 3], "texture": "#service"}, "east": {"uv": [5, 0, 7, 3], "texture": "#service"}, "west": {"uv": [5, 0, 7, 3], "texture": "#service"}}}
+  ]
+}

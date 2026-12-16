@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.client.mixin;
 
 import io.github.tki_sor.veilmatics.client.PauseLight;
+import io.github.tki_sor.veilmatics.client.SettingsTabs;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.screens.Screen;
 import org.jspecify.annotations.Nullable;
@@ -19,5 +20,6 @@ abstract class MenuHandoffMixin {
     private void veilmatics$changed(@Nullable Screen next, CallbackInfo ci) {
         var previous = ((Gui) (Object) this).screen();
         PauseLight.switching(previous, next);
+        SettingsTabs.switching(previous, next);
     }
 }

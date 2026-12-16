@@ -3,8 +3,8 @@ package io.github.tki_sor.veilmatics.simulation;
 /// One paid movement per ten server ticks. A step names its *destination*
 /// column, so a saved step can be replayed without another charge. Descents
 /// are gravity-assisted and the open tongs recoil on a spring after delivery.
-public record OverheadTravel(Phase phase, int column, int span) {
-    public enum Phase { HOME, PICK, OUT, LOWER, OPEN, BACK, PARK }
+public record OverheadTravel(Phase phase, int column, int span, int origin) {
+    public enum Phase { HOME, PICK, OUT, LOWER, OPEN, BACK, PARK, RELEASE, SEEK, DESCEND }
     public static final int MAX_SPAN = 12;
     public static final int PERIOD = 10;
     public static final int IDLE_TICKS = 20;
@@ -12,14 +12,21 @@ public record OverheadTravel(Phase phase, int column, int span) {
     public static final int EMPTY_J = 100;
     public static final OverheadTravel HOME = new OverheadTravel(Phase.HOME, 0, 0);
 
+    public OverheadTravel(Phase phase, int column, int span) {
+        this(phase, column, span, 0);
+    }
+
     public OverheadTravel {
         if (phase == null || span < 0 || span > MAX_SPAN || column < 0 || column > span
+                || origin < 0 || origin > 0 && (origin >= span || !(phase == Phase.PICK || phase == Phase.OUT))
                 || (phase == Phase.HOME) != (span == 0)) throw new IllegalArgumentException("crane extent");
         boolean valid = switch (phase) {
-            case HOME, PICK, PARK -> column == 0;
-            case OUT -> column > 0;
+            case HOME, PARK, RELEASE -> column == 0;
+            case PICK -> column == origin;
+            case SEEK -> column > 0;
+            case OUT -> column > origin;
             case BACK -> column < span;
-            case LOWER, OPEN -> column == span;
+            case LOWER, OPEN, DESCEND -> column == span;
         };
         if (!valid) throw new IllegalArgumentException("crane stroke");
     }
@@ -28,13 +35,32 @@ public record OverheadTravel(Phase phase, int column, int span) {
         return new OverheadTravel(Phase.PICK, 0, span);
     }
 
+    /// The approach span ends at the collection plate, not at the receiving
+    /// bay. No cargo is taken or reserved until the open jaws arrive there.
+    public static OverheadTravel approach(int source) {
+        return new OverheadTravel(Phase.RELEASE, 0, source);
+    }
+
+    public OverheadTravel collect(int target) {
+        if (phase != Phase.DESCEND) throw new IllegalStateException("not at collection plate");
+        return new OverheadTravel(Phase.PICK, column, target, column);
+    }
+
+    /// Abort a collection through exactly the same open-jaw return as a drop.
+    public OverheadTravel cancel() {
+        if (phase != Phase.DESCEND) throw new IllegalStateException("not at collection plate");
+        return new OverheadTravel(Phase.OPEN, column, span);
+    }
+
     public boolean loaded() {
         return phase == Phase.PICK || phase == Phase.OUT || phase == Phase.LOWER;
     }
 
     public int nextCost() {
         return switch (phase) {
-            case HOME, PICK -> FULL_J;
+            case HOME, PICK, DESCEND -> FULL_J;
+            case RELEASE -> EMPTY_J;
+            case SEEK -> column == span ? 0 : EMPTY_J;
             case OUT -> column == span ? 0 : FULL_J;
             case BACK, OPEN -> column == 0 ? 0 : EMPTY_J;
             case LOWER, PARK -> 0;
@@ -43,9 +69,11 @@ public record OverheadTravel(Phase phase, int column, int span) {
 
     public OverheadTravel advance() {
         return switch (phase) {
-            case HOME -> throw new IllegalStateException("choose an actual route before pickup");
+            case HOME, DESCEND -> throw new IllegalStateException("choose an actual route before pickup");
+            case RELEASE, SEEK -> column == span ? new OverheadTravel(Phase.DESCEND, column, span)
+                    : new OverheadTravel(Phase.SEEK, column + 1, span);
             case PICK, OUT -> column == span ? new OverheadTravel(Phase.LOWER, column, span)
-                    : new OverheadTravel(Phase.OUT, column + 1, span);
+                    : new OverheadTravel(Phase.OUT, column + 1, span, origin);
             case LOWER -> new OverheadTravel(Phase.OPEN, column, span);
             case OPEN, BACK -> column == 0 ? new OverheadTravel(Phase.PARK, 0, span)
                     : new OverheadTravel(Phase.BACK, column - 1, span);
@@ -63,7 +91,7 @@ public record OverheadTravel(Phase phase, int column, int span) {
     public float reach(float progress) {
         float t = Math.clamp(progress, 0, 1);
         return switch (phase) {
-            case OUT -> column - 1 + glide(t, column == 1, column == span);
+            case OUT, SEEK -> column - 1 + glide(t, column == origin + 1, column == span);
             case BACK -> column + 1 - glide(t, column == span - 1, column == 0);
             default -> column;
         };
@@ -79,9 +107,9 @@ public record OverheadTravel(Phase phase, int column, int span) {
         float t = smooth(Math.clamp(progress, 0, 1));
         return switch (phase) {
             case HOME -> 1;
-            case PICK, OPEN -> 1 - t;
-            case LOWER, PARK -> t;
-            case OUT, BACK -> 0;
+            case PICK, OPEN, RELEASE -> 1 - t;
+            case LOWER, PARK, DESCEND -> t;
+            case OUT, BACK, SEEK -> 0;
         };
     }
 

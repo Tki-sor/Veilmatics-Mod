@@ -766,10 +766,10 @@
   "status.veilmatics.prism.path.prism": "Prism socket turned away",
   "status.veilmatics.prism.path.limit": "16 blocks per run, 3 turns and 48 blocks total",
   "status.veilmatics.prism.path.send": "Both lenses are sending",
-  "tooltip.veilmatics.item.crane_stop.purpose": "Restock marked bays on demand. Only unclaimed goods go to the end.",
-  "tooltip.veilmatics.item.crane_stop.mount": "Clip above a runway. Put the store two blocks below that rail.",
-  "tooltip.veilmatics.item.crane_stop.order": "Sneak-use with an empty main hand. Set a stock target by sample or bundle contents. No splitting. Empty both hands to clear.",
-  "tooltip.veilmatics.item.crane_stop.output": "Orders fill nearest first. Power to suspend. A comparator pulses for 0.5 s on receipt.",
+  "tooltip.veilmatics.item.crane_stop.purpose": "Share a crane across pickup bays and deliver to marked stock points.",
+  "tooltip.veilmatics.item.crane_stop.mount": "Clip above a rail with a store two below. Sneak-use a probe to switch pickup and delivery.",
+  "tooltip.veilmatics.item.crane_stop.order": "Sneak-use with an offhand sample: pickup cap or target stock. Bundles stay sealed. Empty hands clear the sample.",
+  "tooltip.veilmatics.item.crane_stop.output": "Teal picks up in turn, brass delivers ahead. Redstone holds a stop. Comparator pulse: 0.5 s on handoff.",
   "status.veilmatics.crane_stop.empty": "No order · Offhand sample count sets the requested stock",
   "status.veilmatics.crane_stop.demand": "Top up %1$s to %2$s here",
   "status.veilmatics.crane_stop.hold": "Intake suspended · %1$s target %2$s",
@@ -5514,5 +5514,9 @@
   "jei.veilmatics.luna.dawn": "Skip to dawn to watch the return stroke.",
   "jei.veilmatics.luna.rewind": "Rewind to an empty wheel at night.",
   "jei.veilmatics.luna.wind_time": "Time under moonlight: %s.",
-  "jei.veilmatics.luna.draw_time": "Time on load: %s."
+  "jei.veilmatics.luna.draw_time": "Time on load: %s.",
+  "status.veilmatics.crane_stop.dispatch": "Pickup · Shares the crane with other bays, delivers forward",
+  "status.veilmatics.crane_stop.dispatch_hold": "Pickup suspended · Powered",
+  "status.veilmatics.crane_stop.collect": "Pickup · %1$s, up to %2$s loose or one whole lot",
+  "status.veilmatics.crane_stop.collect_hold": "Pickup suspended · %1$s, loose cap %2$s"
 }

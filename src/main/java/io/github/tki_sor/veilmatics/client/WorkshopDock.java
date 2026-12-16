@@ -137,7 +137,7 @@ public final class WorkshopDock {
                 var b = view(tool);
                 if (b != null && b.hit(x,y)) return b;
             }
-            if (plan && x >= start() && x < start()+182 && y >= base() && y < base()+24) {
+            if (plan && !ModulePlanner.active() && x >= start() && x < start()+182 && y >= base() && y < base()+24) {
                 for (int i = 0; i < BUILDERS.length; i++) {
                     var b = build(i);
                     if (b.hit(x,y)) return b;

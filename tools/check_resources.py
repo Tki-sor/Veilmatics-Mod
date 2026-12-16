@@ -751,10 +751,12 @@ def check_blockstates():
     for name in ("ropeway_station", "rope_mast"):
         horizontal(name, lambda crown: [name if crown else name + "_open"], crown=boolean)
     horizontal("bridge_crane", lambda: ["bridge_crane"])
-    compare("crane_stop", lambda axis, triggered: [
+    compare("crane_stop", lambda axis, triggered, collect: [
         rotation("crane_stop", y=90 if axis == "x" else 0),
-        rotation("crane_stop_receipt" if triggered else "crane_stop_idle", y=90 if axis == "x" else 0)
-    ], axis=("x", "z"), triggered=boolean)
+        rotation(("crane_stop_pickup_sent" if triggered else "crane_stop_pickup")
+                 if collect else ("crane_stop_receipt" if triggered else "crane_stop_idle"),
+                 y=90 if axis == "x" else 0)
+    ], axis=("x", "z"), triggered=boolean, collect=boolean)
     compare("crane_rail", lambda axis, low_end, high_end: [
         rotation("crane_rail", y=90 if axis == "x" else 0),
         *([rotation("crane_rail_stop", y=270 if axis == "x" else 0)] if low_end else []),

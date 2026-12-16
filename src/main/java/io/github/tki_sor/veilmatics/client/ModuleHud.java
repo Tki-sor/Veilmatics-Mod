@@ -45,9 +45,24 @@ final class ModuleHud {
             };
         }
 
-        private Button button(Layout l) {
-            int x = l.start() - 27 + ordinal() * 25;
-            return l.panel(x, l.base(), BUTTON, BUTTON);
+        /// Leave the main floor clear when the preview strides down the
+        /// screen. The trigger never chases the cursor or the moving ghost.
+        Button button(Layout l) {
+            boolean compact = compact(l);
+            int slot = switch (this) {
+                case MODULE -> 0;
+                case TURN -> 1;
+                case BILL -> compact ? 2 : 3;
+                case SIDE -> compact ? 3 : 2;
+                case LESS -> 4;
+                case MORE -> 5;
+                case END -> 6;
+                case BACK -> 7;
+                case BUILD -> 8;
+            };
+            int columns = compact ? 3 : 2;
+            return l.panel(4 + slot % columns * 25, 55 + slot / columns * 25,
+                    this == BUILD && !compact ? 49 : BUTTON, BUTTON);
         }
 
         private Component label(ModulePlanner m) {
@@ -69,10 +84,22 @@ final class ModuleHud {
 
     private static final Tool[] TOOLS = Tool.values();
 
+    private static boolean compact(Layout l) {
+        return l.height() - Math.max(59, l.statusHeight()) < 218;
+    }
+
+    private static Button launcher(Layout l) {
+        return l.panel(l.start()-27, l.base(), BUTTON, BUTTON);
+    }
+
+    static Button annotation(Layout l) {
+        int width = Math.clamp(l.width()/2 - 10, 148, 218);
+        return l.panel(4, compact(l) ? 132 : 182, width, 31);
+    }
+
     private static Tool over(Layout l, double x, double y) {
         if (!l.plan()) return null;
-        if (Tool.MODULE.button(l).hit(x,y)) return Tool.MODULE;
-        if (!ModulePlanner.active()) return null;
+        if (!ModulePlanner.active()) return launcher(l).hit(x,y) ? Tool.MODULE : null;
         for (var tool : TOOLS) if (tool.button(l).hit(x,y)) return tool;
         return null;
     }
@@ -115,19 +142,22 @@ final class ModuleHud {
         var hover = over(l, CameraController.cursorX(), CameraController.cursorY());
         for (var t : TOOLS) {
             if (t != Tool.MODULE && m == null) break;
-            Button b = t.button(l);
+            Button b = m == null ? launcher(l) : t.button(l);
             protect(b);
             int hue = t == Tool.MODULE && m != null ? TEAL : !t.enabled(m) ? QUIET
                     : t == Tool.BUILD ? TEAL : t == Tool.END ? RED : t == Tool.SIDE || t == Tool.TURN ? GOLD : WHITE;
-            block(g, b, t == hover || t == Tool.MODULE && m != null ? FACE : DARK, hue);
-            icon(g, t, b.x()+4, b.y()+4, hue, m);
+            boolean ready = t == Tool.BUILD && m != null && m.canBuild();
+            int face = pressed != null && ready ? 0xff34675e : t == hover ? FACE
+                    : ready ? 0xed174539 : t == Tool.MODULE && m != null ? 0xf41a4147 : DARK;
+            block(g, b, face, t == hover || ready || t == Tool.MODULE ? hue : 0);
+            icon(g, t, b.x()+(b.w()-16)/2, b.y()+4, hue, m);
         }
         if (m != null) {
             summary(g, l, m, hover);
         } else if (hover == Tool.MODULE) {
             var label = hover.label(null);
             int width = Math.clamp(Minecraft.getInstance().font.width(label)+12, 80, Math.min(192,l.width()-8));
-            var tip = l.panel(Tool.MODULE.button(l).x(), l.base()-20, width, 18);
+            var tip = l.panel(launcher(l).x(), l.base()-20, width, 18);
             protect(tip);
             block(g, tip, DARK, TEAL);
             write(g,label,tip.x()+6,tip.y()+5,tip.w()-12,TEAL);
@@ -146,9 +176,8 @@ final class ModuleHud {
     }
 
     private static void summary(GuiGraphicsExtractor g, Layout l, ModulePlanner m, Tool hover) {
-        int width = Math.min(300, l.width()-8);
-        int x = (l.width()-width)/2, y = l.base()-32;
-        var zone = l.panel(x,y,width,30);
+        var zone = annotation(l);
+        int x = zone.x(), y = zone.y(), width = zone.w();
         protect(zone);
         BlockPos p = m.anchor();
         var r = m.review != null && !m.review.cells().isEmpty() ? m.review : m.source;
@@ -185,9 +214,15 @@ final class ModuleHud {
                 }
             } else if (m.problem != null) note = note.copy().append("  " + m.problem.toShortString());
         }
-        Component tag = r == null ? Component.empty() :
-                text("rated",EngineeringUnits.power(r.watts()));
-        int right = Math.min(width/3, Minecraft.getInstance().font.width(tag)+1);
+        Component tag = r == null || r.watts() == 0 ? Component.empty()
+                : text("rated", EngineeringUnits.power(r.watts()));
+        var font = Minecraft.getInstance().font;
+        int right = font.width(tag);
+        if (right + font.width(line) > width-14 && !tag.getString().isEmpty()) {
+            tag = Component.literal(EngineeringUnits.power(r.watts()));
+            right = font.width(tag);
+        }
+        right = Math.min(width/3, right);
         write(g, line, x+6, y+5, width-14-right, WHITE);
         write(g, tag, x+width-6-right, y+5, right, GOLD);
         if (hover != null && (hover != Tool.BUILD || m.canBuild())) {
@@ -209,7 +244,7 @@ final class ModuleHud {
         g.fill(x,y+2,x+1,y+h-2,face);
         g.fill(x+w-1,y+2,x+w,y+h-2,face);
         g.fill(x+2,y,x+w-2,y+1,0x84546972);
-        g.fill(x+2,y+h-2,x+(w > 24 ? 16 : 8),y+h-1,hue);
+        if (hue != 0) g.fill(x+2,y+h-2,x+(w > 24 ? 16 : 8),y+h-1,hue);
     }
 
     private static void write(GuiGraphicsExtractor g, Component c, int x, int y, int width, int color) {

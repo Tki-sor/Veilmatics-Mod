@@ -2,9 +2,13 @@
   "multipart": [
     {"when": {"axis": "z"}, "apply": {"model": "veilmatics:block/crane_stop"}},
     {"when": {"axis": "x"}, "apply": {"model": "veilmatics:block/crane_stop", "y": 90}},
-    {"when": {"axis": "z", "triggered": "false"}, "apply": {"model": "veilmatics:block/crane_stop_idle"}},
-    {"when": {"axis": "x", "triggered": "false"}, "apply": {"model": "veilmatics:block/crane_stop_idle", "y": 90}},
-    {"when": {"axis": "z", "triggered": "true"}, "apply": {"model": "veilmatics:block/crane_stop_receipt"}},
-    {"when": {"axis": "x", "triggered": "true"}, "apply": {"model": "veilmatics:block/crane_stop_receipt", "y": 90}}
+    {"when": {"axis": "z", "triggered": "false", "collect": "false"}, "apply": {"model": "veilmatics:block/crane_stop_idle"}},
+    {"when": {"axis": "x", "triggered": "false", "collect": "false"}, "apply": {"model": "veilmatics:block/crane_stop_idle", "y": 90}},
+    {"when": {"axis": "z", "triggered": "true", "collect": "false"}, "apply": {"model": "veilmatics:block/crane_stop_receipt"}},
+    {"when": {"axis": "x", "triggered": "true", "collect": "false"}, "apply": {"model": "veilmatics:block/crane_stop_receipt", "y": 90}},
+    {"when": {"axis": "z", "triggered": "false", "collect": "true"}, "apply": {"model": "veilmatics:block/crane_stop_pickup"}},
+    {"when": {"axis": "x", "triggered": "false", "collect": "true"}, "apply": {"model": "veilmatics:block/crane_stop_pickup", "y": 90}},
+    {"when": {"axis": "z", "triggered": "true", "collect": "true"}, "apply": {"model": "veilmatics:block/crane_stop_pickup_sent"}},
+    {"when": {"axis": "x", "triggered": "true", "collect": "true"}, "apply": {"model": "veilmatics:block/crane_stop_pickup_sent", "y": 90}}
   ]
 }

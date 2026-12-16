@@ -87,7 +87,8 @@ public record FrontierPause(int center, int header, int width, int height, Compo
         int tab = choices.size();
         for (var icon : icons) {
             place(icon, iconLeft, layout.iconY(), icon.getWidth(), tab++);
-            FrontierSkin.back(icon, FrontierTitle::tool);
+            // The centered badge and its underline are animated together.
+            FrontierSkin.back(icon, (g, w) -> {});
             iconLeft += icon.getWidth() + ICON_GAP;
         }
         return new FrontierPause(center, layout.header(), screen.width, screen.height, screen.getTitle(), List.copyOf(labels));

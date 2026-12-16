@@ -104,7 +104,7 @@ public final class BridgeCraneBlock extends BaseEntityBlock implements PowerInle
     }
 
     @Override protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, Direction face) {
-        return level.getBlockEntity(pos) instanceof BridgeCraneEntity crane ? crane.travel().signal() : 0;
+        return level.getBlockEntity(pos) instanceof BridgeCraneEntity crane ? crane.progress() : 0;
     }
 
     @Override protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean moved) {

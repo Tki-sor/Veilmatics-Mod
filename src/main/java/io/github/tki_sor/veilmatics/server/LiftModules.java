@@ -27,7 +27,7 @@ final class LiftModules implements ModuleRule {
     @Override public BlockState shell(BlockState live) {
         // Drop the arrival pulse, derive buffers after turning, and leave
         // both moving inventories in the world where the drawing was made.
-        return ModuleRule.keep(live, BridgeCraneBlock.FACING, CraneRailBlock.AXIS);
+        return ModuleRule.keep(live, BridgeCraneBlock.FACING, CraneRailBlock.AXIS, CraneStopBlock.SOURCE);
     }
 
     @Override public boolean complete(Source source) {

@@ -47,6 +47,7 @@ public final class BridgeCraneEntity extends BlockEntity {
     private int creditJ;
     private int runway;
     private boolean ordered;
+    private int lastSource = -1;
     private long started = -1;
     private Status status = Status.READY;
 
@@ -55,6 +56,14 @@ public final class BridgeCraneEntity extends BlockEntity {
     }
 
     public OverheadTravel travel() { return travel; }
+
+    /// An empty approach must not announce a delivery at the far stop.
+    int progress() {
+        return switch (travel.phase()) {
+            case RELEASE, SEEK, DESCEND -> 1 + 14 * travel.column() / Math.max(1, runway);
+            default -> travel.signal();
+        };
+    }
     public Status status() { return status; }
     public long started() { return started; }
     public ItemStack cargo() { return cargo.copy(); }
@@ -111,11 +120,12 @@ public final class BridgeCraneEntity extends BlockEntity {
         if (started > now) started = now;
         if (!atHome() && started >= 0 && now - started < OverheadTravel.PERIOD)
             return (int) (OverheadTravel.PERIOD - (now - started));
+        int signal = progress();
         var before = travel;
         var previous = status;
         int held = creditJ;
         run(level, now);
-        if (before != travel || status != previous) changed(level, before.signal() != travel.signal());
+        if (before != travel || status != previous) changed(level, signal != progress());
         else if (creditJ != held) level.blockEntityChanged(worldPosition);
         return atHome() && status != Status.WAIT_POWER ? OverheadTravel.IDLE_TICKS : OverheadTravel.PERIOD;
     }
@@ -136,10 +146,12 @@ public final class BridgeCraneEntity extends BlockEntity {
         int span = trace(level);
         if (span == 0) return;
         if (atHome()) {
-            pickup(level, span, now);
+            dispatch(level, span, now);
+        } else if (travel.phase() == Phase.DESCEND) {
+            load(level, travel.column(), span, now, inspect(level, travel.column(), span));
         } else if (travel.phase() == Phase.LOWER) {
             drop(level, now);
-        } else if (pay(level) && live(level)) {
+        } else if (pay(level, travel.nextCost()) && live(level)) {
             advance(travel.advance(), now);
         }
     }
@@ -186,8 +198,22 @@ public final class BridgeCraneEntity extends BlockEntity {
     /// A signed column owns its product even when full or held by redstone.
     /// Try the next matching card, not the unlabelled end bin. On a plain line
     /// the claimed set is never allocated and the old slot-order policy applies.
-    private @Nullable Pick plan(ServerLevel level, Container source, int span) {
+    private @Nullable Pick plan(ServerLevel level, Container source, int span, int col,
+                                @Nullable CraneStopEntity collection) {
         Item key = selected();
+        int loose = limit;
+        if (key == Items.AIR || collection != null && collection.item() == Items.AIR) {
+            status = Status.UNKNOWN;
+            return null;
+        }
+        if (collection != null && collection.item() != null) {
+            if (key != null && key != collection.item()) {
+                status = Status.EMPTY;
+                return null;
+            }
+            key = collection.item();
+            loose = Math.min(loose, collection.goal());
+        }
         HashSet<Item> claimed = null;
         Status waiting = Status.EMPTY;
         for (int i = 1; i <= span; i++) {
@@ -195,7 +221,12 @@ public final class BridgeCraneEntity extends BlockEntity {
             var above = pos.above();
             Item request = null;
             CraneStopEntity stop = null;
-            if (level.getBlockState(above).getBlock() instanceof CraneStopBlock) {
+            var sign = level.getBlockState(above);
+            if (collects(sign)) {
+                if (i == span && waiting == Status.EMPTY) waiting = Status.NO_DESTINATION;
+                continue;
+            }
+            if (sign.getBlock() instanceof CraneStopBlock) {
                 if (!(TransportBlockEntity.present(level, above) instanceof CraneStopEntity marker)
                         || !level.isAreaLoaded(above, 1)) {
                     status = Status.OFFLINE;
@@ -213,7 +244,9 @@ public final class BridgeCraneEntity extends BlockEntity {
                     if (key != null && key != request) continue;
                 }
             }
-            if (stop == null && i < span) continue;
+            // A later pickup cannot deliver backwards. Upstream orders
+            // still claim their goods; never leak them to an unposted tail.
+            if (i <= col || stop == null && i < span) continue;
             Container bin = null;
             int room = -1;
             for (int slot = 0; slot < source.getContainerSize(); slot++) {
@@ -248,7 +281,7 @@ public final class BridgeCraneEntity extends BlockEntity {
                 }
                 int space = FreightBay.capacity(bin, unit);
                 if (space > 0) {
-                    int n = Math.min(unit.getCount(), Math.min(space, limit));
+                    int n = Math.min(unit.getCount(), Math.min(space, loose));
                     return new Pick(slot, room < 0 ? n : Math.min(n, room), i, request != null);
                 }
                 if (waiting == Status.EMPTY) waiting = Status.FULL;
@@ -259,23 +292,93 @@ public final class BridgeCraneEntity extends BlockEntity {
         return null;
     }
 
-    /// A boiler can draw fuel from one of the stores while we request power.
-    /// Re-read everything after paying; no cached stack or slot is a reservation.
-    private void pickup(ServerLevel level, int span, long now) {
-        var near = worldPosition.below(2);
-        var source = store(level, near, Status.NO_SOURCE);
-        if (source == null || plan(level, source, span) == null || !pay(level) || !live(level)) return;
-        if (trace(level) != span || store(level, near, Status.NO_SOURCE) != source) return;
-        var choice = plan(level, source, span);
-        if (choice == null) return;
-        var actual = source.getItem(choice.slot());
-        cargo = actual.copyWithCount(choice.count());
-        runway = span;
-        ordered = choice.posted();
-        advance(OverheadTravel.pick(choice.target()), now);
-        // Copy ownership before any comparator callback. These vanilla barrels
-        // commit their slot before they notify neighbours.
-        source.setItem(choice.slot(), actual.copyWithCount(actual.getCount() - choice.count()));
+    private record Consignment(Container source, Pick pick, @Nullable CraneStopEntity plate) {}
+
+    /// Rotate the first chance to ship, not the order in which bays receive.
+    /// Column zero is still the only source on an unmarked rail.
+    private void dispatch(ServerLevel level, int span, long now) {
+        int first = (lastSource + 1) % span;
+        Status waiting = null;
+        for (int pass = 0; pass < span; pass++) {
+            int col = (first + pass) % span;
+            if (col != 0 && !collects(level.getBlockState(worldPosition.relative(direction(), col).above())))
+                continue;
+            var choice = inspect(level, col, span);
+            if (choice == null) {
+                if (waiting == null || waiting == Status.EMPTY || waiting == Status.NO_SOURCE) waiting = status;
+                continue;
+            }
+            if (col == 0) {
+                load(level, 0, span, now, choice);
+                return;
+            }
+            // Hoisting the open jaws costs no power. First prove there is
+            // enough to leave the dock; the first SEEK step uses this credit.
+            if (!pay(level, OverheadTravel.EMPTY_J) || !live(level) || trace(level) != span) return;
+            if (inspect(level, col, span) == null) return;
+            runway = span;
+            move(OverheadTravel.approach(col), now, 0);
+            return;
+        }
+        status = waiting == null ? Status.EMPTY : waiting;
+    }
+
+    private static boolean collects(BlockState state) {
+        return state.getBlock() instanceof CraneStopBlock && state.getValue(CraneStopBlock.SOURCE);
+    }
+
+    private @Nullable Consignment inspect(ServerLevel level, int col, int span) {
+        var rail = worldPosition.relative(direction(), col);
+        CraneStopEntity card = null;
+        if (col != 0) {
+            var above = rail.above();
+            if (!collects(level.getBlockState(above))) {
+                status = Status.STATION_CHANGED;
+                return null;
+            }
+            if (!(TransportBlockEntity.present(level, above) instanceof CraneStopEntity sign)
+                    || !level.isAreaLoaded(above, 1)) {
+                status = Status.OFFLINE;
+                return null;
+            }
+            if (level.hasNeighborSignal(above)) {
+                status = Status.STATION_HELD;
+                return null;
+            }
+            card = sign;
+        }
+        var source = store(level, rail.below(2), Status.NO_SOURCE);
+        if (source == null) return null;
+        var choice = plan(level, source, span, col, card);
+        return choice == null ? null : new Consignment(source, choice, card);
+    }
+
+    /// A boiler can draw fuel from the source during payment. Nothing is
+    /// reserved while the trolley travels or awaits power: a missing order,
+    /// changed card or full receiver sends an empty carriage home.
+    private void load(ServerLevel level, int col, int span, long now, @Nullable Consignment before) {
+        if (before != null) {
+            if (!pay(level, travel.nextCost()) || !live(level) || trace(level) != span) return;
+            var plan = inspect(level, col, span);
+            if (plan != null && plan.source() == before.source() && plan.plate() == before.plate()) {
+                var choice = plan.pick();
+                var source = plan.source();
+                var actual = source.getItem(choice.slot());
+                cargo = actual.copyWithCount(choice.count());
+                runway = span;
+                ordered = choice.posted();
+                lastSource = col;
+                advance(col == 0 ? OverheadTravel.pick(choice.target()) : travel.collect(choice.target()), now);
+                // Establish a single owner before any comparator callback.
+                source.setItem(choice.slot(), actual.copyWithCount(actual.getCount() - choice.count()));
+                if (plan.plate() != null) CraneStopBlock.received(level, plan.plate());
+                return;
+            }
+        }
+        if (col != 0 && status != Status.OFFLINE) {
+            lastSource = col;
+            move(travel.cancel(), now, 0);
+        }
     }
 
     private void drop(ServerLevel level, long now) {
@@ -287,7 +390,12 @@ public final class BridgeCraneEntity extends BlockEntity {
         // load in the tongs until that *same column* can accept the order.
         var sign = position.above(3);
         CraneStopEntity stop = null;
-        if (level.getBlockState(sign).getBlock() instanceof CraneStopBlock) {
+        var state = level.getBlockState(sign);
+        if (collects(state)) {
+            status = Status.STATION_CHANGED;
+            return;
+        }
+        if (state.getBlock() instanceof CraneStopBlock) {
             if (!(TransportBlockEntity.present(level, sign) instanceof CraneStopEntity marker)
                     || !level.isAreaLoaded(sign, 1)) {
                 status = Status.OFFLINE;
@@ -327,7 +435,11 @@ public final class BridgeCraneEntity extends BlockEntity {
     }
 
     private void advance(OverheadTravel step, long now) {
-        creditJ -= travel.nextCost();
+        move(step, now, travel.nextCost());
+    }
+
+    private void move(OverheadTravel step, long now, int debit) {
+        creditJ -= debit;
         travel = step;
         if (atHome()) {
             ordered = false;
@@ -337,8 +449,7 @@ public final class BridgeCraneEntity extends BlockEntity {
         status = atHome() ? Status.READY : Status.MOVING;
     }
 
-    private boolean pay(ServerLevel level) {
-        int cost = travel.nextCost();
+    private boolean pay(ServerLevel level, int cost) {
         if (creditJ < cost) {
             creditJ += PowerCableBlock.transfer(level, worldPosition, null, cost - creditJ, cost, true);
             if (creditJ < cost) {
@@ -364,6 +475,8 @@ public final class BridgeCraneEntity extends BlockEntity {
         output.putString("phase", travel.phase().name());
         output.putInt("step", travel.column());
         output.putInt("span", travel.span());
+        if (travel.origin() != 0) output.putInt("pickup_at", travel.origin());
+        if (lastSource >= 0) output.putInt("last_pickup", lastSource);
         output.putInt("runway", runway);
         output.putBoolean("ordered", ordered);
         output.putLong("start", started);
@@ -383,7 +496,9 @@ public final class BridgeCraneEntity extends BlockEntity {
         started = input.getLongOr("start", -1);
         try {
             var phase = Phase.valueOf(input.getStringOr("phase", "HOME"));
-            travel = new OverheadTravel(phase, input.getIntOr("step", 0), input.getIntOr("span", 0));
+            travel = new OverheadTravel(phase, input.getIntOr("step", 0), input.getIntOr("span", 0),
+                    input.getIntOr("pickup_at", 0));
+            lastSource = Math.clamp(input.getIntOr("last_pickup", -1), -1, OverheadTravel.MAX_SPAN - 1);
             // Older saves only carried span, which was always the full runway.
             runway = Math.clamp(input.getIntOr("runway", travel.span()), travel.span(), OverheadTravel.MAX_SPAN);
             ordered = input.getBooleanOr("ordered", false);

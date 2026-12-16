@@ -128,7 +128,8 @@ final class CranePlate extends ProcessPlate {
             case OUT -> beat.travel().span() == END ? "to_tail" : "stop";
             case LOWER -> "lower";
             case OPEN -> "open";
-            case BACK, PARK -> "return";
+            case BACK, PARK, RELEASE, SEEK -> "return";
+            case DESCEND -> "lower";
         });
     }
 

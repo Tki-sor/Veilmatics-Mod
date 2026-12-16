@@ -1,6 +1,9 @@
 package io.github.tki_sor.veilmatics.client.mixin;
 
+import io.github.tki_sor.veilmatics.client.SettingsList;
 import io.github.tki_sor.veilmatics.client.SettingsTabs;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.function.Supplier;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
@@ -17,9 +20,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(OptionsScreen.class)
-abstract class SettingsMixin extends Screen implements SettingsTabs.Host {
+abstract class SettingsMixin extends Screen implements SettingsTabs.Root {
     @Shadow @Final private HeaderAndFooterLayout layout;
     @Unique private SettingsTabs veilmatics$tabs;
+    @Unique private final Map<Class<?>, SettingsList.Anchor> veilmatics$positions = new HashMap<>();
+
+    @Override public Map<Class<?>, SettingsList.Anchor> veilmatics$positions() { return veilmatics$positions; }
 
     protected SettingsMixin(Component title) { super(title); }
 

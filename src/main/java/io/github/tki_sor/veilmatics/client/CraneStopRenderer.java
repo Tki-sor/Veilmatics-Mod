@@ -42,7 +42,7 @@ public final class CraneStopRenderer implements BlockEntityRenderer<CraneStopEnt
     public static final class State extends BlockEntityRenderState {
         final LandingTicket ticket = new LandingTicket();
         int goal;
-        boolean close;
+        boolean close, supply;
         float yaw;
     }
 
@@ -65,6 +65,7 @@ public final class CraneStopRenderer implements BlockEntityRenderer<CraneStopEnt
         state.yaw = alongX ? -90 : 0;
         state.close = distance < 15 * 15;
         state.goal = marker.goal();
+        state.supply = marker.getBlockState().getValue(CraneStopBlock.SOURCE);
         state.ticket.extract(order, models, level, Direction.SOUTH);
     }
 
@@ -78,11 +79,11 @@ public final class CraneStopRenderer implements BlockEntityRenderer<CraneStopEnt
         state.ticket.drawAt(poses, out, state.lightCoords, 0F, 4.28125F, -.25F, 5.75F);
         if (state.close) {
             out.submitCustomGeometry(poses, RenderTypes.entitySolid(EnamelType.FIGURES), (pose, mesh) -> {
-                EnamelType.print(pose, mesh, state.lightCoords, 0, 4.285F, 5.125F, state.goal, 0xFFFFD68D);
+                EnamelType.print(pose, mesh, state.lightCoords, 0, 4.285F, 5.125F, state.goal, state.supply ? 0xFF9BF2DA : 0xFFFFD68D);
             });
             poses.rotateDegrees(Axis.YP, 180);
             out.submitCustomGeometry(poses, RenderTypes.entitySolid(EnamelType.FIGURES), (pose, mesh) -> {
-                EnamelType.print(pose, mesh, state.lightCoords, 0, 4.285F, 5.375F, state.goal, 0xFFFFD68D);
+                EnamelType.print(pose, mesh, state.lightCoords, 0, 4.285F, 5.375F, state.goal, state.supply ? 0xFF9BF2DA : 0xFFFFD68D);
             });
         }
         poses.popPose();

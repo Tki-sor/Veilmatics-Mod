@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.client;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
@@ -9,6 +10,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
 import net.minecraft.client.gui.screens.Screen;
@@ -41,6 +43,11 @@ public final class SettingsTabs {
         default boolean veilmatics$hasTabs() { return veilmatics$tabs() != null; }
     }
 
+    /// Scoped to a single visit to settings. No saved screens or control callbacks.
+    public interface Root extends Host {
+        Map<Class<?>, SettingsList.Anchor> veilmatics$positions();
+    }
+
     public interface Page extends Host {
         void veilmatics$attach(OptionsScreen root, int index);
     }
@@ -51,6 +58,33 @@ public final class SettingsTabs {
     private final Tab[] video = new Tab[VIDEO.length];
     private SettingsDesk desk;
     private SettingsLanguage language;
+    private SettingsList current;
+    private long arrival;
+    private boolean drawer;
+    private int slide;
+
+    public void remember(Screen screen) {
+        if (current != null) ((Root) root).veilmatics$positions().put(screen.getClass(), current.anchor());
+    }
+
+    public static void switching(Screen before, Screen after) {
+        if (before instanceof Host host && host.veilmatics$hasTabs()) host.veilmatics$tabs().remember(before);
+        if (after instanceof Host host && host.veilmatics$hasTabs()) host.veilmatics$tabs().arrive();
+    }
+
+    private void arrive() {
+        arrival = System.nanoTime();
+    }
+
+    /// Captured once per frame, never interpolated into the logical hot zones.
+    public static int offset(Screen owner, Renderable part) {
+        if (!(owner instanceof Host host) || !(part instanceof AbstractWidget widget)
+                || part instanceof Tab || part instanceof StringWidget
+                || CommonComponents.GUI_DONE.equals(widget.getMessage())) return 0;
+        var page = host.veilmatics$tabs();
+        return page == null ? 0 : page.slide;
+    }
+
 
     public SettingsTabs(HeaderAndFooterLayout layout, OptionsScreen root, int active, Consumer<Screen> go) {
         this(layout, root, active, null, go);
@@ -59,6 +93,7 @@ public final class SettingsTabs {
     private SettingsTabs(HeaderAndFooterLayout layout, OptionsScreen root, int active, Screen parent, Consumer<Screen> go) {
         this.root = root;
         this.active = active;
+        arrive();
         int back = parent instanceof Host host ? host.veilmatics$tabs().active : -1;
         for (int i = 0; i < MAIN.length; i++) {
             int index = i;
@@ -104,7 +139,11 @@ public final class SettingsTabs {
     private static Screen open(OptionsScreen root, int index) {
         Minecraft mc = Minecraft.getInstance();
         Screen back = root.getLastScreen();
-        if (index == 0) return new OptionsScreen(back, mc.options);
+        if (index == 0) {
+            var game = new OptionsScreen(back, mc.options);
+            ((Root) game).veilmatics$positions().putAll(((Root) root).veilmatics$positions());
+            return game;
+        }
         OptionsSubScreen page = switch (index) {
             case 1 -> new VideoSettingsScreen(back, mc, mc.options);
             case 2 -> new SoundOptionsScreen(back, mc.options);
@@ -121,7 +160,10 @@ public final class SettingsTabs {
         for (int i = 0; i < VIDEO.length; i++) {
             int index = i;
             video[i] = layout.addToHeader(new Tab(VIDEO[i], true,
-                    () -> list.section() == index, button -> list.seek(index)));
+                    () -> list.section() == index, button -> {
+                        if (index != list.section()) arrive();
+                        list.seek(index);
+                    }));
         }
     }
 
@@ -129,6 +171,8 @@ public final class SettingsTabs {
         if (!(screen instanceof Host host) || !host.veilmatics$hasTabs()) return false;
         SettingsTabs tabs = host.veilmatics$tabs();
         if (tabs.desk == null) return false;
+        tabs.slide = MenuTravel.nudge(System.nanoTime() - tabs.arrival,
+                WorkshopMotion.reduced() || !FrontierSkin.controls());
         tabs.desk.paint(g, screen, tabs.active, tabs.title(screen));
         return true;
     }
@@ -186,15 +230,26 @@ public final class SettingsTabs {
         }
 
         if (language != null) {
-            if (language.expanded()) {
+            if (drawer != language.expanded()) {
+                drawer = language.expanded();
+                arrive();
+            }
+            if (drawer) {
                 language.arrange(left, width, body, foot);
                 return;
             }
             language.refreshLabel();
         }
-        int done = list == null
-                ? game(widgets, left, width, body, foot, step + 3, stride, compact ? 10 : 18)
-                : list.arrange(left, width, rim, body, foot, step, stride, active);
+        int done;
+        if (list == null) {
+            done = game(widgets, left, width, body, foot, step + 3, stride, compact ? 10 : 18);
+        } else {
+            var bookmark = current == list ? list.anchor()
+                    : ((Root) root).veilmatics$positions().get(screen.getClass());
+            done = list.arrange(left, width, rim, body, foot, step, stride, active);
+            current = list;
+            if (bookmark != null) list.restore(bookmark);
+        }
         for (var widget : widgets) {
             if (widget.getMessage().equals(CommonComponents.GUI_DONE)) {
                 int size = active == 4 ? column : Math.min(column, 112);

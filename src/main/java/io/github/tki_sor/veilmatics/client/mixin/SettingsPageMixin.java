@@ -50,6 +50,7 @@ abstract class SettingsPageMixin implements SettingsTabs.Page {
     @Inject(method = "init", at = @At("HEAD"))
     private void veilmatics$initTabs(CallbackInfo ci) {
         Screen screen = (Screen) (Object) this;
+        if (veilmatics$tabs != null) veilmatics$tabs.remember(screen);
         veilmatics$tabs = veilmatics$root == null
                 ? SettingsTabs.child(layout, screen, lastScreen, this::veilmatics$leave)
                 : new SettingsTabs(layout, veilmatics$root, veilmatics$section, this::veilmatics$leave);

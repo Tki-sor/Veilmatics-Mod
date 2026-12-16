@@ -35,17 +35,20 @@ import org.jspecify.annotations.Nullable;
 public final class CraneStopBlock extends BaseEntityBlock implements PowerProbeItem.LocalReadout {
     public static final EnumProperty<Direction.Axis> AXIS = BlockStateProperties.HORIZONTAL_AXIS;
     public static final BooleanProperty ARRIVAL = BlockStateProperties.TRIGGERED;
+    /// False on every pre-existing sign. A collection plate opens a new
+    /// source, never a destination, even when the card has no sample.
+    public static final BooleanProperty SOURCE = BooleanProperty.create("collect");
     private static final String PREFIX = "status.veilmatics.crane_stop.";
     private static final VoxelShape X = box(1, 0, 2, 15, 9, 14);
     private static final VoxelShape Z = box(2, 0, 1, 14, 9, 15);
 
     public CraneStopBlock(Properties properties) {
         super(properties);
-        registerDefaultState(defaultBlockState().setValue(AXIS, Direction.Axis.Z).setValue(ARRIVAL, false));
+        registerDefaultState(defaultBlockState().setValue(AXIS, Direction.Axis.Z).setValue(ARRIVAL, false).setValue(SOURCE, false));
     }
 
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(AXIS, ARRIVAL);
+        builder.add(AXIS, ARRIVAL, SOURCE);
     }
 
     @Override protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
@@ -82,11 +85,28 @@ public final class CraneStopBlock extends BaseEntityBlock implements PowerProbeI
         if (!(TransportBlockEntity.present(level, pos) instanceof CraneStopEntity stop))
             return Component.translatable("status.veilmatics.power_probe.unloaded");
         var sample = stop.item();
-        if (sample == null) return Component.translatable(PREFIX + "empty");
         if (sample == Items.AIR) return Component.translatable("status.veilmatics.crane.unknown");
         boolean wait = level.isAreaLoaded(pos, 1) && level.hasNeighborSignal(pos);
+        if (state.getValue(SOURCE)) {
+            if (sample == null) return Component.translatable(PREFIX + (wait ? "dispatch_hold" : "dispatch"));
+            return Component.translatable(PREFIX + (wait ? "collect_hold" : "collect"),
+                    sample.getDefaultInstance().getHoverName(), stop.goal());
+        }
+        if (sample == null) return Component.translatable(PREFIX + "empty");
         return Component.translatable(PREFIX + (wait ? "hold" : "demand"),
                 sample.getDefaultInstance().getHoverName(), stop.goal());
+    }
+
+    InteractionResult reverse(Level level, BlockPos pos, Player player, BlockState state) {
+        if (!TransportBlock.canUseTransport(level, pos, player, true)) return InteractionResult.FAIL;
+        if (level instanceof ServerLevel server) {
+            if (!(TransportBlockEntity.present(server, pos) instanceof CraneStopEntity stop)
+                    || stop.getBlockState() != state) return InteractionResult.FAIL;
+            var flipped = state.cycle(SOURCE);
+            if (!server.setBlock(pos, flipped, Block.UPDATE_CLIENTS)) return InteractionResult.FAIL;
+            player.sendOverlayMessage(readStatus(server, pos, flipped));
+        }
+        return InteractionResult.SUCCESS;
     }
 
     @Override protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
@@ -109,7 +129,7 @@ public final class CraneStopBlock extends BaseEntityBlock implements PowerProbeI
         return InteractionResult.SUCCESS;
     }
 
-    /// A ten-tick punch only after the warehouse has accepted the whole parcel.
+    /// A ten-tick punch on a real handoff: receipt or dispatch.
     static void received(ServerLevel level, CraneStopEntity stop) {
         var pos = stop.getBlockPos();
         if (stop.isRemoved() || TransportBlockEntity.present(level, pos) != stop

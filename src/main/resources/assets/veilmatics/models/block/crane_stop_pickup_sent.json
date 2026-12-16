@@ -1,0 +1,14 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {"service": "veilmatics:block/crane_gate", "particle": "#service"},
+  "elements": [
+    {"from": [2.5, 5, 7], "to": [3.5, 8, 8.5], "faces": {"north": {"uv": [5, 6, 6, 10], "texture": "#service"}, "south": {"uv": [5, 6, 6, 10], "texture": "#service"}, "east": {"uv": [5, 6, 6, 10], "texture": "#service"}, "west": {"uv": [5, 6, 6, 10], "texture": "#service"}}},
+    {"from": [1.75, 8, 5.625], "to": [4.25, 9, 9.875], "faces": {"up": {"uv": [1, 0, 4, 2], "texture": "#service"}, "down": {"uv": [0, 2, 5, 4], "texture": "#service"}, "north": {"uv": [0, 2, 5, 4], "texture": "#service"}, "south": {"uv": [0, 2, 5, 4], "texture": "#service"}, "east": {"uv": [0, 2, 5, 4], "texture": "#service"}, "west": {"uv": [0, 2, 5, 4], "texture": "#service"}}},
+    {"from": [2, 9, 5.625], "to": [4, 10.25, 6.875], "faces": {"up": {"uv": [1, 0, 3, 1], "texture": "#service"}, "north": {"uv": [5, 0, 7, 3], "texture": "#service"}, "south": {"uv": [5, 0, 7, 3], "texture": "#service"}, "east": {"uv": [5, 0, 7, 3], "texture": "#service"}, "west": {"uv": [5, 0, 7, 3], "texture": "#service"}}},
+    {"from": [2, 9, 8.625], "to": [4, 10.25, 9.875], "faces": {"up": {"uv": [1, 0, 3, 1], "texture": "#service"}, "north": {"uv": [5, 0, 7, 3], "texture": "#service"}, "south": {"uv": [5, 0, 7, 3], "texture": "#service"}, "east": {"uv": [5, 0, 7, 3], "texture": "#service"}, "west": {"uv": [5, 0, 7, 3], "texture": "#service"}}},
+    {"from": [12.5, 5, 7], "to": [13.5, 8, 8.5], "faces": {"north": {"uv": [5, 6, 6, 10], "texture": "#service"}, "south": {"uv": [5, 6, 6, 10], "texture": "#service"}, "east": {"uv": [5, 6, 6, 10], "texture": "#service"}, "west": {"uv": [5, 6, 6, 10], "texture": "#service"}}},
+    {"from": [11.75, 8, 5.625], "to": [14.25, 9, 9.875], "faces": {"up": {"uv": [1, 0, 4, 2], "texture": "#service"}, "down": {"uv": [0, 2, 5, 4], "texture": "#service"}, "north": {"uv": [0, 2, 5, 4], "texture": "#service"}, "south": {"uv": [0, 2, 5, 4], "texture": "#service"}, "east": {"uv": [0, 2, 5, 4], "texture": "#service"}, "west": {"uv": [0, 2, 5, 4], "texture": "#service"}}},
+    {"from": [12, 9, 5.625], "to": [14, 10.25, 6.875], "faces": {"up": {"uv": [1, 0, 3, 1], "texture": "#service"}, "north": {"uv": [5, 0, 7, 3], "texture": "#service"}, "south": {"uv": [5, 0, 7, 3], "texture": "#service"}, "east": {"uv": [5, 0, 7, 3], "texture": "#service"}, "west": {"uv": [5, 0, 7, 3], "texture": "#service"}}},
+    {"from": [12, 9, 8.625], "to": [14, 10.25, 9.875], "faces": {"up": {"uv": [1, 0, 3, 1], "texture": "#service"}, "north": {"uv": [5, 0, 7, 3], "texture": "#service"}, "south": {"uv": [5, 0, 7, 3], "texture": "#service"}, "east": {"uv": [5, 0, 7, 3], "texture": "#service"}, "west": {"uv": [5, 0, 7, 3], "texture": "#service"}}}
+  ]
+}
