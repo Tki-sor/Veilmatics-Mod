@@ -10,6 +10,7 @@ import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import io.github.tki_sor.veilmatics.simulation.ReserveGlass;
 import io.github.tki_sor.veilmatics.simulation.SteamMotion;
 import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
+import io.github.tki_sor.veilmatics.server.CellEnvelope;
 import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.CellMotion;
@@ -28,6 +29,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.registries.RegisterEvent;
+import org.jspecify.annotations.Nullable;
 
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, VesselRenderer.State> {
@@ -41,6 +43,8 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         int kind;
         public float level, mark, phase, time, shaftAngle;
         public int mode, recipe, outlets;
+        CellMotion.@Nullable Port intake;
+        float arrival;
         public boolean active, cooling, boosted, ejecting, quartet;
         public Direction facing = Direction.NORTH;
     }
@@ -51,6 +55,8 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
                                              ModelFeatureRenderer.CrumblingOverlay overlay) {
         BlockEntityRenderer.super.extractRenderState(entity, state, partial, camera, overlay);
         state.kind = State.HIDDEN;
+        state.intake = null;
+        state.arrival = 0;
         state.level = state.mark = state.phase = 0;
         state.active = state.cooling = state.boosted = state.ejecting = state.quartet = false;
         if (entity.getBlockPos().getY() > WorkshopCutaway.ceiling()) return;
@@ -96,6 +102,18 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
                     entity.assemblyTicks(), age, partial);
             state.ejecting = AssemblyMotion.ejecting(state.active, entity.joules(), entity.assemblyTicks());
             return;
+        }
+        if (!boiler && state.blockPos.distToCenterSqr(camera) < 36 * 36) {
+            var side = CellEnvelope.connectedPipe(world, state.blockPos, WorkshopCutaway.ceiling());
+            if (side != null) {
+                state.intake = CellEnvelope.port(state.facing, side);
+                // Only a measured transfer out of this pipe and into this adjoining face
+                // gets a splash. The bath can still run from its reserve after disconnection.
+                if (state.level > 0 && state.blockPos.distToCenterSqr(camera) < 20 * 20) {
+                    float delivered = SightGlass.delivery(world, state.blockPos.relative(side), side.getOpposite());
+                    state.arrival = Math.max(0f, delivered - partial / 12f);
+                }
+            }
         }
         state.ejecting = !boiler && state.active && entity.joules() == 0;
         if (boiler) {

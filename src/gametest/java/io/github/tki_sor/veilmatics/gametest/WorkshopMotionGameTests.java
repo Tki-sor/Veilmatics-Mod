@@ -4,7 +4,9 @@ import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.*;
 import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.*;
 
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.CellEnvelope;
 import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock;
+import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
 import io.github.tki_sor.veilmatics.server.EnergyBuffer;
 import io.github.tki_sor.veilmatics.server.MachinePorts;
 import io.github.tki_sor.veilmatics.server.MoonInfuserBlock;
@@ -48,6 +50,7 @@ public final class WorkshopMotionGameTests {
     private static final Identifier QUAD = id("motion_assembly");
     private static final Identifier ETCH = id("motion_outlet");
     private static final Identifier SHAPES = id("motion_footprints");
+    private static final Identifier INLET = id("motion_inlet");
     private static final Set<String> PUBLIC = Set.of("process_water", "wet_face", "joules", "lamp",
             "program", "outlets", "boost", "sample_tick", "assembly_t", "fault_port");
 
@@ -62,12 +65,13 @@ public final class WorkshopMotionGameTests {
             registry.register(QUAD, WorkshopMotionGameTests::quad);
             registry.register(ETCH, WorkshopMotionGameTests::etch);
             registry.register(SHAPES, WorkshopMotionGameTests::shapes);
+            registry.register(INLET, WorkshopMotionGameTests::inlet);
         });
     }
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var group = event.registerEnvironment(QUAD);
-        for (var id : List.of(QUAD, ETCH, SHAPES)) {
+        for (var id : List.of(QUAD, ETCH, SHAPES, INLET)) {
             var data = new TestData<>(group, id("workshop_test"), 320, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
@@ -227,6 +231,42 @@ public final class WorkshopMotionGameTests {
                     t.assertValueEqual(chips.countItem(ETCHED_CRYSTAL.get()), 1, "不重复交付");
                     t.assertValueEqual(waste.countItem(Items.COPPER_NUGGET), 1, "不重复交付副产");
                 }).thenSucceed();
+    }
+
+    /// Several pipes may pass one machine, but only the real mated connection is a
+    /// delivery. Check the same state bits the client receives, including a sealed joint.
+    private static void inlet(GameTestHelper t) {
+        var cell = t.absolutePos(SITE);
+        var level = t.getLevel();
+        var pipe = FLUID_PIPE.get().defaultBlockState();
+        var closed = pipe.setValue(FluidPipeBlock.JOINT, FluidPipeBlock.Joint.SEALED);
+        for (Direction front : Direction.Plane.HORIZONTAL) {
+            t.setBlock(SITE, Blocks.AIR);
+            t.setBlock(SITE, ELECTROLYSIS_CELL.get().defaultBlockState().setValue(ElectricWorkshopBlock.FACING, front));
+            for (Direction side : Direction.values()) {
+                t.setBlock(SITE.relative(side), FluidPipeBlock.connections(level, cell.relative(side), pipe, Set.of()));
+            }
+            for (Direction side : Direction.values()) {
+                route(t, MEDIUM, side);
+                String view = front + " / " + side;
+                t.assertTrue(CellEnvelope.connectedPipe(level, cell, cell.getY() + 1) == side, "接口只认当前供水面 " + view);
+                Port relative = CellEnvelope.port(front, side);
+                int dx = relative.x * front.getClockWise().getStepX() - relative.z * front.getStepX();
+                int dz = relative.x * front.getClockWise().getStepZ() - relative.z * front.getStepZ();
+                t.assertTrue(dx == side.getStepX() && dz == side.getStepZ() && relative.y == side.getStepY(),
+                        "套管与供水面同向 " + view);
+                t.assertTrue(CellEnvelope.connectedPipe(level, cell, cell.getY()) == (side == Direction.UP ? null : side),
+                        "上方剖切时不显示隐藏的接头 " + view);
+                var at = SITE.relative(side);
+                t.setBlock(at, FluidPipeBlock.connections(level, cell.relative(side), closed, Set.of()));
+                t.assertTrue(CellEnvelope.connectedPipe(level, cell, cell.getY() + 1) == null, "封口不挂假接头 " + view);
+                t.setBlock(at, Blocks.AIR);
+                t.assertTrue(CellEnvelope.connectedPipe(level, cell, cell.getY() + 1) == null, "拆管后无残留 " + view);
+                t.setBlock(at, FluidPipeBlock.connections(level, cell.relative(side), pipe, Set.of()));
+                t.assertTrue(CellEnvelope.connectedPipe(level, cell, cell.getY() + 1) == side, "按原配置重新接通 " + view);
+            }
+        }
+        t.succeed();
     }
 
     private static void shapes(GameTestHelper t) {
