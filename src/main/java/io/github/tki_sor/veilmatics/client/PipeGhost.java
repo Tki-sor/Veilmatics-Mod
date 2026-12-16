@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
 import io.github.tki_sor.veilmatics.server.SaddlePipeBlock;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gizmos.GizmoStyle;
@@ -22,18 +23,29 @@ final class PipeGhost {
         return state.getBlock() instanceof FluidPipeBlock || state.getBlock() instanceof SaddlePipeBlock;
     }
 
-    static void draw(BlockPos pos, BlockState state, GizmoStyle ink, boolean endpoint) {
+    static void draw(BlockPos pos, BlockState state, GizmoStyle ink, boolean endpoint, boolean module) {
         Vec3 centre = Vec3.atCenterOf(pos);
         if (state.getBlock() instanceof SaddlePipeBlock) {
-            int selected = WorkshopPlan.pipeArms(pos);
+            // A live route can favour one axis. A stamp must never borrow a
+            // previous B gesture; the quote already contains its rotated joins.
+            int joined = SaddlePipeBlock.sockets(state);
+            int selected = module ? (endpoint ? 0 : joined) : WorkshopPlan.pipeArms(pos);
             int high = SaddlePipeBlock.upper(state);
             var low = high == SaddlePipeBlock.X ? Direction.SOUTH : Direction.EAST;
             straight(centre, low, selected != 0 && (selected & ~high) == 0 ? INACTIVE : ink);
             var ramp = PipeProfile.arch(high);
             sweep(centre, ramp, selected != 0 && (selected & high) == 0 ? INACTIVE : ink);
+            if (joined != 0 && near(centre)) {
+                for (var side : SIDES) if ((joined & PipeProfile.bit(side)) != 0)
+                    HydroGhost.collar(centre,side,ink,6.82,7.68,2.68);
+            }
             if ((selected & high) != 0) centre = centre.add(0, ramp.section(2).centre().y / 16, 0);
         } else {
             int ports = ConnectedPipeModel.ports(state);
+            if (Integer.bitCount(ports) == 1 && near(centre)) {
+                var end = SIDES[Integer.numberOfTrailingZeros(ports)];
+                HydroGhost.collar(centre,end,ink,6.7,7.7,2.94);
+            }
             var bend = PipeProfile.bend(ports);
             if (bend != null) sweep(centre, bend, ink);
             else if (ports == SaddlePipeBlock.X) straight(centre, Direction.EAST, ink);
@@ -50,6 +62,10 @@ final class PipeGhost {
             Gizmos.point(centre, 0xff0d1a20, 10).setAlwaysOnTop();
             Gizmos.point(centre, ink.stroke(), 6).setAlwaysOnTop();
         }
+    }
+
+    private static boolean near(Vec3 c) {
+        return Minecraft.getInstance().gameRenderer.mainCamera().position().distanceToSqr(c) < 28 * 28;
     }
 
     private static void straight(Vec3 centre, Direction axis, GizmoStyle style) {

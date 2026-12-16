@@ -293,7 +293,7 @@ public final class WorkshopOverlay {
         }
     }
 
-    private static void verticalArrow(Vec3 center, Direction output, int color) {
+    static void verticalArrow(Vec3 center, Direction output, int color) {
         var start = center.relative(output, -0.41);
         var tip = center.relative(output, 0.41);
         Gizmos.line(start, tip, 0xb0102432, 5).setAlwaysOnTop();
@@ -422,24 +422,23 @@ public final class WorkshopOverlay {
     }
 
     static void ghost(BlockPos pos, BlockState state, int rgb, boolean endpoint, boolean supportNeeded) {
-        ghost(pos, state, rgb, endpoint, supportNeeded, SHOW_CASING);
+        ghost(pos, state, rgb, endpoint, supportNeeded, SHOW_CASING, HydroGhost.NEW_PART);
     }
 
     static void ghost(BlockPos pos, BlockState state, int rgb, boolean endpoint, boolean supportNeeded,
-                      int outlets) {
+                      int outlets, int water) {
         boolean casing = outlets == SHOW_CASING;
         double height = 1;
         var style = GizmoStyle.strokeAndFill((endpoint || supportNeeded ? 0xff000000 : 0xd8000000) | rgb,
                 (endpoint ? 2.7f : 1.45f) + (supportNeeded ? 0.7f : 0), (endpoint ? 0x4c000000 : 0x35000000) | rgb);
         Vec3 center = Vec3.atCenterOf(pos);
-        if (PipeGhost.shows(state)) PipeGhost.draw(pos, state, style, endpoint);
+        if (HoistGhost.draw(center, state, style)) return;
+        if (PipeGhost.shows(state)) PipeGhost.draw(pos, state, style, endpoint, water != HydroGhost.NEW_PART);
         else if (state.is(ContentRegistry.WEIGHT_FRAME.get()) || state.is(ContentRegistry.GRAVITY_WINCH.get())) {
             profile(pos, state, style, false);
             if (casing && state.is(ContentRegistry.GRAVITY_WINCH.get()))
                 facingArrow(center, state.getValue(BlockStateProperties.HORIZONTAL_FACING), style.stroke());
-        } else if (state.is(ContentRegistry.CRANE_RAIL.get()) || state.is(ContentRegistry.BRIDGE_CRANE.get())
-                || state.is(ContentRegistry.CRANE_INDEXER.get())
-                || PlanPlacement.transport(state) || state.is(ContentRegistry.POWER_CABLE.get())
+        } else if (PlanPlacement.transport(state) || state.is(ContentRegistry.POWER_CABLE.get())
                 || PlanPlacement.inlinePart(state) || state.is(ContentRegistry.SHAFT_ELBOW.get())
                 || state.is(ContentRegistry.SHAFT_CLUTCH.get())) {
             profile(pos, state, style, true);
@@ -468,10 +467,15 @@ public final class WorkshopOverlay {
         } else if (state.getBlock() instanceof YardLightBlock || state.getBlock() instanceof YardLightBlock.Receiver) {
             profile(pos, state, style, false);
             beamGuide(pos, state, WorkshopPlan.preview().size() == 1);
+        } else if (RackGhost.shows(state)) {
+            height = RackGhost.draw(center, state, style);
+            if (casing) outlets = RackGhost.standard(state);
         } else if (state.getBlock() instanceof PickerArmBlock || state.getBlock() instanceof TransferTrayBlock) {
             height = BenchGhost.draw(center, state, style);
             if (casing && !state.is(ContentRegistry.TRANSFER_TRAY.get()))
                 nose(center.add(0,height-1,0), state.getValue(BlockStateProperties.HORIZONTAL_FACING), style.stroke());
+        } else if (HydroGhost.shows(state)) {
+            outlets = HydroGhost.draw(center, state, style, outlets, water);
         } else if (state.getBlock() instanceof GalleryStepsBlock || state.getBlock() instanceof ServiceDeckBlock) {
             GalleryGhost.floor(pos, state, style);
         } else if (state.getBlock() instanceof GalleryTrussBlock) {
@@ -618,7 +622,7 @@ public final class WorkshopOverlay {
         facingArrow(center, facing, color, .17, .44);
     }
 
-    private static void facingArrow(Vec3 center, Direction facing, int color) {
+    static void facingArrow(Vec3 center, Direction facing, int color) {
         facingArrow(center, facing, color, -.27, .39);
     }
 

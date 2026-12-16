@@ -252,8 +252,13 @@ public final class WorkshopDock {
         /// Prefer stable strips on the left and top before trimming text.
         /// Neither a recent build nor an incoming quote can move a key.
         Button notice(FactorySpace room, int request, int h) {
+            return notice(room,request,h,82);
+        }
+
+        Button notice(FactorySpace room, int request, int h, int minimum) {
             int highest = Math.min(request, width-12);
-            int min = Math.min(82, highest);
+            if (highest < 1) return null;
+            int min = Math.clamp(minimum,1,highest);
             int low = height - Math.max(63,statusHeight+5) - h;
             int x = h < 24 ? 55 : rail()+8;
             for (int w=highest; w>=min; w=Math.max(min,w-12)) {
@@ -265,7 +270,7 @@ public final class WorkshopDock {
                 if (room.free(new FactorySpace.Rect(4,low,w,h))) return panel(4,low,w,h);
                 if (room.free(new FactorySpace.Rect(right,low,w,h))) return panel(right,low,w,h);
                 if (room.free(new FactorySpace.Rect(rail()+8,row(0),w,h))) return panel(rail()+8,row(0),w,h);
-                if (w == highest) {
+                if (w == highest || w == min) {
                     // In a small viewport the only wide strip may be just
                     // below Jade. Use the gap before ellipsizing a receipt.
                     var fit = room.place(x,5,w,h,0);
@@ -322,8 +327,13 @@ public final class WorkshopDock {
     private static final java.util.List<Button> buttons = new java.util.ArrayList<>();
     private static final java.util.List<Button> panels = new java.util.ArrayList<>();
 
+    // Projected labels share screen space with the dock, but they are
+    // not controls. Never let a drifting label cancel a world gesture.
+    private static final java.util.List<FactorySpace.Rect> annotations = new java.util.ArrayList<>();
+
     static void beginFrame(Layout layout) {
         drawn = layout;
+        annotations.clear();
         panels.clear();
         buttons.clear();
     }
@@ -336,8 +346,13 @@ public final class WorkshopDock {
         panels.add(b);
     }
 
+    static void annotation(FactorySpace.Rect rect) {
+        annotations.add(rect);
+    }
+
     static void protectForLabels(FactorySpace space, Layout layout) {
         if (!layout.equals(drawn)) return;
+        for (var r : annotations) space.reserve(r);
         for (var b : buttons) space.reserve(b.x(),b.y(),b.w(),b.h());
         for (var b : panels) space.reserve(b.x(),b.y(),b.w(),b.h());
     }

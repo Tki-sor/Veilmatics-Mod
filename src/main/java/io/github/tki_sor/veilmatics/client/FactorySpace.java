@@ -154,11 +154,14 @@ final class FactorySpace {
             return focus == null || !focus.meets(x, y, x + w, 18);
         }
         int limit(int y, int guideX) {
+            return limit(y, guideX, 51);
+        }
+        int limit(int y, int guideX, int guideHeight) {
             int limit = width - 34;
             if (badges != null && badges.touches(4,y,width-4,18,2)) limit = Math.min(limit,badges.x()-2);
             if (covers(4,y,width-4,18)) limit = Math.min(limit, left()-2);
             int guideY = guideY(guideX);
-            if (guideX < width && y+18 > guideY-2 && y < guideY+53) limit = Math.min(limit,guideX-3);
+            if (guideX < width && y+18 > guideY-2 && y < guideY+guideHeight+2) limit = Math.min(limit,guideX-3);
             return limit;
         }
         boolean narrow() { return jade && left() < 140 && (measured == null || measured.y < 53); }

@@ -5,10 +5,13 @@ import static io.github.tki_sor.veilmatics.server.ModuleRule.bit;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.server.ModuleRule.Site;
 import io.github.tki_sor.veilmatics.server.ModuleRule.Source;
+import java.util.HashMap;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
@@ -21,13 +24,27 @@ final class ModuleLinks {
 
     static BlockPos neighbor(BlockPos p, BlockState state, Direction side) {
         var next = p.relative(side);
-        if (state.getBlock() instanceof TransportBlock.Belt) {
-            var rise = ConveyorGeometry.slope(state);
-            var front = TransportBlock.output(state);
-            if (side == front && rise == TransportBlock.Slope.UP
-                    || side == front.getOpposite() && rise == TransportBlock.Slope.DOWN) return next.above();
-        }
-        return next;
+        return ConveyorGeometry.raisedEnd(state) == side ? next.above() : next;
+    }
+
+    private record Contact(BlockPos pos, BlockState state) {}
+
+    /// Match lip to lip, not block to block. As in TransportBlockEntity.offer,
+    /// a lower ramp is a candidate only through an empty cell. Never see a
+    /// belt through a crate or across an unloaded chunk.
+    private static @Nullable Contact contact(ServerLevel level, BlockPos lip, Direction side,
+                                             Predicate<BlockPos> inside) {
+        if (inside.test(lip)) return null;
+        var other = PowerCableBlock.loaded(level, lip);
+        if (other == null) return null;
+        var back = side.getOpposite();
+        if (!other.isAir())
+            return ConveyorGeometry.raisedEnd(other) == back ? null : new Contact(lip, other);
+        if (!side.getAxis().isHorizontal()) return null;
+        var low = lip.below();
+        if (inside.test(low)) return null;
+        var ramp = PowerCableBlock.loaded(level, low);
+        return ramp != null && ConveyorGeometry.raisedEnd(ramp) == back ? new Contact(low, ramp) : null;
     }
 
     static boolean mandatory(MachinePorts ports, Role role) {
@@ -50,6 +67,10 @@ final class ModuleLinks {
     }
 
     private static boolean exits(BlockState state, @Nullable MachinePorts ports, Direction face) {
+        return exits(state, face, terminal(ports, Role.PRODUCT, face) || terminal(ports, Role.BYPRODUCT, face));
+    }
+
+    private static boolean exits(BlockState state, Direction face, boolean product) {
         var b = state.getBlock();
         if (b instanceof TransportBlock) {
             var out = TransportBlock.output(state);
@@ -57,10 +78,40 @@ final class ModuleLinks {
                     && out != face.getOpposite();
         }
         if (b instanceof MeteredFeederBlock) return state.getValue(MeteredFeederBlock.FACING) == face;
-        if (ports == null || ports.type() == null || b instanceof ShuttleValveBlock || b instanceof WeirBlock
-                || b instanceof RelayPumpBlock || b instanceof HeadRunnerBlock || b instanceof LavaLadleBlock) return false;
-        return ports.type().roles().contains(Role.PRODUCT) && ports.side(Role.PRODUCT) == face
-                || ports.type().roles().contains(Role.BYPRODUCT) && ports.side(Role.BYPRODUCT) == face;
+        return product && !(b instanceof ShuttleValveBlock || b instanceof WeirBlock
+                || b instanceof RelayPumpBlock || b instanceof HeadRunnerBlock || b instanceof LavaLadleBlock);
+    }
+
+    /// Once per captured or recalled drawing. Reconstruct the *input faces*
+    /// of flat decks from the same outlet rules as a site survey. Do not
+    /// infer a side tap from an adjacent store or from the shell's front.
+    static byte[] beltIntakes(ModuleNet.Report drawing) {
+        var cells = drawing.cells();
+        var in = new byte[cells.size()];
+        var at = HashMap.<BlockPos, ModuleNet.Ink>newHashMap(cells.size());
+        for (var ink : cells) at.put(ink.offset(drawing.span(), Rotation.NONE), ink);
+        int products = (1 << Role.PRODUCT.ordinal()) | (1 << Role.BYPRODUCT.ordinal());
+        for (int i = 0; i < cells.size(); i++) {
+            var belt = cells.get(i);
+            if (!(belt.shape().getBlock() instanceof TransportBlock.Belt)
+                    || ConveyorGeometry.slope(belt.shape()) != TransportBlock.Slope.FLAT) continue;
+            var pos = belt.offset(drawing.span(), Rotation.NONE);
+            var exit = TransportBlock.output(belt.shape());
+            for (var face : Direction.Plane.HORIZONTAL) {
+                if (face == exit) continue;
+                var toward = face.getOpposite();
+                var lip = pos.relative(face);
+                var from = at.get(lip);
+                if (from == null) {
+                    from = at.get(lip.below());
+                    if (from == null || ConveyorGeometry.raisedEnd(from.shape()) != toward) continue;
+                } else if (ConveyorGeometry.raisedEnd(from.shape()) == toward) continue;
+                int roles = from.rolesOn(toward, Rotation.NONE);
+                if (exits(from.shape(), toward, (roles & products) != 0)
+                        || toward == exit && warehouse(from.shape())) in[i] |= bit(face);
+            }
+        }
+        return in;
     }
 
     private static boolean enters(BlockState state, @Nullable MachinePorts ports, Direction face) {
@@ -87,7 +138,7 @@ final class ModuleLinks {
         return enters(state, ports, face);
     }
 
-    private static boolean goods(BlockState a, @Nullable MachinePorts aPorts, Direction side,
+    static boolean goods(BlockState a, @Nullable MachinePorts aPorts, Direction side,
                                  BlockState b, @Nullable MachinePorts bPorts) {
         var back = side.getOpposite();
         // An outfeed bolts directly to a die, not to an arbitrary goods
@@ -113,11 +164,9 @@ final class ModuleLinks {
                 || warehouse(state) || source.ports() != null)) return 0;
         int result = 0;
         for (var side : FACES) {
-            var to = neighbor(source.pos(), state, side);
-            if (source.inside(to)) continue;
-            var other = PowerCableBlock.loaded(source.level(), to);
-            if (other != null && !other.isAir() && goods(state, source.ports(), side,
-                    other, ports(source.level(), to, other))) result |= bit(side);
+            var next = contact(source.level(), neighbor(source.pos(), state, side), side, source.included());
+            if (next != null && goods(state, source.ports(), side,
+                    next.state, ports(source.level(), next.pos, next.state))) result |= bit(side);
         }
         return result;
     }
@@ -136,10 +185,10 @@ final class ModuleLinks {
         int connected = 0;
         for (var side : FACES) {
             if ((sockets & bit(side)) == 0) continue;
-            var to = neighbor(s.pos(), s.state(), side);
-            if (s.inside(to)) continue;
-            var other = PowerCableBlock.loaded(s.level(), to);
-            if (other == null || other.isAir()) continue;
+            var next = contact(s.level(), neighbor(s.pos(), s.state(), side), side, s::inside);
+            if (next == null) continue;
+            var to = next.pos;
+            var other = next.state;
             var ports = s.ports();
             var b = s.state().getBlock();
             var neighborPorts = ports(s.level(), to, other);
@@ -193,11 +242,10 @@ final class ModuleLinks {
                 || warehouse(state) || site.ports() != null)) return 0;
         int bad = 0;
         for (var side : FACES) {
-            var to = neighbor(site.pos(), state, side);
-            if (site.inside(to)) continue;
-            var far = PowerCableBlock.loaded(site.level(), to);
-            if (far == null || far.isAir()) continue;
-            var farPorts = ports(site.level(), to, far);
+            var next = contact(site.level(), neighbor(site.pos(), state, side), side, site::inside);
+            if (next == null) continue;
+            var far = next.state;
+            var farPorts = ports(site.level(), next.pos, far);
             boolean output = exits(state, site.ports(), side);
             boolean foreign = exits(far, farPorts, side.getOpposite());
             if (!goods(state, site.ports(), side, far, farPorts)) {

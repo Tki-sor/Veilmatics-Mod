@@ -3,6 +3,8 @@ package io.github.tki_sor.veilmatics.client;
 import io.github.tki_sor.veilmatics.server.CaseRollerEntity;
 import io.github.tki_sor.veilmatics.server.Counterweight;
 import io.github.tki_sor.veilmatics.server.EqualizingValveBlock;
+import io.github.tki_sor.veilmatics.server.FloatSwitch;
+import io.github.tki_sor.veilmatics.server.FloatSwitchBlock;
 import io.github.tki_sor.veilmatics.server.HeadRunnerBlock;
 import io.github.tki_sor.veilmatics.server.HydraulicDrive;
 import io.github.tki_sor.veilmatics.server.LavaLadleBlock;
@@ -14,6 +16,7 @@ import io.github.tki_sor.veilmatics.server.PowerAccumulatorBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.RelayPumpBlock;
 import io.github.tki_sor.veilmatics.server.RidgeDrive;
+import io.github.tki_sor.veilmatics.server.RiserGlassBlock;
 import io.github.tki_sor.veilmatics.server.ShuttleValveBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlockEntity;
 import io.github.tki_sor.veilmatics.server.TwinOutfeedEntity;
@@ -124,7 +127,7 @@ final class FactoryInspection {
         return new Row(mode, head, null);
     }
 
-    @Nullable Row read(ClientLevel level, BlockPos pos, BlockState state, boolean details) {
+    @Nullable Row read(ClientLevel level, BlockPos pos, BlockState state, boolean details, boolean waterShown) {
         var type = PortStencil.of(state);
         long tick = level.getGameTime();
         if (type == PortStencil.PRESS) {
@@ -154,6 +157,12 @@ final class FactoryInspection {
             return new Row(cell.mode(), cell.status(details), details ? cell.work(true) : null);
         }
         var device = level.getBlockEntity(pos);
+        if (device instanceof FloatSwitch gauge && state.getBlock() instanceof FloatSwitchBlock)
+            return MeterReadouts.contact(state.getValue(FloatSwitchBlock.POWERED), gauge.visible(), gauge.setting(), details);
+        if (details && device instanceof ProcessBuffer tank && state.getBlock() instanceof ProcessBuffer.Host host
+                && (type == PortStencil.TANK || host instanceof RiserGlassBlock))
+            return MeterReadouts.reservoir(tank.waterMb(), host.tankCapacity(), tank.floorBuckets(),
+                    host instanceof RiserGlassBlock);
         if (device instanceof RidgeDrive hub) return MeterReadouts.rotor(hub.rotor().loaded(tick));
         if (device instanceof MoonArmature rotor)
             return MeterReadouts.lunar(rotor.live(tick), rotor.indicatedJ(), details);
@@ -187,18 +196,11 @@ final class FactoryInspection {
                     : MachineRoleLabels.status(type, mode, null);
             return new Row(mode, status, MeterReadouts.discharge(mode, pump.deliveredMb(tick), details));
         }
-        if (type == null) return WorkcellLabels.auxiliary(device, details);
-        if (!announces(type) || !(device instanceof ProcessBuffer vessel)) return null;
-        int mode = vessel.mode();
-        Component extra = null;
-        if (details && state.getBlock() instanceof ProcessBuffer.Host host && host.tankCapacity() > 0) {
-            // Away from the full menu the tank glass is synchronised in
-            // sixteenths. Empty and full are exact; don't imply 1 mB precision.
-            int water = vessel.waterMb(), capacity = host.tankCapacity();
-            String prefix = water > 0 && water < capacity ? "≈" : "";
-            extra = Component.translatable("status.veilmatics.buffer.water",
-                    prefix + EngineeringUnits.volume(water), EngineeringUnits.volume(capacity));
+        if (type == null) {
+            var row = WorkcellLabels.auxiliary(device, details);
+            return row != null ? row : LiftReadouts.read(device, details);
         }
-        return new Row(mode, reason(type, mode, vessel.faultPort(), vessel.recipe()), extra, Detail.FLUID);
+        if (!announces(type) || !(device instanceof ProcessBuffer vessel)) return null;
+        return HeatReadouts.read(type, state, vessel, details, waterShown);
     }
 }

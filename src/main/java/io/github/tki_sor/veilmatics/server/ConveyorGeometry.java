@@ -4,6 +4,7 @@ import io.github.tki_sor.veilmatics.server.TransportBlock.Slope;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
+import org.jspecify.annotations.Nullable;
 
 /// Connection geometry is the same for a server hand-off and for the inspection pen.
 /// Filtering, drive, capacity and precedence are intentionally still decided at delivery.
@@ -12,6 +13,16 @@ public final class ConveyorGeometry {
 
     public static Slope slope(BlockState state) {
         return state.getValueOrElse(TransportBlock.SLOPE, Slope.FLAT);
+    }
+
+    /// A ramp occupies the lower tile. Only this end meets the deck above.
+    public static @Nullable Direction raisedEnd(BlockState state) {
+        if (!(state.getBlock() instanceof TransportBlock.Belt)) return null;
+        return switch (slope(state)) {
+            case UP -> TransportBlock.output(state);
+            case DOWN -> TransportBlock.output(state).getOpposite();
+            case FLAT -> null;
+        };
     }
 
     public static BlockPos outlet(BlockPos pos, Direction output, Slope rise) {

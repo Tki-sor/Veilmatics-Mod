@@ -260,10 +260,7 @@ final class FactoryModules implements ModuleRule {
             return !BeltLayout.inHoistWay(site.level(), site.pos()) && BeltCrown.fits(site.state(),
                     support != null ? support : PowerCableBlock.loaded(site.level(), bed));
         }
-        if (ConveyorGeometry.slope(site.state()) == TransportBlock.Slope.FLAT) return true;
-        var above = site.pos().above();
-        return !site.inside(above) && site.level().isInWorldBounds(above)
-                && site.level().hasChunkAt(above) && site.level().isEmptyBlock(above);
+        return true;
     }
 
     @Override public int conflict(Site site) {

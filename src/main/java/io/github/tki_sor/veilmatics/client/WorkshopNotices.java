@@ -13,6 +13,7 @@ import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+import net.minecraft.util.Util;
 import org.jspecify.annotations.Nullable;
 
 /// Only reposition the native unlocks. Never adjust the player's Jade settings,
@@ -112,6 +113,8 @@ public final class WorkshopNotices {
         priorWidth = width;
         lane = null;
         effects = null;
+        if (!renderedTask) subject = 0;
+        renderedTask = false;
     }
 
     static void begin(GuiGraphicsExtractor g, boolean workshop) {
@@ -137,20 +140,54 @@ public final class WorkshopNotices {
         int high = Math.max(stack.veilmatics$occupiedHeight(), 32 * (slot + toast.occcupiedSlotCount()));
         var screenSize = mc.getWindow();
         return place(screenSize.getGuiScaledWidth(), screenSize.getGuiScaledHeight(),
-                Math.max(span,toast.width()), high, true, true) != null;
+                Math.max(span, toast.width()), high, true, true) != null;
+    }
+
+    private static int band(boolean workshop) {
+        var hud = Minecraft.getInstance().gui.hud;
+        boolean pinned = workshop && CameraController.planning() && !ModulePlanner.active()
+                && WorkshopPlan.anchorCount() > 0;
+        return FactorySpace.noticeFloor(workshop, pinned, Math.max(hud.leftHeight,hud.rightHeight));
+    }
+
+    /// Measure from actual slots, never a suggested addition to the queue.
+    /// Otherwise opening and folding the guide could chase each other.
+    static int guideRoom(int width, int left) {
+        var mc = Minecraft.getInstance();
+        if (!(mc.gui.toastManager() instanceof Stack stack) || stack.veilmatics$occupiedHeight() == 0
+                || stack.veilmatics$ordinaryWidth() <= 0) return Integer.MAX_VALUE;
+        return mc.getWindow().getGuiScaledHeight() - band(WorkshopDock.visible())
+                - FactoryLabels.header(width).guideY(left) - 2 - stack.veilmatics$occupiedHeight();
+    }
+
+    private static long entered;
+    private static int subject;
+    private static boolean renderedTask;
+
+    /// Positive values identify fieldbook orders, negative ones tutorial steps.
+    /// Changing an amount or moving an icon must not restart the paper fade.
+    static void taskPaper(GuiGraphicsExtractor g, WorkshopDock.Button panel, int id, int tint) {
+        long now = Util.getMillis();
+        renderedTask = true;
+        if (id != subject) {
+            entered = now;
+            subject = id;
+        }
+        int rgb = WorkshopTrim.PANEL;
+        float opacity = WorkshopTrim.paperAlpha(now - entered, WorkshopMotion.reduced());
+        int face = (rgb & 0xffffff) | (Math.round((rgb >>> 24) * opacity) << 24);
+        WorkshopTrim.plate(g, panel, face, 0);
+        g.fill(panel.x()+1, panel.y()+3, panel.x()+3, panel.y()+panel.h()-3, tint);
     }
 
     private static @Nullable Rect place(int w, int h, int span, int high, boolean workshop, boolean queued) {
         var header = FactoryLabels.header(w);
         int left = DemoQuest.left(w);
         var guide = left < w ? new Rect(left, header.guideY(left), w - left, DemoQuest.height(w)) : null;
-        var hud = Minecraft.getInstance().gui.hud;
-        boolean pinned = workshop && CameraController.planning() && !ModulePlanner.active()
-                && WorkshopPlan.anchorCount() > 0;
-        int band = FactorySpace.noticeFloor(workshop,pinned,Math.max(hud.leftHeight,hud.rightHeight));
+        int band = band(workshop);
         var icons = badges();
         var box = FactorySpace.notifications(w, h, span, high, workshop, band, header.measured(), guide, icons);
-        return queued && FactorySpace.waitForLane(box,header.measured(),guide,icons) ? null : box;
+        return queued && FactorySpace.waitForLane(box, header.measured(), guide, icons) ? null : box;
     }
 
     static int limit(int x, int y) {

@@ -23,6 +23,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import io.github.tki_sor.veilmatics.client.WorkshopPlan.Status;
@@ -153,12 +154,12 @@ public final class WorkshopHud {
         // The instrument next to the machine is the sole status display.
         // Do not replace its reading with the terrain behind a floating key.
         boolean building = layout.plan() && Minecraft.getInstance().player.getMainHandItem().getItem() instanceof BlockItem;
-        if (!WorkshopPlan.fittingHost() && (!FactoryPorts.active() || building)
+        var deck = beltNotes(g, layout, stats);
+        boolean aim = !WorkshopPlan.fittingHost() && (!FactoryPorts.active() || building)
                 && !FactoryPorts.targets(WorkshopPicking.target())
                 && (!layout.plan() || next+18 < ceiling)
-                && (lockedPos == null || !lockedPos.equals(WorkshopPicking.target()))) {
-            target(g,layout,next,ceiling, FactoryPorts.targets(lockedPos));
-        }
+                && (lockedPos == null || !lockedPos.equals(WorkshopPicking.target()));
+        if (aim && deck == null) target(g, layout, next, ceiling, FactoryPorts.targets(lockedPos), null);
         if (layout.plan()) {
             var mc = Minecraft.getInstance();
             var stack = mc.player.getMainHandItem();
@@ -190,9 +191,11 @@ public final class WorkshopHud {
                     summary = itemHint(stack, FactoryPorts.active() ? null : label("choose"));
                 }
                 int left = layout.rail()+7;
-                if (summary != null && rail.clearCaption(left, summaryY, mc.font.width(summary)+14))
-                    chip(g,layout,left,summaryY,summary,TEXT);
+                if (summary != null && (deck != null || rail.clearCaption(left, summaryY, mc.font.width(summary)+14)))
+                    chip(g, layout, left, summaryY, summary, TEXT, deck);
             }
+            // A pin or drag hint takes precedence over a coordinate on the support below.
+            if (aim && deck != null) target(g, layout, next, ceiling, FactoryPorts.targets(lockedPos), deck);
             boolean belt = WorkshopPlan.belt();
             boolean actions = false;
             for (var role : BUILDERS) {
@@ -331,9 +334,18 @@ public final class WorkshopHud {
     }
 
     static void notice(GuiGraphicsExtractor g, Layout l, Component title, int ink, @Nullable Component sub, int tint) {
+        notice(g,l,title,ink,sub,tint,null);
+    }
+
+    /// A short copy of the heading keeps both paid counts intact. In a
+    /// narrow slot, shorten the words rather than ellipsizing the total.
+    static void notice(GuiGraphicsExtractor g, Layout l, Component title, int ink,
+                       @Nullable Component sub, int tint, @Nullable Component compact) {
         var font = Minecraft.getInstance().font;
         int h = sub == null ? 18 : 30;
-        int w = Math.max(font.width(title),sub == null ? 0 : font.width(sub))+14;
+        int titleWidth = font.width(title);
+        int w = Math.max(titleWidth,sub == null ? 0 : font.width(sub))+14;
+        int minimum = compact == null ? 82 : Math.max(82,font.width(compact)+14);
         var room = FactoryLabels.space(l,FactoryLabels.jade());
         room.reserve(4,30,l.rail(),l.after()-32);
         var focus = FactoryLabels.header(l.width()).focus();
@@ -341,37 +353,83 @@ public final class WorkshopHud {
                 2*focus.radius()+1,2*focus.radius()+1);
         if (CameraController.worldPointer())
             room.reserve((int)CameraController.cursorX()-9,(int)CameraController.cursorY()-9,19,19);
-        int mark = room.mark();
-        avoidDrawing(g,room);
-        var box = l.notice(room,w,h);
+        int mark = avoidDrawing(g,room);
+        var box = l.notice(room,w,h,minimum);
         if (box == null) {
             // When the entire site is on screen there may be no edge beyond
-            // it. Keep all HUD reservations and the actual pointer clear.
+            // it. Keep all HUD reservations, the pointer and the live pivot.
             room.rollback(mark);
-            box = l.notice(room,w,h);
+            box = l.notice(room,w,h,minimum);
         }
         if (box == null) return;
         protect(box);
         plate(g,box,PANEL);
         int x = box.x(), y = box.y();
         g.fill(x+2,y+4,x+3,y+h-4,ink);
+        if (compact != null && titleWidth > box.w()-12) title = compact;
         text(g,title,x+7,y+5,box.w()-12,ink);
         if (sub != null) text(g,sub,x+7,y+17,box.w()-12,tint);
     }
 
-    /// Reserve only the current ghost. A previous successful site must
-    /// not push the next receipt into the player's new working area.
-    private static void avoidDrawing(GuiGraphicsExtractor g, FactorySpace room) {
+    /// Never trade the live anchor for a longer hint. When a large site
+    /// fills the window, secondary bounds can be relaxed independently.
+    private static int avoidDrawing(GuiGraphicsExtractor g, FactorySpace room) {
+        if (!CameraController.planning()) return room.mark();
         var m = ModulePlanner.current();
-        if (m == null || m.anchor() == null || (m.source == null && m.origin == null)) return;
-        var view = PlantProjection.current(g);
-        if (view == null) return;
+        if (m == null) {
+            var cells = WorkshopPlan.preview();
+            if (cells.isEmpty()) return room.mark();
+            var view = PlantProjection.current(g);
+            if (view == null) return room.mark();
+            var first = cells.getFirst().pos();
+            var last = cells.getLast().pos();
+            // Reversing flow swaps the delivery ends, not the editable pin.
+            var end = WorkshopPlan.belt() && BeltDrawing.backwards() ? first : last;
+            int mark = anchor(view,room,end);
+            footprint(view,room,first,first);
+            if (!last.equals(first)) footprint(view,room,last,last);
+            var joint = detail(cells);
+            if (joint != null) footprint(view,room,joint,joint);
+            return mark;
+        }
         var a = m.anchor();
+        if (a == null || (m.source == null && m.origin == null)) return room.mark();
+        var view = PlantProjection.current(g);
+        if (view == null) return room.mark();
         var b = m.origin;
         if (m.source != null) {
             var size = m.source.span().turn(m.turns);
             b = a.offset(size.x(),size.y(),size.z());
         }
+        int mark = anchor(view,room,m.source == null ? a : a.offset(m.pivotOffset()));
+        footprint(view,room,a,b);
+        return mark;
+    }
+
+    private static int anchor(PlantProjection view, FactorySpace room, BlockPos pos) {
+        var p = view.project(pos.getX()+.5,pos.getY()+.5,pos.getZ()+.5);
+        if (p != null) room.reserve(p.x()-9,p.y()-9,19,19);
+        return room.mark();
+    }
+
+    /// Bound the number of projected obstacles on a long path. One failed
+    /// tile matters more than a bend or a ramp; straight runs need neither.
+    private static @Nullable BlockPos detail(List<WorkshopPlan.Cell> cells) {
+        BlockPos bend = null;
+        for (int i=1; i+1<cells.size(); i++) {
+            var cell = cells.get(i);
+            if (cell.status() == Status.BLOCKED || cell.status() == Status.MISSING
+                    || cell.status() == Status.FAR || cell.status() == Status.PENDING) return cell.pos();
+            if (bend != null) continue;
+            var before = cells.get(i-1).pos();
+            var after = cells.get(i+1).pos();
+            if (before.getY() != after.getY() || before.getX() != after.getX() && before.getZ() != after.getZ())
+                bend = cell.pos();
+        }
+        return bend;
+    }
+
+    private static void footprint(PlantProjection view, FactorySpace room, BlockPos a, BlockPos b) {
         int left = Integer.MAX_VALUE, top = Integer.MAX_VALUE, right = Integer.MIN_VALUE, bottom = Integer.MIN_VALUE;
         for (int i=0; i<8; i++) {
             var p = view.project((i&1) == 0 ? Math.min(a.getX(),b.getX()) : Math.max(a.getX(),b.getX())+1,
@@ -393,19 +451,58 @@ public final class WorkshopHud {
     }
 
     private static int headerRight(Layout layout, int y) {
-        int right = FactoryLabels.header(layout.width()).limit(y, DemoQuest.left(layout.width()));
+        int width = layout.width(), left = DemoQuest.left(width);
+        int right = FactoryLabels.header(width).limit(y, left, left < width ? DemoQuest.height(width) : 0);
         return WorkshopNotices.limit(right, y);
     }
 
+    /// Multi-level runs can pass under both fixed top-left captions. Use the same
+    /// projected deck edges as the belt legend, before it chooses positions for its tags.
+    private static @Nullable FactorySpace beltNotes(GuiGraphicsExtractor g, Layout l, @Nullable Stats stats) {
+        if (!l.plan() || !WorkshopPlan.belt() || WorkshopPlan.preview().isEmpty()) return null;
+        var view = PlantProjection.current(g);
+        if (view == null) return null;
+        var room = FactoryLabels.space(l, FactoryLabels.jade());
+        room.reserve(4, 30, l.rail(), l.after()-32);
+        if (stats != null) {
+            var b = stats.panel();
+            room.reserve(b.x(), b.y(), b.w(), b.h());
+        }
+        if (CameraController.worldPointer())
+            room.reserve((int)CameraController.cursorX()-9, (int)CameraController.cursorY()-9, 19, 19);
+        BeltGhost.protect(view, room);
+        return room;
+    }
+
+    private static @Nullable Button note(Layout l, int x, int y, int width, @Nullable FactorySpace deck) {
+        if (deck == null) {
+            int w = Math.min(headerRight(l,y)-x, width);
+            if (w < 22) return null;
+            var box = l.panel(x,y,w,18);
+            if (l.coversAim(box, CameraController.cursorX(), CameraController.cursorY())) return null;
+            protect(box);
+            return box;
+        }
+        var at = new FactorySpace.Rect(x, y, width, 18);
+        if (!deck.free(at)) at = deck.place(x+width/2, y+9, width, 18, 0);
+        if (at == null) return null;
+        // A moving hint may not intercept a click or interrupt a drag through the world.
+        deck.reserve(at);
+        annotation(at);
+        return l.panel(at.x(), at.y(), at.w(), at.h());
+    }
+
     private static void chip(GuiGraphicsExtractor g, Layout layout, int x, int y, Component c, int color) {
-        int w = Math.min(headerRight(layout,y)-x, Minecraft.getInstance().font.width(c)+14);
-        if (w < 22) return;
-        var box = layout.panel(x,y,w,18);
-        if (layout.coversAim(box,CameraController.cursorX(),CameraController.cursorY())) return;
-        protect(box);
-        plate(g,box,PANEL);
-        g.fill(x+2,y+5,x+3,y+13,color);
-        text(g,c,x+7,y+5,w-12,color);
+        chip(g, layout, x, y, c, color, null);
+    }
+
+    private static void chip(GuiGraphicsExtractor g, Layout l, int x, int y, Component c, int color,
+                             @Nullable FactorySpace deck) {
+        var b = note(l, x, y, Minecraft.getInstance().font.width(c)+14, deck);
+        if (b == null) return;
+        plate(g, b, PANEL);
+        g.fill(b.x()+2,b.y()+5,b.x()+3,b.y()+13,color);
+        text(g,c,b.x()+7,b.y()+5,b.w()-12,color);
     }
 
     private static @Nullable Component itemHint(ItemStack stack, @Nullable Component fallback) {
@@ -542,10 +639,11 @@ public final class WorkshopHud {
         return planning || !inspecting || reachable || support;
     }
 
-    private static void target(GuiGraphicsExtractor g, Layout layout, int y, int ceiling, boolean inspecting) {
+    private static void target(GuiGraphicsExtractor g, Layout layout, int y, int ceiling,
+                               boolean inspecting, @Nullable FactorySpace deck) {
         var mc = Minecraft.getInstance();
         if (mc.crosshairPickEntity != null) {
-            chip(g,layout,noteX(layout),y,mc.crosshairPickEntity.getDisplayName(),TEXT);
+            chip(g,layout,noteX(layout),y,mc.crosshairPickEntity.getDisplayName(),TEXT,deck);
             return;
         }
         var pos = WorkshopPicking.target();
@@ -560,7 +658,7 @@ public final class WorkshopHud {
         var target = hud(status,pos.getX(),pos.getY(),pos.getZ());
         int color = needs ? LILAC : reachable ? MINT : AMBER;
         int x = noteX(layout);
-        if (headerRight(layout,y)-x < 28) return;
+        if (deck == null && headerRight(layout,y)-x < 28) return;
         if (mc.level.getChunkSource().hasChunk(SectionPos.blockToSectionCoord(pos.getX()),
                 SectionPos.blockToSectionCoord(pos.getZ()))) {
             var state = mc.level.getBlockState(pos);
@@ -600,13 +698,15 @@ public final class WorkshopHud {
             if (facing != null && (!FactoryLabels.identifies(pos) || layout.plan())) {
                 var item = block.asItem().getDefaultInstance();
                 var name = item.getHoverName().copy().append("  ").append(facing);
-                var box = layout.panel(x,y,Math.min(headerRight(layout,y)-x-2,mc.font.width(name)+27),18);
-                if (layout.coversAim(box,CameraController.cursorX(),CameraController.cursorY())) return;
-                protect(box);
+                int width = mc.font.width(name)+27;
+                if (deck == null) width = Math.min(width,headerRight(layout,y)-x-2);
+                var box = note(layout,x,y,width,deck);
+                if (box == null) return;
                 plate(g,box,PANEL);
-                g.item(item,x+2,y+1);
-                text(g,name,x+21,y+5,box.w()-26,TEXT);
-                if (x+box.w()+mc.font.width(target)+16 > headerRight(layout,y)) {
+                g.item(item,box.x()+2,box.y()+1);
+                text(g,name,box.x()+21,box.y()+5,box.w()-26,TEXT);
+                if (deck != null) y += 20;
+                else if (x+box.w()+mc.font.width(target)+16 > headerRight(layout,y)) {
                     if (layout.plan() && y+37 >= ceiling) return;
                     y+=19;
                 }
@@ -624,7 +724,7 @@ public final class WorkshopHud {
                 target = Fieldbook.targetHint(mc, state, target, room);
             }
         }
-        chip(g,layout,x,y,target,color);
+        chip(g,layout,x,y,target,color,deck);
     }
 
     record Stats(Button panel, Component total, Component detail) {}
@@ -799,8 +899,7 @@ public final class WorkshopHud {
         var room = FactoryLabels.space(l,FactoryLabels.jade());
         boolean rail = b.x() < l.rail()+5 && b.y() < l.after();
         if (rail) room.reserve(0,0,l.rail()+6,l.height());
-        int mark = room.mark();
-        avoidDrawing(g,room);
+        int mark = avoidDrawing(g,room);
         // A wide, shallow hint fits below an expanded guide much better
         // than fitting a paragraph into the slit between guide and tools.
         var full = Hint.of(name,help,215);

@@ -6,8 +6,11 @@ import io.github.tki_sor.veilmatics.server.PowerAccumulatorBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
+import io.github.tki_sor.veilmatics.simulation.FloatContact;
 import io.github.tki_sor.veilmatics.simulation.GravityRule;
+import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.block.Blocks;
 import org.jspecify.annotations.Nullable;
 
 /// Read the same marks the player can see on the machine. A stopped rotor
@@ -62,6 +65,38 @@ final class MeterReadouts {
         return new Row(ProcessBuffer.IDLE, label, !details ? null : stop > 0
                 ? Component.translatable(DIAL + "stop", stop)
                 : Component.translatable(WINCH + "rated", EngineeringUnits.energy(levels * GravityRule.LEVEL_J)));
+    }
+
+    static Row contact(boolean powered, boolean visible, FloatContact stops, boolean details) {
+        // The client sees the rod's two detents, not the capacity behind
+        // the wall. An inverted switch closes on the falling edge.
+        if (!visible) return new Row(ProcessBuffer.NO_STOCK, Component.translatable("float_switch.veilmatics.missing"), null);
+        var output = Component.translatable("float_switch.veilmatics." + (powered ? "on" : "off"));
+        Component setting = null;
+        if (details) {
+            boolean low = stops.inverted();
+            setting = Component.translatable(DIAL + (low ? "float_low" : "float_high"),
+                    (stops.hot() ? Blocks.LAVA : Blocks.WATER).getName(),
+                    low ? stops.low() : stops.high(), low ? stops.high() : stops.low(), FloatContact.STOPS);
+        }
+        return new Row(powered ? ProcessBuffer.RUNNING : ProcessBuffer.IDLE, output, setting);
+    }
+
+    /// Reservoir bodies display their own sight glass, not the capacity
+    /// of a tower that may extend outside the loaded area.
+    static Row reservoir(int level, int capacity, int floor, boolean extension) {
+        var mark = Component.translatable(DIAL + (extension ? "section_level" : "base_level"),
+                volume(level, capacity), EngineeringUnits.volume(capacity));
+        if (extension) return new Row(ProcessBuffer.IDLE, mark, null);
+        var stop = floor == 0 ? Component.translatable(DIAL + "free") :
+                Component.translatable(DIAL + "reserve", EngineeringUnits.volume(floor * ProcessWater.BUCKET_MB));
+        return new Row(ProcessBuffer.IDLE, stop, mark, Detail.FLUID);
+    }
+
+    static String volume(int amount, int capacity) {
+        // Between empty and full the actual level can move within one
+        // quantized band before a sight-glass update reaches the client.
+        return (amount > 0 && amount < capacity ? "≈" : "") + EngineeringUnits.volume(amount);
     }
 
     static @Nullable Component discharge(int mode, int movedMb, boolean details) {

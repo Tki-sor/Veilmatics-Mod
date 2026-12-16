@@ -153,13 +153,14 @@ final class ModuleHud {
             default -> RED;
         };
         Component fault = null;
-        if (issue != ModuleIssue.CLEAR && !ModuleCaption.local(g,m,issue)) {
-            fault = Component.translatable(issue.title());
+        if (issue != ModuleIssue.CLEAR && !ModuleCaption.showFault(g,l,m,issue)) {
+            fault = ModuleCaption.fallback(issue, Math.max(80, l.width()/2 - (m.repeating() ? 62 : 16)));
             if (issue == ModuleIssue.STOCK && r != null) {
                 for (var part : r.parts()) {
                     int deficit = part.count() - part.held();
                     if (deficit > 0) {
-                        fault = fault.copy().append(" · ").append(Item.byId(part.item()).getDefaultInstance().getHoverName()).append(" ×"+deficit);
+                        var item = Item.byId(part.item()).getDefaultInstance().getHoverName();
+                        fault = text("needs", Component.literal(deficit+" × ").append(item));
                         break;
                     }
                 }
@@ -167,11 +168,13 @@ final class ModuleHud {
             if (m.repeating()) fault = text("next_site",fault);
         }
         if (receipt != null) {
-            var line = WorkshopDock.label("placed",receipt.cells().size(),count(receipt,true));
+            int placed = receipt.cells().size(), linked = count(receipt,true);
+            var line = WorkshopDock.label("placed",placed,linked);
+            var compact = WorkshopDock.label("placed_short",placed,linked);
             int reserved = count(receipt,false);
             Component extra = reserved > 0 ? WorkshopDock.label("open",reserved) : null;
             if (fault != null) extra = extra == null ? fault : extra.copy().append(" · ").append(fault);
-            WorkshopHud.notice(g,l,line,TEAL,extra,fault == null ? GOLD : hue);
+            WorkshopHud.notice(g,l,line,TEAL,extra,fault == null ? GOLD : hue,compact);
             return;
         }
         if (fault != null) {

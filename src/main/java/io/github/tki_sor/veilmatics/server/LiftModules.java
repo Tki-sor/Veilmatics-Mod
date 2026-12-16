@@ -4,6 +4,8 @@ import io.github.tki_sor.veilmatics.simulation.HoistChain;
 import io.github.tki_sor.veilmatics.simulation.OverheadTravel;
 import io.github.tki_sor.veilmatics.simulation.RopeSpan;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -199,12 +201,31 @@ final class LiftModules implements ModuleRule {
         return ends | cable | ModuleRule.bit(front.getOpposite()) | note.number(3);
     }
 
+    static boolean fitted(BlockState state) {
+        var block = state.getBlock();
+        return block instanceof TransportBlock.Lift || block instanceof LandingHeadBlock
+                || block instanceof RopeMastBlock || block instanceof RopewayStationBlock
+                || block instanceof CraneRailBlock;
+    }
+
+    /// Keep internal buffers, landings and sheaves in the unpaid drawing.
+    /// Never infer a contact outside the drawing until a site is quoted.
+    static BlockState diagram(ModuleDrawing.Part part, Map<BlockPos, ModuleDrawing.Part> parts) {
+        return fit(part.shape(), part.offset(), part.note(), p -> {
+            var neighbor = parts.get(p);
+            return neighbor == null ? null : neighbor.shape();
+        });
+    }
+
     @Override public BlockState place(Site site) {
-        var state = site.state();
+        return fit(site.state(), site.pos(), site.note(), site::planned);
+    }
+
+    private static BlockState fit(BlockState state, BlockPos pos, Note note, Function<BlockPos, @Nullable BlockState> at) {
         if (state.getBlock() instanceof TransportBlock.Lift) {
             int mask = 0;
             for (var side : Direction.Plane.HORIZONTAL) {
-                var next = site.planned(site.pos().relative(side));
+                var next = at.apply(pos.relative(side));
                 mask = TransportBlock.Lift.contact(mask, side, next);
             }
             return state.setValue(TransportBlock.Lift.LANDINGS, mask);
@@ -212,15 +233,15 @@ final class LiftModules implements ModuleRule {
         if (state.getBlock() instanceof LandingHeadBlock) {
             // The old floor may have been forced to bypass. Re-read local
             // power after all shells are placed; the circuit is not copied.
-            return state.setValue(LandingHeadBlock.KEYED, site.note().id(0) != null);
+            return state.setValue(LandingHeadBlock.KEYED, note.id(0) != null);
         }
         if (state.getBlock() instanceof RopeMastBlock || state.getBlock() instanceof RopewayStationBlock) {
-            var next = site.planned(site.pos().above());
+            var next = at.apply(pos.above());
             return state.setValue(RopeMastBlock.CROWN, next == null || !(next.getBlock() instanceof RopeMastBlock));
         }
         if (!(state.getBlock() instanceof CraneRailBlock)) return state;
         for (var side : Direction.Plane.HORIZONTAL)
-            state = CraneRailBlock.joint(state, side, site.planned(site.pos().relative(side)));
+            state = CraneRailBlock.joint(state, side, at.apply(pos.relative(side)));
         return state;
     }
 

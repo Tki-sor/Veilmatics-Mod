@@ -75,7 +75,7 @@ final class GalleryGhost {
         }
     }
 
-    private static boolean close(Vec3 center) {
+    static boolean close(Vec3 center) {
         return Minecraft.getInstance().gameRenderer.mainCamera().position().distanceToSqr(center) < 28 * 28;
     }
 }

@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.client.WorkshopDock.Tool;
 import io.github.tki_sor.veilmatics.client.WorkshopPlan.Cell;
 import io.github.tki_sor.veilmatics.client.WorkshopPlan.Status;
 import io.github.tki_sor.veilmatics.server.ConveyorGeometry;
@@ -53,7 +54,7 @@ final class BeltGhost {
 
     /// Blueprint cells are not an ordered route. Reuse the same deck,
     /// grade and arrowhead as the one-line tool, reading *each* stored exit.
-    static void module(BlockPos pos, BlockState state, int rgb, boolean conflict) {
+    static void module(BlockPos pos, BlockState state, int rgb, boolean conflict, int intakes) {
         var cell = new Cell(pos, state, Status.READY);
         var exit = TransportBlock.output(state);
         var right = exit.getClockWise();
@@ -63,9 +64,19 @@ final class BeltGhost {
                 front.relative(right, .45), front.relative(right, -.45),
                 GizmoStyle.strokeAndFill(withAlpha(rgb, 215), 1.5f, withAlpha(rgb, 58))).setAlwaysOnTop();
         if (conflict) return;
-        var root = back.lerp(front, .46);
-        stroke(back.lerp(front, .14), root, IVORY, 3);
-        nib(right, root, back.lerp(front,.85), .235, IVORY);
+        // A closed side seam bends into the deck's stored exit; a ghost
+        // reservation draws its hollow socket but never fabricates a turn.
+        int clockwise = 1 << right.ordinal(), counter = 1 << right.getOpposite().ordinal();
+        boolean turning = (intakes & (clockwise | counter)) != 0 && ConveyorGeometry.slope(state) == Slope.FLAT;
+        var root = back.lerp(front, turning ? .52 : .46);
+        if (!turning || (intakes & (1 << exit.getOpposite().ordinal())) != 0)
+            stroke(back.lerp(front, .14), root, IVORY, 3);
+        if (turning) {
+            var centre = top(cell);
+            if ((intakes & clockwise) != 0) bend(centre, right.getOpposite(), exit, .6F);
+            if ((intakes & counter) != 0) bend(centre, right, exit, .6F);
+        }
+        nib(right, root, back.lerp(front, turning ? .91 : .85), .235, IVORY);
     }
 
     static void reversal(BlockPos pos, BlockState after) {
@@ -105,14 +116,8 @@ final class BeltGhost {
             return;
         }
         if (first) stroke(start.relative(entry.getClockWise(), -.28), start.relative(entry.getClockWise(), .28), HONEY, 3.5f);
-        if (turn) {
-            var prev = start;
-            for (int segment = 1; segment <= 4; segment++) {
-                var point = corner(centre, entry, exit, segment * .25F);
-                stroke(prev, point, IVORY, 2.1f);
-                prev = point;
-            }
-        } else stroke(start, end, last ? IVORY : steel, first || last ? 3.5f : 1.8f);
+        if (turn) bend(centre, entry, exit, 1F);
+        else stroke(start, end, last ? IVORY : steel, first || last ? 3.5f : 1.8f);
         if (last || first || turn || grade != Slope.FLAT || i % 4 == 0) {
             var tip = end.lerp(centre, last ? .02 : turn ? .1 : .48);
             var base = tip.lerp(centre, turn ? .69 : .97);
@@ -135,6 +140,15 @@ final class BeltGhost {
         var p = point.add(0, .105, 0);
         Gizmos.rect(p.subtract(nose), p.add(wing), p.add(nose), p.subtract(wing),
                 GizmoStyle.strokeAndFill(SHADE, 1.65F, 0xffffdd85)).setAlwaysOnTop();
+    }
+
+    private static void bend(Vec3 centre, Direction entry, Direction exit, float extent) {
+        var prev = centre.relative(entry, -.5);
+        for (int segment = 1; segment <= 4; segment++) {
+            var point = corner(centre, entry, exit, segment * .25F * extent);
+            stroke(prev, point, IVORY, 2.1f);
+            prev = point;
+        }
     }
 
     private static Vec3 corner(Vec3 centre, Direction entry, Direction exit, float t) {
@@ -171,12 +185,74 @@ final class BeltGhost {
         list.add(new Cap(key, title, size, color));
     }
 
+    /// Cover the actual deck (including both heights of an incline), not
+    /// the empty rectangle between the first and last pin. At most twelve
+    /// screen strips enter the label solver, even for a 128-cell route.
+    static void protect(PlantProjection view, FactorySpace space) {
+        if (view != null && shown()) reserve(space, deck(view, WorkshopPlan.preview()));
+    }
+
+    private static List<FactorySpace.Rect> deck(PlantProjection view, List<Cell> path) {
+        final int count = 12;
+        int h = Minecraft.getInstance().getWindow().getGuiScaledHeight();
+        int stride = Math.max(1, Math.ceilDiv(h, count));
+        var bands = new int[count * 4];
+        for (var cell : path) {
+            var exit = TransportBlock.output(cell.state());
+            var right = exit.getClockWise();
+            var back = lip(cell, exit, true);
+            var front = lip(cell, exit, false);
+            int x0 = Integer.MAX_VALUE, y0 = x0, x1 = Integer.MIN_VALUE, y1 = x1;
+            boolean clipped = false;
+            for (int corner = 0; corner < (clipped ? 5 : 4); corner++) {
+                var edge = corner < 2 ? back : front;
+                var p = view.project(corner == 4 ? top(cell)
+                        : edge.relative(right, (corner & 1) == 0 ? -.47 : .47));
+                if (p == null) {
+                    clipped = true;
+                    continue;
+                }
+                x0 = Math.min(x0, p.x() - 1);
+                y0 = Math.min(y0, p.y() - 1);
+                x1 = Math.max(x1, p.x() + 2);
+                y1 = Math.max(y1, p.y() + 2);
+            }
+            if (y1 <= 0 || y0 >= h) continue;
+            for (int i = Math.max(0, y0) / stride; i < count && i * stride < y1; i++) {
+                int o = i * 4;
+                boolean empty = bands[o+3] == 0;
+                int top = Math.max(i * stride, y0);
+                int bottom = Math.min((i+1) * stride, y1);
+                if (empty || x0 < bands[o]) bands[o] = x0;
+                if (empty || top < bands[o+1]) bands[o+1] = top;
+                if (empty || x1 > bands[o+2]) bands[o+2] = x1;
+                if (empty || bottom > bands[o+3]) bands[o+3] = bottom;
+            }
+        }
+        var boxes = new ArrayList<FactorySpace.Rect>(count + 1);
+        for (int i = 0; i < bands.length; i += 4) if (bands[i+3] != 0)
+            boxes.add(new FactorySpace.Rect(bands[i], bands[i+1], bands[i+2]-bands[i], bands[i+3]-bands[i+1]));
+        return boxes;
+    }
+
+    private static int reserve(FactorySpace space, List<FactorySpace.Rect> boxes) {
+        int mark = space.mark();
+        for (var box : boxes) space.reserve(box);
+        return mark;
+    }
+
+    private static void cue(List<Cap> keys, Tool tool, String verb, int color) {
+        if (tool.enabled()) key(keys, tool.binding(), verb, color);
+    }
+
     /// Use the real view/projection and the same reservations as Jade, the
     /// inspection pen and the dock. Nothing here is a separate mouse target.
     static void legend(GuiGraphicsExtractor g, FactorySpace space) {
         var view = PlantProjection.current(g);
         if (view == null || !shown()) return;
         var path = WorkshopPlan.preview();
+        var boxes = deck(view, path);
+        avoidPlayer(boxes, view);
         boolean one = path.size() == 1;
         var issue = BeltDrawing.issue();
         var first = path.getFirst();
@@ -187,77 +263,73 @@ final class BeltGhost {
         if (pointer == null) pointer = in != null ? in : out;
         if (issue.index() >= 0 && issue.index() < path.size()) {
             var spot = view.project(top(path.get(issue.index())));
-            tag(g, space, spot, BeltDrawing.problem(), ERROR, 13);
+            tag(g, space, boxes, spot, BeltDrawing.problem(), ERROR, 13);
             if (spot != null) pointer = spot;
         } else {
             for (var cell : path) {
                 if (cell.status() != Status.BLOCKED) continue;
                 var spot = view.project(top(cell));
-                tag(g, space, spot, BeltTurnDraft.active() ? BeltTurnDraft.problem() : word("blocked"), ERROR, 13);
+                tag(g, space, boxes, spot, BeltTurnDraft.active() ? BeltTurnDraft.problem() : word("blocked"), ERROR, 13);
                 if (spot != null) pointer = spot;
                 break;
             }
         }
         if (!one) {
-            if (issue.index() != 0) tag(g, space, in, word(BeltTurnDraft.active() && BeltTurnDraft.store(true)
+            if (issue.index() != 0) tag(g, space, boxes, in, word(BeltTurnDraft.active() && BeltTurnDraft.store(true)
                     ? "rewind_from" : "entry"), HONEY, 9);
-            if (issue.index() != path.size()-1) tag(g, space, out, word(BeltTurnDraft.active() && BeltTurnDraft.store(false)
+            if (issue.index() != path.size()-1) tag(g, space, boxes, out, word(BeltTurnDraft.active() && BeltTurnDraft.store(false)
                     ? "rewind_to" : "exit"), SEA, 9);
         }
         if (pointer == null || WorkshopPlan.confirmed() || !CameraController.worldPointer()) return;
-        var keys = new ArrayList<Cap>(4);
-        // A live belt is a possible starting pin, never another purchase.
+        var keys = new ArrayList<Cap>(5);
+        boolean planning = CameraController.planning();
+        // Mirror the actual dock actions and bindings. Do not offer to buy
+        // an existing belt, re-submit a quote or clear a plain hover.
         if (BeltTurnDraft.active()) {
             if (BeltTurnDraft.submitted()) return;
-            if (BeltTurnDraft.ready()) key(keys, ClientEntry.CONFIRM, "rewind_commit", HONEY);
-            key(keys, ClientEntry.REVERSE, "cancel", IVORY);
-            strip(g, space, pointer, keys, view);
-            return;
+            cue(keys, Tool.BUILD, "rewind_commit", HONEY);
+            cue(keys, Tool.FLIP, "cancel", IVORY);
+        } else if (one && first.status() == Status.BUILT) {
+            if (WorkshopPlan.turnCandidate()) cue(keys, Tool.FLIP, "rewind_open", HONEY);
+            if (planning && WorkshopPlan.anchorCount() == 0) cue(keys, Tool.PIN, "auto", SEA);
+            cue(keys, Tool.CANCEL, "cancel", IVORY);
+        } else {
+            if (planning && !one) cue(keys, Tool.FLIP, "reverse", HONEY);
+            if (one && WorkshopPlan.turnCandidate()) cue(keys, Tool.FLIP, "rewind_open", HONEY);
+            if (!one && WorkshopPlan.bridgeKey())
+                cue(keys, Tool.BEND, WorkshopPlan.raised() ? "flatten" : "span", SEA);
+            else if (one || WorkshopPlan.canBend()) cue(keys, Tool.BEND, one ? "turn" : "bend", SEA);
+            if (planning) {
+                if (!WorkshopPlan.latched()) cue(keys, Tool.PIN, "pin", IVORY);
+                cue(keys, Tool.BUILD, "confirm", IVORY);
+            } else if (one && first.status() == Status.READY && !WorkshopPlan.invalidBelt()
+                    && !PlacementAck.pending()) {
+                key(keys, Minecraft.getInstance().options.keyUse, "place", IVORY);
+            }
+            cue(keys, Tool.CANCEL, "cancel", 0xffbed1cd);
         }
-        if (one && WorkshopPlan.turnCandidate()) key(keys, ClientEntry.REVERSE, "rewind_open", HONEY);
-        if (one && first.status() == Status.BUILT) {
-            if (CameraController.planning() && WorkshopPlan.anchorCount() == 0)
-                key(keys, ClientEntry.ANCHOR, "auto", SEA);
-            else if (WorkshopPlan.anchorCount() > 0) key(keys, ClientEntry.CLEAR, "cancel", IVORY);
-            strip(g, space, pointer, keys, view);
-            return;
-        }
-        if (!one) key(keys, ClientEntry.REVERSE, "reverse", HONEY);
-        if (!one && WorkshopPlan.bridgeKey())
-            key(keys, ClientEntry.AXIS, WorkshopPlan.raised() ? "flatten" : "span", SEA);
-        else if (one || WorkshopPlan.canBend()) key(keys, ClientEntry.AXIS, one ? "turn" : "bend", SEA);
-        if ((one || WorkshopPlan.draggingBelt()) && CameraController.planning())
-            key(keys, ClientEntry.ANCHOR, "pin", IVORY);
-        if (!WorkshopPlan.invalidBelt() && !WorkshopPlan.overflow()
-                && WorkshopPlan.count(Status.READY) != 0) {
-            if (CameraController.planning()) key(keys, ClientEntry.CONFIRM, "confirm", IVORY);
-            else key(keys, Minecraft.getInstance().options.keyUse, "place", IVORY);
-        }
-        key(keys, ClientEntry.CLEAR, "cancel", 0xffbed1cd);
-        strip(g, space, pointer, keys, view);
+        strip(g, space, pointer, keys, boxes);
     }
 
-    private static void avoidPlayer(FactorySpace space, PlantProjection view) {
+    private static void avoidPlayer(List<FactorySpace.Rect> boxes, PlantProjection view) {
         var player = Minecraft.getInstance().player;
         if (player != null && CameraController.bodyVisible()) {
             var foot = view.project(player.position());
             var head = view.project(player.getEyePosition());
             if (foot != null && head != null) {
                 int radius = Math.clamp(Math.abs(head.y() - foot.y()) / 2 + 3, 8, 27);
-                space.reserve(Math.min(foot.x(), head.x()) - radius, Math.min(foot.y(), head.y()) - radius,
-                        Math.abs(head.x() - foot.x()) + 2*radius + 1, Math.abs(head.y() - foot.y()) + 2*radius + 1);
+                boxes.add(new FactorySpace.Rect(Math.min(foot.x(), head.x()) - radius, Math.min(foot.y(), head.y()) - radius,
+                        Math.abs(head.x() - foot.x()) + 2*radius + 1, Math.abs(head.y() - foot.y()) + 2*radius + 1));
             }
         }
     }
 
-    private static void tag(GuiGraphicsExtractor g, FactorySpace space, PlantProjection.Point point,
-                            Component title, int color, int gap) {
+    private static void tag(GuiGraphicsExtractor g, FactorySpace space, List<FactorySpace.Rect> boxes,
+                            PlantProjection.Point point, Component title, int color, int gap) {
         if (point == null) return;
         var font = Minecraft.getInstance().font;
         int w = font.width(title) + 11;
-        int mark = space.mark();
-        var view = PlantProjection.current(g);
-        if (view != null) avoidPlayer(space, view);
+        int mark = reserve(space, boxes);
         var b = space.place(point.x(), point.y(), w, 14, gap);
         space.rollback(mark);
         if (b == null) return;
@@ -270,22 +342,26 @@ final class BeltGhost {
     }
 
     private static void strip(GuiGraphicsExtractor g, FactorySpace space, PlantProjection.Point near,
-                              List<Cap> keys, PlantProjection view) {
+                              List<Cap> keys, List<FactorySpace.Rect> boxes) {
         if (keys.isEmpty()) return;
-        int mark = space.mark();
-        avoidPlayer(space, view);
+        int mark = reserve(space, boxes);
         int width = 6;
         for (var key : keys) width += key.size;
         var b = space.place(near.x(), near.y(), width, 17, 21);
         int split = keys.size();
-        if (b == null || width > Math.min(217, g.guiWidth() - 40)) {
-            split = (keys.size()+1)/2;
-            int first = 6, last = 6;
-            for (int i = 0; i < keys.size(); i++) {
-                if (i < split) first += keys.get(i).size;
-                else last += keys.get(i).size;
+        if (keys.size() > 1 && (b == null || width > Math.min(217, g.guiWidth() - 40))) {
+            // Balance by measured pixels; a translated mouse button or a
+            // multi-key chord can be much wider than the other captions.
+            int best = width, row = 6;
+            for (int i = 1; i < keys.size(); i++) {
+                row += keys.get(i-1).size;
+                int candidate = Math.max(row, width + 6 - row);
+                if (candidate < best) {
+                    best = candidate;
+                    split = i;
+                }
             }
-            var two = space.place(near.x(), near.y(), Math.max(first,last), 31, 21);
+            var two = space.place(near.x(), near.y(), best, 31, 21);
             if (two != null) b = two;
             else split = keys.size();
         }

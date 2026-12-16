@@ -6,6 +6,7 @@ import io.github.tki_sor.veilmatics.server.ModuleRule.Note;
 import io.github.tki_sor.veilmatics.server.ModuleRule.Source;
 import io.github.tki_sor.veilmatics.simulation.ModuleSpan;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -49,7 +50,7 @@ final class ModuleDrawing {
 
     ModuleDrawing(ModuleSpan span, List<Part> parts) {
         this.span = span;
-        this.parts = List.copyOf(parts);
+        this.parts = closeRamps(parts);
         rollers = ModuleForecast.rollers(this.parts);
         var stock = new LinkedHashMap<Item, Integer>();
         var products = new LinkedHashMap<Integer, Integer>();
@@ -72,6 +73,33 @@ final class ModuleDrawing {
         drawWatts = draw;
         supplyWatts = generation;
         rated = java.util.Collections.unmodifiableMap(products);
+    }
+
+    /// Higher neighbors cannot see the ramp's block at their own Y.
+    /// Close those internal lips once, including older paper blueprints
+    /// whose stored open masks predate two-sided elevation checks.
+    private static List<Part> closeRamps(List<Part> parts) {
+        var lips = new HashMap<BlockPos, Part>();
+        for (var part : parts) {
+            var high = ConveyorGeometry.raisedEnd(part.shape);
+            if (high != null) lips.put(part.offset.above(), part);
+        }
+        if (lips.isEmpty()) return List.copyOf(parts);
+        var fixed = new ArrayList<Part>(parts.size());
+        for (var part : parts) {
+            int mask = part.open;
+            if (mask != 0) for (var side : Direction.Plane.HORIZONTAL) {
+                if ((mask & ModuleRule.bit(side)) == 0) continue;
+                var lip = ModuleLinks.neighbor(part.offset, part.shape, side);
+                var ramp = lips.get(lip);
+                if (ramp != null && ConveyorGeometry.raisedEnd(ramp.shape) == side.getOpposite()
+                        && ModuleLinks.goods(part.shape, part.ports, side, ramp.shape, ramp.ports))
+                    mask &= ~ModuleRule.bit(side);
+            }
+            fixed.add(mask == part.open ? part : new Part(part.offset, part.rule, part.shape, part.note,
+                    part.ports, mask, part.links & ~(part.open ^ mask)));
+        }
+        return List.copyOf(fixed);
     }
 
     static @Nullable ModuleRule rule(BlockState state) {

@@ -136,6 +136,9 @@ public final class ModuleNet {
         static final StreamCodec<ByteBuf, Report> CODEC = StreamCodec.of(ModuleNet::write, ModuleNet::read);
         @Override public Type<Report> type() { return TYPE; }
 
+        /// A local geometry index. No extra survey or wire payload.
+        public byte[] beltIntakes() { return ModuleLinks.beltIntakes(this); }
+
         public int boxed() {
             int quantity = 0;
             for (var part : parts) quantity += part.boxed;

@@ -17,27 +17,60 @@ final class ModuleCaption {
 
     static void draw(GuiGraphicsExtractor g, FactorySpace space) {
         var m = ModulePlanner.current();
-        if (m == null || !CameraController.projectionReady() || Minecraft.getInstance().isPaused()) return;
+        if (m == null || m.source != null || m.origin == null || !CameraController.projectionReady()
+                || Minecraft.getInstance().isPaused()) return;
         var end = m.anchor();
         if (end == null) return;
-        boolean survey = m.source == null;
-        if (survey ? m.origin == null : m.review == null || m.problem == null) return;
         var view = PlantProjection.current(g);
         if (view == null) return;
-        String reason = survey ? null : reason(m.review.issue());
-        if (!survey && reason == null) return;
-        var frame = survey ? frame(view, space, m.origin, end) : null;
-        if (survey && frame == null) return;
-        var anchor = frame != null ? frame.corner() : fault(view, m, g);
-        if (anchor == null) return;
+        var frame = frame(view, space, m.origin, end);
+        if (frame == null) return;
+        var text = Component.literal(dimensions(m.origin, end));
+        var panel = place(g, space, frame.corner(), text, frame.bounds(), true);
+        if (panel != null) paint(g, space, frame.corner(), panel, text, WorkshopTrim.CYAN);
+    }
 
-        int ink = survey ? WorkshopTrim.CYAN : WorkshopTrim.ALERT;
-        var text = survey ? Component.literal(dimensions(m.origin, end)) : ModulePlanner.text("mark." + reason);
+    /// Reserve a readable tag before allocating the receipt. A projected
+    /// point alone proves nothing: it could be under a button, an effect or
+    /// the hotbar, or only a remote slot across the workshop might be free.
+    /// In those cases the dock must keep the reason instead.
+    static boolean showFault(GuiGraphicsExtractor g, WorkshopDock.Layout layout, ModulePlanner m, ModuleIssue issue) {
+        var key = reason(issue);
+        if (key == null || m.notice != null || m.review == null || m.source == null || m.problem == null
+                || m.review.cells().isEmpty() || m.anchor() == null || !CameraController.projectionReady()
+                || Minecraft.getInstance().isPaused()) return false;
+        var view = PlantProjection.current(g);
+        if (view == null) return false;
+        var p = m.problem;
+        var at = view.project(p.getX()+.5, p.getY()+1.035, p.getZ()+.5);
+        if (at == null) return false;
+        var space = FactoryLabels.space(layout, FactoryLabels.jade());
+        if (!space.clear(at.x()-2, at.y()-2, at.x()+3, at.y()+3)) return false;
+        var text = ModulePlanner.text("mark." + key);
+        var lane = lane(view, at, p, m.faultFlow);
+        var panel = place(g, space, at, text, lane, false);
+        if (panel == null || !panel.touches(lane, 19)) return false;
+        paint(g, space, at, panel, text, issue == ModuleIssue.RANGE ? WorkshopTrim.COPPER : WorkshopTrim.ALERT);
+        WorkshopDock.annotation(panel);
+        return true;
+    }
+
+    static Component fallback(ModuleIssue issue, int width) {
+        var title = Component.translatable(issue.title());
+        var key = reason(issue);
+        return key == null || Minecraft.getInstance().font.width(title) <= width
+                ? title : ModulePlanner.text("mark." + key);
+    }
+
+    private static @Nullable Rect place(GuiGraphicsExtractor g, FactorySpace space, Point at, Component text,
+                                        Rect avoid, boolean measuring) {
         int width = Math.min(g.guiWidth()/2, Minecraft.getInstance().font.width(text) + 12);
-        Rect avoid = frame != null ? frame.bounds() : lane(view, anchor, m.problem, m.faultFlow);
-        var panel = panel(space, anchor, width, (int)CameraController.cursorX(), (int)CameraController.cursorY(),
-                avoid, survey);
-        if (panel == null) return;
+        return panel(space, at, width, (int)CameraController.cursorX(), (int)CameraController.cursorY(),
+                avoid, measuring);
+    }
+
+    private static void paint(GuiGraphicsExtractor g, FactorySpace space, Point anchor, Rect panel,
+                              Component text, int ink) {
         FactoryLabels.leader(g, space, panel, anchor.x(), anchor.y(), ink);
         int x = panel.x(), y = panel.y();
         WorkshopTrim.plate(g, new WorkshopDock.Button(WorkshopDock.Tool.PANEL, x,y,panel.w(),16,-1),
@@ -77,7 +110,7 @@ final class ModuleCaption {
         space.reserve(x-6, y-6, 13, 13);
         int pointer = space.mark();
         space.reserve(avoid);
-        int gap = measuring ? 7 : 13;
+        int gap = measuring ? 7 : Math.clamp(Math.min(avoid.w(),avoid.h()) * 3 / 10, 13, 38);
         var panel = space.place(anchor.x(), anchor.y(), width, 16, gap);
         // Prefer the outside of the projected box, not a long leader
         // reaching across it when a zoomed-in drawing fills the viewport.
@@ -87,23 +120,6 @@ final class ModuleCaption {
         }
         space.rollback(mark);
         return panel;
-    }
-
-    /// Outside the frame there is no visible cross. Keep the original
-    /// actionable reason in the dock instead of swallowing it.
-    static boolean local(GuiGraphicsExtractor g, ModulePlanner m, ModuleIssue issue) {
-        if (m.notice != null || m.review == null || m.source == null || m.problem == null
-                || reason(issue) == null || !CameraController.projectionReady()) return false;
-        var view = PlantProjection.current(g);
-        return view != null && fault(view, m, g) != null;
-    }
-
-    private static @Nullable Point fault(PlantProjection view, ModulePlanner m, GuiGraphicsExtractor g) {
-        var p = m.problem;
-        if (p == null) return null;
-        var at = view.project(p.getX()+.5, p.getY()+1.03, p.getZ()+.5);
-        return at != null && at.x() >= 0 && at.y() >= 0 && at.x() < g.guiWidth() && at.y() < g.guiHeight()
-                ? at : null;
     }
 
     static String dimensions(BlockPos a, BlockPos b) {

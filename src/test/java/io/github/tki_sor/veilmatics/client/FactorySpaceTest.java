@@ -53,6 +53,9 @@ public final class FactorySpaceTest {
     private static void stackedNotices() {
         var effects = FactorySpace.Badges.fit(320,true,false,null,0,1,1).box();
         var card = new Rect(135,53,180,47);
+        var rail = new FactorySpace.Header(320,false,null,null,effects);
+        check(rail.limit(70,135,16) == 132 && rail.limit(71,135,16) == 286);
+        check(rail.limit(71,135,47) == 132 && rail.limit(102,135,47) == 286);
         int floor = FactorySpace.noticeFloor(true,false,39);
         var pair = FactorySpace.notifications(320,240,160,64,true,floor,null,card,effects);
         check(pair.y() == 102 && pair.bottom() <= 180);

@@ -6,6 +6,8 @@ import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.ModuleNet.Ink;
 import io.github.tki_sor.veilmatics.server.ModuleNet.Report;
 import io.github.tki_sor.veilmatics.simulation.ModuleSpan;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gizmos.GizmoStyle;
@@ -35,9 +37,15 @@ final class ModuleOverlay {
     }
 
     static void draw(ModulePlanner m) {
-        sheet(m);
+        var badges = new ArrayList<Badge>();
+        sheet(m, badges);
         if (m.pivot() >= 0 && m.anchor() != null)
             target(m.anchor().offset(m.pivotOffset()));
+        if (!badges.isEmpty()) {
+            var signs = Signs.view();
+            for (var badge : badges) badge.draw(signs);
+            for (var badge : badges) if (badge.fault()) signs.cross(badge.pos());
+        }
         var peg = m.pegged();
         if (peg != null) locate(peg);
     }
@@ -63,7 +71,7 @@ final class ModuleOverlay {
         Gizmos.line(a,b,0xffe0f5ff,3f).setAlwaysOnTop();
     }
 
-    private static void sheet(ModulePlanner m) {
+    private static void sheet(ModulePlanner m, List<Badge> badges) {
         BlockPos p = m.anchor();
         if (p == null) return;
         if (m.source == null) {
@@ -72,7 +80,7 @@ final class ModuleOverlay {
                     (long)p.getZ() - a.getZ());
             if (m.origin == null) cursor(p, MINT);
             else frame(a, p, okay ? MINT : FAULT);
-            if (m.problem != null) cross(m.problem);
+            if (m.problem != null) Signs.view().cross(m.problem);
         } else {
             boolean settled = m.review != null && !m.review.cells().isEmpty();
             var sheet = settled ? m.review : m.source;
@@ -88,10 +96,18 @@ final class ModuleOverlay {
                 // Site quotes deliberately omit the frozen port layout. Pair
                 // by survey order and key, never by a changing world lookup.
                 var stamp = i < m.source.cells().size() ? m.source.cells().get(i) : null;
-                int outlets = stamp != null && stamp.key() == ink.key()
-                        && stamp.shape().getBlock() == ink.shape().getBlock() && stamp.layout() != 0
-                        ? stamp.outlets(turn) : WorkshopOverlay.SHOW_CASING;
-                ghost(q, ink, turn, settled, m.pinned != null, outlets);
+                boolean match = stamp != null && stamp.key() == ink.key()
+                        && stamp.shape().getBlock() == ink.shape().getBlock();
+                int outlets = match && stamp.layout() != 0 ? stamp.outlets(turn) : WorkshopOverlay.SHOW_CASING;
+                int in = match && i < m.beltIntakes.length ? m.beltIntakes[i] : 0;
+                if (in != 0 && turn != Rotation.NONE) {
+                    int rotated = 0;
+                    for (var face : FACES) if ((in & (1 << face.ordinal())) != 0)
+                        rotated |= 1 << turn.rotate(face).ordinal();
+                    in = rotated;
+                }
+                int water = match ? HydroGhost.fittings(stamp, turn) : 0;
+                ghost(q, ink, turn, settled, m.pinned != null, outlets, in, water, badges);
             }
             var tip = m.highlight();
             if (tip != null && settled && sheet.issue() == ModuleIssue.CLEAR) {
@@ -102,54 +118,94 @@ final class ModuleOverlay {
         }
     }
 
-    private static void ghost(BlockPos pos, Ink cell, Rotation rotation, boolean settled, boolean pinned, int outlets) {
+    private static void ghost(BlockPos pos, Ink cell, Rotation rotation, boolean settled, boolean pinned,
+                              int outlets, int intakes, int water, List<Badge> badges) {
         boolean conflict = settled && cell.issue() != ModuleIssue.CLEAR
                 && cell.issue() != ModuleIssue.RANGE && cell.issue() != ModuleIssue.STOCK;
         int hue = conflict ? FAULT : cell.issue() == ModuleIssue.RANGE ? OPEN
                 : !settled ? BLUE : pinned ? MINT : 0x6cd2d0;
         var state = settled ? cell.shape() : cell.shape().rotate(rotation);
         boolean belt = state.getBlock() instanceof TransportBlock.Belt;
-        if (belt) BeltGhost.module(pos, state, hue, conflict);
-        else WorkshopOverlay.ghost(pos, state, hue, conflict, false, outlets);
-        if (conflict) cross(pos);
+        if (belt) BeltGhost.module(pos, state, hue, conflict, intakes | (settled ? cell.joined() : 0));
+        else WorkshopOverlay.ghost(pos, state, hue, conflict, false, outlets, water);
         int mask = cell.pending() | cell.joined() | cell.conflict();
-        if (mask == 0) return;
-        Vec3 mid = Vec3.atCenterOf(pos);
-        for (Direction d : FACES) {
-            int bit = 1 << d.ordinal();
-            if ((mask & bit) == 0) continue;
-            var side = settled ? d : rotation.rotate(d);
-            var origin = mid;
-            if (belt) {
-                var grade = ConveyorGeometry.slope(state);
-                var exit = TransportBlock.output(state);
-                if (side == exit && grade == TransportBlock.Slope.UP
-                        || side == exit.getOpposite() && grade == TransportBlock.Slope.DOWN)
-                    origin = mid.add(0,1,0);
+        if (mask != 0 || conflict) badges.add(new Badge(pos, cell, mask, conflict, settled ? Rotation.NONE : rotation));
+    }
+
+    /// Paint faces after all bodies, then faults last. An overhead catwalk
+    /// should never tint or cover a lower machine's open socket or cross.
+    private record Badge(BlockPos pos, Ink cell, int mask, boolean fault, Rotation turn) {
+        void draw(Signs signs) {
+            if (mask == 0) return;
+            var state = cell.shape();
+            var raised = state.getBlock() instanceof TransportBlock.Belt ? ConveyorGeometry.raisedEnd(state) : null;
+            var mid = Vec3.atCenterOf(pos);
+            for (Direction d : FACES) {
+                int bit = 1 << d.ordinal();
+                if ((mask & bit) == 0) continue;
+                // For an unquoted slope both the mask and raised end are in
+                // survey space. Only the stem needs a final world direction.
+                var origin = raised == d ? mid.add(0,1,0) : mid;
+                signs.socket(origin, turn.rotate(d), (cell.joined() & bit) != 0, (cell.conflict() & bit) != 0);
             }
-            socket(origin, side, (cell.joined() & bit) != 0, (cell.conflict() & bit) != 0);
         }
     }
 
-    /// A horizontal collar reads from any workshop yaw, even when the face
-    /// behind it is exactly edge-on. The stem still points at the real port.
-    private static void socket(Vec3 mid, Direction face, boolean live, boolean blocked) {
-        int hue = blocked ? FAULT : live ? MINT : OPEN;
-        var stem = mid.relative(face, .36);
-        var end = mid.relative(face, live ? .82 : .74);
-        Gizmos.line(stem, end.relative(face, -.15), 0xff000000 | hue, 3f).setAlwaysOnTop();
-        var rim = GizmoStyle.strokeAndFill(0xff000000 | hue, 2.5f, live ? 0xed000000 | hue : 0);
-        Gizmos.rect(end.add(0,0,-.19), end.add(-.19,0,0), end.add(0,0,.19), end.add(.19,0,0), rim)
-                .setAlwaysOnTop();
-    }
+    /// The stem stays on the real, rotated face. Only its diamond and the
+    /// X face the camera, so an oblique or distant view never closes a hole.
+    private record Signs(Vec3 eye, Vec3 right, Vec3 up, Vec3 pixel) {
+        static Signs view() {
+            var mc = net.minecraft.client.Minecraft.getInstance();
+            var camera = mc.gameRenderer.mainCamera();
+            var clip = camera.getViewRotationProjectionMatrix(new org.joml.Matrix4f());
+            var screenX = new Vec3(clip.m00(), clip.m10(), clip.m20());
+            var screenY = new Vec3(clip.m01(), clip.m11(), clip.m21());
+            // For a camera-relative point w / (projection Y * half-height)
+            // is one framebuffer pixel in world units at that exact depth.
+            double half = Math.max(1, screenY.length() * mc.getWindow().getHeight() * .5);
+            var scaled = new Vec3(clip.m03(), clip.m13(), clip.m23()).scale(1 / half);
+            return new Signs(camera.position(), screenX.normalize(), screenY.normalize(), scaled);
+        }
 
-    private static void cross(BlockPos p) {
-        var c = Vec3.atBottomCenterOf(p).add(0,1.035,0);
-        for (int flip = -1; flip <= 1; flip += 2) {
-            var a = c.add(-.35,0,-.35*flip);
-            var b = c.add(.35,0,.35*flip);
-            Gizmos.line(a,b,0xff401c17,7f).setAlwaysOnTop();
-            Gizmos.line(a.add(0,.018,0),b.add(0,.018,0),0xff000000 | FAULT,4f).setAlwaysOnTop();
+        private double unit(Vec3 at) {
+            return Math.max(1e-5, Math.abs(pixel.dot(at.subtract(eye))));
+        }
+
+        void socket(Vec3 mid, Direction face, boolean live, boolean blocked) {
+            int hue = blocked ? FAULT : live ? MINT : OPEN;
+            var end = mid.relative(face, live ? .82 : .74);
+            double scale = unit(end);
+            double radius = Math.clamp(5.2 * scale, .154, .277);
+            float rim = (float)Math.clamp(radius / scale * .39, 1.15, 2.5);
+            var stem = mid.relative(face, .36);
+            var vector = stem.subtract(end);
+            // Intersect the projected stem with |x|+|y|=r. Never draw
+            // through the hollow center, even when looking along the port.
+            double reach = Math.abs(vector.dot(right)) + Math.abs(vector.dot(up));
+            if (reach > radius)
+                Gizmos.line(stem, end.add(vector.scale(radius/reach)), 0xff000000 | hue, rim).setAlwaysOnTop();
+            var dx = right.scale(radius);
+            var dy = up.scale(radius);
+            var a = end.add(dy);
+            var b = end.subtract(dx);
+            var c = end.subtract(dy);
+            var d = end.add(dx);
+            Gizmos.rect(a, b, c, d, GizmoStyle.strokeAndFill(0xca12232d, rim * 1.65f, 0)).setAlwaysOnTop();
+            Gizmos.rect(a, b, c, d, GizmoStyle.strokeAndFill(
+                    0xff000000 | hue, rim, live && !blocked ? 0xed000000 | hue : 0)).setAlwaysOnTop();
+        }
+
+        void cross(BlockPos p) {
+            var c = Vec3.atBottomCenterOf(p).add(0,1.035,0);
+            double scale = unit(c);
+            double arm = Math.clamp(4.5 * scale, .27, .34);
+            float width = (float)Math.clamp(arm / scale * .58, 1.5, 4);
+            var left = right.subtract(up).scale(arm);
+            var rightArm = right.add(up).scale(arm);
+            Gizmos.line(c.subtract(left), c.add(left), 0xff401c17, width * 1.75f).setAlwaysOnTop();
+            Gizmos.line(c.subtract(rightArm), c.add(rightArm), 0xff401c17, width * 1.75f).setAlwaysOnTop();
+            Gizmos.line(c.subtract(left), c.add(left), 0xff000000 | FAULT, width).setAlwaysOnTop();
+            Gizmos.line(c.subtract(rightArm), c.add(rightArm), 0xff000000 | FAULT, width).setAlwaysOnTop();
         }
     }
 

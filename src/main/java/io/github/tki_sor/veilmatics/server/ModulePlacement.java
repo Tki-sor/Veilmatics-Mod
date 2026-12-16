@@ -133,8 +133,15 @@ final class ModulePlacement implements ModuleRule.Draft {
     }
 
     private boolean free(BlockPos p, BlockState state) {
-        return level.isEmptyBlock(p) && level.getBlockEntity(p) == null
-                && level.isUnobstructed(state, p, CollisionContext.empty());
+        if (!level.isEmptyBlock(p) || level.getBlockEntity(p) != null
+                || !level.isUnobstructed(state, p, CollisionContext.empty())) return false;
+        // The upper half of a ramp is air to the block grid but occupied
+        // by moving cargo. Reserve it in both directions, at quote *and*
+        // commit, just as a hand-drawn belt does in BeltLayout.
+        if (ConveyorGeometry.raisedEnd(level.getBlockState(p.below())) != null) return false;
+        if (ConveyorGeometry.raisedEnd(state) == null) return true;
+        var head = p.above();
+        return !members.containsKey(head) && level.isInWorldBounds(head) && level.isEmptyBlock(head);
     }
 
     /// A successful preview is not a reservation. The network handler

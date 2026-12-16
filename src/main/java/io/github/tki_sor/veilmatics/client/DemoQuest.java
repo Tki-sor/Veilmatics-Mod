@@ -7,6 +7,7 @@ import io.github.tki_sor.veilmatics.server.DemoSession;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.simulation.press.PressRule;
+import java.util.List;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.Direction;
@@ -16,6 +17,7 @@ import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -33,17 +35,33 @@ public final class DemoQuest {
     private static final String COUNT = "veilmatics.demo.plates", WON = "veilmatics.demo.won";
     private static final KeyMapping GUIDE = new KeyMapping("key.veilmatics.guide", KeyConflictContext.IN_GAME,
             InputConstants.Type.KEYBOARD, InputConstants.KEY_J, ClientEntry.TOGGLE.getCategory());
-    private static final int MINT = 0xff70f6cd, COPPER = 0xffffbb77;
+    private static final int MINT = WorkshopTrim.CYAN, COPPER = WorkshopTrim.COPPER;
     private static boolean collapsed, initialized, celebrated;
     private static volatile boolean attacking;
     private static WorkshopDock.Button panel;
 
+    /// The guide's width depends on the actual button bindings. Measure
+    /// once before the dock and the toast manager read its new footprint.
+    private record Card(int w, int step, Progress task, String toggle, Component title,
+                        List<FormattedCharSequence> lines) {
+        int x(int width) { return width - w - 5; }
+
+        int height(int width) {
+            if (lines.isEmpty()) return 16;
+            int room = WorkshopNotices.guideRoom(width, x(width));
+            int wanted = lines.size() > 1 ? 51 : 47;
+            return room >= wanted ? wanted : 35;
+        }
+    }
+
+    private static Card card;
+
     static int left(int width) {
-        return panel != null && visible() ? panel.x() : Fieldbook.left(width);
+        return card != null && visible() ? card.x(width) : Fieldbook.left(width);
     }
 
     static int height(int width) {
-        return panel != null && visible() ? panel.h() : Fieldbook.cardHeight(width);
+        return card != null && visible() ? card.height(width) : Fieldbook.cardHeight(width);
     }
 
     static boolean contains(double x, double y) {
@@ -116,6 +134,7 @@ public final class DemoQuest {
     public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
         collapsed = attacking = false;
         panel = null;
+        card = null;
         initialized = celebrated = false;
         snapshot = new Progress(0, false);
     }
@@ -136,7 +155,7 @@ public final class DemoQuest {
 
     private static boolean visible() {
         var mc = Minecraft.getInstance();
-        return DemoLaunch.active() && WorkshopDock.visible() && mc.level.dimension() == Level.OVERWORLD;
+        return DemoLaunch.active() && WorkshopDock.visible() && mc.level != null && mc.level.dimension() == Level.OVERWORLD;
     }
 
     private static boolean linked(Level level) {
@@ -164,8 +183,10 @@ public final class DemoQuest {
         return Component.translatable("demo.veilmatics." + id, args);
     }
 
-    @SubscribeEvent(priority = EventPriority.LOW)
-    public static void draw(RenderHudEvent.Post event) {
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void measure(RenderHudEvent.Post event) {
+        card = null;
+        panel = null;
         if (!visible()) return;
         var mc = Minecraft.getInstance();
         var g = event.getGuiGraphics();
@@ -189,22 +210,39 @@ public final class DemoQuest {
         int w = collapsed ? Math.max(54, font.width(toggle) + 30) : Math.max(146, Math.max(font.width(hint) + 14,
                 font.width(title) + font.width(toggle) + 48));
         w = Math.min(w, g.guiWidth() - 140);
-        int x = g.guiWidth() - w - 5, y = FactoryLabels.header(g.guiWidth()).guideY(x), right = x + w;
-        int bottom = y + (collapsed ? 16 : 47);
-        panel = new WorkshopDock.Button(WorkshopDock.Tool.PANEL,x,y,w,bottom-y,-1);
+        var lines = collapsed ? List.<FormattedCharSequence>of() : font.split(hint, w-14);
+        card = new Card(w, step, p, toggle, title, lines);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOW)
+    public static void draw(RenderHudEvent.Post event) {
+        if (card == null || !visible()) return;
+        var font = Minecraft.getInstance().font;
+        var g = event.getGuiGraphics();
+        int x = card.x(g.guiWidth()), y = FactoryLabels.header(g.guiWidth()).guideY(x);
+        int w = card.w(), h = card.height(g.guiWidth()), right = x+w, bottom = y+h;
+        var p = card.task();
+        int step = card.step();
+        panel = new WorkshopDock.Button(WorkshopDock.Tool.PANEL,x,y,w,h,-1);
         g.nextStratum();
-        g.fill(x,y,right,bottom,0xdc0d2034);
-        g.fill(x,y,x+2,bottom,p.won ? MINT : COPPER);
-        g.text(font,p.won ? "OK" : "0" + step,x+6,y+4,p.won ? MINT : COPPER,false);
-        g.text(font,toggle,right-5-font.width(toggle),y+4,0xffa1bdcb,false);
-        if (collapsed) return;
-        g.text(font,font.substrByWidth(title, Math.max(0,w-font.width(toggle)-32)).getString(256),x+24,y+4,MINT,false);
-        g.text(font,font.substrByWidth(hint, w-14).getString(256),x+7,y+18,0xffedf7ff,false);
-        String count = step == 2 ? p.plates + " / 8" : Math.min(3,step-1) + " / 3";
-        int n = step == 2 ? 8 : 3, filled = step == 2 ? p.plates : step-1;
-        for (int i=0; i<n; i++) {
-            g.fill(x+7+i*(w-48)/n,y+35,x+5+(i+1)*(w-48)/n,y+39,i<filled ? MINT : 0xff355367);
-        }
-        g.text(font,count,right-6-font.width(count),y+33,COPPER,false);
+        WorkshopNotices.taskPaper(g, panel, -step, p.won ? MINT : COPPER);
+        g.text(font, p.won ? "OK" : "0" + step, x+6, y+4, p.won ? MINT : COPPER, false);
+        int key = right-5-font.width(card.toggle());
+        g.text(font,card.toggle(),key,y+4,WorkshopTrim.PAPER,false);
+        if (card.lines().isEmpty()) return;
+
+        int n = step == 2 ? 8 : 3, filled = step == 2 ? p.plates : Math.min(3,step-1);
+        String count = filled + " / " + n;
+        // During a crowded unlock stack, keep both instruction lines. Move
+        // the counter up to the title and shorten only the decorative rail.
+        boolean compact = h == 35;
+        int amount = (compact ? key-5 : right-6) - font.width(count);
+        g.text(font,count,amount,compact ? y+4 : bottom-14,COPPER,false);
+        WorkshopHud.text(g,card.title(),x+24,y+4,(compact ? amount : key)-x-29,MINT);
+        for (int i=0; i<Math.min(2,card.lines().size()); i++)
+            g.text(font,card.lines().get(i),x+7,y+(compact ? 14+9*i : 16+10*i),WorkshopTrim.PAPER,false);
+        int top = bottom-(compact ? 3 : 11), span = compact ? w-12 : w-48;
+        for (int i=0; i<n; i++)
+            g.fill(x+7+i*span/n,top,x+5+(i+1)*span/n,top+(compact ? 1 : 4),i<filled ? MINT : 0xff355367);
     }
 }

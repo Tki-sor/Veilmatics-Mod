@@ -93,7 +93,8 @@ final class WorkshopJadeOverlay {
         tip.remove(JadeIds.CORE_MOD_NAME);
         if (!(block.getLevel() instanceof ClientLevel level)) return;
         boolean details = block.showDetails();
-        var row = inspection.read(level, block.getPosition(), block.getBlockState(), details);
+        boolean waterShown = details && !tip.get(JadeIds.UNIVERSAL_FLUID_STORAGE).isEmpty();
+        var row = inspection.read(level, block.getPosition(), block.getBlockState(), details, waterShown);
         if (row == null) return;
         if (!details) {
             tip.remove(JadeIds.UNIVERSAL_ENERGY_STORAGE);
@@ -114,7 +115,7 @@ final class WorkshopJadeOverlay {
         if (row.readout() != null) {
             boolean covered = switch (row.detail()) {
                 case NOTE -> false;
-                case FLUID -> !tip.get(JadeIds.UNIVERSAL_FLUID_STORAGE).isEmpty();
+                case FLUID -> waterShown;
                 case ENERGY -> !tip.get(JadeIds.UNIVERSAL_ENERGY_STORAGE).isEmpty();
                 case CARGO -> !tip.get(JadeIds.UNIVERSAL_ITEM_STORAGE).isEmpty();
             };

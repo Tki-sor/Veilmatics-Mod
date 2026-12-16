@@ -352,13 +352,15 @@ final class ModuleSession {
             if (site == null) {
                 var shape = PipeCut.diagram(part);
                 boolean wire = shape.getBlock() instanceof PowerCableBlock;
-                if (wire || StructureModules.braced(shape)) {
-                    // Build a single position index only for drawings with sleeves or brace joints.
+                boolean hoist = LiftModules.fitted(shape);
+                if (wire || hoist || StructureModules.braced(shape)) {
+                    // Build a single position index only for drawings with fitted joints.
                     if (diagram.isEmpty()) {
                         diagram = HashMap.newHashMap(sheet.parts.size());
                         for (var cell : sheet.parts) diagram.put(cell.offset(), cell);
                     }
-                    shape = wire ? PowerModules.diagram(part, diagram) : StructureModules.diagram(part, diagram);
+                    shape = wire ? PowerModules.diagram(part, diagram)
+                            : hoist ? LiftModules.diagram(part, diagram) : StructureModules.diagram(part, diagram);
                 }
                 cells.add(new Ink(key, shape, CLEAR, part.open(), 0, 0, Ink.layout(part.ports())));
             } else {

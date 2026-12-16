@@ -236,7 +236,9 @@ public final class Fieldbook {
     }
 
     static int cardHeight(int width) {
-        return tucked(width) ? 18 : width < 490 ? 38 : 51;
+        if (tucked(width)) return 18;
+        int room = WorkshopNotices.guideRoom(width, width-cardWidth(width)-5);
+        return room < 38 ? 18 : room < 51 || width < 490 ? 38 : 51;
     }
 
     static boolean contains(double x,double y) {
@@ -320,21 +322,24 @@ public final class Fieldbook {
         var f=mc.font;
         int i=current(p), w=cardWidth(g.guiWidth()),x=g.guiWidth()-w-5,y=FactoryLabels.header(g.guiWidth()).guideY(x);
         g.nextStratum();
-        boolean compact=g.guiWidth()<490;
+        int height=cardHeight(g.guiWidth());
+        boolean compact=height<51;
         boolean firstCrystal=i>=INDUSTRY && i<=INDUSTRY+ETCHING_ORDER+1
                 && FIRST_ETCHING.visible(mc.gui.hud.getGuiTicks());
-        int bottom=y+cardHeight(g.guiWidth());
-        g.fill(x,y,x+w,bottom,0xe10e2030);
-        g.fill(x,y,x+2,bottom,firstCrystal ? MINT : GOLD);
+        int bottom=y+height;
+        WorkshopNotices.taskPaper(g,new WorkshopDock.Button(WorkshopDock.Tool.PANEL,x,y,w,height,-1),
+                i+1,firstCrystal ? WorkshopTrim.CYAN : WorkshopTrim.COPPER);
         String key="["+f.plainSubstrByWidth(KEY.getTranslatedKeyMessage().getString(),32)+"]";
         if (recentProbe!=null && recentProbe.current(mc)) key+=" "+msg("probe.help").getString();
         else if (!compact) key+=" "+msg(i>=INDUSTRY ? "industry" : "book").getString();
+        // A long probe legend must not push its own key or order off the plate.
+        if (f.width(key)>w-51) key=f.plainSubstrByWidth(key,w-51-f.width("…"))+"…";
         int room=w-f.width(key)-15;
         String title=firstCrystal ? ContentRegistry.ETCHED_CRYSTAL.get().getDefaultInstance().getHoverName().getString() : name(i);
         String numbered=firstCrystal ? title : number(i)+"  "+title;
-        g.text(f,f.width(numbered)<=room ? numbered : f.plainSubstrByWidth(title,room),x+6,y+5,MINT,false);
+        WorkshopHud.text(g,Component.literal(f.width(numbered)<=room ? numbered : title),x+6,y+5,room,WorkshopTrim.CYAN);
         g.text(f,key,x+w-6-f.width(key),y+5,PALE,false);
-        if (tucked(g.guiWidth())) return;
+        if (height==18) return;
         boolean projects=i==COMPLETE && (!compact || reading.completed()<3);
         boolean trail=SurveyTrailHint.draw(mc,g,x+6,y+(compact ? 19 : 32),w-12,PALE);
         if (firstCrystal && (!compact || !trail)) {
