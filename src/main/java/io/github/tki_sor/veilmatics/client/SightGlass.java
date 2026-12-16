@@ -44,6 +44,7 @@ public final class SightGlass {
     private static final Direction[] SIDES = Direction.values();
     private static final LinkedHashMap<Object, Stroke> ACTIVE = new LinkedHashMap<>(128, .75f, true);
     private static @Nullable Level world;
+    private static int lastVisible;
 
     static {
         GlassPulse.receiveOnClient(SightGlass::accept);
@@ -66,6 +67,7 @@ public final class SightGlass {
     private static void select(Level level) {
         if (level == world) return;
         world = level;
+        lastVisible = 0;
         ACTIVE.clear();
         StandingColumn.clear();
     }
@@ -201,7 +203,9 @@ public final class SightGlass {
         var camera = event.getCamera().position();
         Frame frame = null;
         int ceiling = WorkshopCutaway.ceiling();
-        int capacity = Math.min(96, ACTIVE.size() + resting.size());
+        // Reserve by the last view rather than repeatedly doubling the
+        // buffers in a large hall. Render snapshots never share arrays.
+        int capacity = Math.min(Math.max(96, lastVisible), ACTIVE.size() + 2 * resting.size());
         GlassMotion.Snapshot sample = null;
         for (var iterator = ACTIVE.entrySet().iterator(); iterator.hasNext();) {
             var entry = iterator.next();
@@ -260,6 +264,7 @@ public final class SightGlass {
             frame.still((float) (pos.getX() + .5 - camera.x), (float) (pos.getY() + .5 - camera.y),
                     (float) (pos.getZ() + .5 - camera.z), LightCoordsUtil.getLightCoords(level, pos), span);
         }
+        lastVisible = frame == null ? 0 : frame.count / Frame.WIDTH;
         if (frame != null) event.getRenderState().setRenderData(KEY, frame);
     }
     @SubscribeEvent public static void submit(SubmitCustomGeometryEvent event) {
@@ -271,6 +276,7 @@ public final class SightGlass {
     /// No block or world references cross the extraction boundary.
     private static final class Frame {
         private static final int WIDTH = 9;
+        private static final int BODY = 63 | (63 << 19) | GlassHighlight.HEAT | GlassHighlight.HELD | SaddleGlass.ARCH;
         private final long tick;
         private final float partial;
         private float[] data;
@@ -319,6 +325,32 @@ public final class SightGlass {
             data[count++] = Float.intBitsToFloat(rates);
             data[count++] = Float.intBitsToFloat(brakes);
         }
+
+        /// Scan only successive samples, already in dispatch order. Never sort
+        /// a frame or span a missing cell, bend, pressure step or light change.
+        private int runEnd(int start, int flags, int widths) {
+            int ports = flags & 63;
+            int axis = GlassBore.straightAxis(ports);
+            if (axis < 0 || (flags & SaddleGlass.ARCH) != 0 || (flags >>> 19 & 63) != ports) return start;
+            if (widths == 0 && !WaterInk.full(ports, data[start + 4])) return start;
+            int pair = widths >>> (5 * Integer.numberOfTrailingZeros(ports));
+            if ((pair & 31) != (pair >>> 5 & 31)) return start;
+
+            int a = (axis + 1) % 3, b = (axis + 2) % 3;
+            int last = start, direction = 0;
+            for (int j = start + WIDTH; j < count; j += WIDTH) {
+                if (data[j + a] != data[start + a] || data[j + b] != data[start + b]
+                        || ((Float.floatToRawIntBits(data[j + 3]) ^ flags) & BODY) != 0
+                        || data[j + 4] != data[start + 4] || data[j + 5] != data[start + 5]
+                        || data[j + 6] != data[start + 6]) break;
+                int step = Math.round(data[j + axis] - data[last + axis]);
+                if (Math.abs(step) != 1 || (direction != 0 && step != direction)) break;
+                direction = step;
+                last = j;
+            }
+            return last;
+        }
+
         void draw(PoseStack.Pose pose, VertexConsumer output) {
             MitredBore elbow = null;
             for (int i = 0; i < count; i += WIDTH) {
@@ -335,7 +367,10 @@ public final class SightGlass {
                 var ink = still ? WaterInk.STILL : WaterInk.moving(hot,held,peak);
                 float r = still ? ReserveGlass.RADIUS : WaterInk.radius(peak,held);
                 float surface = still ? fill : .5f;
-                if (bend != null) {
+                int end = bend == null ? runEnd(i, flags, widths) : i;
+                if (end != i) {
+                    GlassBore.span(pose,output,light,r,ink,x,y,z,data[end],data[end+1],data[end+2]);
+                } else if (bend != null) {
                     if (elbow == null) elbow = new MitredBore();
                     float lo = (ports & PipeProfile.bit(bend.first())) == 0 ? .5f : 0;
                     float hi = (ports & PipeProfile.bit(bend.last())) == 0 ? .5f : 1;
@@ -358,12 +393,16 @@ public final class SightGlass {
                 } else {
                     GlassBore.pulse(pose,output,light,ports,x,y,z,r,widths,peak,held,ink);
                 }
-                if (!still && x*x + y*y + z*z <= 34*34) {
-                    int rates = Float.floatToRawIntBits(data[i + 7]);
-                    int brakes = Float.floatToRawIntBits(data[i + 8]);
-                    long shift = phaseShifts == null ? 0 : phaseShifts[i / WIDTH];
-                    GlassHighlight.draw(pose,output,light,flags,x,y,z,widths,rates,brakes,shift,tick,partial);
+                if (!still) for (int j = i; j <= end; j += WIDTH) {
+                    float u = data[j], v = data[j+1], w = data[j+2];
+                    if (u*u + v*v + w*w >= 34*34) continue;
+                    int pulse = Float.floatToRawIntBits(data[j + 3]);
+                    int rates = Float.floatToRawIntBits(data[j + 7]);
+                    int brakes = Float.floatToRawIntBits(data[j + 8]);
+                    long shift = phaseShifts == null ? 0 : phaseShifts[j / WIDTH];
+                    GlassHighlight.draw(pose,output,light,pulse,u,v,w,widths,rates,brakes,shift,tick,partial);
                 }
+                i = end;
             }
         }
     }

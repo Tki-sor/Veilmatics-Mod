@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.TwinOutfeedEntity;
@@ -10,13 +11,11 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.Direction;
-import net.minecraft.world.item.ItemDisplayContext;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -31,7 +30,9 @@ public final class TwinOutfeedRenderer implements BlockEntityRenderer<TwinOutfee
     private static final int DARK = 0xFF1B2832, STEEL = 0xFF4F6574, LIP = 0xFF8AA3A7;
     private static final int WARM = 0xFFE5A561, BRASS = 0xFFA76340, BROWN = 0xFF714233;
     private static final int COOL = 0xFF8BDDBE, PATINA = 0xFF409582;
-    private final ItemModelResolver models;
+    static final float REACH = 5.38F, TWIN_OFFSET = 2.35F;
+    static final float LOAD_WIDTH = 3.54F, LOAD_HEIGHT = 1.8F, SEAT = .66F;
+    private final DeckIcons icons;
 
     @SubscribeEvent
     public static void register(RegisterEvent event) {
@@ -40,11 +41,11 @@ public final class TwinOutfeedRenderer implements BlockEntityRenderer<TwinOutfee
     }
 
     private TwinOutfeedRenderer(BlockEntityRendererProvider.Context context) {
-        models = context.itemModelResolver();
+        icons = new DeckIcons(context.itemModelResolver());
     }
 
     public static final class State extends BlockEntityRenderState {
-        final ItemStackRenderState icon = new ItemStackRenderState();
+        @org.jspecify.annotations.Nullable ItemStackRenderState icon;
         SolidView eye = SolidView.RELATIVE;
         boolean visible, near, coupled, crossing;
         Direction intake = Direction.SOUTH, left = Direction.WEST, right = Direction.EAST;
@@ -58,7 +59,7 @@ public final class TwinOutfeedRenderer implements BlockEntityRenderer<TwinOutfee
     @Override public void extractRenderState(TwinOutfeedEntity table, State state, float partial,
                                              Vec3 camera, ModelFeatureRenderer.CrumblingOverlay overlay) {
         BlockEntityRenderer.super.extractRenderState(table, state, partial, camera, overlay);
-        state.icon.clear();
+        state.icon = null;
         state.visible = false;
         var level = table.getLevel();
         var pos = table.getBlockPos();
@@ -85,7 +86,7 @@ public final class TwinOutfeedRenderer implements BlockEntityRenderer<TwinOutfee
         state.lamp = (table.braked() ? RunLight.OFF : progress < 1 ? RunLight.WORK : RunLight.IDLE).still();
         state.stop = state.refused == 0 ? null : RunLight.BLOCKED.at(now, partial, pos);
         if (state.load != 0 && table.icon() != Items.AIR)
-            models.updateForTopItem(state.icon, new ItemStack(table.icon()), ItemDisplayContext.FIXED, level, null, 0);
+            state.icon = icons.icon(table.icon(), level);
     }
 
     private static void socket(Direction face, int shade, int rind, SolidView eye, PoseStack poses,
@@ -128,12 +129,12 @@ public final class TwinOutfeedRenderer implements BlockEntityRenderer<TwinOutfee
         float t = a * a * (3 - 2 * a);
         boolean cross = carrying && state.crossing;
         if (cross) home = first ? state.right : state.left;
-        float x0 = cross ? 5.38F * home.getStepX() : homeX(home, hand);
-        float z0 = cross ? 5.38F * home.getStepZ() : homeZ(home, hand);
-        float x1 = guide.getStepX() * 5.38F, z1 = guide.getStepZ() * 5.38F;
+        float x0 = cross ? REACH * home.getStepX() : homeX(home, hand);
+        float z0 = cross ? REACH * home.getStepZ() : homeZ(home, hand);
+        float x1 = guide.getStepX() * REACH, z1 = guide.getStepZ() * REACH;
         if (guide.getStepY() != 0 || state.left == state.right) {
-            x1 += 2.35F * hand * (guide.getStepX() == 0 ? 1 : 0);
-            z1 += 2.35F * hand * (guide.getStepX() != 0 ? 1 : 0);
+            x1 += TWIN_OFFSET * hand * (guide.getStepX() == 0 ? 1 : 0);
+            z1 += TWIN_OFFSET * hand * (guide.getStepX() != 0 ? 1 : 0);
         }
         float x = 8 + x0 + (x1 - x0) * t, z = 8 + z0 + (z1 - z0) * t;
         float rise = (1 - t) * Math.max(0, home.getStepY()) + t * Math.max(0, guide.getStepY());
@@ -167,10 +168,13 @@ public final class TwinOutfeedRenderer implements BlockEntityRenderer<TwinOutfee
                         lens.top(),lens.side(),lens.shade());
             }
         });
-        if (!carrying || state.icon.isEmpty()) return;
+        if (!carrying || state.icon == null) return;
         poses.pushPose();
-        poses.translate(x, y + .66F, z);
-        CarriedPart.rest(state.icon, poses, out, light, 3.54F, 1.8F);
+        poses.translate(x, y + SEAT, z);
+        float leftAt = cross && home.getAxis().isHorizontal() ? -home.toYRot() : 0F;
+        float heading = guide.getAxis().isHorizontal() ? -guide.toYRot() : 0F;
+        poses.rotateDegrees(Axis.YP, Mth.rotLerp(t, leftAt, heading));
+        CarriedPart.rest(state.icon, poses, out, light, LOAD_WIDTH, LOAD_HEIGHT);
         poses.popPose();
     }
 

@@ -14,6 +14,23 @@ final class GlassBore {
 
     private GlassBore() {}
 
+    static int straightAxis(int ports) {
+        if (ports == (WEST | EAST)) return 0;
+        if (ports == (DOWN | UP)) return 1;
+        return ports == (NORTH | SOUTH) ? 2 : -1;
+    }
+
+    /// Identically lit glass sleeves share one continuous opaque core. Keep
+    /// the highlights on the individual sleeves so their clocks never jump.
+    static void span(PoseStack.Pose pose, VertexConsumer out, int light, float r, WaterInk ink,
+                     float x, float y, float z, float endX, float endY, float endZ) {
+        float rx = x == endX ? r : .5f, ry = y == endY ? r : .5f, rz = z == endZ ? r : .5f;
+        LiquidMesh.solid(SolidView.RELATIVE, pose, out, light,
+                Math.min(x,endX)-rx, Math.min(y,endY)-ry, Math.min(z,endZ)-rz,
+                Math.max(x,endX)+rx, Math.max(y,endY)+ry, Math.max(z,endZ)+rz,
+                ink.roof(), ink.wall(), ink.base());
+    }
+
     /// Only the arms which are really moving at full width continue through
     /// the bore. A decaying leg at a tee must not inherit the live leg's radius.
     static void pulse(PoseStack.Pose pose, VertexConsumer out, int light, int ports,

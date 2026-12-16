@@ -28,8 +28,7 @@ public final class Counterweight extends BlockEntity {
     private int comparator = -1;
 
     private int marker;
-    private int previous = -1;
-    private long changed;
+    private long changed = -1;
     private float oldHeight;
     private int glide;
 
@@ -139,7 +138,11 @@ public final class Counterweight extends BlockEntity {
         lastRise = input.getLongOr("rise", -1);
         lastJ = Math.clamp(input.getIntOr("riseJ", 0), 0, GravityRule.HOIST_J);
         lastFall = input.getLongOr("fall", -1);
-        marker = input.getIntOr("winch", 0);
+        int next = input.getIntOr("winch", 0);
+        if (marker != next) {
+            var level = getLevel();
+            moveTo(next, level != null && level.isClientSide() ? level.getGameTime() : -1);
+        }
     }
 
     @Override public ClientboundBlockEntityDataPacket getUpdatePacket() {
@@ -154,22 +157,19 @@ public final class Counterweight extends BlockEntity {
 
     public int marker() { return marker; }
 
-    /// Only interpolate motion after an actual change. A late joiner sees a
-    /// stationary, already raised load; removing a guide engages the brake at once.
-    public float height(long now, float part) {
-        if (previous != marker) {
-            boolean snap = previous < 0 || GravityRule.height(previous) != GravityRule.height(marker)
-                    || GravityRule.braked(previous) || GravityRule.braked(marker);
-            oldHeight = snap ? GravityRule.blocks(marker) : sample(now, 0);
-            glide = snap ? 0 : (int)Math.clamp(now - changed, 2L, (long)PowerWindow.TICKS);
-            previous = marker;
-            changed = now;
-        }
-        return sample(now, part);
+    /// Start with the packet, not the first visible frame. Panning back to a
+    /// stopped tower must not replay a lift that finished outside the viewport.
+    private void moveTo(int next, long now) {
+        boolean snap = changed < 0 || now < changed || GravityRule.height(marker) != GravityRule.height(next)
+                || GravityRule.braked(marker) || GravityRule.braked(next);
+        oldHeight = snap ? GravityRule.blocks(next) : height(now, 0);
+        glide = snap ? 0 : (int)Math.clamp(now - changed, 2L, (long)PowerWindow.TICKS);
+        marker = next;
+        changed = now;
     }
 
-    private float sample(long now, float part) {
-        float goal = GravityRule.blocks(previous);
+    public float height(long now, float part) {
+        float goal = GravityRule.blocks(marker);
         if (glide == 0 || now < changed || now - changed >= glide) return goal;
         float progress = (now - changed + part) / glide;
         return oldHeight + (goal - oldHeight) * progress;

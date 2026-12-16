@@ -9,7 +9,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
 
-/// Only the public, default item silhouette in FIXED orientation. A renderer
+/// Cache only default, single-item silhouettes in FIXED orientation. A renderer
 /// owns its cache so reloads replace baked models and bounds together.
 final class DeckIcons {
     private final ItemModelResolver models;
@@ -21,12 +21,28 @@ final class DeckIcons {
         if (item == null) return null;
         var cached = still.get(item);
         if (cached != null) return cached;
+        return resolve(new ItemStack(item), world, true);
+    }
+
+    /// A stack can select different geometry by count or by component.
+    /// Never let that geometry become the public model of this item.
+    @Nullable ItemStackRenderState parcel(ItemStack stack, Level world) {
+        if (stack.isEmpty()) return null;
+        boolean plain = stack.getCount() == 1 && stack.getComponentsPatch().isEmpty();
+        if (plain) {
+            var cached = still.get(stack.getItem());
+            if (cached != null) return cached;
+        }
+        return resolve(stack, world, plain);
+    }
+
+    private @Nullable ItemStackRenderState resolve(ItemStack stack, Level world, boolean plain) {
         var resolved = new ItemStackRenderState();
-        models.updateForTopItem(resolved, new ItemStack(item), ItemDisplayContext.FIXED, world, null, 0);
+        models.updateForTopItem(resolved, stack, ItemDisplayContext.FIXED, world, null, 0);
         if (resolved.isEmpty()) return null;
-        if (!resolved.isAnimated()) {
+        if (plain && !resolved.isAnimated()) {
             if (still.size() == 256) still.pollFirstEntry();
-            still.put(item, resolved);
+            still.put(stack.getItem(), resolved);
         }
         return resolved;
     }

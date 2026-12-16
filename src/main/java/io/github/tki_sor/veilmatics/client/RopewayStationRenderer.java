@@ -19,13 +19,11 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.LightCoordsUtil;
-import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -37,7 +35,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 public final class RopewayStationRenderer implements BlockEntityRenderer<RopewayStationEntity, RopewayStationRenderer.State> {
     private static final float TRACK = GondolaRig.LANE;
-    private final ItemModelResolver models;
+    private final DeckIcons deck;
 
     @SubscribeEvent
     public static void register(RegisterEvent event) {
@@ -46,12 +44,12 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
     }
 
     private RopewayStationRenderer(BlockEntityRendererProvider.Context context) {
-        models = context.itemModelResolver();
+        deck = new DeckIcons(context.itemModelResolver());
     }
 
     public static final class State extends BlockEntityRenderState {
         final LandingShade shade = new LandingShade();
-        final ItemStackRenderState item = new ItemStackRenderState();
+        ItemStackRenderState item;
         RopeSpan span;
         float yaw, x, y, z, arm, ceiling;
         float mast, angle, drop, takeUp, loading, entryY, entryPitch, entryScale, entrySeat;
@@ -96,7 +94,7 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
                                              Vec3 camera, ModelFeatureRenderer.CrumblingOverlay overlay) {
         BlockEntityRenderer.super.extractRenderState(station, s, sub, camera, overlay);
         s.shade.clear();
-        s.item.clear();
+        s.item = null;
         s.active = s.cabin = s.clearLine = s.drawLead = false;
         s.drop = s.angle = s.arm = s.takeUp = 0;
         s.load = null;
@@ -173,8 +171,8 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
         if (square > 80 * 80) return;
         var payload = station.cargo();
         payload.setCount(1);
-        models.updateForTopItem(s.item, payload, ItemDisplayContext.FIXED, level, null, 0);
-        if (s.item.isEmpty()) return;
+        s.item = deck.parcel(payload, level);
+        if (s.item == null) return;
         var box = s.item.getModelBoundingBox();
         var mount = GondolaRig.saddle(box.maxX - box.minX, box.maxY - box.minY, box.maxZ - box.minZ,
                 s.detail ? quantity : 1);

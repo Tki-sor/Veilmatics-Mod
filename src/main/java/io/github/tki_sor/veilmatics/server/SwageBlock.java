@@ -185,7 +185,7 @@ public final class SwageBlock extends Block implements PowerInlet, ProcessBuffer
         // A die shows only the actual belt pockets. It does not relay the
         // contents of a chest on the other side of a factory wall.
         int display = Die.IRON.queued(unit) + 10 * Die.COPPER.queued(unit);
-        ProcessBuffer.signal(level, site, mode, display, copper, CellEnvelope.outlets(ports, copper),
+        ProcessBuffer.signal(level, site, mode, display, copper, CellEnvelope.outlets(ports, fault == BYPRODUCT),
                 minted ? 1 : 0, fault);
     }
 

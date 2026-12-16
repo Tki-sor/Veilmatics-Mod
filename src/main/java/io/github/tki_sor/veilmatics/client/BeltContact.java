@@ -1,12 +1,12 @@
 package io.github.tki_sor.veilmatics.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
 
 /// A carrier is part of the moving tread, not another representation of the
 /// stack. The same two shoes pass underneath the parcel across a turn. When
@@ -14,16 +14,14 @@ import net.minecraft.core.Direction;
 final class BeltContact {
     private BeltContact() {}
 
-    static void take(TransportRenderer.State state, Direction entry, Direction exit, float progress,
-                     boolean turn, boolean running) {
-        float yaw = -exit.toYRot();
-        if (turn) {
-            var incoming = entry.getOpposite();
-            yaw = -incoming.toYRot() + progress * (incoming.getClockWise() == exit ? -90F : 90F);
-        }
-        state.shoeAngle = yaw;
-        state.thicknessOffset += .004F;
-        state.shoe = (running ? RunLight.WORK : RunLight.OFF).still();
+    /// The carrier and its load share a tangent. A sorter waits at centre
+    /// without promising an outlet; the winning branch turns it on departure.
+    static float bearing(Direction entry, Direction exit, float progress, boolean bend, boolean hub) {
+        if (!bend && !hub || entry.getAxis().isVertical()) return -exit.toYRot();
+        var incoming = entry.getOpposite();
+        float yaw = Mth.wrapDegrees(-incoming.toYRot());
+        if (hub) return yaw * (1 - 2 * progress);
+        return yaw + progress * (incoming.getClockWise() == exit ? -90F : 90F);
     }
 
     /// A missed delivery can be normal at a timed inlet. Require a whole
@@ -39,8 +37,6 @@ final class BeltContact {
         int world = state.lightCoords;
         int light = shoe.light(world);
         boolean fine = state.fine;
-        poses.pushPose();
-        poses.rotateDegrees(Axis.YP, state.shoeAngle);
         collector.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, out) -> {
             // Flush top faces only. No full 3D frame behind a flat item.
             LiquidMesh.cap(pose, out, world, -.223F, .004F, -.156F, .223F, .156F, 0xff172831);
@@ -51,6 +47,5 @@ final class BeltContact {
             LiquidMesh.cap(pose, out, light, -.246F, .007F, -.103F, -.203F, .035F, shoe.side());
             LiquidMesh.cap(pose, out, light, .203F, .007F, -.103F, .246F, .035F, shoe.side());
         });
-        poses.popPose();
     }
 }

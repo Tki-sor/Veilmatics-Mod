@@ -12,7 +12,6 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.Direction;
@@ -27,7 +26,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 /// opposite sides of the plate without any HUD or a floating world label.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 public final class CraneStopRenderer implements BlockEntityRenderer<CraneStopEntity, CraneStopRenderer.State> {
-    private final ItemModelResolver models;
+    private final DeckIcons deck;
 
     @SubscribeEvent
     public static void register(RegisterEvent event) {
@@ -36,7 +35,7 @@ public final class CraneStopRenderer implements BlockEntityRenderer<CraneStopEnt
     }
 
     private CraneStopRenderer(BlockEntityRendererProvider.Context context) {
-        models = context.itemModelResolver();
+        deck = new DeckIcons(context.itemModelResolver());
     }
 
     public static final class State extends BlockEntityRenderState {
@@ -66,7 +65,7 @@ public final class CraneStopRenderer implements BlockEntityRenderer<CraneStopEnt
         state.close = distance < 15 * 15;
         state.goal = marker.goal();
         state.supply = marker.getBlockState().getValue(CraneStopBlock.SOURCE);
-        state.ticket.extract(order, models, level, Direction.SOUTH);
+        state.ticket.extract(order, deck, level, Direction.SOUTH);
     }
 
     @Override

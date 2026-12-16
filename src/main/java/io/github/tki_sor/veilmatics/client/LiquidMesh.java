@@ -29,30 +29,38 @@ final class LiquidMesh {
 
     static void volume(PoseStack.Pose pose, VertexConsumer out, int light,
                        float x0, float y0, float z0, float x1, float y1, float z1, int upper, int wall, int lower) {
-        write(63,pose,out,light,x0,y0,z0,x1,y1,z1,upper,wall,lower);
+        write(63,pose,out,light,x0,y0,z0,x1,y1,z1,upper,wall,lower,WHITE,WHITE);
     }
 
     static void solid(SolidView eye, PoseStack.Pose pose, VertexConsumer out, int light,
                       float x0, float y0, float z0, float x1, float y1, float z1, int upper, int wall, int lower) {
-        write(eye.faces(x0,y0,z0,x1,y1,z1),pose,out,light,x0,y0,z0,x1,y1,z1,upper,wall,lower);
+        write(eye.faces(x0,y0,z0,x1,y1,z1),pose,out,light,x0,y0,z0,x1,y1,z1,upper,wall,lower,WHITE,WHITE);
     }
 
     static void solid(SolidView eye, PoseStack.Pose pose, VertexConsumer out, int worldLight,
                       float x0, float y0, float z0, float x1, float y1, float z1, RunLight.Lens lens) {
-        solid(eye, pose, out, lens.light(worldLight), x0, y0, z0, x1, y1, z1,
-                lens.top(), lens.side(), lens.shade());
+        solid(eye, pose, out, worldLight, x0, y0, z0, x1, y1, z1, lens, WHITE, WHITE);
+    }
+
+    /// Pick a pale swatch on the moving part's own sheet to keep the
+    /// contact in the same geometry submission as the steel around it.
+    static void solid(SolidView eye, PoseStack.Pose pose, VertexConsumer out, int worldLight,
+                      float x0, float y0, float z0, float x1, float y1, float z1, RunLight.Lens lens, float u, float v) {
+        write(eye.faces(x0,y0,z0,x1,y1,z1),pose,out,lens.light(worldLight),x0,y0,z0,x1,y1,z1,
+                lens.top(),lens.side(),lens.shade(),u,v);
     }
 
     private static void write(int mask, PoseStack.Pose pose, VertexConsumer out, int light,
-                              float x0, float y0, float z0, float x1, float y1, float z1, int upper, int wall, int lower) {
+                              float x0, float y0, float z0, float x1, float y1, float z1, int upper, int wall, int lower,
+                              float u, float v) {
         for (int face = 0; face < FACES.length; face++) {
             if ((mask & 1 << face) == 0) continue;
             int[] points = FACES[face];
             int colour = face == 1 ? upper : face == 0 ? lower : wall;
             for (int i = 0; i < 4; i++) {
-                int v = points[i];
-                out.addVertex(pose, (v & 1) == 0 ? x0 : x1, (v & 2) == 0 ? y0 : y1, (v & 4) == 0 ? z0 : z1)
-                        .setColor(colour).setUv(WHITE, WHITE).setOverlay(OverlayTexture.NO_OVERLAY)
+                int point = points[i];
+                out.addVertex(pose, (point & 1) == 0 ? x0 : x1, (point & 2) == 0 ? y0 : y1, (point & 4) == 0 ? z0 : z1)
+                        .setColor(colour).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY)
                         .setLight(light).setNormal(pose, points[4], points[5], points[6]);
             }
         }

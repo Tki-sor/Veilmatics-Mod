@@ -47,8 +47,14 @@ public final class CounterweightRenderer implements BlockEntityRenderer<Counterw
         float lift;
         float roof;
         boolean brake;
-        boolean latched;
+        KineticSkin tab;
+        int tabLight;
         boolean details;
+
+        private void shoe(KineticSkin finish, RunLight lamp) {
+            tab = finish;
+            tabLight = lamp.still().light(lightCoords);
+        }
     }
 
     @Override public State createRenderState() { return new State(); }
@@ -73,12 +79,17 @@ public final class CounterweightRenderer implements BlockEntityRenderer<Counterw
         state.lift = lift;
         state.roof = frame == 0 ? 0 : visible == frame ? frame * 16 + 13.125f : (visible + 1) * 16;
         state.brake = GravityRule.braked(mark);
-        state.latched = GravityRule.latch(mark) != 0 && lift <= GravityRule.latch(mark) * 16;
         double x = eye.x - pos.getX(), y = eye.y - pos.getY(), z = eye.z - pos.getZ();
         state.eye = new SolidView(16 * x, 16 * y, 16 * z);
         state.details = x * x + y * y + z * z < 24 * 24;
         int cell = (int)((lift + 9) / 16);
         if (cell > 0) state.lightCoords = LightCoordsUtil.getLightCoords(level, pos.above(cell));
+        if (state.brake) state.shoe(STOP, RunLight.FULL);
+        else if (lift != 16 * GravityRule.blocks(mark)) state.shoe(CHALK, RunLight.WORK);
+        else if (lift == 0) state.shoe(STEEL, RunLight.OFF);
+        else if (lift == 16 * GravityRule.latch(mark)) state.shoe(EYE, RunLight.FULL);
+        else if (lift == 16 * frame) state.shoe(CROWN, RunLight.FULL);
+        else state.shoe(TOP, RunLight.IDLE);
     }
 
     @Override public void submit(State s, PoseStack poses, SubmitNodeCollector collector, CameraRenderState camera) {
@@ -100,15 +111,15 @@ public final class CounterweightRenderer implements BlockEntityRenderer<Counterw
         } else box(p,out,light,eye,3.5f,y+5.5f,3.5f,12.5f,y+9.5f,12.5f,TOP,STEEL);
         var stripe = s.brake ? STOP : STRIPE;
         box(p,out,light,eye,3.25f,y+9.5f,3.25f,12.75f,y+11.5f,12.75f,s.brake ? STOP : CROWN,stripe);
-        box(p,out,light,eye,4,y+11.5f,6.5f,12,y+12.5f,9.5f,s.latched ? STRIPE : TOP,EYE);
-        // Four narrow travelling tabs remain visible outside the corner posts
-        // when the weight itself passes directly behind a horizontal tie.
-        var tab = s.brake ? STOP : s.latched ? EYE : CHALK;
+        var tab = s.tab;
+        int lens = s.tabLight;
+        box(p,out,lens,eye,4,y+11.5f,6.5f,12,y+12.5f,9.5f,tab,EYE);
+        /// The witness shoes remain readable even behind a horizontal tie.
         float low = y + 7.125f, high = y + 9.625f;
-        if (eye.x() < 0) box(p,out,light,eye,.02f,low,13.375f,.625f,high,15.625f,TOP,tab);
-        if (eye.x() > 16) box(p,out,light,eye,15.375f,low,.375f,15.98f,high,2.625f,TOP,tab);
-        if (eye.z() < 0) box(p,out,light,eye,.375f,low,.02f,2.625f,high,.625f,TOP,tab);
-        if (eye.z() > 16) box(p,out,light,eye,13.375f,low,15.375f,15.625f,high,15.98f,TOP,tab);
+        if (eye.x() < 0) box(p,out,lens,eye,.02f,low,13.375f,.625f,high,15.625f,tab,tab);
+        if (eye.x() > 16) box(p,out,lens,eye,15.375f,low,.375f,15.98f,high,2.625f,tab,tab);
+        if (eye.z() < 0) box(p,out,lens,eye,.375f,low,.02f,2.625f,high,.625f,tab,tab);
+        if (eye.z() > 16) box(p,out,lens,eye,13.375f,low,15.375f,15.625f,high,15.98f,tab,tab);
         if (s.roof <= y + 12.5f) return;
         for (int x=6; x<=10; x+=4) {
             box(p,out,light,eye,x-.375f,y+12.5f,7.625f,x+.375f,s.roof,8.375f,CABLE,CABLE);

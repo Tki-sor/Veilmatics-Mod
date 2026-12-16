@@ -11,7 +11,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
@@ -27,9 +26,9 @@ final class CellTray {
     private final DeckIcons icons;
     private final Map<Integer,Batch> recipes = new HashMap<>();
 
-    CellTray(ItemModelResolver models) { icons = new DeckIcons(models); }
+    CellTray(DeckIcons icons) { this.icons = icons; }
 
-    private static @Nullable Item one(List<RecipeStack> list, RecipePort side) {
+    static @Nullable Item one(List<RecipeStack> list, RecipePort side) {
         for (var row : list) if (row.port() == side && row.alternatives().size() == 1)
             return row.alternatives().getFirst();
         return null;

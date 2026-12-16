@@ -42,9 +42,12 @@ import org.jspecify.annotations.Nullable;
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, VesselRenderer.State> {
     private final CellTray tray;
+    private final AssemblyLoad assembler;
 
     private VesselRenderer(BlockEntityRendererProvider.Context context) {
-        tray = new CellTray(context.itemModelResolver());
+        var icons = new DeckIcons(context.itemModelResolver());
+        tray = new CellTray(icons);
+        assembler = new AssemblyLoad(icons);
     }
 
     @SubscribeEvent public static void register(RegisterEvent event) {
@@ -65,6 +68,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         public int mode, recipe, outlets;
         CellMotion.@Nullable Port intake;
         CellTray.@Nullable Frame cargo;
+        AssemblyLoad.@Nullable Frame cassette;
         RunLight.Lens cellLens = RunLight.OFF.still();
         boolean effervescent;
         float arrival;
@@ -135,10 +139,8 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         if (block.is(ContentRegistry.SWAGE_MILL.get())) {
             state.kind = State.SWAGE;
             state.facing = block.getValue(SwageBlock.FACING);
-            state.mode = entity.mode();
-            state.time = state.mode == ProcessBuffer.RUNNING
-                    ? (world.getGameTime() - entity.sampleTick()) + partial : SwageBlock.CYCLE;
-            state.active = entity.assemblyTicks() == 1 && state.time >= 0 && state.time < SwageBlock.CYCLE;
+            materialStroke(entity, state, world, partial, SwageBlock.CYCLE);
+            state.active &= entity.assemblyTicks() == 1;
             state.recipe = Math.clamp(entity.recipe(), 0, 99);
             state.boosted = entity.accelerated();
             return;
@@ -274,6 +276,9 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             state.phase = AssemblyMotion.phase(state.active, state.boosted, entity.joules(),
                     entity.assemblyTicks(), age, partial);
             state.ejecting = AssemblyMotion.ejecting(state.active, entity.joules(), entity.assemblyTicks());
+            double range = state.blockPos.distToCenterSqr(camera);
+            state.cassette = state.active && range < 34 * 34
+                    ? assembler.pose(state, (ElectricWorkshopBlock) block.getBlock(), world, range < 22 * 22) : null;
             return;
         }
         received(world, state, camera, partial);

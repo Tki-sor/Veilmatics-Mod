@@ -15,13 +15,11 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.LightCoordsUtil;
-import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -33,7 +31,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 /// the paid stroke, including its very last pose while the outlet is full.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCraneEntity, BridgeCraneRenderer.State> {
-    private final ItemModelResolver models;
+    private final DeckIcons deck;
 
     @SubscribeEvent
     public static void register(RegisterEvent event) {
@@ -42,12 +40,12 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
     }
 
     private BridgeCraneRenderer(BlockEntityRendererProvider.Context context) {
-        models = context.itemModelResolver();
+        deck = new DeckIcons(context.itemModelResolver());
     }
 
     public static final class State extends BlockEntityRenderState {
         final LandingShade shade = new LandingShade();
-        final ItemStackRenderState item = new ItemStackRenderState();
+        ItemStackRenderState item;
         SolidView eye = SolidView.RELATIVE;
         float yaw, run, jaw, tray, size, pitch;
         int layers;
@@ -81,7 +79,7 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
         state.visible = false;
         state.size = 0;
         state.shade.clear();
-        state.item.clear();
+        state.item = null;
         var level = crane.getLevel();
         var pos = crane.getBlockPos();
         if (level == null || pos.getY() > WorkshopCutaway.ceiling()) return;
@@ -122,8 +120,10 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
         if (!state.loaded || !state.near) return;
         var item = crane.cargo();
         if (item.isEmpty()) return;
-        models.updateForTopItem(state.item, item.copyWithCount(1), ItemDisplayContext.FIXED, level, null, 0);
-        if (state.item.isEmpty()) return;
+        int quantity = item.getCount();
+        item.setCount(1);
+        state.item = deck.parcel(item, level);
+        if (state.item == null) return;
         var bounds = state.item.getModelBoundingBox();
         double width = bounds.maxX - bounds.minX;
         double height = bounds.maxY - bounds.minY;
@@ -140,7 +140,7 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
         double heightPx = (state.lieFlat ? depth : height) * state.size;
         state.pitch = (float) heightPx + .125F;
         int fit = Math.max(1, (int) (6.375F / state.pitch));
-        state.layers = !state.detail ? 1 : Math.min(fit, Math.min(5, item.getCount()));
+        state.layers = !state.detail ? 1 : Math.min(fit, Math.min(5, quantity));
     }
 
     @Override

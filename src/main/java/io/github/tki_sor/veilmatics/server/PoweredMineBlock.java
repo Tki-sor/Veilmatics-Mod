@@ -253,6 +253,14 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
             }
             level.updateNeighbourForOutputSignal(pos, this);
         }
+        if (plan instanceof Idle idle) {
+            MineHead.hold(level, pos, switch (idle) {
+                case FULL, OUTLET, SORT_FRONT, SORT_FRONT_FULL, HOPPER_WAIT, HOPPER_DIRECTION -> MineHead.Brake.FRONT;
+                case SORT_TOP, SORT_TOP_FULL -> MineHead.Brake.TOP;
+                case PAUSED, HOPPER_LOCKED -> MineHead.Brake.OFF;
+                default -> MineHead.Brake.RELEASED;
+            });
+        }
         if (plan == Idle.WORLD || plan == Idle.BARREN || spent) return;
         int before = 0;
         if (!(plan instanceof Idle)) {

@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics;
 
 import static io.github.tki_sor.veilmatics.simulation.AssemblyMotion.*;
 
+import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 
@@ -49,10 +50,38 @@ public final class AssemblyMotionTest {
             if (t <= .75f) expect(0,discharge(t));
             if (t == 0 || t == 1) expect(0,joint(t));
         }
+        for (int step = 0; step <= 250; step++) {
+            float t = .75f + step / 1000f;
+            for (var port : Port.values()) {
+                var load = carrier(port, t, false);
+                checkRail(load);
+                for (var socket : Port.values()) {
+                    var cell = carrier(socket, t, true);
+                    checkRail(cell);
+                    float clearance = (load.span()+cell.span())/2 + .1f;
+                    if (Math.abs(load.x()-cell.x()) < clearance && Math.abs(load.z()-cell.z()) < clearance
+                            && Math.abs(load.y()-cell.y()) < .62f)
+                        throw new AssertionError("shared socket collision: " + load + " " + cell);
+                }
+            }
+        }
         expect(0,phase(true,false,1000,0,-3,.5f));
         expect(.25f,phase(true,false,1000,0,200,.5f));
         expect(1,phase(true,false,0,0,200,.5f));
         System.out.println("Assembly: 4,001 twin-arm poses and three drives verified");
+    }
+
+    private static void checkRail(Carrier c) {
+        float edge = c.span() / 2 + .05f;
+        if (c.x()-edge < 0 || c.x()+edge > 16 || c.z()-edge < 0 || c.z()+edge > 16 ||
+                c.y() < 0 || c.y() + .38f > 16)
+            throw new AssertionError("overhanging carrier " + c);
+        if ((c.x()-edge < 1.32f || c.x()+edge > 14.68f) && c.y()-.24f < 5.88f)
+            throw new AssertionError("side rail collision " + c);
+        if (c.z()-edge < 2 && c.y()-.24f < 5.51f)
+            throw new AssertionError("roller collision " + c);
+        if (c.z()+edge > 10.92f && (c.y()-.24f < 8.16f || c.x()+edge > 11.05f))
+            throw new AssertionError("clutch collision " + c);
     }
 
     private static void check(Arm arm) {

@@ -5,7 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.simulation.AssemblyMotion;
-import io.github.tki_sor.veilmatics.simulation.CellMotion;
+import io.github.tki_sor.veilmatics.simulation.AssemblyMotion.Carrier;
 import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -17,7 +17,6 @@ import net.minecraft.util.LightCoordsUtil;
 final class AssemblyWorks {
     private static final int GOLD = 0xFFFFCC78, COPPER = 0xFFC06E3B, DARK = 0xFF192A3B;
     private static final int STEEL = 0xFF66889A, PEARL = 0xFFD6EADB, INK = 0xFF101E2B;
-    private static final int MINT = 0xFF64E1C3, LILAC = 0xFFCBABFF, VIOLET = 0xFF725997;
     private static final AssemblyMotion.Arm LEFT_REST = AssemblyMotion.arm(false, 0);
     private static final AssemblyMotion.Arm RIGHT_REST = AssemblyMotion.arm(true, 0);
 
@@ -41,12 +40,14 @@ final class AssemblyWorks {
         });
         poses.scale(.0625f, .0625f, .0625f);
         poses.translate(-8, 0, -8);
+        var load = s.cassette;
+        float surface = load == null ? 6.045f : load.submit(poses, out, s.lightCoords);
         out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, sink) -> {
             var table = new Table(pose, pose.copy(), sink, s.lightCoords, eye);
             table.indicators(s);
-            table.arm(s.active ? AssemblyMotion.arm(false, s.phase) : LEFT_REST, false, near, detail);
-            table.arm(s.active ? AssemblyMotion.arm(true, s.phase) : RIGHT_REST, true, near, detail);
-            if (s.active && near) table.place(s, detail);
+            table.arm(s.active ? AssemblyMotion.arm(false, s.phase) : LEFT_REST, false, near, detail, surface);
+            table.arm(s.active ? AssemblyMotion.arm(true, s.phase) : RIGHT_REST, true, near, detail, surface);
+            if (load != null) table.place(load, detail, s.phase);
         });
         poses.popPose();
     }
@@ -57,23 +58,21 @@ final class AssemblyWorks {
             LiquidMesh.solid(eye, pose, sink, light, x-w/2, y-h/2, z-d/2, x+w/2, y+h/2, z+d/2, top, sides, INK);
         }
 
-        private void lamp(float x, float y, float z, float w, float h, float d, int rgb, int glow) {
-            LiquidMesh.solid(eye, pose, sink, LightCoordsUtil.lightCoordsWithEmission(light, glow),
-                    x-w/2, y-h/2, z-d/2, x+w/2, y+h/2, z+d/2, rgb, rgb, DARK);
-        }
-
         private void link(float x, float z, float x2, float z2, float y, int plate, boolean detail) {
             scratch.set(pose);
             scratch.translate(x,y,z);
             scratch.rotate(Axis.YP, (float) Math.atan2(x2-x, z2-z));
-            LiquidMesh.volume(scratch, sink, light, -.67f,0,0, .67f,1.02f,AssemblyMotion.LINK, plate,STEEL,DARK);
-            if (detail) {
+            float sin = (x2 - x) / AssemblyMotion.LINK, cos = (z2 - z) / AssemblyMotion.LINK;
+            double u = eye.x() - x, v = eye.z() - z;
+            var local = new SolidView(u*cos - v*sin, eye.y()-y, u*sin + v*cos);
+            LiquidMesh.solid(local, scratch, sink, light, -.67f,0,0, .67f,1.02f,AssemblyMotion.LINK, plate,STEEL,DARK);
+            if (detail && local.y() > 1.02f) {
                 LiquidMesh.cap(scratch, sink, light, -.45f,1.035f,.77f,.36f,3.37f,DARK);
                 LiquidMesh.cap(scratch, sink, light, -.34f,1.051f,.92f,-.12f,3.23f,GOLD);
             }
         }
 
-        private void arm(AssemblyMotion.Arm arm, boolean right, boolean near, boolean detail) {
+        private void arm(AssemblyMotion.Arm arm, boolean right, boolean near, boolean detail, float surface) {
             float sx = arm.anchorX(), sz = AssemblyMotion.SHOULDER_Z;
             float ex = arm.elbowX(), ez = arm.elbowZ();
             float x = arm.jawX(), y = arm.jawY(), z = arm.jawZ();
@@ -84,6 +83,8 @@ final class AssemblyWorks {
             box(x,10.63f,z,1.61f,2.22f,1.78f,top,metal);
             box(sx,12.52f,sz,1.87f,1.65f,1.87f,metal,DARK);
             if (!near) return;
+            float pinch = Math.clamp((8.32f - y) / 1.68f, 0f, 1f);
+            y += pinch * (surface - 6.045f);
             box(ex,13.25f,ez,1.58f,.58f,1.61f,top,metal);
             box(x,(y+9.55f)/2,z,.65f,9.55f-y,.74f,PEARL,STEEL);
             box(x,y+.22f,z,1.35f,.56f,1.11f,top,metal);
@@ -95,51 +96,38 @@ final class AssemblyWorks {
             }
         }
 
-        private void place(VesselRenderer.State s, boolean detail) {
-            float p = s.phase;
-            if (p <= .01f || p >= .987f) return;
-            float edge = s.ejecting ? AssemblyMotion.discharge(p) : 0;
-            float press = AssemblyMotion.joint(p);
-            var side = Port.product(s.outlets);
-            float x = 8 + side.x * 6.42f * edge;
-            float y = 6.06f + .62f * (1 - press) + edge * (side.y > 0 ? 8.11f : side.y < 0 ? -5.71f : .77f);
-            float z = 6.26f + (1.74f + side.z * 6.47f) * edge;
-            int family = s.recipe;
-            boolean crystal = family == 1 || family == 4;
-            boolean iron = family == 2 || family == 6;
-            boolean split = s.quartet && p > .51f;
-            int upper = crystal ? LILAC : iron ? PEARL : GOLD;
-            int sideColor = crystal ? VIOLET : iron ? STEEL : COPPER;
-            // The four-die operation uses an actual charged cell, not four fake grid draws.
-            box(x,y-.30f,z,3.10f,.48f,2.93f,STEEL,DARK);
-            if (split) {
-                for (int i = 0; i < 4; i++)
-                    box(x+(i%2-.5f)*1.46f,y+.18f,z+(i/2-.5f)*1.32f,1.15f,.51f,1.04f,LILAC,VIOLET);
-                if (edge > 0) {
-                    var empty = Port.residue(s.outlets);
-                    box(8+empty.x*6.36f*edge, 8.21f+empty.y*6.7f*edge,
-                            10.02f + (empty.z*6.41f - 2.02f)*edge,1.47f,.69f,1.01f,PEARL,STEEL);
-                }
-            } else {
-                box(x,y+.13f,z,2.53f,.46f,2.18f,p < .45f ? PEARL : upper,p < .45f ? STEEL : sideColor);
+        private void carrier(Carrier c, float originX, float originZ) {
+            float x = c.x(), z = c.z(), y = c.y();
+            // Only the rear route spans the tall clutch. Side and front
+            // skids stay on the deck, leaving the return lane unobstructed.
+            if (z > originZ) {
+                float rise = y - 5.64f;
+                box(originX,5.42f+rise/2,originZ,.74f,rise,.74f,STEEL,DARK);
+                box(x,y-.29f,(z+originZ)/2,.69f,.17f,z-originZ+.69f,STEEL,DARK);
+            } else if (y > 5.67f) {
+                float rise = y - 5.12f;
+                box(x,4.9f+rise/2,z,.74f,rise,.74f,STEEL,DARK);
             }
-            if (!detail) return;
-            if (crystal && p < .61f) {
-                float down = CellMotion.eased(p, .12f, .46f);
-                float height = 10.33f - 3.68f * down;
-                box(8,height,6.26f,1.13f,1.38f,1.13f,LILAC,VIOLET);
-                lamp(8,height+.67f,6.26f,.72f,.31f,.67f,0xFFF4DEFF,6);
+            box(x,y-.13f,z,c.span()+.1f,.22f,c.span()+.1f,STEEL,DARK);
+        }
+
+        private void place(AssemblyLoad.Frame load, boolean detail, float phase) {
+            var plate = load.plate();
+            carrier(plate, 8, 6.26f);
+            if (load.returnTrack() != null) carrier(load.returnTrack(), 10.31f, 9.12f);
+            if (load.item() == null) {
+                // A single silhouette replaces the detailed contents at workshop distance.
+                box(plate.x(),plate.y()+.12f,plate.z(),plate.span()*.84f,.23f,plate.span()*.72f,
+                        load.formed() ? PEARL : GOLD, load.formed() ? STEEL : COPPER);
             }
-            if (press > .02f) {
-                // Only during contact: four etched arcs lead into the die.
-                for (int i = 0; i < 4; i++) {
-                    scratch.set(pose);
-                    scratch.translate(8,5.51f,6.26f);
-                    scratch.rotate(Axis.YP, (i + p * 2f) * 1.5707964f);
-                    int tint = LightCoordsUtil.lightCoordsWithEmission(light, Math.round(press*9));
-                    LiquidMesh.cap(scratch, sink, tint, -1.61f,0,2.43f,1.63f,2.83f,crystal ? LILAC : MINT);
-                    LiquidMesh.cap(scratch, sink, tint, -.27f,0,2.90f,.27f,3.35f,PEARL);
-                }
+            if (!detail || eye.y() <= 5.46f) return;
+            float contact = AssemblyMotion.joint(phase);
+            if (contact <= .03f) return;
+            int lit = LightCoordsUtil.lightCoordsWithEmission(light, Math.round(6 * contact));
+            for (int side = -1; side <= 1; side += 2) {
+                float x = 8 + side * 2.13f;
+                LiquidMesh.cap(pose, sink, lit, x-.18f,5.46f,6.26f-contact,
+                        x+.18f,6.26f+contact,RunLight.WORK.still().side());
             }
         }
 

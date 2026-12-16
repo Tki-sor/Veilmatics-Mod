@@ -13,13 +13,10 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.world.item.ItemDisplayContext;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -32,7 +29,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 /// brass teeth show the batch setting; teal enamel identifies a discharge.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 public final class RopeLoaderRenderer implements BlockEntityRenderer<RopeLoaderEntity, RopeLoaderRenderer.State> {
-    private final ItemModelResolver models;
+    private final DeckIcons deck;
 
     @SubscribeEvent
     public static void register(RegisterEvent event) {
@@ -41,11 +38,11 @@ public final class RopeLoaderRenderer implements BlockEntityRenderer<RopeLoaderE
     }
 
     private RopeLoaderRenderer(BlockEntityRendererProvider.Context context) {
-        models = context.itemModelResolver();
+        deck = new DeckIcons(context.itemModelResolver());
     }
 
     public static final class State extends BlockEntityRenderState {
-        final ItemStackRenderState icon = new ItemStackRenderState();
+        ItemStackRenderState icon;
         SolidView eye = SolidView.RELATIVE;
         boolean active, loaded, near, receiver;
         int goal, count, lane;
@@ -63,7 +60,7 @@ public final class RopeLoaderRenderer implements BlockEntityRenderer<RopeLoaderE
             Vec3 camera, ModelFeatureRenderer.CrumblingOverlay overlay) {
         BlockEntityRenderer.super.extractRenderState(table, s, partial, camera, overlay);
         s.active = false;
-        s.icon.clear();
+        s.icon = null;
         var level = table.getLevel();
         var pos = table.getBlockPos();
         if (level == null || pos.getY() > WorkshopCutaway.ceiling()) return;
@@ -91,7 +88,7 @@ public final class RopeLoaderRenderer implements BlockEntityRenderer<RopeLoaderE
         s.needle = (Math.abs(travelling - s.count) > .001F ? RunLight.WORK
                 : s.loaded && (s.receiver || s.count >= s.goal) ? RunLight.FULL : RunLight.IDLE).still();
         if (s.loaded && table.article() != Items.AIR)
-            models.updateForTopItem(s.icon, new ItemStack(table.article()), ItemDisplayContext.FIXED, level, null, 0);
+            s.icon = deck.icon(table.article(), level);
     }
 
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
@@ -140,7 +137,7 @@ public final class RopeLoaderRenderer implements BlockEntityRenderer<RopeLoaderE
                 LiquidMesh.solid(eye,p,m,light,x+.17F,2.65F,10.27F,x+1.51F,gauge+.33F,11.18F,brass,cu,umber);
             }
         });
-        if (!state.icon.isEmpty()) {
+        if (state.icon != null) {
             float t = state.placing;
             if (t == 1 || !receiver && state.count > 1) {
                 poses.pushPose();

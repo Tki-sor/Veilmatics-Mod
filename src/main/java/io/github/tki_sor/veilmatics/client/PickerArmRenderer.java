@@ -19,12 +19,9 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.world.item.ItemDisplayContext;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -42,17 +39,17 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
     private static final KineticSkin PIN = cut(0, 0, 8, 8), RING = cut(8, 0, 16, 8);
     private static final KineticSkin NAVY = cut(0, 8, 8, 12), STEEL = cut(0, 12, 8, 16);
     private static final KineticSkin ENAMEL = cut(8, 8, 16, 11), BRASS = cut(8, 12, 16, 15);
-    private final ItemModelResolver models;
+    private final DeckIcons icons;
 
     @SubscribeEvent public static void register(RegisterEvent event) {
         event.register(ClientRegistries.BLOCK_ENTITY_RENDERER, ContentRegistry.PICKER_SERVO.getId(),
                 () -> (BlockEntityRendererProvider<PickerArmEntity, State>) PickerArmRenderer::new);
     }
 
-    private PickerArmRenderer(BlockEntityRendererProvider.Context context) { models = context.itemModelResolver(); }
+    private PickerArmRenderer(BlockEntityRendererProvider.Context context) { icons = new DeckIcons(context.itemModelResolver()); }
 
     public static final class State extends BlockEntityRenderState {
-        final ItemStackRenderState cargo = new ItemStackRenderState(), sample = new ItemStackRenderState();
+        @Nullable ItemStackRenderState cargo, sample;
         GripperMotion.Pose pose, opposing;
         float front, contactAge;
         Tip pickup, release;
@@ -123,12 +120,8 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
         state.lamp = signal.at(now, partial, pos);
         // A rejection before pickup does not strand anything in the jaws.
         state.wrist = signal == RunLight.BLOCKED && !closed ? RunLight.IDLE.still() : state.lamp;
-        state.cargo.clear();
-        state.sample.clear();
-        if (state.near && closed) models.updateForTopItem(state.cargo, new ItemStack(arm.carrying()),
-                ItemDisplayContext.FIXED, level, null, 0);
-        if (state.detailed && arm.pattern() != Items.AIR) models.updateForTopItem(state.sample, new ItemStack(arm.pattern()),
-                ItemDisplayContext.FIXED, level, null, 0);
+        state.cargo = state.near && closed ? icons.icon(arm.carrying(), level) : null;
+        state.sample = state.detailed && arm.pattern() != Items.AIR ? icons.icon(arm.pattern(), level) : null;
     }
 
     /// After arrival, keep the settled item exactly in its real pocket.
@@ -192,7 +185,7 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
             if (pickup != null) contact(m, out, light, front, age, pickup, false);
             if (release != null) contact(m, out, light, front, age, release, true);
         });
-        if (!state.sample.isEmpty()) {
+        if (state.sample != null) {
             poses.translate(0, 4.83F, 6.43F);
             CarriedPart.hold(state.sample, poses, collector, light, 2.2F, .6F, 25);
         }
@@ -216,7 +209,7 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
         }
         wrist(poses, collector, light, state.rotary, state.pose, state.near, state.detailed,
                 second == null ? state.wrist : null);
-        if (!state.cargo.isEmpty()) CarriedPart.hold(state.cargo, poses, collector, light, 2.65F, 1.65F, 12);
+        if (state.cargo != null) CarriedPart.hold(state.cargo, poses, collector, light, 2.65F, 1.65F, 12);
         poses.popPose();
     }
 

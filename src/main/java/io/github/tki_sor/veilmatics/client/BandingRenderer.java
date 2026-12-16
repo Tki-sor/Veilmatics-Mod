@@ -13,7 +13,6 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -21,7 +20,6 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.Item;
 import io.github.tki_sor.veilmatics.simulation.BandingCycle;
-import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
@@ -29,24 +27,24 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.registries.RegisterEvent;
+import org.jspecify.annotations.Nullable;
 
 /// The jaw travels only after a paid stroke. The arm can remain shut for
 /// a disconnected second stroke: no client clock drives the machine itself.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 public final class BandingRenderer implements BlockEntityRenderer<BandingEntity, BandingRenderer.State> {
     private static final float DECK = 5.59F, SAFE = 9.64F, CONTACT = .6F;
-    private final ItemModelResolver models;
+    private final DeckIcons icons;
 
     @SubscribeEvent public static void register(RegisterEvent event) {
         event.register(ClientRegistries.BLOCK_ENTITY_RENDERER, ContentRegistry.BANDING_DRIVE.getId(),
                 () -> (BlockEntityRendererProvider<BandingEntity, State>) BandingRenderer::new);
     }
 
-    private BandingRenderer(BlockEntityRendererProvider.Context context) { models = context.itemModelResolver(); }
+    private BandingRenderer(BlockEntityRendererProvider.Context context) { icons = new DeckIcons(context.itemModelResolver()); }
 
     public static final class State extends BlockEntityRenderState {
-        final ItemStackRenderState pile = new ItemStackRenderState();
-        final ItemStackRenderState label = new ItemStackRenderState();
+        @Nullable ItemStackRenderState pile, label;
         Direction facing;
         RunLight.Lens motor, outlet;
         SolidView eye = SolidView.RELATIVE;
@@ -66,8 +64,6 @@ public final class BandingRenderer implements BlockEntityRenderer<BandingEntity,
         BlockEntityRenderer.super.extractRenderState(machine, state, partial, camera, overlay);
         var level = machine.getLevel();
         var pos = machine.getBlockPos();
-        state.pile.clear();
-        state.label.clear();
         state.visible = level != null && pos.getY() <= WorkshopCutaway.ceiling();
         if (!state.visible) return;
         state.facing = machine.getBlockState().getValue(BandingBlock.FACING);
@@ -100,14 +96,11 @@ public final class BandingRenderer implements BlockEntityRenderer<BandingEntity,
             default -> state.motor;
         };
         Item material = machine.material();
-        if (machine.pallet() != Items.AIR) {
-            var load = state.wrapped && material != Items.AIR
-                    ? ParcelItem.seal(new ItemStack(material, machine.quantity())) : new ItemStack(machine.pallet());
-            models.updateForTopItem(state.pile, load, ItemDisplayContext.FIXED, level, null, 0);
-        }
+        state.pile = machine.pallet() == Items.AIR ? null : state.wrapped && material != Items.AIR
+                ? icons.parcel(ParcelItem.seal(new ItemStack(material, machine.quantity())), level)
+                : icons.icon(machine.pallet(), level);
         Item sample = material == Items.AIR ? machine.sample() : material;
-        if (sample != Items.AIR && state.detail)
-            models.updateForTopItem(state.label, new ItemStack(sample), ItemDisplayContext.FIXED, level, null, 0);
+        state.label = sample != Items.AIR && state.detail ? icons.icon(sample, level) : null;
     }
 
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector collector, CameraRenderState camera) {
@@ -120,7 +113,7 @@ public final class BandingRenderer implements BlockEntityRenderer<BandingEntity,
         poses.translate(-8, 0, -8);
         int light = state.lightCoords;
         float surface = SAFE - .43F;
-        if (!state.pile.isEmpty()) {
+        if (state.pile != null) {
             poses.pushPose();
             poses.translate(8, DECK, state.position);
             surface = DECK + CarriedPart.bed(state.pile, poses, collector, light, state.wrapped ? 5.68F : 5.4F,
@@ -153,7 +146,7 @@ public final class BandingRenderer implements BlockEntityRenderer<BandingEntity,
                         3.2F + 9.6F * filled, 1.91F, .12F, tray.top(), tray.side(), tray.shade());
             }
         });
-        if (!state.label.isEmpty()) {
+        if (state.label != null) {
             poses.pushPose();
             poses.translate(1.8F, 10.2F, 3.68F);
             poses.rotateDegrees(Axis.YP, 180);

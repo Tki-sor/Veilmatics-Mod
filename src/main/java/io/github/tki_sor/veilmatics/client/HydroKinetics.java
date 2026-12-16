@@ -66,6 +66,8 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         float yaw, pitch, turns, head, discharge;
         int lamp, releaseMb, ore;
         RunLight.Lens waterLens = RunLight.OFF.still();
+        RunLight.Lens hoistLens = RunLight.OFF.still();
+        MineHead.Brake brake = MineHead.Brake.RELEASED;
         boolean inletStop, runnerStop;
         SolidView eye = SolidView.RELATIVE;
     }
@@ -161,6 +163,13 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
             state.turns = skip.phase(now, partial);
             state.discharge = skip.release(now, partial);
             state.ore = skip.units(now);
+            state.brake = skip.brake();
+            RunLight hoist = switch (state.brake) {
+                case RELEASED -> skip.current(now) ? RunLight.WORK : RunLight.IDLE;
+                case OFF -> RunLight.OFF;
+                case FRONT, TOP -> RunLight.BLOCKED;
+            };
+            state.hoistLens = hoist.at(now, partial, pos);
         } else if (entity instanceof SupplyYokeBlock.ContactSet contacts) {
             state.yaw = yaw(block.getValue(SupplyYokeBlock.FACING));
             state.lamp = block.getValue(SupplyYokeBlock.LIVE);

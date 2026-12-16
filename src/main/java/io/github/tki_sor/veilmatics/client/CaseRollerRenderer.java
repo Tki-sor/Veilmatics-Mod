@@ -12,13 +12,10 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.Direction;
-import net.minecraft.world.item.ItemDisplayContext;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -30,17 +27,17 @@ import org.jspecify.annotations.Nullable;
 /// Press the clasp on the same beat as the committed transfer. No decorative cargo in an idle lane.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 public final class CaseRollerRenderer implements BlockEntityRenderer<CaseRollerEntity, CaseRollerRenderer.State> {
-    private final ItemModelResolver models;
+    private final DeckIcons icons;
 
     @SubscribeEvent public static void register(RegisterEvent event) {
         event.register(ClientRegistries.BLOCK_ENTITY_RENDERER, ContentRegistry.ROLLER_DRUM.getId(),
                 () -> (BlockEntityRendererProvider<CaseRollerEntity, State>) CaseRollerRenderer::new);
     }
 
-    private CaseRollerRenderer(BlockEntityRendererProvider.Context context) { models = context.itemModelResolver(); }
+    private CaseRollerRenderer(BlockEntityRendererProvider.Context context) { icons = new DeckIcons(context.itemModelResolver()); }
 
     public static final class State extends BlockEntityRenderState {
-        final ItemStackRenderState parcel = new ItemStackRenderState();
+        @Nullable ItemStackRenderState parcel;
         Direction front, source, outlet, loose;
         @Nullable Direction stopped;
         RunLight.Lens lamp;
@@ -77,7 +74,6 @@ public final class CaseRollerRenderer implements BlockEntityRenderer<CaseRollerE
         state.source = table.origin();
         state.outlet = table.outlet();
         state.loose = table.loosePort();
-        state.parcel.clear();
         long now = level.getGameTime();
         state.time = table.phase() != CaseRollerEntity.Phase.SENT || table.movedAt() == Long.MIN_VALUE ? 1 :
                 Math.clamp((now - table.movedAt() + partial) / CaseRollerEntity.INTERVAL, 0F, 1F);
@@ -89,8 +85,8 @@ public final class CaseRollerRenderer implements BlockEntityRenderer<CaseRollerE
             default -> RunLight.IDLE;
         };
         state.lamp = motor.at(now, partial, pos);
-        if (state.detail && state.time < 1 && table.sample() != Items.AIR)
-            models.updateForTopItem(state.parcel, new ItemStack(table.sample()), ItemDisplayContext.FIXED, level, null, 0);
+        state.parcel = state.detail && state.time < 1 && table.sample() != Items.AIR
+                ? icons.icon(table.sample(), level) : null;
     }
 
     /// Only expose the part of each run visible inside the open throat.
@@ -171,7 +167,7 @@ public final class CaseRollerRenderer implements BlockEntityRenderer<CaseRollerE
             });
             poses.popPose();
         }
-        if (!state.parcel.isEmpty() && (opening ? t > .70F : t < .30F)) {
+        if (state.parcel != null && (opening ? t > .70F : t < .30F)) {
             float travel = opening ? ease((t - .70F) / .30F) : 1 - ease(t / .27F);
             shift(poses, front, state.loose, travel, true);
             poses.translate(0, 8.28F + .86F * travel, 0);

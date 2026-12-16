@@ -25,6 +25,24 @@ public final class AssemblyMotion {
 
     public static float discharge(float t) { return CellMotion.eased(t, .75f, .975f); }
 
+    /// The return socket is on its own track. Even if both ports share a
+    /// face, the empty cell trails the chip cassette rather than crossing it.
+    public record Carrier(float x, float y, float z, float span) {}
+
+    public static Carrier carrier(CellMotion.Port port, float p, boolean returning) {
+        float advance = returning ? CellMotion.eased(p, .86f, .99f) : discharge(p);
+        float x = returning ? 10.31f : 8;
+        float z = returning ? 9.12f : 6.26f;
+        float y = 5.66f;
+        if (port.y != 0) y += (port.y > 0 ? 9.38f : -5) * advance;
+        else if (port.z > 0) y += 2.92f * CellMotion.eased(advance, 0, returning ? .16f : .29f);
+        else if (port.x != 0) y += .56f * CellMotion.eased(advance, .2f, .65f);
+        else y += .22f * CellMotion.eased(advance, 0, .5f);
+        if (port.x != 0) x += ((port.x > 0 ? 15 : 1) - x) * advance;
+        if (port.z != 0) z += ((port.z > 0 ? 15 : 1) - z) * advance;
+        return new Carrier(x, y, z, returning ? 1.28f : 3.14f - 1.36f * advance);
+    }
+
     public record Arm(float anchorX, float elbowX, float elbowZ, float jawX, float jawY, float jawZ) {}
 
     /// Equal-length links. Solve for the outward elbow so the table remains open

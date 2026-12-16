@@ -3,31 +3,29 @@ package io.github.tki_sor.veilmatics.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.level.Level;
 
 /// The process key is a sample pinned on the stationary right-hand cheek.
 /// Scale the baked bounds, rather than the inventory sprite: one model can
 /// represent an ingot, a three-dimensional barrel or a thin plate.
 final class LandingTicket {
-    private final ItemStackRenderState sample = new ItemStackRenderState();
+    private ItemStackRenderState sample;
     private float yaw, size;
     private double x, y, z;
     private boolean turn;
 
     void clear() {
-        sample.clear();
+        sample = null;
         size = 0;
     }
 
-    void extract(Item item, ItemModelResolver resolver, Level level, Direction side) {
-        resolver.updateForTopItem(sample, item.getDefaultInstance(), ItemDisplayContext.FIXED, level, null, 0);
-        if (sample.isEmpty()) return;
+    void extract(Item item, DeckIcons deck, Level level, Direction side) {
+        sample = deck.parcel(item.getDefaultInstance(), level);
+        if (sample == null) return;
         var bounds = sample.getModelBoundingBox();
         double dx = bounds.maxX - bounds.minX;
         double dy = bounds.maxY - bounds.minY;
