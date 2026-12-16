@@ -199,7 +199,7 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
             if (port.getValue(HopperBlock.FACING) != Direction.DOWN) return Component.translatable(STATUS + "hopper_direction");
             return Component.translatable(SITE + "hopper", head.getY(), direction);
         }
-        if (!port.isAir() && !port.is(Blocks.BARREL)) return Component.translatable(SITE + "barrel", direction);
+        if (!port.isAir() && !WorksCrateBlock.accepts(port)) return Component.translatable(SITE + "barrel", direction);
         return Component.translatable(SITE + "clear", head.getY(), direction);
     }
 
@@ -306,7 +306,7 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
         private static boolean sameBarrel(ServerLevel level, BlockPos outlet, Container expected) {
             if (!available(level, outlet)) return false;
             var state = PowerCableBlock.loaded(level, outlet);
-            if (state == null || !state.is(Blocks.BARREL)) return false;
+            if (state == null || !WorksCrateBlock.accepts(state)) return false;
             var barrel = TransportBlockEntity.present(level, outlet);
             return barrel != null && barrel.getBlockState() == state && barrel.getLevel() == level
                     && barrel.getBlockPos().equals(outlet) && TransportBlockEntity.storage(level, barrel) == expected;
@@ -454,7 +454,7 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
             var blocked = drop.blocked(level, outlet, port);
             return blocked == null ? drop : blocked;
         }
-        if (!port.is(Blocks.BARREL)) return sorting ? Idle.SORT_FRONT : Idle.OUTLET;
+        if (!WorksCrateBlock.accepts(port)) return sorting ? Idle.SORT_FRONT : Idle.OUTLET;
         var barrel = MechanicalPressBlock.inventoryAtActivePort(level, outlet, port);
         if (barrel == null) return sorting ? Idle.SORT_FRONT : Idle.OUTLET;
         var output = new Batch(level);
@@ -465,7 +465,7 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
             if (!level.isInWorldBounds(upper)) return Idle.SORT_TOP;
             if (!available(level, upper)) return Idle.UNLOADED;
             var topPort = level.getBlockState(upper);
-            if (!topPort.is(Blocks.BARREL)) return Idle.SORT_TOP;
+            if (!WorksCrateBlock.accepts(topPort)) return Idle.SORT_TOP;
             var top = MechanicalPressBlock.inventoryAtActivePort(level, upper, topPort);
             if (top == null || top == barrel || top.getClass() != BarrelBlockEntity.class) return Idle.SORT_TOP;
             sorted = SortedOutput.of(state.getValue(SORTING_ROUTE), lode.material(), amount);
@@ -505,7 +505,7 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
     private static boolean hasOtherNugget(ServerLevel level, BlockPos port, Player player, Item other) {
         if (!player.isAlive() || !canOperate(level, port, player)) return false;
         var state = PowerCableBlock.loaded(level, port);
-        if (state == null || !state.is(Blocks.BARREL)) return false;
+        if (state == null || !WorksCrateBlock.accepts(state)) return false;
         return MechanicalPressBlock.inventoryAtActivePort(level, port, state) instanceof BarrelBlockEntity barrel
                 && barrel.getClass() == BarrelBlockEntity.class && barrel.getLevel() == level
                 && barrel.getBlockPos().equals(port) && barrel.canOpen(player)
@@ -534,7 +534,7 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
     }
 
     private static boolean barrelSample(ItemStack stack) {
-        return stack.is(Items.BARREL) && stack.getComponentsPatch().isEmpty();
+        return WorksCrateBlock.accepts(stack) && stack.getComponentsPatch().isEmpty();
     }
 
     /// 井和升级压机共用的那一只桶只转桶口，保留原方块实体。
@@ -547,7 +547,7 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
                 || !press.getValue(MechanicalPressBlock.UPGRADED)
                 || MechanicalPressBlock.intake(level, port.relative(front), press.getValue(MechanicalPressBlock.FACING))
                         != front.getOpposite()
-                || outlet == null || !outlet.is(Blocks.BARREL) || outlet.getValue(BarrelBlock.OPEN)
+                || outlet == null || !WorksCrateBlock.accepts(outlet) || outlet.getValue(BarrelBlock.OPEN)
                 || !stoppedMainBore(level, pos, state)
                 || !(MechanicalPressBlock.inventoryAtActivePort(level, port, outlet) instanceof BarrelBlockEntity barrel)
                 || barrel.getClass() != BarrelBlockEntity.class || barrel.getLevel() != level

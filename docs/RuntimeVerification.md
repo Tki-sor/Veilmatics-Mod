@@ -31,6 +31,8 @@ sha256sum --check /path/to/Veilmatics-Mod/docs/CurseMaven.sha256
 
 应有十个文件全部通过。若从 CurseForge 手动下载，文件名通常与表中一致、与清单不同；按上表中的项目和文件编号对应核对，不要把缺文件当作校验成功。配置或文件编号变化后，需要重新核对。
 
+从空目录重建测试副本时，可在仓库根目录执行 `python3 tools/stage_runtime.py build/test-mods --fetch`（Python 3.10+）。脚本先将清单与 Gradle 的默认坐标逐项核对，只下载缺失项，校验后才放进指定目录。同名文件若内容不符会停止，不覆盖。去掉 `--fetch` 即完全离线检查。请用独立测试目录，避免把不同文件名的同一模组装进实例两次。
+
 ### 加载器
 
 另行读取 NeoForge Maven 发布的同名 `.sha256`，与下载文件分别计算的结果一致。这里不含安装器生成的本地补丁产物。

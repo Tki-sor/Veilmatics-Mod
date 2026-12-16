@@ -162,11 +162,11 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
         var port = level.getBlockState(outlet);
         if (port.getBlock() instanceof FluidPipeBlock || port.getBlock() instanceof ProcessBuffer.Host)
             return supplyLine(level, pos, pump, intent, ports, intake, outlet);
-        if (back.isAir() && port.is(Blocks.BARREL))
+        if (back.isAir() && WorksCrateBlock.accepts(port))
             return sharedTank(level, pos, pump, intake, outlet, intent);
-        if (!back.is(Blocks.BARREL)) return Phase.INPUT;
+        if (!WorksCrateBlock.accepts(back)) return Phase.INPUT;
         if (TransportBlockEntity.paired(port)) return twinTank(level, pos, pump, intake, outlet, intent, viewer);
-        if (!port.is(Blocks.BARREL)) return Phase.OUTLET;
+        if (!WorksCrateBlock.accepts(port)) return Phase.OUTLET;
         var rear = MechanicalPressBlock.inventory(level, intake);
         if (rear == null) return Phase.INPUT;
         SlotChange take = MechanicalPressBlock.findInput(rear, Items.BUCKET.getDefaultInstance());
@@ -298,7 +298,7 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
         private static @Nullable BarrelBlockEntity barrel(ServerLevel level, BlockPos pos) {
             if (!PowerCableBlock.activePosition(level, pos)) return null;
             var state = level.getBlockState(pos);
-            return state.is(Blocks.BARREL)
+            return WorksCrateBlock.accepts(state)
                     && MechanicalPressBlock.inventoryAtActivePort(level, pos, state) instanceof BarrelBlockEntity barrel
                     && barrel.getClass() == BarrelBlockEntity.class && barrel.getLevel() == level
                     && barrel.getBlockPos().equals(pos) ? barrel : null;

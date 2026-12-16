@@ -710,7 +710,7 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
 
     private static @Nullable Container cableBarrelAtActivePort(ServerLevel level, BlockPos port) {
         var state = level.getBlockState(port);
-        if (!state.is(Blocks.BARREL)) return null;
+        if (!WorksCrateBlock.accepts(state)) return null;
         var box = MechanicalPressBlock.inventoryAtActivePort(level, port, state);
         return barrelAt(level, port, box) ? box : null;
     }
@@ -891,7 +891,7 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
 
     private static boolean barrelAt(ServerLevel level, BlockPos port, @Nullable Container box) {
         return box instanceof BarrelBlockEntity barrel && barrel.getClass() == BarrelBlockEntity.class
-                && barrel.getBlockState().is(Blocks.BARREL) && barrel.getLevel() == level && port.equals(barrel.getBlockPos());
+                && WorksCrateBlock.accepts(barrel.getBlockState()) && barrel.getLevel() == level && port.equals(barrel.getBlockPos());
     }
 
     /// 装匣最后写前桶。制片的最后两槽依次是前桶的一片晶片和右桶的一粒铜。

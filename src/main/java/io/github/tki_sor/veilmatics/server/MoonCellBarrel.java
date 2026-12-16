@@ -5,7 +5,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import org.jspecify.annotations.Nullable;
 
@@ -29,7 +28,7 @@ record MoonCellBarrel(String phase, int from, int to, @Nullable Runnable exchang
     }
 
     private static MoonCellBarrel plan(ServerLevel level, BlockPos pos, Container box, ItemStack take, ItemStack give) {
-        if (!(box instanceof BarrelBlockEntity barrel) || !barrel.getBlockState().is(Blocks.BARREL)
+        if (!(box instanceof BarrelBlockEntity barrel) || !WorksCrateBlock.accepts(barrel.getBlockState())
                 || barrel.getClass() != BarrelBlockEntity.class
                 || barrel.getLevel() != level || !pos.equals(barrel.getBlockPos())) return new MoonCellBarrel("cell_barrel");
 

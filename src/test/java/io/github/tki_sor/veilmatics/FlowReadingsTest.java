@@ -11,6 +11,7 @@ public final class FlowReadingsTest {
 
     public static void main(String[] args) {
         glass();
+        io.github.tki_sor.veilmatics.simulation.GlassMotionTest.run();
         branchMeter();
         coverage();
         int mapped = 0;

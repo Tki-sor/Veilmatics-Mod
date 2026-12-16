@@ -19,6 +19,8 @@ import io.github.tki_sor.veilmatics.server.SurgeTankBlock;
 import io.github.tki_sor.veilmatics.server.PipeStandBlock;
 import io.github.tki_sor.veilmatics.server.ServiceDeckBlock;
 import io.github.tki_sor.veilmatics.server.WorkLampBlock;
+import io.github.tki_sor.veilmatics.server.InsetLampBlock;
+import io.github.tki_sor.veilmatics.server.WorksCrateBlock;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
 import io.github.tki_sor.veilmatics.server.RockCondenserBlock;
 import io.github.tki_sor.veilmatics.server.ShaftClutchBlock;
@@ -226,6 +228,14 @@ public final class ContentRegistry {
             p -> machine(p).noOcclusion().lightLevel(state -> state.getValue(WorkLampBlock.LIT) ? 14 : 0));
     public static final DeferredItem<BlockItem> WORK_LAMP_ITEM = ITEMS.registerSimpleBlockItem(WORK_LAMP);
 
+    public static final DeferredBlock<WorksCrateBlock> WORKS_CRATE = BLOCKS.registerBlock(
+            "works_crate", WorksCrateBlock::new, ContentRegistry::machine);
+    public static final DeferredItem<BlockItem> WORKS_CRATE_ITEM = ITEMS.registerSimpleBlockItem(WORKS_CRATE);
+    public static final DeferredBlock<InsetLampBlock> INSET_LAMP = BLOCKS.registerBlock(
+            "inset_lamp", InsetLampBlock::new,
+            p -> machine(p).lightLevel(state -> state.getValue(WorkLampBlock.LIT) ? 11 : 0));
+    public static final DeferredItem<BlockItem> INSET_LAMP_ITEM = ITEMS.registerSimpleBlockItem(INSET_LAMP);
+
     public static final DeferredBlock<FluidPipeBlock> FLUID_PIPE = BLOCKS.registerBlock(
             "fluid_pipe", FluidPipeBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> FLUID_PIPE_ITEM = ITEMS.registerSimpleBlockItem(FLUID_PIPE);
@@ -284,6 +294,8 @@ public final class ContentRegistry {
                     output.accept(SERVICE_DECK_ITEM.get());
                     output.accept(GUARD_RAIL_ITEM.get());
                     output.accept(WORK_LAMP_ITEM.get());
+                    output.accept(INSET_LAMP_ITEM.get());
+                    output.accept(WORKS_CRATE_ITEM.get());
                     output.accept(FLUID_PIPE_ITEM.get());
                     output.accept(SURGE_TANK_ITEM.get());
                     output.accept(ROCK_CONDENSER_ITEM.get());
@@ -307,6 +319,7 @@ public final class ContentRegistry {
                 })
                 .build());
 
+        modBus.addListener(WorksCrateBlock::registerBarrel);
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
         ENTITIES.register(modBus);

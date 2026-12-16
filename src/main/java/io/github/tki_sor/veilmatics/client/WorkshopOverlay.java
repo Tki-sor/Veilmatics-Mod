@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.client;
 
+import io.github.tki_sor.veilmatics.server.WorksCrateBlock;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock.Slope;
@@ -259,8 +260,8 @@ public final class WorkshopOverlay {
             }
         } else {
             Gizmos.cuboid(pos, style).setAlwaysOnTop();
-            if (state.is(Blocks.BARREL) || state.is(Blocks.CRAFTER) && state.hasProperty(BlockStateProperties.ORIENTATION)) {
-                var front = state.is(Blocks.BARREL) ? state.getValue(BlockStateProperties.FACING)
+            if (WorksCrateBlock.accepts(state) || state.is(Blocks.CRAFTER) && state.hasProperty(BlockStateProperties.ORIENTATION)) {
+                var front = WorksCrateBlock.accepts(state) ? state.getValue(BlockStateProperties.FACING)
                         : state.getValue(BlockStateProperties.ORIENTATION).front();
                 if (front.getAxis().isHorizontal()) facingArrow(center, front, style.stroke());
                 else verticalArrow(center, front, style.stroke());
