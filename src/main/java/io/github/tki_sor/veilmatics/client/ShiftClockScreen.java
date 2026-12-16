@@ -36,7 +36,8 @@ public final class ShiftClockScreen extends AbstractContainerScreen<ShiftClockMe
     private static final int WHEEL = 10, COLUMN = 20, BINS = ShiftBook.BINS;
     private static final int BRIGHT = 0xffffe6b0, MINT = 0xff81ecb9, MUTED = 0xff99aead;
     private static final int INK = 0xff523c30, BRICK = 0xffb13923, BLUE = 0xff163b58;
-    private int draft = 20, session = -1, knownGoal, action, order, from = -1, to = -1;
+    private final ShiftPunches punches;
+    private int focus, draft = 20, session = -1, knownGoal, action, order, from = -1, to = -1;
     private int hover, issue, lastItem = -1, lastStation = -1;
     private boolean compare = true, dragging;
     private long entered, received, armUntil;
@@ -45,6 +46,7 @@ public final class ShiftClockScreen extends AbstractContainerScreen<ShiftClockMe
 
     public ShiftClockScreen(ShiftClockMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, 278, 194);
+        punches = new ShiftPunches(menu);
     }
 
     @SubscribeEvent public static void register(RegisterEvent event) {
@@ -79,6 +81,10 @@ public final class ShiftClockScreen extends AbstractContainerScreen<ShiftClockMe
             knownGoal = current;
         }
         if (ticket != session) {
+            if (mark() == ShiftBook.RUN && session > 0 && menu.result() == 0) {
+                from = to = -1;
+                punches.clear();
+            }
             session = ticket;
             issue = menu.result();
             received = now;
@@ -109,7 +115,10 @@ public final class ShiftClockScreen extends AbstractContainerScreen<ShiftClockMe
     private int control(double x, double y) {
         if (x >= 86 && x < 271) {
             if (y >= 164 && y < 185) return x < 133 ? ALL : x < 202 ? REF : PRINT;
-            if (y >= 48 && y < 124 && x >= 97 && x < 259) return COLUMN + column(x);
+            if (y >= 48 && y < 124 && x >= 97 && x < 259) {
+                int punch = ShiftPunches.region(x, y, compare && paired());
+                return punch != 0 ? punch : COLUMN + column(x);
+            }
             if (y >= 10 && y < 32) return INDEX;
             if (y >= 33 && y < 47) return LEGEND;
             if (y >= 125 && y < 158) return DATA;
@@ -130,7 +139,11 @@ public final class ShiftClockScreen extends AbstractContainerScreen<ShiftClockMe
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
         if (!event.isLeftMouse() && !event.isRightMouse()) return super.mouseClicked(event, twice);
         int hot = control(event.x() - leftPos, event.y() - topPos);
-        if (hot >= COLUMN) {
+        if (hot >= ShiftPunches.FIRST) {
+            if (event.isRightMouse()) punches.clear(); else punches.pin(hot);
+            from = to = -1;
+        } else if (hot >= COLUMN) {
+            punches.clear();
             if (event.isRightMouse()) from = to = -1;
             else {
                 dragging = true;
@@ -138,7 +151,7 @@ public final class ShiftClockScreen extends AbstractContainerScreen<ShiftClockMe
             }
         } else if (hot >= WHEEL) {
             change(hot, event.isRightMouse() ? -1 : 1);
-        } else if (event.isLeftMouse() && hot >= GO && hot <= PRINT) {
+        } else if (event.isLeftMouse() && hot >= GO && hot <= INDEX) {
             action = hot;
             order = menu.ticket();
         } else return super.mouseClicked(event, twice);
@@ -165,11 +178,18 @@ public final class ShiftClockScreen extends AbstractContainerScreen<ShiftClockMe
         int key = action;
         action = 0;
         if (key != control(event.x() - leftPos, event.y() - topPos)) return true;
-        if (key == ALL) from = to = -1;
+        if (key == ALL) {
+            punches.clear();
+            from = to = -1;
+        } else if (key == DIAL) {
+            punches.seek();
+            from = to = -1;
+        }
         else if (key == REF && paired()) compare = !compare;
         else if (menu.local() && order == menu.ticket() && order != 0 && minecraft.gameMode != null) {
             int op;
-            if (key == PRINT && editable() && mark() != ShiftBook.IDLE) op = ShiftClockMenu.PRINT;
+            if (key == INDEX && punches.primaryPin()) op = punches.inspect();
+            else if (key == PRINT && editable() && mark() != ShiftBook.IDLE) op = ShiftClockMenu.PRINT;
             else if (key == GO && (running() || menu.station() != 0)) {
                 long now = System.nanoTime();
                 if (mark() != ShiftBook.IDLE && now > armUntil) {
@@ -177,6 +197,7 @@ public final class ShiftClockScreen extends AbstractContainerScreen<ShiftClockMe
                     return true;
                 }
                 op = running() ? ShiftClockMenu.STOP : draft;
+                punches.clear();
                 from = to = -1;
             } else return true;
             armUntil = 0;
@@ -194,10 +215,15 @@ public final class ShiftClockScreen extends AbstractContainerScreen<ShiftClockMe
 
     @Override public boolean keyPressed(KeyEvent event) {
         if (dragging || action != 0) return super.keyPressed(event);
+        if (event.key() == InputConstants.KEY_LEFT && punches.step(-1)
+                || event.key() == InputConstants.KEY_RIGHT && punches.step(1)) return true;
         switch (event.key()) {
             case InputConstants.KEY_LEFT -> from = to = to < 0 ? BINS - 1 : Math.max(0, to - 1);
             case InputConstants.KEY_RIGHT -> from = to = to < 0 ? 0 : Math.min(BINS - 1, to + 1);
-            case InputConstants.KEY_HOME -> from = to = -1;
+            case InputConstants.KEY_HOME -> {
+                from = to = -1;
+                punches.clear();
+            }
             default -> { return super.keyPressed(event); }
         }
         return true;
@@ -213,7 +239,9 @@ public final class ShiftClockScreen extends AbstractContainerScreen<ShiftClockMe
             entered = now;
         }
         int first = from < 0 ? -1 : Math.min(from, to), last = to < 0 ? -1 : Math.max(from, to);
-        if (first < 0 && hot >= COLUMN) first = last = hot - COLUMN;
+        focus = punches.select(hot, compare && paired());
+        if (focus >= ShiftPunches.FIRST) first = last = ShiftPunches.column(focus);
+        else if (first < 0 && hot >= COLUMN) first = last = hot - COLUMN;
         var total = ShiftGraph.Slice.read(menu::at, 0, BINS - 1);
         var slice = first < 0 ? total : ShiftGraph.Slice.read(menu::at, first, last);
         g.pose().pushMatrix();
@@ -273,9 +301,16 @@ public final class ShiftClockScreen extends AbstractContainerScreen<ShiftClockMe
     private void sheet(GuiGraphicsExtractor g, ShiftGraph.Slice slice, int first, int last) {
         if (!product.isEmpty()) g.item(product, 96, 12);
         ProcessArt.text(g, productLabel, 147, 16, 69, INK);
-        ProcessArt.text(g, word("pieces", slice.parts()), 222, 16, 74, ShiftGraph.PRODUCT);
+        boolean locate = menu.local() && punches.primaryPin();
+        if (locate) {
+            g.fill(188, 13, 258, 28, hover == INDEX ? 0xff153b4c : 0xff2b5860);
+            ProcessArt.text(g, word("locate"), 223, 16, 64, BRIGHT);
+        } else ProcessArt.text(g, word("pieces", slice.parts()), 222, 16, 74, ShiftGraph.PRODUCT);
         int start = Math.max(first, 0) * 5, end = (last < 0 ? BINS : last + 1) * 5;
-        ProcessArt.text(g, first < 0 ? word("elapsed", slice.duration())
+        if (focus != 0) {
+            ProcessArt.text(g, punches.timeLabel(focus), 151, 35, 110, BLUE);
+            ProcessArt.text(g, word("pieces", slice.parts()), 234, 35, 48, ShiftGraph.PRODUCT);
+        } else ProcessArt.text(g, first < 0 ? word("elapsed", slice.duration())
                 : word("range", start, end), 139, 35, 84, INK);
         boolean echo = compare && paired();
         Component caption = word("five");
@@ -285,8 +320,9 @@ public final class ShiftClockScreen extends AbstractContainerScreen<ShiftClockMe
             else if (menu.item() == menu.otherItem() && menu.item() != 0) caption = word("difference", signed(slice.parts() - prev.parts()));
             else caption = word("mixed");
         }
-        ProcessArt.text(g, caption, 222, 35, 74, echo ? BLUE : INK);
-        ShiftGraph.bars(g, 100, 86, 13, 32, menu::at, menu::before, echo, first, last);
+        if (focus == 0) ProcessArt.text(g, caption, 222, 35, 74, echo ? BLUE : INK);
+        ShiftGraph.bars(g, 100, 86, 13, 23, menu::at, menu::before, echo, first, last);
+        punches.draw(g, focus, echo);
         if (running()) {
             int cursor = 100 + menu.at(ShiftBook.AGE) * 156 / ShiftBook.PERIOD;
             g.fill(cursor, 49, cursor + 1, 123, 0x9aaa301a);
@@ -315,6 +351,7 @@ public final class ShiftClockScreen extends AbstractContainerScreen<ShiftClockMe
     }
 
     private List<Component> hint(int hot, ShiftGraph.Slice slice, int first, int last) {
+        if (hot >= ShiftPunches.FIRST) return punches.tip(hot);
         if (hot >= COLUMN) {
             if (slice.end() == slice.start()) return List.of(word("pending"), word("drag"));
             return List.of(word("range", first * 5, (last + 1) * 5),
@@ -327,6 +364,7 @@ public final class ShiftClockScreen extends AbstractContainerScreen<ShiftClockMe
                     word("snap"));
             case PRINT -> List.of(word(!menu.local() ? "readonly" : "print_note"), word("carry"));
             case REF, LEGEND -> {
+                if (hot == LEGEND && focus != 0) yield punches.tip(focus);
                 if (!paired()) yield List.of(word("unpaired"), word("carry"));
                 var prior = ShiftGraph.Slice.read(menu::before, Math.max(0, first), last < 0 ? BINS - 1 : last);
                 var previous = menu.otherItem() == 0 ? word("unset") : Item.byId(menu.otherItem()).getDefaultInstance().getHoverName();
@@ -336,9 +374,10 @@ public final class ShiftClockScreen extends AbstractContainerScreen<ShiftClockMe
             }
             case ALL -> List.of(word("drag"), word("clear"));
             case DIAL -> List.of(station.isEmpty() ? word("missing") : station.getHoverName(),
-                    word("hands"), word("pins"));
-            case INDEX -> List.of(productLabel, word("counting"));
-            case DATA -> List.of(word("source"), word("grid_note"));
+                    word("seek"), word("hands"), word("pins"));
+            case INDEX -> menu.local() && punches.primaryPin()
+                    ? List.of(productLabel, word("focus_note"), word("verify")) : List.of(productLabel, word("counting"));
+            case DATA -> List.of(word("source"), word("grid_note"), word("sample_note"));
             default -> List.of();
         };
     }

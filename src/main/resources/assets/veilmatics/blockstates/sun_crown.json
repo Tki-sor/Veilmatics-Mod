@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "veilmatics:block/sun_crown"
+    },
+    "lit=true": {
+      "model": "veilmatics:block/sun_crown_live"
+    }
+  }
+}

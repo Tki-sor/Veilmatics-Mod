@@ -5,6 +5,7 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.simulation.ShiftBook;
+import io.github.tki_sor.veilmatics.simulation.ShiftStrip;
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.DecoderException;
 import java.util.List;
@@ -29,13 +30,17 @@ import org.jspecify.annotations.Nullable;
 public final class ShiftCardItem extends Item {
     public static final Identifier NONE = Identifier.withDefaultNamespace("air");
 
-    public record Card(Identifier product, List<Integer> columns) {
-        public Card { columns = List.copyOf(columns); }
+    public record Card(Identifier product, List<Integer> columns, List<Integer> punches) {
+        public Card {
+            columns = List.copyOf(columns);
+            punches = List.copyOf(punches);
+        }
 
         public int at(int index) { return columns.get(index); }
 
         boolean valid() {
-            if (!ShiftBook.valid(columns) || at(ShiftBook.MARK) == ShiftBook.RUN) return false;
+            if (!ShiftBook.valid(columns) || at(ShiftBook.MARK) == ShiftBook.RUN
+                    || !ShiftStrip.valid(punches, at(ShiftBook.AGE))) return false;
             int sum = 0;
             for (int i = 0; i < ShiftBook.BINS; i++) sum += at(ShiftBook.PIECES + i);
             return (sum == 0) == product.equals(NONE);
@@ -46,15 +51,17 @@ public final class ShiftCardItem extends Item {
 
     public static final Codec<Card> CODEC = RecordCodecBuilder.<Card>create(builder -> builder.group(
             Identifier.CODEC.fieldOf("output").forGetter(Card::product),
-            ShiftClockEntity.COLUMNS.fieldOf("columns").forGetter(Card::columns)
+            ShiftClockEntity.COLUMNS.fieldOf("columns").forGetter(Card::columns),
+            ShiftClockEntity.SAMPLES.optionalFieldOf("punches", List.of()).forGetter(Card::punches)
     ).apply(builder, Card::new)).validate(card -> card.valid() ? DataResult.success(card)
             : DataResult.error(() -> "Incomplete or invalid shift report"));
 
     public static final StreamCodec<ByteBuf, Card> STREAM = StreamCodec.composite(
             Identifier.STREAM_CODEC, Card::product,
             ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list(ShiftBook.SIZE)), Card::columns,
-            (id, counters) -> {
-                Card card = new Card(id, counters);
+            ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list(ShiftStrip.SIZE)), Card::punches,
+            (id, counters, punches) -> {
+                Card card = new Card(id, counters, punches);
                 if (!card.valid()) throw new DecoderException("Invalid shift report");
                 return card;
             });

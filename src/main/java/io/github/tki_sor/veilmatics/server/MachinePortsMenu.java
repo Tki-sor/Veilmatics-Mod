@@ -37,6 +37,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     private static final int FLOOR_REQUEST = 0xF000, GEAR_REQUEST = 0xF020;
     // A relay has neither its own inlet tank nor a cooling jacket.
     private static final int DRAW_BUDGET = INTAKE, RECEIVING_SPACE = HEAT;
+    // Neither the cooling jacket nor its fin controls are present in a mirror field.
+    private static final int MIRRORS_LOW = HEAT, MIRRORS_HIGH = AIR;
     private static final int PROCESS = HATCH + 2 * WorkshopHatch.SLOT_COUNT;
     private static final int TAKE = 0xF100, RECEIPT = PROCESS + 1;
     private static final int POCKET_NOTE = RECEIPT + WorkshopHatch.SLOT_COUNT;
@@ -244,6 +246,12 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             }
             if (state.getBlock() instanceof SteamGeneratorBlock)
                 data.set(PROGRAM, buffer == null ? 0 : buffer.boilerFeed(level.getGameTime()));
+            if (state.getBlock() instanceof SunwellBlock) {
+                var survey = buffer == null ? SolarField.Map.CLEAR : buffer.sun;
+                data.set(PROGRAM, survey.code());
+                put(MIRRORS_LOW, (int) survey.mirrors());
+                data.set(MIRRORS_HIGH, (int) (survey.mirrors() >>> 32));
+            }
             if (state.getBlock() instanceof MoonInfuserBlock) data.set(PROGRAM, MoonInfuserBlock.dial(state));
             if (state.getBlock() instanceof AlloyFurnaceBlock)
                 data.set(PROGRAM, AlloyFurnaceBlock.pipedQuench(level, site) ? 0x20 : 0);
@@ -432,6 +440,10 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         return data.get(SERIAL) << 16 | (FLOOR_REQUEST + buckets);
     }
     public boolean pipedQuench() { return machine() == PortStencil.FURNACE && (programCode() & 0x20) != 0; }
+    public long mirrorSites() {
+        return machine() == PortStencil.SOLAR ? Integer.toUnsignedLong(read(MIRRORS_LOW))
+                | ((long) data.get(MIRRORS_HIGH) & 0xFFFF) << 32 : 0;
+    }
     public int programCode() { return data.get(PROGRAM); }
     public int crankJ() { return programCode() % Electrical.PUMP_J; }
     public int releaseMark() { return programCode() / Electrical.PUMP_J; }

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "B": "veilmatics:belt",
+    "S": "veilmatics:shaft",
+    "C": "veilmatics:arcane_chip",
+    "P": "veilmatics:iron_plate",
+    "T": "minecraft:piston"
+  },
+  "pattern": [
+    "PTP",
+    "BCB",
+    "SPS"
+  ],
+  "result": {
+    "id": "veilmatics:case_roller",
+    "count": 1
+  }
+}

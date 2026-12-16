@@ -132,7 +132,7 @@ public final class SiteCaseItem extends Item {
                 ? new KitOrder(part.getItem(), part.getCount()).button() : -1;
     }
 
-    private static void adjust(ItemStack box, Item product, int change) {
+    static void adjust(ItemStack box, Item product, int change) {
         var counts = new LinkedHashMap<Item, Integer>();
         for (var row : rows(box)) counts.put(row.item(), row.target());
         if (counts.merge(product, change, Integer::sum) == 0) counts.remove(product);

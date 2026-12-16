@@ -54,6 +54,23 @@ public final class ProcessBuffer extends EnergyBuffer {
     }
 
     @Nullable WorkshopHatch hatch;
+    SolarField.Map sun = SolarField.Map.CLEAR;
+    // One small receiver update replaces individual network updates for all mirrors.
+    // It is deliberately absent from saveAdditional: a reloaded field must reheat.
+    private long focus;
+
+    public boolean reflects(int ray, int step, int height) {
+        return (focus >>> 48) == height
+                && (focus & io.github.tki_sor.veilmatics.simulation.SolarArc.bit(ray,step)) != 0;
+    }
+
+    void focus(boolean hot) {
+        long next = hot ? sun.mirrors() | (long) sun.height() << 48 : 0;
+        if (next == focus) return;
+        focus = next;
+        publish();
+    }
+
     // This observation belongs to one real production pass, never a preview
     // or a GUI query. No neighbouring inventories are retained or broadcast.
     boolean checkingOutputs;
@@ -201,7 +218,7 @@ public final class ProcessBuffer extends EnergyBuffer {
             if (!(world instanceof ServerLevel server)) return null;
             var buffer = get(server, pos, true);
             return buffer == null ? null : buffer.handler(side, false);
-        }, ContentRegistry.ELECTROLYSIS_CELL.get(), ContentRegistry.STEAM_GENERATOR.get(),
+        }, ContentRegistry.ELECTROLYSIS_CELL.get(), ContentRegistry.STEAM_GENERATOR.get(), ContentRegistry.SUNWELL.get(),
                 ContentRegistry.ROCK_CONDENSER.get(), ContentRegistry.ALLOY_FURNACE.get(), ContentRegistry.SURGE_TANK.get());
         registry.registerBlock(Capabilities.Fluid.BLOCK, (world, pos, state, entity, side) ->
                 world instanceof ServerLevel server ? new PipeTap(server, pos.immutable(), side) : null,
@@ -623,6 +640,7 @@ public final class ProcessBuffer extends EnergyBuffer {
         heat = Math.clamp(input.getIntOr("jacket_j", 0), 0, CondensingJacket.MAX_HEAT_J);
         cooledAt = 0;
         lamp = input.getIntOr("lamp", IDLE);
+        focus = input.getLongOr("sun_optics", 0L);
         int fault = input.getByteOr("fault_port", (byte)-1);
         faultPort = fault >= 0 && fault < PORTS.length ? PORTS[fault] : null;
         program = input.getIntOr("program", 0);
@@ -670,6 +688,7 @@ public final class ProcessBuffer extends EnergyBuffer {
             work %= io.github.tki_sor.veilmatics.simulation.Electrical.STORAGE_STEP_J;
         if (work > 0) tag.putInt("joules", work);
         if (mode() != IDLE) tag.putInt("lamp", mode());
+        if (focus != 0) tag.putLong("sun_optics", focus);
         if (program != 0) tag.putInt("program", program);
         if (faultPort != null) tag.putByte("fault_port", (byte)faultPort.ordinal());
         if (outlets != CellMotion.Port.DEFAULT) tag.putByte("outlets", (byte) outlets);

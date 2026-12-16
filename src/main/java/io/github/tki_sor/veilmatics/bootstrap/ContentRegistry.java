@@ -45,6 +45,9 @@ import io.github.tki_sor.veilmatics.server.ThermalBreakerBlock;
 import io.github.tki_sor.veilmatics.server.SupplyYokeBlock;
 import io.github.tki_sor.veilmatics.server.MastHead;
 import io.github.tki_sor.veilmatics.server.GravityWinchBlock;
+import io.github.tki_sor.veilmatics.server.SunwellBlock;
+import io.github.tki_sor.veilmatics.server.SunRiserBlock;
+import io.github.tki_sor.veilmatics.server.HeliostatBlock;
 import io.github.tki_sor.veilmatics.server.WeightFrameBlock;
 import io.github.tki_sor.veilmatics.server.Counterweight;
 import io.github.tki_sor.veilmatics.server.SpanMastBlock;
@@ -84,6 +87,8 @@ import io.github.tki_sor.veilmatics.server.YardLightBlock;
 import io.github.tki_sor.veilmatics.server.InsetLampBlock;
 import io.github.tki_sor.veilmatics.server.PalletRackBlock;
 import io.github.tki_sor.veilmatics.server.PalletRackEntity;
+import io.github.tki_sor.veilmatics.server.CaseRollerBlock;
+import io.github.tki_sor.veilmatics.server.CaseRollerEntity;
 import io.github.tki_sor.veilmatics.server.DispatchTableBlock;
 import io.github.tki_sor.veilmatics.server.DispatchTableEntity;
 import io.github.tki_sor.veilmatics.server.StackerBlock;
@@ -287,6 +292,21 @@ public final class ContentRegistry {
     public static final DeferredBlock<WeightFrameBlock> WEIGHT_FRAME = BLOCKS.registerBlock(
             "weight_frame", WeightFrameBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> WEIGHT_FRAME_ITEM = ITEMS.registerSimpleBlockItem(WEIGHT_FRAME);
+    public static final DeferredBlock<SunwellBlock> SUNWELL = BLOCKS.registerBlock(
+            "sunwell", SunwellBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> SUNWELL_ITEM = ITEMS.registerSimpleBlockItem(SUNWELL);
+    public static final DeferredBlock<SunRiserBlock> SUN_RISER = BLOCKS.registerBlock(
+            "sun_riser", SunRiserBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> SUN_RISER_ITEM = ITEMS.registerSimpleBlockItem(SUN_RISER);
+    public static final DeferredBlock<SunRiserBlock.Crown> SUN_CROWN = BLOCKS.registerBlock(
+            "sun_crown", SunRiserBlock.Crown::new, p -> machine(p).noOcclusion()
+                    .lightLevel(state -> state.getValue(SunRiserBlock.Crown.LIT) ? 11 : 0));
+    public static final DeferredItem<BlockItem> SUN_CROWN_ITEM = ITEMS.registerSimpleBlockItem(SUN_CROWN);
+    public static final DeferredBlock<HeliostatBlock> HELIOSTAT = BLOCKS.registerBlock(
+            "heliostat", HeliostatBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> HELIOSTAT_ITEM = ITEMS.registerSimpleBlockItem(HELIOSTAT);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<HeliostatBlock.Mount>> SUN_GIMBAL =
+            ENTITIES.register("sun_gimbal", () -> new BlockEntityType<>(HeliostatBlock.Mount::new, HELIOSTAT.get()));
 
     public static final DeferredBlock<PoweredMineBlock> POWERED_MINE = BLOCKS.registerBlock(
             "powered_mine", PoweredMineBlock::new, p -> machine(p).noOcclusion());
@@ -509,6 +529,11 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> DISPATCH_TABLE_ITEM = ITEMS.registerSimpleBlockItem(DISPATCH_TABLE);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DispatchTableEntity>> DISPATCH_ARM =
             ENTITIES.register("dispatch_arm", () -> new BlockEntityType<>(DispatchTableEntity::new, DISPATCH_TABLE.get()));
+    public static final DeferredBlock<CaseRollerBlock> CASE_ROLLER = BLOCKS.registerBlock(
+            "case_roller", CaseRollerBlock::new, properties -> machine(properties).noOcclusion());
+    public static final DeferredItem<BlockItem> CASE_ROLLER_ITEM = ITEMS.registerSimpleBlockItem(CASE_ROLLER);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CaseRollerEntity>> ROLLER_DRUM =
+            ENTITIES.register("roller_drum", () -> new BlockEntityType<>(CaseRollerEntity::new, CASE_ROLLER.get()));
 
     public static final DeferredBlock<StackerBlock> STACKER = BLOCKS.registerBlock(
             "stacker", StackerBlock::new, properties -> machine(properties).noOcclusion());
@@ -558,7 +583,7 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> SURGE_TANK_ITEM = ITEMS.registerSimpleBlockItem(SURGE_TANK);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ProcessBuffer>> PROCESS_BUFFER =
             ENTITIES.register("process_buffer", () -> new BlockEntityType<>(ProcessBuffer::new,
-                    STEAM_GENERATOR.get(), ELECTROLYSIS_CELL.get(), ARCANE_ASSEMBLER.get(), ALLOY_FURNACE.get(),
+                    STEAM_GENERATOR.get(), ELECTROLYSIS_CELL.get(), ARCANE_ASSEMBLER.get(), ALLOY_FURNACE.get(), SUNWELL.get(),
                     ROCK_CONDENSER.get(), LAVA_LADLE.get(), SURGE_TANK.get(), RISER_GLASS.get(), MOON_INFUSER.get()));
 
     private static Properties machine(Properties properties) {
@@ -642,6 +667,7 @@ public final class ContentRegistry {
                     output.accept(WORKS_CRATE_ITEM.get());
                     output.accept(PALLET_RACK_ITEM.get());
                     output.accept(DISPATCH_TABLE_ITEM.get());
+                    output.accept(CASE_ROLLER_ITEM.get());
                     output.accept(STACKER_ITEM.get());
                     output.accept(FLUID_PIPE_ITEM.get());
                     output.accept(DOSE_METER_ITEM.get());
@@ -663,6 +689,10 @@ public final class ContentRegistry {
                     output.accept(LINE_WINDING_ITEM.get());
                     output.accept(GRAVITY_WINCH_ITEM.get());
                     output.accept(WEIGHT_FRAME_ITEM.get());
+                    output.accept(SUNWELL_ITEM.get());
+                    output.accept(SUN_RISER_ITEM.get());
+                    output.accept(SUN_CROWN_ITEM.get());
+                    output.accept(HELIOSTAT_ITEM.get());
                     output.accept(ELECTROLYSIS_CELL_ITEM.get());
                     output.accept(ETCHED_CRYSTAL.get());
                     output.accept(ARCANE_CHIP.get());

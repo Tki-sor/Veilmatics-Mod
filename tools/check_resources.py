@@ -15,10 +15,11 @@ DATA = ROOT / "data/veilmatics"
 ELECTRIC = ("steam_generator", "power_cable", "electrolysis_cell", "arcane_assembler")
 EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "mechanical_press", "shaft",
                 "water_wheel", "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
-CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "wire_bridge", "supply_yoke", "span_mast", "line_winding", "gravity_winch", "weight_frame", "powered_mine", "power_accumulator", "tally_counter", "stock_sensor", "moon_cell_generator",
+CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "wire_bridge", "supply_yoke", "span_mast", "line_winding", "gravity_winch", "weight_frame",
+           "sunwell", "sun_riser", "sun_crown", "heliostat", "powered_mine", "power_accumulator", "tally_counter", "stock_sensor", "moon_cell_generator",
           "metered_feeder", "electric_motor", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
-          "service_deck", "guard_rail", "work_lamp", "yard_light", "yard_lens", "line_semaphore", "call_board", "shift_clock", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "dispatch_table", "ropeway_station")
+          "service_deck", "guard_rail", "work_lamp", "yard_light", "yard_lens", "line_semaphore", "call_board", "shift_clock", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "prism_selector", "bridge_crane", "crane_stop", "dispatch_table", "case_roller", "ropeway_station")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
 PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "fin_bank", "dose_meter", "float_switch", "shuttle_valve",
                       "relay_pump", "lava_ladle", "stock_gate", "landing_head", "pairing_drum", "crane_rail", "bander", "picking_bench")
@@ -349,7 +350,15 @@ def check_blockstates():
     ], charge=range(9))
     horizontal("electric_motor", lambda work: ["electric_motor" + ("_reserve" if work else "")], work=range(18))
     horizontal("flywheel_starter", lambda stage: ["flywheel_starter"], stage=range(7))
+    horizontal("case_roller", lambda: ["case_roller"])
     horizontal("gravity_winch", lambda: ["gravity_winch"])
+    horizontal("sunwell", lambda: ["sunwell"])
+    compare("sun_riser", lambda: [rotation("sun_riser")])
+    compare("sun_crown", lambda lit: [rotation("sun_crown_live" if lit else "sun_crown")], lit=boolean)
+    compare("heliostat", lambda aim: [
+        rotation("heliostat_corner" if aim & 1 else "heliostat", y=90 * (aim // 2))], aim=range(8))
+    require(load(ASSETS / "items/heliostat.json")["model"]["model"] == "veilmatics:block/heliostat_carried",
+            "Mirror must include a static dish in hand, not just its swivel")
     horizontal("yard_light", lambda mode, stage: [
         "yard_light", f"yard_switch_{mode}",
         *(f"yard_beam_{i}" + ("_lit" if stage > i else "") for i in range(3)),
@@ -762,6 +771,7 @@ def check_recipes(client_files):
         "prism_selector": ("veilmatics:prism_selector", 1),
         "span_mast": ("veilmatics:span_mast", 2),
         "wire_bridge": ("veilmatics:wire_bridge", 2),
+        "sun_riser": ("veilmatics:sun_riser", 2), "heliostat": ("veilmatics:heliostat", 4),
         "line_winding": ("veilmatics:line_winding", 2),
         "weight_frame": ("veilmatics:weight_frame", 2),
         "fluid_pipe": ("veilmatics:fluid_pipe", 8),

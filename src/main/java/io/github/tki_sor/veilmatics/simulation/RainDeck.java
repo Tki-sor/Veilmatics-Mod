@@ -28,6 +28,11 @@ public final class RainDeck {
         downhill[cell] = dest >= 0 && Math.abs(dx) + Math.abs(dz) == 1 ? 1 << dest : 0;
     }
 
+    /// Single hop of the same directed route used for collection.
+    int downstream(int cell) {
+        return downhill[cell] == 0 ? -1 : Integer.numberOfTrailingZeros(downhill[cell]);
+    }
+
     /// Seed from the one drain. Cycles and broken links never join the set.
     public int connected() {
         int seen = HUB, last;

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:iron_plate",
+    "C": "minecraft:copper_ingot",
+    "F": "veilmatics:fluid_pipe"
+  },
+  "pattern": [
+    "SCS",
+    " F ",
+    "SCS"
+  ],
+  "result": {
+    "id": "veilmatics:sun_riser",
+    "count": 2
+  }
+}

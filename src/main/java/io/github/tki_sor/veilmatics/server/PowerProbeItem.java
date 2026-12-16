@@ -165,7 +165,7 @@ public final class PowerProbeItem extends Item {
                         && node.getType() == ContentRegistry.TRANSPORT.get() && node.getBlockState() == target
                         ? node.observeDeliveries(server) : Component.translatable(STATUS + "unloaded"));
             } else if (local != null && (!circuit || secondary
-                    || local instanceof WireBridgeBlock || local instanceof SpanMastBlock || local instanceof GravityWinchBlock)) {
+                    || local instanceof PowerPlant || local instanceof WireBridgeBlock || local instanceof SpanMastBlock || local instanceof GravityWinchBlock)) {
                 player.sendOverlayMessage(local instanceof AmethystCollectorBlock collector
                         ? collector.readStatus(server, pos, target, player) : local.readStatus(server, pos, target));
             } else if (!secondary && cellDriven(server, pos, target, player)) {

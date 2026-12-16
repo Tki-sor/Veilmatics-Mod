@@ -1,0 +1,36 @@
+{
+  "variants": {
+    "aim=0": {
+      "model": "veilmatics:block/heliostat",
+      "y": 0
+    },
+    "aim=1": {
+      "model": "veilmatics:block/heliostat_corner",
+      "y": 0
+    },
+    "aim=2": {
+      "model": "veilmatics:block/heliostat",
+      "y": 90
+    },
+    "aim=3": {
+      "model": "veilmatics:block/heliostat_corner",
+      "y": 90
+    },
+    "aim=4": {
+      "model": "veilmatics:block/heliostat",
+      "y": 180
+    },
+    "aim=5": {
+      "model": "veilmatics:block/heliostat_corner",
+      "y": 180
+    },
+    "aim=6": {
+      "model": "veilmatics:block/heliostat",
+      "y": 270
+    },
+    "aim=7": {
+      "model": "veilmatics:block/heliostat_corner",
+      "y": 270
+    }
+  }
+}

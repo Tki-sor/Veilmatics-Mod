@@ -51,6 +51,8 @@ public final class CanopyTrial {
     private final int connected;
     private final int exposed;
     private final int potential;
+    private final int[] paths = new int[AREA];
+    private final int faults;
     private final Frame[] frames = new Frame[SECONDS + 1];
 
     public CanopyTrial(Settings plan) {
@@ -61,6 +63,28 @@ public final class CanopyTrial {
             roof.aim(i, d == 1 ? 1 : d == 3 ? -1 : 0, d == 2 ? 1 : d == 0 ? -1 : 0);
         }
         connected = roof.connected();
+        int stops = 0;
+        for (int start = 0; start < AREA; start++) {
+            int cursor = start, mask = 0;
+            while (true) {
+                mask |= 1 << cursor;
+                if (cursor == CENTER) break;
+                int to = roof.downstream(cursor);
+                if (to < 0) {
+                    stops |= 1 << cursor;
+                    break;
+                }
+                if ((mask & 1 << to) != 0) {
+                    // Every vertex on a cycle is the repeated vertex of
+                    // at least one walk; upstream feeders are not at fault.
+                    stops |= 1 << to;
+                    break;
+                }
+                cursor = to;
+            }
+            paths[start] = mask;
+        }
+        faults = stops;
         exposed = Integer.bitCount(connected & ~plan.covers);
         potential = plan.latched() ? 0 : exposed * RainDeck.drops(plan.storm);
         int fill = plan.initial();
@@ -73,6 +97,8 @@ public final class CanopyTrial {
     }
     public Settings plan() { return plan; }
     public boolean connected(int i) { return (connected & 1 << i) != 0; }
+    public boolean fault(int i) { return (faults & 1 << i) != 0; }
+    public int path(int i) { return paths[i]; }
     public int attached() { return Integer.bitCount(connected); }
     public int exposed() { return exposed; }
     public int potential() { return potential; }

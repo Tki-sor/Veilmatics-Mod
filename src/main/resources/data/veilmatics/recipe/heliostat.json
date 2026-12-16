@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "G": "minecraft:glass",
+    "C": "minecraft:copper_ingot",
+    "D": "minecraft:daylight_detector",
+    "S": "veilmatics:iron_plate"
+  },
+  "pattern": [
+    "GGG",
+    "CDC",
+    " S "
+  ],
+  "result": {
+    "id": "veilmatics:heliostat",
+    "count": 4
+  }
+}

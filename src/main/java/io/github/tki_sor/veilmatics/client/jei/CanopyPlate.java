@@ -120,7 +120,8 @@ final class CanopyPlate extends ProcessPlate {
         if (run.plan().latched()) return text("rain.shut");
         if (run.exposed() == 0) return text("rain.dry");
         if (q.volume() == run.plan().capacity()) return text("rain.full");
-        return Component.literal(volume(q.volume()));
+        if (run.attached() < AREA) return text("rain.stranded", AREA - run.attached());
+        return text("rain.collect");
     }
     @Override Component inspectionLabel(double phase) { return Component.literal(run().at(phase).second() + " s"); }
 
@@ -138,6 +139,11 @@ final class CanopyPlate extends ProcessPlate {
         var q = run.at(frame.phase());
         int pouring = q.catchment().pouring(), swept = q.catchment().washed();
         int step = (int)(frame.phase() * SECONDS * (p.storm() ? 28 : 14)) % 7;
+        int path = 0;
+        for (int i=0; i<AREA; i++) if (overKey(i)) {
+            path = run.path(i);
+            break;
+        }
         for (int i = 0; i < AREA; i++) {
             int x = 6+15*(i%SIDE), y = 23+15*(i/SIDE), d = p.direction(i);
             boolean pours = (pouring & 1 << i) != 0;
@@ -156,6 +162,16 @@ final class CanopyPlate extends ProcessPlate {
             } else if ((swept & 1 << i) != 0) {
                 int h = y + 1 + (step+i)%5;
                 g.fill(x+2,h,x+3,h+2,WATER);
+            }
+            if ((path & 1 << i) != 0) {
+                g.fill(x+4, y+12, x+11, y+13, run.connected(i) ? MINT : GOLD);
+            }
+            if (run.fault(i)) {
+                // Disconnected branches are rust. Only the break or cycle
+                // itself has a gold socket: that is where a repair can start.
+                g.fill(x+10, y+2, x+13, y+7, INK);
+                g.fill(x+11, y+2, x+12, y+5, GOLD);
+                g.fill(x+11, y+6, x+12, y+7, GOLD);
             }
             if (overKey(i)) {
                 g.fill(x,y,x+15,y+1,GOLD);
@@ -203,7 +219,7 @@ final class CanopyPlate extends ProcessPlate {
         if (k < AREA) {
             if (k == CENTER) tip.add(text(p.latched() ? "rain.open" : "rain.close"));
             else tip.add(text("rain.direction", text(DIRECTIONS[p.direction(k)])));
-            if (!trial.connected(k)) tip.add(text("rain.cut"));
+            if (!trial.connected(k)) tip.add(text(trial.fault(k) ? "rain.fault" : "rain.cut"));
             else if (p.shaded(k)) tip.add(text("rain.shade"));
             else tip.add(text("rain.gain",flow(drops(p.storm()))));
             tip.add(text(tool() == AWNING ? "rain.awning" : k==CENTER ? "rain.lock" : "rain.turn"));

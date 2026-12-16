@@ -8,6 +8,7 @@ import io.github.tki_sor.veilmatics.simulation.FeederShare;
 import io.github.tki_sor.veilmatics.simulation.FlywheelRule;
 import io.github.tki_sor.veilmatics.simulation.GravityRule;
 import io.github.tki_sor.veilmatics.simulation.SpanLoss;
+import io.github.tki_sor.veilmatics.simulation.SolarArc;
 import io.github.tki_sor.veilmatics.simulation.TransferContacts;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import java.util.Arrays;
@@ -15,6 +16,46 @@ import java.util.Random;
 
 public final class ElectricalRuleTest {
     private ElectricalRuleTest() {}
+
+    private static void mirrorField() {
+        int[] reach = {0, 8, 20, 36, 48};
+        for (int h = 1; h <= SolarArc.HEIGHT; h++) {
+            long map = 0;
+            for (int ray = 0; ray < 8; ray++) for (int d = 1; d <= 9; d++) {
+                boolean enabled = SolarArc.inFocus(h, ray, d);
+                int radius = d * d * (1 + (ray & 1));
+                if (enabled != (radius > 1 && radius <= 4*h*h)) throw new AssertionError("spoke reach");
+                if (!enabled) continue;
+                long bit = SolarArc.bit(ray, d);
+                if (Long.bitCount(bit) != 1 || (map & bit) != 0) throw new AssertionError("duplicate mirror");
+                map |= bit;
+                for (int i = 1; i <= d; i++) {
+                    int lo = Math.max(0, SolarArc.low(h,d,i)), hi = SolarArc.high(h,d,i);
+                    if (lo > hi || hi > h || i == d && lo != 0) throw new AssertionError("optical crossing");
+                    for (int p = -49; p <= 49; p++) {
+                        double sample = .625 + h * (d - i + p / 100d) / d;
+                        if (sample >= 0 && (sample < lo || sample >= hi + 1)) throw new AssertionError("ray missed a cell");
+                    }
+                }
+            }
+            if (Long.bitCount(map) != reach[h] || SolarArc.sites(h) != reach[h]) throw new AssertionError("seat count");
+            if (h == 4 && map != (1L << 48) - 1) throw new AssertionError("layout holes");
+            for (int light = 0; light <= 8; light++) {
+                for (int j = 0; j <= 32000; j += 17) {
+                    int made = SolarArc.feedMb(h, reach[h], light, j, 4000);
+                    if (made < 0 || made * 32 > 8000 || made > reach[h] * light
+                            || made * 32 > Math.max(0, h * 8000 - j)) throw new AssertionError("steam overfill");
+                    if (SolarArc.feedMb(h, reach[h], light, j, 1) != Math.min(1, made))
+                        throw new AssertionError("last drop");
+                }
+            }
+        }
+        if (SolarArc.sunlight(0,0,0) != 8 || SolarArc.sunlight(180,0,0) != 0
+                || SolarArc.sunlight(0,1,0) != 2 || SolarArc.sunlight(0,1,1) != 0
+                || SolarArc.feedMb(1,8,8,0,4000) != 64 || SolarArc.feedMb(1,8,8,7970,4000) != 0
+                || SolarArc.feedMb(4,48,8,24000,4000) != 250)
+            throw new AssertionError("solar nameplate");
+    }
 
     private static void yardLight() {
         for (int joules = -1; joules <= 100; joules++) {
@@ -91,6 +132,7 @@ public final class ElectricalRuleTest {
         twinWinding();
         thermalStrip();
         yardLight();
+        mirrorField();
         check(Electrical.CABLE_W == 8_000 && Electrical.VOLTAGE * Electrical.CABLE_A == Electrical.CABLE_W);
         check(PowerWindow.LINE_J == 4_000 && PowerWindow.TICKS == 10);
         check(Electrical.workshopWatts(false) == 2_000 && Electrical.workshopWatts(true) == 4_000);

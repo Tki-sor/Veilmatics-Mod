@@ -22,6 +22,10 @@ public final class CanopyTrialTest {
         expect((covered.at(.25).catchment().pouring() & 1 << near) != 0);
         var isolated = new CanopyTrial(open.turn(near).turn(near));
         expect(isolated.attached() == 15 && isolated.potential() == 300);
+        expect(isolated.fault(near) && isolated.fault(index(0,2)));
+        expect(!isolated.fault(index(1,2)) && !isolated.fault(CENTER));
+        var edge = new CanopyTrial(open.turn(index(0,-2)).turn(index(0,-2)));
+        expect(edge.fault(index(0,-2)) && !edge.fault(index(-1,-2)));
         expect(new CanopyTrial(open.turn(CENTER)).at(1).volume() == DEFAULT_WATER);
         expect(new CanopyTrial(open.shade(CENTER)).at(.5).catchment().amount() == 480);
         expect(open.turn(CENTER).turn(CENTER).equals(open));
@@ -32,6 +36,17 @@ public final class CanopyTrialTest {
             for (int n = 0; n < 12; n++) plan = plan.turn(random.nextInt(AREA));
             var trial = new CanopyTrial(plan);
             expect(plan.courses() == height && plan.initial() == seed);
+            for (int start = 0; start < AREA; start++) {
+                expect((trial.path(start) & 1 << start) != 0);
+                expect(((trial.path(start) & HUB) != 0) == trial.connected(start));
+                int mask = trial.path(start);
+                boolean stops = false;
+                while (mask != 0) {
+                    stops |= trial.fault(Integer.numberOfTrailingZeros(mask));
+                    mask &= mask - 1;
+                }
+                expect(stops != trial.connected(start));
+            }
             int saved = seed;
             for (int second = 0; second <= SECONDS; second++) {
                 var q = trial.at((float) second / SECONDS);

@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.server;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.ShiftCardItem.Card;
 import io.github.tki_sor.veilmatics.simulation.ShiftBook;
+import io.github.tki_sor.veilmatics.simulation.ShiftStrip;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -31,8 +32,11 @@ public final class ShiftClockMenu extends AbstractContainerMenu {
     public static final int OK = 1, PAPER = 2, SPACE = 3, ABSENT = 4, STALE = 5;
     private static final int CARD = ShiftBook.SIZE + 1, DATA = 2 * CARD;
     private static final int STATION = DATA, TOKEN = DATA + 1, RESULT = DATA + 2, RECORD = DATA + 3;
+    public static final int LOCATE = 1024, RESOLVED = 6;
+    private static final int STRIP = 2 * (RECORD + 1);
     private static int counter;
-    private final SimpleContainerData fields = new SimpleContainerData(2 * (RECORD + 1));
+    private final SimpleContainerData fields = new SimpleContainerData(STRIP + 2 * ShiftStrip.SIZE);
+    private int scanned;
     private final @Nullable ServerPlayer owner;
     private final @Nullable ShiftClockEntity clock;
     private final @Nullable Card reference;
@@ -81,6 +85,9 @@ public final class ShiftClockMenu extends AbstractContainerMenu {
     private void putCard(int offset, @Nullable Card card) {
         for (int k = 0; k < ShiftBook.SIZE; k++) write(offset + k, card == null ? 0 : card.at(k));
         write(offset + ShiftBook.SIZE, card == null ? 0 : card.itemIndex());
+        int base = offset == 0 ? STRIP : STRIP + ShiftStrip.SIZE;
+        for (int k = 0; k < ShiftStrip.SIZE; k++)
+            fields.set(base + k, card == null || k >= card.punches().size() ? 0 : card.punches().get(k));
     }
 
     public boolean local() { return (read(RECORD) & 1) != 0; }
@@ -92,7 +99,11 @@ public final class ShiftClockMenu extends AbstractContainerMenu {
     public int station() { return read(STATION); }
     public int ticket() { return read(TOKEN); }
     public int result() { return read(RESULT); }
-    public int command(int action) { return (ticket() << 10) | action; }
+    public int command(int action) { return (ticket() << 11) | action; }
+    public int stamp(int sample, boolean previous) {
+        if (sample < 0 || sample >= ShiftStrip.SIZE) return 0;
+        return fields.get(STRIP + (previous ? ShiftStrip.SIZE : 0) + sample);
+    }
 
     @Override public ItemStack quickMoveStack(Player player, int slot) { return ItemStack.EMPTY; }
 
@@ -110,7 +121,7 @@ public final class ShiftClockMenu extends AbstractContainerMenu {
     }
 
     private void bump() {
-        ticket = 1 + (++counter & 0xfffff);
+        ticket = 1 + (++counter & 0x7ffff);
         write(TOKEN, ticket);
     }
 
@@ -118,11 +129,20 @@ public final class ShiftClockMenu extends AbstractContainerMenu {
         if (clock == null || owner == null || !stillValid(owner)) return;
         var book = clock.book();
         if (clock.serial() != serial || mark != book.mark()) {
+            if (serial != clock.serial()) {
+                for (int k = 0; k < scanned; k++) fields.set(STRIP + k, 0);
+                scanned = 0;
+            }
             serial = clock.serial();
             mark = book.mark();
             if (reference == null) putCard(CARD, clock.previous());
             write(RESULT, 0);
             bump();
+        }
+        var strip = clock.strip();
+        while (scanned < strip.length()) {
+            fields.set(STRIP + scanned, strip.at(scanned));
+            scanned++;
         }
         for (int k = 0; k < ShiftBook.SIZE; k++) write(k, book.at(k));
         var item = clock.product();
@@ -132,7 +152,7 @@ public final class ShiftClockMenu extends AbstractContainerMenu {
 
     @Override public boolean clickMenuButton(Player viewer, int button) {
         if (owner == null || clock == null || button < 0 || viewer.containerMenu != this || !stillValid(viewer)
-                || (button >>> 10) != ticket || ticket == 0) return false;
+                || (button >>> 11) != ticket || ticket == 0) return false;
         var level = owner.level();
         if (!MachinePorts.permitted(owner, level, clock.getBlockPos())
                 || !PowerCableBlock.activePosition(level, clock.getBlockPos())) return false;
@@ -140,11 +160,14 @@ public final class ShiftClockMenu extends AbstractContainerMenu {
         if (now == last) return false;
         last = now;
         var book = clock.book();
-        int action = button & 1023;
+        int action = button & 2047;
         int outcome = 0;
         if (clock.serial() != serial || mark != book.mark()) {
             collect();
             outcome = STALE;
+        } else if (action >= LOCATE && action < LOCATE + ShiftStrip.SIZE) {
+            if (ShiftWatch.inspect(owner, clock, action - LOCATE)) return true;
+            outcome = RESOLVED;
         } else if (action == STOP && book.running()) clock.stop(level);
         else if (action == PRINT && !book.running()) {
             var card = clock.seal();

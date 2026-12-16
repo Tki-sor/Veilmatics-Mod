@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import java.util.List;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.simulation.ShiftBook;
+import io.github.tki_sor.veilmatics.simulation.ShiftStrip;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderGetter;
@@ -26,6 +27,10 @@ import net.minecraft.world.level.storage.ValueOutput;
 public final class ShiftClockEntity extends BlockEntity {
     static final Codec<List<Integer>> COLUMNS = Codec.intRange(0, ShiftBook.MAX_BUCKET)
             .listOf(ShiftBook.SIZE, ShiftBook.SIZE);
+    static final Codec<List<Integer>> SAMPLES = Codec.intRange(0, ShiftStrip.MAX).listOf(0, ShiftStrip.SIZE);
+    private final ShiftStrip strip = new ShiftStrip();
+    ShiftStrip strip() { return strip; }
+
     private static final InstrumentMounts LIVE = new InstrumentMounts();
     private final InstrumentMounts.Token token = new InstrumentMounts.Token();
     private final ShiftBook book = new ShiftBook();
@@ -51,7 +56,7 @@ public final class ShiftClockEntity extends BlockEntity {
     ShiftCardItem.@Nullable Card previous() { return previous; }
     ShiftCardItem.@Nullable Card seal() {
         if (book.running() || book.mark() == ShiftBook.IDLE) return null;
-        var report = new ShiftCardItem.Card(product == null ? ShiftCardItem.NONE : product, book.sheet());
+        var report = new ShiftCardItem.Card(product == null ? ShiftCardItem.NONE : product, book.sheet(), strip.marks());
         return report.valid() ? report : null;
     }
 
@@ -107,6 +112,7 @@ public final class ShiftClockEntity extends BlockEntity {
         serial++;
         product = null;
         book.begin(model, goal);
+        strip.clear();
         LIVE.remount(server, worldPosition, token, mounted, face);
         mounted = face;
         lastCheck = server.getGameTime();
@@ -143,7 +149,12 @@ public final class ShiftClockEntity extends BlockEntity {
                 book.end(ShiftBook.LOST, book.age());
             else if (elapsed == ShiftBook.PERIOD) book.end(ShiftBook.MET, elapsed);
             else if (halt) book.end(ShiftBook.HALTED, elapsed);
-            else book.advance(elapsed);
+            else {
+                book.advance(elapsed);
+                int sample = ShiftStrip.index(elapsed);
+                if (sample >= 0)
+                    strip.stamp(sample, ShiftWatch.read(server, worldPosition.relative(mounted), book.station()));
+            }
             lastCheck = now;
         }
         publish(server);
@@ -163,8 +174,10 @@ public final class ShiftClockEntity extends BlockEntity {
             published = book.comparator();
             ComparatorOutput.updateTransport(server, worldPosition, block);
         }
-        if (book.running())
-            server.scheduleTick(worldPosition, block, Math.clamp(first + ShiftBook.PERIOD - lastCheck, 1, 20));
+        if (book.running()) {
+            int elapsed = Math.clamp(lastCheck - first, -1, ShiftBook.PERIOD);
+            server.scheduleTick(worldPosition, block, Math.max(1, ShiftStrip.next(elapsed) - elapsed));
+        }
     }
 
     static void receipt(ServerLevel level, BlockPos source, Item product, int pieces) {
@@ -202,6 +215,7 @@ public final class ShiftClockEntity extends BlockEntity {
         if (book.mark() != ShiftBook.IDLE) out.store("columns", COLUMNS, book.sheet());
         if (product != null) out.store("product", Identifier.CODEC, product);
         if (previous != null) out.store("previous", ShiftCardItem.CODEC, previous);
+        if (strip.length() > 0) out.store("punches", SAMPLES, strip.marks());
     }
 
     @Override protected void loadAdditional(ValueInput in) {
@@ -216,6 +230,7 @@ public final class ShiftClockEntity extends BlockEntity {
         in.read("columns", COLUMNS).ifPresent(book::restore);
         product = in.read("product", Identifier.CODEC).orElse(null);
         previous = in.read("previous", ShiftCardItem.CODEC).orElse(null);
+        strip.restore(in.read("punches", SAMPLES).orElse(List.of()), book.age());
         published = book.comparator();
     }
 

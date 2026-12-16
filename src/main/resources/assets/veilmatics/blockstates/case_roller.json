@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/case_roller"
+    },
+    "facing=east": {
+      "model": "veilmatics:block/case_roller",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/case_roller",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/case_roller",
+      "y": 270
+    }
+  }
+}

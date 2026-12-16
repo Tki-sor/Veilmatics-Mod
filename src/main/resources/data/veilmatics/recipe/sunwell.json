@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "P": "veilmatics:power_cable",
+    "F": "veilmatics:fluid_pipe",
+    "G": "veilmatics:steam_generator",
+    "S": "veilmatics:steel_plate",
+    "A": "veilmatics:arcane_chip"
+  },
+  "pattern": [
+    "CPC",
+    "FGF",
+    "SAS"
+  ],
+  "result": {
+    "id": "veilmatics:sunwell",
+    "count": 1
+  }
+}

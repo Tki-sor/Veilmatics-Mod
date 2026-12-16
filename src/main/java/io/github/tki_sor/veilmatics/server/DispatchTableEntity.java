@@ -94,14 +94,21 @@ public final class DispatchTableEntity extends BlockEntity {
     /// Split one order into deterministic loads, not one sixty-four per row.
     /// Only a whole page can be issued. New stock arriving in the first rows
     /// cannot displace the second load while another builder is collecting it.
-    private Component issue(ServerLevel server, ServerPlayer worker, ItemStack box) {
+    sealed interface Offer permits Pending, Page {}
+    record Pending(Component reason) implements Offer {}
+    record Page(int current, int pages, Container bay, int[] cuts, SiteCaseItem.Contents load) implements Offer {}
+
+    // Never retain an offer across ticks. An automatic roller and a player
+    // consult exactly the same next page, before moving any material.
+    Offer offer(ServerLevel server, @Nullable ServerPlayer worker) {
         String key = SiteCaseItem.KEY;
-        if (SiteCaseItem.filled(box) != 0) return Component.translatable(key + "occupied");
-        if (rows.isEmpty()) return Component.translatable(key + "insert");
+        if (busy || !connected(server) || worker == null && server.hasNeighborSignal(worldPosition))
+            return new Pending(Component.translatable("status.veilmatics.roller.locked"));
+        if (rows.isEmpty()) return new Pending(Component.translatable(key + "insert"));
         var target = worldPosition.relative(getBlockState().getValue(DispatchTableBlock.FACING));
         var bay = FreightBay.find(server, target);
-        if (bay == null || !server.mayInteract(worker, target) || !bay.stillValid(worker))
-            return Component.translatable(key + "closed");
+        if (bay == null || worker != null && (!server.mayInteract(worker, target) || !bay.stillValid(worker)))
+            return new Pending(Component.translatable(key + "closed"));
 
         int pages = Math.ceilDiv(goal, SiteCaseItem.LIMIT);
         int current = Math.clamp(page, 0, pages - 1);
@@ -123,31 +130,46 @@ public final class DispatchTableEntity extends BlockEntity {
                 deductions[i] = Math.min(due, stock.getCount());
                 due -= deductions[i];
             }
-            if (due > 0) return Component.translatable(key + "waiting", current + 1, pages, due,
-                    row.item().getDefaultInstance().getHoverName());
+            if (due > 0) return new Pending(Component.translatable(key + "waiting", current + 1, pages, due,
+                    row.item().getDefaultInstance().getHoverName()));
             list.add(new KitOrder(row.item(), amount));
             remaining -= amount;
             if (remaining == 0) break;
         }
         var load = new SiteCaseItem.Contents(new KitDocketItem.Bill(list));
+        return new Page(current, pages, bay, deductions, load);
+    }
+
+    void seal(ServerLevel server, Page batch, Runnable deliver) {
         int before = output();
+        var bay = batch.bay();
         busy = true;
         try {
-            for (int i = 0; i < deductions.length; i++)
-                if (deductions[i] > 0) bay.getItem(i).shrink(deductions[i]);
-            box.set(ContentRegistry.CASE_PARTS.get(), load);
-            page = (current + 1) % pages;
+            for (int i = 0; i < batch.cuts().length; i++)
+                if (batch.cuts()[i] > 0) bay.getItem(i).shrink(batch.cuts()[i]);
+            page = (batch.current() + 1) % batch.pages();
+            deliver.run();
             audit(bay);
             phase = filled == goal ? Phase.READY : server.hasNeighborSignal(worldPosition) ? Phase.PAUSED : Phase.SEEK;
             bay.setChanged();
-            worker.getInventory().setChanged();
-            worker.inventoryMenu.broadcastChanges();
             update(server, before);
-            wake(server, INTERVAL);
         } finally {
             busy = false;
         }
-        return Component.translatable(key + "packed", current + 1, pages, load.size());
+        wake(server, INTERVAL);
+    }
+
+    private Component issue(ServerLevel server, ServerPlayer worker, ItemStack box) {
+        if (SiteCaseItem.filled(box) != 0) return Component.translatable(SiteCaseItem.KEY + "occupied");
+        var offer = offer(server, worker);
+        if (offer instanceof Pending waiting) return waiting.reason();
+        var batch = (Page) offer;
+        seal(server, batch, () -> {
+            box.set(ContentRegistry.CASE_PARTS.get(), batch.load());
+            worker.getInventory().setChanged();
+            worker.inventoryMenu.broadcastChanges();
+        });
+        return Component.translatable(SiteCaseItem.KEY + "packed", batch.current() + 1, batch.pages(), batch.load().size());
     }
 
     Component use(ServerLevel server, ServerPlayer worker, Direction face) {

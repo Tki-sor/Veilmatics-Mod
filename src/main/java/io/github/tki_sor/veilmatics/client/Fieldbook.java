@@ -549,6 +549,8 @@ public final class Fieldbook {
                     || item==ContentRegistry.SUPPLY_YOKE_ITEM.get() || item==ContentRegistry.SPAN_MAST_ITEM.get()
                     || item==ContentRegistry.LINE_WINDING_ITEM.get()
                     || item==ContentRegistry.GRAVITY_WINCH_ITEM.get() || item==ContentRegistry.WEIGHT_FRAME_ITEM.get()
+                    || item==ContentRegistry.SUNWELL_ITEM.get() || item==ContentRegistry.HELIOSTAT_ITEM.get()
+                    || item==ContentRegistry.SUN_CROWN_ITEM.get() || item==ContentRegistry.SUN_RISER_ITEM.get()
                     || item==ContentRegistry.THERMAL_BREAKER_ITEM.get() || item==ContentRegistry.FOLDWING_TURBINE_ITEM.get()
                     || item==ContentRegistry.WIRE_BRIDGE_ITEM.get()
                     || item==ContentRegistry.YARD_LIGHT_ITEM.get() || item==ContentRegistry.YARD_LENS_ITEM.get()

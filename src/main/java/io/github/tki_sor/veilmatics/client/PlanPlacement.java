@@ -9,6 +9,8 @@ import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import io.github.tki_sor.veilmatics.server.PowerInlet;
 import io.github.tki_sor.veilmatics.server.YardLightBlock;
 import io.github.tki_sor.veilmatics.server.WireBridgeBlock;
+import io.github.tki_sor.veilmatics.server.HeliostatBlock;
+import io.github.tki_sor.veilmatics.server.PowerPlant;
 import io.github.tki_sor.veilmatics.server.ShuttleValveBlock;
 import io.github.tki_sor.veilmatics.server.FloatSwitchBlock;
 import io.github.tki_sor.veilmatics.server.PoweredMineBlock;
@@ -76,7 +78,7 @@ public final class PlanPlacement {
                 || state.is(ContentRegistry.LAVA_LADLE.get())
                 || state.is(ContentRegistry.ROCK_CONDENSER.get())
                 || state.is(ContentRegistry.HEAT_BRIDGE.get()) || state.is(ContentRegistry.RIDGE_TURBINE.get())
-                || state.is(ContentRegistry.FOLDWING_TURBINE.get())
+                || state.is(ContentRegistry.FOLDWING_TURBINE.get()) || state.getBlock() instanceof PowerPlant
                 || state.is(ContentRegistry.YARD_LIGHT.get()) || state.is(ContentRegistry.YARD_LENS.get());
     }
 
@@ -104,6 +106,8 @@ public final class PlanPlacement {
             state = state.setValue(BlockStateProperties.HORIZONTAL_AXIS, axis);
         } else if (state.getBlock() instanceof SpanMastBlock mast) {
             state = mast.orient(player.level(), pos, player.getDirection().getOpposite(), player.isSecondaryUseActive());
+        } else if (state.getBlock() instanceof HeliostatBlock) {
+            return HeliostatBlock.align(player.level(), pos, state, player.getDirection());
         } else if (state.getBlock() instanceof WireBridgeBlock) {
             return WireBridgeBlock.align(player.level(), pos, state);
         } else if (state.getBlock() instanceof YardLightBlock || state.getBlock() instanceof YardLightBlock.Receiver) {
@@ -221,7 +225,8 @@ public final class PlanPlacement {
         /// 凝岩器背口只接受铜缆；闸刀接在铜缆之外。
         if (base.is(ContentRegistry.ROCK_CONDENSER.get()) && !held.is(ContentRegistry.POWER_CABLE_ITEM.get())) return false;
         return (!base.hasBlockEntity() || base.is(ContentRegistry.POWER_ACCUMULATOR.get())
-                || base.is(ContentRegistry.SUPPLY_YOKE.get()) || base.getBlock() instanceof PowerInlet)
+                || base.is(ContentRegistry.SUPPLY_YOKE.get()) || base.getBlock() instanceof PowerInlet
+                || base.getBlock() instanceof PowerPlant)
                 && PowerCableBlock.connects(face.getOpposite(), base);
     }
 
@@ -229,6 +234,7 @@ public final class PlanPlacement {
     static boolean anchorPart(ItemStack held) {
         return held.is(ContentRegistry.CHART_RECORDER_ITEM.get()) || held.is(ContentRegistry.TAPE_DECK_ITEM.get())
                 || held.is(ContentRegistry.TAPE_SPLICER_ITEM.get()) || held.is(ContentRegistry.WEIGHT_FRAME_ITEM.get())
+                || held.is(ContentRegistry.SUN_RISER_ITEM.get()) || held.is(ContentRegistry.SUN_CROWN_ITEM.get())
                 || held.is(ContentRegistry.CALL_BOARD_ITEM.get()) || held.is(ContentRegistry.GAP_WATCH_ITEM.get())
                 || held.is(ContentRegistry.RATIO_BALANCE_ITEM.get())
                 || held.is(ContentRegistry.FLOAT_SWITCH_ITEM.get()) || held.is(ContentRegistry.CAM_DRUM_ITEM.get())
@@ -256,6 +262,8 @@ public final class PlanPlacement {
             return base.is(ContentRegistry.SURGE_TANK.get()) || base.is(ContentRegistry.FIN_BANK.get())
                     && face == base.getValue(BlockStateProperties.FACING).getOpposite();
         if (held.is(ContentRegistry.LINE_WINDING_ITEM.get())) return face == Direction.UP && base.is(ContentRegistry.SPAN_MAST.get());
+        if (held.is(ContentRegistry.SUN_RISER_ITEM.get()) || held.is(ContentRegistry.SUN_CROWN_ITEM.get()))
+            return face == Direction.UP && (base.is(ContentRegistry.SUNWELL.get()) || base.is(ContentRegistry.SUN_RISER.get()));
         if (held.is(ContentRegistry.WEIGHT_FRAME_ITEM.get()))
             return face == Direction.UP && (base.is(ContentRegistry.GRAVITY_WINCH.get())
                     || base.is(ContentRegistry.WEIGHT_FRAME.get()));
@@ -432,6 +440,8 @@ public final class PlanPlacement {
                 || planned.is(ContentRegistry.INSET_LAMP.get()) || planned.is(ContentRegistry.WORK_LAMP.get())) {
             return actual.getValue(BlockStateProperties.FACING) == planned.getValue(BlockStateProperties.FACING);
         }
+        if (planned.is(ContentRegistry.HELIOSTAT.get()))
+            return actual.getValue(HeliostatBlock.AIM) == planned.getValue(HeliostatBlock.AIM);
         if (planned.is(ContentRegistry.AMETHYST_COLLECTOR.get())) {
             return actual.getValue(AmethystCollectorBlock.INTAKE) == planned.getValue(AmethystCollectorBlock.INTAKE);
         }
@@ -484,6 +494,7 @@ public final class PlanPlacement {
         if ((item.getClass() != BlockItem.class && item.getClass() != TransportBlock.BeltItem.class
                 && !(cauldron && receiver)) || (!passive(item.getBlock()) && !anchorPart(stack)
                 && !frontOutputMachine(state) && !readsStock(state) && !state.is(ContentRegistry.SLUICE.get())
+                && !state.is(ContentRegistry.HELIOSTAT.get())
                 && !state.is(ContentRegistry.SHAFT_CLUTCH.get()) && !state.is(ContentRegistry.STOCK_GATE.get()) && !elbow
                 && !state.is(ContentRegistry.BRIDGE_CRANE.get()) && !state.is(ContentRegistry.ROPEWAY_STATION.get())
                 && !state.is(ContentRegistry.AMETHYST_COLLECTOR.get()) && !transport(state) && !crafter && !receiver)

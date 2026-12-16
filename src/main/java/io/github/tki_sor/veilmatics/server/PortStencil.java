@@ -35,9 +35,11 @@ public enum PortStencil {
     INFUSER("moon_infuser", port(FEED,SOUTH), port(CELL,WEST), port(PRODUCT,NORTH), port(BYPRODUCT,EAST)),
     RELAY("relay_pump", port(WATER,SOUTH), port(PRODUCT,NORTH), port(POWER,EAST)),
     VALVE("shuttle_valve", port(WATER,SOUTH), port(PRODUCT,NORTH), port(BYPRODUCT,EAST)),
+    ROLLER("case_roller", port(FEED,SOUTH), port(PRODUCT,NORTH), port(REAGENT,WEST), port(POWER,EAST)),
     GRAVITY("gravity_winch", port(POWER_OUT,NORTH), port(POWER,SOUTH)),
     FOLDWING("foldwing_turbine", port(POWER_OUT,NORTH)),
-    LADLE("lava_ladle", port(MEDIUM,SOUTH), port(PRODUCT,NORTH));
+    LADLE("lava_ladle", port(MEDIUM,SOUTH), port(PRODUCT,NORTH)),
+    SOLAR("sunwell", port(POWER_OUT,NORTH), port(WATER,SOUTH));
 
     private record Port(Role role,Direction side) {}
     private static Port port(Role role, Direction side) { return new Port(role,side); }
