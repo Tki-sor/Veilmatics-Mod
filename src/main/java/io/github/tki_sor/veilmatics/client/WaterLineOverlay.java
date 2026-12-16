@@ -150,6 +150,14 @@ public final class WaterLineOverlay {
         nodes.invalidate();
     }
 
+    /// Recheck a visible joint next frame, rather than keeping a dotted span
+    /// across a cut until the next network sample. Do not forget delivered mB.
+    public static void topologyChanged(ClientLevel level, BlockPos pos) {
+        if (level != seen.get()) return;
+        inspected = null;
+        if (!dirty && count != 0 && path.vertex(pos.asLong()) >= 0) dirty = true;
+    }
+
     /// F1 suppresses HUD events. Clear the probe immediately on release even while filming.
     @SubscribeEvent public static void detach(ClientTickEvent.Post event) {
         if (seen.get() == null && history.isEmpty()) return;

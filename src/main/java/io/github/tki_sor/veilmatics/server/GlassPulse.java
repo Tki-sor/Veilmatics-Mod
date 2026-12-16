@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.simulation.GlassDose;
 import java.util.ArrayList;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -80,15 +81,19 @@ public final class GlassPulse {
 
     static void commit(ServerLevel level, BlockPos pos, @Nullable Direction from, int exits,
                        int amount, int depth, boolean reverse, boolean hot) {
-        int incoming = from == null ? 6 : from.ordinal();
-        int ports = exits | (hot ? 64 : 0) | (reverse ? 128 : 0);
-        int magnitude = amount >= 1000 ? 3 : amount >= 500 ? 2 : amount >= 250 ? 1 : 0;
-        int flow = incoming | Math.min(7, depth) << 3 | magnitude << 6;
-        level.blockEvent(pos, ContentRegistry.FLUID_PIPE.get(), ports, flow);
+        int source = from == null ? GlassDose.UNSPECIFIED : from.ordinal();
+        int flags = (hot ? 64 : 0) | (reverse ? 128 : 0);
+        while ((exits & GlassDose.SIDES) != 0) {
+            int event = GlassDose.group(exits, source, depth, amount);
+            int mask = event & GlassDose.SIDES;
+            level.blockEvent(pos, ContentRegistry.FLUID_PIPE.get(), mask | flags, event >>> 6);
+            exits &= ~mask;
+            source = GlassDose.UNSPECIFIED;
+        }
     }
 
     static boolean handle(Level level, BlockPos pos, int ports, int flow) {
-        if ((ports & 63) == 0 || (flow & 7) > 6) return false;
+        if (!GlassDose.valid(ports, flow)) return false;
         if (level.isClientSide() && listener != null) listener.accept(level, pos.immutable(), ports & 255, flow & 255);
         return true;
     }

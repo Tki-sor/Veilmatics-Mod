@@ -19,6 +19,7 @@ final class HydraulicWatchCheck {
     /// A positive record carries committed mB; an empty packet is an actual dry interval.
     /// Clipped frames must remain distinguishable from both after crossing the wire.
     static void sweep(GameTestHelper test) {
+        io.github.tki_sor.veilmatics.server.ProbeReceiptTest.walk(test);
         var origin = test.absolutePos(net.minecraft.core.BlockPos.ZERO);
         int all = FlowReadings.Coverage.ALL;
         long tick = 1L << 34;

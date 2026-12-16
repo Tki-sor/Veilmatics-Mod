@@ -15,6 +15,7 @@ final class MitredBore {
     private static final float EPS = 1e-6f;
     private static final int AXIAL = 0, SKIN = 1, LEVEL = 2;
     private static final float[] DISTANCE = distances();
+    static float knot(int i) { return DISTANCE[i]; }
     private static float[] distances() {
         var sample = bend(1 | 4);
         double leg = sample.a().centre().distanceTo(sample.b().centre());
