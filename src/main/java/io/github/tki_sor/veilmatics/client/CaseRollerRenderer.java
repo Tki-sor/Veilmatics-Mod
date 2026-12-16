@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
@@ -89,15 +90,32 @@ public final class CaseRollerRenderer implements BlockEntityRenderer<CaseRollerE
                 ? icons.icon(table.sample(), level) : null;
     }
 
-    /// Only expose the part of each run visible inside the open throat.
-    /// A side-fed case clears the inside of the columns by just .17 px.
-    private static void shift(PoseStack poses, Direction front, Direction side, float t, boolean loose) {
-        float run;
-        if (side.getAxis().isVertical()) run = loose ? .13F : side == Direction.UP ? 1.04F : .02F;
-        else if (side.getAxis() == front.getAxis()) run = loose ? 5.8F : 4.94F;
-        else run = loose ? 2.04F : .12F;
-        float d = run * t;
-        poses.translate(side.getStepX() * d, side.getStepY() * d, side.getStepZ() * d);
+    /// The open case leaves .17 px at centre, .05 px on a lateral stroke.
+    private static float run(Direction front, Direction side, boolean loose) {
+        if (side.getAxis().isVertical()) return loose ? .13F : side == Direction.UP ? 1.04F : .02F;
+        if (side.getAxis() == front.getAxis()) return loose ? 5.8F : 4.94F;
+        return loose ? 2.04F : .12F;
+    }
+
+    /// Inbound and outbound strokes never overlap. Express the one live leg
+    /// in the cradle's coordinates so the jaw and case share a single pass.
+    private static void cradle(PoseStack.Pose m, VertexConsumer out, SolidView eye, int light,
+                               Direction front, Direction side, float t, boolean opening, boolean skip) {
+        float along = skip ? 1 - ease(2 * t) + ease(2 * t - 1) : 1 - ease(t / .27F) + ease((t - .71F) / .29F);
+        float d = run(front, side, false) * along;
+        float cx = side == front.getClockWise() ? d : side == front.getCounterClockWise() ? -d : 0;
+        float cy = side.getStepY() * d;
+        float cz = side == front ? -d : side == front.getOpposite() ? d : 0;
+        float lid = skip ? 0 : opening ? ease((t - .55F) / .16F) : 1 - ease((t - .29F) / .15F);
+        LiquidMesh.solid(eye, m, out, light, cx - 3.57F, cy + 6.04F, cz - 2.43F,
+                cx + 3.57F, cy + 7.83F, cz + 2.43F, 0xFF142337, 0xFF253A51, 0xFF152332);
+        for (int sign = -1; sign <= 1; sign += 2) {
+            float x = cx + (1.71F + lid * 1.32F) * sign, w = 1.7F - .9F * lid;
+            LiquidMesh.solid(eye, m, out, light, x - w, cy + 7.83F, cz - 2.34F,
+                    x + w, cy + 8.37F, cz + 2.34F, 0xFF658197, 0xFF3B536B, 0xFF223344);
+            LiquidMesh.solid(eye, m, out, light, x - .37F, cy + 7.1F, cz - 2.49F,
+                    x + .37F, cy + 8.45F, cz + 2.5F, 0xFFFFD389, 0xFFC77442, 0xFF834128);
+        }
     }
 
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector collector, CameraRenderState camera) {
@@ -110,8 +128,8 @@ public final class CaseRollerRenderer implements BlockEntityRenderer<CaseRollerE
         var eye = state.eye;
         var stopped = state.stopped;
         var front = state.front;
-        boolean edge = stopped != null && stopped.getAxis().isHorizontal();
-        var motor = edge ? RunLight.IDLE.still() : lens;
+        var side = t < .5F || opening ? state.source : state.outlet;
+        var motor = stopped == null ? lens : RunLight.IDLE.still();
         float yaw = 180 - state.front.toYRot();
         float slide = skip ? 0 : ease((t - .30F) / .18F) - ease((t - .55F) / .16F);
         float y = 9.94F - 1.25F * slide;
@@ -133,7 +151,16 @@ public final class CaseRollerRenderer implements BlockEntityRenderer<CaseRollerE
                     -3 + fill, 16.38F, .49F, motor.top(), motor.side(), motor.shade());
             LiquidMesh.solid(eye, m, out, motor.light(light), 4.18F, 16, -.82F, 5.8F, 16.42F, .79F,
                     motor.top(), motor.side(), motor.shade());
-            if (edge && eye.y() > 8.03) {
+            if (t < 1) cradle(m, out, eye, light, front, side, t, opening, skip);
+            if (stopped == Direction.UP) {
+                if (eye.y() > 16.04)
+                    LiquidMesh.cap(m, out, lens.light(light), -2.55F, 16.04F, 1.04F, 2.55F, 1.85F, lens.top());
+            } else if (stopped == Direction.DOWN) {
+                if (eye.y() > 6.04) {
+                    LiquidMesh.cap(m, out, lens.light(light), -2, 6.04F, -6.93F, 2, -6.07F, lens.top());
+                    LiquidMesh.cap(m, out, lens.light(light), -2, 6.04F, 5.07F, 2, 5.93F, lens.top());
+                }
+            } else if (stopped != null && eye.y() > 8.03) {
                 // Light just the two stops on the refused edge. Unloading
                 // can stall on the loose-goods side, not the case return.
                 int dx = stopped == front.getClockWise() ? 1 : stopped == front.getCounterClockWise() ? -1 : 0;
@@ -146,30 +173,10 @@ public final class CaseRollerRenderer implements BlockEntityRenderer<CaseRollerE
         });
         poses.popPose();
 
-        if (t < 1) {
-            poses.pushPose();
-            float incoming = skip ? 1 - ease(2 * t) : 1 - ease(t / .27F);
-            float outgoing = skip ? ease(2 * t - 1) : ease((t - .71F) / .29F);
-            shift(poses, front, state.source, incoming, false);
-            shift(poses, front, opening ? state.source : state.outlet, outgoing, false);
-            poses.rotateDegrees(Axis.YP, yaw);
-            float lid = skip ? 0 : opening ? ease((t - .55F) / .16F) : 1 - ease((t - .29F) / .15F);
-            collector.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (m, out) -> {
-                LiquidMesh.volume(m, out, light, -3.57F, 6.04F, -2.43F, 3.57F, 7.83F, 2.43F,
-                        0xFF142337, 0xFF253A51, 0xFF152332);
-                for (int sign = -1; sign <= 1; sign += 2) {
-                    float x = (1.71F + lid * 1.32F) * sign, w = 1.7F - .9F * lid;
-                    LiquidMesh.volume(m, out, light, x - w, 7.83F, -2.34F, x + w, 8.37F, 2.34F,
-                            0xFF658197, 0xFF3B536B, 0xFF223344);
-                    LiquidMesh.volume(m, out, light, x - .37F, 7.1F, -2.49F, x + .37F, 8.45F, 2.5F,
-                            0xFFFFD389, 0xFFC77442, 0xFF834128);
-                }
-            });
-            poses.popPose();
-        }
         if (state.parcel != null && (opening ? t > .70F : t < .30F)) {
             float travel = opening ? ease((t - .70F) / .30F) : 1 - ease(t / .27F);
-            shift(poses, front, state.loose, travel, true);
+            float leg = travel * run(front, state.loose, true);
+            poses.translate(state.loose.getStepX() * leg, state.loose.getStepY() * leg, state.loose.getStepZ() * leg);
             poses.translate(0, 8.28F + .86F * travel, 0);
             poses.rotateDegrees(Axis.YP, yaw);
             CarriedPart.hold(state.parcel, poses, collector, light, 3.55F, .75F, 0);

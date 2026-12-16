@@ -5,6 +5,8 @@ package io.github.tki_sor.veilmatics.simulation;
 public final class ConveyorMotion {
     public static final float DECK = 7F / 16F;
 
+    public static final float CHUTE_CONTACT = 11F / 16F;
+
     private ConveyorMotion() {}
 
     /// A moving direction cue, not a supply estimate. There is exactly one
@@ -67,6 +69,16 @@ public final class ConveyorMotion {
     /// projection on the outlet axis. The normal distance to that joint is .5 - offset.
     public static float cornerOffset(float phase) {
         return (float)(.5 * (1 - Math.sin(phase * Math.PI / 2)));
+    }
+
+    /// A side feed stays on the rollers until its leading edge reaches
+    /// the chute. Round the corner into a vertical fall; reverse the same
+    /// profile at the receiving belt. Keep the belt speed at the seam.
+    public static float chuteOffset(float progress) {
+        if (progress <= 1 - CHUTE_CONTACT) return .5F - progress;
+        if (progress >= CHUTE_CONTACT) return 0;
+        float arc = CHUTE_CONTACT - progress;
+        return arc * arc * (4F / 3F);
     }
 
     /// FIXED sprites stand in the XY plane. A modelled sheet, however, already

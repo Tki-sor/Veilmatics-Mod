@@ -145,9 +145,9 @@ final class ElectrolysisWorks {
             // The two lips straddle an open centre. A downward discharge passes
             // between them, not through a plate. End the travel at the block face:
             // the receiving belt / hopper owns anything beyond that point.
-            float y = load.trayY();
-            solid(6.02f,y-.44f,4.61f,3.96f,.42f,.63f,NICKEL,DARK);
-            solid(6.02f,y-.44f,7.82f,3.96f,.42f,.63f,NICKEL,DARK);
+            float y = load.trayY(), z = load.trayZ();
+            solid(6.02f,y-.44f,z-1.92f,3.96f,.42f,.63f,NICKEL,DARK);
+            solid(6.02f,y-.44f,z+1.29f,3.96f,.42f,.63f,NICKEL,DARK);
             var plate = load.plate();
             if (plate.icon() == null) {
                 // A resource pack may lack a model. For ambiguous salvage feed
@@ -155,7 +155,7 @@ final class ElectrolysisWorks {
                 int recipe = state.recipe;
                 if (recipe == 4 && !load.finished()) {
                     for (int strip = 0; strip < 3; ++strip)
-                        solid(6.50f,plate.y(),5.18f+.99f*strip,3,.43f,.66f,strip == 1 ? COPPER : NICKEL,DARK);
+                        solid(6.50f,plate.y(),z-1.35f+.99f*strip,3,.43f,.66f,strip == 1 ? COPPER : NICKEL,DARK);
                 } else {
                     int top = recipe == 2 ? SILVER : load.finished() && recipe == 1 ? VIOLET : BRASS;
                     billet(plate,top,top == SILVER ? NICKEL : top == VIOLET ? WAFER : COPPER);

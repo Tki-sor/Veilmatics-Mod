@@ -41,9 +41,18 @@ public final class BandingEntity extends BlockEntity {
     private State signal = State.IDLE;
     private long lastStroke = Long.MIN_VALUE;
 
-    // Display only. No inventory or player data goes across the wire.
-    private Item pallet = Items.AIR, material = Items.AIR;
-    private int quantity;
+    /// Public outline of the bed, independent of the actual inventory.
+    public record Load(Item pallet, Item material, int quantity) {
+        private static final Load EMPTY = new Load(Items.AIR, Items.AIR, 0);
+
+        public boolean wrapped() { return pallet == ContentRegistry.PARCEL.get(); }
+
+        private Load discharged() {
+            return new Load(wrapped() ? material : ContentRegistry.PARCEL.get(), material, quantity);
+        }
+    }
+
+    private Load displayed = Load.EMPTY, departure = Load.EMPTY;
 
     public BandingEntity(BlockPos pos, BlockState state) {
         super(ContentRegistry.BANDING_DRIVE.get(), pos, state);
@@ -54,9 +63,11 @@ public final class BandingEntity extends BlockEntity {
     }
 
     public State signal() { return signal; }
-    public Item pallet() { return pallet; }
-    public Item material() { return material; }
-    public int quantity() { return quantity; }
+    public Item pallet() { return displayed.pallet(); }
+    public Item material() { return displayed.material(); }
+    public int quantity() { return displayed.quantity(); }
+    public Load displayed() { return displayed; }
+    public Load departure() { return departure; }
     public int lot() { return lot; }
     public Item sample() { return sample; }
     public long lastStroke() { return lastStroke; }
@@ -355,13 +366,20 @@ public final class BandingEntity extends BlockEntity {
         lot = count(input.getIntOr("lot", DEFAULT));
         sample = readItem(input, "sample");
         if (!ParcelItem.permitted(sample)) sample = Items.AIR;
+        boolean held = clamped;
         clamped = input.getBooleanOr("clamped", false);
         result = input.getBooleanOr("result", false);
         if (input.getBooleanOr("display", false)) {
-            pallet = readItem(input, "pallet");
-            material = readItem(input, "material");
-            quantity = Math.clamp(input.getIntOr("quantity", 0), 0, 64);
-            lastStroke = input.getLongOr("moved", Long.MIN_VALUE);
+            var item = readItem(input, "pallet");
+            long moved = input.getLongOr("moved", Long.MIN_VALUE);
+            // A direct transfer empties the bed in the very same transaction
+            // that opens the jaw. Only finish a stroke the client actually saw.
+            if (item != Items.AIR || moved != lastStroke)
+                departure = held && !clamped && !result && moved > lastStroke && item == Items.AIR
+                        && displayed.material() != Items.AIR ? displayed.discharged() : Load.EMPTY;
+            displayed = item == Items.AIR ? Load.EMPTY : new Load(item, readItem(input, "material"),
+                    Math.clamp(input.getIntOr("quantity", 0), 0, 64));
+            lastStroke = moved;
             signal = State.values()[Math.clamp(input.getIntOr("phase", 0), 0, State.values().length - 1)];
             return;
         }

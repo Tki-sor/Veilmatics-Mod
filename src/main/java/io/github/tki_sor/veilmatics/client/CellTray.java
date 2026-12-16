@@ -64,7 +64,7 @@ final class CellTray {
         }
     }
 
-    record Frame(float trayY, boolean finished, Piece plate, @Nullable Piece scrap) {
+    record Frame(float trayY, float trayZ, boolean finished, Piece plate, @Nullable Piece scrap) {
         void submit(PoseStack poses, SubmitNodeCollector out, int light) {
             plate.submit(poses, out, light);
             if (scrap != null) scrap.submit(poses, out, light);
@@ -97,7 +97,9 @@ final class CellTray {
         float span = (3.68f - 1.65f * exit) * (.64f + .36f * CellMotion.eased(p,.02f,.10f));
         float height = .46f - .17f * slide;
         float support = y - .57f*slide;
-        float z = 6.53f;
+        /// A shallow inclined slide puts the immersed load in the opening.
+        /// As the rakes rise, the carrier returns to the six outlet guides.
+        float z = 6.53f - .65f * CellMotion.stroke(p);
         var plate = new Piece(close ? icons.icon(finished ? recipe.product : recipe.feed,world) : null,
                 8 + main.x*6.89f*exit, support + drop*exit, z + main.z*(main.z < 0 ? 5.4f : 8.32f)*exit,
                 span, height);
@@ -113,6 +115,6 @@ final class CellTray {
             scrap = new Piece(close ? icons.icon(recipe.residue,world) : null,8+sideStep+by.x*7.08f*t,
                     10.39f+fall*t,3.77f+rear*t,by.y != 0 ? 1.19f : 1.52f,.27f);
         }
-        return new Frame(support,finished,plate,scrap);
+        return new Frame(support,z,finished,plate,scrap);
     }
 }

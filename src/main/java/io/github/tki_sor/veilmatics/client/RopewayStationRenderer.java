@@ -169,9 +169,13 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
         if (!s.freight) return;
         s.latch = Math.min(4, Math.ceilDiv(quantity, 4));
         if (square > 80 * 80) return;
-        var payload = station.cargo();
-        payload.setCount(1);
-        s.item = deck.parcel(payload, level);
+        var plain = station.plainLayer();
+        if (plain != null) s.item = deck.icon(plain, level);
+        else {
+            var payload = station.cargo();
+            payload.setCount(1);
+            s.item = deck.parcel(payload, level);
+        }
         if (s.item == null) return;
         var box = s.item.getModelBoundingBox();
         var mount = GondolaRig.saddle(box.maxX - box.minX, box.maxY - box.minY, box.maxZ - box.minZ,

@@ -45,6 +45,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
     private static final float SCALE = .4F;
     private static final float WING_GAP = .5F - TwinOutfeedRenderer.REACH / 16F;
     private final DeckIcons icons;
+    private final ChuteFace.Reader chutes = new ChuteFace.Reader();
 
     @SubscribeEvent
     public static void register(RegisterEvent event) {
@@ -74,6 +75,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         RunLight.Lens brake = RunLight.OFF.still();
         @org.jspecify.annotations.Nullable PairingDrumFace drum;
         @org.jspecify.annotations.Nullable LotGateFace lot;
+        @org.jspecify.annotations.Nullable ChuteFace chute;
         @org.jspecify.annotations.Nullable SplitterFace guide;
         int stopSlope;
         Direction stopDirection;
@@ -106,6 +108,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         state.advance = 0;
         state.drum = null;
         state.lot = null;
+        state.chute = null;
         state.guide = null;
         state.push = false;
         state.ejectLift = 0;
@@ -133,6 +136,8 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         }
         if (entity.getBlockState().is(ContentRegistry.LOT_GATE.get()))
             state.lot = LotGateFace.capture(entity, camera, loaded, level.getGameTime(), partialTicks);
+        if (entity.getBlockState().is(ContentRegistry.CHUTE.get()))
+            state.chute = chutes.capture(entity, camera, loaded, level.getGameTime(), partialTicks, icons);
         state.item = plain != null ? icons.icon(plain, level) : icons.parcel(custom, level);
         if (state.item == null) return;
         var kind = plain != null ? plain : custom.getItem();
@@ -274,6 +279,18 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
             if (seat > 0) wing(state, entry, seat, lateral);
             return;
         }
+        if (exit == Direction.DOWN) {
+            state.x = state.z = .5F;
+            if (entry.getAxis().isHorizontal()) {
+                float offset = ConveyorMotion.chuteOffset(progress);
+                state.bearing = -entry.getOpposite().toYRot();
+                state.x += entry.getStepX() * offset;
+                state.z += entry.getStepZ() * offset;
+                state.y = ConveyorMotion.DECK * (1 - 2 * ConveyorMotion.chuteOffset(1 - progress));
+                if (seat > 0) wing(state, entry, seat, lateral);
+            } else state.y = 1 - progress;
+            return;
+        }
         if (block.is(ContentRegistry.SPLITTER.get()))
             state.guide = SplitterFace.capture(entity, camera, level.getGameTime(), partialTicks, age);
         if (bend) progress = ConveyorMotion.turn(progress);
@@ -320,6 +337,14 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         }
         if (exit.getAxis().isHorizontal())
             state.bearing = BeltContact.bearing(entry, exit, progress, bend, splitter);
+        if (belt && entry == Direction.UP && progress < ConveyorMotion.CHUTE_CONTACT) {
+            state.shoe = null;
+            float offset = ConveyorMotion.chuteOffset(1 - progress);
+            state.x = .5F + exit.getStepX() * offset;
+            state.z = .5F + exit.getStepZ() * offset;
+            state.y = ConveyorMotion.DECK + (1 - ConveyorMotion.DECK) * 2 * ConveyorMotion.chuteOffset(progress);
+            return;
+        }
         Direction side = splitter || progress < 0.5F ? entry : exit;
         float offset = Math.abs(progress - 0.5F);
         float beltHeight = ConveyorMotion.DECK;
@@ -422,6 +447,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         else if (state.ticket != null) state.ticket.draw(poses, collector, state.lightCoords);
         if (state.drum != null) state.drum.draw(poses, collector, state.lightCoords, state.advance);
         if (state.lot != null) state.lot.draw(poses, collector, state.lightCoords, state.advance);
+        if (state.chute != null) state.chute.draw(poses, collector, state.lightCoords, state.y);
         if (state.item == null) return;
         if (state.rollers != null) state.rollers.roll(poses, collector, state.lightCoords, state.fine);
         if (state.carriage) LiftCarriage.submit(state, poses, collector);

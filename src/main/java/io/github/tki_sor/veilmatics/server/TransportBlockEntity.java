@@ -309,12 +309,19 @@ public final class TransportBlockEntity extends BlockEntity {
 
     Component toggleChuteFilter(ServerLevel server, ItemStack sample) {
         if (!cargo.isEmpty()) return Component.translatable(STATUS + "chute_busy");
-        if (filterItem() == sample.getItem()) {
-            setFilter(ItemStack.EMPTY);
-            return Component.translatable(STATUS + "chute_clear");
-        }
-        setFilter(sample);
-        return readOutlet(server, Direction.DOWN);
+        boolean clear = filterItem() == sample.getItem();
+        setFilter(clear ? ItemStack.EMPTY : sample);
+        server.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        return clear ? Component.translatable(STATUS + "chute_clear") : readOutlet(server, Direction.DOWN);
+    }
+
+    public @Nullable Item chuteMark() {
+        return getBlockState().is(ContentRegistry.CHUTE.get()) ? filterItem() : null;
+    }
+
+    /// Test the actual load, including its components, without copying it for a display.
+    public boolean matchesChuteMark(Item sample) {
+        return matchesChuteFilter(sample, cargo);
     }
 
     private static boolean matchesChuteFilter(@Nullable Item sample, ItemStack stack) {

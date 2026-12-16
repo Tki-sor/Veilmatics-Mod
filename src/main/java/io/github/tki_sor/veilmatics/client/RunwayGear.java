@@ -29,12 +29,6 @@ final class RunwayGear {
                 MINT,0xFF284A61,SHADE);
         var lens = s.lens;
         int pilot = lens.light(l);
-        float rotation = s.run / RADIUS;
-        float keyY = WHEEL_Y + .68F * (float) Math.cos(rotation);
-        float keyZ = .68F * (float) Math.sin(rotation);
-        float payout = (-6.5F - s.tray) / WIND;
-        float stripeY = DRUM_Y + .78F * (float) Math.cos(payout);
-        float stripeZ = .78F * (float) Math.sin(payout);
 
         for (int side = -1; side <= 1; side += 2) {
             float x = side * 5.125F;
@@ -55,11 +49,6 @@ final class RunwayGear {
                     // boss and eccentric key are on the aisle side of the fork.
                     roller(eye,pose,v,l, side*3.625F,1F,WHEEL_Y,z,RADIUS,0xFF6E8A94,STEEL);
                     roller(eye,pose,v,l, side*5.875F,.25F,WHEEL_Y,z,1.25F,COPPER,BRASS);
-                    if (s.detail && side * eye.x() > 6.125F) {
-                        float stud = side * 6.25F;
-                        LiquidMesh.solid(eye,pose,v,l, stud-.125F,keyY-.25F,z+keyZ-.25F,
-                                stud+.125F,keyY+.25F,z+keyZ+.25F,0xFFFCE2AE,0xFF553628,SHADE);
-                    }
                 }
             }
 
@@ -69,11 +58,6 @@ final class RunwayGear {
                 for (int sign = -1; sign <= 1; sign += 2) {
                     float flange = sign * 3.625F;
                     roller(eye,pose,v,l, flange,.25F,DRUM_Y,z,1.50F,COPPER,BRASS);
-                    if (s.detail && sign * eye.x() > 3.875F) {
-                        float end = sign * 4F, mark = z + stripeZ * side;
-                        LiquidMesh.solid(eye,pose,v,l, end-.125F,stripeY-.25F,mark-.25F,
-                                end+.125F,stripeY+.25F,mark+.25F,MINT,0xFF4E372B,SHADE);
-                    }
                 }
             } else {
                 LiquidMesh.solid(eye,pose,v,l, -3.75F,3.875F,z-1.25F,3.75F,6.625F,z+1.25F,
@@ -88,6 +72,33 @@ final class RunwayGear {
                 LiquidMesh.solid(eye,pose,v,l, lead-half,s.tray+8.5F,lip-half,
                         lead+half,DRUM_Y,lip+half,0xFFDBE3D6,0xFF93AAB1,0xFF2C4153);
             }
+        }
+        if (s.detail && Math.abs(eye.x()) > 3.875) marks(s, pose, v);
+    }
+
+    /// Only the axle ends on the aisle side carry a visible eccentric.
+    private static void marks(BridgeCraneRenderer.State s, PoseStack.Pose pose, VertexConsumer v) {
+        var eye = s.eye;
+        int l = s.lightCoords;
+        float side = eye.x() > 0 ? 1 : -1;
+        float payout = (-6.5F - s.tray) / WIND;
+        float stripeY = DRUM_Y + .78F * (float) Math.cos(payout);
+        float stripeZ = 1.5F + .78F * (float) Math.sin(payout);
+        float end = side * 4F;
+        for (int i = -1; i <= 1; i += 2) {
+            float mark = stripeZ * i;
+            LiquidMesh.solid(eye,pose,v,l, end-.125F,stripeY-.25F,mark-.25F,
+                    end+.125F,stripeY+.25F,mark+.25F,MINT,0xFF4E372B,SHADE);
+        }
+        if (Math.abs(eye.x()) <= 6.125) return;
+        float rotation = s.run / RADIUS;
+        float keyY = WHEEL_Y + .68F * (float) Math.cos(rotation);
+        float keyZ = .68F * (float) Math.sin(rotation);
+        float stud = side * 6.25F;
+        for (int i = -1; i <= 1; i += 2) {
+            float z = i * 2.75F + keyZ;
+            LiquidMesh.solid(eye,pose,v,l, stud-.125F,keyY-.25F,z-.25F,
+                    stud+.125F,keyY+.25F,z+.25F,0xFFFCE2AE,0xFF553628,SHADE);
         }
     }
 

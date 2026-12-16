@@ -19,7 +19,9 @@ import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.BlockPos;
 import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.world.level.BlockAndLightGetter;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -48,7 +50,7 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
         ItemStackRenderState item;
         SolidView eye = SolidView.RELATIVE;
         float yaw, run, jaw, tray, size, pitch;
-        int layers;
+        int layers, jawLight;
         double x, y, z;
         RunLight.Lens lens = RunLight.OFF.still();
         boolean visible, near, detail, loaded, lieFlat;
@@ -105,6 +107,7 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
         state.run = reach * 16;
         state.loaded = stroke.loaded();
         state.tray = -6.5F - crane.chain().payout(stroke, t);
+        state.jawLight = state.near ? liftLight(level, at, state.lightCoords, state.tray) : state.lightCoords;
         state.jaw = 5.25F - 1.625F * crane.chain().grip(stroke, t);
         // A paid step may outlive its server tick (sleeping chunk or a late
         // update). The trolley must not advertise motion after its jaws stop.
@@ -118,11 +121,15 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
         state.lens = signal.at(level.getGameTime(), partialTicks, pos);
         state.shade.grip(level, pos, face, camera, state.tray / 16d, reach, state.jaw, state.loaded);
         if (!state.loaded || !state.near) return;
-        var item = crane.cargo();
-        if (item.isEmpty()) return;
-        int quantity = item.getCount();
-        item.setCount(1);
-        state.item = deck.parcel(item, level);
+        int quantity = crane.cargoSize();
+        if (quantity == 0) return;
+        var plain = crane.plainLayer();
+        if (plain != null) state.item = deck.icon(plain, level);
+        else {
+            var item = crane.cargo();
+            item.setCount(1);
+            state.item = deck.parcel(item, level);
+        }
         if (state.item == null) return;
         var bounds = state.item.getModelBoundingBox();
         double width = bounds.maxX - bounds.minX;
@@ -143,6 +150,19 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
         state.layers = !state.detail ? 1 : Math.min(fit, Math.min(5, quantity));
     }
 
+    /// At each lower detent the shoes clear the floor by a quarter pixel.
+    /// Sample the shaft itself, never the receiving crate or an unloaded chunk.
+    private static int liftLight(BlockAndLightGetter level, BlockPos top, int beam, float tray) {
+        float extra = (-tray + .25F) / 16 - 1;
+        if (extra <= 0) return beam;
+        int drop = (int) Math.ceil(extra);
+        int bottom = LightCoordsUtil.getLightCoords(level, top.below(drop));
+        float rise = drop - extra;
+        if (rise == 0) return bottom;
+        int upper = drop == 1 ? beam : LightCoordsUtil.getLightCoords(level, top.below(drop - 1));
+        return LightCoordsUtil.smoothWeightedBlend(bottom, upper, 0, 0, 1 - rise, rise, 0, 0);
+    }
+
     @Override
     public void submit(State state, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
         if (!state.visible) return;
@@ -161,7 +181,7 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
                 if (state.lieFlat) poses.rotateDegrees(Axis.XP, 90);
                 poses.scale(state.size, state.size, state.size);
                 poses.translate(state.x, state.y, state.z);
-                state.item.submit(poses, out, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
+                state.item.submit(poses, out, state.jawLight, OverlayTexture.NO_OVERLAY, 0);
                 poses.popPose();
                 poses.translate(0F, state.pitch, 0F);
             }
@@ -171,7 +191,7 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
 
     private static void draw(State s, PoseStack.Pose p, VertexConsumer v) {
         var eye = s.eye;
-        int light = s.lightCoords;
+        int light = s.jawLight;
         float h = s.tray;
         RunwayGear.draw(s, p, v);
         float jaw = s.jaw;

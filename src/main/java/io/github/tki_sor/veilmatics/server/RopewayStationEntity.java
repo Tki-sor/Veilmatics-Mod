@@ -14,6 +14,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -62,6 +63,11 @@ public final class RopewayStationEntity extends BlockEntity {
     public State state() { return state; }
     public ItemStack cargo() { return basket.copy(); }
     public int basketSize() { return basket.getCount(); }
+
+    /// The sling displays individual layers even when the load is a full stack.
+    public @Nullable Item plainLayer() {
+        return !basket.isEmpty() && basket.isComponentsPatchEmpty() ? basket.getItem() : null;
+    }
     /// Read only the same stroke already synchronized to the suspension.
     public boolean transmitting(long now) {
         return state == State.MOVING && stroke != 0 && movedAt >= 0 && now >= movedAt && now - movedAt < RopeSpan.PERIOD;

@@ -70,6 +70,12 @@ public final class BridgeCraneEntity extends BlockEntity {
     public Status status() { return status; }
     public long started() { return started; }
     public ItemStack cargo() { return cargo.copy(); }
+    public int cargoSize() { return cargo.getCount(); }
+
+    /// The sling displays individual layers even when the load is a full stack.
+    public @Nullable Item plainLayer() {
+        return !cargo.isEmpty() && cargo.isComponentsPatchEmpty() ? cargo.getItem() : null;
+    }
 
     public Direction direction() { return getBlockState().getValue(BridgeCraneBlock.FACING); }
 

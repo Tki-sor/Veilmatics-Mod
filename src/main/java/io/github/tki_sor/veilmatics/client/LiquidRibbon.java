@@ -5,6 +5,7 @@ import static io.github.tki_sor.veilmatics.client.PipeProfile.*;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.phys.Vec3;
 
 /// A narrow film on each visible pane of liquid, not a luminous collar or a particle.
@@ -58,13 +59,17 @@ final class LiquidRibbon {
             if (n.dot(a.v()) < 0) n = n.scale(-1);
             // A global transverse sign also aligns the off-axis glint on the
             // two opposing halves of a straight passage.
-            boolean flip = u.x + u.y + u.z < 0;
+            /// On a mirrored bend the two sleeves favour opposite edges.
+            /// Follow each sleeve and ease its edge into the bore at the apex.
+            boolean mirrored = Math.abs(u.x + u.y + u.z) < 1e-8;
+            Vec3 across = mirrored ? b.u() : u;
+            boolean flip = across.x + across.y + across.z < 0;
             Vec3 ua = flip ? u.scale(-1) : u;
             Vec3 ub = flip ? b.u().scale(-1) : b.u();
             Vec3 c = a.centre().scale(1./16);
             Vec3 d = b.centre().scale(1./16).subtract(c);
             data[off+i] = new Pane(c,d,ua,ub.subtract(ua),a.v(),b.v().subtract(a.v()),
-                    n,start,end,ua.cross(d).dot(n) < 0);
+                    n,start,end,ua.cross(d).dot(n) < 0,mirrored);
         }
     }
 
@@ -78,7 +83,7 @@ final class LiquidRibbon {
         for (var face : STRAIGHT[side]) {
             if (!face.visible(cx,cy,cz,rim)) continue;
             int shade = face.n.y > .3 ? tone.rim() : tone.shadow();
-            face.band(pose,out,light,cx,cy,cz,rim,-cells,cells,-.985f*r,-.68f*r,shade);
+            face.band(pose,out,light,cx,cy,cz,rim,-cells,cells,-.985f*r,-.68f*r,shade,0);
         }
     }
 
@@ -115,52 +120,59 @@ final class LiquidRibbon {
         for (int i = offset; i < offset+count; i++) {
             var face = panes[i];
             if (!face.visible(x,y,z,rim)) continue;
+            int base = face.mirrored ? face.undercoat(tone) : 0;
             if (edge) {
                 // Dark meniscus against the inside of the glass, not a per-block outline.
                 int shade = face.n.y > .3 ? tone.rim() : tone.shadow();
-                face.strip(pose,out,light,x,y,z,rim,0,.5f,-.985f*r,-.68f*r,shade);
+                face.strip(pose,out,light,x,y,z,rim,0,.5f,-.985f*r,-.68f*r,shade,base);
             }
             if (front) {
                 float width = r * (mid ? .22f : .30f);
-                face.strip(pose,out,light,x,y,z,rim,a,b,-width,width,ink);
+                face.strip(pose,out,light,x,y,z,rim,a,b,-width,width,ink,0);
                 if (hot && mid) {
                     float spark = incoming ? a : b-.052f;
-                    face.strip(pose,out,light,x,y,z,rim,spark,spark+.052f,width,.52f*r,tone.glint());
+                    face.strip(pose,out,light,x,y,z,rim,spark,spark+.052f,width,.52f*r,tone.glint(),base);
                 }
             }
             if (glint) {
-                face.strip(pose,out,light,x,y,z,rim,fleck,fleck+.038f,.31f*r,.66f*r,tone.glint());
+                face.strip(pose,out,light,x,y,z,rim,fleck,fleck+.038f,.31f*r,.66f*r,tone.glint(),base);
             }
             if (tail) {
                 face.strip(pose,out,light,x,y,z,rim,echo,echo+.065f,-.50f*r,-.27f*r,
-                        tone.echo());
+                        tone.echo(),base);
             }
         }
     }
 
     /// All vectors here are static geometry. The hot path writes only primitives.
     private record Pane(Vec3 c, Vec3 dc, Vec3 u, Vec3 du, Vec3 v, Vec3 dv, Vec3 n,
-                        float start, float end, boolean reverse) {
+                        float start, float end, boolean reverse, boolean mirrored) {
+        int undercoat(WaterInk tone) {
+            return n.y > .5 ? tone.roof() : n.y < -.5 ? tone.base() : tone.wall();
+        }
+
         boolean visible(float x, float y, float z, float r) {
             return (x+c.x)*n.x + (y+c.y)*n.y + (z+c.z)*n.z < -r;
         }
 
         void strip(PoseStack.Pose pose, VertexConsumer out, int light, float x,float y,float z,
-                   float r, float a, float b, float left, float right, int colour) {
+                   float r, float a, float b, float left, float right, int colour, int base) {
             float lo = Math.max(start,a);
             float hi = Math.min(end,b);
             if (hi-lo < 1e-6f) return;
             float p = (lo-start)/(end-start), q = (hi-start)/(end-start);
-            band(pose,out,light,x,y,z,r,p,q,left,right,colour);
+            band(pose,out,light,x,y,z,r,p,q,left,right,colour,base);
         }
 
         void band(PoseStack.Pose pose, VertexConsumer out, int light, float x,float y,float z,
-                  float r, float p, float q, float left, float right, int colour) {
+                  float r, float p, float q, float left, float right, int colour, int base) {
             if (reverse) { float saved = p; p = q; q = saved; }
-            point(pose,out,light,x,y,z,r,p,left,colour);
-            point(pose,out,light,x,y,z,r,p,right,colour);
-            point(pose,out,light,x,y,z,r,q,right,colour);
-            point(pose,out,light,x,y,z,r,q,left,colour);
+            int from = base == 0 ? colour : ARGB.srgbLerp(p,base,colour);
+            int to = base == 0 ? colour : ARGB.srgbLerp(q,base,colour);
+            point(pose,out,light,x,y,z,r,p,left,from);
+            point(pose,out,light,x,y,z,r,p,right,from);
+            point(pose,out,light,x,y,z,r,q,right,to);
+            point(pose,out,light,x,y,z,r,q,left,to);
         }
 
         private void point(PoseStack.Pose pose, VertexConsumer out, int light, float x,float y,float z,

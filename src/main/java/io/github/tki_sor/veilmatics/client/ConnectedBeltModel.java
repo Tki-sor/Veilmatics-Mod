@@ -76,7 +76,7 @@ public final class ConnectedBeltModel implements BlockStateModel {
         var drum = films(event, track, "drum");
         var rail = films(event, track, "idler");
         var shell = new Shell(flat, quads, high, facing.getClockWise(), top, side, rail.bed());
-        inspection = shell.skin(films(event, track, "0"), rail, -.5F);
+        inspection = shell.skin(films(event, track, "0"), rail, 0, -.5F);
         for (int mask = 0; mask < (high == null ? 8 : 1); mask++) {
             if (mask == 4) {
                 variants.add(variants.getFirst());
@@ -84,8 +84,8 @@ public final class ConnectedBeltModel implements BlockStateModel {
             }
             var deck = films(event, track, mask == 0 ? "slat" : Integer.toString(mask));
             /// A two-sided feed receives a pair of rollers. At a bend, one bearing marks the turn.
-            if ((mask & 3) == 3) variants.add(shell.skin(deck, drum, 0));
-            else variants.add(shell.skin(deck, rail, mask == 0 ? 0 : -.5F));
+            if ((mask & 3) == 3) variants.add(shell.skin(deck, drum, mask, 0));
+            else variants.add(shell.skin(deck, rail, mask, mask == 0 ? 0 : -.5F));
         }
     }
 
@@ -102,27 +102,60 @@ public final class ConnectedBeltModel implements BlockStateModel {
 
     private record Shell(BlockStateModel flat, List<BakedQuad> quads, Direction high, Direction right,
                          TextureAtlasSprite top, TextureAtlasSprite side, TextureAtlasSprite end) {
-        Part skin(Films deck, Films rail, float rowOffset) {
-            // Keep the authored vertex order, slope shear, crop and handedness
-            // on both layers. Only the rubber and exposed wheel have a film.
-            var films = new ArrayList<BakedQuad>(3);
-            var faces = quads.stream().map(q -> {
+        Part skin(Films deck, Films rail, int mask, float rowOffset) {
+            var bend = mask == 1 || mask == 2
+                    ? new BeltElbow(mask == 1 ? right : right.getOpposite(), right.getClockWise()) : null;
+            var faces = new ArrayList<BakedQuad>(quads.size() + 3);
+            var films = new ArrayList<BakedQuad>(4);
+            for (var q : quads) {
                 var face = q.materialInfo().sprite();
-                if (face == top) {
-                    var surface = transform(q, high, deck.bed(), false, 0);
-                    films.add(surface);
-                    return surface;
+                if (face != top && face != side) {
+                    faces.add(high == null ? mount(q, mask) : shear(q, high));
+                    continue;
                 }
-                if (face == side && q.direction().getAxis() == right.getAxis()) {
-                    boolean flip = q.direction() == right;
-                    var surface = transform(q, high, rail.bed(), flip, rowOffset);
-                    films.add(surface);
-                    return surface;
-                }
-                if (face == side) return transform(q, high, end, false, 0);
-                return high == null ? q : shear(q, high);
-            }).toList();
-            return new Part(faces, flat.particleMaterial(), flat.materialFlags(), new BeltSkin(films, deck.tread(), rail.tread()));
+                boolean rim = face == side && q.direction().getAxis() == right.getAxis();
+                var panel = face == top ? transform(q, high, deck.bed(), false, 0)
+                        : rim ? transform(q, high, rail.bed(), q.direction() == right, rowOffset)
+                        : transform(q, high, end, false, 0);
+                int start = faces.size();
+                if (bend == null) faces.add(panel);
+                else bend.append(panel, faces);
+                if (face == top) films.addAll(faces.subList(start, faces.size()));
+                if (rim) films.add(faces.get(start));
+            }
+            return new Part(List.copyOf(faces), flat.particleMaterial(), flat.materialFlags(),
+                    new BeltSkin(films, deck.tread(), rail.tread()));
+        }
+
+        /// Keep the upgrade shoe on a closed rail, never under entering stock.
+        /// A four-way junction leaves just the four pixels of the rear cheek.
+        private BakedQuad mount(BakedQuad q, int mask) {
+            if (mask == 0 || mask == 5) return q;
+            var rail = right;
+            var normal = q.direction();
+            int turns = switch (mask) {
+                case 2, 6 -> 2;
+                case 3 -> 1;
+                default -> 0;
+            };
+            for (int i = 0; i < turns; i++) {
+                rail = rail.getClockWise();
+                if (normal.getAxis().isHorizontal()) normal = normal.getClockWise();
+            }
+            return new BakedQuad(seat(q.position0(), rail, mask), seat(q.position1(), rail, mask),
+                    seat(q.position2(), rail, mask), seat(q.position3(), rail, mask),
+                    q.packedUV0(), q.packedUV1(), q.packedUV2(), q.packedUV3(), normal, q.materialInfo());
+        }
+
+        private Vector3fc seat(Vector3fc p, Direction rail, int mask) {
+            float x = p.x() - .5F, z = p.z() - .5F;
+            float edge = x * right.getStepX() + z * right.getStepZ();
+            float along = z * right.getStepX() - x * right.getStepZ();
+            if (mask == 1) along -= 1F / 16F;
+            if (mask == 2) along += 1F / 16F;
+            if (mask == 7) along = along * (2F / 3F) + 6F / 16F;
+            return new Vector3f(.5F + edge * rail.getStepX() - along * rail.getStepZ(), p.y(),
+                    .5F + edge * rail.getStepZ() + along * rail.getStepX());
         }
     }
 
@@ -159,8 +192,13 @@ public final class ConnectedBeltModel implements BlockStateModel {
     private static boolean feeds(BlockGetter world, BlockPos pos, Direction side, boolean rear) {
         var adjacent = pos.relative(side);
         var same = world.getBlockState(adjacent);
-        if (same.is(ContentRegistry.PAIRING_DRUM.get()) || same.is(ContentRegistry.LOT_GATE.get()))
+        if (same.is(ContentRegistry.PAIRING_DRUM.get()) || same.is(ContentRegistry.LOT_GATE.get())
+                || same.is(ContentRegistry.LANDING_HEAD.get()) || same.is(ContentRegistry.DEMAND_FEEDER.get()))
             return same.getValue(TransportBlock.FACING) == side.getOpposite();
+        /// A cable tray only feeds a belt when mounted under the unloading station.
+        if (same.is(ContentRegistry.ROPE_LOADER.get()))
+            return same.getValue(TransportBlock.FACING) == side.getOpposite()
+                    && world.getBlockState(adjacent.above()).is(ContentRegistry.ROPEWAY_STATION.get());
         if (same.getBlock() instanceof TransportBlock.Splitter) {
             return same.getValue(TransportBlock.FACING) != side;
         }

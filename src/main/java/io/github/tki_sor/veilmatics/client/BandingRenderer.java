@@ -6,7 +6,6 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.BandingBlock;
 import io.github.tki_sor.veilmatics.server.BandingEntity;
-import io.github.tki_sor.veilmatics.server.ParcelItem;
 import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -20,7 +19,6 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.Item;
 import io.github.tki_sor.veilmatics.simulation.BandingCycle;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -69,7 +67,6 @@ public final class BandingRenderer implements BlockEntityRenderer<BandingEntity,
         state.facing = machine.getBlockState().getValue(BandingBlock.FACING);
         state.eye = SolidView.facing(camera.x() - pos.getX() - .5, camera.y() - pos.getY() - .5,
                 camera.z() - pos.getZ() - .5, state.facing.getStepX(), state.facing.getStepZ());
-        state.wrapped = machine.pallet() == ContentRegistry.PARCEL.get();
         double distance = camera.distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5);
         state.detail = distance < 22 * 22;
         long now = level.getGameTime();
@@ -79,9 +76,14 @@ public final class BandingRenderer implements BlockEntityRenderer<BandingEntity,
         // swap. Without the next payment the stop holds, never cycles.
         state.close = machine.clamped() ? ease((age - .12F) / (CONTACT - .12F)) : 1 - ease(age / .74F);
         state.squeeze = machine.clamped() ? state.close * (1 - ease((age - .74F) / .26F)) : 0;
-        state.position = machine.result() ? 8 - 4.75F * ease(age)
+        boolean departing = age < 1 && machine.departure().pallet() != Items.AIR;
+        var bed = departing ? machine.departure() : machine.displayed();
+        state.wrapped = bed.wrapped();
+        state.position = departing ? 8 - 10.9F * ease((age - .10F) / .90F)
+                : machine.result() ? 8 - 4.75F * ease(age)
                 : machine.clamped() ? 8 + 2 * (1 - ease(age / .40F)) : 10;
-        state.fill = state.wrapped || machine.result() ? 1 : Math.min(1, (float) machine.quantity() / machine.lot());
+        state.fill = departing ? 0 : state.wrapped || machine.result() ? 1
+                : Math.min(1, (float) machine.quantity() / machine.lot());
         float crimp = ticks - CONTACT * BandingCycle.TICKS;
         state.crimp = machine.clamped() && distance < 13 * 13 && crimp >= 0
                 && crimp < WorkDust.WINDOW && WorkDust.enabled() ? crimp : -1;
@@ -95,10 +97,8 @@ public final class BandingRenderer implements BlockEntityRenderer<BandingEntity,
             case READY -> RunLight.FULL.still();
             default -> state.motor;
         };
-        Item material = machine.material();
-        state.pile = machine.pallet() == Items.AIR ? null : state.wrapped && material != Items.AIR
-                ? icons.parcel(ParcelItem.seal(new ItemStack(material, machine.quantity())), level)
-                : icons.icon(machine.pallet(), level);
+        Item material = bed.material();
+        state.pile = bed.pallet() == Items.AIR ? null : icons.bed(bed, level);
         Item sample = material == Items.AIR ? machine.sample() : material;
         state.label = sample != Items.AIR && state.detail ? icons.icon(sample, level) : null;
     }
