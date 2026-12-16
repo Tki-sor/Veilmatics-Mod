@@ -12,38 +12,36 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemDisplayContext;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.registries.RegisterEvent;
+import org.jspecify.annotations.Nullable;
 
 /// The raised order tab is a sample. Only a lowered carriage and amber
 /// seats mean the material has actually left its source bin.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 public final class PickingRenderer implements BlockEntityRenderer<PickingEntity, PickingRenderer.State> {
-    private final ItemModelResolver models;
+    private final DeckIcons icons;
 
     @SubscribeEvent public static void register(RegisterEvent event) {
         event.register(ClientRegistries.BLOCK_ENTITY_RENDERER, ContentRegistry.PICKING_TRAY.getId(),
                 () -> (BlockEntityRendererProvider<PickingEntity, State>) PickingRenderer::new);
     }
 
-    private PickingRenderer(BlockEntityRendererProvider.Context context) { models = context.itemModelResolver(); }
+    private PickingRenderer(BlockEntityRendererProvider.Context context) { icons = new DeckIcons(context.itemModelResolver()); }
 
     public static final class State extends BlockEntityRenderState {
-        final ItemStackRenderState order = new ItemStackRenderState();
-        final ItemStackRenderState[] cells = new ItemStackRenderState[9];
+        @Nullable ItemStackRenderState order;
+        final @Nullable ItemStackRenderState[] cells = new ItemStackRenderState[9];
         Direction facing;
         PickingEntity.State phase;
         float press, issued;
@@ -80,16 +78,12 @@ public final class PickingRenderer implements BlockEntityRenderer<PickingEntity,
         // A plan contains recipe icons too, but it is not a physical tray.
         state.issued = smooth(t / .66F);
         state.press = state.issued - smooth((t - .73F) / .27F);
-        state.order.clear();
-        if (state.detail) models.updateForTopItem(state.order, new ItemStack(bench.target()), ItemDisplayContext.FIXED, level, null, 0);
+        state.order = state.detail ? icons.icon(bench.target(), level) : null;
         for (int i = 0; i < 9; i++) {
             Item item = bench.icon(i);
             if (item == Items.AIR) continue;
             state.occupied |= 1 << i;
-            if (!issued || !state.detail) continue;
-            if (state.cells[i] == null) state.cells[i] = new ItemStackRenderState();
-            else state.cells[i].clear();
-            models.updateForTopItem(state.cells[i], new ItemStack(item), ItemDisplayContext.FIXED, level, null, 0);
+            if (issued && state.detail) state.cells[i] = icons.icon(item, level);
         }
     }
 
@@ -131,7 +125,7 @@ public final class PickingRenderer implements BlockEntityRenderer<PickingEntity,
                         rail + .42F, 11.72F, reach + .58F, 0xFFADC3CD, 0xFF546475, 0xFF213342);
             }
         });
-        if (!state.order.isEmpty()) {
+        if (state.order != null) {
             poses.pushPose();
             poses.translate(8, 13.65F, 12.14F);
             poses.rotateDegrees(Axis.YP, 180);
@@ -140,7 +134,7 @@ public final class PickingRenderer implements BlockEntityRenderer<PickingEntity,
             poses.popPose();
         }
         if (ready && state.detail) for (int i = 0; i < 9; i++) {
-            if ((mask & (1 << i)) == 0 || state.cells[i].isEmpty()) continue;
+            if ((mask & (1 << i)) == 0 || state.cells[i] == null) continue;
             float row = (2 - i / 3) / 3F;
             float seat = smooth((state.issued - row) * 3);
             if (seat <= 0) continue;

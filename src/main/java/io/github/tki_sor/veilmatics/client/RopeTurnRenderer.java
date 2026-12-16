@@ -11,13 +11,9 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.world.item.ItemDisplayContext;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -30,7 +26,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 /// the other bed reverses X, creating separate front and return lanes.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 public final class RopeTurnRenderer implements BlockEntityRenderer<RopeTurnEntity, RopeTurnRenderer.State> {
-    private final ItemModelResolver models;
+    private final DeckIcons deck;
 
     @SubscribeEvent
     public static void register(RegisterEvent event) {
@@ -39,11 +35,11 @@ public final class RopeTurnRenderer implements BlockEntityRenderer<RopeTurnEntit
     }
 
     private RopeTurnRenderer(BlockEntityRendererProvider.Context context) {
-        models = context.itemModelResolver();
+        deck = new DeckIcons(context.itemModelResolver());
     }
 
     public static final class State extends BlockEntityRenderState {
-        final ItemStackRenderState icon = new ItemStackRenderState();
+        ItemStackRenderState icon;
         SolidView eye = SolidView.RELATIVE;
         boolean active, loaded, near;
         RunLight.Lens pawl = RunLight.OFF.still();
@@ -62,7 +58,7 @@ public final class RopeTurnRenderer implements BlockEntityRenderer<RopeTurnEntit
             Vec3 camera, ModelFeatureRenderer.CrumblingOverlay overlay) {
         BlockEntityRenderer.super.extractRenderState(table, s, partial, camera, overlay);
         s.active = false;
-        s.icon.clear();
+        s.icon = null;
         var level = table.getLevel();
         var pos = table.getBlockPos();
         if (level == null || pos.getY() > WorkshopCutaway.ceiling()) return;
@@ -84,7 +80,7 @@ public final class RopeTurnRenderer implements BlockEntityRenderer<RopeTurnEntit
         s.stroke = WorkshopMotion.reduced() ? (s.loaded && phase >= 1 ? 1 : 0) : phase;
         s.lines = Math.min(4, (table.displayed() + 3) / 4);
         if (s.loaded && table.article() != Items.AIR)
-            models.updateForTopItem(s.icon, new ItemStack(table.article()), ItemDisplayContext.FIXED, level, null, 0);
+            s.icon = deck.icon(table.article(), level);
     }
 
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
@@ -129,11 +125,9 @@ public final class RopeTurnRenderer implements BlockEntityRenderer<RopeTurnEntit
             LiquidMesh.solid(eye,p,m,tip.light(light),2.03F,sill,13.33F,5.44F,sill+1,14.79F,
                     tip.top(),tip.side(),tip.shade());
         });
-        if (!state.icon.isEmpty()) {
-            poses.translate(4.84F,y+2.87F,z);
-            poses.rotateDegrees(Axis.XP,-65);
-            poses.scale(4.72F,4.72F,3.14F);
-            state.icon.submit(poses,out,light,OverlayTexture.NO_OVERLAY,0);
+        if (state.icon != null) {
+            poses.translate(5.04F, y + .84F, z);
+            CarriedPart.rest(state.icon, poses, out, light, 4.72F, 4.12F);
         }
         poses.popPose();
     }

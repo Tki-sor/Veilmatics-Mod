@@ -12,33 +12,32 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.registries.RegisterEvent;
+import org.jspecify.annotations.Nullable;
 
 /// The clamp and its part are one saved load. Swapping a die can send
 /// the clamp back to the same chute; a stalled jaw stays on that side.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 public final class StockCarouselRenderer implements BlockEntityRenderer<StockCarouselEntity, StockCarouselRenderer.State> {
-    private final ItemModelResolver models;
+    private final DeckIcons icons;
 
     @SubscribeEvent public static void register(RegisterEvent event) {
         event.register(ClientRegistries.BLOCK_ENTITY_RENDERER, ContentRegistry.CAROUSEL_SPINDLE.getId(),
                 () -> (BlockEntityRendererProvider<StockCarouselEntity, State>) StockCarouselRenderer::new);
     }
 
-    private StockCarouselRenderer(BlockEntityRendererProvider.Context context) { models = context.itemModelResolver(); }
+    private StockCarouselRenderer(BlockEntityRendererProvider.Context context) { icons = new DeckIcons(context.itemModelResolver()); }
 
     public static final class State extends BlockEntityRenderState {
-        final ItemStackRenderState sample = new ItemStackRenderState();
+        @Nullable ItemStackRenderState sample;
         SolidView eye = SolidView.RELATIVE;
         RunLight.Lens hub = RunLight.IDLE.still();
         RunLight.Lens jaw = RunLight.IDLE.still();
@@ -82,9 +81,7 @@ public final class StockCarouselRenderer implements BlockEntityRenderer<StockCar
         s.obstructed = arm.stage() == StockCarouselEntity.Stage.STALE;
         s.jaw = s.obstructed
                 ? RunLight.BLOCKED.at(level.getGameTime(), partial, pos) : s.hub;
-        s.sample.clear();
-        if (s.laden && s.near)
-            models.updateForTopItem(s.sample, arm.mark().getDefaultInstance(), ItemDisplayContext.FIXED, level, null, 0);
+        s.sample = s.laden && s.near ? icons.parcel(arm.mark().getDefaultInstance(), level) : null;
     }
 
     @Override public void submit(State s, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
@@ -125,7 +122,7 @@ public final class StockCarouselRenderer implements BlockEntityRenderer<StockCar
             for (int k = 0; k < 3; k++)
                 LiquidMesh.cap(m,out,light,-1.83F + k*1.38F,10.24F,3.34F,-.98F + k*1.38F,5.53F,0xFF192C3B);
         });
-        if (!s.sample.isEmpty()) {
+        if (s.sample != null) {
             pose.translate(0,10.5F+lift,-5.42F);
             CarriedPart.hold(s.sample, pose, collector, light, 3.76F, 1.8F, 0);
         }

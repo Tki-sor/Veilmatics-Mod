@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import io.github.tki_sor.veilmatics.server.WeirBlock.Stage;
 import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
 import io.github.tki_sor.veilmatics.simulation.HeadDrop;
 
@@ -18,27 +19,39 @@ final class WeirWorks {
     static void draw(PoseStack.Pose pose, VertexConsumer sink, HydroKinetics.State s) {
         // All three couplers follow the assigned faces. A duplicated role
         // gets one blocked plate rather than coplanar surfaces.
-        boolean cross = s.inlet == s.outlet || s.inlet == s.brush || s.outlet == s.brush;
+        var stage = Stage.decode(s.lamp);
+        boolean feed = s.inlet == s.outlet || s.inlet == s.brush;
+        boolean pair = s.outlet == s.brush;
         var lens = s.waterLens;
-        gland(pose,sink,s,s.inlet,cross ? lens.top() : TOP,cross ? lens.side() : STEEL);
-        if (s.inlet != s.outlet) gland(pose,sink,s,s.outlet,TEAL,GREEN);
-        if (s.inlet != s.brush && s.outlet != s.brush) gland(pose,sink,s,s.brush,GOLD,BRONZE);
-        float position = -3.07f + s.gear*1.55f;
-        LiquidMesh.solid(s.eye,pose,sink,lens.light(s.lightCoords),-1.56f,position,-7.51f,1.56f,position+.73f,-7.11f,
-                lens.top(),lens.side(),lens.shade());
-        arm(pose,sink,s,true,s.releaseMb);
-        arm(pose,sink,s,false,s.ore);
+        gland(pose,sink,s,s.inlet,feed ? lens.top() : TOP,feed ? lens.side() : STEEL);
+        if (s.inlet != s.outlet) gland(pose,sink,s,s.outlet,pair ? lens.top() : TEAL,pair ? lens.side() : GREEN);
+        if (s.inlet != s.brush && !pair) gland(pose,sink,s,s.brush,GOLD,BRONZE);
+        int light = lens.light(s.lightCoords);
+        if (s.inlet == Port.FRONT || s.outlet == Port.FRONT || s.brush == Port.FRONT) {
+            // The front fitting covers the scale. Put its rider on the clear crown.
+            float x = -1.56f + s.gear*.8f;
+            LiquidMesh.solid(s.eye,pose,sink,light,x,5.19f,-6.23f,x+.72f,5.55f,-4.67f,
+                    lens.top(),lens.side(),lens.shade());
+        } else {
+            float position = -3.07f + s.gear*1.55f;
+            LiquidMesh.solid(s.eye,pose,sink,light,-1.56f,position,-7.51f,1.56f,position+.73f,-7.11f,
+                    lens.top(),lens.side(),lens.shade());
+        }
+        // A long line or a return path has no branch identity in the receipt.
+        // Only flag a shutter when the server identified that outlet.
+        boolean both = stage == Stage.FULL || stage == Stage.OUTLET || stage == Stage.CROSS && (pair || !feed);
+        arm(pose,sink,s,true,s.releaseMb,both || stage == Stage.CROSS && s.inlet == s.outlet);
+        arm(pose,sink,s,false,s.ore,both || stage == Stage.CROSS && s.inlet == s.brush);
     }
 
     private static void gland(PoseStack.Pose pose, VertexConsumer sink, HydroKinetics.State s,
                               Port port, int light, int edge) {
         // The vertical seat and both adjustable branch ports terminate
         // inside the block; the neighbouring collar owns the other side.
-        float start = port.y < 0 ? 6.1f : port.y > 0 ? 6.65f : port.z < 0 ? 2.27f : 5.82f;
+        float start = port.y < 0 ? 6.1f : port.y > 0 ? 6.65f : 5.82f;
         if (port.z < 0) {
-            // Front sockets below the adjustment post get two narrow cheek mounts.
-            RunnerWheel.pad(pose,sink,s,port,-3.1f,-2.34f,start,-1.71f,2.85f,6.82f,TOP,STEEL,DARK);
-            RunnerWheel.pad(pose,sink,s,port,1.71f,-2.34f,start,3.1f,2.85f,6.82f,TOP,STEEL,DARK);
+            // A short throat on the post reaches the collar without intersecting either gate.
+            RunnerWheel.pad(pose,sink,s,port,-1.32f,-2.28f,6.8f,1.32f,2.28f,7.63f,TOP,STEEL,DARK);
             start = 7.58f;
         }
         RunnerWheel.pad(pose,sink,s,port,-2.58f,-2.58f,start,2.58f,2.58f,7.79f,light,edge,DARK);
@@ -47,7 +60,8 @@ final class WeirWorks {
         if (s.close) RunnerWheel.pad(pose,sink,s,port,-1.47f,-1.47f,7.97f,1.47f,1.47f,7.993f,DARK,DARK,DARK);
     }
 
-    private static void arm(PoseStack.Pose pose, VertexConsumer sink, HydroKinetics.State s, boolean main, int amount) {
+    private static void arm(PoseStack.Pose pose, VertexConsumer sink, HydroKinetics.State s,
+                            boolean main, int amount, boolean blocked) {
         int sign = main ? 1 : -1;
         float aperture = (float)Math.sqrt(amount / (double)HeadDrop.STROKE_MB);
         float gate = 2.65f * sign;
@@ -59,6 +73,12 @@ final class WeirWorks {
         if (s.close) {
             // A short bright pin runs in the dry part of each shutter.
             LiquidMesh.solid(s.eye,pose,sink,s.lightCoords,lo+.28f,lift+.15f,-4.27f,hi-.28f,lift+3.81f,-4.1f,top,wall,DARK);
+        }
+        if (blocked) {
+            var lens = s.waterLens;
+            LiquidMesh.solid(s.eye,pose,sink,lens.light(s.lightCoords),lo-.12f,lift+4.48f,-3.52f,
+                    hi+.12f,lift+5.18f,-.76f,lens.top(),lens.side(),lens.shade());
+        } else if (s.close) {
             LiquidMesh.solid(s.eye,pose,sink,s.lightCoords,lo+.19f,lift+4.48f,-2.74f,hi-.19f,lift+5.03f,-1.05f,TOP,STEEL,DARK);
         }
         if (amount <= 0) return;

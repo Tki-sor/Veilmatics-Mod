@@ -145,6 +145,12 @@ public final class TransportBlockEntity extends BlockEntity {
         return cargo.copy();
     }
 
+    /// A single catalogue item can share a silhouette without exposing or
+    /// copying the live stack. Anything carrying data still needs a snapshot.
+    public @Nullable Item plainCargo() {
+        return cargo.getCount() == 1 && cargo.getComponentsPatch().isEmpty() ? cargo.getItem() : null;
+    }
+
     boolean sameSplitTag(ItemStack sample) {
         var band = ParcelItem.manifest(sample);
         if (band == null) return filterBand == 0 && filterItem() == (sample.isEmpty() ? null : sample.getItem());
@@ -851,17 +857,25 @@ public final class TransportBlockEntity extends BlockEntity {
     private boolean withFork(ServerLevel level, Direction through) {
         var top = worldPosition.above();
         if (!(present(level, top) instanceof SpurArmEntity arm)
-                || !SpurArmBlock.fits(arm.getBlockState(), getBlockState())
-                || SpurArmBlock.bypass(level, top)) return push(level, through);
+                || !SpurArmBlock.fits(arm.getBlockState(), getBlockState())) return push(level, through);
         var side = arm.getBlockState().getValue(SpurArmBlock.FACING);
-        if (!SpurArmBlock.connected(level, top, side)) return push(level, through);
+        if (SpurArmBlock.bypass(level, top) || !SpurArmBlock.connected(level, top, side)) {
+            arm.denied(level, 0);
+            return push(level, through);
+        }
         boolean branch = arm.branchDue();
         var result = offer(level, branch ? side : through);
-        if (result == Handoff.REJECTED && arm.permitsOverflow()) {
+        boolean retry = result == Handoff.REJECTED && arm.permitsOverflow();
+        if (retry) {
             branch = !branch;
             result = offer(level, branch ? side : through);
         }
-        if (result != Handoff.ACCEPTED) return false;
+        if (result != Handoff.ACCEPTED) {
+            int mask = retry ? SpurArmEntity.MAIN_STOP | SpurArmEntity.SIDE_STOP
+                    : branch ? SpurArmEntity.SIDE_STOP : SpurArmEntity.MAIN_STOP;
+            arm.denied(level, result == Handoff.REJECTED ? mask : 0);
+            return false;
+        }
         if (!arm.isRemoved()) arm.delivered(level, branch);
         return true;
     }

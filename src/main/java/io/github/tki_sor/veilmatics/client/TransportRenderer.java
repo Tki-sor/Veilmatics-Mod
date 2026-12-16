@@ -33,6 +33,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -65,12 +66,12 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
     public static final class State extends BlockEntityRenderState {
         @org.jspecify.annotations.Nullable ItemStackRenderState item;
         float x, y, z, tiltX, tiltZ, span, height;
-        float stopLift;
+        float stopLift, advance;
         float bearing;
         boolean fine;
         @org.jspecify.annotations.Nullable BeltSkin rollers;
         RunLight.@org.jspecify.annotations.Nullable Lens shoe;
-        RunLight.@org.jspecify.annotations.Nullable Lens brake;
+        RunLight.Lens brake = RunLight.OFF.still();
         @org.jspecify.annotations.Nullable PairingDrumFace drum;
         @org.jspecify.annotations.Nullable LotGateFace lot;
         @org.jspecify.annotations.Nullable SplitterFace guide;
@@ -101,7 +102,8 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         state.bearing = 0;
         state.shoe = null;
         state.rollers = null;
-        state.brake = null;
+        state.brake = RunLight.OFF.still();
+        state.advance = 0;
         state.drum = null;
         state.lot = null;
         state.guide = null;
@@ -123,14 +125,17 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
                 state.ticket.extract(sample, icons, level, TransportBlock.output(entity.getBlockState()));
             }
         }
-        var cargo = entity.cargo();
+        var plain = entity.plainCargo();
+        var custom = plain == null ? entity.cargo() : ItemStack.EMPTY;
+        boolean loaded = plain != null || !custom.isEmpty();
         if (entity.getBlockState().is(ContentRegistry.PAIRING_DRUM.get())) {
-            state.drum = PairingDrumFace.capture(entity, camera, !cargo.isEmpty(), level.getGameTime(), partialTicks);
+            state.drum = PairingDrumFace.capture(entity, camera, loaded, level.getGameTime(), partialTicks);
         }
         if (entity.getBlockState().is(ContentRegistry.LOT_GATE.get()))
-            state.lot = LotGateFace.capture(entity, camera, !cargo.isEmpty(), level.getGameTime(), partialTicks);
-        state.item = icons.parcel(cargo, level);
+            state.lot = LotGateFace.capture(entity, camera, loaded, level.getGameTime(), partialTicks);
+        state.item = plain != null ? icons.icon(plain, level) : icons.parcel(custom, level);
         if (state.item == null) return;
+        var kind = plain != null ? plain : custom.getItem();
 
         /// 分流器到交割时才选出口，货物从真实入口移至盘心等待。
         boolean splitter = entity.getBlockState().is(ContentRegistry.SPLITTER.get())
@@ -163,7 +168,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
             // Keep custom side outlets legal: only an open throat shows the lower die.
             fromPress = feeder.getBlock() instanceof MechanicalPressBlock
                     && feeder.getValue(MechanicalPressBlock.FACING).getAxis() == entry.getAxis()
-                    && cargo.is(ContentRegistry.IRON_PLATE.get());
+                    && kind == ContentRegistry.IRON_PLATE.get();
         }
         float remainder = 1 - progress;
         progress = fromPress ? ConveyorMotion.discharge(progress, splitter)
@@ -181,8 +186,8 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         float width = (float) box.getXsize(), height = (float) box.getYsize(), depth = (float) box.getZsize();
         // Wrapped loads and modeled equipment travel on their bases.
         // A block with a flat inventory sprite still rides face up.
-        state.upright = cargo.is(ContentRegistry.PARCEL.get())
-                || cargo.getItem() instanceof BlockItem && depth > .25F * Math.min(width, height);
+        state.upright = kind == ContentRegistry.PARCEL.get()
+                || kind instanceof BlockItem && depth > .25F * Math.min(width, height);
         boolean flat = state.upright || ConveyorMotion.laidFlat(width, height, depth);
         float length = flat ? depth : height;
         float span = Math.max(width, length);
@@ -284,7 +289,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
             boolean down = receiver.isAir();
             if (down) receiver = level.getBlockState(next.below());
             if (state.lot != null && state.lot.order().paused()) {
-                progress = Math.min(progress, Math.max(.5F, .88F - halfZ));
+                progress = ConveyorMotion.coast(progress, Math.max(.5F, .88F - halfZ));
             } else if (!(receiver.getBlock() instanceof TransportBlock) || !ConveyorGeometry.admits(receiver, exit, down, false)) {
                 float extent = bend ? (float) Math.hypot(halfX, halfZ) : halfZ;
                 float stop = ConveyorMotion.terminal(1F, extent, bend);
@@ -293,12 +298,18 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
                 state.stopDirection = exit;
                 state.stopSlope = rise;
                 state.stopLift = ConveyorMotion.rollerLift(age, entity.travelTicks());
-                if (belt && state.stopLift > 0)
-                    state.brake = level.getChunkSource().hasChunk(next.getX() >> 4, next.getZ() >> 4)
-                            ? BeltContact.pressure(level.getGameTime(), partialTicks, entity.getBlockPos(),
-                                    age, entity.travelTicks()) : RunLight.OFF.still();
+                if (state.stopLift > 0) {
+                    if (state.drum != null) state.brake = state.drum.lamp();
+                    else if (state.lot != null) state.brake = state.lot.lamp();
+                    else if (belt && level.getChunkSource().hasChunk(next.getX() >> 4, next.getZ() >> 4))
+                        state.brake = BeltContact.pressure(level.getGameTime(), partialTicks, entity.getBlockPos(),
+                                age, entity.travelTicks());
+                }
             }
         }
+        // Dogs and counters follow the actual path, including a late
+        // handoff from the preceding hub or a stop short of the seam.
+        state.advance = progress;
         if (block.is(ContentRegistry.BELT.get())) {
             double range = entity.getBlockPos().distToCenterSqr(camera);
             state.fine = range < 16 * 16;
@@ -409,8 +420,8 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
     public void submit(State state, PoseStack poses, SubmitNodeCollector collector, CameraRenderState camera) {
         if (state.stamped != null) showStencil(state, poses, collector);
         else if (state.ticket != null) state.ticket.draw(poses, collector, state.lightCoords);
-        if (state.drum != null) state.drum.draw(poses, collector, state.lightCoords);
-        if (state.lot != null) state.lot.draw(poses, collector, state.lightCoords);
+        if (state.drum != null) state.drum.draw(poses, collector, state.lightCoords, state.advance);
+        if (state.lot != null) state.lot.draw(poses, collector, state.lightCoords, state.advance);
         if (state.item == null) return;
         if (state.rollers != null) state.rollers.roll(poses, collector, state.lightCoords, state.fine);
         if (state.carriage) LiftCarriage.submit(state, poses, collector);
@@ -506,15 +517,9 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
             for (int i = -1; i <= 1; i += 2) {
                 float x = i * .34F;
                 LiquidMesh.volume(pose, out, light, x-.075F,height-.05F,.337F,x+.075F,top,.465F,
-                        lens == null ? 0xFFFCAC54 : 0xff89624b,
-                        lens == null ? 0xFFB64A31 : 0xff61433a,
-                        lens == null ? 0xFF603125 : 0xff362e2f);
-                if (lens != null)
-                    LiquidMesh.volume(pose, out, lens.light(light), x-.055F,top,.344F,x+.055F,top+.036F,.451F,
-                            lens.top(), lens.side(), lens.shade());
-                else
-                    LiquidMesh.volume(pose, out, light, x-.047F,top,.344F,x+.047F,top+.027F,.451F,
-                            0xFFFFEBA0,0xFFFFCF74,0xFFBC552D);
+                        0xff89624b, 0xff61433a, 0xff362e2f);
+                LiquidMesh.volume(pose, out, lens.light(light), x-.055F,top,.344F,x+.055F,top+.036F,.451F,
+                        lens.top(), lens.side(), lens.shade());
             }
         });
         poses.popPose();

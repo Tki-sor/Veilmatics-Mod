@@ -1,7 +1,9 @@
 package io.github.tki_sor.veilmatics.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import io.github.tki_sor.veilmatics.server.PairingDrumBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
+import io.github.tki_sor.veilmatics.server.TransportBlockEntity;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
@@ -30,6 +32,21 @@ final class BeltContact {
     static RunLight.Lens pressure(long tick, float partial, BlockPos at, float age, int duration) {
         return age - duration < TransportBlock.INTERVAL ? RunLight.IDLE.still()
                 : RunLight.BLOCKED.at(tick, partial, at);
+    }
+
+    /// An occupied gate can be held intentionally. A drum samples its
+    /// redstone lock at the end of the stroke, as it does at delivery.
+    static RunLight.Lens drive(TransportBlockEntity gate, boolean loaded, long now, float partial) {
+        if (!loaded) return RunLight.IDLE.still();
+        int duration = gate.travelTicks();
+        float age = now - gate.receivedAt() + partial;
+        if (age < duration) return RunLight.WORK.still();
+        var level = gate.getLevel();
+        var pos = gate.getBlockPos();
+        if (level == null || !level.isAreaLoaded(pos, 1)
+                || gate.getBlockState().getBlock() instanceof PairingDrumBlock && level.hasNeighborSignal(pos))
+            return RunLight.OFF.still();
+        return pressure(now, partial, pos, age, duration);
     }
 
     static void tread(TransportRenderer.State state, PoseStack poses, SubmitNodeCollector collector) {

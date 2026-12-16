@@ -102,10 +102,12 @@ public final class MotorWorks {
                 boolean clutch = state.getBlock() instanceof ShaftClutchBlock;
                 if (!clutch && !state.is(ContentRegistry.SHAFT.get())
                         || state.getValue(RotatedPillarBlock.AXIS) != side.getAxis()) break;
-                couplings.add(new Coupling(at, state, side, true));
+                /// The dog is on the output side. A released clutch must not
+                /// turn because the sibling branch paid for a stroke.
                 if (clutch && (!level.hasChunkAt(at.offset(1, 0, 1)) || !level.hasChunkAt(at.offset(1, 0, -1))
                         || !level.hasChunkAt(at.offset(-1, 0, 1)) || !level.hasChunkAt(at.offset(-1, 0, -1))
                         || level.hasNeighborSignal(at))) break;
+                couplings.add(new Coupling(at, state, side, true));
             }
         }
 
@@ -164,22 +166,34 @@ public final class MotorWorks {
             }
             double distance = pos.distToCenterSqr(camera);
             if (pos.getY() > WorkshopCutaway.ceiling() || distance > 45*45) continue;
-            float amount = turn.engagement(now, partial);
-            if (amount <= .05f) continue;
             float age = now - turn.start + partial;
+            float amount = turn.engagement(now, partial);
+            /// A half step lands on alternating two- and three-tick boundaries.
+            /// Keep the indicator steady between them, not through the spring return.
+            boolean driving = age < Math.ceil(MotorTravel.duration(turn.steps));
+            if (!driving && (amount <= .05f || distance > 30*30)) continue;
             float angle = MotorTravel.degrees(turn.before, turn.steps, age);
             float rack = MotorTravel.rack(turn.motor.getValue(ElectricMotorBlock.WORK), turn.steps, age);
             if (frame == null) frame = new Frame();
             frame.add(event, pos, turn.motor.getValue(ElectricMotorBlock.FACING),
-                    distance > 30*30 ? Kind.PILOT : Kind.MOTOR, angle, amount, rack);
-            if (distance > (19 + PressRule.MAX_SHAFTS) * (19 + PressRule.MAX_SHAFTS)) continue;
+                    distance > 30*30 ? Kind.PILOT : Kind.MOTOR, angle, amount, rack, driving);
+            if (distance > (LINK_RADIUS + PressRule.MAX_SHAFTS) * (LINK_RADIUS + PressRule.MAX_SHAFTS)) continue;
             for (int i = 0; i < turn.couplings.size(); ++i) {
                 var link = turn.couplings.get(i);
-                if (!level.hasChunkAt(link.pos) || level.getBlockState(link.pos) != link.state) break;
-                if (link.state.getBlock() instanceof ShaftElbowBlock) continue;
+                if (!level.hasChunkAt(link.pos) || level.getBlockState(link.pos) != link.state) {
+                    if (!turn.paired || link.axis == turn.motor.getValue(ElectricMotorBlock.FACING)) break;
+                    /// An unloaded branch cannot stop its neighbour.
+                    while (i+1 < turn.couplings.size() && turn.couplings.get(i+1).axis == link.axis) ++i;
+                    continue;
+                }
+                if (link.state.getBlock() instanceof ShaftElbowBlock) {
+                    if (driving) frame.add(event, link.pos, link.state.getValue(ShaftElbowBlock.FACING),
+                            Kind.ELBOW, 0, amount, 0, true);
+                    continue;
+                }
                 var kind = link.state.getBlock() instanceof ShaftClutchBlock ? Kind.CLUTCH
                         : link.state.getBlock() instanceof ShaftForkBlock ? Kind.CROWN : Kind.KEYWAY;
-                frame.add(event, link.pos, link.axis, kind, link.gear ? -angle : angle, amount, 0);
+                frame.add(event, link.pos, link.axis, kind, link.gear ? -angle : angle, amount, 0, driving);
             }
         }
         if (frame != null && !frame.parts.isEmpty()) event.getRenderState().setRenderData(KEY, frame);
@@ -191,25 +205,20 @@ public final class MotorWorks {
                 RenderTypes.entitySolid(LiquidMesh.SPRITE), frame::draw);
     }
 
-    private enum Kind { MOTOR, PILOT, KEYWAY, CLUTCH, CROWN }
+    private static final int LINK_RADIUS = 27;
+    private enum Kind { MOTOR, PILOT, KEYWAY, CLUTCH, CROWN, ELBOW }
 
     private static final class Frame {
         final ArrayList<Part> parts = new ArrayList<>();
 
         void add(ExtractLevelRenderStateEvent event, BlockPos pos, Direction facing, Kind kind,
-                 float angle, float amount, float rack) {
+                 float angle, float amount, float rack, boolean driving) {
             var camera = event.getCamera().position();
             double distance = pos.distToCenterSqr(camera);
-            if (distance > (kind == Kind.MOTOR || kind == Kind.PILOT ? 45*45 : 19*19)
+            if (distance > (kind == Kind.MOTOR || kind == Kind.PILOT ? 45*45 : LINK_RADIUS*LINK_RADIUS)
                     || !event.getFrustum().isVisible(new AABB(pos))) return;
-            float yaw = switch (facing) {
-                case WEST -> 90;
-                case EAST -> -90;
-                case SOUTH -> 180;
-                default -> 0;
-            };
             parts.add(new Part((float) (pos.getX()+.5-camera.x), (float) (pos.getY()+.5-camera.y),
-                    (float) (pos.getZ()+.5-camera.z), yaw, angle, amount, rack, kind, distance < 13*13,
+                    (float) (pos.getZ()+.5-camera.z), facing, angle, amount, rack, kind, driving, distance < 13*13,
                     LightCoordsUtil.getLightCoords(event.getLevel(), pos)));
         }
 
@@ -218,83 +227,137 @@ public final class MotorWorks {
         }
     }
 
-    private record Part(float x, float y, float z, float yaw, float angle, float amount, float rack, Kind kind,
-                        boolean close, int light) {
+    private record Part(float x, float y, float z, Direction facing, float angle, float amount, float rack, Kind kind,
+                        boolean driving, boolean close, int light) {
         void draw(PoseStack.Pose base, VertexConsumer out) {
             var pin = base.copy();
             pin.translate(x, y, z);
-            if (yaw != 0) pin.rotateDegrees(Axis.YP, yaw);
+            if (facing != Direction.NORTH) pin.rotateDegrees(Axis.YP, switch (facing) {
+                case WEST -> 90;
+                case EAST -> -90;
+                default -> 180;
+            });
             pin.scale(1f/16, 1f/16, 1f/16);
-            if (kind == Kind.CROWN) {
-                // A brass crown rises through the gap in the two pawls.
-                // The ceramic centre pin is baked into the foundation.
-                pin.rotateDegrees(Axis.YP, angle);
-                int teeth = close ? 8 : 4;
-                float rise = 3.7f + amount * 2.65f;
-                for (int i = 0; i < teeth; ++i) {
-                    boolean lead = i == 0;
-                    LiquidMesh.volume(pin, out, light, -.66f, 3.65f, 2.29f, .66f, rise, 3.85f,
-                            lead ? 0xffb8fff5 : 0xffffd17c, lead ? 0xff2aa99c : 0xffcc813d, 0xff5f4136);
-                    if (close) LiquidMesh.cap(pin, out, light, -.58f, rise + .015f, 3.25f, .62f, 3.77f,
-                            lead ? 0xfff2fbd9 : 0xffffefb3);
-                    pin.rotateDegrees(Axis.YP, 360f / teeth);
-                }
+            var lens = (driving ? RunLight.WORK : RunLight.OFF).still();
+            var eye = new SolidView(16*(x*facing.getStepZ()-z*facing.getStepX()), -16*y,
+                    16*(x*facing.getStepX()+z*facing.getStepZ()));
+            if (kind == Kind.ELBOW) {
+                /// The copper mitre catches the light where the two shafts meet.
+                int lit = lens.light(light);
+                if (eye.y() <= 5.05) return;
+                LiquidMesh.cap(pin, out, lit, -.54f, 5.05f, -4.8f, .54f, .54f, lens.side());
+                LiquidMesh.cap(pin, out, lit, .54f, 5.05f, -.54f, 4.8f, .54f, lens.side());
                 return;
             }
             if (kind == Kind.MOTOR || kind == Kind.PILOT) {
-                // The existing terminal cover carries the light. Away from the
-                // camera a paid motor draws this one face instead of a rotor.
-                var lens = RunLight.WORK.still();
-                LiquidMesh.cap(pin, out, lens.light(light), 4.05f, 6.80f, -4.28f, 7.20f, -3.22f, lens.top());
+                terminal(pin, out, eye, lens);
                 if (kind == Kind.PILOT) return;
             }
-            if (kind == Kind.MOTOR && close) {
-                /// The follower lifts out of its channel only under torque. The front
-                /// tell-tale remains brass while stopped with reserve in the motor.
-                float centre = -2.5f + 8.5f * rack;
-                float rise = 5.5f + .82f * amount;
-                LiquidMesh.volume(pin, out, light, 4.35f, 5.3f, centre-.4f, 7.1f, rise, centre+.4f,
-                        0xffffcf7b, 0xffc37537, 0xff834430);
-                LiquidMesh.cap(pin, out, light, 5.35f, rise+.02f, centre-.35f, 6.4f, centre+.35f, 0xfffff3bd);
+            double radians = Math.toRadians(angle);
+            double c = Math.cos(radians), s = Math.sin(radians);
+            if (kind == Kind.CROWN) {
+                pin.rotateDegrees(Axis.YP, angle);
+                crown(pin, out, new SolidView(c*eye.x()-s*eye.z(), eye.y(), s*eye.x()+c*eye.z()), lens);
+                return;
             }
             pin.rotateDegrees(Axis.ZP, angle);
-            if (kind == Kind.MOTOR) {
-                /// The two windings at z=4–6.25 and 10.75–12.5 stay bolted down.
-                /// Four radial vanes rise between them in lockstep with the shaft.
-                float end = 3.25f + 2.55f*amount;
-                float front = -5.65f - .95f*amount;
-                int pieces = close ? 4 : 2;
-                for (int i = 0; i < pieces; ++i) {
-                    boolean index = i == 0;
-                    float rim = 2.7f + 2.95f * amount;
-                    LiquidMesh.volume(pin, out, light, -.98f, 2.6f, -1.57f, .98f, rim, 2.56f,
-                            index ? 0xff83e3d1 : 0xff84a3ad, index ? 0xff27867d : 0xff405971, 0xff192534);
-                    if (close) LiquidMesh.cap(pin, out, light, -.98f, rim+.02f, -1.39f, -.46f, 2.42f,
-                            index ? 0xffcdf2da : 0xffc8d4cb);
-                    LiquidMesh.volume(pin, out, light, -.84f, 3.04f, front, .84f, end, -4.18f,
-                            index ? 0xffffeeb3 : 0xffb5d9d2, index ? 0xffffb351 : 0xff478f99,
-                            index ? 0xff99432e : 0xff1f3b57);
-                    if (index && close)
-                        LiquidMesh.volume(pin, out, light, -.48f, end-.52f, front-.12f, .48f, end-.08f, front,
-                                0xfffdecac, 0xffefdd9b, 0xff9e5738);
-                    pin.rotateDegrees(Axis.ZP, 360f/pieces);
-                }
-            } else {
-                if (kind == Kind.KEYWAY) {
-                    // One continuous milled flat, not another pair of bright
-                    // rings at every block boundary. The end seats hide it.
-                    float lift = 2.04f + .74f * amount;
-                    LiquidMesh.volume(pin, out, light, -.56f, 1.86f, -7.98f, .56f, lift, 7.98f,
-                            0xff93b8bc, 0xff577788, 0xff263a4d);
-                    return;
-                }
-                float z0 = -5.8f;
-                float reach = 2.2f + 1.55f*amount;
-                LiquidMesh.volume(pin, out, light, -.68f, 2, z0, .68f, reach, z0+1.58f,
-                        0xffffe4a3, 0xffe28c44, 0xff9b4732);
-                if (close) LiquidMesh.volume(pin, out, light, -.65f, -reach, z0, .65f, -2, z0+1.58f,
-                        0xffacf3e4, 0xff418d98, 0xff236273);
+            eye = new SolidView(c*eye.x()+s*eye.y(), c*eye.y()-s*eye.x(), eye.z());
+            if (kind == Kind.MOTOR) rotor(pin, out, eye, lens);
+            else if (kind == Kind.KEYWAY) shaft(pin, out, eye, lens);
+            else clutch(pin, out, eye);
+        }
+
+        private void terminal(PoseStack.Pose pin, VertexConsumer out, SolidView eye, RunLight.Lens lens) {
+            int lit = lens.light(light);
+            /// The moving contact runs over a live strip. At rest the baked
+            /// terminal is brass for stored work, dark for an empty motor.
+            float centre = -2.5f + 8.5f * rack;
+            if (driving && eye.y() > 5.56f) {
+                if (eye.y() > 6.80f) LiquidMesh.cap(pin, out, lit, 4.05f, 6.80f, -4.28f, 7.20f, -3.22f, lens.top());
+                LiquidMesh.cap(pin, out, lit, 4.97f, 5.56f, -2.76f, 6.48f, centre, lens.side());
             }
+            if (close) {
+                float rise = 5.58f + .82f * amount;
+                LiquidMesh.solid(eye, pin, out, light, 4.35f, 5.3f, centre-.4f, 7.1f, rise, centre+.4f,
+                        0xffffcf7b, 0xffc37537, 0xff834430);
+                if (eye.y() > rise) LiquidMesh.cap(pin, out, light, 5.35f, rise+.02f, centre-.35f, 6.4f,
+                        centre+.35f, 0xfffff3bd);
+            }
+        }
+
+        private void rotor(PoseStack.Pose pin, VertexConsumer out, SolidView eye, RunLight.Lens lens) {
+            int lit = lens.light(light);
+            /// The two windings at z=4–6.25 and 10.75–12.5 stay bolted down.
+            /// Four radial vanes rise between them in lockstep with the shaft.
+            float end = 3.25f + 2.55f*amount;
+            float front = -5.65f - .95f*amount;
+            int pieces = close ? 4 : 2;
+            for (int i = 0; i < pieces; ++i) {
+                boolean index = i == 0;
+                float rim = 2.7f + 2.95f * amount;
+                LiquidMesh.solid(eye, pin, out, index ? lit : light, -.98f, 2.6f, -1.57f, .98f, rim, 2.56f,
+                        index ? lens.top() : 0xff84a3ad, index ? lens.side() : 0xff405971, 0xff192534);
+                if (close && eye.y() > rim) LiquidMesh.cap(pin, out, light, -.98f, rim+.02f, -1.39f, -.46f, 2.42f,
+                        index ? 0xffcdf2da : 0xffc8d4cb);
+                LiquidMesh.solid(eye, pin, out, light, -.84f, 3.04f, front, .84f, end, -4.18f,
+                        index ? 0xffffeeb3 : 0xffb5d9d2, index ? 0xffffb351 : 0xff478f99,
+                        index ? 0xff99432e : 0xff1f3b57);
+                if (index && close)
+                    LiquidMesh.solid(eye, pin, out, light, -.48f, end-.52f, front-.12f, .48f, end-.08f, front,
+                            0xfffdecac, 0xffefdd9b, 0xff9e5738);
+                pin.rotateDegrees(Axis.ZP, 360f/pieces);
+                eye = close ? quarter(eye) : new SolidView(-eye.x(), -eye.y(), eye.z());
+            }
+        }
+
+        private void crown(PoseStack.Pose pin, VertexConsumer out, SolidView eye, RunLight.Lens lens) {
+            int lit = lens.light(light);
+            /// The witness tooth rises between the two stationary pawls.
+            int teeth = close ? 8 : 4;
+            double diagonal = Math.sqrt(.5);
+            float rise = 3.7f + amount * 2.65f;
+            double dx = eye.x(), dz = eye.z();
+            for (int i = 0; i < teeth; ++i) {
+                boolean lead = i == 0;
+                LiquidMesh.solid(new SolidView(dx, eye.y(), dz), pin, out, lead ? lit : light,
+                        -.66f, 3.65f, 2.29f, .66f, rise, 3.85f,
+                        lead ? lens.top() : 0xffffd17c, lead ? lens.side() : 0xffcc813d, 0xff5f4136);
+                if (close && eye.y() > rise) LiquidMesh.cap(pin, out, light, -.58f, rise + .015f, 3.25f, .62f, 3.77f,
+                        lead ? lens.top() : 0xffffefb3);
+                pin.rotateDegrees(Axis.YP, 360f / teeth);
+                double next = close ? (dx - dz)*diagonal : -dz;
+                dz = close ? (dx + dz)*diagonal : dx;
+                dx = next;
+            }
+        }
+
+        private void shaft(PoseStack.Pose pin, VertexConsumer out, SolidView eye, RunLight.Lens lens) {
+            /// Alternate two steel finishes so the shaft stays readable
+            /// when the keyed face rotates underneath.
+            float lift = 2.04f + .68f*amount;
+            for (int i = 0; i < 4; ++i) {
+                if (eye.y() > (close ? 1.86 : lift)) {
+                    int steel = (i & 1) == 0 ? 0xff94b6bc : 0xff567583;
+                    int tone = i == 0 && driving ? lens.side() : steel;
+                    if (close) LiquidMesh.solid(eye, pin, out, light, -.77f, 1.86f, -8, .77f, lift, 8,
+                            tone, 0xff426375, 0xff263a4d);
+                    else LiquidMesh.cap(pin, out, light, -.77f, lift, -8, .77f, 8, tone);
+                }
+                pin.rotateDegrees(Axis.ZP, 90);
+                eye = quarter(eye);
+            }
+        }
+
+        private void clutch(PoseStack.Pose pin, VertexConsumer out, SolidView eye) {
+            float reach = 2.2f + 1.55f*amount;
+            LiquidMesh.solid(eye, pin, out, light, -.68f, 2, -5.8f, .68f, reach, -4.22f,
+                    0xffffe4a3, 0xffe28c44, 0xff9b4732);
+            if (close) LiquidMesh.solid(eye, pin, out, light, -.65f, -reach, -5.8f, .65f, -2, -4.22f,
+                    0xffacf3e4, 0xff418d98, 0xff236273);
+        }
+
+        private static SolidView quarter(SolidView eye) {
+            return new SolidView(eye.y(), -eye.x(), eye.z());
         }
     }
 }

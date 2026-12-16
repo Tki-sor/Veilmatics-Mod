@@ -12,24 +12,22 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.world.item.ItemDisplayContext;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.registries.RegisterEvent;
+import org.jspecify.annotations.Nullable;
 
 /// Static enamel housing and scale marks are part of the chunk. The shoe,
 /// arrow and flag are driven by the real landing slot, even with HUD hidden.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 public final class WeighPanRenderer implements BlockEntityRenderer<WeighPanEntity, WeighPanRenderer.State> {
-    private final ItemModelResolver models;
+    private final DeckIcons icons;
 
     @SubscribeEvent
     public static void register(RegisterEvent event) {
@@ -38,11 +36,11 @@ public final class WeighPanRenderer implements BlockEntityRenderer<WeighPanEntit
     }
 
     private WeighPanRenderer(BlockEntityRendererProvider.Context context) {
-        models = context.itemModelResolver();
+        icons = new DeckIcons(context.itemModelResolver());
     }
 
     public static final class State extends BlockEntityRenderState {
-        final ItemStackRenderState icon = new ItemStackRenderState();
+        @Nullable ItemStackRenderState icon;
         SolidView eye = SolidView.RELATIVE;
         boolean visible, full, near;
         int count;
@@ -54,7 +52,6 @@ public final class WeighPanRenderer implements BlockEntityRenderer<WeighPanEntit
     @Override public void extractRenderState(WeighPanEntity pan, State state, float partial,
                                              Vec3 camera, ModelFeatureRenderer.CrumblingOverlay overlay) {
         BlockEntityRenderer.super.extractRenderState(pan, state, partial, camera, overlay);
-        state.icon.clear();
         var level = pan.getLevel();
         var pos = pan.getBlockPos();
         state.visible = false;
@@ -76,9 +73,7 @@ public final class WeighPanRenderer implements BlockEntityRenderer<WeighPanEntit
         // Seven brass nicks correspond to 1, 2, 4, 8, 16, 32 and 64.
         int lo = Integer.highestOneBit(pan.setting());
         state.notch = Integer.numberOfTrailingZeros(lo) + (pan.setting() - lo) / (float) lo;
-        if (pan.silhouette() != Items.AIR && distance < 30 * 30)
-            models.updateForTopItem(state.icon, new ItemStack(pan.silhouette()),
-                    ItemDisplayContext.FIXED, level, null, 0);
+        state.icon = pan.silhouette() != Items.AIR && distance < 30 * 30 ? icons.icon(pan.silhouette(), level) : null;
     }
 
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
@@ -141,7 +136,7 @@ public final class WeighPanRenderer implements BlockEntityRenderer<WeighPanEntit
                         0xFFF6DFA5,0xFFF6DFA5,brown);
             }
         });
-        if (!state.icon.isEmpty()) {
+        if (state.icon != null) {
             float layers = !near || count <= 1 ? 0 : count < 5 ? .56F : count < 16 ? 1.12F : 1.68F;
             poses.translate(8, top + layers + .15F, 6.25F);
             CarriedPart.rest(state.icon, poses, out, light, 7.76F, 2.25F);

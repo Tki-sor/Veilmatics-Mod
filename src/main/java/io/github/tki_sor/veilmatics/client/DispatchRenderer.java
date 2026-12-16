@@ -12,35 +12,33 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
-import net.minecraft.world.item.ItemDisplayContext;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.registries.RegisterEvent;
+import org.jspecify.annotations.Nullable;
 
 /// A stamped docket, a directional discharge jaw and one arc per committed pick.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 public final class DispatchRenderer implements BlockEntityRenderer<DispatchTableEntity, DispatchRenderer.State> {
-    private final ItemModelResolver models;
+    private final DeckIcons icons;
 
     @SubscribeEvent public static void register(RegisterEvent event) {
         event.register(ClientRegistries.BLOCK_ENTITY_RENDERER, ContentRegistry.DISPATCH_ARM.getId(),
                 () -> (BlockEntityRendererProvider<DispatchTableEntity, State>) DispatchRenderer::new);
     }
 
-    private DispatchRenderer(BlockEntityRendererProvider.Context context) { models = context.itemModelResolver(); }
+    private DispatchRenderer(BlockEntityRendererProvider.Context context) { icons = new DeckIcons(context.itemModelResolver()); }
 
     public static final class State extends BlockEntityRenderState {
-        final ItemStackRenderState parcel = new ItemStackRenderState();
+        @Nullable ItemStackRenderState parcel;
         Direction exit;
         DispatchTableEntity.Phase phase;
         float angle, reach, lift;
@@ -74,7 +72,7 @@ public final class DispatchRenderer implements BlockEntityRenderer<DispatchTable
         double dx = camera.x - pos.getX() - .5, dy = camera.y - pos.getY() - .5, dz = camera.z - pos.getZ() - .5;
         double range = dx * dx + dy * dy + dz * dz;
         state.detail = range < 18 * 18;
-        state.parcel.clear();
+        state.parcel = null;
 
         long now = level.getGameTime(), at = table.movedAt();
         boolean paid = (state.phase == DispatchTableEntity.Phase.WORK || state.phase == DispatchTableEntity.Phase.READY)
@@ -102,7 +100,7 @@ public final class DispatchRenderer implements BlockEntityRenderer<DispatchTable
         double angle = Math.toRadians(state.angle), c = Math.cos(angle), s = Math.sin(angle);
         state.crank = new SolidView(16 * (dx * c - dz * s), 16 * (dy + .5), 16 * (dz * c + dx * s));
         if (range < 30 * 30 && t >= .23F && t < .79F)
-            models.updateForTopItem(state.parcel, new ItemStack(table.thrown()), ItemDisplayContext.FIXED, level, null, 0);
+            state.parcel = icons.icon(table.thrown(), level);
     }
 
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector collector, CameraRenderState camera) {
@@ -165,7 +163,7 @@ public final class DispatchRenderer implements BlockEntityRenderer<DispatchTable
                         -arm + .64F, 0xFF93A6A7, 0xFF445A67, 0xFF263742);
             }
         });
-        if (!state.parcel.isEmpty()) {
+        if (state.parcel != null) {
             poses.translate(0, y + .57F, -arm);
             CarriedPart.rest(state.parcel, poses, collector, light, 3.14F, 1.12F);
         }

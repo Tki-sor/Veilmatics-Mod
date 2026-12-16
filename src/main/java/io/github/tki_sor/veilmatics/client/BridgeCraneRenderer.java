@@ -112,7 +112,7 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
             case READY, EMPTY, WHOLE_LOT -> RunLight.IDLE;
             case MOVING -> t >= 0 && t < 1 ? RunLight.WORK : RunLight.IDLE;
             case STOCKED -> RunLight.FULL;
-            case FULL -> RunLight.BLOCKED;
+            case FULL -> stroke.phase() == OverheadTravel.Phase.LOWER ? RunLight.BLOCKED : RunLight.FULL;
             default -> RunLight.OFF;
         };
         state.lens = signal.at(level.getGameTime(), partialTicks, pos);

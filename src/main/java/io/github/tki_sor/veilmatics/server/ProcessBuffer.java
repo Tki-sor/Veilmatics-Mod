@@ -835,6 +835,16 @@ public final class ProcessBuffer extends EnergyBuffer {
         return ClientboundBlockEntityDataPacket.create(this);
     }
 
+    /// A refusal belongs to the old socket. An accepted stroke still finishes on its original rail.
+    private int visibleMode() {
+        int current = mode();
+        if (current != JAMMED || faultPort == null || !(level instanceof ServerLevel server)
+                || !(getBlockState().getBlock() instanceof ElectricWorkshopBlock)) return current;
+        var ports = MachinePorts.resolve(server, worldPosition, getBlockState());
+        var now = CellEnvelope.port(ports.front(), ports.side(faultPort));
+        return now == CellMotion.Port.blocked(outlets) ? JAMMED : IDLE;
+    }
+
     /// Do not send inventories, their components or private filters with a water-level update.
     @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
         var tag = new CompoundTag();
@@ -850,10 +860,11 @@ public final class ProcessBuffer extends EnergyBuffer {
         if (getBlockState().getBlock() instanceof SteamGeneratorBlock)
             work %= io.github.tki_sor.veilmatics.simulation.Electrical.STORAGE_STEP_J;
         if (work > 0) tag.putInt("joules", work);
-        if (mode() != IDLE) tag.putInt("lamp", mode());
+        int visible = visibleMode();
+        if (visible != IDLE) tag.putInt("lamp", visible);
         if (focus != 0) tag.putLong("sun_optics", focus);
         if (program != 0) tag.putInt("program", program);
-        if (faultPort != null) tag.putByte("fault_port", (byte)faultPort.ordinal());
+        if (visible != IDLE && faultPort != null) tag.putByte("fault_port", (byte)faultPort.ordinal());
         if (level instanceof ServerLevel server && getBlockState().getBlock() instanceof SteamEngineBlock)
             tag.putByte("outlets", SteamEngineBlock.connections(server, worldPosition, getBlockState()));
         else {
@@ -861,7 +872,7 @@ public final class ProcessBuffer extends EnergyBuffer {
             if (current != CellMotion.Port.DEFAULT) tag.putByte("outlets", (byte) current);
         }
         if (boosted) tag.putBoolean("boost", true);
-        if (mode() == RUNNING) {
+        if (visible == RUNNING) {
             tag.putLong("sample_tick", sampleTick);
             if (pressureAt==sampleTick && pressurePath!=0) tag.putLong("pressure_path",pressurePath);
             if (assemblyTicks > 0) tag.putByte("assembly_t", (byte) assemblyTicks);

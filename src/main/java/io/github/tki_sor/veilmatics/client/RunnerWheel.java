@@ -34,6 +34,15 @@ final class RunnerWheel {
                 lens.top(),lens.side(),lens.shade());
         // Indicator bank is mounted on the outer cheek, away from the turning shaft.
         int lit = s.gear;
+        if (eye.y() > 7.47) {
+            // The nozzle cover hides the front bank from the workshop camera.
+            // Its raised cheek clears even an upward-facing pipe or cable.
+            LiquidMesh.cap(fixed,out,lens.light(light),-5.22f,7.47f,-4.16f,-3.38f,-3.04f,lens.top());
+            float split = .65f - lit*.41f;
+            if (lit < 8) LiquidMesh.cap(fixed,out,light,-5.22f,7.47f,-2.63f,-3.38f,split,0xff273d47);
+            if (lit > 0) LiquidMesh.cap(fixed,out,light,-5.22f,7.47f,split,-3.38f,.65f,
+                    lit == 8 ? RunLight.FULL.still().top() : 0xffc98a51);
+        }
         if (s.close) {
             for (int i = 0; i < 8; i++) {
                 int ink = i < lit ? (i < 6 ? 0xFFF4A357 : 0xFFFFDF82) : 0xFF334753;

@@ -13,7 +13,8 @@ import org.jspecify.annotations.Nullable;
 
 /// The blade is sprung up while parked. Its brass lip sinks beneath the belt
 /// only for an active lot. The left dog follows a real handoff (never wall time).
-record LotGateFace(Direction exit, LotTicket order, boolean sampled, float throwAmount, boolean close) {
+record LotGateFace(Direction exit, LotTicket order, boolean sampled, float recovery,
+                   boolean close, RunLight.Lens lamp) {
     static @Nullable LotGateFace capture(TransportBlockEntity gate, Vec3 camera, boolean loaded,
                                          long now, float partial) {
         var p = gate.getBlockPos();
@@ -21,34 +22,37 @@ record LotGateFace(Direction exit, LotTicket order, boolean sampled, float throw
         if (dist > 36 * 36) return null;
         var order = gate.ticket();
         float t = Math.clamp((now - gate.receivedAt() + partial) / gate.travelTicks(), 0F, 1F);
-        float throwAmount = loaded ? t : order.shipped() > 0 ? 1F - t : 0;
+        float recoil = !loaded && order.shipped() > 0 ? 1F - t : 0;
+        var lamp = order.complete() ? RunLight.FULL.still() : !order.open() ? RunLight.OFF.still()
+                : BeltContact.drive(gate, loaded, now, partial);
         return new LotGateFace(TransportBlock.output(gate.getBlockState()), order, gate.lotSampled(),
-                throwAmount * throwAmount * (3F - 2F * throwAmount), dist < 18 * 18);
+                recoil * recoil * (3F - 2F * recoil), dist < 18 * 18, lamp);
     }
 
-    void draw(PoseStack pose, SubmitNodeCollector collector, int light) {
+    void draw(PoseStack pose, SubmitNodeCollector collector, int light, float advance) {
+        float throwAmount = Math.max(recovery, advance);
         pose.pushPose();
         pose.translate(.5F, 0, .5F);
         pose.rotateDegrees(Axis.YP, 180 - exit.toYRot());
         pose.scale(.0625F, .0625F, .0625F);
         pose.translate(-8, 0, -8);
-        final int ink = order.complete() ? 0xFFFCC66A : order.open() ? 0xFF7BF0D4
-                : order.paused() ? 0xFFFF7E49 : 0xFFE2DAC3;
+        final int ink = order.complete() ? 0xffe4be82 : order.open() ? 0xffb3dcd2
+                : order.paused() ? 0xffdb9b6d : 0xffc9c9b7;
         collector.submitCustomGeometry(pose, RenderTypes.entitySolid(LiquidMesh.SPRITE), (m, out) -> {
             if (!order.open()) {
                 float end = order.complete() ? 8.35F + 2.45F * (1 - throwAmount) : 10.8F;
-                LiquidMesh.volume(m, out, light, 2.1F, 7.71F, .53F, 13.9F, end, 1.55F,
+                LiquidMesh.volume(m, out, light, 2.1F, 6.8F, .53F, 13.9F, end, 1.55F,
                         0xFFFFDA8D, 0xFFAF6436, 0xFF5D3023);
                 for (int x = 3; x <= 11; x += 4) LiquidMesh.volume(m, out, light, x, end - .77F, .50F,
                         x + 1.8F, end + .03F, 1.58F, 0xFF493932, 0xFF4C362D, 0xFF291E22);
             }
-            LiquidMesh.cap(m, out, 0xF000F0, .64F, 10.08F, 3.05F, 2.1F, 4.42F, ink);
+            LiquidMesh.cap(m, out, lamp.light(light), .64F, 10.08F, 3.05F, 2.1F, 4.42F, lamp.top());
             if (!close) return;
             if (sampled) LiquidMesh.cap(m, out, light, 12.1F, 11.65F, 13.17F, 15.35F, 13.59F, 0xFFFECB69);
             float z = 10.4F - 4.2F * throwAmount;
             LiquidMesh.volume(m, out, light, .45F, 9.2F, z, 2.31F, 10.32F, z + 1.5F,
                     0xFFFFD787, 0xFFB76935, 0xFF643A29);
-            if (order.high()) LiquidMesh.cap(m, out, 0xF000F0, .7F, 10.04F, 12.36F, 1.95F, 13.12F, 0xFFFF5D39);
+            if (order.high()) LiquidMesh.cap(m, out, light, .7F, 10.04F, 12.36F, 1.95F, 13.12F, 0xffd6784f);
         });
         if (close) {
             pose.translate(13.76F, 11.60F, 8F);

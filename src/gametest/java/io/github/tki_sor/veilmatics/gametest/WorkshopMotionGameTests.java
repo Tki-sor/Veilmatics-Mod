@@ -154,6 +154,11 @@ public final class WorkshopMotionGameTests {
                     t.assertValueEqual(unit(t).faultPort(), BYPRODUCT, "只标出退匣口");
                     t.assertValueEqual(unit(t).assemblyTicks(), 0, "未进料不夹取");
                     t.assertValueEqual(cells.countItem(CHARGED_MOON_CELL.get()), 2, "未扣匣");
+                    route(t, BYPRODUCT, Direction.DOWN);
+                    var view = unit(t).getUpdateTag(t.getLevel().registryAccess());
+                    t.assertTrue(!view.contains("lamp") && !view.contains("fault_port"), "改接后旧灯熄灭，新口未试送不亮");
+                    t.assertValueEqual(unit(t).mode(), ProcessBuffer.JAMMED, "改接不触发试生产");
+                    route(t, BYPRODUCT, Direction.WEST);
                     readBack(t);
                     returns.clearContent();
                 })
@@ -223,7 +228,9 @@ public final class WorkshopMotionGameTests {
                 .thenWaitUntil(() -> t.assertValueEqual(unit(t).mode(), ProcessBuffer.RUNNING, "一次交付"))
                 .thenExecute(() -> {
                     readBack(t);
-                    t.assertValueEqual(Port.residue(unit(t).outlets()), Port.UP, "副产按上方交付");
+                    route(t, BYPRODUCT, Direction.WEST);
+                    t.assertValueEqual(Port.residue(unit(t).outlets()), Port.UP, "改接不能改变已交付的副产方向");
+                    readBack(t);
                     t.assertValueEqual(unit(t).waterMb(), 750, "交付才扣工艺水");
                     t.assertValueEqual(unit(t).joules(), 0, "扣除一次电量");
                     t.assertValueEqual(chips.countItem(ETCHED_CRYSTAL.get()), 1, "晶片进北桶");

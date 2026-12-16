@@ -97,7 +97,7 @@ public record MachinePorts(@Nullable PortStencil type, Direction front, long ove
         PowerCableBlock.refreshMachinePorts(level,pos,state);
         FluidPipeBlock.refreshMachinePorts(level, pos, state);
         SteamDuctBlock.renew(level, pos, state);
-        if (type == PortStencil.TWIN || ProcessBuffer.thermalOutlet(state) && old.side(Role.PRODUCT) != side(Role.PRODUCT))
+        if (refreshOutlet(level, pos, state, old))
             level.sendBlockUpdated(pos, state, state, net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
         if (type == PortStencil.LOCATOR || type == PortStencil.JIG) {
             level.scheduleTick(pos, state.getBlock(), 1);
@@ -117,6 +117,16 @@ public record MachinePorts(@Nullable PortStencil type, Direction front, long ove
         if (state.getBlock() instanceof WeirBlock) level.sendBlockUpdated(pos,state,state,net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
         if (state.getBlock() instanceof LavaLadleBlock ladle) ladle.wake(level, pos);
         return true;
+    }
+
+    private boolean refreshOutlet(ServerLevel level, BlockPos pos, BlockState state, MachinePorts old) {
+        if (type == PortStencil.TWIN) return true;
+        if (ProcessBuffer.thermalOutlet(state)) return old.side(Role.PRODUCT) != side(Role.PRODUCT);
+        if (!(state.getBlock() instanceof ElectricWorkshopBlock)
+                || !(level.getBlockEntity(pos) instanceof ProcessBuffer unit) || unit.mode() != ProcessBuffer.JAMMED)
+            return false;
+        Role refused = unit.faultPort();
+        return refused != null && old.side(refused) != side(refused);
     }
 
     /// All shells already exist and still have their controls locked. Skip

@@ -12,25 +12,23 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.Direction;
-import net.minecraft.world.item.ItemDisplayContext;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.registries.RegisterEvent;
+import org.jspecify.annotations.Nullable;
 
 /// A brass intake shoe, two banks of four sight glasses, one stamped sample.
 /// The release jaw moves only when the server has debited the physical store.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 public final class StockGateRenderer implements BlockEntityRenderer<StockGateEntity, StockGateRenderer.State> {
-    private final ItemModelResolver models;
+    private final DeckIcons icons;
 
     @SubscribeEvent
     public static void register(RegisterEvent event) {
@@ -39,11 +37,11 @@ public final class StockGateRenderer implements BlockEntityRenderer<StockGateEnt
     }
 
     private StockGateRenderer(BlockEntityRendererProvider.Context context) {
-        models = context.itemModelResolver();
+        icons = new DeckIcons(context.itemModelResolver());
     }
 
     public static final class State extends BlockEntityRenderState {
-        final ItemStackRenderState sample = new ItemStackRenderState();
+        @Nullable ItemStackRenderState sample;
         Direction source, outlet;
         StockGateEntity.Phase phase;
         int marks, notch;
@@ -60,7 +58,6 @@ public final class StockGateRenderer implements BlockEntityRenderer<StockGateEnt
     public void extractRenderState(StockGateEntity gate, State state, float partialTicks,
                                    Vec3 camera, ModelFeatureRenderer.CrumblingOverlay overlay) {
         BlockEntityRenderer.super.extractRenderState(gate, state, partialTicks, camera, overlay);
-        state.sample.clear();
         state.source = gate.getBlockState().getValue(StockGateBlock.SOURCE);
         state.outlet = gate.outlet();
         state.phase = gate.phase();
@@ -74,9 +71,7 @@ public final class StockGateRenderer implements BlockEntityRenderer<StockGateEnt
         state.close = pos.distToCenterSqr(camera) < 24 * 24;
         state.eye = new SolidView(16 * (camera.x - pos.getX()), 16 * (camera.y - pos.getY()),
                 16 * (camera.z - pos.getZ()));
-        if (state.close && gate.sample() != Items.AIR)
-            models.updateForTopItem(state.sample, new ItemStack(gate.sample()),
-                    ItemDisplayContext.FIXED, level, null, 0);
+        state.sample = state.close && gate.sample() != Items.AIR ? icons.icon(gate.sample(), level) : null;
         // READY only promises a lot. The jaw and its telltales need a real debit.
         long start = gate.lastDispatch(), now = level.getGameTime();
         boolean paid = gate.sample() != Items.AIR && start != Long.MIN_VALUE && start <= now && now - start < 7;
@@ -99,7 +94,7 @@ public final class StockGateRenderer implements BlockEntityRenderer<StockGateEnt
         var eye = state.eye;
         poses.pushPose();
         poses.scale(1F / 16, 1F / 16, 1F / 16);
-        if (!state.sample.isEmpty()) {
+        if (state.sample != null) {
             poses.pushPose();
             poses.translate(8, 12.03F, 8);
             CarriedPart.rest(state.sample, poses, collector, light, 5.9F, .55F);

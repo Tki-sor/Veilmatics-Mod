@@ -13,7 +13,8 @@ import org.jspecify.annotations.Nullable;
 
 /// Two quarter-turn dogs follow the same bend as the item. The index plate
 /// advances on successful discharge, not on a timer. Idle units hold still.
-record PairingDrumFace(Direction exit, boolean brass, float turn, PairIndex index, boolean close) {
+record PairingDrumFace(Direction exit, boolean brass, float recovery, PairIndex index,
+                       boolean close, RunLight.Lens lamp) {
     private static final int COPPER = 0xFFF0B778;
     private static final int ENAMEL = 0xFF87D6BA;
 
@@ -26,23 +27,26 @@ record PairingDrumFace(Direction exit, boolean brass, float turn, PairIndex inde
         var entry = drum.entrySide();
         boolean brass = entry == exit.getCounterClockWise();
         float stroke = 0;
-        if (entry == exit.getClockWise() || brass) {
+        if (!loaded && (entry == exit.getClockWise() || brass)) {
             float t = Math.clamp((now - drum.receivedAt() + partial) / drum.travelTicks(), 0F, 1F);
-            if (!loaded) t = 1 - Math.min(1F, t * 1.75F);
+            t = 1 - Math.min(1F, t * 1.75F);
             stroke = t * t * (3F - 2F * t);
         }
-        return new PairingDrumFace(exit, brass, stroke, drum.indexPlate(), dist < 13 * 13);
+        return new PairingDrumFace(exit, brass, stroke, drum.indexPlate(), dist < 13 * 13,
+                BeltContact.drive(drum, loaded, now, partial));
     }
 
-    void draw(PoseStack pose, SubmitNodeCollector collector, int light) {
+    void draw(PoseStack pose, SubmitNodeCollector collector, int light, float advance) {
         pose.pushPose();
         pose.translate(.5F, 0, .5F);
         pose.rotateDegrees(Axis.YP, 180 - exit.toYRot());
         pose.scale(.0625F, .0625F, .0625F);
         pose.translate(-8, 0, -8);
-        dog(pose, collector, light, true);
-        dog(pose, collector, light, false);
+        float turn = Math.max(recovery, advance);
+        dog(pose, collector, light, true, brass ? turn : 0);
+        dog(pose, collector, light, false, brass ? 0 : turn);
         collector.submitCustomGeometry(pose, RenderTypes.entitySolid(LiquidMesh.SPRITE), (m, out) -> {
+            LiquidMesh.cap(m, out, lamp.light(light), 7.34F, 11.04F, 13.6F, 8.66F, 15.7F, lamp.top());
             // A physical selector over the two engraved number drums.
             float x = index.brassNext() ? 6.7F : 9.3F;
             int shade = index.brassNext() ? COPPER : ENAMEL;
@@ -61,10 +65,9 @@ record PairingDrumFace(Direction exit, boolean brass, float turn, PairIndex inde
         pose.popPose();
     }
 
-    private void dog(PoseStack pose, SubmitNodeCollector collector, int light, boolean copper) {
+    private void dog(PoseStack pose, SubmitNodeCollector collector, int light, boolean copper, float travel) {
         pose.pushPose();
         pose.translate(copper ? 1.5F : 14.5F, 6, 1.5F);
-        float travel = copper == brass ? turn : 0;
         pose.rotateDegrees(Axis.YP, travel * (copper ? 90F : -90F));
         collector.submitCustomGeometry(pose, RenderTypes.entitySolid(LiquidMesh.SPRITE), (m, out) -> {
             LiquidMesh.volume(m, out, light, -.62F, .08F, 1.1F, .62F, .78F, 5.55F,
