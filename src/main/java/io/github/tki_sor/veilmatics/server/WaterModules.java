@@ -38,6 +38,8 @@ final class WaterModules implements ModuleRule {
         if (b instanceof ShuttleValveBlock) return keep(live, ShuttleValveBlock.COMMON,
                 ShuttleValveBlock.REST, ShuttleValveBlock.SHIFT);
         if (b instanceof PenstockBlock) return keep(live, PenstockBlock.SHUT);
+        if (b instanceof RainCrownBlock && live.getValue(RainCrownBlock.PHASE) == RainCrownBlock.Phase.SHUT)
+            return keep(live, RainCrownBlock.PHASE); // manual isolation, not rain or a transient pilot signal
         if (b instanceof WetTowerBlock) return keep(live, WetTowerBlock.FACING, WetTowerBlock.FLUSH);
         if (b instanceof RelayPumpBlock) return keep(live, RelayPumpBlock.FACING, RelayPumpBlock.GEAR);
         if (b instanceof WeirBlock) return keep(live, WeirBlock.FACING, WeirBlock.MARK);

@@ -79,7 +79,7 @@ public class TransferTrayBlock extends BaseEntityBlock {
     }
 
     public static int surface(BlockState state) {
-        return state.getBlock() instanceof JigTableBlock ? 12 : 4;
+        return state.getBlock() instanceof JigTableBlock ? 12 : state.getBlock() instanceof LocatorTableBlock ? 10 : 4;
     }
 
     static int slot(BlockState state, BlockPos pos, BlockHitResult hit) {

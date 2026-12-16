@@ -63,6 +63,14 @@ public final class ConveyorRoute {
             return line.follow();
         }
         var machine = PortStencil.of(state);
+        if (machine == PortStencil.LOCATOR && ports != null && ports.type() == machine) {
+            var line = new ConveyorRoute(level, selected);
+            for (var role : new Role[] {Role.FEED, Role.REAGENT, Role.MEDIUM}) {
+                line.lane = role;
+                line.input(selected, ports.side(role));
+            }
+            return line.follow();
+        }
         if (machine == PortStencil.JIG && ports != null && ports.type() == machine) {
             var line = new ConveyorRoute(level, selected);
             // Every face can take a part. The finish slide, however, has

@@ -25,24 +25,74 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 @EventBusSubscriber(modid = Veilmatics.MOD_ID)
 public final class PowerModuleTest {
     private static final Identifier TEST = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "power_module");
+    private static final Identifier SOLAR = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "power_module_solar");
     private static final Identifier TEMPLATE = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test");
     private static final PowerModules GRID = new PowerModules();
     private PowerModuleTest() {}
 
     @SubscribeEvent
     public static void registerFunctions(RegisterEvent event) {
-        event.register(Registries.TEST_FUNCTION, registry -> registry.register(TEST, PowerModuleTest::check));
+        event.register(Registries.TEST_FUNCTION, registry -> {
+            registry.register(TEST, PowerModuleTest::check);
+            registry.register(SOLAR, PowerModuleTest::storeSolarSteam);
+        });
     }
 
     @SubscribeEvent
     public static void registerTests(RegisterGameTestsEvent event) {
         var data = new TestData<>(event.registerEnvironment(TEST), TEMPLATE, 40, 0, true);
         event.registerTest(TEST, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, TEST), data));
+        event.registerTest(SOLAR, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, SOLAR),
+                new TestData<>(event.registerEnvironment(SOLAR), TEMPLATE, 60, 0, true)));
     }
 
     private record Draft(Map<BlockPos, BlockState> shells, Map<BlockPos, MachinePorts> ports) implements ModuleRule.Draft {
         @Override public BlockState planned(BlockPos p) { return shells.get(p); }
         @Override public MachinePorts plannedPorts(BlockPos p) { return ports.get(p); }
+    }
+
+    /// A valley shop can be commissioned before the rain canopy or mirrors
+    /// are finished. Use a known thermal reserve to isolate cabling from sky,
+    /// time of day, weather, and the pressure in a neighbour's water tower.
+    private static void storeSolarSteam(GameTestHelper test) {
+        var level = test.getLevel();
+        var unit = new BlockPos(5, 3, 1);
+        var well = unit.south(9);
+        test.setBlock(unit, POWER_ACCUMULATOR.get());
+        var store = test.absolutePos(unit);
+        var state = level.getBlockState(store);
+        test.assertTrue(MachinePorts.resolve(level, store, state).with(MachinePorts.Role.POWER_OUT, DOWN)
+                .write(level, store, state), "Turn outlet into the floor");
+        test.setBlock(well, SUNWELL.get());
+        var source = test.absolutePos(well);
+        test.assertTrue(EnergyBuffer.storeJ(level, source, level.getBlockState(source), 4_000), "One motor stroke");
+        var wire = POWER_CABLE.get();
+        test.setBlock(unit.south(), wire);
+        test.setBlock(unit.south(2), wire);
+        test.setBlock(unit.south(2).below(), wire);
+        for (int z = 2; z <= 8; z++) test.setBlock(unit.south(z).below(2), wire);
+        test.setBlock(well.north().below(), wire);
+        test.setBlock(well.north(), wire);
+        test.setBlock(unit.below(), wire);
+        test.setBlock(unit.below(2), wire);
+        var preview = PowerCableBlock.inspect(level, store);
+        test.assertTrue(preview != null && source.equals(preview.sourcePos()) && preview.hops() == 12,
+                "The charge inlet must trace to the real solar turbine");
+        test.assertValueEqual(EnergyBuffer.storedJ(level, source, level.getBlockState(source)), 4_000,
+                "Probing must not charge the store");
+        test.runAfterDelay(15, () -> {
+            test.assertValueEqual(EnergyBuffer.storedJ(level, store, level.getBlockState(store)), 2_000,
+                    "One half-second charging window, not an immediate 4 kJ");
+        });
+        test.runAfterDelay(26, () -> {
+            test.assertValueEqual(EnergyBuffer.storedJ(level, source, level.getBlockState(source)), 0, "Tower debit");
+            test.assertValueEqual(EnergyBuffer.storedJ(level, store, level.getBlockState(store)), 4_000, "Solar reserve");
+            test.setBlock(well, POWER_ACCUMULATOR.get().defaultBlockState().setValue(PowerAccumulatorBlock.CHARGE, 3));
+            var blocked = PowerCableBlock.inspect(level, store);
+            test.assertTrue(blocked != null && blocked.finding() == PowerCableBlock.Finding.STEAM_ONLY,
+                    "A second cabinet is still not a steam source");
+            test.succeed();
+        });
     }
 
     private static void check(GameTestHelper test) {
@@ -100,6 +150,19 @@ public final class PowerModuleTest {
         var fixed = ModuleDemand.read(cell, ModuleRule.Note.of(1));
         test.assertTrue(fixed.itemId() == Item.getId(ETCHED_CRYSTAL.get()) && fixed.milliItemsPerMinute() == 30_000,
                 "Locked etching output");
+        var jig = JIG_TABLE.get().defaultBlockState();
+        var tray = TRANSFER_TRAY_ITEM.get();
+        var blank = ModuleDemand.read(jig, ModuleRule.Note.EMPTY);
+        test.assertTrue(blank.itemId() == 0 && blank.watts() == 1_000, "No die, no invented product");
+        for (int paired = 0; paired < 2; paired++) {
+            var station = ModuleDemand.read(jig, AssemblyModules.dial(tray, 2, paired));
+            test.assertValueEqual(station.milliItemsPerMinute(), paired == 0 ? 60_000 : 120_000,
+                    "Two trays leave the last station, not each station");
+            test.assertValueEqual(station.itemId(), Item.getId(tray), "The loaded die sets the product");
+            test.assertValueEqual(station.watts(), 1_000, "Continuous jig motor power");
+        }
+        var arm = ModuleDemand.read(PICKER_ARM.get().defaultBlockState(), ModuleRule.Note.EMPTY);
+        test.assertTrue(arm.itemId() == 0 && arm.watts() == 400, "An arm handles parts, never produces a second batch");
         var charged = POWER_ACCUMULATOR.get().defaultBlockState().setValue(PowerAccumulatorBlock.CHARGE, 8);
         test.assertValueEqual(GRID.shell(charged).getValue(PowerAccumulatorBlock.CHARGE), 0, "No reserve copied");
         var tripped = THERMAL_BREAKER.get().defaultBlockState().setValue(ThermalBreakerBlock.OPEN, true)

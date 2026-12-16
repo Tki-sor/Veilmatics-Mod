@@ -55,6 +55,7 @@
     "veilmatics:case_roller",
     "veilmatics:transfer_tray",
     "veilmatics:jig_table",
+    "veilmatics:locator_table",
     "veilmatics:die_drum",
     "veilmatics:stock_carousel",
     "veilmatics:demand_feeder",

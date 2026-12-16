@@ -13,6 +13,10 @@ import net.minecraft.world.level.block.state.BlockState;
 public interface PowerPlant {
     int ratedW();
 
+    /// Steam-only accumulator inlet, opt-in. A second accumulator, water
+    /// pressure, thermal stacks, wind and lunar power must remain isolated.
+    default boolean steamDriven() { return false; }
+
     /// Deliver no more than the request. An exact draw is all-or-nothing.
     /// In a preview, never create a block entity, spend fuel, move fluid,
     /// advance a mechanism or emit a signal.

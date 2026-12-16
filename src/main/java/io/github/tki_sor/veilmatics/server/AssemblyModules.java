@@ -63,7 +63,7 @@ final class AssemblyModules implements ModuleRule {
     /// happens to abut the new line. Remember only the kind of interface,
     /// never the contents of the neighbour outside the drawing. Tray cells
     /// are local; a hand-trained pocket requires the same relative heading.
-    private static final int FREE = 0, BELT = 1, BULK = 2, TRAY = 3, JIG = 8, MACHINE = 13;
+    private static final int FREE = 0, BELT = 1, BULK = 2, TRAY = 3, JIG = 8, ALIGN = 13, MACHINE = 18;
 
     private static int hand(BlockState state, Direction side, boolean take, int cell) {
         if (state.getBlock() instanceof TransferTrayBlock) {
@@ -71,6 +71,9 @@ final class AssemblyModules implements ModuleRule {
             if (state.getBlock() instanceof JigTableBlock) {
                 if (take) return FREE;
                 code = JIG;
+            } else if (state.getBlock() instanceof LocatorTableBlock) {
+                if (take) return FREE;
+                code = ALIGN;
             }
             if (cell < 0 || !side.getAxis().isHorizontal()) return code;
             var face = state.getValue(TransferTrayBlock.FACE);
@@ -102,7 +105,28 @@ final class AssemblyModules implements ModuleRule {
     }
 
     @Override public int conflict(Site s) {
-        if (!(s.state().getBlock() instanceof PickerArmBlock) || s.ports() == null) return 0;
+        if (s.ports() == null) return 0;
+        if (s.state().getBlock() instanceof LocatorTableBlock || s.state().getBlock() instanceof JigTableBlock) {
+            boolean upstream = s.state().getBlock() instanceof LocatorTableBlock;
+            var side = s.ports().side(upstream ? MachinePorts.Role.PRODUCT : MachinePorts.Role.FEED);
+            var other = s.pos().relative(side);
+            if (s.inside(other)) {
+                if (!upstream || s.planned(other) == null || !(s.planned(other).getBlock() instanceof JigTableBlock))
+                    return 0;
+                var peer = s.plannedPorts(other);
+                return peer != null && peer.side(MachinePorts.Role.FEED) == side.getOpposite() ? 0 : ModuleRule.bit(side);
+            }
+            if (!s.level().hasChunkAt(other)) return ModuleRule.bit(side);
+            var state = s.level().getBlockState(other);
+            if (upstream && state.getBlock() instanceof JigTableBlock)
+                return s.note().number(0) == 1 && MachinePorts.resolve(s.level(), other, state)
+                        .side(MachinePorts.Role.FEED) == side.getOpposite() ? 0 : ModuleRule.bit(side);
+            if (!upstream && state.getBlock() instanceof LocatorTableBlock
+                    && MachinePorts.resolve(s.level(), other, state).side(MachinePorts.Role.PRODUCT) == side.getOpposite())
+                return ModuleRule.bit(side);
+            return 0;
+        }
+        if (!(s.state().getBlock() instanceof PickerArmBlock)) return 0;
         var in = s.ports().side(MachinePorts.Role.FEED);
         var out = s.ports().side(MachinePorts.Role.PRODUCT);
         if (in == out) return ModuleRule.bit(in);
@@ -114,7 +138,18 @@ final class AssemblyModules implements ModuleRule {
     @Override public Note read(Source s) {
         return switch (s.level().getBlockEntity(s.pos())) {
             case PickerArmEntity arm -> arm.blueprint(s);
-            case JigTableEntity jig -> jig.blueprint(s, false);
+            case JigTableEntity jig -> {
+                var bed = LocatorTableEntity.aheadOf(s.level(), jig);
+                yield jig.blueprint(s, bed != null && s.inside(bed.getBlockPos()));
+            }
+            case LocatorTableEntity bed -> {
+                var ports = MachinePorts.resolve(s.level(), s.pos(), s.live());
+                var p = s.pos().relative(ports.side(MachinePorts.Role.PRODUCT));
+                boolean external = !s.inside(p) && s.level().hasChunkAt(p)
+                        && s.level().getBlockEntity(p) instanceof JigTableEntity jig
+                        && LocatorTableEntity.aheadOf(s.level(), jig) == bed;
+                yield Note.of(external ? 1 : 0);
+            }
             case DieDrumEntity drum -> drum.blueprint();
             case DemandFeederEntity head -> Note.of(head.pitch());
             case PalletRackEntity bay -> bay.isLocked() ? Note.EMPTY : dial(bay.tag());
@@ -167,6 +202,7 @@ final class AssemblyModules implements ModuleRule {
         return switch (s.level().getBlockEntity(s.pos())) {
             case PickerArmEntity arm -> arm.installGrip(filter, note.number(0, -1), note.number(1, -1));
             case JigTableEntity jig -> jig.installDie(s.level(), note);
+            case LocatorTableEntity bed -> bed.isEmpty() && bed.charge() == 0;
             case DieDrumEntity drum -> drum.installRoll(s.level(), note);
             case DemandFeederEntity head -> head.installPitch(note.number(0));
             case PalletRackEntity bay -> bay.label(s.level(), filter);

@@ -142,6 +142,13 @@ public final class IndustrialGenerator extends ChunkGenerator {
             low = Math.min(low, h);
             high = Math.max(high, h);
         }
+        fillStrata(chunk, heights, low, high);
+        IndustrialFeatures.decorate(chunk, state.seed(), heights);
+        return CompletableFuture.completedFuture(chunk);
+    }
+
+    /// Shared stone and water layers; decoration remains local to each preset.
+    static void fillStrata(ChunkAccess chunk, int[] heights, int low, int high) {
         for (int base = chunk.getMinY(); base <= Math.min(high, chunk.getMaxY()); base += 16) {
             int index = chunk.getSectionIndex(base);
             LevelChunkSection section = chunk.getSection(index);
@@ -164,8 +171,6 @@ public final class IndustrialGenerator extends ChunkGenerator {
             }
             chunk.getSections()[index] = new LevelChunkSection(palette, section.getBiomes());
         }
-        IndustrialFeatures.decorate(chunk, state.seed(), heights);
-        return CompletableFuture.completedFuture(chunk);
     }
 
     public static final class Regions extends BiomeSource {

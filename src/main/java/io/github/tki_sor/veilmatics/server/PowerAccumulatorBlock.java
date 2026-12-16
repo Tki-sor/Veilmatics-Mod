@@ -37,7 +37,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.ticks.TickPriority;
 import org.jspecify.annotations.Nullable;
 
-/// 后端只向蒸汽源充电，前端按需放电。红石锁定时保留余电。
+/// 进线只接受蒸汽电源，前端按需放电。红石锁定时保留余电。
 public final class PowerAccumulatorBlock extends BaseEntityBlock implements PowerProbeItem.LocalReadout {
     public static final int CAPACITY = 8;
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;

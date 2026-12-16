@@ -1,0 +1,179 @@
+package io.github.tki_sor.veilmatics.server;
+
+import static io.github.tki_sor.veilmatics.server.ModuleRule.bit;
+
+import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.server.ModuleRule.Site;
+import io.github.tki_sor.veilmatics.server.ModuleRule.Source;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import org.jspecify.annotations.Nullable;
+
+/// Survey the *seams*, not the contents. An output touching the flank of a
+/// straight belt is a real merge in this factory, not cosmetic adjacency.
+/// Do not create that junction at a new location unless the old line had it.
+final class ModuleLinks {
+    private ModuleLinks() {}
+    private static final Direction[] FACES = Direction.values();
+
+    static BlockPos neighbor(BlockPos p, BlockState state, Direction side) {
+        var next = p.relative(side);
+        if (state.getBlock() instanceof TransportBlock.Belt) {
+            var rise = ConveyorGeometry.slope(state);
+            var front = TransportBlock.output(state);
+            if (side == front && rise == TransportBlock.Slope.UP
+                    || side == front.getOpposite() && rise == TransportBlock.Slope.DOWN) return next.above();
+        }
+        return next;
+    }
+
+    static boolean mandatory(MachinePorts ports, Role role) {
+        return switch (role) {
+            case FEED, PRODUCT, POWER_OUT, BYPRODUCT -> true;
+            case POWER -> ports.type() != PortStencil.PUMP;
+            case WATER -> ports.type() != PortStencil.FURNACE;
+            case MEDIUM -> ports.type() == PortStencil.ELECTROLYSIS;
+            default -> false;
+        };
+    }
+
+    private static boolean warehouse(BlockState state) {
+        return WorksCrateBlock.accepts(state) || state.is(Blocks.CHEST) || state.is(Blocks.HOPPER)
+                || state.is(Blocks.CRAFTER) || state.is(Blocks.FURNACE) || state.is(Blocks.BLAST_FURNACE)
+                || state.getBlock() instanceof TransferTrayBlock || state.getBlock() instanceof JigTableBlock
+                || state.getBlock() instanceof BandingBlock || state.getBlock() instanceof StackerBlock
+                || state.getBlock() instanceof StockGateBlock;
+    }
+
+    private static boolean exits(BlockState state, @Nullable MachinePorts ports, Direction face) {
+        var b = state.getBlock();
+        if (b instanceof TransportBlock) {
+            var out = TransportBlock.output(state);
+            return out == face || b instanceof TransportBlock.Splitter && face.getAxis().isHorizontal()
+                    && out != face.getOpposite();
+        }
+        if (b instanceof MeteredFeederBlock) return state.getValue(MeteredFeederBlock.FACING) == face;
+        if (ports == null || ports.type() == null || b instanceof ShuttleValveBlock || b instanceof WeirBlock
+                || b instanceof RelayPumpBlock || b instanceof HeadRunnerBlock || b instanceof LavaLadleBlock) return false;
+        return ports.type().roles().contains(Role.PRODUCT) && ports.side(Role.PRODUCT) == face
+                || ports.type().roles().contains(Role.BYPRODUCT) && ports.side(Role.BYPRODUCT) == face;
+    }
+
+    private static boolean enters(BlockState state, @Nullable MachinePorts ports, Direction face) {
+        if (state.getBlock() instanceof TransportBlock) {
+            var entering = face.getOpposite();
+            return ConveyorGeometry.admits(state, entering,
+                    ConveyorGeometry.slope(state) == TransportBlock.Slope.DOWN, entering == Direction.UP);
+        }
+        if (state.getBlock() instanceof MeteredFeederBlock)
+            return state.getValue(MeteredFeederBlock.FACING) == face.getOpposite();
+        if (ports != null && ports.type() != null) for (var role : ports.type().roles()) {
+            if (ports.side(role) != face) continue;
+            if (role == Role.FEED || role == Role.FUEL || role == Role.REAGENT || role == Role.CELL
+                    || role == Role.MEDIUM && ports.type() == PortStencil.ASSEMBLER) return true;
+        }
+        return false;
+    }
+
+    private static boolean reaches(BlockState state, @Nullable MachinePorts ports, Direction face) {
+        if (state.getBlock() instanceof TransportBlock) {
+            if (state.getBlock() instanceof LandingHeadBlock || state.getBlock() instanceof PairingDrumBlock) return false;
+            return face.getOpposite() == TransportBlock.output(state);
+        }
+        return enters(state, ports, face);
+    }
+
+    private static boolean goods(BlockState a, @Nullable MachinePorts aPorts, Direction side,
+                                 BlockState b, @Nullable MachinePorts bPorts) {
+        var back = side.getOpposite();
+        return exits(a, aPorts, side) && (enters(b, bPorts, back) || warehouse(b))
+                || exits(b, bPorts, back) && (enters(a, aPorts, side) || warehouse(a))
+                || warehouse(a) && reaches(b, bPorts, back) || warehouse(b) && reaches(a, aPorts, side);
+    }
+
+    private static @Nullable MachinePorts ports(ServerLevel level, BlockPos p, BlockState state) {
+        return PortStencil.of(state) == null ? null : MachinePorts.resolve(level, p, state);
+    }
+
+    static int contacts(Source source) {
+        var state = source.live();
+        if (!(state.getBlock() instanceof TransportBlock || state.getBlock() instanceof MeteredFeederBlock
+                || warehouse(state) || source.ports() != null)) return 0;
+        int result = 0;
+        for (var side : FACES) {
+            var to = neighbor(source.pos(), state, side);
+            if (source.inside(to)) continue;
+            var other = PowerCableBlock.loaded(source.level(), to);
+            if (other != null && !other.isAir() && goods(state, source.ports(), side,
+                    other, ports(source.level(), to, other))) result |= bit(side);
+        }
+        return result;
+    }
+
+    static boolean joined(Source src, Direction face) {
+        var next = src.pos().relative(face);
+        if (src.inside(next)) return false;
+        var state = PowerCableBlock.loaded(src.level(), next);
+        return state != null && (PowerCableBlock.isConductor(state) || PipeCut.pipe(state)
+                || state.getBlock() instanceof SteamDuctBlock || state.getBlock() instanceof HeatBridgeBlock);
+    }
+
+    /// Return the positions of the *actual compatible* connections, for the
+    /// reveal after a move. Inventory contents never influence a boundary.
+    static int joined(Site s, int sockets) {
+        int connected = 0;
+        for (var side : FACES) {
+            if ((sockets & bit(side)) == 0) continue;
+            var to = neighbor(s.pos(), s.state(), side);
+            if (s.inside(to)) continue;
+            var other = PowerCableBlock.loaded(s.level(), to);
+            if (other == null || other.isAir()) continue;
+            var ports = s.ports();
+            var b = s.state().getBlock();
+            if (goods(s.state(), ports, side, other, ports(s.level(), to, other))
+                    || (PipeCut.pipe(s.state()) || ports != null && FluidPipeBlock.hasTerminal(s.state())
+                    && FluidPipeBlock.terminal(s.state(), side, ports))
+                    && FluidPipeBlock.inlet(s.level(), to, other, side.getOpposite())
+                    || (PowerCableBlock.isConductor(s.state()) || terminal(ports, Role.POWER, side)
+                    || terminal(ports, Role.POWER_OUT, side)) && PowerCableBlock.connects(s.level(), to, side, other)
+                    || b instanceof SteamDuctBlock && SteamDuctBlock.socket(s.level(), to, other, side.getOpposite())
+                    || b instanceof CraneRailBlock && other.getBlock() instanceof CraneRailBlock)
+                connected |= bit(side);
+        }
+        return connected;
+    }
+
+    private static boolean terminal(@Nullable MachinePorts ports, Role role, Direction side) {
+        return ports != null && ports.type() != null && ports.type().roles().contains(role) && ports.side(role) == side;
+    }
+
+    static int conflict(Site site, int seam) {
+        var state = site.state();
+        if (!(state.getBlock() instanceof TransportBlock || state.getBlock() instanceof MeteredFeederBlock
+                || warehouse(state) || site.ports() != null)) return 0;
+        int bad = 0;
+        for (var side : FACES) {
+            var to = neighbor(site.pos(), state, side);
+            if (site.inside(to)) continue;
+            var far = PowerCableBlock.loaded(site.level(), to);
+            if (far == null || far.isAir()) continue;
+            var farPorts = ports(site.level(), to, far);
+            boolean output = exits(state, site.ports(), side);
+            boolean foreign = exits(far, farPorts, side.getOpposite());
+            if (!goods(state, site.ports(), side, far, farPorts)) {
+                if (output && foreign && state.getBlock() instanceof TransportBlock
+                        && far.getBlock() instanceof TransportBlock) bad |= bit(side);
+                continue;
+            }
+            if ((seam & bit(side)) != 0) continue; // Recreate a surveyed junction, never a new lateral tap.
+            if (warehouse(state)
+                    || foreign && state.getBlock() instanceof TransportBlock.Belt && TransportBlock.output(state) != side.getOpposite()
+                    || output && far.getBlock() instanceof TransportBlock.Belt && TransportBlock.output(far) != side)
+                bad |= bit(side);
+        }
+        return bad;
+    }
+}

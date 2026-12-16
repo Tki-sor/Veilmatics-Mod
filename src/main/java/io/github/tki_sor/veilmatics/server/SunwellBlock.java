@@ -128,6 +128,8 @@ public final class SunwellBlock extends Block implements PowerPlant, ProcessBuff
         ProcessBuffer.signal(level, pos, mode, 0, false, mode == ProcessBuffer.DRY ? Role.WATER : null);
     }
 
+    @Override public boolean steamDriven() { return true; }
+
     @Override public int ratedW() { return SolarArc.MAX_W; }
 
     @Override

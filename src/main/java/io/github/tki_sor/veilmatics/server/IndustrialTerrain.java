@@ -4,7 +4,7 @@ package io.github.tki_sor.veilmatics.server;
 final class IndustrialTerrain {
     private IndustrialTerrain() {}
 
-    private static long hash(long seed, int x, int z) {
+    static long hash(long seed, int x, int z) {
         long a = seed + x * 0x9e3779b97f4a7c15L + z * 0xd1b54a32d192ed03L;
         a = (a ^ (a >>> 30)) * 0xbf58476d1ce4e5b9L;
         a = (a ^ (a >>> 27)) * 0x94d049bb133111ebL;
@@ -22,7 +22,7 @@ final class IndustrialTerrain {
 
     private static double mix(double a, double b, double t) { return a + (b - a) * t; }
 
-    private static double noise(long seed, double x, double z, double size) {
+    static double noise(long seed, double x, double z, double size) {
         double u = x / size, v = z / size;
         int i = (int) Math.floor(u), j = (int) Math.floor(v);
         double dx = smooth(u - i);

@@ -93,6 +93,38 @@ public record MachinePorts(@Nullable PortStencil type, Direction front, long ove
         var old = resolve(level,pos,state);
         if (old.equals(this)) return true;
         if (type == PortStencil.VALVE) return ShuttleValveBlock.wire(level, pos, state, this);
+        bind(level, pos);
+        PowerCableBlock.refreshMachinePorts(level,pos,state);
+        FluidPipeBlock.refreshMachinePorts(level, pos, state);
+        SteamDuctBlock.renew(level, pos, state);
+        if (type == PortStencil.LOCATOR || type == PortStencil.JIG) {
+            level.scheduleTick(pos, state.getBlock(), 1);
+            if (type == PortStencil.JIG) {
+                var prior = pos.relative(old.side(Role.FEED));
+                if (level.hasChunkAt(prior) && level.getBlockState(prior).getBlock() instanceof LocatorTableBlock bed)
+                    level.scheduleTick(prior, bed, 1);
+            }
+        }
+        if (state.getBlock() instanceof SurgeTankBlock tank) tank.wake(level, pos);
+        if (state.getBlock() instanceof RelayPumpBlock) RelayPumpBlock.align(level, pos, state);
+        if (state.getBlock() instanceof HeadRunnerBlock) HeadRunnerBlock.reseat(level, pos, state);
+        if (state.getBlock() instanceof WeirBlock) level.sendBlockUpdated(pos,state,state,net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+        if (state.getBlock() instanceof LavaLadleBlock ladle) ladle.wake(level, pos);
+        return true;
+    }
+
+    /// All shells already exist and still have their controls locked. Skip
+    /// neighbour updates until the whole paid group has passed validation.
+    boolean stage(ServerLevel level, BlockPos pos, BlockState state) {
+        if (!valid() || type != PortStencil.of(state) || !level.hasChunkAt(pos)
+                || level.getBlockState(pos) != state
+                || state.getValueOrElse(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH) != front) return false;
+        if (type == PortStencil.VALVE) return equals(ShuttleValveBlock.ports(state));
+        bind(level, pos);
+        return true;
+    }
+
+    private void bind(ServerLevel level, BlockPos pos) {
         if (overrides == 0) removed(level,pos);
         else {
             var data = level.getDataStorage().computeIfAbsent(region(pos));
@@ -100,15 +132,6 @@ public record MachinePorts(@Nullable PortStencil type, Direction front, long ove
             data.at.put(fixed, new Binding(fixed,type.name(),overrides));
             data.setDirty();
         }
-        PowerCableBlock.refreshMachinePorts(level,pos,state);
-        FluidPipeBlock.refreshMachinePorts(level, pos, state);
-        SteamDuctBlock.renew(level, pos, state);
-        if (state.getBlock() instanceof SurgeTankBlock tank) tank.wake(level, pos);
-        if (state.getBlock() instanceof RelayPumpBlock) RelayPumpBlock.align(level, pos, state);
-        if (state.getBlock() instanceof HeadRunnerBlock) HeadRunnerBlock.reseat(level, pos, state);
-        if (state.getBlock() instanceof WeirBlock) level.sendBlockUpdated(pos,state,state,net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
-        if (state.getBlock() instanceof LavaLadleBlock ladle) ladle.wake(level, pos);
-        return true;
     }
 
     public static void removed(ServerLevel level, BlockPos pos) {

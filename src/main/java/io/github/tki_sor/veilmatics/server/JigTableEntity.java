@@ -42,6 +42,9 @@ public final class JigTableEntity extends AssemblyBed {
     private long retry, stamp = -100;
     private int lastDraw;
     private long paidAt = -100;
+    private long transferred = -100;
+    private Direction origin = Direction.SOUTH, heading = Direction.SOUTH;
+    private boolean paired;
     private boolean busy;
     private long token;
 
@@ -57,6 +60,10 @@ public final class JigTableEntity extends AssemblyBed {
     public int charge() { return charge; }
     public int issue() { return issue; }
     public int slide() { return slide; }
+    public boolean paired() { return paired; }
+    public long transferred() { return transferred; }
+    public Direction origin() { return origin; }
+    public Direction heading() { return heading; }
 
     /// Power received in the current half-second window. Losing a packet,
     /// unloading the chunk or leaving the machine idle must not latch a kW.
@@ -101,8 +108,60 @@ public final class JigTableEntity extends AssemblyBed {
         return quota == 0 ? Integer.MAX_VALUE : Math.ceilDiv(Math.max(0, left() - batch.getCount()), die.amount());
     }
 
+    /// Count complete and partial sets already on the finishing bed. A
+    /// scheduled quantity is a cap on both surfaces together. Continuous
+    /// lines leave one fixture in work and one further set in the queue.
+    private int occupiedSets() {
+        int n = 0;
+        for (int i = 0; i < SLOTS; i++) n = Math.max(n, getItem(i).getCount());
+        return n;
+    }
+
+    @Nullable Feed waiting(ServerLevel server) {
+        if (die == null || !die.current(server) || blank()) return null;
+        int free = quota == 0 ? LocatorTableEntity.DEPTH : Math.max(0, uncut() - occupiedSets());
+        return new Feed(die, Math.min(LocatorTableEntity.DEPTH, free));
+    }
+
     @Override @Nullable Feed intake(ServerLevel server) {
-        return busy || die == null || !die.current(server) ? null : new Feed(die, uncut());
+        if (busy || die == null || !die.current(server)) return null;
+        var next = LocatorTableEntity.aheadOf(server, this);
+        int cycles = uncut();
+        if (next != null) cycles = Math.min(cycles, occupiedSets());
+        return new Feed(die, cycles);
+    }
+
+    boolean stalled(ServerLevel server) {
+        if (phase == Phase.BLOCKED) return true;
+        if (!batch.isEmpty() || !isEmpty() || phase == Phase.SENT || blank()) return false;
+        var out = MachinePorts.resolve(server, worldPosition, getBlockState()).side(Role.PRODUCT);
+        return !route(server, out, new ItemStack(product));
+    }
+
+    /// Called in the controller's tick, after the downstream stroke.
+    /// The locator still owns every piece until this point. The slide
+    /// moves its prepaid work and ALL ingredients in one callback-free
+    /// transaction. There is no hidden second chest or free second cycle.
+    boolean dock(ServerLevel server, LocatorTableEntity bed, JigPattern program) {
+        if (!busy || !active(server) || die != program || !isEmpty() || !batch.isEmpty()
+                || finished() || uncut() == 0 || !program.current(server)
+                || server.hasNeighborSignal(worldPosition) || server.hasNeighborSignal(bed.getBlockPos())
+                || !bed.active(server) || bed.charge() < LocatorTableEntity.WORK_J
+                || LocatorTableEntity.aheadOf(server, this) != bed || program.proof(server, bed).isEmpty())
+            return false;
+        for (int i = 0; i < SLOTS; i++) {
+            var part = bed.getItem(i);
+            if (!part.isEmpty()) getItems().set(i, part.split(1));
+        }
+        // A player may have taken parts off a partly powered finishing die.
+        // Leave any excess spring energy on the first mechanism.
+        charge += bed.releaseWork(WORK_J - charge);
+        transferred = server.getGameTime();
+        origin = MachinePorts.resolve(server, worldPosition, getBlockState()).side(Role.FEED);
+        heading = bed.getBlockState().getValue(TransferTrayBlock.FACE);
+        issue = -1;
+        phase = Phase.WORK;
+        return true;
     }
 
     @Override public void onLoad() {
@@ -354,7 +413,16 @@ public final class JigTableEntity extends AssemblyBed {
     void step(ServerLevel server) {
         if (busy) return;
         publish(server);
-        if (!active(server) || blank() && batch.isEmpty()) return;
+        if (!active(server)) return;
+        var bed = LocatorTableEntity.aheadOf(server, this);
+        if (paired != (bed != null)) {
+            paired = bed != null;
+            show(server);
+        }
+        if (blank() && batch.isEmpty()) {
+            if (bed != null) bed.idle(server);
+            return;
+        }
         long now = server.getGameTime();
         if (now < retry) {
             wake(server, Math.clamp(retry - now, 1, STEP));
@@ -370,15 +438,22 @@ public final class JigTableEntity extends AssemblyBed {
             if (!active(server)) return;
             slide = batch.getCount();
             if (finished()) phase = Phase.FILLED;
-            if (oldStamp != stamp) publish(server);
-            if (oldStamp != stamp || prior != phase || stored != charge || before != slide || priorIssue != issue)
+            if (bed != null) bed.advance(server, this);
+            if (transferred == now) {
+                // Complete both state mutations before notifying either neighbour.
+                setChanged();
+                if (!active(server)) return;
+            }
+            if (oldStamp != stamp || transferred == now) publish(server);
+            if (oldStamp != stamp || transferred == now || prior != phase || stored != charge || before != slide || priorIssue != issue)
                 show(server);
             if (old != signal()) ComparatorOutput.updateTransport(server, worldPosition, getBlockState().getBlock());
         } finally {
             busy = false;
         }
         if (finished()) return;
-        wake(server, phase == Phase.PARTS || phase == Phase.EXTRA || phase == Phase.STOP ? STEP * 3 : STEP);
+        wake(server, bed == null && (phase == Phase.PARTS || phase == Phase.EXTRA || phase == Phase.STOP)
+                ? STEP * 3 : STEP);
     }
 
     Component read() {
@@ -490,6 +565,10 @@ public final class JigTableEntity extends AssemblyBed {
             issue = Math.clamp(input.getIntOr("issue", -1), -1, SLOTS - 1);
             slide = input.getIntOr("pending", 0);
             stamp = input.getLongOr("stroke", -100);
+            paired = input.getBooleanOr("paired", false);
+            transferred = input.getLongOr("transfer", -100);
+            origin = Direction.from3DDataValue(input.getIntOr("transfer_side", Direction.SOUTH.ordinal()));
+            heading = Direction.from3DDataValue(input.getIntOr("transfer_face", Direction.SOUTH.ordinal()));
             paidAt = input.getLongOr("paid", -100);
             lastDraw = input.getIntOr("draw", 0);
             phase = Phase.values()[Math.clamp(input.getIntOr("phase", 0), 0, Phase.values().length - 1)];
@@ -520,6 +599,12 @@ public final class JigTableEntity extends AssemblyBed {
         }
         tag.putInt("pending", batch.getCount());
         tag.putLong("stroke", stamp);
+        if (paired) tag.putBoolean("paired", true);
+        if (transferred >= 0) {
+            tag.putLong("transfer", transferred);
+            tag.putInt("transfer_side", origin.ordinal());
+            tag.putInt("transfer_face", heading.ordinal());
+        }
         tag.putLong("paid", paidAt);
         tag.putInt("draw", lastDraw);
         return tag;

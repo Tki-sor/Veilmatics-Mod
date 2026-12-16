@@ -1,0 +1,256 @@
+package io.github.tki_sor.veilmatics.server;
+
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
+import java.util.Arrays;
+import java.util.Locale;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.HolderGetter;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import org.jspecify.annotations.Nullable;
+
+/// A two-stop infeed fixture for a jig table. The jig's work clock drives
+/// both stages in delivery order, never two competing scheduled ticks.
+/// There is only one die and it stays in the finishing table.
+public final class LocatorTableEntity extends AssemblyBed {
+    public static final int WORK_J = JigTableEntity.WORK_J / 2;
+    static final int DEPTH = 2;
+    private static final String KEY = "status.veilmatics.locator.";
+    public enum Phase { APART, BACKWARDS, NO_DIE, PARTS, EXTRA, UNSAFE, PAUSE, POWER, CLAMP, HOLD, SLIDE, OUTLET, DONE }
+
+    private final Item[] stencil = new Item[SLOTS];
+    private Item product = Items.AIR;
+    private int charge, lastDraw, issue = -1;
+    private long paidAt = -100, handedAt = -100;
+    private Direction direction = Direction.NORTH;
+    private Phase phase = Phase.APART;
+    private boolean busy;
+
+    public LocatorTableEntity(BlockPos pos, BlockState state) {
+        super(ContentRegistry.LOCATOR_SLIDE.get(), pos, state);
+        Arrays.fill(stencil, Items.AIR);
+    }
+
+    @Override public int getMaxStackSize() { return DEPTH; }
+    public int charge() { return charge; }
+    public int issue() { return issue; }
+    public Item product() { return product; }
+    public Phase phase() { return phase; }
+    public Item print(int slot) { return stencil[slot]; }
+    public long handedAt() { return handedAt; }
+    public Direction direction() { return direction; }
+
+    public int receivedJ(long now) {
+        return now >= paidAt && now - paidAt < JigTableEntity.STEP ? lastDraw : 0;
+    }
+
+    public float closure(long now, float partial) {
+        float age = now - handedAt + partial;
+        if (age >= 0 && age < 6) return 1F - age / 6;
+        float lag = Math.clamp(1 - (now - paidAt + partial) / JigTableEntity.STEP, 0F, 1F);
+        return Math.clamp((charge - lag * lastDraw) / WORK_J, 0F, 1F);
+    }
+
+    int signal() { return isLocked() ? 0 : phase == Phase.SLIDE ? 15 : charge * 12 / WORK_J; }
+
+    private Direction output(ServerLevel server) {
+        return MachinePorts.resolve(server, worldPosition, getBlockState()).side(Role.PRODUCT);
+    }
+
+    static @Nullable LocatorTableEntity aheadOf(ServerLevel server, JigTableEntity jig) {
+        var in = MachinePorts.resolve(server, jig.getBlockPos(), jig.getBlockState()).side(Role.FEED);
+        var pos = jig.getBlockPos().relative(in);
+        return server.hasChunkAt(pos) && server.getBlockState(pos).getBlock() instanceof LocatorTableBlock
+                && server.getBlockEntity(pos) instanceof LocatorTableEntity loc && loc.active(server)
+                && loc.output(server) == in.getOpposite() ? loc : null;
+    }
+
+    private @Nullable JigTableEntity mate(ServerLevel server) {
+        var pos = worldPosition.relative(output(server));
+        return server.hasChunkAt(pos) && server.getBlockEntity(pos) instanceof JigTableEntity jig && jig.active(server)
+                && aheadOf(server, jig) == this ? jig : null;
+    }
+
+    @Override boolean accepts(ServerLevel server, Direction face) {
+        var ports = MachinePorts.resolve(server, worldPosition, getBlockState());
+        return ports.side(Role.FEED) == face || ports.side(Role.REAGENT) == face || ports.side(Role.MEDIUM) == face;
+    }
+
+    @Override @Nullable Feed intake(ServerLevel server) {
+        if (busy || server.hasNeighborSignal(worldPosition)) return null;
+        var jig = mate(server);
+        return jig == null ? null : jig.waiting(server);
+    }
+
+    @Override public boolean canPlaceItem(int slot, ItemStack item) {
+        if (slot < 0 || slot >= SLOTS || isLocked()) return false;
+        if (!(level instanceof ServerLevel server)) return stencil[slot] != Items.AIR;
+        var feed = intake(server);
+        return feed != null && getItem(slot).getCount() < feed.cycles() && feed.die().fits(slot, item);
+    }
+
+    @Override public void onLoad() {
+        super.onLoad();
+        if (level instanceof ServerLevel server) server.scheduleTick(worldPosition, getBlockState().getBlock(), 1);
+    }
+
+    private void show(ServerLevel server) {
+        if (!active(server)) return;
+        var state = getBlockState();
+        server.blockEntityChanged(worldPosition);
+        server.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
+    }
+
+    private void clear(ServerLevel server, Phase next) {
+        if (phase == next && product == Items.AIR && direction == output(server)) return;
+        int before = signal();
+        phase = next;
+        issue = -1;
+        product = Items.AIR;
+        direction = output(server);
+        Arrays.fill(stencil, Items.AIR);
+        show(server);
+        if (signal() != before) ComparatorOutput.updateTransport(server, worldPosition, getBlockState().getBlock());
+    }
+
+    void idle(ServerLevel server) { clear(server, Phase.NO_DIE); }
+
+    void inspect(ServerLevel server) {
+        publish(server);
+        if (!active(server) || busy) return;
+        var jig = mate(server);
+        if (jig != null) {
+            if (jig.blank()) idle(server);
+            jig.wake(server, 1);
+            return;
+        }
+        var pos = worldPosition.relative(output(server));
+        clear(server, server.hasChunkAt(pos) && server.getBlockState(pos).getBlock() instanceof JigTableBlock
+                ? Phase.BACKWARDS : Phase.APART);
+        // Re-check a neighbour loaded across a chunk edge without asking
+        // the server to load it. There is no free-running motor here.
+        server.scheduleTick(worldPosition, getBlockState().getBlock(), 40);
+    }
+
+    int releaseWork(int room) {
+        int moved = Math.min(room, charge);
+        charge -= moved;
+        return moved;
+    }
+
+    private Phase align(ServerLevel server, JigTableEntity jig, Feed feed) {
+        if (jig.phase() == JigTableEntity.Phase.STOP || server.hasNeighborSignal(worldPosition)) return Phase.PAUSE;
+        if (jig.phase() == JigTableEntity.Phase.FILLED) return Phase.DONE;
+        if (jig.stalled(server)) return Phase.OUTLET;
+        if (feed.cycles() == 0) return Phase.HOLD;
+        var die = feed.die();
+        issue = die.notReady(this);
+        if (issue >= 0) return getItem(issue).isEmpty() ? Phase.PARTS : Phase.EXTRA;
+        if (die.proof(server, this).isEmpty()) return Phase.UNSAFE;
+        if (charge < WORK_J) {
+            var side = MachinePorts.resolve(server, worldPosition, getBlockState()).side(Role.POWER);
+            int due = Math.min(WORK_J - charge, JigTableEntity.STEP_J);
+            int paid = PowerCableBlock.transfer(server, worldPosition, side, due, JigTableEntity.STEP_J, true);
+            if (paid == 0) return Phase.POWER;
+            charge += paid;
+            lastDraw = paid;
+            paidAt = server.getGameTime();
+            if (charge < WORK_J) return Phase.CLAMP;
+        }
+        if (!jig.dock(server, this, die)) return Phase.HOLD;
+        handedAt = server.getGameTime();
+        return Phase.SLIDE;
+    }
+
+    void advance(ServerLevel server, JigTableEntity jig) {
+        if (busy || !active(server) || mate(server) != jig) return;
+        var feed = jig.waiting(server);
+        if (feed == null) {
+            clear(server, jig.blank() ? Phase.NO_DIE : Phase.UNSAFE);
+            return;
+        }
+        int old = signal(), stored = charge, prior = issue;
+        Phase before = phase;
+        busy = true;
+        try {
+            boolean changed = product != jig.product() || direction != output(server);
+            product = jig.product();
+            direction = output(server);
+            for (int i = 0; i < SLOTS; i++) {
+                changed |= stencil[i] != feed.die().icon(i);
+                stencil[i] = feed.die().icon(i);
+            }
+            issue = -1;
+            phase = align(server, jig, feed);
+            if (!active(server)) return;
+            if (phase == Phase.SLIDE) {
+                setChanged();
+                if (!active(server)) return;
+                publish(server);
+                changed = true;
+            }
+            if (changed || phase != before || issue != prior || stored != charge) show(server);
+            if (old != signal()) ComparatorOutput.updateTransport(server, worldPosition, getBlockState().getBlock());
+        } finally {
+            busy = false;
+        }
+    }
+
+    Component read() {
+        if (isLocked()) return Component.translatable("status.veilmatics.power_probe.unloaded");
+        var text = phase == Phase.PARTS && issue >= 0
+                ? Component.translatable(KEY + "parts", issue + 1, stencil[issue].getDefaultInstance().getHoverName())
+                : Component.translatable(KEY + phase.name().toLowerCase(Locale.ROOT));
+        if (charge > 0) text.append(" · " + EngineeringUnits.energy(charge) + " / " + EngineeringUnits.energy(WORK_J));
+        return text;
+    }
+
+    @Override protected void saveAdditional(ValueOutput out) {
+        super.saveAdditional(out);
+        out.putInt("spring", charge);
+    }
+
+    @Override protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        charge = Math.clamp(input.getIntOr("spring", 0), 0, WORK_J);
+        if (input.getIntOr("display", -1) < 0) return;
+        product = input.read("workpiece", Identifier.CODEC).flatMap(BuiltInRegistries.ITEM::getOptional).orElse(Items.AIR);
+        for (int i = 0; i < SLOTS; i++) stencil[i] = input.read("icon" + i, Identifier.CODEC)
+                .flatMap(BuiltInRegistries.ITEM::getOptional).orElse(Items.AIR);
+        phase = Phase.values()[Math.clamp(input.getIntOr("status", 0), 0, Phase.values().length - 1)];
+        issue = Math.clamp(input.getIntOr("missing", -1), -1, SLOTS - 1);
+        paidAt = input.getLongOr("paid", -100);
+        handedAt = input.getLongOr("handoff", -100);
+        lastDraw = input.getIntOr("draw", 0);
+        direction = Direction.from3DDataValue(input.getIntOr("ramp", Direction.NORTH.ordinal()));
+    }
+
+    @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
+        var tag = super.getUpdateTag(registries);
+        if (isLocked()) return tag;
+        tag.putInt("spring", charge);
+        tag.putInt("status", phase.ordinal());
+        tag.putInt("missing", issue);
+        tag.putLong("paid", paidAt);
+        tag.putLong("handoff", handedAt);
+        tag.putInt("draw", lastDraw);
+        tag.putInt("ramp", direction.ordinal());
+        if (product != Items.AIR) tag.putString("workpiece", BuiltInRegistries.ITEM.getKey(product).toString());
+        for (int i = 0; i < SLOTS; i++) if (stencil[i] != Items.AIR)
+            tag.putString("icon" + i, BuiltInRegistries.ITEM.getKey(stencil[i]).toString());
+        return tag;
+    }
+}

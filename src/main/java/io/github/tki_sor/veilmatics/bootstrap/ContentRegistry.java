@@ -131,6 +131,8 @@ import io.github.tki_sor.veilmatics.server.PalletRackEntity;
 import io.github.tki_sor.veilmatics.server.CaseRollerBlock;
 import io.github.tki_sor.veilmatics.server.CaseRollerEntity;
 import io.github.tki_sor.veilmatics.server.JigTableBlock;
+import io.github.tki_sor.veilmatics.server.LocatorTableBlock;
+import io.github.tki_sor.veilmatics.server.LocatorTableEntity;
 import io.github.tki_sor.veilmatics.server.DieDrumBlock;
 import io.github.tki_sor.veilmatics.server.DemandFeederBlock;
 import io.github.tki_sor.veilmatics.server.JigTableEntity;
@@ -159,6 +161,7 @@ import io.github.tki_sor.veilmatics.server.StockGateBlock;
 import io.github.tki_sor.veilmatics.server.StockGateEntity;
 import io.github.tki_sor.veilmatics.server.StockSensorBlock;
 import io.github.tki_sor.veilmatics.server.IndustrialGenerator;
+import io.github.tki_sor.veilmatics.server.ValleyGenerator;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.biome.BiomeSource;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock;
@@ -729,6 +732,8 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> CASE_ROLLER_ITEM = ITEMS.registerSimpleBlockItem(CASE_ROLLER);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CaseRollerEntity>> ROLLER_DRUM =
             ENTITIES.register("roller_drum", () -> new BlockEntityType<>(CaseRollerEntity::new, CASE_ROLLER.get()));
+    public static final DeferredBlock<LocatorTableBlock> LOCATOR_TABLE = BLOCKS.registerBlock(
+            "locator_table", LocatorTableBlock::new, properties -> machine(properties).noOcclusion());
     public static final DeferredBlock<JigTableBlock> JIG_TABLE = BLOCKS.registerBlock(
             "jig_table", JigTableBlock::new, properties -> machine(properties).noOcclusion());
     public static final DeferredBlock<DieDrumBlock> DIE_DRUM = BLOCKS.registerBlock(
@@ -740,9 +745,12 @@ public final class ContentRegistry {
             ENTITIES.register("carousel_spindle", () -> new BlockEntityType<>(StockCarouselEntity::new, STOCK_CAROUSEL.get()));
     public static final DeferredBlock<DemandFeederBlock> DEMAND_FEEDER = BLOCKS.registerBlock(
             "demand_feeder", DemandFeederBlock::new, properties -> machine(properties).noOcclusion());
+    public static final DeferredItem<BlockItem> LOCATOR_TABLE_ITEM = ITEMS.registerSimpleBlockItem(LOCATOR_TABLE);
     public static final DeferredItem<BlockItem> JIG_TABLE_ITEM = ITEMS.registerSimpleBlockItem(JIG_TABLE);
     public static final DeferredItem<BlockItem> DIE_DRUM_ITEM = ITEMS.registerSimpleBlockItem(DIE_DRUM);
     public static final DeferredItem<BlockItem> DEMAND_FEEDER_ITEM = ITEMS.registerSimpleBlockItem(DEMAND_FEEDER);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<LocatorTableEntity>> LOCATOR_SLIDE =
+            ENTITIES.register("locator_slide", () -> new BlockEntityType<>(LocatorTableEntity::new, LOCATOR_TABLE.get()));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<JigTableEntity>> JIG_SHUTTLE =
             ENTITIES.register("jig_shuttle", () -> new BlockEntityType<>(JigTableEntity::new, JIG_TABLE.get()));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DieDrumEntity>> DIE_HEAD =
@@ -827,6 +835,7 @@ public final class ContentRegistry {
         DeferredRegister<MapCodec<? extends ChunkGenerator>> generators =
                 DeferredRegister.create(Registries.CHUNK_GENERATOR, Veilmatics.MOD_ID);
         generators.register("industrial", () -> IndustrialGenerator.CODEC);
+        generators.register("valley", () -> ValleyGenerator.CODEC);
         generators.register(modBus);
         DeferredRegister<MapCodec<? extends BiomeSource>> sources =
                 DeferredRegister.create(Registries.BIOME_SOURCE, Veilmatics.MOD_ID);
@@ -924,6 +933,7 @@ public final class ContentRegistry {
                     output.accept(TRANSFER_TRAY_ITEM.get());
                     output.accept(PICKER_ARM_ITEM.get());
                     output.accept(JIG_TABLE_ITEM.get());
+                    output.accept(LOCATOR_TABLE_ITEM.get());
                     output.accept(DIE_DRUM_ITEM.get());
                     output.accept(DEMAND_FEEDER_ITEM.get());
                     output.accept(STOCK_CAROUSEL_ITEM.get());

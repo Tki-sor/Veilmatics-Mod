@@ -172,6 +172,14 @@ public final class WaterModuleGameTests {
     }
 
     private static void cut(GameTestHelper t) {
+        var crown = RAIN_CROWN.get().defaultBlockState();
+        for (var phase : RainCrownBlock.Phase.values()) {
+            var pattern = RULE.shell(crown.setValue(RainCrownBlock.PHASE, phase).setValue(RainCrownBlock.FLOW, 11));
+            var expected = phase == RainCrownBlock.Phase.SHUT ? phase : RainCrownBlock.Phase.DRY;
+            t.assertValueEqual(pattern.getValue(RainCrownBlock.PHASE), expected,
+                    "copy the manual hatch, never the weather reading");
+            t.assertValueEqual(pattern.getValue(RainCrownBlock.FLOW), 0, "no inherited rainfall");
+        }
         for (var joint : Joint.values()) {
             for (var rotation : Rotation.values()) {
                 var shell = RULE.shell(FLUID_PIPE.get().defaultBlockState().setValue(FluidPipeBlock.JOINT,joint));

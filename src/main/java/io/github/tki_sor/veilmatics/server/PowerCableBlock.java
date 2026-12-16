@@ -96,6 +96,13 @@ public final class PowerCableBlock extends PipeBlock {
         return isConductor(state) || isConsumer(state) || state.getBlock() instanceof PowerAccumulatorBlock;
     }
 
+    /// The store takes turbine power, never another store's reserve. Use the
+    /// same classification for a dry probe, an incremental load and a stroke.
+    private static boolean steamDriven(BlockState state) {
+        return state.getBlock() instanceof SteamGeneratorBlock
+                || state.getBlock() instanceof PowerPlant plant && plant.steamDriven();
+    }
+
     static boolean steamPort(BlockState rear, Direction inlet) {
         if (rear.getBlock() instanceof WireBridgeBlock) return WireBridgeBlock.allows(rear, inlet);
         if (rear.getBlock() instanceof SupplyYokeBlock) return rear.getValue(SupplyYokeBlock.FACING) == inlet.getOpposite();
@@ -654,7 +661,7 @@ public final class PowerCableBlock extends PipeBlock {
                 Direction output = side.getOpposite();
                 if (flow != null) {
                     if (steamInlet == null || !(start.state.getBlock() instanceof PowerAccumulatorBlock)
-                            || state.getBlock() instanceof SteamGeneratorBlock) {
+                            || steamDriven(state)) {
                         if (flow.visit(tail, pos, state, output)) return tail.supplied(level, pos, state, false);
                     }
                     continue;
@@ -679,7 +686,7 @@ public final class PowerCableBlock extends PipeBlock {
                 } else if (state.getBlock() instanceof SteamGeneratorBlock) {
                     supplied = commit ? SteamGeneratorBlock.draw(level, pos, output)
                             : SteamGeneratorBlock.canDraw(level, pos, output);
-                } else if (steamInlet != null) {
+                } else if (steamInlet != null && !steamDriven(state)) {
                     /// 测蓄能器背口时只辨认朝向，不向其他电源试取电。
                     if (request == Request.PROBE && !sawNonSteamPort && supplyPort(level, pos, state, side))
                         sawNonSteamPort = true;

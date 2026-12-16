@@ -188,3 +188,4 @@ registerMainTest('buildRouteTest', 'client.BuildRouteTest', sourceSets.test.runt
 registerMainTest('placementAckTest', 'client.PlacementAckTest', sourceSets.test.runtimeClasspath)
 registerMainTest('frontierOrdersTest', 'server.FrontierOrdersTest', sourceSets.test.runtimeClasspath)
 registerMainTest('industrialTerrainTest', 'server.IndustrialTerrainTest', sourceSets.test.runtimeClasspath)
+registerMainTest('valleyTerrainTest', 'server.ValleyTerrainTest', sourceSets.test.runtimeClasspath)

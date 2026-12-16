@@ -43,6 +43,15 @@ record ModuleDemand(int watts, int milliItemsPerMinute, int itemId) {
             if (output == null) return power(watts);
             return batch(watts, output.alternatives().getFirst(), output.count(), Electrical.workshopTicks(false));
         }
+        if (block instanceof JigTableBlock) {
+            // A paired table spends two work beats instead of four per jig.
+            // The locator spends the other two in parallel on the next kit.
+            int watts = (int) Electrical.watts(JigTableEntity.STEP_J, JigTableEntity.STEP);
+            int ticks = JigTableEntity.STEP * (AssemblyModules.paired(note) ? 2 : 4);
+            return batch(watts, AssemblyModules.item(note, 0), AssemblyModules.batchSize(note), ticks);
+        }
+        if (block instanceof PickerArmBlock)
+            return power((int) Electrical.watts(PickerArmEntity.STROKE_J, PickerArmEntity.HALF));
         if (block instanceof SteamGeneratorBlock) return power(-Electrical.STEAM_W);
         if (block instanceof MoonCellGeneratorBlock) return power(-Electrical.CELL_W);
         if (block instanceof RockCondenserBlock) return power(Electrical.ROCK_W);

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "T": "veilmatics:transfer_tray",
+    "P": "veilmatics:iron_plate",
+    "B": "veilmatics:power_cable",
+    "A": "veilmatics:arcane_chip",
+    "S": "veilmatics:shaft"
+  },
+  "pattern": [
+    " T ",
+    "SPS",
+    "BAB"
+  ],
+  "result": {
+    "id": "veilmatics:locator_table",
+    "count": 1
+  }
+}

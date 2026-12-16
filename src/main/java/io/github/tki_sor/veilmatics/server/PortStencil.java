@@ -41,7 +41,7 @@ public enum PortStencil {
     LADLE("lava_ladle", port(MEDIUM,SOUTH), port(PRODUCT,NORTH)),
     SOLAR("sunwell", port(POWER_OUT,NORTH), port(WATER,SOUTH)),
     PICKER("picker_arm", port(FEED,SOUTH), port(PRODUCT,NORTH), port(POWER,EAST)),
-    JIG("jig_table", port(PRODUCT,NORTH), port(POWER,EAST)),
+    JIG("jig_table", port(PRODUCT,NORTH), port(POWER,EAST), port(FEED,SOUTH)),
     THERMO("thermopile", port(POWER_OUT,NORTH), port(WATER,WEST), port(MEDIUM,EAST)),
     RIFFLE("riffle_table", port(FEED,SOUTH), port(PRODUCT,NORTH), port(BYPRODUCT,EAST),
             port(WATER,WEST), port(POWER,DOWN)),
@@ -51,7 +51,9 @@ public enum PortStencil {
             port(BYPRODUCT,EAST), port(POWER,DOWN)),
     WEIR("spill_weir", port(WATER,UP), port(PRODUCT,EAST), port(BYPRODUCT,WEST)),
     DRUM("steam_drum", port(HEAT_IN,SOUTH)),
-    CRANK("steam_engine", port(HEAT_IN,SOUTH), port(SHAFT,NORTH));
+    CRANK("steam_engine", port(HEAT_IN,SOUTH), port(SHAFT,NORTH)),
+    LOCATOR("locator_table", port(FEED,SOUTH), port(REAGENT,WEST), port(MEDIUM,EAST),
+            port(PRODUCT,NORTH), port(POWER,DOWN));
 
     private record Port(Role role,Direction side) {}
     private static Port port(Role role, Direction side) { return new Port(role,side); }
