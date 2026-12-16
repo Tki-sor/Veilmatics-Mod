@@ -191,7 +191,7 @@ public final class StockSensorBlock extends Block implements PowerProbeItem.Loca
         if (!TransportBlockEntity.available(level, input)) return Reading.WAITING;
         var state = level.getBlockState(input);
         boolean paired = smart && TransportBlockEntity.paired(state);
-        if (!paired && !state.is(Blocks.BARREL)) return Reading.MISSING;
+        if (!paired && !WorksCrateBlock.accepts(state)) return Reading.MISSING;
         Container box = MechanicalPressBlock.inventoryAtActivePort(level, input, state);
         if (paired && !(box instanceof CompoundContainer)) return Reading.WAITING;
         /// 眼前的木桶可能刚换过，不能沿用旧桶的通电信号。

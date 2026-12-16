@@ -542,7 +542,7 @@ public final class MoonInfuserBlock extends Block implements PowerProbeItem.Loca
         if (present) return "steel_space";
         if (!TransportBlockEntity.available(level, outlet)) return "outlet";
         var target = level.getBlockState(outlet);
-        return target.is(Blocks.BARREL) || target.is(Blocks.CHEST) ? "outlet" : "steel_outlet";
+        return WorksCrateBlock.accepts(target) || target.is(Blocks.CHEST) ? "outlet" : "steel_outlet";
     }
 
     private static Component direction(Direction direction) {

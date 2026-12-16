@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.client;
 
+import io.github.tki_sor.veilmatics.server.WorksCrateBlock;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.AmethystCollectorBlock;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
@@ -20,7 +21,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.BlockHitResult;
@@ -233,7 +233,7 @@ public final class WorkshopPlan {
     private static boolean aimedMount(Minecraft mc, BlockPos target, BlockHitResult hit) {
         if (WorkshopPicking.drivePart(material, hit.getDirection(), mc.player.getDirection()))
             return target.equals(hit.getBlockPos().relative(hit.getDirection()));
-        boolean vessel = material.is(Items.BARREL) || PlanPlacement.emptyCauldron(material);
+        boolean vessel = WorksCrateBlock.accepts(material) || PlanPlacement.emptyCauldron(material);
         if (!material.is(ContentRegistry.AMETHYST_COLLECTOR_ITEM.get()) && !vessel) return false;
         var face = hit.getDirection();
         if (!WorkshopPicking.reachable() || !target.equals(hit.getBlockPos().relative(face))
@@ -242,7 +242,7 @@ public final class WorkshopPlan {
         var base = mc.level.getBlockState(hit.getBlockPos());
         if (vessel) {
             if (!PlanPlacement.vesselMount(base, material, face)) return false;
-            cursorSeat = new VesselSeat(base.getBlock(), face, material.is(Items.BARREL) ? Blocks.BARREL : Blocks.CAULDRON);
+            cursorSeat = new VesselSeat(base.getBlock(), face, ((BlockItem) material.getItem()).getBlock());
             return true;
         }
         return face != Direction.DOWN && AmethystCollectorBlock.mountFace(base) == face;

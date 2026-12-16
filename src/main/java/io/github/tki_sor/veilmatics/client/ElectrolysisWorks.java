@@ -39,7 +39,8 @@ final class ElectrolysisWorks {
         poses.translate(-8, 0, -8);
         out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, sink) -> {
             var bath = new Bath(pose, sink, state.lightCoords, eye);
-            bath.signal(state.mode, state.boosted);
+            if (!mid || state.mode != ProcessBuffer.JAMMED || Port.blocked(state.outlets) != Port.UP)
+                bath.signal(state.mode, state.boosted);
             if (mid) {
                 if (state.intake != null) {
                     bath.socket(state.intake, close);
@@ -137,7 +138,7 @@ final class ElectrolysisWorks {
                 } else {
                     solid(x-.67f,depth,4.4f,1.34f,12.6f-depth,5.1f,tip,plate);
                 }
-                if (underLoad) lamp(x-.5f,15.26f,6.65f,1,.24f,1.3f,LIVE,8);
+                if (underLoad) lamp(x-.68f,14.49f,9.02f,1.36f,.41f,1.39f,LIVE,8);
             }
         }
 
@@ -197,11 +198,11 @@ final class ElectrolysisWorks {
                 if (port.x != 0) {
                     lamp(port.x < 0 ? .26f : 14.91f, 9.53f, edge, .83f, 1.68f, 1.1f, red, 8);
                 } else if (port == Port.UP) {
-                    lamp(edge, 15.09f, 12.89f, 1.1f, .77f, 1.16f, red, 8);
+                    lamp(5.94f + 1.55f * i, 14.02f, 12.89f, 1.02f, 1.84f, 1.03f, red, 8);
                 } else if (port == Port.DOWN) {
                     lamp(edge, 2.65f, .15f, 1.06f, 1.2f, .64f, red, 8);
                 } else if (port == Port.REAR) {
-                    lamp(edge, 13.02f, 14.24f, 1.1f, 1.65f, .67f, red, 8);
+                    lamp(edge, 12.84f, 14.24f, 1.1f, 1.83f, .67f, red, 8);
                 } else if (close) {
                     lamp(edge, 7.16f, .42f, 1.1f, 2, .45f, red, 8);
                 }
@@ -213,8 +214,8 @@ final class ElectrolysisWorks {
             // visible from above and remain honest on a stationary or unloaded line.
             switch (mode) {
                 case ProcessBuffer.RUNNING -> {
-                    lamp(6.4f,14.26f,13.38f,3.2f,.94f,.82f,LIVE,7);
-                    if (boosted) lamp(6.4f,14.8f,12.62f,3.2f,.40f,.42f,LIVE,7);
+                    lamp(6.4f,13.84f,13.55f,3.2f,.58f,.64f,LIVE,7);
+                    if (boosted) lamp(6.4f,14.02f,12.85f,3.2f,.4f,.42f,LIVE,7);
                 }
                 case ProcessBuffer.DRY -> {
                     lamp(2.6f,10.31f,1.33f,2.4f,.34f,.62f,0xFF69C8FF,7);
@@ -223,14 +224,14 @@ final class ElectrolysisWorks {
                     lamp(13.42f,9.28f,14f,1.14f,2.35f,.49f,0xFF69C8FF,7);
                 }
                 case ProcessBuffer.UNPOWERED -> {
-                    lamp(2.88f,15.3f,7.22f,2.24f,.54f,.87f,BRASS,8);
-                    lamp(10.88f,15.3f,7.22f,2.24f,.54f,.87f,BRASS,8);
+                    lamp(2.88f,14.49f,9.28f,2.24f,.68f,.87f,BRASS,8);
+                    lamp(10.88f,14.49f,9.28f,2.24f,.68f,.87f,BRASS,8);
                 }
-                case ProcessBuffer.JAMMED -> lamp(6.37f,14.83f,11.79f,3.26f,1.13f,1.08f,0xFFFF5234,9);
-                case ProcessBuffer.NO_STOCK -> lamp(7.2f,14.48f,13.29f,1.6f,.71f,.83f,NICKEL,3);
+                case ProcessBuffer.JAMMED -> lamp(6.37f,14.02f,12.68f,3.26f,1.72f,.95f,0xFFFF5234,9);
+                case ProcessBuffer.NO_STOCK -> lamp(7.2f,14.03f,13.29f,1.6f,.41f,.83f,NICKEL,3);
                 case ProcessBuffer.PAUSED -> {
-                    lamp(6.92f,14.8f,12.74f,.62f,.46f,1.25f,SILVER,3);
-                    lamp(8.43f,14.8f,12.74f,.62f,.46f,1.25f,SILVER,3);
+                    lamp(6.92f,14.02f,12.85f,.62f,.66f,1.16f,SILVER,3);
+                    lamp(8.43f,14.02f,12.85f,.62f,.66f,1.16f,SILVER,3);
                 }
             }
         }

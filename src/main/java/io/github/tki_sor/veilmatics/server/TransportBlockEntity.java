@@ -286,7 +286,7 @@ public final class TransportBlockEntity extends BlockEntity {
     static @Nullable Container storage(ServerLevel server, @Nullable BlockEntity endpoint) {
         if (!(endpoint instanceof RandomizableContainerBlockEntity box) || box.getLootTable() != null) return null;
         var state = box.getBlockState();
-        if (state.is(Blocks.BARREL)) return box.getType() == BlockEntityTypes.BARREL ? box : null;
+        if (WorksCrateBlock.accepts(state)) return box.getType() == BlockEntityTypes.BARREL ? box : null;
         if (!state.is(Blocks.CHEST) || box.getType() != BlockEntityTypes.CHEST) return null;
         if (!paired(state)) return box;
         var pos = box.getBlockPos();
@@ -481,7 +481,7 @@ public final class TransportBlockEntity extends BlockEntity {
             return sample != null && WorkshopHatch.source(server, tank, entry.getOpposite(), null) != null
                     ? "filtered" : "machine";
         }
-        return state.is(Blocks.BARREL) || state.is(Blocks.CHEST) ? "unavailable" : "push";
+        return WorksCrateBlock.accepts(state) || state.is(Blocks.CHEST) ? "unavailable" : "push";
     }
 
     Component withCargo(Component message) {

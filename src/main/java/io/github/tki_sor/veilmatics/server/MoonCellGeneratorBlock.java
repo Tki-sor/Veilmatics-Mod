@@ -288,7 +288,7 @@ public final class MoonCellGeneratorBlock extends Block implements PowerProbeIte
     private static @Nullable BarrelBlockEntity singleBarrel(ServerLevel level, BlockPos port) {
         if (!PowerCableBlock.activePosition(level, port)) return null;
         var state = PowerCableBlock.loaded(level, port);
-        if (state == null || !state.is(Blocks.BARREL)) return null;
+        if (state == null || !WorksCrateBlock.accepts(state)) return null;
         var box = MechanicalPressBlock.inventoryAtActivePort(level, port, state);
         return box instanceof BarrelBlockEntity barrel && barrel.getClass() == BarrelBlockEntity.class
                 && barrel.getLevel() == level && port.equals(barrel.getBlockPos()) ? barrel : null;

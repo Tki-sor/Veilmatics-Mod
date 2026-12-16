@@ -5,6 +5,7 @@ import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock;
 import io.github.tki_sor.veilmatics.server.MeteredFeederBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
+import io.github.tki_sor.veilmatics.server.WorksCrateBlock;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HopperBlock;
@@ -169,10 +170,11 @@ public final class WorkshopHud {
 
     private static Component direction(BlockState state, boolean reachable) {
         var block = state.getBlock();
+        boolean store = reachable && WorksCrateBlock.accepts(state);
         Component facing = null;
-        if (reachable && (block == Blocks.CRAFTER || block == Blocks.BARREL || block == Blocks.HOPPER)) {
+        if (reachable && (block == Blocks.CRAFTER || store || block == Blocks.HOPPER)) {
             var front = block == Blocks.HOPPER ? state.getValue(HopperBlock.FACING)
-                    : block == Blocks.BARREL ? state.getValue(BlockStateProperties.FACING)
+                    : store ? state.getValue(BlockStateProperties.FACING)
                     : state.getValue(BlockStateProperties.ORIENTATION).front();
             facing = switch (front) {
                 case UP -> label("upward");
@@ -181,7 +183,7 @@ public final class WorkshopHud {
             };
             if (block == Blocks.HOPPER) return hud("hopper_state", facing,
                     state.getValue(HopperBlock.ENABLED) ? CommonComponents.GUI_NO : CommonComponents.GUI_YES);
-            return block == Blocks.BARREL ? facing : hud("crafter_output", facing);
+            return store ? facing : hud("crafter_output", facing);
         }
         if (block == ContentRegistry.HEAT_BRIDGE.get()) {
             return hud("heat_receiver", hud(state.getValue(BlockStateProperties.HORIZONTAL_FACING).getSerializedName()));

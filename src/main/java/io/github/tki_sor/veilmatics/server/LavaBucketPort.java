@@ -34,7 +34,7 @@ final class LavaBucketPort {
     private static @Nullable BarrelBlockEntity barrel(ServerLevel level, BlockPos pos) {
         if (!TransportBlockEntity.available(level, pos)) return null;
         var state = level.getBlockState(pos);
-        if (!state.is(Blocks.BARREL)) return null;
+        if (!WorksCrateBlock.accepts(state)) return null;
         var box = MechanicalPressBlock.inventoryAtActivePort(level, pos, state);
         return box instanceof BarrelBlockEntity barrel && barrel.getClass() == BarrelBlockEntity.class
                 && barrel.getLevel() == level && pos.equals(barrel.getBlockPos()) ? barrel : null;
