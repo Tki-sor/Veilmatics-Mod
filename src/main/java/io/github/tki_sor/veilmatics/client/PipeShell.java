@@ -14,7 +14,7 @@ final class PipeShell {
         INK(8,0), BLUE(9,0), STEEL(11,0), RIM(10,0), EDGE(9,4),
         RUST(8,5), COPPER(8,1), AMBER(9,1), BRASS(11,1), STUD(15,0),
         WINDOW_TOP(1,1,true), WINDOW_SIDE(6,1,true), DARK_GLASS(3,1,true),
-        GLASS_LIP(2,0,true);
+        GLASS_LIP(2,0,true), GLEAM(0,0,true);
 
         final int u, v;
         final boolean translucent;
@@ -52,9 +52,9 @@ final class PipeShell {
         for (int q = 0; q < 4; q++, a = a.next(), b = b.next()) {
             Vec3 u = a.u().add(b.u()), v = a.v().add(b.v());
             Vec3 bevel = u.add(v);
-            strip(a,b, -WINDOW,CASE, -1.39,CASE, v, DARK_GLASS);
-            strip(a,b, -1.39,CASE, 1.37,CASE, v, v.y > .75 ? WINDOW_TOP : WINDOW_SIDE);
-            strip(a,b, 1.37,CASE, WINDOW,CASE, v, GLASS_LIP);
+            strip(a,b, -WINDOW,CASE, -1.31,CASE, v, DARK_GLASS);
+            strip(a,b, -1.31,CASE, 1.34,CASE, v, v.y > .75 ? WINDOW_TOP : WINDOW_SIDE);
+            strip(a,b, 1.34,CASE, WINDOW,CASE, v, v.y > .75 ? GLEAM : GLASS_LIP);
             strip(a,b, WINDOW,CASE, WINDOW,RAIL, u.scale(-1), INK);
             strip(a,b, WINDOW,RAIL, 1.84,RAIL, v, v.y > .75 ? EDGE : rail(v));
             strip(a,b, 1.84,RAIL, RAIL,1.84, bevel, rail(bevel));
@@ -199,31 +199,44 @@ final class PipeShell {
 
     /// Steel clamp with a captive copper retainer. Only eligible world-grid sites receive one.
     void clamp(Direction axis) {
-        band(axis,-.68,.68,2.55,1.82,INK);
+        // Each of the four copper dogs actually reaches the 3 px cradle.
+        // The narrow web stays steel; a solid gold ring would read as cable.
+        band(axis,-.80,-.45,2.55,1.82,INK);
+        band(axis, .45, .80,2.55,1.82,INK);
         for (boolean positive : new boolean[]{false,true}) {
-            shoulder(axis,positive ? .68 : -.68,positive,2.55,1.82,2.02,1.54,STEEL);
-            shoulder(axis,positive ? .39 : -.39,positive,2.83,1.88,2.55,1.82,RIM);
+            shoulder(axis,positive ? .80 : -.80,positive,2.55,1.82,2.02,1.54,STEEL);
+            shoulder(axis,positive ? .45 : -.45,positive,2.83,1.88,2.55,1.82,RIM);
         }
-        band(axis,-.39,.39,2.83,1.88,STEEL);
-        var face = plane(axis,0);
-        for (int q = 0; q < 4; q++, face = face.next()) {
-            var axisVector = vector(axis);
-            var lip = face.along(face.v(),2.87);
-            var cap = lip.along(face.v(),.13);
-            strip(lip.along(axisVector,-.49),lip.along(axisVector,.49),-.49,0,.49,0,face.v(),RUST);
-            strip(cap.along(axisVector,-.32),cap.along(axisVector,.32),-.32,0,.32,0,face.v(),BRASS);
+        band(axis,-.45,.45,2.83,1.88,STEEL);
+        var a = plane(axis,-.45);
+        var b = plane(axis,.45);
+        for (int q = 0; q < 4; q++, a = a.next(), b = b.next()) {
+            strip(a,b,-1.38,2.83,-1.14,3,a.v(),RUST);
+            strip(a,b,-1.14,3,-.46,3,a.v(),COPPER);
+            strip(a,b,-.46,3,.46,3,a.v(),BRASS);
+            strip(a,b,.46,3,1.14,3,a.v(),COPPER);
+            strip(a,b,1.14,3,1.38,2.83,a.v(),AMBER);
+            quad(RUST,vector(axis.getOpposite()),a.at(-1.38,2.83),a.at(-1.14,3),
+                    a.at(1.14,3),a.at(1.38,2.83));
+            quad(AMBER,vector(axis),b.at(-1.38,2.83),b.at(-1.14,3),b.at(1.14,3),b.at(1.38,2.83));
         }
     }
 
-    void glint(Direction axis) {
+    /// Only a few panes catch the sky. The little parallel score ends partway
+    /// across the pane, so it cannot be mistaken for a joint between cells.
+    void glint(Direction axis, boolean offset) {
         var face = plane(axis,0);
-        for (int i=0;i<4;i++,face=face.next()) {
-            var glass = face.along(face.v(),2.025);
-            var dir = vector(axis);
-            var left = glass.along(dir,-1);
-            var right = glass.along(dir,.1);
-            quad(GLASS_LIP,face.v(),left.at(-1.34,0),left.along(dir,.32).at(-1.34,0),
-                    right.along(dir,.32).at(1.28,0),right.at(1.28,0));
+        var dir = vector(axis);
+        for (int i = 0; i < 4; i++, face = face.next()) {
+            var glass = face.along(face.v(),2.042);
+            double start = (offset ? 1.25 : -3.2) + ((i & 1) == 0 ? .70 : 0);
+            var base = glass.along(dir,start);
+            var tip = base.along(dir,1.42);
+            var bright = offset ? GLASS_LIP : GLEAM;
+            quad(bright,face.v(),base.at(-1.29,0),base.along(dir,.46).at(-1.29,0),
+                    tip.along(dir,.46).at(1.25,0),tip.at(1.25,0));
+            quad(GLASS_LIP,face.v(),base.along(dir,1.03).at(-1.29,0),base.along(dir,1.31).at(-1.29,0),
+                    base.along(dir,1.92).at(-.20,0),base.along(dir,1.64).at(-.20,0));
         }
     }
 }
