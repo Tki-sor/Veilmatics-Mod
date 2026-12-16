@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import io.github.tki_sor.veilmatics.simulation.ReserveGlass;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -84,6 +85,12 @@ public final class GlassBoreTest {
             for (Direction face : Direction.values()) {
                 int bit = 1<<face.ordinal();
                 var tip = PipeProfile.vector(face).scale(.31);
+                if (!held && (small & bit) != 0 && face.getAxis().isHorizontal()) {
+                    var suspended = tip;
+                    tip = tip.add(0,-ReserveGlass.RADIUS,0);
+                    for (var box : capture.boxes)
+                        check(!box.covers((float)suspended.x,0,(float)suspended.z),ports,mask);
+                }
                 var side = PipeProfile.plane(face,0).u().scale(.075);
                 for (int probe = 0; probe < 2; probe++) {
                     var p = probe==0 ? tip : tip.add(side);
@@ -97,7 +104,7 @@ public final class GlassBoreTest {
 
     private static void pressure(Capture capture,PoseStack.Pose pose) {
         capture.ox = capture.oy = capture.oz = 1;
-        float base = io.github.tki_sor.veilmatics.simulation.ReserveGlass.RADIUS;
+        float base = ReserveGlass.RADIUS;
         int cases = 0;
         for (int shape = 1; shape < 64; shape++) {
             boolean riser = (shape & 1 << Direction.UP.ordinal()) != 0;

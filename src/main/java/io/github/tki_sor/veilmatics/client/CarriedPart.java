@@ -10,6 +10,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.phys.AABB;
+import org.jspecify.annotations.Nullable;
 
 /// One orientation for the whole hand-off: cutout sprites face up, but a
 /// modeled plate already lies in XZ. Measure the baked silhouette, not the
@@ -22,6 +23,10 @@ final class CarriedPart {
     static boolean upright(Item kind, AABB box) {
         return kind == ContentRegistry.PARCEL.get() || kind instanceof BlockItem
                 && box.getZsize() > .25 * Math.min(box.getXsize(), box.getYsize());
+    }
+
+    static boolean upright(Item kind, @Nullable ItemStackRenderState icon) {
+        return icon != null && upright(kind, icon.getModelBoundingBox());
     }
 
     /// The caller has pushed a pose at the top of the support, in texels.

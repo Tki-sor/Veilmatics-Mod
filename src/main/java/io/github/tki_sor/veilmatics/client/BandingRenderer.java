@@ -70,6 +70,10 @@ public final class BandingRenderer implements BlockEntityRenderer<BandingEntity,
         double distance = camera.distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5);
         state.detail = distance < 22 * 22;
         long now = level.getGameTime();
+        var side = machine.waterSide();
+        if (side != null && machine.lastStroke() > now - BandingCycle.TICKS
+                && distance < MotorWorks.SHAFT_RANGE * MotorWorks.SHAFT_RANGE)
+            MotorWorks.water(level, pos, machine.getBlockState(), side, machine.lastStroke(), BandingCycle.TICKS);
         float ticks = machine.lastStroke() == Long.MIN_VALUE ? BandingCycle.TICKS : now - machine.lastStroke() + partial;
         float age = Math.clamp(ticks / BandingCycle.TICKS, 0F, 1F);
         // Seat, crimp, and leave just enough space for the official item

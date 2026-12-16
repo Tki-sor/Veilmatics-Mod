@@ -412,13 +412,11 @@ public final class SightGlass {
                         // halfway around a mitre. Match each adjacent sleeve.
                         var a = WaterInk.moving(hot,held,left);
                         var b = WaterInk.moving(hot,held,right);
-                        elbow.draw(pose,output,light,bend,x,y,z,WaterInk.radius(left,held),
-                                surface,0,.5f,a.roof(),a.wall(),a.base());
-                        elbow.draw(pose,output,light,bend,x,y,z,WaterInk.radius(right,held),
-                                surface,.5f,1,b.roof(),b.wall(),b.base());
-                    } else {
+                        LiquidRibbon.flow(elbow,pose,output,light,bend,x,y,z,left,held,0,.5f,a);
+                        LiquidRibbon.flow(elbow,pose,output,light,bend,x,y,z,right,held,.5f,1,b);
+                    } else if (still) {
                         elbow.draw(pose,output,light,bend,x,y,z,r,surface,lo,hi,ink.roof(),ink.wall(),ink.base());
-                    }
+                    } else LiquidRibbon.flow(elbow,pose,output,light,bend,x,y,z,peak,held,lo,hi,ink);
                 } else if (still) {
                     GlassBore.draw(pose,output,light,ports,x,y,z,r,surface,ink.roof(),ink.wall(),ink.base());
                 } else {

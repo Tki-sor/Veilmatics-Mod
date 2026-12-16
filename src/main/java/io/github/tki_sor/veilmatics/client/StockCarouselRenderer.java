@@ -89,7 +89,7 @@ public final class StockCarouselRenderer implements BlockEntityRenderer<StockCar
         s.jaw = s.obstructed
                 ? RunLight.BLOCKED.at(level.getGameTime(), partial, pos) : s.hub;
         s.sample = s.laden && s.near ? icons.icon(arm.mark(), level) : null;
-        s.upright = s.sample != null && CarriedPart.upright(arm.mark(), s.sample.getModelBoundingBox());
+        s.upright = CarriedPart.upright(arm.mark(), s.sample);
     }
 
     @Override public void submit(State s, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {

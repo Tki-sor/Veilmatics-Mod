@@ -8,6 +8,7 @@ import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.BridgeCraneEntity;
 import io.github.tki_sor.veilmatics.server.WeighPanBlock;
 import io.github.tki_sor.veilmatics.server.WeighPanEntity;
+import io.github.tki_sor.veilmatics.simulation.ConveyorMotion;
 import io.github.tki_sor.veilmatics.simulation.HoistChain;
 import io.github.tki_sor.veilmatics.simulation.FreightSight;
 import io.github.tki_sor.veilmatics.simulation.OverheadTravel;
@@ -147,6 +148,7 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
         if (plain != null) state.item = deck.icon(plain, level);
         else {
             var item = crane.cargo();
+            plain = item.getItem();
             item.setCount(1);
             state.item = deck.parcel(item, level);
         }
@@ -158,9 +160,11 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
         double span = Math.max(width, Math.max(height, depth));
         if (!Double.isFinite(span) || span <= .0001) return;
         state.x = -(bounds.minX + bounds.maxX) * .5;
-        state.lieFlat = depth < span * .24 && height >= depth;
+        // A crane jaw is not a separate inventory display. Use the same face
+        // as the scale and belt on both sides of the lift.
+        state.lieFlat = !CarriedPart.upright(plain, bounds) && !ConveyorMotion.laidFlat(width, height, depth);
         state.y = state.lieFlat ? -(bounds.minY + bounds.maxY) * .5 : -bounds.minY;
-        state.z = state.lieFlat ? -bounds.maxZ : -(bounds.minZ + bounds.maxZ) * .5;
+        state.z = state.lieFlat ? -bounds.minZ : -(bounds.minZ + bounds.maxZ) * .5;
         state.size = (float) (6d / span);
         // Show a short stack through the two open cheeks. Use the model's *real*
         // depth, not a generic "thin item" flag: blocks remain a single load.
@@ -198,7 +202,7 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
             poses.translate(state.cross, state.tray + 1.1F, state.lead);
             for (int i = 0; i < state.layers; i++) {
                 poses.pushPose();
-                if (state.lieFlat) poses.rotateDegrees(Axis.XP, 90);
+                if (state.lieFlat) poses.rotateDegrees(Axis.XP, -90);
                 poses.scale(state.size, state.size, state.size);
                 poses.translate(state.x, state.y, state.z);
                 state.item.submit(poses, out, state.jawLight, OverlayTexture.NO_OVERLAY, 0);

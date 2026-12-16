@@ -27,6 +27,12 @@ record WaterInk(int roof, int wall, int base, int rim, int shadow, int trail, in
         return base + (GlassHighlight.RADIUS - base) * (strength / 31f);
     }
 
+    /// A fading stroke meets the lower lip instead of hanging above the
+    /// reservoir. Keep its underside just clear of the still layer.
+    static float settle(float radius) {
+        return radius >= ReserveGlass.RADIUS ? 0 : radius - (ReserveGlass.RADIUS + .0004f);
+    }
+
     static WaterInk moving(boolean hot, boolean held, int strength) {
         if (hot) return LAVA;
         if (!held || strength >= 28) return FLOW;

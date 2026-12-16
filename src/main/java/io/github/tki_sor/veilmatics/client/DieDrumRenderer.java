@@ -43,7 +43,7 @@ public final class DieDrumRenderer implements BlockEntityRenderer<DieDrumEntity,
         Direction throat;
         int done, length;
         float degrees;
-        boolean draw, near;
+        boolean draw, near, upright;
     }
 
     @Override public State createRenderState() { return new State(); }
@@ -62,12 +62,13 @@ public final class DieDrumRenderer implements BlockEntityRenderer<DieDrumEntity,
         s.throat = head.phase() == DieDrumEntity.Phase.SPARES ? face.getOpposite() : face;
         s.length = head.length();
         s.done = head.line();
+        long now = level.getGameTime();
         float f = switch (head.phase()) {
             case EMPTY, DONE -> 0;
-            case TURN -> Math.clamp((level.getGameTime() - head.enteredAt() + partial) / DieDrumEntity.TURN, 0F, 1F);
+            case TURN -> Math.clamp((now - head.enteredAt() + partial) / DieDrumEntity.TURN, 0F, 1F);
             default -> 1;
         };
-        s.degrees = (s.done + f * f * (3 - 2 * f)) * 45F;
+        s.degrees = (s.done + (WorkshopMotion.reduced() ? Math.round(f) : f * f * (3 - 2 * f))) * 45F;
         var light = switch (head.phase()) {
             case TURN -> f < 1 ? RunLight.WORK : RunLight.IDLE;
             case SPARES, CLEAR -> RunLight.BLOCKED;
@@ -75,9 +76,10 @@ public final class DieDrumRenderer implements BlockEntityRenderer<DieDrumEntity,
             case EMPTY, DONE, WORK -> RunLight.IDLE;
             case STOP -> RunLight.OFF;
         };
-        s.lens = light.at(level.getGameTime(), partial, pos);
+        s.lens = light.at(now, partial, pos);
         s.sample = s.near && s.eye.y() > 12 && head.sign() != Items.AIR && !face.getAxis().isVertical()
                 ? icons.icon(head.sign(), level) : null;
+        s.upright = CarriedPart.upright(head.sign(), s.sample);
     }
 
     @Override public void submit(State s, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
@@ -91,11 +93,11 @@ public final class DieDrumRenderer implements BlockEntityRenderer<DieDrumEntity,
             var axis = face.getAxis();
             if (axis.isVertical()) {
                 float y = face == Direction.UP ? 14.12F : .12F;
-                LiquidMesh.solid(s.eye, m, out, light, -2, y, 1.87F, 2, y + 1.76F, 2.2F, s.lens);
+                LiquidMesh.solid(s.eye, m, out, light, 3, y, -.7F, 3.49F, y + 1.76F, .7F, s.lens);
             } else {
-                float x = face.getStepX() * 7, z = face.getStepZ() * 7;
-                float w = axis == Direction.Axis.X ? .45F : 2, d = axis == Direction.Axis.Z ? .45F : 2;
-                LiquidMesh.solid(s.eye, m, out, light, x - w, 9.9F, z - d, x + w, 10.32F, z + d, s.lens);
+                float x = face.getStepX() * 7.48F, z = face.getStepZ() * 7.48F;
+                float w = axis == Direction.Axis.X ? .44F : 2, d = axis == Direction.Axis.Z ? .44F : 2;
+                LiquidMesh.solid(s.eye, m, out, light, x - w, 8.8F, z - d, x + w, 9.46F, z + d, s.lens);
             }
             if (!s.near || s.eye.y() <= 5.04) return;
             for (int i = 0; i < s.length; i++) {
@@ -112,7 +114,7 @@ public final class DieDrumRenderer implements BlockEntityRenderer<DieDrumEntity,
         forging(s, pose, collector, s.degrees + 45, false);
         if (s.sample != null) {
             pose.translate(0, 12, 0);
-            CarriedPart.rest(s.sample, pose, collector, light, 6F, 1.3F);
+            CarriedPart.bed(s.sample, pose, collector, light, 6F, 1.3F, s.upright);
         }
         pose.popPose();
     }
@@ -127,7 +129,7 @@ public final class DieDrumRenderer implements BlockEntityRenderer<DieDrumEntity,
         pose.rotateDegrees(Axis.YP, angle);
         collector.submitCustomGeometry(pose, RenderTypes.entitySolid(LiquidMesh.SPRITE), (m, out) -> {
             float y = first ? 11.28F : 11.23F;
-            LiquidMesh.solid(eye, m, out, light, -4.92F, first ? 9.05F : 9.10F, -4.92F, 4.92F, y, 4.92F,
+            LiquidMesh.solid(eye, m, out, light, -4.92F, first ? 9F : 9.10F, -4.92F, 4.92F, y, 4.92F,
                     0xFF475E72, 0xFF233C50, 0xFF182534);
             if (first) {
                 LiquidMesh.solid(eye, m, out, light, -3.6F, 11.28F, -3.6F, 3.6F, 11.94F, 3.6F,
@@ -142,13 +144,18 @@ public final class DieDrumRenderer implements BlockEntityRenderer<DieDrumEntity,
                 LiquidMesh.solid(eye, m, out, light, -1.59F, 9.64F, u - 1.29F, 1.59F, 11.94F, u + 1.29F,
                         0xFF91A6AC, 0xFF576F80, 0xFF223443);
                 if (eye.y() <= 12) continue;
-                LiquidMesh.cap(m, out, light, u - .75F, 11.96F, -.85F, u + .75F, .85F, 0xFF513933);
-                LiquidMesh.cap(m, out, light, -1.07F, 11.96F, u - .88F, 1.07F, u + .88F, 0xFF253B4B);
-                if (near) {
-                    LiquidMesh.cap(m, out, light, u - .46F, 11.98F, -.42F, u + .46F, .42F,
-                            first && side > 0 ? s.lens.top() : 0xFFD09052);
-                    LiquidMesh.cap(m, out, light, -.65F, 11.98F, u - .47F, .65F, u + .47F, 0xFF667F87);
+                // The index dog repeats the throat signal above stacked equipment.
+                boolean index = first && side > 0;
+                if (index)
+                    LiquidMesh.cap(m, out, s.lens.light(light), u - .88F, 11.96F, -1.09F,
+                            u + .88F, 1.09F, s.lens.top());
+                if (!near) continue;
+                if (!index) {
+                    LiquidMesh.cap(m, out, light, u - .75F, 11.96F, -.85F, u + .75F, .85F, 0xFF513933);
+                    LiquidMesh.cap(m, out, light, u - .46F, 11.98F, -.42F, u + .46F, .42F, 0xFFD09052);
                 }
+                LiquidMesh.cap(m, out, light, -1.07F, 11.96F, u - .88F, 1.07F, u + .88F, 0xFF253B4B);
+                LiquidMesh.cap(m, out, light, -.65F, 11.98F, u - .47F, .65F, u + .47F, 0xFF667F87);
             }
         });
         pose.popPose();

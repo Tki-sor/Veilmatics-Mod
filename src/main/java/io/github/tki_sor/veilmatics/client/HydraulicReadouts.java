@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.client;
 import io.github.tki_sor.veilmatics.client.FactoryInspection.Row;
 import io.github.tki_sor.veilmatics.server.DoseMeter;
 import io.github.tki_sor.veilmatics.server.DoseMeterBlock;
+import io.github.tki_sor.veilmatics.server.EqualizingValveBlock;
 import io.github.tki_sor.veilmatics.server.FlowPlotter;
 import io.github.tki_sor.veilmatics.server.FlowPlotterBlock;
 import io.github.tki_sor.veilmatics.server.FlowVane;
@@ -12,6 +13,7 @@ import io.github.tki_sor.veilmatics.server.PipeStandBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.RainCrownBlock;
 import io.github.tki_sor.veilmatics.server.RainTroughBlock;
+import io.github.tki_sor.veilmatics.server.ShuttleValveBlock;
 import io.github.tki_sor.veilmatics.server.SplitYoke;
 import io.github.tki_sor.veilmatics.server.SplitYokeBlock;
 import io.github.tki_sor.veilmatics.server.WetTowerBlock;
@@ -36,6 +38,11 @@ final class HydraulicReadouts {
 
     static @Nullable Row read(BlockState state, @Nullable BlockEntity device, boolean details) {
         var b = state.getBlock();
+        if (b instanceof EqualizingValveBlock)
+            return balance(state.getValue(EqualizingValveBlock.MODE), details);
+        if (b instanceof ShuttleValveBlock)
+            return new Row(ShuttleValveBlock.passage(state) == 0 ? ProcessBuffer.PAUSED : ProcessBuffer.IDLE,
+                    ShuttleValveBlock.setting(state), null);
         if (b instanceof RainCrownBlock)
             return rain(state.getValue(RainCrownBlock.PHASE), state.getValue(RainCrownBlock.FLOW), details);
         if (b instanceof WetTowerBlock) {
@@ -70,6 +77,19 @@ final class HydraulicReadouts {
                     details ? signal ? setting : label("last", medium(meter.hot())) : null);
         }
         return null;
+    }
+
+    /// Only a paid stroke identifies the destination. A shuttle setting alone does not.
+    static Row balance(EqualizingValveBlock.Mode mode, boolean details) {
+        int status = switch (mode) {
+            case UNPAIRED, DUPLICATE -> ProcessBuffer.JAMMED;
+            case SHUT, PAUSED, LIMIT -> ProcessBuffer.PAUSED;
+            case LEVEL -> ProcessBuffer.IDLE;
+            case NORTH, SOUTH, EAST, WEST -> ProcessBuffer.RUNNING;
+        };
+        if (!details || status != ProcessBuffer.RUNNING) return new Row(status, mode.label(), null);
+        var out = Direction.valueOf(mode.name());
+        return new Row(status, mode.label(), face(out.getOpposite()).copy().append(" → ").append(face(out)));
     }
 
     static Row rain(RainCrownBlock.Phase phase, int signal, boolean details) {

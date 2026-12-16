@@ -6,6 +6,7 @@ import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.ElectricMotorBlock;
+import io.github.tki_sor.veilmatics.server.HydraulicDrive;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import io.github.tki_sor.veilmatics.server.ShaftClutchBlock;
 import io.github.tki_sor.veilmatics.server.ShaftForkBlock;
@@ -22,6 +23,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.context.ContextKey;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -33,13 +35,16 @@ import net.neoforged.neoforge.client.event.ExtractLevelRenderStateEvent;
 import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
 import org.jspecify.annotations.Nullable;
 
-/// Only a change in the motor's real reserve moves the clutch dogs. No ticking block
+/// Only a paid motor step or water stroke moves the clutch dogs. No ticking block
 /// entities, per-frame shaft searches or extra packets. A static motor is baked terrain.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 public final class MotorWorks {
     private static final ContextKey<Frame> KEY = new ContextKey<>(
             Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "motor_clutch"));
+    private static final int LINK_RADIUS = 27;
+    static final int SHAFT_RANGE = LINK_RADIUS + PressRule.MAX_SHAFTS;
     private static final LinkedHashMap<BlockPos, Turn> MOVING = new LinkedHashMap<>();
+    private static final LinkedHashMap<BlockPos, WaterTurn> WATER = new LinkedHashMap<>();
     private static WeakReference<ClientLevel> current = new WeakReference<>(null);
 
     private MotorWorks() {}
@@ -47,6 +52,7 @@ public final class MotorWorks {
     private static void select(@Nullable ClientLevel level) {
         if (level == null || current.get() != level) {
             MOVING.clear();
+            WATER.clear();
             current = new WeakReference<>(level);
         }
     }
@@ -146,14 +152,93 @@ public final class MotorWorks {
         }
     }
 
+    /// The machine's normal work receipt identifies which physical side actually
+    /// drove the stroke. Never infer a load from a nearby spinning water wheel.
+    static void water(Level world, BlockPos bed, BlockState owner, Direction inlet, long paid, int duration) {
+        if (!(world instanceof ClientLevel level) || !inlet.getAxis().isHorizontal()) return;
+        select(level);
+        var previous = WATER.get(bed);
+        if (previous != null && previous.start == paid && previous.owner == owner) return;
+        var path = new ArrayList<Coupling>(3);
+        var axis = inlet;
+        var p = bed;
+        int bend = 0;
+        for (int n = 1; n <= PressRule.MAX_SHAFTS + 1; n++) {
+            p = p.relative(axis);
+            var block = PowerCableBlock.loaded(level, p);
+            if (block == null) return;
+            if (block.is(ContentRegistry.WATER_WHEEL.get())) {
+                if (n <= bend + 1 || block.getValue(RotatedPillarBlock.AXIS) != axis.getAxis()) return;
+                if (WATER.size() >= 256) WATER.pollFirstEntry();
+                WATER.put(bed.immutable(), new WaterTurn(paid, duration, owner, p, block, axis, bend > 0, path));
+                return;
+            }
+            path.add(new Coupling(p, block, axis.getOpposite(), bend > 0));
+            if (block.getBlock() instanceof ShaftElbowBlock) {
+                if (bend > 0 || n == 1 || n >= PressRule.MAX_SHAFTS) return;
+                var other = ShaftElbowBlock.otherPort(block.getValue(ShaftElbowBlock.FACING), axis.getOpposite());
+                if (other == null) return;
+                axis = other;
+                bend = n;
+            } else if (!block.is(ContentRegistry.SHAFT.get()) && !(block.getBlock() instanceof ShaftClutchBlock)
+                    || block.getValue(RotatedPillarBlock.AXIS) != axis.getAxis()) return;
+        }
+    }
+
+    private record WaterTurn(long start, int duration, BlockState owner, BlockPos source, BlockState wheel, Direction axis,
+                             boolean bent, ArrayList<Coupling> path) {
+        boolean intact(ClientLevel level) {
+            if (PowerCableBlock.loaded(level, source) != wheel) return false;
+            for (var link : path) {
+                if (PowerCableBlock.loaded(level, link.pos) != link.state) return false;
+                if (link.state.getBlock() instanceof ShaftClutchBlock &&
+                        (!ChunkView.loaded(level, link.pos, 2) || level.hasNeighborSignal(link.pos))) return false;
+            }
+            return true;
+        }
+
+        void submit(ExtractLevelRenderStateEvent event, Frame frame, long now, float partial) {
+            var level = event.getLevel();
+            if (!(level.getBlockEntity(source) instanceof HydraulicDrive wheelDrive)) return;
+            var rim = wheelDrive.rim();
+            if (rim.needsContact(now)) rim.sample(now, HydroKinetics.torque(level, source, axis.getAxis()));
+            float angle = (axis.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 360 : -360)
+                    * (WorkshopMotion.reduced() ? 0 : rim.turns(now, partial));
+            for (var link : path) {
+                if (link.state.getBlock() instanceof ShaftElbowBlock) {
+                    frame.add(event, link.pos, link.state.getValue(ShaftElbowBlock.FACING), Kind.ELBOW, 0, 1, 0, true);
+                } else {
+                    var part = link.state.getBlock() instanceof ShaftClutchBlock ? Kind.CLUTCH : Kind.KEYWAY;
+                    frame.add(event, link.pos, link.axis, part, link.gear == bent ? angle : -angle, 1, 0, true);
+                }
+            }
+        }
+    }
+
     @SubscribeEvent public static void extract(ExtractLevelRenderStateEvent event) {
-        if (MOVING.isEmpty()) return;
+        if (MOVING.isEmpty() && WATER.isEmpty()) return;
         var level = event.getLevel();
         select(level);
         long now = level.getGameTime();
         var camera = event.getCamera().position();
         float partial = event.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         Frame frame = null;
+        for (var it = WATER.entrySet().iterator(); it.hasNext();) {
+            var entry = it.next();
+            var bed = entry.getKey();
+            var turn = entry.getValue();
+            if (now < turn.start || now - turn.start >= turn.duration || PowerCableBlock.loaded(level, bed) != turn.owner) {
+                it.remove();
+                continue;
+            }
+            if (bed.getY() > WorkshopCutaway.ceiling() || bed.distToCenterSqr(camera) > SHAFT_RANGE * SHAFT_RANGE) continue;
+            if (!turn.intact(level)) {
+                it.remove();
+                continue;
+            }
+            if (frame == null) frame = new Frame();
+            turn.submit(event, frame, now, partial);
+        }
         for (var it = MOVING.entrySet().iterator(); it.hasNext();) {
             var entry = it.next();
             var pos = entry.getKey();
@@ -176,7 +261,7 @@ public final class MotorWorks {
             if (frame == null) frame = new Frame();
             frame.add(event, pos, turn.motor.getValue(ElectricMotorBlock.FACING),
                     distance > 30*30 ? Kind.PILOT : Kind.MOTOR, angle, amount, rack, driving);
-            if (distance > (LINK_RADIUS + PressRule.MAX_SHAFTS) * (LINK_RADIUS + PressRule.MAX_SHAFTS)) continue;
+            if (distance > SHAFT_RANGE * SHAFT_RANGE) continue;
             for (int i = 0; i < turn.couplings.size(); ++i) {
                 var link = turn.couplings.get(i);
                 if (PowerCableBlock.loaded(level, link.pos) != link.state) {
@@ -204,7 +289,6 @@ public final class MotorWorks {
                 RenderTypes.entitySolid(LiquidMesh.SPRITE), frame::draw);
     }
 
-    private static final int LINK_RADIUS = 27;
     private enum Kind { MOTOR, PILOT, KEYWAY, CLUTCH, CROWN, ELBOW }
 
     private static final class Frame {

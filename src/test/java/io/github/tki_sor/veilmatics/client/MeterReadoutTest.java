@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.client;
 
+import io.github.tki_sor.veilmatics.server.EqualizingValveBlock.Mode;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
@@ -19,6 +20,20 @@ final class MeterReadoutTest {
     }
 
     static void run() {
+        for (Mode mode : Mode.values()) {
+            var result = HydraulicReadouts.balance(mode, true);
+            check(result.head().equals(mode.label()));
+            check(HydraulicReadouts.balance(mode, false).readout() == null);
+            switch (mode) {
+                case NORTH, SOUTH, EAST, WEST -> check(result.mode() == ProcessBuffer.RUNNING && result.readout() != null);
+                case UNPAIRED, DUPLICATE -> check(result.mode() == ProcessBuffer.JAMMED && result.readout() == null);
+                case LEVEL -> check(result.mode() == ProcessBuffer.IDLE && result.readout() == null);
+                default -> check(result.mode() == ProcessBuffer.PAUSED && result.readout() == null);
+            }
+        }
+        check(Component.translatable("factory.veilmatics.side.west").append(" → ")
+                .append(Component.translatable("factory.veilmatics.side.east"))
+                .equals(HydraulicReadouts.balance(Mode.EAST, true).readout()));
         var rotor = new WindStroke();
         rotor.drive(54, false, false);
         check(MeterReadouts.rotor(rotor.loaded(54)).mode() == ProcessBuffer.RUNNING);

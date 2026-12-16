@@ -24,6 +24,7 @@ final class GlassBore {
     /// the highlights on the individual sleeves so their clocks never jump.
     static void span(PoseStack.Pose pose, VertexConsumer out, int light, float r, float surface, WaterInk ink,
                      float x, float y, float z, float endX, float endY, float endZ) {
+        if (y == endY) y = endY = y + WaterInk.settle(r);
         float rx = x == endX ? r : .5f, ry = y == endY ? r : .5f, rz = z == endZ ? r : .5f;
         if (surface <= -ry) return;
         LiquidMesh.solid(SolidView.RELATIVE, pose, out, light,
@@ -41,7 +42,8 @@ final class GlassBore {
             int i = Integer.numberOfTrailingZeros(bits);
             if ((widths >>> (i*5) & 31) < widest) smaller |= 1 << i;
         }
-        draw(pose,out,light,ports & ~smaller,x,y,z,r,.5f,ink.roof(),ink.wall(),ink.base());
+        float centre = y + WaterInk.settle(r);
+        body(pose,out,light,ports & ~smaller,x,y,z,r,centre,.5f,ink.roof(),ink.wall(),ink.base());
         for (; smaller != 0; smaller &= smaller-1) {
             int index = Integer.numberOfTrailingZeros(smaller);
             int strength = widths >>> (index*5) & 31;
@@ -51,24 +53,30 @@ final class GlassBore {
             float leg = WaterInk.radius(strength,held);
             var tone = WaterInk.moving(ink == WaterInk.LAVA,held,strength);
             var face = PipeProfile.FACES[index];
+            float liquid = y + WaterInk.settle(leg);
             int a = face.getStepX(), b = face.getStepY(), c = face.getStepZ();
             LiquidMesh.solid(SolidView.RELATIVE, pose, out, light,
                     x + (a == 0 ? -leg : a > 0 ? r : -.5f),
-                    y + (b == 0 ? -leg : b > 0 ? r : -.5f),
+                    b == 0 ? liquid-leg : b > 0 ? centre+r : y-.5f,
                     z + (c == 0 ? -leg : c > 0 ? r : -.5f),
                     x + (a == 0 ? leg : a > 0 ? .5f : -r),
-                    y + (b == 0 ? leg : b > 0 ? .5f : -r),
+                    b == 0 ? liquid+leg : b > 0 ? y+.5f : centre-r,
                     z + (c == 0 ? leg : c > 0 ? .5f : -r), tone.roof(),tone.wall(),tone.base());
         }
     }
 
     static void draw(PoseStack.Pose pose, VertexConsumer out, int light, int ports,
                      float x, float y, float z, float r, float surface, int top, int side, int bottom) {
-        float foot = y - ((ports & DOWN) == 0 ? r : .5f);
-        float head = y + Math.min(surface, (ports & UP) == 0 ? r : .5f);
+        body(pose,out,light,ports,x,y,z,r,y,surface,top,side,bottom);
+    }
+
+    private static void body(PoseStack.Pose pose, VertexConsumer out, int light, int ports, float x, float y, float z,
+                             float r, float centre, float surface, int top, int side, int bottom) {
+        float foot = (ports & DOWN) == 0 ? centre-r : y-.5f;
+        float head = Math.min(y+surface,(ports & UP) == 0 ? centre+r : y+.5f);
         if (head <= foot) return;
         float l = x - r, h = x + r, n = z - r, s = z + r;
-        float low = y - r, high = Math.min(head, y + r);
+        float low = centre - r, high = Math.min(head, centre + r);
         if (head <= low) {
             // A tank level below this junction can wet the riser without wetting the tee.
             LiquidMesh.solid(SolidView.RELATIVE, pose, out, light, l,foot,n, h,head,s, top,side,bottom);

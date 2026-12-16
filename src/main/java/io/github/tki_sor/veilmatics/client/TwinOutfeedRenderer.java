@@ -4,7 +4,9 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.JigTableEntity;
 import io.github.tki_sor.veilmatics.server.TwinOutfeedEntity;
+import io.github.tki_sor.veilmatics.simulation.FittingMotion;
 import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -47,7 +49,8 @@ public final class TwinOutfeedRenderer implements BlockEntityRenderer<TwinOutfee
     public static final class State extends BlockEntityRenderState {
         @org.jspecify.annotations.Nullable ItemStackRenderState icon;
         SolidView eye = SolidView.RELATIVE;
-        boolean visible, near, coupled, crossing;
+        boolean visible, near, coupled, crossing, upright, holdSecond;
+        @org.jspecify.annotations.Nullable DieSlide firstDrop, secondDrop;
         Direction intake = Direction.SOUTH, left = Direction.WEST, right = Direction.EAST;
         int load, refused;
         float stroke, leftReturn, rightReturn;
@@ -61,6 +64,8 @@ public final class TwinOutfeedRenderer implements BlockEntityRenderer<TwinOutfee
         BlockEntityRenderer.super.extractRenderState(table, state, partial, camera, overlay);
         state.icon = null;
         state.visible = false;
+        state.holdSecond = false;
+        state.firstDrop = state.secondDrop = null;
         var level = table.getLevel();
         var pos = table.getBlockPos();
         if (level == null || pos.getY() > WorkshopCutaway.ceiling()) return;
@@ -87,6 +92,29 @@ public final class TwinOutfeedRenderer implements BlockEntityRenderer<TwinOutfee
         state.stop = state.refused == 0 ? null : RunLight.BLOCKED.at(now, partial, pos);
         if (state.load != 0 && table.icon() != Items.AIR)
             state.icon = icons.icon(table.icon(), level);
+        if (state.icon == null) return;
+        state.upright = CarriedPart.upright(table.icon(), state.icon.getModelBoundingBox());
+        if (!state.near || reduced || progress >= 1 || state.crossing || state.intake.getAxis().isVertical()) return;
+        var origin = pos.relative(state.intake);
+        if (ChunkView.loaded(level, origin) && level.getBlockEntity(origin) instanceof JigTableEntity jig
+                && jig.dispatchedAt() == table.receivedAt() && jig.outfeed() == state.intake.getOpposite()
+                && jig.product() == table.icon())
+            receive(state, jig, progress * TwinOutfeedEntity.STROKE);
+    }
+
+    /// A pair uses one narrow throat, not two superimposed trays. The
+    /// second part leaves the stop once the first has cleared it.
+    private static void receive(State s, JigTableEntity jig, float age) {
+        boolean fresh = jig.stamp() == jig.dispatchedAt();
+        float slide = fresh ? 2.65F : 0, landing = fresh ? 4.65F : 2.5F;
+        float gap = s.load == 3 ? 1.6F : 0;
+        float catchAt = landing - .65F;
+        s.stroke = Math.max(0F, (age - catchAt) / (TwinOutfeedEntity.STROKE - catchAt));
+        if ((s.load & 1) != 0 && age < landing)
+            s.firstDrop = DieSlide.from(jig, s.intake, age, slide, landing);
+        s.holdSecond = age < gap;
+        if ((s.load & 2) != 0 && !s.holdSecond && age < landing + gap)
+            s.secondDrop = DieSlide.from(jig, s.intake, age - gap, slide, landing);
     }
 
     private static void socket(Direction face, int shade, int rind, SolidView eye, PoseStack poses,
@@ -168,13 +196,22 @@ public final class TwinOutfeedRenderer implements BlockEntityRenderer<TwinOutfee
                         lens.top(),lens.side(),lens.shade());
             }
         });
-        if (!carrying || state.icon == null) return;
+        if (!carrying || state.icon == null || !first && state.holdSecond) return;
         poses.pushPose();
-        poses.translate(x, y + SEAT, z);
         float leftAt = cross && home.getAxis().isHorizontal() ? -home.toYRot() : 0F;
         float heading = guide.getAxis().isHorizontal() ? -guide.toYRot() : 0F;
-        poses.rotateDegrees(Axis.YP, Mth.rotLerp(t, leftAt, heading));
-        CarriedPart.rest(state.icon, poses, out, light, LOAD_WIDTH, LOAD_HEIGHT);
+        float yaw = Mth.rotLerp(t, leftAt, heading), span = LOAD_WIDTH, height = LOAD_HEIGHT;
+        var drop = first ? state.firstDrop : state.secondDrop;
+        if (drop == null) poses.translate(x, y + SEAT, z);
+        else {
+            poses.translate(Mth.lerp(drop.reach(), drop.x(), x), Mth.lerp(drop.down(), drop.y(), y + SEAT),
+                    Mth.lerp(drop.reach(), drop.z(), z));
+            yaw = drop.bearing(yaw);
+            span = Mth.lerp(drop.down(), FittingMotion.Lip.WIDTH, span);
+            height = Mth.lerp(drop.down(), drop.height(), height);
+        }
+        poses.rotateDegrees(Axis.YP, yaw);
+        CarriedPart.bed(state.icon, poses, out, light, span, height, state.upright);
         poses.popPose();
     }
 

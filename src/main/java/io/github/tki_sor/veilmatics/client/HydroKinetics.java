@@ -309,7 +309,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
     }
 
     /// Same contact test as MechanicalPressBlock.waterWheel. Do not cross an unloaded chunk border.
-    private static int torque(Level level, BlockPos pos, Direction.Axis axis) {
+    static int torque(Level level, BlockPos pos, Direction.Axis axis) {
         if (!axis.isHorizontal()) return 0;
         for (var side : FACES) {
             if (side.getAxis() == axis) continue;

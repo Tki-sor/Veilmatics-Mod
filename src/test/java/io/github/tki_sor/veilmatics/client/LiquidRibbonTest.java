@@ -141,6 +141,7 @@ final class LiquidRibbonTest implements VertexConsumer {
     }
 
     private void turns() {
+        var bore = new MitredBore();
         int samples=0;
         for (int ports=0; ports<64; ports++) {
             bend = PipeProfile.bend(ports);
@@ -155,6 +156,17 @@ final class LiquidRibbonTest implements VertexConsumer {
                     clear();
                     GlassHighlight.draw(pose,this,0,flags,x,y,z,FULL,ONE*(1+i%4),ONE*(i%8),0,i,.25f);
                     check(vertices>0 && vertices%4 == 0,"missing near film");
+                    if (i < 30) {
+                        int width = i+1;
+                        clear();
+                        LiquidRibbon.flow(bore,pose,this,0,bend,x,y,z,width,false,0,1,WaterInk.moving(false,false,width));
+                        check(vertices > 0 && vertices%4 == 0,"missing low-pressure elbow");
+                        if (width >= 8) {
+                            clear();
+                            GlassHighlight.draw(pose,this,0,flags,x,y,z,(FULL/31)*width,ONE,0,0,i,.25f);
+                            check(vertices > 0 && vertices%4 == 0,"missing low-pressure film");
+                        }
+                    }
                     samples++;
                 }
             }

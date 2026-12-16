@@ -44,7 +44,7 @@ public final class RopeTurnRenderer implements BlockEntityRenderer<RopeTurnEntit
         ItemStackRenderState icon;
         RelayGrip grip;
         SolidView eye = SolidView.RELATIVE;
-        boolean active, loaded, near;
+        boolean active, loaded, near, upright;
         RunLight.Lens pawl = RunLight.OFF.still();
         int lines;
         float turn, stroke;
@@ -88,8 +88,10 @@ public final class RopeTurnRenderer implements BlockEntityRenderer<RopeTurnEntit
         if (paired && !still && drop < 1 && pos.getY() < WorkshopCutaway.ceiling())
             s.grip = RelayGrip.lower(table.lane(), drop);
         s.lines = Math.min(4, (table.displayed() + 3) / 4);
-        if (s.loaded && table.article() != Items.AIR)
+        if (s.loaded && table.article() != Items.AIR) {
             s.icon = deck.icon(table.article(), level);
+            if (s.icon != null) s.upright = CarriedPart.upright(table.article(), s.icon.getModelBoundingBox());
+        }
     }
 
     /// The upright belongs to the transverse tray. Its fork is wide only
@@ -170,7 +172,8 @@ public final class RopeTurnRenderer implements BlockEntityRenderer<RopeTurnEntit
             var g = state.grip;
             if (g == null) poses.translate(8-RelayGrip.OFFSET, y+.84F, z);
             else poses.translate(8+g.x(), g.y(), 8+g.z());
-            CarriedPart.rest(state.icon, poses, out, light, g == null ? RelayGrip.WIDTH : g.width(), RelayGrip.HEAD);
+            CarriedPart.bed(state.icon, poses, out, light, g == null ? RelayGrip.WIDTH : g.width(),
+                    RelayGrip.HEAD, state.upright);
         }
         poses.popPose();
     }

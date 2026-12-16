@@ -15,7 +15,6 @@ import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -47,7 +46,7 @@ public final class PickingRenderer implements BlockEntityRenderer<PickingEntity,
         float press, issued;
         SolidView eye = SolidView.RELATIVE;
         RunLight.Lens lens = RunLight.IDLE.still();
-        int occupied, missing;
+        int occupied, missing, upright;
         boolean visible, detail;
     }
 
@@ -66,6 +65,7 @@ public final class PickingRenderer implements BlockEntityRenderer<PickingEntity,
                 camera.z - pos.getZ() - .5, state.facing.getStepX(), state.facing.getStepZ());
         state.missing = bench.missing();
         state.occupied = 0;
+        state.upright = 0;
         state.detail = camera.distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5) < 16 * 16;
         boolean issued = state.phase == PickingEntity.State.READY;
         long now = level.getGameTime();
@@ -83,7 +83,10 @@ public final class PickingRenderer implements BlockEntityRenderer<PickingEntity,
             Item item = bench.icon(i);
             if (item == Items.AIR) continue;
             state.occupied |= 1 << i;
-            if (issued && state.detail) state.cells[i] = icons.icon(item, level);
+            if (issued && state.detail) {
+                state.cells[i] = icons.icon(item, level);
+                if (CarriedPart.upright(item, state.cells[i])) state.upright |= 1 << i;
+            }
         }
     }
 
@@ -127,10 +130,10 @@ public final class PickingRenderer implements BlockEntityRenderer<PickingEntity,
         });
         if (state.order != null) {
             poses.pushPose();
-            poses.translate(8, 13.65F, 12.14F);
+            poses.translate(8, 13.75F, 12.6F);
             poses.rotateDegrees(Axis.YP, 180);
-            poses.scale(4.35F, 4.35F, .69F);
-            state.order.submit(poses, collector, light, OverlayTexture.NO_OVERLAY, 0);
+            poses.rotateDegrees(Axis.XP, 90);
+            CarriedPart.rest(state.order, poses, collector, light, 4.10F, .69F);
             poses.popPose();
         }
         if (ready && state.detail) for (int i = 0; i < 9; i++) {
@@ -141,7 +144,7 @@ public final class PickingRenderer implements BlockEntityRenderer<PickingEntity,
             poses.pushPose();
             poses.translate(12 - (i % 3) * 4, 10.73F, 10.5F - (i / 3) * 4);
             poses.rotateDegrees(Axis.YP, 180);
-            CarriedPart.rest(state.cells[i], poses, collector, light, 3.32F, .84F * seat);
+            CarriedPart.bed(state.cells[i], poses, collector, light, 3.32F, .84F * seat, (state.upright & (1 << i)) != 0);
             poses.popPose();
         }
         poses.popPose();

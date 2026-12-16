@@ -102,7 +102,7 @@ public final class DispatchRenderer implements BlockEntityRenderer<DispatchTable
         state.crank = new SolidView(16 * (dx * c - dz * s), 16 * (dy + .5), 16 * (dz * c + dx * s));
         if (range < 30 * 30 && t >= .23F && t < .79F) {
             state.parcel = icons.icon(table.thrown(), level);
-            state.upright = state.parcel != null && CarriedPart.upright(table.thrown(), state.parcel.getModelBoundingBox());
+            state.upright = CarriedPart.upright(table.thrown(), state.parcel);
         }
     }
 

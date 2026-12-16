@@ -236,7 +236,16 @@ final class RopeRigTest {
             double h = .05 + 1.4 * random.nextDouble();
             double d = n % 3 != 0 ? 1.0/16 : random.nextDouble();
             int units = 1 + n % RopeSpan.BATCH;
-            var rig = GondolaRig.saddle(w,h,d,units);
+            boolean upright = n % 5 == 0;
+            var rig = GondolaRig.saddle(w,h,d,units,upright);
+            if (upright && (rig.layers() != 1 || rig.pitch() != -9))
+                throw new AssertionError("replicated or flipped an upright load");
+            float t = (n % 101) * .01F;
+            float tray = n % 7 == 0 ? CableFeed.TRAY : CableFeed.OPENING;
+            float yaw = tray == CableFeed.TRAY ? 0 : (n % 4 - 1) * 90;
+            var pose = GondolaRig.loading(rig, w, h, d, upright, tray, yaw, t);
+            double tilt = Math.toRadians(pose.pitch()), turn = Math.toRadians(pose.yaw());
+            double floor = 100, throat = (tray + t * (CableFeed.OPENING - tray)) / 2;
             if (rig.layers() > units || rig.layers() == 0 || rig.layers() > 3)
                 throw new AssertionError("invented freight");
             double a = Math.toRadians(rig.pitch());
@@ -251,8 +260,20 @@ final class RopeRigTest {
                     double side = rig.scale() * (y*Math.sin(a) + z*Math.cos(a));
                     if (up < -9.96 || up > -4 || Math.abs(side) > 2.17 || Math.abs(x * rig.scale()) > 2.17)
                         throw new AssertionError("item escaped the sling");
+
+                    // The worst footprint can occur midway through a turn,
+                    // even when both the platform and basket endpoints fit.
+                    double dz = (((i & 4) == 0 ? -.5 : .5) * d + rig.centre(layer) * t) * pose.z();
+                    double dy = y * pose.y(), dx = x * pose.x();
+                    double forward = dy * Math.sin(tilt) + dz * Math.cos(tilt);
+                    double along = forward * Math.cos(turn) - dx * Math.sin(turn);
+                    double across = forward * Math.sin(turn) + dx * Math.cos(turn);
+                    floor = Math.min(floor, pose.centre() + dy * Math.cos(tilt) - dz * Math.sin(tilt));
+                    if (Math.max(Math.abs(across), Math.abs(along)) > throat + .001)
+                        throw new AssertionError("cargo corner hit the roller throat");
                 }
             }
+            if (Math.abs(floor) > .001) throw new AssertionError("load detached from fork");
         }
         if (GondolaRig.saddle(1,1,0,0).layers() != 0
                 || GondolaRig.saddle(Double.NaN,0,1,8).layers() != 0

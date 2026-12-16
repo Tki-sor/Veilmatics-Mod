@@ -2,7 +2,6 @@ package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.server.CaseRollerEntity;
 import io.github.tki_sor.veilmatics.server.Counterweight;
-import io.github.tki_sor.veilmatics.server.EqualizingValveBlock;
 import io.github.tki_sor.veilmatics.server.FloatSwitch;
 import io.github.tki_sor.veilmatics.server.FloatSwitchBlock;
 import io.github.tki_sor.veilmatics.server.HeadRunnerBlock;
@@ -17,7 +16,6 @@ import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.RelayPumpBlock;
 import io.github.tki_sor.veilmatics.server.RidgeDrive;
 import io.github.tki_sor.veilmatics.server.RiserGlassBlock;
-import io.github.tki_sor.veilmatics.server.ShuttleValveBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlockEntity;
 import io.github.tki_sor.veilmatics.server.TwinOutfeedEntity;
 import io.github.tki_sor.veilmatics.server.WeirBlock;
@@ -144,12 +142,6 @@ final class FactoryInspection {
             return new Row(phase.mode, phase.label, null);
         }
         observed = null;
-        // Valve position reports the selected passage, not a claim that
-        // anything is flowing. Both indicators are block-state-only.
-        if (state.getBlock() instanceof ShuttleValveBlock)
-            return new Row(ProcessBuffer.IDLE, ShuttleValveBlock.setting(state), null);
-        if (state.getBlock() instanceof EqualizingValveBlock)
-            return new Row(ProcessBuffer.IDLE, state.getValue(EqualizingValveBlock.MODE).label(), null);
         if (type == PortStencil.ACCUMULATOR)
             return MeterReadouts.battery(state.getValue(PowerAccumulatorBlock.CHARGE),
                     PowerAccumulatorBlock.target(state), details);

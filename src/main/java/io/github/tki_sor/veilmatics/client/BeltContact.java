@@ -5,7 +5,6 @@ import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.server.JigTableEntity;
 import io.github.tki_sor.veilmatics.server.PairingDrumBlock;
 import io.github.tki_sor.veilmatics.server.PickerArmEntity;
-import io.github.tki_sor.veilmatics.server.TransferTrayBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlockEntity;
 import io.github.tki_sor.veilmatics.server.WeighPanBlock;
@@ -75,33 +74,18 @@ final class BeltContact {
     /// piece across the table; the rest leave from the waiting stop. Rejoin
     /// the ordinary run before the next machine can reach for this load.
     static void receive(TransportRenderer.State s, JigTableEntity die, Direction entry, float age, int duration) {
-        Direction face = die.getBlockState().getValue(TransferTrayBlock.FACE);
-        Direction across = face.getCounterClockWise(), out = entry.getOpposite();
-        var lip = FittingMotion.lip(TransferTrayRenderer.along(out, across), 0,
-                TransferTrayRenderer.along(out, face));
-        boolean fresh = die.stamp() == die.dispatchedAt();
-        float slide = fresh ? Math.min(3.5F, .27F * duration) : 0;
-        float stamp = fresh ? 1.6F + 4.4F * Math.max(0F, age - 1) / (slide - 1) : 6;
-        float lift = fresh ? Math.clamp((age - .35F) / 1.45F, 0F, 1F) : 1;
-        lift *= lift * (3 - 2 * lift);
-        float bed = Mth.lerp(lift, PressBridge.seat(1), lip.cargoY(stamp));
-        float travel = Math.clamp((age - slide) / (.5F * duration - slide), 0F, 1F);
-        float reach = travel * travel * (3 - 2 * travel);
-        float down = Math.max(0, (travel - .22F) / .78F);
-        down *= down * (3 - 2 * down);
-        float x = lip.cargoX(stamp) / 16, z = lip.cargoZ(stamp) / 16;
-        float startX = .5F + entry.getStepX() + x * across.getStepX() + z * face.getStepX();
-        float startZ = .5F + entry.getStepZ() + x * across.getStepZ() + z * face.getStepZ();
+        float slide = die.stamp() == die.dispatchedAt() ? Math.min(3.5F, .27F * duration) : 0;
+        var drop = DieSlide.from(die, entry, age, slide, .5F * duration);
         if (s.shoe != null) s.waiting = new Carrier(s.x, s.y, s.z, s.tiltX, s.tiltZ, s.bearing);
-        s.x = Mth.lerp(reach, startX, s.x);
-        s.z = Mth.lerp(reach, startZ, s.z);
-        s.bearing += (1 - reach) * Mth.wrapDegrees(-face.toYRot() - s.bearing);
+        s.x = Mth.lerp(drop.reach(), drop.x() / 16, s.x);
+        s.z = Mth.lerp(drop.reach(), drop.z() / 16, s.z);
+        s.bearing = drop.bearing(s.bearing);
         float clearance = s.shoe == null ? .004F : .008F;
-        s.y = Mth.lerp(down, .5F + bed / 16 - clearance, s.y);
-        s.tiltX *= down;
-        s.tiltZ *= down;
-        s.span = Mth.lerp(down, FittingMotion.Lip.WIDTH / 16, s.span);
-        s.height = Mth.lerp(down, FittingMotion.Lip.HEIGHT * Math.max(.02F, lift) / 16, s.height);
+        s.y = Mth.lerp(drop.down(), drop.y() / 16 - clearance, s.y);
+        s.tiltX *= drop.down();
+        s.tiltZ *= drop.down();
+        s.span = Mth.lerp(drop.down(), FittingMotion.Lip.WIDTH / 16, s.span);
+        s.height = Mth.lerp(drop.down(), drop.height() / 16, s.height);
     }
 
     /// The first half of a successful pull belongs to this belt. Carry

@@ -42,7 +42,7 @@ public final class DemandFeederRenderer implements BlockEntityRenderer<DemandFee
         RunLight.Lens lens;
         int pitch, pocket;
         float front, z;
-        boolean draw, near, rear;
+        boolean draw, near, rear, upright;
     }
 
     @Override public State createRenderState() { return new State(); }
@@ -80,6 +80,7 @@ public final class DemandFeederRenderer implements BlockEntityRenderer<DemandFee
         float reach = f < .23F ? f / .23F : 1F - (f - .23F) / .77F;
         s.z = 6.85F - 4.25F * reach * reach * (3 - 2 * reach);
         s.sample = s.near && s.eye.y() > 10.8 && head.part() != Items.AIR ? icons.icon(head.part(), level) : null;
+        s.upright = CarriedPart.upright(head.part(), s.sample);
     }
 
     @Override public void submit(State s, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
@@ -127,7 +128,7 @@ public final class DemandFeederRenderer implements BlockEntityRenderer<DemandFee
         });
         if (s.sample != null) {
             pose.translate(6.02F, 10.41F, z + 2.76F);
-            CarriedPart.rest(s.sample, pose, collector, light, 4.04F, 1.43F);
+            CarriedPart.bed(s.sample, pose, collector, light, 4.04F, 1.43F, s.upright);
         }
         pose.popPose();
     }

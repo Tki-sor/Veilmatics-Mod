@@ -36,6 +36,7 @@ public final class BandingEntity extends BlockEntity {
     private ItemStack bed = ItemStack.EMPTY;
     private Item sample = Items.AIR;
     private int lot = DEFAULT;
+    private @Nullable Direction waterSide;
     private boolean clamped, result;
     private int credit;
     private State signal = State.IDLE;
@@ -73,6 +74,7 @@ public final class BandingEntity extends BlockEntity {
     public long lastStroke() { return lastStroke; }
     public boolean clamped() { return clamped; }
     public boolean result() { return result; }
+    public @Nullable Direction waterSide() { return waterSide; }
 
     private boolean connected(ServerLevel server) {
         return level == server && !isRemoved() && TransportBlockEntity.available(server, worldPosition)
@@ -240,14 +242,17 @@ public final class BandingEntity extends BlockEntity {
             if (state == null || !state.is(ContentRegistry.SHAFT.get()) && !state.is(ContentRegistry.WATER_WHEEL.get())
                     && !state.is(ContentRegistry.SHAFT_ELBOW.get()) && !state.is(ContentRegistry.SHAFT_CLUTCH.get()))
                 continue;
-            if (MechanicalPressBlock.waterShaft(server, worldPosition, side) == MechanicalPressBlock.Drive.RUNNING)
+            if (MechanicalPressBlock.waterShaft(server, worldPosition, side) == MechanicalPressBlock.Drive.RUNNING) {
+                waterSide = side;
                 return true;
+            }
         }
         int paid = PowerCableBlock.transfer(server, worldPosition, null, STEP_J - credit, STEP_J, true);
         if (paid <= 0) return false;
         credit += paid;
         server.blockEntityChanged(worldPosition);
         if (credit < STEP_J) return false;
+        waterSide = null;
         credit = 0;
         return true;
     }
@@ -370,6 +375,8 @@ public final class BandingEntity extends BlockEntity {
         clamped = input.getBooleanOr("clamped", false);
         result = input.getBooleanOr("result", false);
         if (input.getBooleanOr("display", false)) {
+            int direction = input.getByteOr("water_side", (byte) -1);
+            waterSide = direction < 0 ? null : Direction.from3DDataValue(direction);
             var item = readItem(input, "pallet");
             long moved = input.getLongOr("moved", Long.MIN_VALUE);
             // A direct transfer empties the bed in the very same transaction
@@ -397,6 +404,7 @@ public final class BandingEntity extends BlockEntity {
     @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
         var tag = new CompoundTag();
         tag.putBoolean("display", true);
+        if (waterSide != null) tag.putByte("water_side", (byte) waterSide.get3DDataValue());
         tag.putInt("lot", lot);
         tag.putBoolean("clamped", clamped);
         tag.putBoolean("result", result);

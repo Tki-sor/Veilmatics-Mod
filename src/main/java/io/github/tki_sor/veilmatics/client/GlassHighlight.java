@@ -42,7 +42,7 @@ final class GlassHighlight {
             float head = GlassFilm.phase(tick,partial,odd,speed,brake,hot,offset);
             boolean entering = (incoming & 1 << i) != 0;
             LiquidRibbon.draw(pose,output,light,shape,i,entering,x,y,z,
-                    WaterInk.radius(width,held),distance,WaterInk.moving(hot,held,width),head,speed,(flags & JOINED_RIM) == 0);
+                    width,held,distance,WaterInk.moving(hot,held,width),head,speed,(flags & JOINED_RIM) == 0);
         }
     }
 }

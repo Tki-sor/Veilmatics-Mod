@@ -44,7 +44,7 @@ public final class StockGateRenderer implements BlockEntityRenderer<StockGateEnt
         Direction outlet;
         StockGateEntity.Phase phase;
         int marks, notch;
-        boolean visible, close;
+        boolean visible, close, upright;
         RunLight.Lens lens = RunLight.IDLE.still();
         SolidView eye = SolidView.RELATIVE;
         float stroke;
@@ -71,6 +71,7 @@ public final class StockGateRenderer implements BlockEntityRenderer<StockGateEnt
                 16 * (camera.z - pos.getZ()));
         state.sample = state.close && state.eye.y() > 12 && gate.sample() != Items.AIR
                 ? icons.icon(gate.sample(), level) : null;
+        state.upright = CarriedPart.upright(gate.sample(), state.sample);
         // READY only promises a lot. The jaw and its telltales need a real debit.
         long start = gate.lastDispatch(), now = level.getGameTime();
         boolean paid = gate.sample() != Items.AIR && start != Long.MIN_VALUE && start <= now && now - start < 7;
@@ -96,7 +97,7 @@ public final class StockGateRenderer implements BlockEntityRenderer<StockGateEnt
         if (state.sample != null) {
             poses.pushPose();
             poses.translate(8, 12.03F, 8);
-            CarriedPart.rest(state.sample, poses, collector, light, 5.9F, .55F);
+            CarriedPart.bed(state.sample, poses, collector, light, 5.9F, .55F, state.upright);
             poses.popPose();
         }
         collector.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, out) -> {
