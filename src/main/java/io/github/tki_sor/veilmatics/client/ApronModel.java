@@ -161,11 +161,12 @@ public final class ApronModel implements BlockStateModel {
                         center[h][1 + i] = press.press(i, m -> ApronPress.stream(m,water,a,b,a,b,a,b,true));
                 }
                 for (int i = 0; i < 4; i++) for (var edge : Size.values()) {
+                    int orientation = i;
                     if (edge == Size.SUMP || edge.ordinal() > h) continue;
                     for (Cut cut : Cut.values()) {
                         if ((cut == Cut.STOP || cut == Cut.SHEET) && edge != Size.SPUR) continue;
                         sectors[h][i][index(edge,cut)] = press.press(i,
-                                m -> ApronPress.sector(m,water,hub.radius,edge.radius,cut));
+                                m -> ApronPress.sector(m,water,orientation,hub.radius,edge.radius,cut));
                     }
                 }
             }

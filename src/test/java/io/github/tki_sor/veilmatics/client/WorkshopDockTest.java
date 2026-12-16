@@ -116,6 +116,10 @@ public final class WorkshopDockTest {
 
     public static void main(String[] args) {
         checkModuleTray();
+        check(Tool.LESS.context(true) == Tool.FLIP && Tool.MORE.context(true) == Tool.LATCH);
+        check(Tool.LESS.context(false) == Tool.LESS && Tool.MORE.context(false) == Tool.MORE);
+        for (var tool : BUILDERS) if (tool != Tool.LESS && tool != Tool.MORE)
+            check(tool.context(true) == tool.context(false));
         FactorySpaceTest.main(args);
         InspectorLayoutTest.main(args);
         checkPortWarnings();

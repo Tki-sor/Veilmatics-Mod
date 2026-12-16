@@ -1,6 +1,6 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "veilmatics:block/riser_glass"
+    "model": "veilmatics:item/riser_glass"
   }
 }

@@ -60,7 +60,7 @@ public final class BridgeCraneEntity extends BlockEntity {
     /// An empty approach must not announce a delivery at the far stop.
     int progress() {
         return switch (travel.phase()) {
-            case RELEASE, SEEK, DESCEND -> 1 + 14 * travel.column() / Math.max(1, runway);
+            case RELEASE, SEEK, DESCEND, ABORT -> 1 + 14 * travel.column() / Math.max(1, runway);
             default -> travel.signal();
         };
     }
@@ -305,7 +305,10 @@ public final class BridgeCraneEntity extends BlockEntity {
                 continue;
             var choice = inspect(level, col, span);
             if (choice == null) {
-                if (waiting == null || waiting == Status.EMPTY || waiting == Status.NO_SOURCE) waiting = status;
+                // A planned but as yet unbuilt bay should never mask a
+                // real bay that is open and simply waiting on new cargo.
+                if (waiting == null || waiting == Status.NO_SOURCE
+                        || waiting == Status.EMPTY && status != Status.NO_SOURCE) waiting = status;
                 continue;
             }
             if (col == 0) {

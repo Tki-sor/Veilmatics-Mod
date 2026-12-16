@@ -64,6 +64,37 @@ final class WorkshopGlyph {
         0b1100000000000
     };
 
+    private static final int[] FLIP = {
+        0b0000000000000,
+        0b0000000011000,
+        0b0000000001100,
+        0b1111111111110,
+        0b1111111111111,
+        0b0000000001100,
+        0b0000000000000,
+        0b0011000000000,
+        0b1111111111111,
+        0b0111111111111,
+        0b0011000000000,
+        0b0001100000000,
+        0b0000000000000
+    };
+    private static final int[] LATCH = {
+        0b0000111110000,
+        0b0001111111000,
+        0b0011000001100,
+        0b0011000001100,
+        0b0011000001100,
+        0b0111111111110,
+        0b1111111111111,
+        0b1111100011111,
+        0b1111100011111,
+        0b1111110111111,
+        0b1111110111111,
+        0b1111111111111,
+        0b0111111111110
+    };
+
     static void draw(GuiGraphicsExtractor g, Tool tool, int x, int y, int ink) {
         int[] rows = switch (tool) {
             case STANCE -> WorkshopMode.combat() ? SWORD : HAMMER;
@@ -74,6 +105,8 @@ final class WorkshopGlyph {
             case PIN -> PIN;
             case BEND -> BEND;
             case MORE, LESS -> SPACING;
+            case FLIP -> FLIP;
+            case LATCH -> LATCH;
             case BUILD -> WorkshopPlan.trayAmount() > 0 ? CASE : CHECK;
             case CANCEL -> BIN;
             default -> throw new IllegalArgumentException(tool.name());

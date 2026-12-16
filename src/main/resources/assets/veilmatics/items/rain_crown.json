@@ -1,6 +1,6 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "veilmatics:block/rain_crown"
+    "model": "veilmatics:item/rain_crown"
   }
 }

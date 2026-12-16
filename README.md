@@ -51,6 +51,8 @@
 
 ## 自由建造和探索
 
+**[走路、看厂和铺带](docs/Controls.md)**　跟随时按屏幕方向走，人物转身不会带着镜头转。按住中键拖动可以转动和调整俯角。想直接切换镜头，在「设置 → 辅助」打开「减少动态效果」。
+
 **[选中目标](docs/Prototype.md#target)**　在跟随视角按住 Ctrl 并左键点击生物或方块，移开鼠标后仍能看到目标轮廓。按 `H` 或点物品栏旁的模式按钮切换攻击与建造。作坊视角下方块和生物的触及距离各增加 1 格，按 `V` 回到原版。
 
 **[跨层建造](docs/Prototype.md#ramps)**　从快捷栏选中基础传送带，按 `B` 进入规划。点底部「设点」，在地面点出起点。沿直线移开几格，按住 Shift 滚动切层，再点一下固定终点。看到合适的坡度后点「确认」。按住中键拖动旋转视角，Shift 加中键拖动平移，滚轮平滑缩放。
@@ -63,7 +65,7 @@
 
 早期批量施工实拍可通过 `python3 tools/export_workshop.py` 导出到 `build/Veilmatics-2.5D.html`。[间距预览](docs/screenshots/batch-row.png) · [一格受阻](docs/screenshots/batch-denied.png) · [补建完成](docs/screenshots/batch-built.png) · [跨层完成](docs/screenshots/batch-bridge.png)
 
-目前用普通铁锭冷压出铁板。斜坡传送带负责上下楼，重力滑道向下送货，[机械提升机](docs/Midgame.md#options)向上送货。分流器默认轮转，也能按样品分拣。见[物流搭建和配方](docs/Prototype.md#logistics)。蓝图复制、可扩建炉体和引热符文仍在规划中。
+目前用普通铁锭冷压出铁板。斜坡传送带负责上下楼，重力滑道向下送货，[机械提升机](docs/Midgame.md#options)向上送货。分流器默认轮转，也能按样品分拣。见[物流搭建和配方](docs/Prototype.md#logistics)。从「试玩作坊」进入[雾松河谷](docs/Valley.md)，可以沿索道查看一批货的去向。按 `M` 框选地面生产单元，留下头顶的高架线，再旋转或并排安装第二组。
 
 ## 从这里开始
 

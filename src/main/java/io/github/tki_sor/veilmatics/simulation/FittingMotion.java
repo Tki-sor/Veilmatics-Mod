@@ -1,0 +1,61 @@
+package io.github.tki_sor.veilmatics.simulation;
+
+/// Tool coordinates are sixteenths of a block around the die centre. The
+/// tool visits real occupied positions in the stencil, even for offset or
+/// sparse recipes. Nothing here supplies power or advances a recipe.
+public final class FittingMotion {
+    private FittingMotion() {}
+
+    public record Pose(float x, float z, float depth) {}
+
+    private static final Pose HOME = new Pose(-4F, -6.25F, 0F);
+
+    /// A jig has a set of nine pockets, not necessarily a solid rectangle.
+    /// The shuttle locates the first, centre and last fastenings in order.
+    /// Once the last position is reached the die can hold at bottom dead
+    /// centre without inventing a second pass on a brownout or full outlet.
+    public static Pose sample(int stencil, float paid, float credit, float stamped, float incoming) {
+        int mask = stencil & 0x1ff;
+        if (mask == 0) return HOME;
+        int last = 31 - Integer.numberOfLeadingZeros(mask);
+        boolean receipt = stamped >= 0 && stamped < 1;
+        boolean sliding = incoming >= 0 && incoming < 1;
+        if (receipt || sliding) {
+            // A fresh set can be transferred on the very tick that the
+            // preceding one is stamped. Lift the punch, then meet the new
+            // one at its prepaid position; do not jump from stroke to stroke.
+            float age = receipt ? stamped : incoming;
+            Pose next = index(mask, last, credit);
+            float x = receipt ? column(last) : HOME.x;
+            float z = receipt ? row(last) : HOME.z;
+            float sweep = ease((age - .17F) / .83F);
+            float depth = receipt ? 1 - ease(age / .17F) : 0;
+            depth += next.depth * ease((age - .87F) / .13F);
+            return new Pose(x + (next.x - x) * sweep, z + (next.z - z) * sweep, depth);
+        }
+        return index(mask, last, paid);
+    }
+
+    private static Pose index(int mask, int last, float paid) {
+        if (paid <= 0) return HOME;
+        int first = Integer.numberOfTrailingZeros(mask);
+        int centre = mask;
+        for (int i = Integer.bitCount(mask) >> 1; i > 0; --i) centre &= centre - 1;
+        centre = Integer.numberOfTrailingZeros(centre);
+        float t = Math.min(3F, paid * 4);
+        int from = t <= 1 ? -1 : t <= 2 ? first : centre;
+        int to = t <= 1 ? first : t <= 2 ? centre : last;
+        float x = from < 0 ? HOME.x : column(from);
+        float z = from < 0 ? HOME.z : row(from);
+        float advance = ease((t - (t <= 1 ? 0 : t <= 2 ? 1 : 2)) / .8F);
+        return new Pose(x + (column(to) - x) * advance, z + (row(to) - z) * advance,
+                ease((t - 2.8F) / .2F));
+    }
+
+    private static float column(int slot) { return (slot % 3 - 1) * 4F; }
+    private static float row(int slot) { return (slot / 3 - 1) * 4F; }
+    private static float ease(float t) {
+        t = Math.clamp(t, 0F, 1F);
+        return t * t * (3 - 2 * t);
+    }
+}

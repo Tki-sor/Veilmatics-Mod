@@ -95,7 +95,7 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
         state.run = reach * 16;
         state.loaded = stroke.loaded();
         state.tray = -6.5F - 9.25F * stroke.lowered(t);
-        state.jaw = state.loaded ? 3.625F : 5.25F;
+        state.jaw = 5.25F - 1.625F * stroke.grip(t);
         state.lens = switch (crane.status()) {
             case READY, EMPTY -> 0xFF63848C;
             case WAIT_POWER -> 0xFFFFB65A;
@@ -156,16 +156,10 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
         var eye = s.eye;
         int light = s.lightCoords;
         float h = s.tray;
-        // A shallow trolley nests in the recess between the cast cheeks.
-        LiquidMesh.solid(eye,p,v,light, -4.25F,4.125F,-3.25F,4.25F,8.875F,3.25F,
-                0xFF99AEB5,0xFF355467,0xFF142431);
-        LiquidMesh.solid(eye,p,v,light, -3.125F,3.375F,-2.25F,3.125F,4.125F,2.25F,
-                0xFFE2B56E,0xFFB66838,0xFF603123);
+        RunwayGear.draw(s, p, v);
         float jaw = s.jaw;
         for (int sign = -1; sign <= 1; sign += 2) {
-            float dz = 2.25F * sign, x = jaw * sign;
-            LiquidMesh.solid(eye,p,v,light, -.375F,h+8.125F,dz-.375F,.375F,4.125F,dz+.375F,
-                    0xFFD0DCCB,0xFF829CA6,0xFF2C4153);
+            float dz = 2.5F * sign, x = jaw * sign;
             LiquidMesh.solid(eye,p,v,light, -jaw-.5F,h+7.625F,dz-.5F,jaw+.5F,h+8.5F,dz+.5F,
                     0xFFFFD58B,0xFFC6773E,0xFF623324);
             // The empty jaws retract sideways, so they never replay a fake parcel.
@@ -196,27 +190,9 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
             LiquidMesh.solid(eye,p,v,light, foot-.75F,h,-3F,foot+.75F,h+1F,3F,
                     0xFFC8D6CF,0xFF6B8C97,0xFF243D4C);
             if (!s.near) continue;
-            float z = 3.375F * sign;
-            LiquidMesh.solid(eye,p,v,light, -2.625F,5.5F,z-.125F,2.625F,7.5F,z+.125F,
-                    s.lens,s.lens,0xFF263F4C);
             float outer = x + .625F * sign;
             LiquidMesh.solid(eye,p,v,light, outer-.125F,h+.375F,-2.75F,outer+.125F,h+1.125F,2.75F,
                     0xFFECB468,0xFFAB652F,0xFF653321);
-            if (s.detail) {
-                // Wheel shoes advance with real carriage position, including a stalled mid-span stop.
-                float bearing = 4.36F * sign;
-                for (int axle = -1; axle <= 1; axle += 2) {
-                    float pin = 1.875F * axle;
-                    LiquidMesh.solid(eye,p,v,light, bearing-.11F,6.25F,pin-1.25F,bearing+.11F,8.75F,pin+1.25F,
-                            0xFFD4BA8C,0xFFA86736,0xFF613724);
-                    double angle = s.run * .84;
-                    float center = pin + .625F * (float)Math.sin(angle);
-                    float rise = 7.5F + .625F * (float)Math.cos(angle);
-                    float peg = bearing + sign * .24F;
-                    LiquidMesh.solid(eye,p,v,light, peg-.125F,rise-.375F,center-.375F,peg+.125F,rise+.375F,center+.375F,
-                            0xFFCDDED7,0xFFA0B8BD,0xFF3E6171);
-                }
-            }
         }
         if (s.loaded) {
             // A rigid slatted bed keeps plates, tall blocks and narrow rods seated.

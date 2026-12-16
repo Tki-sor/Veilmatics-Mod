@@ -10,6 +10,7 @@ import io.github.tki_sor.veilmatics.server.CraneRailBlock;
 import io.github.tki_sor.veilmatics.server.CraneStopBlock;
 import io.github.tki_sor.veilmatics.server.CraneStopEntity;
 import io.github.tki_sor.veilmatics.server.EnergyBuffer;
+import io.github.tki_sor.veilmatics.server.GalleryTrussBlock;
 import io.github.tki_sor.veilmatics.server.ParcelItem;
 import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
 import io.github.tki_sor.veilmatics.simulation.OverheadTravel;
@@ -29,6 +30,9 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -45,6 +49,7 @@ public final class CraneOrderGameTests {
     private static final Identifier ID = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "crane_replenish");
     private static final Identifier LOTS = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "crane_band_receipt");
     private static final Identifier COLLECT = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "crane_collection");
+    private static final Identifier SEATS = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "crane_bearing");
     private static final BlockPos MOTOR = new BlockPos(3, 2, 5);
     private static final BlockPos BOILER = MOTOR.west(2);
     private static final BlockPos A = MOTOR.east(2).above();
@@ -54,6 +59,7 @@ public final class CraneOrderGameTests {
 
     @SubscribeEvent public static void registerFunctions(RegisterEvent event) {
         event.register(Registries.TEST_FUNCTION, registry -> {
+            registry.register(SEATS, CraneOrderGameTests::supports);
             registry.register(COLLECT, CraneOrderGameTests::collect);
             registry.register(ID, CraneOrderGameTests::line);
             registry.register(LOTS, CraneOrderGameTests::lots);
@@ -62,10 +68,75 @@ public final class CraneOrderGameTests {
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var template = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test");
-        for (var id : new Identifier[] { ID, LOTS, COLLECT }) {
+        for (var id : new Identifier[] { ID, LOTS, COLLECT, SEATS }) {
             var data = new TestData<>(event.registerEnvironment(id), template, id == COLLECT ? 980 : 650, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
+    }
+
+    /// A cast shoe belongs to the load-bearing side, not permanently to
+    /// north or south. Check every transformed cap/seat pair and a live bay.
+    private static void supports(GameTestHelper t) {
+        var p = MOTOR.east();
+        var rail = CRANE_RAIL.get().defaultBlockState().setValue(CraneRailBlock.AXIS, Direction.Axis.X);
+        t.setBlock(p, rail);
+        t.setBlock(p.north(), PIER_COLUMN.get());
+        t.setBlock(p.south(), GALLERY_TRUSS.get().defaultBlockState().setValue(GalleryTrussBlock.AXIS, Direction.Axis.X));
+        t.setBlock(p.west(), BRIDGE_CRANE.get().defaultBlockState().setValue(BridgeCraneBlock.FACING, Direction.EAST));
+        var live = t.getBlockState(p);
+        t.assertTrue(live.getValue(CraneRailBlock.LEFT) && !live.getValue(CraneRailBlock.RIGHT), "单侧托架，平行梁不可误接");
+        t.assertTrue(!live.getValue(CraneRailBlock.LOW) && live.getValue(CraneRailBlock.HIGH), "只装末端缓冲");
+        t.setBlock(p.south(), GALLERY_TRUSS.get().defaultBlockState().setValue(GalleryTrussBlock.AXIS, Direction.Axis.Z));
+        t.assertTrue(t.getBlockState(p).getValue(CraneRailBlock.RIGHT), "横梁接入南侧");
+        t.setBlock(p.north(), Blocks.AIR);
+        t.assertTrue(!t.getBlockState(p).getValue(CraneRailBlock.LEFT), "撤柱拆托架");
+        t.setBlock(p.east(), rail);
+        t.assertTrue(!t.getBlockState(p).getValue(CraneRailBlock.HIGH), "加长移走原缓冲");
+        t.setBlock(p.east(), Blocks.AIR);
+        t.assertTrue(t.getBlockState(p).getValue(CraneRailBlock.HIGH), "断接复位缓冲");
+        for (var axis : new Direction.Axis[]{ Direction.Axis.X, Direction.Axis.Z }) {
+            for (int mask = 0; mask < 16; mask++) {
+                var raw = rail.setValue(CraneRailBlock.AXIS, axis).setValue(CraneRailBlock.LOW, (mask & 1) != 0)
+                        .setValue(CraneRailBlock.HIGH, (mask & 2) != 0).setValue(CraneRailBlock.LEFT, (mask & 4) != 0)
+                        .setValue(CraneRailBlock.RIGHT, (mask & 8) != 0);
+                for (var mirror : Mirror.values()) for (var turn : Rotation.values()) {
+                    var next = raw.mirror(mirror).rotate(turn);
+                    for (var face : Direction.Plane.HORIZONTAL) {
+                        var target = turn.rotate(mirror.mirror(face));
+                        boolean before = at(raw, face), after = at(next, target);
+                        t.assertTrue(after == before, "旋转轨托与端挡");
+                        t.assertTrue((next.getValue(CraneRailBlock.AXIS) == target.getAxis())
+                                == (axis == face.getAxis()), "旋转吊轨轴");
+                    }
+                }
+            }
+        }
+        // A future expansion may already have a pickup plate and no
+        // receiving warehouse. One valid but empty source still takes
+        // precedence over the unbuilt one, whichever was polled first.
+        t.setBlock(p.east(), rail);
+        t.setBlock(p.east(2), rail);
+        crate(t, 0);
+        crate(t, 3);
+        t.setBlock(A, CRANE_STOP.get().defaultBlockState().setValue(CraneStopBlock.AXIS, Direction.Axis.X)
+                .setValue(CraneStopBlock.SOURCE, true));
+        t.runAfterDelay(42, () -> {
+            var crane = t.getBlockEntity(MOTOR, BridgeCraneEntity.class);
+            t.assertValueEqual(crane.status(), BridgeCraneEntity.Status.EMPTY, "未增建的中途库不要盖掉空料状态");
+            t.setBlock(MOTOR.below(2), Blocks.AIR);
+        });
+        t.runAfterDelay(84, () -> {
+            var crane = t.getBlockEntity(MOTOR, BridgeCraneEntity.class);
+            t.assertValueEqual(crane.status(), BridgeCraneEntity.Status.NO_SOURCE, "全线没有进仓才报缺仓");
+            t.succeed();
+        });
+    }
+
+    private static boolean at(BlockState rail, Direction face) {
+        boolean low = face.getAxisDirection() == Direction.AxisDirection.NEGATIVE;
+        if (rail.getValue(CraneRailBlock.AXIS) == face.getAxis())
+            return rail.getValue(low ? CraneRailBlock.LOW : CraneRailBlock.HIGH);
+        return rail.getValue(low ? CraneRailBlock.LEFT : CraneRailBlock.RIGHT);
     }
 
     private static BarrelBlockEntity crate(GameTestHelper t, int column) {

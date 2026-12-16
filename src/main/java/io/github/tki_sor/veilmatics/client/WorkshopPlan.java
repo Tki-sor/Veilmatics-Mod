@@ -66,6 +66,7 @@ public final class WorkshopPlan {
     private static int pipeCrossings;
     private static BlockPos lastTarget;
     private static BeltTip tip;
+    private static boolean latched;
     private static BlockState cursorState;
     private static BlockState pinnedState;
     private static MountSeat cursorSeat;
@@ -94,7 +95,31 @@ public final class WorkshopPlan {
     static int pipeArms(BlockPos pos) { return pipeTrail == null ? 0 : pipeTrail.arms(pos); }
     public static boolean invalidBelt() { return beltShape.index() >= 0 || belt() && BeltDrawing.issue().index() >= 0; }
     public static int spacing() { return fixedSpacing() ? 1 : spacing; }
-    public static boolean xFirst() { return xFirst; }
+    public static boolean xFirst() {
+        int span = belt() ? bendSpan() : -1;
+        return span >= 0 && span < axes.size() ? axes.get(span) : xFirst;
+    }
+
+    /// The last pinned span remains editable when the pointer visits the dock.
+    /// Flipping the delivery direction does not move the editable anchor.
+    private static int bendSpan() {
+        if (anchors.isEmpty() || cells.size() < 2) return -1;
+        var end = BeltDrawing.backwards() ? cells.getFirst().pos() : cells.getLast().pos();
+        return BeltTip.bend(anchors, end);
+    }
+
+    static boolean canBend() { return bendSpan() >= 0; }
+    static boolean latched() { return latched; }
+
+    /// The dock's padlock fixes the last pin, not any intervening cells
+    /// crossed while reaching the button. G resumes drawing explicitly.
+    static void latch() {
+        if (!editing() || !belt() || anchors.isEmpty()) return;
+        latched = !latched;
+        lastTarget = anchors.getLast();
+        tip = null;
+        shown = false;
+    }
     public static boolean overflow() { return overflow; }
     public static boolean running() { return running; }
     public static boolean confirmed() { return !locked.isEmpty(); }
@@ -179,6 +204,7 @@ public final class WorkshopPlan {
 
     public static void clear() {
         BeltDrawing.clear();
+        latched = false;
         tip = null;
         anchors.clear();
         reference = null;
@@ -342,6 +368,7 @@ public final class WorkshopPlan {
     }
 
     private static BlockPos endpoint() {
+        if (latched && belt() && !anchors.isEmpty()) return anchors.getLast();
         if (tip != null) {
             if (!anchors.isEmpty() && tip.holds(CameraController.layer(),
                     CameraController.cursorX(), CameraController.cursorY(), CameraController.orbiting())) {
@@ -377,6 +404,7 @@ public final class WorkshopPlan {
 
     public static void addAnchor() {
         if (!editing() || anchors.size() >= BuildRoute.MAX_CELLS) return;
+        latched = false;
         tip = null;
         if (CameraController.worldPointer()) WorkshopPicking.update(Minecraft.getInstance());
         var pos = cursor();
@@ -397,7 +425,12 @@ public final class WorkshopPlan {
         if (belt() && BeltDrawing.single()) {
             BeltDrawing.rotate();
             if (!anchors.isEmpty()) pinnedState = BeltDrawing.single(Minecraft.getInstance().level, anchors.getFirst());
-        } else if (CameraController.planning()) xFirst = !xFirst;
+        } else if (CameraController.planning()) {
+            int span = belt() ? bendSpan() : axes.size();
+            if (span < 0) return;
+            if (span < axes.size()) axes.set(span, !axes.get(span));
+            else xFirst = !xFirst;
+        }
         shown = false;
     }
 
@@ -415,6 +448,7 @@ public final class WorkshopPlan {
 
     public static void undo() {
         if (awaitingRefill()) return;
+        latched = false;
         tip = null;
         shown = false;
         if (confirmed()) {

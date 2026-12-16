@@ -743,7 +743,15 @@ public final class PlanPlacement {
         boolean mount = frameMount(base, stack, face);
         boolean gate = projected == null && siblings == null && lift == 0 && stack.is(ContentRegistry.STOCK_GATE_ITEM.get())
                 && stack.getComponentsPatch().isEmpty() && level.getBlockState(pos).isAir() && StockGateBlock.storage(base);
-        if (!tube && !gate && !mount && !vessel && !port && !bridge && !shaft && !clutchEnd && !cap && !transport(base)
+        // A manifest specifies its own grade. Clip the real centre of a narrow
+        // beam, not the off-centre click previously used to encode direction.
+        // This is a top seat only, not a general-purpose automatic interaction.
+        boolean seatBelt = projected == null && lift == 0 && face == Direction.UP
+                && desired != null && desired.is(ContentRegistry.BELT.get()) && !base.hasBlockEntity()
+                && (base.is(ContentRegistry.PIER_COLUMN.get()) || base.is(ContentRegistry.GALLERY_TRUSS.get())
+                || base.is(ContentRegistry.BAY_PANEL.get()) || base.is(ContentRegistry.SERVICE_DECK.get()));
+        if (!seatBelt && !tube && !gate && !mount && !vessel && !port && !bridge && !shaft && !clutchEnd && !cap
+                && !transport(base)
                 && (base.hasBlockEntity() || !passive(base.getBlock()))) return null;
         boolean cable = base.is(ContentRegistry.POWER_CABLE.get());
         boolean span = base.is(ContentRegistry.FLUID_PIPE.get());
@@ -759,7 +767,7 @@ public final class PlanPlacement {
         // Re-clip a pinned contact from the current eye. A nearby floor may not steal the stand.
         var point = mount && seat != null ? seat.point() : supportPoint(support, bounds, face, hub);
         // Aim at the output side of the support. The actual clipped hit must reproduce the preview.
-        if (desired != null && desired.getBlock() instanceof TransportBlock.Horizontal) {
+        if (!seatBelt && desired != null && desired.getBlock() instanceof TransportBlock.Horizontal) {
             var facing = desired.getValue(TransportBlock.FACING);
             var slope = desired.getValueOrElse(TransportBlock.SLOPE, Slope.FLAT);
             point = Vec3.atCenterOf(support).with(face.getAxis(), point.get(face.getAxis()))

@@ -146,10 +146,9 @@ final class LiftModules implements ModuleRule {
             return state.setValue(RopeMastBlock.CROWN, next == null || !(next.getBlock() instanceof RopeMastBlock));
         }
         if (!(state.getBlock() instanceof CraneRailBlock)) return state;
-        var low = state.getValue(CraneRailBlock.AXIS) == Direction.Axis.X ? Direction.WEST : Direction.NORTH;
-        var high = low.getOpposite();
-        return state.setValue(CraneRailBlock.LOW, CraneRailBlock.buffer(site.planned(site.pos().relative(low)), low))
-                .setValue(CraneRailBlock.HIGH, CraneRailBlock.buffer(site.planned(site.pos().relative(high)), high));
+        for (var side : Direction.Plane.HORIZONTAL)
+            state = CraneRailBlock.joint(state, side, site.planned(site.pos().relative(side)));
+        return state;
     }
 
     @Override public boolean valid(Site site) {

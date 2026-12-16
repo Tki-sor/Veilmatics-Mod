@@ -12,6 +12,7 @@ public final class AssemblyMotionTest {
 
     public static void main(String[] args) {
         GripperMotionTest.verify();
+        FittingMotionTest.verify();
         for (boolean fast : new boolean[]{false, true}) {
             int period = Electrical.workshopTicks(fast);
             int slice = PowerWindow.TICKS;

@@ -115,6 +115,7 @@ public final class OverheadTravelTest {
             }
             close(prior.reach(1), car.reach(0));
             close(prior.lowered(1), car.lowered(0));
+            close(prior.grip(1), car.grip(0));
             if (cancel && car.loaded()) throw new AssertionError("empty return carries a lot");
             if (car.loaded() && car.reach(0) < origin) throw new AssertionError("pickup moved backwards");
             for (int frame = 0; frame <= 64; frame++) {
@@ -138,6 +139,7 @@ public final class OverheadTravelTest {
             flight = moves == 0 ? OverheadTravel.pick(span) : flight.advance();
             close(previous.reach(1), flight.reach(0));
             close(previous.lowered(1), flight.lowered(0));
+            close(previous.grip(1), flight.grip(0));
             close(flight.reach(-1), flight.reach(0));
             close(flight.reach(2), flight.reach(1));
             if (flight.signal() < 0 || flight.signal() > 15) throw new AssertionError(flight);
@@ -149,6 +151,9 @@ public final class OverheadTravelTest {
                 float u = sample / 128F;
                 float next = flight.reach(u);
                 float height = flight.lowered(u);
+                float grip = flight.grip(u);
+                if (grip < 0 || grip > 1 || height != 1 && grip != (flight.loaded() ? 1 : 0))
+                    throw new AssertionError("moving with unlatched jaws: " + flight);
                 if (next < 0 || next > span || height < 0 || height > 1) throw new AssertionError(flight);
                 if (flight.phase() == Phase.BACK ? next > x : next < x) throw new AssertionError(flight);
                 if (height != 0 && next != 0 && next != span) throw new AssertionError(flight);

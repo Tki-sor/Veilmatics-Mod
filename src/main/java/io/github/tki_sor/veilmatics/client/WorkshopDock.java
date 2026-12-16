@@ -10,7 +10,19 @@ import static io.github.tki_sor.veilmatics.client.ClientEntry.*;
 /** Render and pointer dispatch share the same scaled GUI geometry. */
 public final class WorkshopDock {
     enum Tool {
-        MODE, DOWN, UP, EXIT, PIN, BEND, LESS, MORE, BUILD, BACK, CANCEL, SLOT, STANCE, PANEL;
+        MODE, DOWN, UP, EXIT, PIN, BEND, LESS, MORE, BUILD, BACK, CANCEL, SLOT, STANCE, PANEL, FLIP, LATCH;
+
+        /// Resolve the two otherwise dead spacing slots identically for
+        /// paint, hover help and dispatch. The picker grid stays unchanged.
+        Tool context() { return context(WorkshopPlan.belt()); }
+
+        Tool context(boolean belt) {
+            return switch (this) {
+                case LESS -> belt ? FLIP : this;
+                case MORE -> belt ? LATCH : this;
+                default -> this;
+            };
+        }
 
         KeyMapping binding() {
             return switch (this) {
@@ -19,6 +31,7 @@ public final class WorkshopDock {
                 case EXIT -> TOGGLE;
                 case PIN -> ANCHOR;
                 case BEND -> AXIS;
+                case FLIP -> REVERSE;
                 case LESS -> DECREASE;
                 case MORE -> INCREASE;
                 case BUILD -> CONFIRM;
@@ -36,7 +49,9 @@ public final class WorkshopDock {
             return switch (this) {
                 case PIN -> editable && (placing || WorkshopPlan.anchorCount() < BuildRoute.MAX_CELLS)
                         && CameraController.projectionReady();
-                case BEND -> editable;
+                case BEND -> editable && (!WorkshopPlan.belt() || BeltDrawing.single() || WorkshopPlan.canBend());
+                case FLIP -> editable && WorkshopPlan.belt() && WorkshopPlan.anchorCount() > 1;
+                case LATCH -> editable && WorkshopPlan.belt() && started;
                 case LESS -> editable && !WorkshopPlan.fixedSpacing() && WorkshopPlan.spacing() > 1;
                 case MORE -> editable && !WorkshopPlan.fixedSpacing() && WorkshopPlan.spacing() < BuildRoute.MAX_SPACING;
                 case BUILD -> started && !WorkshopPlan.invalidBelt() && !WorkshopPlan.invalidPipe() && !WorkshopPlan.overflow() && !WorkshopPlan.running()
@@ -60,6 +75,8 @@ public final class WorkshopDock {
                 case EXIT -> CameraController.toggle();
                 case PIN -> placing = !placing;
                 case BEND -> WorkshopPlan.toggleAxis();
+                case FLIP -> WorkshopPlan.reverseBelt();
+                case LATCH -> WorkshopPlan.latch();
                 case LESS, MORE -> WorkshopPlan.adjustSpacing(this == LESS ? -1 : 1);
                 case BUILD -> WorkshopPlan.confirm();
                 case BACK -> WorkshopPlan.undo();
@@ -80,6 +97,7 @@ public final class WorkshopDock {
                 case MODE -> label(CameraController.planning() ? "track" : "plan");
                 case BEND -> WorkshopPlan.belt() && BeltDrawing.single() ? label("rotate")
                         : Component.literal(WorkshopPlan.xFirst() ? "X>Z" : "Z>X");
+                case LATCH -> label(WorkshopPlan.latched() ? "release" : "latch");
                 case BUILD -> label(WorkshopPlan.trayAmount() > 0 ? "tray" : WorkshopPlan.confirmed() ? "again" : "build");
                 case BACK -> label(WorkshopPlan.confirmed() ? "edit" : "back");
                 default -> label(name().toLowerCase(java.util.Locale.ROOT));
@@ -227,14 +245,14 @@ public final class WorkshopDock {
             if (FactoryPorts.click(x,y)) return;
         }
         Button b = hit(x,y);
-        if (b == null || !b.tool.enabled()) return;
+        if (b == null || !b.tool.context().enabled()) return;
         if (ModulePlanner.active() && b.tool != Tool.UP && b.tool != Tool.DOWN
                 && b.tool != Tool.EXIT && b.tool != Tool.MODE && b.tool != Tool.SLOT) return;
         pressed = b;
         pressedAt = System.nanoTime();
         if (b.tool == Tool.CANCEL || b.tool == Tool.BUILD || b.tool == Tool.SLOT
                 || b.tool == Tool.MODE || b.tool == Tool.EXIT) placing = false;
-        b.tool.execute(b.slot);
+        b.tool.context().execute(b.slot);
     }
 
     private static boolean placing;

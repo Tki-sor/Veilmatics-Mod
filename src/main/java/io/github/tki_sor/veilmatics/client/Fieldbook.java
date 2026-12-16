@@ -210,6 +210,7 @@ public final class Fieldbook {
             }
         } else FIRST_ETCHING.reset();
         while (KEY.consumeClick()) {
+            if (ValleyJournal.open(mc, KEY)) continue;
             var p=snapshot;
             if (p!=null && active(mc) && mc.gui.screen()==null) {
                 WorkshopMode.interrupt(mc);

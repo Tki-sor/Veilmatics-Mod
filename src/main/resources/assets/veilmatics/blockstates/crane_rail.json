@@ -5,6 +5,10 @@
     {"when": {"axis": "z", "low_end": "true"}, "apply": {"model": "veilmatics:block/crane_rail_stop"}},
     {"when": {"axis": "z", "high_end": "true"}, "apply": {"model": "veilmatics:block/crane_rail_stop", "y": 180}},
     {"when": {"axis": "x", "low_end": "true"}, "apply": {"model": "veilmatics:block/crane_rail_stop", "y": 270}},
-    {"when": {"axis": "x", "high_end": "true"}, "apply": {"model": "veilmatics:block/crane_rail_stop", "y": 90}}
+    {"when": {"axis": "x", "high_end": "true"}, "apply": {"model": "veilmatics:block/crane_rail_stop", "y": 90}},
+    {"when": {"axis": "x", "low_seat": "true"}, "apply": {"model": "veilmatics:block/crane_rail_seat", "y": 90}},
+    {"when": {"axis": "x", "high_seat": "true"}, "apply": {"model": "veilmatics:block/crane_rail_seat", "y": 270}},
+    {"when": {"axis": "z", "low_seat": "true"}, "apply": {"model": "veilmatics:block/crane_rail_seat"}},
+    {"when": {"axis": "z", "high_seat": "true"}, "apply": {"model": "veilmatics:block/crane_rail_seat", "y": 180}}
   ]
 }

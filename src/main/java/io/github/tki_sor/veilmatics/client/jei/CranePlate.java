@@ -128,7 +128,7 @@ final class CranePlate extends ProcessPlate {
             case OUT -> beat.travel().span() == END ? "to_tail" : "stop";
             case LOWER -> "lower";
             case OPEN -> "open";
-            case BACK, PARK, RELEASE, SEEK -> "return";
+            case BACK, PARK, RELEASE, SEEK, ABORT -> "return";
             case DESCEND -> "lower";
         });
     }
@@ -200,7 +200,7 @@ final class CranePlate extends ProcessPlate {
             g.fill(-4, 37, 4, 46, INK);
             ProcessArt.text(g, COUNTS[amount], 0, 37, 7, beat.iron() ? PAPER : GOLD);
         }
-        int gap = car.loaded() ? 4 : 4 + Math.round(2 * (car.phase() == Phase.OPEN ? t : 1));
+        int gap = 6 - Math.round(2 * car.grip(t));
         part(g, -gap - 5, y + 2, 38, 0, 5, 13);
         part(g, gap, y + 2, 45, 0, 5, 13);
         matrix.popMatrix();

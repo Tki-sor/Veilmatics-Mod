@@ -17,6 +17,7 @@ import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.BarrelBlock;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.Fluids;
@@ -113,7 +114,8 @@ public final class ValleyWorks {
             var rail = CRANE_RAIL.get().defaultBlockState()
                     .setValue(CraneRailBlock.AXIS, Direction.Axis.Z)
                     .setValue(CraneRailBlock.LOW, false).setValue(CraneRailBlock.HIGH, i == 11);
-            level.setBlockAndUpdate(CRANE.south(i), rail);
+            var at = CRANE.south(i);
+            level.setBlockAndUpdate(at, Block.updateFromNeighbourShapes(rail, level, at));
         }
     }
 
@@ -214,6 +216,7 @@ public final class ValleyWorks {
         player.setRespawnPosition(new ServerPlayer.RespawnConfig(
                 LevelData.RespawnData.of(player.level().dimension(), start, -119, 16), true), false);
         player.teleportTo(player.level(), start.getX() + .5, start.getY(), start.getZ() + .5, Set.of(), -119, 16, true);
-        player.sendOverlayMessage(Component.translatable("demo.veilmatics.valley.dock"));
+        player.sendOverlayMessage(Component.translatable("demo.veilmatics.valley.dock",
+                Component.keybind("key.veilmatics.fieldbook")));
     }
 }

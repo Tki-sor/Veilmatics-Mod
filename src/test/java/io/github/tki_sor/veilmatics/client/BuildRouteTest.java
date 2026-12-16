@@ -24,6 +24,11 @@ public final class BuildRouteTest {
         check(!held.holds(78, 418.25, 248.5, true), "主动换层立即放开，不借旧层命中");
         check(!held.holds(77, Double.NaN, 0, false), "无效投影不得锁格");
         BlockPos o = BlockPos.ZERO;
+        var pinned = List.of(o, o.east(3), o.east(5).north(2));
+        check(BeltTip.bend(pinned, pinned.getLast()) == 1, "回到底栏后，最后跨折弯仍能编辑");
+        check(BeltTip.bend(pinned, pinned.getLast().east()) == -1, "直行跨没有折弯动作");
+        check(BeltTip.bend(pinned, pinned.getLast().south().west()) == 2, "只编辑正在画的跨");
+        check(BeltTip.bend(List.of(o), o) == -1, "单格保持转向，不切轴");
         var curve = BuildRoute.trace(List.of(o, o.east(4).north(3)), true, 1).cells();
         var eye = Vec3.atCenterOf(o.north(2).above());
         Cell next = null;

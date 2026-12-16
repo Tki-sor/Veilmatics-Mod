@@ -141,7 +141,7 @@ final class ValleyBuildings {
         }
         // Dock lights sit off the line of sight to the moving hanger.
         for (var at : new BlockPos[] {new BlockPos(-33, LOWER + 1, -4), BASE.offset(-1, 1, -8),
-                BASE.offset(18, 1, -3), BASE.offset(18, 1, 6)}) {
+                BASE.offset(18, 1, -3), BASE.offset(18, 1, 5)}) {
             pier(level, at, 3);
             lamp(level, at.above(3), UP);
         }

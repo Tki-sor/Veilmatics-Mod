@@ -454,12 +454,14 @@ public final class WorkshopHud {
     }
 
     private static void button(GuiGraphicsExtractor g, Button b, Button hover) {
-        var t = b.tool();
+        var t = b.tool().context();
         int x = b.x(), y = b.y(), w = b.w(), h = b.h();
         boolean selected = switch (t) {
             case PIN -> pinning();
             case MODE -> CameraController.planning();
             case BUILD -> WorkshopPlan.running();
+            case FLIP -> BeltDrawing.backwards();
+            case LATCH -> WorkshopPlan.latched();
             default -> false;
         };
         boolean hot = b.equals(hover), enabled = t.enabled();
@@ -480,7 +482,7 @@ public final class WorkshopHud {
 
     private static void tooltip(GuiGraphicsExtractor g, Button b) {
         var mc = Minecraft.getInstance();
-        var t = b.tool();
+        var t = b.tool().context();
         var key = t.binding() == null ? null : t.binding().getTranslatedKeyMessage();
         Component name = t.caption();
         Component help = label("tip."+t.name().toLowerCase(java.util.Locale.ROOT));
@@ -494,6 +496,8 @@ public final class WorkshopHud {
             help = WorkshopPlan.trayHint();
         } else if (t == Tool.BEND && WorkshopPlan.belt() && BeltDrawing.single()) {
             help = label("tip.rotate");
+        } else if (t == Tool.LATCH && WorkshopPlan.latched()) {
+            help = label("tip.release", ClientEntry.ANCHOR.getTranslatedKeyMessage());
         } else if (t == Tool.PIN) {
             help = label("tip.pin", mc.options.keyUse.getTranslatedKeyMessage());
         } else if ((t == Tool.LESS || t == Tool.MORE) && WorkshopPlan.fixedSpacing()) {

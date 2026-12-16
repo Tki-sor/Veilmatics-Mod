@@ -4,7 +4,7 @@ package io.github.tki_sor.veilmatics.simulation;
 /// column, so a saved step can be replayed without another charge. Descents
 /// are gravity-assisted and the open tongs recoil on a spring after delivery.
 public record OverheadTravel(Phase phase, int column, int span, int origin) {
-    public enum Phase { HOME, PICK, OUT, LOWER, OPEN, BACK, PARK, RELEASE, SEEK, DESCEND }
+    public enum Phase { HOME, PICK, OUT, LOWER, OPEN, BACK, PARK, RELEASE, SEEK, DESCEND, ABORT }
     public static final int MAX_SPAN = 12;
     public static final int PERIOD = 10;
     public static final int IDLE_TICKS = 20;
@@ -26,7 +26,7 @@ public record OverheadTravel(Phase phase, int column, int span, int origin) {
             case SEEK -> column > 0;
             case OUT -> column > origin;
             case BACK -> column < span;
-            case LOWER, OPEN, DESCEND -> column == span;
+            case LOWER, OPEN, DESCEND, ABORT -> column == span;
         };
         if (!valid) throw new IllegalArgumentException("crane stroke");
     }
@@ -46,10 +46,11 @@ public record OverheadTravel(Phase phase, int column, int span, int origin) {
         return new OverheadTravel(Phase.PICK, column, target, column);
     }
 
-    /// Abort a collection through exactly the same open-jaw return as a drop.
+    /// A rejected collection returns with the jaws still open. It never
+    /// clamps on an empty pallet or raises a receipt at this column.
     public OverheadTravel cancel() {
         if (phase != Phase.DESCEND) throw new IllegalStateException("not at collection plate");
-        return new OverheadTravel(Phase.OPEN, column, span);
+        return new OverheadTravel(Phase.ABORT, column, span);
     }
 
     public boolean loaded() {
@@ -62,7 +63,7 @@ public record OverheadTravel(Phase phase, int column, int span, int origin) {
             case RELEASE -> EMPTY_J;
             case SEEK -> column == span ? 0 : EMPTY_J;
             case OUT -> column == span ? 0 : FULL_J;
-            case BACK, OPEN -> column == 0 ? 0 : EMPTY_J;
+            case BACK, OPEN, ABORT -> column == 0 ? 0 : EMPTY_J;
             case LOWER, PARK -> 0;
         };
     }
@@ -75,7 +76,7 @@ public record OverheadTravel(Phase phase, int column, int span, int origin) {
             case PICK, OUT -> column == span ? new OverheadTravel(Phase.LOWER, column, span)
                     : new OverheadTravel(Phase.OUT, column + 1, span, origin);
             case LOWER -> new OverheadTravel(Phase.OPEN, column, span);
-            case OPEN, BACK -> column == 0 ? new OverheadTravel(Phase.PARK, 0, span)
+            case OPEN, ABORT, BACK -> column == 0 ? new OverheadTravel(Phase.PARK, 0, span)
                     : new OverheadTravel(Phase.BACK, column - 1, span);
             case PARK -> HOME;
         };
@@ -103,12 +104,26 @@ public record OverheadTravel(Phase phase, int column, int span, int origin) {
         return stop ? t * (1 + t - t * t) : t;
     }
 
+    // A pickup is one paid stroke shared by the clamp and the winding drum.
+    // Never lift before the grip has landed, or pull away from a full bin.
+    private static final float CLAMP = .24F;
+
+    public float grip(float progress) {
+        float clamp = smooth(Math.clamp(progress / CLAMP, 0, 1));
+        return switch (phase) {
+            case PICK -> clamp;
+            case OPEN -> 1 - clamp;
+            default -> loaded() ? 1 : 0;
+        };
+    }
+
     public float lowered(float progress) {
-        float t = smooth(Math.clamp(progress, 0, 1));
+        float t = Math.clamp(progress, 0, 1);
         return switch (phase) {
             case HOME -> 1;
-            case PICK, OPEN, RELEASE -> 1 - t;
-            case LOWER, PARK, DESCEND -> t;
+            case PICK, OPEN -> 1 - smooth(Math.max(0, (t - CLAMP) / (1 - CLAMP)));
+            case RELEASE, ABORT -> 1 - smooth(t);
+            case LOWER, PARK, DESCEND -> smooth(t);
             case OUT, BACK, SEEK -> 0;
         };
     }

@@ -8,6 +8,7 @@ import io.github.tki_sor.veilmatics.server.JigTableEntity;
 import io.github.tki_sor.veilmatics.server.LocatorTableEntity;
 import io.github.tki_sor.veilmatics.server.TransferTrayBlock;
 import io.github.tki_sor.veilmatics.server.TransferTrayEntity;
+import io.github.tki_sor.veilmatics.simulation.FittingMotion;
 import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -50,6 +51,8 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
         float turn, carriage, quota;
         float slide, dx, dy, dz, yaw;
         boolean near, jig, locating, coupled;
+        SolidView eye = SolidView.RELATIVE;
+        FittingMotion.Pose head;
     }
 
     @Override public State createRenderState() { return new State(); }
@@ -67,6 +70,15 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
         state.turn = -tray.getBlockState().getValue(TransferTrayBlock.FACE).toYRot();
         var jig = tray instanceof JigTableEntity table ? table : null;
         var station = tray instanceof LocatorTableEntity body ? body : null;
+        if (jig != null || station != null) {
+            var normal = tray.getBlockState().getValue(TransferTrayBlock.FACE);
+            var right = normal.getCounterClockWise();
+            double x = 16 * (camera.x - pos.getX() - .5);
+            double z = 16 * (camera.z - pos.getZ() - .5);
+            state.eye = new SolidView(x * right.getStepX() + z * right.getStepZ(),
+                    16 * (camera.y - pos.getY()) - (jig == null ? 6 : 8),
+                    x * normal.getStepX() + z * normal.getStepZ());
+        }
         if (station != null) {
             state.locating = true;
             state.issue = station.issue();
@@ -96,7 +108,13 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
             }
             state.jig = true;
             state.issue = jig.issue();
-            state.carriage = jig.carriage(level.getGameTime(), partial);
+            int stencil = 0;
+            for (int slot = 0; slot < TransferTrayEntity.SLOTS; ++slot) {
+                if (jig.print(slot) != Items.AIR) stencil |= 1 << slot;
+            }
+            state.head = FittingMotion.sample(stencil, jig.carriage(level.getGameTime(), partial),
+                    (float) jig.charge() / JigTableEntity.WORK_J,
+                    (level.getGameTime() - jig.stamp() + partial) / JigTableEntity.STEP, age / JigTableEntity.STEP);
             state.quota = jig.dialGoal() == 0 ? -1 : (float) jig.dialFilled() / jig.dialGoal();
             state.tint = switch (jig.phase()) {
                 case SENT, WORK, FILLED -> 0xFF83F4CA;
@@ -132,42 +150,22 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
         poses.translate(.5F, state.jig ? .5F : state.locating ? .375F : 0F, .5F);
         poses.scale(.0625F, .0625F, .0625F);
         poses.rotateDegrees(Axis.YP, state.turn);
-        if (state.locating) {
-            float gap = 7.18F - .95F * state.carriage;
+        if (state.locating || state.jig) {
+            var eye = state.eye;
             boolean near = state.near;
-            collector.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (m, out) -> {
-                // Both stops move an equal distance and centre the loaded die.
-                for (int side = -1; side <= 1; side += 2) {
-                    float x = side * gap;
-                    LiquidMesh.volume(m, out, light, x - .63F, 3.91F, -5.83F, x + .63F, 4.97F, 5.83F,
-                            0xFFCD8553, 0xFF955035, 0xFF452A2E);
-                    if (near) for (int i = -1; i <= 1; ++i) {
-                        float z = i * 4;
-                        LiquidMesh.volume(m, out, light, x - .76F, 4.93F, z - .98F,
-                                x + .76F, 5.59F, z + .98F, 0xFFF3B975, 0xFFBB6840, 0xFF784337);
-                        LiquidMesh.volume(m, out, light, x - .28F, 5.57F, z - .27F,
-                                x + .28F, 5.7F, z + .27F, 0xFF54697A, 0xFF41566A, 0xFF1B2434);
-                    }
-                }
-                LiquidMesh.volume(m, out, light, -2.9F, 3.98F, 6.73F, 2.9F, 4.18F, 7.38F,
-                        tint, tint, 0xFF203040);
-            });
+            if (state.locating) {
+                float gap = 7.18F - .95F * state.carriage;
+                collector.submitCustomGeometry(poses, RenderTypes.entitySolid(PressBridge.ATLAS), (m, out) ->
+                        PressBridge.jaws(m, out, light, eye, gap, near, tint));
+            } else {
+                var spindle = state.head;
+                collector.submitCustomGeometry(poses, RenderTypes.entitySolid(PressBridge.ATLAS), (m, out) ->
+                        PressBridge.gantry(m, out, light, eye, spindle, near, tint));
+            }
         }
         if (state.jig) {
-            float travel = state.carriage * 13.6F - 6.8F, quota = state.quota;
-            boolean near = state.near;
+            float quota = state.quota;
             collector.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (m, out) -> {
-                // Crosshead rides on the two steel edges. It only advances
-                // as real work is paid, and recoils on a completed batch.
-                LiquidMesh.volume(m, out, light, -7.7F, 6.97F, travel - .54F, 7.7F, 7.93F, travel + .54F,
-                        0xFFB5C1BC, 0xFF526B7A, 0xFF1A303D);
-                for (int side = -1; side <= 1; side += 2) {
-                    float x = side * 7.02F;
-                    LiquidMesh.volume(m, out, light, x - .8F, 3.95F, travel - 1.07F,
-                            x + .8F, 8.28F, travel + 1.07F, 0xFFDE995C, 0xFFAD603C, 0xFF502F30);
-                    if (near) LiquidMesh.volume(m, out, light, x - .5F, 8.25F, travel - .42F,
-                            x + .5F, 8.52F, travel + .42F, tint, tint, 0xFF303F4F);
-                }
                 if (quota >= 0) {
                     LiquidMesh.volume(m, out, light, -4.92F, 1.13F, 7.96F, 4.92F, 2F, 8.03F,
                             0xFF3C505C, 0xFF162431, 0xFF12202D);

@@ -1,0 +1,13 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "stock": "veilmatics:block/runway_stock",
+    "particle": "#stock"
+  },
+  "elements": [
+    {"from": [0, 14, 5], "to": [3, 15.5, 11], "faces": {"up": {"texture": "#stock", "uv": [0, 8, 16, 9]}, "down": {"texture": "#stock", "uv": [0, 6, 16, 7]}, "west": {"texture": "#stock", "uv": [0, 2, 16, 3]}, "south": {"texture": "#stock", "uv": [0, 0, 16, 3]}, "north": {"texture": "#stock", "uv": [0, 0, 16, 3]}}},
+    {"from": [0, 13.75, 5.625], "to": [2.375, 14, 10.375], "faces": {"down": {"texture": "#stock", "uv": [0, 6, 16, 7]}, "west": {"texture": "#stock", "uv": [0, 6, 16, 7]}, "east": {"texture": "#stock", "uv": [0, 6, 16, 7]}, "south": {"texture": "#stock", "uv": [0, 6, 16, 7]}, "north": {"texture": "#stock", "uv": [0, 6, 16, 7]}}},
+    {"from": [0.875, 15.5, 6.125], "to": [1.75, 15.875, 7.0], "faces": {"up": {"texture": "#stock", "uv": [0, 7, 16, 8]}, "west": {"texture": "#stock", "uv": [0, 9, 16, 10]}, "east": {"texture": "#stock", "uv": [0, 9, 16, 10]}, "south": {"texture": "#stock", "uv": [0, 9, 16, 10]}, "north": {"texture": "#stock", "uv": [0, 9, 16, 10]}}},
+    {"from": [0.875, 15.5, 9.25], "to": [1.75, 15.875, 10.125], "faces": {"up": {"texture": "#stock", "uv": [0, 7, 16, 8]}, "west": {"texture": "#stock", "uv": [0, 9, 16, 10]}, "east": {"texture": "#stock", "uv": [0, 9, 16, 10]}, "south": {"texture": "#stock", "uv": [0, 9, 16, 10]}, "north": {"texture": "#stock", "uv": [0, 9, 16, 10]}}}
+  ]
+}

@@ -757,11 +757,13 @@ def check_blockstates():
                  if collect else ("crane_stop_receipt" if triggered else "crane_stop_idle"),
                  y=90 if axis == "x" else 0)
     ], axis=("x", "z"), triggered=boolean, collect=boolean)
-    compare("crane_rail", lambda axis, low_end, high_end: [
+    compare("crane_rail", lambda axis, low_end, high_end, low_seat, high_seat: [
         rotation("crane_rail", y=90 if axis == "x" else 0),
         *([rotation("crane_rail_stop", y=270 if axis == "x" else 0)] if low_end else []),
         *([rotation("crane_rail_stop", y=90 if axis == "x" else 180)] if high_end else []),
-    ], axis=("x", "z"), low_end=boolean, high_end=boolean)
+        *([rotation("crane_rail_seat", y=90 if axis == "x" else 0)] if low_seat else []),
+        *([rotation("crane_rail_seat", y=270 if axis == "x" else 180)] if high_seat else []),
+    ], axis=("x", "z"), low_end=boolean, high_end=boolean, low_seat=boolean, high_seat=boolean)
     compare("mill_floor", lambda: [rotation("mill_floor")])
     compare("bay_panel", lambda facing: [rotation("bay_panel_" + facing)], facing=DIRECTIONS)
     compare("pier_column", lambda foot, capital, waterlogged, **sides: [

@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.client;
 
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.client.WorkshopPlan.Cell;
 import io.github.tki_sor.veilmatics.client.WorkshopPlan.Status;
 import io.github.tki_sor.veilmatics.server.ConveyorGeometry;
@@ -12,10 +13,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /// The preview is a transfer stencil: a square heel, a continuous chalk stripe and
@@ -36,8 +37,7 @@ final class BeltGhost {
                 || Minecraft.getInstance().isPaused() || !WorkshopDock.visible()
                 || !CameraController.projectionReady()) return false;
         var cells = WorkshopPlan.preview();
-        return !cells.isEmpty() && cells.getFirst().state().is(
-                io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.BELT.get());
+        return !cells.isEmpty() && cells.getFirst().state().is(ContentRegistry.BELT.get());
     }
 
     private static Vec3 top(Cell tile) {
@@ -57,9 +57,8 @@ final class BeltGhost {
         var front = lip(cell, exit, false);
         var tip = back.lerp(front, .93);
         var root = back.lerp(front, .53);
-        stroke(back.lerp(front, .07), tip, IVORY, 3);
-        stroke(root.relative(exit.getClockWise(), .23), tip, SEA, 4);
-        stroke(root.relative(exit.getCounterClockWise(), .23), tip, SEA, 4);
+        stroke(back.lerp(front, .07), root, IVORY, 3);
+        nib(exit.getClockWise(), root, tip, .27, SEA);
     }
 
     static void draw(List<Cell> run, int i, int rgb) {
@@ -83,8 +82,8 @@ final class BeltGhost {
                 GizmoStyle.strokeAndFill(ink, bad || first || last ? 2.2f : 1.35f,
                         withAlpha(steel, bad ? 102 : first || last ? 68 : 42))).setAlwaysOnTop();
         if (bad) {
-            stroke(centre.add(-.27,0,-.27), centre.add(.27,0,.27), ERROR, 3);
-            stroke(centre.add(.27,0,-.27), centre.add(-.27,0,.27), ERROR, 3);
+            stroke(centre.add(-.27,0,-.27), centre.add(.27,0,.27), 0xffffd2ab, 4);
+            stroke(centre.add(.27,0,-.27), centre.add(-.27,0,.27), 0xffffd2ab, 4);
             return;
         }
         if (first) stroke(start.relative(entry.getClockWise(), -.28), start.relative(entry.getClockWise(), .28), HONEY, 3.5f);
@@ -94,25 +93,31 @@ final class BeltGhost {
             stroke(start, before, IVORY, 2.1f);
             stroke(before, after, IVORY, 2.1f);
             stroke(after, end, IVORY, 2.1f);
-        } else stroke(start, end, steel, 1.75f);
+        } else stroke(start, end, last ? IVORY : steel, first || last ? 3.5f : 1.8f);
         if (last || first || turn || grade != Slope.FLAT || i % 4 == 0) {
             var tip = end.lerp(centre, last ? .02 : turn ? .1 : .48);
             var base = tip.lerp(centre, turn ? .69 : .97);
             if (last || first) base = tip.lerp(centre, .83);
             double wing = last || first ? .24 : .17;
             int arrow = last ? IVORY : grade != Slope.FLAT ? HONEY : SEA;
-            stroke(base.relative(right, -wing), tip, arrow, 3);
-            stroke(base.relative(right, wing), tip, arrow, 3);
+            nib(right, base, tip, wing, arrow);
         }
     }
 
     private static int withAlpha(int rgb, int alpha) { return rgb & 0xffffff | alpha << 24; }
 
     private static void stroke(Vec3 a, Vec3 b, int color, float width) {
-        // Draw the core first: gizmos share a depth-writing line layer.
-        // At equal depth the first sample wins, so the rim may not cover it.
-        Gizmos.line(a, b, color, width).setAlwaysOnTop();
-        Gizmos.line(a, b, SHADE, width + 2).setAlwaysOnTop();
+        // Equal-depth wide and narrow lines can alternate fragments in
+        // the terrain pass. Use a single strip, offset from the wash.
+        Gizmos.line(a.add(0, .014, 0), b.add(0, .014, 0), color, width).setAlwaysOnTop();
+    }
+
+    private static void nib(Direction right, Vec3 base, Vec3 tip, double width, int color) {
+        var a = base.add(0, .03, 0);
+        var b = tip.add(0, .03, 0);
+        Gizmos.rect(a.relative(right, -width), a.relative(right, width),
+                b.relative(right, .014), b.relative(right, -.014),
+                GizmoStyle.strokeAndFill(SHADE, 1.6f, color)).setAlwaysOnTop();
     }
 
     private static Component word(String key) { return Component.translatable("belt.veilmatics." + key); }
@@ -145,6 +150,14 @@ final class BeltGhost {
             var spot = view.project(top(path.get(issue.index())));
             tag(g, space, spot, BeltDrawing.problem(), ERROR, 13);
             if (spot != null) pointer = spot;
+        } else {
+            for (var cell : path) {
+                if (cell.status() != Status.BLOCKED) continue;
+                var spot = view.project(top(cell));
+                tag(g, space, spot, word("blocked"), ERROR, 13);
+                if (spot != null) pointer = spot;
+                break;
+            }
         }
         if (!one) {
             if (issue.index() != 0) tag(g, space, in, word("entry"), HONEY, 9);
@@ -152,15 +165,37 @@ final class BeltGhost {
         }
         if (pointer == null || WorkshopPlan.confirmed() || !CameraController.worldPointer()) return;
         var keys = new ArrayList<Cap>(4);
+        // A live belt is a possible starting pin, never another purchase.
+        if (one && first.status() == Status.BUILT) {
+            if (CameraController.planning() && WorkshopPlan.anchorCount() == 0)
+                key(keys, ClientEntry.ANCHOR, "auto", SEA);
+            else if (WorkshopPlan.anchorCount() > 0) key(keys, ClientEntry.CLEAR, "cancel", IVORY);
+            strip(g, space, pointer, keys, view);
+            return;
+        }
         if (!one) key(keys, ClientEntry.REVERSE, "reverse", HONEY);
-        key(keys, ClientEntry.AXIS, one ? "turn" : "bend", SEA);
+        if (one || WorkshopPlan.canBend()) key(keys, ClientEntry.AXIS, one ? "turn" : "bend", SEA);
         if (one && CameraController.planning()) key(keys, ClientEntry.ANCHOR, "pin", IVORY);
-        if (!WorkshopPlan.invalidBelt() && !WorkshopPlan.overflow()) {
+        if (!WorkshopPlan.invalidBelt() && !WorkshopPlan.overflow()
+                && WorkshopPlan.count(Status.READY) != 0) {
             if (CameraController.planning()) key(keys, ClientEntry.CONFIRM, "confirm", IVORY);
             else key(keys, Minecraft.getInstance().options.keyUse, "place", IVORY);
         }
         key(keys, ClientEntry.CLEAR, "cancel", 0xffbed1cd);
-        strip(g, space, pointer, keys);
+        strip(g, space, pointer, keys, view);
+    }
+
+    private static void avoidPlayer(FactorySpace space, PlantProjection view) {
+        var player = Minecraft.getInstance().player;
+        if (player != null && CameraController.bodyVisible()) {
+            var foot = view.project(player.position());
+            var head = view.project(player.getEyePosition());
+            if (foot != null && head != null) {
+                int radius = Math.clamp(Math.abs(head.y() - foot.y()) / 2 + 3, 8, 27);
+                space.reserve(Math.min(foot.x(), head.x()) - radius, Math.min(foot.y(), head.y()) - radius,
+                        Math.abs(head.x() - foot.x()) + 2*radius + 1, Math.abs(head.y() - foot.y()) + 2*radius + 1);
+            }
+        }
     }
 
     private static void tag(GuiGraphicsExtractor g, FactorySpace space, PlantProjection.Point point,
@@ -168,7 +203,11 @@ final class BeltGhost {
         if (point == null) return;
         var font = Minecraft.getInstance().font;
         int w = font.width(title) + 11;
+        int mark = space.mark();
+        var view = PlantProjection.current(g);
+        if (view != null) avoidPlayer(space, view);
         var b = space.place(point.x(), point.y(), w, 14, gap);
+        space.rollback(mark);
         if (b == null) return;
         int x = b.x(), y = b.y();
         FactoryLabels.leader(g, space, b, point.x(), point.y(), color);
@@ -178,8 +217,11 @@ final class BeltGhost {
         space.reserve(b);
     }
 
-    private static void strip(GuiGraphicsExtractor g, FactorySpace space, PlantProjection.Point near, List<Cap> keys) {
+    private static void strip(GuiGraphicsExtractor g, FactorySpace space, PlantProjection.Point near,
+                              List<Cap> keys, PlantProjection view) {
         if (keys.isEmpty()) return;
+        int mark = space.mark();
+        avoidPlayer(space, view);
         int width = 6;
         for (var key : keys) width += key.size;
         var b = space.place(near.x(), near.y(), width, 17, 21);
@@ -195,10 +237,13 @@ final class BeltGhost {
             if (two != null) b = two;
             else split = keys.size();
         }
+        space.rollback(mark);
         if (b == null) return;
         var font = Minecraft.getInstance().font;
         int x = b.x() + 4, y = b.y() + 4;
-        g.fill(b.x(), b.y(), b.right(), b.bottom(), 0xec0c1b21);
+        g.fill(b.x()+1, b.y(), b.right()-1, b.bottom(), 0xdf0c1b21);
+        g.fill(b.x(), b.y()+1, b.x()+1, b.bottom()-1, 0xaf0c1b21);
+        g.fill(b.right()-1, b.y()+1, b.right(), b.bottom()-1, 0xaf0c1b21);
         for (int i = 0; i < keys.size(); i++) {
             if (i == split) {
                 x = b.x() + 4;
