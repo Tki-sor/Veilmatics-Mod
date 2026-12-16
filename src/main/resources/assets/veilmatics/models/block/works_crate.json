@@ -1,0 +1,58 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/works_crate_side",
+    "side": "veilmatics:block/works_crate_side",
+    "rim": "veilmatics:block/works_crate_cap",
+    "face": "veilmatics:block/works_crate_lid",
+    "rib": "veilmatics:block/workshop_steel"
+  },
+  "elements": [
+    {"from": [0, 0, 0], "to": [16, 16, 16],
+      "faces": {
+        "up": {"texture": "#rim", "uv": [0, 0, 16, 16], "cullface": "up"},
+        "down": {"texture": "#rim", "uv": [0, 0, 16, 16], "cullface": "down"},
+        "east": {"texture": "#side", "uv": [0, 0, 16, 16], "cullface": "east"},
+        "south": {"texture": "#side", "uv": [0, 0, 16, 16], "cullface": "south"},
+        "west": {"texture": "#side", "uv": [0, 0, 16, 16], "cullface": "west"}
+      }
+    },
+    {"from": [0, 0, 0], "to": [16, 2, 1.125],
+      "faces": {
+        "north": {"texture": "#face", "uv": [0, 14, 16, 16], "cullface": "north"},
+        "up": {"texture": "#rib", "uv": [1, 1, 15, 2]}
+      }
+    },
+    {"from": [0, 14, 0], "to": [16, 16, 1.125],
+      "faces": {
+        "north": {"texture": "#face", "uv": [0, 0, 16, 2], "cullface": "north"},
+        "down": {"texture": "#rib", "uv": [1, 1, 15, 2]}
+      }
+    },
+    {"from": [0, 2, 0], "to": [2, 14, 1.125],
+      "faces": {
+        "north": {"texture": "#face", "uv": [14, 2, 16, 14], "cullface": "north"},
+        "east": {"texture": "#rib", "uv": [1, 1, 2, 15]}
+      }
+    },
+    {"from": [14, 2, 0], "to": [16, 14, 1.125],
+      "faces": {
+        "north": {"texture": "#face", "uv": [0, 2, 2, 14], "cullface": "north"},
+        "west": {"texture": "#rib", "uv": [1, 1, 2, 15]}
+      }
+    },
+    {"from": [2, 2, 1.125], "to": [14, 14, 2.125],
+      "faces": {
+        "north": {"texture": "#face", "uv": [2, 2, 14, 14], "cullface": "north"}
+      }
+    },
+    {"from": [5, 2, 0.125], "to": [11, 5, 1.125],
+      "faces": {
+        "north": {"texture": "#face", "uv": [5, 11, 11, 14], "cullface": "north"},
+        "up": {"texture": "#face", "uv": [5, 11, 11, 12]},
+        "east": {"texture": "#face", "uv": [5, 12, 6, 15]},
+        "west": {"texture": "#face", "uv": [10, 12, 11, 15]}
+      }
+    }
+  ]
+}

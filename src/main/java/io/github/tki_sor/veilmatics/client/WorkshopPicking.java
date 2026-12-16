@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.client;
 
+import io.github.tki_sor.veilmatics.server.WorksCrateBlock;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.ShaftElbowBlock;
 import net.minecraft.client.Camera;
@@ -10,7 +11,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
@@ -88,7 +88,7 @@ public final class WorkshopPicking {
                 boolean bridge = held.is(ContentRegistry.HEAT_BRIDGE_ITEM.get());
                 boolean drive = drivePart(held, face, player.getDirection());
                 boolean collector = held.is(ContentRegistry.AMETHYST_COLLECTOR_ITEM.get());
-                boolean vessel = held.is(Items.BARREL) || PlanPlacement.emptyCauldron(held);
+                boolean vessel = WorksCrateBlock.accepts(held) || PlanPlacement.emptyCauldron(held);
                 if (!hit.isInside() && face.getAxis().isHorizontal()
                         && (sensor || bridge || drive || collector || vessel || PlanPlacement.powerPart(held))) {
                     var base = level.getBlockState(target);

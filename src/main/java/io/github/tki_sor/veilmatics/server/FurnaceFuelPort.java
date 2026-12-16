@@ -9,7 +9,6 @@ import net.minecraft.world.inventory.AbstractFurnaceMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.entity.FurnaceBlockEntity;
@@ -70,7 +69,7 @@ final class FurnaceFuelPort {
         var below = receiver.below();
         if (!TransportBlockEntity.available(level, below)) return null;
         var state = level.getBlockState(below);
-        if (!state.is(Blocks.BARREL) || !TransportBlockEntity.lockedChute(level, below.below(), Items.BUCKET)
+        if (!WorksCrateBlock.accepts(state) || !TransportBlockEntity.lockedChute(level, below.below(), Items.BUCKET)
                 || !(MechanicalPressBlock.inventoryAtActivePort(level, below, state) instanceof BarrelBlockEntity box)
                 || box.getClass() != BarrelBlockEntity.class || box.getLevel() != level
                 || !box.getBlockPos().equals(below)) return null;

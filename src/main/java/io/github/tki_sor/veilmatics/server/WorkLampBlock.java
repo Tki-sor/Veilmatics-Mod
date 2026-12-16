@@ -22,7 +22,7 @@ import org.jspecify.annotations.Nullable;
 
 /// A signal shuts the shade. A normal daylight detector therefore lights a yard after dusk
 /// without a per-lamp ticker, power graph edge, or block entity.
-public final class WorkLampBlock extends Block {
+public sealed class WorkLampBlock extends Block permits InsetLampBlock {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.FACING;
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
     private static final Map<Direction, VoxelShape> SHAPES = Shapes.rotateAll(

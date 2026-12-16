@@ -286,7 +286,7 @@ public final class AmethystCollectorBlock extends Block implements PowerProbeIte
 
         var port = level.getBlockState(outlet);
         boolean shared = TransportBlockEntity.paired(port);
-        if (!port.is(Blocks.BARREL) && !shared) return Phase.OUTLET;
+        if (!WorksCrateBlock.accepts(port) && !shared) return Phase.OUTLET;
         Container box;
         if (!shared && intent != Intent.HARVEST) {
             if (viewer == null || !canInspect(level, outlet, viewer)) return Phase.OUTLET_UNKNOWN;
@@ -365,7 +365,7 @@ public final class AmethystCollectorBlock extends Block implements PowerProbeIte
             if (chest == null || !chest.visible(level, viewer)) return "growth_unknown";
             return reserveShards(level, box) == null ? "growth_full" : null;
         }
-        if (!port.is(Blocks.BARREL))
+        if (!WorksCrateBlock.accepts(port))
             return intake == Direction.UP ? "growth_bottom" : "growth_top";
         var box = visibleBarrel(level, target, port, viewer);
         if (box == null) return "growth_unknown";

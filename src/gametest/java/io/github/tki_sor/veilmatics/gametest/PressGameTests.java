@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.gametest;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.WorkshopMeter;
 import io.github.tki_sor.veilmatics.server.AlloyFurnaceBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.MachinePorts;
@@ -17,6 +18,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestData;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -93,6 +95,10 @@ public final class PressGameTests {
                     test.assertBlockProperty(press, MechanicalPressBlock.PROGRESS, PressRule.READY);
                     test.assertValueEqual(input.countItem(Items.IRON_INGOT), 7, "堵塞时不能继续扣料");
                     test.assertValueEqual(output.countItem(Items.STONE), 64 * output.getContainerSize(), "堵塞时不得覆盖物品");
+                    var meter = WorkshopMeter.read(test.getLevel(), test.absolutePos(press));
+                    test.assertValueEqual(meter.itemId(), Item.getId(ContentRegistry.IRON_PLATE.get()), "压床识别铁板");
+                    test.assertValueEqual(meter.watts(), -1, "不为轴驱压床捏造电表");
+                    test.assertValueEqual(meter.items(), 0, "完成待交不计产出");
                     output.clearContent();
                 })
                 .thenWaitUntil(() -> test.assertValueEqual(output.countItem(ContentRegistry.IRON_PLATE.get()), 8, "应产出八张铁板"))
@@ -100,6 +106,15 @@ public final class PressGameTests {
                     test.assertContainerEmpty(press.south());
                     test.assertBlockProperty(press, MechanicalPressBlock.PROGRESS, PressRule.EMPTY);
                     test.assertValueEqual(output.countItem(ContentRegistry.IRON_PLATE.get()), 8, "停机后不得重复交付");
+                    var meter = WorkshopMeter.read(test.getLevel(), test.absolutePos(press));
+                    test.assertValueEqual(meter.sampleTicks(), 80, "连续压床覆盖四秒");
+                    test.assertValueEqual(meter.items(), 2, "四秒仅包含近两件，不把总库存当产量");
+                    test.assertValueEqual(meter.batches(), 2, "一批一张，不把冲次算作件数");
+                    test.setBlock(press, Blocks.AIR);
+                    test.setBlock(press, ContentRegistry.MECHANICAL_PRESS.get());
+                    var replaced = WorkshopMeter.read(test.getLevel(), test.absolutePos(press));
+                    test.assertValueEqual(replaced.items(), 0, "原位换机不继承旧产量");
+                    test.assertValueEqual(replaced.sampleTicks(), 0, "换机后重新计时");
                 })
                 .thenSucceed();
     }
@@ -222,6 +237,10 @@ public final class PressGameTests {
                 .thenExecuteAfter(35, () -> {
                     test.assertBlockProperty(press, MechanicalPressBlock.PROGRESS, PressRule.EMPTY);
                     test.assertValueEqual(riding(test, landing).getCount(), 1, "堵板未重复");
+                    var meter = WorkshopMeter.read(test.getLevel(), test.absolutePos(press));
+                    test.assertValueEqual(meter.items(), 1, "交到带上即完成，不等入仓");
+                    test.assertValueEqual(WorkshopMeter.read(test.getLevel(), test.absolutePos(press)), meter,
+                            "重复选中不产生重复交付");
                     test.assertTrue(riding(test, intake).is(Items.IRON_INGOT), "入口留锭");
                     test.assertValueEqual(input.countItem(Items.IRON_INGOT), 2, "未额外扣锭");
                     output.clearContent();

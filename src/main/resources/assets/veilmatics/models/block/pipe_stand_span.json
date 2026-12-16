@@ -1,0 +1,37 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "veilmatics:block/workshop_steel",
+    "workshop_steel": "veilmatics:block/workshop_steel",
+    "shaft_core": "veilmatics:block/shaft_core"
+  },
+  "elements": [
+    {"from": [6.75, 6.75, -4.5], "to": [9.25, 9.25, 0],
+      "faces": {
+        "up": {"uv": [2, 0, 10, 2], "texture": "#workshop_steel", "rotation": 90},
+        "down": {"uv": [0, 3, 4, 4], "texture": "#shaft_core", "rotation": 270},
+        "west": {"uv": [6, 1, 10, 4], "texture": "#workshop_steel"},
+        "east": {"uv": [6, 1, 10, 4], "texture": "#workshop_steel"}
+      }
+    },
+    {"from": [6, 6, -5.125], "to": [10, 10, -4.5],
+      "faces": {
+        "south": {"uv": [4, 4, 12, 6], "texture": "#workshop_steel"},
+        "up": {"uv": [2, 0, 10, 2], "texture": "#workshop_steel"},
+        "down": {"uv": [0, 3, 4, 4], "texture": "#shaft_core"},
+        "west": {"uv": [4, 4, 12, 6], "texture": "#workshop_steel"},
+        "east": {"uv": [4, 4, 12, 6], "texture": "#workshop_steel"}
+      }
+    },
+    {"from": [5.75, 5.75, -5.75], "to": [10.25, 10.25, -5.125],
+      "faces": {
+        "north": {"uv": [0, 3, 4, 4], "texture": "#shaft_core"},
+        "south": {"uv": [0, 3, 4, 4], "texture": "#shaft_core"},
+        "up": {"uv": [0, 3, 4, 4], "texture": "#shaft_core"},
+        "down": {"uv": [0, 3, 4, 4], "texture": "#shaft_core"},
+        "west": {"uv": [0, 3, 4, 4], "texture": "#shaft_core"},
+        "east": {"uv": [0, 3, 4, 4], "texture": "#shaft_core"}
+      }
+    }
+  ]
+}

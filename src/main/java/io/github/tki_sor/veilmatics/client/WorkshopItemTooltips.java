@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.PowerProbeItem;
 import io.github.tki_sor.veilmatics.simulation.BeltTransfer;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
@@ -9,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
@@ -16,6 +18,7 @@ import net.minecraft.world.item.Item;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 import net.neoforged.neoforge.registries.DeferredItem;
 
@@ -56,6 +59,19 @@ public final class WorkshopItemTooltips {
         }
     }
 
+    @SubscribeEvent
+    public static void casingPreview(ScreenEvent.Render.Foreground event) {
+        if (!(event.getScreen() instanceof InventoryScreen pack)) return;
+        var player = Minecraft.getInstance().player;
+        if (player == null || !player.inventoryMenu.getCarried().is(POWER_PROBE.get())) return;
+        var fit = PowerProbeItem.fittingFor(player, pack.getRawHoveredSlot());
+        if (fit == null) return;
+        var g = event.getGuiGraphics();
+        var hint = Component.translatable("tooltip.veilmatics.casing_preview",
+                fit.getHoverName().copy().withColor(0x8cdcc5), fit.getCount()).withColor(PURPOSE);
+        g.setTooltipForNextFrame(hint, g.mouseX(), g.mouseY());
+    }
+
     private static String beltStep(boolean fast) {
         return EngineeringUnits.duration(Electrical.seconds(BeltTransfer.stepTicks(fast)));
     }
@@ -85,9 +101,12 @@ public final class WorkshopItemTooltips {
                 about(SPLITTER_ITEM, "sample"),
                 about(SHAFT_CLUTCH_ITEM),
                 about(SHAFT_ELBOW_ITEM),
+                about(PIPE_STAND_ITEM, "casing"),
                 about(SERVICE_DECK_ITEM),
-                about(GUARD_RAIL_ITEM),
-                about(WORK_LAMP_ITEM, "daylight"),
+                about(GUARD_RAIL_ITEM, "casing"),
+                about(WORK_LAMP_ITEM, "daylight", "casing"),
+                about(INSET_LAMP_ITEM, "casing"),
+                about(WORKS_CRATE_ITEM, "casing"),
                 about(WATER_WHEEL_ITEM),
                 about(MECHANICAL_PRESS_ITEM),
                 about(MOON_INFUSER_ITEM, "mode"),
@@ -111,7 +130,7 @@ public final class WorkshopItemTooltips {
                 about(POWER_ACCUMULATOR_ITEM, "reserve"),
                 about(STOCK_SENSOR_ITEM, "threshold"),
                 about(MOON_CELL_GENERATOR_ITEM, "return"),
-                about(POWER_PROBE, "pin", "trace"),
+                about(POWER_PROBE, "pin", "trace", "casing"),
                 about(METERED_FEEDER_ITEM, "sample"),
                 about(ELECTRIC_MOTOR_ITEM),
                 about(AMETHYST_COLLECTOR_ITEM, "setup"),

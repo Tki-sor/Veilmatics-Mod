@@ -20,7 +20,7 @@ CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "powered_mine", "power_accu
           "ridge_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "surge_tank",
           "service_deck", "guard_rail", "work_lamp")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
-PLACEMENT_VARIANTS = ()
+PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand")
 BLOCKS = (*CRAFTED_BLOCKS, *PLACEMENT_VARIANTS)
 ITEMS = ("iron_plate", "moon_steel", "steel_plate", "moon_cell", "charged_moon_cell", "moon_drive", "etched_crystal",
          "arcane_chip", "resonant_flux", "geologic_sampler", "power_probe")
@@ -418,6 +418,10 @@ def check_blockstates():
     ], span=boolean, joint=("auto", "sealed", "along_x", "along_y", "along_z", *(f"skip_{side}" for side in branches)),
             **{side: boolean for side in branches})
     compare("surge_tank", lambda: [rotation("surge_tank")])
+    compare("pipe_stand", lambda facing, seat, waterlogged: [
+        rotation("pipe_stand", *branches[facing]),
+        *([] if seat == "none" else [rotation("pipe_stand_" + seat, *branches[facing])]),
+    ], facing=branches, seat=("none", "span", "band", "fitting", "cap"), waterlogged=boolean)
     compare("service_deck", lambda axis, waterlogged: [rotation("service_deck", 0, 90 if axis == "x" else 0)],
             axis=("z", "x"), waterlogged=boolean)
     compare("guard_rail", lambda waterlogged, **sides: [
@@ -426,6 +430,10 @@ def check_blockstates():
     ], waterlogged=boolean, **{side: boolean for side in DIRECTIONS})
     compare("work_lamp", lambda facing, lit: [rotation("work_lamp" if lit else "work_lamp_closed", *branches[facing])],
             facing=branches, lit=boolean)
+    compare("inset_lamp", lambda facing, lit: [rotation("inset_lamp" if lit else "inset_lamp_closed", *branches[facing])],
+            facing=branches, lit=boolean)
+    compare("works_crate", lambda facing, open: [rotation("works_crate_open" if open else "works_crate", *branches[facing])],
+            facing=branches, open=boolean)
     check_cable()
     checked.add("power_cable")
     count += 64

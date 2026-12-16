@@ -411,7 +411,7 @@ public final class SluiceBlock extends Block implements PowerProbeItem.LocalRead
             var box = MechanicalPressBlock.inventory(level, outlet);
             if (box == null) {
                 var target = level.getBlockState(outlet);
-                phase = target.is(Blocks.CHEST) || target.is(Blocks.BARREL) ? "unavailable" : "output";
+                phase = target.is(Blocks.CHEST) || WorksCrateBlock.accepts(target) ? "unavailable" : "output";
             } else {
                 var output = MechanicalPressBlock.findOutput(box, nugget);
                 if (output == null) phase = "full";

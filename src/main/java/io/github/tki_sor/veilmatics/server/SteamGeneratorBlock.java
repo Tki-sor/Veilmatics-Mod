@@ -298,7 +298,7 @@ public final class SteamGeneratorBlock extends Block implements PowerProbeItem.L
             tank = MechanicalPressBlock.inventory(level, inlet);
             if (tank == null) {
                 var rear = level.getBlockState(inlet);
-                if (rear.is(Blocks.CHEST) || rear.is(Blocks.BARREL)) return Pulse.blocked("unavailable");
+                if (rear.is(Blocks.CHEST) || WorksCrateBlock.accepts(rear)) return Pulse.blocked("unavailable");
                 if (!recycle && supplied && (rear.is(Blocks.WATER_CAULDRON) || rear.is(Blocks.CAULDRON))) {
                     vessel = rear;
                 } else if (inspect && !recycle) {
@@ -356,7 +356,7 @@ public final class SteamGeneratorBlock extends Block implements PowerProbeItem.L
     private static boolean hasBox(ServerLevel level, BlockPos pos) {
         if (!level.isInWorldBounds(pos)) return false;
         BlockState state = level.getBlockState(pos);
-        return state.is(Blocks.CHEST) || state.is(Blocks.BARREL);
+        return state.is(Blocks.CHEST) || WorksCrateBlock.accepts(state);
     }
 
     private static @Nullable SlotChange water(@Nullable Container tank) {
@@ -426,7 +426,7 @@ public final class SteamGeneratorBlock extends Block implements PowerProbeItem.L
         var dest = water.relative(outlet, 2);
         if (!PowerCableBlock.activePosition(level, dest)) return false;
         var state = level.getBlockState(dest);
-        if (!state.is(Blocks.BARREL)
+        if (!WorksCrateBlock.accepts(state)
                 || !(MechanicalPressBlock.inventoryAtActivePort(level, dest, state) instanceof BarrelBlockEntity box)
                 || box.getClass() != BarrelBlockEntity.class || box.getLevel() != level
                 || !dest.equals(box.getBlockPos())) return false;

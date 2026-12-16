@@ -9,7 +9,10 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ClickAction;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -43,6 +46,44 @@ public final class PowerProbeItem extends Item {
 
     public PowerProbeItem(Properties properties) {
         super(properties);
+    }
+
+    /// Change a casing in the player's own pack, never in a container, a
+    /// crafting result or an equipped slot. Named and data-bearing items
+    /// are deliberately not substitutes for blank building stock.
+    @Override
+    public boolean overrideStackedOnOther(ItemStack probe, Slot slot, ClickAction action, Player player) {
+        if (action != ClickAction.SECONDARY || !probe.is(this)) return false;
+        var replacement = fittingFor(player, slot);
+        if (replacement == null) return false;
+        slot.setByPlayer(replacement, slot.getItem());
+        return true;
+    }
+
+    /// Shared by the server action and the cursor preview. The hovered slot
+    /// can disappear on a screen change and a custom inventory may refuse it.
+    public static @Nullable ItemStack fittingFor(Player player, @Nullable Slot slot) {
+        if (slot == null || player.isSpectator()
+                || player.containerMenu != player.inventoryMenu || slot.container != player.getInventory()
+                || !slot.isActive() || slot.getContainerSlot() < 0 || slot.getContainerSlot() >= Inventory.INVENTORY_SIZE
+                || !slot.mayPickup(player)) return null;
+        var source = slot.getItem();
+        var next = alternateCasing(source);
+        if (next == null) return null;
+        var replacement = new ItemStack(next, source.getCount());
+        if (!slot.mayPlace(replacement) || replacement.getCount() > slot.getMaxStackSize(replacement)) return null;
+        return replacement;
+    }
+
+    public static @Nullable Item alternateCasing(ItemStack source) {
+        if (source.isEmpty() || !source.getComponentsPatch().isEmpty()) return null;
+        if (source.is(Items.BARREL)) return ContentRegistry.WORKS_CRATE_ITEM.get();
+        if (source.is(ContentRegistry.WORKS_CRATE_ITEM.get())) return Items.BARREL;
+        if (source.is(ContentRegistry.WORK_LAMP_ITEM.get())) return ContentRegistry.INSET_LAMP_ITEM.get();
+        if (source.is(ContentRegistry.INSET_LAMP_ITEM.get())) return ContentRegistry.WORK_LAMP_ITEM.get();
+        if (source.is(ContentRegistry.GUARD_RAIL_ITEM.get())) return ContentRegistry.PIPE_STAND_ITEM.get();
+        if (source.is(ContentRegistry.PIPE_STAND_ITEM.get())) return ContentRegistry.GUARD_RAIL_ITEM.get();
+        return null;
     }
 
     /// 先于闸刀和机台的普通交互处理，避免测量本身改变线路。
@@ -184,7 +225,7 @@ public final class PowerProbeItem extends Item {
                 || !player.isWithinBlockInteractionRange(top, 0.0) || !server.mayInteract(player, top)
                 || PowerCableBlock.loaded(server, pos) != state) return false;
         var port = server.getBlockState(top);
-        return port.is(Blocks.BARREL)
+        return WorksCrateBlock.accepts(port)
                 && MechanicalPressBlock.inventoryAtActivePort(server, top, port) instanceof BarrelBlockEntity barrel
                 && barrel.getClass() == BarrelBlockEntity.class && barrel.getLevel() == server
                 && top.equals(barrel.getBlockPos()) && barrel.canOpen(player)
@@ -219,7 +260,7 @@ public final class PowerProbeItem extends Item {
         if (!TransportBlockEntity.available(server, pos) || !player.isWithinBlockInteractionRange(pos, 0.0)
                 || !server.mayInteract(player, pos)) return Component.translatable(CRAFTER + "unknown");
         var state = server.getBlockState(pos);
-        if (!state.is(Blocks.BARREL)) return Component.translatable(CRAFTER + "no_barrel");
+        if (!WorksCrateBlock.accepts(state)) return Component.translatable(CRAFTER + "no_barrel");
         if (!(TransportBlockEntity.present(server, pos) instanceof BarrelBlockEntity barrel)
                 || barrel.getType() != BlockEntityTypes.BARREL || barrel.getBlockState() != state
                 || (productSample && (barrel.getClass() != BarrelBlockEntity.class || barrel.getLevel() != server
