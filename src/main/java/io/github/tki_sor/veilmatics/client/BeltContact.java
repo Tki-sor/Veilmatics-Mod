@@ -15,15 +15,15 @@ final class BeltContact {
     private BeltContact() {}
 
     static void take(TransportRenderer.State state, Direction entry, Direction exit, float progress,
-                     boolean turn, boolean running, boolean near) {
+                     boolean turn, boolean running) {
         float yaw = -exit.toYRot();
         if (turn) {
             var incoming = entry.getOpposite();
             yaw = -incoming.toYRot() + progress * (incoming.getClockWise() == exit ? -90F : 90F);
         }
         state.shoeAngle = yaw;
+        state.thicknessOffset += .004F;
         state.shoe = (running ? RunLight.WORK : RunLight.OFF).still();
-        state.fine = near;
     }
 
     /// A missed delivery can be normal at a timed inlet. Require a whole
@@ -43,7 +43,7 @@ final class BeltContact {
         poses.rotateDegrees(Axis.YP, state.shoeAngle);
         collector.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, out) -> {
             // Flush top faces only. No full 3D frame behind a flat item.
-            LiquidMesh.cap(pose, out, world, -.223F, .0025F, -.156F, .223F, .156F, 0xff172831);
+            LiquidMesh.cap(pose, out, world, -.223F, .004F, -.156F, .223F, .156F, 0xff172831);
             if (fine) {
                 LiquidMesh.cap(pose, out, world, -.244F, .005F, -.124F, -.203F, .124F, 0xff445963);
                 LiquidMesh.cap(pose, out, world, .203F, .005F, -.124F, .244F, .124F, 0xff445963);

@@ -3,7 +3,9 @@ package io.github.tki_sor.veilmatics.server;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.HeadDrop;
+import io.github.tki_sor.veilmatics.simulation.StrokeRotor;
 import net.minecraft.core.HolderGetter;
+import org.jspecify.annotations.Nullable;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.level.storage.ValueInput;
@@ -225,9 +227,13 @@ public final class HeadRunnerBlock extends Block implements EnergyBuffer.Host, P
         public int notches() { return Math.ceilDiv(joules() * 8, HeadDrop.CAPACITY_J); }
         public Stage stage() { return stage; }
         public int lastMb(long now) { return now < start + HeadDrop.TICKS && now >= start ? last : 0; }
+        private @Nullable StrokeRotor rotor;
         public float turns(long now, float partial) {
-            float fraction = Math.clamp((now - start + partial) / HeadDrop.TICKS, 0f, 1f);
-            return (rim - last * (1f - fraction)) / 1000f;
+            if (rotor == null) {
+                if (last == 0) return rim / 1000f;
+                rotor = new StrokeRotor();
+            }
+            return rotor.turns(rim, last, 1000, HeadDrop.TICKS, start, now, partial);
         }
         public int stepCount() { return steps; }
         public int earnedUnits() { return earned; }

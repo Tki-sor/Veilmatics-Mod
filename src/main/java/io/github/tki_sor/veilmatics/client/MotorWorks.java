@@ -162,14 +162,17 @@ public final class MotorWorks {
                 it.remove();
                 continue;
             }
-            if (pos.getY() > WorkshopCutaway.ceiling() || pos.distToCenterSqr(camera) > 36*36) continue;
+            double distance = pos.distToCenterSqr(camera);
+            if (pos.getY() > WorkshopCutaway.ceiling() || distance > 45*45) continue;
             float amount = turn.engagement(now, partial);
             if (amount <= .05f) continue;
             float age = now - turn.start + partial;
             float angle = MotorTravel.degrees(turn.before, turn.steps, age);
             float rack = MotorTravel.rack(turn.motor.getValue(ElectricMotorBlock.WORK), turn.steps, age);
             if (frame == null) frame = new Frame();
-            frame.add(event, pos, turn.motor.getValue(ElectricMotorBlock.FACING), Kind.MOTOR, angle, amount, rack);
+            frame.add(event, pos, turn.motor.getValue(ElectricMotorBlock.FACING),
+                    distance > 30*30 ? Kind.PILOT : Kind.MOTOR, angle, amount, rack);
+            if (distance > (19 + PressRule.MAX_SHAFTS) * (19 + PressRule.MAX_SHAFTS)) continue;
             for (int i = 0; i < turn.couplings.size(); ++i) {
                 var link = turn.couplings.get(i);
                 if (!level.hasChunkAt(link.pos) || level.getBlockState(link.pos) != link.state) break;
@@ -188,7 +191,7 @@ public final class MotorWorks {
                 RenderTypes.entitySolid(LiquidMesh.SPRITE), frame::draw);
     }
 
-    private enum Kind { MOTOR, KEYWAY, CLUTCH, CROWN }
+    private enum Kind { MOTOR, PILOT, KEYWAY, CLUTCH, CROWN }
 
     private static final class Frame {
         final ArrayList<Part> parts = new ArrayList<>();
@@ -197,7 +200,7 @@ public final class MotorWorks {
                  float angle, float amount, float rack) {
             var camera = event.getCamera().position();
             double distance = pos.distToCenterSqr(camera);
-            if (distance > (kind == Kind.MOTOR ? 30*30 : 19*19)
+            if (distance > (kind == Kind.MOTOR || kind == Kind.PILOT ? 45*45 : 19*19)
                     || !event.getFrustum().isVisible(new AABB(pos))) return;
             float yaw = switch (facing) {
                 case WEST -> 90;
@@ -237,6 +240,13 @@ public final class MotorWorks {
                     pin.rotateDegrees(Axis.YP, 360f / teeth);
                 }
                 return;
+            }
+            if (kind == Kind.MOTOR || kind == Kind.PILOT) {
+                // The existing terminal cover carries the light. Away from the
+                // camera a paid motor draws this one face instead of a rotor.
+                var lens = RunLight.WORK.still();
+                LiquidMesh.cap(pin, out, lens.light(light), 4.05f, 6.80f, -4.28f, 7.20f, -3.22f, lens.top());
+                if (kind == Kind.PILOT) return;
             }
             if (kind == Kind.MOTOR && close) {
                 /// The follower lifts out of its channel only under torque. The front

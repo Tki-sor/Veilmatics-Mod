@@ -259,6 +259,15 @@ public final class ProcessBuffer extends EnergyBuffer {
         return gaugeWheel.angle(sampleTick, joules(), shaftJ(), age);
     }
 
+    public float turbineAngle(float age) {
+        if (mode() != RUNNING) {
+            gaugeWheel = null;
+            return SteamMotion.radians(io.github.tki_sor.veilmatics.simulation.Electrical.STEAM_W - recipe(), 0, 0);
+        }
+        if (gaugeWheel == null) gaugeWheel = new SteamMotion.Flywheel();
+        return gaugeWheel.turbine(sampleTick, recipe(), shaftJ(), age);
+    }
+
     private @Nullable FlowLog flow;
     private FlowLog flowLog() {
         if (flow == null) flow = new FlowLog();

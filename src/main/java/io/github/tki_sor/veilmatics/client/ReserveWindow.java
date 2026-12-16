@@ -14,15 +14,15 @@ final class ReserveWindow {
         if (fill > 0) {
             float top = ReserveGlass.height(fill);
             LiquidMesh.solid(eye,pose,out,light,.134f,.127f,.134f,.866f,top,.866f,
-                    0xFF4BDDFC,0xFF177FB6,0xFF10457A);
+                    0xFF4AA4BB,0xFF246E98,0xFF1B4768);
             if (joined) TowerWindow.throat(eye,pose,out,light,top);
             else LiquidMesh.solid(eye,pose,out,light,.131f,Math.max(.127f,top-.021f),.131f,.869f,top+.001f,.869f,
-                    0xFF6CE8FC,0xFF39CBEB,0xFF188DCD);
+                    0xFF79C2CE,0xFF54ABBD,0xFF247AA4);
             if (!joined && detailed && eye.y()>top) {
                 // A still surface has a brighter wet edge, not an idle flow animation.
-                LiquidMesh.cap(pose,out,light,.16f,top+.002f,.16f,.84f,.84f,0xFF37A9CD);
-                LiquidMesh.cap(pose,out,light,.231f,top+.003f,.273f,.41f,.30f,0xFF74DBE5);
-                LiquidMesh.cap(pose,out,light,.44f,top+.003f,.273f,.48f,.30f,0xFF96F1F2);
+                LiquidMesh.cap(pose,out,light,.16f,top+.002f,.16f,.84f,.84f,0xFF489DB7);
+                LiquidMesh.cap(pose,out,light,.231f,top+.003f,.273f,.41f,.30f,0xFF8BCCD4);
+                LiquidMesh.cap(pose,out,light,.44f,top+.003f,.273f,.48f,.30f,0xFFBBE1DF);
             }
         }
         if (mark <= 0) return;
@@ -30,9 +30,9 @@ final class ReserveWindow {
         for (int rim = 0; rim < 2; rim++) {
             float start = rim == 0 ? .111f : .875f;
             LiquidMesh.solid(eye,pose,out,light,start,y-.010f,.173f,start+.014f,y+.010f,.827f,
-                    0xFFFFCE72,0xFFF69040,0xFFBB5028);
+                    0xFFE7BC80,0xFFCE8549,0xFF9C5237);
             LiquidMesh.solid(eye,pose,out,light,.173f,y-.010f,start,.827f,y+.010f,start+.014f,
-                    0xFFFFCE72,0xFFF69040,0xFFBB5028);
+                    0xFFE7BC80,0xFFCE8549,0xFF9C5237);
         }
     }
 }

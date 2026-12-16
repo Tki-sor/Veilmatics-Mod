@@ -55,8 +55,10 @@ final class ContactWorks {
         }
         int light = s.lightCoords;
         box(pose, sink, light, eye, x - 1, -.5f, -6, x + 1, .5f, .375f, STRIP, EDGE);
-        box(pose, sink, light, eye, x - 1.5f, -.875f, -8, x + 1.5f, 1, -5.625f,
-                closed >= .95f ? SEALED : OPEN, CAP);
+        boolean conducting = closed >= .95f && (s.lamp & (x < 0 ? 1 : 2)) != 0;
+        var lens = (conducting ? RunLight.WORK : RunLight.OFF).still();
+        box(pose, sink, lens.light(light), eye, x - 1.5f, -.875f, -8, x + 1.5f, 1, -5.625f,
+                conducting ? SEALED : OPEN, CAP);
         if (s.far) return;
         box(pose, sink, light, eye, x - 1.25f, .5f, -4.625f, x + 1.25f, 1.125f, -2.5f, label, DARK);
         if (s.close) box(pose, sink, light, eye, x - .625f, .5f, -1.625f, x + .625f, .875f, -.5f, PIN, EDGE);

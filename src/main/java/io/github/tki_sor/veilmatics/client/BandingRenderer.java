@@ -34,6 +34,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 /// a disconnected second stroke: no client clock drives the machine itself.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 public final class BandingRenderer implements BlockEntityRenderer<BandingEntity, BandingRenderer.State> {
+    private static final float DECK = 5.59F, SAFE = 9.64F, CONTACT = .6F;
     private final ItemModelResolver models;
 
     @SubscribeEvent public static void register(RegisterEvent event) {
@@ -47,12 +48,18 @@ public final class BandingRenderer implements BlockEntityRenderer<BandingEntity,
         final ItemStackRenderState pile = new ItemStackRenderState();
         final ItemStackRenderState label = new ItemStackRenderState();
         Direction facing;
-        BandingEntity.State signal;
-        float close, position, fill, crimp;
+        RunLight.Lens motor, outlet;
+        SolidView eye = SolidView.RELATIVE;
+        float close, squeeze, position, fill, crimp;
         boolean detail, visible, wrapped;
     }
 
     @Override public State createRenderState() { return new State(); }
+
+    private static float ease(float t) {
+        t = Math.clamp(t, 0F, 1F);
+        return t * t * (3 - 2 * t);
+    }
 
     @Override public void extractRenderState(BandingEntity machine, State state, float partial,
                                              Vec3 camera, ModelFeatureRenderer.CrumblingOverlay overlay) {
@@ -64,20 +71,34 @@ public final class BandingRenderer implements BlockEntityRenderer<BandingEntity,
         state.visible = level != null && pos.getY() <= WorkshopCutaway.ceiling();
         if (!state.visible) return;
         state.facing = machine.getBlockState().getValue(BandingBlock.FACING);
-        state.signal = machine.signal();
+        state.eye = SolidView.facing(camera.x() - pos.getX() - .5, camera.y() - pos.getY() - .5,
+                camera.z() - pos.getZ() - .5, state.facing.getStepX(), state.facing.getStepZ());
         state.wrapped = machine.pallet() == ContentRegistry.PARCEL.get();
         double distance = camera.distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5);
         state.detail = distance < 22 * 22;
-        state.crimp = -1;
-        if (machine.clamped() && machine.lastStroke() != Long.MIN_VALUE && distance < 13 * 13 && WorkDust.enabled())
-            state.crimp = level.getGameTime() - machine.lastStroke() + partial - .6F * BandingCycle.TICKS;
-        float age = machine.lastStroke() == Long.MIN_VALUE ? 1 :
-                Math.clamp((level.getGameTime() - machine.lastStroke() + partial) / BandingCycle.TICKS, 0F, 1F);
-        float progress = Math.min(1, age * 1.35F);
-        float eased = progress * progress * (3 - 2 * progress);
-        state.close = machine.clamped() ? eased : 1 - eased;
-        state.position = machine.result() ? 8 - 4.75F * age * age : machine.clamped() ? 8 + 2 * (1 - eased) : 10;
+        long now = level.getGameTime();
+        float ticks = machine.lastStroke() == Long.MIN_VALUE ? BandingCycle.TICKS : now - machine.lastStroke() + partial;
+        float age = Math.clamp(ticks / BandingCycle.TICKS, 0F, 1F);
+        // Seat, crimp, and leave just enough space for the official item
+        // swap. Without the next payment the stop holds, never cycles.
+        state.close = machine.clamped() ? ease((age - .12F) / (CONTACT - .12F)) : 1 - ease(age / .74F);
+        state.squeeze = machine.clamped() ? state.close * (1 - ease((age - .74F) / .26F)) : 0;
+        state.position = machine.result() ? 8 - 4.75F * ease(age)
+                : machine.clamped() ? 8 + 2 * (1 - ease(age / .40F)) : 10;
         state.fill = state.wrapped || machine.result() ? 1 : Math.min(1, (float) machine.quantity() / machine.lot());
+        float crimp = ticks - CONTACT * BandingCycle.TICKS;
+        state.crimp = machine.clamped() && distance < 13 * 13 && crimp >= 0
+                && crimp < WorkDust.WINDOW && WorkDust.enabled() ? crimp : -1;
+        var mode = switch (machine.signal()) {
+            case PAUSED, UNPOWERED -> RunLight.OFF;
+            default -> ticks >= 0 && age < 1 ? RunLight.WORK : RunLight.IDLE;
+        };
+        state.motor = mode.still();
+        state.outlet = switch (machine.signal()) {
+            case BLOCKED -> RunLight.BLOCKED.at(now, partial, pos);
+            case READY -> RunLight.FULL.still();
+            default -> state.motor;
+        };
         Item material = machine.material();
         if (machine.pallet() != Items.AIR) {
             var load = state.wrapped && material != Items.AIR
@@ -98,39 +119,40 @@ public final class BandingRenderer implements BlockEntityRenderer<BandingEntity,
         poses.scale(.0625F, .0625F, .0625F);
         poses.translate(-8, 0, -8);
         int light = state.lightCoords;
-        float y = 11.6F - state.close * 1.98F;
-        float filled = state.detail ? state.fill : 0;
-        int lamp = switch (state.signal) {
-            case READY -> 0xFFFFDA89;
-            case PAUSED, UNPOWERED -> 0xFFF07C57;
-            case CLAMP -> 0xFF94EED0;
-            case GATHERING -> 0xFF5BA9BB;
-            default -> 0xFF375162;
-        };
-        collector.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (m, out) -> {
-            LiquidMesh.volume(m, out, light, 6.78F, y + .7F, 7.24F, 9.22F, 12.72F, 8.76F,
-                    0xFFE1EDF5, 0xFF899EAA, 0xFF3F4C55);
-            LiquidMesh.volume(m, out, light, 3.77F, y, 6.35F, 12.23F, y + .88F, 9.65F,
-                    0xFFFCC179, 0xFFCA743F, 0xFF5D3228);
-            LiquidMesh.volume(m, out, light, 3.9F, y - .4F, 6.88F, 12.1F, y, 9.12F,
-                    0xFF536176, 0xFF314654, 0xFF111922);
-            LiquidMesh.volume(m, out, light, 6.38F, 13.99F, 5.31F, 9.62F, 14.76F, 5.56F,
-                    lamp, lamp, 0xFF1A2330);
-            if (crimp >= 0)
-                WorkDust.CRIMP.drawPixels(m, out, light, 5.92F, 9.504F, 6.24F, Direction.NORTH, crimp);
-            if (filled > 0)
-                LiquidMesh.volume(m, out, light, 3.2F, 1.3F, -.04F, 3.2F + 9.6F * filled, 1.91F, .12F,
-                        lamp, lamp, 0xFF131C2A);
-        });
+        float surface = SAFE - .43F;
         if (!state.pile.isEmpty()) {
             poses.pushPose();
-            poses.translate(8, state.wrapped ? 7.31F : 6.17F, state.position);
-            if (state.wrapped) {
-                poses.scale(6.25F, 6.25F, 6.25F);
-                state.pile.submit(poses, collector, light, OverlayTexture.NO_OVERLAY, 0);
-            } else CarriedPart.hold(state.pile, poses, collector, light, 5.4F, 1.1F, 0);
+            poses.translate(8, DECK, state.position);
+            surface = DECK + CarriedPart.bed(state.pile, poses, collector, light, state.wrapped ? 5.68F : 5.4F,
+                    state.wrapped ? 3.46F : 1.1F, state.wrapped);
             poses.popPose();
         }
+        float y = 11.6F - state.close * (11.6F - SAFE) - state.squeeze * (SAFE - .43F - surface);
+        float contact = surface + .09F;
+        float filled = state.fill;
+        var lamp = state.motor;
+        var tray = state.outlet;
+        var eye = state.eye;
+        boolean close = state.detail;
+        collector.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (m, out) -> {
+            LiquidMesh.solid(eye, m, out, light, 6.78F, y + .7F, 7.24F, 9.22F, 12.72F, 8.76F,
+                    0xFFE1EDF5, 0xFF899EAA, 0xFF3F4C55);
+            LiquidMesh.solid(eye, m, out, light, 3.77F, y, 6.35F, 12.23F, y + .88F, 9.65F,
+                    0xFFFCC179, 0xFFCA743F, 0xFF5D3228);
+            LiquidMesh.solid(eye, m, out, light, 3.9F, y - .4F, 6.88F, 12.1F, y, 9.12F,
+                    0xFF536176, 0xFF314654, 0xFF111922);
+            LiquidMesh.solid(eye, m, out, lamp.light(light), 6.38F, 15.03F, 5.25F, 9.62F, 15.84F, 5.78F,
+                    lamp.top(), lamp.side(), lamp.shade());
+            if (crimp >= 0)
+                WorkDust.CRIMP.drawPixels(m, out, light, 5.92F, contact, 6.76F, Direction.NORTH, crimp);
+            if (filled > 0) {
+                if (eye.y() > 5.98)
+                    LiquidMesh.cap(m, out, tray.light(light), 13.4F, 5.98F, 3.62F - 3.02F * filled,
+                            14.6F, 3.62F, tray.top());
+                if (close) LiquidMesh.solid(eye, m, out, tray.light(light), 3.2F, 1.3F, -.04F,
+                        3.2F + 9.6F * filled, 1.91F, .12F, tray.top(), tray.side(), tray.shade());
+            }
+        });
         if (!state.label.isEmpty()) {
             poses.pushPose();
             poses.translate(1.8F, 10.2F, 3.68F);

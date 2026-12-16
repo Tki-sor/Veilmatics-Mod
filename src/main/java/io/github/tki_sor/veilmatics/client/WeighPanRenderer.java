@@ -96,9 +96,10 @@ public final class WeighPanRenderer implements BlockEntityRenderer<WeighPanEntit
         poses.translate(-8,-8,-8);
         out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, mesh) -> {
             final int black = 0xFF19232C, steel = 0xFF566E78, dark = 0xFF344853;
-            final int brass = 0xFFE8AF63, copper = 0xFFB26E42, brown = 0xFF684134;
-            final int lit = full ? 0xFFFF8761 : 0xFF89DFBE;
-            final int tint = full ? 0xFFBA4538 : 0xFF428A7C;
+            final int brass = 0xFFD19A5C, copper = 0xFFA76440, brown = 0xFF684134;
+            var gauge = (full ? RunLight.FULL : RunLight.IDLE).still();
+            final int lit = gauge.top(), tint = gauge.side();
+            final int reading = gauge.light(light);
             if (near && top > 5.18F) {
                 // Bellows between the fixed bed and the moving cradle.
                 LiquidMesh.solid(eye,pose,mesh,light,4,4.03F,3,12,top-.91F,10,steel,dark,black);
@@ -116,12 +117,12 @@ public final class WeighPanRenderer implements BlockEntityRenderer<WeighPanEntit
                 // A load needle below the adjustable brass stop, on the face
                 // and on the cap so it reads even from overhead.
                 float needle = 14F - 12F * load;
-                LiquidMesh.solid(eye,pose,mesh,light,needle-.42F,9.18F,11.57F,
+                LiquidMesh.solid(eye,pose,mesh,reading,needle-.42F,9.18F,11.57F,
                         needle+.42F,11.88F,12F,lit,tint,black);
-                LiquidMesh.solid(eye,pose,mesh,light,needle-.42F,12.97F,12.02F,
+                LiquidMesh.solid(eye,pose,mesh,reading,needle-.42F,12.97F,12.02F,
                         needle+.42F,13.3F,13.1F,lit,tint,black);
                 LiquidMesh.solid(eye,pose,mesh,light,stop-.65F,13,13.22F,stop+.65F,14,15.67F,
-                        0xFFF8DB90,copper,brown);
+                        0xFFD8AD70,copper,brown);
                 if (count > 1) {
                     float bed = top + .1F;
                     int layers = count < 5 ? 1 : count < 16 ? 2 : 3;
@@ -135,7 +136,7 @@ public final class WeighPanRenderer implements BlockEntityRenderer<WeighPanEntit
             // This is a physical flag, not just a red/green pixel swap.
             if (full) {
                 LiquidMesh.solid(eye,pose,mesh,light,.3F,7,12.3F,.92F,15.86F,13.46F,brass,copper,brown);
-                LiquidMesh.solid(eye,pose,mesh,light,.92F,14.1F,12.15F,4.1F,15.86F,13.62F,lit,tint,brown);
+                LiquidMesh.solid(eye,pose,mesh,reading,.92F,14.1F,12.15F,4.1F,15.86F,13.62F,lit,tint,brown);
                 if (near) LiquidMesh.solid(eye,pose,mesh,light,2.4F,14.6F,12.1F,3.66F,15.36F,12.15F,
                         0xFFF6DFA5,0xFFF6DFA5,brown);
             }

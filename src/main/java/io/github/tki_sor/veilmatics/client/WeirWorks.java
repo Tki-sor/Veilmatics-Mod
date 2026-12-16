@@ -2,7 +2,6 @@ package io.github.tki_sor.veilmatics.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import io.github.tki_sor.veilmatics.server.WeirBlock;
 import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
 import io.github.tki_sor.veilmatics.simulation.HeadDrop;
 
@@ -20,13 +19,13 @@ final class WeirWorks {
         // All three couplers follow the assigned faces. A duplicated role
         // gets one blocked plate rather than coplanar surfaces.
         boolean cross = s.inlet == s.outlet || s.inlet == s.brush || s.outlet == s.brush;
-        gland(pose,sink,s,s.inlet,cross?0xFFFF7564:TOP,cross?0xFF8A3926:STEEL);
+        var lens = s.waterLens;
+        gland(pose,sink,s,s.inlet,cross ? lens.top() : TOP,cross ? lens.side() : STEEL);
         if (s.inlet != s.outlet) gland(pose,sink,s,s.outlet,TEAL,GREEN);
         if (s.inlet != s.brush && s.outlet != s.brush) gland(pose,sink,s,s.brush,GOLD,BRONZE);
         float position = -3.07f + s.gear*1.55f;
-        int pin = s.lamp == WeirBlock.Stage.CROSS.ordinal() || s.lamp == WeirBlock.Stage.RETURN.ordinal()
-                || s.lamp == WeirBlock.Stage.LOW.ordinal() ? 0xFFF56745 : GOLD;
-        LiquidMesh.solid(s.eye,pose,sink,s.lightCoords,-1.56f,position,-7.51f,1.56f,position+.73f,-7.11f,pin,pin,BRONZE);
+        LiquidMesh.solid(s.eye,pose,sink,lens.light(s.lightCoords),-1.56f,position,-7.51f,1.56f,position+.73f,-7.11f,
+                lens.top(),lens.side(),lens.shade());
         arm(pose,sink,s,true,s.releaseMb);
         arm(pose,sink,s,false,s.ore);
     }

@@ -28,7 +28,7 @@ import static io.github.tki_sor.veilmatics.simulation.BandingCycle.*;
 /// One roller bed, one physical stack, no duplicate input/output inventories.
 /// The press only replaces that stack after both half-strokes have been paid.
 public final class BandingEntity extends BlockEntity {
-    public enum State { IDLE, GATHERING, UNPOWERED, CLAMP, READY, PAUSED }
+    public enum State { IDLE, GATHERING, UNPOWERED, CLAMP, READY, PAUSED, BLOCKED }
 
     private static final String KEY = "status.veilmatics.bander.";
     private static final Direction[] SIDES = Direction.values();
@@ -250,8 +250,15 @@ public final class BandingEntity extends BlockEntity {
         clamped = false;
         var port = worldPosition.relative(getBlockState().getValue(BandingBlock.FACING));
         var box = TransportBlockEntity.storage(server, TransportBlockEntity.present(server, port));
-        if (box != null) unload(server, port, box);
-        publish(server, result ? State.READY : State.IDLE, true);
+        boolean shipped = box != null && unload(server, port, box);
+        publish(server, delivery(box, shipped), true);
+    }
+
+    /// A parcel waiting for belt pickup is not proof of a jam. Only an
+    /// attached store that refused the actual transfer lights the stop.
+    private State delivery(@Nullable Container target, boolean shipped) {
+        if (!result) return State.IDLE;
+        return target != null && !shipped ? State.BLOCKED : State.READY;
     }
 
     /// Stop scheduling empty machines unless an actual supply crate is attached.
@@ -270,7 +277,7 @@ public final class BandingEntity extends BlockEntity {
             var port = worldPosition.relative(front);
             var box = TransportBlockEntity.storage(server, TransportBlockEntity.present(server, port));
             boolean shipped = box != null && unload(server, port, box);
-            publish(server, result ? State.READY : State.IDLE, shipped);
+            publish(server, delivery(box, shipped), shipped);
             if (!result || box != null) wake(server, TICKS);
             return;
         }

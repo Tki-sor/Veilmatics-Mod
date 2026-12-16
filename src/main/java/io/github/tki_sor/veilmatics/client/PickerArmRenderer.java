@@ -32,6 +32,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.registries.RegisterEvent;
+import org.jspecify.annotations.Nullable;
 
 /// A short rotary shoulder and two steel links. The tip points are the actual pocket coordinates.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
@@ -55,7 +56,9 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
         GripperMotion.Pose pose, opposing;
         float front, contactAge;
         Tip pickup, release;
-        int lamp;
+        RunLight.Lens lamp, wrist;
+        Direction facing;
+        @Nullable Direction refused;
         SolidView rotary = SolidView.RELATIVE, other = SolidView.RELATIVE;
         boolean draw, near, detailed, installed;
     }
@@ -74,24 +77,28 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
         var pos = arm.getBlockPos();
         state.draw = level != null && pos.getY() <= WorkshopCutaway.ceiling();
         if (!state.draw) return;
-        state.front = 180 - arm.getBlockState().getValue(PickerArmBlock.FACING).toYRot();
+        state.facing = arm.getBlockState().getValue(PickerArmBlock.FACING);
+        state.front = 180 - state.facing.toYRot();
         state.near = camera.distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5) < 26 * 26;
         var a = arm.from();
         var b = arm.to();
         boolean closed = arm.carrying() != Items.AIR;
-        float age = level.getGameTime() - arm.movedAt() + partial;
+        long now = level.getGameTime();
+        float age = now - arm.movedAt() + partial;
         float elapsed = age / arm.travelTicks();
         state.installed = arm.getBlockState().getValue(PickerArmBlock.ROTARY);
         state.opposing = null;
-        state.pose = arm.movedAt() < 0 && !closed && !arm.rotary()
-                ? GripperMotion.solve(state.front, 5, 11, 0)
-                : GripperMotion.stroke(a.x(), a.y(), a.z(), b.x(), b.y(), b.z(), state.front,
-                        a.equals(b) ? 1 : elapsed, closed, arm.trimming());
+        boolean transit = arm.movedAt() >= 0 && elapsed < 1 && !a.equals(b);
+        if (arm.movedAt() < 0 && !closed && !arm.rotary()) state.pose = GripperMotion.solve(state.front, 5, 11, 0);
+        else if (!transit) state.pose = rest(b, state.front, closed);
+        else state.pose = GripperMotion.stroke(a.x(), a.y(), a.z(), b.x(), b.y(), b.z(),
+                state.front, elapsed, closed, arm.trimming());
         if (state.installed && arm.rotary()) {
             var c = arm.counter();
-            state.opposing = closed && !arm.trimming()
+            boolean returning = closed && !arm.trimming();
+            state.opposing = transit && returning
                     ? GripperMotion.returning(c.x(), c.y(), c.z(), a.x(), a.y(), a.z(), b.x(), b.z(), elapsed)
-                    : GripperMotion.stroke(c.x(), c.y(), c.z(), c.x(), c.y(), c.z(), state.front, 1, false, false);
+                    : rest(returning ? a : c, state.front, false);
         }
         double dx = 16 * (camera.x() - pos.getX() - .5);
         double dz = 16 * (camera.z() - pos.getZ() - .5);
@@ -106,18 +113,32 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
         }
         state.rotary = viewpoint(dx, dy, dz, state.pose.yaw());
         if (state.opposing != null) state.other = viewpoint(dx, dy, dz, state.opposing.yaw());
-        state.lamp = switch (arm.phase()) {
-            case TAKEN, SENT, AIM -> 0xFF7CE9C7;
-            case BLOCKED, NO_TRAY, CONFLICT -> 0xFFF2754F;
-            case POWER, STOP -> 0xFFE4A350;
-            default -> 0xFF476374;
+        state.refused = arm.refused();
+        RunLight signal = switch (arm.phase()) {
+            case TAKEN, SENT, AIM -> transit ? RunLight.WORK : RunLight.IDLE;
+            case POWER, STOP -> RunLight.OFF;
+            case BLOCKED -> RunLight.BLOCKED;
+            case NO_TRAY, CONFLICT, WAIT, FEED -> RunLight.IDLE;
         };
+        state.lamp = signal.at(now, partial, pos);
+        // A rejection before pickup does not strand anything in the jaws.
+        state.wrist = signal == RunLight.BLOCKED && !closed ? RunLight.IDLE.still() : state.lamp;
         state.cargo.clear();
         state.sample.clear();
         if (state.near && closed) models.updateForTopItem(state.cargo, new ItemStack(arm.carrying()),
                 ItemDisplayContext.FIXED, level, null, 0);
         if (state.detailed && arm.pattern() != Items.AIR) models.updateForTopItem(state.sample, new ItemStack(arm.pattern()),
                 ItemDisplayContext.FIXED, level, null, 0);
+    }
+
+    /// After arrival, keep the settled item exactly in its real pocket.
+    /// Idle arms need neither an arc search nor another lift calculation.
+    private static GripperMotion.Pose rest(Tip tip, float front, boolean closed) {
+        float jaw = closed ? 1 : 0;
+        if (tip.x() == 0 && tip.z() == 0)
+            return GripperMotion.solve(front, GripperMotion.HATCH_RADIUS, GripperMotion.hatchHeight(tip.y()), jaw);
+        return GripperMotion.solve((float) Math.toDegrees(Math.atan2(tip.x(), tip.z())),
+                (float) Math.hypot(tip.x(), tip.z()), tip.y(), jaw);
     }
 
     private static SolidView viewpoint(double dx, double dy, double dz, float yaw) {
@@ -154,7 +175,9 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector collector, CameraRenderState camera) {
         if (!state.draw) return;
         int light = state.lightCoords;
-        int lamp = state.lamp;
+        var lamp = state.lamp;
+        var facing = state.facing;
+        var refused = state.refused;
         Tip pickup = state.pickup, release = state.release;
         float front = state.front, age = state.contactAge;
         poses.pushPose();
@@ -165,8 +188,7 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
         poses.pushPose();
         poses.rotateDegrees(Axis.YP, front);
         collector.submitCustomGeometry(poses, RenderTypes.entitySolid(SKIN), (m, out) -> {
-            LiquidMesh.volume(m, out, light, -1.66F, 2.53F, -8.025F, 1.66F, 3.49F, -7.65F,
-                    lamp, lamp, 0xFF2A262C);
+            selector(m, out, light, lamp, facing, refused);
             if (pickup != null) contact(m, out, light, front, age, pickup, false);
             if (release != null) contact(m, out, light, front, age, release, true);
         });
@@ -186,15 +208,36 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
             float lift = Math.max(18F, Math.max(second.height(), state.pose.height()) + 6.1F);
             poses.pushPose();
             poses.rotateDegrees(Axis.YP, second.yaw());
-            slide(poses, collector, light, state.other, second, lift, false, state.near, state.detailed);
-            wrist(poses, collector, light, state.other, second, state.near, state.detailed, 0xFF526879);
+            slide(poses, collector, light, state.other, second, lift, false, state.near, state.detailed, null);
+            wrist(poses, collector, light, state.other, second, state.near, state.detailed, null);
             poses.popPose();
             poses.rotateDegrees(Axis.YP, state.pose.yaw());
-            slide(poses, collector, light, state.rotary, state.pose, lift, true, state.near, state.detailed);
+            slide(poses, collector, light, state.rotary, state.pose, lift, true, state.near, state.detailed, state.wrist);
         }
-        wrist(poses, collector, light, state.rotary, state.pose, state.near, state.detailed, lamp);
+        wrist(poses, collector, light, state.rotary, state.pose, state.near, state.detailed,
+                second == null ? state.wrist : null);
         if (!state.cargo.isEmpty()) CarriedPart.hold(state.cargo, poses, collector, light, 2.65F, 1.65F, 12);
         poses.popPose();
+    }
+
+    /// Fold the existing selector lens over the top lip. On a remapped
+    /// rejection, the amber mark moves to that edge rather than blaming
+    /// the feed. Vertical strokes use the same rear hatch as the jaw.
+    private static void selector(PoseStack.Pose pose, VertexConsumer out, int light, RunLight.Lens lamp,
+                                 Direction facing, @Nullable Direction refused) {
+        boolean other = refused != null && refused != facing;
+        var front = other ? RunLight.IDLE.still() : lamp;
+        LiquidMesh.volume(pose, out, front.light(light), -1.78F, 3.19F, -8.025F, 1.78F, 4.04F, -6.65F,
+                front.top(), front.side(), front.shade());
+        if (!other) return;
+        if (refused == facing.getClockWise() || refused == facing.getCounterClockWise()) {
+            float x = refused == facing.getClockWise() ? 6.5F : -6.5F;
+            LiquidMesh.volume(pose, out, lamp.light(light), x-.53F, 2.27F, -1.76F, x+.53F, 3.04F, 1.76F,
+                    lamp.top(), lamp.side(), lamp.shade());
+        } else {
+            LiquidMesh.volume(pose, out, lamp.light(light), -1.78F, 3.19F, 6.65F, 1.78F, 4.04F, 8.025F,
+                    lamp.top(), lamp.side(), lamp.shade());
+        }
     }
 
     private static void links(PoseStack poses, SubmitNodeCollector collector, int light, SolidView rotor,
@@ -218,7 +261,8 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
     }
 
     private static void slide(PoseStack poses, SubmitNodeCollector collector, int light, SolidView eye,
-                              GripperMotion.Pose pose, float h, boolean hub, boolean near, boolean detailed) {
+                              GripperMotion.Pose pose, float h, boolean hub, boolean near, boolean detailed,
+                              RunLight.@Nullable Lens lamp) {
         float r = pose.reach(), y = pose.height() + GripperMotion.WRIST;
         collector.submitCustomGeometry(poses, RenderTypes.entitySolid(SKIN), (m, out) -> {
             if (hub) {
@@ -249,6 +293,9 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
             box(m, out, light, eye, -.73F, y, r - .73F, .73F, h - .61F, r + .73F, STEEL, STEEL);
             box(m, out, light, eye, -1.47F, h - 1.39F, r - 1.19F, 1.47F,
                     h + 1.15F, r + 1.19F, RING, ENAMEL);
+            // The crosshead hides a wrist-mounted lens from above.
+            if (lamp != null && eye.y() > h + 1.17F)
+                LiquidMesh.cap(m,out,lamp.light(light),-1.10F,h+1.17F,r-.52F,1.10F,r+.52F,lamp.top());
             if (detailed) {
                 float collar = (y + h) * .5F;
                 box(m, out, light, eye, -1.00F, collar, r - 1.00F, 1.00F, h - 1.30F, r + 1.00F, ENAMEL, NAVY);
@@ -258,7 +305,7 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
     }
 
     private static void wrist(PoseStack poses, SubmitNodeCollector collector, int light, SolidView rotor,
-                              GripperMotion.Pose pose, boolean near, boolean detailed, int lamp) {
+                              GripperMotion.Pose pose, boolean near, boolean detailed, RunLight.@Nullable Lens lamp) {
         float r = pose.reach(), y = pose.height();
         poses.translate(0, y, r);
         float gap = 2.39F - .67F * pose.jaw();
@@ -268,8 +315,10 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
             if (near) {
                 JointMetal.cut(m, out, light, eye, true, 0, GripperMotion.WRIST, 0, 1.14F, 1.43F, RING, NAVY);
                 box(m, out, light, eye, -1.56F, 2.13F, 1.04F, 1.56F, 3.37F, 1.47F, BRASS, BRASS);
-                if (eye.y() > 4.15) LiquidMesh.cap(m, out, light, -.93F, 4.17F, -.33F, .93F, .36F, lamp);
             }
+            float top = near ? 4.17F : 3.56F;
+            if (lamp != null && eye.y() > top)
+                LiquidMesh.cap(m, out, lamp.light(light), -1.18F, top, -.41F, 1.18F, .41F, lamp.top());
             for (int side = -1; side <= 1; side += 2) {
                 float x = side * gap;
                 box(m, out, light, eye, x - .36F, -.81F, -.73F, x + .36F, 2.13F, .73F, STEEL, STEEL);

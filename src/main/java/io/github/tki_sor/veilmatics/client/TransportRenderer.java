@@ -58,6 +58,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         float stopLift;
         float shoeAngle;
         boolean fine;
+        @org.jspecify.annotations.Nullable BeltSkin rollers;
         RunLight.@org.jspecify.annotations.Nullable Lens shoe;
         RunLight.@org.jspecify.annotations.Nullable Lens brake;
         @org.jspecify.annotations.Nullable PairingDrumFace drum;
@@ -87,6 +88,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         state.item.clear();
         state.stopLift = 0;
         state.shoe = null;
+        state.rollers = null;
         state.brake = null;
         state.drum = null;
         state.lot = null;
@@ -255,9 +257,13 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
                                     age, entity.travelTicks()) : RunLight.OFF.still();
             }
         }
-        if (belt && (entry.getAxis().isHorizontal() || progress >= .5F)) {
-            BeltContact.take(state, entry, exit, progress, bend, moving,
-                    entity.getBlockPos().distToCenterSqr(camera) < 24 * 24);
+        if (block.is(ContentRegistry.BELT.get())) {
+            double range = entity.getBlockPos().distToCenterSqr(camera);
+            state.fine = range < 16 * 16;
+            if (moving && age >= 0 && range < 26 * 26)
+                state.rollers = BeltSkin.moving(level, entity.getBlockPos(), block);
+            if (belt && (entry.getAxis().isHorizontal() || progress >= .5F))
+                BeltContact.take(state, entry, exit, progress, bend, moving);
         }
         Direction side = splitter || progress < 0.5F ? entry : exit;
         float offset = Math.abs(progress - 0.5F);
@@ -353,6 +359,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         if (state.drum != null) state.drum.draw(poses, collector, state.lightCoords);
         if (state.lot != null) state.lot.draw(poses, collector, state.lightCoords);
         if (state.item.isEmpty()) return;
+        if (state.rollers != null) state.rollers.roll(poses, collector, state.lightCoords, state.fine);
         if (state.carriage) LiftCarriage.submit(state, poses, collector);
         if (state.ejectLift > .002F) fingerLift(state, poses, collector);
         if (state.push) shuttle(state, poses, collector);

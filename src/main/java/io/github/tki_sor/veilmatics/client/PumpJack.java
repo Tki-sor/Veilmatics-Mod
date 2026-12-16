@@ -76,22 +76,15 @@ final class PumpJack {
             solid(eye, pose, sink, l, 13.91f, height-.18f, 5.05f, 14.94f, height+.18f, 5.68f,
                     HONEY, BRASS, CORK);
         }
-        int colour = switch (s.lamp) {
-            case ProcessBuffer.RUNNING -> 0xff79efd0;
-            case ProcessBuffer.DRY -> 0xff48a9ff;
-            case ProcessBuffer.UNPOWERED -> 0xffffb041;
-            case ProcessBuffer.JAMMED -> 0xffff6755;
-            case ProcessBuffer.NO_STOCK -> 0xffc3a6fa;
-            default -> 0xff4d6774;
-        };
-        int lamp = s.lamp == ProcessBuffer.RUNNING ? 0xf000f0 : l;
+        var lens = s.waterLens;
+        int lamp = lens.light(l);
         solid(eye, pose, sink, lamp, 1.88f, 3.91f, 1.99f, 4.49f, 4.26f, 3.26f,
-                colour, colour, STORM);
+                lens.top(), lens.side(), lens.shade());
         // A mechanical vane stands up when the discharge is backed up; it
         // doesn't leave scraps in the clear bore when the pump goes dry.
         if (!s.far && s.lamp == ProcessBuffer.JAMMED)
-            solid(eye, pose, sink, l, 8.94f, 6.13f, 2.16f, 9.61f, 7.6f, 3.03f,
-                    HONEY, 0xffd05639, CORK);
+            solid(eye, pose, sink, lamp, 8.94f, 6.13f, 2.16f, 9.61f, 7.6f, 3.03f,
+                    lens.top(), lens.side(), lens.shade());
     }
 
     private static void wheel(SolidView eye, PoseStack.Pose pose, VertexConsumer sink, int l,

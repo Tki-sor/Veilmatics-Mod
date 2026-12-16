@@ -62,12 +62,18 @@ final class ImpulseWorks {
                     LiquidMesh.solid(local,axis,sink,s.lightCoords,-r,-.5f,-.4f,-1.22f,.5f,.4f,tip,face,trim);
                 }
             }
-            if (d2>24*24) return;
             if (eye.y()>13.36) {
-                LiquidMesh.cap(pose,sink,s.lightCoords,5.41f,13.38f,2,10.59f,3.47f,DARK);
-                if (s.level>0) LiquidMesh.cap(pose,sink,s.lightCoords,5.51f,13.42f,2.09f,
-                        5.51f+4.98f*s.level,3.38f,INLAY);
+                // Separate the live tip from the residual steam column:
+                // a primed but disconnected turbine is not generating.
+                var lens = s.pilot;
+                LiquidMesh.cap(pose,sink,lens.light(s.lightCoords),9.02f,13.43f,2,10.83f,3.6f,lens.top());
+                if (d2<=24*24) {
+                    LiquidMesh.cap(pose,sink,s.lightCoords,5.22f,13.40f,2,8.82f,3.6f,DARK);
+                    if (s.level>0) LiquidMesh.cap(pose,sink,s.lightCoords,5.32f,13.45f,2.09f,
+                            5.32f+3.40f*s.level,3.51f,INLAY);
+                }
             }
+            if (d2>24*24) return;
             if (s.boosted) {
                 int bright=LightCoordsUtil.lightCoordsWithEmission(s.lightCoords,6);
                 LiquidMesh.solid(eye,pose,sink,bright,6.52f,15.79f,11.9f,9.48f,15.96f,14.1f,

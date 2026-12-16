@@ -12,7 +12,13 @@ final class RollWorks {
 
     static void draw(PoseStack.Pose pose, VertexConsumer sink, HydroKinetics.State s) {
         float spin = (float) (s.turns * Math.TAU);
-        int line = s.gear == 0 ? 0xffffbe63 : 0xff76ebdc;
+        // Keep the rough/finish bands distinct even on an unpowered line.
+        // The lamp in the right bearing is driven only by paid roll travel.
+        int line = s.gear == 0 ? (s.live ? 0xffe4ac6a : 0xffb17f51) : (s.live ? 0xff78c7be : 0xff4a8584);
+        if (s.eye.y() > 7.9f) {
+            var lens = (s.live ? RunLight.WORK : RunLight.OFF).still();
+            LiquidMesh.cap(pose, sink, lens.light(s.lightCoords), 5.32f, 7.89f, -1.68f, 7.37f, 1.68f, lens.top());
+        }
         drum(pose, sink, s, -4.1F, 3.4F, spin, line, false);
         drum(pose, sink, s, 2.72F, 3.32F, -spin, line, true);
         // Same material and draw as the rolls. The nip sits 0.65 pixels

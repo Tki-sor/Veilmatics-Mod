@@ -46,10 +46,9 @@ final class RidgeRotor {
                 0xffe7a666, 0xffb5603d, 0xff532f31);
         LiquidMesh.volume(pose, sink, light, -1.26f, -1.26f, 6.2f, 1.26f, 1.26f, 7.51f,
                 0xff98b9be, 0xff51647b, 0xff253141);
-        if (!s.far) {
-            int lamp = s.live ? 0xff75ffd7 : 0xff2a4b51;
-            LiquidMesh.volume(pose, sink, s.live ? 0x00f000f0 : light, -.77f, -.77f, 7.51f, .77f, .77f, 7.83f,
-                    s.live ? 0xfff2ffda : 0xff617d81, lamp, s.live ? 0xff4eafa3 : 0xff18323e);
-        }
+        // The spindle may be coasting. Only a live draw lights its eye.
+        var lens = (s.live ? RunLight.WORK : RunLight.OFF).still();
+        LiquidMesh.volume(pose, sink, lens.light(light), -.90f, -.90f, 7.51f, .90f, .90f, 7.83f,
+                lens.top(), lens.side(), lens.shade());
     }
 }

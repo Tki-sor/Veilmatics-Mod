@@ -109,6 +109,7 @@ final class OrderReadouts {
             case CLAMP -> new Row(RUNNING, label(bander.pallet() == ContentRegistry.PARCEL.get()
                     ? "order.opening" : "order.packing"), goods);
             case READY -> new Row(IDLE, label("awaiting_pickup"), goods);
+            case BLOCKED -> new Row(JAMMED, label("full"), goods);
             case PAUSED -> new Row(PAUSED, label("pause"), goods);
         };
     }

@@ -575,6 +575,12 @@ public final class ElectricalRuleTest {
         }
         check(sparse.angle(71, .5f, 0) == sparse.angle(999_999, 0, 0));
         check(sparse.angle(0, 0, 0) == 0);
+        var held = new FlywheelRule.Spin();
+        float saved = held.angle(40, 0, 2);
+        check(held.angle(250, 0, 2) == saved && !held.winding(250));
+        check(held.angle(251, 0, 3) == saved && held.winding(251));
+        check(held.angle(261, 0, 3) != saved && !held.winding(261));
+        check(held.angle(266, 0, 3) == held.angle(10_000, .75f, 3));
     }
 
     private static void transferContacts() {

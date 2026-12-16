@@ -47,6 +47,7 @@
         "east": { "texture": "#load", "uv": [2, 11, 3, 14] },
         "west": { "texture": "#load", "uv": [2, 11, 3, 14] }
       }
-    }
+    },
+    {"from":[10,15.8,4],"to":[12,16,6],"faces":{"up":{"texture":"#load","uv":[9,11,11,13]},"east":{"texture":"#load","uv":[9,11,11,13]},"west":{"texture":"#load","uv":[9,11,11,13]}}}
   ]
 }

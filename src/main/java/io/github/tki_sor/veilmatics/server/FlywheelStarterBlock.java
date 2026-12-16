@@ -57,6 +57,22 @@ public final class FlywheelStarterBlock extends Block
             super(pos, state);
         }
 
+        @Override public void setBlockState(BlockState state) {
+            var before = getBlockState();
+            super.setBlockState(state);
+            if (level == null || !level.isClientSide() || before == state || before.getBlock() != state.getBlock()
+                    || !(state.getBlock() instanceof FlywheelStarterBlock)) return;
+            // Record the real transition even when the starter is off camera.
+            // The first sight of a saved, charged wheel must not wind it up.
+            long now = level.getGameTime();
+            turns(now, 0, before.getValue(STAGE));
+            turns(now, 0, state.getValue(STAGE));
+        }
+
+        public boolean winding(long now) {
+            return animation != null && animation.winding(now);
+        }
+
         public float turns(long now, float partial, int step) {
             if (animation == null) animation = new FlywheelRule.Spin();
             return animation.angle(now, partial, step);

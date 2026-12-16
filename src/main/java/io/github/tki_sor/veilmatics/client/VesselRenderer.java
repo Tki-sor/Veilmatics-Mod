@@ -12,7 +12,7 @@ import io.github.tki_sor.veilmatics.server.BlastFoundryBlock;
 import io.github.tki_sor.veilmatics.simulation.HotBlast;
 import io.github.tki_sor.veilmatics.server.SwageBlock;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
-import io.github.tki_sor.veilmatics.simulation.SteamMotion;
+import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
 import io.github.tki_sor.veilmatics.server.CellEnvelope;
 import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock;
@@ -78,6 +78,14 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         var bounds = BlockEntityRenderer.super.getRenderBoundingBox(entity);
         if (!(entity.getBlockState().getBlock() instanceof BlastFoundryBlock)) return bounds;
         return bounds.expandTowards(0, Math.min(entity.recipe() & 7, HotBlast.MAX), 0);
+    }
+
+    /// Distinguish an actual handoff from a charged but parked drive.
+    /// Never light a pending, dry, paused or unpowered admission valve.
+    private static RunLight.Lens pilot(State s, boolean paid, boolean reserve) {
+        if (paid) return RunLight.WORK.still();
+        return (reserve && (s.mode == ProcessBuffer.IDLE || s.mode == ProcessBuffer.RUNNING)
+                ? RunLight.IDLE : RunLight.OFF).still();
     }
 
     @Override public void extractRenderState(ProcessBuffer entity, State state, float partial, Vec3 camera,
@@ -173,6 +181,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             float elapsed = state.active ? world.getGameTime() - entity.sampleTick() + partial : 10f;
             state.shaftAngle = io.github.tki_sor.veilmatics.simulation.CrankTravel.angle(entity.recipe(), elapsed);
             state.phase = Math.clamp(elapsed / 5f, 0f, 1f);
+            state.pilot = pilot(state, state.active && elapsed >= 0 && elapsed < 5, state.level > 0);
             state.boosted = state.active && entity.accelerated();
             return;
         }
@@ -192,8 +201,9 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             state.mode = entity.mode();
             state.active = state.mode == ProcessBuffer.RUNNING;
             state.level = Math.clamp(entity.joules() / (float)io.github.tki_sor.veilmatics.simulation.Expansion.EXPANDED_J,0,1);
-            state.shaftAngle = SteamMotion.radians(Electrical.STEAM_W-entity.recipe(), state.active ? entity.shaftJ() : 0,
-                    world.getGameTime()-entity.sampleTick()+partial);
+            float age = world.getGameTime() - entity.sampleTick() + partial;
+            state.shaftAngle = entity.turbineAngle(age);
+            state.pilot = pilot(state, state.active && age >= 0 && age < PowerWindow.TICKS, state.level > 0);
             state.boosted = state.active && entity.accelerated();
             return;
         }
@@ -205,6 +215,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             state.mode = entity.mode();
             state.active = state.mode == ProcessBuffer.RUNNING;
             state.phase = state.active ? (entity.recipe() & 15) / 15f : 0;
+            state.pilot = pilot(state, state.phase > 0, entity.joules() > 0 || state.level > 0 && state.mark > 0);
             return;
         }
         if (block.is(ContentRegistry.SUNWELL.get())) {
@@ -212,7 +223,10 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             state.facing = block.getValue(SteamGeneratorBlock.FACING);
             state.level = (float) entity.waterMb() / ProcessWater.CAPACITY_MB;
             float age = world.getGameTime() - entity.sampleTick() + partial;
-            state.shaftAngle = entity.mode() == ProcessBuffer.RUNNING ? 36 * Math.clamp(age, 0, 10) : 0;
+            state.mode = entity.mode();
+            state.active = state.mode == ProcessBuffer.RUNNING && age >= 0 && age < PowerWindow.TICKS;
+            state.pilot = pilot(state, state.active, entity.joules() > 0);
+            state.shaftAngle = state.active ? age * (360f / PowerWindow.TICKS) : 0;
             return;
         }
         if (block.getBlock() instanceof AlloyFurnaceBlock) {
@@ -365,6 +379,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
                 (pose, sink) -> {
                     if (riser) TowerWindow.draw(eye,pose,sink,light,fill,close,links);
                     else ReserveWindow.draw(eye,pose,sink,light,fill,mark,close,(links & TowerWindow.UPPER) != 0);
+                    if ((links & TowerWindow.AT_STOP) != 0) TowerWindow.stop(eye,pose,sink,light);
                 });
     }
 }

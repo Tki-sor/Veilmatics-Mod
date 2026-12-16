@@ -38,6 +38,14 @@ final class DrumWorks {
         float crown=4.8f+.98f*lift;
         out.submitCustomGeometry(poses,RenderTypes.entitySolid(LiquidMesh.SPRITE),(pose,sink)->{
             int light=s.lightCoords;
+            if (eye.y()>15.98f) {
+                // A held charge shows its real detent, not a permanent
+                // admission light after the last pressure change.
+                var lens=(s.active && s.phase < 1 ? RunLight.WORK
+                        : bank.strokes() == PressureBank.SLOTS ? RunLight.FULL
+                        : bank.strokes() > 0 ? RunLight.IDLE : RunLight.OFF).still();
+                LiquidMesh.cap(pose,sink,lens.light(light),6.35f,15.98f,7.03f,9.65f,8.97f,lens.top());
+            }
             if (d2>30*30) {
                 LiquidMesh.solid(eye,pose,sink,light,3.2f,3.65f,3.2f,12.8f,crown,12.8f,TIN,STEEL,DARK);
             } else {

@@ -10,13 +10,14 @@ import io.github.tki_sor.veilmatics.simulation.Electrical;
 final class MoonWinding {
     private static final int VIOLET = 0xffae8bde, LILAC = 0xffdfcfff, DARK = 0xff493775;
     private static final int GOLD = 0xffffd384, COPPER = 0xffc26b37, BRONZE = 0xff653736;
-    private static final int TEAL = 0xff87e1cb, SEA = 0xff198d82, SHADE = 0xff11535b;
+    private static final int TEAL = 0xff87e1cb, SEA = 0xff198d82;
     private static final int IRON = 0xff688698, STEEL = 0xff273e55, INK = 0xff151e35;
     private MoonWinding() {}
 
     static void draw(PoseStack.Pose base, VertexConsumer out, HydroKinetics.State s) {
         var eye = s.eye;
-        int light = s.lightCoords, glow = light | 0xd0;
+        var lens = (s.live ? RunLight.WORK : s.gear > 0 ? RunLight.IDLE : RunLight.OFF).still();
+        int light = s.lightCoords, glow = RunLight.IDLE.still().light(light);
         // The five recessed panes are distinct from the four coarse
         // 4 kJ steps on the side. Even the last few joules keep a lit sliver.
         if (eye.y() > 4 || eye.z() < -6) {
@@ -34,8 +35,8 @@ final class MoonWinding {
         // Two copper bearing rings and a central spindle.
         LiquidMesh.solid(eye,base,out,light,-1.8f,3,-1.8f,1.8f,5.1f,1.8f,IRON,STEEL,INK);
         LiquidMesh.solid(eye,base,out,light,-1.4f,5.1f,-1.4f,1.4f,6.4f,1.4f,GOLD,COPPER,BRONZE);
-        LiquidMesh.solid(eye,base,out,s.live ? glow : light,-.87f,6.4f,-.87f,.87f,6.82f,.87f,
-                s.live ? TEAL : IRON,s.live ? SEA : STEEL,SHADE);
+        LiquidMesh.solid(eye,base,out,lens.light(light),-1.04f,6.4f,-1.04f,1.04f,6.82f,1.04f,
+                lens.top(),lens.side(),lens.shade());
         var pose = base.copy();
         pose.rotateDegrees(Axis.YP,s.turns * 360);
         for (int i = 0; i < 5; i++) {
@@ -51,13 +52,13 @@ final class MoonWinding {
                 LiquidMesh.solid(local,pose,out,light,-1.64f,3.83f,5.45f,1.64f,5.51f,5.98f,
                         GOLD,COPPER,BRONZE);
                 LiquidMesh.solid(local,pose,out,light,-1.27f,5.28f,3.4f,1.27f,5.60f,4.83f,
-                        index ? TEAL : LILAC,index ? SEA : VIOLET,DARK);
+                        index && s.live ? TEAL : LILAC,index && s.live ? SEA : VIOLET,DARK);
             }
             if (s.close) {
                 LiquidMesh.solid(local,pose,out,light,-1.56f,4.92f,3,1.56f,5.51f,3.36f,
                         GOLD,COPPER,BRONZE);
                 LiquidMesh.solid(local,pose,out,light,-1.55f,5.30f,3.74f,-1.24f,5.69f,5.51f,
-                        index ? TEAL : LILAC,index ? SEA : VIOLET,DARK);
+                        index && s.live ? TEAL : LILAC,index && s.live ? SEA : VIOLET,DARK);
             }
             pose.rotateDegrees(Axis.YP,72);
         }

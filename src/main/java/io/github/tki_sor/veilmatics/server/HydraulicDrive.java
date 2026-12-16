@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.server;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import io.github.tki_sor.veilmatics.simulation.RelayGear;
+import io.github.tki_sor.veilmatics.simulation.StrokeRotor;
 import io.github.tki_sor.veilmatics.simulation.WheelMotion;
 import org.jspecify.annotations.Nullable;
 import net.minecraft.core.BlockPos;
@@ -105,9 +106,15 @@ public final class HydraulicDrive extends EnergyBuffer {
                 ? ProcessBuffer.IDLE : mode;
     }
 
+    // Only allocated by the display, never ticked or saved.
+    private @Nullable StrokeRotor rotor;
+
     public float crank(long now, float partial) {
-        float fraction = Math.clamp((now - sampleTime + partial) / PowerWindow.TICKS, 0f, 1f);
-        return (endPhase - (1 - fraction) * lastStep) / turnJ();
+        if (rotor == null) {
+            if (lastStep == 0) return endPhase / (float) turnJ();
+            rotor = new StrokeRotor();
+        }
+        return rotor.turns(endPhase, lastStep, turnJ(), PowerWindow.TICKS, sampleTime, now, partial);
     }
 
     public int deliveredMb(long now) {

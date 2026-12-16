@@ -111,7 +111,7 @@ final class LiquidRibbon {
             if (close && !hot && fleck < .5f && fleck+.038f > 0) {
                 face.strip(pose,out,light,x,y,z,rim,fleck,fleck+.038f,.31f*r,.66f*r,tone.glint());
             }
-            if (speed >= 3 && mid && echo < .5f && echo+.065f > 0) {
+            if (speed >= 4 && close && echo < .5f && echo+.065f > 0) {
                 face.strip(pose,out,light,x,y,z,rim,echo,echo+.065f,-.50f*r,-.27f*r,
                         tone.echo());
             }

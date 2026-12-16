@@ -40,9 +40,10 @@ public final class StockCarouselRenderer implements BlockEntityRenderer<StockCar
     public static final class State extends BlockEntityRenderState {
         final ItemStackRenderState sample = new ItemStackRenderState();
         SolidView eye = SolidView.RELATIVE;
-        int colour;
+        RunLight.Lens hub = RunLight.IDLE.still();
+        RunLight.Lens jaw = RunLight.IDLE.still();
         float yaw, elevation;
-        boolean draw, near, laden;
+        boolean draw, near, laden, obstructed;
     }
 
     @Override public State createRenderState() { return new State(); }
@@ -71,12 +72,16 @@ public final class StockCarouselRenderer implements BlockEntityRenderer<StockCar
         double angle = Math.toRadians(s.yaw), ca = Math.cos(angle), sa = Math.sin(angle);
         double x = (camera.x() - pos.getX() - .5) * 16, z = (camera.z() - pos.getZ() - .5) * 16;
         s.eye = new SolidView(x * ca - z * sa, (camera.y() - pos.getY()) * 16, z * ca + x * sa);
-        s.colour = switch (arm.stage()) {
-            case SWING -> 0xFF7ADAC5;
-            case RETURN, MOTOR, STOP -> 0xFFE9AB54;
-            case STALE, EMPTY, WAIT -> 0xFFFF835D;
-            case PARK -> 0xFF537380;
+        // A held part can outlive its swing. Waiting with the part is not
+        // proof of power draw or of a blocked belt. A rejected return is.
+        s.hub = switch (arm.stage()) {
+            case SWING, RETURN -> (progress < 1 && s.laden ? RunLight.WORK : RunLight.IDLE).still();
+            case MOTOR, STOP -> RunLight.OFF.still();
+            default -> RunLight.IDLE.still();
         };
+        s.obstructed = arm.stage() == StockCarouselEntity.Stage.STALE;
+        s.jaw = s.obstructed
+                ? RunLight.BLOCKED.at(level.getGameTime(), partial, pos) : s.hub;
         s.sample.clear();
         if (s.laden && s.near)
             models.updateForTopItem(s.sample, arm.mark().getDefaultInstance(), ItemDisplayContext.FIXED, level, null, 0);
@@ -84,7 +89,9 @@ public final class StockCarouselRenderer implements BlockEntityRenderer<StockCar
 
     @Override public void submit(State s, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
         if (!s.draw) return;
-        int light = s.lightCoords, signal = s.colour;
+        int light = s.lightCoords;
+        var hub = s.hub;
+        var jaw = s.jaw;
         float lift = s.elevation, space = s.laden ? 1.93F : 2.48F;
         var eye = s.eye;
         boolean details = s.near;
@@ -96,19 +103,24 @@ public final class StockCarouselRenderer implements BlockEntityRenderer<StockCar
             // Split a low eight-sided hub into three bands. The back weight
             // stays visibly shorter than the moving fork.
             LiquidMesh.solid(eye,m,out,light, -3,8,-2,3,10.5F,2,0xFF98603F,0xFFC27A49,0xFF452D2C);
-            LiquidMesh.solid(eye,m,out,light, -2,8,-3,2,10.5F,-2,0xFFFFCE87,0xFFC27A49,0xFF452D2C);
+            LiquidMesh.solid(eye,m,out,light, -2,8,-3,2,10.5F,-2,0xFFD49C61,0xFFB36C45,0xFF452D2C);
             LiquidMesh.solid(eye,m,out,light, -2,8,2,2,10.5F,3,0xFFDA925C,0xFFB16B3D,0xFF452D2C);
             LiquidMesh.solid(eye,m,out,light, -2,10.5F,-2,2,12,2,0xFF38546A,0xFF475D73,0xFF203447);
-            LiquidMesh.solid(eye,m,out,light, -1,12,-1,1,12.4F,1,signal,signal,0xFF17323B);
+            LiquidMesh.solid(eye,m,out,hub.light(light), -1.32F,12,-1.32F,1.32F,12.4F,1.32F,
+                    hub.top(),hub.side(),hub.shade());
             LiquidMesh.solid(eye,m,out,light, -2.3F,8.2F,3,2.3F,10.2F,5.92F,0xFF4E687C,0xFF314659,0xFF152839);
             LiquidMesh.solid(eye,m,out,light, -1.75F,8.1F,-7.74F,1.75F,9+lift,-3,0xFF637A8C,0xFF3B5469,0xFF152733);
             for (int f = -1; f <= 1; f += 2) {
                 float x = (space + .53F) * f;
                 LiquidMesh.solid(eye,m,out,light, x-.53F,8.7F+lift,-7.24F,x+.53F,10.85F+lift,-2.57F,
-                        0xFFFFCA85,0xFFCC8046,0xFF6C382A);
-                if (details) LiquidMesh.solid(eye,m,out,light, x-.55F,9+lift,-7.65F,x+.55F,10.99F+lift,-6.59F,
-                        0xFF81A7B0,0xFF486373,0xFF223547);
+                        0xFFD69A62,0xFFAC6742,0xFF643A2A);
+                if (details || s.obstructed) LiquidMesh.solid(eye,m,out,jaw.light(light),
+                        x-.55F,9+lift,-7.65F,x+.55F,10.99F+lift,-6.59F,
+                        jaw.top(), jaw.side(), jaw.shade());
             }
+            if (!details && s.laden)
+                LiquidMesh.solid(eye, m, out, light, -1.72F, 9.72F + lift, -7.1F, 1.72F, 11.24F + lift, -3.7F,
+                        0xffa49b81, 0xff738389, 0xff3b4f56);
             if (!details || eye.y() < 10.23F) return;
             for (int k = 0; k < 3; k++)
                 LiquidMesh.cap(m,out,light,-1.83F + k*1.38F,10.24F,3.34F,-.98F + k*1.38F,5.53F,0xFF192C3B);

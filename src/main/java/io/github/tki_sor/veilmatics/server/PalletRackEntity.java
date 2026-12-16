@@ -139,7 +139,10 @@ public final class PalletRackEntity extends BaseContainerBlockEntity implements 
         BlockState state = getBlockState();
         if (!(state.getBlock() instanceof PalletRackBlock)) return;
         int signal = AbstractContainerMenu.getRedstoneSignalFromContainer(this);
-        int trays = (signal + 4) / 5;
+        // Three physical pallets share the three roof notches. The final
+        // brass latch seats only at a full comparator reading, never at 11/15.
+        // onLoad recalibrates old shelf displays without a ticker or new data.
+        int trays = signal == 0 ? 0 : signal == 15 ? 3 : signal >= 8 ? 2 : 1;
         if (state.getValue(PalletRackBlock.BAYS) != trays)
             server.setBlock(worldPosition, state.setValue(PalletRackBlock.BAYS, trays), Block.UPDATE_CLIENTS);
     }

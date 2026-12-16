@@ -15,7 +15,7 @@ final class ThermopileWorks {
     private static final int STONE = 0xff212535;
     private static final int WATER = 0xff2793b3, RIM = 0xff8ee2ed;
     private static final int LAVA = 0xffec6b24, LIP = 0xffffbb4d;
-    private static final int NICKEL = 0xffbee5d3, COPPER = 0xffd28b58;
+    private static final int COPPER = 0xffd28b58;
 
     private ThermopileWorks() {}
 
@@ -38,6 +38,10 @@ final class ThermopileWorks {
             if (s.level > 0) glass(eye,pose,sink,s.lightCoords,2.07f,5.88f,s.level,RIM,WATER,d2<24*24);
             if (s.mark > 0) glass(eye,pose,sink,LightCoordsUtil.lightCoordsWithEmission(s.lightCoords,10),
                     10.12f,13.93f,s.mark,LIP,LAVA,d2<24*24);
+            if (eye.y()>13.73) {
+                var lens = s.pilot;
+                LiquidMesh.cap(pose,sink,lens.light(s.lightCoords),6.45f,13.73f,2.31f,9.55f,3.29f,lens.top());
+            }
             if (d2>30*30) return;
             if (eye.z()<1.92) {
                 var pivot = pose.copy();
@@ -54,7 +58,7 @@ final class ThermopileWorks {
                 int light = LightCoordsUtil.lightCoordsWithEmission(s.lightCoords,7);
                 for (int i=0;i<3;i++) {
                     float z = 4.24f+4.02f*i;
-                    LiquidMesh.cap(pose,sink,light,5.67f,14.99f,z,5.67f+4.66f*s.phase,z+.62f,NICKEL);
+                    LiquidMesh.cap(pose,sink,light,5.67f,15.02f,z,5.67f+4.66f*s.phase,z+.62f,s.pilot.side());
                 }
             } else if (s.mode == ProcessBuffer.NO_STOCK || s.mode == ProcessBuffer.DRY) {
                 // A little dry-side latch, not a fake residual row of liquid.

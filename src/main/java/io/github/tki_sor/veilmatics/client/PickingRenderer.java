@@ -46,7 +46,9 @@ public final class PickingRenderer implements BlockEntityRenderer<PickingEntity,
         final ItemStackRenderState[] cells = new ItemStackRenderState[9];
         Direction facing;
         PickingEntity.State phase;
-        float press;
+        float press, issued;
+        SolidView eye = SolidView.RELATIVE;
+        RunLight.Lens lens = RunLight.IDLE.still();
         int occupied, missing;
         boolean visible, detail;
     }
@@ -62,23 +64,38 @@ public final class PickingRenderer implements BlockEntityRenderer<PickingEntity,
         if (!state.visible) return;
         state.facing = bench.getBlockState().getValue(PickingBenchBlock.FACING);
         state.phase = bench.phase();
+        state.eye = SolidView.facing(camera.x - pos.getX() - .5, camera.y - pos.getY() - .5,
+                camera.z - pos.getZ() - .5, state.facing.getStepX(), state.facing.getStepZ());
         state.missing = bench.missing();
         state.occupied = 0;
         state.detail = camera.distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5) < 16 * 16;
-        float age = bench.lastStroke() == Long.MIN_VALUE ? 1 :
-                Math.clamp((level.getGameTime() - bench.lastStroke() + partial) / 10F, 0F, 1F);
-        state.press = age * age * (3 - 2 * age);
+        boolean issued = state.phase == PickingEntity.State.READY;
+        long now = level.getGameTime();
+        float t = !issued || bench.lastStroke() == Long.MIN_VALUE || now < bench.lastStroke() ? 1 :
+                Math.clamp((now - bench.lastStroke() + partial) / 10F, 0F, 1F);
+        state.lens = (state.phase == PickingEntity.State.POWER ? RunLight.OFF
+                : t < 1 ? RunLight.WORK : RunLight.IDLE).still();
+        if (WorkshopMotion.reduced()) t = 1;
+        // One issue stroke, then the two runners return to their stops.
+        // A plan contains recipe icons too, but it is not a physical tray.
+        state.issued = smooth(t / .66F);
+        state.press = state.issued - smooth((t - .73F) / .27F);
         state.order.clear();
-        models.updateForTopItem(state.order, new ItemStack(bench.target()), ItemDisplayContext.FIXED, level, null, 0);
+        if (state.detail) models.updateForTopItem(state.order, new ItemStack(bench.target()), ItemDisplayContext.FIXED, level, null, 0);
         for (int i = 0; i < 9; i++) {
             Item item = bench.icon(i);
             if (item == Items.AIR) continue;
             state.occupied |= 1 << i;
-            if (!state.detail) continue;
+            if (!issued || !state.detail) continue;
             if (state.cells[i] == null) state.cells[i] = new ItemStackRenderState();
             else state.cells[i].clear();
             models.updateForTopItem(state.cells[i], new ItemStack(item), ItemDisplayContext.FIXED, level, null, 0);
         }
+    }
+
+    private static float smooth(float t) {
+        t = Math.clamp(t, 0F, 1F);
+        return t * t * (3 - 2 * t);
     }
 
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector collector, CameraRenderState camera) {
@@ -89,28 +106,28 @@ public final class PickingRenderer implements BlockEntityRenderer<PickingEntity,
         poses.scale(.0625F, .0625F, .0625F);
         poses.translate(-8, 0, -8);
         int light = state.lightCoords;
-        int lamp = switch (state.phase) {
-            case READY -> 0xFFFFDD8A;
-            case PLANNED, BLANK -> 0xFF66D8C2;
-            case POWER -> 0xFFFFA35F;
-            default -> 0xFFED6341;
-        };
+        var lamp = state.lens;
+        var eye = state.eye;
         int mask = state.occupied, missing = state.missing;
         boolean ready = state.phase == PickingEntity.State.READY;
-        float reach = 1 + (ready ? state.press * 9.7F : 0);
+        float reach = 1 + state.press * 9.7F;
         collector.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (m, out) -> {
-            LiquidMesh.volume(m, out, light, 11.86F, 12.98F, 12.55F, 14.18F, 13.9F, 12.79F,
-                    lamp, lamp, 0xFF192438);
-            for (int i = 0; i < 9; i++) if ((mask & (1 << i)) != 0) {
-                int tint = (missing & (1 << i)) != 0 ? 0xFFFF704D : ready ? 0xFFFFD78E : 0xFF5FB8AD;
+            int illumination = lamp.light(light);
+            LiquidMesh.solid(eye, m, out, illumination, 11.86F, 12.98F, 12.55F, 14.18F, 13.9F, 12.79F,
+                    lamp.top(), lamp.side(), lamp.shade());
+            LiquidMesh.cap(m, out, illumination, 11.86F, 15.416F, 13.57F, 14.18F, 14.92F, lamp.top());
+            if (state.detail || ready) for (int i = 0; i < 9; i++) if ((mask & (1 << i)) != 0) {
+                int tint = (missing & (1 << i)) != 0 ? 0xff91533e : ready ? 0xffb98454 : 0xff547474;
                 float x = 12 - (i % 3) * 4, z = 10.5F - (i / 3) * 4;
-                LiquidMesh.volume(m, out, light, x - 1.42F, 10.57F, z - 1.77F, x + 1.42F, 10.76F, z - 1.4F,
-                        tint, tint, 0xFF121B24);
+                if (state.detail)
+                    LiquidMesh.cap(m, out, light, x - 1.42F, 10.76F, z - 1.77F, x + 1.42F, z - 1.4F, tint);
+                else if (state.issued * 3 > 2 - i / 3)
+                    LiquidMesh.cap(m, out, light, x - 1.38F, 10.84F, z - 1.38F, x + 1.38F, z + 1.38F, 0xff95a09a);
             }
             for (int rail = 1; rail <= 15; rail += 14) {
-                LiquidMesh.volume(m, out, light, rail - .69F, 10.85F, reach - .6F,
-                        rail + .69F, 11.45F, reach + 1, 0xFFFBE3B3, 0xFFB87440, 0xFF633C25);
-                LiquidMesh.volume(m, out, light, rail - .42F, 11.42F, reach - .16F,
+                LiquidMesh.solid(eye, m, out, light, rail - .69F, 10.85F, reach - .6F,
+                        rail + .69F, 11.45F, reach + 1, 0xFFD59E60, 0xFFA16B42, 0xFF623D31);
+                if (state.detail) LiquidMesh.solid(eye, m, out, light, rail - .42F, 11.42F, reach - .16F,
                         rail + .42F, 11.72F, reach + .58F, 0xFFADC3CD, 0xFF546475, 0xFF213342);
             }
         });
@@ -122,13 +139,15 @@ public final class PickingRenderer implements BlockEntityRenderer<PickingEntity,
             state.order.submit(poses, collector, light, OverlayTexture.NO_OVERLAY, 0);
             poses.popPose();
         }
-        if (state.detail) for (int i = 0; i < 9; i++) {
+        if (ready && state.detail) for (int i = 0; i < 9; i++) {
             if ((mask & (1 << i)) == 0 || state.cells[i].isEmpty()) continue;
-            float scale = (missing & (1 << i)) != 0 ? 2F : ready ? 3.49F : 2.94F;
+            float row = (2 - i / 3) / 3F;
+            float seat = smooth((state.issued - row) * 3);
+            if (seat <= 0) continue;
             poses.pushPose();
-            poses.translate(12 - (i % 3) * 4, 11.17F + .35F * (1 - state.press), 10.5F - (i / 3) * 4);
+            poses.translate(12 - (i % 3) * 4, 10.73F, 10.5F - (i / 3) * 4);
             poses.rotateDegrees(Axis.YP, 180);
-            CarriedPart.hold(state.cells[i], poses, collector, light, scale, .84F, 0);
+            CarriedPart.rest(state.cells[i], poses, collector, light, 3.32F, .84F * seat);
             poses.popPose();
         }
         poses.popPose();

@@ -17,26 +17,35 @@ final class CarriedPart {
     /// The caller has pushed a pose at the top of the support, in texels.
     static void rest(ItemStackRenderState icon, PoseStack poses, SubmitNodeCollector out,
                      int light, float span, float height) {
-        fit(icon, poses, out, light, span, height, 0, true);
+        bed(icon, poses, out, light, span, height, false);
+    }
+
+    /// Actual height above the rollers, so a moving shoe can stop on an
+    /// embossed plate or a stack. Wrapped parcels stand on their modeled base.
+    static float bed(ItemStackRenderState icon, PoseStack poses, SubmitNodeCollector out,
+                     int light, float span, float height, boolean upright) {
+        return fit(icon, poses, out, light, span, height, 0, true, upright);
     }
 
     /// The pivot sits between two gripper pads, or in the middle of a decal.
     static void hold(ItemStackRenderState icon, PoseStack poses, SubmitNodeCollector out,
                      int light, float span, float height, float tilt) {
-        fit(icon, poses, out, light, span, height, tilt, false);
+        fit(icon, poses, out, light, span, height, tilt, false, false);
     }
 
-    private static void fit(ItemStackRenderState icon, PoseStack poses, SubmitNodeCollector out,
-                            int light, float span, float height, float tilt, boolean seated) {
+    private static float fit(ItemStackRenderState icon, PoseStack poses, SubmitNodeCollector out,
+                             int light, float span, float height, float tilt, boolean seated, boolean upright) {
         var box = icon.getModelBoundingBox();
         double w = box.getXsize(), h = box.getYsize(), d = box.getZsize();
-        boolean flat = ConveyorMotion.laidFlat(w, h, d);
+        boolean flat = upright || ConveyorMotion.laidFlat(w, h, d);
         double extent = Math.max(w, flat ? d : h);
         double thickness = flat ? h : d;
+        float placed = height;
         if (Double.isFinite(extent) && extent > .001 && Double.isFinite(thickness) && thickness >= 0) {
             float across = (float) Math.min(9, span / extent);
             float scaleY = (float) Math.min(across, height / Math.max(.001, thickness));
-            if (seated) poses.translate(0, (float) (thickness * scaleY / 2), 0);
+            placed = (float) (thickness * scaleY);
+            if (seated) poses.translate(0, placed / 2, 0);
             if (tilt != 0 || !flat) poses.rotateDegrees(Axis.XP, flat ? tilt : tilt - 90);
             if (flat) poses.scale(across, scaleY, across);
             else poses.scale(across, across, scaleY);
@@ -49,5 +58,6 @@ final class CarriedPart {
             poses.scale(span, span, height);
         }
         icon.submit(poses, out, light, OverlayTexture.NO_OVERLAY, 0);
+        return placed;
     }
 }

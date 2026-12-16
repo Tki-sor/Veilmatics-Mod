@@ -27,7 +27,9 @@ final class GlassBore {
         for (; smaller != 0; smaller &= smaller-1) {
             int index = Integer.numberOfTrailingZeros(smaller);
             int strength = widths >>> (index*5) & 31;
-            if (strength == 0) continue;
+            // A pressurised, non-moving arm meets the live centre exactly
+            // once. Its radius and paint stay at the reserve waterline.
+            if (strength == 0 && !held) continue;
             float leg = WaterInk.radius(strength,held);
             var tone = WaterInk.moving(ink == WaterInk.LAVA,held,strength);
             var face = PipeProfile.FACES[index];

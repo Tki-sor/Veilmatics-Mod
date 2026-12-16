@@ -20,11 +20,11 @@ final class FlywheelWorks {
     private static final KineticSkin EDGE = cut(0, 4, 8, 7);
     private static final KineticSkin SHOE = cut(9, 4, 16, 7);
     private static final KineticSkin BEARING = cut(0, 7, 6, 11);
-    private static final KineticSkin COOL = cut(6, 7, 11, 11);
-    private static final KineticSkin LIVE = cut(11, 7, 16, 11);
+    private static final KineticSkin COOL = cut(7, 7, 13, 11);
+    private static final KineticSkin LIVE = cut(13, 11, 16, 14);
     private static final KineticSkin INDEX = cut(0, 11, 8, 15);
     private static final KineticSkin STEM = cut(8, 11, 13, 15);
-    private static final KineticSkin BOLT = cut(13, 11, 16, 14);
+    private static final KineticSkin BOLT = cut(13, 7, 16, 11);
 
     private FlywheelWorks() {}
 
@@ -44,8 +44,9 @@ final class FlywheelWorks {
         pose = pose.copy();
         pose.rotateDegrees(Axis.YP, 360 * s.turns);
         box(pose, sink, light, eye, -1.75f, 1.25f, -1.75f, 1.75f, 4.75f, 1.75f, BEARING, STEM);
-        var signal = s.lamp == FlywheelRule.READY ? LIVE : s.lamp == 0 ? BOLT : COOL;
-        box(pose, sink, light, eye, -1.25f, 4.75f, -1.25f, 1.25f, 5.625f, 1.25f, signal, BEARING);
+        var lens = (s.live ? RunLight.WORK : s.lamp > 0 ? RunLight.IDLE : RunLight.OFF).still();
+        var signal = s.live || s.lamp == FlywheelRule.READY ? LIVE : s.lamp == 0 ? BOLT : COOL;
+        box(pose, sink, lens.light(light), eye, -1.25f, 4.75f, -1.25f, 1.25f, 5.625f, 1.25f, signal, BEARING);
         float slide = 2 + s.lamp * (1.5f / FlywheelRule.READY);
         var arm = pose;
         for (int side = 0; side < 4; side++) {

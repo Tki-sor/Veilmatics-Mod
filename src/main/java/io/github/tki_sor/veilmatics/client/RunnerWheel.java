@@ -14,9 +14,7 @@ final class RunnerWheel {
 
     static void draw(PoseStack.Pose fixed, VertexConsumer out, HydroKinetics.State s) {
         int light = s.lightCoords;
-        int lamp = s.lamp == Stage.FLOW.ordinal() ? 0xFF68F5CC
-                : s.lamp == Stage.SPILL.ordinal() ? 0xFFFFDC77
-                : s.lamp == Stage.HOLD.ordinal() || s.lamp == Stage.LOOP.ordinal() ? 0xFFF37651 : 0xFF3F6672;
+        var lens = s.waterLens;
         var eye = s.eye;
         // No fixed inlet, outlet, or terminal is baked into the block.
         // Collocated roles share one plate. A crossed water pair has a red stop.
@@ -32,7 +30,8 @@ final class RunnerWheel {
                     0xFF607985,0xFF1C3542,0xFF0B1823);
         }
         // The stationary flag is visible even if the axle is occupied by a cable.
-        LiquidMesh.solid(eye,fixed,out,light,-.82f,-6.28f,-7.12f,.82f,-5.44f,-6.85f,lamp,lamp,lamp);
+        LiquidMesh.solid(eye,fixed,out,lens.light(light),-.82f,-6.28f,-7.12f,.82f,-5.44f,-6.85f,
+                lens.top(),lens.side(),lens.shade());
         // Indicator bank is mounted on the outer cheek, away from the turning shaft.
         int lit = s.gear;
         if (s.close) {
@@ -102,6 +101,10 @@ final class RunnerWheel {
         boolean water = inlet || spout;
         int rim = inlet && spout ? 0xFFF26646 : inlet ? 0xFF65D7DB : spout ? 0xFFB1F6D6 : 0xFFFFBB54;
         int side = inlet && spout ? 0xFF813B2F : inlet ? 0xFF257C94 : spout ? 0xFF2A966F : 0xFFCE6A39;
+        if (spout && s.runnerStop) {
+            rim = s.waterLens.top();
+            side = s.waterLens.side();
+        }
         float flange = water ? 2.81f : 2.27f;
         float throat = water ? 2.14f : 1.57f;
         float base = face.y < 0 ? 6.95f : face.x < 0 ? 7.28f : 6.08f;

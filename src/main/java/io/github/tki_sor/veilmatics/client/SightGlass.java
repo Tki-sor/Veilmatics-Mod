@@ -225,19 +225,27 @@ public final class SightGlass {
             int arms = sample.arms();
             if (arms == 0 && reserve == null) continue;
             boolean full = reserve != null && reserve.full();
-            int light = stroke.hot ? LightCoordsUtil.FULL_BRIGHT : LightCoordsUtil.getLightCoords(level, pos);
+            int light = LightCoordsUtil.getLightCoords(level, pos);
+            // Hot liquid has a local ember colour. No white-hot skylight
+            // override along an entire blacked-out hall.
+            if (stroke.hot) light = LightCoordsUtil.lightCoordsWithEmission(light, 9);
             float x = (float) (pos.getX() + .5 - camera.x);
             float y = (float) (pos.getY() + .5 - camera.y);
             float z = (float) (pos.getZ() + .5 - camera.z);
             if (frame == null) frame = new Frame(capacity, time, partial);
+            // With a full pressure head, represent quiet arms *in* the
+            // moving junction with width zero. Drawing a second intact bore
+            // behind it caused coincident films at tees as one arm stopped.
+            boolean share = reserve != null && full && arms != 0 && reserve.ports() == ports
+                    && (!(key instanceof SaddleGlass) || Integer.bitCount(ports) == 2);
             if (arms != 0) {
                 int odd = (pos.getX() ^ pos.getY() ^ pos.getZ()) & 1;
-                frame.add(x,y,z,ports | (key instanceof SaddleGlass ? SaddleGlass.ARCH : 0),arms,sample.route(),sample.fullness(),light,stroke.hot,full,
+                frame.add(x,y,z,ports | (key instanceof SaddleGlass ? SaddleGlass.ARCH : 0),share ? ports : arms,sample.route(),sample.fullness(),light,stroke.hot,full,
                         sample.widths(),sample.rates(),sample.brakes(),odd,sample.offsets());
             }
             // The still branch of a tee, a partially filled riser, or the interval
             // before the front arrives. Reuse this sample, mask, frustum check and light.
-            if (reserve != null && (!full || arms != ports))
+            if (reserve != null && !share && (!full || arms != ports))
                 frame.still(x,y,z,light,reserve);
         }
         for (var span : resting) {
@@ -327,7 +335,20 @@ public final class SightGlass {
                     if (elbow == null) elbow = new MitredBore();
                     float lo = (ports & PipeProfile.bit(bend.first())) == 0 ? .5f : 0;
                     float hi = (ports & PipeProfile.bit(bend.last())) == 0 ? .5f : 1;
-                    elbow.draw(pose,output,light,bend,x,y,z,r,surface,lo,hi,ink.roof(),ink.wall(),ink.base());
+                    int left = widths >>> (bend.first().ordinal()*5) & 31;
+                    int right = widths >>> (bend.last().ordinal()*5) & 31;
+                    if (lo == 0 && hi == 1 && left != right) {
+                        // Two independently braked packets can meet exactly
+                        // halfway around a mitre. Match each adjacent sleeve.
+                        var a = WaterInk.moving(hot,held,left);
+                        var b = WaterInk.moving(hot,held,right);
+                        elbow.draw(pose,output,light,bend,x,y,z,WaterInk.radius(left,held),
+                                surface,0,.5f,a.roof(),a.wall(),a.base());
+                        elbow.draw(pose,output,light,bend,x,y,z,WaterInk.radius(right,held),
+                                surface,.5f,1,b.roof(),b.wall(),b.base());
+                    } else {
+                        elbow.draw(pose,output,light,bend,x,y,z,r,surface,lo,hi,ink.roof(),ink.wall(),ink.base());
+                    }
                 } else if (still) {
                     GlassBore.draw(pose,output,light,ports,x,y,z,r,surface,ink.roof(),ink.wall(),ink.base());
                 } else {

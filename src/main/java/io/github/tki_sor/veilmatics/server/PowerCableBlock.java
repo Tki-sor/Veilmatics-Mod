@@ -157,7 +157,7 @@ public final class PowerCableBlock extends PipeBlock {
         return state.getValue(PROPERTY_BY_DIRECTION.get(side));
     }
 
-    static boolean isSource(BlockState state) {
+    public static boolean isSource(BlockState state) {
         return state.getBlock() instanceof SteamGeneratorBlock || state.getBlock() instanceof MoonCellGeneratorBlock
                 || state.getBlock() instanceof PowerAccumulatorBlock || state.getBlock() instanceof RidgeTurbineBlock
                 || state.getBlock() instanceof GravityWinchBlock || state.getBlock() instanceof PowerPlant

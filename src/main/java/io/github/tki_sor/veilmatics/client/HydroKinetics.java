@@ -65,6 +65,8 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         Port brush = Port.FRONT;
         float yaw, pitch, turns, head, discharge;
         int lamp, releaseMb, ore;
+        RunLight.Lens waterLens = RunLight.OFF.still();
+        boolean inletStop, runnerStop;
         SolidView eye = SolidView.RELATIVE;
     }
 
@@ -130,6 +132,12 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
             state.releaseMb = weir.main(now);
             state.ore = weir.spill(now);
             state.turns = weir.phase(now,partial);
+            RunLight pilot = switch (weir.stage()) {
+                case OFF -> RunLight.OFF;
+                case OUTLET, FULL, RETURN, CROSS, RANGE -> RunLight.BLOCKED;
+                default -> state.releaseMb > 0 || state.ore > 0 ? RunLight.WORK : RunLight.IDLE;
+            };
+            state.waterLens = pilot.at(now, partial, pos);
         } else if (entity instanceof HeadRunnerBlock.Spindle runner) {
             Direction front = block.getValue(HeadRunnerBlock.FACING);
             state.yaw = yaw(front);
@@ -141,6 +149,13 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
             state.gear = runner.notches();
             state.turns = runner.turns(now, partial);
             state.releaseMb = runner.lastMb(now);
+            RunLight pilot = switch (runner.stage()) {
+                case HOLD -> RunLight.OFF;
+                case OUTLET, FULL, LOOP, RANGE -> RunLight.BLOCKED;
+                default -> state.releaseMb > 0 ? RunLight.WORK : RunLight.IDLE;
+            };
+            state.runnerStop = pilot == RunLight.BLOCKED;
+            state.waterLens = pilot.at(now, partial, pos);
         } else if (entity instanceof MineHead skip) {
             state.yaw = yaw(block.getValue(PoweredMineBlock.FACING));
             state.turns = skip.phase(now, partial);
@@ -157,6 +172,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
             state.yaw = yaw(block.getValue(FlywheelStarterBlock.FACING));
             state.lamp = block.getValue(FlywheelStarterBlock.STAGE);
             state.turns = spindle.turns(now, partial, state.lamp);
+            state.live = spindle.winding(now);
         }
         if (state.rolls || state.armature || state.mine || state.yoke || state.runner || state.weir || state.starter) {
             double angle = Math.toRadians(state.yaw);
@@ -209,6 +225,14 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
             state.head = Math.clamp((float) drive.joules() / Electrical.PUMP_J, 0f, 1f);
             state.discharge = drive.discharge(now, partial);
             state.releaseMb = drive.deliveredMb(now);
+            state.inletStop = state.relay && drive.relayPhase() == RelayPumpBlock.Phase.RANGE_IN.ordinal();
+            RunLight pilot = switch (state.lamp) {
+                case ProcessBuffer.UNPOWERED -> RunLight.OFF;
+                case ProcessBuffer.JAMMED -> RunLight.BLOCKED;
+                case ProcessBuffer.RUNNING -> !state.relay || state.releaseMb > 0 ? RunLight.WORK : RunLight.IDLE;
+                default -> RunLight.IDLE;
+            };
+            state.waterLens = pilot.at(now, partial, pos);
         }
     }
 

@@ -19,7 +19,6 @@ final class RelayWorks {
     static final float DECK = 9.12f, FACE = 10.91f;
     static final int TEETH = 8;
     private static final int ICE = 0xffa9fbff, SEA = 0xff35aac7, DEEP = 0xff16657f;
-    private static final int ALERT = 0xfffa7052;
     private static final Ridge[] PROFILE = outline();
 
     private RelayWorks() {}
@@ -51,18 +50,14 @@ final class RelayWorks {
         int light = s.lightCoords;
         var eye = s.eye;
 
-        // A low mechanical selector, plus just one telltale. Blue only when
-        // transmitting real water. Dry = dark, blocked = orange, power = gold.
+        // Keep the selector readable even when there is no power. Only the
+        // little glass behind the gears and the obstructed coupling can light.
         float x = 4.74f + s.gear * 2.36f;
         solid(eye,pose,sink,light,x,12.02f,2.03f,x+1.79f,12.41f,3.43f,HONEY,BRASS,CORK);
         if (s.close) cap(pose,sink,light,x+.2f,12.44f,2.18f,x+.5f,3.28f,MINT);
-        int lamp = switch (s.lamp) {
-            case ProcessBuffer.JAMMED -> ALERT;
-            case ProcessBuffer.UNPOWERED -> HONEY;
-            case ProcessBuffer.PAUSED -> CHROME;
-            default -> s.releaseMb > 0 ? ICE : STORM;
-        };
-        solid(eye,pose,sink,light,6.58f,11.99f,13.46f,9.42f,12.43f,14.11f,lamp,lamp,INK);
+        var lens = s.waterLens;
+        solid(eye,pose,sink,lens.light(light),6.58f,11.99f,13.46f,9.42f,12.43f,14.11f,
+                lens.top(),lens.side(),lens.shade());
         if (s.close) {
             badge(pose,sink,s,s.inlet,false);
             badge(pose,sink,s,s.outlet,true);
@@ -95,8 +90,12 @@ final class RelayWorks {
         }
         float dx = port.x != 0 ? .45f : .95f;
         float dz = port.z != 0 || port.y != 0 ? .38f : .93f;
-        solid(s.eye,pose,sink,s.lightCoords,x-dx,11.36f,z-dz,x+dx,12.38f,z+dz,
-                colour,out ? BRASS : SEA,INK);
+        // A too-long suction run is an inlet fault, not a blocked delivery.
+        boolean blocked = s.lamp == ProcessBuffer.JAMMED && out != s.inletStop;
+        var lens = s.waterLens;
+        int light = blocked ? lens.light(s.lightCoords) : s.lightCoords;
+        solid(s.eye,pose,sink,light,x-dx,11.36f,z-dz,x+dx,blocked ? 12.87f : 12.38f,z+dz,
+                blocked ? lens.top() : colour,blocked ? lens.side() : out ? BRASS : SEA,INK);
     }
 
     private static void gear(PoseStack.Pose pose, VertexConsumer sink, HydroKinetics.State s,

@@ -38,6 +38,15 @@ final class CrankWorks {
             int shaft = s.outlets & 7, inlet = s.outlets >>> 3 & 7;
             seat(eye,pose,sink,light,shaft,true);
             if (inlet != shaft) seat(eye,pose,sink,light,inlet,false);
+            // The pair of valve covers remain visible above the drive even
+            // where individual push rods are too small to draw.
+            if (eye.y() > 14.86) {
+                var lens = s.pilot;
+                for (int i = 0; i < 2; i++) {
+                    float x = i == 0 ? 4f : 12f;
+                    LiquidMesh.cap(pose,sink,lens.light(light),x-1.09f,14.86f,9.52f,x+1.09f,11.4f,lens.top());
+                }
+            }
             boolean coarse = d2 > 26 * 26;
             if (coarse) {
                 LiquidMesh.solid(eye,pose,sink,light,3.5f,3.5f,1.84f,12.5f,12.5f,3.5f,HONEY,BRONZE,DARK);
@@ -65,7 +74,7 @@ final class CrankWorks {
                 LiquidMesh.solid(eye,pose,sink,light,axis-.82f,head-.46f,6.1f,axis+.82f,head+.46f,8.64f,HONEY,COPPER,BRONZE);
                 LiquidMesh.solid(eye,pose,sink,light,axis-.39f,head+.46f,6.98f,axis+.39f,11.68f,7.71f,CREAM,TIN,STEEL);
                 LiquidMesh.solid(eye,pose,sink,light,axis-.6f,13.72f,7.1f,axis+.6f,14.55f+(head-7.25f)*.36f,8.3f,
-                        s.active ? JADE : TIN, COPPER, BRONZE);
+                        s.pilot.top(), COPPER, BRONZE);
             }
             double ox = eye.x()-8, oy = eye.y()-8;
             float sn = (float)Math.sin(angle), c = (float)Math.cos(angle);

@@ -268,10 +268,12 @@ def check_models(client):
     for mask in (1, 2, 3, 5, 6, 7):
         sprite = ASSETS / f"textures/block/belt_in_{mask}.png"
         require(sprite in sprites, f"Missing connected belt sprite: {sprite}")
-    for speed in ("move", "run"):
+    for speed in ("bed", "move", "run"):
         for panel in (0, 1, 2, 3, 5, 6, 7, "drum", "idler", "slat"):
             belt = ASSETS / f"textures/block/belt_{speed}_{panel}.png"
-            require(belt in sprites, f"Missing animated conveyor: {belt}")
+            require(belt in sprites, f"Missing conveyor face: {belt}")
+            if speed == "bed":
+                require(not belt.with_suffix(".png.mcmeta").exists(), f"Moving idle conveyor: {belt}")
     for sprite in sorted(sprites):
         check_sprite(sprite)
     expected = {*BLOCKS, *ITEMS}

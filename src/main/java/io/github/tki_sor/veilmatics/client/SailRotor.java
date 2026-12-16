@@ -63,6 +63,7 @@ final class SailRotor {
         box(pose, sink, light, eye, -1.76f, -1.76f, 3.57f, 1.76f, 1.76f, 7.35f, RIVET, BEARING);
         box(pose, sink, light, eye, -1.22f, -1.22f, 7.35f, 1.22f, 1.22f, 7.66f, RAIL, BAND);
         var sight = state.live ? JADE : RAIL;
-        box(pose, sink, state.live ? 0x00f000f0 : light, eye, -.78f, -.78f, 7.66f, .78f, .78f, 7.93f, EDGE, sight);
+        var lens = (state.live ? RunLight.WORK : RunLight.OFF).still();
+        box(pose, sink, lens.light(light), eye, -.90f, -.90f, 7.66f, .90f, .90f, 7.93f, sight, sight);
     }
 }

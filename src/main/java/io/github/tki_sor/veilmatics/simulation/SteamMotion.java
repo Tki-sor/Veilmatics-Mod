@@ -52,11 +52,21 @@ public final class SteamMotion {
         private float start, speed;
 
         public float angle(long stamp, int remainingJ, int paidJ, float age) {
-            int next = Math.clamp(remainingJ, 0, Electrical.STEAM_BATCH_J);
+            return angle(stamp, remainingJ, paidJ, age, Electrical.STEAM_BATCH_J);
+        }
+
+        /// The turbine publishes a one-revolution cursor instead of a
+        /// four-revolution boiler charge. Its seam must carry speed too.
+        public float turbine(long stamp, int cursorJ, int paidJ, float age) {
+            return angle(stamp, PER_TURN_J - cursorJ, paidJ, age, PER_TURN_J);
+        }
+
+        private float angle(long stamp, int remainingJ, int paidJ, float age, int period) {
+            int next = Math.clamp(remainingJ, 0, period);
             int span = Math.clamp(paidJ, 0, PER_TURN_J);
             if (stamp != paidAt || next != reserve || span != stroke) {
                 long dt = stamp - paidAt;
-                int debit = Math.floorMod(reserve - next, Electrical.STEAM_BATCH_J);
+                int debit = Math.floorMod(reserve - next, period);
                 float debt = span;
                 float initial = 0;
                 // Do not replay missed charges after a reload or a late packet.
@@ -72,7 +82,7 @@ public final class SteamMotion {
                 reserve = next;
                 stroke = span;
             }
-            float spent = Electrical.STEAM_BATCH_J - next - left(Math.max(0, age));
+            float spent = period - next - left(Math.max(0, age));
             return spent * (2f * (float) Math.PI / PER_TURN_J);
         }
 

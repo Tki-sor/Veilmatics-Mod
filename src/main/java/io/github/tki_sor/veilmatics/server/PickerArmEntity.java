@@ -38,6 +38,9 @@ public final class PickerArmEntity extends BlockEntity {
     public static final int STROKE_J = AssemblyClock.ARM_HALF_J;
     static final String KEY = "status.veilmatics.picker.";
     private Phase phase = Phase.WAIT;
+    // Paint only the actual refused side. A remapped exit need not lie
+    // beneath either jaw. This mark is not persistent machine state.
+    private @Nullable Direction refused;
     private ItemStack held = ItemStack.EMPTY;
     private Item sample = Items.AIR, silhouette = Items.AIR;
     private Tip from = Tip.HOME, to = Tip.HOME, launch = Tip.HOME;
@@ -59,6 +62,7 @@ public final class PickerArmEntity extends BlockEntity {
     }
 
     public Phase phase() { return phase; }
+    public @Nullable Direction refused() { return phase == Phase.BLOCKED ? refused : null; }
     public Tip from() { return from; }
     public Tip to() { return to; }
     public boolean rotary() { return rotary; }
@@ -164,6 +168,11 @@ public final class PickerArmEntity extends BlockEntity {
         return true;
     }
 
+    private void rejected(Direction out) {
+        phase = Phase.BLOCKED;
+        refused = out;
+    }
+
     private @Nullable Pickup choose(ServerLevel server, Direction in, Direction out) {
         var source = worldPosition.relative(in);
         if (!FreightBay.online(server, source)) {
@@ -175,7 +184,7 @@ public final class PickerArmEntity extends BlockEntity {
             if (!PickerRoute.matches(item, sample)) return null;
             var target = PickerRoute.offer(server, worldPosition, out, output, item, false);
             if (target != null) return new Pickup(item, -1, null, belt, PickerRoute.point(in, null, -1, true), target);
-            phase = Phase.BLOCKED;
+            rejected(out);
             return null;
         }
         var box = FreightBay.find(server, source);
@@ -195,7 +204,7 @@ public final class PickerArmEntity extends BlockEntity {
             ItemStack one = stack.copyWithCount(1);
             Tip dest = PickerRoute.offer(server, worldPosition, out, output, one, false);
             if (dest != null) return new Pickup(one, slot, box, null, PickerRoute.point(in, box, slot, false), dest);
-            phase = Phase.BLOCKED;
+            rejected(out);
             lastRejected = one.getItem();
         }
         return null;
@@ -227,7 +236,7 @@ public final class PickerArmEntity extends BlockEntity {
         if (held.isEmpty() && next == null) return;
         Tip landing = next != null ? next.from() : PickerRoute.offer(server, worldPosition, out, output, held, false);
         if (landing == null) {
-            phase = Phase.BLOCKED;
+            rejected(out);
             return;
         }
         int price = due();
@@ -275,7 +284,7 @@ public final class PickerArmEntity extends BlockEntity {
             if (dest == null) {
                 if (active(server)) held = cargo;
                 else Block.popResource(server, worldPosition, cargo);
-                phase = Phase.BLOCKED;
+                rejected(out);
                 return;
             }
             phase = Phase.SENT;
@@ -315,6 +324,7 @@ public final class PickerArmEntity extends BlockEntity {
         retry = now + HALF;
         int old = output(), energy = credit;
         Phase before = phase;
+        Direction mark = refused();
         boolean paired = rotary;
         Tip rest = counter;
         try {
@@ -326,7 +336,8 @@ public final class PickerArmEntity extends BlockEntity {
                 motor(server, true);
                 if (!active(server)) return;
             }
-            if (before != phase || moved == now || output() != old || paired != rotary || rest != counter) {
+            if (before != phase || mark != refused() || moved == now || output() != old
+                    || paired != rotary || rest != counter) {
                 sync(server);
                 if (old != output()) ComparatorOutput.updateTransport(server, worldPosition, getBlockState().getBlock());
             } else if (credit != energy) server.blockEntityChanged(worldPosition);
@@ -414,6 +425,8 @@ public final class PickerArmEntity extends BlockEntity {
         rotary = opposite >= 0 && getBlockState().getValue(PickerArmBlock.ROTARY);
         counter = rotary ? Tip.unpack(opposite) : Tip.HOME;
         if (input.getBooleanOr("public_view", false)) {
+            int exit = input.getByteOr("refused", (byte) -1);
+            refused = exit >= 0 && exit < 6 ? Direction.from3DDataValue(exit) : null;
             // At full throughput the public view can go directly from one
             // TAKEN to the next. Recognize the returning empty jaw without
             // another packet, a client ticker or a second inventory.
@@ -443,6 +456,7 @@ public final class PickerArmEntity extends BlockEntity {
         var tag = new CompoundTag();
         tag.putBoolean("public_view", true);
         tag.putInt("phase", phase.ordinal());
+        if (phase == Phase.BLOCKED && refused != null) tag.putByte("refused", (byte) refused.ordinal());
         tag.putInt("from", from.packed());
         tag.putInt("to", to.packed());
         if (rotary) tag.putInt("opposed", counter.packed());

@@ -14,7 +14,7 @@ final class PipeShell {
         INK(8,0), BLUE(9,0), STEEL(11,0), RIM(10,0), EDGE(9,4),
         RUST(8,5), COPPER(8,1), AMBER(9,1), BRASS(11,1), STUD(15,0),
         WINDOW_TOP(1,1,true), WINDOW_SIDE(6,1,true), DARK_GLASS(3,1,true),
-        GLASS_LIP(2,0,true), GLEAM(0,0,true);
+        GLASS_LIP(2,0,true), SKY(1,0,true), GLEAM(0,0,true);
 
         final int u, v;
         final boolean translucent;
@@ -46,15 +46,25 @@ final class PipeShell {
         return STEEL;
     }
 
+    /// Rings at an elbow can have the opposite winding to the straight that
+    /// feeds them. Use the world-facing bevel instead of the arbitrary UV
+    /// origin, or the bright and dark lips swap at the block boundary.
+    private static Finish lip(Vec3 across, Vec3 face, int hand) {
+        double exposure = hand * (2.1 * across.y - across.x - .76 * across.z);
+        if (exposure < -.38) return DARK_GLASS;
+        if (exposure < .38) return WINDOW_SIDE;
+        return face.y > .75 ? SKY : GLASS_LIP;
+    }
+
     /// One quarter runs from the start of a pane to the start of the next. Its folded
     /// return faces the inside: through an empty tube the rear rails stay legible.
     private void sleeve(Ring a, Ring b) {
         for (int q = 0; q < 4; q++, a = a.next(), b = b.next()) {
             Vec3 u = a.u().add(b.u()), v = a.v().add(b.v());
             Vec3 bevel = u.add(v);
-            strip(a,b, -WINDOW,CASE, -1.31,CASE, v, DARK_GLASS);
-            strip(a,b, -1.31,CASE, 1.34,CASE, v, v.y > .75 ? WINDOW_TOP : WINDOW_SIDE);
-            strip(a,b, 1.34,CASE, WINDOW,CASE, v, v.y > .75 ? GLEAM : GLASS_LIP);
+            strip(a,b, -WINDOW,CASE, -1.36,CASE, v, lip(u,v,-1));
+            strip(a,b, -1.36,CASE, 1.36,CASE, v, v.y > .75 ? WINDOW_TOP : WINDOW_SIDE);
+            strip(a,b, 1.36,CASE, WINDOW,CASE, v, lip(u,v,1));
             strip(a,b, WINDOW,CASE, WINDOW,RAIL, u.scale(-1), INK);
             strip(a,b, WINDOW,RAIL, 1.84,RAIL, v, v.y > .75 ? EDGE : rail(v));
             strip(a,b, 1.84,RAIL, RAIL,1.84, bevel, rail(bevel));

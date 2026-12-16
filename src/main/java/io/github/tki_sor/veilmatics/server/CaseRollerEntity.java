@@ -61,6 +61,13 @@ public final class CaseRollerEntity extends BlockEntity {
     public Direction origin() { return origin; }
     public Direction outlet() { return port; }
     public Direction loosePort() { return hand; }
+    public @Nullable Direction stoppedAt() {
+        return switch (phase) {
+            case JAM -> job == Job.OPEN ? hand : port;
+            case RETURN -> port;
+            default -> null;
+        };
+    }
     public long movedAt() { return at; }
     public int output() {
         if (phase == Phase.SENT) return 15;
@@ -176,6 +183,11 @@ public final class CaseRollerEntity extends BlockEntity {
     }
 
     private @Nullable Stroke inspect(ServerLevel level, MachinePorts ports) {
+        // The existing display packet carries all three sides. Record them
+        // on a refused transfer too, not only after a successful shipment.
+        origin = ports.side(Role.FEED);
+        port = ports.side(Role.PRODUCT);
+        hand = ports.side(Role.REAGENT);
         shortage = null;
         if (level.hasNeighborSignal(worldPosition)) {
             phase = Phase.PAUSED;
@@ -235,9 +247,6 @@ public final class CaseRollerEntity extends BlockEntity {
         }
         credit -= price;
         phase = Phase.SENT;
-        origin = ports.side(Role.FEED);
-        port = ports.side(Role.PRODUCT);
-        hand = ports.side(Role.REAGENT);
         at = server.getGameTime();
         cursor = stroke.slot + 1;
         stroke.deliver.run();
@@ -252,6 +261,7 @@ public final class CaseRollerEntity extends BlockEntity {
         }
         int old = output(), energy = credit, quantity = units;
         var before = phase;
+        var lastStop = stoppedAt();
         var kind = job;
         var goods = sample;
         busy = true;
@@ -260,7 +270,8 @@ public final class CaseRollerEntity extends BlockEntity {
             motor(server);
             if (!connected(server)) return;
             if (energy != credit || at == now) server.blockEntityChanged(worldPosition);
-            if (phase != before || job != kind || sample != goods || units != quantity || old != output() || at == now) {
+            if (phase != before || stoppedAt() != lastStop || job != kind || sample != goods
+                    || units != quantity || old != output() || at == now) {
                 var state = getBlockState();
                 server.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
                 if (old != output()) ComparatorOutput.updateTransport(server, worldPosition, state.getBlock());
