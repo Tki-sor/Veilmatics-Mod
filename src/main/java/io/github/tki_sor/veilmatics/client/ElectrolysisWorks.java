@@ -39,9 +39,11 @@ final class ElectrolysisWorks {
         poses.translate(-8, 0, -8);
         out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, sink) -> {
             var bath = new Bath(pose, sink, state.lightCoords, eye);
-            if (!mid || state.mode != ProcessBuffer.JAMMED
-                    || (Port.blocked(state.outlets) != Port.UP && Port.blocked(state.outlets) != Port.REAR))
-                bath.signal(state.mode, state.boosted);
+            boolean blocked = state.mode == ProcessBuffer.JAMMED;
+            if (blocked) {
+                var port = Port.blocked(state.outlets);
+                if (!mid || (port != Port.UP && port != Port.REAR)) bath.barrier(CellShutter.trip(state.outlets));
+            } else bath.signal(state.mode, state.boosted);
             if (mid) {
                 if (state.intake != null) {
                     if (close && state.arrival > 0 && state.band >= 0 && state.level > 0)
@@ -49,7 +51,7 @@ final class ElectrolysisWorks {
                 }
                 bath.rakes(state.phase, state.level, close);
                 if (state.active) bath.work(state, close);
-                if (state.mode == ProcessBuffer.JAMMED) bath.backup(state.outlets);
+                if (blocked) bath.barrier(CellShutter.parts(state.outlets));
             }
             if (state.level > 0 && !close) bath.water(state.level, false);
         });
@@ -186,10 +188,9 @@ final class ElectrolysisWorks {
             }
         }
 
-        private void backup(int outlets) {
+        private void barrier(java.util.List<CellShutter.Part> parts) {
             // A belt or the top rail used to conceal a stopped side, especially the
             // front one. The bar rises above both, without drawing any phantom cargo.
-            var parts = CellShutter.parts(outlets);
             int lit = LightCoordsUtil.lightCoordsWithEmission(light, 8);
             for (int i = 0; i < parts.size(); i++) {
                 var part = parts.get(i);
@@ -229,7 +230,6 @@ final class ElectrolysisWorks {
                         lamp(x,14.87f,10.70f,1.74f,.99f,.80f,BRASS,8);
                     }
                 }
-                case ProcessBuffer.JAMMED -> lamp(6.37f,14.07f,12.92f,3.26f,.73f,.95f,0xFFFF5234,9);
                 case ProcessBuffer.NO_STOCK -> lamp(7.2f,14.03f,13.29f,1.6f,.41f,.83f,NICKEL,3);
                 case ProcessBuffer.PAUSED -> {
                     lamp(6.92f,14.02f,12.85f,.62f,.66f,1.16f,SILVER,3);

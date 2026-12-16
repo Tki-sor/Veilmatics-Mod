@@ -14,6 +14,26 @@ final class CellShutter {
     enum Face { FRAME, RED, IVORY }
     record Part(float x, float y, float z, float w, float h, float d, Face face) {}
 
+    /// Mirror the latch on the rectifier. A full-height neighbour can hide the
+    /// physical tray, but this plate is still visible from the opposite side.
+    private static final List<Part> MAIN_TRIP = trip(false);
+    private static final List<Part> RETURN_TRIP = trip(true);
+    static List<Part> trip(int outlets) {
+        return Port.blockedResidue(outlets) ? RETURN_TRIP : MAIN_TRIP;
+    }
+
+    private static List<Part> trip(boolean residue) {
+        var parts = new ArrayList<Part>(3);
+        parts.add(new Part(6.15f,14.07f,12.86f,3.70f,.96f,1.04f,Face.RED));
+        if (residue) {
+            parts.add(new Part(6.69f,15.03f,12.86f,.76f,.77f,1.04f,Face.IVORY));
+            parts.add(new Part(8.55f,15.03f,12.86f,.76f,.77f,1.04f,Face.IVORY));
+        } else {
+            parts.add(new Part(7.43f,15.03f,12.86f,1.14f,.77f,1.04f,Face.IVORY));
+        }
+        return List.copyOf(parts);
+    }
+
     private static final Map<Port, List<Part>> MAIN = new EnumMap<>(Port.class);
     private static final Map<Port, List<Part>> SIDE = new EnumMap<>(Port.class);
     static {
@@ -37,7 +57,7 @@ final class CellShutter {
         };
         boolean rear = side == Port.REAR;
         float base = rear ? 12.95f : side.x != 0 ? 10.15f : 10.3f;
-        float bar = rear ? 14.12f : 12.08f;
+        float bar = 14.23f;
         for (float u : new float[] {5.23f, 10.17f})
             add(parts, side, u, base, 1.48f, .60f, bar-base, .52f, Face.FRAME);
         add(parts, side, 4.97f, bar, .23f, 6.06f, .36f, 1.81f, Face.FRAME);
@@ -55,7 +75,7 @@ final class CellShutter {
         if (port.y != 0) {
             // The two end tabs frame the outlet above. The single centre tab points down.
             if (port == Port.DOWN) {
-                add(parts, side, 7.25f, bar-1.08f, 1.45f, 1.5f, 1.08f, .56f, Face.RED);
+                add(parts, side, 7.25f, bar-1.5f, .32f, 1.5f, 1.5f, .99f, Face.RED);
             } else {
                 for (float u : new float[] {5.30f, 9.71f})
                     add(parts, side, u, bar-1.01f, .32f, .99f, 1.01f, 1.08f, Face.RED);

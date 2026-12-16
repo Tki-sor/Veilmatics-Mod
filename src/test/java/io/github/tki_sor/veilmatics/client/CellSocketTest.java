@@ -20,6 +20,16 @@ public final class CellSocketTest {
             var parts = CellShutter.parts(outlets);
             require(parts == CellShutter.parts(expected.pack(expected, side != 0)), "cached stop at " + expected);
             int stripes = 0;
+            int pins = 0;
+            for (var p : CellShutter.trip(outlets)) {
+                require(p.x() >= 6 && p.x()+p.w() <= 10 && p.z() > 12.73f && p.z()+p.d() < 14,
+                        "trip confined to the rear rectifier");
+                if (p.face()==CellShutter.Face.IVORY) {
+                    require(p.y()+p.h() > 15.7f && p.y()+p.h() < 16, "trip above a full-height lane");
+                    pins++;
+                }
+            }
+            require(pins==side+1, "obstruction reads from opposite side");
             for (var p : parts) {
                 float right = p.x()+p.w(), back = p.z()+p.d(), top = p.y()+p.h();
                 require(p.x() > 0 && p.z() > 0 && p.y() > 10 && right < 16 && back < 16 && top < 16,
@@ -27,7 +37,7 @@ public final class CellSocketTest {
                 require(p.w() > 0 && p.h() > 0 && p.d() > 0, "positive gate extent");
                 if (p.face() == CellShutter.Face.IVORY) {
                     stripes++;
-                    require(top > 13, "strip visible above an adjacent line");
+                    require(top > 15.7f, "strip near the roof of the neighbouring store");
                     require(switch (expected) {
                         case FRONT, DOWN -> back < 2;
                         case REAR, UP -> p.z() > 14;
