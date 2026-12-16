@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.server;
 
+import io.github.tki_sor.veilmatics.simulation.TowerHead;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
@@ -30,8 +31,14 @@ public final class SurgeTankBlock extends Block implements ProcessBuffer.Host, P
         return !level.isAreaLoaded(pos, 1) || level.hasNeighborSignal(pos);
     }
     void wake(ServerLevel level, BlockPos pos) {
-        if (!level.getBlockTicks().hasScheduledTick(pos, this))
-            level.scheduleTick(pos, this, ProcessWater.EMERGENCY_TICKS);
+        if (level.getBlockTicks().hasScheduledTick(pos, this)) return;
+        var buffer = ProcessBuffer.get(level, pos, false);
+        // Empty placement, port reassignment and reserve edits must not pre-arm
+        // a 20-tick deadline before a newly filled tower can choose its first stroke.
+        if (buffer == null || buffer.waterMb() == 0 && !buffer.thermal()) return;
+        int period = RiserGlassBlock.over(level, pos)
+                ? TowerHead.period(buffer.stock(level)) : ProcessWater.EMERGENCY_TICKS;
+        level.scheduleTick(pos, this, period);
     }
     static int comparator(int amount) {
         return amount == 0 ? 0 : 1 + 14 * amount / ProcessWater.RESERVE_MB;
@@ -60,9 +67,10 @@ public final class SurgeTankBlock extends Block implements ProcessBuffer.Host, P
     @Override protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         var buffer = ProcessBuffer.get(level, pos, false);
         if (buffer == null) return;
+        buffer.settleGlass(level);
         if (buffer.waterMb() > 0) buffer.updateDischarge(level, true);
         if (buffer.thermal() && buffer.jacket(level).heatJ() > 0) wake(level, pos);
-        int budget = ProcessBuffer.valve(level, pos).available(buffer.waterMb());
+        int budget = ProcessBuffer.valve(level, pos).available(buffer.stock(level));
         if (budget <= 0 || paused(level, pos)) return;
         var outlet = MachinePorts.resolve(level, pos, state).side(Role.WATER);
         var next = pos.relative(outlet);
@@ -73,7 +81,7 @@ public final class SurgeTankBlock extends Block implements ProcessBuffer.Host, P
         }
         if (!FluidPipeBlock.inlet(level, next, neighbor, outlet.getOpposite())) return;
         FluidLine.fromPump(level, next, outlet.getOpposite()).relieve(buffer, outlet, budget);
-        if (ProcessBuffer.valve(level, pos).available(buffer.waterMb()) > 0) wake(level, pos);
+        if (ProcessBuffer.valve(level, pos).available(buffer.stock(level)) > 0) wake(level, pos);
     }
     @Override protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                                     Player player, InteractionHand hand, BlockHitResult hit) {
@@ -92,6 +100,12 @@ public final class SurgeTankBlock extends Block implements ProcessBuffer.Host, P
     @Override public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
         int amount = ProcessBuffer.water(level, pos);
         int floor = ProcessBuffer.valve(level, pos).floorMb();
+        var buffer = ProcessBuffer.get(level, pos, false);
+        var stack = buffer == null ? null : buffer.column(level);
+        if (stack != null) return Component.translatable("status.veilmatics.riser.summary",
+                EngineeringUnits.volume(stack.volume()), EngineeringUnits.volume(stack.capacity()),
+                EngineeringUnits.volume(floor), paused(level, pos) ? Component.translatable("status.veilmatics.surge.held")
+                        : EngineeringUnits.flow(TowerHead.rate(stack.volume())));
         var jacket = ProcessBuffer.cooling(level, pos);
         if (jacket != null && jacket.ducts() > 0)
             return Component.translatable("status.veilmatics.surge.fins", EngineeringUnits.volume(amount),

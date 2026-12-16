@@ -40,7 +40,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     private static final int PROCESS = HATCH + 2 * WorkshopHatch.SLOT_COUNT;
     private static final int TAKE = 0xF100, RECEIPT = PROCESS + 1;
     private static final int POCKET_NOTE = RECEIPT + WorkshopHatch.SLOT_COUNT;
-    private final SimpleContainerData data = new SimpleContainerData(POCKET_NOTE + WorkshopHatch.SLOT_COUNT);
+    private static final int COURSES = POCKET_NOTE + WorkshopHatch.SLOT_COUNT, COLUMN = COURSES + 1;
+    private final SimpleContainerData data = new SimpleContainerData(COLUMN + 1);
     private final int[] revisions = new int[WorkshopHatch.SLOT_COUNT];
     private @Nullable WorkshopHatch shown;
     private final @Nullable ServerPlayer owner;
@@ -230,6 +231,10 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             put(DELIVERY, buffer == null ? 0 : buffer.recent(level.getGameTime(), false));
             data.set(SIGNAL, SurgeTankBlock.paused(level, site) ? 1 : 0);
             if (state.getBlock() instanceof SurgeTankBlock && buffer != null) {
+                var stack = buffer.column(level);
+                data.set(COURSES, stack == null ? 0 : stack.rows());
+                // The overhead value (0..32000 mB) fits the signed menu protocol.
+                data.set(COLUMN, stack == null ? 0 : stack.overhead());
                 var jacket = buffer.jacket(level);
                 put(HEAT, jacket.heatJ());
                 // Tanks have no recipe: six low bits mark exchanger positions, then their shared air paths.
@@ -430,6 +435,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     public int programCode() { return data.get(PROGRAM); }
     public int crankJ() { return programCode() % Electrical.PUMP_J; }
     public int releaseMark() { return programCode() / Electrical.PUMP_J; }
+    public int courses() { return machine() == PortStencil.TANK ? data.get(COURSES) : 0; }
+    public int overheadMb() { return machine() == PortStencil.TANK ? data.get(COLUMN) : 0; }
     public int waterMb() { return data.get(WATER); }
     public int lavaMb() { return data.get(LAVA); }
     public int watts() { return read(LOAD); }

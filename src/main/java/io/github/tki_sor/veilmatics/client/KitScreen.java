@@ -1,7 +1,15 @@
 package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.client.planner.ProductionPlanner;
+import io.github.tki_sor.veilmatics.server.KitOrder;
+import io.github.tki_sor.veilmatics.server.KitShort;
+import java.util.List;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.world.inventory.RecipeBookType;
+import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
+import org.jspecify.annotations.Nullable;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.screens.inventory.CraftingScreen;
@@ -18,7 +26,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 
-/// A visual skin only. The standard crafting container, slots, recipe book,
+/// An optional ticket in the margin. The standard crafting container, slots, recipe book,
 /// focus traversal and JEI integration stay with Minecraft's original menu.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 public final class KitScreen extends CraftingScreen implements WorkshopSurface {
@@ -30,6 +38,12 @@ public final class KitScreen extends CraftingScreen implements WorkshopSurface {
     private static final int PAPER = 0xFFF5E7C5;
     private static final int MINT = 0xFF8FDFC5;
 
+    private static final String KIT = "screen.veilmatics.kit.";
+    private final List<KitOrder> bill = ProductionPlanner.equipment();
+    private final Inventory pack;
+    private int selected, pressed, pending;
+    private @Nullable KitShort slip;
+
     private Item lastResult = Items.AIR;
     private int lastBatch, lastSets;
     private Component count = Component.empty();
@@ -37,6 +51,11 @@ public final class KitScreen extends CraftingScreen implements WorkshopSurface {
 
     private KitScreen(CraftingMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
+        pack = inventory;
+        for (int i = 0; i < bill.size(); i++) if (bill.get(i).needed(pack) > 0) {
+            selected = i;
+            break;
+        }
     }
 
     @SubscribeEvent public static void opened(ScreenEvent.Opening event) {
@@ -53,7 +72,7 @@ public final class KitScreen extends CraftingScreen implements WorkshopSurface {
         g.pose().pushMatrix();
         g.pose().translate(leftPos, topPos);
         g.blit(GuiPipeline.TEXTURED, PANEL, 0, 0, 0, 0, 176, 166, 176, 166);
-        WorkshopHud.text(g, title, 30, 5, 100, PAPER);
+        WorkshopHud.text(g, title, 30, 5, canRequest() ? 56 : 100, PAPER);
         WorkshopHud.text(g, TRAY, 9, 74, 67, 0xFFB6CBD0);
 
         int squares = 0, sets = Integer.MAX_VALUE;
@@ -67,7 +86,9 @@ public final class KitScreen extends CraftingScreen implements WorkshopSurface {
             squares++;
         }
         var result = menu.getResultSlot().getItem();
-        if (result.isEmpty()) {
+        if (squares == 0 && canRequest()) {
+            drawOrder(g);
+        } else if (result.isEmpty()) {
             WorkshopHud.text(g, EMPTY, 97, 14, 67, 0xFFB2CCD1);
             if (squares == 0) WorkshopHud.text(g, BOOK, 79, 74, 90, MINT);
         } else {
@@ -95,6 +116,123 @@ public final class KitScreen extends CraftingScreen implements WorkshopSurface {
             WorkshopHud.text(g, result.getHoverName(), 80, 74, 88, MINT);
         }
         g.pose().popMatrix();
+    }
+
+
+    @SubscribeEvent public static void slips(RegisterClientPayloadHandlersEvent event) {
+        event.register(KitShort.TYPE, (card, context) -> {
+            if (Minecraft.getInstance().gui.screen() instanceof KitScreen desk && desk.menu.containerId == card.menuId()
+                    && desk.pending == card.button() && desk.canRequest()) {
+                desk.pending = 0;
+                desk.slip = card;
+            }
+        });
+    }
+
+    private boolean canRequest() {
+        return !bill.isEmpty() && imageWidth == 176 && imageHeight == 166
+                && !(width < 379 && minecraft.player != null
+                && minecraft.player.getRecipeBook().isOpen(RecipeBookType.CRAFTING))
+                && menu.getCarried().isEmpty() && gridEmpty();
+    }
+
+    private boolean gridEmpty() {
+        for (int i = 1; i <= 9; i++) if (menu.getSlot(i).hasItem()) return false;
+        return true;
+    }
+
+    private int action(double x, double y) {
+        if (x < 88 || x >= 173 || y < 4 || y >= 24 || !canRequest()) return 0;
+        if (x < 101) return bill.size() == 1 ? 0 : 1;
+        if (x >= 160) return bill.size() == 1 ? 0 : 3;
+        return 2;
+    }
+
+    @Override public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
+        if (event.isLeftMouse() && (pressed = action(event.x() - leftPos, event.y() - topPos)) != 0)
+            return true;
+        slip = null;
+        pending = 0;
+        return super.mouseClicked(event, twice);
+    }
+
+    @Override public boolean mouseReleased(MouseButtonEvent event) {
+        if (!event.isLeftMouse() || pressed == 0) return super.mouseReleased(event);
+        int key = pressed;
+        pressed = 0;
+        if (key != action(event.x() - leftPos, event.y() - topPos)) return true;
+        pending = 0;
+        slip = null;
+        if (key != 2) {
+            selected = Math.floorMod(selected + key - 2, bill.size());
+        } else if (minecraft.gameMode != null && bill.get(selected).needed(pack) > 0) {
+            pending = bill.get(selected).button();
+            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, pending);
+        }
+        return true;
+    }
+
+    @Override public void containerTick() {
+        super.containerTick();
+        if ((slip != null || pending != 0) && !canRequest()) {
+            slip = null;
+            pending = 0;
+        }
+    }
+
+    private void drawOrder(GuiGraphicsExtractor g) {
+        var entry = bill.get(selected);
+        int need = entry.needed(pack);
+        int x = g.mouseX() - leftPos, y = g.mouseY() - topPos;
+        int hover = action(x, y);
+        int ink = need == 0 ? MINT : slip != null ? 0xFFFF9F6A : PAPER;
+        // The index tabs occupy the ticket window, outside all vanilla slots.
+        g.fill(88, 4, 173, 24, 0xFF091619);
+        g.fill(101, 5, 160, 23, hover == 2 ? 0xFF375252 : 0xFF1D3338);
+        g.fill(102, 22, 159, 23, 0xFF3B5657);
+        g.fill(102 + 57 * selected / bill.size(), 22, 102 + 57 * (selected + 1) / bill.size(), 23, ink);
+        if (bill.size() > 1) {
+            for (int i = -3; i <= 3; i++) {
+                int d = Math.abs(i);
+                g.fill(92 + d, 14 + i, 94 + d, 15 + i, hover == 1 ? PAPER : MINT);
+                g.fill(167 - d, 14 + i, 169 - d, 15 + i, hover == 3 ? PAPER : MINT);
+            }
+        }
+        g.item(entry.item().getDefaultInstance(), 104, 6);
+        WorkshopHud.text(g, need == 0 ? Component.translatable(KIT + "ready") : Component.literal("×" + need),
+                124, 10, 32, ink);
+        if (hover != 0) {
+            int i = Math.floorMod(selected + hover - 2, bill.size());
+            var target = bill.get(i);
+            var name = target.item().getDefaultInstance().getHoverName();
+            var title = Component.translatable(KIT + "line", i + 1, bill.size(), name);
+            var supply = Component.translatable(KIT + "stock", target.target(), target.count(pack));
+            Component tap = Component.translatable(KIT + (hover != 2 ? "turn" : need == 0 ? "complete" : "tap"),
+                    target.needed(pack));
+            g.setComponentTooltipForNextFrame(font, List.of(title, supply, tap), g.mouseX(), g.mouseY());
+        }
+        var card = slip;
+        if (card == null) {
+            WorkshopHud.text(g, BOOK, 79, 74, 90, MINT);
+            return;
+        }
+        for (int i = 0; i < 9; i++) {
+            var material = card.recipe().get(i);
+            if (material == Items.AIR) continue;
+            int a = 30 + 18 * (i % 3), b = 17 + 18 * (i / 3);
+            boolean shortOn = (card.shortMask() & (1 << i)) != 0;
+            int color = shortOn ? 0xFFFF9161 : 0xFF609C88;
+            var stack = material.getDefaultInstance();
+            g.item(stack, a, b);
+            g.fill(a, b, a + 16, b + 16, shortOn ? 0x4F522314 : 0xAE102728);
+            g.fill(a + 2, b + 14, a + 14, b + 16, color);
+            if (x >= a && x < a + 16 && y >= b && y < b + 16)
+                g.setComponentTooltipForNextFrame(font, List.of(stack.getHoverName(),
+                        Component.translatable(KIT + (shortOn ? "miss" : "available"), card.sets())),
+                        g.mouseX(), g.mouseY());
+        }
+        WorkshopHud.text(g, Component.translatable(KIT + (card.shortMask() == 0 ? "mismatch" : "short")),
+                79, 74, 90, ink);
     }
 
     @Override protected void extractLabels(GuiGraphicsExtractor g) {

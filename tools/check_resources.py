@@ -17,8 +17,8 @@ EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "me
                 "water_wheel", "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
 CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "supply_yoke", "span_mast", "gravity_winch", "weight_frame", "powered_mine", "power_accumulator", "tally_counter", "stock_sensor", "moon_cell_generator",
           "metered_feeder", "electric_motor", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator",
-          "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "surge_tank",
-          "service_deck", "guard_rail", "work_lamp", "yard_light", "yard_lens", "line_semaphore", "call_board", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "bridge_crane", "crane_stop")
+          "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "surge_tank", "riser_glass",
+          "service_deck", "guard_rail", "work_lamp", "yard_light", "yard_lens", "line_semaphore", "call_board", "ratio_balance", "tape_splicer", "tape_deck", "chart_recorder", "gap_watch", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "bridge_crane", "crane_stop")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
 PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "fin_bank", "dose_meter", "float_switch", "shuttle_valve",
                       "relay_pump", "lava_ladle", "stock_gate", "landing_head", "pairing_drum", "crane_rail", "bander", "picking_bench")
@@ -453,6 +453,12 @@ def check_blockstates():
         *([rotation("splicer_a")] if spools & 1 else []),
         *([rotation("splicer_b")] if spools & 2 else []),
     ], spools=range(4))
+    horizontal("ratio_balance", lambda brakes, pulse: [
+        "ratio_balance",
+        *(["balance_cyan"] if brakes & 1 else []),
+        *(["balance_brass"] if brakes & 2 else []),
+        *(["balance_pulse"] if pulse else []),
+    ], brakes=range(4), pulse=boolean)
     compare("tape_deck", lambda mode, green: [
         rotation("tape_deck"), rotation("deck_terminals", y=90 * green), rotation(f"deck_play_{mode}"),
     ], mode=range(3), green=range(4))
@@ -540,6 +546,7 @@ def check_blockstates():
     ], span=boolean, joint=("auto", "sealed", "along_x", "along_y", "along_z", *(f"skip_{side}" for side in branches)),
             **{side: boolean for side in branches})
     compare("surge_tank", lambda: [rotation("surge_tank")])
+    compare("riser_glass", lambda: [rotation("riser_glass")])
     compare("fin_bank", lambda facing, draft: [
         rotation("fin_bank", *branches[facing]),
         *(rotation(f"fin_bank_strip_{i}", *branches[facing]) for i in range(1, draft + 1)),
@@ -733,6 +740,7 @@ def check_recipes(client_files):
     require(expected_output.keys() <= recipes.keys(),
             f"Missing production recipes: {sorted(expected_output.keys() - recipes.keys())}")
     bills = {
+        "riser_glass": Counter({"veilmatics:iron_plate": 4, "veilmatics:fluid_pipe": 2, "minecraft:glass": 2}),
         "recuperator": Counter({"veilmatics:heat_bridge": 1, "veilmatics:fluid_pipe": 2,
                                  "minecraft:copper_ingot": 4, "minecraft:calcite": 2}),
         "stacker": Counter({"veilmatics:mechanical_lift": 2, "veilmatics:shaft": 2,

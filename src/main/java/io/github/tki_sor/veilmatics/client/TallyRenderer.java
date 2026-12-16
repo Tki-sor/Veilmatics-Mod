@@ -27,7 +27,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 /// Four geared wheels behind a slanted window. Only the changing decades roll.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 public final class TallyRenderer implements BlockEntityRenderer<TallyCounterEntity, TallyRenderer.State> {
-    private static final Identifier SPRITE = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID,
+    static final Identifier SPRITE = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID,
             "textures/block/tally_wheels.png");
     private static final float WINDOW = 9.6f;
     private static final float TOP = 8.66f;
@@ -125,15 +125,28 @@ public final class TallyRenderer implements BlockEntityRenderer<TallyCounterEnti
     }
 
     /// Clip a glyph's vertical UVs instead of stretching it when a wheel crosses the aperture.
+    /// A matched two-wheel register for nearby tabletop instruments.
+    static void pair(PoseStack.Pose pose, VertexConsumer out, int light, int count, float x, float y, float z) {
+        for (int i = 0; i < 2; i++) {
+            int digit = (i == 0 ? count / 10 : count) % 10;
+            wheel(pose, out, light, digit, x - 1.85f + 2 * i, y, z, 1.7f, 2.8f, 0, 1);
+        }
+    }
+
     private static void slice(PoseStack.Pose pose, VertexConsumer out, int light, int digit,
                               float x, float top, float start, float end) {
+        wheel(pose, out, light, digit, x, WINDOW, top, 2.31f, HEIGHT, start, end);
+    }
+
+    private static void wheel(PoseStack.Pose pose, VertexConsumer out, int light, int digit, float x, float y,
+                              float top, float width, float height, float start, float end) {
         if (end - start < .001f) return;
-        float bottom = top + HEIGHT * (end - start);
+        float bottom = top + height * (end - start);
         float u = digit % 4 * 4f;
         float v = digit / 4 * 5f;
         for (int i = 0; i < 4; i++) {
             boolean low = i == 1 || i == 2;
-            out.addVertex(pose, i < 2 ? x : x + 2.31f, WINDOW, low ? bottom : top)
+            out.addVertex(pose, i < 2 ? x : x + width, y, low ? bottom : top)
                     .setColor(0xffffffff)
                     .setUv((u + (i < 2 ? .02f : 2.98f)) / 16, (v + .02f + (low ? end : start) * 4.96f) / 16)
                     .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0, 1, 0);

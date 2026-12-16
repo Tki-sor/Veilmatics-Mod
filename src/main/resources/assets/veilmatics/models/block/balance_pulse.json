@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "steel": "veilmatics:block/ratio_balance",
+    "particle": "#steel"
+  },
+  "elements": [
+    {"name":"One kit","from":[7.04,13.83,7.04],"to":[8.96,14.99,8.96],"light_emission":13,"faces":{"up":{"uv":[12,12,14,13],"texture":"#steel"},"north":{"uv":[12,12,16,13],"texture":"#steel"},"south":{"uv":[12,12,16,13],"texture":"#steel"},"east":{"uv":[12,12,16,13],"texture":"#steel"},"west":{"uv":[12,12,16,13],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}},
+    {"name":"Pawl","from":[7.24,15.22,7.2],"to":[8.76,15.69,8.8],"light_emission":10,"faces":{"up":{"uv":[12,12,16,13],"texture":"#steel"},"north":{"uv":[12,4,16,8],"texture":"#steel"},"south":{"uv":[12,4,16,8],"texture":"#steel"},"east":{"uv":[12,4,16,8],"texture":"#steel"},"west":{"uv":[12,4,16,8],"texture":"#steel"},"down":{"uv":[12,10,16,12],"texture":"#steel"}}}
+  ]
+}

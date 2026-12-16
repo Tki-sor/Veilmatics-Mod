@@ -109,6 +109,7 @@ public final class PlanPlacement {
             state = state.setValue(StockGateBlock.SOURCE, player.getDirection());
         } else if (readsStock(state) || state.is(ContentRegistry.LANDING_HEAD.get()) || state.is(ContentRegistry.BANDER.get())
                 || state.is(ContentRegistry.CAM_DRUM.get()) || state.is(ContentRegistry.GAP_WATCH.get())
+                || state.is(ContentRegistry.RATIO_BALANCE.get())
                 || state.is(ContentRegistry.BRIDGE_CRANE.get())) {
             state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, player.getDirection());
         }
@@ -123,6 +124,7 @@ public final class PlanPlacement {
         boolean runway = state.is(ContentRegistry.CRANE_RAIL.get()) || state.is(ContentRegistry.BRIDGE_CRANE.get());
         var attempt = find(pos, preferred == null || readsStock(state) || crafter || runway || state.is(ContentRegistry.CAM_DRUM.get())
                 || state.is(ContentRegistry.MOON_POST.get()) || state.is(ContentRegistry.PRISM_MIRROR.get())
+                || state.is(ContentRegistry.RATIO_BALANCE.get())
                 || state.is(ContentRegistry.GAP_WATCH.get()) || state.is(ContentRegistry.STOCK_GATE.get()) ? null : state);
         if (attempt == null) return state;
         /// 合成器只锁定原版给出的正面和顶面，红石变化不重置已展示的设计。
@@ -219,7 +221,9 @@ public final class PlanPlacement {
         return held.is(ContentRegistry.CHART_RECORDER_ITEM.get()) || held.is(ContentRegistry.TAPE_DECK_ITEM.get())
                 || held.is(ContentRegistry.TAPE_SPLICER_ITEM.get()) || held.is(ContentRegistry.WEIGHT_FRAME_ITEM.get())
                 || held.is(ContentRegistry.CALL_BOARD_ITEM.get()) || held.is(ContentRegistry.GAP_WATCH_ITEM.get())
+                || held.is(ContentRegistry.RATIO_BALANCE_ITEM.get())
                 || held.is(ContentRegistry.FLOAT_SWITCH_ITEM.get()) || held.is(ContentRegistry.CAM_DRUM_ITEM.get())
+                || held.is(ContentRegistry.RISER_GLASS_ITEM.get())
                 || held.is(ContentRegistry.FIN_BANK_ITEM.get()) || held.is(ContentRegistry.RECUPERATOR_ITEM.get())
                 || held.is(ContentRegistry.PIPE_STAND_ITEM.get()) || held.is(ContentRegistry.DOSE_METER_ITEM.get())
                 || held.is(ContentRegistry.MOON_POST_ITEM.get()) || held.is(ContentRegistry.PRISM_MIRROR_ITEM.get())
@@ -228,6 +232,8 @@ public final class PlanPlacement {
     }
 
     static boolean frameMount(BlockState base, ItemStack held, Direction face) {
+        if (held.is(ContentRegistry.RISER_GLASS_ITEM.get()))
+            return face == Direction.UP && (base.is(ContentRegistry.SURGE_TANK.get()) || base.is(ContentRegistry.RISER_GLASS.get()));
         if (held.is(ContentRegistry.RECUPERATOR_ITEM.get()))
             return face.getAxis().isHorizontal() && (base.is(ContentRegistry.SURGE_TANK.get())
                     || io.github.tki_sor.veilmatics.server.RecuperatorBlock.receiver(base, face));
@@ -250,6 +256,7 @@ public final class PlanPlacement {
         if (held.is(ContentRegistry.LANDING_HEAD_ITEM.get()))
             return face.getAxis().isHorizontal() && base.is(ContentRegistry.MECHANICAL_LIFT.get());
         if (held.is(ContentRegistry.CAM_DRUM_ITEM.get()) || held.is(ContentRegistry.CALL_BOARD_ITEM.get())
+                || held.is(ContentRegistry.RATIO_BALANCE_ITEM.get())
                 || held.is(ContentRegistry.GAP_WATCH_ITEM.get()) || held.is(ContentRegistry.CHART_RECORDER_ITEM.get())
                 || held.is(ContentRegistry.TAPE_DECK_ITEM.get()) || held.is(ContentRegistry.TAPE_SPLICER_ITEM.get())) {
             if (!face.getAxis().isHorizontal()) return false;
@@ -258,6 +265,8 @@ public final class PlanPlacement {
             if (base.is(ContentRegistry.DOSE_METER.get()) || base.is(ContentRegistry.FLOAT_SWITCH.get()))
                 return face != base.getValue(BlockStateProperties.FACING);
             if (base.is(ContentRegistry.LINE_SEMAPHORE.get())) return face == base.getValue(LineSemaphoreBlock.FACING).getOpposite();
+            if (base.is(ContentRegistry.RATIO_BALANCE.get()))
+                return face.getAxis() == base.getValue(BlockStateProperties.HORIZONTAL_FACING).getAxis();
             return (base.is(ContentRegistry.CAM_DRUM.get()) || base.is(ContentRegistry.GAP_WATCH.get()))
                     && face.getAxis() != base.getValue(BlockStateProperties.HORIZONTAL_FACING).getAxis();
         }
@@ -412,6 +421,7 @@ public final class PlanPlacement {
                 || planned.getValue(SpanMastBlock.DOWN) != actual.getValue(SpanMastBlock.DOWN))) return false;
         if (frontOutputMachine(planned) || readsStock(planned) || planned.is(ContentRegistry.LANDING_HEAD.get())
                 || planned.is(ContentRegistry.CAM_DRUM.get()) || planned.is(ContentRegistry.GAP_WATCH.get())
+                || planned.is(ContentRegistry.RATIO_BALANCE.get())
                 || planned.is(ContentRegistry.BRIDGE_CRANE.get()) || planned.is(ContentRegistry.RECUPERATOR.get())
                 || planned.is(ContentRegistry.BELT.get()) || planned.is(ContentRegistry.PAIRING_DRUM.get())
                 || planned.is(ContentRegistry.SPLITTER.get()) || planned.is(ContentRegistry.SHAFT_ELBOW.get())) {

@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.server;
 
+import io.github.tki_sor.veilmatics.simulation.TowerHead;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.simulation.CellMotion;
@@ -79,12 +80,12 @@ public final class ProcessBuffer extends EnergyBuffer {
     private int heat, openings, finDucts, finRoots;
     private long cooledAt;
     private boolean reserved;
-    private int wetFace = -1;
+    private int wetFace = -1, riserMb;
 
     /// A reserve wettens only the side actually connected and only while the valve can release water.
     /// Port changes and redstone transitions are infrequent; no pipe gets a ticker or block entity.
     void updateDischarge(ServerLevel server, boolean publishChange) {
-        int face = !isRemoved() && valve.available(supply.amount) > 0 && !SurgeTankBlock.paused(server, worldPosition)
+        int face = !isRemoved() && valve.available(stock(server)) > 0 && !SurgeTankBlock.paused(server, worldPosition)
                 ? MachinePorts.resolved(server, worldPosition, Role.WATER, Direction.DOWN).ordinal() : -1;
         if (wetFace == face) return;
         wetFace = face;
@@ -96,7 +97,7 @@ public final class ProcessBuffer extends EnergyBuffer {
 
     private void showDischarge() {
         if (level != null && level.isClientSide() && getBlockState().getBlock() instanceof SurgeTankBlock)
-            GlassPulse.discharge(level, worldPosition, wetFace, waterMb());
+            GlassPulse.discharge(level, worldPosition, wetFace, waterMb() + riserMb);
     }
 
     @Override public void setRemoved() {
@@ -241,6 +242,127 @@ public final class ProcessBuffer extends EnergyBuffer {
         return true;
     }
 
+    /// Only the base exposes a capability. Each use discovers contiguous, loaded
+    /// cells anew, including when another mod holds an older port reference.
+    /// There are at most four extra reads and none traverse horizontal chunks.
+    @Nullable Column column(ServerLevel level) {
+        if (!(getBlockState().getBlock() instanceof SurgeTankBlock) || !RiserGlassBlock.over(level, worldPosition))
+            return null;
+        var cells = new ProcessBuffer[TowerHead.COURSES + 1];
+        cells[0] = this;
+        int rows = 0;
+        for (int i = 1; i <= TowerHead.COURSES; i++) {
+            var pos = worldPosition.above(i);
+            var cell = get(level, pos, false);
+            if (cell == null || !(cell.getBlockState().getBlock() instanceof RiserGlassBlock)) break;
+            cells[++rows] = cell;
+        }
+        return rows == 0 ? null : new Column(cells, rows);
+    }
+
+    private boolean settleGlass, settleRisers;
+
+    /// Deliver one final exact level for sub-division strokes using the
+    /// already-scheduled relief tick, rather than one packet per mB.
+    void settleGlass(ServerLevel level) {
+        if (settleRisers) {
+            settleRisers = false;
+            var stack = column(level);
+            if (stack != null) for (int row = 1; row <= stack.rows(); row++) {
+                var riser = stack.cells()[row];
+                if (riser.settleGlass) riser.publish();
+            }
+        }
+        if (settleGlass) {
+            settleGlass = false;
+            var state = getBlockState();
+            level.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
+        }
+    }
+
+    int stock(ServerLevel level) {
+        var stack = column(level);
+        return stack == null ? waterMb() : waterMb() + stack.overhead();
+    }
+
+    record Column(ProcessBuffer[] cells, int rows) {
+        int capacity() { return TowerHead.capacity(rows); }
+        int overhead() {
+            int extra = 0;
+            for (int i = 1; i <= rows; i++) extra += cells[i].waterMb();
+            return extra;
+        }
+        int volume() { return cells[0].waterMb() + overhead(); }
+
+        /// Deposit bottom-up; draw top-down. The original chamber journals
+        /// participate in the original transfer, including simulated buckets.
+        int transfer(int request, boolean put, TransactionContext tx) {
+            int left = request;
+            for (int n = 0; n <= rows && left > 0; ++n) {
+                var cell = cells[put ? n : rows - n];
+                if (cell.reserved) break;
+                var glass = cell.supply;
+                int part = Math.min(left, put ? glass.capacity - glass.amount : glass.amount);
+                if (part <= 0) continue;
+                glass.updateSnapshots(tx);
+                glass.amount += put ? part : -part;
+                left -= part;
+            }
+            return request - left;
+        }
+
+        /// Rejoin a broken shaft only outside fluid transactions. Commit the
+        /// entire rebase before notifying comparators. A gravity rearrangement
+        /// is internal, not a second intake on the four-second chart.
+        boolean settle(ServerLevel level) {
+            if (Transaction.getLifecycle() != Transaction.Lifecycle.NONE) return false;
+            for (int i = 0; i <= rows; ++i)
+                if (cells[i].reserved || cells[i].supply.isInTransaction()) return false;
+            int total = volume(), changed = 0;
+            for (int i = 0; i <= rows; ++i) {
+                int target = TowerHead.slice(total, i);
+                if (cells[i].waterMb() == target) continue;
+                cells[i].supply.amount = target;
+                changed |= 1 << i;
+            }
+            for (int i = 0; i <= rows; i++) {
+                if ((changed & 1 << i) == 0) continue;
+                var cell = cells[i];
+                if (cell.isRemoved()) continue;
+                cell.publish();
+                FloatSwitch.wake(level, cell.worldPosition);
+                if (ComparatorOutput.canNotify(level, cell.worldPosition))
+                    ComparatorOutput.update(level, cell.worldPosition, cell.getBlockState().getBlock());
+            }
+            return true;
+        }
+    }
+
+    void columnChanged(ServerLevel level) {
+        var stack = column(level);
+        if (stack != null && !stack.settle(level)) {
+            RiserGlassBlock.settleSoon(level, worldPosition.above());
+            return;
+        }
+        if (!isRemoved()) publish();
+    }
+
+    private void riserChanged(ServerLevel level, int before) {
+        var root = RiserGlassBlock.base(level, worldPosition);
+        if (root != null) root.flowLog().note(level.getGameTime(), waterMb() - before);
+        if (RiserGlassBlock.analog(before) != RiserGlassBlock.analog(waterMb())
+                && ComparatorOutput.canNotify(level, worldPosition))
+            ComparatorOutput.update(level, worldPosition, getBlockState().getBlock());
+        if (root == null || ReserveGlass.changed(2 * before, 2 * waterMb())) {
+            publish();
+            if (root != null && !root.isRemoved()) root.publish();
+        } else {
+            settleGlass = root.settleGlass = root.settleRisers = true;
+            ((SurgeTankBlock) root.getBlockState().getBlock()).wake(level, root.worldPosition);
+        }
+    }
+
+
     public int waterMb() { return supply.amount; }
     public int lavaMb() { return core == null ? 0 : core.amount; }
     public int floorBuckets() { return valve.floorBuckets(); }
@@ -265,7 +387,7 @@ public final class ProcessBuffer extends EnergyBuffer {
         boolean moved = FluidUtil.interactWithFluidHandler(actor, hand, pos, handler, null);
         actor.sendOverlayMessage(Component.translatable("status.veilmatics.buffer." +
                 (moved ? hot ? "lava" : "water" : stack.is(Items.BUCKET) ? "draw" : "room"),
-                EngineeringUnits.volume(chamber.amount), EngineeringUnits.volume(chamber.capacity)));
+                EngineeringUnits.volume(handler.volume()), EngineeringUnits.volume(handler.capacity())));
         return InteractionResult.SUCCESS;
     }
 
@@ -361,13 +483,17 @@ public final class ProcessBuffer extends EnergyBuffer {
         if (level instanceof ServerLevel server) FloatSwitch.wake(server, worldPosition);
         showDischarge();
         if (level instanceof ServerLevel server && getBlockState().getBlock() instanceof SurgeTankBlock tank) {
+            RiserGlassBlock.settleSoon(server, worldPosition.above());
             jacket(server);
             updateDischarge(server, false);
             if (waterMb() > 0 || heat > 0) tank.wake(server, worldPosition);
+        } else if (level instanceof ServerLevel server && getBlockState().getBlock() instanceof RiserGlassBlock) {
+            RiserGlassBlock.settleSoon(server, worldPosition);
         }
     }
 
     private void publish() {
+        settleGlass = false;
         setChanged();
         if (level instanceof ServerLevel server && !isRemoved()) {
             var state = getBlockState();
@@ -391,12 +517,19 @@ public final class ProcessBuffer extends EnergyBuffer {
             if (before == amount || !(level instanceof ServerLevel server) || isRemoved()) return;
             setChanged();
             FloatSwitch.wake(server, worldPosition);
+            if (!hot && getBlockState().getBlock() instanceof RiserGlassBlock) {
+                riserChanged(server, before);
+                return;
+            }
             if (!hot) flowLog().note(server.getGameTime(), amount - before);
             if (getBlockState().getBlock() instanceof SurgeTankBlock tank) {
                 tank.changed(server, worldPosition, before, amount);
                 if (ReserveGlass.changed(before, amount) || (before > valve.floorMb()) != (amount > valve.floorMb()))
                     publish();
-                else tank.wake(server, worldPosition);
+                else {
+                    settleGlass = true;
+                    tank.wake(server, worldPosition);
+                }
             } else if (capacity > 0 && (before * 16 / capacity != amount * 16 / capacity || (before == 0) != (amount == 0))) {
                 publish();
             }
@@ -406,6 +539,7 @@ public final class ProcessBuffer extends EnergyBuffer {
     public @Nullable ResourceHandler<FluidResource> handler(@Nullable Direction side, boolean manual) {
         if (!(level instanceof ServerLevel server) || isRemoved()) return null;
         Host host = (Host) getBlockState().getBlock();
+        if (host instanceof RiserGlassBlock) return null;
         var ports = MachinePorts.resolve(server, worldPosition, getBlockState());
         if (supply.capacity > 0 && (side == null || ports.side(host.tankPort()) == side)) return new Port(side, manual, supply);
         if (core != null && ports.side(Role.MEDIUM) == side) return new Port(side, manual, core);
@@ -430,17 +564,31 @@ public final class ProcessBuffer extends EnergyBuffer {
             return held.hot ? ports.side(Role.MEDIUM) == side && ports.side(role) != side : ports.side(role) == side;
         }
         @Override public int size() { return 1; }
-        @Override public FluidResource getResource(int slot) {
-            return usable(slot) && held.amount > 0 ? held.liquid() : FluidResource.EMPTY;
+        private @Nullable Column tower() {
+            return !held.hot && level instanceof ServerLevel server ? column(server) : null;
         }
-        @Override public long getAmountAsLong(int slot) { return usable(slot) ? held.amount : 0; }
-        @Override public long getCapacityAsLong(int slot, FluidResource fluid) { return isValid(slot, fluid) ? held.capacity : 0; }
+        private int volume() {
+            var stack = tower();
+            return stack == null ? held.amount : stack.volume();
+        }
+        private int capacity() {
+            var stack = tower();
+            return stack == null ? held.capacity : stack.capacity();
+        }
+        @Override public FluidResource getResource(int slot) {
+            return usable(slot) && volume() > 0 ? held.liquid() : FluidResource.EMPTY;
+        }
+        @Override public long getAmountAsLong(int slot) { return usable(slot) ? volume() : 0; }
+        @Override public long getCapacityAsLong(int slot, FluidResource fluid) { return isValid(slot, fluid) ? capacity() : 0; }
+
         @Override public boolean isValid(int slot, FluidResource fluid) {
             return usable(slot) && (fluid.isEmpty() || held.liquid().equals(fluid));
         }
         @Override public int insert(int slot, FluidResource resource, int amount, TransactionContext tx) {
             TransferPreconditions.checkNonEmptyNonNegative(resource, amount);
             if (!isValid(slot, resource) || reserved) return 0;
+            var stack = tower();
+            if (stack != null) return stack.transfer(amount, true, tx);
             int n = Math.min(amount, held.capacity - held.amount);
             if (n > 0) {
                 held.updateSnapshots(tx);
@@ -451,10 +599,12 @@ public final class ProcessBuffer extends EnergyBuffer {
         @Override public int extract(int slot, FluidResource resource, int amount, TransactionContext tx) {
             TransferPreconditions.checkNonEmptyNonNegative(resource, amount);
             if (!isValid(slot, resource) || reserved) return 0;
+            var stack = tower();
             if (!manual && getBlockState().getBlock() instanceof SurgeTankBlock && level instanceof ServerLevel server) {
                 if (SurgeTankBlock.paused(server, worldPosition)) return 0;
-                amount = Math.min(amount, valve.available(held.amount));
+                amount = Math.min(amount, valve.available(stack == null ? held.amount : stack.volume()));
             }
+            if (stack != null) return stack.transfer(amount, false, tx);
             int n = Math.min(amount, held.amount);
             if (n > 0) {
                 held.updateSnapshots(tx);
@@ -482,6 +632,7 @@ public final class ProcessBuffer extends EnergyBuffer {
         sampleTick = input.getLongOr("sample_tick", 0L);
         shaftJ = input.getIntOr("shaft_j", 0);
         shaftTick = shaftJ > 0 ? sampleTick : Long.MIN_VALUE;
+        riserMb = Math.clamp(input.getIntOr("head_mb", 0), 0, TowerHead.MAX_MB - TowerHead.BASE_MB);
         wetFace = input.getIntOr("wet_face", -1);
         showDischarge();
     }
@@ -507,6 +658,10 @@ public final class ProcessBuffer extends EnergyBuffer {
     @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
         var tag = new CompoundTag();
         tag.putInt("process_water", waterMb());
+        if (level instanceof ServerLevel server && getBlockState().getBlock() instanceof SurgeTankBlock) {
+            var stack = column(server);
+            if (stack != null) tag.putInt("head_mb", stack.overhead());
+        }
         if (wetFace >= 0) tag.putInt("wet_face", wetFace);
         if (lavaMb() > 0) tag.putInt("core_lava", lavaMb());
         if (floorBuckets() > 0) tag.putInt("valve_b", floorBuckets());

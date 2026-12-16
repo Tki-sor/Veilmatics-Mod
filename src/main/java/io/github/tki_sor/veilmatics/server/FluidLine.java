@@ -119,6 +119,7 @@ final class FluidLine {
     }
 
     private void offer(BlockPos pos, BlockState state, Direction side, int tube) {
+        if (state.getBlock() instanceof RiserGlassBlock) return;
         var ports = MachinePorts.resolve(level, pos, state);
         if (state.getBlock() instanceof RiverPumpBlock && ports.side(Role.PRODUCT) == side) waterRoot = true;
         if (state.getBlock() instanceof RelayPumpBlock
@@ -131,6 +132,13 @@ final class FluidLine {
         var buffer = ProcessBuffer.get(level, pos, false);
         int amount = buffer == null ? 0 : core ? buffer.lavaMb() : buffer.waterMb();
         boolean reserve = host instanceof SurgeTankBlock;
+        if (reserve && buffer != null) {
+            var stack = buffer.column(level);
+            if (stack != null) {
+                max = stack.capacity();
+                amount += stack.overhead();
+            }
+        }
         int canDraw = !reserve || SurgeTankBlock.paused(level, pos) ? 0
                 : ProcessBuffer.valve(level, pos).available(amount);
         sinks.add(new Sink(pos, side, tube, core, reserve, max - amount, canDraw, amount, max));
@@ -273,7 +281,7 @@ final class FluidLine {
         return buffer == null ? null : buffer.handler(sink.face, false);
     }
 
-    /// One source releases at most 1 B/s, and only into the working band. Never fill another reserve.
+    /// One source releases at most a bucket per pressure stroke, and only into the working band. Never fill another reserve.
     int relieve(ProcessBuffer source, Direction face, int budget) {
         if (hot || budget <= 0 || room == 0 || Transaction.getLifecycle() != Transaction.Lifecycle.NONE) return 0;
         var port = source.handler(face, false);

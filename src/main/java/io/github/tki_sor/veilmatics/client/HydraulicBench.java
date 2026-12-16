@@ -4,6 +4,7 @@ import static io.github.tki_sor.veilmatics.client.process.ProcessArt.*;
 import static io.github.tki_sor.veilmatics.simulation.EngineeringUnits.*;
 import static io.github.tki_sor.veilmatics.simulation.ProcessWater.*;
 
+import io.github.tki_sor.veilmatics.simulation.TowerHead;
 import io.github.tki_sor.veilmatics.client.process.ElectrolysisChamber;
 import io.github.tki_sor.veilmatics.client.process.SteamTurbine;
 import io.github.tki_sor.veilmatics.client.process.Transmission;
@@ -109,8 +110,9 @@ final class HydraulicBench {
 
     private void tank(GuiGraphicsExtractor g, MachinePortsMenu m, int preview) {
         var water = m.waterMb();
+        int courses = m.courses(), total = water + m.overheadMb(), capacity = TowerHead.capacity(courses);
         var valve = new ReserveValve(preview < 0 ? m.floorBuckets() : preview);
-        var room = m.paused() ? 0 : valve.available(water);
+        var room = m.paused() ? 0 : valve.available(total);
         var hot = new CondensingJacket(water,m.jacketHeatJ(),Integer.bitCount(m.jacketVentMask() & 63),m.jacketDucts());
         int cursor = GLASS_BOTTOM - valve.floorBuckets() * 6;
         int top = GLASS_BOTTOM - Math.ceilDiv(water * (GLASS_BOTTOM - GLASS_TOP), RESERVE_MB);
@@ -119,7 +121,27 @@ final class HydraulicBench {
         int surfaceColor = m.paused() || room == 0 ? 0xFF6D97AA : WATER;
         // A cut glass tube with a brass float. The darker column is water that
         // cannot be drawn automatically, not empty space below the intake.
-        text(g, m.editable() ? line("limit") : line("read_only"),51,28,80,amber);
+        if (courses > 0) {
+            // Course indicators are deliberately separate from the draggable
+            // base. Floor and cooling capacity both belong to the jacket.
+            text(g, m.editable() ? line("limit") : line("read_only"),32,28,43,amber);
+            for (int i = 1; i <= courses; i++) {
+                int x = 55 + 9 * (i - 1);
+                int fill = Math.ceilDiv(TowerHead.slice(total, i) * 10, TowerHead.COURSE_MB);
+                g.fill(x,24,x+8,38,SHADOW);
+                g.fill(x+1,25,x+7,37,STEEL);
+                g.fill(x+1,26,x+7,36,INK);
+                if (fill > 0) {
+                    g.fill(x+1,36-fill,x+7,36,BLUE);
+                    g.fill(x+1,36-fill,x+7,37-fill,surfaceColor);
+                    g.fill(x+2,36-fill,x+3,36,0x885EC9D5);
+                }
+                if (over(x,23,9,16)) tip = List.of(
+                        line("course",i,volume(TowerHead.slice(total,i)),volume(TowerHead.COURSE_MB)),
+                        line("tower",volume(total),volume(capacity),flow(TowerHead.rate(total))),
+                        line("sump",volume(water),volume(RESERVE_MB)));
+            }
+        } else text(g, m.editable() ? line("limit") : line("read_only"),51,28,80,amber);
         g.fill(u-3,GLASS_TOP-3,v+3,h+3,SHADOW);
         g.fill(u-2,GLASS_TOP-2,v+2,h+2,STEEL);
         g.fill(u,GLASS_TOP,v,h,INK);
@@ -128,7 +150,7 @@ final class HydraulicBench {
         g.fill(v-6,GLASS_TOP,v-3,h,0xFF16313A);
         if (water > 0) {
             g.fill(u,top,v,h,0xFF224559);
-            if (room > 0) g.fill(u,top,v,cursor,BLUE);
+            if (room > 0 && top < cursor) g.fill(u,top,v,cursor,BLUE);
             if (top+2 < h) g.fill(u,top+1,v,top+3,0xFF498A9E);
             g.fill(u,top,v,top+1,surfaceColor);
             g.fill(u+3,top,u+5,h,0x555EC9D5);
@@ -152,7 +174,10 @@ final class HydraulicBench {
         g.fill(15,cursor-1,17,cursor+2,amber);
         text(g,lit(volume(valve.floorMb())),51,146,40,amber);
         if (overGauge(mouseX,mouseY)) {
-            tip = List.of(line("fill",volume(water),volume(RESERVE_MB)),line("protect"),
+            tip = courses == 0 ? List.of(line("fill",volume(water),volume(RESERVE_MB)),line("protect"),
+                    m.editable() ? line("drag") : line("read_only"),line("manual")) : List.of(
+                    line("tower",volume(total),volume(capacity),flow(TowerHead.rate(total))),
+                    line("sump",volume(water),volume(RESERVE_MB)),line("protect"),
                     m.editable() ? line("drag") : line("read_only"),line("manual"));
         }
 
@@ -161,7 +186,7 @@ final class HydraulicBench {
                 : in == out ? "topup" : in > out ? "filling" : "support";
         g.fill(102,29,236,46,SHADOW);
         text(g,line(mode),133,33,59,m.paused() ? RED : MINT);
-        text(g,lit(volume(water)),199,33,68,WATER);
+        text(g,lit(courses == 0 ? volume(water) : volume(total) + "/" + volume(capacity)),199,33,68,WATER);
         readout(g,"available",volume(room),51,room > 0 ? MINT : amber);
         readout(g,"intake",flow(in / 4.0),68,WATER);
         readout(g,"outflow",flow(out / 4.0),82,MINT);

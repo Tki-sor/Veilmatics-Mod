@@ -92,6 +92,7 @@ public final class FluidPipeBlock extends PipeBlock implements PowerProbeItem.Lo
         }
         if (block instanceof RiverPumpBlock || block instanceof LavaLadleBlock)
             return MachinePorts.resolve(level, pos, state).side(Role.PRODUCT) == face;
+        if (block instanceof RiserGlassBlock) return false;
         if (!(block instanceof ProcessBuffer.Host host) || host.tankCapacity() <= 0) return false;
         var ports = MachinePorts.resolve(level, pos, state);
         return ports.side(host.tankPort()) == face || host.hasCore() && ports.side(Role.MEDIUM) == face;

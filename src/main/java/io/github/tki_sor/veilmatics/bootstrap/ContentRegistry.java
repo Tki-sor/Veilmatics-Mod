@@ -20,6 +20,8 @@ import io.github.tki_sor.veilmatics.server.GapWatchBlock;
 import io.github.tki_sor.veilmatics.server.GapWatchEntity;
 import io.github.tki_sor.veilmatics.server.TapeSplicerBlock;
 import io.github.tki_sor.veilmatics.server.TapeSplicerEntity;
+import io.github.tki_sor.veilmatics.server.RatioBalanceBlock;
+import io.github.tki_sor.veilmatics.server.RatioBalanceEntity;
 import io.github.tki_sor.veilmatics.server.TapeDeckBlock;
 import io.github.tki_sor.veilmatics.server.TapeDeckEntity;
 import io.github.tki_sor.veilmatics.server.ChartRecorderBlock;
@@ -49,6 +51,7 @@ import io.github.tki_sor.veilmatics.server.LavaLadleBlock;
 import io.github.tki_sor.veilmatics.server.RelayPumpBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.SurgeTankBlock;
+import io.github.tki_sor.veilmatics.server.RiserGlassBlock;
 import io.github.tki_sor.veilmatics.server.DoseMeter;
 import io.github.tki_sor.veilmatics.server.DoseMeterBlock;
 import io.github.tki_sor.veilmatics.server.ShuttleValveBlock;
@@ -396,6 +399,11 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> TAPE_SPLICER_ITEM = ITEMS.registerSimpleBlockItem(TAPE_SPLICER);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<TapeSplicerEntity>> SPLICE_BED =
             ENTITIES.register("splice_bed", () -> new BlockEntityType<>(TapeSplicerEntity::new, TAPE_SPLICER.get()));
+    public static final DeferredBlock<RatioBalanceBlock> RATIO_BALANCE = BLOCKS.registerBlock(
+            "ratio_balance", RatioBalanceBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> RATIO_BALANCE_ITEM = ITEMS.registerSimpleBlockItem(RATIO_BALANCE);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RatioBalanceEntity>> WEIGHBEAM =
+            ENTITIES.register("weighbeam", () -> new BlockEntityType<>(RatioBalanceEntity::new, RATIO_BALANCE.get()));
     public static final DeferredBlock<TapeDeckBlock> TAPE_DECK = BLOCKS.registerBlock(
             "tape_deck", TapeDeckBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> TAPE_DECK_ITEM = ITEMS.registerSimpleBlockItem(TAPE_DECK);
@@ -480,13 +488,16 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> DOSE_METER_ITEM = ITEMS.registerSimpleBlockItem(DOSE_METER);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DoseMeter>> DOSE_REGISTER =
             ENTITIES.register("dose_meter", () -> new BlockEntityType<>(DoseMeter::new, DOSE_METER.get()));
+    public static final DeferredBlock<RiserGlassBlock> RISER_GLASS = BLOCKS.registerBlock(
+            "riser_glass", RiserGlassBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> RISER_GLASS_ITEM = ITEMS.registerSimpleBlockItem(RISER_GLASS);
     public static final DeferredBlock<SurgeTankBlock> SURGE_TANK = BLOCKS.registerBlock(
             "surge_tank", SurgeTankBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> SURGE_TANK_ITEM = ITEMS.registerSimpleBlockItem(SURGE_TANK);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ProcessBuffer>> PROCESS_BUFFER =
             ENTITIES.register("process_buffer", () -> new BlockEntityType<>(ProcessBuffer::new,
                     STEAM_GENERATOR.get(), ELECTROLYSIS_CELL.get(), ARCANE_ASSEMBLER.get(), ALLOY_FURNACE.get(),
-                    ROCK_CONDENSER.get(), LAVA_LADLE.get(), SURGE_TANK.get(), MOON_INFUSER.get()));
+                    ROCK_CONDENSER.get(), LAVA_LADLE.get(), SURGE_TANK.get(), RISER_GLASS.get(), MOON_INFUSER.get()));
 
     private static Properties machine(Properties properties) {
         return properties.mapColor(MapColor.METAL).sound(BlockSoundSets.METAL)
@@ -553,6 +564,7 @@ public final class ContentRegistry {
                     output.accept(CHART_RECORDER_ITEM.get());
                     output.accept(TRACE_ROLL.get());
                     output.accept(TAPE_SPLICER_ITEM.get());
+                    output.accept(RATIO_BALANCE_ITEM.get());
                     output.accept(TAPE_DECK_ITEM.get());
                     output.accept(GAP_WATCH_ITEM.get());
                     output.accept(CALL_BOARD_ITEM.get());
@@ -567,6 +579,7 @@ public final class ContentRegistry {
                     output.accept(FLOAT_SWITCH_ITEM.get());
                     output.accept(SHUTTLE_VALVE_ITEM.get());
                     output.accept(SURGE_TANK_ITEM.get());
+                    output.accept(RISER_GLASS_ITEM.get());
                     output.accept(ROCK_CONDENSER_ITEM.get());
                     output.accept(LAVA_LADLE_ITEM.get());
                     output.accept(POWER_CABLE_ITEM.get());

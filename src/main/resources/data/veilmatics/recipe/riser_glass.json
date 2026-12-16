@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "F": "veilmatics:fluid_pipe",
+    "G": "minecraft:glass",
+    "P": "veilmatics:iron_plate"
+  },
+  "pattern": [
+    "PFP",
+    "G G",
+    "PFP"
+  ],
+  "result": {
+    "id": "veilmatics:riser_glass",
+    "count": 1
+  }
+}

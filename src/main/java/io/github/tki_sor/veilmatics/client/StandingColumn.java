@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.client;
 
+import io.github.tki_sor.veilmatics.simulation.TowerHead;
 import io.github.tki_sor.veilmatics.server.SurgeTankBlock;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import io.github.tki_sor.veilmatics.simulation.ReserveGlass;
@@ -138,7 +139,7 @@ final class StandingColumn {
             }
             return;
         }
-        double level = tank.getY() + ReserveGlass.surface(amount);
+        double level = tank.getY() + TowerHead.surface(amount);
         var old = SOURCES.get(tank);
         if (old != null && old.side == SIDES[face]) {
             if (old.height == level) return;

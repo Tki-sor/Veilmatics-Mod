@@ -9,6 +9,7 @@ import static io.github.tki_sor.veilmatics.simulation.ProcessWater.*;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.client.processscene.ProcessSceneScreen;
+import io.github.tki_sor.veilmatics.server.KitOrder;
 import io.github.tki_sor.veilmatics.server.WorkshopCircuit;
 import io.github.tki_sor.veilmatics.server.WorkshopCircuit.ChipRoute;
 import io.github.tki_sor.veilmatics.server.WorkshopCircuit.Meters;
@@ -49,6 +50,7 @@ public final class ProductionPlanner extends WorkshopBoard {
                         long surgeTanks, ReserveValve valve, @Nullable CondenserDuty cooler) {}
 
     private static final Map<ClientPacketListener, Map<Identifier, Sheet>> COPIED = new WeakHashMap<>();
+    private static final Map<ClientPacketListener, List<KitOrder>> BILLS = new WeakHashMap<>();
     private static final String ETCHING = "electrolysis/etching", BOILER = "steam_power/boil_bucket";
     private static final String COOLING = "steam_power/surge_cooling", BUFFER = "pumping/surge_buffer";
     private static final String CHIP = "assembly/arcane_chip", QUAD = "assembly/arcane_chip_cell";
@@ -116,6 +118,35 @@ public final class ProductionPlanner extends WorkshopBoard {
             case ETCHING, BOILER, COOLING, BUFFER, CHIP, QUAD -> true;
             default -> false;
         };
+    }
+
+    /// Keep only the most recent explicitly chosen bill on this connection.
+    /// A 3D layout can count wire and pipe segments. A throughput model cannot.
+    public static boolean pinEquipment(Map<Item, Integer> needs) {
+        var connection = Minecraft.getInstance().getConnection();
+        if (connection == null) return false;
+        var orders = KitOrder.forEquipment(needs);
+        BILLS.put(connection, orders);
+        return !orders.isEmpty();
+    }
+
+    public static List<KitOrder> equipment() {
+        var connection = Minecraft.getInstance().getConnection();
+        return connection == null ? List.of() : BILLS.getOrDefault(connection, List.of());
+    }
+
+    private static void registerEquipment(Sheet order) {
+        Map<Item, Integer> needs = new HashMap<>();
+        // Copper refining and etching use separate stations of the same type.
+        var plan = order.plan();
+        for (var step : List.of(CRYSTAL, COPPER, MODULE, FULL, GENERATION, WATER)) {
+            int n = count(plan, step);
+            if (n > 0) needs.merge(machine(step), n, Integer::sum);
+        }
+        // Reserve tanks cannot double as thermal jackets in this design.
+        long tanks = plan.installed().getOrDefault(JACKET, 0L) + Math.max(0L, order.surgeTanks());
+        if (tanks > 0) needs.put(ContentRegistry.SURGE_TANK_ITEM.get(), Math.clamp(tanks, 0, Integer.MAX_VALUE));
+        pinEquipment(needs);
     }
 
     public static Optional<Sheet> lastCopied(Identifier id) {
@@ -879,6 +910,7 @@ public final class ProductionPlanner extends WorkshopBoard {
         if (connection != null) {
             var saved = new Sheet(plan, speedPercent, supply, fromOre, budget.tanks().orElse(-1), valve, cooler);
             COPIED.computeIfAbsent(connection, ignored -> new HashMap<>()).put(recipe, saved);
+            registerEquipment(saved);
         }
         copiedTicks = TICKS_PER_SECOND * 2;
     }

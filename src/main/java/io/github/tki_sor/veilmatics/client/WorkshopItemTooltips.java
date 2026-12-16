@@ -162,6 +162,7 @@ public final class WorkshopItemTooltips {
                 about(CHART_RECORDER_ITEM, "wind", "copy", "period"),
                 about(TRACE_ROLL, "view", "read", "play", "splice"),
                 about(TAPE_SPLICER_ITEM, "load", "edit", "print"),
+                about(RATIO_BALANCE_ITEM, "dial", "pins", "mark", "clear"),
                 about(TAPE_DECK_ITEM, "load", "start", "set", "order"),
                 about(GAP_WATCH_ITEM, "limit", "learn", "trip", "stop"),
                 about(CALL_BOARD_ITEM, "wire", "answer", "order", "stamp"),

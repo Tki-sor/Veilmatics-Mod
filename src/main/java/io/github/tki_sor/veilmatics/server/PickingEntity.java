@@ -12,6 +12,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import java.util.Arrays;
+import java.util.List;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
@@ -263,23 +265,65 @@ public final class PickingEntity extends BlockEntity {
                     && !bench.onTable() && worker.getRecipeBook().contains(recipe.id())) {
                 Item sample = BuiltInRegistries.ITEM.getOptional(recipe.id().identifier()).orElse(Items.AIR);
                 if (sample != Items.AIR && PickSheet.find(server, sample, 1) != null) {
-                    bench.busy = true;
-                    try {
-                        edition = ++bench.edition;
-                        bench.target = sample;
-                        bench.requested = 1;
-                        if (!bench.order(server, worker, false)) {
-                            worker.sendOverlayMessage(bench.read(server));
-                            return PostPlaceAction.PLACE_GHOST_RECIPE;
-                        }
-                        if (worker.containerMenu == this && stillValid(worker) && receive(server)) bench.delivered(server);
-                        return PostPlaceAction.NOTHING;
-                    } finally {
-                        bench.busy = false;
-                    }
+                    return request(worker, server, sample, 1);
                 }
             }
             return super.handlePlacement(all, creative, recipe, server, inventory);
+        }
+
+        /// A written list is a one-shot request. Never replace a physical sample,
+        /// start an automatic cycle, or fill a different worker's crafting grid.
+        @Override public boolean clickMenuButton(Player player, int button) {
+            var order = KitOrder.parse(button);
+            if (order == null || !(player instanceof ServerPlayer worker) || worker != owner()
+                    || worker.containerMenu != this || !stillValid(worker) || !craftSlots.isEmpty()
+                    || !getCarried().isEmpty() || bench.busy || bench.edition != edition
+                    || bench.called || bench.onTable()) return false;
+            var server = worker.level();
+            int needed = order.needed(worker.getInventory());
+            if (needed <= 0) return false;
+            var sheet = PickSheet.find(server, order.item(), needed);
+            if (sheet == null) return false;
+            bench.busy = true;
+            try {
+                var ticket = sheet.read(server, bench.worldPosition, worker);
+                if (!stillValid(worker) || worker.containerMenu != this || !craftSlots.isEmpty()) return false;
+                var sources = ticket.take(server, bench.held);
+                if (sources == null) {
+                    PacketDistributor.sendToPlayer(worker, new KitShort(containerId, button,
+                            sheet.copies(), ticket.missing(), List.of(ticket.icons())));
+                    return false;
+                }
+                // Move the actual stacks before firing any comparator update. On
+                // close, vanilla returns the contents of this menu to the owner.
+                edition = ++bench.edition;
+                bench.lastStroke = server.getGameTime();
+                try {
+                    return receive(server);
+                } finally {
+                    if (bench.linked(server)) bench.sync(server);
+                    sources.forEach(Container::setChanged);
+                }
+            } finally {
+                bench.busy = false;
+            }
+        }
+
+        private PostPlaceAction request(ServerPlayer worker, ServerLevel server, Item sample, int count) {
+            bench.busy = true;
+            try {
+                edition = ++bench.edition;
+                bench.target = sample;
+                bench.requested = count;
+                if (!bench.order(server, worker, false)) {
+                    worker.sendOverlayMessage(bench.read(server));
+                    return PostPlaceAction.PLACE_GHOST_RECIPE;
+                }
+                if (worker.containerMenu == this && stillValid(worker) && receive(server)) bench.delivered(server);
+                return PostPlaceAction.NOTHING;
+            } finally {
+                bench.busy = false;
+            }
         }
 
         boolean receive(ServerLevel server) {
