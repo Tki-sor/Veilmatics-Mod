@@ -2,8 +2,11 @@ package io.github.tki_sor.veilmatics.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import io.github.tki_sor.veilmatics.server.ConveyorGeometry;
 import io.github.tki_sor.veilmatics.server.JigTableEntity;
+import io.github.tki_sor.veilmatics.server.MechanicalPressBlock;
 import io.github.tki_sor.veilmatics.server.PairingDrumBlock;
+import io.github.tki_sor.veilmatics.server.PickerArmBlock;
 import io.github.tki_sor.veilmatics.server.PickerArmEntity;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlockEntity;
@@ -11,11 +14,15 @@ import io.github.tki_sor.veilmatics.server.WeighPanBlock;
 import io.github.tki_sor.veilmatics.server.WeighPanEntity;
 import io.github.tki_sor.veilmatics.simulation.ConveyorMotion;
 import io.github.tki_sor.veilmatics.simulation.FittingMotion;
+import io.github.tki_sor.veilmatics.simulation.press.PressRule;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 
 /// A carrier is part of the moving tread, not another representation of the
 /// stack. The same two shoes pass underneath the parcel across a turn. When
@@ -88,6 +95,34 @@ final class BeltContact {
         s.height = Mth.lerp(drop.down(), drop.height() / 16, s.height);
     }
 
+    /// A parcel leaves at the real jaw or stop. A side pickup first
+    /// finds the front gap between the tall strapping reels.
+    static void unload(TransportRenderer.State s, Direction face, Direction entry, float phase,
+                       float seat, boolean wrapped) {
+        if (s.shoe != null) s.waiting = new Carrier(s.x, s.y, s.z, s.tiltX, s.tiltZ, s.bearing);
+        boolean side = face.getAxis() != entry.getAxis();
+        float gather = side ? ease(phase / .16F) : 0;
+        float reach = side ? ease((phase - .06F) / .36F) : ease(2 * phase);
+        float origin = side ? 0 : (8 - seat) / 16;
+        s.x = Mth.lerp(reach, .5F + entry.getStepX() + origin * face.getStepX(), s.x);
+        s.z = Mth.lerp(reach, .5F + entry.getStepZ() + origin * face.getStepZ(), s.z);
+        float run = 8 - 16 * ((s.x - .5F) * entry.getStepX() + (s.z - .5F) * entry.getStepZ());
+        float join = side ? ease((phase - .30F) / .20F) : ease((run + .2F) / 4.2F);
+        if (side) {
+            float slide = Mth.lerp(gather, 8 - seat, 6.13F) * (1 - join) / 16;
+            s.x += face.getStepX() * slide;
+            s.z += face.getStepZ() * slide;
+        }
+        // Rise over the last roller only after clearing the steel crimp.
+        float ramp = face == entry ? 3.90F : Math.min(3.90F, seat);
+        float lift = side ? ease((run + 6.7F) / 3F) : ease((run + ramp) / (ramp - 2.88F));
+        float clearance = s.shoe == null ? .004F : .008F;
+        s.y = Mth.lerp(lift, BandingRenderer.DECK / 16 - clearance, s.y);
+        s.bearing += (1 - join) * Mth.wrapDegrees(-face.toYRot() - s.bearing);
+        s.span = Mth.lerp(join, Mth.lerp(gather, BandingRenderer.span(wrapped), 2.96F) / 16, s.span);
+        s.height = Mth.lerp(join, Mth.lerp(gather, BandingRenderer.height(wrapped), wrapped ? 1.83F : 1.1F) / 16, s.height);
+    }
+
     /// The first half of a successful pull belongs to this belt. Carry
     /// the actual item across the sprung lip, leaving the belt shoe on the
     /// tread. The far side feeds under the gauge: no jump over its needle.
@@ -143,8 +178,24 @@ final class BeltContact {
                 : RunLight.BLOCKED.at(tick, partial, at);
     }
 
+    /// Let a press finish the previous billet. A jam at its discharge
+    /// already has an amber catch there, not a second one at the feed.
+    static RunLight mouth(Level level, BlockPos at, BlockState receiver,
+                          TransportBlockEntity belt, float delay) {
+        if (receiver.getBlock() instanceof PickerArmBlock
+                && ConveyorGeometry.slope(belt.getBlockState()) != TransportBlock.Slope.UP
+                && level.getBlockEntity(at) instanceof PickerArmEntity arm)
+            return pickup(arm, delay);
+        if (delay < TransportBlock.INTERVAL) return RunLight.IDLE;
+        if (receiver.getBlock() instanceof MechanicalPressBlock && belt.plainCargo() == Items.IRON_INGOT
+                && (PressWorks.stoppedAt(level, at) != null
+                    || delay <= PressRule.cycleTicks(receiver.getValue(MechanicalPressBlock.UPGRADED))))
+            return RunLight.IDLE;
+        return RunLight.BLOCKED;
+    }
+
     /// A held motor is dark. A wrist correcting its aim is not a full outlet.
-    static RunLight pickup(PickerArmEntity arm, float delay) {
+    private static RunLight pickup(PickerArmEntity arm, float delay) {
         return switch (arm.phase()) {
             case POWER, STOP -> RunLight.OFF;
             case AIM, TAKEN, SENT -> RunLight.IDLE;

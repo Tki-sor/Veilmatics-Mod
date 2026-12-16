@@ -4,13 +4,14 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.BandingBlock;
+import io.github.tki_sor.veilmatics.server.BandingEntity;
 import io.github.tki_sor.veilmatics.server.ConveyorGeometry;
 import io.github.tki_sor.veilmatics.server.JigTableBlock;
 import io.github.tki_sor.veilmatics.server.JigTableEntity;
 import io.github.tki_sor.veilmatics.server.LandingHeadBlock;
 import io.github.tki_sor.veilmatics.server.MechanicalPressBlock;
 import io.github.tki_sor.veilmatics.server.PickerArmBlock;
-import io.github.tki_sor.veilmatics.server.PickerArmEntity;
 import io.github.tki_sor.veilmatics.server.BeltCrown;
 import io.github.tki_sor.veilmatics.server.SpurArmBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
@@ -159,6 +160,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         float loaderY = Float.NaN;
         JigTableEntity die = null;
         WeighPanEntity scaleBed = null;
+        BandingEntity bander = null;
         if (progress < 1 && entry.getAxis().isHorizontal()) {
             var source = entity.getBlockPos().relative(entry);
             if (grade(block, entry) > 0) source = source.above();
@@ -174,6 +176,11 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
                     && (block.is(ContentRegistry.BELT.get()) || block.is(ContentRegistry.SPLITTER.get()))
                     && level.getBlockEntity(source) instanceof WeighPanEntity platform)
                 scaleBed = platform;
+            if (progress < .5F && feeder.getBlock() instanceof BandingBlock
+                    && grade(block, entry) == 0 && (block.is(ContentRegistry.BELT.get()) || block.is(ContentRegistry.SPLITTER.get()))
+                    && level.getBlockEntity(source) instanceof BandingEntity press
+                    && press.pickedUp(entry.getOpposite(), entity.receivedAt()))
+                bander = press;
             if (feeder.getBlock() instanceof RopeLoaderBlock
                     && feeder.getValue(RopeLoaderBlock.FACING) == entry.getOpposite()
                     && level.getBlockEntity(source) instanceof RopeLoaderEntity dock)
@@ -183,7 +190,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
                     && level.getBlockEntity(source) instanceof TwinOutfeedEntity table) {
                 fromWing = true;
                 if (table.guide(1) == table.guide(2))
-                    lateral = (table.loadMask() == 2 ? -1 : 1) * TwinOutfeedRenderer.TWIN_OFFSET / 16F;
+                    lateral = (table.releasedMask() == 1 || table.loadMask() == 2 ? -1 : 1) * TwinOutfeedRenderer.TWIN_OFFSET / 16F;
             }
             var head = BeltCrown.head(level, source, feeder);
             fromSorter = feeder.getBlock() instanceof TransportBlock.Splitter || head != null;
@@ -325,9 +332,9 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
             int rise = grade(entity.getBlockState(), exit);
             var next = entity.getBlockPos().relative(exit);
             if (rise > 0) next = next.above();
-            var receiver = level.getBlockState(next);
-            boolean down = receiver.isAir();
-            if (down) receiver = level.getBlockState(next.below());
+            var outlet = level.getBlockState(next);
+            boolean down = outlet.isAir();
+            var receiver = down ? level.getBlockState(next.below()) : outlet;
             if (state.lot != null && state.lot.order().paused()) {
                 progress = ConveyorMotion.coast(progress, Math.max(.5F, .88F - halfZ));
             } else if (!(receiver.getBlock() instanceof TransportBlock) || !ConveyorGeometry.admits(receiver, exit, down, false)) {
@@ -350,11 +357,8 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
                     if (state.drum != null) state.brake = state.drum.lamp();
                     else if (state.lot != null) state.brake = state.lot.lamp();
                     else if (belt && ChunkView.loaded(level, next)) {
-                        if (jaw && level.getBlockEntity(next) instanceof PickerArmEntity arm)
-                            state.brake = BeltContact.pickup(arm, age - entity.travelTicks())
-                                    .at(level.getGameTime(), partialTicks, entity.getBlockPos());
-                        else state.brake = BeltContact.pressure(level.getGameTime(), partialTicks,
-                                entity.getBlockPos(), age, entity.travelTicks());
+                        state.brake = BeltContact.mouth(level, next, outlet, entity, age - entity.travelTicks())
+                                .at(level.getGameTime(), partialTicks, entity.getBlockPos());
                     }
                 }
             }
@@ -455,6 +459,9 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         if (scaleBed != null)
             BeltContact.takeOff(state, scaleBed, entry, level.getGameTime(), partialTicks,
                     age / entity.travelTicks(), splitter);
+        if (bander != null)
+            BeltContact.unload(state, bander.getBlockState().getValue(BandingBlock.FACING), entry,
+                    age / entity.travelTicks(), BandingRenderer.seat(bander), kind == ContentRegistry.PARCEL.get());
         if (grip > 0) BeltContact.grasp(state, entry, grip, false, bend || splitter);
         if (pickup > 0) BeltContact.grasp(state, exit, pickup * pickup * (3 - 2 * pickup), true, bend);
     }

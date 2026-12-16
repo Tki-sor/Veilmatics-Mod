@@ -1048,7 +1048,7 @@ public final class TransportBlockEntity extends BlockEntity {
         if (endpoint instanceof StockGateEntity || endpoint instanceof StackerEntity || endpoint instanceof BandingEntity) {
             if (!pickupOpen(server, entry) || yieldToChute(server, entry)) return;
             var unit = endpoint instanceof StockGateEntity gate ? gate.take(server, entry.getOpposite(), chuteSample)
-                    : endpoint instanceof BandingEntity press ? press.collect(server, chuteSample)
+                    : endpoint instanceof BandingEntity press ? press.collect(server, chuteSample, entry.getOpposite())
                     : ((StackerEntity) endpoint).collect(server, chuteSample);
             if (unit.isEmpty()) {
                 idlePulls = 1;

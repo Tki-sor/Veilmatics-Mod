@@ -31,7 +31,6 @@ public final class BandingEntity extends BlockEntity {
     public enum State { IDLE, GATHERING, UNPOWERED, CLAMP, READY, PAUSED, BLOCKED }
 
     private static final String KEY = "status.veilmatics.bander.";
-    private static final Direction[] SIDES = Direction.values();
 
     private ItemStack bed = ItemStack.EMPTY;
     private Item sample = Items.AIR;
@@ -41,6 +40,8 @@ public final class BandingEntity extends BlockEntity {
     private int credit;
     private State signal = State.IDLE;
     private long lastStroke = Long.MIN_VALUE;
+    private long handedAt = -1;
+    private @Nullable Direction collector;
 
     /// Public outline of the bed, independent of the actual inventory.
     public record Load(Item pallet, Item material, int quantity) {
@@ -72,6 +73,8 @@ public final class BandingEntity extends BlockEntity {
     public int lot() { return lot; }
     public Item sample() { return sample; }
     public long lastStroke() { return lastStroke; }
+    public long handedAt() { return handedAt; }
+    public boolean pickedUp(Direction face, long tick) { return collector == face && handedAt == tick; }
     public boolean clamped() { return clamped; }
     public boolean result() { return result; }
     public @Nullable Direction waterSide() { return waterSide; }
@@ -138,10 +141,16 @@ public final class BandingEntity extends BlockEntity {
                 ? "stock" : "filtered";
     }
 
-    ItemStack collect(ServerLevel server, @Nullable Item filter) {
+    /// Several belts may take loose contents on one tick. Only the belt
+    /// that emptied the bed carries its visible sample out of the jaw.
+    ItemStack collect(ServerLevel server, @Nullable Item filter, Direction face) {
         if (!outlet(server, filter).equals("stock")) return ItemStack.EMPTY;
         ItemStack taken = bed.split(1);
         result = !bed.isEmpty();
+        if (!result) {
+            handedAt = server.getGameTime();
+            collector = face;
+        }
         publish(server, result ? State.READY : State.IDLE, true);
         if (!result) wake(server, TICKS);
         return taken;
@@ -231,28 +240,21 @@ public final class BandingEntity extends BlockEntity {
         var replacement = bed.copyWithCount(current + amount);
         bed.shrink(amount);
         result = !bed.isEmpty();
+        if (!result) {
+            handedAt = server.getGameTime();
+            collector = null;
+        }
         box.setItem(slot, replacement);
         box.setChanged();
         return true;
     }
 
-    private boolean powered(ServerLevel server) {
-        for (var side : SIDES) {
-            var state = PowerCableBlock.loaded(server, worldPosition.relative(side));
-            if (state == null || !state.is(ContentRegistry.SHAFT.get()) && !state.is(ContentRegistry.WATER_WHEEL.get())
-                    && !state.is(ContentRegistry.SHAFT_ELBOW.get()) && !state.is(ContentRegistry.SHAFT_CLUTCH.get()))
-                continue;
-            if (MechanicalPressBlock.waterShaft(server, worldPosition, side) == MechanicalPressBlock.Drive.RUNNING) {
-                waterSide = side;
-                return true;
-            }
-        }
+    private boolean drawPower(ServerLevel server) {
         int paid = PowerCableBlock.transfer(server, worldPosition, null, STEP_J - credit, STEP_J, true);
         if (paid <= 0) return false;
         credit += paid;
         server.blockEntityChanged(worldPosition);
         if (credit < STEP_J) return false;
-        waterSide = null;
         credit = 0;
         return true;
     }
@@ -308,11 +310,13 @@ public final class BandingEntity extends BlockEntity {
                 return;
             }
         }
-        if (!powered(server)) {
+        var shaft = WaterShaft.find(server, worldPosition);
+        if (shaft == null && !drawPower(server)) {
             publish(server, State.UNPOWERED, supplied);
             wake(server, TICKS);
             return;
         }
+        waterSide = shaft;
         lastStroke = server.getGameTime();
         if (clamped) closeCycle(server);
         else {
@@ -371,19 +375,26 @@ public final class BandingEntity extends BlockEntity {
         lot = count(input.getIntOr("lot", DEFAULT));
         sample = readItem(input, "sample");
         if (!ParcelItem.permitted(sample)) sample = Items.AIR;
-        boolean held = clamped;
+        boolean held = clamped, waiting = result;
         clamped = input.getBooleanOr("clamped", false);
         result = input.getBooleanOr("result", false);
         if (input.getBooleanOr("display", false)) {
-            int direction = input.getByteOr("water_side", (byte) -1);
-            waterSide = direction < 0 ? null : Direction.from3DDataValue(direction);
+            waterSide = WaterShaft.read(input);
             var item = readItem(input, "pallet");
             long moved = input.getLongOr("moved", Long.MIN_VALUE);
-            // A direct transfer empties the bed in the very same transaction
-            // that opens the jaw. Only finish a stroke the client actually saw.
-            if (item != Items.AIR || moved != lastStroke)
-                departure = held && !clamped && !result && moved > lastStroke && item == Items.AIR
-                        && displayed.material() != Items.AIR ? displayed.discharged() : Load.EMPTY;
+            long sent = input.getLongOr("handoff", -1);
+            int face = input.getByteOr("collector", (byte) -1);
+            collector = face >= 0 && face < 6 ? Direction.from3DDataValue(face) : null;
+            // Only an attached store needs a final slide. A collecting belt
+            // already draws the real item, even on the very tick of release.
+            if (sent != handedAt || moved != lastStroke) {
+                departure = Load.EMPTY;
+                if (sent > handedAt && collector == null && displayed.material() != Items.AIR) {
+                    if (waiting) departure = displayed;
+                    else if (held && sent == moved) departure = displayed.discharged();
+                }
+            }
+            handedAt = sent;
             displayed = item == Items.AIR ? Load.EMPTY : new Load(item, readItem(input, "material"),
                     Math.clamp(input.getIntOr("quantity", 0), 0, 64));
             lastStroke = moved;
@@ -404,11 +415,15 @@ public final class BandingEntity extends BlockEntity {
     @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
         var tag = new CompoundTag();
         tag.putBoolean("display", true);
-        if (waterSide != null) tag.putByte("water_side", (byte) waterSide.get3DDataValue());
+        WaterShaft.write(tag, waterSide);
         tag.putInt("lot", lot);
         tag.putBoolean("clamped", clamped);
         tag.putBoolean("result", result);
         tag.putLong("moved", lastStroke);
+        if (handedAt >= 0 && level != null && level.getGameTime() - handedAt < TICKS) {
+            tag.putLong("handoff", handedAt);
+            if (collector != null) tag.putByte("collector", (byte) collector.get3DDataValue());
+        }
         tag.putInt("phase", signal.ordinal());
         if (sample != Items.AIR) tag.putString("sample", BuiltInRegistries.ITEM.getKey(sample).toString());
         if (!bed.isEmpty()) {

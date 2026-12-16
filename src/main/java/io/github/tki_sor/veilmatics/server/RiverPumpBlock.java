@@ -240,6 +240,7 @@ public final class RiverPumpBlock extends Block implements PowerProbeItem.LocalR
             return Phase.POWER;
         }
         if (paid <= 0 || !EnergyBuffer.storeJ(level, pos, state, held + paid)) return Phase.POWER;
+        if (mechanical) HydraulicDrive.drivenBy(level, pos, ports.side(Role.SHAFT));
         return held + paid >= targetJ ? Phase.READY : paid < request ? Phase.POWER : Phase.LIFTING;
     }
 

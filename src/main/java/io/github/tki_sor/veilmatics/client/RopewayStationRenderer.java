@@ -177,7 +177,7 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
         s.detail = square < 30 * 30;
         if (!s.freight) return;
         s.latch = Math.min(4, Math.ceilDiv(quantity, 4));
-        if (square > 80 * 80) return;
+        if (square > FreightSight.READ_LOAD * FreightSight.READ_LOAD) return;
         var plain = station.plainLayer();
         if (plain != null) s.item = deck.icon(plain, level);
         else {

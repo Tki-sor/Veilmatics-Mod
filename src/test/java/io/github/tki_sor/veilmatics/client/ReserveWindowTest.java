@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
 import io.github.tki_sor.veilmatics.simulation.ReserveGlass;
 
 /// Check actual submitted quads. Changing the release floor must not put
@@ -75,6 +76,18 @@ final class ReserveWindowTest implements VertexConsumer {
                         check(seat.low == ((links & TowerWindow.LOWER) != 0 ? 0 : .127f));
                         check(seat.high == ((links & TowerWindow.UPPER) != 0 ? 1 : ReserveGlass.height(fill)));
                     }
+                }
+            }
+            for (Port side : Port.values()) for (int dose = 0; dose < 8; dose++) {
+                for (int tick = 0; tick < 12; tick++) for (float fill : new float[]{.01f, .47f, 1f}) {
+                    seat.count = 0;
+                    seat.low = 1;
+                    seat.high = 0;
+                    ReserveWindow.pour(eye,pose,seat,0,fill,side,1-tick/12f,dose,false);
+                    check(seat.count <= 52 && seat.low + .00001f >= ReserveGlass.height(fill));
+                    if (tick == 0) check(seat.count == 0);
+                    if (side == Port.DOWN || side != Port.UP && fill >= .5f)
+                        check(seat.high <= ReserveGlass.height(fill)+.006f);
                 }
             }
             for (int step = 1; step <= 16; step++) {

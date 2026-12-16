@@ -269,7 +269,7 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
             before = EnergyBuffer.storedJ(level, pos, live);
             var work = GridWork.advance(level, pos, live, MineCycle.ENERGY_J, INTERVAL);
             if (work != GridWork.READY) {
-                MineHead.settle(level, pos, before, 0);
+                MineHead.settle(level, pos, before, 0, null);
                 level.scheduleTick(pos, this, PowerWindow.TICKS);
                 return;
             }
@@ -283,9 +283,10 @@ public final class PoweredMineBlock extends Block implements PowerProbeItem.Loca
             GridWork.spend(level, pos, state, MineCycle.ENERGY_J);
             var sample = inspection.observation;
             if (sample != null) MineHead.settle(level, pos, before,
-                    (sample.lode().material() == DeepLodes.Material.IRON ? 1 : -1) * batchSize(sample));
+                    (sample.lode().material() == DeepLodes.Material.IRON ? 1 : -1) * batchSize(sample),
+                    plan instanceof BarrelBatch batch ? batch.sorted : null);
         } else if (!(plan instanceof Idle)) {
-            MineHead.settle(level, pos, before, 0);
+            MineHead.settle(level, pos, before, 0, null);
         }
         if (supplied && plan instanceof BarrelBatch batch) {
             if (batch.sorted == null) FrontierOrders.mineDelivered(level);

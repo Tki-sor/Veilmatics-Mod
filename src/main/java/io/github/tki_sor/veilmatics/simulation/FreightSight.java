@@ -6,6 +6,9 @@ package io.github.tki_sor.veilmatics.simulation;
 public final class FreightSight {
     public static final int NORMAL_SPAN = 64;
     public static final int FOLLOW_HOIST = 52;
+    // Show one true item through the full planning boom. Outside the
+    // working site retain only the silhouettes of occupied carriers.
+    public static final int READ_LOAD = 80;
 
     private FreightSight() {}
 

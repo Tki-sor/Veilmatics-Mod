@@ -68,6 +68,7 @@ public final class StackerRenderer implements BlockEntityRenderer<StackerEntity,
         int layer = WorkshopCutaway.ceiling();
         state.visible = level != null && pos.getY() <= layer;
         if (!state.visible) return;
+        MotorWorks.water(crane, crane.waterSide(), crane.movedAt(), StackerTiming.STEP_TICKS, camera);
         state.ceiling = layer == Integer.MAX_VALUE ? Float.MAX_VALUE : (layer - pos.getY() + 1) * 16F;
         var face = crane.getBlockState().getValue(PalletFrameBlock.FACE);
         state.facing = face;

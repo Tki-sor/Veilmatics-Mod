@@ -135,6 +135,11 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             state.towerLinks = TowerWindow.links(entity, false);
             state.level = (float) entity.waterMb() / ProcessWater.RESERVE_MB;
             state.mark = entity.floorBuckets() / 16f;
+            var level = entity.getLevel();
+            if (level != null && (state.towerLinks & TowerWindow.UPPER) == 0 && !WorkshopMotion.reduced()) {
+                state.facing = Direction.NORTH;
+                received(level, state, camera, partial);
+            }
             return;
         }
         var world = entity.getLevel();
@@ -410,6 +415,8 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
                 (pose, sink) -> {
                     if (riser) TowerWindow.draw(eye,pose,sink,light,fill,close,links);
                     else ReserveWindow.draw(eye,pose,sink,light,fill,mark,close,(links & TowerWindow.UPPER) != 0);
+                    if (state.intake != null) ReserveWindow.pour(eye,pose,sink,light,fill,state.intake,
+                            state.arrival,state.band,state.directValve);
                     if ((links & TowerWindow.AT_STOP) != 0) TowerWindow.stop(eye,pose,sink,light);
                 });
     }

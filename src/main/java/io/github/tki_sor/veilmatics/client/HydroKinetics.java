@@ -25,6 +25,7 @@ import io.github.tki_sor.veilmatics.server.RelayPumpBlock;
 import io.github.tki_sor.veilmatics.server.HeadRunnerBlock;
 import io.github.tki_sor.veilmatics.server.WeirBlock;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
+import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import io.github.tki_sor.veilmatics.simulation.CellMotion.Port;
 import io.github.tki_sor.veilmatics.server.CellEnvelope;
 import io.github.tki_sor.veilmatics.simulation.WheelMotion;
@@ -84,6 +85,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
         RunLight.Lens waterLens = RunLight.OFF.still();
         RunLight.Lens hoistLens = RunLight.OFF.still();
         MineHead.Brake brake = MineHead.Brake.RELEASED;
+        MineHead.Cargo cargo = MineHead.Cargo.ORE;
         boolean inletStop, runnerStop;
         SolidView eye = SolidView.RELATIVE;
     }
@@ -210,7 +212,11 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
             state.turns = skip.phase(now, partial);
             state.discharge = skip.release(now, partial);
             state.ore = skip.units(now);
+            state.cargo = skip.cargo();
+            boolean sorting = block.getValue(PoweredMineBlock.SORTING);
+            if (sorting != (state.cargo != MineHead.Cargo.ORE)) state.ore = 0;
             state.brake = skip.brake();
+            if (!sorting && state.brake == MineHead.Brake.TOP) state.brake = MineHead.Brake.RELEASED;
             RunLight hoist = switch (state.brake) {
                 case RELEASED -> skip.current(now) ? RunLight.WORK : RunLight.IDLE;
                 case OFF -> RunLight.OFF;
@@ -284,6 +290,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
                 var side = CellEnvelope.connectedPipe(world, pos, WorkshopCutaway.ceiling());
                 state.outlet = side == null ? Port.DOWN : CellEnvelope.port(front, side);
             }
+            if (!state.relay) MotorWorks.water(drive, drive.waterSide(), drive.sampleTime(), PowerWindow.TICKS, camera);
             state.turns = drive.crank(now, partial);
             state.head = Math.clamp((float) drive.joules() / Electrical.PUMP_J, 0f, 1f);
             state.discharge = drive.discharge(now, partial);

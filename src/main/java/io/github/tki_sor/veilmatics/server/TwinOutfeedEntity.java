@@ -294,6 +294,7 @@ public final class TwinOutfeedEntity extends BlockEntity {
 
     public Item icon() { return icon; }
     public int loadMask() { return visible; }
+    public int releasedMask() { return released; }
     public long receivedAt() { return motion; }
     public boolean returning() { return crossing; }
     public boolean stalled() { return blocked; }

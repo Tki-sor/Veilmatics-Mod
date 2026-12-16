@@ -128,7 +128,9 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
             state.jaw -= .875F * guide * (1 - grip);
             state.tray -= bite * (16.25F - WeighPanRenderer.seat(pan, level.getGameTime(), partialTicks));
         }
-        state.jawLight = state.near ? liftLight(level, at, state.lightCoords, state.tray) : state.lightCoords;
+        boolean readLoad = state.loaded && d2 <= FreightSight.READ_LOAD * FreightSight.READ_LOAD;
+        state.jawLight = state.near || readLoad
+                ? liftLight(level, at, state.lightCoords, state.tray) : state.lightCoords;
         // A paid step may outlive its server tick (sleeping chunk or a late
         // update). The trolley must not advertise motion after its jaws stop.
         RunLight signal = switch (crane.status()) {
@@ -141,7 +143,9 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
         state.lens = signal.at(level.getGameTime(), partialTicks, pos);
         state.shade.grip(level, pos, face, camera, state.cross / 16d, state.tray / 16d,
                 reach + state.lead / 16d, state.jaw, state.loaded, partialTicks);
-        if (!state.loaded || !state.near) return;
+        // The cargo used to turn into a wooden box before even reaching
+        // ordinary zoom-out. Keep one cached layer, not all five plates.
+        if (!readLoad) return;
         int quantity = crane.cargoSize();
         if (quantity == 0) return;
         var plain = crane.plainLayer();
@@ -251,6 +255,14 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
                         LiquidMesh.solid(eye,p,v,light, notch-.125F,h+6.25F,upright-.25F,notch+.125F,h+6.75F,upright+.25F,
                                 0xFFCCE0DE,0xFF303D44,0xFF132633);
                     }
+                }
+            } else if (s.size > 0) {
+                // Leave the two sides open between the spreader and the foot.
+                // The far cheek otherwise conceals the load on the last lift.
+                for (int side = -1; side <= 1; side += 2) {
+                    float post = s.lead + 2.5F * side;
+                    LiquidMesh.solid(eye,p,v,light, x-.5F,h,post-.5F,x+.5F,h+7.625F,post+.5F,
+                            0xFF79979F,0xFF486977,0xFF19354A);
                 }
             } else {
                 LiquidMesh.solid(eye,p,v,light, x-.5F,h,s.lead-3F,x+.5F,h+7.625F,s.lead+3F,

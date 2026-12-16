@@ -49,6 +49,7 @@ public final class DispatchTableEntity extends BlockEntity {
     private Direction source = Direction.SOUTH;
     private int units;
     private long at = Long.MIN_VALUE;
+    private @Nullable Direction waterSide;
 
     public DispatchTableEntity(BlockPos pos, BlockState state) {
         super(ContentRegistry.DISPATCH_ARM.get(), pos, state);
@@ -63,6 +64,7 @@ public final class DispatchTableEntity extends BlockEntity {
     public Item thrown() { return thrown; }
     public Direction source() { return source; }
     public long movedAt() { return at; }
+    public @Nullable Direction waterSide() { return waterSide; }
     public int units() { return units; }
     public int dialGoal() { return goal; }
     public int dialFilled() { return filled; }
@@ -230,15 +232,8 @@ public final class DispatchTableEntity extends BlockEntity {
         }
     }
 
-    private boolean drive(ServerLevel server) {
+    private boolean drawPower(ServerLevel server) {
         if (credit == STEP_J) return true;
-        for (var side : FACES) {
-            var state = PowerCableBlock.loaded(server, worldPosition.relative(side));
-            if (state == null || !state.is(ContentRegistry.SHAFT.get()) && !state.is(ContentRegistry.WATER_WHEEL.get())
-                    && !state.is(ContentRegistry.SHAFT_ELBOW.get()) && !state.is(ContentRegistry.SHAFT_CLUTCH.get())) continue;
-            if (MechanicalPressBlock.waterShaft(server, worldPosition, side) == MechanicalPressBlock.Drive.RUNNING)
-                return true;
-        }
         int paid = PowerCableBlock.transfer(server, worldPosition, null, STEP_J - credit, STEP_J, true);
         if (paid > 0) {
             credit += paid;
@@ -296,7 +291,8 @@ public final class DispatchTableEntity extends BlockEntity {
         if (match == null) return;
         sample = rows.get(match.row).item();
         missing = need[match.row];
-        if (!drive(server)) { phase = Phase.POWER; return; }
+        var shaft = credit == STEP_J ? null : WaterShaft.find(server, worldPosition);
+        if (shaft == null && !drawPower(server)) { phase = Phase.POWER; return; }
 
         // The power source may notify neighbours. Re-read both ends before
         // taking a single part. Any unused electrical step stays in the hub.
@@ -322,6 +318,7 @@ public final class DispatchTableEntity extends BlockEntity {
         else other.grow(number);
         match.depot.setChanged();
         delivery.setChanged();
+        waterSide = shaft;
         at = server.getGameTime();
         source = match.from;
         units = number;
@@ -384,6 +381,7 @@ public final class DispatchTableEntity extends BlockEntity {
     @Override protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         if (input.getBooleanOr("display", false)) {
+            waterSide = WaterShaft.read(input);
             phase = Phase.values()[Math.clamp(input.getIntOr("phase", 0), 0, Phase.values().length - 1)];
             filled = Math.max(0, input.getIntOr("fill", 0));
             goal = Math.max(0, input.getIntOr("goal", 0));
@@ -415,6 +413,7 @@ public final class DispatchTableEntity extends BlockEntity {
             tag.putString("thrown", BuiltInRegistries.ITEM.getKey(thrown).toString());
             tag.putInt("units", units);
             tag.putLong("at", at);
+            WaterShaft.write(tag, waterSide);
             tag.putInt("from", source.ordinal());
         }
         return tag;

@@ -5,6 +5,7 @@ import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.JigTableEntity;
+import io.github.tki_sor.veilmatics.server.TransferTrayBlock;
 import io.github.tki_sor.veilmatics.server.TwinOutfeedEntity;
 import io.github.tki_sor.veilmatics.simulation.FittingMotion;
 import net.minecraft.client.core.registries.ClientRegistries;
@@ -49,10 +50,12 @@ public final class TwinOutfeedRenderer implements BlockEntityRenderer<TwinOutfee
     public static final class State extends BlockEntityRenderState {
         @org.jspecify.annotations.Nullable ItemStackRenderState icon;
         SolidView eye = SolidView.RELATIVE;
-        boolean visible, near, coupled, crossing, upright, holdSecond;
+        boolean visible, near, coupled, crossing, upright;
         @org.jspecify.annotations.Nullable DieSlide firstDrop, secondDrop;
         Direction intake = Direction.SOUTH, left = Direction.WEST, right = Direction.EAST;
-        int load, refused;
+        int load, refused, waiting;
+        boolean bothExtended;
+        TwinTracks tracks;
         float stroke, leftReturn, rightReturn;
         RunLight.Lens lamp, stop;
     }
@@ -64,7 +67,7 @@ public final class TwinOutfeedRenderer implements BlockEntityRenderer<TwinOutfee
         BlockEntityRenderer.super.extractRenderState(table, state, partial, camera, overlay);
         state.icon = null;
         state.visible = false;
-        state.holdSecond = false;
+        state.waiting = 0;
         state.firstDrop = state.secondDrop = null;
         var level = table.getLevel();
         var pos = table.getBlockPos();
@@ -79,6 +82,8 @@ public final class TwinOutfeedRenderer implements BlockEntityRenderer<TwinOutfee
         state.intake = table.guide(0);
         state.left = table.guide(1);
         state.right = table.guide(2);
+        state.tracks = TwinTracks.at(state.intake, state.left, state.right);
+        state.bothExtended = table.releasedMask() != 0;
         state.coupled = table.coupled();
         state.refused = table.refusedMask();
         state.crossing = table.returning();
@@ -107,14 +112,19 @@ public final class TwinOutfeedRenderer implements BlockEntityRenderer<TwinOutfee
     private static void receive(State s, JigTableEntity jig, float age) {
         boolean fresh = jig.stamp() == jig.dispatchedAt();
         float slide = fresh ? 2.65F : 0, landing = fresh ? 4.65F : 2.5F;
-        float gap = s.load == 3 ? 1.6F : 0;
         float catchAt = landing - .65F;
         s.stroke = Math.max(0F, (age - catchAt) / (TwinOutfeedEntity.STROKE - catchAt));
-        if ((s.load & 1) != 0 && age < landing)
-            s.firstDrop = DieSlide.from(jig, s.intake, age, slide, landing);
-        s.holdSecond = age < gap;
-        if ((s.load & 2) != 0 && !s.holdSecond && age < landing + gap)
-            s.secondDrop = DieSlide.from(jig, s.intake, age - gap, slide, landing);
+        // At a corner, fill the farther shoe first. The nearer one must
+        // stay clear until the leading piece has passed over it.
+        int trailing = s.tracks.first().hand() == jig.getBlockState().getValue(TransferTrayBlock.FACE) ? 1 : 2;
+        float gap = s.load == 3 ? 1.6F : 0;
+        s.waiting = age < gap ? trailing : 0;
+        float left = trailing == 1 ? age - gap : age;
+        float right = trailing == 2 ? age - gap : age;
+        if ((s.load & 1) != 0 && left >= 0 && left < landing)
+            s.firstDrop = DieSlide.from(jig, s.intake, left, slide, landing);
+        if ((s.load & 2) != 0 && right >= 0 && right < landing)
+            s.secondDrop = DieSlide.from(jig, s.intake, right, slide, landing);
     }
 
     private static void socket(Direction face, int shade, int rind, SolidView eye, PoseStack poses,
@@ -132,14 +142,6 @@ public final class TwinOutfeedRenderer implements BlockEntityRenderer<TwinOutfee
 
     /// At rest each shoe straddles the programmed feed port. The same
     /// offsets are used by the empty construction preview.
-    static float homeX(Direction home, float hand) {
-        return 4.32F * home.getStepX() + hand * 2.75F * (home.getStepY() != 0 ? 1 : home.getStepZ());
-    }
-
-    static float homeZ(Direction home, float hand) {
-        return 4.32F * home.getStepZ() - hand * 2.75F * home.getStepX();
-    }
-
     static float deckY(float rise) {
         return 7.46F + 3.42F * rise;
     }
@@ -148,24 +150,20 @@ public final class TwinOutfeedRenderer implements BlockEntityRenderer<TwinOutfee
         boolean carrying = (state.load & bit) != 0;
         boolean first = bit == 1;
         var intake = state.intake;
-        var home = intake;
         var guide = first ? state.left : state.right;
-        float hand = first ? -1 : 1;
+        var rail = first ? state.tracks.first() : state.tracks.second();
         float a = carrying ? state.stroke : first ? state.leftReturn : state.rightReturn;
-        if (!carrying && state.crossing && state.load != 0 && a > 0)
-            guide = first ? state.right : state.left;
-        float t = a * a * (3 - 2 * a);
-        boolean cross = carrying && state.crossing;
-        if (cross) home = first ? state.right : state.left;
-        float x0 = cross ? REACH * home.getStepX() : homeX(home, hand);
-        float z0 = cross ? REACH * home.getStepZ() : homeZ(home, hand);
-        float x1 = guide.getStepX() * REACH, z1 = guide.getStepZ() * REACH;
-        if (guide.getStepY() != 0 || state.left == state.right) {
-            x1 += TWIN_OFFSET * hand * (guide.getStepX() == 0 ? 1 : 0);
-            z1 += TWIN_OFFSET * hand * (guide.getStepX() != 0 ? 1 : 0);
+        boolean cross = state.crossing && state.load != 0;
+        if (cross) {
+            // Return the loaded slide, hand the part across the central bridge,
+            // then send the free slide out. The carriages never trade rails.
+            float retreat = Math.max(0F, 1 - state.stroke / .36F);
+            a = carrying ? Math.max(state.bothExtended ? retreat : 0F, (state.stroke - .64F) / .36F) : retreat;
         }
-        float x = 8 + x0 + (x1 - x0) * t, z = 8 + z0 + (z1 - z0) * t;
-        float rise = (1 - t) * Math.max(0, home.getStepY()) + t * Math.max(0, guide.getStepY());
+        if (rail.parked()) a = 0;
+        float t = a * a * (3 - 2 * a);
+        float x = rail.x(a), z = rail.z(a);
+        float rise = (1 - t) * Math.max(0, intake.getStepY()) + t * Math.max(0, guide.getStepY());
         float y = deckY(rise) + 3.7F * t * (1 - t);
         int light = state.lightCoords;
         var lens = (state.refused & bit) != 0 ? state.stop : carrying ? state.lamp : RunLight.OFF.still();
@@ -177,8 +175,8 @@ public final class TwinOutfeedRenderer implements BlockEntityRenderer<TwinOutfee
         out.submitCustomGeometry(poses, RenderTypes.entitySolid(LiquidMesh.SPRITE), (pose, mesh) -> {
             if (near) {
                 // Orthogonal slide with a real off-centre fulcrum.
-                float pin = 8 + hand * 2.7F * (intake.getStepY() == 0 ? intake.getStepZ() : 1);
-                float foot = 8 - hand * 2.7F * intake.getStepX();
+                float pin = 8 + rail.hand().getStepX() * 2.7F;
+                float foot = 8 + rail.hand().getStepZ() * 2.7F;
                 LiquidMesh.solid(eye,pose,mesh,light,pin-.44F,6.12F,Math.min(foot,z)-.5F,
                         pin+.44F,6.68F,Math.max(foot,z)+.5F,LIP,STEEL,DARK);
                 LiquidMesh.solid(eye,pose,mesh,light,Math.min(pin,x)-.5F,6.68F,z-.47F,
@@ -196,13 +194,24 @@ public final class TwinOutfeedRenderer implements BlockEntityRenderer<TwinOutfee
                         lens.top(),lens.side(),lens.shade());
             }
         });
-        if (!carrying || state.icon == null || !first && state.holdSecond) return;
+        if (!carrying || state.icon == null || state.waiting == bit) return;
         poses.pushPose();
-        float leftAt = cross && home.getAxis().isHorizontal() ? -home.toYRot() : 0F;
         float heading = guide.getAxis().isHorizontal() ? -guide.toYRot() : 0F;
-        float yaw = Mth.rotLerp(t, leftAt, heading), span = LOAD_WIDTH, height = LOAD_HEIGHT;
+        float yaw = Mth.rotLerp(t, 0, heading), span = LOAD_WIDTH, height = LOAD_HEIGHT;
         var drop = first ? state.firstDrop : state.secondDrop;
-        if (drop == null) poses.translate(x, y + SEAT, z);
+        if (cross && state.stroke < .64F) {
+            var old = first ? state.tracks.second() : state.tracks.first();
+            var side = first ? state.right : state.left;
+            float transfer = Math.max(0F, (state.stroke - .36F) / .28F);
+            transfer = transfer * transfer * (3 - 2 * transfer);
+            float retract = Math.max(0F, 1 - state.stroke / .36F);
+            float r = retract * retract * (3 - 2 * retract);
+            float h = deckY(Mth.lerp(r, Math.max(0, intake.getStepY()), Math.max(0, side.getStepY())));
+            poses.translate(Mth.lerp(transfer, old.x(retract), x),
+                    h + SEAT + 3.7F * r * (1 - r) + 2.8F * transfer * (1 - transfer),
+                    Mth.lerp(transfer, old.z(retract), z));
+            yaw = side.getAxis().isHorizontal() ? Mth.rotLerp(r, 0, -side.toYRot()) : 0;
+        } else if (drop == null) poses.translate(x, y + SEAT, z);
         else {
             poses.translate(Mth.lerp(drop.reach(), drop.x(), x), Mth.lerp(drop.down(), drop.y(), y + SEAT),
                     Mth.lerp(drop.reach(), drop.z(), z));

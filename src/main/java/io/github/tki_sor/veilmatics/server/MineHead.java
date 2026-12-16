@@ -7,27 +7,32 @@ import net.minecraft.core.HolderGetter;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
+import org.jspecify.annotations.Nullable;
 
 /// The winding brake, paid strokes and signed receipts are visible to
 /// nearby observers. Neither the seam nor its reserve travels with them.
 public final class MineHead extends EnergyBuffer {
     public enum Brake { RELEASED, OFF, FRONT, TOP }
+    public enum Cargo { ORE, IRON_FRONT, COPPER_FRONT }
     private static final Brake[] BRAKES = Brake.values();
     private static final int COST = MineCycle.ENERGY_J;
     private static final int WINDOW = PowerWindow.TICKS;
     private long sample = -1;
     private int before;
     private int receipt;
+    private Cargo cargo = Cargo.ORE;
     private Brake brake = Brake.RELEASED;
 
     MineHead(BlockPos pos, BlockState state) {
         super(pos, state);
     }
 
-    static void settle(ServerLevel level, BlockPos pos, int previous, int delivered) {
+    static void settle(ServerLevel level, BlockPos pos, int previous, int delivered,
+                       PoweredMineBlock.@Nullable SortedOutput sorted) {
         if (!(TransportBlockEntity.present(level, pos) instanceof MineHead head) || head.isRemoved()) return;
         if (delivered == 0 && previous == head.joules()) {
             head.stop(level, previous < COST ? Brake.OFF : Brake.RELEASED);
@@ -37,6 +42,8 @@ public final class MineHead extends EnergyBuffer {
         head.sample = level.getGameTime();
         head.before = Math.clamp(previous, 0, COST);
         head.receipt = delivered;
+        head.cargo = sorted == null ? Cargo.ORE : sorted.frontItem() == Items.IRON_NUGGET
+                ? Cargo.IRON_FRONT : Cargo.COPPER_FRONT;
         var state = head.getBlockState();
         level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
     }
@@ -55,6 +62,9 @@ public final class MineHead extends EnergyBuffer {
     }
 
     public Brake brake() { return brake; }
+
+    /// A route switch cannot recolor an already accepted shipment.
+    public Cargo cargo() { return cargo; }
 
     public boolean current(long now) {
         return sample >= 0 && now >= sample && now - sample < WINDOW;
@@ -83,6 +93,11 @@ public final class MineHead extends EnergyBuffer {
         sample = in.getLongOr("skip_sample", -1L);
         before = Math.clamp(in.getIntOr("skip_from", 0), 0, COST);
         receipt = Math.clamp(in.getIntOr("skip_receipt", 0), -MineCycle.MAX_GRADE, MineCycle.MAX_GRADE);
+        cargo = switch (in.getByteOr("skip_split", (byte) 0)) {
+            case 1 -> Cargo.IRON_FRONT;
+            case -1 -> Cargo.COPPER_FRONT;
+            default -> Cargo.ORE;
+        };
         int index = in.getByteOr("skip_brake", (byte) 0);
         brake = index > 0 && index < BRAKES.length ? BRAKES[index] : Brake.RELEASED;
     }
@@ -98,7 +113,10 @@ public final class MineHead extends EnergyBuffer {
         if (level != null && current(level.getGameTime())) {
             out.putLong("skip_sample", sample);
             out.putInt("skip_from", before);
-            if (receipt != 0) out.putInt("skip_receipt", receipt);
+            if (receipt != 0) {
+                out.putInt("skip_receipt", receipt);
+                if (cargo != Cargo.ORE) out.putByte("skip_split", (byte) (cargo == Cargo.IRON_FRONT ? 1 : -1));
+            }
         }
         return out;
     }

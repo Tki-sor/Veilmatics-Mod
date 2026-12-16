@@ -38,7 +38,6 @@ public final class PickingEntity extends BlockEntity {
 
     private static final String KEY = "status.veilmatics.picking_bench.";
     private static final int STEP_J = 500;
-    private static final Direction[] SIDES = Direction.values();
 
     private final ItemStack[] held = new ItemStack[PickSheet.AREA];
     private final Item[] icons = new Item[PickSheet.AREA];
@@ -53,6 +52,7 @@ public final class PickingEntity extends BlockEntity {
     private State phase = State.BLANK;
     private long edition;
     private long lastStroke = Long.MIN_VALUE;
+    private @Nullable Direction waterSide;
 
     public PickingEntity(BlockPos pos, BlockState state) {
         super(ContentRegistry.PICKING_TRAY.get(), pos, state);
@@ -66,6 +66,7 @@ public final class PickingEntity extends BlockEntity {
     public int missing() { return missing; }
     public int total() { return total; }
     public long lastStroke() { return lastStroke; }
+    public @Nullable Direction waterSide() { return waterSide; }
 
     private boolean linked(ServerLevel server) {
         return level == server && !isRemoved() && server.hasChunkAt(worldPosition)
@@ -170,7 +171,8 @@ public final class PickingEntity extends BlockEntity {
             sync(server);
             return false;
         }
-        if (motor && !powered(server)) {
+        var shaft = motor ? WaterShaft.find(server, worldPosition) : null;
+        if (motor && shaft == null && !drawPower(server)) {
             phase = State.POWER;
             if (before != phase) sync(server);
             return false;
@@ -185,21 +187,14 @@ public final class PickingEntity extends BlockEntity {
         }
         if (motor && credit == STEP_J) credit = 0;
         phase = State.READY;
+        waterSide = shaft;
         lastStroke = server.getGameTime();
         sync(server);
         sources.forEach(Container::setChanged);
         return true;
     }
 
-    private boolean powered(ServerLevel server) {
-        for (var side : SIDES) {
-            var state = PowerCableBlock.loaded(server, worldPosition.relative(side));
-            if (state == null || !state.is(ContentRegistry.SHAFT.get()) && !state.is(ContentRegistry.WATER_WHEEL.get())
-                    && !state.is(ContentRegistry.SHAFT_ELBOW.get()) && !state.is(ContentRegistry.SHAFT_CLUTCH.get()))
-                continue;
-            if (MechanicalPressBlock.waterShaft(server, worldPosition, side) == MechanicalPressBlock.Drive.RUNNING)
-                return true;
-        }
+    private boolean drawPower(ServerLevel server) {
         if (credit == STEP_J) return true;
         int paid = PowerCableBlock.transfer(server, worldPosition, null, STEP_J - credit, STEP_J, true);
         if (paid <= 0) return false;
@@ -436,6 +431,7 @@ public final class PickingEntity extends BlockEntity {
         target = readItem(input, "target");
         total = Math.clamp(input.getIntOr("total", 0), 0, 127);
         if (input.getBooleanOr("display", false)) {
+            waterSide = WaterShaft.read(input);
             lastStroke = input.getLongOr("moved", Long.MIN_VALUE);
             missing = input.getIntOr("missing", 0) & 511;
             phase = State.values()[Math.clamp(input.getIntOr("phase", 0), 0, State.values().length - 1)];
@@ -461,6 +457,7 @@ public final class PickingEntity extends BlockEntity {
         tag.putBoolean("display", true);
         tag.putInt("total", total);
         tag.putLong("moved", lastStroke);
+        WaterShaft.write(tag, waterSide);
         tag.putInt("phase", phase.ordinal());
         tag.putInt("missing", missing);
         if (target != Items.AIR) tag.putString("target", BuiltInRegistries.ITEM.getKey(target).toString());

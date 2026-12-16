@@ -2,11 +2,11 @@ package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.ConveyorGeometry;
 import io.github.tki_sor.veilmatics.server.ConveyorRoute;
 import io.github.tki_sor.veilmatics.server.LotGateBlock;
 import io.github.tki_sor.veilmatics.server.MachinePorts;
 import io.github.tki_sor.veilmatics.server.PairingDrumBlock;
-import io.github.tki_sor.veilmatics.server.PickerArmEntity;
 import io.github.tki_sor.veilmatics.server.RollStandBlock;
 import io.github.tki_sor.veilmatics.server.SpurArmBlock;
 import io.github.tki_sor.veilmatics.server.SpurArmEntity;
@@ -224,14 +224,14 @@ public final class ConveyorLens {
             return level.getBlockEntity(pos.above()) instanceof RollStandBlock.Spindle spindle
                     && spindle.throat(now) == RollStandBlock.Spindle.Throat.HELD;
         if (step.splitter()) return ChunkView.loaded(level, pos, 2);
-        var end = pos.relative(step.exit());
+        var end = ConveyorGeometry.outlet(pos, step.exit(), step.rise());
         if (!ChunkView.loaded(level, end)) return false;
         if (block instanceof LotGateBlock) return node.ticket().open();
         if (block instanceof PairingDrumBlock || step.exit() == Direction.DOWN)
             return ChunkView.loaded(level, pos, step.exit() == Direction.DOWN ? 2 : 1) && !level.hasNeighborSignal(pos);
-        if (block instanceof TransportBlock.Belt && step.rise() != TransportBlock.Slope.UP
-                && level.getBlockEntity(end) instanceof PickerArmEntity arm)
-            return BeltContact.pickup(arm, now - node.receivedAt() - travel) == RunLight.BLOCKED;
+        if (block instanceof TransportBlock.Belt)
+            return BeltContact.mouth(level, end, level.getBlockState(end), node,
+                    now - node.receivedAt() - travel) == RunLight.BLOCKED;
         return true;
     }
 

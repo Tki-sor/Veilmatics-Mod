@@ -471,7 +471,7 @@ public final class WorkshopOverlay {
             height = CircuitGhost.draw(center, state, style, inlet);
             outlets = CircuitGhost.outputs(state, outlets);
         } else if (RackGhost.shows(state)) {
-            height = RackGhost.draw(center, state, style, inlet);
+            height = RackGhost.draw(center, state, style, inlet, outlets);
             if (casing) outlets = RackGhost.standard(state);
         } else if (state.getBlock() instanceof PickerArmBlock || state.getBlock() instanceof TransferTrayBlock) {
             height = BenchGhost.draw(center, state, style);

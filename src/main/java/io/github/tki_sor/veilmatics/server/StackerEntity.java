@@ -30,7 +30,6 @@ import static io.github.tki_sor.veilmatics.simulation.StackerTiming.*;
 public final class StackerEntity extends BlockEntity {
     public enum Operation { HOME, STORE, FETCH, LOWER, RETRACT }
     public enum Signal { IDLE, NO_RACK, EMPTY, FULL, UNPOWERED, PAUSED, MOVING, READY }
-    private static final Direction[] SIDES = Direction.values();
     private static final String KEY = "status.veilmatics.stacker.";
 
     private ItemStack receiving = ItemStack.EMPTY;
@@ -43,6 +42,7 @@ public final class StackerEntity extends BlockEntity {
     private boolean putFirst = true;
     private int pickSize = LOT;
     private long movedAt = Long.MIN_VALUE;
+    private @Nullable Direction waterSide;
     private Item sample = Items.AIR;
     private int sampleBand;
     private int batch = LOT;
@@ -69,6 +69,7 @@ public final class StackerEntity extends BlockEntity {
     public int floor() { return floor; }
     public int from() { return from; }
     public long movedAt() { return movedAt; }
+    public @Nullable Direction waterSide() { return waterSide; }
     public Signal signal() { return signal; }
     public Item incoming() { return incoming; }
     public Item lifted() { return lifted; }
@@ -301,17 +302,7 @@ public final class StackerEntity extends BlockEntity {
         changed(server, true);
     }
 
-    private boolean drive(ServerLevel server) {
-        // A real axle, wheel or elbow must touch the base. A partially paid
-        // electrical step is retained if a working water shaft takes over.
-        for (var dir : SIDES) {
-            var state = PowerCableBlock.loaded(server, worldPosition.relative(dir));
-            if (state == null || !state.is(ContentRegistry.SHAFT.get()) && !state.is(ContentRegistry.WATER_WHEEL.get())
-                    && !state.is(ContentRegistry.SHAFT_ELBOW.get()) && !state.is(ContentRegistry.SHAFT_CLUTCH.get()))
-                continue;
-            if (MechanicalPressBlock.waterShaft(server, worldPosition, dir) == MechanicalPressBlock.Drive.RUNNING)
-                return true;
-        }
+    private boolean drawPower(ServerLevel server) {
         int paid = PowerCableBlock.transfer(server, worldPosition, null, STEP_J - credit, STEP_J, true);
         if (paid > 0) {
             credit += paid;
@@ -371,7 +362,10 @@ public final class StackerEntity extends BlockEntity {
                 dock(server, bay);
             }
         }
-        if (drive(server)) {
+        /// Keep any partial electrical credit when water takes over.
+        var shaft = WaterShaft.find(server, worldPosition);
+        if (shaft != null || drawPower(server)) {
+            waterSide = shaft;
             signal = Signal.MOVING;
             from = floor;
             floor += job == Operation.STORE || job == Operation.FETCH ? 1 : -1;
@@ -459,6 +453,7 @@ public final class StackerEntity extends BlockEntity {
         sampleBand = input.getIntOr("sample_band", 0);
         movedAt = input.getLongOr("moved", Long.MIN_VALUE);
         if (input.getBooleanOr("display", false)) {
+            waterSide = WaterShaft.read(input);
             from = Math.clamp(input.getIntOr("from", floor), 0, FLOORS);
             signal = Signal.values()[Math.clamp(input.getIntOr("phase", 0), 0, Signal.values().length - 1)];
             incoming = readItem(input, "incoming");
@@ -497,6 +492,7 @@ public final class StackerEntity extends BlockEntity {
         tag.putInt("floor", floor);
         tag.putInt("phase", signal.ordinal());
         tag.putLong("moved", movedAt);
+        WaterShaft.write(tag, waterSide);
         tag.putInt("lot", batch);
         if (sample != Items.AIR) tag.putString("sample", BuiltInRegistries.ITEM.getKey(sample).toString());
         if (sampleBand != 0) tag.putInt("sample_band", sampleBand);

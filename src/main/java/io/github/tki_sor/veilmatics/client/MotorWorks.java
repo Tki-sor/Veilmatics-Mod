@@ -23,10 +23,11 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.context.ContextKey;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -42,7 +43,7 @@ public final class MotorWorks {
     private static final ContextKey<Frame> KEY = new ContextKey<>(
             Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "motor_clutch"));
     private static final int LINK_RADIUS = 27;
-    static final int SHAFT_RANGE = LINK_RADIUS + PressRule.MAX_SHAFTS;
+    private static final int SHAFT_RANGE = LINK_RADIUS + PressRule.MAX_SHAFTS;
     private static final LinkedHashMap<BlockPos, Turn> MOVING = new LinkedHashMap<>();
     private static final LinkedHashMap<BlockPos, WaterTurn> WATER = new LinkedHashMap<>();
     private static WeakReference<ClientLevel> current = new WeakReference<>(null);
@@ -152,10 +153,15 @@ public final class MotorWorks {
         }
     }
 
-    /// The machine's normal work receipt identifies which physical side actually
-    /// drove the stroke. Never infer a load from a nearby spinning water wheel.
-    static void water(Level world, BlockPos bed, BlockState owner, Direction inlet, long paid, int duration) {
-        if (!(world instanceof ClientLevel level) || !inlet.getAxis().isHorizontal()) return;
+    /// Follow only the inlet that supplied this stroke. A nearby spinning
+    /// wheel is not evidence of a load on its shaft.
+    static void water(BlockEntity machine, @Nullable Direction inlet, long paid, int duration, Vec3 camera) {
+        if (inlet == null || !inlet.getAxis().isHorizontal() || !(machine.getLevel() instanceof ClientLevel level)) return;
+        long now = level.getGameTime();
+        if (paid <= now - duration || paid > now) return;
+        var bed = machine.getBlockPos();
+        if (bed.distToCenterSqr(camera) >= SHAFT_RANGE * SHAFT_RANGE) return;
+        var owner = machine.getBlockState();
         select(level);
         var previous = WATER.get(bed);
         if (previous != null && previous.start == paid && previous.owner == owner) return;

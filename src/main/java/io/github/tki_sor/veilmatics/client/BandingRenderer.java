@@ -31,7 +31,8 @@ import org.jspecify.annotations.Nullable;
 /// a disconnected second stroke: no client clock drives the machine itself.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 public final class BandingRenderer implements BlockEntityRenderer<BandingEntity, BandingRenderer.State> {
-    private static final float DECK = 5.59F, SAFE = 9.64F, CONTACT = .6F;
+    static final float DECK = 5.59F;
+    private static final float SAFE = 9.64F, CONTACT = .6F;
     private final DeckIcons icons;
 
     @SubscribeEvent public static void register(RegisterEvent event) {
@@ -47,7 +48,7 @@ public final class BandingRenderer implements BlockEntityRenderer<BandingEntity,
         RunLight.Lens motor, outlet;
         SolidView eye = SolidView.RELATIVE;
         float close, squeeze, position, fill, crimp;
-        boolean detail, visible, wrapped, blocked;
+        boolean detail, visible, wrapped, upright, blocked;
     }
 
     @Override public State createRenderState() { return new State(); }
@@ -56,6 +57,16 @@ public final class BandingRenderer implements BlockEntityRenderer<BandingEntity,
         t = Math.clamp(t, 0F, 1F);
         return t * t * (3 - 2 * t);
     }
+
+    static float span(boolean wrapped) { return wrapped ? 5.68F : 5.4F; }
+    static float height(boolean wrapped) { return wrapped ? 3.46F : 1.1F; }
+
+    /// A late pickup starts at the stop, not back under the clamp.
+    static float seat(BandingEntity machine) {
+        return machine.lastStroke() < 0 ? 3.25F : stop((machine.handedAt() - machine.lastStroke()) / (float) BandingCycle.TICKS);
+    }
+
+    private static float stop(float age) { return 8 - 4.75F * ease(age); }
 
     @Override public void extractRenderState(BandingEntity machine, State state, float partial,
                                              Vec3 camera, ModelFeatureRenderer.CrumblingOverlay overlay) {
@@ -70,22 +81,21 @@ public final class BandingRenderer implements BlockEntityRenderer<BandingEntity,
         double distance = camera.distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5);
         state.detail = distance < 22 * 22;
         long now = level.getGameTime();
-        var side = machine.waterSide();
-        if (side != null && machine.lastStroke() > now - BandingCycle.TICKS
-                && distance < MotorWorks.SHAFT_RANGE * MotorWorks.SHAFT_RANGE)
-            MotorWorks.water(level, pos, machine.getBlockState(), side, machine.lastStroke(), BandingCycle.TICKS);
+        MotorWorks.water(machine, machine.waterSide(), machine.lastStroke(), BandingCycle.TICKS, camera);
         float ticks = machine.lastStroke() == Long.MIN_VALUE ? BandingCycle.TICKS : now - machine.lastStroke() + partial;
         float age = Math.clamp(ticks / BandingCycle.TICKS, 0F, 1F);
         // Seat, crimp, and leave just enough space for the official item
         // swap. Without the next payment the stop holds, never cycles.
         state.close = machine.clamped() ? ease((age - .12F) / (CONTACT - .12F)) : 1 - ease(age / .74F);
         state.squeeze = machine.clamped() ? state.close * (1 - ease((age - .74F) / .26F)) : 0;
-        boolean departing = age < 1 && machine.departure().pallet() != Items.AIR;
+        float outgoing = (now - machine.handedAt() + partial) / BandingCycle.TICKS;
+        boolean departing = outgoing >= 0 && outgoing < 1 && machine.departure().pallet() != Items.AIR;
         var bed = departing ? machine.departure() : machine.displayed();
         state.wrapped = bed.wrapped();
-        state.position = departing ? 8 - 10.9F * ease((age - .10F) / .90F)
-                : machine.result() ? 8 - 4.75F * ease(age)
-                : machine.clamped() ? 8 + 2 * (1 - ease(age / .40F)) : 10;
+        if (departing) {
+            float origin = seat(machine);
+            state.position = origin - (origin + 2.9F) * ease((outgoing - .10F) / .90F);
+        } else state.position = machine.result() ? stop(age) : machine.clamped() ? 8 + 2 * (1 - ease(age / .40F)) : 10;
         state.fill = departing ? 0 : state.wrapped || machine.result() ? 1
                 : Math.min(1, (float) machine.quantity() / machine.lot());
         float crimp = ticks - CONTACT * BandingCycle.TICKS;
@@ -104,6 +114,7 @@ public final class BandingRenderer implements BlockEntityRenderer<BandingEntity,
         };
         Item material = bed.material();
         state.pile = bed.pallet() == Items.AIR ? null : icons.bed(bed, level);
+        state.upright = state.pile != null && CarriedPart.upright(bed.pallet(), state.pile.getModelBoundingBox());
         Item sample = material == Items.AIR ? machine.sample() : material;
         state.label = sample != Items.AIR && state.detail ? icons.icon(sample, level) : null;
     }
@@ -121,8 +132,9 @@ public final class BandingRenderer implements BlockEntityRenderer<BandingEntity,
         if (state.pile != null) {
             poses.pushPose();
             poses.translate(8, DECK, state.position);
-            surface = DECK + CarriedPart.bed(state.pile, poses, collector, light, state.wrapped ? 5.68F : 5.4F,
-                    state.wrapped ? 3.46F : 1.1F, state.wrapped);
+            poses.rotateDegrees(Axis.YP, 180);
+            surface = DECK + CarriedPart.bed(state.pile, poses, collector, light, span(state.wrapped),
+                    height(state.wrapped), state.upright);
             poses.popPose();
         }
         float y = 11.6F - state.close * (11.6F - SAFE) - state.squeeze * (SAFE - .43F - surface);
@@ -141,6 +153,10 @@ public final class BandingRenderer implements BlockEntityRenderer<BandingEntity,
                     0xFF536176, 0xFF314654, 0xFF111922);
             LiquidMesh.solid(eye, m, out, lamp.light(light), 6.32F, 14.76F, 5.22F, 9.68F, 15.85F, 10.78F,
                     lamp.top(), lamp.side(), lamp.shade());
+            if (eye.y() > 16.02F) {
+                var crown = blocked ? tray : lamp;
+                LiquidMesh.cap(m, out, crown.light(light), 6.97F, 16.02F, 7.15F, 8.72F, 8.84F, crown.top());
+            }
             if (crimp >= 0)
                 WorkDust.CRIMP.drawPixels(m, out, light, 5.92F, contact, 6.76F, Direction.NORTH, crimp);
             if (filled > 0) {

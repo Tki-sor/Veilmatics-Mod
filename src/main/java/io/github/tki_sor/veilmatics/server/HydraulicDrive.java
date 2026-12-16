@@ -7,6 +7,7 @@ import io.github.tki_sor.veilmatics.simulation.StrokeRotor;
 import io.github.tki_sor.veilmatics.simulation.WheelMotion;
 import org.jspecify.annotations.Nullable;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -36,12 +37,16 @@ public final class HydraulicDrive extends EnergyBuffer {
     private @Nullable FlowLog log;
     int recent(long now) { return log == null ? 0 : log.recent(now, false); }
     private int endPhase, lastStep, mode, discharged;
+    private @Nullable Direction waterSide;
     private int releaseMark, relayPhase, couplings;
 
     // Snapshot from the last work check, read only by an open menu. No
     // rescan for a player (or several players) looking at the instrument.
     int drawBudget = -1;
     int receivingSpace = -1;
+
+    public @Nullable Direction waterSide() { return waterSide; }
+    public long sampleTime() { return sampleTime; }
 
     public int relayPhase() { return relayPhase; }
     public int couplings() { return couplings; }
@@ -66,8 +71,15 @@ public final class HydraulicDrive extends EnergyBuffer {
     @Override protected void store(int amountJ) {
         int before = joules();
         super.store(amountJ);
+        if (amountJ > before) waterSide = null;
         paid += Math.max(0, amountJ - before);
         released += Math.max(0, before - amountJ);
+    }
+
+    /// Tag just the work added by a water wheel. Spending stored work on
+    /// discharge must not turn an idle shaft or lose a same-tick receipt.
+    static void drivenBy(ServerLevel level, BlockPos pos, Direction inlet) {
+        if (TransportBlockEntity.present(level, pos) instanceof HydraulicDrive drive) drive.waterSide = inlet;
     }
 
     static void publishRelay(ServerLevel level, BlockPos pos, BlockState state, RelayPumpBlock.Phase phase) {
@@ -90,6 +102,7 @@ public final class HydraulicDrive extends EnergyBuffer {
         drive.relayPhase = relay;
         drive.endPhase = (drive.endPhase + step) % drive.turnJ();
         drive.lastStep = step;
+        if (step == 0) drive.waterSide = null;
         drive.discharged = out;
         drive.mode = status;
         drive.sampleTime = level.getGameTime();
@@ -136,6 +149,7 @@ public final class HydraulicDrive extends EnergyBuffer {
         discharged = Math.clamp(input.getIntOr("out", 0), 0, Electrical.PUMP_J);
         mode = Math.clamp(input.getIntOr("lamp", 0), 0, ProcessBuffer.PAUSED);
         sampleTime = input.getLongOr("sample", 0L);
+        waterSide = lastStep == 0 ? null : WaterShaft.read(input);
     }
 
     @Override public ClientboundBlockEntityDataPacket getUpdatePacket() {
@@ -156,7 +170,10 @@ public final class HydraulicDrive extends EnergyBuffer {
         if (mode() != 0) tag.putInt("lamp", mode());
         if (mode() == ProcessBuffer.RUNNING || lastStep != 0 || discharged != 0) {
             tag.putLong("sample", sampleTime);
-            if (lastStep != 0) tag.putInt("step", lastStep);
+            if (lastStep != 0) {
+                tag.putInt("step", lastStep);
+                WaterShaft.write(tag, waterSide);
+            }
             if (discharged != 0) tag.putInt("out", discharged);
         }
         return tag;

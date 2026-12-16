@@ -66,6 +66,7 @@ public final class DispatchRenderer implements BlockEntityRenderer<DispatchTable
         var pos = table.getBlockPos();
         state.visible = level != null && pos.getY() <= WorkshopCutaway.ceiling();
         if (!state.visible) return;
+        MotorWorks.water(table, table.waterSide(), table.movedAt(), DispatchTableEntity.INTERVAL, camera);
         state.exit = table.getBlockState().getValue(DispatchTableBlock.FACING);
         state.phase = table.phase();
         state.progress = table.output();

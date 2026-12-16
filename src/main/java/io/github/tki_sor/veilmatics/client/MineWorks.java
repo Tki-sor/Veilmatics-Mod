@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.MineHead;
+import io.github.tki_sor.veilmatics.simulation.MineCycle;
 import net.minecraft.resources.Identifier;
 
 import static io.github.tki_sor.veilmatics.client.KineticSkin.box;
@@ -26,6 +27,8 @@ final class MineWorks {
     private static final KineticSkin DARK = cut(10, 7, 16, 10);
     private static final KineticSkin IRON = cut(0, 10, 5, 16);
     private static final KineticSkin COPPER = cut(5, 10, 10, 16);
+    private static final KineticSkin IRON_FACE = cut(0, 10, 5, 12);
+    private static final KineticSkin COPPER_FACE = cut(5, 10, 10, 12);
     private static final KineticSkin SPOOL = cut(10, 10, 16, 16);
     private static final int SPOKES = 8;
     private static final double OCTANT = Math.sqrt(.5);
@@ -60,21 +63,60 @@ final class MineWorks {
                         -1.625f, RIM, STEEL);
         }
 
-        // No ore is predicted at the bottom. The signed receipt is issued
-        // after destination acceptance and bound to the actual partial batch.
-        if (s.ore != 0) {
-            int size = Math.abs(s.ore);
-            var ore = s.ore > 0 ? IRON : COPPER;
-            for (int i = 0; i < size; i++) {
-                float t = Math.clamp((s.discharge - .05f * i) / .85f, 0f, 1f);
-                float x = (i - (size - 1) / 2f) * 1.625f;
-                float z = -2.125f - 4.5f * ramp(t);
-                float y = floor + .55f - 3.625f * ramp((t - .5f) * 2);
-                if (t < 1) box(p, sink, light, eye, x - .75f, y, z - .6875f, x + .75f, y + 1.25f, z + .6875f, ore, ore);
-            }
-        }
+        if (s.ore != 0) unload(p, sink, s, eye, floor);
         drum(p, sink, s, eye, depth);
         brake(p, sink, s, eye);
+    }
+
+    /// Each accepted ore leaves as one piece, or as two paired stacks of
+    /// concentrate. The upper pair rises on opposite sides of the headstock.
+    private static void unload(PoseStack.Pose p, VertexConsumer sink, HydroKinetics.State s, SolidView eye, float floor) {
+        int count = Math.abs(s.ore);
+        boolean sorted = s.cargo != MineHead.Cargo.ORE;
+        boolean iron = sorted ? s.cargo == MineHead.Cargo.IRON_FRONT : s.ore > 0;
+        boolean primary = iron == (s.ore > 0);
+        var metal = iron ? IRON : COPPER;
+        float height = stackHeight(primary);
+        for (int i = 0; i < count; i++) {
+            float t = (s.discharge - .035f * i) / .92f;
+            float x = (i - (count - 1) * .5f) * 1.625f;
+            float z = -2.125f - 4 * ramp((t - .12f) / .63f) - 2.25f * ramp((t - .78f) / .22f);
+            float back = z + .6875f;
+            if (back <= -7.5f) continue;
+            float front = Math.max(-7.5f, z - .6875f);
+            float y = floor + .5f - (floor + 8.75f) * ramp((t - .56f) / .245f);
+            if (!sorted) {
+                box(p, sink, s.lightCoords, eye, x - .75f, y, front, x + .75f, y + 1.25f, back, metal, metal);
+            } else {
+                var face = iron ? IRON_FACE : COPPER_FACE;
+                if (s.close) {
+                    for (int side = -1; side <= 1; side += 2) {
+                        float center = x + side * .39f;
+                        box(p, sink, s.lightCoords, eye, center - .345f, y, front, center + .345f, y + height,
+                                back, face, metal);
+                    }
+                } else box(p, sink, s.lightCoords, eye, x - .75f, y, front, x + .75f, y + height, back, face, metal);
+            }
+        }
+        if (!sorted) return;
+        float lift = ramp((s.discharge - .075f) / .7f) - ramp((s.discharge - .8f) / .2f);
+        float deck = -1.1875f + 4.1875f * lift;
+        float cap = Math.min(3, deck + stackHeight(!primary));
+        for (int side = -1; side <= 1; side += 2) {
+            float x = 4.1875f * side;
+            if (deck > -1.1875f) box(p, sink, s.lightCoords, eye, x - .625f, Math.max(-1.1875f, deck - .25f),
+                    3.875f, x + .625f, deck, 6.875f, RIM, BROWN);
+            if (s.discharge >= .775f || cap <= deck) continue;
+            for (int i = 0; i < count; i++) {
+                float z = 5.375f + i - (count - 1) * .5f;
+                box(p, sink, s.lightCoords, eye, x - .5f, deck, z - .4375f, x + .5f, cap, z + .4375f,
+                        iron ? COPPER_FACE : IRON_FACE, iron ? COPPER : IRON);
+            }
+        }
+    }
+
+    private static float stackHeight(boolean primary) {
+        return (primary ? MineCycle.MAIN_NUGGETS : MineCycle.SECONDARY_NUGGETS) * .21875f;
     }
 
     /// The lower gate closes at the receiving lip. A sorter that cannot
@@ -88,7 +130,7 @@ final class MineWorks {
         }
         for (int side = -1; side <= 1; side += 2) {
             if (s.brake == MineHead.Brake.TOP) {
-                float x = 3.97f * side;
+                float x = 4.1875f * side;
                 LiquidMesh.solid(eye, p, sink, s.lightCoords, x-.51f, 1.53f, 3.09f, x+.51f, 2.72f, 6.82f,
                         s.hoistLens, STEEL_U, STEEL_V);
             } else {

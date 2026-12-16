@@ -59,6 +59,7 @@ public final class PickingRenderer implements BlockEntityRenderer<PickingEntity,
         var pos = bench.getBlockPos();
         state.visible = level != null && pos.getY() <= WorkshopCutaway.ceiling() && bench.target() != Items.AIR;
         if (!state.visible) return;
+        MotorWorks.water(bench, bench.waterSide(), bench.lastStroke(), 10, camera);
         state.facing = bench.getBlockState().getValue(PickingBenchBlock.FACING);
         state.phase = bench.phase();
         state.eye = SolidView.facing(camera.x - pos.getX() - .5, camera.y - pos.getY() - .5,
