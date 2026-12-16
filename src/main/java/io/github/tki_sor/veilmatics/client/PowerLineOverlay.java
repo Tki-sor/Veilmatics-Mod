@@ -144,6 +144,9 @@ public final class PowerLineOverlay {
         for (int i = 0; i < count; i++) {
             var edge = lines[i];
             if (edge.link < 0) {
+                // Deficits have no route vertex. Invalidate even when this pass hides the
+                // marker (off-screen, different floor, or an isolated branch in focus).
+                if (refresh) edge.inspected = false;
                 boolean outlet = edge.a.equals(chosen);
                 // A lift may retry before the observation window closes.
                 // One successful recharge supersedes that earlier refusal.
@@ -153,7 +156,7 @@ public final class PowerLineOverlay {
                 if (edge.a.getY() > ceiling) continue;
                 var point = point(view, edge.a);
                 if (point == null) continue;
-                if (refresh || !edge.inspected) {
+                if (!edge.inspected) {
                     edge.visible = sight(level, view.eye(), edge.a);
                     edge.inspected = true;
                 }

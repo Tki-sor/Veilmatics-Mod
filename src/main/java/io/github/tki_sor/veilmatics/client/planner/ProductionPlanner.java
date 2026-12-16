@@ -38,6 +38,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.jspecify.annotations.Nullable;
 
@@ -76,6 +77,8 @@ public final class ProductionPlanner extends WorkshopBoard {
     private Trace trace = Trace.NONE;
     private WorkshopFreight section = WorkshopFreight.ORDER;
     private WorkshopFreight.Shipment dispatch;
+    private List<ItemStack> preview = List.of();
+    private int elapsed = -1;
     private int downtime = 60, shipment = 1;
     private double target;
     private EditBox order;
@@ -275,6 +278,7 @@ public final class ProductionPlanner extends WorkshopBoard {
     }
 
     private void look(Trace selection) {
+        elapsed = -1;
         trace = selection == trace ? Trace.NONE : selection;
         page = Page.FLOW;
         rebuildWidgets();
@@ -288,6 +292,7 @@ public final class ProductionPlanner extends WorkshopBoard {
 
     @Override public void tick() {
         phase++;
+        if (trace == Trace.SHIPPING && elapsed >= 0 && elapsed < WorkshopFreight.MINUTE) ++elapsed;
         if (copiedTicks > 0) copiedTicks--;
     }
 
@@ -428,6 +433,9 @@ public final class ProductionPlanner extends WorkshopBoard {
                             () -> freight(candidate, length)).when(() -> section == candidate);
                     x += step;
                 }
+                int gap = (h - 118) / 2;
+                region(11, 67, split - 23, gap, () -> shippingHint(dispatch.normal()), this::trial);
+                region(11, 67 + gap, split - 23, gap, () -> shippingHint(dispatch.fast()), this::trial);
                 adjust(h - 46, () -> tr("length", length), () -> tr("length.hint"),
                         () -> freight(section, length - 1), () -> freight(section, length + 1));
             }
@@ -443,6 +451,20 @@ public final class ProductionPlanner extends WorkshopBoard {
         length = Math.clamp(distance, 1, 256);
         section = next;
         dispatch = section.quote(plan, length);
+        preview = dispatch.sample().stream().map(key -> stock(key).getDefaultInstance()).toList();
+        elapsed = -1;
+    }
+
+    private void trial() {
+        if (!preview.isEmpty()) elapsed = elapsed < 0 ? 0 : -1;
+    }
+
+    private String shippingHint(WorkshopFreight.Bank bank) {
+        if (bank.parallel() == 0) return tr("idle");
+        if (elapsed >= 0) return tr("haul.stop");
+        String advice = bank.coldLanes().isEmpty() ? tr("haul.too.far")
+                : tr("haul.first", bank.coldLanes().getAsLong());
+        return tr("haul.hint", bank.parallel(), bank.dedicated()) + " " + advice + "\n" + tr("haul.try");
     }
 
     private void adjust(int y, Supplier<String> name, Supplier<String> help, Runnable minus, Runnable plus) {
@@ -762,22 +784,15 @@ public final class ProductionPlanner extends WorkshopBoard {
         if (mixed) share += "   " + tr("haul.split", bank.dedicated());
         pair(g, tr(fast ? "moon" : "normal"), share, 15, y, wide, badge);
 
-        // At most three ribbons fit on the drawing. Exact counts are on the dial above.
-        var ink = new CircuitInk(this, g, phase);
-        int rows = Math.clamp(bank.parallel(), 1, Math.clamp((gap - 28) / 6, 1, 3));
-        for (int i = 0; i < rows; i++) {
-            int middle = y + (gap - 6) / 2 + (2 * i - rows + 1) * 3;
-            ink.belt(16, 14 + wide, middle, fast, bank.parallel() > 0);
-        }
+        MovingFreight.draw(this, g, bank, preview, elapsed < 0 ? phase : elapsed, elapsed >= 0, y, gap);
         String first = bank.parallel() == 0 ? tr("idle") : tr("first", duration(bank.firstTicks() / (double) TICKS_PER_SECOND));
-        long cold = bank.coldLanes().orElse(Long.MAX_VALUE);
-        pair(g, first, tr("first.minute", bank.firstMinute()), 15, y + gap - 14, wide,
-                warning(cold > bank.parallel()));
-        if (hovered(g, 11, y - 1, wide + 8, gap)) {
-            String advice = bank.coldLanes().isEmpty() ? tr("haul.too.far")
-                    : bank.parallel() == 0 ? tr("idle") : tr("haul.first", cold);
-            hint(g, 11, y - 1, wide + 8, gap, tr("haul.hint", bank.parallel(), bank.dedicated()) + " " + advice);
+        String result = tr("first.minute", bank.firstMinute());
+        if (elapsed >= 0) {
+            first = tr("haul.elapsed", duration(elapsed / (double) TICKS_PER_SECOND));
+            result = tr("haul.delivered", bank.delivered(elapsed), bank.firstMinute());
         }
+        pair(g, first, result, 15, y + gap - 14, wide,
+                warning(bank.coldLanes().orElse(Long.MAX_VALUE) > bank.parallel()));
     }
 
     private WorkshopTicket ticket() {
