@@ -7,6 +7,37 @@ import java.util.Random;
 final class RopeRigTest {
     private RopeRigTest() {}
 
+    private static void shadows() {
+        for (int turn = -120; turn <= 120; turn++) {
+            double pitch = turn * .1;
+            double x = SuspendedFoot.underBasket(2, pitch);
+            double y = SuspendedFoot.keel(4, pitch);
+            if (Math.abs(SuspendedFoot.underBasket(2, -pitch) - (4 - x)) > 1e-8
+                    || Math.signum(2 - x) != Math.signum(turn)
+                    || Math.abs(y - SuspendedFoot.keel(4, -pitch)) > 1e-8)
+                throw new AssertionError("basket roll");
+        }
+        for (int i = 0; i < 600; i++) {
+            double height = i / 20d;
+            double a = SuspendedFoot.edge(.485, height);
+            if (a >= .5 || SuspendedFoot.ink(height, 5, false) > SuspendedFoot.ink(height, 5, true)
+                    || SuspendedFoot.ink(height, 5, true) < SuspendedFoot.ink(height + .05, 5, true))
+                throw new AssertionError("fading footprint");
+            for (double centre : new double[]{-3.5, -.004, .98, 16, 29_999_910.023}) {
+                double low = centre - a, high = centre + a;
+                int first = (int) Math.floor(low), last = (int) Math.floor(high);
+                if (last - first > 1) throw new AssertionError("too many patches");
+                double covered = 0;
+                for (int k = first; k <= last; k++)
+                    covered += (Math.min(k + 1, high) - Math.max(k, low)) / (2 * a);
+                if (Math.abs(covered - 1) > 1e-6) throw new AssertionError("edge seam");
+            }
+        }
+        if (SuspendedFoot.ink(0, 64, true) != 0 || SuspendedFoot.ink(28, 0, true) != 0
+                || SuspendedFoot.ink(-.05, 0, true) != 0)
+            throw new AssertionError("hidden receiver");
+    }
+
     private static void sight() {
         if (!FreightSight.visible(22, 43, -43, 30, 5, 0, true)) throw new AssertionError("upper strand in long view");
         if (FreightSight.visible(0, 0, 110, 32, 0, 0, true)) throw new AssertionError("far outside the mill");
@@ -82,6 +113,7 @@ final class RopeRigTest {
     static void check() {
         keeper();
         sight();
+        shadows();
         int lines = 0;
         for (int run = 2; run <= 32; run++) for (int grade = -24; grade <= 24; grade++) {
             if (!RopeSpan.fits(run, grade)) continue;

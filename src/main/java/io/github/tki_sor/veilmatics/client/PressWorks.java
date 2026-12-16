@@ -61,10 +61,16 @@ public final class PressWorks {
         int ticks = PressStroke.duration(progress, after.getValue(MechanicalPressBlock.UPGRADED));
         if (MOVING.size() >= 512) MOVING.pollFirstEntry();
         boolean adjacent = before.getValue(MechanicalPressBlock.PROGRESS) + 1 == progress;
-        MOVING.put(pos.immutable(), new Stroke(now, origin, after, progress, ticks, adjacent));
+        // Only the final squeeze of the billet throws scale. Preserve its
+        // time over the spring return; a preheated blank skips this strike.
+        long contact = adjacent && progress == PressRule.HOT_FIRST_STROKE ? now + ticks - 1
+                : adjacent && previous != null && progress > PressRule.HOT_FIRST_STROKE
+                        ? previous.contact : Long.MIN_VALUE;
+        MOVING.put(pos.immutable(), new Stroke(now, origin, after, progress, ticks, adjacent, contact));
     }
 
-    private record Stroke(long start, float from, BlockState expected, int progress, int ticks, boolean adjacent) {
+    private record Stroke(long start, float from, BlockState expected, int progress, int ticks, boolean adjacent,
+                          long contact) {
         float extension(long now, float partial) {
             return PressStroke.extension(from, progress, (now - start + partial) / ticks);
         }
@@ -98,10 +104,12 @@ public final class PressWorks {
             if (frame == null) frame = new Frame();
             // The witness cleats are visible through the top opening, not through the casting.
             boolean above = close && camera.y > pos.getY() + .96;
-            boolean alongZ = stroke.expected.getValue(MechanicalPressBlock.FACING).getAxis() == Direction.Axis.X;
+            var front = stroke.expected.getValue(MechanicalPressBlock.FACING);
+            float filings = distance < 12 * 12 && stroke.contact != Long.MIN_VALUE && now >= stroke.contact
+                    && now - stroke.contact < 5 && WorkDust.enabled() ? now - stroke.contact + partial : -1;
             frame.heads.add(new Head((float) (pos.getX() - camera.x), (float) (pos.getY() - camera.y),
                     (float) (pos.getZ() - camera.z), extension, LightCoordsUtil.getLightCoords(level, pos),
-                    stroke.progress, crown, above, alongZ));
+                    stroke.progress, crown, above, front, filings));
         }
         if (frame != null) event.getRenderState().setRenderData(KEY, frame);
     }
@@ -120,9 +128,14 @@ public final class PressWorks {
     }
 
     private record Head(float x, float y, float z, float extension, int light,
-                        int progress, float crown, boolean above, boolean alongZ) {
+                        int progress, float crown, boolean above, Direction front, float filings) {
+        private boolean alongZ() { return front.getAxis() == Direction.Axis.X; }
+
         void draw(PoseStack.Pose pose, VertexConsumer out) {
             if (crown > .005f) squeeze(pose, out);
+            if (filings >= 0)
+                WorkDust.HOT.draw(pose, out, light, x + .5F + .25F * front.getStepX(),
+                        y + .29375F, z + .5F + .25F * front.getStepZ(), front, filings);
             if (extension < .015f) return;
             float die = y + PressStroke.dieY(extension) / 16;
             LiquidMesh.solid(SolidView.RELATIVE, pose, out, light, x + .358f, die + .06f, z + .358f,
@@ -154,7 +167,7 @@ public final class PressWorks {
                 case 4 -> 3.25f - .75f * remaining;
                 default -> 4 - .75f * remaining;
             };
-            float hx = (alongZ ? length : width) / 16, hz = (alongZ ? width : length) / 16;
+            float hx = (alongZ() ? length : width) / 16, hz = (alongZ() ? width : length) / 16;
             LiquidMesh.solid(SolidView.RELATIVE, pose, out, light,
                     x + .5f - hx, y + (seat - .012f) / 16, z + .5f - hz,
                     x + .5f + hx, y + (seat + crown) / 16, z + .5f + hz, 0xfff5f2df, 0xffbfc9c8, 0xff8597a3);
@@ -164,9 +177,9 @@ public final class PressWorks {
         /// crown, when fitted, straddles this channel; do not paint the wedges over its plate.
         private void wedge(PoseStack.Pose pose, VertexConsumer out, float from, float to) {
             float side = 6.95f / 16;
-            LiquidMesh.solid(SolidView.RELATIVE, pose, out, light, x + (alongZ ? side : from), y + 15.34f / 16,
-                    z + (alongZ ? from : side), x + (alongZ ? 1 - side : to), y + 15.68f / 16,
-                    z + (alongZ ? to : 1 - side), 0xffffbe6e, 0xffaa5334, 0xff703829);
+            LiquidMesh.solid(SolidView.RELATIVE, pose, out, light, x + (alongZ() ? side : from), y + 15.34f / 16,
+                    z + (alongZ() ? from : side), x + (alongZ() ? 1 - side : to), y + 15.68f / 16,
+                    z + (alongZ() ? to : 1 - side), 0xffffbe6e, 0xffaa5334, 0xff703829);
         }
     }
 }

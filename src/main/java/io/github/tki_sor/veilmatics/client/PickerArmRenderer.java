@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import static io.github.tki_sor.veilmatics.client.KineticSkin.box;
 import static io.github.tki_sor.veilmatics.client.KineticSkin.cut;
@@ -8,7 +9,9 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.PickerArmBlock;
 import io.github.tki_sor.veilmatics.server.PickerArmEntity;
+import io.github.tki_sor.veilmatics.server.PickerRoute.Tip;
 import io.github.tki_sor.veilmatics.simulation.GripperMotion;
+import net.minecraft.core.Direction;
 import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -50,7 +53,8 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
     public static final class State extends BlockEntityRenderState {
         final ItemStackRenderState cargo = new ItemStackRenderState(), sample = new ItemStackRenderState();
         GripperMotion.Pose pose, opposing;
-        float front;
+        float front, contactAge;
+        Tip pickup, release;
         int lamp;
         SolidView rotary = SolidView.RELATIVE, other = SolidView.RELATIVE;
         boolean draw, near, detailed, installed;
@@ -75,7 +79,8 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
         var a = arm.from();
         var b = arm.to();
         boolean closed = arm.carrying() != Items.AIR;
-        float elapsed = (level.getGameTime() - arm.movedAt() + partial) / arm.travelTicks();
+        float age = level.getGameTime() - arm.movedAt() + partial;
+        float elapsed = age / arm.travelTicks();
         state.installed = arm.getBlockState().getValue(PickerArmBlock.ROTARY);
         state.opposing = null;
         state.pose = arm.movedAt() < 0 && !closed && !arm.rotary()
@@ -92,6 +97,13 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
         double dz = 16 * (camera.z() - pos.getZ() - .5);
         double dy = 16 * (camera.y() - pos.getY());
         state.detailed = dx * dx + dy * dy + dz * dz < 16 * 16 * 13 * 13;
+        state.pickup = state.release = null;
+        if (state.detailed && age >= 0 && age < WorkDust.WINDOW && WorkDust.enabled()) {
+            state.contactAge = age;
+            if (closed && arm.phase() == PickerArmEntity.Phase.TAKEN) state.pickup = a;
+            if (arm.rotary() && arm.oppositeRelease()) state.release = arm.counter();
+            else if (!arm.rotary() && arm.phase() == PickerArmEntity.Phase.SENT) state.release = a;
+        }
         state.rotary = viewpoint(dx, dy, dz, state.pose.yaw());
         if (state.opposing != null) state.other = viewpoint(dx, dy, dz, state.opposing.yaw());
         state.lamp = switch (arm.phase()) {
@@ -114,20 +126,50 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
         return new SolidView(dx * cos - dz * sin, dy, dz * cos + dx * sin);
     }
 
+    /// The filings stay on the contacted lip, never ride the travelling tip.
+    private static void contact(PoseStack.Pose pose, VertexConsumer out, int light, float front,
+                                float age, Tip tip, boolean opening) {
+        float x = tip.x(), z = tip.z(), y = tip.y();
+        if (x == 0 && z == 0) {
+            // Same recessed collar as GripperMotion's through-floor stroke.
+            z = GripperMotion.HATCH_RADIUS;
+            y = GripperMotion.hatchHeight(y);
+        } else {
+            // Contact coordinates arrive in world axes. Undo the selector's
+            // cardinal turn so the lamp and both jaws can share one batch.
+            for (int turns = (int) (front / 90) & 3; turns > 0; turns--) {
+                float oldX = x;
+                x = -z;
+                z = oldX;
+            }
+        }
+        Direction along = Math.abs(x) > Math.abs(z)
+                ? x > 0 ? Direction.EAST : Direction.WEST : z > 0 ? Direction.SOUTH : Direction.NORTH;
+        Direction side = opening ? along.getClockWise() : along.getCounterClockWise();
+        x += 1.93F * side.getStepX();
+        z += 1.93F * side.getStepZ();
+        WorkDust.GRIP.drawPixels(pose, out, light, x, y - .2F, z, side, age);
+    }
+
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector collector, CameraRenderState camera) {
         if (!state.draw) return;
         int light = state.lightCoords;
         int lamp = state.lamp;
+        Tip pickup = state.pickup, release = state.release;
+        float front = state.front, age = state.contactAge;
         poses.pushPose();
         poses.translate(.5F, 0, .5F);
         poses.scale(.0625F, .0625F, .0625F);
 
         // Fixed selector on the plinth; never follows the load or spins under it.
         poses.pushPose();
-        poses.rotateDegrees(Axis.YP, state.front);
-        collector.submitCustomGeometry(poses, RenderTypes.entitySolid(SKIN), (m, out) ->
-                LiquidMesh.volume(m, out, light, -1.66F, 2.53F, -8.025F, 1.66F, 3.49F, -7.65F,
-                        lamp, lamp, 0xFF2A262C));
+        poses.rotateDegrees(Axis.YP, front);
+        collector.submitCustomGeometry(poses, RenderTypes.entitySolid(SKIN), (m, out) -> {
+            LiquidMesh.volume(m, out, light, -1.66F, 2.53F, -8.025F, 1.66F, 3.49F, -7.65F,
+                    lamp, lamp, 0xFF2A262C);
+            if (pickup != null) contact(m, out, light, front, age, pickup, false);
+            if (release != null) contact(m, out, light, front, age, release, true);
+        });
         if (!state.sample.isEmpty()) {
             poses.translate(0, 4.83F, 6.43F);
             CarriedPart.hold(state.sample, poses, collector, light, 2.2F, .6F, 25);
@@ -181,7 +223,7 @@ public final class PickerArmRenderer implements BlockEntityRenderer<PickerArmEnt
         collector.submitCustomGeometry(poses, RenderTypes.entitySolid(SKIN), (m, out) -> {
             if (hub) {
                 JointMetal.cut(m, out, light, eye, false, 0, 5.51F, 0, 4.46F, .85F, RING, NAVY);
-                JointMetal.cut(m, out, light, eye, false, 0, 7.35F, 0, 3.47F, 1.06F, PIN, ENAMEL);
+                JointMetal.cut(m, out, light, eye, false, 0, GripperMotion.HATCH_RADIUS, 0, 3.47F, 1.06F, PIN, ENAMEL);
                 box(m, out, light, eye, -1.46F, 8.39F, -1.46F, 1.46F, h - .25F, 1.46F, STEEL, STEEL);
                 JointMetal.cut(m, out, light, eye, false, 0, h, 0, 3.29F, 1.68F, PIN, NAVY);
                 if (near) {

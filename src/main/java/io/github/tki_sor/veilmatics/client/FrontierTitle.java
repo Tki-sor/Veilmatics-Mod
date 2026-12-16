@@ -110,9 +110,9 @@ public record FrontierTitle(int center, int top, int span, int header, int step,
     }
 
     static void tool(GuiGraphicsExtractor g, AbstractWidget icon) {
-        if (!lit(g, icon)) return;
-        int x = icon.getX(), y = icon.getBottom();
-        g.fill(x + 3, y - 1, x + 17, y + 1, 0xffffa552);
+        // Keep the exact original glyph, narration, focus path and hit box.
+        var rim = lit(g, icon) ? WorkshopFinish.TOOL_ACTIVE : WorkshopFinish.TOOL;
+        g.blitSprite(GuiPipeline.TEXTURED, rim, icon.getX(), icon.getY(), icon.getWidth(), icon.getHeight());
     }
 
     private void choice(GuiGraphicsExtractor g, AbstractWidget button) {

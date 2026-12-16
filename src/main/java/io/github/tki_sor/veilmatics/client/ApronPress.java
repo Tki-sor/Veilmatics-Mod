@@ -81,10 +81,10 @@ final class ApronPress {
 
     static void rim(SheetMetal s, boolean left, boolean right) {
         float a = left ? TOE : 0, b = right ? 16 - TOE : 16;
-        s.side(INK, 3,4, 0,0, 16,0);
+        s.side(BLACK, 3,4, 0,0, 16,0);
         s.side(SLATE, 4,6.75f, 0,0, 16,0);
         s.side(NAVY, BED,6.75f, b,TOE, a,TOE);
-        s.enamel(ZINC, s.at(0,6.75f,0), s.at(a,6.75f,TOE), s.at(b,6.75f,TOE), s.at(16,6.75f,0));
+        s.enamel(GREY, s.at(0,6.75f,0), s.at(a,6.75f,TOE), s.at(b,6.75f,TOE), s.at(16,6.75f,0));
         // Turn the upstand back on itself. Where two upstands meet, the
         // standing seams miter instead of crossing or laying coplanar caps.
         s.enamel(EDGE, s.at(0,6.78f,0), s.at(left?.35f:0,6.78f,.35f),
@@ -108,7 +108,7 @@ final class ApronPress {
         s.face(INK, 3, 16,0, 0,16);
         if (crown) {
             s.frame(SLATE, 1,3, 4,4, 12,12);
-            s.frame(BRONZE, 0,1, 4,4, 12,12);
+            s.frame(OXIDE, 0,1, 4,4, 12,12);
             s.face(INK, 0, 12,4, 4,12);
         }
     }

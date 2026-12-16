@@ -182,6 +182,7 @@ registerMainTest('probeProjectionTest', 'client.ProbeProjectionTest', sourceSets
 registerMainTest('workshopPickingTest', 'client.WorkshopPickingTest', sourceSets.test.runtimeClasspath)
 registerMainTest('workshopDockTest', 'client.WorkshopDockTest', sourceSets.test.runtimeClasspath,
         ['client.FactorySpaceTest', 'client.InspectorLayoutTest'])
+registerMainTest('vitalsScaleTest', 'client.VitalsScaleTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('instrumentAreaTest', 'client.InstrumentAreaTest', sourceSets.test.runtimeClasspath)
 registerMainTest('processControlTest', 'client.jei.ProcessControlTest', sourceSets.test.runtimeClasspath)
 registerMainTest('jacketFacesTest', 'server.JacketFacesTest', sourceSets.test.runtimeClasspath)
@@ -198,4 +199,5 @@ registerMainTest('buildRouteTest', 'client.BuildRouteTest', sourceSets.test.runt
 registerMainTest('placementAckTest', 'client.PlacementAckTest', sourceSets.test.runtimeClasspath)
 registerMainTest('frontierOrdersTest', 'server.FrontierOrdersTest', sourceSets.test.runtimeClasspath)
 registerMainTest('industrialTerrainTest', 'server.IndustrialTerrainTest', sourceSets.test.runtimeClasspath)
+registerMainTest('districtPaletteTest', 'client.DistrictPaletteTest', files(sourceSets.main.output, sourceSets.test.output))
 registerMainTest('valleyTerrainTest', 'server.ValleyTerrainTest', sourceSets.test.runtimeClasspath)

@@ -49,6 +49,28 @@ def load(path):
     return parse(path.read_text(encoding="utf-8"), path)
 
 
+def check_hud():
+    root = ASSETS / "textures/gui/sprites"
+    controls = {
+        "hotbar": (182, 22), "hotbar_selection": (24, 23), "pocket": (22, 22),
+        "hotbar_offhand_left": (29, 24), "hotbar_offhand_right": (29, 24),
+        "hotbar_attack_indicator_progress": (18, 18), "hotbar_attack_indicator_background": (18, 18),
+        "numbers": (180, 7), "selected_number": (180, 7),
+        "tool": (20, 20), "tool_active": (20, 20), "recipe": (160, 32),
+    }
+    panels = {f"tooltip/workshop_{part}": (32, 32) for part in ("background", "frame")}
+    sizes = {f"workshop/{name}": wh for name, wh in controls.items()}
+    for key, size in (sizes | panels).items():
+        path = root / (key + ".png")
+        header = path.read_bytes()[:33]
+        require(header.startswith(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR")
+                and struct.unpack_from(">II", header, 16) == size, f"Wrong UI sprite dimensions: {key}")
+        if key in panels:
+            scaling = load(path.with_suffix(".png.mcmeta"))["gui"]["scaling"]
+            require(scaling == {"type": "nine_slice", "width": 32, "height": 32,
+                                "border": 11, "stretch_inner": True}, f"Tooltip margins disagree: {key}")
+
+
 def check_sprite(path):
     with path.open("rb") as png:
         header = png.read(33)
@@ -1329,6 +1351,7 @@ def main():
     else:
         models, sprites, states = check_models(None)
         recipes, drops = check_data(None)
+    check_hud()
     keys, formatted = check_language()
     print(f"Resources OK: {keys} bilingual keys ({formatted} formatted), {models} models, {sprites} local 16x16 sprites, "
           f"{len(BLOCKS)} blockstate files ({states} model-state checks), {recipes} recipes with unlocks, "

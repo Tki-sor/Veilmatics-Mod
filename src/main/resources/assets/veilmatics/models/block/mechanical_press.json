@@ -1,16 +1,16 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "particle": "veilmatics:block/workshop_steel",
-    "steel": "veilmatics:block/workshop_steel",
-    "copper": "veilmatics:block/workshop_copper",
+    "particle": "veilmatics:block/press_cast",
+    "steel": "veilmatics:block/press_cast",
+    "copper": "veilmatics:block/press_band",
     "iron": "veilmatics:block/iron_plate",
     "dial": "veilmatics:block/press_lid",
     "shaft": "veilmatics:block/shaft_core",
     "teal": "veilmatics:block/workshop_teal"
   },
   "elements": [
-    {"from":[0,0,0],"to":[16,2,16],"faces":{"down":{"texture":"#steel","uv":[0,0,16,16],"cullface":"down"},"up":{"texture":"#steel","uv":[0,0,16,16]},"north":{"texture":"#steel","uv":[0,6,16,13]},"south":{"texture":"#steel","uv":[0,6,16,13]},"east":{"texture":"#steel","uv":[0,6,16,13]},"west":{"texture":"#steel","uv":[0,6,16,13]}}},
+    {"from":[0,0,0],"to":[16,2,16],"faces":{"down":{"texture":"#steel","uv":[0,0,16,16],"cullface":"down"},"up":{"texture":"#steel","uv":[0,0,16,16]},"north":{"texture":"#steel","uv":[0,14,16,16]},"south":{"texture":"#steel","uv":[0,14,16,16]},"east":{"texture":"#steel","uv":[0,14,16,16]},"west":{"texture":"#steel","uv":[0,14,16,16]}}},
     {"from":[0.5,2,0.5],"to":[15.5,2.65,15.5],"faces":{"up":{"texture":"#copper","uv":[0,0,10,4]},"north":{"texture":"#copper","uv":[0,4,8,11]},"south":{"texture":"#copper","uv":[0,4,8,11]},"east":{"texture":"#copper","uv":[0,4,8,11]},"west":{"texture":"#copper","uv":[0,4,8,11]}}},
     {"from":[1.25,2.65,0.5],"to":[14.75,3.45,15.5],"faces":{"up":{"texture":"#steel","uv":[0,6,16,13]},"north":{"texture":"#steel","uv":[0,0,16,4]},"south":{"texture":"#steel","uv":[0,0,16,4]},"east":{"texture":"#steel","uv":[0,0,16,4]},"west":{"texture":"#steel","uv":[0,0,16,4]}}},
     {"from":[3,3.45,1],"to":[13,4,15],"faces":{"up":{"texture":"#steel","uv":[1,1,15,15]},"north":{"texture":"#steel","uv":[0,6,16,13]},"south":{"texture":"#steel","uv":[0,6,16,13]},"east":{"texture":"#steel","uv":[0,6,16,13]},"west":{"texture":"#steel","uv":[0,6,16,13]}}},

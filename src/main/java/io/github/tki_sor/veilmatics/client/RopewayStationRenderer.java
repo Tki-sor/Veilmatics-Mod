@@ -8,6 +8,7 @@ import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.RopeMastBlock;
 import io.github.tki_sor.veilmatics.server.RopewayStationEntity;
 import io.github.tki_sor.veilmatics.simulation.FreightSight;
+import io.github.tki_sor.veilmatics.simulation.SuspendedFoot;
 import io.github.tki_sor.veilmatics.simulation.GondolaRig;
 import io.github.tki_sor.veilmatics.simulation.RopeSpan;
 import net.minecraft.client.core.registries.ClientRegistries;
@@ -47,6 +48,7 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
     }
 
     public static final class State extends BlockEntityRenderState {
+        final LandingShade shade = new LandingShade();
         final ItemStackRenderState item = new ItemStackRenderState();
         RopeSpan span;
         float yaw, x, y, z, arm, ceiling;
@@ -91,6 +93,7 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
     @Override public void extractRenderState(RopewayStationEntity station, State s, float sub,
                                              Vec3 camera, ModelFeatureRenderer.CrumblingOverlay overlay) {
         BlockEntityRenderer.super.extractRenderState(station, s, sub, camera, overlay);
+        s.shade.clear();
         s.item.clear();
         s.active = s.cabin = s.clearLine = s.drawLead = false;
         s.drop = s.angle = s.arm = s.takeUp = 0;
@@ -153,6 +156,9 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
         s.cabinLight = LightCoordsUtil.getLightCoords(level, at);
         var payload = station.cargo();
         s.freight = !payload.isEmpty();
+        s.shade.follow(level, pos, dir, camera, s.x / 16d,
+                SuspendedFoot.keel(y - drop, s.angle), SuspendedFoot.underBasket(distance, s.angle),
+                .245, .25, s.freight);
         double square = camera.distanceToSqr(Vec3.atCenterOf(at));
         s.detail = square < 30 * 30;
         if (!s.freight) return;
@@ -172,6 +178,7 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
 
     @Override public void submit(State s, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
         if (!s.active && !s.clearLine && !s.cabin) return;
+        s.shade.submit(poses, out);
         poses.pushPose();
         poses.translate(.5F, 0F, .5F);
         poses.rotateDegrees(Axis.YP, s.yaw);

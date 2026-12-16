@@ -7,6 +7,8 @@ public final class GripperMotion {
     private GripperMotion() {}
 
     public static final float PIN = 8.8F;
+    public static final float HATCH_RADIUS = 7.35F;
+    public static float hatchHeight(float y) { return y > PIN ? 14.65F : 4.8F; }
     public static final float WRIST = 3F;
 
     public record Pose(float yaw, float reach, float height, float jaw, float elbowR, float elbowY) {}
@@ -55,12 +57,12 @@ public final class GripperMotion {
         // The vertical delivery slot is in the rim of the turntable. A
         // through-floor feed must not drive the wrist through the axle.
         if (r0 == 0) {
-            r0 = 7.35F;
-            ay = ay > PIN ? 14.65F : 4.8F;
+            r0 = HATCH_RADIUS;
+            ay = hatchHeight(ay);
         }
         if (r1 == 0) {
-            r1 = 7.35F;
-            by = by > PIN ? 14.65F : 4.8F;
+            r1 = HATCH_RADIUS;
+            by = hatchHeight(by);
         }
         float arc = b - a;
         if (arc > 180) arc -= 360;

@@ -7,23 +7,23 @@
     "back": "veilmatics:block/river_pump_in",
     "side": "veilmatics:block/river_pump_side",
     "intake": "veilmatics:block/river_pump_screen",
-    "steel": "veilmatics:block/workshop_steel",
+    "steel": "veilmatics:block/river_pump_side",
     "shaft": "veilmatics:block/shaft_core",
     "hub": "veilmatics:block/wheel_hub",
     "brass": "veilmatics:block/workshop_copper",
     "teal": "veilmatics:block/workshop_teal",
     "glass": "veilmatics:block/fluid_pipe_span",
-    "iron": "veilmatics:block/fluid_pipe"
+    "iron": "veilmatics:block/pump_cast"
   },
   "elements": [
     {"from": [1.19,0.02,1.5], "to": [14.81,1.29,14.5],
       "faces": {
-        "north": {"texture":"#steel","uv":[1,5,15,10]},
-        "south": {"texture":"#iron","uv":[11.25,0.25,11.75,0.75]},
+        "north": {"texture":"#iron","uv":[6,12,16,16]},
+        "south": {"texture":"#iron","uv":[6,12,16,16]},
         "up": {"texture":"#iron","uv":[10.25,0.25,10.75,0.75]},
         "down": {"texture":"#intake","uv":[1,1,15,15]},
-        "west": {"texture":"#iron","uv":[9.25,0.25,9.75,0.75]},
-        "east": {"texture":"#iron","uv":[9.25,0.25,9.75,0.75]}
+        "west": {"texture":"#iron","uv":[6,12,16,16]},
+        "east": {"texture":"#iron","uv":[6,12,16,16]}
       }
     },
     {"from": [0.76,1.29,1.05], "to": [15.24,2.36,14.95],

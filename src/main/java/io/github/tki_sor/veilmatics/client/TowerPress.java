@@ -49,14 +49,14 @@ final class TowerPress {
     /// Steel foot, one pair of copper shoes and a tapered square-to-octagonal
     /// neck. The four original horizontal gland axes still terminate at z=2.
     static void base(SheetMetal s, Ink glass) {
-        s.side(INK, 0,1, 1,1,15,1);
+        s.side(BLACK, 0,1, 1,1,15,1);
         s.side(COPPER, 1,1.4375f, 1,1,15,1);
         s.side(STEEL, 1.4375f,SKIRT, 1,1,15,1);
         s.enamel(BLACK, s.at(15,0,1),s.at(8,0,8),s.at(1,0,1),s.at(1,0,1));
         s.enamel(NAVY, s.at(1,SKIRT,1),s.at(8,SKIRT,8),s.at(15,SKIRT,1),s.at(15,SKIRT,1));
         pane(s,glass, SKIRT,CAP, 2,2,14,2);
         s.frame(INK, SKIRT,CAP, 1.15f,1.15f, 3.15f,3.15f);
-        s.side(STEEL, SKIRT,CAP, 1.15f,1.125f, 1.62f,1.125f);
+        s.side(ZINC, SKIRT,CAP, 1.15f,1.125f, 1.62f,1.125f);
         s.side(SLATE, SKIRT,CAP, 1.125f,1.62f, 1.125f,1.15f);
         dial(s,2.15f,1.11f);
 
@@ -69,7 +69,7 @@ final class TowerPress {
         var b = s.at(8-t,15.6f,8-p);
         var c = s.at(8+t,15.6f,8-p);
         var d = s.at(15,15,1);
-        s.enamel(ZINC, a,b,c,d);
+        s.enamel(GREY, a,b,c,d);
         s.enamel(STEEL, d,c,s.at(8+p,15.6f,8-t),s.at(8+p,15.6f,8-t));
         s.enamel(NAVY, d,c,b,a);
         s.enamel(NAVY, s.at(8+p,15.6f,8-t),c,d,d);
@@ -99,7 +99,7 @@ final class TowerPress {
     }
 
     static void heel(SheetMetal s) {
-        band(s, INK,5.85f,.125f,1.25f);
+        band(s, BLACK,5.85f,.125f,1.25f);
         band(s, BRONZE,5.85f,1.25f,SKIRT);
         ledge(s, INK,0,5.85f,.125f,.125f);
         ledge(s, SLATE,5.85f,0,SKIRT,SKIRT);
@@ -109,8 +109,8 @@ final class TowerPress {
         ledge(s, NAVY,4.5f,6.125f,CAP,CAP);
         band(s, INK,6.125f,CAP,14.95f);
         band(s, COPPER,6.125f,14.95f,15.5f);
-        ledge(s, ZINC,6.125f,5.55f,15.5f,15.875f);
-        ledge(s, STEEL,5.55f,4.5f,15.875f,15.875f);
+        ledge(s, GREY,6.125f,5.55f,15.5f,15.875f);
+        ledge(s, ZINC,5.55f,4.5f,15.875f,15.875f);
         float t = 4.5f*TAN;
         s.side(NAVY, CAP,15.875f, 8+t,3.5f,8-t,3.5f);
         s.side(NAVY, CAP,15.875f, 12.5f,8-t,8+t,3.5f);

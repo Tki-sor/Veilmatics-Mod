@@ -46,6 +46,7 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
     }
 
     public static final class State extends BlockEntityRenderState {
+        final LandingShade shade = new LandingShade();
         final ItemStackRenderState item = new ItemStackRenderState();
         SolidView eye = SolidView.RELATIVE;
         float yaw, run, jaw, tray, size, pitch;
@@ -79,6 +80,7 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
         BlockEntityRenderer.super.extractRenderState(crane, state, partialTicks, camera, overlay);
         state.visible = false;
         state.size = 0;
+        state.shade.clear();
         state.item.clear();
         var level = crane.getLevel();
         var pos = crane.getBlockPos();
@@ -113,6 +115,8 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
             case MOVING -> state.loaded ? 0xFF5CE4CD : 0xFF6BA5B5;
             default -> 0xFFD86343;
         };
+        state.shade.follow(level, pos, face, camera, 0, state.tray / 16d, reach,
+                (state.jaw + 2.8) / 16, state.loaded ? .382 : .334, state.loaded);
         if (!state.loaded || !state.near) return;
         var item = crane.cargo();
         if (item.isEmpty()) return;
@@ -140,6 +144,7 @@ public final class BridgeCraneRenderer implements BlockEntityRenderer<BridgeCran
     @Override
     public void submit(State state, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
         if (!state.visible) return;
+        state.shade.submit(poses, out);
         poses.pushPose();
         poses.translate(.5F, 0F, .5F);
         poses.rotateDegrees(Axis.YP, state.yaw);

@@ -42,6 +42,7 @@ public final class PickerArmEntity extends BlockEntity {
     private Item sample = Items.AIR, silhouette = Items.AIR;
     private Tip from = Tip.HOME, to = Tip.HOME, launch = Tip.HOME;
     private boolean trimming, rotary;
+    private boolean oppositeRelease;
     private Tip counter = Tip.HOME;
     private long deliveredUntil;
     private int input = -1, output = -1, cursor, credit;
@@ -62,6 +63,7 @@ public final class PickerArmEntity extends BlockEntity {
     public Tip to() { return to; }
     public boolean rotary() { return rotary; }
     public Tip counter() { return counter; }
+    public boolean oppositeRelease() { return oppositeRelease; }
     public Item carrying() { return silhouette; }
     public Item pattern() { return sample; }
     public long movedAt() { return moved; }
@@ -404,6 +406,7 @@ public final class PickerArmEntity extends BlockEntity {
         from = Tip.unpack(input.getIntOr("from", Tip.HOME.packed()));
         to = Tip.unpack(input.getIntOr("to", Tip.HOME.packed()));
         sample = input.read("pattern", Identifier.CODEC).flatMap(BuiltInRegistries.ITEM::getOptional).orElse(Items.AIR);
+        long previous = moved;
         moved = input.getLongOr("at", -100);
         phase = Phase.values()[Math.clamp(input.getIntOr("phase", 0), 0, Phase.values().length - 1)];
         trimming = input.getBooleanOr("trim", false);
@@ -411,7 +414,13 @@ public final class PickerArmEntity extends BlockEntity {
         rotary = opposite >= 0 && getBlockState().getValue(PickerArmBlock.ROTARY);
         counter = rotary ? Tip.unpack(opposite) : Tip.HOME;
         if (input.getBooleanOr("public_view", false)) {
+            // At full throughput the public view can go directly from one
+            // TAKEN to the next. Recognize the returning empty jaw without
+            // another packet, a client ticker or a second inventory.
+            boolean hadCargo = silhouette != Items.AIR;
             silhouette = input.read("show", Identifier.CODEC).flatMap(BuiltInRegistries.ITEM::getOptional).orElse(Items.AIR);
+            if (previous != moved) oppositeRelease = moved > previous && rotary && hadCargo
+                    && (silhouette == Items.AIR || phase == Phase.TAKEN);
             return;
         }
         held = input.read("jaws", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);

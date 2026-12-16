@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.Direction;
 
 /// Two meshing rolls, one above the belt throat and one exposed in the
 /// crown. Their witness lines move only on actual, paid indexing events.
@@ -14,6 +15,12 @@ final class RollWorks {
         int line = s.gear == 0 ? 0xffffbe63 : 0xff76ebdc;
         drum(pose, sink, s, -4.1F, 3.4F, spin, line, false);
         drum(pose, sink, s, 2.72F, 3.32F, -spin, line, true);
+        // Same material and draw as the rolls. The nip sits 0.65 pixels
+        // below the centre, opening towards the conveyor exit.
+        if (s.filingAge >= 0) {
+            WorkDust.HOT.drawPixels(pose, sink, s.lightCoords, 1.824F, -.65F, -1.952F,
+                    Direction.NORTH, s.filingAge);
+        }
         if (!s.close) return;
         float y = 2.72F + 2.46F * (float) Math.cos(spin);
         float z = -2.46F * (float) Math.sin(spin);

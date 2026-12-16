@@ -1,9 +1,9 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "particle": "veilmatics:block/workshop_steel",
-    "steel": "veilmatics:block/workshop_steel",
-    "copper": "veilmatics:block/workshop_copper",
+    "particle": "veilmatics:block/press_cast",
+    "steel": "veilmatics:block/press_cast",
+    "copper": "veilmatics:block/press_band",
     "iron": "veilmatics:block/iron_plate",
     "dial": "veilmatics:block/press_lid",
     "shaft": "veilmatics:block/shaft_core",

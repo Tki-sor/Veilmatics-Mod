@@ -48,7 +48,7 @@ public final class BandingRenderer implements BlockEntityRenderer<BandingEntity,
         final ItemStackRenderState label = new ItemStackRenderState();
         Direction facing;
         BandingEntity.State signal;
-        float close, position, fill;
+        float close, position, fill, crimp;
         boolean detail, visible, wrapped;
     }
 
@@ -66,7 +66,11 @@ public final class BandingRenderer implements BlockEntityRenderer<BandingEntity,
         state.facing = machine.getBlockState().getValue(BandingBlock.FACING);
         state.signal = machine.signal();
         state.wrapped = machine.pallet() == ContentRegistry.PARCEL.get();
-        state.detail = camera.distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5) < 22 * 22;
+        double distance = camera.distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5);
+        state.detail = distance < 22 * 22;
+        state.crimp = -1;
+        if (machine.clamped() && machine.lastStroke() != Long.MIN_VALUE && distance < 13 * 13 && WorkDust.enabled())
+            state.crimp = level.getGameTime() - machine.lastStroke() + partial - .6F * BandingCycle.TICKS;
         float age = machine.lastStroke() == Long.MIN_VALUE ? 1 :
                 Math.clamp((level.getGameTime() - machine.lastStroke() + partial) / BandingCycle.TICKS, 0F, 1F);
         float progress = Math.min(1, age * 1.35F);
@@ -90,6 +94,7 @@ public final class BandingRenderer implements BlockEntityRenderer<BandingEntity,
         poses.pushPose();
         poses.translate(.5F, 0, .5F);
         poses.rotateDegrees(Axis.YP, 180 - state.facing.toYRot());
+        float crimp = state.crimp;
         poses.scale(.0625F, .0625F, .0625F);
         poses.translate(-8, 0, -8);
         int light = state.lightCoords;
@@ -111,6 +116,8 @@ public final class BandingRenderer implements BlockEntityRenderer<BandingEntity,
                     0xFF536176, 0xFF314654, 0xFF111922);
             LiquidMesh.volume(m, out, light, 6.38F, 13.99F, 5.31F, 9.62F, 14.76F, 5.56F,
                     lamp, lamp, 0xFF1A2330);
+            if (crimp >= 0)
+                WorkDust.CRIMP.drawPixels(m, out, light, 5.92F, 9.504F, 6.24F, Direction.NORTH, crimp);
             if (filled > 0)
                 LiquidMesh.volume(m, out, light, 3.2F, 1.3F, -.04F, 3.2F + 9.6F * filled, 1.91F, .12F,
                         lamp, lamp, 0xFF131C2A);

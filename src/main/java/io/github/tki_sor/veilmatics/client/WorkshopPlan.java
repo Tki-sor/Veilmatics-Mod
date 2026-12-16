@@ -86,6 +86,13 @@ public final class WorkshopPlan {
         return material.getItem() instanceof BlockItem item && item.getBlock() == ContentRegistry.BELT.get();
     }
 
+    /// Both assemblies lock to a host instead of following the cursor. Once the
+    /// quote is up, the empty cell under the pointer is not an interaction.
+    static boolean fittingHost() {
+        return CameraController.planning() && !ModulePlanner.active()
+                && (RollDraft.active() || CanopyDraft.active());
+    }
+
     public static boolean fixedSpacing() {
         if (RunwayDraft.active() || CanopyDraft.active() || RollDraft.active()) return true;
         if (!(material.getItem() instanceof BlockItem item)) return false;

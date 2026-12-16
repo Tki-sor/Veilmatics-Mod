@@ -17,11 +17,12 @@ public final class WorkshopJade implements IWailaPlugin {
         // the server for remote data. Hide only our own unrelated block label.
         registry.addBeforeRenderCallback((box, animation, graphics, accessor) ->
                 accessor instanceof BlockAccessor block && WorkshopDock.visible()
-                && SolarSetout.readingOtherTile(block.getPosition())
+                && (SolarSetout.readingOtherTile(block.getPosition())
+                    || WorkshopPlan.fittingHost() && !block.getPosition().equals(WorkshopPicking.target()))
                 && net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block.getBlock())
                     .getNamespace().equals("veilmatics"));
         registry.addAfterRenderCallback((box, animation, graphics, accessor) -> {
-            if (animation.showHideAlpha <= 0 || animation.alpha <= 0 || !WorkshopDock.visible()) return;
+            if (animation.showHideAlpha <= 0 || animation.alpha <= 0) return;
             var current = animation.rect;
             var expected = animation.expectedRect;
             var bounds = FactorySpace.swept(graphics.guiWidth(), graphics.guiHeight(),

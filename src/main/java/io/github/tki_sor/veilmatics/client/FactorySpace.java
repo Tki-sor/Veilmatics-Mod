@@ -54,6 +54,22 @@ final class FactorySpace {
         return l < r && t < b ? new Rect(l,t,r-l,b-t) : null;
     }
 
+    /// Real (not queued) vanilla unlocks occupy a single right-hand column.
+    /// Keep it below the close button, Jade and the optional task card when it
+    /// fits. On a packed screen prefer the header and meters over the card.
+    static Rect notifications(int width, int height, int span, int stack, boolean workshop,
+                              int bottom, Rect jade, Rect guide) {
+        int left = width - span;
+        int y = workshop ? 30 : 0;
+        if (jade != null && jade.touches(left, y, span, stack, 2)) y = jade.bottom() + 2;
+        int safe = Math.max(0, height - bottom - stack);
+        if (guide != null && guide.touches(left, y, span, stack, 2) && guide.bottom() + 2 <= safe) {
+            y = guide.bottom() + 2;
+            if (jade != null && jade.touches(left, y, span, stack, 2)) y = jade.bottom() + 2;
+        }
+        return new Rect(left, Math.min(y, safe), span, stack);
+    }
+
     /// Use a conservative fallback only for versions without a live callback.
     /// The player's actual identification box can be anywhere on the screen.
     record Header(int width, boolean jade, Focus focus, Rect measured) {

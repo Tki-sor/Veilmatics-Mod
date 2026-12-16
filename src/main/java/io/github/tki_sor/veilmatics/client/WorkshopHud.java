@@ -41,6 +41,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.CustomizeHudOverlayEvent;
 import net.neoforged.neoforge.client.event.RenderHudEvent;
 import net.neoforged.neoforge.client.event.RenderHudLayerEvent;
 import net.neoforged.neoforge.client.gui.VanillaHudLayers;
@@ -49,10 +50,28 @@ import static io.github.tki_sor.veilmatics.client.WorkshopDock.*;
 
 @EventBusSubscriber(value = Dist.CLIENT, modid = Veilmatics.MOD_ID)
 public final class WorkshopHud {
-    private static final int MINT = 0xFF74F7CF, TEXT = 0xFFE1F0F5, AMBER = 0xFFFFCA76, LILAC = 0xFFD6B6FF;
-    private static final int PANEL = 0xC3112239, LINE = 0x907BAABE, DIM = 0xFF82969D;
+    private static final int MINT = WorkshopTrim.CYAN, TEXT = WorkshopTrim.PAPER;
+    private static final int AMBER = WorkshopTrim.COPPER, LILAC = 0xFFD6B6FF;
+    private static final int PANEL = WorkshopTrim.PANEL, DIM = WorkshopTrim.MUTED;
 
     private WorkshopHud() {}
+
+    /// NeoForge only posts Chat for the unfocused overlay. Leave typing,
+    /// scrollback, clicks and any positions supplied by another mod alone.
+    @SubscribeEvent(priority = EventPriority.LOW)
+    public static void passiveChat(CustomizeHudOverlayEvent.Chat event) {
+        var mc = Minecraft.getInstance();
+        var g = event.getGuiGraphics();
+        if (event.getPosY() != g.guiHeight() - 40 || event.getPosX() != 0 ||
+                mc.gui.screen() != null || mc.player == null || mc.player.isSpectator()) return;
+        boolean route = visible() && CameraController.planning() && !ModulePlanner.active();
+        if (!route && mc.player.isCreative() && mc.player.getVehicle() == null) return;
+        var hud = mc.gui.hud;
+        int width = net.minecraft.client.gui.components.ChatComponent.getWidth(mc.options.chatWidth().get());
+        int lift = VitalsScale.chatLift(g.guiWidth(), width, route,
+                Math.max(hud.leftHeight, hud.rightHeight), hud.getChat().getScale());
+        if (lift > 0) event.setPosY(event.getPosY() - lift);
+    }
 
     @SubscribeEvent
     public static void hideCrosshair(RenderHudLayerEvent.Pre event) {
@@ -63,8 +82,10 @@ public final class WorkshopHud {
 
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void render(RenderHudEvent.Post event) {
-        if (!visible()) return;
         var g = event.getGuiGraphics();
+        boolean workshop = visible();
+        WorkshopNotices.begin(g, workshop);
+        if (!workshop) return;
         var layout = current(g.guiWidth(),g.guiHeight());
         var hover = layout.pick(CameraController.cursorX(), CameraController.cursorY());
         g.nextStratum();
@@ -109,7 +130,8 @@ public final class WorkshopHud {
         // The instrument next to the machine is the sole status display.
         // Do not replace its reading with the terrain behind a floating key.
         boolean building = layout.plan() && Minecraft.getInstance().player.getMainHandItem().getItem() instanceof BlockItem;
-        if ((!FactoryPorts.active() || building) && !FactoryPorts.targets(WorkshopPicking.target())
+        if (!WorkshopPlan.fittingHost() && (!FactoryPorts.active() || building)
+                && !FactoryPorts.targets(WorkshopPicking.target())
                 && (!layout.plan() || next+18 < ceiling)
                 && (lockedPos == null || !lockedPos.equals(WorkshopPicking.target()))) {
             target(g,layout,next,ceiling, FactoryPorts.targets(lockedPos));
@@ -170,16 +192,12 @@ public final class WorkshopHud {
     }
 
     private static void plate(GuiGraphicsExtractor g, Button b, int color) {
-        int l=b.x(), r=l+b.w(), top=b.y(), bottom=top+b.h();
-        g.fill(l+2,top,r-2,top+1,LINE);
-        g.fill(l+1,top+1,r-1,top+2,color);
-        g.fill(l,top+2,r,bottom-2,color);
-        g.fill(l+1,bottom-2,r-1,bottom-1,color);
-        g.fill(l+2,bottom-1,r-2,bottom,0x95253D58);
+        WorkshopTrim.plate(g, b, color, 0);
     }
 
     private static int headerRight(Layout layout, int y) {
-        return FactoryLabels.header(layout.width()).limit(y, DemoQuest.left(layout.width()));
+        int right = FactoryLabels.header(layout.width()).limit(y, DemoQuest.left(layout.width()));
+        return WorkshopNotices.limit(right, y);
     }
 
     private static void chip(GuiGraphicsExtractor g, Layout layout, int x, int y, Component c, int color) {
@@ -309,8 +327,10 @@ public final class WorkshopHud {
         g.fill(6,y+5,7,y+13,MINT);
         text(g,name,11,y+5,title,MINT);
         int x = title+17;
-        g.fill(x,y+7,x+32,y+11,0xFF435369);
-        if (hp > 0) g.fill(x,y+7,x+Math.max(1,Math.round(32*hp/max)),y+11,hp < max/3 ? AMBER : MINT);
+        int filled = VitalsScale.fill(32, hp, max);
+        g.fill(x,y+7,x+32,y+11,WorkshopTrim.FACE);
+        if (filled > 0) g.fill(x,y+7,x+filled,y+11,
+                VitalsScale.warning(hp,max) ? WorkshopTrim.ALERT : MINT);
         if (number > 0) g.text(mc.font,value,x+37,y+5,TEXT,false);
     }
 
@@ -489,19 +509,21 @@ public final class WorkshopHud {
             case LATCH -> WorkshopPlan.latched();
             default -> false;
         };
-        boolean hot = b.equals(hover), enabled = t.enabled();
-        int ink = !enabled ? DIM : hot || selected || t == Tool.BUILD ? MINT : TEXT;
-        if (selected || hot || pressed(b)) {
-            plate(g,b,pressed(b) ? 0xDE287D89 : selected ? 0xB31D697A : 0xA438607C);
-            g.fill(x+4,y+h-2,x+w-4,y+h-1,MINT);
+        boolean hot = b.equals(hover), enabled = t.enabled(), down = enabled && pressed(b);
+        int focus = t == Tool.EXIT || t == Tool.CANCEL ? WorkshopTrim.ALERT : AMBER;
+        int ink = !enabled ? DIM : hot ? focus : selected || t == Tool.BUILD ? MINT : TEXT;
+        if (selected || hot || down) {
+            int face = down ? WorkshopTrim.DEPRESSED : hot ? WorkshopTrim.LIFT : WorkshopTrim.ACTIVE;
+            WorkshopTrim.plate(g,b,face,!enabled ? DIM : hot ? focus : MINT);
         }
         var font = Minecraft.getInstance().font;
         var key = t.binding() == null ? "" : t.binding().getTranslatedKeyMessage().getString();
         boolean badge = !key.isEmpty() && font.width(key) <= 7 && w >= 24;
-        WorkshopGlyph.draw(g,t,x+(w-13)/2-(badge ? 2 : 0),y+(h-13)/2,ink);
+        int lift = down && !WorkshopMotion.reduced() ? 1 : 0;
+        WorkshopGlyph.draw(g,t,x+(w-13)/2-(badge ? 2 : 0),y+(h-13)/2+lift,ink);
         if (badge) {
-            g.fill(x+w-9,y+1,x+w-1,y+11,0xAF091527);
-            g.text(font,key,x+w-5-font.width(key)/2,y+2,enabled ? 0xFFB1DCEB : DIM,false);
+            g.fill(x+w-9,y+1,x+w-1,y+11,0xCE0C1B21);
+            g.text(font,key,x+w-5-font.width(key)/2,y+2,enabled ? 0xFFC5DAD9 : DIM,false);
         }
     }
 
@@ -551,9 +573,9 @@ public final class WorkshopHud {
         if (t == Tool.STANCE && !CameraController.planning())
             y = Math.max(4,current(g.guiWidth(),g.guiHeight()).base()+20-height);
         g.nextStratum();
-        protect(new Button(Tool.PANEL,x,y,width,height,-1));
-        g.fill(x,y,x+width,y+height,0xF00C1B31);
-        g.fill(x,y,x+2,y+height,accent);
+        var tip = new Button(Tool.PANEL,x,y,width,height,-1);
+        protect(tip);
+        WorkshopTrim.tip(g,tip);
         text(g,name,x+6,y+5,width-12,accent);
         for (var line : lines) {
             g.text(mc.font,line,x+6,y+17,TEXT,false);

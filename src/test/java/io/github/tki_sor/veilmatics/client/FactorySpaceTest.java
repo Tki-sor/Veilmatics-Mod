@@ -11,6 +11,14 @@ public final class FactorySpaceTest {
 
     public static void main(String[] args) {
         compareWithPixelScan();
+        var name = new Rect(107, 0, 106, 26);
+        var quest = new Rect(184, 30, 130, 38);
+        var bar = FactorySpace.notifications(320, 240, 160, 64, true, 90, name, quest);
+        check(bar.y() == 70 && !bar.touches(name, 1) && !bar.touches(quest, 1));
+        check(FactorySpace.notifications(320, 240, 160, 64, false, 51, name, null).y() == 28);
+        check(FactorySpace.notifications(640, 360, 160, 32, false, 51, name, null).y() == 0);
+        check(FactorySpace.notifications(320, 240, 160, 32, true, 90, name, null).y() == 30);
+        check(FactorySpace.notifications(320, 240, 160, 160, true, 51, name, null).bottom() <= 189);
         chainedIntervals();
         var wide = FactorySpace.swept(320,240,120.4f,.2f,197.9f,24,65.1f,0,261.1f,95.6f);
         check(wide.equals(new Rect(65,0,197,96)));

@@ -39,6 +39,7 @@ public final class FactoryLabels {
         // only consume measurements from this extraction, never the last world.
         identified = null;
         identification = null;
+        WorkshopNotices.clear();
         used = 0;
         focus = FactoryPorts.focus(event.getGuiGraphics());
     }
@@ -125,6 +126,7 @@ public final class FactoryLabels {
             int height = DemoQuest.height(w);
             space.reserve(guide, header.guideY(guide), w - guide, height);
         }
+        WorkshopNotices.reserve(space);
         if (header.measured() != null) space.reserve(header.measured());
         else if (header.jade()) space.reserve(header.left(), 0, header.span(), 58);
         return space;

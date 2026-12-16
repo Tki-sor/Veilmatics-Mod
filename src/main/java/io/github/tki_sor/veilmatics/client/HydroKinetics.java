@@ -58,7 +58,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
     public static final class State extends BlockEntityRenderState {
         boolean rolls, armature, mine, wheel, wind, starter, runner, weir, yoke, live, show, close, far, relay;
         boolean prioritiseSecond, reserveLocked, wide;
-        float extension;
+        float extension, filingAge;
         float contactA, contactB;
         int gear;
         Port inlet = Port.REAR, outlet = Port.FRONT;
@@ -111,6 +111,7 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
             state.yaw = yaw(block.getValue(RollStandBlock.FACING));
             state.gear = block.getValue(RollStandBlock.FINISH) ? 1 : 0;
             state.turns = drives.turns(now, partial);
+            state.filingAge = distance < 12 * 12 && WorkDust.enabled() ? drives.contactAge(now, partial) : -1;
             state.live = drives.moving(now);
         } else if (entity instanceof MoonArmature rotor) {
             state.yaw = yaw(block.getValue(MoonCellGeneratorBlock.FACING));

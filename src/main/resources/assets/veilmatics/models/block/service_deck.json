@@ -1,10 +1,10 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "particle": "veilmatics:block/workshop_steel",
-    "rib": "veilmatics:block/shaft_core",
-    "iron": "veilmatics:block/workshop_steel",
-    "copper": "veilmatics:block/workshop_copper"
+    "particle": "veilmatics:block/service_web",
+    "rib": "veilmatics:block/service_web",
+    "iron": "veilmatics:block/service_web",
+    "copper": "veilmatics:block/service_web"
   },
   "elements": [
     {"from": [0, 13, 0], "to": [1.5, 16, 16],
@@ -43,7 +43,7 @@
     },
     {"from": [7, 15.75, 7.5], "to": [9, 16, 8.5],
       "faces": {
-        "up": {"texture": "#copper", "uv": [2, 1, 5, 3], "cullface": "up"}
+        "up": {"texture": "#copper", "uv": [2, 11, 5, 13], "cullface": "up"}
       }
     },
     {"from": [7, 15.75, 8.5], "to": [9, 16, 16],

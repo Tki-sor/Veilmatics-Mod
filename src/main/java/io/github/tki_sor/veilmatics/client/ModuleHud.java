@@ -20,8 +20,9 @@ import net.minecraft.world.item.Item;
 /// The module rail replaces the route rail while editing. Picking and drawing
 /// use the same coordinates, even if the native armour / mount HUD changes.
 final class ModuleHud {
-    private static final int DARK = 0xe6101e26, FACE = 0xf3243946, TEAL = 0xff73ebcd, QUIET = 0xff8299a3;
-    private static final int GOLD = 0xffffc073, WHITE = 0xffe9f2ee, RED = 0xffff8b72;
+    private static final int DARK = WorkshopTrim.PANEL, FACE = WorkshopTrim.FACE;
+    private static final int TEAL = WorkshopTrim.CYAN, QUIET = WorkshopTrim.MUTED;
+    private static final int GOLD = WorkshopTrim.COPPER, WHITE = WorkshopTrim.PAPER, RED = WorkshopTrim.ALERT;
     private static final int BUTTON = 24;
     private static Report pressed;
     private static Layout pressedLayout;
@@ -189,13 +190,16 @@ final class ModuleHud {
             if (t != Tool.MODULE && m == null) break;
             Button b = m == null ? launcher(l) : t.button(l);
             protect(b);
-            int hue = t == Tool.MODULE && m != null ? TEAL : !t.enabled(m) ? QUIET
-                    : t == Tool.BUILD ? TEAL : t == Tool.END ? RED : t == Tool.SIDE || t == Tool.TURN ? GOLD : WHITE;
-            boolean ready = t == Tool.BUILD && m != null && m.canBuild();
-            int face = pressed != null && ready ? 0xff34675e : t == hover ? FACE
-                    : ready ? 0xed174539 : t == Tool.MODULE && m != null ? 0xf41a4147 : DARK;
-            block(g, b, face, t == hover || ready || t == Tool.MODULE ? hue : 0);
-            icon(g, t, b.x()+(b.w()-16)/2, b.y()+4, hue, m);
+            boolean enabled = t.enabled(m), ready = t == Tool.BUILD && enabled;
+            boolean active = t == Tool.MODULE && m != null || ready;
+            boolean down = ready && t == hover && pressed != null && pressed == m.review;
+            int hue = !enabled ? QUIET : t == Tool.END ? RED : t == hover ? GOLD
+                    : active ? TEAL : t == Tool.SIDE || t == Tool.TURN ? GOLD : WHITE;
+            int face = down ? WorkshopTrim.DEPRESSED : t == hover ? WorkshopTrim.LIFT
+                    : active ? WorkshopTrim.ACTIVE : DARK;
+            block(g, b, face, t == hover || active ? hue : 0);
+            int lift = down && !WorkshopMotion.reduced() ? 1 : 0;
+            icon(g, t, b.x()+(b.w()-16)/2, b.y()+4+lift, hue, m);
         }
         if (m != null) {
             summary(g, l, m, hover);
@@ -204,7 +208,7 @@ final class ModuleHud {
             int width = Math.clamp(Minecraft.getInstance().font.width(label)+12, 80, Math.min(192,l.width()-8));
             var tip = l.panel(launcher(l).x(), l.base()-20, width, 18);
             protect(tip);
-            block(g, tip, DARK, TEAL);
+            WorkshopTrim.tip(g,tip);
             write(g,label,tip.x()+6,tip.y()+5,tip.w()-12,TEAL);
         }
         return m != null;
@@ -322,12 +326,7 @@ final class ModuleHud {
     }
 
     private static void block(GuiGraphicsExtractor g, Button b, int face, int hue) {
-        int x = b.x(), y = b.y(), w = b.w(), h = b.h();
-        g.fill(x+1,y,x+w-1,y+h,face);
-        g.fill(x,y+2,x+1,y+h-2,face);
-        g.fill(x+w-1,y+2,x+w,y+h-2,face);
-        g.fill(x+2,y,x+w-2,y+1,0x84546972);
-        if (hue != 0) g.fill(x+2,y+h-2,x+(w > 24 ? 16 : 8),y+h-1,hue);
+        WorkshopTrim.plate(g,b,face,hue);
     }
 
     private static void write(GuiGraphicsExtractor g, Component c, int x, int y, int width, int color) {

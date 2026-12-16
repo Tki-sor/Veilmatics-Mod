@@ -171,6 +171,15 @@ public final class RollStandBlock extends Block implements EnergyBuffer.Host, Po
             return from + (to - from) * t;
         }
 
+        /// A pair of witness lines meets the nip once per half-turn.
+        /// Accumulating real angular travel avoids free-running dust on a
+        /// stalled line or a spray for every tiny share of a weak feeder.
+        public float contactAge(long now, float partial) {
+            if (started == Long.MIN_VALUE || now < started || now - started >= duration + 5
+                    || (int) (from * 2) == (int) (to * 2)) return -1;
+            return now - started + partial - duration * .45F;
+        }
+
         public boolean moving(long now) {
             return started != Long.MIN_VALUE && now >= started && now - started < duration;
         }
