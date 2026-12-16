@@ -34,8 +34,9 @@ final class PrimerPlate extends ProcessPlate {
     private static final Component WATER_NOTE = text("primer.cool", EngineeringUnits.volume(QUENCH_MB),
             BUCKET_MB / QUENCH_MB);
     private static final Component HOT_NOTE = text("primer.hot", EngineeringUnits.volume(QUENCH_LAVA_MB));
-    private static final List<ServiceTag> CLOSED = List.of(Route.STONE.at(183, 65, text("primer.sealed")));
-    private static final List<ServiceTag> OPEN = List.of(Route.STONE.at(183, 65, text("primer.outside")));
+    private static final ServiceTag ARCH = Route.ARCH.at(67,63,text("arch.link"));
+    private static final List<ServiceTag> CLOSED = List.of(ARCH, Route.STONE.at(183, 65, text("primer.sealed")));
+    private static final List<ServiceTag> OPEN = List.of(ARCH, Route.STONE.at(183, 65, text("primer.outside")));
 
     PrimerPlate(MachineRecipe recipe) {
         super(recipe, null, new Track(46, 114, 95));

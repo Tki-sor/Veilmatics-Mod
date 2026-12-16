@@ -32,6 +32,8 @@ import net.minecraft.network.chat.Component;
 /// on: a raised cam closes its contact, which cuts the light on the same side.
 final class InterlockPlate extends ProcessPlate {
     private static final int CUT = 24, STRIKE = 25, CLEAR = 26, JADE = 27, BRASS = 28, CLIP = 29;
+    private static final int CHECK = 30;
+    private static final Component LINK = text("witness.link_name");
     private static final int[] X = {7, 48, 89, 176};
     private static final int[] SIDE = {CamScore.LEFT, CamScore.RIGHT};
     private static final Component HOLD = text("interlock.hold"), PULSE = text("interlock.pulse");
@@ -45,7 +47,8 @@ final class InterlockPlate extends ProcessPlate {
 
     static List<MachineRecipe> recipes() {
         return List.of(sample(false), sample(true), FloatPlate.lesson(), ShuttlePlate.lesson(), BellPlate.lesson(),
-                TracePlate.lesson(), EchoPlate.lesson(), BalancePlate.lesson(), ShiftPlate.lesson(), LotPlate.lesson());
+                TracePlate.lesson(), EchoPlate.lesson(), BalancePlate.lesson(), ShiftPlate.lesson(), LotPlate.lesson(),
+                WitnessPlate.lesson());
     }
 
     private static MachineRecipe sample(boolean fluid) {
@@ -102,12 +105,19 @@ final class InterlockPlate extends ProcessPlate {
             int column = ((int) x - 85) / 9;
             return column + (y < 53 ? 16 : y < 68 ? 0 : 8);
         }
+        if (x >= 165 && x < 202 && y >= 85 && y < 96) return CHECK;
         if (x >= 173 && x < 200 && y >= 50 && y < 85) return y < 68 ? JADE : BRASS;
         return -1;
     }
 
     @Override void pressKey(int key) {
         var score = trace().score;
+        if (key == CHECK) {
+            MachineBook.open(Machine.INTERLOCK.recipeId("witness"), page -> {
+                if (page instanceof WitnessPlate relay) relay.seed(score, fluid, upgraded(), run.cut);
+            });
+            return;
+        }
         if (key == CUT) {
             preview().settingAt(1, run.cut ? 0 : 1);
         } else if (key == CLIP) {
@@ -162,6 +172,9 @@ final class InterlockPlate extends ProcessPlate {
             part(g, 175, y - 8, 50 * i + (lit ? 25 : 0), 0, 22, 16);
             if (overKey(i == 0 ? JADE : BRASS)) line(g, 177, y + 7, 18);
         }
+        g.fill(166, 87, 169, 89, 0xff68d4b9);
+        g.fill(166, 91, 169, 93, GOLD);
+        ProcessArt.text(g, LINK, 186, 86, 31, overKey(CHECK) ? PAPER : SILVER);
         strip.draw(g, frame.phase(), preview().paused());
     }
 
@@ -237,6 +250,10 @@ final class InterlockPlate extends ProcessPlate {
     @Override void describeProcess(ITooltipBuilder tip, double x, double y) {
         var drawing = trace().score;
         int key = keyAt(x, y);
+        if (key == CHECK) {
+            tip.add(text("witness.link_tip"));
+            return;
+        }
         if (key == CUT) {
             tip.add(text(run.cut ? "interlock.restore" : fluid ? "interlock.dry" : "interlock.jam"));
             tip.add(text("interlock.none"));

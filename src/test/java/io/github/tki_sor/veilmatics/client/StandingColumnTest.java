@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.simulation.ReserveGlass;
+import io.github.tki_sor.veilmatics.simulation.SaddleTrial;
 import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.Map;
@@ -80,6 +81,17 @@ final class StandingColumnTest implements ToIntFunction<BlockPos> {
             map.put(overWest, StandingColumn.RESERVE);
             map.put(overEast, StandingColumn.RESERVE);
             map.put(bottom, StandingColumn.RESERVE);
+            for (int n : new int[]{0, 6_064, 6_065, 11_500, 12_784, 12_785, 16_000}) {
+                StandingColumn.set(overWest, over.ordinal(), n);
+                StandingColumn.set(bottom, under.getOpposite().ordinal(), n);
+                StandingColumn.sample(++time, this);
+                var trial = SaddleTrial.View.WATER_OVER.settle(n);
+                expect((StandingColumn.at(arch) != null) == trial.inlet());
+                expect((StandingColumn.at(p.relative(over)) != null) == trial.through());
+                expect((StandingColumn.at(p.relative(under.getOpposite())) != null) ==
+                        SaddleTrial.View.WATER_UNDER.settle(n).through());
+            }
+            StandingColumn.set(bottom, under.getOpposite().ordinal(), 0);
             StandingColumn.set(overWest, over.ordinal(), 12_000);
             StandingColumn.sample(++time, this);
             var lip = StandingColumn.at(arch);

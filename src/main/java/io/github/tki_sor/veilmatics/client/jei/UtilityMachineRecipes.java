@@ -18,6 +18,7 @@ import io.github.tki_sor.veilmatics.simulation.MoonCycle;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import io.github.tki_sor.veilmatics.simulation.CanopyTrial;
 import io.github.tki_sor.veilmatics.simulation.RainDeck;
+import io.github.tki_sor.veilmatics.simulation.SaddleTrial;
 import java.util.List;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import net.minecraft.world.item.Items;
@@ -56,7 +57,11 @@ final class UtilityMachineRecipes {
                         stack(LEFT, ContentRegistry.RISER_GLASS_ITEM.get(), 1)), List.of(),
                         ProcessStats.unpowered(CanopyTrial.TICKS),
                         List.of(new Liquid(RecipeIngredientRole.OUTPUT, Fluids.WATER, RainDeck.AREA * RainDeck.RAIN_MB)),
-                        text("rain.rule"), text("rain.cover")));
+                        text("rain.rule"), text("rain.cover")),
+                card(Machine.PUMPING, "saddle", "arch.title", List.of(), List.of(tank(), pipe(),
+                        stack(LEFT, ContentRegistry.SADDLE_PIPE_ITEM.get(), 1)), List.of(),
+                        ProcessStats.unpowered(SaddleTrial.TICKS),
+                        text("arch.rule"), text("arch.relative")));
     }
 
     static List<MachineRecipe> infusion() {

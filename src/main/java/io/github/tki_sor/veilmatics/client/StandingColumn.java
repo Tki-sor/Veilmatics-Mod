@@ -130,8 +130,8 @@ final class StandingColumn {
         private static boolean enter(Span cell, Direction back, double head) {
             if (cell.surface != DRY) return false;
             float h = (float) Math.min(.5, head - cell.pos.getY() - .5);
-            if (h <= -.5f || h <= -ReserveGlass.RADIUS && back != Direction.DOWN) return false;
-            if (cell.key instanceof SaddleGlass && h <= ReserveGlass.CREST - ReserveGlass.RADIUS) {
+            if (h <= -.5f || !ReserveGlass.clears(h, false) && back != Direction.DOWN) return false;
+            if (cell.key instanceof SaddleGlass && !ReserveGlass.clears(h, true)) {
                 if (back.getAxisDirection() == Direction.AxisDirection.NEGATIVE)
                     cell.rising = Math.max(cell.rising, h);
                 else cell.falling = Math.max(cell.falling, h);

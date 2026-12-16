@@ -30,6 +30,7 @@ enum ProcessLayout {
     HEARTH(AlloyPlate::background, AlloyPlate::slots, AlloyPlate::new),
     SLUICE(WashPlate::background, WashPlate::slots, WashPlate::new),
     PUMP("pump", PumpPlate::slots, PumpPlate::new),
+    ARCH("saddle_bench", SaddlePlate::slots, SaddlePlate::new),
     CANOPY("canopy", CanopyPlate::slots, CanopyPlate::new),
     SURGE("surge", SurgePlate::slots, SurgePlate::new),
     SKY("skylight", SkyPlate::slots, SkyPlate::new),
@@ -55,6 +56,7 @@ enum ProcessLayout {
     SHUTTLE("shuttle_bench", ShuttlePlate::slots, ShuttlePlate::new),
     LEVEL("float_bench", FloatPlate::slots, FloatPlate::new),
     ECHO("echo_bench", EchoPlate::slots, EchoPlate::new),
+    WITNESS("witness_bench", WitnessPlate::slots, WitnessPlate::new),
     LOT("lot_bench", LotPlate::slots, LotPlate::new),
     SHIFT("shift_bench", ShiftPlate::slots, ShiftPlate::new),
     BALANCE("pair_rig", BalancePlate::slots, BalancePlate::new),
@@ -127,8 +129,10 @@ enum ProcessLayout {
             case "steam_power/heat_bank" -> RECUPERATOR;
             case "pumping/surge_buffer" -> SURGE;
             case "pumping/rain_catchment" -> CANOPY;
+            case "pumping/saddle" -> ARCH;
             case "interlock/level" -> LEVEL;
             case "interlock/echo" -> ECHO;
+            case "interlock/witness" -> WITNESS;
             case "interlock/lot_gate" -> LOT;
             case "interlock/shift" -> SHIFT;
             case "interlock/balance" -> BALANCE;
@@ -155,6 +159,7 @@ enum ProcessLayout {
         var slots = extras.getRecipeSlots().getSlots();
         if (plate instanceof StowagePlate bench) bench.focus(focuses);
         if (plate instanceof BandingPlate line) line.focus(focuses);
+        if (plate instanceof WitnessPlate relay) relay.focus(focuses);
         if (plate instanceof LotPlate lot) lot.focus(focuses);
         if (plate instanceof ShiftPlate clock) clock.focus(focuses);
         if (plate instanceof TracePlate chart) chart.focus(focuses);

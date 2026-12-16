@@ -18,6 +18,11 @@ public final class ReserveGlass {
         return (float) (BASE + RISE * fill);
     }
 
+    /// Equality only touches the sill. There is no cross-section to fill yet.
+    public static boolean clears(float head, boolean over) {
+        return head > (over ? CREST : 0) - RADIUS;
+    }
+
     private static int band(int waterMb) {
         double head = surface(waterMb) - .5;
         if (head <= -RADIUS) return -1;
