@@ -7,6 +7,66 @@ import java.util.Random;
 final class RopeRigTest {
     private RopeRigTest() {}
 
+    /// Stop the basket for the complete four-tick push, not just until
+    /// the batch center crosses the station wall. The two rear slots
+    /// have an interior width of 5.45 pixels at +/-3.625 from the axis.
+    private static void beltTrays() {
+        if (CableFeed.FEED_TICKS > RopeSpan.PERIOD * RopeSpan.DWELL || CableFeed.QUIET_TICKS <= 8)
+            throw new AssertionError("batch timing");
+        float last = 0;
+        for (int i = -120; i <= 720; i++) {
+            float p = CableFeed.slide(Math.floorDiv(i, 120), Math.floorMod(i, 120) / 120F);
+            if (!(p >= last && p <= 1) || i <= 0 && p != 0 || i >= 480 && p != 1)
+                throw new AssertionError("dispatch easing " + i);
+            if (p >= .3 && CableFeed.lane(p) != 1 || p <= .42 && CableFeed.sweep(p) != 0)
+                throw new AssertionError("rear stile or floor obstruction");
+            float w = CableFeed.width(1 - CableFeed.sweep(p));
+            if (!(w >= CableFeed.OPENING - .001 && w <= CableFeed.TRAY) || p <= .42 && w >= 5.45)
+                throw new AssertionError("slot clearance");
+            for (int size = 1; size <= RopeSpan.BATCH; size++) {
+                float height = CableFeed.stepUp(p, size);
+                if (!(height >= CableFeed.PLATFORM - .001 && height <= 9)
+                        || p == 0 && height != CableFeed.pan(size) || p == 1 && height != CableFeed.PLATFORM)
+                    throw new AssertionError("load height " + size);
+            }
+            last = p;
+        }
+    }
+
+    private static void loaderRuns() {
+        int frames = 0;
+        for (int setting = 0; setting <= 3; setting++) for (boolean fast : new boolean[]{false, true}) {
+            int limit = (new int[]{1, 4, 8, 16})[setting];
+            var line = new LoaderTrial(setting, fast, false);
+            var blocked = new LoaderTrial(setting, fast, true);
+            if (line.trips() != Math.ceilDiv(19, limit) || line.joules() != 19 * 8 + line.trips() * 384
+                    || line.joules() != blocked.joules() || blocked.ticks() < line.ticks()
+                    || blocked.unloadAt(0) != line.unloadAt(0) + LoaderTrial.HOLD)
+                throw new AssertionError("trip price / refused delivery");
+            for (var run : new LoaderTrial[]{line, blocked}) {
+                int prior = 0;
+                for (int t = 0; t <= run.ticks(); t++) {
+                    var p = run.point(t);
+                    if (p.source() + p.table() + p.basket() + p.dock() + p.delivered() != LoaderTrial.ORDER
+                            || p.table() > limit || p.basket() > limit || p.dock() > limit || p.joules() < prior
+                            || p.blocked() && (p.joules() != prior || p.basket() != limit || p.dock() != 0)
+                            || p.ended() != (t == run.ticks()) || p != run.at((float)t / run.ticks()))
+                        throw new AssertionError("tray replay: " + p);
+                    prior = p.joules();
+                    frames++;
+                }
+                for (int i = 0; i < run.trips(); i++) {
+                    var out = run.point(run.launchAt(i));
+                    int order = Math.min(limit, 19 - i * limit);
+                    if (out.basket() != order || out.tick() - out.lastInput() < (limit == order ? 4 : 40)
+                            || run.point(run.unloadAt(i)).dock() != order)
+                        throw new AssertionError("departure before the rollers cleared");
+                }
+            }
+        }
+        System.out.println("Ropeway Loader: 16 orders, " + frames + " tick snapshots");
+    }
+
     private static void shadows() {
         for (int turn = -120; turn <= 120; turn++) {
             double pitch = turn * .1;
@@ -114,6 +174,8 @@ final class RopeRigTest {
         keeper();
         sight();
         shadows();
+        beltTrays();
+        loaderRuns();
         int lines = 0;
         for (int run = 2; run <= 32; run++) for (int grade = -24; grade <= 24; grade++) {
             if (!RopeSpan.fits(run, grade)) continue;

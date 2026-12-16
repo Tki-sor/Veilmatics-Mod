@@ -12,6 +12,7 @@ import static mezz.jei.api.recipe.RecipeIngredientRole.CRAFTING_STATION;
 import io.github.tki_sor.veilmatics.client.jei.MachineRecipe.Machine;
 import io.github.tki_sor.veilmatics.client.jei.MachineRecipe.Port;
 import io.github.tki_sor.veilmatics.client.process.ProcessArt;
+import io.github.tki_sor.veilmatics.simulation.AssemblyClock;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import java.util.List;
@@ -29,7 +30,7 @@ import net.minecraft.world.item.Items;
 final class PickerPlate extends ProcessPlate {
     private static final Identifier JIG = texture("swing_picker");
     private static final String[] PARTS = {"arm", "tray", "belt", "power"};
-    private static final int BLOCK = 18;
+    private static final int BLOCK = 18, FIT = 19;
     private static final Component IDLE = Component.literal(EngineeringUnits.power(0));
     private static final Component SINGLE = Component.literal(EngineeringUnits.energy(STROKE_J));
     private static final Component WAIT = Component.literal("· · ·");
@@ -42,12 +43,15 @@ final class PickerPlate extends ProcessPlate {
             new ItemStack(Items.LAPIS_LAZULI), new ItemStack(Items.COAL), new ItemStack(Items.EMERALD)
     };
     private final ItemStack plug = new ItemStack(Items.BRICKS);
+    private boolean folded;
 
     static MachineRecipe recipe() {
         return card(Machine.WAREHOUSING, "swing_picker", "picker.title", List.of(),
                 List.of(stack(Port.TOP, PICKER_ARM_ITEM.get(), 1), stack(Port.LEFT, TRANSFER_TRAY_ITEM.get(), 2),
-                        stack(Port.FRONT, BELT_ITEM.get(), 1), stack(Port.BOTTOM, POWER_CABLE_ITEM.get(), 1)),
-                List.of(), new ProcessStats(ProcessStats.Power.GRID_IN, 2 * STROKE_J, 2 * HALF, 0),
+                        stack(Port.FRONT, BELT_ITEM.get(), 1), stack(Port.BOTTOM, POWER_CABLE_ITEM.get(), 1),
+                        stack(Port.REAR, ROTARY_GRIPPER.get(), 1)),
+                List.of(), new ProcessStats(ProcessStats.Power.GRID_IN, 2 * STROKE_J, AssemblyClock.armTicks(false),
+                        AssemblyClock.armTicks(true)),
                 text("picker.lesson"), text("picker.live"));
     }
 
@@ -57,10 +61,40 @@ final class PickerPlate extends ProcessPlate {
             builder.addSlot(CRAFTING_STATION, 4 + 20 * i, 23).addItemStacks(recipe.kept().get(i).displayStacks())
                     .addRichTooltipCallback(ProcessLayout.hint(tip));
         }
+        builder.addSlot(CRAFTING_STATION,84,23).setSlotName(ProcessLayout.MODULE)
+                .addItemStacks(recipe.kept().getLast().displayStacks())
+                .addRichTooltipCallback(ProcessLayout.hint(text("picker.parts")));
     }
 
     PickerPlate(MachineRecipe recipe) {
-        super(recipe, null, new Track(8, 116, 188));
+        super(recipe, new Modes(text("picker.one"), text("picker.pair")), new Track(8, 116, 188));
+    }
+
+    void route(boolean tandem, boolean offAxis) {
+        selectUpgrade(tandem);
+        folded = offAxis;
+    }
+
+    @Override Component displayTitle() {
+        return folded && !upgraded() ? text("picker.folded") : super.displayTitle();
+    }
+
+    @Override void selectUpgrade(boolean advanced) {
+        if (upgraded() == advanced) return;
+        var p = preview();
+        long t = now();
+        boolean resume = !p.paused() || p.stalled();
+        p.load(100,t);
+        p.select(advanced,t);
+        p.seek(0,t);
+        if (resume) p.togglePause(t);
+    }
+
+    @Override void describeMode(ITooltipBuilder tip, boolean fast, Ratings readings) {
+        if (folded) tip.add(text("picker.bend"));
+        tip.add(text("picker.limit",60 * Electrical.TICKS_PER_SECOND / AssemblyClock.armTicks(fast),readings.power()));
+        tip.add(fast ? text("picker.link") : text("picker.clock",HALF_TIME));
+        if (fast) tip.add(text("picker.service"));
     }
 
     private int source() { return preview().setting(0, 1); }
@@ -69,6 +103,7 @@ final class PickerPlate extends ProcessPlate {
     private static int y(int key) { return 54 + key % 9 / 3 * 20; }
 
     @Override int keyAt(double u, double v) {
+        if (!upgraded() && u >= 82 && u < 102 && v >= 21 && v < 41) return FIT;
         if (u >= 72 && u < 132 && v >= 98 && v < 109) return BLOCK;
         if (v < 44 || v >= 104) return -1;
         int row = (int) (v - 44) / 20 * 3;
@@ -78,16 +113,17 @@ final class PickerPlate extends ProcessPlate {
     }
 
     @Override void pressKey(int key) {
+        if (key == FIT) { selectUpgrade(true); return; }
         var player = preview();
         long t = now();
         if (stalled()) {
             if (key != BLOCK && key != target() + 9) return;
             player.load(100, t);
-            player.seek(.5, t);
+            player.seek(upgraded() ? 0 : .5, t);
         } else if (key == BLOCK) {
             // Simulate a race with a second feeder. A target that was already
-            // full at pickup would not spend even the first 200 J.
-            player.seek(.499, t);
+            // full at pickup would not spend even the first stroke.
+            player.seek(upgraded() ? .999 : .499, t);
             player.load(0, t);
             return;
         } else {
@@ -98,12 +134,17 @@ final class PickerPlate extends ProcessPlate {
     }
 
     @Override Component stage(double phase) {
+        if (upgraded()) return text(phase < .08 ? "picker.take" : phase < .92 ? "picker.swing" : "picker.drop");
         return phase < .5 ? text("picker.carry", samples[source()].getHoverName()) : text("picker.home");
     }
 
     @Override void describeProcess(ITooltipBuilder tip, double u, double v) {
         int key = keyAt(u, v);
-        if (stalled() && key >= 0) {
+        if (key == FIT) {
+            tip.add(text("picker.install"));
+            tip.add(text("picker.parts"));
+            tip.add(text("picker.service"));
+        } else if (stalled() && key >= 0) {
             tip.add(text("picker.hold"));
             tip.add(text("picker.release"));
         } else if (key == BLOCK) {
@@ -115,8 +156,9 @@ final class PickerPlate extends ProcessPlate {
             tip.add(text("picker.teach"));
             tip.add(text("picker.live"));
         } else {
-            tip.add(text("picker.power", SINGLE));
-            tip.add(text("picker.clock", HALF_TIME));
+            if (folded) tip.add(text("picker.bend"));
+            tip.add(upgraded() ? text("picker.cost", rates().energy()) : text("picker.power", SINGLE));
+            tip.add(upgraded() ? text("picker.link") : text("picker.clock", HALF_TIME));
         }
     }
 
@@ -151,27 +193,70 @@ final class PickerPlate extends ProcessPlate {
         g.fill(u - 1, v - 1, u + 2, v, SILVER);
     }
 
-    @Override void drawProcess(GuiGraphicsExtractor g, ProcessPreview.Frame frame) {
-        g.blit(GuiPipeline.TEXTURED, JIG, 0, 0, 0, 0, 204, 122, 204, 122);
-        int left = source(), right = target() + 9;
-        int light = stalled() ? RED : MINT;
-        var scale = rates();
-        ProcessArt.text(g, stalled() ? IDLE : scale.power(), 112, 26, 41, GOLD);
-        ProcessArt.text(g, stalled() ? SINGLE : scale.energy(), 154, 26, 30, light);
-        ProcessArt.text(g, stalled() ? WAIT : scale.duration(), 188, 26, 24, PAPER);
-
-        for (int key = 0; key < BLOCK; key++) {
-            int u = x(key), v = y(key);
-            if (key < 9 && key != left) g.item(samples[key], u - 8, v - 8);
-            if (key == left || key == right || overKey(key)) {
-                int color = overKey(key) ? PAPER : key == left ? MINT : stalled() ? RED : GOLD;
-                trim(g, u - 10, v - 10, 20, 20, color);
-                g.fill(u - 4, v + 7, u + 5, v + 9, color);
-            }
+    private void readings(GuiGraphicsExtractor g, int light) {
+        // Add the fifth socket without moving the two trays, the scrubber
+        // or any recipe slots which an existing tab already exposes.
+        g.fill(82,20,204,39,0xff101f26);
+        trim(g,82,21,20,20,overKey(FIT) ? PAPER : upgraded() ? MINT : 0xff38535c);
+        if (!upgraded()) {
+            int ink = overKey(FIT) ? GOLD : 0xff789195;
+            g.fill(88,30,96,32,ink);
+            g.fill(91,27,93,35,ink);
         }
+        var scale = rates();
+        var held = upgraded() ? scale.energy() : SINGLE;
+        for (int i = 0; i < 3; ++i) {
+            int start = 104 + 33 * i;
+            g.fill(start,24,start+1,35,i == 0 ? GOLD : i == 1 ? MINT : SILVER);
+        }
+        ProcessArt.text(g, stalled() ? IDLE : scale.power(),121,26,30,GOLD);
+        ProcessArt.text(g, stalled() ? held : scale.energy(),154,26,30,light);
+        ProcessArt.text(g, stalled() ? WAIT : scale.duration(),187,26,30,PAPER);
+    }
 
-        boolean carrying = frame.phase() < .5F;
-        float arc = carrying ? frame.phase() * 2 : 2 - frame.phase() * 2;
+    private static void jaw(GuiGraphicsExtractor g, int u, int v, boolean closed, int color) {
+        int spread = closed ? 8 : 10;
+        for (int side = -1; side <= 1; side += 2) {
+            int jaw = u + spread * side;
+            g.fill(jaw - 1, v - 5, jaw + 2, v + 5, INK);
+            g.fill(jaw, v - 4, jaw + 1, v + 4, color);
+        }
+    }
+
+    /// The two wrists travel on opposite sides of the same turn. Only
+    /// the outgoing wrist holds a sample. The empty one meets the next
+    /// piece as the other hands off, not a second pickup per half turn.
+    private void rotor(GuiGraphicsExtractor g, int left, int right, float phase, int light) {
+        boolean jam = stalled();
+        float t = Math.clamp((phase - .08F) / .84F, 0F, 1F);
+        float ease = t * t * (3 - 2 * t);
+        float bow = ease * (1 - ease) * 4;
+        int u = Math.round(x(left) + (x(right)-x(left)) * ease);
+        int v = Math.round(y(left) + (y(right)-y(left)) * ease);
+        int backU = Math.round(x(right) + (x(left)-x(right)) * ease);
+        int backV = Math.round(y(right) + (y(left)-y(right)) * ease);
+        v = Math.round(v + (53-v) * bow);
+        backV = Math.round(backV + (89-backV) * bow);
+        if (jam) {
+            g.item(plug, x(right)-8, y(right)-8);
+            u = 129;
+            v = Math.clamp(y(right),55,84);
+            backU = 75;
+            backV = Math.clamp(y(left),55,84);
+        }
+        bar(g,102,72,backU,backV);
+        pivot(g,backU,backV);
+        jaw(g,backU,backV,false,SILVER);
+        bar(g,102,72,u,v);
+        pivot(g,102,72);
+        g.fill(100,71,104,73,light);
+        jaw(g,u,v,jam || phase >= .05F && phase < .95F,light);
+        g.item(samples[left],u-8,v-8);
+    }
+
+    private void shuttle(GuiGraphicsExtractor g, int left, int right, float phase, int light) {
+        boolean carrying = phase < .5F;
+        float arc = carrying ? phase * 2 : 2 - phase * 2;
         float sweep = arc * arc * (3 - 2 * arc);
         float rise = 4 * sweep * (1 - sweep);
         int u = Math.round(x(left) + (x(right) - x(left)) * sweep);
@@ -192,13 +277,28 @@ final class PickerPlate extends ProcessPlate {
         bar(g, elbowX, elbowY, u, v);
         pivot(g, 102, 86);
         pivot(g, elbowX, elbowY);
-        int spread = carrying ? 8 : 10;
-        for (int side = -1; side <= 1; side += 2) {
-            int jaw = u + spread * side;
-            g.fill(jaw - 1, v - 5, jaw + 2, v + 5, INK);
-            g.fill(jaw, v - 4, jaw + 1, v + 4, carrying ? light : SILVER);
-        }
+        jaw(g,u,v,carrying,carrying ? light : SILVER);
         if (carrying) g.item(samples[left], u - 8, v - 8);
+    }
+
+    @Override void drawProcess(GuiGraphicsExtractor g, ProcessPreview.Frame frame) {
+        g.blit(GuiPipeline.TEXTURED, JIG, 0, 0, 0, 0, 204, 122, 204, 122);
+        int left = source(), right = target() + 9;
+        int light = stalled() ? RED : MINT;
+        readings(g, light);
+
+        for (int key = 0; key < BLOCK; key++) {
+            int u = x(key), v = y(key);
+            if (key < 9 && key != left) g.item(samples[key], u - 8, v - 8);
+            if (key == left || key == right || overKey(key)) {
+                int color = overKey(key) ? PAPER : key == left ? MINT : stalled() ? RED : GOLD;
+                trim(g, u - 10, v - 10, 20, 20, color);
+                g.fill(u - 4, v + 7, u + 5, v + 9, color);
+            }
+        }
+
+        if (upgraded()) rotor(g, left, right, frame.phase(), light);
+        else shuttle(g, left, right, frame.phase(), light);
 
         if (overKey(BLOCK)) trim(g, 72, 98, 60, 11, PAPER);
         g.fill(75, 101, 80, 106, stalled() ? RED : MINT);
@@ -206,7 +306,7 @@ final class PickerPlate extends ProcessPlate {
         ProcessArt.text(g, stalled() ? RELEASE : STOPPER, 102, 99, 40, stalled() ? RED : PAPER);
         int thumb = 8 + Math.round(188 * frame.phase());
         if (thumb > 8) g.fill(8, 115, thumb, 117, light);
-        g.fill(101, 111, 103, 119, GOLD);
+        if (!upgraded()) g.fill(101, 111, 103, 119, GOLD);
         g.fill(thumb - 1, 112, thumb + 2, 119, PAPER);
     }
 }

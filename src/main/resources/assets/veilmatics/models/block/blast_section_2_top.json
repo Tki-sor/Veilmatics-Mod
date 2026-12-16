@@ -1,0 +1,25 @@
+{
+  "parent": "minecraft:block/block",
+  "display": {
+    "gui": {
+      "rotation": [
+        34,
+        225,
+        0
+      ],
+      "scale": [
+        0.72,
+        0.72,
+        0.72
+      ]
+    }
+  },
+  "textures": {
+    "particle": "#crown",
+    "lining": "veilmatics:block/blast_lining",
+    "crown": "veilmatics:block/blast_crown"
+  },
+  "elements": [
+    {"from":[1,15.95,1],"to":[15,16,15],"faces":{"up":{"uv":[0,0,16,16],"texture":"#crown"}}}
+  ]
+}

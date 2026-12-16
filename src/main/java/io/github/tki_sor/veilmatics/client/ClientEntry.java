@@ -134,7 +134,7 @@ public final class ClientEntry {
         else if (mode && !toggle && !ModulePlanner.active()) WorkshopMode.toggle(mc);
         if (CameraController.planning()) {
             if (ModulePlanner.active()) ModulePlanner.keys(clear, undo, anchor, axis, decrease, increase, confirm);
-            else if (clear) WorkshopPlan.clear();
+            else if (clear) { if (!BeltTurnDraft.submitted()) WorkshopPlan.clear(); }
             else if (undo) WorkshopPlan.undo();
             else {
                 if (axis) WorkshopPlan.toggleAxis();

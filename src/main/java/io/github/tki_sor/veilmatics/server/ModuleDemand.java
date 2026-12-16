@@ -38,6 +38,7 @@ record ModuleDemand(int watts, int milliItemsPerMinute, int itemId) {
 
     static ModuleDemand read(BlockState shell, ModuleRule.Note note) {
         var block = shell.getBlock();
+        if (block instanceof BlastFoundryBlock) return power(BlastModules.plan(shell, note).watts());
         if (block instanceof RollStandBlock) {
             return shell.getValue(RollStandBlock.FINISH)
                     ? roll(note, ContentRegistry.IRON_PLATE.get()) : power(RollPass.ratedW(note.number(0) == 1));

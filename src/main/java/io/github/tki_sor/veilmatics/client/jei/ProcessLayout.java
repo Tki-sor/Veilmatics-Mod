@@ -57,6 +57,7 @@ enum ProcessLayout {
     WINCH(WinchPlate::sheet, WinchPlate::slots, WinchPlate::new),
     HOIST("crane", CranePlate::slots, CranePlate::new),
     ROPE("ropeway", RopePlate::slots, RopePlate::new),
+    CABLE_FEED(LoaderPlate::paint, LoaderPlate::slots, LoaderPlate::new),
     RAIL_YARD("rail_yard", RailPlate::slots, RailPlate::new),
     CHECK_RAIL("weigh", WeighPlate::slots, WeighPlate::new),
     BELT_SPUR("spur", SpurPlate::slots, SpurPlate::new),
@@ -160,6 +161,7 @@ enum ProcessLayout {
             case "warehousing/ropeway" -> ROPE;
             case "warehousing/rail_yard" -> RAIL_YARD;
             case "warehousing/check_rail" -> CHECK_RAIL;
+            case "warehousing/cable_feed" -> CABLE_FEED;
             case "warehousing/belt_spur" -> BELT_SPUR;
             case "warehousing/courier" -> PRISM;
             case "warehousing/swing_picker" -> PICKER;

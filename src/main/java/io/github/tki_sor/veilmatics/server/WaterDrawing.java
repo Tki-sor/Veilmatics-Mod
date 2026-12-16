@@ -5,6 +5,7 @@ import io.github.tki_sor.veilmatics.server.ModuleDrawing.Part;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.ModuleSpan;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
+import io.github.tki_sor.veilmatics.simulation.HotBlast;
 import io.github.tki_sor.veilmatics.simulation.RainDeck;
 import io.github.tki_sor.veilmatics.simulation.ReserveValve;
 import io.github.tki_sor.veilmatics.simulation.Thermopile;
@@ -109,6 +110,8 @@ final class WaterDrawing {
         int rate = switch (block) {
             case ElectricWorkshopBlock cell ->
                     ProcessWater.ELECTROLYSIS_MB * WaterSketch.MINUTE / Electrical.workshopTicks(false);
+            case BlastFoundryBlock hearth ->
+                    HotBlast.WATER_MB * BlastModules.plan(state, part.note()).perMinute();
             case RiffleBlock tray -> RiffleBlock.WASH_MB * WaterSketch.MINUTE / RiffleBlock.CYCLE;
             case SteamGeneratorBlock boiler ->
                     Electrical.STEAM_W * 60 * ProcessWater.STEAM_MB / Electrical.STEAM_BATCH_J;

@@ -1,0 +1,204 @@
+package io.github.tki_sor.veilmatics.gametest;
+
+import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.*;
+import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.*;
+
+import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.server.EnergyBuffer;
+import io.github.tki_sor.veilmatics.server.BlastFoundryBlock;
+import io.github.tki_sor.veilmatics.server.BlastSectionBlock;
+import io.github.tki_sor.veilmatics.server.ProcessBuffer;
+import io.github.tki_sor.veilmatics.simulation.HotBlast;
+import io.github.tki_sor.veilmatics.server.SteamGeneratorBlock;
+import io.github.tki_sor.veilmatics.server.TransportBlock;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.TestData;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.registries.RegisterEvent;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
+
+/// Real coal, water and metered electricity. No smelter result is fabricated by the test.
+@EventBusSubscriber(modid = Veilmatics.MOD_ID)
+public final class HotBlastGameTests {
+    private static final Identifier STACK = id("blast_charge"), BLOCK = id("blast_interlocks"), BELTS = id("blast_belts");
+    private static final BlockPos CELL = new BlockPos(6, 1, 5);
+    private static final BlockPos BOILER = CELL.below().west(2);
+    private HotBlastGameTests() {}
+
+    private static Identifier id(String path) {
+        return Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, path);
+    }
+
+    @SubscribeEvent public static void functions(RegisterEvent event) {
+        event.register(Registries.TEST_FUNCTION, r -> {
+            r.register(STACK, HotBlastGameTests::stack);
+            r.register(BELTS, HotBlastGameTests::belts);
+            r.register(BLOCK, HotBlastGameTests::pause);
+        });
+    }
+
+    @SubscribeEvent public static void tests(RegisterGameTestsEvent event) {
+        var group = event.registerEnvironment(STACK);
+        for (var id : List.of(STACK, BLOCK, BELTS)) {
+            var data = new TestData<>(group, id("workshop_test"), 560, 0, true);
+            event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
+        }
+    }
+
+    private static void set(GameTestHelper t, int courses, int sample, boolean low) {
+        t.setBlock(BOILER, STEAM_GENERATOR.get().defaultBlockState()
+                .setValue(SteamGeneratorBlock.FACING, Direction.EAST).setValue(SteamGeneratorBlock.CHARGE, 7));
+        t.setBlock(BOILER.east(), POWER_CABLE.get());
+        t.setBlock(CELL.below(), POWER_CABLE.get());
+        t.setBlock(CELL, BLAST_FOUNDRY.get().defaultBlockState()
+                .setValue(BlastFoundryBlock.FACING, Direction.NORTH)
+                .setValue(BlastFoundryBlock.ORE, sample).setValue(BlastFoundryBlock.GENTLE, low));
+        for (int i = 1; i <= courses; ++i) section(t, i);
+    }
+
+    private static void section(GameTestHelper t, int height) {
+        var state = BLAST_SECTION.get().preview(t.getLevel(), t.absolutePos(CELL.above(height)));
+        t.assertTrue(state != null && state.getValue(BlastSectionBlock.COURSE) == height, "连续炉节");
+        t.setBlock(CELL.above(height), state);
+    }
+
+    private static BarrelBlockEntity store(GameTestHelper t, BlockPos p) {
+        t.setBlock(p, Blocks.BARREL);
+        return t.getBlockEntity(p, BarrelBlockEntity.class);
+    }
+
+    private static void feed(GameTestHelper t, int amount) {
+        var socket = t.getLevel().getCapability(Capabilities.Fluid.BLOCK, t.absolutePos(CELL), Direction.WEST);
+        t.assertTrue(socket != null, "水口真实连接");
+        try (var tx = Transaction.openRoot()) {
+            t.assertValueEqual(socket.insert(0, FluidResource.of(Fluids.WATER), amount, tx), amount, "水入机内");
+            tx.commit();
+        }
+    }
+
+    private static void belt(GameTestHelper t, Direction side, Direction walk) {
+        t.setBlock(CELL.relative(side), BELT.get().defaultBlockState().setValue(TransportBlock.FACING, walk));
+    }
+
+    private static void paid(GameTestHelper t, int strokes, int water) {
+        var level = t.getLevel();
+        var bed = t.getBlockEntity(CELL, ProcessBuffer.class);
+        int source = EnergyBuffer.storedJ(level, t.absolutePos(BOILER), t.getBlockState(BOILER));
+        t.assertValueEqual(source + bed.joules() + strokes * HotBlast.WORK_J, 28_000, "高炉与供电端总能量守恒");
+        t.assertValueEqual(bed.waterMb(), water, "每次实际出货扣水");
+    }
+
+    private static void stack(GameTestHelper t) {
+        set(t, 1, 0, false);
+        var cap = store(t, CELL.above(2));
+        var bin = store(t, CELL.south());
+        var fuel = store(t, CELL.east());
+        var out = store(t, CELL.north());
+        cap.setItem(0, new ItemStack(Items.RAW_COPPER));
+        fuel.setItem(0, new ItemStack(Items.CHARCOAL, 2));
+        feed(t, 2500);
+        t.startSequence().thenExecuteAfter(54, () -> {
+            t.assertTrue(cap.isEmpty() && fuel.countItem(Items.CHARCOAL) == 1, "上炉口重力给料，首次点火");
+            t.assertValueEqual(out.countItem(Items.COPPER_INGOT), 1, "第一锭");
+            paid(t, 1, 2375);
+            var level = t.getLevel();
+            var pos = t.absolutePos(CELL);
+            var bed = t.getBlockEntity(CELL, ProcessBuffer.class);
+            var saved = bed.saveWithFullMetadata(level.registryAccess());
+            var restored = BlockEntity.loadStatic(pos, level.getBlockState(pos), saved, level.registryAccess());
+            t.assertTrue(restored instanceof ProcessBuffer, "炉身存取");
+            level.setBlockEntity(restored);
+            t.setBlock(CELL.above(2), Blocks.AIR);
+            section(t, 2);
+            section(t, 3);
+            t.assertTrue(!t.getBlockState(CELL.above()).getValue(BlastSectionBlock.CROWN), "顶环上移");
+            t.assertTrue(BLAST_SECTION.get().preview(level, pos.above(4)) == null, "不能加第四段");
+            bin.setItem(0, new ItemStack(Items.RAW_IRON, 7));
+        }).thenExecuteAfter(88, () -> {
+            t.assertValueEqual(out.countItem(Items.IRON_INGOT), 7, "升炉后余火只供七锭");
+            t.assertValueEqual(fuel.countItem(Items.CHARCOAL), 1, "不提前点火");
+            paid(t, 8, 1500);
+            bin.setItem(0, new ItemStack(Items.RAW_IRON, 12));
+        }).thenExecuteAfter(132, () -> {
+            t.assertTrue(fuel.isEmpty() && bin.isEmpty(), "第二份木炭按三段结算");
+            t.assertValueEqual(out.countItem(Items.IRON_INGOT), 19, "七锭加十二锭");
+            paid(t, 20, 0);
+        }).thenSucceed();
+    }
+
+    private static void pause(GameTestHelper t) {
+        set(t, 0, 2, true);
+        var inlet = store(t, CELL.south());
+        var coal = store(t, CELL.east());
+        var out = store(t, CELL.north());
+        for (int i = 0; i < out.getContainerSize(); ++i) out.setItem(i, new ItemStack(Items.STONE, 64));
+        inlet.setItem(0, new ItemStack(Items.RAW_IRON));
+        inlet.setItem(1, new ItemStack(Items.RAW_COPPER));
+        coal.setItem(0, new ItemStack(Items.COAL));
+        feed(t, 124);
+        t.startSequence().thenExecuteAfter(23, () -> {
+            t.assertValueEqual(t.getBlockEntity(CELL, ProcessBuffer.class).mode(), ProcessBuffer.IDLE, "缺蓄热节");
+            section(t, 1);
+            section(t, 2);
+            section(t, 3);
+        }).thenExecuteAfter(20, () -> {
+            var bed = t.getBlockEntity(CELL, ProcessBuffer.class);
+            t.assertTrue(bed.mode() == ProcessBuffer.DRY && bed.faultPort() == WATER, "少一毫桶不能工作");
+            feed(t, 1);
+        }).thenExecuteAfter(20, () -> {
+            var bed = t.getBlockEntity(CELL, ProcessBuffer.class);
+            t.assertTrue(bed.mode() == ProcessBuffer.JAMMED && bed.faultPort() == PRODUCT, "成品口堵塞");
+            t.assertTrue(bed.joules() == 0 && !coal.isEmpty(), "未点火也未扣电");
+            t.setBlock(CELL.west(), Blocks.REDSTONE_BLOCK);
+            out.clearContent();
+        }).thenExecuteAfter(20, () -> {
+            paid(t, 0, 125);
+            t.assertTrue(t.getBlockEntity(CELL, ProcessBuffer.class).mode() == ProcessBuffer.PAUSED, "红石停机");
+            t.setBlock(CELL.west(), Blocks.AIR);
+        }).thenExecuteAfter(20, () -> {
+            var bed = t.getBlockEntity(CELL, ProcessBuffer.class);
+            t.assertTrue(bed.joules() > 0 && bed.joules() < HotBlast.WORK_J && out.isEmpty(), "低功率挡逐步蓄电");
+            t.assertTrue(!coal.isEmpty(), "电能不足不预扣燃料");
+            paid(t, 0, 125);
+        }).thenExecuteAfter(46, () -> {
+            t.assertTrue(coal.isEmpty() && inlet.countItem(Items.RAW_IRON) == 1, "保留异种矿");
+            t.assertValueEqual(out.countItem(Items.COPPER_INGOT), 1, "选矿后自动复工");
+            paid(t, 1, 0);
+        }).thenSucceed();
+    }
+
+    private static void belts(GameTestHelper t) {
+        set(t, 2, 1, false);
+        var bin = store(t, CELL.south(2));
+        var coal = store(t, CELL.east(2));
+        var out = store(t, CELL.north(2));
+        belt(t, Direction.SOUTH, Direction.NORTH);
+        belt(t, Direction.EAST, Direction.WEST);
+        belt(t, Direction.NORTH, Direction.NORTH);
+        bin.setItem(0, new ItemStack(Items.RAW_IRON, 10));
+        coal.setItem(0, new ItemStack(Items.COAL));
+        feed(t, 1250);
+        t.startSequence().thenExecuteAfter(390, () -> {
+            t.assertTrue(coal.isEmpty() && bin.isEmpty(), "独立燃料与进矿带");
+            t.assertValueEqual(out.countItem(Items.IRON_INGOT), 10, "二层一煤炼十锭");
+            paid(t, 10, 0);
+        }).thenSucceed();
+    }
+}

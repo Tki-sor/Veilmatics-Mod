@@ -7,6 +7,7 @@ import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
 import io.github.tki_sor.veilmatics.server.MachinePortsMenu;
 import io.github.tki_sor.veilmatics.server.PortStencil;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
+import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -26,7 +27,13 @@ final class ForgingBench {
     static @Nullable Role target(@Nullable PortStencil type, double x, double y) {
         if (x < 4 || x >= 200 || y < 4 || y >= 118) return null;
         if (type == PortStencil.CONDENSER || type == PortStencil.THERMO) return TwinWells.target(type,x,y);
-        if (type == PortStencil.RIFFLE) {
+        if (type == PortStencil.BLAST) {
+            if (y >= 98) return Role.POWER;
+            if (y < 20) return null;
+            if (x < 35) return Role.WATER;
+            if (x < 73) return y < 57 ? Role.FEED : Role.FUEL;
+            if (x >= 133) return Role.PRODUCT;
+        } else if (type == PortStencil.RIFFLE) {
             if (y >= 98) return Role.POWER;
             if (y < 20) return null;
             if (x < 35) return Role.WATER;
@@ -85,11 +92,23 @@ final class ForgingBench {
             result.add(Component.translatable("machine_ports.veilmatics.actual", power(menu.watts())));
             result.add(Component.translatable("machine_ports.veilmatics.demand", power(menu.demandW())));
             result.add(line("debit", energy(menu.storedJ()), energy(cost)));
-            result.add(line("period", duration(ticks / 20d)));
+            if (ticks > 0) result.add(line("period", duration(ticks / 20d)));
         }
         for (Component detail : extra) result.add(detail);
         result.add(line("inspect").copy().withColor(SILVER));
         return result;
+    }
+
+    static void glass(GuiGraphicsExtractor g, int wet, int cost) {
+        int h = Math.clamp((48 * wet + ProcessWater.CAPACITY_MB - 1) / ProcessWater.CAPACITY_MB, 0, 48);
+        if (h > 0) {
+            g.fill(11, 79 - h, 27, 79, 0xff24768f);
+            g.fill(13, 79 - h, 15, 79, 0xff529faf);
+            g.fill(11, 79 - h, 27, 80 - h, WATER);
+        }
+        for (int i = 0; i < 16; i++)
+            g.fill(i % 4 == 3 ? 21 : 24, 76 - 3 * i, 27, 77 - 3 * i, 0xff9dbec3);
+        text(g, Component.literal(volume(wet)), 31, 85, 48, wet < cost ? RED : WATER);
     }
 
     static void gate(GuiGraphicsExtractor g, int x, int y, boolean jammed, boolean paid, double time) {

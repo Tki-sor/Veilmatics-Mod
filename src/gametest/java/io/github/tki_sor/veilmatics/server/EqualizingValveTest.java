@@ -92,6 +92,13 @@ public final class EqualizingValveTest {
         level.setBlockAndUpdate(meterPos, DOSE_METER.get().defaultBlockState().setValue(DoseMeterBlock.FACING, NORTH));
         var meter = (DoseMeter) level.getBlockEntity(meterPos);
 
+        var route = EqualizerRoute.survey(level, shoe, DOWN);
+        t.assertTrue(route.joined() && route.span() == 5 && route.drop() == 2 && route.along() == EAST,
+                "bottom line dimensions");
+        t.assertValueEqual(route.first().pos(), a, "first tank");
+        t.assertValueEqual(route.second().pos(), b, "second tank");
+        t.assertValueEqual(EqualizerRoute.survey(level, shoe, UP).fault(), EqualizerRoute.Fault.PIPE,
+                "nothing to clip to above");
         for (int i = 0; i < 6; i++) EQUALIZING_VALVE.get().readStatus(level, shoe, body);
         t.assertValueEqual(left.stock(level), 24001, "a probe cannot draw water");
         t.assertValueEqual(meter.total(false), 0L, "a probe cannot turn a register");
@@ -101,6 +108,9 @@ public final class EqualizingValveTest {
         t.assertValueEqual(meter.total(false), 500L, "count one pipe once");
 
         level.setBlockAndUpdate(shoe.east(), body);
+        var duplicate = EqualizerRoute.survey(level, shoe, DOWN);
+        t.assertValueEqual(duplicate.fault(), EqualizerRoute.Fault.DUPLICATE, "duplicate fitting");
+        t.assertValueEqual(duplicate.obstruction(), shoe.east(), "point to the other clamp");
         t.assertValueEqual(stroke(level, shoe), Mode.DUPLICATE, "two valves must not double the rate");
         t.assertValueEqual(stroke(level, shoe.east()), Mode.DUPLICATE, "both refuse");
         level.removeBlock(shoe.east(), false);
@@ -113,6 +123,9 @@ public final class EqualizingValveTest {
         var cut = b.below();
         level.setBlockAndUpdate(cut, level.getBlockState(cut)
                 .setValue(FluidPipeBlock.JOINT, FluidPipeBlock.Joint.SKIP_UP));
+        var capped = EqualizerRoute.survey(level, shoe, DOWN);
+        t.assertValueEqual(capped.fault(), EqualizerRoute.Fault.RISER, "closed vertical bore");
+        t.assertValueEqual(capped.obstruction(), cut, "stop the ruler at the cap");
         t.assertValueEqual(stroke(level, shoe), Mode.UNPAIRED, "capped riser");
         level.removeBlock(cut, false);
         t.assertValueEqual(stroke(level, shoe), Mode.UNPAIRED, "cut pipe");
@@ -148,6 +161,9 @@ public final class EqualizingValveTest {
         pipe(level, Set.of(c.south(), c.south(2)));
         var clip = c.south().east();
         level.setBlockAndUpdate(clip, body.setValue(FACING, WEST));
+        var sides = EqualizerRoute.survey(level, clip, WEST);
+        t.assertTrue(sides.joined() && sides.span() == 3 && sides.drop() == 0 && sides.along() == SOUTH,
+                "side line dimensions");
         t.assertValueEqual(stroke(level, clip), Mode.SOUTH, "side socket");
         t.assertValueEqual(stroke(level, clip), Mode.LIMIT, "half-height rim");
         t.assertValueEqual(north.stock(level), 8000, "at the lip");

@@ -10,6 +10,8 @@ import io.github.tki_sor.veilmatics.server.RopewayStationEntity;
 import io.github.tki_sor.veilmatics.simulation.FreightSight;
 import io.github.tki_sor.veilmatics.simulation.SuspendedFoot;
 import io.github.tki_sor.veilmatics.simulation.GondolaRig;
+import io.github.tki_sor.veilmatics.simulation.CableFeed;
+import io.github.tki_sor.veilmatics.simulation.ConveyorMotion;
 import io.github.tki_sor.veilmatics.simulation.RopeSpan;
 import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -52,7 +54,7 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
         final ItemStackRenderState item = new ItemStackRenderState();
         RopeSpan span;
         float yaw, x, y, z, arm, ceiling;
-        float mast, angle, drop, takeUp;
+        float mast, angle, drop, takeUp, loading, entryY, entryPitch, entryScale, entrySeat;
         double eyeX, eyeY, eyeZ;
         GondolaRig.Mount load;
         int latch;
@@ -171,6 +173,16 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
                 s.detail ? payload.getCount() : 1);
         if (mount.layers() == 0) return;
         s.load = mount;
+        s.loading = station.dockedAt() < 0 || WorkshopMotion.reduced()
+                ? 1 : CableFeed.slide(now - station.dockedAt(), sub);
+        if (s.loading < 1) {
+            s.entryY = CableFeed.stepUp(s.loading, station.trayCount());
+            double w = box.maxX - box.minX, h = box.maxY - box.minY, d = box.maxZ - box.minZ;
+            boolean flat = ConveyorMotion.laidFlat(w,h,d);
+            s.entryPitch = flat ? 0 : -90;
+            s.entryScale = (float) Math.min(9, CableFeed.TRAY / Math.max(w, flat ? d : h));
+            s.entrySeat = (float) (flat ? h : d) * .5F;
+        }
         s.cy = (box.minY + box.maxY) * -.5;
         s.cx = (box.minX + box.maxX) * -.5;
         s.cz = (box.minZ + box.maxZ) * -.5;
@@ -210,13 +222,25 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
             out.submitCustomGeometry(poses, metal, (p, mesh) -> cage(s,p,mesh));
             if (s.load != null) {
                 var load = s.load;
-                poses.translate(0, load.seat(), 0);
-                poses.rotateDegrees(Axis.YP, 90);
-                poses.rotateDegrees(Axis.XP, load.pitch());
-                poses.scale(load.scale(), load.scale(), load.scale());
+                float size = load.scale();
+                if (s.loading < 1) {
+                    // One owner. The station draws this very stack from
+                    // the pan through the open roller throat during dwell.
+                    float t = s.loading, clear = CableFeed.lane(t);
+                    size = s.entryScale * (1-clear) + size * clear;
+                    float centre = s.entrySeat * size * (1-clear) + (load.seat()+9.94F) * clear;
+                    poses.translate(s.x*(clear-1), s.entryY + centre - s.y + s.drop, -16*(1-t)-s.z);
+                    poses.rotateDegrees(Axis.YP, 90*clear);
+                    poses.rotateDegrees(Axis.XP, s.entryPitch*(1-clear) + load.pitch()*clear);
+                } else {
+                    poses.translate(0, load.seat(), 0);
+                    poses.rotateDegrees(Axis.YP, 90);
+                    poses.rotateDegrees(Axis.XP, load.pitch());
+                }
+                poses.scale(size,size,size);
                 for (int i = 0; i < load.layers(); i++) {
                     poses.pushPose();
-                    poses.translate(s.cx, s.cy, s.cz + load.centre(i));
+                    poses.translate(s.cx, s.cy, s.cz + load.centre(i)*s.loading);
                     s.item.submit(poses, out, s.cabinLight, OverlayTexture.NO_OVERLAY, 0);
                     poses.popPose();
                 }

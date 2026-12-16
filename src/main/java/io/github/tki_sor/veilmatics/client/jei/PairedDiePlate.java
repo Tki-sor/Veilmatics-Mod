@@ -26,7 +26,7 @@ import net.minecraft.world.item.Items;
 /// does not speed that press up. The operator can reroute each inlet and
 /// compare one and two workstations without touching a real inventory.
 final class PairedDiePlate extends ProcessPlate {
-    private static final int PLATES = 0, COPPER = 1, CELLS = 2, OUTLET = 3, FOLLOW = 4;
+    private static final int PLATES = 0, COPPER = 1, CELLS = 2, OUTLET = 3, FOLLOW = 4, ARM_LESSON = 5;
     private static final String[] STATIONS = {"arm", "bed", "die"};
     private static final String[] MATERIALS = {"ingots", "sheets", "shaft"};
     private static final int[] KEYS = {4, 71, 133}, WIDTH = {65, 60, 67};
@@ -72,6 +72,7 @@ final class PairedDiePlate extends ProcessPlate {
 
     @Override int keyAt(double x, double y) {
         // The selector sits below the genuine JEI result, never over its slot.
+        if (x >= 26 && x < 73 && y >= 44 && y < 69 && run().usesArm()) return ARM_LESSON;
         if (x >= 154 && x < 201 && y >= 70 && y < 89) return OUTLET;
         if (x >= 146 && x < 180 && y >= 42 && y < 68 && run().outlet() == TrayRun.Outlet.SPLIT) return FOLLOW;
         if (y >= 92 && y < 110) for (int i = 0; i < KEYS.length; i++)
@@ -87,6 +88,10 @@ final class PairedDiePlate extends ProcessPlate {
             case COPPER -> p.settingAt(key, row.fastCopper() ? 0 : 1);
             case CELLS -> p.settingAt(key, row.paired() ? 0 : 1);
             case OUTLET -> p.settingAt(key, row.nextOutlet());
+            case ARM_LESSON -> {
+                MachineBook.open(Machine.WAREHOUSING.recipeId("swing_picker"), page -> page.selectUpgrade(row.rotary()));
+                return;
+            }
             case FOLLOW -> {
                 MachineBook.open(Machine.WAREHOUSING.recipeId("outfeed"));
                 return;
@@ -155,6 +160,10 @@ final class PairedDiePlate extends ProcessPlate {
                 if (r.outlet() == TrayRun.Outlet.SPLIT) tip.add(label("see.split"));
                 tip.add(label("switch.out"));
             }
+            case ARM_LESSON -> {
+                tip.add(label(r.rotary() ? "grip_twin" : "grip"));
+                tip.add(label("see.arm"));
+            }
             case FOLLOW -> {
                 tip.add(label("to.split"));
                 tip.add(label("see.split"));
@@ -166,7 +175,7 @@ final class PairedDiePlate extends ProcessPlate {
                 } else if (x < 155) {
                     tip.add(label("draw", EngineeringUnits.power(r.connectedW()), EngineeringUnits.power(r.meanW())));
                     tip.add(label("cost", EngineeringUnits.energy(r.joules())));
-                    tip.add(label(r.usesArm() ? "grip" : "bypass"));
+                    tip.add(label(!r.usesArm() ? "bypass" : r.rotary() ? "grip_twin" : "grip"));
                 } else {
                     tip.add(label("yield", r.trays(), r.capacity()));
                     tip.add(label("warm", dial().period()));
@@ -190,6 +199,7 @@ final class PairedDiePlate extends ProcessPlate {
         boolean slide = r.bottleneck() == TrayRun.Limit.SLIDE;
         if (overKey(OUTLET)) g.fill(154, 70, 201, 89, 0xFF355253);
         TrayCutaway.destination(g, r.outlet(), slide ? GOLD : overKey(OUTLET) ? PAPER : MINT);
+        if (overKey(ARM_LESSON)) g.fill(28, 68, 72, 69, PAPER);
         if (overKey(FOLLOW)) g.fill(146, 66, 179, 67, PAPER);
         text(g, view.period(), 184, 76, 30, slide ? GOLD : PAPER);
         text(g, r.paired() ? STEP : OFF, 94, 77, 29, r.paired() ? SILVER : 0xFF6F828A);

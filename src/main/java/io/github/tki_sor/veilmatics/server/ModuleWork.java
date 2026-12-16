@@ -27,10 +27,12 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.common.util.BlockSnapshot;
 import net.neoforged.neoforge.event.EventHooks;
+import org.jspecify.annotations.Nullable;
 
 /// A single-use service order on a surveyed worksite, never a stored plan.
 /// This object and the inventory snapshots live on the server stack only.
@@ -74,6 +76,28 @@ final class ModuleWork {
             throw new ModuleDrawing.Refused(ModuleIssue.CHANGED, origin);
     }
 
+    /// Fit only a pair that can actually alternate. Corner and vertical
+    /// routes remain exactly as surveyed and do not cost a gripper.
+    private @Nullable BooleanProperty fitting(ModuleDrawing.Part part) {
+        var state = part.shape();
+        var block = state.getBlock();
+        if (ask.job() == Job.GRIPPERS) {
+            var ports = part.ports();
+            return block instanceof PickerArmBlock && ports != null
+                    && PickerArmBlock.inline(state.setValue(PickerArmBlock.ROTARY, true), ports)
+                    ? PickerArmBlock.ROTARY : null;
+        }
+        if (ask.job() != Job.DRIVES) return null;
+        if (block instanceof MechanicalPressBlock) return MechanicalPressBlock.UPGRADED;
+        return block instanceof TransportBlock.Belt || block instanceof TransportBlock.Splitter
+                ? TransportBlock.UPGRADED : null;
+    }
+
+    private boolean parked(BlockPos pos, BlockState state) {
+        return world.getBlockEntity(pos) instanceof PickerArmEntity arm && arm.active(world)
+                && arm.getBlockState() == state && arm.stowed(world.getGameTime());
+    }
+
     Quote evaluate() {
         if (!authorised()) return answer(DENIED, origin);
         recheck();
@@ -85,10 +109,9 @@ final class ModuleWork {
             var pos = origin.offset(part.offset());
             var state = world.getBlockState(pos);
             var block = state.getBlock();
-            if (!recover && !(block instanceof TransportBlock.Belt || block instanceof TransportBlock.Splitter
-                    || block instanceof MechanicalPressBlock)) continue;
-            var drive = block instanceof MechanicalPressBlock ? MechanicalPressBlock.UPGRADED : TransportBlock.UPGRADED;
-            if (!recover && state.getValue(drive)) {
+            var drive = fitting(part);
+            if (!recover && drive == null) continue;
+            if (drive != null && state.getValue(drive)) {
                 fitted++;
                 continue;
             }
@@ -104,8 +127,11 @@ final class ModuleWork {
                     if (!included.contains(other)) edge.add(other);
                 }
                 changes.put(pos, new Change(state, Blocks.AIR.defaultBlockState()));
-            } else {
-                if (block instanceof MechanicalPressBlock) {
+            } else if (drive != null) {
+                if (block instanceof PickerArmBlock) {
+                    if (!parked(pos, state)) return answer(BUSY, pos);
+                    additions.merge(ContentRegistry.ROTARY_GRIPPER.get(), 1, Integer::sum);
+                } else if (block instanceof MechanicalPressBlock) {
                     if (state.getValue(MechanicalPressBlock.PROGRESS) != PressRule.EMPTY) return answer(BUSY, pos);
                     additions.merge(ContentRegistry.MOON_STEEL.get(), 1, Integer::sum);
                 } else {
@@ -189,6 +215,17 @@ final class ModuleWork {
             for (var entry : changes.entrySet())
                 if (world.getBlockState(entry.getKey()) != entry.getValue().after
                         || !ModuleDrawing.accessible(worker, entry.getKey())) return answer(CHANGED,entry.getKey());
+            if (ask.job() == Job.GRIPPERS) {
+                // A placement listener may have changed roles or started a
+                // transfer without changing the block's visible state.
+                for (var part : sheet.parts) {
+                    var pos = origin.offset(part.offset());
+                    var change = changes.get(pos);
+                    if (change != null && (!parked(pos, change.after)
+                            || !MachinePorts.resolve(world, pos, change.after).equals(part.ports())))
+                        return answer(CHANGED, pos);
+                }
+            }
             if (returns == null ? !stock.pay(worker) : !returns.deliver(worker)) return answer(CHANGED,origin);
             committed = true;
         } finally {
@@ -210,6 +247,12 @@ final class ModuleWork {
                 MachinePorts.removed(world, pos);
                 state.affectNeighborsAfterRemoval(world, pos, false);
             } else {
+                // No clock, sync, delivery or comparator callback before
+                // every site passed protection and the part bill was paid.
+                if (state.getBlock() instanceof PickerArmBlock
+                        && world.getBlockState(pos).getValueOrElse(PickerArmBlock.ROTARY, false)
+                        && world.getBlockEntity(pos) instanceof PickerArmEntity arm && arm.active(world))
+                    arm.reseat(world);
                 if (state.getBlock() instanceof MechanicalPressBlock) plates = true;
                 if (state.getBlock() instanceof TransportBlock.Belt) belts = true;
             }

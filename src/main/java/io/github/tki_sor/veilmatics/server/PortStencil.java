@@ -54,7 +54,9 @@ public enum PortStencil {
     CRANK("steam_engine", port(HEAT_IN,SOUTH), port(SHAFT,NORTH)),
     LOCATOR("locator_table", port(FEED,SOUTH), port(REAGENT,WEST), port(MEDIUM,EAST),
             port(PRODUCT,NORTH), port(POWER,DOWN)),
-    TWIN("twin_outfeed", port(FEED,SOUTH), port(PRODUCT,WEST), port(BYPRODUCT,EAST));
+    TWIN("twin_outfeed", port(FEED,SOUTH), port(PRODUCT,WEST), port(BYPRODUCT,EAST)),
+    BLAST("blast_foundry", port(FEED,SOUTH), port(FUEL,EAST), port(PRODUCT,NORTH),
+            port(WATER,WEST), port(POWER,DOWN));
 
     private record Port(Role role,Direction side) {}
     private static Port port(Role role, Direction side) { return new Port(role,side); }

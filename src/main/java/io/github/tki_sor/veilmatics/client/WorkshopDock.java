@@ -46,13 +46,15 @@ public final class WorkshopDock {
             boolean editable = !WorkshopPlan.confirmed() && !mc.player.isSpectator()
                     && mc.player.getMainHandItem().getItem() instanceof BlockItem;
             boolean started = WorkshopPlan.anchorCount() > 0;
+            if (BeltTurnDraft.submitted() && (this == FLIP || this == BACK || this == CANCEL)) return false;
             return switch (this) {
-                case PIN -> editable && (placing || WorkshopPlan.anchorCount() < BuildRoute.MAX_CELLS)
+                case PIN -> editable && !BeltTurnDraft.active() && (placing || WorkshopPlan.anchorCount() < BuildRoute.MAX_CELLS)
                         && CameraController.projectionReady();
-                case BEND -> editable && !RunwayDraft.active() && (!WorkshopPlan.belt() || BeltDrawing.single()
+                case BEND -> editable && !BeltTurnDraft.active() && !RunwayDraft.active() && (!WorkshopPlan.belt() || BeltDrawing.single()
                         || WorkshopPlan.canBend() || WorkshopPlan.bridgeKey());
-                case FLIP -> editable && WorkshopPlan.belt() && WorkshopPlan.anchorCount() > 1;
-                case LATCH -> editable && WorkshopPlan.belt() && started;
+                case FLIP -> editable && WorkshopPlan.belt() && (WorkshopPlan.anchorCount() > 1
+                        || WorkshopPlan.turnCandidate() || BeltTurnDraft.active());
+                case LATCH -> editable && WorkshopPlan.belt() && started && !BeltTurnDraft.active();
                 case LESS -> editable && (CanopyDraft.active() ? CanopyDraft.wide()
                         : !WorkshopPlan.fixedSpacing() && WorkshopPlan.spacing() > 1);
                 case MORE -> editable && (CanopyDraft.active() ? !CanopyDraft.wide()
@@ -60,6 +62,7 @@ public final class WorkshopDock {
                 case BUILD -> started && (!RunwayDraft.active() || RunwayDraft.ready())
                         && (!CanopyDraft.active() || CanopyDraft.ready())
                         && (!RollDraft.active() || RollDraft.ready())
+                        && (!BeltTurnDraft.active() || BeltTurnDraft.ready())
                         && !WorkshopPlan.invalidBelt() && !WorkshopPlan.invalidPipe() && !WorkshopPlan.overflow() && !WorkshopPlan.running()
                         && !WorkshopPlan.waiting() && (!WorkshopPlan.awaitingRefill() || WorkshopPlan.trayAmount() > 0)
                         && !WorkshopPlan.turned() && CameraController.projectionReady();

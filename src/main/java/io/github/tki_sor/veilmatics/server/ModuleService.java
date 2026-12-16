@@ -15,7 +15,15 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 /// can be serviced. Shelf drawings and prospective copies have no authority.
 public final class ModuleService {
     private ModuleService() {}
-    public enum Job { DRIVES, RECOVER }
+    public enum Job {
+        DRIVES, RECOVER, GRIPPERS;
+
+        private static final Job[] ALL = values();
+        private static Job decode(int id) {
+            if (id < 0 || id >= ALL.length) throw new IllegalArgumentException("Unknown service operation");
+            return ALL[id];
+        }
+    }
 
     public enum Result {
         READY, DONE, REDRAW, CHANGED, DENIED, RANGE, BUSY, ATTACHED, NO_ROOM, SHORT, FINISHED;
@@ -29,7 +37,7 @@ public final class ModuleService {
         static final Type<Ask> TYPE = new Type<>(ModuleNet.id("module_order"));
         static final StreamCodec<ByteBuf, Ask> CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, Ask::serial, ByteBufCodecs.VAR_LONG, Ask::ticket,
-                ByteBufCodecs.VAR_INT.map(n -> Job.values()[n], Job::ordinal), Ask::job,
+                ByteBufCodecs.VAR_INT.map(Job::decode, Job::ordinal), Ask::job,
                 ByteBufCodecs.VAR_INT, Ask::accept, Ask::new);
         @Override public Type<Ask> type() { return TYPE; }
     }

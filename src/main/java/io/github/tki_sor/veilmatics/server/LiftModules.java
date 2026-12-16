@@ -20,7 +20,7 @@ import org.jspecify.annotations.Nullable;
 final class LiftModules implements ModuleRule {
     @Override public boolean matches(BlockState state) {
         var block = state.getBlock();
-        return block instanceof RopeTurnBlock || block instanceof RopewayStationBlock || block instanceof RopeMastBlock
+        return block instanceof RopeLoaderBlock || block instanceof RopeTurnBlock || block instanceof RopewayStationBlock || block instanceof RopeMastBlock
                 || block instanceof BridgeCraneBlock
                 || block instanceof CraneRailBlock || block instanceof CraneStopBlock || block instanceof CraneIndexerBlock
                 || block instanceof TransportBlock.Lift || block instanceof LandingHeadBlock;
@@ -30,12 +30,14 @@ final class LiftModules implements ModuleRule {
         // Drop the arrival pulse, derive buffers after turning, and leave
         // both moving inventories in the world where the drawing was made.
         return ModuleRule.keep(live, BridgeCraneBlock.FACING, CraneRailBlock.AXIS, CraneStopBlock.SOURCE,
-                CraneStopBlock.DROP, CraneIndexerBlock.POLICY);
+                CraneStopBlock.DROP, CraneIndexerBlock.POLICY, RopeLoaderBlock.LOT);
     }
 
     @Override public boolean complete(Source source) {
         var block = source.live().getBlock();
         if (block instanceof CraneRailBlock || block instanceof TransportBlock.Lift) return true;
+        if (block instanceof RopeLoaderBlock)
+            return TransportBlockEntity.present(source.level(), source.pos()) instanceof RopeLoaderEntity;
         if (block instanceof RopeTurnBlock) {
             var face = source.live().getValue(RopeTurnBlock.FACING);
             return source.inside(source.pos().above()) && source.inside(source.pos().relative(face))
@@ -95,6 +97,8 @@ final class LiftModules implements ModuleRule {
             return TransportBlockEntity.present(source.level(), pos) instanceof BridgeCraneEntity crane
                     && crane.parkedForRemoval();
         }
+        if (block instanceof RopeLoaderBlock)
+            return TransportBlockEntity.present(source.level(), pos) instanceof RopeLoaderEntity loader && loader.empty();
         if (block instanceof RopeTurnBlock)
             return TransportBlockEntity.present(source.level(), pos) instanceof RopeTurnEntity tray && tray.empty();
         if (block instanceof CraneIndexerBlock) return !state.getValue(CraneIndexerBlock.TRIP);
@@ -177,6 +181,7 @@ final class LiftModules implements ModuleRule {
     }
 
     @Override public int sockets(BlockState shell, Note note) {
+        if (shell.getBlock() instanceof RopeLoaderBlock) return ModuleRule.bit(shell.getValue(RopeLoaderBlock.FACING));
         if (shell.getBlock() instanceof TransportBlock.Lift)
             return ModuleRule.bit(Direction.DOWN) | ModuleRule.bit(Direction.UP);
         if (shell.getBlock() instanceof LandingHeadBlock) {
@@ -253,6 +258,7 @@ final class LiftModules implements ModuleRule {
                     && next != null && next.getBlock() instanceof RopeTurnBlock
                     && next.getValue(RopeTurnBlock.FACING) == face.getOpposite();
         }
+        if (block instanceof RopeLoaderBlock) return site.note().equals(Note.EMPTY);
         if (block instanceof RopewayStationBlock) return validLink(site);
         if (block instanceof RopeMastBlock) {
             if (!site.note().equals(Note.EMPTY)) return false;
@@ -321,9 +327,31 @@ final class LiftModules implements ModuleRule {
     @Override public int conflict(Site site) {
         var block = site.state().getBlock();
         if (block instanceof TransportBlock.Lift || block instanceof LandingHeadBlock) return liftConflict(site);
+        if (block instanceof RopeLoaderBlock) {
+            // Never attach to a real tray or start consuming a live belt
+            // simply because the drawing ended one cell too early.
+            int mask = 0;
+            var face = site.state().getValue(RopeLoaderBlock.FACING);
+            for (var side : List.of(face, face.getOpposite(), Direction.UP)) {
+                var p = site.pos().relative(side);
+                if (site.inside(p)) continue;
+                var adjacent = PowerCableBlock.loaded(site.level(), p);
+                if (adjacent == null || (side == face ? adjacent.getBlock() instanceof TransportBlock.Belt
+                        : adjacent.getBlock() instanceof RopewayStationBlock)) mask |= ModuleRule.bit(side);
+            }
+            return mask;
+        }
         if (block instanceof RopewayStationBlock && !site.inside(site.pos().below())) {
             var bed = PowerCableBlock.loaded(site.level(), site.pos().below());
-            if (bed == null || bed.getBlock() instanceof RopeTurnBlock) return ModuleRule.bit(Direction.DOWN);
+            if (bed == null || bed.getBlock() instanceof RopeTurnBlock || bed.getBlock() instanceof RopeLoaderBlock) return ModuleRule.bit(Direction.DOWN);
+        }
+        if (block instanceof RopewayStationBlock) {
+            var back = site.state().getValue(RopewayStationBlock.FACING).getOpposite();
+            var p = site.pos().relative(back);
+            if (!site.inside(p)) {
+                var neighbor = PowerCableBlock.loaded(site.level(), p);
+                if (neighbor == null || neighbor.getBlock() instanceof RopeLoaderBlock) return ModuleRule.bit(back);
+            }
         }
         if (!(block instanceof CraneRailBlock || block instanceof BridgeCraneBlock)) return 0;
         int forbidden = 0;

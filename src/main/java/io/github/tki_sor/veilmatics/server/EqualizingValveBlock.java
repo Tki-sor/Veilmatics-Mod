@@ -86,7 +86,7 @@ public final class EqualizingValveBlock extends Block implements PipeFitting.Sup
         return PowerCableBlock.activePosition(level, pos) ? PowerCableBlock.loaded(level, pos) : null;
     }
 
-    private static boolean through(@Nullable BlockState state, Direction face) {
+    static boolean through(@Nullable BlockState state, Direction face) {
         return state != null && state.getBlock() instanceof FluidPipeBlock
                 && FluidPipeBlock.coupled(state, face) && state.getValue(FluidPipeBlock.JOINT).passes(face);
     }
@@ -95,17 +95,11 @@ public final class EqualizingValveBlock extends Block implements PipeFitting.Sup
         return through(state, from) && through(state, to);
     }
 
-    /// A four-way crossing is ambiguous. A tee is fine: take only its
-    /// through leg, never the side outlet to a boiler or another gauge.
-    private static @Nullable Direction positive(@Nullable BlockState pipe) {
-        boolean x = bore(pipe, Direction.WEST, Direction.EAST);
-        boolean z = bore(pipe, Direction.NORTH, Direction.SOUTH);
-        return x == z ? null : x ? Direction.EAST : Direction.SOUTH;
-    }
-
     private record Foot(ProcessBuffer cell, Side side) {
-        static @Nullable Foot of(ServerLevel level, BlockPos pos, BlockState state, Direction back) {
-            if (!(state.getBlock() instanceof SurgeTankBlock) || !FluidPipeBlock.inlet(level, pos, state, back))
+        static @Nullable Foot of(ServerLevel level, BlockPos pos, Direction back) {
+            var state = active(level, pos);
+            if (state == null || !(state.getBlock() instanceof SurgeTankBlock)
+                    || !FluidPipeBlock.inlet(level, pos, state, back))
                 return null;
             var cell = ProcessBuffer.get(level, pos, false);
             if (cell == null || cell.isRemoved()) return null;
@@ -115,49 +109,6 @@ public final class EqualizingValveBlock extends Block implements PipeFitting.Sup
             return new Foot(cell, new Side(total, capacity, ProcessBuffer.valve(level, pos).floorMb()));
         }
         BlockPos pos() { return cell.getBlockPos(); }
-    }
-
-    /// Follow a straight gallery to its first tank or capped elbow. Both
-    /// ends must sit at the same elevation, on the side or facing downward.
-    private static @Nullable Foot scan(ServerLevel level, BlockPos at, Direction along) {
-        Direction back = along.getOpposite();
-        for (int i = 1; i < MAX_SPAN; i++) {
-            at = at.relative(along);
-            var tile = active(level, at);
-            if (tile == null) return null;
-            if (tile.getBlock() instanceof SurgeTankBlock) return Foot.of(level, at, tile, back);
-            if (!through(tile, back)) return null;
-            if (through(tile, Direction.UP)) {
-                for (int h = 1; h <= MAX_DROP; h++) {
-                    var next = at.above(h);
-                    var above = active(level, next);
-                    if (above == null) return null;
-                    if (above.getBlock() instanceof SurgeTankBlock)
-                        return Foot.of(level, next, above, Direction.DOWN);
-                    if (!bore(above, Direction.DOWN, Direction.UP)) return null;
-                }
-                return null;
-            }
-            if (!through(tile, along)) return null;
-        }
-        return null;
-    }
-
-    /// Exactly one mounted clip on this run. Multiple devices must not
-    /// multiply the rated bore, nor override a deliberately closed clip.
-    private static boolean single(ServerLevel level, BlockPos pos, BlockPos start, Direction along, int width) {
-        for (int i = 1; i < width; i++) {
-            var at = start.relative(along, i);
-            for (Direction face : FluidPipeBlock.SIDES) {
-                if (face.getAxis() == along.getAxis()) continue;
-                var next = at.relative(face);
-                if (next.equals(pos)) continue;
-                var state = PowerCableBlock.loaded(level, next);
-                if (state == null || state.getBlock() instanceof EqualizingValveBlock &&
-                        state.getValue(FACING) == face.getOpposite()) return false;
-            }
-        }
-        return true;
     }
 
     private record Reading(Mode mode, @Nullable Direction axis, int a, int b) {
@@ -178,25 +129,22 @@ public final class EqualizingValveBlock extends Block implements PipeFitting.Sup
     private static Reading inspect(ServerLevel level, BlockPos pos, BlockState state, boolean pay) {
         if (state.getValue(MODE) == Mode.SHUT) return new Reading(Mode.SHUT);
         if (!level.isAreaLoaded(pos, 1) || level.hasNeighborSignal(pos)) return new Reading(Mode.PAUSED);
-        Direction mount = state.getValue(FACING);
-        BlockPos at = pos.relative(mount);
-        var tube = active(level, at);
-        Direction along = positive(tube);
-        if (along == null || along.getAxis() == mount.getAxis() || through(tube, Direction.UP))
-            return new Reading(Mode.UNPAIRED);
-        var a = scan(level, at, along.getOpposite());
-        var b = scan(level, at, along);
-        if (a == null || b == null || a.pos().getY() != b.pos().getY()) return new Reading(Mode.UNPAIRED);
-        int span = a.pos().distManhattan(b.pos());
-        int drop = a.pos().getY() - at.getY();
-        if (span > MAX_SPAN) return new Reading(Mode.UNPAIRED);
+        var route = EqualizerRoute.survey(level, pos, state.getValue(FACING));
+        if (!route.joined()) return new Reading(switch (route.fault()) {
+            case DUPLICATE -> Mode.DUPLICATE;
+            case UNLOADED -> Mode.PAUSED;
+            default -> Mode.UNPAIRED;
+        });
+        Direction along = route.along();
+        int drop = route.drop();
+        var a = Foot.of(level, route.first().pos(), drop == 0 ? along : Direction.DOWN);
+        var b = Foot.of(level, route.second().pos(), drop == 0 ? along.getOpposite() : Direction.DOWN);
+        if (a == null || b == null) return new Reading(Mode.UNPAIRED);
         int left = a.side.volume(), right = b.side.volume();
         if (SurgeTankBlock.paused(level, a.pos()) || SurgeTankBlock.paused(level, b.pos()))
             return new Reading(Mode.PAUSED, along, left, right);
         int order = stroke(a.side, b.side, drop > 0);
         if (order == 0) return new Reading(Math.abs(left - right) <= 1 ? Mode.LEVEL : Mode.LIMIT, along, left, right);
-        if (!single(level, pos, a.pos().below(drop), along, span))
-            return new Reading(Mode.DUPLICATE, along, left, right);
         var source = order > 0 ? a : b;
         var dest = order > 0 ? b : a;
         Direction way = order > 0 ? along : along.getOpposite();
@@ -222,9 +170,13 @@ public final class EqualizingValveBlock extends Block implements PipeFitting.Sup
         var toward = ctx.getClickedFace().getOpposite();
         var at = ctx.getClickedPos().relative(toward);
         var tube = ctx.getLevel().getBlockState(at);
-        if (!(tube.getBlock() instanceof FluidPipeBlock)) toward = toward.getOpposite();
+        if (!(tube.getBlock() instanceof FluidPipeBlock)) {
+            toward = toward.getOpposite();
+            at = ctx.getClickedPos().relative(toward);
+            tube = PowerCableBlock.loaded(ctx.getLevel(), at);
+        }
         var shell = defaultBlockState().setValue(FACING, toward);
-        return fit(ctx.getLevel(), at, tube, toward, shell);
+        return tube == null ? shell : fit(ctx.getLevel(), at, tube, toward, shell);
     }
 
     @Override protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState before, boolean moved) {
@@ -245,6 +197,7 @@ public final class EqualizingValveBlock extends Block implements PipeFitting.Sup
         BlockPos at = pos.relative(toward);
         var pipe = active(level, at);
         if (pipe == null) {
+            if (state.getValue(MODE).flowing()) level.setBlock(pos, state.setValue(MODE, Mode.PAUSED), UPDATE_CLIENTS);
             level.scheduleTick(pos, this, PERIOD);
             return;
         }

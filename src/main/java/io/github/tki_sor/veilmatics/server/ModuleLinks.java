@@ -35,6 +35,7 @@ final class ModuleLinks {
             case FEED, PRODUCT, POWER_OUT, BYPRODUCT -> true;
             case POWER -> ports.type() != PortStencil.PUMP;
             case WATER -> ports.type() != PortStencil.FURNACE;
+            case FUEL -> ports.type() == PortStencil.BLAST;
             case MEDIUM -> ports.type() == PortStencil.ELECTROLYSIS;
             default -> false;
         };

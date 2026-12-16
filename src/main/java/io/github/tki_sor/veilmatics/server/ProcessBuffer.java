@@ -10,6 +10,7 @@ import io.github.tki_sor.veilmatics.simulation.CondensingJacket;
 import io.github.tki_sor.veilmatics.simulation.WetCurtain;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
+import io.github.tki_sor.veilmatics.simulation.HotBlast;
 import io.github.tki_sor.veilmatics.simulation.ReserveGlass;
 import io.github.tki_sor.veilmatics.simulation.SteamMotion;
 import io.github.tki_sor.veilmatics.simulation.ReserveValve;
@@ -59,6 +60,7 @@ public final class ProcessBuffer extends EnergyBuffer {
     }
 
     @Nullable WorkshopHatch hatch;
+    int blastCredit; // Casts still owed by a paid coal charge, not a second fuel inventory.
     SolarField.Map sun = SolarField.Map.CLEAR;
     // One small receiver update replaces individual network updates for all mirrors.
     // It is deliberately absent from saveAdditional: a reloaded field must reheat.
@@ -268,7 +270,7 @@ public final class ProcessBuffer extends EnergyBuffer {
             var buffer = get(server, pos, true);
             return buffer == null ? null : buffer.handler(side, false);
         }, ContentRegistry.ELECTROLYSIS_CELL.get(), ContentRegistry.STEAM_GENERATOR.get(), ContentRegistry.SUNWELL.get(),
-                ContentRegistry.RIFFLE_TABLE.get(), ContentRegistry.ROCK_CONDENSER.get(), ContentRegistry.THERMOPILE.get(),
+                ContentRegistry.BLAST_FOUNDRY.get(), ContentRegistry.RIFFLE_TABLE.get(), ContentRegistry.ROCK_CONDENSER.get(), ContentRegistry.THERMOPILE.get(),
                 ContentRegistry.ALLOY_FURNACE.get(), ContentRegistry.SURGE_TANK.get());
         registry.registerBlock(Capabilities.Fluid.BLOCK, (world, pos, state, entity, side) ->
                 world instanceof ServerLevel server ? new PipeTap(server, pos.immutable(), side) : null,
@@ -741,6 +743,8 @@ public final class ProcessBuffer extends EnergyBuffer {
     @Override protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         hatch = WorkshopHatch.restore(this, input);
+        blastCredit = getBlockState().getBlock() instanceof BlastFoundryBlock
+                ? Math.clamp(input.getIntOr("blast_credit", 0), 0, HotBlast.MAX_CREDIT) : 0;
         highSteam = input.getBooleanOr("steam_high", false);
         supply.amount = Math.clamp(input.getIntOr("process_water", 0), 0, supply.capacity);
         if (core != null) core.amount = Math.clamp(input.getIntOr("core_lava", 0), 0, core.capacity);
@@ -774,6 +778,8 @@ public final class ProcessBuffer extends EnergyBuffer {
     @Override protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         if (hatch != null) hatch.store(output);
+        if (blastCredit > 0 && getBlockState().getBlock() instanceof BlastFoundryBlock)
+            output.putInt("blast_credit", blastCredit);
         if (getBlockState().getBlock() instanceof SteamDrumBlock) {
             if (pressure.strokes()>0) output.putInt("steam_bank",pressure.packed());
             if (pressure.previous()!=Long.MIN_VALUE) output.putLong("steam_pre",pressure.previous());

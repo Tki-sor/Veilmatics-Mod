@@ -146,7 +146,8 @@ public final class WorkshopHud {
                 Component summary = null;
                 if (building) {
                     int pins = WorkshopPlan.anchorCount();
-                    if (RollDraft.active()) summary = RollDraft.title();
+                    if (BeltTurnDraft.active()) summary = BeltTurnDraft.title();
+                    else if (RollDraft.active()) summary = RollDraft.title();
                     else if (pins == 0 && io.github.tki_sor.veilmatics.server.RollPermit.holds(stack))
                         summary = label("roll_start", ClientEntry.ANCHOR.getTranslatedKeyMessage());
                     else if (CanopyDraft.active()) summary = CanopyDraft.title();
@@ -468,7 +469,10 @@ public final class WorkshopHud {
         }
         Component detail = warnings;
         var key = ClientEntry.CONFIRM.getTranslatedKeyMessage();
-        if (RollDraft.active()) {
+        if (BeltTurnDraft.active()) {
+            total = BeltTurnDraft.total().copy();
+            detail = BeltTurnDraft.hint();
+        } else if (RollDraft.active()) {
             total = RollDraft.total().copy();
             detail = RollDraft.hint();
         } else if (CanopyDraft.active()) {
@@ -485,6 +489,7 @@ public final class WorkshopHud {
         else if (WorkshopPlan.waiting() || WorkshopPlan.running()) detail = hud(WorkshopPlan.waiting() ? "waiting" : "running");
         else if (warnings.getSiblings().isEmpty() && WorkshopPlan.pipeCrossings() > 0)
             detail = hud("pipe_crossed", WorkshopPlan.pipeCrossings());
+        else if (warnings.getSiblings().isEmpty() && EqualizerGuide.hint() != null) detail = EqualizerGuide.hint();
         else if (warnings.getSiblings().isEmpty() && shaftTurn()) detail = hud("shaft_turn").copy().withColor(AMBER & 0xffffff);
         int w = Math.min(layout.width()-80, Math.max(mc.font.width(total), mc.font.width(detail))+10);
         int h = detail.getString().isEmpty() ? 15 : 27;
@@ -504,7 +509,7 @@ public final class WorkshopHud {
             case PIN -> pinning();
             case MODE -> CameraController.planning();
             case BUILD -> WorkshopPlan.running();
-            case FLIP -> BeltDrawing.backwards();
+            case FLIP -> BeltDrawing.backwards() || BeltTurnDraft.active();
             case BEND -> WorkshopPlan.raised();
             case LATCH -> WorkshopPlan.latched();
             default -> false;
@@ -541,6 +546,10 @@ public final class WorkshopHud {
             key = mc.options.keyHotbarSlots[b.slot()].getTranslatedKeyMessage();
         } else if (t == Tool.BUILD && WorkshopPlan.trayAmount() > 0) {
             help = WorkshopPlan.trayHint();
+        } else if (t == Tool.FLIP && WorkshopPlan.turnCandidate()) {
+            help = Component.translatable("belt.veilmatics.rewind_tip");
+        } else if (BeltTurnDraft.active() && (t == Tool.FLIP || t == Tool.BUILD)) {
+            help = t == Tool.FLIP ? Component.translatable("belt.veilmatics.rewind_cancel") : BeltTurnDraft.hint();
         } else if (RollDraft.active() && (t == Tool.BEND || t == Tool.PIN || t == Tool.BUILD)) {
             help = label(t == Tool.BEND ? "roll_toggle" : t == Tool.PIN ? "roll_lock" : "roll_place");
         } else if (CanopyDraft.active() && (t == Tool.LESS || t == Tool.MORE || t == Tool.BEND

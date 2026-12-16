@@ -31,7 +31,7 @@ public final class ModuleRace {
     static boolean supports(Block machine) {
         return machine instanceof MechanicalPressBlock || machine instanceof JigTableBlock
                 || machine instanceof ElectricWorkshopBlock || machine instanceof AlloyFurnaceBlock
-                || machine instanceof RiffleBlock || machine instanceof SwageBlock;
+                || machine instanceof BlastFoundryBlock || machine instanceof RiffleBlock || machine instanceof SwageBlock;
     }
 
     public record Ask(int run, long ticket, int copies, int previous,

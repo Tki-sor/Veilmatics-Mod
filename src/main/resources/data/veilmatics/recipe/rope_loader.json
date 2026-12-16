@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "T": "veilmatics:transfer_tray",
+    "H": "minecraft:hopper",
+    "S": "veilmatics:shaft",
+    "I": "veilmatics:iron_plate"
+  },
+  "pattern": [
+    "ITI",
+    "SHS"
+  ],
+  "result": {
+    "id": "veilmatics:rope_loader",
+    "count": 1
+  }
+}

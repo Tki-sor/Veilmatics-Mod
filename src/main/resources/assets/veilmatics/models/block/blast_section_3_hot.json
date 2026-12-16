@@ -1,0 +1,6 @@
+{
+  "parent": "veilmatics:block/blast_section_3",
+  "textures": {
+    "brick": "veilmatics:block/blast_brick_hot"
+  }
+}

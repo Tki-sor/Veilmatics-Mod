@@ -23,7 +23,8 @@ final class TrayCutaway {
         int interval = line.periodTicks() / 2;
         approach(g, (tick % interval) / interval, true);
         approach(g, phase, false);
-        if (line.usesArm()) arm(g, tick % interval, interval);
+        if (line.rotary()) rotor(g, tick % interval, interval);
+        else if (line.usesArm()) arm(g, tick % interval, interval);
         else {
             g.fill(42, 61, 66, 68, INK);
             g.fill(43, 21, 63, 41, 0x88233135);
@@ -183,6 +184,31 @@ final class TrayCutaway {
         g.fill(x - 1, y - 1, x + 2, y, copper ? GOLD : SILVER);
     }
 
+    /// Both jaws share one axis. The empty jaw comes back below the
+    /// working jaw in the same ten ticks; it never carries a second sheet.
+    private static void rotor(GuiGraphicsExtractor g, double tick, int interval) {
+        int swing = AssemblyClock.armTicks(true);
+        double age = tick - interval + swing;
+        float t = smooth((float) (age / swing));
+        int dx = Math.round(18 * (float) Math.cos(Math.PI * t));
+        int dy = Math.round(8 * (float) Math.sin(Math.PI * t));
+        link(g, 52 + dx, 54 + dy, 52 - dx, 54 - dy);
+        grip(g, 52 + dx, 54 + dy, 6, MINT);
+        grip(g, 52 - dx, 54 - dy, age < 0 ? 6 : 4, GOLD);
+        g.fill(48, 50, 56, 58, INK);
+        g.fill(49, 51, 55, 57, BRASS);
+        g.fill(50, 51, 54, 52, GOLD);
+        g.fill(51, 53, 53, 55, PAPER);
+        if (age >= 0) plate(g, 52 - dx, 54 - dy);
+        else if (age > -7) plate(g, 34 + (int) age, 54);
+    }
+
+    private static void grip(GuiGraphicsExtractor g, int x, int y, int gap, int color) {
+        g.fill(x - gap, y - 2, x + gap, y, STEEL);
+        for (int j = x - gap; j <= x + gap; j += 2 * gap)
+            g.fill(j - 1, y - 2, j + 1, y + 3, color);
+    }
+
     private static void arm(GuiGraphicsExtractor g, double t, int interval) {
         int swing = AssemblyClock.ARM_HALF_TICKS;
         boolean loaded = t >= interval - swing;
@@ -196,21 +222,21 @@ final class TrayCutaway {
         g.fill(elbow - 3, 44, elbow + 3, 48, BRASS);
         g.fill(elbow - 2, 43, elbow + 2, 49, BRASS);
         g.fill(elbow - 1, 45, elbow + 1, 47, PAPER);
-        int gap = loaded ? 4 : 6;
         g.fill(x - 3, y, x + 3, y + 3, SILVER);
-        g.fill(x - gap, y + 2, x + gap, y + 3, STEEL);
-        for (int j = x - gap; j <= x + gap; j += 2 * gap)
-            g.fill(j - 1, y + 2, j + 1, y + 6, GOLD);
+        grip(g, x, y + 4, loaded ? 4 : 6, GOLD);
         if (loaded) plate(g, x, y + 4);
         else if (t > interval - swing - 7) plate(g, 34 - (int) (interval - swing - t), 54);
     }
 
     private static void link(GuiGraphicsExtractor g, int x, int y, int u, int v) {
-        int steps = Math.max(1, Math.max(Math.abs(x - u), Math.abs(y - v)));
-        for (int i = 0; i <= steps; i++) {
-            int px = x + i * (u - x) / steps, py = y + i * (v - y) / steps;
-            g.fill(px - 2, py - 1, px + 2, py + 2, STEEL);
-            g.fill(px - 2, py - 2, px + 1, py - 1, SILVER);
-        }
+        int width = (int) Math.round(Math.hypot(u - x, v - y));
+        if (width < 1) return;
+        var pose = g.pose();
+        pose.pushMatrix();
+        pose.translate(x, y);
+        pose.rotate((float) Math.atan2(v - y, u - x));
+        g.fill(0, -1, width, 2, STEEL);
+        g.fill(0, -2, width, -1, SILVER);
+        pose.popMatrix();
     }
 }

@@ -67,6 +67,7 @@ public final class InstrumentAreaTest {
         verifySheet(PortStencil.THERMO);
         verifySheet(PortStencil.RIFFLE);
         verifySheet(PortStencil.SWAGE);
+        verifySheet(PortStencil.BLAST);
         System.out.println("InstrumentArea: " + count + " linked pixels checked, no control overlap");
     }
 
@@ -82,7 +83,7 @@ public final class InstrumentAreaTest {
                 seen.add(role);
             }
             InstrumentArea expected = switch (type) {
-                case RIFFLE -> InstrumentArea.RINSE.hit(mx,my) ? InstrumentArea.RINSE : null;
+                case RIFFLE, BLAST -> InstrumentArea.RINSE.hit(mx,my) ? InstrumentArea.RINSE : null;
                 case CONDENSER -> InstrumentArea.QUENCH.hit(mx,my) ? InstrumentArea.QUENCH
                         : InstrumentArea.CORE.hit(mx,my) ? InstrumentArea.CORE : null;
                 case THERMO -> InstrumentArea.COLD_WELL.hit(mx,my) ? InstrumentArea.COLD_WELL

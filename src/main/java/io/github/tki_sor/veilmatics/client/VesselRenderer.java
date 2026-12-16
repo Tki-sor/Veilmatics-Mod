@@ -8,6 +8,8 @@ import io.github.tki_sor.veilmatics.server.AlloyFurnaceBlock;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.server.SurgeTankBlock;
 import io.github.tki_sor.veilmatics.server.RiffleBlock;
+import io.github.tki_sor.veilmatics.server.BlastFoundryBlock;
+import io.github.tki_sor.veilmatics.simulation.HotBlast;
 import io.github.tki_sor.veilmatics.server.SwageBlock;
 import io.github.tki_sor.veilmatics.simulation.ProcessWater;
 import io.github.tki_sor.veilmatics.simulation.SteamMotion;
@@ -43,7 +45,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
 
     public static final class State extends BlockEntityRenderState {
         static final int HIDDEN = 0, TANK = 1, BOILER = 2, CELL = 3, ASSEMBLER = 4, FORGE = 5,
-                QUENCH = 6, LADLE = 7, RISER = 8, SOLAR = 9, THERMO = 10, RIFFLE = 11, THROTTLE = 12, DRUM = 13, SWAGE = 14, CRANK = 15;
+                QUENCH = 6, LADLE = 7, RISER = 8, SOLAR = 9, THERMO = 10, RIFFLE = 11, THROTTLE = 12, DRUM = 13, SWAGE = 14, CRANK = 15, BLAST = 16;
         int kind;
         int towerLinks;
         public float level, mark, phase, time, shaftAngle;
@@ -92,6 +94,20 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             state.active = entity.assemblyTicks() == 1 && state.time >= 0 && state.time < SwageBlock.CYCLE;
             state.recipe = Math.clamp(entity.recipe(), 0, 99);
             state.boosted = entity.accelerated();
+            return;
+        }
+        if (block.is(ContentRegistry.BLAST_FOUNDRY.get())) {
+            state.kind = State.BLAST;
+            state.facing = block.getValue(BlastFoundryBlock.FACING);
+            state.level = (float) entity.waterMb() / ProcessWater.CAPACITY_MB;
+            state.mode = entity.mode();
+            state.time = state.mode == ProcessBuffer.RUNNING
+                    ? (world.getGameTime() - entity.sampleTick()) + partial : 10;
+            state.active = state.time >= 0 && state.time < 10;
+            state.recipe = entity.recipe();
+            state.ejecting = state.active && (state.recipe & HotBlast.POURED) != 0;
+            state.phase = Math.clamp((float) entity.joules() / HotBlast.WORK_J, 0f, 1f);
+            state.outlets = entity.outlets();
             return;
         }
         if (block.is(ContentRegistry.RIFFLE_TABLE.get())) {
@@ -241,6 +257,10 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector out, CameraRenderState camera) {
         if (state.kind == State.SWAGE) {
             SwageWorks.submit(state, poses, out, camera);
+            return;
+        }
+        if (state.kind == State.BLAST) {
+            BlastWorks.submit(state, poses, out, camera);
             return;
         }
         if (state.kind == State.RIFFLE) {

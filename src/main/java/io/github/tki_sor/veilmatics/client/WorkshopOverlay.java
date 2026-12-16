@@ -49,6 +49,8 @@ public final class WorkshopOverlay {
         submitted = null;
         CanopyDraft.frame(false);
         RollDraft.frame(false);
+        BeltTurnDraft.frame(false);
+        EqualizerGuide.begin();
         ModuleOverlay.begin();
         var mc = Minecraft.getInstance();
         var frame = mc.gameRenderer.gameRenderState();
@@ -69,7 +71,7 @@ public final class WorkshopOverlay {
         }
 
         var path = WorkshopPlan.preview();
-        int roof = 0, stands = 0;
+        int roof = 0, stands = 0, surveyed = 0;
         var frustum = frame.levelRenderState.cameraRenderState.cullFrustum;
         boolean visible = false;
         Vec3 previous = null;
@@ -90,7 +92,13 @@ public final class WorkshopOverlay {
             if (frustum.isVisible(new AABB(cell.pos()).expandTowards(0, 0.5, 0))) {
                 if (CanopyDraft.active()) { CanopyDraft.tile(cell, rgb); roof++; }
                 else if (RollDraft.active()) { RollDraft.draw(cell, rgb); stands++; }
-                else if (belt) BeltGhost.draw(path, index, rgb);
+                else if (belt) {
+                    BeltGhost.draw(path, index, rgb);
+                    if (BeltTurnDraft.active()) {
+                        var centre = BeltGhost.top(cell);
+                        if (frustum.isVisible(new AABB(centre, centre).inflate(.01))) surveyed++;
+                    }
+                }
                 else ghost(cell.pos(), cell.state(), rgb, endpoint, cell.status() == WorkshopPlan.Status.SUPPORT_NEEDED);
                 visible = true;
             }
@@ -111,6 +119,7 @@ public final class WorkshopOverlay {
         }
         RunwayDraft.draw();
         if (stands == 2) RollDraft.frame(true);
+        if (surveyed > 0) BeltTurnDraft.frame(surveyed == path.size());
         if (roof > 0) CanopyDraft.frame(roof == path.size());
         CanopyDraft.draw();
         if (visible && CameraController.planning()) {
@@ -123,6 +132,7 @@ public final class WorkshopOverlay {
                 }
                 hoistGuide(mc, path.getFirst());
                 recoveryGuide(mc, path.getFirst());
+                EqualizerGuide.draft(first);
             }
         }
     }
@@ -219,6 +229,7 @@ public final class WorkshopOverlay {
 
     private static void highlight(BlockPos pos, BlockState state) {
         if (RainGuide.draw(pos, state)) return;
+        EqualizerGuide.inspect(pos, state);
         var shape = state.getShape(EmptyBlockGetter.INSTANCE, pos);
         var fill = GizmoStyle.fill(0x30ffbf33);
         shape.forAllBoxes((x, y, z, u, v, w) ->

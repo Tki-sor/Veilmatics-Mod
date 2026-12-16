@@ -1,0 +1,112 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "course": "1",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_section_1"
+      }
+    },
+    {
+      "when": {
+        "course": "1",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_section_1_hot"
+      }
+    },
+    {
+      "when": {
+        "course": "1",
+        "crown": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_section_1_join"
+      }
+    },
+    {
+      "when": {
+        "course": "1",
+        "crown": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_section_1_top"
+      }
+    },
+    {
+      "when": {
+        "course": "2",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_section_2"
+      }
+    },
+    {
+      "when": {
+        "course": "2",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_section_2_hot"
+      }
+    },
+    {
+      "when": {
+        "course": "2",
+        "crown": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_section_2_join"
+      }
+    },
+    {
+      "when": {
+        "course": "2",
+        "crown": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_section_2_top"
+      }
+    },
+    {
+      "when": {
+        "course": "3",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_section_3"
+      }
+    },
+    {
+      "when": {
+        "course": "3",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_section_3_hot"
+      }
+    },
+    {
+      "when": {
+        "course": "3",
+        "crown": "false"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_section_3_join"
+      }
+    },
+    {
+      "when": {
+        "course": "3",
+        "crown": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_section_3_top"
+      }
+    }
+  ]
+}

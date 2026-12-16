@@ -212,7 +212,7 @@ final class ModuleShelfScreen extends Screen implements WorkshopSurface {
         return true;
     }
 
-    private Component name(Card card) {
+    static Component name(Card card) {
         if (card.damaged()) return text("shelf.broken");
         if (!card.name().isEmpty()) return Component.literal(card.name());
         return Item.byId(card.icon()).getDefaultInstance().getHoverName();

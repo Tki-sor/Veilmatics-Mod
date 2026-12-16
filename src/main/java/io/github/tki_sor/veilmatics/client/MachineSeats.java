@@ -54,6 +54,7 @@ public final class MachineSeats {
         seats.attach(event, ContentRegistry.ELECTROLYSIS_CELL.get(), Mill.CELL);
         seats.attach(event, ContentRegistry.STEAM_GENERATOR.get(), Mill.BOILER);
         seats.attach(event, ContentRegistry.ALLOY_FURNACE.get(), Mill.FURNACE);
+        seats.attach(event, ContentRegistry.BLAST_FOUNDRY.get(), Mill.FURNACE);
     }
 
     private void attach(ModelEvent.ModifyBakingResult event, Block machine, Mill mill) {

@@ -4,6 +4,8 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import io.github.tki_sor.veilmatics.server.AlloyFurnaceBlock;
 import io.github.tki_sor.veilmatics.server.AmethystCollectorBlock;
+import io.github.tki_sor.veilmatics.server.BlueprintBenchBlock;
+import io.github.tki_sor.veilmatics.server.BlueprintEntity;
 import io.github.tki_sor.veilmatics.server.ElectricMotorBlock;
 import io.github.tki_sor.veilmatics.server.FlywheelStarterBlock;
 import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock;
@@ -83,6 +85,8 @@ import io.github.tki_sor.veilmatics.server.SpanMastBlock;
 import io.github.tki_sor.veilmatics.server.WindingBlock;
 import io.github.tki_sor.veilmatics.server.PoweredMineBlock;
 import io.github.tki_sor.veilmatics.server.RiffleBlock;
+import io.github.tki_sor.veilmatics.server.BlastFoundryBlock;
+import io.github.tki_sor.veilmatics.server.BlastSectionBlock;
 import io.github.tki_sor.veilmatics.server.SwageBlock;
 import io.github.tki_sor.veilmatics.server.RidgeTurbineBlock;
 import io.github.tki_sor.veilmatics.server.RiverPumpBlock;
@@ -124,6 +128,8 @@ import io.github.tki_sor.veilmatics.server.ShuttleDockEntity;
 import io.github.tki_sor.veilmatics.server.ShuttleDockBlock;
 import io.github.tki_sor.veilmatics.server.RopeTurnBlock;
 import io.github.tki_sor.veilmatics.server.RopeTurnEntity;
+import io.github.tki_sor.veilmatics.server.RopeLoaderBlock;
+import io.github.tki_sor.veilmatics.server.RopeLoaderEntity;
 import io.github.tki_sor.veilmatics.server.RopewayStationEntity;
 import io.github.tki_sor.veilmatics.server.RopeMastBlock;
 import io.github.tki_sor.veilmatics.server.RopewayStationBlock;
@@ -425,6 +431,13 @@ public final class ContentRegistry {
             "swage_mill", SwageBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> SWAGE_MILL_ITEM = ITEMS.registerSimpleBlockItem(SWAGE_MILL);
 
+    public static final DeferredBlock<BlastFoundryBlock> BLAST_FOUNDRY = BLOCKS.registerBlock(
+            "blast_foundry", BlastFoundryBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> BLAST_FOUNDRY_ITEM = ITEMS.registerSimpleBlockItem(BLAST_FOUNDRY);
+    public static final DeferredBlock<BlastSectionBlock> BLAST_SECTION = BLOCKS.registerBlock(
+            "blast_section", BlastSectionBlock::new, p -> machine(p).noOcclusion()
+                    .lightLevel(state -> state.getValue(BlastSectionBlock.LIT) ? 6 : 0));
+    public static final DeferredItem<BlockItem> BLAST_SECTION_ITEM = ITEMS.registerSimpleBlockItem(BLAST_SECTION);
     public static final DeferredBlock<RiffleBlock> RIFFLE_TABLE = BLOCKS.registerBlock(
             "riffle_table", RiffleBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> RIFFLE_TABLE_ITEM = ITEMS.registerSimpleBlockItem(RIFFLE_TABLE);
@@ -615,6 +628,11 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> ROPE_TURN_ITEM = ITEMS.registerSimpleBlockItem(ROPE_TURN);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RopeTurnEntity>> ROPE_TURN_ENTITY =
             ENTITIES.register("rope_turn", () -> new BlockEntityType<>(RopeTurnEntity::new, ROPE_TURN.get()));
+    public static final DeferredBlock<RopeLoaderBlock> ROPE_LOADER = BLOCKS.registerBlock(
+            "rope_loader", RopeLoaderBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> ROPE_LOADER_ITEM = ITEMS.registerSimpleBlockItem(ROPE_LOADER);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RopeLoaderEntity>> ROPE_LOADER_ENTITY =
+            ENTITIES.register("rope_loader", () -> new BlockEntityType<>(RopeLoaderEntity::new, ROPE_LOADER.get()));
     public static final DeferredBlock<RopeMastBlock> ROPE_MAST = BLOCKS.registerBlock(
             "rope_mast", RopeMastBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> ROPE_MAST_ITEM = ITEMS.registerSimpleBlockItem(ROPE_MAST);
@@ -764,6 +782,11 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> BANDER_ITEM = ITEMS.registerSimpleBlockItem(BANDER);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BandingEntity>> BANDING_DRIVE =
             ENTITIES.register("banding_drive", () -> new BlockEntityType<>(BandingEntity::new, BANDER.get()));
+    public static final DeferredBlock<BlueprintBenchBlock> BLUEPRINT_BENCH = BLOCKS.registerBlock(
+            "blueprint_bench", BlueprintBenchBlock::new, properties -> machine(properties).noOcclusion());
+    public static final DeferredItem<BlockItem> BLUEPRINT_BENCH_ITEM = ITEMS.registerSimpleBlockItem(BLUEPRINT_BENCH);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BlueprintEntity>> BLUEPRINT_ROLLER =
+            ENTITIES.register("blueprint_roller", () -> new BlockEntityType<>(BlueprintEntity::new, true, BLUEPRINT_BENCH.get()));
     public static final DeferredBlock<PickingBenchBlock> PICKING_BENCH = BLOCKS.registerBlock(
             "picking_bench", PickingBenchBlock::new, properties -> machine(properties).noOcclusion());
     public static final DeferredItem<BlockItem> PICKING_BENCH_ITEM = ITEMS.registerSimpleBlockItem(PICKING_BENCH);
@@ -884,7 +907,7 @@ public final class ContentRegistry {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ProcessBuffer>> PROCESS_BUFFER =
             ENTITIES.register("process_buffer", () -> new BlockEntityType<>(ProcessBuffer::new,
                     STEAM_GENERATOR.get(), ELECTROLYSIS_CELL.get(), ARCANE_ASSEMBLER.get(), ALLOY_FURNACE.get(), SUNWELL.get(),
-                    RIFFLE_TABLE.get(), SWAGE_MILL.get(), IMPULSE_TURBINE.get(), STEAM_DRUM.get(), STEAM_ENGINE.get(), ROCK_CONDENSER.get(), THERMOPILE.get(), LAVA_LADLE.get(),
+                    BLAST_FOUNDRY.get(), RIFFLE_TABLE.get(), SWAGE_MILL.get(), IMPULSE_TURBINE.get(), STEAM_DRUM.get(), STEAM_ENGINE.get(), ROCK_CONDENSER.get(), THERMOPILE.get(), LAVA_LADLE.get(),
                     SURGE_TANK.get(), RISER_GLASS.get(), MOON_INFUSER.get()));
 
     private static Properties machine(Properties properties) {

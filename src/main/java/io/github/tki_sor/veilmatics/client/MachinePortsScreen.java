@@ -97,6 +97,20 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
             if (HydraulicBench.supports(type)) {
                 tab(131, true, "tab.instruments");
                 tab(184, false, "tab.ports");
+                if (type == PortStencil.BLAST) {
+                    for (int j = 0; j < 2; ++j) {
+                        int position = j;
+                        var lever = key(InstrumentArea.INSET_X + 99 + j * 51,InstrumentArea.INSET_Y + 3,49,15,
+                                word(j == 0 ? "blast.rated" : "blast.gentle"),() -> {
+                                    int ticket = menu.requestBlast(position == 1);
+                                    if (ticket >= 0 && minecraft.gameMode != null)
+                                        minecraft.gameMode.handleInventoryButtonClick(menu.containerId,ticket);
+                                });
+                        lever.blast = j;
+                        lever.instrumentKey = true;
+                        lever.enabled = menu::editable;
+                    }
+                }
                 if (type == PortStencil.RELAY) {
                     for (var gear : RelayGear.values()) {
                         var control = key(InstrumentArea.INSET_X + gear.ordinal() * RelayConsole.WIDTH,
@@ -452,7 +466,7 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
         BooleanSupplier enabled = () -> true;
         boolean isTab, instrumentKey;
         int stop = -1;
-        int valve=-1;
+        int valve=-1, blast=-1;
         @Nullable RelayGear gear;
         @Nullable Direction side;
         @Nullable Role role;
@@ -493,7 +507,8 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
                 if (chosen) g.fill(x+3,y+h-2,x+w-3,y+h,ink);
                 return;
             }
-            boolean selected = role != null ? picked == role
+            boolean selected = blast >= 0 ? menu.blastGentle() == (blast == 1)
+                    : role != null ? picked == role
                     : side != null && picked != null && PortPlan.local(ports.front(),ports.side(picked)) == side;
             int ink = !active ? MUTED : selected ? MARK : PAPER;
             int color = role == null ? MARK : MachineRoleLabels.color(ports.type(), role);

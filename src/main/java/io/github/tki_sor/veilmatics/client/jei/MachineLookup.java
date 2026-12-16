@@ -271,7 +271,9 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
                     case JIG -> "die_table";
                     case null, default -> null;
                 };
-                if (page != null && MachineBook.open(machine.recipeId(page))) return;
+                if (page != null && MachineBook.open(machine.recipeId(page), plate -> {
+                    if (plate instanceof PickerPlate arm) arm.route(menu.pickerTandem(), menu.pickerFolded());
+                })) return;
             } else if (machine == Machine.ASSEMBLY || machine == Machine.ELECTROLYSIS) {
                 var workshop = machine == Machine.ASSEMBLY
                         ? ContentRegistry.ARCANE_ASSEMBLER.get() : ContentRegistry.ELECTROLYSIS_CELL.get();

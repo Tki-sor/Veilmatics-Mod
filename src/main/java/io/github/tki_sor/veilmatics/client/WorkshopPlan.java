@@ -86,11 +86,11 @@ public final class WorkshopPlan {
         return material.getItem() instanceof BlockItem item && item.getBlock() == ContentRegistry.BELT.get();
     }
 
-    /// Both assemblies lock to a host instead of following the cursor. Once the
+    /// These assemblies lock to a host instead of following the cursor. Once the
     /// quote is up, the empty cell under the pointer is not an interaction.
     static boolean fittingHost() {
         return CameraController.planning() && !ModulePlanner.active()
-                && (RollDraft.active() || CanopyDraft.active());
+                && (RollDraft.active() || CanopyDraft.active() || BeltTurnDraft.active());
     }
 
     public static boolean fixedSpacing() {
@@ -177,7 +177,7 @@ public final class WorkshopPlan {
     /// crossed while reaching the button. G resumes drawing explicitly.
     static void latch() {
         pull = null;
-        if (!editing() || !belt() || anchors.isEmpty()) return;
+        if (BeltTurnDraft.active() || !editing() || !belt() || anchors.isEmpty()) return;
         latched = !latched;
         lastTarget = anchors.getLast();
         tip = null;
@@ -254,6 +254,7 @@ public final class WorkshopPlan {
             RunwayDraft.markShown();
             CanopyDraft.markShown();
             RollDraft.markShown();
+            BeltTurnDraft.markShown();
         }
     }
 
@@ -275,6 +276,7 @@ public final class WorkshopPlan {
         RunwayDraft.cancel();
         CanopyDraft.cancel();
         RollDraft.cancel();
+        BeltTurnDraft.cancel();
         pull = null;
         BeltDrawing.clear();
         latched = false;
@@ -480,6 +482,7 @@ public final class WorkshopPlan {
     /// A click remains the ordinary pin gesture. Only a drag across
     /// cells adds an end point on release; payment still requires Confirm.
     public static void beginPin(int button) {
+        if (BeltTurnDraft.active()) return;
         addAnchor();
         if (anchors.isEmpty() || !belt() || !CameraController.worldPointer()
                 || !CameraController.projectionReady() || !CameraController.planning() || confirmed()
@@ -510,6 +513,7 @@ public final class WorkshopPlan {
     public static boolean draggingBelt() { return pull != null; }
 
     public static void addAnchor() {
+        if (BeltTurnDraft.active()) return;
         var stroke = pull;
         pull = null;
         if (!editing() || anchors.size() >= BuildRoute.MAX_CELLS) return;
@@ -562,7 +566,7 @@ public final class WorkshopPlan {
     }
 
     public static void toggleAxis() {
-        if (RunwayDraft.active()) return;
+        if (RunwayDraft.active() || BeltTurnDraft.active()) return;
         if (!sync(Minecraft.getInstance()) || confirmed()) return;
         if (RollDraft.active()) { RollDraft.shift(); shown = false; return; }
         if (CanopyDraft.active()) { CanopyDraft.axis(); shown = false; return; }
@@ -582,8 +586,34 @@ public final class WorkshopPlan {
         shown = false;
     }
 
+    /// A single live belt under the pointer may start a separate maintenance
+    /// preview. Pinned paths, even ones over old belts, always remain builds.
+    static boolean turnCandidate() {
+        if (!CameraController.planning() || !belt() || !anchors.isEmpty() || cells.size() != 1
+                || BeltDrawing.manual() || PlacementAck.pending() || ModulePlanner.active()) return false;
+        var level = Minecraft.getInstance().level;
+        var at = cells.getFirst().pos();
+        return level != null && WorkshopPicking.loaded(level, at)
+                && level.getBlockState(at).is(ContentRegistry.BELT.get());
+    }
+
     public static void reverseBelt() {
-        if (!editing() || !belt() || cells.size() < 2) return;
+        if (!editing() || !belt()) return;
+        if (BeltTurnDraft.submitted()) return;
+        if (BeltTurnDraft.active()) { clear(); return; }
+        if (turnCandidate()) {
+            var mc = Minecraft.getInstance();
+            if (!shown || !CameraController.projectionReady() || mc.gui.hud.isHidden()
+                    || mc.isPaused() || snapshotLayer != CameraController.layer()) return;
+            if (CameraController.worldPointer()) WorkshopPicking.update(mc);
+            var focus = cells.getFirst().pos();
+            if (!focus.equals(cursor())) return;
+            clear();
+            anchors.add(focus.immutable());
+            BeltTurnDraft.start(mc.level, focus);
+            return;
+        }
+        if (cells.size() < 2) return;
         BeltDrawing.reverse();
         shown = false;
     }
@@ -597,7 +627,8 @@ public final class WorkshopPlan {
     }
 
     public static void undo() {
-        if (RollDraft.active()) { clear(); return; }
+        if (BeltTurnDraft.submitted()) return;
+        if (RollDraft.active() || BeltTurnDraft.active()) { clear(); return; }
         if (CanopyDraft.active()) { CanopyDraft.undo(); shown = false; return; }
         if (RunwayDraft.active()) { RunwayDraft.undo(); shown = false; return; }
         pull = null;
@@ -668,6 +699,7 @@ public final class WorkshopPlan {
                 || anchors.isEmpty() && !(belt() && BeltDrawing.single())
                 || !shown || mc.gui.hud.isHidden() || mc.isPaused() || !CameraController.projectionReady() || snapshotLayer != CameraController.layer()
                 || snapshotFacing != PlanPlacement.direction(mc.player) || turned() || invalidPipe() || PlacementAck.pending()) return;
+        if (BeltTurnDraft.active()) { BeltTurnDraft.confirm(); return; }
         if (RollDraft.active()) { RollDraft.confirm(); return; }
         if (CanopyDraft.active()) { CanopyDraft.confirm(); return; }
         if (RunwayDraft.active()) {
@@ -718,7 +750,7 @@ public final class WorkshopPlan {
             }
         }
         if (!CameraController.planning()) {
-            if (RunwayDraft.active() || CanopyDraft.active() || RollDraft.active()) clear();
+            if (RunwayDraft.active() || CanopyDraft.active() || RollDraft.active() || BeltTurnDraft.active()) clear();
             pull = null;
             shown = false;
             snapshotFacing = null;
@@ -740,8 +772,9 @@ public final class WorkshopPlan {
         if (snapshotFacing != facing || snapshotLayer != CameraController.layer()) shown = false;
         snapshotFacing = facing;
         snapshotLayer = CameraController.layer();
-        if (RunwayDraft.active() || CanopyDraft.active() || RollDraft.active()) {
-            var draft = RollDraft.active() ? RollDraft.tick(mc.level)
+        if (RunwayDraft.active() || CanopyDraft.active() || RollDraft.active() || BeltTurnDraft.active()) {
+            var draft = BeltTurnDraft.active() ? BeltTurnDraft.tick(mc.level)
+                    : RollDraft.active() ? RollDraft.tick(mc.level)
                     : CanopyDraft.active() ? CanopyDraft.tick(mc.level) : RunwayDraft.tick(mc.level, cursor());
             if (!cells.equals(draft)) shown = false;
             cells = draft;

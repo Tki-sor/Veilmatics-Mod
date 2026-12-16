@@ -27,7 +27,7 @@ public final class BeltSeam {
     public static boolean supported(BlockState state) {
         var type = PortStencil.of(state);
         return type != null && switch (type) {
-            case PRESS, ELECTROLYSIS, ASSEMBLER, INFUSER, FURNACE, STEAM, SWAGE, RIFFLE, JIG, LOCATOR,
+            case PRESS, ELECTROLYSIS, ASSEMBLER, INFUSER, FURNACE, STEAM, SWAGE, RIFFLE, BLAST, JIG, LOCATOR,
                     PICKER, TWIN -> true;
             default -> false;
         };

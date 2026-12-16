@@ -97,6 +97,14 @@ public final class BeltDrawing {
                 mc.getDeltaTracker().getGameTimeDeltaPartialTick(false),
                 transit[i], transit[i + 1], transit[tiles.size()]);
     }
+    static void rehearse(List<Step> reverse, long now) {
+        tiles = reverse;
+        firstTrial = reverse.getFirst().pos();
+        departed = now;
+        for (int i = 0; i < reverse.size(); ++i)
+            transit[i + 1] = transit[i] + BeltTransfer.stepTicks(reverse.get(i).fast());
+    }
+
     static boolean single() { return tiles.size() == 1; }
 
     static void rotate() {

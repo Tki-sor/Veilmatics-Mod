@@ -35,6 +35,11 @@ public final class RopewayStationEntity extends BlockEntity {
     private boolean drive;
     private boolean otherLane;
     private ItemStack basket = ItemStack.EMPTY;
+    private long dockedAt = -1;
+    private int trayCount;
+
+    public long dockedAt() { return dockedAt; }
+    public int trayCount() { return trayCount; }
     private State state = State.OPEN;
     private int stroke;
     private int wallet;
@@ -304,18 +309,23 @@ public final class RopewayStationEntity extends BlockEntity {
         return basket.isEmpty() ? 0 : CraneManifest.units(basket);
     }
 
+    private static @Nullable RopePortEntity port(ServerLevel level, BlockPos pos) {
+        return TransportBlockEntity.present(level, pos) instanceof RopePortEntity port && !port.isRemoved() ? port : null;
+    }
+
     private State load(ServerLevel server, RopewayStationEntity remote) {
         // A pair of transshipment tables substitutes for the two rear
         // chests. Never draw from a building behind an incomplete pair.
         boolean transfer = server.getBlockState(worldPosition.below()).getBlock() instanceof RopeTurnBlock;
         var local = transfer ? RopeTurnEntity.at(server, worldPosition.below()) : null;
-        var sender = local == null ? null : local.paired(server);
-        var source = transfer ? null : FreightBay.find(server, worldPosition.relative(face().getOpposite()));
+        var rear = worldPosition.relative(face().getOpposite());
+        RopePortEntity sender = transfer ? (local == null ? null : local.paired(server)) : RopeLoaderEntity.at(server, rear);
+        var source = transfer || sender != null ? null : FreightBay.find(server, rear);
         if (sender == null && source == null) return State.NO_BAY;
         var below = remote.worldPosition.below();
-        var receiver = RopeTurnEntity.at(server, below);
+        var receiver = port(server, below);
         var destination = receiver == null ? FreightBay.find(server, below) : null;
-        if (receiver == null ? destination == null : receiver.paired(server) == null) return State.NO_BAY;
+        if (receiver == null ? destination == null : !receiver.connected(server)) return State.NO_BAY;
         State result = State.EMPTY;
         int slots = sender != null ? 1 : source.getContainerSize();
         for (int i = 0; i < slots; i++) {
@@ -329,6 +339,8 @@ public final class RopewayStationEntity extends BlockEntity {
             }
             // Publish ownership before a stock change can fire a comparator.
             basket = stack.copyWithCount(amount);
+            dockedAt = sender instanceof RopeLoaderEntity ? server.getGameTime() : -1;
+            trayCount = sender instanceof RopeLoaderEntity ? stack.getCount() : 0;
             server.blockEntityChanged(worldPosition);
             if (sender != null) sender.release(server, amount);
             else {
@@ -343,9 +355,9 @@ public final class RopewayStationEntity extends BlockEntity {
     private boolean land(ServerLevel server, RopewayStationEntity remote) {
         if (basket.isEmpty()) return true;
         var below = remote.worldPosition.below();
-        var receiver = RopeTurnEntity.at(server, below);
+        var receiver = port(server, below);
         if (receiver != null) {
-            if (receiver.paired(server) == null || receiver.room(server, basket) < basket.getCount()) return false;
+            if (!receiver.connected(server) || receiver.room(server, basket) < basket.getCount()) return false;
             var cargo = basket;
             basket = ItemStack.EMPTY;
             server.blockEntityChanged(worldPosition);
@@ -419,6 +431,8 @@ public final class RopewayStationEntity extends BlockEntity {
 
     @Override protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
+        dockedAt = input.getLongOr("tray_pickup", -1);
+        trayCount = input.getIntOr("tray_size", 0);
         basket = input.read("basket", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
         int run = input.getIntOr("run", 0);
         int rise = input.getIntOr("rise", 0);
@@ -448,6 +462,13 @@ public final class RopewayStationEntity extends BlockEntity {
     }
 
     @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
-        return saveCustomOnly(registries);
+        var tag = saveCustomOnly(registries);
+        // These are render cues, not another inventory or a saved order.
+        if (!basket.isEmpty() && dockedAt >= 0 && level != null
+                && level.getGameTime() - dockedAt < RopeLoaderEntity.STROKE) {
+            tag.putLong("tray_pickup", dockedAt);
+            tag.putInt("tray_size", trayCount);
+        }
+        return tag;
     }
 }

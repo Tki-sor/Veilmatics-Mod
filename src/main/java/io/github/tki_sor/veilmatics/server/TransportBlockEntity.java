@@ -638,6 +638,7 @@ public final class TransportBlockEntity extends BlockEntity {
         var state = endpoint.getBlockState();
         if (endpoint instanceof ProcessBuffer tank && (state.getBlock() instanceof SwageBlock
                 || state.getBlock() instanceof RiffleBlock
+                || state.getBlock() instanceof BlastFoundryBlock
                 || state.getBlock() instanceof ElectricWorkshopBlock
                 || state.getBlock() instanceof MoonInfuserBlock)) {
             var faces = MachinePorts.resolve(server, source, state);
@@ -719,11 +720,14 @@ public final class TransportBlockEntity extends BlockEntity {
             return hold == null ? "ready" : hold.key;
         }
         if (descending) return "missing";
+        if (endpoint instanceof RopeLoaderEntity loader)
+            return flatBelt() && !descending && loader.accepts(server, worldPosition, cargo) ? "ready" : "full";
         if (endpoint instanceof AssemblyBed jig) return jig.receive(server, output.getOpposite(), -1, cargo, false) >= 0 ? "ready" : "full";
         if (endpoint instanceof BandingEntity press) return press.inlet(server, cargo);
         if (endpoint instanceof StackerEntity crane) return crane.inlet(server, cargo);
         if (endpoint instanceof ProcessBuffer tank && (tank.getBlockState().getBlock() instanceof SwageBlock
                 || tank.getBlockState().getBlock() instanceof RiffleBlock
+                || tank.getBlockState().getBlock() instanceof BlastFoundryBlock
                 || tank.getBlockState().getBlock() instanceof MoonInfuserBlock
                 || tank.getBlockState().getBlock() instanceof ElectricWorkshopBlock
                 || tank.getBlockState().getBlock() instanceof SteamGeneratorBlock))
@@ -1293,6 +1297,13 @@ public final class TransportBlockEntity extends BlockEntity {
             next.entrySide = output.getOpposite();
             cargo = ItemStack.EMPTY;
             next.publish(server);
+            return Handoff.ACCEPTED;
+        }
+        if (endpoint instanceof RopeLoaderEntity loader) {
+            if (!flatBelt() || descending || !loader.accepts(server, worldPosition, cargo)) return Handoff.REJECTED;
+            var delivery = cargo;
+            cargo = ItemStack.EMPTY;
+            loader.collect(server, delivery);
             return Handoff.ACCEPTED;
         }
         if (endpoint instanceof AssemblyBed jig) {

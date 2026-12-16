@@ -1,0 +1,24 @@
+{
+  "parent": "minecraft:block/block",
+  "display": {
+    "gui": {
+      "rotation": [
+        34,
+        225,
+        0
+      ],
+      "scale": [
+        0.75,
+        0.75,
+        0.75
+      ]
+    }
+  },
+  "textures": {
+    "particle": "#lining",
+    "lining": "veilmatics:block/blast_lining"
+  },
+  "elements": [
+    {"from":[1.6,12.63,0.54],"to":[4.2,13.56,1.01],"faces":{"north":{"uv":[4,8,8,12],"texture":"#lining"},"south":{"uv":[4,8,8,12],"texture":"#lining"},"west":{"uv":[4,8,8,12],"texture":"#lining"},"east":{"uv":[4,8,8,12],"texture":"#lining"},"up":{"uv":[4,8,8,12],"texture":"#lining"},"down":{"uv":[4,4,8,8],"texture":"#lining"}}}
+  ]
+}

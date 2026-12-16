@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "P": "veilmatics:fluid_pipe",
+    "M": "veilmatics:electric_motor",
+    "F": "minecraft:blast_furnace",
+    "C": "veilmatics:power_cable"
+  },
+  "pattern": [
+    "SPS",
+    "MFM",
+    "SCS"
+  ],
+  "result": {
+    "id": "veilmatics:blast_foundry",
+    "count": 1
+  }
+}

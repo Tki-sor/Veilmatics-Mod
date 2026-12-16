@@ -103,7 +103,7 @@ public record ModuleBench(int itemId, int watts, int sampleTicks, int items, int
             return observed(receipt, receipt.watts() == 0 && tray.waitingForOutput(level.getGameTime())
                     ? Stop.POWER : Stop.RUNNING);
         }
-        boolean table = machine instanceof RiffleBlock || machine instanceof SwageBlock;
+        boolean table = machine instanceof BlastFoundryBlock || machine instanceof RiffleBlock || machine instanceof SwageBlock;
         if (machine instanceof ElectricMotorBlock || machine instanceof PowerInlet && !table) {
             int watts = PowerCircuit.actualW(level, pos);
             return power(watts, shortfall(level, pos, watts));

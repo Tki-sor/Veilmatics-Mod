@@ -43,15 +43,7 @@ final class RiffleGauge {
         boolean run = m.mode() == ProcessBuffer.RUNNING && loaded;
         boolean delivered = run && (sample & PAID) != 0;
         int wet = m.waterMb();
-        int h = Math.clamp((48 * wet + ProcessWater.CAPACITY_MB - 1) / ProcessWater.CAPACITY_MB, 0, 48);
-        if (h > 0) {
-            g.fill(11, 79 - h, 27, 79, 0xff24768f);
-            g.fill(13, 79 - h, 15, 79, 0xff529faf);
-            g.fill(11, 79 - h, 27, 80 - h, WATER_COLOR);
-        }
-        for (int i = 0; i < 16; i++)
-            g.fill(i % 4 == 3 ? 21 : 24, 76 - 3 * i, 27, 77 - 3 * i, 0xff9dbec3);
-        text(g, Component.literal(volume(wet)), 31, 85, 48, wet < WASH_MB ? RED : WATER_COLOR);
+        glass(g, wet, WASH_MB);
         if (loaded) g.item(iron ? ORE_FE : ORE_CU, 44, 36);
         if (run) tumble(g, firstIron, time);
         outlet(g, m, PRODUCT, 37, loaded, firstIron, firstIron == iron, delivered, time);

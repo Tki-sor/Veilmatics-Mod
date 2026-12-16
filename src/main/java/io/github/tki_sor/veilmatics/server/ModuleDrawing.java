@@ -26,7 +26,7 @@ import org.jspecify.annotations.Nullable;
 /// requirements and relative positions. There is no tag/component fallback.
 final class ModuleDrawing {
     private static final List<ModuleRule> RULES = List.of(new LiftModules(), new AssemblyModules(),
-            new WaterModules(), new PowerModules(), new SolarModules(), new StructureModules(), new FactoryModules());
+            new WaterModules(), new PowerModules(), new SolarModules(), new StructureModules(), new BlastModules(), new FactoryModules());
 
     record Part(BlockPos offset, ModuleRule rule, BlockState shape, Note note,
                 @Nullable MachinePorts ports, int open, int links) {

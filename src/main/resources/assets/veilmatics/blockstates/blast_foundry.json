@@ -1,0 +1,156 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_foundry"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "ore": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_mark_iron"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "ore": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_mark_copper"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "gentle": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_bypass"
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_foundry",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "ore": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_mark_iron",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "ore": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_mark_copper",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "gentle": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_bypass",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_foundry",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "ore": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_mark_iron",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "ore": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_mark_copper",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "gentle": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_bypass",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_foundry",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "ore": "1"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_mark_iron",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "ore": "2"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_mark_copper",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "gentle": "true"
+      },
+      "apply": {
+        "model": "veilmatics:block/blast_bypass",
+        "y": 270
+      }
+    }
+  ]
+}

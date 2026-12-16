@@ -32,9 +32,11 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 
 @EventBusSubscriber(modid = Veilmatics.MOD_ID)
 public final class ModuleBuildTest {
+    private static final Identifier BLUEPRINT = id("module_blueprint");
     private static final Identifier SECTION = id("module_section");
     private static final Identifier CASES = id("module_cases");
     private static final Identifier SERVICE = id("module_service");
+    private static final Identifier GRIPPERS = id("module_grippers");
     private static final Identifier SHELF = id("module_shelf");
     private static final Identifier TRIAL = id("module_trial");
     private static final Identifier QUOTES = id("module_quotes");
@@ -45,9 +47,11 @@ public final class ModuleBuildTest {
 
     @SubscribeEvent public static void functions(RegisterEvent event) {
         event.register(Registries.TEST_FUNCTION, r -> {
+            r.register(BLUEPRINT, ModuleBuildTest::blueprint);
             r.register(SECTION, ModuleBuildTest::section);
             r.register(CASES, ModuleBuildTest::cases);
             r.register(SERVICE, ModuleBuildTest::service);
+            r.register(GRIPPERS, ModuleBuildTest::grippers);
             r.register(SHELF, ModuleBuildTest::shelf);
             r.register(TRIAL, ModuleBuildTest::trial);
             r.register(TURN, ModuleBuildTest::turn);
@@ -59,7 +63,7 @@ public final class ModuleBuildTest {
 
     @SubscribeEvent public static void register(RegisterGameTestsEvent event) {
         var env = event.registerEnvironment(TURN);
-        for (var key : List.of(TURN, EDGE, QUOTES, FLOOR, TRIAL, SHELF, SERVICE, CASES, SECTION)) {
+        for (var key : List.of(BLUEPRINT, TURN, EDGE, QUOTES, FLOOR, TRIAL, SHELF, SERVICE, GRIPPERS, CASES, SECTION)) {
             var test = new TestData<>(env, id("workshop_test"), 60, 0, true);
             event.registerTest(key, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, key), test));
         }
@@ -338,6 +342,64 @@ public final class ModuleBuildTest {
         t.succeed();
     }
 
+    /// A bill is tied to the original ports, not just the arm casing.
+    /// The two straight heads share one permission and stock transaction.
+    private static void grippers(GameTestHelper t) {
+        var line = new BlockPos(2,2,2);
+        var world = t.getLevel();
+        var pin = t.absolutePos(line);
+        var player = worker(t, pin.south(2).east(1));
+        var bag = player.getInventory();
+        var arm = PICKER_ARM.get().defaultBlockState().setValue(PickerArmBlock.FACING, NORTH);
+        var fitted = arm.setValue(PickerArmBlock.ROTARY, true);
+        for (int i = 0; i <= 4; i++) t.setBlock(line.east(i), i == 2 ? fitted : arm);
+        var elbow = MachinePorts.resolve(world,pin.east(3),arm).with(PRODUCT,EAST);
+        var lift = MachinePorts.resolve(world,pin.east(4),arm).with(FEED,UP);
+        var through = MachinePorts.resolve(world,pin.east(),arm).with(FEED,EAST).with(PRODUCT,WEST);
+        t.assertTrue(elbow.write(world,pin.east(3),arm) && lift.write(world,pin.east(4),arm)
+                && through.write(world,pin.east(),arm),"Arm routes: straight, elbow and lift");
+        var original = (PickerArmEntity)world.getBlockEntity(pin.east());
+        original.tune(world, Items.COPPER_INGOT);
+        var state = new ModuleSession();
+        var cut = command(state,player,1,ModuleNet.Action.CAPTURE,0,0,0,pin,pin.east(4));
+        t.assertValueEqual(cut.issue(),ModuleIssue.CLEAR,"Survey five arms");
+        var job = ModuleService.Job.GRIPPERS;
+        long ticket = cut.ticket();
+        var shortage = serve(state,player,ticket,job,0);
+        t.assertTrue(shortage.result() == ModuleService.Result.SHORT && shortage.count() == 2
+                && shortage.fitted() == 1 && shortage.parts().size() == 1,
+                "Only the two straight single heads need parts");
+        var part = ROTARY_GRIPPER.get();
+        bag.setItem(10,new ItemStack(part,2));
+        var quote = serve(state,player,ticket,job,0);
+        t.assertValueEqual(quote.result(),ModuleService.Result.READY,"Parts present");
+        t.assertValueEqual(serve(state,player,ticket,ModuleService.Job.DRIVES,quote.serial()).result(),
+                ModuleService.Result.CHANGED,"A gripper receipt cannot upgrade belts");
+        quote = serve(state,player,ticket,job,0);
+        bag.setItem(10,new ItemStack(part));
+        var changed = serve(state,player,ticket,job,quote.serial());
+        t.assertTrue(changed.result()==ModuleService.Result.SHORT && bag.getItem(10).getCount()==1
+                && world.getBlockState(pin)==arm && world.getBlockState(pin.east())==arm,
+                "Lost a part: neither arm was charged or changed");
+        bag.setItem(10,new ItemStack(part,2));
+        quote = serve(state,player,ticket,job,0);
+        var paid = serve(state,player,ticket,job,quote.serial());
+        t.assertTrue(paid.result()==ModuleService.Result.DONE && bag.isEmpty()
+                && world.getBlockState(pin)==fitted && world.getBlockState(pin.east())==fitted
+                && world.getBlockEntity(pin.east())==original && original.pattern()==Items.COPPER_INGOT
+                && MachinePorts.resolve(world,pin.east(),fitted).equals(through)
+                && world.getBlockState(pin.east(2))==fitted && world.getBlockState(pin.east(3))==arm
+                && world.getBlockState(pin.east(4))==arm, "Retain the taught sample, ports and excluded arms");
+        t.assertValueEqual(serve(state,player,ticket,job,quote.serial()).result(),
+                ModuleService.Result.REDRAW,"No replay");
+        var fresh = command(state,player,2,ModuleNet.Action.CAPTURE,0,0,0,pin,pin.east(4));
+        var done = serve(state,player,fresh.ticket(),job,0);
+        t.assertTrue(done.result()==ModuleService.Result.FINISHED && done.fitted()==3,
+                "No further cost for the same three straight heads");
+        System.out.println("MODULE/GRIPPER paid=2 fitted=1 skipped=2 retained=ports,sample veto=swapped,short,replay");
+        t.succeed();
+    }
+
     private static void service(GameTestHelper t) {
         var line = new BlockPos(2, 2, 2);
         var world = t.getLevel();
@@ -464,6 +526,86 @@ public final class ModuleBuildTest {
 
     /// A nested data round trip, followed by paid construction from a new
     /// receipt. Neither slot numbers nor old price keys authorise a build.
+    private static void blueprint(GameTestHelper t) {
+        var level = t.getLevel();
+        var origin = new BlockPos(2,2,2);
+        var at = origin.south(2);
+        var pos = t.absolutePos(at);
+        var source = t.absolutePos(origin);
+        var owner = worker(t,pos.south(1));
+        var visitor = worker(t,pos.south(2).east());
+        t.setBlock(origin,BELT.get().defaultBlockState().setValue(TransportBlock.FACING,EAST));
+        t.setBlock(origin.east(),Blocks.BARREL);
+        var bin = (Container)level.getBlockEntity(source.east());
+        bin.setItem(0,new ItemStack(Items.COPPER_INGOT,17));
+        var diagram = ModuleDrawing.capture(owner,source,source.east());
+        var page = new ModuleArchive.Page("Copper",new ModuleShelf.Binding(1,7,SOUTH,32),diagram);
+        var local = ModuleArchive.shelf(owner);
+        var remote = ModuleArchive.shelf(visitor);
+        t.assertTrue(local.replace(1,page),"Two-cell drawing with the barrel as the local anchor");
+
+        t.setBlock(at,BLUEPRINT_BENCH.get());
+        var bench = (BlueprintEntity)level.getBlockEntity(pos);
+        bench.install(owner);
+        var signed = new ItemStack(Items.PAPER);
+        signed.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
+                net.minecraft.network.chat.Component.literal("Keep"));
+        owner.getInventory().setItem(9,signed);
+        t.assertFalse(BlueprintMenu.snapshot(1,owner,bench).paper(),"Named paper is not a currency");
+        owner.getInventory().setItem(10,new ItemStack(Items.PAPER,2));
+        visitor.getInventory().setItem(10,new ItemStack(Items.PAPER,2));
+        var edit = BlueprintMenu.snapshot(2,owner,bench);
+        owner.containerMenu = edit;
+        t.assertTrue(edit.editor() && edit.stillValid(owner) && edit.permits(1)
+                && !edit.clickMenuButton(visitor,1) && !edit.clickMenuButton(owner,0)
+                && edit.clickMenuButton(owner,1) && !edit.clickMenuButton(owner,1),"Post one's own page once");
+        t.assertTrue(owner.getInventory().getItem(9)==signed && owner.getInventory().getItem(10).getCount()==1
+                && bench.page()!=null && bench.page().layout().equals(page.layout()),"One blank sheet pays for posting");
+        t.assertTrue(local.replace(1,null) && bench.occupied(),"Public master is not a link to a private slot");
+        var tag = bench.getUpdateTag(level.registryAccess());
+        t.assertTrue(tag.keySet().equals(java.util.Set.of("footprint"))
+                && tag.getIntArray("footprint").orElseThrow().length==4,"Only the 1×2 silhouette is broadcast");
+        var saved = bench.saveWithFullMetadata(level.registryAccess());
+        var reload = (BlueprintEntity)net.minecraft.world.level.block.entity.BlockEntity.loadStatic(
+                pos,bench.getBlockState(),saved,level.registryAccess());
+        t.assertTrue(reload!=null && reload.editable(owner) && !reload.editable(visitor)
+                && reload.image().equals(bench.image()) && reload.image().anchor()==32
+                && reload.page().drawing().parts.equals(diagram.parts),"Owner, anchor and machine choices survive reload");
+
+        var take = BlueprintMenu.snapshot(3,visitor,bench);
+        visitor.containerMenu = take;
+        int copy = BlueprintMenu.COPY + 2;
+        t.assertTrue(!take.editor() && take.card(1)==null && take.mounted()!=null
+                && !take.clickMenuButton(visitor,BlueprintMenu.REMOVE) && take.clickMenuButton(visitor,copy)
+                && !take.clickMenuButton(visitor,copy),"Visitor may file only into their own shelf");
+        t.assertTrue(remote.occupied(2) && remote.get(2).drawing().parts.equals(diagram.parts)
+                && remote.get(2).layout().equals(page.layout()) && !local.occupied(2)
+                && visitor.getInventory().getItem(10).getCount()==1,"One blank sheet pays for one private copy");
+        t.assertTrue(bin.getItem(0).getCount()==17 && new ModuleStock(visitor,remote.get(2).drawing().bill).missing==2,
+                "Printed plans neither take cargo nor provide any construction materials");
+
+        var stale = BlueprintMenu.snapshot(4,visitor,bench);
+        visitor.containerMenu = stale;
+        t.assertFalse(stale.permits(copy),"A second copy cannot overwrite a saved slot");
+        var remove = BlueprintMenu.snapshot(5,owner,bench);
+        owner.containerMenu = remove;
+        t.assertTrue(remove.clickMenuButton(owner,BlueprintMenu.REMOVE) && !bench.occupied()
+                && !stale.stillValid(owner),"Only the installer can clear the public print");
+        stale.clickMenuButton(visitor,copy+1);
+        t.assertTrue(visitor.getInventory().getItem(10).getCount()==1 && !remote.occupied(3) && remote.occupied(2)
+                && owner.getInventory().getItem(10).getCount()==1,"Changed master: no silent charge or withdrawal");
+
+        t.assertTrue(bench.pin(owner,page),"Install another master");
+        var wait = BlueprintMenu.snapshot(6,visitor,bench);
+        visitor.containerMenu = wait;
+        visitor.setPos(Vec3.atBottomCenterOf(pos.south(10)));
+        t.assertTrue(!wait.stillValid(visitor) && !wait.clickMenuButton(visitor,copy+1)
+                && !remote.occupied(3) && visitor.getInventory().getItem(10).getCount()==1,
+                "Out-of-reach visitors cannot redeem a stale open menu");
+        visitor.closeContainer();
+        t.succeed();
+    }
+
     private static void shelf(GameTestHelper t) {
         var level = t.getLevel();
         var from = new BlockPos(2, 2, 2);

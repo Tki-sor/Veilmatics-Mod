@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "B": "minecraft:smooth_stone",
+    "I": "minecraft:copper_ingot",
+    "S": "veilmatics:steel_plate"
+  },
+  "pattern": [
+    "SIS",
+    "B B",
+    "IBI"
+  ],
+  "result": {
+    "id": "veilmatics:blast_section",
+    "count": 1
+  }
+}

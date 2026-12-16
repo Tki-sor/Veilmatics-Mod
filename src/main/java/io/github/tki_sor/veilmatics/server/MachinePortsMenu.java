@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.server;
 
+import io.github.tki_sor.veilmatics.simulation.HotBlast;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.WetCurtain;
@@ -41,7 +42,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             WATER = 6, LAVA = 7, PROGRAM = 8, LOAD = 9, DEMAND = 11, STOCK = 13, FLOOR = 15, HEAT = 16,
             AIR = 18, INTAKE = 19, DELIVERY = 21, SIGNAL = 23, HATCH = 24;
     private static final int FLOOR_REQUEST = 0xF000, GEAR_REQUEST = 0xF020, MARK_REQUEST = 0xF030,
-            BANK_REQUEST = 0xF040;
+            BANK_REQUEST = 0xF040, BLAST_REQUEST = 0xF050;
     // A relay has neither its own inlet tank nor a cooling jacket.
     private static final int DRAW_BUDGET = INTAKE, RECEIVING_SPACE = HEAT;
     // Neither the cooling jacket nor its fin controls are present in a mirror field.
@@ -140,6 +141,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                 || now.type() == PortStencil.TANK && ProcessBuffer.valve(level, site).floorBuckets() != floorBuckets()
                 || now.type() == PortStencil.WEIR && state.getValue(WeirBlock.MARK) != weirMark()
                 || now.type() == PortStencil.DRUM && state.getValue(SteamDrumBlock.POLICY) != drumPolicy()
+                || now.type() == PortStencil.BLAST && state.getValue(BlastFoundryBlock.GENTLE) != blastGentle()
                 || now.type() == PortStencil.RELAY && state.getValue(RelayPumpBlock.GEAR) != relayGear()) {
             broadcastChanges();
             return false;
@@ -175,6 +177,11 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             broadcastChanges();
             return true;
         }
+        if (now.type() == PortStencil.BLAST && code >= BLAST_REQUEST && code <= BLAST_REQUEST + 1) {
+            if (!level.setBlockAndUpdate(site,state.setValue(BlastFoundryBlock.GENTLE, code != BLAST_REQUEST))) return false;
+            broadcastChanges();
+            return true;
+        }
         if (!PortPlan.valid(now.type(),code)) return false;
         var next = new PortPlan(now.type(),code).facing(now.front());
         if (!next.write(level,site,state)) return false;
@@ -199,6 +206,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                 && ProcessBuffer.valve(level, site).floorBuckets() != floorBuckets()
                 || current.type() == PortStencil.WEIR && state.getValue(WeirBlock.MARK) != weirMark()
                 || current.type() == PortStencil.DRUM && state.getValue(SteamDrumBlock.POLICY) != drumPolicy()
+                || current.type() == PortStencil.BLAST && state.getValue(BlastFoundryBlock.GENTLE) != blastGentle()
                 || current.type() == PortStencil.RELAY && state.getValue(RelayPumpBlock.GEAR) != relayGear()) {
             data.set(FRONT,current.front().ordinal());
             put(DRAWING,PortPlan.of(current).code());
@@ -223,6 +231,9 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             data.set(PROGRAM, splitter.coupled() ? 1 : 0);
         if (state.getBlock() instanceof ShuttleValveBlock)
             data.set(PROGRAM, state.getValue(ShuttleValveBlock.POWERED) ? 1 : 0);
+        if (state.getBlock() instanceof PickerArmBlock)
+            data.set(PROGRAM, !state.getValue(PickerArmBlock.ROTARY) ? 0
+                    : PickerArmBlock.inline(state, current) ? 1 : 2);
         if (state.getBlock() instanceof MechanicalPressBlock)
             data.set(PROGRAM, MechanicalPressBlock.program(level, site, state, data.get(MAY_EDIT) != 0));
         if (state.getBlock() instanceof WeirBlock && TransportBlockEntity.present(level,site) instanceof WeirBlock.Flume weir) {
@@ -265,6 +276,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                     || state.getBlock() instanceof SteamGeneratorBlock
                     || state.getBlock() instanceof SwageBlock
                     || state.getBlock() instanceof RiffleBlock
+                    || state.getBlock() instanceof BlastFoundryBlock
                     || state.getBlock() instanceof AlloyFurnaceBlock) {
                 var hatch = buffer != null && data.get(MAY_EDIT) != 0 ? buffer.hatch : null;
                 for (int i = 0; i < WorkshopHatch.SLOT_COUNT; i++) {
@@ -322,6 +334,13 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             if (state.getBlock() instanceof MoonInfuserBlock) data.set(PROGRAM, MoonInfuserBlock.dial(state));
             if (state.getBlock() instanceof AlloyFurnaceBlock)
                 data.set(PROGRAM, AlloyFurnaceBlock.pipedQuench(level, site) ? 0x20 : 0);
+            if (state.getBlock() instanceof BlastFoundryBlock) {
+                var hot = BlastFoundryBlock.column(level, site, state);
+                int mask = buffer == null ? 0 : buffer.recipe();
+                data.set(PROGRAM, hot.pack(buffer == null ? 0 : buffer.blastCredit, mask,
+                        buffer != null && buffer.mode() == ProcessBuffer.RUNNING && (mask & HotBlast.POURED) != 0,
+                        (mask & HotBlast.DROP) != 0) | state.getValue(BlastFoundryBlock.ORE) << 12);
+            }
             if (state.getBlock() instanceof RiffleBlock)
                 data.set(PROGRAM, state.getValue(PoweredMineBlock.SORTING_ROUTE).ordinal());
             if (state.getBlock() instanceof RockCondenserBlock) data.set(PROGRAM,
@@ -553,6 +572,11 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     public int relayGear() { return machine() == PortStencil.RELAY ? data.get(FLOOR) : -1; }
     public int drawBudgetMb() { return machine() == PortStencil.RELAY ? read(DRAW_BUDGET) : -1; }
     public int receivingSpaceMb() { return machine() == PortStencil.RELAY ? read(RECEIVING_SPACE) : -1; }
+    public boolean blastGentle() { return machine() == PortStencil.BLAST && (programCode() & HotBlast.GENTLE) != 0; }
+    public int requestBlast(boolean gentle) {
+        if (machine() != PortStencil.BLAST || !editable() || gentle == blastGentle()) return -1;
+        return (data.get(SERIAL) << 16) | (BLAST_REQUEST + (gentle ? 1 : 0));
+    }
     public int requestGear(int index) {
         if (machine() != PortStencil.RELAY || !editable() || index < 0 || index > 2) return -1;
         return (data.get(SERIAL) << 16) | (GEAR_REQUEST + index);
@@ -573,6 +597,8 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                 | ((long) data.get(MIRRORS_HIGH) & 0xFFFF) << 32 : 0;
     }
     public int programCode() { return data.get(PROGRAM); }
+    public boolean pickerTandem() { return machine() == PortStencil.PICKER && programCode() == 1; }
+    public boolean pickerFolded() { return machine() == PortStencil.PICKER && programCode() == 2; }
     public int crankJ() { return programCode() % Electrical.PUMP_J; }
     public int releaseMark() { return programCode() / Electrical.PUMP_J; }
     public @Nullable RainSurvey roof() {

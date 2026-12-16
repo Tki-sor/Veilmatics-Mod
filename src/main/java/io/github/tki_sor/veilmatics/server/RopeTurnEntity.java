@@ -18,7 +18,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -27,7 +26,7 @@ import org.jspecify.annotations.Nullable;
 /// One moving tray per incoming station. There is deliberately no Container
 /// or hopper port: the neighbouring station sees this exact stack only when
 /// the tray reaches its stop. Two trains of baskets can cross independently.
-public final class RopeTurnEntity extends BlockEntity {
+public final class RopeTurnEntity extends RopePortEntity {
     public static final int TICKS = 20;
     private static final String LABEL = "status.veilmatics.rope_turn.";
     private ItemStack stock = ItemStack.EMPTY;
@@ -77,21 +76,23 @@ public final class RopeTurnEntity extends BlockEntity {
         return other != null && rigged(level) && other.rigged(level) ? other : null;
     }
 
+    @Override boolean connected(ServerLevel level) { return paired(level) != null; }
+
     /// The redstone clutch holds this direction only. A received parcel
     /// always completes its gravity stroke before the departure clutch.
-    int room(ServerLevel level, ItemStack incoming) {
+    @Override int room(ServerLevel level, ItemStack incoming) {
         return empty() && !level.hasNeighborSignal(worldPosition) && CraneManifest.direct(incoming) != null
                 ? Math.min(RopeSpan.BATCH, incoming.getMaxStackSize()) : 0;
     }
 
-    ItemStack ready(ServerLevel level) {
+    @Override ItemStack ready(ServerLevel level) {
         return signal(level.getGameTime()) == 15 && !level.hasNeighborSignal(worldPosition)
                 ? stock : ItemStack.EMPTY;
     }
 
     /// Called only after the carrier has vacated its basket. Nothing below
     /// this point can observe the stack in two places via a comparator.
-    void land(ServerLevel level, ItemStack cargo) {
+    @Override void land(ServerLevel level, ItemStack cargo) {
         stock = cargo;
         landed = level.getGameTime();
         level.scheduleTick(worldPosition, getBlockState().getBlock(), TICKS);
@@ -99,7 +100,7 @@ public final class RopeTurnEntity extends BlockEntity {
     }
 
     /// Partial acceptance leaves the remainder at the same stop.
-    void release(ServerLevel level, int count) {
+    @Override void release(ServerLevel level, int count) {
         stock = stock.copyWithCount(stock.getCount() - count);
         publish(level);
     }

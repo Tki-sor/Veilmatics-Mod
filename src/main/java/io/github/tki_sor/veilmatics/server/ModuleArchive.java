@@ -162,8 +162,16 @@ final class ModuleArchive extends SavedData {
         ).apply(i, Pocket::new));
 
         Page unpack() {
-            return Sheet.CODEC.parse(NbtOps.INSTANCE, record).getOrThrow().open();
+            return readPrint(record);
         }
+    }
+
+    static CompoundTag print(Page page) {
+        return (CompoundTag) Sheet.CODEC.encodeStart(NbtOps.INSTANCE,Sheet.cut(page)).getOrThrow();
+    }
+
+    static Page readPrint(CompoundTag print) {
+        return Sheet.CODEC.parse(NbtOps.INSTANCE, print).getOrThrow().open();
     }
 
     static final Codec<ModuleArchive> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -219,7 +227,7 @@ final class ModuleArchive extends SavedData {
             pages[slot] = null;
         } else {
             try {
-                var encoded = (CompoundTag) Sheet.CODEC.encodeStart(NbtOps.INSTANCE,Sheet.cut(value)).getOrThrow();
+                var encoded = print(value);
                 var record = new Pocket(slot,encoded);
                 var page = record.unpack();
                 if (!page.drawing.parts.equals(value.drawing.parts)) return false;

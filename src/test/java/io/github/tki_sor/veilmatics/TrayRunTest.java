@@ -10,7 +10,7 @@ final class TrayRunTest {
     private TrayRunTest() {}
 
     static void verify() {
-        int[] plates = {24, 48, 60, 150};
+        int[] plates = {24, 48, 60, 150, 120};
         int sum = 0;
         for (int side = 0; side < 12; side++) for (int mode = 0; mode < plates.length; mode++) {
             boolean paired = (side & 1) != 0;
@@ -27,7 +27,7 @@ final class TrayRunTest {
             check(run.periodTicks() >= AssemblyClock.dispatchTicks(paired, 2, unit));
             check(run.plates() == plates[mode] && run.copper() == copper && run.shafts() == 75);
             check(run.capacity() == nominal && run.trays() == physical && run.periodTicks() * physical == 2400);
-            check(run.connectedW() == (paired ? 2000 : 1000) + (mode == 3 ? 0 : 400));
+            check(run.connectedW() == (paired ? 2000 : 1000) + (mode == 3 ? 0 : mode == 4 ? 800 : 400));
             check(run.joules() == (mode == 3 ? 2000 : 2800));
             check(Math.abs(run.meanW() * 60 - run.joules() * physical / 2.0) < 1e-8);
             check(run.meanW() <= run.connectedW());
@@ -50,8 +50,15 @@ final class TrayRunTest {
         check(TrayRun.of(3, true, false).bottleneck() == TrayRun.Limit.SINGLE);
         check(AssemblyClock.cycleTicks(false) == 40 && AssemblyClock.cycleTicks(true) == 20);
         check(TrayRun.of(3, true, true, 1).trays() == 80 && TrayRun.of(3, true, true, 2).trays() == 120);
+        var twin = TrayRun.of(4, true, true);
+        check(twin.rotary() && twin.usesArm() && twin.trays() == 120);
+        check(twin.joules() == 2_800 && twin.meanW() == 2_800);
+        check(TrayRun.of(4, false, true).trays() == 75);
+        check(TrayRun.of(4, true, false).trays() == 60);
+        check(TrayRun.of(4, true, true, 1).trays() == 80);
+        check(TrayRun.of(4, true, true, 2).trays() == 120);
         splitOutlets();
-        System.out.println("Tray line: 48 inlet, station and dispatch settings, " + sum + " real-clock boundaries");
+        System.out.println("Tray line: 60 inlet, station and dispatch settings, " + sum + " real-clock boundaries");
     }
 
     private static void splitOutlets() {

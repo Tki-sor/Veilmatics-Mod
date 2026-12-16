@@ -20,7 +20,7 @@ public record TrayRun(Source source, boolean fastCopper, boolean paired, Outlet 
 
     public enum Outlet { STORAGE, BELT, SPLIT }
 
-    public enum Source { PRESS, DRIVE, RACK, DIRECT }
+    public enum Source { PRESS, DRIVE, RACK, DIRECT, TANDEM }
     public enum Limit { PRESS, PICKER, COPPER, SINGLE, PAIR, SLIDE }
 
     static {
@@ -52,11 +52,14 @@ public record TrayRun(Source source, boolean fastCopper, boolean paired, Outlet 
 
     private static TrayRun build(Source source, boolean fastCopper, boolean paired, Outlet outlet) {
         int cold = BeltTransfer.itemsPerMinute(false);
-        int hand = MINUTE / (2 * AssemblyClock.ARM_HALF_TICKS);
+        int hand = MINUTE / AssemblyClock.armTicks(source == Source.TANDEM);
         int iron = switch (source) {
             case PRESS, DRIVE -> Math.min(hand, MINUTE / PressRule.cycleTicks(source == Source.DRIVE));
-            case RACK -> Math.min(cold, hand);
+            case RACK -> hand;
             case DIRECT -> BeltTransfer.itemsPerMinute(true);
+            // Both the single and rotary picker draw from the same full
+            // crate, not from a 75/min feed belt. There is one pickup per turn.
+            case TANDEM -> hand;
         };
         int copper = BeltTransfer.itemsPerMinute(fastCopper);
         int nominal = MINUTE * BATCH / AssemblyClock.cycleTicks(paired);
@@ -65,7 +68,7 @@ public record TrayRun(Source source, boolean fastCopper, boolean paired, Outlet 
                 new FeedLimit.Channel(copper * 1_000, COPPER),
                 new FeedLimit.Channel(cold * 1_000, AXLE));
         Limit why = switch (cap.pockets()) {
-            case IRON -> source == Source.RACK ? Limit.PICKER : Limit.PRESS;
+            case IRON -> source == Source.RACK || source == Source.TANDEM ? Limit.PICKER : Limit.PRESS;
             case COPPER -> Limit.COPPER;
             default -> paired ? Limit.PAIR : Limit.SINGLE;
         };
@@ -85,6 +88,8 @@ public record TrayRun(Source source, boolean fastCopper, boolean paired, Outlet 
 
     public boolean usesArm() { return source != Source.DIRECT; }
 
+    public boolean rotary() { return source == Source.TANDEM; }
+
     public int joules() {
         return AssemblyClock.BATCH_J + (usesArm() ? 2 * 2 * AssemblyClock.ARM_HALF_J : 0);
     }
@@ -92,7 +97,7 @@ public record TrayRun(Source source, boolean fastCopper, boolean paired, Outlet 
     public int connectedW() {
         int actuators = paired ? 2 : 1;
         return (int) (Electrical.watts(AssemblyClock.STEP_J, AssemblyClock.STEP_TICKS) * actuators
-                + (usesArm() ? Electrical.watts(AssemblyClock.ARM_HALF_J, AssemblyClock.ARM_HALF_TICKS) : 0));
+                + (usesArm() ? AssemblyClock.armWatts(rotary()) : 0));
     }
 
     public double meanW() { return Electrical.watts(joules(), periodTicks); }

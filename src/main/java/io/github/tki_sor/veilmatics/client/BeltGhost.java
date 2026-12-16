@@ -41,7 +41,7 @@ final class BeltGhost {
         return !cells.isEmpty() && cells.getFirst().state().is(ContentRegistry.BELT.get());
     }
 
-    private static Vec3 top(Cell tile) {
+    static Vec3 top(Cell tile) {
         return Vec3.atCenterOf(tile.pos()).add(0, ConveyorGeometry.slope(tile.state()) == Slope.FLAT ? .03 : .53, 0);
     }
 
@@ -176,18 +176,28 @@ final class BeltGhost {
             for (var cell : path) {
                 if (cell.status() != Status.BLOCKED) continue;
                 var spot = view.project(top(cell));
-                tag(g, space, spot, word("blocked"), ERROR, 13);
+                tag(g, space, spot, BeltTurnDraft.active() ? BeltTurnDraft.problem() : word("blocked"), ERROR, 13);
                 if (spot != null) pointer = spot;
                 break;
             }
         }
         if (!one) {
-            if (issue.index() != 0) tag(g, space, in, word("entry"), HONEY, 9);
-            if (issue.index() != path.size()-1) tag(g, space, out, word("exit"), SEA, 9);
+            if (issue.index() != 0) tag(g, space, in, word(BeltTurnDraft.active() && BeltTurnDraft.store(true)
+                    ? "rewind_from" : "entry"), HONEY, 9);
+            if (issue.index() != path.size()-1) tag(g, space, out, word(BeltTurnDraft.active() && BeltTurnDraft.store(false)
+                    ? "rewind_to" : "exit"), SEA, 9);
         }
         if (pointer == null || WorkshopPlan.confirmed() || !CameraController.worldPointer()) return;
         var keys = new ArrayList<Cap>(4);
         // A live belt is a possible starting pin, never another purchase.
+        if (BeltTurnDraft.active()) {
+            if (BeltTurnDraft.submitted()) return;
+            if (BeltTurnDraft.ready()) key(keys, ClientEntry.CONFIRM, "rewind_commit", HONEY);
+            key(keys, ClientEntry.REVERSE, "cancel", IVORY);
+            strip(g, space, pointer, keys, view);
+            return;
+        }
+        if (one && WorkshopPlan.turnCandidate()) key(keys, ClientEntry.REVERSE, "rewind_open", HONEY);
         if (one && first.status() == Status.BUILT) {
             if (CameraController.planning() && WorkshopPlan.anchorCount() == 0)
                 key(keys, ClientEntry.ANCHOR, "auto", SEA);

@@ -10,6 +10,9 @@ import io.github.tki_sor.veilmatics.server.MechanicalPressBlock;
 import io.github.tki_sor.veilmatics.server.BeltCrown;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.server.TransportBlockEntity;
+import io.github.tki_sor.veilmatics.server.RopeLoaderBlock;
+import io.github.tki_sor.veilmatics.server.RopeLoaderEntity;
+import io.github.tki_sor.veilmatics.simulation.CableFeed;
 import io.github.tki_sor.veilmatics.simulation.ConveyorMotion;
 import io.github.tki_sor.veilmatics.simulation.LiftKinematics;
 import net.minecraft.client.core.registries.ClientRegistries;
@@ -116,10 +119,15 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         float progress = Math.clamp(age / entity.travelTicks(), 0F, 1F);
         var block = entity.getBlockState();
         boolean fromSorter = false, fromPress = false;
+        float loaderY = Float.NaN;
         if (progress < 1 && entry.getAxis().isHorizontal()) {
             var source = entity.getBlockPos().relative(entry);
             if (grade(block, entry) > 0) source = source.above();
             var feeder = level.getBlockState(source);
+            if (feeder.getBlock() instanceof RopeLoaderBlock
+                    && feeder.getValue(RopeLoaderBlock.FACING) == entry.getOpposite()
+                    && level.getBlockEntity(source) instanceof RopeLoaderEntity dock)
+                loaderY = CableFeed.pan(dock.scale(level.getGameTime(), partialTicks)) / 16F;
             fromSorter = feeder.getBlock() instanceof TransportBlock.Splitter
                     || BeltCrown.centered(level, source, feeder);
             // Keep custom side outlets legal: only an open throat shows the lower die.
@@ -128,8 +136,10 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
                     && cargo.is(ContentRegistry.IRON_PLATE.get());
         }
         progress = fromPress ? ConveyorMotion.discharge(progress, splitter)
-                : ConveyorMotion.position(progress, fromSorter, splitter);
+                : ConveyorMotion.position(progress, fromSorter || Float.isFinite(loaderY), splitter);
         state.scale = fromPress && progress < 0 ? SCALE - .32F * progress : SCALE;
+        if (progress < 0 && Float.isFinite(loaderY))
+            state.scale += (-2 * progress) * (CableFeed.TRAY / 16F - SCALE);
         state.tiltX = state.tiltZ = 0F;
         var bounds = state.item.getModelBoundingBox();
         state.laidFlat = ConveyorMotion.laidFlat(bounds.maxX - bounds.minX,
@@ -189,6 +199,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
             int entryGrade = grade(block, entry);
             state.y = ConveyorMotion.DECK + (entryGrade > 0 ? 1F : 0F);
             if (fromPress) state.y = state.hubY + state.ejectLift;
+            if (Float.isFinite(loaderY)) state.y += (-2 * progress) * (loaderY - ConveyorMotion.DECK);
             if (entryGrade != 0) {
                 float radius = entry.getAxis() == Direction.Axis.X ? halfX : halfZ;
                 if (-progress < radius) incline(state, entry.getOpposite(), radius, -progress, 0, -entryGrade);

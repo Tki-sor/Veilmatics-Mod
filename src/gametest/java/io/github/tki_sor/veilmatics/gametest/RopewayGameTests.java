@@ -6,6 +6,10 @@ import com.mojang.authlib.GameProfile;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.EnergyBuffer;
 import io.github.tki_sor.veilmatics.server.RopeMastBlock;
+import io.github.tki_sor.veilmatics.server.RopeLoaderBlock;
+import io.github.tki_sor.veilmatics.server.RopeLoaderEntity;
+import io.github.tki_sor.veilmatics.server.TransportBlock;
+import io.github.tki_sor.veilmatics.server.TransportBlockEntity;
 import io.github.tki_sor.veilmatics.server.RopeTurnBlock;
 import io.github.tki_sor.veilmatics.server.RopeTurnEntity;
 import io.github.tki_sor.veilmatics.server.RopewayStationEntity;
@@ -46,6 +50,7 @@ public final class RopewayGameTests {
     private static final Identifier CUT = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "ropeway_cut");
     private static final Identifier MAST = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "ropeway_mast");
     private static final Identifier TURN = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "ropeway_transfer");
+    private static final Identifier LOADER = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "ropeway_loader");
     private static final BlockPos A = new BlockPos(2, 2, 5);
     private static final BlockPos B = A.east(6).above(2);
     private static final BlockPos SOURCE = A.north(2);
@@ -60,13 +65,14 @@ public final class RopewayGameTests {
             registry.register(CUT, t -> run(t, true));
             registry.register(MAST, RopewayGameTests::hoist);
             registry.register(TURN, RopewayGameTests::junction);
+            registry.register(LOADER, RopewayGameTests::loader);
         });
     }
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var template = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test");
-        for (var id : new Identifier[] { ID, CUT, MAST, TURN }) {
-            var data = new TestData<>(event.registerEnvironment(id), template, 380, 0, true);
+        for (var id : new Identifier[] { ID, CUT, MAST, TURN, LOADER }) {
+            var data = new TestData<>(event.registerEnvironment(id), template, id == LOADER ? 640 : 380, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
     }
@@ -177,6 +183,106 @@ public final class RopewayGameTests {
                         28_000 - costA, "西段只扣两趟电费");
                 t.assertValueEqual(EnergyBuffer.storedJ(level, t.absolutePos(powerB), t.getBlockState(powerB)),
                         28_000 - costB, "南段只扣两趟电费");
+                t.succeed();
+            }
+        });
+    }
+
+    /// One ordinary input belt, one full basket, a short tail, no crate
+    /// at either terminal. The downstream tray is held through a reload
+    /// and isolated by a full output belt even after the clutch opens.
+    private static void loader(GameTestHelper t) {
+        var west = new BlockPos(4, 2, 4);
+        var east = west.east(4).above();
+        var stage = west.west();
+        var unload = east.below();
+        var power = west.north(2);
+        var inlet = stage.west();
+        var outlet = unload.south();
+        var source = bin(t, inlet.west());
+        var sink = bin(t, outlet.south());
+        source.setItem(0, new ItemStack(Items.IRON_INGOT, 11));
+        for (int i = 0; i < sink.getContainerSize(); i++)
+            sink.setItem(i, new ItemStack(Items.COPPER_INGOT, 64));
+        t.setBlock(west, ROPEWAY_STATION.get());
+        t.setBlock(east, ROPEWAY_STATION.get());
+        t.setBlock(power, STEAM_GENERATOR.get().defaultBlockState().setValue(SteamGeneratorBlock.CHARGE, 7)
+                .setValue(SteamGeneratorBlock.FACING, Direction.SOUTH));
+        t.setBlock(west.north(), POWER_CABLE.get());
+        var level = t.getLevel();
+        var operator = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "rope_dock"));
+        select(t, operator, west);
+        select(t, operator, east);
+        var drive = t.getBlockEntity(west, RopewayStationEntity.class);
+        var line = new RopeSpan(4, 1);
+        t.assertTrue(line.equals(drive.span()), "索道已挂好");
+        t.setBlock(inlet.below(), Blocks.STONE);
+        t.setBlock(outlet.below(), Blocks.STONE);
+        t.setBlock(inlet, BELT.get().defaultBlockState().setValue(TransportBlock.FACING, Direction.EAST));
+        t.setBlock(outlet, BELT.get().defaultBlockState().setValue(TransportBlock.FACING, Direction.SOUTH));
+        for (var pos : new BlockPos[]{stage, unload})
+            t.setBlock(pos, RopeLoaderBlock.aim(level, t.absolutePos(pos), ROPE_LOADER.get().defaultBlockState(),
+                    Direction.NORTH));
+        t.assertTrue(t.getBlockState(stage).getValue(RopeLoaderBlock.FACING) == Direction.WEST
+                && t.getBlockState(unload).getValue(RopeLoaderBlock.FACING) == Direction.SOUTH, "装卸口各对着传送带");
+        t.onEachTick(new Runnable() {
+            long loaded = -1, stalled = -1;
+            int age;
+            boolean opened, restored, cleared, full, shortBatch;
+            @Override public void run() {
+                var loading = t.getBlockEntity(stage, RopeLoaderEntity.class);
+                var landing = t.getBlockEntity(unload, RopeLoaderEntity.class);
+                var input = t.getBlockEntity(inlet, TransportBlockEntity.class);
+                var output = t.getBlockEntity(outlet, TransportBlockEntity.class);
+                long now = level.getGameTime();
+                int delivered = sink.countItem(Items.IRON_INGOT);
+                int basket = drive.cargo().getCount();
+                t.assertValueEqual(source.countItem(Items.IRON_INGOT) + input.cargo().getCount() + loading.pieces()
+                        + basket + landing.pieces() + output.cargo().getCount() + delivered, 11, "跨谷各环节的铁锭总数不变");
+                if (++age > 620) {
+                    t.assertTrue(false, "装卸异常 " + drive.state() + " 依序为 " + source.countItem(Items.IRON_INGOT)
+                            + "/" + input.cargo().getCount() + "/" + loading.pieces() + "/" + basket
+                            + "/" + landing.pieces() + "/" + output.cargo().getCount() + "/" + delivered);
+                }
+                if (basket == 8) full = true;
+                if (basket == 3) shortBatch = true;
+                if (landing.pieces() == 8 && loaded < 0) {
+                    loaded = now;
+                    t.setBlock(unload.east(), Blocks.REDSTONE_BLOCK);
+                }
+                if (loaded < 0) return;
+                if (!restored && now - loaded >= 5) {
+                    var saved = landing.saveWithFullMetadata(level.registryAccess());
+                    var reload = BlockEntity.loadStatic(t.absolutePos(unload), t.getBlockState(unload), saved, level.registryAccess());
+                    t.assertTrue(reload instanceof RopeLoaderEntity, "装卸机存档保持方向和货物");
+                    level.setBlockEntity(reload);
+                    restored = true;
+                    return;
+                }
+                if (!opened) {
+                    t.assertValueEqual(landing.pieces(), 8, "暂停时不能向传送带发货");
+                    if (now - loaded >= 16) {
+                        t.setBlock(unload.east(), Blocks.AIR);
+                        opened = true;
+                    }
+                    return;
+                }
+                if (!cleared) {
+                    if (output.cargo().isEmpty()) return;
+                    if (stalled < 0) stalled = now;
+                    t.assertTrue(landing.pieces() == 7 && basket == 0,
+                            "出口堵塞时，首批剩余 7 件在装卸机内，下一篮在出发前等候");
+                    if (now - stalled > 50) {
+                        sink.setItem(0, ItemStack.EMPTY);
+                        cleared = true;
+                    }
+                    return;
+                }
+                if (delivered != 11) return;
+                t.assertTrue(full && shortBatch && restored && loading.empty() && landing.empty(),
+                        "首批 8 件，末批 3 件。两头均已清空");
+                t.assertValueEqual(EnergyBuffer.storedJ(level, t.absolutePos(power), t.getBlockState(power)),
+                        28_000 - line.energyJ(8, 0) - line.energyJ(3, 0), "按两批货物的实际载重扣电");
                 t.succeed();
             }
         });

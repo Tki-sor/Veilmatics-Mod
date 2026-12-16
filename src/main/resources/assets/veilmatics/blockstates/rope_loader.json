@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "veilmatics:block/rope_loader"
+    },
+    "facing=east": {
+      "model": "veilmatics:block/rope_loader",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "veilmatics:block/rope_loader",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "veilmatics:block/rope_loader",
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,283 @@
+package io.github.tki_sor.veilmatics.server;
+
+import static io.github.tki_sor.veilmatics.server.MachinePorts.Role.*;
+import static io.github.tki_sor.veilmatics.server.ProcessBuffer.*;
+import static io.github.tki_sor.veilmatics.simulation.EngineeringUnits.*;
+
+import io.github.tki_sor.veilmatics.server.ElectricWorkshopBlock.Batch;
+import io.github.tki_sor.veilmatics.server.MachinePorts.Role;
+import io.github.tki_sor.veilmatics.simulation.HotBlast;
+import io.github.tki_sor.veilmatics.simulation.PowerWindow;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.Container;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jspecify.annotations.Nullable;
+
+/// A real vertical feed above the recuperator, plus a configurable horizontal
+/// ore inlet. The column never stores a second copy of a smelt or an inventory.
+public final class BlastFoundryBlock extends Block implements ProcessBuffer.Host, PowerInlet, PowerProbeItem.LocalReadout {
+    public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
+    /// 0 accepts either ore, 1 reserves the charge for iron, 2 for copper.
+    public static final IntegerProperty ORE = IntegerProperty.create("ore", 0, 2);
+    public static final BooleanProperty GENTLE = BooleanProperty.create("gentle");
+    public static final String KEY = "status.veilmatics.blast_foundry.";
+
+    private static final VoxelShape SHELL = net.minecraft.world.phys.shapes.Shapes.or(
+            box(0, 0, 0, 16, 3, 16), box(1, 3, 1, 15, 14, 15), box(0, 14, 0, 16, 16, 16));
+
+    public BlastFoundryBlock(BlockBehaviour.Properties properties) {
+        super(properties);
+        registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH).setValue(GENTLE, false).setValue(ORE, 0));
+    }
+
+    @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(FACING, GENTLE, ORE);
+    }
+
+    @Override protected VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
+        return SHELL;
+    }
+
+    @Override public boolean acceptsPower(BlockState state, Direction face) {
+        return face == Direction.DOWN;
+    }
+
+    @Override public BlockState getStateForPlacement(BlockPlaceContext context) {
+        return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+    }
+
+    @Override protected BlockState rotate(BlockState state, Rotation rotation) {
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+    }
+
+    @Override protected BlockState mirror(BlockState state, Mirror mirror) {
+        return state.setValue(FACING, mirror.mirror(state.getValue(FACING)));
+    }
+
+    @Override protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
+        if (level instanceof ServerLevel server && !old.is(this))
+            server.scheduleTick(pos, this, PowerWindow.TICKS);
+    }
+
+    @Override protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean moved) {
+        MachinePorts.removed(level, pos);
+    }
+
+    @Override protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        var unit = ProcessBuffer.get(level, pos, true);
+        if (unit != null && unit.getBlockState() == state && level.isAreaLoaded(pos, 1)) {
+            var ports = MachinePorts.resolve(level, pos, state);
+            if (unit.hatch != null) unit.hatch.flush(level);
+            if (ports.holds(level, pos, state)) {
+                unit.checkingOutputs = true;
+                unit.refused = null;
+                try {
+                    cycle(level, pos, state, unit, ports, column(level, pos, state));
+                } finally {
+                    unit.checkingOutputs = false;
+                }
+            }
+        }
+        if (PowerCableBlock.loaded(level, pos) != null && level.getBlockState(pos).is(this))
+            level.scheduleTick(pos, this, PowerWindow.TICKS);
+    }
+
+    public static HotBlast column(BlockGetter world, BlockPos base, BlockState state) {
+        int height = 0;
+        // All queries above the base stay inside the already loaded chunk.
+        while (height <= HotBlast.MAX
+                && world.getBlockState(base.above(height + 1)).getBlock() instanceof BlastSectionBlock) ++height;
+        return new HotBlast(height, state.getValue(GENTLE));
+    }
+
+    static boolean ore(ItemStack stack) { return stack.is(Items.RAW_IRON) || stack.is(Items.RAW_COPPER); }
+    static boolean accepts(int sample, ItemStack stack) {
+        return switch (sample) {
+            case 1 -> stack.is(Items.RAW_IRON);
+            case 2 -> stack.is(Items.RAW_COPPER);
+            default -> ore(stack);
+        };
+    }
+
+    public static Component selection(int sample) {
+        return Component.translatable(KEY + (sample == 1 ? "iron" : sample == 2 ? "copper" : "auto"));
+    }
+
+    static boolean fuel(ItemStack stack) { return stack.is(Items.COAL) || stack.is(Items.CHARCOAL); }
+
+    private record Supply(Container stock, Item material, boolean upper) {
+        int code() { return material == Items.RAW_COPPER ? HotBlast.COPPER : HotBlast.IRON; }
+        Item product() { return material == Items.RAW_COPPER ? Items.COPPER_INGOT : Items.IRON_INGOT; }
+    }
+
+    private static @Nullable Supply find(@Nullable Container bin, boolean upper, int sample) {
+        if (bin != null) for (int i = 0; i < bin.getContainerSize(); ++i) {
+            var stack = bin.getItem(i);
+            if ((sample < 0 ? fuel(stack) : accepts(sample, stack))
+                    && ItemStack.isSameItemSameComponents(stack, stack.getItem().getDefaultInstance()))
+                return new Supply(bin, stack.getItem(), upper);
+        }
+        return null;
+    }
+
+    private static @Nullable Supply charge(ServerLevel level, BlockPos pos, MachinePorts ports, HotBlast furnace) {
+        // Finish already accepted freight first. A storage box on top is a gravity
+        // feed, not a search for a nearby chest. Only the exact cap is inspected.
+        int sample = level.getBlockState(pos).getValue(ORE);
+        var staged = find(WorkshopHatch.reserve(level, pos, FEED), false, sample);
+        if (staged != null) return staged;
+        var hopper = find(MechanicalPressBlock.inventory(level, pos.above(furnace.courses() + 1)), true, sample);
+        if (hopper != null) return hopper;
+        return find(MechanicalPressBlock.inventory(level, pos.relative(ports.side(FEED))), false, sample);
+    }
+
+    private static @Nullable Supply stoke(ServerLevel level, BlockPos pos, MachinePorts ports) {
+        return find(WorkshopHatch.input(level, pos, FUEL, pos.relative(ports.side(FUEL))), false, -1);
+    }
+
+    private static boolean book(ServerLevel level, BlockPos pos, MachinePorts ports, HotBlast furnace, Batch plan,
+                                Supply ore, @Nullable Supply fuel) {
+        var inlet = ore.upper() ? pos.above(furnace.courses() + 1) : pos.relative(ports.side(FEED));
+        var exit = pos.relative(ports.side(PRODUCT));
+        return ComparatorOutput.canNotify(level, inlet) && ComparatorOutput.canNotify(level, exit)
+                && (fuel == null || ComparatorOutput.canNotify(level, pos.relative(ports.side(FUEL)))
+                    && plan.reserve(fuel.stock(), fuel.material(), -1))
+                && plan.reserve(ore.stock(), ore.material(), -1)
+                && plan.publish(pos, PRODUCT, exit, ore.product(), 1);
+    }
+
+    private static void cycle(ServerLevel level, BlockPos pos, BlockState state, ProcessBuffer unit,
+                              MachinePorts ports, HotBlast furnace) {
+        if (!furnace.ready() || level.hasNeighborSignal(pos)) {
+            report(level, pos, unit, ports, furnace, null, furnace.ready() ? PAUSED : IDLE, null, false);
+            return;
+        }
+        var ore = charge(level, pos, ports, furnace);
+        if (ore == null) {
+            report(level, pos, unit, ports, furnace, null, NO_STOCK, FEED, false);
+            return;
+        }
+        int credit = unit.blastCredit;
+        var coal = credit == 0 ? stoke(level, pos, ports) : null;
+        if (credit == 0 && coal == null) {
+            report(level, pos, unit, ports, furnace, ore, NO_STOCK, FUEL, false);
+            return;
+        }
+        if (unit.waterMb() < HotBlast.WATER_MB) {
+            report(level, pos, unit, ports, furnace, ore, DRY, WATER, false);
+            return;
+        }
+        if (!book(level, pos, ports, furnace, new Batch(level), ore, coal)) {
+            report(level, pos, unit, ports, furnace, ore, JAMMED, PRODUCT, false);
+            return;
+        }
+        int before = unit.joules();
+        var run = GridWork.advance(level, pos, state, HotBlast.WORK_J, furnace.ticks());
+        if (!ports.holds(level, pos, state) || unit.isRemoved()) return;
+        if (run != GridWork.READY) {
+            boolean moving = unit.joules() > before;
+            if (moving) WorkshopMeter.observe(unit, level.getGameTime(), ore.product(), 0, true);
+            report(level, pos, unit, ports, furnace, ore, moving ? RUNNING : UNPOWERED, moving ? null : POWER, false);
+            return;
+        }
+
+        // The power transfer can drive a relay. Re-open the two exact sources,
+        // measure the column again and reserve the *same* product before casting.
+        if (level.hasNeighborSignal(pos) || unit.blastCredit != credit || !furnace.equals(column(level, pos, state))) return;
+        try (var water = ProcessBuffer.reserveWater(level, pos, HotBlast.WATER_MB)) {
+            if (water == null) return;
+            var liveOre = charge(level, pos, ports, furnace);
+            var liveFuel = credit == 0 ? stoke(level, pos, ports) : null;
+            var plan = new Batch(level);
+            if (liveOre == null || liveOre.material() != ore.material() || liveOre.upper() != ore.upper()
+                    || coal != null && (liveFuel == null || liveFuel.material() != coal.material())
+                    || !book(level, pos, ports, furnace, plan, liveOre, liveFuel)
+                    || unit.isRemoved() || !ports.holds(level, pos, state) || unit.joules() < HotBlast.WORK_J) return;
+            unit.blastCredit = furnace.afterCast(credit);
+            GridWork.spend(level, pos, state, HotBlast.WORK_J);
+            plan.release();
+            water.commit();
+        }
+        if (!unit.isRemoved() && ports.holds(level, pos, state)) {
+            WorkshopMeter.observe(unit, level.getGameTime(), ore.product(), 1, true);
+            report(level, pos, unit, ports, furnace, ore, RUNNING, null, true);
+        }
+    }
+
+    private static void report(ServerLevel level, BlockPos pos, ProcessBuffer unit, MachinePorts ports, HotBlast furnace,
+                               @Nullable Supply ore, int mode, @Nullable Role fault, boolean poured) {
+        int code = furnace.pack(unit.blastCredit, ore == null ? 0 : ore.code(), poured, ore != null && ore.upper());
+        ProcessBuffer.signal(level, pos, mode, code, false, ports.side(PRODUCT).ordinal() | ports.side(WATER).ordinal() << 3,
+                poured ? 100 : Math.clamp(unit.joules() * 100 / HotBlast.WORK_J, 0, 100), fault);
+        BlastSectionBlock.light(level, pos, furnace.courses(), mode == RUNNING);
+    }
+
+    @Override protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+                                                     Player player, InteractionHand hand, BlockHitResult hit) {
+        if (ore(stack)) {
+            if (!(player instanceof ServerPlayer actor) || !(level instanceof ServerLevel server))
+                return InteractionResult.SUCCESS;
+            if (!MachinePorts.permitted(actor, server, pos) || level.getBlockState(pos) != state)
+                return InteractionResult.FAIL;
+            int choice = stack.is(Items.RAW_IRON) ? 1 : 2;
+            int sample = state.getValue(ORE) == choice ? 0 : choice;
+            if (!level.setBlockAndUpdate(pos, state.setValue(ORE, sample))) return InteractionResult.FAIL;
+            player.sendOverlayMessage(selection(sample));
+            return InteractionResult.SUCCESS;
+        }
+        if (ProcessBuffer.bucket(stack))
+            return ProcessBuffer.interact(stack, state, level, pos, player, hand, hit.getDirection());
+        return stack.isEmpty() ? InteractionResult.TRY_WITH_EMPTY_HAND : InteractionResult.PASS;
+    }
+
+    @Override protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
+                                                         BlockHitResult hit) {
+        if (!(player instanceof ServerPlayer actor) || !(level instanceof ServerLevel server))
+            return InteractionResult.SUCCESS;
+        if (!player.isSecondaryUseActive()) {
+            MachinePortsMenu.open(actor, pos);
+            return InteractionResult.SUCCESS;
+        }
+        if (!MachinePorts.permitted(actor, server, pos) || level.getBlockState(pos) != state)
+            return InteractionResult.FAIL;
+        var next = state.cycle(GENTLE);
+        if (!level.setBlock(pos, next, UPDATE_ALL)) return InteractionResult.FAIL;
+        player.sendOverlayMessage(readStatus(server, pos, next));
+        return InteractionResult.SUCCESS;
+    }
+
+    @Override public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
+        var blast = column(level, pos, state);
+        if (!blast.ready()) return Component.translatable(KEY + "missing");
+        var tank = ProcessBuffer.get(level, pos, false);
+        return Component.translatable(KEY + (blast.gentle() ? "gentle" : "read"), blast.courses(),
+                blast.perMinute(), power(blast.watts()), tank == null ? 0 : tank.blastCredit,
+                volume(tank == null ? 0 : tank.waterMb()), selection(state.getValue(ORE)));
+    }
+}

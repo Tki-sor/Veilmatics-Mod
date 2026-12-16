@@ -67,7 +67,7 @@ public enum InstrumentArea {
             case STEAM -> BOILER;
             case PUMP -> PUMP;
             case TANK -> RESERVOIR;
-            case RIFFLE -> RINSE;
+            case RIFFLE, BLAST -> RINSE;
             case CONDENSER -> QUENCH;
             case THERMO -> COLD_WELL;
             case null, default -> null;
