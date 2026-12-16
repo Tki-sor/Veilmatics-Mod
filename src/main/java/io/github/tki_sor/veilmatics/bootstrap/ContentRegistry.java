@@ -84,6 +84,8 @@ import io.github.tki_sor.veilmatics.server.MechanicalPressBlock;
 import io.github.tki_sor.veilmatics.server.MeteredFeederBlock;
 import io.github.tki_sor.veilmatics.server.PowerProbeItem;
 import io.github.tki_sor.veilmatics.server.ParcelItem;
+import io.github.tki_sor.veilmatics.server.PickingBenchBlock;
+import io.github.tki_sor.veilmatics.server.PickingEntity;
 import io.github.tki_sor.veilmatics.server.BandingBlock;
 import io.github.tki_sor.veilmatics.server.BandingEntity;
 import io.github.tki_sor.veilmatics.server.MoonCellGeneratorBlock;
@@ -415,6 +417,11 @@ public final class ContentRegistry {
     public static final DeferredItem<BlockItem> BANDER_ITEM = ITEMS.registerSimpleBlockItem(BANDER);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BandingEntity>> BANDING_DRIVE =
             ENTITIES.register("banding_drive", () -> new BlockEntityType<>(BandingEntity::new, BANDER.get()));
+    public static final DeferredBlock<PickingBenchBlock> PICKING_BENCH = BLOCKS.registerBlock(
+            "picking_bench", PickingBenchBlock::new, properties -> machine(properties).noOcclusion());
+    public static final DeferredItem<BlockItem> PICKING_BENCH_ITEM = ITEMS.registerSimpleBlockItem(PICKING_BENCH);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PickingEntity>> PICKING_TRAY =
+            ENTITIES.register("picking_tray", () -> new BlockEntityType<>(PickingEntity::new, PICKING_BENCH.get()));
     public static final DeferredBlock<StackerBlock> STACKER = BLOCKS.registerBlock(
             "stacker", StackerBlock::new, properties -> machine(properties).noOcclusion());
     public static final DeferredItem<BlockItem> STACKER_ITEM = ITEMS.registerSimpleBlockItem(STACKER);
@@ -484,6 +491,7 @@ public final class ContentRegistry {
                     output.accept(SHAFT_ELBOW_ITEM.get());
                     output.accept(MECHANICAL_PRESS_ITEM.get());
                     output.accept(BANDER_ITEM.get());
+                    output.accept(PICKING_BENCH_ITEM.get());
                     output.accept(IRON_PLATE.get());
                     output.accept(MOON_INFUSER_ITEM.get());
                     output.accept(MOON_STEEL.get());

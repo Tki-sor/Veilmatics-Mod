@@ -1,0 +1,176 @@
+package io.github.tki_sor.veilmatics.server;
+
+import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.simulation.PickMatrix;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.IdentityHashMap;
+import java.util.Map;
+import java.util.stream.IntStream;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.ShapedRecipe;
+import net.minecraft.world.item.crafting.ShapelessRecipe;
+import org.jspecify.annotations.Nullable;
+
+/// An ephemeral pull list for *one* real, server-loaded recipe. No warehouse
+/// references, material counts or recipe snapshots survive a tick.
+record PickSheet(Item output, int result, int copies, Ingredient[] plan) {
+    private static final Direction[] NEIGHBORS = Direction.values();
+    static final int AREA = 9;
+
+    static @Nullable PickSheet find(ServerLevel server, Item output, int requested) {
+        var id = BuiltInRegistries.ITEM.getKey(output);
+        if (!id.getNamespace().equals(Veilmatics.MOD_ID)) return null;
+        var recipes = server.recipeAccess();
+        var holder = recipes.byKey(ResourceKey.create(Registries.RECIPE, id)).orElse(null);
+        if (holder == null) return null;
+        var recipe = holder.value();
+        var plan = new Ingredient[AREA];
+        ItemStack product;
+        // Only vanilla fixed-output crafting, never invoke third-party
+        // assembly on empty inputs or infer a bill from tags alone.
+        if (recipe instanceof ShapedRecipe shaped && shaped.getClass() == ShapedRecipe.class) {
+            if (shaped.getWidth() > 3 || shaped.getHeight() > 3) return null;
+            var cells = shaped.getIngredients();
+            int w = shaped.getWidth();
+            for (int i = 0; i < cells.size(); i++) plan[i % w + 3 * (i / w)] = cells.get(i).orElse(null);
+            product = shaped.assemble(CraftingInput.EMPTY);
+        } else if (recipe instanceof ShapelessRecipe mixed && mixed.getClass() == ShapelessRecipe.class) {
+            var cells = mixed.placementInfo().ingredients();
+            if (cells.size() > AREA) return null;
+            for (int i = 0; i < cells.size(); i++) plan[i] = cells.get(i);
+            product = mixed.result().create();
+        } else return null;
+        if (product.isEmpty() || !product.is(output) || !product.getComponentsPatch().isEmpty()) return null;
+        int size = product.getCount();
+        int copies = Math.ceilDiv(Math.clamp(requested, 1, 64), size);
+        boolean present = false;
+        for (var cell : plan) if (cell != null) {
+            if (!cell.isSimple()) return null;
+            present = true;
+        }
+        return present ? new PickSheet(output, size * copies, copies, plan) : null;
+    }
+
+    /// A request sees only unopened, unlocked machine crates and pallet
+    /// pockets touching the block. No second layer, remote search or loading.
+    Ticket read(ServerLevel server, BlockPos origin, @Nullable Player operator) {
+        Map<Item, Stock> stores = new LinkedHashMap<>();
+        for (Direction direction : NEIGHBORS) {
+            BlockPos pos = origin.relative(direction);
+            var bay = FreightBay.find(server, pos);
+            if (bay == null || operator != null && !server.mayInteract(operator, pos)) continue;
+            for (int index = 0; index < bay.getContainerSize(); index++) {
+                ItemStack sample = bay.getItem(index);
+                if (sample.isEmpty() || !sample.getComponentsPatch().isEmpty()
+                        || sample.getMaxStackSize() < copies || sample.getCount() > sample.getMaxStackSize()) continue;
+                stores.computeIfAbsent(sample.getItem(), Stock::new).add(pos, bay, index, sample);
+            }
+        }
+        List<Stock> kinds = List.copyOf(stores.values());
+        int[][] options = new int[AREA][];
+        for (int i = 0; i < AREA; i++) {
+            var needed = plan[i];
+            if (needed != null) options[i] = IntStream.range(0, kinds.size())
+                    .filter(j -> needed.test(kinds.get(j).sample)).toArray();
+        }
+        int[] assignment = PickMatrix.match(options, kinds.stream().mapToInt(s -> s.units / copies).toArray());
+        int missing = 0;
+        Item[] icons = new Item[AREA];
+        Arrays.fill(icons, Items.AIR);
+        var stacks = new ArrayList<ItemStack>(AREA);
+        for (int slot = 0; slot < AREA; slot++) {
+            ItemStack stack = ItemStack.EMPTY;
+            if (plan[slot] != null) {
+                if (assignment[slot] >= 0) {
+                    var stock = kinds.get(assignment[slot]);
+                    stock.due += copies;
+                    icons[slot] = stock.sample.getItem();
+                    stack = new ItemStack(icons[slot], copies);
+                } else {
+                    missing |= 1 << slot;
+                    icons[slot] = plan[slot].items().findFirst().map(item -> item.value()).orElse(Items.AIR);
+                }
+            }
+            stacks.add(stack);
+        }
+        // Datapacks may shadow a recipe with the same layout. Let the
+        // actual crafting book choose before taking anything from a crate.
+        boolean valid = true;
+        if (missing == 0) {
+            var input = CraftingInput.of(3, 3, stacks);
+            var match = server.recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, server).orElse(null);
+            valid = match != null && match.id().identifier().equals(BuiltInRegistries.ITEM.getKey(output));
+        }
+        return new Ticket(icons, missing, valid, kinds, stacks);
+    }
+
+    private record Source(BlockPos pos, Container bay, int index, ItemStack reference, int count) {}
+
+    private static final class Stock {
+        final List<Source> slots = new ArrayList<>();
+        final ItemStack sample;
+        int units;
+        int due;
+
+        Stock(Item material) { sample = material.getDefaultInstance(); }
+        void add(BlockPos pos, Container bay, int index, ItemStack stack) {
+            if (units >= AREA * 64) return;
+            slots.add(new Source(pos, bay, index, stack, stack.getCount()));
+            units += stack.getCount();
+        }
+    }
+
+    record Ticket(Item[] icons, int missing, boolean valid, List<Stock> kinds, List<ItemStack> stacks) {
+        /// Keep the entire matrix or leave it entirely in place. A change to
+        /// any source between the power request and the handoff invalidates it.
+        /// No setChanged / comparator callbacks run until the new owner holds it.
+        @Nullable List<Container> take(ServerLevel server, ItemStack[] empty) {
+            if (missing != 0 || !valid || Arrays.stream(empty).anyMatch(s -> !s.isEmpty())) return null;
+            var stores = new ArrayList<Container>(6);
+            var sources = new IdentityHashMap<ItemStack, Boolean>();
+            for (var kind : kinds) if (kind.due > 0) {
+                int left = kind.due;
+                for (var src : kind.slots) {
+                    if (!stores.contains(src.bay)) {
+                        if (FreightBay.find(server, src.pos) != src.bay) return null;
+                        stores.add(src.bay);
+                    }
+                    ItemStack current = src.bay.getItem(src.index);
+                    if (current != src.reference || current.getCount() != src.count
+                            || sources.put(current, true) != null
+                            || !ItemStack.isSameItemSameComponents(current, kind.sample)) return null;
+                    left -= src.count;
+                    if (left <= 0) break;
+                }
+                if (left > 0) return null;
+            }
+            for (int i = 0; i < AREA; i++) empty[i] = stacks.get(i);
+            for (var kind : kinds) if (kind.due > 0) {
+                int left = kind.due;
+                for (var src : kind.slots) {
+                    int amount = Math.min(left, src.count);
+                    src.reference.shrink(amount);
+                    left -= amount;
+                    if (left == 0) break;
+                }
+            }
+            return stores;
+        }
+    }
+}

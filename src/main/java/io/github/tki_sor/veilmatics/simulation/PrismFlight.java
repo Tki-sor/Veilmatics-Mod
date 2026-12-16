@@ -44,7 +44,11 @@ public record PrismFlight(int code) {
     public int turns() { return Math.max(0, legs() - 1); }
 
     public int ticks() {
-        return code == 0 ? 0 : HANDOFF * 2 + distance() * PER_BLOCK + turns() * TURN;
+        return code == 0 ? 0 : travelTicks(distance(), turns());
+    }
+
+    public static int travelTicks(int distance, int turns) {
+        return HANDOFF * 2 + distance * PER_BLOCK + turns * TURN;
     }
 
     public int joules(int articles) {

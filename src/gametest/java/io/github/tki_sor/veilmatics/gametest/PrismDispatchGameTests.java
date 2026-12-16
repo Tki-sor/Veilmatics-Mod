@@ -90,6 +90,14 @@ public final class PrismDispatchGameTests {
         t.assertValueEqual(trace.flight().distance(), 10, "光程含两个弯折");
         t.assertValueEqual(trace.flight().turns(), 2, "实际两折");
         t.assertValueEqual(trace.flight().ticks(), 36, "出入镜与折镜停顿");
+        var lower = PrismMirrorBlock.align(t.getLevel(), t.absolutePos(CORNER));
+        t.assertTrue(lower != null && lower.exit(Direction.WEST) == Direction.UP, "隔窗寻回唯一竖弯");
+        var upper = PrismMirrorBlock.align(t.getLevel(), t.absolutePos(ROOF));
+        if (t.getBlockState(OTHER).is(MOON_POST.get())) {
+            t.assertTrue(upper == null, "第三个端点存在时保留手调，不抢线");
+        } else {
+            t.assertTrue(upper != null && upper.exit(Direction.SOUTH) == Direction.DOWN, "双向镜面都能校准");
+        }
         return t.getBlockEntity(START, MoonPostEntity.class);
     }
 

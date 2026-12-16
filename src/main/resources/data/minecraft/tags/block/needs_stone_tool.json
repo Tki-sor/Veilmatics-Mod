@@ -35,6 +35,7 @@
     "veilmatics:stock_sensor",
     "veilmatics:stock_gate",
     "veilmatics:bander",
+    "veilmatics:picking_bench",
     "veilmatics:pairing_drum",
     "veilmatics:stacker",
     "veilmatics:pallet_rack",

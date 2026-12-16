@@ -1,5 +1,7 @@
 package io.github.tki_sor.veilmatics.server;
 
+import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
+import io.github.tki_sor.veilmatics.simulation.PrismFlight;
 import java.util.Locale;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -101,7 +103,28 @@ public final class PrismMirrorBlock extends Block implements PowerProbeItem.Loca
         builder.add(FOLD);
     }
 
+    /// Snap only an unambiguous final corner. Three visible terminals,
+    /// parallel sockets or a route out of range leave the manual bend alone.
+    public static @Nullable Turn align(Level level, BlockPos gap) {
+        Direction a = null, b = null;
+        MoonPath first = null;
+        for (Direction face : Direction.values()) {
+            var path = MoonPath.follow(level, gap, face);
+            if (!path.terminal()) continue;
+            if (first == null) {
+                first = path;
+                a = face;
+            } else {
+                if (b != null || a.getAxis() == face.getAxis() || !first.joinable(path)) return null;
+                b = face;
+            }
+        }
+        return b == null ? null : Turn.join(a, b);
+    }
+
     @Override public BlockState getStateForPlacement(BlockPlaceContext context) {
+        var turn = align(context.getLevel(), context.getClickedPos());
+        if (turn != null) return defaultBlockState().setValue(FOLD, turn);
         var first = context.getClickedFace().getOpposite();
         var next = context.getHorizontalDirection();
         if (first.getAxis() == next.getAxis()) next = Direction.UP;
@@ -128,7 +151,17 @@ public final class PrismMirrorBlock extends Block implements PowerProbeItem.Loca
 
     @Override public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
         var turn = state.getValue(FOLD);
-        return Component.translatable("status.veilmatics.prism.mirror", side(turn.first()), side(turn.last()));
+        var first = MoonPath.follow(level, pos, turn.first());
+        var last = MoonPath.follow(level, pos, turn.last());
+        if (!first.terminal() || !last.terminal())
+            return Component.translatable("status.veilmatics.prism.mirror", side(turn.first()), side(turn.last()));
+        if (!first.joinable(last)) return Component.translatable("status.veilmatics.prism.path.limit");
+        if (first.linked() == last.linked()) return Component.translatable("status.veilmatics.prism.same_role");
+        int length = first.flight().distance() + last.flight().distance();
+        int turns = first.flight().turns() + last.flight().turns() + 1;
+        return Component.translatable("status.veilmatics.prism.through",
+                side(first.linked() ? turn.last() : turn.first()), side(first.linked() ? turn.first() : turn.last()),
+                length, EngineeringUnits.duration(PrismFlight.travelTicks(length, turns) / 20.0));
     }
 
     @Override protected InteractionResult useItemOn(ItemStack held, BlockState state, Level level, BlockPos pos,
@@ -139,7 +172,8 @@ public final class PrismMirrorBlock extends Block implements PowerProbeItem.Loca
         if (level instanceof ServerLevel server) {
             if (PowerCableBlock.loaded(server, pos) != state || !level.isAreaLoaded(pos, 2))
                 return InteractionResult.FAIL;
-            var fitted = state.setValue(FOLD, state.getValue(FOLD).fit(hit.getDirection()));
+            var calibration = player.isSecondaryUseActive() ? align(server, pos) : null;
+            var fitted = state.setValue(FOLD, calibration != null ? calibration : state.getValue(FOLD).fit(hit.getDirection()));
             if (state != fitted && !level.setBlock(pos, fitted, UPDATE_ALL)) return InteractionResult.FAIL;
             player.sendOverlayMessage(readStatus(server, pos, fitted));
         }

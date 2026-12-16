@@ -97,7 +97,8 @@ public final class PlanPlacement {
         } else if (state.is(ContentRegistry.CRANE_RAIL.get())) {
             var axis = preferred != null && preferred.isHorizontal() ? preferred : player.getDirection().getAxis();
             state = state.setValue(BlockStateProperties.HORIZONTAL_AXIS, axis);
-        } else if (frontOutputMachine(state) || state.is(ContentRegistry.SHAFT_ELBOW.get())) {
+        } else if (frontOutputMachine(state) || state.is(ContentRegistry.SHAFT_ELBOW.get())
+                || state.is(ContentRegistry.PICKING_BENCH.get())) {
             state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, player.getDirection().getOpposite());
         } else if (state.is(ContentRegistry.STOCK_GATE.get())) {
             state = state.setValue(StockGateBlock.SOURCE, player.getDirection());
@@ -116,6 +117,7 @@ public final class PlanPlacement {
         boolean crafter = state.is(Blocks.CRAFTER);
         boolean runway = state.is(ContentRegistry.CRANE_RAIL.get()) || state.is(ContentRegistry.BRIDGE_CRANE.get());
         var attempt = find(pos, preferred == null || readsStock(state) || crafter || runway || state.is(ContentRegistry.CAM_DRUM.get())
+                || state.is(ContentRegistry.MOON_POST.get()) || state.is(ContentRegistry.PRISM_MIRROR.get())
                 || state.is(ContentRegistry.GAP_WATCH.get()) || state.is(ContentRegistry.STOCK_GATE.get()) ? null : state);
         if (attempt == null) return state;
         /// 合成器只锁定原版给出的正面和顶面，红石变化不重置已展示的设计。
@@ -211,6 +213,7 @@ public final class PlanPlacement {
                 || held.is(ContentRegistry.FLOAT_SWITCH_ITEM.get()) || held.is(ContentRegistry.CAM_DRUM_ITEM.get())
                 || held.is(ContentRegistry.FIN_BANK_ITEM.get()) || held.is(ContentRegistry.RECUPERATOR_ITEM.get())
                 || held.is(ContentRegistry.PIPE_STAND_ITEM.get()) || held.is(ContentRegistry.DOSE_METER_ITEM.get())
+                || held.is(ContentRegistry.MOON_POST_ITEM.get()) || held.is(ContentRegistry.PRISM_MIRROR_ITEM.get())
                 || held.is(ContentRegistry.CRANE_STOP_ITEM.get())
                 || held.is(ContentRegistry.LANDING_HEAD_ITEM.get()) || held.is(ContentRegistry.LINE_SEMAPHORE_ITEM.get());
     }
@@ -226,6 +229,10 @@ public final class PlanPlacement {
             return face == Direction.UP && (base.is(ContentRegistry.GRAVITY_WINCH.get())
                     || base.is(ContentRegistry.WEIGHT_FRAME.get()));
         if (held.is(ContentRegistry.FLOAT_SWITCH_ITEM.get())) return FloatSwitchBlock.accepts(base);
+        if (held.is(ContentRegistry.MOON_POST_ITEM.get()))
+            return io.github.tki_sor.veilmatics.server.MoonPostBlock.store(base);
+        if (held.is(ContentRegistry.PRISM_MIRROR_ITEM.get()))
+            return base.is(ContentRegistry.SERVICE_DECK.get()) || base.is(ContentRegistry.CRANE_RAIL.get());
         if (held.is(ContentRegistry.CRANE_STOP_ITEM.get()))
             return face == Direction.UP && base.is(ContentRegistry.CRANE_RAIL.get());
         if (held.is(ContentRegistry.CRANE_RAIL_ITEM.get()))
@@ -369,6 +376,8 @@ public final class PlanPlacement {
     /// 比对安装方向，不把进度、阈值或采样结果视作重装要求。
     private static boolean matches(BlockState actual, BlockState planned) {
         if (!actual.is(planned.getBlock())) return false;
+        if (planned.is(ContentRegistry.MOON_POST.get()) || planned.is(ContentRegistry.PRISM_MIRROR.get()))
+            return planned == actual;
         if (planned.is(ContentRegistry.CRANE_RAIL.get()) || planned.is(ContentRegistry.CRANE_STOP.get()))
             return actual.getValue(BlockStateProperties.HORIZONTAL_AXIS) == planned.getValue(BlockStateProperties.HORIZONTAL_AXIS);
         if (planned.getBlock() instanceof ShuttleValveBlock) {
@@ -637,6 +646,8 @@ public final class PlanPlacement {
         if (placement == null || cauldron && !placement.is(Blocks.CAULDRON) || !placement.canSurvive(level, pos)
                 || !level.isUnobstructed(placement, pos, CollisionContext.placementContext(player))) return null;
         if (gate && placement.getValue(StockGateBlock.SOURCE) != face.getOpposite()) return null;
+        if (mount && placement.is(ContentRegistry.MOON_POST.get())
+                && placement.getValue(BlockStateProperties.FACING) != face) return null;
         if (mount && placement.is(ContentRegistry.LANDING_HEAD.get())
                 && placement.getValue(TransportBlock.FACING) != face) return null;
         if (bridge && !bridgeSupport(base, face, placement.getValue(BlockStateProperties.HORIZONTAL_FACING))) return null;

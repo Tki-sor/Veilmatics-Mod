@@ -1,0 +1,364 @@
+package io.github.tki_sor.veilmatics.server;
+
+import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.HolderGetter;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
+import java.util.Arrays;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.inventory.CraftingMenu;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import org.jspecify.annotations.Nullable;
+
+/// One sample is a work order. A powered rising edge stages raw stock on
+/// the bench. Crafting itself is always a vanilla menu action by a player.
+public final class PickingEntity extends BlockEntity {
+    public enum State { BLANK, SHORT, PLANNED, POWER, READY, MISMATCH }
+
+    private static final String KEY = "status.veilmatics.picking_bench.";
+    private static final int STEP_J = 500;
+    private static final Direction[] SIDES = Direction.values();
+
+    private final ItemStack[] held = new ItemStack[PickSheet.AREA];
+    private final Item[] icons = new Item[PickSheet.AREA];
+    private Item target = Items.AIR;
+    private int requested;
+    private int total;
+    private int missing;
+    private int credit;
+    private boolean high;
+    private boolean called;
+    private boolean busy;
+    private State phase = State.BLANK;
+    private long lastStroke = Long.MIN_VALUE;
+
+    public PickingEntity(BlockPos pos, BlockState state) {
+        super(ContentRegistry.PICKING_TRAY.get(), pos, state);
+        Arrays.fill(held, ItemStack.EMPTY);
+        Arrays.fill(icons, Items.AIR);
+    }
+
+    public Item target() { return target; }
+    public State phase() { return phase; }
+    public Item icon(int slot) { return icons[slot]; }
+    public int missing() { return missing; }
+    public int total() { return total; }
+    public long lastStroke() { return lastStroke; }
+
+    private boolean linked(ServerLevel server) {
+        return level == server && !isRemoved() && server.hasChunkAt(worldPosition)
+                && server.getBlockEntity(worldPosition) == this;
+    }
+
+    private boolean onTable() {
+        for (var item : held) if (!item.isEmpty()) return true;
+        return false;
+    }
+
+    private void sync(ServerLevel server) {
+        if (!linked(server)) return;
+        server.blockEntityChanged(worldPosition);
+        server.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+    }
+
+    @Override public void onLoad() {
+        super.onLoad();
+        if (level instanceof ServerLevel server) {
+            high = server.hasNeighborSignal(worldPosition);
+            if (called) server.scheduleTick(worldPosition, getBlockState().getBlock(), 10);
+        }
+    }
+
+    void nearby(ServerLevel server) {
+        boolean signal = server.hasNeighborSignal(worldPosition);
+        boolean edge = signal && !high;
+        high = signal;
+        if (edge && target != Items.AIR && !called && !busy && !onTable()) {
+            called = true;
+            server.blockEntityChanged(worldPosition);
+            server.scheduleTick(worldPosition, getBlockState().getBlock(), 10);
+        }
+    }
+
+    void step(ServerLevel server) {
+        if (!called || busy || !linked(server)) return;
+        busy = true;
+        try {
+            if (target == Items.AIR || onTable()) {
+                called = false;
+                sync(server);
+                return;
+            }
+            if (!order(server, null, true) && called && linked(server))
+                server.scheduleTick(worldPosition, getBlockState().getBlock(), 10);
+        } finally {
+            busy = false;
+        }
+    }
+
+    void sample(ServerLevel server, ServerPlayer worker, ItemStack stack) {
+        if (busy || onTable()) return;
+        called = false;
+        target = stack.getItem();
+        requested = stack.getCount();
+        inspect(server, worker);
+        sync(server);
+    }
+
+    void clear(ServerLevel server) {
+        if (busy || onTable()) return;
+        target = Items.AIR;
+        requested = total = missing = 0;
+        phase = State.BLANK;
+        called = false;
+        Arrays.fill(icons, Items.AIR);
+        sync(server);
+    }
+
+    private PickSheet.@Nullable Ticket inspect(ServerLevel server, @Nullable Player player) {
+        var sheet = PickSheet.find(server, target, requested);
+        if (sheet == null) {
+            Arrays.fill(icons, Items.AIR);
+            total = missing = 0;
+            phase = State.MISMATCH;
+            return null;
+        }
+        total = sheet.result();
+        var ticket = sheet.read(server, worldPosition, player);
+        missing = ticket.missing();
+        System.arraycopy(ticket.icons(), 0, icons, 0, icons.length);
+        phase = !ticket.valid() ? State.MISMATCH : missing != 0 ? State.SHORT : State.PLANNED;
+        return phase == State.PLANNED ? ticket : null;
+    }
+
+    /// Only an unpaid motor retries. A short list stops at the first
+    /// failed stroke so a forgotten bench never polls all six containers.
+    private boolean order(ServerLevel server, @Nullable Player worker, boolean motor) {
+        State before = phase;
+        var ticket = inspect(server, worker);
+        if (ticket == null) {
+            called = false;
+            sync(server);
+            return false;
+        }
+        if (motor && !powered(server)) {
+            phase = State.POWER;
+            if (before != phase) sync(server);
+            return false;
+        }
+        called = false;
+        if (!linked(server)) return false;
+        var sources = ticket.take(server, held);
+        if (sources == null) {
+            phase = State.MISMATCH;
+            sync(server);
+            return false;
+        }
+        if (motor && credit == STEP_J) credit = 0;
+        phase = State.READY;
+        lastStroke = server.getGameTime();
+        sync(server);
+        sources.forEach(Container::setChanged);
+        return true;
+    }
+
+    private boolean powered(ServerLevel server) {
+        for (var side : SIDES) {
+            var state = PowerCableBlock.loaded(server, worldPosition.relative(side));
+            if (state == null || !state.is(ContentRegistry.SHAFT.get()) && !state.is(ContentRegistry.WATER_WHEEL.get())
+                    && !state.is(ContentRegistry.SHAFT_ELBOW.get()) && !state.is(ContentRegistry.SHAFT_CLUTCH.get()))
+                continue;
+            if (MechanicalPressBlock.waterShaft(server, worldPosition, side) == MechanicalPressBlock.Drive.RUNNING)
+                return true;
+        }
+        if (credit == STEP_J) return true;
+        int paid = PowerCableBlock.transfer(server, worldPosition, null, STEP_J - credit, STEP_J, true);
+        if (paid <= 0) return false;
+        credit += paid;
+        server.blockEntityChanged(worldPosition);
+        return credit >= STEP_J;
+    }
+
+    boolean collect(ServerLevel server, ServerPlayer player) {
+        if (busy || !linked(server)) return false;
+        busy = true;
+        try {
+            if (target != Items.AIR && !onTable() && !order(server, player, false)) return false;
+            if (!linked(server)) return false;
+            var provider = new SimpleMenuProvider((id, inv, user) -> new DeskGrid(id, inv, this, server),
+                    getBlockState().getBlock().getName());
+            if (player.openMenu(provider).isEmpty() || !(player.containerMenu instanceof DeskGrid grid)
+                    || grid.bench != this || !grid.stillValid(player)) return false;
+            if (!onTable()) return true;
+            if (!grid.receive(server)) return false;
+            if (linked(server)) delivered(server);
+            return true;
+        } finally {
+            busy = false;
+        }
+    }
+
+    private void delivered(ServerLevel server) {
+        phase = State.BLANK;
+        missing = 0;
+        Arrays.fill(icons, Items.AIR);
+        sync(server);
+    }
+
+    /// Vanilla's result slot, permission checks, recipe book and close
+    /// handling all remain in force. Item ownership moves, never copies.
+    private static final class DeskGrid extends CraftingMenu {
+        final PickingEntity bench;
+
+        DeskGrid(int id, Inventory inv, PickingEntity bench, ServerLevel server) {
+            super(id, inv, ContainerLevelAccess.create(server, bench.worldPosition));
+            this.bench = bench;
+        }
+
+        @Override public boolean stillValid(Player player) {
+            return player.level() instanceof ServerLevel server && bench.linked(server)
+                    && !player.isSpectator() && player.isAlive() && player.mayBuild()
+                    && player.isWithinBlockInteractionRange(bench.worldPosition, 0.0)
+                    && server.mayInteract(player, bench.worldPosition);
+        }
+
+        /// Bootstrap a first machine without owning one: the player's
+        /// learned recipe book can supply the sample. Only an explicit
+        /// shift-selection on an unassigned, empty bench can take from bins.
+        /// Re-resolve the canonical recipe from the server registry. Never
+        /// trust ingredients, amounts, or a player-supplied item stack.
+        @Override public PostPlaceAction handlePlacement(boolean all, boolean creative, RecipeHolder<?> recipe,
+                                                         ServerLevel server, Inventory inventory) {
+            if (!(owner() instanceof ServerPlayer worker) || worker.containerMenu != this
+                    || worker.getInventory() != inventory || worker.level() != server || !stillValid(worker))
+                return PostPlaceAction.NOTHING;
+            if (all && craftSlots.isEmpty() && !bench.busy && bench.target == Items.AIR
+                    && !bench.onTable() && worker.getRecipeBook().contains(recipe.id())) {
+                Item sample = BuiltInRegistries.ITEM.getOptional(recipe.id().identifier()).orElse(Items.AIR);
+                if (sample != Items.AIR && PickSheet.find(server, sample, 1) != null) {
+                    bench.busy = true;
+                    try {
+                        bench.target = sample;
+                        bench.requested = 1;
+                        if (!bench.order(server, worker, false)) {
+                            worker.sendOverlayMessage(bench.read(server));
+                            return PostPlaceAction.PLACE_GHOST_RECIPE;
+                        }
+                        if (worker.containerMenu == this && stillValid(worker) && receive(server)) bench.delivered(server);
+                        return PostPlaceAction.NOTHING;
+                    } finally {
+                        bench.busy = false;
+                    }
+                }
+            }
+            return super.handlePlacement(all, creative, recipe, server, inventory);
+        }
+
+        boolean receive(ServerLevel server) {
+            if (!craftSlots.isEmpty()) return false;
+            beginPlacingRecipe();
+            for (int i = 0; i < bench.held.length; i++) {
+                ItemStack item = bench.held[i];
+                bench.held[i] = ItemStack.EMPTY;
+                craftSlots.setItem(i, item);
+            }
+            finishPlacingRecipe(server, null);
+            broadcastChanges();
+            return true;
+        }
+    }
+
+    Component read(ServerLevel server) {
+        if (phase == State.MISMATCH) return Component.translatable(KEY + "recipe");
+        if (target == Items.AIR) return Component.translatable(KEY + "blank");
+        var name = target.getDefaultInstance().getHoverName();
+        return switch (phase) {
+            case SHORT -> Component.translatable(KEY + "short", icons[Integer.numberOfTrailingZeros(missing)]
+                    .getDefaultInstance().getHoverName(), Integer.bitCount(missing));
+            case READY -> Component.translatable(KEY + "ready", name, total);
+            case POWER -> Component.translatable(KEY + "power", name, total);
+            default -> Component.translatable(KEY + "order", name, total);
+        };
+    }
+
+    @Override public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        if (level instanceof ServerLevel server) for (int i = 0; i < held.length; i++) {
+            ItemStack item = held[i];
+            held[i] = ItemStack.EMPTY;
+            if (!item.isEmpty()) Block.popResource(server, pos, item);
+        }
+        super.preRemoveSideEffects(pos, state);
+    }
+
+    @Override protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        output.store("target", Identifier.CODEC, BuiltInRegistries.ITEM.getKey(target));
+        output.putInt("requested", requested);
+        output.putInt("total", total);
+        output.putInt("credit", credit);
+        output.putBoolean("called", called);
+        for (int i = 0; i < held.length; i++) if (!held[i].isEmpty())
+            output.store("tray_" + i, ItemStack.OPTIONAL_CODEC, held[i]);
+    }
+
+    private static Item readItem(ValueInput input, String key) {
+        return input.read(key, Identifier.CODEC).flatMap(BuiltInRegistries.ITEM::getOptional).orElse(Items.AIR);
+    }
+
+    @Override protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        target = readItem(input, "target");
+        total = Math.clamp(input.getIntOr("total", 0), 0, 127);
+        if (input.getBooleanOr("display", false)) {
+            lastStroke = input.getLongOr("moved", Long.MIN_VALUE);
+            missing = input.getIntOr("missing", 0) & 511;
+            phase = State.values()[Math.clamp(input.getIntOr("phase", 0), 0, State.values().length - 1)];
+            for (int i = 0; i < icons.length; i++) icons[i] = readItem(input, "icon_" + i);
+            return;
+        }
+        requested = Math.clamp(input.getIntOr("requested", 1), 1, 64);
+        credit = Math.clamp(input.getIntOr("credit", 0), 0, STEP_J);
+        for (int i = 0; i < held.length; i++) {
+            held[i] = input.read("tray_" + i, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+            icons[i] = held[i].isEmpty() ? Items.AIR : held[i].getItem();
+        }
+        phase = onTable() ? State.READY : State.BLANK;
+        called = input.getBooleanOr("called", false) && target != Items.AIR && !onTable();
+    }
+
+    @Override public ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
+        var tag = new CompoundTag();
+        tag.putBoolean("display", true);
+        tag.putInt("total", total);
+        tag.putLong("moved", lastStroke);
+        tag.putInt("phase", phase.ordinal());
+        tag.putInt("missing", missing);
+        if (target != Items.AIR) tag.putString("target", BuiltInRegistries.ITEM.getKey(target).toString());
+        for (int i = 0; i < icons.length; i++) if (icons[i] != Items.AIR)
+            tag.putString("icon_" + i, BuiltInRegistries.ITEM.getKey(icons[i]).toString());
+        return tag;
+    }
+}

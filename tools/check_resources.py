@@ -21,7 +21,7 @@ CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "supply_
           "service_deck", "guard_rail", "work_lamp", "line_semaphore", "call_board", "tape_deck", "chart_recorder", "gap_watch", "pallet_rack", "stacker", "cam_drum", "moon_post", "prism_mirror", "bridge_crane", "crane_stop")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
 PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "fin_bank", "dose_meter", "float_switch", "shuttle_valve",
-                      "relay_pump", "stock_gate", "landing_head", "pairing_drum", "crane_rail", "bander")
+                      "relay_pump", "stock_gate", "landing_head", "pairing_drum", "crane_rail", "bander", "picking_bench")
 BLOCKS = (*CRAFTED_BLOCKS, *PLACEMENT_VARIANTS)
 ITEMS = ("iron_plate", "moon_steel", "steel_plate", "moon_cell", "charged_moon_cell", "moon_drive", "etched_crystal",
          "arcane_chip", "resonant_flux", "geologic_sampler", "power_probe", "trace_roll", "punched_strip", "parcel")
@@ -431,6 +431,7 @@ def check_blockstates():
     horizontal("relay_pump", lambda gear: ["relay_pump"], gear=range(3))
     horizontal("stacker", lambda: ["stacker"])
     horizontal("bander", lambda: ["bander"])
+    horizontal("picking_bench", lambda: ["picking_bench"])
     horizontal("pallet_rack", lambda bays: [
         "pallet_rack", *[f"pallet_rack_tier_{i}" for i in range(1, bays + 1)]
     ], bays=range(4))

@@ -13,6 +13,18 @@ public record MoonPath(PrismFlight flight, BlockPos stop, Direction incoming, Re
 
     public boolean linked() { return result == Result.LINK; }
 
+    public boolean terminal() {
+        return result == Result.SEND || result == Result.LINK;
+    }
+
+    /// Segments point *out* from the missing mirror on both sides. Counting
+    /// both segment lengths includes the gaps to it, but not its turn charge.
+    public boolean joinable(MoonPath other) {
+        return terminal() && other.terminal() && !stop.equals(other.stop)
+                && flight.distance() + other.flight.distance() <= PrismFlight.RANGE
+                && flight.turns() + other.flight.turns() + 1 <= PrismFlight.MIRRORS;
+    }
+
     public static Direction ray(PrismFlight route, int leg) {
         return Direction.from3DDataValue(route.face(leg));
     }
@@ -25,6 +37,7 @@ public record MoonPath(PrismFlight flight, BlockPos stop, Direction incoming, Re
             cursor.move(ray);
             if (run > PrismFlight.LEG)
                 return new MoonPath(route, cursor.immutable(), ray, Result.LIMIT);
+            if (cursor.equals(source)) return new MoonPath(route, source.immutable(), ray, Result.PRISM);
             var state = level.isInWorldBounds(cursor) && level.getWorldBorder().isWithinBounds(cursor)
                     ? PowerCableBlock.loaded(level, cursor) : null;
             if (state == null) return new MoonPath(route, cursor.immutable(), ray, Result.COLD);

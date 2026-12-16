@@ -206,6 +206,8 @@ public final class WorkshopOverlay {
         });
         if (PlanPlacement.transport(state) || state.is(ContentRegistry.SLUICE.get())) {
             outputArrow(Vec3.atCenterOf(pos), state, 0xffffbf33);
+        } else if (OpticalGuide.part(state)) {
+            if (WorkshopPlan.preview().isEmpty()) OpticalGuide.hover(pos, state);
         } else if (state.is(ContentRegistry.SPAN_MAST.get())) {
             overhead(pos, state, false);
         } else if (PlanPlacement.frontOutputMachine(state)) {
@@ -316,6 +318,10 @@ public final class WorkshopOverlay {
             state.getShape(EmptyBlockGetter.INSTANCE, pos).forAllBoxes((x, y, z, u, v, w) ->
                     Gizmos.cuboid(new AABB(x, y, z, u, v, w).move(pos), style).setAlwaysOnTop());
             if (PlanPlacement.transport(state) && !WorkshopPlan.invalidBelt()) outputArrow(center, state, style.stroke());
+        } else if (OpticalGuide.part(state)) {
+            state.getShape(EmptyBlockGetter.INSTANCE, pos).forAllBoxes((x, y, z, u, v, w) ->
+                    Gizmos.cuboid(new AABB(x, y, z, u, v, w).move(pos), style).setAlwaysOnTop());
+            if (WorkshopPlan.preview().size() == 1) OpticalGuide.aim(pos, state);
         } else if (state.is(ContentRegistry.SPAN_MAST.get())) {
             state.getShape(EmptyBlockGetter.INSTANCE, pos).forAllBoxes((x, y, z, u, v, w) ->
                     Gizmos.cuboid(new AABB(x, y, z, u, v, w).move(pos), style).setAlwaysOnTop());

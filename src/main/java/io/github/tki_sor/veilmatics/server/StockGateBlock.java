@@ -55,11 +55,12 @@ public final class StockGateBlock extends BaseEntityBlock implements PowerProbeI
         return WorksCrateBlock.accepts(state) || state.is(Blocks.CHEST);
     }
 
-    /// A deliberate attachment to an empty face should fit the gate, not open the box.
+    /// A deliberate attachment should fit the gate or optical terminal, not open the box.
     /// Let vanilla check the hit, placement, inventory and permissions in the normal item path.
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void fit(PlayerInteractEvent.RightClickBlock event) {
-        if (event.getHand() != InteractionHand.MAIN_HAND || !event.getItemStack().is(ContentRegistry.STOCK_GATE_ITEM.get())
+        boolean post = event.getItemStack().is(ContentRegistry.MOON_POST_ITEM.get());
+        if (event.getHand() != InteractionHand.MAIN_HAND || !(post || event.getItemStack().is(ContentRegistry.STOCK_GATE_ITEM.get()))
                 || !event.getUseBlock().isDefault() || event.getUseItem().isFalse() || event.getFace() == null
                 || !event.getItemStack().getComponentsPatch().isEmpty()) return;
         var player = event.getEntity();
@@ -68,7 +69,7 @@ public final class StockGateBlock extends BaseEntityBlock implements PowerProbeI
         if (player.isSpectator() || !player.mayBuild() || !player.isWithinBlockInteractionRange(store, 0.0)
                 || !level.mayInteract(player, store)) return;
         var backing = PowerCableBlock.loaded(level, store);
-        if (backing == null || !storage(backing)) return;
+        if (backing == null || !(post ? MoonPostBlock.store(backing) : storage(backing))) return;
         var seat = store.relative(event.getFace());
         var free = PowerCableBlock.loaded(level, seat);
         if (free != null && free.isAir() && level.mayInteract(player, seat)) event.setUseBlock(TriState.FALSE);
