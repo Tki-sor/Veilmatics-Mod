@@ -46,6 +46,7 @@
       }
     },
     {"from": [4, 4, 3.5], "to": [12, 12, 8], "light_emission": 14,
+      "neoforge_data": {"color": "FFDADADA"},
       "faces": {
         "up": {"texture": "#bulb", "uv": [4, 4, 12, 12]},
         "down": {"texture": "#bulb", "uv": [2, 5, 7, 13]},

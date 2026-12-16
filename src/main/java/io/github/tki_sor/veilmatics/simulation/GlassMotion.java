@@ -41,11 +41,7 @@ public final class GlassMotion {
         // The front travels for a few ticks. The brake clock must be shared:
         // adding the depth delay here makes the two sides of a seam drift apart.
         boolean hot = (ports & 64) != 0;
-        int hold = GlassDose.hold(band, hot);
-        if (now < newest) {
-            routes = 0;
-            deadline = 0;
-        }
+        if (now < newest) routes = 0;
         for (int mask = GlassTransit.arms(next); mask != 0; mask &= mask - 1) {
             int index = Integer.numberOfTrailingZeros(mask);
             int bit = 1 << index;
@@ -54,14 +50,20 @@ public final class GlassMotion {
             long elapsed = now - received[index];
             boolean simultaneous = known && elapsed == 0;
             boolean warm = known && elapsed >= 0 && elapsed < fall[index];
-            boolean repeated = known && (routes & pair) == (next & pair) && elapsed > 0 && elapsed <= 100;
-            int rate = GlassDose.speed(band, repeated ? (int) elapsed : 0);
+            // Expired arms may not have been sampled off camera. A dry restart
+            // has no cadence, regardless of which half of the seam was visible.
+            boolean continuing = warm && (routes & pair) == (next & pair);
+            int interval = continuing ? (int) elapsed : 0;
             int shift = 3 * index;
-            int dose = simultaneous ? Math.max(band, doses >>> shift & 7) : band;
+            int previous = doses >>> shift & 7;
+            boolean keep = simultaneous && band <= previous;
+            int rate = keep ? speed[index] : GlassDose.speed(band, interval);
+            int hold = keep ? fall[index] : GlassDose.hold(band, hot, interval);
+            int dose = simultaneous ? Math.max(band, previous) : band;
             doses = (doses & ~(7 << shift)) | (dose << shift);
             int b = index * 8;
             int phase = 0;
-            if (warm && (routes & pair) == (next & pair)) {
+            if (continuing) {
                 int brake = (int) Math.max(0, elapsed - fall[index] + 8);
                 phase = GlassFilm.handoff(now, (int) (offsets >>> b) & 255, speed[index],
                         simultaneous ? Math.max(speed[index], rate) : rate, brake, hot);
@@ -81,7 +83,11 @@ public final class GlassMotion {
             received[index] = now;
         }
         newest = now;
-        deadline = Math.max(deadline, now + hold);
+        deadline = now;
+        for (int mask = GlassTransit.arms(routes); mask != 0; mask &= mask - 1) {
+            int i = Integer.numberOfTrailingZeros(mask);
+            deadline = Math.max(deadline, received[i] + fall[i]);
+        }
     }
 
     public boolean alive(long now) { return routes != 0 && now >= newest && now <= deadline; }

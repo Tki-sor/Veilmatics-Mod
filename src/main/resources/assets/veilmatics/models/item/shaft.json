@@ -1,0 +1,17 @@
+{
+  "parent": "veilmatics:block/shaft",
+  "textures": {
+    "light": "veilmatics:block/iron_plate",
+    "seat": "veilmatics:block/roll_lamella"
+  },
+  "display": {
+    "fixed": {
+      "rotation": [0, 90, 0],
+      "scale": [0.95, 0.95, 0.95]
+    },
+    "gui": {
+      "rotation": [26, 225, 0],
+      "scale": [0.88, 0.88, 0.88]
+    }
+  }
+}

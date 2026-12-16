@@ -60,6 +60,13 @@ public final class GlassDose {
 
     public static int hold(int band, boolean hot) { return hot ? 28 : HOLD[band]; }
 
+    /// The first pulse allows for a slow pump. Once the same arm has a cadence,
+    /// give the next stroke six ticks of slack before its eight-tick coast.
+    static int hold(int band, boolean hot, int cadence) {
+        int limit = hold(band, hot);
+        return cadence == 0 ? limit : Math.min(limit, Math.max(24, cadence + 14));
+    }
+
     /// Compare a conservative dose against the observed interval between real
     /// deliveries. A pair of half-buckets at 2 s cadence reads like 1 B at 4 s.
     static int speed(int band, int cadence) {

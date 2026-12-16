@@ -81,6 +81,7 @@ public final class GlassMotionTest {
         expect(GlassDose.speed(GlassDose.band(500),40) == GlassDose.speed(GlassDose.band(1_000),80));
         rateChanges();
         independentStrokes();
+        observedCadence();
         disconnected();
         System.out.println("Sight-glass dispatch: " + runs + " rooted routes and six independent leases");
     }
@@ -121,6 +122,38 @@ public final class GlassMotionTest {
             }
         }
         System.out.println(changes + " speed changes within 1/16 texel; 40000 adjacent arm updates without drift");
+    }
+
+    private static void observedCadence() {
+        int half = GlassDose.flow(6, 0, GlassDose.band(HeadDrop.STROKE_MB));
+        int bucket = GlassDose.flow(6, 0, GlassDose.band(ProcessWater.PUMP_MB));
+        var s = new GlassMotion.Snapshot();
+        var visible = new GlassMotion();
+        var hidden = new GlassMotion();
+        for (var pipe : new GlassMotion[]{visible, hidden}) {
+            pipe.accept(0, 4, half);
+            pipe.accept(0, 8, bucket);
+            if (pipe == visible) pipe.sample(65, 0, 63, s);
+            pipe.accept(66, 4, half);
+            pipe.sample(72, 0, 63, s);
+            expect(s.rate(2) == 3); // dry restart, even when the camera missed the stop
+        }
+
+        // A 10-tick runner and an 80-tick river pump share a junction.
+        // Do not keep the runner spinning for a bucket's worth of time.
+        var tee = new GlassMotion();
+        tee.accept(0, 4, half);
+        tee.accept(0, 8, bucket);
+        tee.accept(HeadDrop.TICKS, 4, half);
+        tee.sample(2 * HeadDrop.TICKS, 0, 63, s);
+        expect(s.width(2) == 31 && s.rate(2) == 4);
+        tee.sample(30, 0, 63, s);
+        expect(s.width(2) > 0 && s.brake(2) > 0 && s.brake(3) == 0);
+        tee.sample(40, 0, 63, s);
+        expect(s.arms() == 8 && s.width(3) == 31);
+        tee.accept(ProcessWater.PUMP_TICKS, 8, bucket);
+        tee.sample(2 * ProcessWater.PUMP_TICKS - 1L, 0, 63, s);
+        expect(s.width(3) == 31 && s.rate(3) == 2);
     }
 
     private static void disconnected() {

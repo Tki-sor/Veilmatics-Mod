@@ -544,7 +544,11 @@ public final class TransportBlockEntity extends BlockEntity {
     }
 
     private boolean reservedByRoller(ServerLevel level) {
-        return flatBelt() && RollStandBlock.product(level.getBlockState(worldPosition.above()), cargo) != null;
+        return flatBelt() && rollingStock(level.getBlockState(worldPosition.above())) != null;
+    }
+
+    @Nullable Item rollingStock(BlockState head) {
+        return RollStandBlock.product(head, cargo) == null ? null : cargo.getItem();
     }
 
     Billet intakeReason(ServerLevel server, BlockPos press) {

@@ -56,7 +56,7 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
         double eyeX, eyeY, eyeZ;
         GondolaRig.Mount load;
         int latch;
-        int stationLight, cabinLight;
+        int stationLight, terminalLight, cabinLight;
         RunLight.Lens flag = RunLight.OFF.still();
         boolean clearLine, active, cabin, freight, drive, amber;
         boolean detail, close, drawLead;
@@ -127,6 +127,7 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
                 || !station.pairedWith(other) || s.mast != 16 * s.span.near()
                 || RopeMastBlock.height(level, end) != s.span.far()) return;
         s.clearLine = s.drive;
+        if (s.drive) s.terminalLight = LightCoordsUtil.getLightCoords(level, end.above(s.span.far()));
         s.drawLead = true;
         long now = level.getGameTime();
         // A failed exchange belongs to the *receiving* mouth. If a load
@@ -276,7 +277,7 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
             bar(p,v,light,a-.76F,9.88F,-7.4F,a+.76F,10.38F,-3.31F,0xFF79909C,0xFF344961);
             bar(p,v,light,a-.66F,10.38F,z-.88F,a+.66F,12.16F,z+.88F,0xFFEDBC79,0xFF8A573E);
             if (!s.close) bar(p,v,light,x-.7F,9.29F,z-1.92F,x+.7F,13.45F,z+1.92F,0xFF95AAB4,0xFF846546);
-            if (s.drawLead) wire(s,p,v,light,x,z,13.5F,0,13.5F,s.mast);
+            if (s.drawLead) wire(s,p,v,light,light,x,z,13.5F,0,13.5F,s.mast);
             if (s.close) {
                 // A polished ram disappears into the stationary damper.
                 // Its two copper collars close up as the car reaches midspan.
@@ -381,9 +382,18 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
                 if (y0 > s.ceiling) { z0 = cut; y0 = s.ceiling; }
                 else { z1 = cut; y1 = s.ceiling; }
             }
-            wire(s, pose, mesh, s.stationLight, -TRACK, z0, y0, z1, y1, 0);
-            wire(s, pose, mesh, s.stationLight, TRACK, z0, y0, z1, y1, 0);
+            if (z0 >= z1) continue;
+            int from = spanLight(s, z0), to = spanLight(s, z1);
+            wire(s, pose, mesh, from, to, -TRACK, z0, y0, z1, y1, 0);
+            wire(s, pose, mesh, from, to, TRACK, z0, y0, z1, y1, 0);
         }
+    }
+
+    /// Both ropes meet their drums under the local lighting at either end.
+    private static int spanLight(State s, float z) {
+        if (s.stationLight == s.terminalLight) return s.stationLight;
+        float t = z / (s.span.run() * 16);
+        return LightCoordsUtil.smoothWeightedBlend(s.stationLight, s.terminalLight, 0, 0, 1 - t, t, 0, 0);
     }
 
     /// Equal end sections share four vertices exactly, with no caps or little
@@ -393,12 +403,16 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
         return GondolaRig.thread(dx * dx + dy * dy + dz * dz);
     }
 
-    private static void wire(State s, PoseStack.Pose pose, VertexConsumer mesh, int light,
+    private static void wire(State s, PoseStack.Pose pose, VertexConsumer mesh, int from, int to,
                              float x, float z0, float y0, float z1, float y1, float shift) {
         float start = thickness(s, x, y0 + shift, z0), end = thickness(s, x, y1 + shift, z1);
+        double t = (s.eyeZ * 16 - z0) / (z1 - z0);
+        int faces = SolidView.strand(s.eyeX * 16 - x, s.eyeY * 16 - shift, t,
+                y0, y1, start, end, s.ceiling - shift);
         float slope = (y1 - y0) / Math.max(.001F, z1 - z0);
         float normal = (float) (1 / Math.sqrt(1 + slope * slope));
-        for (int face = 0; face < 4; face++) {
+        for (; faces != 0; faces &= faces - 1) {
+            int face = Integer.numberOfTrailingZeros(faces);
             var quad = LiquidMesh.FACES[face];
             int fixed = face == 0 ? 0xFF192A42 : face == 1 ? 0xFFE1E7D5 : 0;
             float ny = quad[5] * normal;
@@ -410,7 +424,7 @@ public final class RopewayStationRenderer implements BlockEntityRenderer<Ropeway
                 y = Math.min(y, s.ceiling - shift);
                 mesh.addVertex(pose, x + ((v & 1) == 0 ? -gauge : gauge), y, (v & 4) == 0 ? z0 : z1)
                         .setColor(rgb).setUv(LiquidMesh.WHITE, LiquidMesh.WHITE)
-                        .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
+                        .setOverlay(OverlayTexture.NO_OVERLAY).setLight((v & 4) == 0 ? from : to)
                         .setNormal(pose, quad[4], ny, -slope * ny);
             }
         }

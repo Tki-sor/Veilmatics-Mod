@@ -4,6 +4,7 @@ package io.github.tki_sor.veilmatics.client;
 public final class SolidViewTest {
     public static void main(String[] args) {
         rotor();
+        strand();
         long samples=0, strips=0;
         for (int turn=0; turn<4; turn++) {
             double angle=turn*Math.PI/2;
@@ -30,6 +31,21 @@ public final class SolidViewTest {
         }
         if(samples!=19652 || strips>samples*3) throw new AssertionError(samples+"/"+strips);
         System.out.println("Opaque box views: "+samples+", submitted "+strips+"/"+(samples*6)+" faces");
+    }
+
+    /// Before, within and past an inclined rope, clipped at the far end.
+    private static void strand() {
+        for (int z = -24; z <= 48; z++) {
+            for (int y = -20; y <= 36; y++) for (int x = -4; x <= 4; x++) {
+                int mask = SolidView.strand(x, y, z / 8d, 0, 4, .25F, .5F, 4);
+                int lower = 15 * z - 8 - 32 * y;
+                int upper = 32 * y - 15 * z - 8;
+                int west = -32 * x - z - 8, east = 32 * x - z - 8;
+                if (((mask & 1) != 0) != (lower > 0) || ((mask & 2) != 0) != (upper > 0)
+                        || ((mask & 4) != 0) != (west > 0) || ((mask & 8) != 0) != (east > 0))
+                    throw new AssertionError("strand " + x + "/" + y + "/" + z);
+            }
+        }
     }
 
     /// Compare the transformed normal with the geometric normal from the actual

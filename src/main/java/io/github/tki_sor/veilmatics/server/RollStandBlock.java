@@ -40,7 +40,7 @@ public final class RollStandBlock extends Block implements EnergyBuffer.Host, Po
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final BooleanProperty FINISH = BooleanProperty.create("finish");
     private static final String KEY = "status.veilmatics.roll_stand.";
-    private static final int INDEX = 1;
+    private static final int INDEX = 1, BITE = 2;
     private static final VoxelShape NS = Block.box(0, 0, 2, 16, 15, 14);
     private static final VoxelShape EW = Block.box(2, 0, 0, 14, 15, 16);
 
@@ -139,7 +139,10 @@ public final class RollStandBlock extends Block implements EnergyBuffer.Host, Po
             spindle.store(paid);
             // Block events carry one byte; the ledger keeps exact joules.
             int stroke = Math.ceilDiv(received * 127, RollPass.INDEX_J);
-            level.blockEvent(pos, head.getBlock(), INDEX, stroke | (fast ? 128 : 0));
+            // Close on stock during the first paid index. At the second index
+            // the belt can already have handed off the finished sheet.
+            boolean bite = paid >= RollPass.INDEX_J && paid - received < RollPass.INDEX_J;
+            level.blockEvent(pos, head.getBlock(), bite ? BITE : INDEX, stroke | (fast ? 128 : 0));
         }
         return paid == RollPass.WORK_J && spindle.getBlockState() == head ? spindle : null;
     }
@@ -148,6 +151,12 @@ public final class RollStandBlock extends Block implements EnergyBuffer.Host, Po
         private long started = Long.MIN_VALUE;
         private float from, to;
         private int duration = 1;
+        private boolean biting;
+        private long sampled = Long.MIN_VALUE;
+        private Throat throat = Throat.EMPTY;
+        private @Nullable Item stock;
+
+        public enum Throat { EMPTY, STOCK, HELD, UNAVAILABLE }
 
         private Spindle(BlockPos pos, BlockState state) {
             super(pos, state);
@@ -158,7 +167,9 @@ public final class RollStandBlock extends Block implements EnergyBuffer.Host, Po
             WorkshopMeter.observe(this, level.getGameTime(), result, 1, true);
         }
 
-        private void index(long now, int data) {
+        private void index(long now, int data, boolean bite) {
+            biting = bite;
+            sampled = Long.MIN_VALUE;
             from = turns(now, 0) % 1F;
             to = from + .25F * (data & 127) / 127F;
             duration = RollPass.ticks((data & 128) != 0) / 2;
@@ -171,13 +182,39 @@ public final class RollStandBlock extends Block implements EnergyBuffer.Host, Po
             return from + (to - from) * t;
         }
 
-        /// A pair of witness lines meets the nip once per half-turn.
-        /// Accumulating real angular travel avoids free-running dust on a
-        /// stalled line or a spray for every tiny share of a weak feeder.
+        /// One read of the real bed per visible tick. An unpaid billet and a
+        /// finished sheet at a stopped outlet occupy exactly the same spot.
+        public Throat throat(long now) {
+            if (sampled != now) {
+                sampled = now;
+                throat = sample(now);
+            }
+            return throat;
+        }
+
+        private Throat sample(long now) {
+            var world = getLevel();
+            var head = getBlockState();
+            if (world == null || !(world.getBlockEntity(worldPosition.below()) instanceof TransportBlockEntity bed)
+                    || !fits(head, bed.getBlockState())) return Throat.UNAVAILABLE;
+            if (!bed.waitingForOutput(now)) return Throat.EMPTY;
+            stock = bed.rollingStock(head);
+            if (stock != null) return Throat.STOCK;
+            if (!bed.waitingForOutput(now - bed.travelTicks())) return Throat.EMPTY;
+            return world.hasChunkAt(worldPosition.relative(head.getValue(FACING))) ? Throat.HELD : Throat.UNAVAILABLE;
+        }
+
+        public @Nullable Item stock(long now) {
+            return throat(now) == Throat.STOCK ? stock : null;
+        }
+
+        public float bite(long now, float partial) {
+            return biting && moving(now) && throat(now) == Throat.STOCK ? (now - started + partial) / duration : 0;
+        }
+
         public float contactAge(long now, float partial) {
-            if (started == Long.MIN_VALUE || now < started || now - started >= duration + 5
-                    || (int) (from * 2) == (int) (to * 2)) return -1;
-            return now - started + partial - duration * .45F;
+            if (!biting || now < started || now - started >= duration + 5 || throat(now) != Throat.STOCK) return -1;
+            return now - started + partial - duration * .34F;
         }
 
         public boolean moving(long now) {
@@ -186,9 +223,9 @@ public final class RollStandBlock extends Block implements EnergyBuffer.Host, Po
     }
 
     @Override protected boolean triggerEvent(BlockState state, Level level, BlockPos pos, int type, int data) {
-        if (type != INDEX) return super.triggerEvent(state, level, pos, type, data);
+        if (type != INDEX && type != BITE) return super.triggerEvent(state, level, pos, type, data);
         if (level.isClientSide() && level.getBlockEntity(pos) instanceof Spindle spindle)
-            spindle.index(level.getGameTime(), data);
+            spindle.index(level.getGameTime(), data, type == BITE);
         return true;
     }
 

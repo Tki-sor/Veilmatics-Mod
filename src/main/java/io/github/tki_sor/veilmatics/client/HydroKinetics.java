@@ -44,21 +44,30 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.registries.RegisterEvent;
+import org.jspecify.annotations.Nullable;
 
 /// Full mechanical strokes on the near bank, coarse radial silhouettes across the mill.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, HydroKinetics.State> {
     private static final Direction[] FACES = Direction.values();
+    private final DeckIcons stock;
+
+    private HydroKinetics(BlockEntityRendererProvider.Context context) {
+        stock = new DeckIcons(context.itemModelResolver());
+    }
 
     @SubscribeEvent public static void register(RegisterEvent event) {
         event.register(ClientRegistries.BLOCK_ENTITY_RENDERER, ContentRegistry.ENERGY_BUFFER.getId(),
-                () -> (BlockEntityRendererProvider<EnergyBuffer, State>) context -> new HydroKinetics());
+                () -> (BlockEntityRendererProvider<EnergyBuffer, State>) HydroKinetics::new);
     }
 
     public static final class State extends BlockEntityRenderState {
         boolean rolls, armature, mine, wheel, wind, starter, runner, weir, yoke, live, show, close, far, relay;
         boolean prioritiseSecond, reserveLocked, wide;
         float extension, filingAge;
+        float rollBite, rollSurface;
+        RunLight.Lens rollBearing = RunLight.OFF.still();
+        RunLight.@Nullable Lens rollStop;
         float contactA, contactB;
         int gear;
         Port inlet = Port.REAR, outlet = Port.FRONT;
@@ -117,6 +126,16 @@ public final class HydroKinetics implements BlockEntityRenderer<EnergyBuffer, Hy
             state.turns = drives.turns(now, partial);
             state.filingAge = distance < 12 * 12 && WorkDust.enabled() ? drives.contactAge(now, partial) : -1;
             state.live = drives.moving(now);
+            var throat = drives.throat(now);
+            state.rollBite = drives.bite(now, partial);
+            if (state.rollBite > 0 || state.filingAge >= 0)
+                state.rollSurface = RollWorks.surface(stock.icon(drives.stock(now), world));
+            state.rollBearing = state.live ? RunLight.WORK.still() : switch (throat) {
+                case STOCK, UNAVAILABLE -> RunLight.OFF.still();
+                default -> RunLight.IDLE.still();
+            };
+            state.rollStop = !state.live && throat == RollStandBlock.Spindle.Throat.HELD
+                    ? RunLight.BLOCKED.at(now, partial, pos) : null;
         } else if (entity instanceof MoonArmature rotor) {
             state.yaw = yaw(block.getValue(MoonCellGeneratorBlock.FACING));
             state.turns = rotor.turns(now, partial);

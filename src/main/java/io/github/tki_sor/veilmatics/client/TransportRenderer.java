@@ -54,6 +54,13 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         icons = new DeckIcons(context.itemModelResolver());
     }
 
+    /// FIXED halves most block models. The load and the machinery that
+    /// grips it must agree on the footprint between the guide rails.
+    static float cargoScale(float span) {
+        if (!(span > .001F)) return SCALE;
+        return Math.min(.8F, Math.clamp(span * SCALE, 5.5F / 16F, 6.75F / 16F) / span);
+    }
+
     public static final class State extends BlockEntityRenderState {
         @org.jspecify.annotations.Nullable ItemStackRenderState item;
         float x, y, z, tiltX, tiltZ, span, height;
@@ -175,11 +182,7 @@ public final class TransportRenderer implements BlockEntityRenderer<TransportBlo
         boolean flat = state.upright || ConveyorMotion.laidFlat(width, height, depth);
         float length = flat ? depth : height;
         float span = Math.max(width, length);
-        float scale = SCALE;
-        // Vanilla FIXED halves most block models. Give small parts enough
-        // room to read on the dark tread without hanging over the guide rails.
-        if (span > .001F)
-            scale = Math.min(.8F, Math.clamp(span * SCALE, 5.5F / 16F, 6.75F / 16F) / span);
+        float scale = cargoScale(span);
         if (progress < 0) {
             if (fromPress) scale = Mth.lerp(-2 * progress, scale, SCALE + .16F);
             if (Float.isFinite(loaderY)) scale = Mth.lerp(-2 * progress, scale, CableFeed.TRAY / 16F);

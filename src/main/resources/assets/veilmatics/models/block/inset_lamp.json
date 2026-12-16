@@ -42,16 +42,19 @@
       }
     },
     {"from": [3, 3, 1.125], "to": [6, 13, 2.125], "light_emission": 11, "shade": false,
+      "neoforge_data": {"color": "FFB9B9B9"},
       "faces": {
         "north": {"texture": "#face", "uv": [12, 3, 13, 13], "cullface": "north"}
       }
     },
     {"from": [6, 3, 1.125], "to": [10, 13, 2.125], "light_emission": 11, "shade": false,
+      "neoforge_data": {"color": "FFC8C8C8"},
       "faces": {
         "north": {"texture": "#face", "uv": [2, 3, 14, 13], "cullface": "north"}
       }
     },
     {"from": [10, 3, 1.125], "to": [13, 13, 2.125], "light_emission": 11, "shade": false,
+      "neoforge_data": {"color": "FFB9B9B9"},
       "faces": {
         "north": {"texture": "#face", "uv": [3, 3, 4, 13], "cullface": "north"}
       }

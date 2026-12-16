@@ -8,6 +8,7 @@ import io.github.tki_sor.veilmatics.server.BlastSectionBlock;
 import io.github.tki_sor.veilmatics.server.CellEnvelope;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
 import io.github.tki_sor.veilmatics.simulation.HotBlast;
+import io.github.tki_sor.veilmatics.simulation.PowerWindow;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -73,6 +74,14 @@ final class BlastWorks {
         poses.popPose();
     }
 
+    /// Keep draught between paid strokes. Only a stopped stack should look cold.
+    private static float opening(VesselRenderer.State s, boolean close) {
+        if (!s.active) return .18f;
+        if (!close || WorkshopMotion.reduced()) return 1.96f;
+        float stroke = (float) Math.sin(s.time * Math.PI / PowerWindow.TICKS);
+        return 1.24f + (s.ejecting ? 1.58f : .94f) * stroke * stroke;
+    }
+
     /// The blast damper is sunk into the top flange; neither leaf nor its
     /// guides protrude through a supply crate sitting directly on the crown.
     private static void damper(VesselRenderer.State s, PoseStack.Pose pose, VertexConsumer sink,
@@ -80,16 +89,13 @@ final class BlastWorks {
         float y = (s.blastCourses + 1) * 16f;
         if (eye.y() <= y - 1.9f) return;
         int light = s.crownLight;
-        float p = Math.clamp(s.time * .1f, 0f, 1f);
-        float stroke = !s.active ? 0 : !close || WorkshopMotion.reduced() ? .7f
-                : (float) Math.sin(p * Math.PI);
-        float gap = .18f + (s.ejecting ? 2.64f : 1.94f) * stroke * stroke;
+        float gap = opening(s, close);
         if (s.active) {
-            int heat = LightCoordsUtil.lightCoordsWithEmission(light, 9);
-            LiquidMesh.cap(pose, sink, heat, 5.1f, y - 1.68f, 5.12f, 10.9f, 10.88f,
-                    s.ejecting ? 0xffd68049 : 0xffa25338);
-            if (close) LiquidMesh.cap(pose, sink, heat, 6.9f, y - 1.65f, 5.38f, 9.1f, 10.62f,
-                    s.ejecting ? 0xffecac63 : 0xffbc6941);
+            int heat = LightCoordsUtil.lightCoordsWithEmission(light, 12);
+            LiquidMesh.cap(pose, sink, heat, 5.08f, y - 1.68f, 4.32f, 10.92f, 11.68f,
+                    close ? 0xffdd713b : 0xfff39b52);
+            if (close) LiquidMesh.cap(pose, sink, heat, 7.12f, y - 1.65f, 5.15f, 8.88f, 10.85f,
+                    s.ejecting ? 0xffffcb76 : 0xfff6b363);
         }
         // A widening split in two iron leaves is visible even without bloom.
         for (int side = -1; side <= 1; side += 2) {
@@ -143,7 +149,7 @@ final class BlastWorks {
         if (s.level > 0)
             box(pose, sink, light, eye, 12.5f, 5, .54f, 13.9f, 5 + 6f * s.level, .98f, WATER, WATER);
 
-        float p = Math.clamp(s.time / 10, 0f, 1f);
+        float p = Math.clamp(s.time / PowerWindow.TICKS, 0f, 1f);
         float lift = s.ejecting ? 1.8f * (float) Math.sin(p * Math.PI) : 0;
         box(pose, sink, light, eye, 6.5f, 9.35f + lift, 1.8f, 9.5f, 11.5f + lift, 3.1f, EDGE, SEAL);
         if (s.active || s.phase > 0 && (s.recipe & HotBlast.METAL) != 0 && s.mode != ProcessBuffer.NO_STOCK) {

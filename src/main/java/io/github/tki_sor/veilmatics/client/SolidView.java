@@ -17,6 +17,16 @@ record SolidView(double x, double y, double z) {
                 | (z < z0 ? 16 : z > z1 ? 32 : 0);
     }
 
+    /// Project the eye onto the two tapering edges of a suspended strand.
+    /// The eye can lie beyond either end, so the planes are independent.
+    static int strand(double x, double y, double t, float y0, float y1, float r0, float r1, float cut) {
+        double radius = r0 + t * (r1 - r0);
+        double base = (1 - t) * (y0 - r0) + t * (y1 - r1);
+        double cap = (1 - t) * Math.min(cut, y0 + r0) + t * Math.min(cut, y1 + r1);
+        return (y < base ? 1 : 0) | (y > cap ? 2 : 0)
+                | (x < -radius ? 4 : 0) | (x > radius ? 8 : 0);
+    }
+
     boolean cap(double plane,int sign) {
         return sign*(z-plane)>0;
     }

@@ -9,6 +9,7 @@
       "from": [0, 5, 1.25],
       "to": [5, 11, 1.75],
       "light_emission": 11,
+      "neoforge_data": {"color": "FFC8C8C8"},
       "faces": {
         "north": {
           "texture": "#o",
