@@ -1,12 +1,16 @@
 package io.github.tki_sor.veilmatics.client.jei;
 
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import java.util.List;
 import mezz.jei.api.gui.IRecipeLayoutDrawable;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.gui.widgets.IRecipeExtrasBuilder;
+import mezz.jei.api.helpers.ICodecHelper;
 import mezz.jei.api.recipe.IFocusGroup;
+import mezz.jei.api.recipe.IRecipeManager;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import mezz.jei.api.recipe.types.IRecipeType;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -44,6 +48,21 @@ final class MachineRecipeCategory implements IRecipeCategory<MachineRecipe> {
     public List<Identifier> getSourceRecipeIds(MachineRecipe recipe) {
         // A stable bookmark ID, not a Minecraft datapack recipe.
         return List.of();
+    }
+
+    /// JEI's default content matcher cannot encode a layout with only retained
+    /// fittings, and two stations can share the same ingredients. Persist our
+    /// exact ID; restore only a live recipe in this category. Keep older saves
+    /// that used the ingredient matcher readable.
+    @Override
+    public Codec<MachineRecipe> getCodec(ICodecHelper helper, IRecipeManager manager) {
+        Codec<MachineRecipe> byId = Identifier.CODEC.comapFlatMap(id ->
+                manager.createRecipeLookup(machine.type).get()
+                        .filter(recipe -> recipe.id().equals(id)).findFirst()
+                        .map(DataResult::success)
+                        .orElseGet(() -> DataResult.error(() -> "Unknown " + machine.type.getUid() + " process: " + id)),
+                MachineRecipe::id);
+        return byId.withAlternative(IRecipeCategory.super.getCodec(helper, manager));
     }
 
     @Override
