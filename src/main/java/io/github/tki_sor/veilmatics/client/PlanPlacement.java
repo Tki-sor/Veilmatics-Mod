@@ -81,7 +81,8 @@ public final class PlanPlacement {
             state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, player.getDirection().getOpposite());
         } else if (state.is(ContentRegistry.STOCK_GATE.get())) {
             state = state.setValue(StockGateBlock.SOURCE, player.getDirection());
-        } else if (readsStock(state) || state.is(ContentRegistry.LANDING_HEAD.get())) {
+        } else if (readsStock(state) || state.is(ContentRegistry.LANDING_HEAD.get())
+                || state.is(ContentRegistry.CAM_DRUM.get())) {
             state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, player.getDirection());
         }
         if (state.getBlock() instanceof TransportBlock.Horizontal) {
@@ -92,7 +93,7 @@ public final class PlanPlacement {
         }
         if (check(pos, state) != Status.READY) return state;
         boolean crafter = state.is(Blocks.CRAFTER);
-        var attempt = find(pos, preferred == null || readsStock(state) || crafter
+        var attempt = find(pos, preferred == null || readsStock(state) || crafter || state.is(ContentRegistry.CAM_DRUM.get())
                 || state.is(ContentRegistry.STOCK_GATE.get()) ? null : state);
         if (attempt == null) return state;
         /// 合成器只锁定原版给出的正面和顶面，红石变化不重置已展示的设计。
@@ -182,12 +183,22 @@ public final class PlanPlacement {
     /// Pick a named anchor deliberately; other machines keep the normal clearance rules.
     static boolean anchorPart(ItemStack held) {
         return held.is(ContentRegistry.PIPE_STAND_ITEM.get()) || held.is(ContentRegistry.DOSE_METER_ITEM.get())
-                || held.is(ContentRegistry.LANDING_HEAD_ITEM.get()) || held.is(ContentRegistry.LINE_SEMAPHORE_ITEM.get());
+                || held.is(ContentRegistry.LANDING_HEAD_ITEM.get()) || held.is(ContentRegistry.LINE_SEMAPHORE_ITEM.get())
+                || held.is(ContentRegistry.CAM_DRUM_ITEM.get());
     }
 
     static boolean frameMount(BlockState base, ItemStack held, Direction face) {
         if (held.is(ContentRegistry.LANDING_HEAD_ITEM.get()))
             return face.getAxis().isHorizontal() && base.is(ContentRegistry.MECHANICAL_LIFT.get());
+        if (held.is(ContentRegistry.CAM_DRUM_ITEM.get())) {
+            if (!face.getAxis().isHorizontal()) return false;
+            if (readsStock(base))
+                return face == base.getValue(BlockStateProperties.HORIZONTAL_FACING).getOpposite();
+            if (base.is(ContentRegistry.DOSE_METER.get())) return face != base.getValue(BlockStateProperties.FACING);
+            if (base.is(ContentRegistry.LINE_SEMAPHORE.get())) return face == base.getValue(LineSemaphoreBlock.FACING).getOpposite();
+            return base.is(ContentRegistry.CAM_DRUM.get())
+                    && face.getAxis() != base.getValue(BlockStateProperties.HORIZONTAL_FACING).getAxis();
+        }
         if (held.is(ContentRegistry.LINE_SEMAPHORE_ITEM.get())) return LineSemaphoreBlock.accepts(base);
         if (held.is(ContentRegistry.DOSE_METER_ITEM.get()))
             return base.is(ContentRegistry.FLUID_PIPE.get()) || base.is(ContentRegistry.SERVICE_DECK.get());
@@ -325,6 +336,7 @@ public final class PlanPlacement {
         if (planned.hasProperty(TransportBlock.SLOPE)
                 && actual.getValue(TransportBlock.SLOPE) != planned.getValue(TransportBlock.SLOPE)) return false;
         if (frontOutputMachine(planned) || readsStock(planned) || planned.is(ContentRegistry.LANDING_HEAD.get())
+                || planned.is(ContentRegistry.CAM_DRUM.get())
                 || planned.is(ContentRegistry.BELT.get()) || planned.is(ContentRegistry.PAIRING_DRUM.get())
                 || planned.is(ContentRegistry.SPLITTER.get()) || planned.is(ContentRegistry.SHAFT_ELBOW.get())) {
             return actual.getValue(BlockStateProperties.HORIZONTAL_FACING)

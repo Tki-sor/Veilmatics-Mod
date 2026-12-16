@@ -187,6 +187,10 @@ public final class WorkshopHud {
                     state.getValue(HopperBlock.ENABLED) ? CommonComponents.GUI_NO : CommonComponents.GUI_YES);
             return store ? facing : hud("crafter_output", facing);
         }
+        if (block == ContentRegistry.CAM_DRUM.get()) {
+            var front = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
+            return hud("cam_clock", hud(front.getSerializedName()));
+        }
         if (block == ContentRegistry.LINE_SEMAPHORE.get()) {
             var contact = state.getValue(LineSemaphoreBlock.FACING);
             var target = switch (contact) {

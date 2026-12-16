@@ -11,6 +11,8 @@ import io.github.tki_sor.veilmatics.server.HeatBridgeBlock;
 import io.github.tki_sor.veilmatics.server.PairingDrumBlock;
 import io.github.tki_sor.veilmatics.server.PowerAccumulatorBlock;
 import io.github.tki_sor.veilmatics.server.LineSemaphoreBlock;
+import io.github.tki_sor.veilmatics.server.CamDrumBlock;
+import io.github.tki_sor.veilmatics.server.CamDrumEntity;
 import io.github.tki_sor.veilmatics.server.TallyCounterBlock;
 import io.github.tki_sor.veilmatics.server.TallyCounterEntity;
 import io.github.tki_sor.veilmatics.server.PowerCableBlock;
@@ -29,6 +31,8 @@ import io.github.tki_sor.veilmatics.server.PipeStandBlock;
 import io.github.tki_sor.veilmatics.server.ServiceDeckBlock;
 import io.github.tki_sor.veilmatics.server.WorkLampBlock;
 import io.github.tki_sor.veilmatics.server.InsetLampBlock;
+import io.github.tki_sor.veilmatics.server.PalletRackBlock;
+import io.github.tki_sor.veilmatics.server.PalletRackEntity;
 import io.github.tki_sor.veilmatics.server.WorksCrateBlock;
 import io.github.tki_sor.veilmatics.server.FluidPipeBlock;
 import io.github.tki_sor.veilmatics.server.RockCondenserBlock;
@@ -261,6 +265,11 @@ public final class ContentRegistry {
     public static final DeferredBlock<FenceBlock> GUARD_RAIL = BLOCKS.registerBlock(
             "guard_rail", FenceBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> GUARD_RAIL_ITEM = ITEMS.registerSimpleBlockItem(GUARD_RAIL);
+    public static final DeferredBlock<CamDrumBlock> CAM_DRUM = BLOCKS.registerBlock(
+            "cam_drum", CamDrumBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> CAM_DRUM_ITEM = ITEMS.registerSimpleBlockItem(CAM_DRUM);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CamDrumEntity>> CAM_DRIVE =
+            ENTITIES.register("cam_drive", () -> new BlockEntityType<>(CamDrumEntity::new, CAM_DRUM.get()));
     public static final DeferredBlock<LineSemaphoreBlock> LINE_SEMAPHORE = BLOCKS.registerBlock(
             "line_semaphore", LineSemaphoreBlock::new,
             p -> machine(p).noOcclusion().lightLevel(LineSemaphoreBlock::light));
@@ -270,6 +279,11 @@ public final class ContentRegistry {
             p -> machine(p).noOcclusion().lightLevel(state -> state.getValue(WorkLampBlock.LIT) ? 14 : 0));
     public static final DeferredItem<BlockItem> WORK_LAMP_ITEM = ITEMS.registerSimpleBlockItem(WORK_LAMP);
 
+    public static final DeferredBlock<PalletRackBlock> PALLET_RACK = BLOCKS.registerBlock(
+            "pallet_rack", PalletRackBlock::new, properties -> machine(properties).noOcclusion());
+    public static final DeferredItem<BlockItem> PALLET_RACK_ITEM = ITEMS.registerSimpleBlockItem(PALLET_RACK);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PalletRackEntity>> PALLET_STORE =
+            ENTITIES.register("pallet_store", () -> new BlockEntityType<>(PalletRackEntity::new, PALLET_RACK.get()));
     public static final DeferredBlock<WorksCrateBlock> WORKS_CRATE = BLOCKS.registerBlock(
             "works_crate", WorksCrateBlock::new, ContentRegistry::machine);
     public static final DeferredItem<BlockItem> WORKS_CRATE_ITEM = ITEMS.registerSimpleBlockItem(WORKS_CRATE);
@@ -345,8 +359,10 @@ public final class ContentRegistry {
                     output.accept(GUARD_RAIL_ITEM.get());
                     output.accept(WORK_LAMP_ITEM.get());
                     output.accept(LINE_SEMAPHORE_ITEM.get());
+                    output.accept(CAM_DRUM_ITEM.get());
                     output.accept(INSET_LAMP_ITEM.get());
                     output.accept(WORKS_CRATE_ITEM.get());
+                    output.accept(PALLET_RACK_ITEM.get());
                     output.accept(FLUID_PIPE_ITEM.get());
                     output.accept(DOSE_METER_ITEM.get());
                     output.accept(SURGE_TANK_ITEM.get());

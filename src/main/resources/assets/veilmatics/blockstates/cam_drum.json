@@ -1,0 +1,16 @@
+{
+  "multipart": [
+    {"when":{"facing":"north"},"apply":{"model":"veilmatics:block/cam_drum"}},
+    {"when":{"facing":"north","jade":"true"},"apply":{"model":"veilmatics:block/cam_drum_jade"}},
+    {"when":{"facing":"north","brass":"true"},"apply":{"model":"veilmatics:block/cam_drum_brass"}},
+    {"when":{"facing":"east"},"apply":{"model":"veilmatics:block/cam_drum","y":90}},
+    {"when":{"facing":"east","jade":"true"},"apply":{"model":"veilmatics:block/cam_drum_jade","y":90}},
+    {"when":{"facing":"east","brass":"true"},"apply":{"model":"veilmatics:block/cam_drum_brass","y":90}},
+    {"when":{"facing":"south"},"apply":{"model":"veilmatics:block/cam_drum","y":180}},
+    {"when":{"facing":"south","jade":"true"},"apply":{"model":"veilmatics:block/cam_drum_jade","y":180}},
+    {"when":{"facing":"south","brass":"true"},"apply":{"model":"veilmatics:block/cam_drum_brass","y":180}},
+    {"when":{"facing":"west"},"apply":{"model":"veilmatics:block/cam_drum","y":270}},
+    {"when":{"facing":"west","jade":"true"},"apply":{"model":"veilmatics:block/cam_drum_jade","y":270}},
+    {"when":{"facing":"west","brass":"true"},"apply":{"model":"veilmatics:block/cam_drum_brass","y":270}}
+  ]
+}

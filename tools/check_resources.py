@@ -18,7 +18,7 @@ EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "me
 CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "powered_mine", "power_accumulator", "tally_counter", "stock_sensor", "moon_cell_generator",
           "metered_feeder", "electric_motor", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge",
           "ridge_turbine", "shaft_clutch", "shaft_elbow", "fluid_pipe", "surge_tank",
-          "service_deck", "guard_rail", "work_lamp", "line_semaphore")
+          "service_deck", "guard_rail", "work_lamp", "line_semaphore", "pallet_rack", "cam_drum")
 # Alternate placement forms keep the full block, loot and item contract, not a new recipe.
 PLACEMENT_VARIANTS = ("works_crate", "inset_lamp", "pipe_stand", "dose_meter", "relay_pump", "stock_gate", "landing_head", "pairing_drum")
 BLOCKS = (*CRAFTED_BLOCKS, *PLACEMENT_VARIANTS)
@@ -397,7 +397,15 @@ def check_blockstates():
         *(["powered_mine_sort_junction"] if sorting else []),
     ], spent=boolean, rear_bore=boolean, sorting=boolean)
     horizontal("relay_pump", lambda gear: ["relay_pump"], gear=range(3))
+    horizontal("pallet_rack", lambda bays: [
+        "pallet_rack", *[f"pallet_rack_tier_{i}" for i in range(1, bays + 1)]
+    ], bays=range(4))
     horizontal("tally_counter", lambda powered: ["tally_counter"], powered=boolean)
+    horizontal("cam_drum", lambda jade, brass: [
+        "cam_drum",
+        *(["cam_drum_jade"] if jade else []),
+        *(["cam_drum_brass"] if brass else []),
+    ], jade=boolean, brass=boolean)
     horizontal("stock_sensor", lambda powered, smart: [
         "stock_sensor" + ("_smart" if smart else "") + ("_on" if powered else "")
     ], powered=boolean, smart=boolean)
@@ -512,7 +520,7 @@ def check_drops(name, state, *extras):
     require(table["type"] == "minecraft:block", f"Expected a block loot table: {name}")
     for pool in table["pools"]:
         entry, = pool["entries"]
-        if name == "works_crate":
+        if name in ("works_crate", "pallet_rack"):
             # Recover an anvil name just as a vanilla barrel does. Never copy
             # the stock: the barrel entity has already spilled those stacks.
             entry = entry.copy()
@@ -520,7 +528,7 @@ def check_drops(name, state, *extras):
                 "type": "minecraft:copy_components",
                 "include": ["minecraft:custom_name"],
                 "source": "block_entity",
-            }, "Invalid works_crate label transfer")
+            }, f"Invalid {name} label transfer")
         require(pool["rolls"] == 1 and entry["type"] == "minecraft:item"
                 and not ({"conditions", "modifier"} & (pool.keys() | entry.keys())), f"Invalid {name} drop")
         if matches(pool.get("condition")) and matches(entry.get("condition")):
@@ -594,6 +602,8 @@ def check_recipes(client_files):
     require(expected_output.keys() <= recipes.keys(),
             f"Missing production recipes: {sorted(expected_output.keys() - recipes.keys())}")
     bills = {
+        "pallet_rack": Counter({"minecraft:barrel": 2, "veilmatics:shaft": 2,
+                                "veilmatics:iron_plate": 2, "veilmatics:steel_plate": 1}),
         "service_deck": Counter({"veilmatics:shaft": 3, "veilmatics:steel_plate": 2}),
         "guard_rail": Counter({"veilmatics:shaft": 3, "veilmatics:steel_plate": 1, "minecraft:copper_ingot": 2}),
         "work_lamp": Counter({"minecraft:copper_ingot": 1, "minecraft:glass": 2, "minecraft:redstone_torch": 1,

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:shaft",
+    "I": "veilmatics:iron_plate",
+    "B": "minecraft:barrel",
+    "P": "veilmatics:steel_plate"
+  },
+  "pattern": [
+    "SIS",
+    "BPB",
+    " I "
+  ],
+  "result": {
+    "id": "veilmatics:pallet_rack",
+    "count": 1
+  }
+}

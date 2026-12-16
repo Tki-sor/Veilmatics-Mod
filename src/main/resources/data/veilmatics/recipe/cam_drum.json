@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "R": "minecraft:redstone",
+    "C": "minecraft:copper_ingot",
+    "E": "veilmatics:etched_crystal",
+    "S": "veilmatics:shaft",
+    "I": "veilmatics:iron_plate"
+  },
+  "pattern": [
+    "RER",
+    "CSC",
+    "I I"
+  ],
+  "result": {
+    "id": "veilmatics:cam_drum",
+    "count": 1
+  }
+}

@@ -33,7 +33,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
 /// A positive-displacement relay splits two ordinary pipe networks. The inlet
 /// can only draw the active band of surge tanks; a boiler, bath or hot line
 /// cannot become an accidental source. No water inventory inside this block.
-public final class RelayPumpBlock extends Block implements HydraulicDrive.Host, PowerProbeItem.LocalReadout {
+public final class RelayPumpBlock extends Block implements HydraulicDrive.Host, PowerProbeItem.LocalReadout, PowerInlet {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final IntegerProperty GEAR = IntegerProperty.create("gear", 0, 2);
     private static final Map<Direction,VoxelShape> SHAPE = Shapes.rotateHorizontal(Shapes.or(
@@ -61,24 +61,28 @@ public final class RelayPumpBlock extends Block implements HydraulicDrive.Host, 
         return rotate(state, mirror.getRotation(state.getValue(FACING)));
     }
 
+    @Override public boolean acceptsPower(BlockState state, Direction face) {
+        return face == state.getValue(FACING).getClockWise();
+    }
+
     public enum Phase {
         WAIT(ProcessBuffer.IDLE), FLOW(ProcessBuffer.RUNNING), HOLD(ProcessBuffer.PAUSED),
         INLET(ProcessBuffer.DRY), FILL(ProcessBuffer.DRY), RESERVE(ProcessBuffer.DRY),
         RETURN(ProcessBuffer.JAMMED), OUTLET(ProcessBuffer.JAMMED), FULL(ProcessBuffer.JAMMED),
-        RANGE(ProcessBuffer.JAMMED), VOLTAGE(ProcessBuffer.UNPOWERED);
+        RANGE(ProcessBuffer.JAMMED), VOLTAGE(ProcessBuffer.UNPOWERED), RANGE_IN(ProcessBuffer.JAMMED);
 
         final int mode;
         Phase(int mode) { this.mode = mode; }
         int faultRow() {
             return switch (this) {
-                case INLET, FILL, RESERVE -> PortStencil.RELAY.roles().indexOf(Role.WATER) + 1;
+                case INLET, FILL, RESERVE, RANGE_IN -> PortStencil.RELAY.roles().indexOf(Role.WATER) + 1;
                 case RETURN, OUTLET, FULL, RANGE -> PortStencil.RELAY.roles().indexOf(Role.PRODUCT) + 1;
                 case VOLTAGE -> PortStencil.RELAY.roles().indexOf(Role.POWER) + 1;
                 default -> 0;
             };
         }
         public Component message() {
-            return Component.translatable("status.veilmatics.relay_pump." + name().toLowerCase(Locale.ROOT));
+            return Component.translatable("status.veilmatics.relay_pump." + (this == RANGE_IN ? RANGE : this).name().toLowerCase(Locale.ROOT));
         }
         private static final Phase[] STATES = values();
         public static Phase byCode(int number) {
@@ -116,7 +120,7 @@ public final class RelayPumpBlock extends Block implements HydraulicDrive.Host, 
         var outlet = ports.side(Role.PRODUCT);
         if (inlet == outlet) return Phase.RETURN;
         var supply = FluidLine.fromPump(level,pos.relative(inlet),inlet.getOpposite());
-        if (supply.exhausted()) return Phase.RANGE;
+        if (supply.exhausted()) return Phase.RANGE_IN;
         if (gauge != null) gauge.drawBudget = supply.available();
         if (!supply.hasReserve()) return Phase.INLET;
         if (supply.available() == 0) return supply.hasReserveWater() ? Phase.RESERVE : Phase.FILL;

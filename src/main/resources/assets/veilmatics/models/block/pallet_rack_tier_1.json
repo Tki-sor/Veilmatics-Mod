@@ -1,0 +1,52 @@
+{
+  "parent": "minecraft:block/block",
+  "display": {
+    "gui": {
+      "rotation": [28, 225, 0],
+      "translation": [0, 0, 0],
+      "scale": [0.78, 0.78, 0.78]
+    }
+  },
+  "textures": {
+    "particle": "veilmatics:block/pallet_rack_steel",
+    "steel": "veilmatics:block/pallet_rack_steel",
+    "beam": "veilmatics:block/pallet_rack_beam",
+    "shelf": "veilmatics:block/pallet_rack_shelf",
+    "load": "veilmatics:block/pallet_rack_load"
+  },
+  "elements": [
+    {
+      "from": [2, 1, 6],
+      "to": [14, 4, 13],
+      "faces": {
+        "up": { "texture": "#load", "uv": [2, 0, 14, 5] },
+        "north": { "texture": "#load", "uv": [2, 0, 14, 3] },
+        "south": { "texture": "#load", "uv": [2, 0, 14, 3] },
+        "east": { "texture": "#load", "uv": [4, 0, 11, 3] },
+        "west": { "texture": "#load", "uv": [4, 0, 11, 3] }
+      }
+    },
+    {
+      "from": [2, 1, 5],
+      "to": [14, 4, 6],
+      "faces": {
+        "up": { "texture": "#load", "uv": [2, 1, 14, 2] },
+        "north": { "texture": "#load", "uv": [2, 6, 14, 9] },
+        "south": { "texture": "#load", "uv": [2, 6, 14, 9] },
+        "east": { "texture": "#load", "uv": [3, 0, 4, 3] },
+        "west": { "texture": "#load", "uv": [3, 0, 4, 3] }
+      }
+    },
+    {
+      "from": [3, 1, 4.5],
+      "to": [5, 4, 5],
+      "faces": {
+        "up": { "texture": "#load", "uv": [1, 11, 8, 14] },
+        "north": { "texture": "#load", "uv": [2, 11, 4, 14] },
+        "south": { "texture": "#load", "uv": [2, 11, 4, 14] },
+        "east": { "texture": "#load", "uv": [2, 11, 3, 14] },
+        "west": { "texture": "#load", "uv": [2, 11, 3, 14] }
+      }
+    }
+  ]
+}

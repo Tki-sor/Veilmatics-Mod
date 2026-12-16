@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "steel": "veilmatics:block/cam_drum",
+    "particle": "#steel"
+  },
+  "elements": [
+    {"name":"Live collar","from":[13.22,7.9,6.86],"to":[15.07,9.38,9.14],"light_emission":10,"faces":{"up":{"uv":[14,13,16,14],"texture":"#steel"},"north":{"uv":[4,5,8,9],"texture":"#steel"},"south":{"uv":[4,5,8,9],"texture":"#steel"},"east":{"uv":[4,5,8,9],"texture":"#steel"},"west":{"uv":[4,5,8,9],"texture":"#steel"}}},
+    {"name":"Tongue","from":[14.64,6.4,7.28],"to":[15.92,6.86,8.72],"light_emission":9,"faces":{"up":{"uv":[14,13,16,14],"texture":"#steel"},"north":{"uv":[4,5,8,9],"texture":"#steel"},"south":{"uv":[4,5,8,9],"texture":"#steel"},"east":{"uv":[4,5,8,9],"texture":"#steel"},"west":{"uv":[4,5,8,9],"texture":"#steel"}}}
+  ]
+}

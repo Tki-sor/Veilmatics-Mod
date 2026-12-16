@@ -50,7 +50,7 @@ public final class PowerCableBlock extends PipeBlock {
                 || state.getBlock() instanceof ElectricWorkshopBlock || state.getBlock() instanceof MoonResonatorBlock
                 || state.getBlock() instanceof PoweredMineBlock || state.getBlock() instanceof AlloyFurnaceBlock
                 || state.getBlock() instanceof ElectricMotorBlock || state.getBlock() instanceof AmethystCollectorBlock
-                || state.getBlock() instanceof RiverPumpBlock || state.getBlock() instanceof RelayPumpBlock
+                || state.getBlock() instanceof RiverPumpBlock
                 || state.getBlock() instanceof RockCondenserBlock;
     }
 
@@ -62,8 +62,6 @@ public final class PowerCableBlock extends PipeBlock {
         if (state.getBlock() instanceof PoweredMineBlock) {
             return face != Direction.DOWN && face != state.getValue(PoweredMineBlock.FACING);
         }
-        if (state.getBlock() instanceof RelayPumpBlock)
-            return face == state.getValue(RelayPumpBlock.FACING).getClockWise();
         if (state.getBlock() instanceof RiverPumpBlock) {
             return face.getAxis().isHorizontal() && face.getAxis() != state.getValue(RiverPumpBlock.FACING).getAxis();
         }
