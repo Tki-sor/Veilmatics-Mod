@@ -209,7 +209,7 @@ enum ProcessLayout {
         return switch (path) {
             case "moon_room/carousel" -> ORRERY;
             case "resonance/surplus_cell" -> SURPLUS;
-            case "carbonization/stoker" -> STOKER;
+            case "carbonization/stoker", "carbonization/trunk" -> STOKER;
             case "power_grid/night" -> NIGHT;
             case "power_grid/span" -> FEEDER;
             case "power_grid/relay" -> DEMAND;

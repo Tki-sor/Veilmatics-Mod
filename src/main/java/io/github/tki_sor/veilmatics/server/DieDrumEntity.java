@@ -135,12 +135,12 @@ public final class DieDrumEntity extends BlockEntity {
         return id != 0 && rackRun == id && bill != null && row < size;
     }
 
-    boolean file(ServerLevel server, KitDocketItem.Bill sheet, long id) {
+    boolean file(ServerLevel server, KitDocketItem.Bill sheet, long id, boolean fresh) {
         if (id == 0 || busy || !active(server) || bill != null && row < size) return false;
         var die = worldPosition.relative(side());
         if (!(TransportBlockEntity.present(server, die) instanceof JigTableEntity table) || !table.active(server))
             return false;
-        mount(server, sheet);
+        mount(server, sheet, fresh);
         rackRun = id;
         setChanged();
         return true;

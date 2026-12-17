@@ -39,6 +39,8 @@ final class DocketDesk extends Screen implements WorkshopSurface {
     private ResearchView lastView = ResearchView.EMPTY;
     private @Nullable DocketStudy study, heldStudy;
     private @Nullable DocketMargin margin;
+    private static final int RUN = 0x581;
+    private @Nullable DocketSpread spread;
     private KitDocketItem.@Nullable Bill pending;
     private int timeout;
     private static final int FRINGE = 0xFF08141B, NAVY = 0xFF162932, BLUE = 0xFF253E47, EDGE = 0xFF58727A;
@@ -89,6 +91,7 @@ final class DocketDesk extends Screen implements WorkshopSurface {
     @Override public void tick() {
         if (!bench.atBench()) onClose();
         if (margin != null) margin.tick();
+        if (spread != null) spread.tick();
         if (timeout > 0 && --timeout == 0) closeLeaf();
     }
 
@@ -107,6 +110,7 @@ final class DocketDesk extends Screen implements WorkshopSurface {
     private void closeLeaf() {
         pending = null;
         margin = null;
+        spread = null;
         press = null;
         stampId = -1;
         timeout = 0;
@@ -143,6 +147,7 @@ final class DocketDesk extends Screen implements WorkshopSurface {
 
     private int hit(double mx, double my) {
         int a = (int) Math.floor((mx - x) / scale), b = (int) Math.floor((my - y) / scale);
+        if (spread != null) return a < 154 && margin != null ? margin.pageHit(a, b) : spread.hit(a, b);
         if (a >= 165 && a < 241 && b >= 9 && b < 30) return ESTIMATE;
         if (press != null) {
             if (a < 154) return press.hit(a, b);
@@ -153,6 +158,7 @@ final class DocketDesk extends Screen implements WorkshopSurface {
         if (pending != null && a < 280) return -1;
         if (margin != null || pending != null) {
             if (a < 154) return margin != null ? margin.hit(a, b) : -1;
+            if (a >= 228 && a < 297 && b >= 128 && b < 146 && margin != null && margin.supportsRun()) return RUN;
             if (a >= 165 && a < 297 && b >= 128 && b < 146) return ESTIMATE;
             if (a < 280 && b < 32) return -1;
         }
@@ -234,6 +240,18 @@ final class DocketDesk extends Screen implements WorkshopSurface {
         int key = pressed;
         pressed = -1;
         if (key < 0 || key != hit(event.x(), event.y())) return true;
+        if (spread != null && margin != null) {
+            if (key >= 0x600) margin.press(key);
+            else if (event.isLeftMouse() && spread.click(key, bench.getMenu().containerId, margin)) spread = null;
+            return true;
+        }
+        if (key == RUN && margin != null) {
+            if (event.isLeftMouse()) {
+                margin.showRun();
+                spread = new DocketSpread(margin.arrange(), pack);
+            }
+            return true;
+        }
         if (key == STUDY) {
             // Another player may have finished the project or filled its
             // supply rack between press and release. Never file a new bill.
@@ -334,6 +352,12 @@ final class DocketDesk extends Screen implements WorkshopSurface {
 
     @Override public boolean keyPressed(KeyEvent event) {
         pressed = -1;
+        if (spread != null) {
+            if (event.key() == InputConstants.KEY_ESCAPE) spread = null;
+            else if (margin != null && event.key() == InputConstants.KEY_LEFT) margin.turn(-1);
+            else if (margin != null && event.key() == InputConstants.KEY_RIGHT) margin.turn(1);
+            return true;
+        }
         if (!reading()) {
             if (event.key() == InputConstants.KEY_F && event.hasControlDown()) {
                 search.start();
@@ -434,7 +458,8 @@ final class DocketDesk extends Screen implements WorkshopSurface {
         if (press != null) press.draw(g, over);
         else if (margin != null) margin.draw(g, over);
         else index(g, over, stock);
-        ticket(g, over);
+        if (spread != null) spread.draw(g, over);
+        else ticket(g, over);
         g.pose().popMatrix();
         if (over >= 0) help(g, over);
     }
@@ -590,7 +615,12 @@ final class DocketDesk extends Screen implements WorkshopSurface {
             box(g, 166, 66, 129, 23, PAPER);
             middle(g, tr("newDraft"), 166, 72, 129, INK);
         }
-        if (estimate) {
+        if (estimate && margin != null && margin.supportsRun()) {
+            box(g, 165, 128, 61, 18, over == ESTIMATE ? TITLE : RULE);
+            middle(g, tr("run.back"), 166, 133, 59, WRITING);
+            box(g, 228, 128, 69, 18, over == RUN ? 0xFF81391F : 0xFF256A5F);
+            middle(g, tr("run.open"), 229, 133, 67, PAPER);
+        } else if (estimate) {
             box(g, 165, 128, 132, 18, over == ESTIMATE ? TITLE : RULE);
             middle(g, tr(pending != null ? "checking" : "resume"), 166, 133, 130, WRITING);
         } else dial(g, over);
@@ -665,6 +695,14 @@ final class DocketDesk extends Screen implements WorkshopSurface {
     }
 
     private void help(GuiGraphicsExtractor g, int over) {
+        if (spread != null && over < 0x600) {
+            spread.help(g, over);
+            return;
+        }
+        if (over == RUN) {
+            g.setTooltipForNextFrame(tr("run.hint"), g.mouseX(), g.mouseY());
+            return;
+        }
         if (over == STUDY && study != null) {
             studyHelp(g, study);
             return;

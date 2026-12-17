@@ -14,7 +14,14 @@ import org.jspecify.annotations.Nullable;
 
 /// Read only a short, loaded, outgoing route. Keep live carriers only for
 /// this offer, not across ticks: a slope, receiver or upstream arm can move.
-record SupplyLine(@Nullable BlockEntity endpoint, Direction flow, int length, List<TransportBlockEntity> traffic) {
+record SupplyLine(@Nullable BlockEntity endpoint, Direction flow, int length, List<TransportBlockEntity> traffic,
+                  StockPass pass) {
+    private enum Purpose { DISPATCH, FEEDER, FUEL }
+
+    SupplyLine(@Nullable BlockEntity endpoint, Direction flow, int length, List<TransportBlockEntity> traffic) {
+        this(endpoint, flow, length, traffic, StockPass.DIRECT);
+    }
+
     static final SupplyLine MISSING = new SupplyLine(null, Direction.UP, 0, List.of());
     static final SupplyLine UNKNOWN = new SupplyLine(null, Direction.UP, -2, List.of());
     static final SupplyLine CLOSED = new SupplyLine(null, Direction.UP, -1, List.of());
@@ -47,17 +54,24 @@ record SupplyLine(@Nullable BlockEntity endpoint, Direction flow, int length, Li
     /// A gripper removed after dispatch stops future requests, but its
     /// intact bin can still receive a parcel already on the way.
     static SupplyLine follow(ServerLevel level, BlockPos source, Direction flow, @Nullable BlockPos booked) {
-        return follow(level, source, flow, booked, false);
+        return follow(level, source, flow, booked, Purpose.DISPATCH);
+    }
+
+    /// Only a physical feeder can quote a blank against a finished-stock order.
+    static SupplyLine feeder(ServerLevel level, BlockPos source, Direction flow) {
+        return follow(level, source, flow, null, Purpose.FEEDER);
     }
 
     /// Use exactly the same turns and slope checks as automatic picking.
     /// A normal barrel is only a fuel stop after its firebox is verified.
     static SupplyLine fuel(ServerLevel level, BlockPos source, Direction flow) {
-        return follow(level, source, flow, null, true);
+        return follow(level, source, flow, null, Purpose.FUEL);
     }
 
     private static SupplyLine follow(ServerLevel level, BlockPos source, Direction flow,
-                                     @Nullable BlockPos booked, boolean fuel) {
+                                     @Nullable BlockPos booked, Purpose purpose) {
+        boolean fuel = purpose == Purpose.FUEL;
+        var pass = StockPass.DIRECT;
         BlockPos pos = source.relative(flow);
         List<TransportBlockEntity> traffic = List.of();
         // The splitter may discharge straight onto the high lip of a
@@ -80,7 +94,11 @@ record SupplyLine(@Nullable BlockEntity endpoint, Direction flow, int length, Li
                     || pos.equals(booked) && node != null && WorksCrateBlock.accepts(node.getBlockState()))) {
                 // A rolling or diverting head can change a sample's identity
                 // or recipient. Never promise that delivery to a lab.
-                if (processing && !(node instanceof AssemblyBed)) return MISSING;
+                if (processing && !(node instanceof AssemblyBed)) {
+                    if (pass == null || pass == StockPass.DIRECT || !AssemblyCall.sink(level, node)) return MISSING;
+                    if (node.isRemoved() || !ComparatorOutput.canNotify(level, pos)) return UNKNOWN;
+                    return new SupplyLine(node, flow, n, traffic, pass);
+                }
                 if (node.isRemoved() || !ComparatorOutput.canNotify(level, pos)) return UNKNOWN;
                 return new SupplyLine(node, flow, n, traffic);
             }
@@ -115,8 +133,13 @@ record SupplyLine(@Nullable BlockEntity endpoint, Direction flow, int length, Li
             }
             var slope = ConveyorGeometry.slope(state);
             flat = !shaft && !chute && slope == Slope.FLAT;
-            if (flat) processing |= BeltCrown.centered(level, pos, state);
-            else if (slope != Slope.FLAT && (!TransportBlockEntity.available(level, pos.above())
+            if (flat) {
+                var head = BeltCrown.head(level, pos, state);
+                if (head != null) {
+                    processing = true;
+                    if (purpose == Purpose.FEEDER && pass != null) pass = pass.add(level, pos, head, true);
+                }
+            } else if (slope != Slope.FLAT && (!TransportBlockEntity.available(level, pos.above())
                     || !level.isEmptyBlock(pos.above())))
                 return CLOSED;
             flow = TransportBlock.output(state);

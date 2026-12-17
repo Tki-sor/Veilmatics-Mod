@@ -112,13 +112,18 @@ public final class DieDrumBlock extends BaseEntityBlock implements PowerProbeIte
         if (!held.is(ContentRegistry.SITE_DOCKET.get()) || player.isSecondaryUseActive()
                 || hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
         if (level instanceof ServerLevel server && player instanceof ServerPlayer viewer) {
+            if (held.has(ContentRegistry.PRINT_RUN.get())) {
+                viewer.sendOverlayMessage(Component.translatable("screen.veilmatics.kit.run.load"));
+                return InteractionResult.SUCCESS;
+            }
             var bill = held.get(ContentRegistry.EQUIPMENT_BILL.get());
             if (bill == null || !(server.getBlockEntity(pos) instanceof DieDrumEntity drum)
                     || !drum.allowed(server, viewer)) return InteractionResult.FAIL;
             var tool = viewer.getOffhandItem();
             viewer.sendOverlayMessage(tool.is(ContentRegistry.STOCK_SENSOR_ITEM.get())
                     ? drum.restock(server, viewer, bill)
-                    : drum.mount(server, bill, tool.is(ContentRegistry.LOT_GATE_ITEM.get())));
+                    : drum.mount(server, bill, held.has(ContentRegistry.RUN_PAGE.get())
+                            || tool.is(ContentRegistry.LOT_GATE_ITEM.get())));
         }
         return InteractionResult.SUCCESS;
     }

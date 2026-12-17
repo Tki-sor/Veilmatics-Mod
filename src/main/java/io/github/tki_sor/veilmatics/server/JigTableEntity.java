@@ -472,6 +472,7 @@ public final class JigTableEntity extends AssemblyBed {
 
     Component setSample(ServerLevel server, ItemStack sample, boolean extra) {
         if (sample.is(ContentRegistry.SITE_DOCKET.get())) {
+            if (sample.has(ContentRegistry.PRINT_RUN.get())) return Component.translatable("screen.veilmatics.kit.run.load");
             var bill = sample.get(ContentRegistry.EQUIPMENT_BILL.get());
             if (bill == null) return Component.translatable(KEY + "select");
             for (var row : bill.rows()) {
@@ -484,7 +485,7 @@ public final class JigTableEntity extends AssemblyBed {
                     if (!active(server) || !holds(request)) return result;
                 }
             }
-            return order(server, bill, 0, "", null, extra);
+            return order(server, bill, 0, "", null, extra || sample.has(ContentRegistry.RUN_PAGE.get()));
         }
         if (quota > 0 && !idle()) return read();
         return program(server, sample.getComponentsPatch().isEmpty() ? sample.getItem() : Items.AIR, null);

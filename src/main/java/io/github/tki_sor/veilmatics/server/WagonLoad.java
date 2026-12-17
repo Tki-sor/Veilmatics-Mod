@@ -59,20 +59,20 @@ public record WagonLoad(Item first, Item second) {
     private static final class Rack {
         @Nullable Claim a, b;
 
-        // Merging more pieces into the same load must not unseat it or
-        // resend the previous icon on each paid stroke.
+        // Merging into a stack should not unseat it. Two separate slots
+        // may carry identical tanks, but one slot never certifies two loads.
         void retain(Claim next, ServerLevel level, MinecartChest cart) {
-            if (a != null && a.item() == next.item()) a = continued(a, next, level, cart);
-            else if (b != null && b.item() == next.item()) b = continued(b, next, level, cart);
+            if (a != null && a.slot() == next.slot()) a = continued(a, next, level, cart);
+            else if (b != null && b.slot() == next.slot()) b = continued(b, next, level, cart);
             else {
-                b = a;
+                // Prefer distinct goods over another sample of one kind.
+                if (a == null || a.item() != next.item() || b == null) b = a;
                 a = next;
             }
         }
 
         private static Claim continued(Claim prior, Claim next, ServerLevel level, MinecartChest cart) {
-            if (!prior.dock().equals(next.dock()) || !prior.valid(level, cart)) return next;
-            return new Claim(next.dock(), next.slot(), next.item(), prior.seated());
+            return prior.dock().equals(next.dock()) && prior.valid(level, cart) ? prior : next;
         }
 
         boolean publish(ServerLevel level, MinecartChest cart, long now) {

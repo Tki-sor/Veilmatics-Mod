@@ -33,6 +33,7 @@ import org.jspecify.annotations.Nullable;
 /// All quantities and tray contents come from the open menu. No world reads, JEI
 /// classes, placeholder items, extrapolated production or screen-wide GUI scaling.
 final class HydraulicBench {
+    final SalvagePicker salvage = new SalvagePicker();
     private static final Identifier PUMP = texture("pump"), CELL = texture("electrolysis"), STEAM = texture("steam");
     private static final int STEEL = 0xFF466570, COPPER = 0xFFBE7142, BLUE = 0xFF267888, SHADOW = 0xFF0B141A;
     private static final int GLASS_TOP = 42, GLASS_BOTTOM = 138;
@@ -109,7 +110,7 @@ final class HydraulicBench {
                 } else if (machine == PortStencil.HOIST) {
                     tip = HoistGauge.draw(g,m,mouseX,mouseY);
                 } else if (machine == PortStencil.SALVAGE) {
-                    tip = SalvageGauge.draw(g, m, mouseX, mouseY);
+                    tip = SalvageGauge.draw(g, m, mouseX, mouseY, salvage);
                 } else if (machine == PortStencil.CRUSHER) {
                     tip = CrusherGauge.draw(g,m,mouseX,mouseY,now);
                 } else if (machine == PortStencil.COPPICE) {

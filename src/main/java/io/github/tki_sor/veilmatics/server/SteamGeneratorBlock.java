@@ -125,26 +125,35 @@ public final class SteamGeneratorBlock extends Block implements PowerProbeItem.L
     static boolean maintenance(BlockState state) { return state.getValue(DRAIN_ONLY); }
 
     private static boolean supply(ServerLevel level, BlockPos pos, Direction output, boolean commit) {
-        return supply(level, pos, output, commit, false);
+        return supply(level, pos, output, commit, false) != null;
     }
 
     /// Replace the head on the existing outlet. A single throttle interlocks
     /// the generator and the steam stage. Neither touches a partly spent
     /// electrical fraction held on the other side of the generator terminals.
     static int admit(ServerLevel level, BlockPos pos, Direction output, boolean commit) {
-        if (!PowerCableBlock.activePosition(level, pos)) return 0;
-        var state = PowerCableBlock.loaded(level, pos);
-        if (state == null || !(state.getBlock() instanceof SteamGeneratorBlock)) return 0;
-        var boiler = ProcessBuffer.get(level, pos, false);
-        if (boiler == null) return 0;
-        boolean high = state.getValue(CHARGE) == 0 || boiler.highSteam();
-        return supply(level, pos, output, commit, true) ? Expansion.delivered(high) : 0;
+        return stroke(level, pos, output, commit).joules;
     }
 
-    private static boolean supply(ServerLevel level, BlockPos pos, Direction output, boolean commit, boolean stage) {
-        if (!PowerCableBlock.activePosition(level, pos)) return false;
+    static SteamMain.Admission stroke(ServerLevel level, BlockPos pos, Direction output, boolean commit) {
+        if (!PowerCableBlock.activePosition(level, pos)) return SteamMain.Admission.NONE;
+        var state = PowerCableBlock.loaded(level, pos);
+        if (state == null || !(state.getBlock() instanceof SteamGeneratorBlock)) return SteamMain.Admission.NONE;
+        var boiler = ProcessBuffer.get(level, pos, false);
+        if (boiler == null) return SteamMain.Admission.NONE;
+        boolean start = state.getValue(CHARGE) == 0;
+        boolean high = start || boiler.highSteam();
+        boolean wet = boiler.wetSteam();
+        var paid = supply(level, pos, output, commit, true);
+        if (paid == null) return SteamMain.Admission.NONE;
+        if (start) wet = paid.fuel != null && !"recycling".equals(paid.phase);
+        return SteamMain.Admission.of(Expansion.delivered(high), commit && wet);
+    }
+
+    private static @Nullable Pulse supply(ServerLevel level, BlockPos pos, Direction output, boolean commit, boolean stage) {
+        if (!PowerCableBlock.activePosition(level, pos)) return null;
         BlockState state = level.getBlockState(pos);
-        if (!(state.getBlock() instanceof SteamGeneratorBlock source) || MachinePorts.resolved(level, pos, Role.POWER_OUT, state.getValue(FACING)) != output) return false;
+        if (!(state.getBlock() instanceof SteamGeneratorBlock source) || MachinePorts.resolved(level, pos, Role.POWER_OUT, state.getValue(FACING)) != output) return null;
         Pulse pulse = preview(level, pos, state, false);
         if (pulse.next == null) {
             if (commit && !"cooling".equals(pulse.phase)) {
@@ -161,33 +170,33 @@ public final class SteamGeneratorBlock extends Block implements PowerProbeItem.L
                 };
                 ProcessBuffer.signal(level, pos, mode, 0, false, fault);
             }
-            return false;
+            return null;
         }
-        if (!commit) return true;
+        if (!commit) return pulse;
         var batchOwner = pulse.fuel == null ? null : ProcessBuffer.get(level, pos, false);
 
-        if (!level.setBlock(pos, pulse.next, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE)) return false;
+        if (!level.setBlock(pos, pulse.next, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE)) return null;
         if (pulse.cauldron != null && (PowerCableBlock.loaded(level, pos) != pulse.next
                 || !pulse.cauldron.drain(level, pos, pos.relative(MachinePorts.resolved(level, pos, Role.FUEL, Direction.UP)), pulse.fuel))) {
             restore(level, pos, pulse.next, state);
-            return false;
+            return null;
         }
         if (pulse.fuel != null && pulse.water == null && pulse.cauldron == null) {
             if ("recycling".equals(pulse.phase)) {
                 if (pulse.fuel.box() instanceof FurnaceBlockEntity f && !FurnaceFuelPort.confirmed(level, pos, f)) {
                     restore(level, pos, pulse.next, state);
-                    return false;
+                    return null;
                 }
                 var cold = pos.relative(MachinePorts.resolved(level, pos, Role.COOLING, Direction.DOWN));
                 if (!level.getBlockState(cold).is(Blocks.WATER) && !ProcessBuffer.absorb(level, cold)) {
                     restore(level, pos, pulse.next, state);
-                    return false;
+                    return null;
                 }
             } else {
                 try (var debit = ProcessBuffer.reserveWater(level, pos, ProcessWater.STEAM_MB)) {
                     if (debit == null || pulse.fuel.box() instanceof FurnaceBlockEntity f && !FurnaceFuelPort.confirmed(level, pos, f)) {
                         restore(level, pos, pulse.next, state);
-                        return false;
+                        return null;
                     }
                     debit.commit();
                 }
@@ -197,7 +206,7 @@ public final class SteamGeneratorBlock extends Block implements PowerProbeItem.L
             var tank = confirmDirectStart(level, pos, pulse.next, furnace, pulse.water);
             if (tank == null) {
                 restore(level, pos, pulse.next, state);
-                return false;
+                return null;
             }
             level.scheduleTick(pos, source, INTERVAL);
             if (pulse.water != null && pulse.water.box() == tank.box() && canReturnFuelBucket(level, furnace, tank, output)) {
@@ -222,7 +231,7 @@ public final class SteamGeneratorBlock extends Block implements PowerProbeItem.L
         // An inventory or comparator callback can replace a casing. A new
         // boiler at the same coordinates must not inherit our pressure grade.
         if (batchOwner != null && !batchOwner.isRemoved() && TransportBlockEntity.present(level,pos) == batchOwner)
-            batchOwner.startBatch(stage);
+            batchOwner.startBatch(stage, stage && !"recycling".equals(pulse.phase));
         if (!stage && pulse.fuel != null && !"recycling".equals(pulse.phase))
             // The boiler saddle follows the casing, not its configurable
             // power lead. The lead may also point straight up or down.
@@ -230,7 +239,7 @@ public final class SteamGeneratorBlock extends Block implements PowerProbeItem.L
         ProcessBuffer.signal(level, pos, ProcessBuffer.RUNNING, "recycling".equals(pulse.phase) ? 1 : 0, false);
         level.updateNeighbourForOutputSignal(pos, source);
         if (!stage) PlantMilestone.STEAM.earn(level);
-        return true;
+        return pulse;
     }
 
     private static void restore(ServerLevel level, BlockPos pos, BlockState expected, BlockState previous) {

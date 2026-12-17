@@ -2,6 +2,7 @@ package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.server.ImpulseTurbineBlock.Phase;
 import io.github.tki_sor.veilmatics.simulation.SteamCourse;
+import io.github.tki_sor.veilmatics.simulation.Expansion;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayDeque;
 import net.minecraft.core.BlockPos;
@@ -30,6 +31,20 @@ public final class SteamMain {
 
     private record Hop(BlockPos pipe, long path, int depth) {}
 
+    /// Keep origin on the individual stroke, not on the present fuel slot.
+    /// A shared main may alternate a closed boiler and a water-fed one.
+    enum Admission {
+        NONE(0), LOW(Expansion.STANDARD_J), CLOSED(Expansion.EXPANDED_J), WET(Expansion.EXPANDED_J);
+
+        final int joules;
+        Admission(int joules) { this.joules = joules; }
+
+        static Admission of(int joules, boolean wet) {
+            if (joules == Expansion.EXPANDED_J) return wet ? WET : CLOSED;
+            return joules == Expansion.STANDARD_J ? LOW : NONE;
+        }
+    }
+
     record Feed(BlockPos pos, Direction output, long path, Phase phase) {
         private boolean ready() { return phase==Phase.CHARGED || phase==Phase.TRANSITION || phase==Phase.STORED; }
 
@@ -40,9 +55,16 @@ public final class SteamMain {
         }
 
         int take(ServerLevel level, boolean commit) {
-            if (phase==Phase.STORED) return SteamDrumBlock.discharge(level,pos,output,commit);
-            if (!ready() && !(commit && phase==Phase.EMPTY)) return 0;
-            return SteamGeneratorBlock.admit(level,pos,output,commit);
+            return stroke(level,commit).joules;
+        }
+
+        Admission stroke(ServerLevel level, boolean commit) {
+            if (phase==Phase.STORED) {
+                boolean wet=commit && SteamDrumBlock.reserve(level,pos).canCondense();
+                return Admission.of(SteamDrumBlock.discharge(level,pos,output,commit),wet);
+            }
+            if (!ready() && !(commit && phase==Phase.EMPTY)) return Admission.NONE;
+            return SteamGeneratorBlock.stroke(level,pos,output,commit);
         }
     }
 

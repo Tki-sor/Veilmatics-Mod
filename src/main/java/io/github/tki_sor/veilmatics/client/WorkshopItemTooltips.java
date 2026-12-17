@@ -43,6 +43,17 @@ public final class WorkshopItemTooltips {
         var mc = Minecraft.getInstance();
         var lines = event.getToolTip();
         int width = Math.clamp(mc.getWindow().getGuiScaledWidth() / 2, 120, 220);
+        if (event.getItemStack().is(SITE_DOCKET.get())) {
+            var folded = event.getItemStack().get(PRINT_RUN.get());
+            if (folded != null) {
+                add(lines, mc.font, Component.translatable("screen.veilmatics.kit.run.route"), PURPOSE, width);
+                return;
+            }
+            if (event.getItemStack().has(RUN_PAGE.get())) {
+                add(lines, mc.font, Component.translatable("screen.veilmatics.kit.run.add"), PURPOSE, width);
+                return;
+            }
+        }
         add(lines, mc.font, Component.translatable(guide.purpose), PURPOSE, width);
         if (guide.details.isEmpty()) return;
         if (!(InputConstants.isKeyDown(InputConstants.KEY_LSHIFT) || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT))) {
@@ -218,7 +229,7 @@ public final class WorkshopItemTooltips {
                 about(STEAM_GENERATOR_ITEM, "recover"),
                 about(STEAM_DUCT_ITEM, "fit", "gate", "route"),
                 about(IMPULSE_TURBINE_ITEM, "fit", "pressure", "gate"),
-                about(EXHAUST_TURBINE_ITEM, "fit", "draft", "reserve"),
+                about(EXHAUST_TURBINE_ITEM, "fit", "draft", "reserve", "condense"),
                 about(RETURN_CASING_ITEM, "fit", "limit"),
                 about(STEAM_DRUM_ITEM, "tap", "charge", "reserve"),
                 about(STEAM_ENGINE_ITEM, "drive", "rates", "stop"),

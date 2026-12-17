@@ -104,6 +104,21 @@ public final class ExpansionTest {
         twin=twin.release(20);
         check(twin.peek(29)==0 && twin.peek(30)==EXPANDED_J);
         check(PressureBank.read(0xfff).energyJ()==BATCH_J);
+        check(!PressureBank.read(0xfff).canCondense());
+        // The live boiler can switch to recirculation even while a mixed
+        // drum is finishing old strokes. Water follows the FIFO, not the tap.
+        for (int sequence=0;sequence<(1<<PressureBank.SLOTS);++sequence) {
+            var bank=PressureBank.EMPTY;
+            for (int i=0;i<PressureBank.SLOTS;i++) bank=bank.fill(EXPANDED_J,(sequence & (1<<i))!=0);
+            check(bank.full() && bank.energyJ()==BATCH_J);
+            for (int i=0;i<PressureBank.SLOTS;i++) {
+                bank=PressureBank.read(bank.packed(),bank.previous(),bank.latest(),bank.wetMask());
+                check(bank.canCondense()==((sequence & (1<<i))!=0));
+                bank=bank.release(i*10);
+            }
+            check(!bank.canCondense() && bank.wetMask()==0);
+        }
+        check(!PressureBank.EMPTY.fill(STANDARD_J,true).canCondense());
     }
 
     private static void route() {

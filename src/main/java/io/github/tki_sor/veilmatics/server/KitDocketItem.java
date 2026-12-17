@@ -151,7 +151,19 @@ public final class KitDocketItem extends Item {
         return note;
     }
 
+    @Override public Component getName(ItemStack stack) {
+        var strip = stack.get(ContentRegistry.PRINT_RUN.get());
+        if (strip != null) return DocketRun.name(0, strip.pages().size(), strip.order());
+        var bill = stack.get(ContentRegistry.EQUIPMENT_BILL.get());
+        int mark = stack.getOrDefault(ContentRegistry.RUN_PAGE.get(), 0);
+        if (bill != null && mark >= 4 && mark <= 15 && mark % 4 <= mark / 4)
+            return DocketRun.name(mark % 4 + 1, mark / 4 + 1, bill);
+        return super.getName(stack);
+    }
+
     @Override public Optional<TooltipComponent> getTooltipImage(ItemStack stack) {
+        var strip = stack.get(ContentRegistry.PRINT_RUN.get());
+        if (strip != null) return Optional.of(strip);
         return Optional.ofNullable(stack.get(ContentRegistry.EQUIPMENT_BILL.get())).map(Read::new);
     }
 
@@ -179,6 +191,10 @@ public final class KitDocketItem extends Item {
     @Override public InteractionResult use(Level level, Player player, InteractionHand hand) {
         if (player instanceof ServerPlayer worker) {
             var stack = worker.getItemInHand(hand);
+            if (stack.has(ContentRegistry.PRINT_RUN.get())) {
+                worker.sendOverlayMessage(Component.translatable("screen.veilmatics.kit.run.load"));
+                return InteractionResult.SUCCESS;
+            }
             var bill = stack.get(ContentRegistry.EQUIPMENT_BILL.get());
             if (bill == null || !stack.is(this)) {
                 worker.sendOverlayMessage(Component.translatable("screen.veilmatics.kit.unmarked"));

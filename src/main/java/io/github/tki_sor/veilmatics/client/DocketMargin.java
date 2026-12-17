@@ -1,5 +1,6 @@
 package io.github.tki_sor.veilmatics.client;
 
+import io.github.tki_sor.veilmatics.server.DocketRun;
 import io.github.tki_sor.veilmatics.server.KitOrder;
 import io.github.tki_sor.veilmatics.server.KitQuote;
 import io.github.tki_sor.veilmatics.simulation.AssemblyClock;
@@ -49,6 +50,19 @@ final class DocketMargin {
 
     void tick() { ticks++; }
     int focus() { return focus; }
+    boolean supportsRun() { return !quote.tools().isEmpty(); }
+    DocketRun.Plan arrange() { return DocketRun.plan(quote, subtract ? pack : null, focus); }
+
+    void showRun() {
+        mode = JOBS;
+        calculate();
+    }
+
+    int pageHit(int a, int b) {
+        int id = hit(a, b);
+        return id == PREV || id == NEXT || id >= PART ? id : -1;
+    }
+
     private int size() { return mode == JOBS ? forecast.jobs().size() : forecast.inputs().size(); }
     int pages() { return Math.max(1, Math.ceilDiv(size(), PAGE)); }
 

@@ -88,6 +88,7 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
         live = ports;
         var type = ports.type();
         if (type == null) return;
+        if (type == PortStencil.SALVAGE) bench.salvage.sync(menu);
         if (keys.isEmpty()) {
             if (picked == null) {
                 instruments = HydraulicBench.supports(type) && !menu.directPort();
@@ -97,6 +98,20 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
             if (HydraulicBench.supports(type)) {
                 tab(131, true, "tab.instruments");
                 tab(184, false, "tab.ports");
+                if (type == PortStencil.SALVAGE) {
+                    for (var pad : bench.salvage.controls()) {
+                        var key = key(InstrumentArea.INSET_X + pad.x(), InstrumentArea.INSET_Y + pad.y(),
+                                pad.width(), pad.height(), pad.name(), () -> {
+                                    int token = bench.salvage.press(menu, pad);
+                                    if (token >= 0 && minecraft.gameMode != null)
+                                        minecraft.gameMode.handleInventoryButtonClick(menu.containerId, token);
+                                    sync();
+                                });
+                        key.instrumentKey = true;
+                        key.salvage = pad;
+                        key.enabled = () -> menu.editable() && bench.salvage.enabled(pad);
+                    }
+                }
                 if (type == PortStencil.BLAST) {
                     for (int j = 0; j < 2; ++j) {
                         int position = j;
@@ -198,6 +213,7 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
     private void tab(int x, boolean instrumentKey, String label) {
         var button = key(x,3,51,20,word(label),() -> {
             instruments = instrumentKey;
+            bench.salvage.open = false;
             mark = -1;
             copied = 0;
             sync();
@@ -226,7 +242,7 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
 
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
         if (!instruments && clickPocket(event)) return true;
-        if (instruments && event.isLeftMouse() && live != null) {
+        if (instruments && event.isLeftMouse() && live != null && !bench.salvage.open) {
             var site = ForgingBench.target(live.type(), event.x() - leftPos - InstrumentArea.INSET_X,
                     event.y() - topPos - InstrumentArea.INSET_Y);
             if (site != null) {
@@ -468,6 +484,7 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
         boolean isTab, instrumentKey;
         int stop = -1;
         int valve=-1, blast=-1;
+        SalvagePicker.@Nullable Pad salvage;
         @Nullable RelayGear gear;
         @Nullable Direction side;
         @Nullable Role role;
@@ -477,7 +494,7 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
         }
 
         void refresh() {
-            visible = isTab || instrumentKey == instruments;
+            visible = isTab || instrumentKey == instruments && (salvage == null || bench.salvage.visible(salvage));
             active = visible && enabled.getAsBoolean();
         }
 
@@ -485,6 +502,10 @@ public final class MachinePortsScreen extends AbstractContainerScreen<MachinePor
             var ports = preview();
             if (ports == null) return;
             int x=getX(), y=getY(), w=getWidth(), h=getHeight();
+            if (salvage != null) {
+                bench.salvage.draw(g, menu, salvage, x, y, isHovered() || isFocused());
+                return;
+            }
             if (stop >= 0) {
                 WeirGauge.detent(g,font,x,y,stop,stop==menu.weirMark(),isHovered()||isFocused());
                 return;

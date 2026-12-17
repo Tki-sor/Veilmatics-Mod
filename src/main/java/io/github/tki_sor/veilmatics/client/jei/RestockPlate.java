@@ -73,6 +73,14 @@ final class RestockPlate extends ProcessPlate {
 
     private boolean model() { return !stalled() && preview().setting(3, 0) == 1; }
 
+    private boolean machining() { return !stalled() && preview().setting(3, 0) == 2; }
+    private StockWorkshop line() { return StockWorkshop.line(preview().setting(4, 0)); }
+    private int duration() {
+        return machining() ? TAKE + line().span(taken()) + SETTLE : length(model() ? StockSheet.LOAD : taken());
+    }
+
+    @Override Component displayTitle() { return machining() ? line().title() : super.displayTitle(); }
+
     private @Nullable RestockReceipt sheet() {
         var order = preview().order;
         if (order != null) return order.kit();
@@ -88,6 +96,11 @@ final class RestockPlate extends ProcessPlate {
     @Override int keyAt(double x, double y) {
         if (x >= 3 && x < 42 && y >= 41 && y < 57) return 6;
         if (!stalled() && x >= 111 && x < 174 && y >= 72 && y < 85) return 19;
+        if (!stalled() && !model() && x >= 44 && x < 88 && y >= 72 && y < 85) return 20;
+        if (machining()) {
+            int setup = StockWorkshop.pick(x, y);
+            if (setup >= 0) return 21 + setup;
+        }
         var sheet = sheet();
         if (sheet != null) {
             int cell = StockSheet.hit(sheet.rows().size(), x, y);
@@ -110,7 +123,9 @@ final class RestockPlate extends ProcessPlate {
             preview().settingAt(2, order != null && order.kit() != null ? order.kit().limiting() : 2);
             return;
         }
-        if (key == 19) {
+        if (key >= 21) preview().settingAt(4, key - 21);
+        else if (key == 20) preview().settingAt(3, machining() ? 0 : 2);
+        else if (key == 19) {
             preview().settingAt(2, 2);
             preview().settingAt(3, model() ? 0 : 1);
         } else if (key >= 7) {
@@ -121,12 +136,13 @@ final class RestockPlate extends ProcessPlate {
             if (DRAW[draw()] > goal()) preview().settingAt(1, 1);
         }
         long at = now();
-        preview().cycleTicks(length(model() ? StockSheet.LOAD : taken()), at);
+        preview().cycleTicks(duration(), at);
         preview().seek(0, at);
         preview().togglePause(at);
     }
 
     @Override Component stage(double progress) {
+        if (machining()) return line().stage((int) (progress * duration()) - TAKE, taken());
         int n = model() ? StockSheet.LOAD : taken();
         int t = (int) (progress * length(n)) - TAKE;
         if (t < 0) return say("withdraw");
@@ -138,8 +154,13 @@ final class RestockPlate extends ProcessPlate {
         int key = keyAt(x, y);
         var sheet = sheet();
         if (key == 6) {
-            if (stalled()) tip.add(say(preview().setting(3, 0) == 1 ? "back_kit" : "return"));
+            if (stalled()) tip.add(say(preview().setting(3, 0) == 1 ? "back_kit" : preview().setting(3, 0) == 2 ? "back_mill" : "return"));
             else tip.add(say(!StockSurvey.available() ? "probe" : "inspect"));
+        } else if (key == 20) {
+            tip.add(say(machining() ? "return" : "workshop"));
+            tip.add(say("forecast"));
+        } else if (key >= 21) {
+            StockWorkshop.line(key - 21).describe(tip);
         } else if (key == 19) {
             tip.add(say(model() ? "return" : "try_kit"));
             tip.add(say("make_kit"));
@@ -158,6 +179,7 @@ final class RestockPlate extends ProcessPlate {
             tip.add(say("receipts"));
         } else if (key >= 3) tip.add(say("order", Math.min(goal(), DRAW[key - 3])));
         else if (key >= 0) tip.add(say("select"));
+        else if (machining() && y >= 40 && y < 72 && x > 42 && x < EXIT) line().describe(tip);
         else if (y >= 85 && x >= 73) tip.add(say("receipts"));
         else if (y >= 40 && y <= 81) tip.add(say(x <= 40 ? "donor" : x < EXIT ? "lane" : "bin"));
     }
@@ -196,6 +218,11 @@ final class RestockPlate extends ProcessPlate {
             g.fill(111, 72, 174, 85, overKey(19) ? PAPER : COPPER);
             g.fill(112, 73, 173, 84, INK);
             text(g, say(model() ? "one" : "many"), 142, 74, 58, GOLD);
+            if (!model()) {
+                g.fill(44, 72, 88, 85, overKey(20) ? PAPER : MINT);
+                g.fill(45, 73, 87, 84, INK);
+                text(g, say(machining() ? "direct" : "shape"), 66, 74, 40, MINT);
+            }
         }
         if (model()) {
             int age = (int) (frame.phase() * length(StockSheet.LOAD)) - TAKE;
@@ -209,9 +236,10 @@ final class RestockPlate extends ProcessPlate {
             return;
         }
         int n = taken();
-        float time = frame.phase() * length(n) - TAKE;
+        float time = frame.phase() * duration() - TAKE;
         int now = (int) Math.floor(time);
-        int sent = passed(now, n), received = passed(now - LAG, n);
+        int sent = machining() ? line().sent(now, n) : passed(now, n);
+        int received = machining() ? line().arrived(now, n) : passed(now - LAG, n);
         int stock = goal() - n + received;
         int onRoute = sent - received;
         text(g, say("out"), 21, 25, 35, GOLD);
@@ -224,9 +252,16 @@ final class RestockPlate extends ProcessPlate {
         int active = onRoute > 0 ? MINT : RIM;
         rollers(g, ENTRY, DECK, EXIT - ENTRY, 0, onRoute > 0, (int) Math.max(0, time));
         g.fill(ENTRY, DECK - 5, EXIT, DECK - 4, active);
-        g.fill(ENTRY, DECK + 5, 90, DECK + 6, active);
+        g.fill(88, DECK + 5, 90, DECK + 6, active);
         g.fill(108, DECK + 5, 111, DECK + 6, active);
         for (int i = 0; i < 3; i++) g.fill(EXIT + 3 + i, 64 + i, EXIT + 5 + i, 71 - i, active);
+        if (machining()) {
+            line().draw(g, time, sent, received);
+            tally(g, ItemStack.EMPTY, goal(), stock, onRoute);
+            line().selector(g, overKey(21) ? 0 : overKey(22) ? 1 : overKey(23) ? 2 : -1);
+            ProcessIndicators.rail(g, 7, 112, 61, frame.phase(), MINT);
+            return;
+        }
         for (int i = received; i < sent; i++) {
             float f = (time - i * PITCH) / LAG;
             float x = ENTRY + (EXIT - ENTRY) * f;
@@ -303,7 +338,9 @@ final class RestockPlate extends ProcessPlate {
         int need = target - stock - due;
         text(g, say("settled", stock, target), 110, 90, 69, MINT);
         text(g, say("due", due), 173, 90, 49, GOLD);
-        icon(g, sample, 14, 94, 15);
-        text(g, say("left", need), 47, 90, 48, need > 0 ? PAPER : SILVER);
+        if (!sample.isEmpty()) {
+            icon(g, sample, 14, 94, 15);
+            text(g, say("left", need), 47, 90, 48, need > 0 ? PAPER : SILVER);
+        }
     }
 }

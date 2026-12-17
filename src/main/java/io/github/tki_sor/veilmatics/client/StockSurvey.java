@@ -1,6 +1,9 @@
 package io.github.tki_sor.veilmatics.client;
 
 import io.github.tki_sor.veilmatics.server.BeltCrown;
+import io.github.tki_sor.veilmatics.server.CasingDie;
+import io.github.tki_sor.veilmatics.server.CasingPressBlock;
+import io.github.tki_sor.veilmatics.server.RollStandBlock;
 import io.github.tki_sor.veilmatics.server.ConveyorGeometry;
 import io.github.tki_sor.veilmatics.server.DemandFeederBlock;
 import io.github.tki_sor.veilmatics.server.DemandFeederEntity;
@@ -138,14 +141,21 @@ public final class StockSurvey extends StockInlets<ClientLevel> {
         if (depth > DemandFeederEntity.REACH) return true;
         if (++visited > LIMIT) return false;
         var slope = ConveyorGeometry.slope(state);
-        if (flow.getAxis().isHorizontal() && (slope == TransportBlock.Slope.FLAT
-                ? BeltCrown.centered(level, pos, state) : !level.isEmptyBlock(pos.above()))) return true;
+        if (slope != TransportBlock.Slope.FLAT && !level.isEmptyBlock(pos.above())) return true;
+        var head = BeltCrown.head(level, pos, state);
+        boolean pause = false;
+        if (head != null) {
+            if (!(head.getBlock() instanceof RollStandBlock)
+                    && !(head.getBlock() instanceof CasingPressBlock
+                        && level.getBlockEntity(pos.above()) instanceof CasingDie die && die.source() != Items.AIR)) return true;
+            pause = !ChunkView.loaded(level, pos.above(), 1) || level.hasNeighborSignal(pos.above());
+        }
         dock[depth] = flow.getAxis().isHorizontal() && slope != TransportBlock.Slope.DOWN;
         var at = Vec3.atBottomCenterOf(pos).add(0, slope == TransportBlock.Slope.FLAT ? .55 : .98, 0);
         joins[depth] = at;
         int before = links.size();
         if (!scan(level, pos, state, here, depth + 1)) return false;
-        if (links.size() > before) links.add(new Link(at, next, MINT));
+        if (links.size() > before) links.add(new Link(at, next, pause ? COPPER : MINT));
         return true;
     }
 }

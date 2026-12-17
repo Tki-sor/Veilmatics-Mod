@@ -249,6 +249,25 @@ public final class PickingEntity extends BlockEntity {
                 || !desk.stillValid(worker) || !desk.readyForPrint(worker)) return;
         if (!PaperCopy.issue(worker, KitDocketItem.issue(bill))) return;
         desk.nextPrint = worker.tickCount + 8;
+        acknowledge(worker, desk);
+    }
+
+    static void printRun(ServerPlayer worker, DocketRun.Stamp request) {
+        if (!(worker.containerMenu instanceof DeskGrid desk) || desk.containerId != request.menuId()
+                || !desk.stillValid(worker) || !desk.readyForPrint(worker)) return;
+        desk.nextPrint = worker.tickCount + 8;
+        var run = request.run();
+        // A stale preview must not buy a different run after a recipe reload.
+        var price = KitQuote.price(worker.level(), request.menuId(), run.order());
+        var computed = DocketRun.plan(price, null, -1);
+        if (!run.equals(computed.run()) || !PaperCopy.issueRun(worker, run)) {
+            worker.sendOverlayMessage(Component.translatable("screen.veilmatics.kit.run.recheck"));
+            return;
+        }
+        acknowledge(worker, desk);
+    }
+
+    private static void acknowledge(ServerPlayer worker, DeskGrid desk) {
         desk.broadcastChanges();
         var bench = desk.bench;
         bench.lastStroke = worker.level().getGameTime();

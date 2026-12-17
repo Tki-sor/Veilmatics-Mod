@@ -109,7 +109,7 @@ public final class OrderRackEntity extends BlockEntity implements WorldlyContain
         var order = sheets[0].get(ContentRegistry.EQUIPMENT_BILL.get());
         if (order == null) return;
         long stamp = (worldPosition.asLong() ^ Long.rotateLeft(server.getGameTime(), 21)) | 1L;
-        if (!die.file(server, order, stamp)) {
+        if (!die.file(server, order, stamp, sheets[0].has(ContentRegistry.RUN_PAGE.get()))) {
             wake(server, 20);
             return;
         }
@@ -123,6 +123,9 @@ public final class OrderRackEntity extends BlockEntity implements WorldlyContain
 
     Component offer(ItemStack held) {
         if (waiting() == CAPACITY) return Component.translatable(KEY + "full");
+        var strip = held.get(ContentRegistry.PRINT_RUN.get());
+        if (strip != null && waiting() + strip.pages().size() > CAPACITY)
+            return Component.translatable(KEY + "space", strip.pages().size());
         if (!canPlaceItem(waiting(), held)) return Component.translatable(KEY + "blank");
         setItem(waiting(), held.split(1));
         return read();
@@ -159,8 +162,13 @@ public final class OrderRackEntity extends BlockEntity implements WorldlyContain
     @Override public boolean canPlaceItemThroughFace(int i, ItemStack stack, Direction side) { return canPlaceItem(i, stack); }
 
     @Override public boolean canPlaceItem(int i, ItemStack stack) {
-        return i == waiting() && i < CLIP && sheets[i].isEmpty()
-                && stack.is(ContentRegistry.SITE_DOCKET.get()) && stack.has(ContentRegistry.EQUIPMENT_BILL.get());
+        if (i != waiting() || i >= CLIP || !sheets[i].isEmpty() || !stack.is(ContentRegistry.SITE_DOCKET.get()))
+            return false;
+        var strip = stack.get(ContentRegistry.PRINT_RUN.get());
+        if (strip == null) return stack.has(ContentRegistry.EQUIPMENT_BILL.get());
+        if (stack.has(ContentRegistry.EQUIPMENT_BILL.get()) || i + strip.pages().size() > CLIP) return false;
+        for (int n = 1; n < strip.pages().size(); n++) if (!sheets[i + n].isEmpty()) return false;
+        return true;
     }
 
     @Override public void setItem(int i, ItemStack stack) {
@@ -170,12 +178,23 @@ public final class OrderRackEntity extends BlockEntity implements WorldlyContain
             removeItem(i, 1);
         } else if (stack.getCount() == 1 && (canPlaceItem(i, stack)
                 || i >= RETURN && sheets[i].isEmpty() && stack.is(ContentRegistry.SITE_DOCKET.get()))) {
-            sheets[i] = stack;
+            var strip = stack.get(ContentRegistry.PRINT_RUN.get());
+            if (i < CLIP && strip != null) {
+                // The whole strip either fits or stays outside. In particular
+                // a hopper cannot insert only the first dependency page.
+                for (int n = 0; n < strip.pages().size(); ++n) sheets[i + n] = strip.open(n);
+            } else sheets[i] = stack;
             publish();
         }
     }
 
     @Override public ItemStack removeItemNoUpdate(int i) {
+        var result = pull(i);
+        if (!result.isEmpty()) recount();
+        return result;
+    }
+
+    private ItemStack pull(int i) {
         var old = sheets[i];
         if (old.isEmpty()) return old;
         if (i < CLIP) {
@@ -190,7 +209,7 @@ public final class OrderRackEntity extends BlockEntity implements WorldlyContain
 
     @Override public ItemStack removeItem(int i, int count) {
         if (count < 1) return ItemStack.EMPTY;
-        var result = removeItemNoUpdate(i);
+        var result = pull(i);
         if (!result.isEmpty()) publish();
         return result;
     }

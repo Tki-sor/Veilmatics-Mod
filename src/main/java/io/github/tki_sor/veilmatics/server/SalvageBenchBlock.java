@@ -5,9 +5,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -74,6 +76,67 @@ public final class SalvageBenchBlock extends MineralMillBlock {
         }
     }
 
+    /// The saved key is the stable recipe ID, not an item registry index or
+    /// enum offset. Zero is the existing unrestricted feed; unknown IDs
+    /// must stop the jaws, never silently select all the contents of a box.
+    public static int order(@Nullable Job choice, int keep) {
+        if (keep < 0 || keep > 64 || choice == null && keep != 0) return -1;
+        return choice == null ? 0 : choice.program() << 4 | keep;
+    }
+
+    public static int keep(int order) { return order & 127; }
+    public static @Nullable Job choice(int order) { return Job.read((order >>> 7) << 3); }
+
+    static boolean valid(int order) {
+        return order >= 0 && order(choice(order), keep(order)) == order;
+    }
+
+    static int selection(ServerLevel level, BlockPos pos) {
+        var bench = ProcessBuffer.get(level, pos, false);
+        return bench == null ? -1 : bench.salvageOrder;
+    }
+
+    static boolean change(ServerLevel level, BlockPos pos, int order) {
+        var bench = ProcessBuffer.get(level, pos, false);
+        if (bench == null || !(bench.getBlockState().getBlock() instanceof SalvageBenchBlock)
+                || bench.checkingOutputs || !valid(order) || order == bench.salvageOrder) return false;
+        bench.salvageOrder = order;
+        bench.setChanged();
+        return true;
+    }
+
+    static boolean admits(ProcessBuffer tank, Item item) {
+        int order = tank.salvageOrder;
+        return order == 0 || valid(order) && choice(order) == Index.ENTRIES.get(item);
+    }
+
+    @Override @Nullable Item raw(ProcessBuffer tank, @Nullable Container source) {
+        if (tank.salvageOrder == 0) return super.raw(tank, source);
+        var sample = choice(tank.salvageOrder);
+        if (sample == null || source == null || !eligible(tank, source, sample.machine())) return null;
+        return sample.machine();
+    }
+
+    /// Keep applies only to stock in the adjoining bin. A machine already
+    /// sent by belt belongs to the order, even if a chest is attached later.
+    /// Recheck after the last power draw: a neighbour may also take a part.
+    @Override boolean eligible(ProcessBuffer tank, Container source, Item item) {
+        if (!admits(tank, item)) return false;
+        if (tank.salvageOrder == 0) return true;
+        if (source instanceof WorkshopHatch.Tray) return source.countItem(item) != 0;
+        if (source instanceof WorkshopHatch.Joined joined) {
+            if (joined.tray.countItem(item) != 0) return true;
+            source = joined.crate;
+        }
+        int left = keep(tank.salvageOrder);
+        var plain = item.getDefaultInstance();
+        for (int slot = 0; slot < source.getContainerSize(); slot++) {
+            var stack = source.getItem(slot);
+            if (ItemStack.isSameItemSameComponents(stack, plain) && (left -= stack.getCount()) < 0) return true;
+        }
+        return false;
+    }
+
     private static final class Index {
         private static final IdentityHashMap<Item, Job> ENTRIES = new IdentityHashMap<>();
         static {
@@ -122,7 +185,13 @@ public final class SalvageBenchBlock extends MineralMillBlock {
     public Component readStatus(ServerLevel level, BlockPos pos, BlockState state) {
         var drive = ProcessBuffer.get(level, pos, false);
         var job = drive == null ? null : Job.read(drive.recipe());
-        if (job == null) return Component.translatable("status.veilmatics.salvage_bench.empty");
+        if (job == null) {
+            int filter = drive == null ? 0 : drive.salvageOrder;
+            var selected = choice(filter);
+            if (selected != null) return Component.translatable("status.veilmatics.salvage_bench.hold",
+                    selected.machine().getDefaultInstance().getHoverName(), keep(filter));
+            return Component.translatable("status.veilmatics.salvage_bench.empty");
+        }
         return Component.translatable("status.veilmatics.salvage_bench.read", job.machine().getDefaultInstance().getHoverName(),
                 job.main().getDefaultInstance().getHoverName(), job.mainCount,
                 job.spare().getDefaultInstance().getHoverName(), job.spareCount, progress(drive));

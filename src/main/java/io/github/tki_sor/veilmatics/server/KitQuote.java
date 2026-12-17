@@ -73,7 +73,7 @@ public record KitQuote(int menuId, KitDocketItem.Bill bill, List<Formula> formul
     /// drawing the overhead head tries first. Ignore variable/tagged inputs
     /// on the main sheet: replacing an entire tag by one part would turn a
     /// choice into an obligation. Counts on the docket never drive traversal.
-    public record Cut(Item product, int yield, List<Choice> blanks) {
+    public record Cut(Item product, int yield, List<Choice> blanks, int tool) {
         public Cut { blanks = List.copyOf(blanks); }
     }
 
@@ -93,7 +93,13 @@ public record KitQuote(int menuId, KitDocketItem.Bill bill, List<Formula> formul
             var blanks = new ArrayList<Choice>();
             for (int i = 0; i < AREA; i++) if (!die.empty(i)) blanks.add(new Choice(die.choices(i)));
             if (blanks.isEmpty() || die.amount() > 64) continue;
-            table.add(new Cut(part, die.amount(), blanks));
+            int tool = 0;
+            var marks = DieMark.forItem(part);
+            if (!marks.isEmpty()) {
+                for (var mark : marks) if (mark.recipe().equals(die.key())) tool = mark.code();
+                if (tool == 0) continue;
+            }
+            table.add(new Cut(part, die.amount(), blanks, tool));
             if (table.size() > TOOLS) return List.of();
             for (var cell : blanks)
                 if (cell.alternatives().size() == 1) pending.add(cell.alternatives().getFirst());
@@ -124,16 +130,23 @@ public record KitQuote(int menuId, KitDocketItem.Bill bill, List<Formula> formul
         return List.copyOf(result);
     }
 
+    static KitQuote price(ServerLevel level, int menuId, KitDocketItem.Bill bill) {
+        var formulas = bill.rows().stream().map(row -> Formula.resolve(level, row)).toList();
+        return new KitQuote(menuId, bill, formulas, tools(level, formulas), plates(level, bill));
+    }
+
     @SubscribeEvent public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("4")
+        event.registrar("5")
+                .playToServer(DocketRun.Stamp.TYPE, StreamCodec.composite(ByteBufCodecs.VAR_INT,
+                        DocketRun.Stamp::menuId, DocketRun.STREAM, DocketRun.Stamp::run, DocketRun.Stamp::new),
+                        (request, context) -> {
+                            if (context.player() instanceof ServerPlayer worker) PickingEntity.printRun(worker, request);
+                        })
                 .playToServer(Ask.TYPE, StreamCodec.composite(ByteBufCodecs.VAR_INT,
                         Ask::menuId, KitDocketItem.Bill.STREAM, Ask::bill, Ask::new), (query, context) -> {
                     if (context.player() instanceof ServerPlayer worker
                             && PickingEntity.mayQuote(worker, query.menuId())) {
-                        var recipes = query.bill().rows().stream()
-                                .map(row -> Formula.resolve(worker.level(), row)).toList();
-                        PacketDistributor.sendToPlayer(worker, new KitQuote(query.menuId(), query.bill(),
-                                recipes, tools(worker.level(), recipes), plates(worker.level(), query.bill())));
+                        PacketDistributor.sendToPlayer(worker, price(worker.level(), query.menuId(), query.bill()));
                     }
                 })
                 .playToClient(TYPE, CODEC);
@@ -153,6 +166,7 @@ public record KitQuote(int menuId, KitDocketItem.Bill bill, List<Formula> formul
         for (var cut : tools) {
             ITEM.encode(buffer, cut.product());
             buffer.writeByte(cut.yield());
+            buffer.writeByte(cut.tool());
             writeCells(buffer, cut.blanks());
         }
         buffer.writeByte(plates.size());
@@ -205,14 +219,20 @@ public record KitQuote(int menuId, KitDocketItem.Bill bill, List<Formula> formul
             formulas.add(new Formula(size, readCells(buffer, Integer.MAX_VALUE)));
         }
         var tools = new ArrayList<Cut>();
+        var quoted = new HashSet<Item>();
         int previous = Integer.MAX_VALUE;
         for (int t = bounded(buffer, 0, TOOLS); t > 0; --t) {
             var part = ITEM.decode(buffer);
             int tier = PreassemblyPlan.rank(part);
-            if (tier <= 0 || tier >= previous) throw new DecoderException("Invalid overhead tool order");
+            // Hoppers and Barrels are independent cuts at the same depth.
+            // Their inputs must still be strictly lower; see readCells.
+            if (tier <= 0 || tier > previous || !quoted.add(part))
+                throw new DecoderException("Invalid overhead tool order");
             previous = tier;
             int output = bounded(buffer, 1, 64);
-            tools.add(new Cut(part, output, readCells(buffer, tier)));
+            int tool = buffer.readUnsignedByte();
+            if (tool != 0 && !DieMark.valid(part, tool)) throw new DecoderException("Invalid tool mark");
+            tools.add(new Cut(part, output, readCells(buffer, tier), tool));
         }
         var product = bill.rows().getFirst().item();
         int limit = bill.rows().size() == 1 ? DieMark.forItem(product).size() : 0;

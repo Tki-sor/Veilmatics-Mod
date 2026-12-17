@@ -167,7 +167,7 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
             case "casting/steel", "casting/iron", "casting/copper" -> "casting";
             case "gearwork/steel" -> "gear_hobbing";
             case "wirework/ingot", "wirework/strip", "wirework/coil" -> "wire_drawing";
-            case "carbonization/heat", "carbonization/fuel", "carbonization/stoker" -> "thermal_recovery";
+            case "carbonization/heat", "carbonization/fuel", "carbonization/stoker", "carbonization/trunk" -> "thermal_recovery";
             case "mining/magnet" -> "magnetic_separation";
             case "mining/hoist_iron", "mining/hoist_copper", "mining/pan_iron", "mining/pan_copper" -> "deep_mining";
             case "warehousing/ropeway", "warehousing/cable_feed" -> "ropeway";

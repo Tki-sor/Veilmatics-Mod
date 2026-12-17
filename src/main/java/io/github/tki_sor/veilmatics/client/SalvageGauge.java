@@ -21,20 +21,32 @@ import static io.github.tki_sor.veilmatics.server.SalvageBenchBlock.*;
 /// a second copy of the parts leaves the jaws only on the final cut.
 public final class SalvageGauge {
     private static final int EDGE = 0xff38555f, BRASS = 0xffb46c42, STEEL = 0xff7a989f;
-    private record Stock(ItemStack worn, ItemStack main, ItemStack spare) {}
+    record Stock(ItemStack worn, ItemStack main, ItemStack spare) {}
     private static final List<Stock> STOCK = Job.ALL.stream().map(job -> new Stock(
             job.machine().getDefaultInstance(), new ItemStack(job.main(), job.mainCount),
             new ItemStack(job.spare(), job.spareCount))).toList();
 
+    static Stock stock(Job job) { return STOCK.get(job.ordinal()); }
+
     private SalvageGauge() {}
 
-    static @Nullable List<Component> draw(GuiGraphicsExtractor g, MachinePortsMenu m, int mx, int my) {
+    static @Nullable List<Component> draw(GuiGraphicsExtractor g, MachinePortsMenu m, int mx, int my, SalvagePicker picker) {
         var job = Job.read(m.recipe());
+        var selected = choice(m.salvageOrder());
         boolean discharged = (m.recipe() & PAID) != 0 && m.mode() == ProcessBuffer.RUNNING;
         int closed = m.faultPort() == PRODUCT ? 1 : m.faultPort() == BYPRODUCT ? 2 : 0;
         CrusherGauge.base(g, true);
-        header(g, m, job == null ? Component.translatable("screen.veilmatics.salvage_bench.waiting")
-                : STOCK.get(job.ordinal()).worn.getHoverName());
+        header(g, m, Component.empty());
+        meter(g, m, WORK_J);
+        if (picker.open) {
+            picker.plate(g);
+            return null;
+        }
+        if (selected != null) {
+            int floor = keep(m.salvageOrder());
+            g.fill(5, 75, 51, 92, INK);
+            text(g, Component.translatable("screen.veilmatics.salvage_bench.minimum", floor), 28, 80, 44, MINT);
+        }
         float phase = discharged ? .95f : Math.clamp((float) m.storedJ() / WORK_J, 0f, .83f);
         drawBench(g, job, phase, closed);
         if (job != null) {
@@ -46,9 +58,11 @@ public final class SalvageGauge {
         text(g, face(m, FEED), 18, 61, 29, SILVER);
         text(g, face(m, PRODUCT), 149, 23, 34, closed == 1 ? RED : MINT);
         text(g, face(m, BYPRODUCT), 149, 60, 34, closed == 2 ? RED : GOLD);
-        meter(g, m, WORK_J);
         var role = target(PortStencil.SALVAGE, mx, my);
         if (role == null) return null;
+        if (role == FEED && selected != null)
+            return explain(m, role, WORK_J, CYCLE, Component.translatable("screen.veilmatics.salvage_bench.protect",
+                    keep(m.salvageOrder())));
         if (role == FEED && job == null)
             return explain(m, role, WORK_J, CYCLE, Component.translatable("status.veilmatics.salvage_bench.empty"));
         return explain(m, role, WORK_J, CYCLE);

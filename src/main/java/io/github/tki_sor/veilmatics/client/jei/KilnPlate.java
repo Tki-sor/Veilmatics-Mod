@@ -62,7 +62,7 @@ final class KilnPlate extends ProcessPlate {
                 MachineRecipes.card(Machine.CARBONIZATION, "fuel", "kiln.fuel",
                         List.of(feed, fuel), List.of(extra), product, cycle,
                         Component.translatable("tooltip.veilmatics.item.charcoal_kiln.hold"), PLAN),
-                StokerPlate.lesson());
+                StokerPlate.lesson(false), StokerPlate.lesson(true));
     }
 
     static void slots(IRecipeLayoutBuilder b, MachineRecipe recipe, long bucket) {

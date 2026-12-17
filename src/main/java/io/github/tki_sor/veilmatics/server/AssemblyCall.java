@@ -41,18 +41,18 @@ final class AssemblyCall {
         if (bin == null || bin == source || bin != end) return Pull.stopped(Phase.CLOSED);
         var grip = PowerCableBlock.loaded(level, bay.above());
         if (grip == null || !KitTrussBlock.pickup(grip))
-            return RestockCall.request(level, bay, bin, source, cursor, filter);
+            return RestockCall.request(level, bay, bin, source, cursor, filter, line.pass());
         // A stock gauge is its own order source, not an extension of a
         // gripper. A stopped bridge must not turn off an independent bin.
         var craft = KitReach.live(level, bay)
-                ? recipe(level, bay, bin, source, cursor, filter) : Pull.stopped(Phase.HOLD);
+                ? recipe(level, bay, bin, source, cursor, filter, line.pass()) : Pull.stopped(Phase.HOLD);
         if (craft.callTarget() != null || !RestockCall.installed(level, bay)) return craft;
-        var reserve = RestockCall.request(level, bay, bin, source, cursor, filter);
+        var reserve = RestockCall.request(level, bay, bin, source, cursor, filter, line.pass());
         return reserve.callTarget() != null || craft == Pull.IDLE || craft == Pull.READY ? reserve : craft;
     }
 
     private static Pull recipe(ServerLevel level, BlockPos bay, Container bin, Container source,
-                               int cursor, Item filter) {
+                               int cursor, Item filter, StockPass pass) {
         var owner = KitTrussBlock.SHAPE.read(level, bay.above()).owner();
         if (owner == null
                 || !(TransportBlockEntity.present(level, owner.below()) instanceof LocatorTableEntity bed)
@@ -84,8 +84,16 @@ final class AssemblyCall {
             // Price a possible alternate drawing against the shipment
             // that can actually get through this gate.
             if (filter != Items.AIR && !stack.is(filter)) continue;
-            slots.putIfAbsent(stack.getItem(), slot);
-            shelf.merge(stack.getItem(), stack.getCount(), Integer::sum);
+            var formed = pass.offer(stack.getItem());
+            int amount = stack.getCount();
+            if (pass != StockPass.DIRECT) {
+                var from = StockCarouselEntity.owner(source, slot);
+                int free = RestockCall.surplus(level, from, stack.getItem());
+                if (free <= 0) continue;
+                amount = Math.min(amount, free);
+            }
+            slots.putIfAbsent(formed, slot);
+            shelf.merge(formed, amount, Integer::sum);
         }
         boolean tooling = false;
         for (var tool : reach.tools()) {
@@ -121,13 +129,14 @@ final class AssemblyCall {
                     fallback = Pull.stopped(Phase.CLOSED);
                     continue;
                 }
-                return new Pull(Phase.SENT, row.getValue(), part, -1, null, bay, Math.min(units, room));
+                var raw = source.getItem(row.getValue()).getItem();
+                return new Pull(Phase.SENT, row.getValue(), raw, -1, null, bay, Math.min(units, room));
             }
             if (fallback == Pull.IDLE) {
                 for (var row : due.parts().entrySet()) {
                     if (filter != Items.AIR && row.getKey() != filter) continue;
                     if (row.getValue() > 0) {
-                        fallback = Pull.shortage(row.getKey(), -1);
+                        fallback = Pull.shortage(pass.input(row.getKey()), -1);
                         break;
                     }
                 }

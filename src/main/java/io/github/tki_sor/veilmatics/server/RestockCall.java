@@ -74,6 +74,11 @@ final class RestockCall {
     }
 
     static Pull request(ServerLevel level, BlockPos bay, Container bin, @Nullable Container source, int cursor, Item filter) {
+        return request(level, bay, bin, source, cursor, filter, StockPass.DIRECT);
+    }
+
+    static Pull request(ServerLevel level, BlockPos bay, Container bin, @Nullable Container source, int cursor,
+                        Item filter, StockPass pass) {
         var goals = new LinkedHashMap<Item, Integer>();
         boolean paused = false;
         for (var side : SIDES) {
@@ -106,7 +111,7 @@ final class RestockCall {
             } else {
                 if (source == null) return new Pull(Phase.SENT, -1, part, -1, null, bay, Math.min(shortfall, room));
                 row.setValue(Math.min(shortfall, room));
-                fallback = Pull.shortage(part, -1);
+                fallback = Pull.shortage(pass.input(part), -1);
             }
         }
         if (source == null || fallback == Pull.READY) return fallback;
@@ -114,7 +119,9 @@ final class RestockCall {
             int slot = (cursor + n) % source.getContainerSize();
             var stock = source.getItem(slot);
             if (stock.isEmpty() || !stock.isComponentsPatchEmpty()) continue;
-            int units = goals.getOrDefault(stock.getItem(), 0);
+            // Reserve room for the result, but withdraw and protect the
+            // original stock. A ready-made piece can also pass unchanged.
+            int units = goals.getOrDefault(pass.offer(stock.getItem()), 0);
             if (units <= 0) continue;
             var owner = StockCarouselEntity.owner(source, slot);
             if (owner == bin) continue;

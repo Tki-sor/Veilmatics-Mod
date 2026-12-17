@@ -14,6 +14,7 @@ import io.github.tki_sor.veilmatics.server.ExhaustTurbineBlock;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import io.github.tki_sor.veilmatics.simulation.Expansion;
+import io.github.tki_sor.veilmatics.simulation.Reflux;
 import java.util.List;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.builder.ITooltipBuilder;
@@ -24,7 +25,7 @@ import net.minecraft.network.chat.Component;
 /// boiler stops firing too: the center rotor has no fuel input of its own.
 final class ExhaustPlate extends ProcessPlate {
     private static final int TICKS = Expansion.BATCH_J * Electrical.TICKS_PER_SECOND / Expansion.RATED_W;
-    private static final int LEFT = 1, RIGHT = 2, RETURN = 3, EXPAND = 4;
+    private static final int LEFT = 1, RIGHT = 2, RETURN = 3, EXPAND = 4, CONDENSE = 5;
     private static final int Y = 79;
     private static final Component[] POWER = new Component[(2*Expansion.RATED_W + ExhaustTurbineBlock.RATED_W)/1000+1];
     private static final Component PERIOD = Component.literal(EngineeringUnits.duration(Electrical.seconds(TICKS)));
@@ -59,6 +60,7 @@ final class ExhaustPlate extends ProcessPlate {
     @Override int keyAt(double x, double y) {
         if (x>=5 && x<60 && y>=22 && y<39) return RETURN;
         if (y>=22 && y<39 && x>=145 && x<200) return EXPAND;
+        if (x>=123 && x<151 && y>=95 && y<118) return CONDENSE;
         if (y<62 || y>=118) return -1;
         if (x>=10 && x<54) return LEFT;
         if (x>=150 && x<194) return RIGHT;
@@ -68,6 +70,7 @@ final class ExhaustPlate extends ProcessPlate {
     @Override void pressKey(int key) {
         if (key == RETURN) MachineBook.open(Machine.STEAM_POWER.recipeId("expansion"));
         else if (key == EXPAND) MachineBook.open(Machine.STEAM_POWER.recipeId("bank"));
+        else if (key == CONDENSE) MachineBook.open(Machine.REFLUX.recipeId(RefluxPlate.name(1)));
         else if (key == LEFT || key == RIGHT) preview().settingAt(0, live() ^ key);
     }
 
@@ -115,6 +118,7 @@ final class ExhaustPlate extends ProcessPlate {
         stage(g, RIGHT, frame.phase());
         int bonus = recoveredW();
         int total = bonus + Integer.bitCount(live()) * Expansion.RATED_W;
+        downcomer(g, frame.phase(), bonus > 0);
         impeller(g, 102, Y, 18, -frame.phase() * bonus / 1000.0, bonus>0);
         if (bonus>0) g.fill(101, Y+18, 103, 102, MINT);
         ProcessArt.text(g, POWER[bonus/1000], 102, 105, 33, bonus>0 ? MINT : SILVER);
@@ -133,6 +137,34 @@ final class ExhaustPlate extends ProcessPlate {
         g.fill(191,26,192,35,GOLD);
     }
 
+    /// A branch from the return wheel, not another boiler feed. The dot
+    /// drains in eight steps, one for each paid admission during the firing.
+    private void downcomer(GuiGraphicsExtractor g, float phase, boolean spinning) {
+        g.fill(108,90,139,95,INK);
+        g.fill(134,93,139,104,INK);
+        int tint = spinning ? WATER : SHADE;
+        g.fill(108,92,137,93,tint);
+        g.fill(136,92,137,101,tint);
+        if (spinning) {
+            int d = (int)(phase * Expansion.ADMISSIONS % 1 * 26);
+            g.fill(111+d,91,113+d,94,MINT);
+        }
+        g.fill(124,98,149,117,overKey(CONDENSE) ? WATER : STEEL);
+        g.fill(125,99,148,116,overKey(CONDENSE) ? FACE : INK);
+        for (int r=0; r<4; ++r) g.fill(133-r,102+r*2,134+r,105+r*2,tint);
+        g.fill(131,111,136,112,tint);
+        g.fill(132,112,135,113,tint);
+        g.fill(132,108,133,110,spinning ? MINT : STEEL);
+        for (int r=0; r<4; ++r) g.fill(140+r,104+r,141+r,111-r,overKey(CONDENSE) ? MINT : SILVER);
+    }
+
+    private String returned(int tiers) {
+        int accepted = ExhaustTurbineBlock.RECOVERED_J / (upgraded() ? 2 : 1);
+        int wet = ExhaustTurbineBlock.condensateMb(accepted);
+        int perStroke = Reflux.capture(wet, tiers, 0);
+        return EngineeringUnits.volume(perStroke * Expansion.ADMISSIONS * Integer.bitCount(live()));
+    }
+
     @Override Component stage(double phase) {
         return Component.literal("+"+EngineeringUnits.energy(phase * Electrical.seconds(TICKS) * recoveredW()));
     }
@@ -146,6 +178,10 @@ final class ExhaustPlate extends ProcessPlate {
     @Override void describeProcess(ITooltipBuilder tip, double x, double y) {
         int key = keyAt(x, y);
         if (key == RETURN) tip.add(text("exhaust.cycle"));
+        else if (key == CONDENSE) {
+            tip.add(text("exhaust.condense", returned(1), returned(Reflux.TIERS)));
+            tip.add(text("exhaust.tap"));
+        }
         else if (key == EXPAND) { tip.add(text("bank.build")); tip.add(text("exhaust.lines")); }
         else if (key == LEFT || key == RIGHT) tip.add(text("exhaust.toggle"));
         else if (y<42 && x>=140) tip.add(text("exhaust.lines"));

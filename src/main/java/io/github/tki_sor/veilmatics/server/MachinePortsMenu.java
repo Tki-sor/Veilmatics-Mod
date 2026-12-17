@@ -55,13 +55,14 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     // Neither the cooling jacket nor its fin controls are present in a mirror field.
     private static final int MIRRORS_LOW = HEAT, MIRRORS_HIGH = AIR;
     private static final int PROCESS = HATCH + 2 * WorkshopHatch.SLOT_COUNT;
-    private static final int ASSEMBLY = 0xF200;
+    private static final int ASSEMBLY = 0xF200, STRIP_ORDER = 0xF400;
     private AssemblyProgram.@Nullable Station station;
     private static final int TAKE = 0xF100, RECEIPT = PROCESS + 1;
     private static final int POCKET_NOTE = RECEIPT + WorkshopHatch.SLOT_COUNT;
     private static final int COURSES = POCKET_NOTE + WorkshopHatch.SLOT_COUNT, COLUMN = COURSES + 1;
     private static final int CURTAINS = COLUMN + 1, EVAPORATED = CURTAINS + 1, REJECTED = EVAPORATED + 1;
-    private final SimpleContainerData data = new SimpleContainerData(REJECTED + 1);
+    private static final int SALVAGE = REJECTED + 1;
+    private final SimpleContainerData data = new SimpleContainerData(SALVAGE + 1);
     private final int[] revisions = new int[WorkshopHatch.SLOT_COUNT];
     private @Nullable WorkshopHatch shown;
     private final @Nullable ServerPlayer owner;
@@ -165,6 +166,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
         int code = request & 0xFFFF;
         boolean take = code >= TAKE && code < TAKE + WorkshopHatch.SLOT_COUNT;
         if (request >>> 16 != data.get(take ? RECEIPT + code - TAKE : SERIAL) || !now.equals(seen) || now.type() == null
+                || now.type() == PortStencil.SALVAGE && SalvageBenchBlock.selection(level, site) != salvageOrder()
                 || now.type() == PortStencil.TANK && ProcessBuffer.valve(level, site).floorBuckets() != floorBuckets()
                 || now.type() == PortStencil.WEIR && state.getValue(WeirBlock.MARK) != weirMark()
                 || now.type() == PortStencil.DRUM && state.getValue(SteamDrumBlock.POLICY) != drumPolicy()
@@ -190,6 +192,11 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
                     && shown.packed(slot) == read(HATCH + slot * 2) && shown.reclaim(viewer, slot);
             broadcastChanges();
             return moved;
+        }
+        if (now.type() == PortStencil.SALVAGE && code >= STRIP_ORDER) {
+            if (!SalvageBenchBlock.change(level, site, code - STRIP_ORDER)) return false;
+            broadcastChanges();
+            return true;
         }
         if (now.type() == PortStencil.TANK && code >= FLOOR_REQUEST && code <= FLOOR_REQUEST + 16) {
             if (!ProcessBuffer.adjustValve(level, site, code - FLOOR_REQUEST)) return false;
@@ -241,6 +248,11 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             rewired |= !pair.equals(station);
             station = pair;
             data.set(PROGRAM, pair.state().ordinal());
+        }
+        if (current.type() == PortStencil.SALVAGE) {
+            int cut = SalvageBenchBlock.selection(level, site);
+            rewired |= cut != salvageOrder();
+            data.set(SALVAGE, cut);
         }
         if (rewired || current.type() == PortStencil.TANK
                 && ProcessBuffer.valve(level, site).floorBuckets() != floorBuckets()
@@ -716,6 +728,14 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
     public int relayGear() { return machine() == PortStencil.RELAY ? data.get(FLOOR) : -1; }
     public int drawBudgetMb() { return machine() == PortStencil.RELAY ? read(DRAW_BUDGET) : -1; }
     public int receivingSpaceMb() { return machine() == PortStencil.RELAY ? read(RECEIVING_SPACE) : -1; }
+    public int salvageOrder() { return data.get(SALVAGE); }
+
+    public int requestSalvage(int order) {
+        if (machine() != PortStencil.SALVAGE || !editable() || !SalvageBenchBlock.valid(order)
+                || order == salvageOrder() || order > 0xFFFF - STRIP_ORDER) return -1;
+        return (data.get(SERIAL) << 16) | (STRIP_ORDER + order);
+    }
+
     public boolean blastGentle() { return machine() == PortStencil.BLAST && (programCode() & HotBlast.GENTLE) != 0; }
     public int requestBlast(boolean gentle) {
         if (machine() != PortStencil.BLAST || !editable() || gentle == blastGentle()) return -1;

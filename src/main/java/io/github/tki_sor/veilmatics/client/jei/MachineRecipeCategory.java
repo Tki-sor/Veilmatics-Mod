@@ -34,6 +34,7 @@ final class MachineRecipeCategory implements IRecipeCategory<MachineRecipe> {
             case PUMPING -> MachineRecipe.text("pump.title");
             case MINING -> MachineRecipe.text("mining.title");
             case THERMAL -> MachineRecipe.text("thermal.title");
+            case CARBONIZATION -> MachineRecipe.text("stoker.supply");
             case LUNAR -> MachineRecipe.text("luna.title");
             case POWER_GRID -> MachineRecipe.text("grid.title");
             case INTERLOCK -> MachineRecipe.text("interlock.title");

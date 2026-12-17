@@ -63,6 +63,7 @@ public final class ProcessBuffer extends EnergyBuffer {
     }
 
     @Nullable WorkshopHatch hatch;
+    int salvageOrder;
     @Nullable KilnCharge kiln;
     long casting; // Paid carbon, committed mold count and cooling deadline.
     int brine; // Compact FIFO of actual dissolved fractions in a crystallizer.
@@ -179,7 +180,7 @@ public final class ProcessBuffer extends EnergyBuffer {
     // Server-only provenance of a partly used boiler charge. A player
     // fitting an expansion stage midway through a small-set charge must
     // not be paid for heat which already went to a saddle or was lost.
-    private boolean highSteam;
+    private boolean highSteam, wetSteam;
     boolean admittingSteam;
     private long pressurePath, pressureAt;
 
@@ -192,9 +193,12 @@ public final class ProcessBuffer extends EnergyBuffer {
 
     boolean highSteam() { return highSteam; }
 
-    void startBatch(boolean high) {
-        if (highSteam == high) return;
+    boolean wetSteam() { return wetSteam; }
+
+    void startBatch(boolean high, boolean wet) {
+        if (highSteam == high && wetSteam == wet) return;
         highSteam = high;
+        wetSteam = wet;
         setChanged();
     }
     public static final int IDLE = 0, RUNNING = 1, NO_STOCK = 2, DRY = 3, UNPOWERED = 4, JAMMED = 5, PAUSED = 6;
@@ -852,9 +856,14 @@ public final class ProcessBuffer extends EnergyBuffer {
         blastCredit = getBlockState().getBlock() instanceof BlastFoundryBlock
                 ? Math.clamp(input.getIntOr("blast_credit", 0), 0, HotBlast.MAX_CREDIT) : 0;
         highSteam = input.getBooleanOr("steam_high", false);
+        wetSteam = highSteam && input.getBooleanOr("steam_open", false);
         supply.amount = Math.clamp(input.getIntOr("process_water", 0), 0, supply.capacity);
         if (core != null) core.amount = Math.clamp(input.getIntOr("core_lava", 0), 0, core.capacity);
         valve = new ReserveValve(input.getIntOr("valve_b", 0));
+        if (getBlockState().getBlock() instanceof SalvageBenchBlock) {
+            int cut = input.getIntOr("strip_order", 0);
+            salvageOrder = SalvageBenchBlock.valid(cut) ? cut : -1;
+        }
         heat = Math.clamp(input.getIntOr("jacket_j", 0), 0, CondensingJacket.MAX_HEAT_J);
         cooledAt = 0;
         lamp = input.getIntOr("lamp", IDLE);
@@ -864,7 +873,8 @@ public final class ProcessBuffer extends EnergyBuffer {
         program = input.getIntOr("program", 0);
         if (getBlockState().getBlock() instanceof SteamDrumBlock) {
             pressure = PressureBank.read(input.getIntOr("steam_bank",program),
-                    input.getLongOr("steam_pre",Long.MIN_VALUE),input.getLongOr("steam_last",Long.MIN_VALUE));
+                    input.getLongOr("steam_pre",Long.MIN_VALUE),input.getLongOr("steam_last",Long.MIN_VALUE),
+                    input.getIntOr("steam_return", 0));
             program=pressure.packed();
         }
         outlets = input.getByteOr("outlets", (byte) CellMotion.Port.DEFAULT);
@@ -895,13 +905,18 @@ public final class ProcessBuffer extends EnergyBuffer {
             output.putInt("blast_credit", blastCredit);
         if (getBlockState().getBlock() instanceof SteamDrumBlock) {
             if (pressure.strokes()>0) output.putInt("steam_bank",pressure.packed());
+            if (pressure.wetMask()!=0) output.putInt("steam_return",pressure.wetMask());
             if (pressure.previous()!=Long.MIN_VALUE) output.putLong("steam_pre",pressure.previous());
             if (pressure.latest()!=Long.MIN_VALUE) output.putLong("steam_last",pressure.latest());
         }
         if (highSteam && getBlockState().getBlock() instanceof SteamGeneratorBlock
-                && getBlockState().getValue(SteamGeneratorBlock.CHARGE) > 0) output.putBoolean("steam_high", true);
+                && getBlockState().getValue(SteamGeneratorBlock.CHARGE) > 0) {
+            output.putBoolean("steam_high", true);
+            if (wetSteam) output.putBoolean("steam_open", true);
+        }
         if (supply.amount != 0) output.putInt("process_water", supply.amount);
         if (core != null && core.amount != 0) output.putInt("core_lava", core.amount);
+        if (salvageOrder != 0) output.putInt("strip_order", salvageOrder);
         if (valve.floorBuckets() != 0) output.putInt("valve_b", valve.floorBuckets());
         if (heat > 0) {
             int current = level instanceof ServerLevel server && cooledAt != 0

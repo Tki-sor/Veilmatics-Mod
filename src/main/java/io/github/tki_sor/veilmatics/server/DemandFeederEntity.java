@@ -157,7 +157,7 @@ public final class DemandFeederEntity extends BlockEntity {
             return Pull.stopped(Phase.LINE);
         if (first.hasCargo()) return Pull.stopped(Phase.BUSY);
 
-        var line = SupplyLine.follow(server, worldPosition, nose);
+        var line = SupplyLine.feeder(server, worldPosition, nose);
         returning = false;
         if (line == SupplyLine.MISSING) {
             var loop = ReturnLoop.find(server, worldPosition.relative(nose.getOpposite()));
@@ -171,9 +171,12 @@ public final class DemandFeederEntity extends BlockEntity {
         supplyingBay = AssemblyCall.sink(server, line.endpoint());
         if (supplyingBay) {
             supplyingLab = false;
+            if (line.pass().paused()) return Pull.stopped(Phase.HOLD);
             var order = dispense(server, first, nose, (world, trail, depth, stock, start) ->
                     AssemblyCall.request(world, line, trail, depth, stock, start), traffic);
-            if (order.phase() == Phase.SENT && order.callTarget() != null)
+            // A local blank must remain a physical workpiece, not a sealed
+            // freight order. The receiving bin counts it through the tools.
+            if (order.phase() == Phase.SENT && order.callTarget() != null && line.pass() == StockPass.DIRECT)
                 first.assemblySent(server, order.callTarget(), true);
             return order;
         }
@@ -332,7 +335,7 @@ public final class DemandFeederEntity extends BlockEntity {
         if (returning && (phase == Phase.SENT || phase == Phase.READY || phase == Phase.IDLE || phase == Phase.CLOSED))
             key += "_return";
         else if (supplyingBay && (phase == Phase.SENT || phase == Phase.SHORT || phase == Phase.READY
-                || phase == Phase.IDLE || phase == Phase.CLOSED)) key += "_bay";
+                || phase == Phase.IDLE || phase == Phase.CLOSED || phase == Phase.HOLD)) key += "_bay";
         return Component.translatable(key, target(), part.getDefaultInstance().getHoverName(), pocket + 1);
     }
 

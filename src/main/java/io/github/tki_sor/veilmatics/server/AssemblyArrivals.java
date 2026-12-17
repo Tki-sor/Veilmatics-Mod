@@ -17,6 +17,7 @@ final class AssemblyArrivals extends StockInlets<ServerLevel> {
     private final Map<Item, Integer> docking = new HashMap<>();
     private final BlockPos target;
     private int visited;
+    private StockPass path = StockPass.DIRECT;
 
     AssemblyArrivals(BlockPos target) { this.target = target; }
 
@@ -53,13 +54,20 @@ final class AssemblyArrivals extends StockInlets<ServerLevel> {
         if (state == null || !pointsAlong(state, flow, up)) return true;
         if (!(TransportBlockEntity.present(level, pos) instanceof TransportBlockEntity belt)
                 || !TransportBlockEntity.available(level, pos)) return true;
-        if (flow.getAxis().isHorizontal() && ConveyorGeometry.slope(state) == TransportBlock.Slope.FLAT
-                && BeltCrown.centered(level, pos, state))
-            return true;
         if (++visited > LIMIT) return false;
+        var downstream = path;
+        var head = BeltCrown.head(level, pos, state);
+        if (head != null) {
+            var through = downstream.add(level, pos, head, false);
+            if (through == null) return true;
+            path = through;
+        }
         var item = belt.plainCargo();
-        if (item != null && item != Items.AIR) add(item, 1, here);
-        return depth == DemandFeederEntity.REACH || scan(level, pos, state, here, depth + 1);
+        if (item != null && item != Items.AIR) add(path.arriving(item, belt.sealedCargo()), 1, here);
+        boolean complete = depth == DemandFeederEntity.REACH || scan(level, pos, state, here, depth + 1);
+        // A branch without rolls must not inherit its neighbor's recipe.
+        path = downstream;
+        return complete;
     }
 
     /// One remaining slot cannot be promised to two different materials.

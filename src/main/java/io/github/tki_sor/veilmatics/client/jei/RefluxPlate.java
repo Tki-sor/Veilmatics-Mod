@@ -45,7 +45,9 @@ final class RefluxPlate extends ProcessPlate {
         var sources = new Stack(Port.REAR, List.of(ContentRegistry.PLATING_BATH_ITEM.get(),
                 ContentRegistry.OPTICAL_POLISHER_ITEM.get(),
                 ContentRegistry.GLASS_KILN_ITEM.get(), ContentRegistry.RIFFLE_TABLE_ITEM.get(), ContentRegistry.BLAST_FOUNDRY_ITEM.get(),
-                ContentRegistry.HYDRO_HOIST_ITEM.get()), 1);
+                ContentRegistry.HYDRO_HOIST_ITEM.get(), ContentRegistry.CONTINUOUS_CASTER_ITEM.get(),
+                ContentRegistry.MAGNETIC_SEPARATOR_ITEM.get(), ContentRegistry.TIMBER_MILL_ITEM.get(),
+                ContentRegistry.EXHAUST_TURBINE_ITEM.get()), 1);
         return MachineRecipes.card(Machine.REFLUX, name(stages), "reflux.title", List.of(),
                 List.of(new Stack(Port.TOP, ContentRegistry.WASH_GALLERY_ITEM.get(), stages), sources), List.of(),
                 new ProcessStats(ProcessStats.Power.GRID_IN, returned * Reflux.J_PER_MB,

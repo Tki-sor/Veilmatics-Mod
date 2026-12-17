@@ -132,12 +132,13 @@ public final class SteamDrumBlock extends Block implements ProcessBuffer.Host, P
                 wake(level,pos,20);
                 return;
             }
-            int joules=steam.take(level,true);
+            var stroke=steam.stroke(level,true);
+            int joules=stroke.joules;
             // Re-check after synchronous comparator and inventory callbacks.
             if (vessel.isRemoved() || TransportBlockEntity.present(level,pos)!=vessel) return;
             if (joules>0) {
                 vessel.passage(steam.path(),level.getGameTime());
-                publish(level,pos,vessel,vessel.pressure.fill(joules),true);
+                publish(level,pos,vessel,vessel.pressure.fill(joules,stroke==SteamMain.Admission.WET),true);
             }
             if (!vessel.pressure.full()) wake(level,pos,PressureBank.RECOVERY_TICKS);
         } finally {

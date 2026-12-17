@@ -23,9 +23,9 @@ abstract class WagonCradleMixin implements WagonCradle.Carrier {
         return veilmatics$deck;
     }
 
-    @Inject(method = "submitMinecartContents", at = @At("TAIL"))
+    @Inject(method = "submitMinecartContents", at = @At("HEAD"), cancellable = true)
     private void veilmatics$showCargo(MinecartRenderState state, BlockModelRenderState models,
                                       PoseStack pose, SubmitNodeCollector out, int light, CallbackInfo info) {
-        WagonCradle.draw(state, pose, out, light);
+        if (WagonCradle.draw(state, pose, out, light)) info.cancel();
     }
 }

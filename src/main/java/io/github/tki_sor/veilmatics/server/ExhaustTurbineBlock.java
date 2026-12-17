@@ -118,9 +118,13 @@ public final class ExhaustTurbineBlock extends Block implements PowerPlant, Proc
         return ExhaustBank.inspect(level, pos).stage;
     }
 
+    public static int condensateMb(int acceptedJ) {
+        return Expansion.FEED_MB * Math.clamp(acceptedJ, 0, RECOVERED_J) / RECOVERED_J;
+    }
+
     /// One hot admission, not one electrical consumer. A partially drawn
     /// high-pressure stroke can feed many motors but releases exhaust once.
-    static void recover(ServerLevel level, BlockPos head, Direction front) {
+    static void recover(ServerLevel level, BlockPos head, Direction front, boolean wet) {
         var bank = ExhaustBank.fromHead(level, head, front);
         if (bank == null || bank.hub == null || bank.gainJ() == 0) return;
         var hub = bank.hub;
@@ -138,6 +142,10 @@ public final class ExhaustTurbineBlock extends Block implements PowerPlant, Proc
         wheel.deliverSteam(level.getGameTime(), gain);
         ProcessBuffer.signal(level, hub, ProcessBuffer.RUNNING, (wheel.recipe() + gain) % Electrical.STEAM_W, bank.stage == Stage.READY);
         bank.warm(level);
+        // Only the portion accepted by the recovery wheel has condensed.
+        // Neither a second outlet nor a second head can claim it again.
+        if (wet && !wheel.isRemoved() && PowerCableBlock.loaded(level,hub) == state)
+            RefluxStillBlock.collect(level, hub, condensateMb(gain));
         if (gauge(before) != gauge(before + gain)) ComparatorOutput.update(level, hub, state.getBlock());
     }
 

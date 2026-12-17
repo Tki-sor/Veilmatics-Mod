@@ -3,6 +3,7 @@ package io.github.tki_sor.veilmatics.client;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.client.planner.ProductionPlanner;
 import io.github.tki_sor.veilmatics.server.KitDocketItem;
+import io.github.tki_sor.veilmatics.server.DocketRun;
 import io.github.tki_sor.veilmatics.server.KitOrder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -26,6 +27,7 @@ public final class KitDocketInk {
     }
 
     @SubscribeEvent public static void register(RegisterClientTooltipComponentFactoriesEvent event) {
+        event.register(DocketRun.class, DocketSpread.Ink::new);
         event.register(KitDocketItem.Read.class, slip -> new Preview(slip.bill()));
     }
 

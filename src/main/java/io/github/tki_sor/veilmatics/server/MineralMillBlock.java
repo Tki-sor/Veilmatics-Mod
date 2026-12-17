@@ -141,7 +141,7 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
         }
         var input = pos.relative(ports.side(FEED));
         var source = WorkshopHatch.input(level, pos, FEED, input);
-        var material = raw(source);
+        var material = raw(tank, source);
         if (material == null || source == null) {
             report(level, pos, ports, NO_STOCK, idleProgram(tooling), 0, FEED);
             return;
@@ -197,7 +197,8 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
             if (wash != 0 && water == null) return;
             var current = WorkshopHatch.input(level, pos, FEED, input);
             var live = new Batch(level);
-            if (current == null || !live.reserve(current, material, -feedCount())
+            if (current == null || !eligible(tank, current, material)
+                    || !live.reserve(current, material, -feedCount())
                     || !reserveReagent(live, pos, ports)
                     || !live.publish(pos, PRODUCT, main, cuts.product(), cuts.count())
                     || cuts.residue() != null && !live.publish(pos, BYPRODUCT, tail, cuts.residue(), cuts.residueCount())
@@ -220,7 +221,9 @@ abstract sealed class MineralMillBlock extends Block implements PowerInlet, Proc
         return Math.min(required, tank.joules()) * 100 / required;
     }
 
-    private @Nullable Item raw(@Nullable Container source) {
+    boolean eligible(ProcessBuffer tank, Container source, Item item) { return true; }
+
+    @Nullable Item raw(ProcessBuffer tank, @Nullable Container source) {
         if (source != null) for (int slot = 0; slot < source.getContainerSize(); ++slot) {
             var stack = source.getItem(slot);
             if (accepts(stack.getItem()) && ItemStack.isSameItemSameComponents(stack, stack.getItem().getDefaultInstance()))

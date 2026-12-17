@@ -70,6 +70,7 @@ public final class DieTicketTest {
     private static final Identifier CART = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_carriage_works");
     private static final Identifier TRACK = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_track_shop");
 
+    private static final Identifier STRIP = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_folded_orders");
     private static final Identifier RACK = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_order_rack");
 
     private DieTicketTest() {}
@@ -92,12 +93,13 @@ public final class DieTicketTest {
             registry.register(EXTRA, DieTicketTest::extra);
             registry.register(SIGN, DieTicketTest::drawings);
             registry.register(RACK, DieTicketTest::rack);
+            registry.register(STRIP, DieTicketTest::strip);
             registry.register(REFIT, DieTicketTest::refit);
         });
     }
 
     @SubscribeEvent public static void tests(RegisterGameTestsEvent event) {
-        for (var id : List.of(ID, RACE, DIE, CALL, RAW, LATE, LOOP, TWIN, SAG, COPY, TRACK, CART, WOOD, EXTRA, SIGN, REFIT, RACK)) {
+        for (var id : List.of(ID, RACE, DIE, CALL, RAW, LATE, LOOP, TWIN, SAG, COPY, TRACK, CART, WOOD, EXTRA, SIGN, REFIT, RACK, STRIP)) {
             var data = new TestData<>(event.registerEnvironment(id),
                     Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test"), id == RAW ? 400 : 260, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
@@ -470,6 +472,62 @@ public final class DieTicketTest {
         var drawing = DieMark.forItem(item).stream().filter(mark -> mark.recipe().getPath().equals(key))
                 .findFirst().orElseThrow();
         return new KitOrder(item, target, drawing.code());
+    }
+
+    /// A folded set is a stack of paid sheets, not a reusable blueprint.
+    /// Exercise shared subassemblies without unlocking other players' tests.
+    private static void strip(GameTestHelper t) {
+        var l = t.getLevel();
+        var shop = shop(t);
+        var pos = shop.head().above();
+        t.setBlock(pos, ORDER_RACK.get().defaultBlockState().setValue(OrderRackBlock.FACING, DOWN));
+        var rack = t.getBlockEntity(pos, OrderRackEntity.class);
+        var worker = new FakePlayer(l, new GameProfile(UUID.randomUUID(), "paper-fold"));
+        var bag = worker.getInventory();
+        var goal = new KitOrder(SPLITTER_ITEM.get(), 2);
+        var split = new KitDocketItem.Bill(List.of(goal));
+        var shaft = new KitQuote.Choice(List.of(SHAFT_ITEM.get()));
+        var belt = new KitQuote.Choice(List.of(BELT_ITEM.get()));
+        var copper = new KitQuote.Choice(List.of(Items.COPPER_INGOT));
+        var board = new KitQuote.Choice(List.of(Items.SPRUCE_PLANKS, Items.BIRCH_PLANKS));
+        var iron = new KitQuote.Choice(List.of(Items.IRON_INGOT));
+        var estimate = new KitQuote(1, split, List.of(new KitQuote.Formula(1, List.of(copper, belt, shaft, belt))),
+                List.of(new KitQuote.Cut(BELT_ITEM.get(), 6, List.of(board, board, board, shaft, copper, shaft), 0),
+                        new KitQuote.Cut(SHAFT_ITEM.get(), 4, List.of(iron, copper, iron),
+                                DieMark.forItem(SHAFT_ITEM.get()).getFirst().code())), List.of());
+        var run = DocketRun.plan(estimate, bag, -1).run();
+        t.assertTrue(run != null && run.pages().size() == 3, "Two levels of parts and the final order");
+        t.assertTrue(run.pages().getFirst().total() == 4 && run.pages().get(1).total() == 6
+                        && run.order().total() == 2, "Pool the common shafts before rounding a batch");
+        bag.setItem(0, new ItemStack(SPLITTER_ITEM.get(), 2));
+        t.assertTrue(DocketRun.plan(estimate, bag, -1).problem() == DocketRun.Problem.EMPTY,
+                "Do not print blank orders");
+        for (int i = 0; i < net.minecraft.world.entity.player.Inventory.INVENTORY_SIZE; i++)
+            bag.setItem(i, new ItemStack(Items.COBBLESTONE));
+        bag.setItem(7, new ItemStack(Items.PAPER, 2));
+        t.assertTrue(!PaperCopy.issueRun(worker, run) && bag.countItem(Items.PAPER) == 2,
+                "Insufficient paper must not partially pay");
+        bag.setItem(2, new ItemStack(Items.PAPER, 6));
+        t.assertTrue(PaperCopy.issueRun(worker, run) && bag.countItem(Items.PAPER) == 5,
+                "An exhausted pile becomes the only free slot");
+        var folded = bag.removeItem(7, 1);
+        t.assertTrue(run.equals(folded.get(PRINT_RUN.get())) && !folded.has(EQUIPMENT_BILL.get()),
+                "A folded strip cannot be mistaken for a single order");
+        rack.setItem(0, KitDocketItem.issue(split));
+        rack.setItem(1, KitDocketItem.issue(split));
+        rack.offer(folded);
+        t.assertTrue(!folded.isEmpty() && rack.waiting() == 2, "All sheets or none");
+        rack.removeItem(0, 1);
+        rack.offer(folded);
+        t.assertTrue(folded.isEmpty() && rack.waiting() == 4, "Consume one folded set");
+        rack.removeItem(0, 1);
+        for (int i = 0; i < 3; i++) {
+            var opened = rack.removeItem(0, 1);
+            t.assertTrue(ItemStack.matches(opened, run.open(i)) && !opened.has(PRINT_RUN.get()),
+                    "A torn sheet cannot generate another copy");
+        }
+        t.assertTrue(rack.isEmpty(), "Every sheet accounted for");
+        t.succeed();
     }
 
     /// Two separately signed work orders must not turn into two runs of

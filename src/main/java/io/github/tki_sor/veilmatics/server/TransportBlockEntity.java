@@ -644,8 +644,10 @@ public final class TransportBlockEntity extends BlockEntity {
 
     /// Do not rework freight already promised to another bay. A plain piece
     /// may change form only while it still belongs to this belt.
+    boolean sealedCargo() { return sampleTrip != null || stockOrder != null; }
+
     private @Nullable CasingDie matchingDie(ServerLevel level, BlockState head) {
-        return head.getBlock() instanceof CasingPressBlock && sampleTrip == null && stockOrder == null
+        return head.getBlock() instanceof CasingPressBlock && !sealedCargo()
                 && present(level, worldPosition.above()) instanceof CasingDie die
                 && die.source() != Items.AIR && plainCargo() == die.source() ? die : null;
     }

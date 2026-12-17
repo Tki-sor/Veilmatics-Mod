@@ -120,13 +120,16 @@ public final class ImpulseTurbineBlock extends Block implements PowerPlant, Proc
         if (commit) wheel.admittingSteam = true;
         try {
             int admission = 0;
+            boolean wet = false;
             long path = 0;
             if (available < Math.min(joules, PowerWindow.LINE_J)) {
                 var from = inlet(level, pos, state);
                 var steam = SteamMain.select(level,pos,from);
                 // Even an old low-pressure stroke covers one full bus window.
                 // Never commit the boiler for an impossible exact request.
-                admission = steam.take(level,commit);
+                var stroke = steam.stroke(level,commit);
+                admission = stroke.joules;
+                wet = stroke == SteamMain.Admission.WET;
                 if (admission>0) path = steam.path();
             }
             var draw = Expansion.draw(available, joules, admission, exact);
@@ -141,7 +144,7 @@ public final class ImpulseTurbineBlock extends Block implements PowerPlant, Proc
                 wheel.deliverSteam(level.getGameTime(),draw.deliveredJ());
                 int mark = (wheel.recipe() + draw.deliveredJ()) % ratedW();
                 ProcessBuffer.signal(level,pos,ProcessBuffer.RUNNING,mark,admission==Expansion.EXPANDED_J);
-                if (admission == Expansion.EXPANDED_J) ExhaustTurbineBlock.recover(level, pos, state.getValue(FACING));
+                if (admission == Expansion.EXPANDED_J) ExhaustTurbineBlock.recover(level, pos, state.getValue(FACING), wet);
                 if (Expansion.gauge(available)!=Expansion.gauge(draw.reserveJ())) ComparatorOutput.update(level,pos,this);
             } else if (available==0) {
                 ProcessBuffer.signal(level,pos,ProcessBuffer.NO_STOCK,wheel.recipe(),false,Role.HEAT_IN);

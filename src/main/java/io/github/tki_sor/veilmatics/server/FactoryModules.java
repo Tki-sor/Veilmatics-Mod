@@ -95,6 +95,8 @@ final class FactoryModules implements ModuleRule {
     }
 
     @Override public boolean complete(Source source) {
+        if (source.live().getBlock() instanceof SalvageBenchBlock)
+            return SalvageBenchBlock.valid(SalvageBenchBlock.selection(source.level(), source.pos()));
         var element = source.live().getBlock();
         boolean paper = element instanceof TimberMillBlock || element instanceof PulpScreenBlock;
         boolean orchard = element instanceof CoppiceMillBlock || element instanceof CoppiceBedBlock;
@@ -206,6 +208,10 @@ final class FactoryModules implements ModuleRule {
     }
 
     @Override public Note read(Source source) {
+        if (source.live().getBlock() instanceof SalvageBenchBlock) {
+            int order = SalvageBenchBlock.selection(source.level(), source.pos());
+            return order == 0 ? Note.EMPTY : Note.of(order);
+        }
         if (source.live().getBlock() instanceof TimberMillBlock) {
             int screens = TimberMillBlock.screens(source.level(), source.pos());
             return screens <= 0 ? Note.EMPTY : Note.of(screens);
@@ -354,6 +360,9 @@ final class FactoryModules implements ModuleRule {
     }
 
     @Override public boolean valid(Site site) {
+        if (site.state().getBlock() instanceof SalvageBenchBlock)
+            return site.note().ids().isEmpty() && site.note().numbers().size() <= 1
+                    && SalvageBenchBlock.valid(site.note().number(0));
         if (site.state().getBlock() instanceof CanopyOpticBlock) {
             var seat = site.pos().below();
             var support = site.planned(seat);
@@ -415,6 +424,10 @@ final class FactoryModules implements ModuleRule {
     }
 
     @Override public boolean install(Site site) {
+        if (site.state().getBlock() instanceof SalvageBenchBlock) {
+            int order = site.note().number(0);
+            return order == 0 || SalvageBenchBlock.change(site.level(), site.pos(), order);
+        }
         var state = site.state();
         var note = site.note();
         if (state.getBlock() instanceof TransportBlock.Belt && note.ids().isEmpty()) return true;

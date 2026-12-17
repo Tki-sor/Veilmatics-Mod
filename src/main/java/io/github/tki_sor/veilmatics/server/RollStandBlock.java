@@ -113,16 +113,18 @@ public final class RollStandBlock extends Block implements EnergyBuffer.Host, Po
     /// continue downstream unchanged, exactly like a non-ferrous parcel.
     static @Nullable Item product(BlockState head, ItemStack stack) {
         if (!(head.getBlock() instanceof RollStandBlock) || stack.getCount() != 1) return null;
-        Item result;
-        if (head.getValue(FINISH)) {
-            if (!stack.is(ContentRegistry.IRON_BLANK.get())) return null;
-            result = ContentRegistry.IRON_PLATE.get();
-        } else if (stack.is(Items.IRON_INGOT)) {
-            result = ContentRegistry.IRON_BLANK.get();
-        } else if (stack.is(Items.COPPER_INGOT)) {
-            result = ContentRegistry.COPPER_STRIP.get();
-        } else return null;
-        return ItemStack.isSameItemSameComponents(stack, stack.getItem().getDefaultInstance()) ? result : null;
+        var formed = product(head, stack.getItem());
+        return formed != null && ItemStack.isSameItemSameComponents(stack, stack.getItem().getDefaultInstance())
+                ? formed : null;
+    }
+
+    /// Identity-only quote for the same plain item sitting on a stock line.
+    static @Nullable Item product(BlockState head, Item item) {
+        if (head.getValue(FINISH))
+            return item == ContentRegistry.IRON_BLANK.get() ? ContentRegistry.IRON_PLATE.get() : null;
+        if (item == Items.IRON_INGOT) return ContentRegistry.IRON_BLANK.get();
+        if (item == Items.COPPER_INGOT) return ContentRegistry.COPPER_STRIP.get();
+        return null;
     }
 
     static @Nullable Spindle index(ServerLevel level, BlockPos pos, BlockState head, BlockState bed) {

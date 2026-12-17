@@ -250,6 +250,7 @@ import io.github.tki_sor.veilmatics.server.MechanicalPressBlock;
 import io.github.tki_sor.veilmatics.server.MeteredFeederBlock;
 import io.github.tki_sor.veilmatics.server.PowerProbeItem;
 import io.github.tki_sor.veilmatics.server.ParcelItem;
+import io.github.tki_sor.veilmatics.server.DocketRun;
 import io.github.tki_sor.veilmatics.server.KitDocketItem;
 import io.github.tki_sor.veilmatics.server.SiteCaseItem;
 import io.github.tki_sor.veilmatics.server.AnalyzerEntity;
@@ -650,6 +651,12 @@ public final class ContentRegistry {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<KitDocketItem.Bill>> EQUIPMENT_BILL =
             COMPONENTS.registerComponentType("equipment_bill", p -> p.persistent(KitDocketItem.Bill.CODEC)
                     .networkSynchronized(KitDocketItem.Bill.STREAM));
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<DocketRun>> PRINT_RUN =
+            COMPONENTS.registerComponentType("print_run", p -> p.persistent(DocketRun.CODEC)
+                    .networkSynchronized(DocketRun.STREAM));
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> RUN_PAGE =
+            COMPONENTS.registerComponentType("run_page", p -> p.persistent(Codec.intRange(4, 15))
+                    .networkSynchronized(ByteBufCodecs.VAR_INT));
     public static final DeferredItem<KitDocketItem> SITE_DOCKET =
             ITEMS.registerItem("site_docket", KitDocketItem::new, p -> p.stacksTo(1));
 

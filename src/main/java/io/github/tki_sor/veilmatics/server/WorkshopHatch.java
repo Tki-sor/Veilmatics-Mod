@@ -300,6 +300,7 @@ final class WorkshopHatch {
             if (mill instanceof BucketDockBlock && target.getLevel() instanceof ServerLevel level
                     && RailWater.attached(level, target.getBlockPos(), ports) != null) return Admission.WRONG_FACE;
             return mill.accepts(stack.getItem())
+                    && (!(mill instanceof SalvageBenchBlock) || SalvageBenchBlock.admits(target, stack.getItem()))
                     ? collect(target, FEED, stack, mill.feedCount(), commit) : Admission.WRONG_RECIPE;
         }
         if (state.getBlock() instanceof SteamGeneratorBlock) {
