@@ -54,9 +54,26 @@ final class WetBlueprint {
                 if (other==null || other.getBlock() instanceof DraughtDuctBlock
                         && other.getValue(side==state.getValue(DraughtDuctBlock.OUT)?DraughtDuctBlock.IN:DraughtDuctBlock.OUT)==side.getOpposite()
                         || side==Direction.DOWN && side==state.getValue(DraughtDuctBlock.IN)
-                        && other.getBlock() instanceof CoolingHoodBlock) result|=bit(side);
+                        && other.getBlock() instanceof CoolingHoodBlock
+                        || side==state.getValue(DraughtDuctBlock.IN) && ExhaustBank.body(other)
+                        && ReturnCasingBlock.open(other,side.getOpposite())
+                        || side==Direction.UP && side==state.getValue(DraughtDuctBlock.OUT)
+                        && other.getBlock() instanceof DraftStackBlock) result|=bit(side);
             }
             return result;
+        }
+        if (state.getBlock() instanceof DraftStackBlock) {
+            int joined = 0;
+            for (var side : new Direction[]{Direction.UP,Direction.DOWN}) {
+                var near = pos.relative(side);
+                if (included.test(near) || level.isOutsideBuildHeight(near)) continue;
+                var other = PowerCableBlock.loaded(level,near);
+                if (other == null || other.getBlock() instanceof DraftStackBlock
+                        || side == Direction.DOWN && (ExhaustBank.body(other) && ReturnCasingBlock.open(other,Direction.UP)
+                        || other.getBlock() instanceof DraughtDuctBlock && other.getValue(DraughtDuctBlock.OUT)==Direction.UP))
+                    joined |= bit(side);
+            }
+            return joined;
         }
         if (state.getBlock() instanceof CoolingHoodBlock) {
             int result=0;

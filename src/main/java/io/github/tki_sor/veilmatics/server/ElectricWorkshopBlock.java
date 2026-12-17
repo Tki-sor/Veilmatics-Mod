@@ -1078,6 +1078,44 @@ public class ElectricWorkshopBlock extends Block implements PowerProbeItem.Local
             return true;
         }
 
+        /// One gang of independent workheads may share a barrel or a double chest.
+        /// Stage later debits/credits against the previous replacement instead of
+        /// reading the unchanged live stack again. The underlying slot is written once.
+        boolean sharedReserve(Container box,BlockPos port,Item item,int delta) {
+            if (box instanceof WorkshopHatch.Joined pair) {
+                if (delta>=0) return false;
+                int tray=pair.tray.countItem(item);
+                for (var c:changes) if (c.box()==pair.tray) {
+                    var old=pair.tray.getItem(c.slot());
+                    if (old.is(item)) tray-=old.getCount();
+                    if (c.replacement().is(item)) tray+=c.replacement().getCount();
+                }
+                int n=Math.min(-delta,tray);
+                return (n==0 || sharedReserve(pair.tray,port,item,-n))
+                        && (delta+n==0 || sharedReserve(pair.crate,port,item,delta+n));
+            }
+            if (box instanceof CompoundContainer && TransportBlockEntity.present(level,port) instanceof Container half) {
+                for (var c:changes) if (c.box() instanceof CompoundContainer pair && pair.contains(half)) {
+                    box=pair; break;
+                }
+            }
+            var plain=item.getDefaultInstance();
+            // Stack outputs into occupied slots before claiming an empty one.
+            for (int pass=0;pass<(delta>0?2:1);pass++) for (int i=0;i<box.getContainerSize();i++) {
+                int idx=-1;
+                for (int j=0;j<changes.size();j++) if (changes.get(j).box()==box && changes.get(j).slot()==i) { idx=j; break; }
+                ItemStack prev=idx<0?box.getItem(i):changes.get(idx).replacement();
+                if (prev.isEmpty() ? delta<0 || pass==0 : pass!=0 || !ItemStack.isSameItemSameComponents(prev,plain)) continue;
+                int count=prev.getCount(); int next=Math.clamp((long)count+delta,0,box.getMaxStackSize(plain));
+                if (next==count) continue;
+                var update=new SlotChange(box,i,plain.copyWithCount(next));
+                if (idx<0) changes.add(update); else changes.set(idx,update);
+                delta-=next-count;
+                if (delta==0) return true;
+            }
+            return false;
+        }
+
         boolean publish(BlockPos machine, Role role, BlockPos port, Item item, int count) {
             var box = WorkshopHatch.output(level, machine, role, port, item, count);
             if (box == null) return false;

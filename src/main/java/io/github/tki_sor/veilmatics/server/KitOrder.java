@@ -122,7 +122,7 @@ public record KitOrder(Item item, int target, int tool) {
             DISPATCH_MAST_ITEM, SAMPLE_TRACK_ITEM, CAPACITOR_TAP_ITEM, INDUCTION_COIL_ITEM,
             // Fold the control conductor into the same requisition as the other sub-cell utilities.
             SIGNAL_WIRE, ASSEMBLY_OUTFEED_ITEM, EXHAUST_DUCT_ITEM,
-            CRUSHER_ROLL_ITEM, RECOVERY_SLUICE_ITEM, SHAFT_ALTERNATOR_ITEM, ROTOR_BED_ITEM, FIELD_COIL_ITEM);
+            CRUSHER_ROLL_ITEM, RECOVERY_SLUICE_ITEM, SHAFT_ALTERNATOR_ITEM, ROTOR_BED_ITEM, FIELD_COIL_ITEM, OPTICAL_SPINDLE_ITEM);
 
     /// These specific pieces of vanilla equipment have their own shop
     /// drawings. A vanilla recipe for the same product is not a request to

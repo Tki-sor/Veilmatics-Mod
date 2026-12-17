@@ -37,7 +37,7 @@ final class FactoryModules implements ModuleRule {
                 || b instanceof RockCondenserBlock || b instanceof MeteredFeederBlock
                 || b instanceof SluiceBlock || b instanceof PoweredMineBlock || b instanceof LodeGaugeBlock
                 || b instanceof AmethystCollectorBlock || b instanceof MineralMillBlock
-                || b instanceof AnnealingRollBlock || b instanceof CoolingHoodBlock || b instanceof DraughtDuctBlock
+                || b instanceof AnnealingRollBlock || b instanceof CoolingHoodBlock || b instanceof DraughtDuctBlock || b instanceof OpticalSpindleBlock
                 || b instanceof AlternatorBlock || b instanceof RotorBedBlock || b instanceof FieldCoilBlock
                 || b instanceof WireMillBlock || b instanceof StripPayoffBlock || b instanceof WindingHeadBlock || b instanceof ToolRackBlock
                 || b instanceof CarbonHeadBlock || b instanceof CastingTroughBlock || b instanceof CastingDiverterBlock
@@ -54,6 +54,7 @@ final class FactoryModules implements ModuleRule {
 
     @Override public BlockState shell(BlockState live) {
         var b = live.getBlock();
+        if (b instanceof OpticalSpindleBlock) return keep(live,OpticalSpindleBlock.IN,OpticalSpindleBlock.OUT);
         if (b instanceof MergeGateBlock) return keep(live, HORIZONTAL_FACING, MergeGateBlock.MODE);
         if (b instanceof SpurArmBlock) return keep(live, HORIZONTAL_FACING, SpurArmBlock.CAM);
         if (b instanceof RollStandBlock) return keep(live, HORIZONTAL_FACING, RollStandBlock.FINISH);
@@ -421,7 +422,8 @@ final class FactoryModules implements ModuleRule {
         if (block instanceof ReturnCasingBlock)
             return ReturnCasingBlock.external(site.level(),site.pos(),site.state(),site::inside)
                     & ~ModuleRule.turn(site.note().number(0),site.rotation());
-        if (block instanceof GlassKilnBlock || block instanceof AnnealingRollBlock || block instanceof CoolingHoodBlock || block instanceof DraughtDuctBlock || block instanceof WindingHeadBlock)
+        if (block instanceof GlassKilnBlock || block instanceof AnnealingRollBlock || block instanceof CoolingHoodBlock
+                || block instanceof DraughtDuctBlock || block instanceof DraftStackBlock || block instanceof WindingHeadBlock)
             return WetBlueprint.crossings(site.level(), site.pos(), site.state(), site.ports(), site::inside);
         if (block instanceof SampleTrackBlock || block instanceof SampleCarouselBlock) {
             int blocked = 0;

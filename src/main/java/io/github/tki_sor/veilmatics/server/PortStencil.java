@@ -77,6 +77,7 @@ public enum PortStencil {
     LATHE("gear_lathe", port(FEED,SOUTH), port(PRODUCT,NORTH), port(POWER,DOWN)),
     SAWMILL("timber_mill", port(FEED,SOUTH), port(PRODUCT,NORTH), port(BYPRODUCT,EAST),
             port(WATER,WEST), port(POWER,DOWN)),
+    OPTICAL_SPINDLE("optical_spindle", port(FEED,UP), port(PRODUCT,DOWN)),
     POLISHER("optical_polisher", port(FEED,SOUTH), port(REAGENT,EAST), port(PRODUCT,NORTH),
             port(WATER,WEST), port(POWER,DOWN)),
     PAN("crystal_pan", port(SHAFT,SOUTH), port(PRODUCT,NORTH), port(POWER,DOWN)),

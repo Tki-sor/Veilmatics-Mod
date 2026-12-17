@@ -5,6 +5,7 @@ import io.github.tki_sor.veilmatics.client.SeatCasting.Piece;
 import io.github.tki_sor.veilmatics.server.CellRackBlock;
 import io.github.tki_sor.veilmatics.server.FinBankBlock;
 import io.github.tki_sor.veilmatics.server.DraftStackBlock;
+import io.github.tki_sor.veilmatics.server.DraughtDuctBlock;
 import io.github.tki_sor.veilmatics.server.MoonCarouselBlock;
 import io.github.tki_sor.veilmatics.server.ReturnCasingBlock;
 import java.util.List;
@@ -46,10 +47,15 @@ final class FittedHousing implements BlockStateModel {
         var blind = List.of(new Piece(4.25f,4.25f,1.58f,7.5f,7.5f,1.13f,IRON,true),
                 new Piece(5.05f,5.05f,1.35f,5.9f,5.9f,.32f,BLACK,false),
                 new Piece(5.95f,7.45f,1.08f,4.1f,1.1f,.33f,BRASS,true));
-        return new FittedHousing(source, foundry, List.of(seam, collar, fins, blind), (state, neighbor, side) -> {
+        var neck = List.of(new Piece(5,5,0,6,6,2.45f,IRON,false),
+                new Piece(4.48f,4.48f,1.10f,7.04f,7.04f,1.02f,BRASS,false),
+                new Piece(3.84f,3.84f,2.08f,8.32f,8.32f,.65f,BLACK,false),
+                new Piece(7.05f,11.5f,1.1f,1.9f,.45f,.78f,BRASS,true));
+        return new FittedHousing(source, foundry, List.of(seam, collar, fins, blind, neck), (state, neighbor, side) -> {
             if (!ReturnCasingBlock.open(state,side)) return 3;
             if (!ReturnCasingBlock.fits(state,neighbor,side)) return -1;
             var block = neighbor.getBlock();
+            if (block instanceof DraughtDuctBlock) return 4;
             return block instanceof ReturnCasingBlock ? 0 : block instanceof FinBankBlock || block instanceof DraftStackBlock ? 2 : 1;
         });
     }

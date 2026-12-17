@@ -16,6 +16,7 @@ import io.github.tki_sor.veilmatics.server.FinBankBlock;
 import io.github.tki_sor.veilmatics.server.HoistFrameBlock;
 import io.github.tki_sor.veilmatics.server.HydroHoistBlock;
 import io.github.tki_sor.veilmatics.server.OpticalPolisherBlock;
+import io.github.tki_sor.veilmatics.server.OpticalSpindleBlock;
 import io.github.tki_sor.veilmatics.server.PlatingBathBlock;
 import io.github.tki_sor.veilmatics.simulation.Coppice;
 import io.github.tki_sor.veilmatics.server.ProcessBuffer;
@@ -147,6 +148,7 @@ final class ResearchScene {
             case "steam_drum" -> new Layout(29, 24, 3, 1, 1, .06f);
             case "crusher_roll" -> new Layout(-32, 39, 2, 1, 2, .1f);
             case "recovery_sluice" -> new Layout(33, 34, 2, 2, 2, .45f);
+            case "optical_spindle" -> new Layout(-22, 42, 2, 1.12f, 2, .08f);
             case "salvage_bench", "ore_crusher" -> new Layout(-34, 30, 1, 1, 1, .08f);
             case "cistern" -> new Layout(-31, 25, 2, 2, 2, .11f);
             case "cistern_valve" -> new Layout(-42, 24, 3, 2, 3, .08f);
@@ -332,6 +334,20 @@ final class ResearchScene {
             }
             case "bucket_dock" -> {
                 new FreightPreview(canvas, icons).water(tick);
+                return;
+            }
+            case "optical_spindle" -> {
+                var head = ContentRegistry.OPTICAL_POLISHER.get().defaultBlockState();
+                var spindle = ContentRegistry.OPTICAL_SPINDLE.get().defaultBlockState();
+                // A connected first station turns the shaft. A separate end
+                // station has its own cuts and a visibly retracted coupling.
+                machine(canvas, head, -.5f, 0, -.5f, tick);
+                machine(canvas, spindle.setValue(OpticalSpindleBlock.IN, Direction.WEST)
+                        .setValue(OpticalSpindleBlock.OUT, Direction.SOUTH).setValue(OpticalSpindleBlock.COUPLED, true),
+                        .5f, 0, -.5f, tick);
+                machine(canvas, spindle.setValue(OpticalSpindleBlock.IN, Direction.NORTH)
+                        .setValue(OpticalSpindleBlock.OUT, Direction.SOUTH).setValue(OpticalSpindleBlock.COUPLED, false),
+                        .5f, 0, .5f, tick + 21);
                 return;
             }
             case "optical_polisher" -> {
@@ -665,6 +681,15 @@ final class ResearchScene {
         var out = canvas.out();
         String machine = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
         switch (machine) {
+            case "optical_spindle" -> {
+                s.facing = state.getValue(OpticalSpindleBlock.IN);
+                s.recipe = state.getValue(OpticalSpindleBlock.COUPLED)
+                        ? OpticalPolisherBlock.CROWN : OpticalPolisherBlock.QUARTZ;
+                float cycle = tick % OpticalPolisherBlock.CYCLE / OpticalPolisherBlock.CYCLE;
+                s.phase = WorkshopMotion.reduced() ? .42f : cycle;
+                s.mark = WorkshopMotion.reduced() ? 0 : Math.clamp((cycle - .91f) / .09f, 0, 1);
+                OpticalSpindleWorks.submit(s, poses, out, camera);
+            }
             case "timber_mill" -> {
                 s.recipe = io.github.tki_sor.veilmatics.server.TimberMillBlock.demonstration(0, name.equals("pulp_screen") ? 1 : 0);
                 s.phase = (tick % 60) / 60;

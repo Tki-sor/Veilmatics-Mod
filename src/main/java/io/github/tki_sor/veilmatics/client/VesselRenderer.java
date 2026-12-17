@@ -15,6 +15,7 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import io.github.tki_sor.veilmatics.server.CrystalRetortBlock;
 import io.github.tki_sor.veilmatics.server.OpticalPolisherBlock;
+import io.github.tki_sor.veilmatics.server.OpticalSpindleBlock;
 import io.github.tki_sor.veilmatics.server.BucketDockBlock;
 import io.github.tki_sor.veilmatics.server.PlatingBathBlock;
 import io.github.tki_sor.veilmatics.server.GlassKilnBlock;
@@ -85,7 +86,7 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         static final int CISTERN = 24, PLATING = 25, COPPICE = 26, KILN = 27, WIRE = 32, MAGNET = 33, GLASS = 34, LATHE = 36, SAWMILL = 37, POLISHER = 38, PAN = 39, BUCKET_DOCK = 40, CASTER = 41, SALVAGE = 43;
         static final int HIDDEN = 0, TANK = 1, BOILER = 2, CELL = 3, ASSEMBLER = 4, FORGE = 5,
                 QUENCH = 6, LADLE = 7, RISER = 8, SOLAR = 9, THERMO = 10, RIFFLE = 11, THROTTLE = 12, DRUM = 13, SWAGE = 14, CRANK = 15, BLAST = 16, INFUSER = 17, EXHAUST = 18, CRUSHER = 21, RETORT = 22, HOIST = 23;
-        static final int CRUSHER_ROLL = 90;
+        static final int CRUSHER_ROLL = 90, OPTICAL_SPINDLE = 91;
         List<BlockPos> beds = List.of();
         int kind;
         @Nullable BlockPos formingEnd;
@@ -378,6 +379,14 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
             BucketWorks.read(entity, state);
             return;
         }
+        if (block.getBlock() instanceof OpticalSpindleBlock) {
+            if (state.blockPos.distToCenterSqr(camera) > 44 * 44) return;
+            state.kind = State.OPTICAL_SPINDLE;
+            state.facing = block.getValue(OpticalSpindleBlock.IN);
+            materialStroke(entity, state, world, partial, PowerWindow.TICKS);
+            OpticalSpindleWorks.read(entity, state);
+            return;
+        }
         if (block.is(ContentRegistry.OPTICAL_POLISHER.get())) {
             if (state.blockPos.distToCenterSqr(camera) > 52 * 52) return;
             state.kind = State.POLISHER;
@@ -626,6 +635,10 @@ public final class VesselRenderer implements BlockEntityRenderer<ProcessBuffer, 
         }
         if (state.kind == State.BUCKET_DOCK) {
             BucketWorks.submit(state, poses, out, camera);
+            return;
+        }
+        if (state.kind == State.OPTICAL_SPINDLE) {
+            OpticalSpindleWorks.submit(state, poses, out, camera);
             return;
         }
         if (state.kind == State.POLISHER) {

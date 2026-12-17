@@ -296,6 +296,12 @@ final class WorkshopHatch {
             if (ports.side(role) != face) return Admission.WRONG_FACE;
             return collect(target, role, stack, role == FUEL ? Math.ceilDiv(size, 4) : size, commit);
         }
+        if (state.getBlock() instanceof OpticalSpindleBlock) {
+            if (face!=ports.side(FEED)) return Admission.WRONG_FACE;
+            if (!stack.is(net.minecraft.world.item.Items.GLASS) && !stack.is(io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.SILICA_PLATE.get()))
+                return Admission.WRONG_RECIPE;
+            return collect(target,FEED,stack,1,commit);
+        }
         if (state.getBlock() instanceof MineralMillBlock mill) {
             var need = mill.reagent();
             if (need != null && stack.is(need.item())) return ports.side(REAGENT) == face
@@ -613,6 +619,7 @@ final class WorkshopHatch {
                 || tank.getBlockState().getBlock() instanceof ElectricWorkshopBlock
                 || tank.getBlockState().getBlock() instanceof WireMillBlock
                 || tank.getBlockState().getBlock() instanceof SwageBlock
+                || tank.getBlockState().getBlock() instanceof OpticalSpindleBlock
                 || tank.getBlockState().getBlock() instanceof AnnealingRollBlock
                 || tank.getBlockState().getBlock() instanceof MineralMillBlock
                 || tank.getBlockState().getBlock() instanceof HydroHoistBlock
@@ -714,6 +721,7 @@ final class WorkshopHatch {
         if (!(owner.getBlockState().getBlock() instanceof MoonInfuserBlock)
                 && !(owner.getBlockState().getBlock() instanceof ElectricWorkshopBlock)
                 && !(owner.getBlockState().getBlock() instanceof SteamGeneratorBlock)
+                && !(owner.getBlockState().getBlock() instanceof OpticalSpindleBlock)
                 && !(owner.getBlockState().getBlock() instanceof AnnealingRollBlock)
                 && !(owner.getBlockState().getBlock() instanceof MineralMillBlock)
                 && !(owner.getBlockState().getBlock() instanceof HydroHoistBlock)

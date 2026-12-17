@@ -27,27 +27,52 @@ public final class AssemblyOutfeedEntity extends BlockEntity {
     private Item icon = Items.AIR;
     private long path, since;
     private int steps;
-    private boolean rolling, fetching;
+    private boolean rolling, fetching, labeledOnly;
 
     public AssemblyOutfeedEntity(BlockPos pos, BlockState state) {
         super(ContentRegistry.ASSEMBLY_SHUTTLE.get(), pos, state);
     }
 
     record Quote(AssemblyOutfeedEntity head, long route, int capacity) {}
-    static @Nullable Quote find(ServerLevel level, JigTableEntity jig, ItemStack product) {
+    record Address(BlockPos head, PalletRackEntity rack, int committed) {}
+    /// A written order may name a warehouse by its real brass label. Never
+    /// guess between two identical addresses or include somebody's locked stock.
+    static @Nullable Address address(ServerLevel level, JigTableEntity jig, Item item) {
+        var reach = reach(level,jig,false);
+        if (reach == null) return null;
+        Address match = null;
+        for (var pos : reach.outlets().keySet()) {
+            if (!(FreightBay.find(level,pos.below()) instanceof PalletRackEntity shelf)
+                    || shelf.tag()!=item || !(level.getBlockEntity(pos) instanceof AssemblyOutfeedEntity head)) continue;
+            if (match != null) return null;
+            int committed = head.cargo.is(item) && head.cargo.isComponentsPatchEmpty() ? head.cargo.getCount() : 0;
+            match = new Address(pos, shelf, committed);
+        }
+        return match;
+    }
+
+    private static @Nullable KitReach reach(ServerLevel level, JigTableEntity jig, boolean running) {
         var table = LocatorTableEntity.aheadOf(level, jig);
         if (table == null) return null;
         var bridge = table.getBlockPos().above();
         var rail = PowerCableBlock.loaded(level, bridge);
-        if (rail == null || level.hasNeighborSignal(bridge)) return null;
-        var reach = table.track(level, rail);
+        if (rail == null || running && level.hasNeighborSignal(bridge)) return null;
+        return table.track(level,rail);
+    }
+    static @Nullable Quote find(ServerLevel level, JigTableEntity jig, ItemStack product) {
+        return find(level,jig,product,null);
+    }
+    static @Nullable Quote find(ServerLevel level, JigTableEntity jig, ItemStack product, @Nullable BlockPos address) {
+        var reach = reach(level,jig,true);
         if (reach == null) return null;
         Quote general = null;
         for (var e : reach.outlets().entrySet()) {
             var pos = e.getKey();
+            if (address!=null && !address.equals(pos)) continue;
             if (!level.isAreaLoaded(pos, 1) || !(level.getBlockEntity(pos) instanceof AssemblyOutfeedEntity head)
                     || !head.cargo.isEmpty() || level.hasNeighborSignal(pos)) continue;
             var crate = FreightBay.find(level, pos.below());
+            if (address!=null && (!(crate instanceof PalletRackEntity rack) || rack.tag()!=product.getItem())) continue;
             int room = crate == null ? 0 : FreightBay.capacity(crate, product);
             if (room == 0) continue;
             if (!clear(level, reach, e.getValue())) continue;
@@ -83,8 +108,9 @@ public final class AssemblyOutfeedEntity extends BlockEntity {
         return common - KitReach.length(lhs ^ rhs);
     }
 
-    void launch(ServerLevel level, long route, ItemStack actual) {
+    void launch(ServerLevel level, long route, ItemStack actual, boolean addressed) {
         cargo = actual;
+        labeledOnly = addressed;
         path = route;
         since = level.getGameTime();
         steps = length();
@@ -139,7 +165,8 @@ public final class AssemblyOutfeedEntity extends BlockEntity {
         if (fetching && steps == 0) return true;
         if (!fetching && steps == n) {
             var box = FreightBay.find(level, worldPosition.below());
-            return box != null && FreightBay.landing(box, cargo) >= 0;
+            return box != null && (!labeledOnly || box instanceof PalletRackEntity rack && rack.tag()==cargo.getItem())
+                    && FreightBay.landing(box, cargo) >= 0;
         }
         int next = steps + (fetching ? -1 : 1);
         BlockPos a = waypoint(steps), b = waypoint(next);
@@ -251,6 +278,7 @@ public final class AssemblyOutfeedEntity extends BlockEntity {
         if (!cargo.isEmpty()) {
             o.store("parcel", ItemStack.OPTIONAL_CODEC, cargo);
             o.putBoolean("fetching", fetching);
+            if (labeledOnly) o.putBoolean("labeled", true);
             o.putLong("rail", path);
             o.putInt("stop", steps);
         }
@@ -280,6 +308,7 @@ public final class AssemblyOutfeedEntity extends BlockEntity {
             since = i.getLongOr("since", 0);
         } else {
             cargo = i.read("parcel", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+            labeledOnly = !cargo.isEmpty() && i.getBooleanOr("labeled", false);
             rolling = false;
         }
     }

@@ -53,6 +53,10 @@ public final class OpticalPolisherBlock extends MineralMillBlock {
         return SHAPES.get(state.getValue(FACING));
     }
 
+    @Override void stroke(ServerLevel level,BlockPos pos,BlockState state,ProcessBuffer tank,MachinePorts ports) {
+        if (!OpticalLine.run(this,level,pos,state,tank,ports)) super.stroke(level,pos,state,tank,ports);
+    }
+
     @Override boolean accepts(Item material) {
         return material == ContentRegistry.SILICA_PLATE.get() || material == Items.GLASS;
     }

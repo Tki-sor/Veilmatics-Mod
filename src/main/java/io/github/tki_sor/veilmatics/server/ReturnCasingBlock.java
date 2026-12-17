@@ -26,6 +26,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 public final class ReturnCasingBlock extends Block implements PowerProbeItem.LocalReadout {
     private static final Direction[] SIDES = Direction.values();
     private static final VoxelShape[] SHAPES = shapes();
+    private static final java.util.Map<Direction,VoxelShape> FLUE_NECKS = Shapes.rotateAll(
+            box(4.48,4.48,0,11.52,11.52,2.74));
     private static final java.util.Map<Direction,VoxelShape> COVERS = Shapes.rotateAll(
             box(4.55,4.55,1.08,11.45,11.45,2.5));
     private static final String CAP = "status.veilmatics.return_casing.";
@@ -57,7 +59,9 @@ public final class ReturnCasingBlock extends Block implements PowerProbeItem.Loc
     static boolean compatible(BlockState other, Direction side) {
         return ExhaustBank.body(other) || other.getBlock() instanceof ImpulseTurbineBlock
                 || FinBankBlock.seated(other,side.getOpposite())
-                || side == Direction.UP && other.getBlock() instanceof DraftStackBlock;
+                || side == Direction.UP && other.getBlock() instanceof DraftStackBlock
+                || other.getBlock() instanceof DraughtDuctBlock
+                        && other.getValue(DraughtDuctBlock.IN) == side.getOpposite();
     }
 
     public static boolean fits(BlockState state, BlockState other, Direction side) {
@@ -90,15 +94,23 @@ public final class ReturnCasingBlock extends Block implements PowerProbeItem.Loc
 
     @Override protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         var cursor = new BlockPos.MutableBlockPos();
-        int mask = 0, caps = 0;
+        int mask = 0, caps = 0, necks = 0;
         for (var side : SIDES) {
-            if (!open(state,side)) caps |= 1 << side.ordinal();
-            else if (fits(state,level.getBlockState(cursor.setWithOffset(pos,side)),side))
-                mask |= 1 << side.ordinal();
+            int bit = 1 << side.ordinal();
+            if (!open(state,side)) {
+                caps |= bit;
+                continue;
+            }
+            var other = level.getBlockState(cursor.setWithOffset(pos,side));
+            if (!fits(state,other,side)) continue;
+            if (other.getBlock() instanceof DraughtDuctBlock) necks |= bit;
+            else mask |= bit;
         }
         var shape = SHAPES[mask];
         for (int flags = caps; flags != 0; flags &= flags-1)
             shape = Shapes.or(shape,COVERS.get(SIDES[Integer.numberOfTrailingZeros(flags)]));
+        for (int flags = necks; flags != 0; flags &= flags-1)
+            shape = Shapes.or(shape,FLUE_NECKS.get(SIDES[Integer.numberOfTrailingZeros(flags)]));
         return shape;
     }
 

@@ -242,6 +242,7 @@ import io.github.tki_sor.veilmatics.server.SaddlePipeBlock;
 import io.github.tki_sor.veilmatics.server.CrystalBedBlock;
 import io.github.tki_sor.veilmatics.server.CrystalRetortBlock;
 import io.github.tki_sor.veilmatics.server.OpticalPolisherBlock;
+import io.github.tki_sor.veilmatics.server.OpticalSpindleBlock;
 import io.github.tki_sor.veilmatics.server.BucketDockBlock;
 import io.github.tki_sor.veilmatics.server.PlatingBathBlock;
 import io.github.tki_sor.veilmatics.server.GlassKilnBlock;
@@ -1055,6 +1056,9 @@ public final class ContentRegistry {
             ITEMS.registerItem("empty_canister", Item::new, p -> p.stacksTo(8));
     public static final DeferredItem<Item> WATER_CANISTER =
             ITEMS.registerItem("water_canister", Item::new, p -> p.stacksTo(1));
+    public static final DeferredBlock<OpticalSpindleBlock> OPTICAL_SPINDLE = BLOCKS.registerBlock(
+            "optical_spindle", OpticalSpindleBlock::new, p -> machine(p).noOcclusion());
+    public static final DeferredItem<BlockItem> OPTICAL_SPINDLE_ITEM = ITEMS.registerSimpleBlockItem(OPTICAL_SPINDLE);
     public static final DeferredBlock<OpticalPolisherBlock> OPTICAL_POLISHER = BLOCKS.registerBlock(
             "optical_polisher", OpticalPolisherBlock::new, p -> machine(p).noOcclusion());
     public static final DeferredItem<BlockItem> OPTICAL_POLISHER_ITEM = ITEMS.registerSimpleBlockItem(OPTICAL_POLISHER);
@@ -1288,7 +1292,7 @@ public final class ContentRegistry {
             ENTITIES.register("process_buffer", () -> new BlockEntityType<>(ProcessBuffer::new,
                     STEAM_GENERATOR.get(), ELECTROLYSIS_CELL.get(), ARCANE_ASSEMBLER.get(), ALLOY_FURNACE.get(), SUNWELL.get(),
                     CHARCOAL_KILN.get(), BLAST_FOUNDRY.get(), HYDRO_HOIST.get(), ORE_CRUSHER.get(), CRUSHER_ROLL.get(), MAGNETIC_SEPARATOR.get(), RIFFLE_TABLE.get(), SWAGE_MILL.get(), WIRE_MILL.get(), IMPULSE_TURBINE.get(), EXHAUST_TURBINE.get(), STEAM_DRUM.get(), STEAM_ENGINE.get(), ROCK_CONDENSER.get(), THERMOPILE.get(), LAVA_LADLE.get(),
-                    OPTICAL_POLISHER.get(), TIMBER_MILL.get(), CRYSTAL_PAN.get(), BUCKET_DOCK.get(), GEAR_LATHE.get(), SALVAGE_BENCH.get(), CONTINUOUS_CASTER.get(), GLASS_KILN.get(), ANNEALING_ROLL.get(), CRYSTAL_RETORT.get(), PLATING_BATH.get(), COPPICE_MILL.get(),
+                    OPTICAL_POLISHER.get(), OPTICAL_SPINDLE.get(), TIMBER_MILL.get(), CRYSTAL_PAN.get(), BUCKET_DOCK.get(), GEAR_LATHE.get(), SALVAGE_BENCH.get(), CONTINUOUS_CASTER.get(), GLASS_KILN.get(), ANNEALING_ROLL.get(), CRYSTAL_RETORT.get(), PLATING_BATH.get(), COPPICE_MILL.get(),
                     SURGE_TANK.get(), RISER_GLASS.get(), CISTERN.get(), MOON_INFUSER.get()));
 
     private static Properties machine(Properties properties) {

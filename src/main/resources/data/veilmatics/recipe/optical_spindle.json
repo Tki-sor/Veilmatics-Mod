@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " Q ",
+    "SBS",
+    "I I"
+  ],
+  "key": {
+    "Q": "veilmatics:silica_plate",
+    "S": "veilmatics:shaft",
+    "B": "veilmatics:precision_bearing",
+    "I": "veilmatics:iron_plate"
+  },
+  "result": {
+    "id": "veilmatics:optical_spindle",
+    "count": 1
+  }
+}

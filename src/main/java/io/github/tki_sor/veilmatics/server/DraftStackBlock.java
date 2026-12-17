@@ -53,7 +53,44 @@ public final class DraftStackBlock extends Block implements PowerProbeItem.Local
     }
 
     private static boolean seat(@Nullable BlockState state) {
-        return state != null && ExhaustBank.body(state) && ReturnCasingBlock.open(state,Direction.UP);
+        if (state == null) return false;
+        if (ExhaustBank.body(state)) return ReturnCasingBlock.open(state,Direction.UP);
+        return state.getBlock() instanceof DraughtDuctBlock && state.getValue(DraughtDuctBlock.OUT)==Direction.UP;
+    }
+
+    /// A fitted duct has one inlet and one outlet. Walk both signatures
+    /// faithfully, never branch through an adjacent hood or use steam pipes.
+    static Column through(ExhaustBank.Site site, BlockPos start, Direction travel) {
+        var at = start;
+        for (int n=0; n<=DraughtDuctBlock.REACH; n++) {
+            var turn = site.read(at);
+            if (turn == null || !site.active(at))
+                return new Column(null,at,0,0,Issue.UNLOADED);
+            if (tube(turn) && travel == Direction.UP) return survey(site,at);
+            if (n == DraughtDuctBlock.REACH || !(turn.getBlock() instanceof DraughtDuctBlock)
+                    || turn.getValue(DraughtDuctBlock.IN) != travel.getOpposite())
+                return new Column(null,at,0,0,Issue.DETACHED);
+            travel = turn.getValue(DraughtDuctBlock.OUT);
+            at = at.relative(travel);
+        }
+        return new Column(null,at,0,0,Issue.DETACHED);
+    }
+
+    private static Issue mounted(ExhaustBank.Site site, BlockPos base) {
+        var at = base.below();
+        var outlet = Direction.UP;
+        for (int steps=0; steps<=DraughtDuctBlock.REACH; steps++) {
+            var part = site.read(at);
+            if (part == null || !site.active(at)) return Issue.UNLOADED;
+            if (ExhaustBank.body(part))
+                return ReturnCasingBlock.open(part,outlet) ? Issue.CLEAR : Issue.DETACHED;
+            if (steps == DraughtDuctBlock.REACH || !(part.getBlock() instanceof DraughtDuctBlock)
+                    || part.getValue(DraughtDuctBlock.OUT) != outlet) return Issue.DETACHED;
+            var from = part.getValue(DraughtDuctBlock.IN);
+            at = at.relative(from);
+            outlet = from.getOpposite();
+        }
+        return Issue.DETACHED;
     }
 
     static BlockState fitted(BlockState state, BlockPos pos, Function<BlockPos,@Nullable BlockState> read) {
@@ -131,7 +168,11 @@ public final class DraftStackBlock extends Block implements PowerProbeItem.Local
         var base = pos;
         for (int i = 0; i < LIMIT && tube(PowerCableBlock.loaded(level,base.below())); i++) base = base.below();
         if (tube(PowerCableBlock.loaded(level,base.below()))) return Component.translatable(KEY+"limit",LIMIT);
-        var column = survey(p -> PowerCableBlock.loaded(level,p),base);
+        ExhaustBank.Site site = p -> PowerCableBlock.loaded(level,p);
+        var ready = mounted(site,base);
+        if (ready != Issue.CLEAR)
+            return Component.translatable(KEY+ready.name().toLowerCase(java.util.Locale.ROOT));
+        var column = survey(site,base);
         return switch (column.issue) {
             case CLEAR -> Component.translatable(KEY+"clear",column.sections,column.vents,
                     EngineeringUnits.power(ExhaustTurbineBlock.outputW(column.vents,column.vents)));

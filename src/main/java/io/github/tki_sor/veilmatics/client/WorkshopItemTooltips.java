@@ -201,7 +201,7 @@ public final class WorkshopItemTooltips {
                 about(ASSEMBLY_GANTRY_ITEM, "mount", "program", "stock", "extend", "restock"),
                 about(KITTING_RAIL_ITEM, "joints", "travel", "shipping"),
                 about(STOCK_GRIP_ITEM, "mount", "stop"),
-                about(ASSEMBLY_OUTFEED_ITEM, "mount", "rack", "order"),
+                about(ASSEMBLY_OUTFEED_ITEM, "mount", "rack", "docket", "order"),
                 about(PREASSEMBLY_HEAD_ITEM, "mount", "parts", "work"),
                 about(PICKER_ARM_ITEM, "stock", "teach", "clear", "work", "rotary"),
                 about(ROTARY_GRIPPER, "straight", "recover"),

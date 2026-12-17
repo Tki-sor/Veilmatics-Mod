@@ -71,6 +71,15 @@ public final class GantryShippingTest {
                 "Prefer the marked rack over a closer general store");
         t.assertTrue(AssemblyOutfeedEntity.find(l,jig,new ItemStack(Items.COPPER_INGOT)).head().getBlockPos().equals(spare),
                 "A different product can use the other branch");
+        // Two shafts belong to the customer before signing; the test jig
+        // still has raw ingredients for exactly one fresh four-piece stroke.
+        marked.setItem(0,new ItemStack(shaft,2)); marked.setChanged();
+        var paper=KitDocketItem.issue(new KitDocketItem.Bill(List.of(new KitOrder(shaft,6))));
+        jig.setSample(l,paper);
+        t.assertTrue(jig.dialGoal()==6 && jig.dialFilled()==2,"Sign for four missing shafts, not six new ones");
+        var jigTag=jig.saveWithoutMetadata(l.registryAccess());
+        jig.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING,l.registryAccess(),jigTag));
+        l.setBlockAndUpdate(die.east(),WORKS_CRATE.get().defaultBlockState().setValue(BarrelBlock.FACING,UP));
         t.succeedWhen(()->{
             long now=l.getGameTime();int got=marked.countItem(shaft);
             var track=((LocatorTableEntity)l.getBlockEntity(bed)).track(l,l.getBlockState(start));
@@ -82,6 +91,13 @@ public final class GantryShippingTest {
                       "The head sends its own parked car; parts wait at the origin");
                 t.assertTrue(AssemblyOutfeedEntity.find(l,jig,new ItemStack(Items.COPPER_INGOT))==null,
                       "Do not launch another car into the same pickup throat");
+                t.assertTrue(((Container)l.getBlockEntity(die.east())).isEmpty(),"A new local box cannot redirect signed freight");
+                l.removeBlock(die.east(),false);
+                jig.setSample(l,paper);
+                t.assertTrue(jig.dialGoal()==6 && jig.dialFilled()==6,
+                        "Second order includes 2 stored shafts and 4 genuinely committed to the car");
+                var old=marked.removeItem(0,2);
+                t.assertTrue(old.is(shaft) && old.getCount()==2,"Remove only the customer's original two shafts");
                 l.removeBlock(s2,false);
                 stage[0]=1;outage[0]=now;
             }
@@ -117,6 +133,8 @@ public final class GantryShippingTest {
             t.assertTrue(stage[0]==4 && got==4 && spareCrate.isEmpty() && endBE.stowed() && !l.getBlockState(end).getValue(AssemblyOutfeedBlock.AWAY),"Await four real shafts in the upstairs crate; stage="+stage[0]);
             t.assertTrue(jig.isEmpty() && EnergyBuffer.storedJ(l,boiler,l.getBlockState(boiler))==28000-JigTableEntity.WORK_J,
                     "Two iron plus copper; one manufacturing stroke and no extra bill");
+            jig.setSample(l,paper,true);
+            t.assertTrue(jig.dialGoal()==6 && jig.dialFilled()==0,"An extra shipment never spends existing stock");
         });
     }
 }

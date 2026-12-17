@@ -58,6 +58,7 @@ public final class JigTableEntity extends AssemblyBed {
     private long token;
     private String project = "";
     private @Nullable Direction replenishing;
+    private @Nullable BlockPos consigned;
     private boolean stockTool, dryPickup;
     // A standard drawing selected in the catalogue keeps its ingredient
     // tags, but is no more replaceable than a hand-laid industrial die.
@@ -164,6 +165,7 @@ public final class JigTableEntity extends AssemblyBed {
         token = 0;
         project = "";
         replenishing = null;
+        consigned = null;
         standardOnly = stockTool = dryPickup = false;
         supply = StudyFeed.OPEN;
     }
@@ -321,7 +323,15 @@ public final class JigTableEntity extends AssemblyBed {
         // bills the recipient for goods already sitting in their warehouse.
         // From this point the ordinary signed receipt tracks every new piece.
         var bay = topic.isEmpty() && !extra ? FreightBay.find(server, worldPosition.relative(side)) : null;
+        var adjacent = PowerCableBlock.loaded(server,worldPosition.relative(side));
+        var address = warehouse==null && topic.isEmpty() && adjacent!=null && adjacent.isAir()
+                ? AssemblyOutfeedEntity.address(server,this,product) : null;
+        consigned = address==null ? null : address.head();
         int before = 0;
+        if (address!=null && !extra) {
+            bay=address.rack();
+            before=Math.min(target,address.committed());
+        }
         if (bay != null) for (int i = 0; i < bay.getContainerSize(); i++) {
             var stack = bay.getItem(i);
             if (stack.is(product) && stack.getComponentsPatch().isEmpty()) before = Math.min(target, before + stack.getCount());
@@ -576,15 +586,16 @@ public final class JigTableEntity extends AssemblyBed {
     }
 
     private boolean route(ServerLevel server, Direction out, ItemStack stack) {
-        return localRoute(server, out, stack) || shipping(server, out, stack) != null;
+        return (consigned==null && localRoute(server, out, stack)) || shipping(server, out, stack) != null;
     }
 
     // A reserved research or replenishment order must reach its nominated
     // endpoint. Ordinary work can leave by rail when the local exit is open.
     private AssemblyOutfeedEntity.@Nullable Quote shipping(ServerLevel server, Direction out, ItemStack stack) {
+        if (replenishing!=null || !project.isEmpty()) return null;
+        if (consigned!=null) return AssemblyOutfeedEntity.find(server,this,stack,consigned);
         var adjacent = PowerCableBlock.loaded(server, worldPosition.relative(out));
-        return replenishing == null && project.isEmpty() && adjacent != null && adjacent.isAir()
-                ? AssemblyOutfeedEntity.find(server, this, stack) : null;
+        return adjacent != null && adjacent.isAir() ? AssemblyOutfeedEntity.find(server, this, stack) : null;
     }
 
     private boolean localRoute(ServerLevel server, Direction out, ItemStack stack) {
@@ -599,6 +610,10 @@ public final class JigTableEntity extends AssemblyBed {
     private void discharge(ServerLevel server, Direction out, @Nullable SampleIntake lab) {
         phase = Phase.BLOCKED;
         int count = releaseLimit();
+        if (consigned!=null) {
+            dispatchRail(server,out,count);
+            return;
+        }
         if (TransportBlockEntity.present(server, worldPosition.relative(out)) instanceof TwinOutfeedEntity tray) {
             if (count < 1 || !tray.admits(server, out.getOpposite())) return;
             count = Math.min(2, count);
@@ -632,17 +647,19 @@ public final class JigTableEntity extends AssemblyBed {
             } else if (!active(server)) Block.popResource(server, worldPosition, one);
             else if (batch.isEmpty()) batch = one;
             else batch.grow(1);
-        } else if (count > 0) {
-            var shipment = shipping(server, out, batch);
-            if (shipment != null) {
-                count = Math.min(count, shipment.capacity());
-                var real = batch.split(count);
-                dispatched(count);
-                phase = Phase.SENT;
-                shipment.head().launch(server, shipment.route(), real);
-                observe(server, count);
-            }
-        }
+        } else dispatchRail(server,out,count);
+    }
+
+    private void dispatchRail(ServerLevel server, Direction out, int count) {
+        if (count < 1) return;
+        var shipment = shipping(server,out,batch);
+        if (shipment == null) return;
+        count = Math.min(count, shipment.capacity());
+        var real = batch.split(count);
+        dispatched(count);
+        phase = Phase.SENT;
+        shipment.head().launch(server, shipment.route(), real, consigned!=null);
+        observe(server, count);
     }
 
     private void turn(ServerLevel server, boolean mayDraw) {
@@ -890,6 +907,7 @@ public final class JigTableEntity extends AssemblyBed {
         }
         if (quota > 0) {
             output.putInt("goal", quota);
+            if (consigned!=null) output.store("gantry_recipient",BlockPos.CODEC,consigned);
             if (token != 0) output.putLong("claim", token);
             if (replenishing != null) {
                 output.store("tidy", Direction.CODEC, replenishing);
@@ -926,6 +944,8 @@ public final class JigTableEntity extends AssemblyBed {
         token = quota > 0 ? input.getLongOr("claim", 0) : 0;
         project = quota > 0 ? input.getStringOr("study", "") : "";
         replenishing = token != 0 && project.isEmpty() ? input.read("tidy", Direction.CODEC).orElse(null) : null;
+        consigned = quota>0 && replenishing==null && project.isEmpty()
+                ? input.read("gantry_recipient",BlockPos.CODEC).orElse(null) : null;
         stockTool = replenishing != null && input.getBooleanOr("stock_tool", false);
         supply = !project.isEmpty() && input.getBooleanOr("settled", false)
                 ? StudyFeed.SETTLED : StudyFeed.read(input.getIntOr("supply", 0));

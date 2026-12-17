@@ -136,8 +136,13 @@ final class ExhaustBank {
                 } else if (!(other.getBlock() instanceof ReturnCasingBlock)) {
                     if (!wheel && FinBankBlock.seated(other, face.getOpposite()) && !radiator(site, p, face))
                         return Stage.LONG;
-                    if (!wheel && face == Direction.UP && other.getBlock() instanceof DraftStackBlock) {
-                        var tower = DraftStackBlock.survey(site,p);
+                    DraftStackBlock.Column tower = null;
+                    if (!wheel && face == Direction.UP && other.getBlock() instanceof DraftStackBlock)
+                        tower = DraftStackBlock.survey(site,p);
+                    else if (!wheel && other.getBlock() instanceof DraughtDuctBlock
+                            && other.getValue(DraughtDuctBlock.IN)==face.getOpposite())
+                        tower = DraftStackBlock.through(site,p,face);
+                    if (tower != null) {
                         if (tower.issue() == DraftStackBlock.Issue.UNLOADED) return Stage.COLD;
                         stackParts += tower.sections();
                         if (tower.issue() == DraftStackBlock.Issue.LIMIT || stackParts + fins.size() > PART_LIMIT)

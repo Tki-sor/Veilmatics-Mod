@@ -868,6 +868,7 @@
       "cycles": 4,
       "unlocks": [
         "optical_polisher",
+        "optical_spindle",
         "lens_blank"
       ]
     },

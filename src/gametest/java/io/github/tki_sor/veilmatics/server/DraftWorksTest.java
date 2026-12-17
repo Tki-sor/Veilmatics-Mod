@@ -131,6 +131,40 @@ public final class DraftWorksTest {
             t.assertValueEqual(assembly.joules(),3*ExhaustTurbineBlock.RECOVERED_J/2,"no second fuel is used for recovery");
             t.assertTrue(level.getBlockState(worldBase.above(2)).getValue(DraftStackBlock.DRAFT),"only physical exhaust mouth warms");
             t.assertTrue(!level.getBlockState(worldBase).getValue(DraftStackBlock.DRAFT),"the lower cap is absent and dark");
+        }).thenExecuteAfter(12, () -> {
+            for (int y=0;y<=2;y++) t.setBlock(base.above(y),Blocks.AIR);
+            var flue = EXHAUST_DUCT.get().defaultBlockState();
+            var corner = flue.setValue(DraughtDuctBlock.IN,DOWN).setValue(DraughtDuctBlock.OUT,NORTH);
+            var length = flue.setValue(DraughtDuctBlock.IN,SOUTH).setValue(DraughtDuctBlock.OUT,NORTH);
+            var rise = flue.setValue(DraughtDuctBlock.IN,SOUTH).setValue(DraughtDuctBlock.OUT,UP);
+            t.setBlock(base,corner);
+            t.setBlock(base.north(),length);
+            t.setBlock(base.north(2),rise);
+            t.setBlock(base.above(),Blocks.STONE);
+            t.setBlock(base.north().above(),Blocks.STONE);
+            var foot = base.north(2).above();
+            for (int y=0;y<=2;y++)
+                t.setBlock(foot.above(y),DraftStackBlock.fitted(start,t.absolutePos(foot.above(y)),level::getBlockState));
+            var vent = t.absolutePos(foot.above(2));
+            t.assertTrue(level.getBlockState(t.absolutePos(foot)).getValue(DraftStackBlock.ROOT),"offset riser is physically seated");
+            t.assertValueEqual(ExhaustBank.inspect(level,worldHub).ratedW(),4000,"divert the stack around a solid mezzanine");
+            var ductTop=t.absolutePos(base.north(2));
+            var stackFoot=t.absolutePos(foot);
+            t.assertTrue((WetBlueprint.crossings(level,ductTop,rise,null,p->false)&ModuleRule.bit(UP))!=0
+                    && (WetBlueprint.crossings(level,stackFoot,level.getBlockState(stackFoot),null,p->false)
+                        &ModuleRule.bit(DOWN))!=0,
+                    "a blueprint detects both ends of a foreign vent instead of joining silently");
+            t.setBlock(base.north(),length.setValue(DraughtDuctBlock.OUT,WEST));
+            t.assertValueEqual(ExhaustBank.inspect(level,worldHub).ratedW(),0,"misdirected duct can't borrow the other outlet");
+            t.setBlock(base.north(),length);
+            t.setBlock(foot.above(3),Blocks.STONE);
+            t.assertValueEqual(ExhaustBank.inspect(level,worldHub).ratedW(),0,"blocking the remote mouth shuts down recovery");
+            t.setBlock(foot.above(3),Blocks.AIR);
+            int before = assembly.joules();
+            t.assertValueEqual(IMPULSE_TURBINE.get().generate(level,lowHead,head,NORTH,4000,true,true),
+                    4000,"continued paid production with the actual diverted stack");
+            t.assertValueEqual(assembly.joules(),before+ExhaustTurbineBlock.RECOVERED_J,"no second charge or fake cooling");
+            t.assertTrue(level.getBlockState(vent).getValue(DraftStackBlock.DRAFT),"the distant, mated outlet carries the pulse");
         }).thenSucceed();
     }
 }

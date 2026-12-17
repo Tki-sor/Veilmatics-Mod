@@ -16,7 +16,7 @@ ELECTRIC = ("steam_generator", "power_cable", "electrolysis_cell", "arcane_assem
 EARLY_BLOCKS = ("sluice", "moon_infuser", "moon_resonator", "alloy_furnace", "mechanical_press", "shaft",
                 "water_wheel", "belt", "chute", "mechanical_lift", "splitter", *ELECTRIC)
 CRAFTED_BLOCKS = (*EARLY_BLOCKS, "power_disconnect", "feeder_governor", "thermal_breaker", "demand_watch", "wire_bridge", "supply_yoke", "span_mast", "line_winding", "gravity_winch", "weight_frame",
-           "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "moon_carousel", "dusk_glass", "powered_mine", "lode_gauge", "ore_crusher", "crusher_roll", "recovery_sluice", "magnetic_separator", "timber_mill", "crystal_pan", "optical_polisher", "pulp_screen", "gear_lathe", "indexing_head", "glass_kiln", "annealing_roll", "cooling_hood", "exhaust_duct", "cistern", "cistern_valve", "hydro_hoist", "hoist_frame", "return_tray", "hoist_balance", "power_accumulator", "tally_counter", "split_yoke", "flow_vane", "flow_plotter", "equalizing_valve", "stock_sensor", "continuous_caster", "chill_roll", "casting_trough", "casting_diverter", "salvage_bench", "carbon_head", "capacitor_bank", "capacitor_tap", "surplus_coil", "fuel_balancer", "moon_cell_generator",
+           "sunwell", "sun_riser", "sun_crown", "heliostat", "moon_lens", "moon_carousel", "dusk_glass", "powered_mine", "lode_gauge", "ore_crusher", "crusher_roll", "recovery_sluice", "magnetic_separator", "timber_mill", "crystal_pan", "optical_polisher", "optical_spindle", "pulp_screen", "gear_lathe", "indexing_head", "glass_kiln", "annealing_roll", "cooling_hood", "exhaust_duct", "cistern", "cistern_valve", "hydro_hoist", "hoist_frame", "return_tray", "hoist_balance", "power_accumulator", "tally_counter", "split_yoke", "flow_vane", "flow_plotter", "equalizing_valve", "stock_sensor", "continuous_caster", "chill_roll", "casting_trough", "casting_diverter", "salvage_bench", "carbon_head", "capacitor_bank", "capacitor_tap", "surplus_coil", "fuel_balancer", "moon_cell_generator",
           "metered_feeder", "electric_motor", "impulse_turbine", "exhaust_turbine", "return_casing", "draft_stack", "blast_foundry", "blast_section", "blast_stove", "induction_coil", "charcoal_kiln", "kiln_chamber", "wire_mill", "winding_head", "strip_payoff", "shaft_alternator", "rotor_bed", "field_coil", "steam_duct", "steam_drum", "steam_engine", "flywheel_starter", "amethyst_collector", "river_pump", "rock_condenser", "heat_bridge", "recuperator", "wet_tower", "spill_weir", "head_runner",
           "ridge_turbine", "foldwing_turbine", "shaft_clutch", "shaft_elbow", "shaft_fork", "fluid_pipe", "saddle_pipe", "surge_tank", "riser_glass", "rain_crown", "rain_trough",
           "crystal_retort", "crystal_bed", "plating_bath", "coppice_mill", "coppice_bed", "reflux_still", "wash_gallery", "makeup_valve",
@@ -513,6 +513,11 @@ def check_blockstates():
                  else rotation("glass_kiln_riser" if throat==4 else "glass_kiln_chute"))
         return [rotation("glass_kiln_body",y=90*front), fitting]
     compare("glass_kiln",kiln,facing=DIRECTIONS,throat=tuple(range(6)))
+    compare("optical_spindle",lambda intake,facing,coupled: [
+        rotation("optical_spindle",y=90*DIRECTIONS.index(intake)),
+        rotation("optical_spindle_intake",y=90*DIRECTIONS.index(intake)),
+        rotation("optical_spindle_coupled" if coupled else "optical_spindle_terminal",y=90*DIRECTIONS.index(facing))],
+        intake=DIRECTIONS,facing=DIRECTIONS,coupled=boolean)
     horizontal("optical_polisher", lambda: ["optical_polisher"])
     horizontal("bucket_dock", lambda: ["bucket_dock"])
     horizontal("annealing_roll", lambda apron, hood: ["annealing_roll" + ("", "_left", "_right")[apron]]
@@ -1643,6 +1648,7 @@ def check_recipes(client_files):
         "casing_press": Counter({"veilmatics:mechanical_press": 1, "veilmatics:steel_gear": 1, "veilmatics:power_probe": 1}),
         "roll_stand": Counter({"veilmatics:electric_motor": 1, "veilmatics:shaft": 2,
                                "veilmatics:steel_plate": 2, "minecraft:copper_ingot": 2}),
+        "optical_spindle": Counter({"veilmatics:silica_plate":1,"veilmatics:shaft":2,"veilmatics:precision_bearing":1,"veilmatics:iron_plate":2}),
         "optical_polisher": Counter({"minecraft:glass": 2, "veilmatics:precision_bearing": 1,
                                      "veilmatics:shaft": 2, "veilmatics:machine_casing": 1,
                                      "veilmatics:power_cable": 1, "veilmatics:control_circuit": 1,
