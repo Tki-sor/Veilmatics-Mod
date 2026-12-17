@@ -42,6 +42,9 @@ final class DemandPlate extends ProcessPlate {
     private static final int TRIP = 0xffbc3a20, TEAL = 0xff18685e, WALNUT = 0xff593723;
     private static final Component[] PINS = {Component.literal("2"), Component.literal("4"),
             Component.literal("6"), Component.literal("8")};
+    private static final Component[] CAP_PINS = {Component.literal("10"), Component.literal("25"),
+            Component.literal("50"), Component.literal("75")};
+    private static final Component RESERVE = text("grid.reserve_outage");
     private static final Component[] PAPER_LABEL = {text("grid.tool"), text("grid.depot"),
             text("grid.site"), text("grid.sketch")};
     private static final int LENGTH = DemandTape.LIMIT * DemandTape.PERIOD;
@@ -55,6 +58,7 @@ final class DemandPlate extends ProcessPlate {
     };
     private ItemStack impression = ItemStack.EMPTY;
     private int reading = -1, red = -1;
+    private boolean stored;
     private Component current = Component.empty(), mark = Component.empty();
 
     DemandPlate(MachineRecipe recipe) {
@@ -110,7 +114,25 @@ final class DemandPlate extends ProcessPlate {
     }
 
     private static Component label(DemandTrial p) {
+        if (p.reserve() && !p.sketch() && !p.onSite()) return RESERVE;
         return PAPER_LABEL[p.sketch() ? 3 : p.onSite() ? 2 : p.charging() ? 1 : 0];
+    }
+
+    private static String units(DemandTrial p, int raw) {
+        return p.reserve() ? DemandWatch.percent(raw) + "%" : EngineeringUnits.power(raw);
+    }
+
+    private static void ordinate(ITooltipBuilder tip, DemandTrial p, int beat) {
+        tip.add(text("grid.load_line", units(p, p.demand(beat))));
+        if (p.reserve()) tip.add(text("grid.reserve_goal", EngineeringUnits.energy(p.storedJ(beat)),
+                EngineeringUnits.energy(p.goalJ())));
+    }
+
+    private static void thresholds(ITooltipBuilder tip, DemandTrial p, int key) {
+        int w = DemandWatch.threshold(key, p.reserve());
+        tip.add(text(p.reserve() ? "grid.reserve_low" : "grid.load_drop", units(p, w)));
+        int off = w + (p.reserve() ? DemandWatch.MAX / 10 : -DemandWatch.MAX / 8);
+        tip.add(text(p.reserve() ? "grid.reserve_recover" : "grid.load_lift", units(p, off)));
     }
 
     @Override int keyAt(double x, double y) {
@@ -167,12 +189,16 @@ final class DemandPlate extends ProcessPlate {
         float phase = frame.phase();
         int selected = p.beat(phase);
         int power = p.demand(selected);
+        if (stored != p.reserve()) {
+            stored = p.reserve();
+            reading = red = -1;
+        }
         if (reading != power) {
-            current = Component.literal(EngineeringUnits.power(power));
+            current = Component.literal(units(p, power));
             reading = power;
         }
         if (red != p.threshold()) {
-            mark = Component.literal(EngineeringUnits.power(p.threshold()));
+            mark = Component.literal(units(p, p.threshold()));
             red = p.threshold();
         }
         ProcessArt.text(g, label(p), 44, 25, 42, overKey(SOURCE) ? TRIP : WALNUT);
@@ -188,7 +214,11 @@ final class DemandPlate extends ProcessPlate {
             if (p.output(j)) g.fill(a, 80, b, 83, TRIP);
             if (p.original(j)) g.fill(a, 85, b, 88, WALNUT);
         }
-        int m = 77 - 10*p.mark();
+        int m = 77 - 40*p.threshold()/DemandWatch.MAX;
+        if (stored) {
+            // The return contact closes ten percentage points above the trip.
+            for (int i = LEFT; i < LEFT + WIDTH; i += 5) g.fill(i, m-4, i+3, m-3, WALNUT);
+        }
         g.fill(LEFT-1, m, LEFT+WIDTH+1, m+1, TRIP);
         g.fill(111, m-1, 115, m+2, TRIP);
         int x = LEFT + Math.round(phase*WIDTH);
@@ -212,7 +242,7 @@ final class DemandPlate extends ProcessPlate {
                 g.fill(sx+1, 101, sx+16, 116, 0xff9c3e29);
                 g.fill(sx+3, 114, sx+14, 115, GOLD);
             }
-            ProcessArt.text(g, PINS[i], sx+8, 103, 13, overKey(i+1) ? GOLD : latched ? PAPER : SILVER);
+            ProcessArt.text(g, stored ? CAP_PINS[i] : PINS[i], sx+8, 103, 13, overKey(i+1) ? GOLD : latched ? PAPER : SILVER);
         }
     }
 
@@ -222,7 +252,7 @@ final class DemandPlate extends ProcessPlate {
 
     @Override void describePosition(ITooltipBuilder tip, double phase) {
         var p = spool();
-        tip.add(text("grid.load_line", EngineeringUnits.power(p.demand(p.beat(phase)))));
+        ordinate(tip, p, p.beat(phase));
         tip.add(text("grid.load_track"));
     }
 
@@ -234,21 +264,18 @@ final class DemandPlate extends ProcessPlate {
             tip.add(text("grid.load_source"));
         } else if (key == RESTORE) tip.add(text("grid.load_restore"));
         else if (key >= 1) {
-            int w = key * DemandWatch.MAX / 4;
-            tip.add(text("grid.load_drop", EngineeringUnits.power(w)));
-            tip.add(text("grid.load_lift", EngineeringUnits.power(w - DemandWatch.MAX/8)));
+            thresholds(tip, p, key);
         } else if (regulator(x,y)) {
             int i = p.beat(STRIP.fraction(x,y));
-            tip.add(text("grid.load_line", EngineeringUnits.power(p.demand(i))));
-            if (p.changed(i)) tip.add(text("grid.load_previous", EngineeringUnits.power(p.previous(i))));
-            tip.add(text("grid.load_paint", EngineeringUnits.power(value(y))));
+            ordinate(tip, p, i);
+            if (p.changed(i)) tip.add(text("grid.load_previous", units(p, p.previous(i))));
+            tip.add(text(p.reserve() ? "grid.reserve_paint" : "grid.load_paint", units(p, value(y))));
         } else if (x >= 123 && y >= 64) {
             tip.add(stage(preview().frame(now()).phase()));
             describeMode(tip, upgraded(), rates());
         } else if (x >= 123 || x >= 71 && y < 35) {
-            tip.add(text("grid.load_original", EngineeringUnits.power(p.originalThreshold())));
-            tip.add(text("grid.load_drop", EngineeringUnits.power(p.threshold())));
-            tip.add(text("grid.load_lift", EngineeringUnits.power(p.threshold() - DemandWatch.MAX/8)));
+            tip.add(text("grid.load_original", units(p, p.originalThreshold())));
+            thresholds(tip, p, p.mark());
         }
     }
 }

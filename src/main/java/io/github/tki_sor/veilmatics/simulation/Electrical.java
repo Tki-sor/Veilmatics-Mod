@@ -12,6 +12,7 @@ public final class Electrical {
     public static final int CELL_BATCH_J = 5 * STORAGE_STEP_J;
     public static final int CELL_W = CABLE_W;
     public static final int ACCUMULATOR_J = 8 * STORAGE_STEP_J;
+    public static final int CAPACITOR_LIMIT = 16;
     public static final int CHARGE_W = 4_000;
     public static final int DISCHARGE_W = CABLE_W;
     public static final int ELECTROLYSIS_J = STORAGE_STEP_J;

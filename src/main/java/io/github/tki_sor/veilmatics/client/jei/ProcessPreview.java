@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.client.jei;
 
 import io.github.tki_sor.veilmatics.client.DispatchSurvey;
+import io.github.tki_sor.veilmatics.client.StockSurvey;
 import io.github.tki_sor.veilmatics.server.ShiftCardItem;
 import io.github.tki_sor.veilmatics.simulation.CanopyTrial;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
@@ -21,6 +22,7 @@ final class ProcessPreview {
     @Nullable OutfeedTrial outfeed;
     @Nullable SpurTrial diverter;
     DispatchSurvey.@Nullable Run freight;
+    StockSurvey.@Nullable Count order;
     // Preserve the opening survey across JEI back/forward independently
     // of the operator's disposable plan.
     CanopyTrial.@Nullable Settings roofAtOpen, rainPlan;

@@ -31,7 +31,8 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 public record KitQuote(int menuId, KitDocketItem.Bill bill, List<Formula> formulas,
                        List<Cut> tools) implements CustomPacketPayload {
     private static final String CHANNEL = "kit_estimate";
-    private static final int ALTERNATIVES = 64, AREA = 9, TOOLS = 32;
+    static final int ALTERNATIVES = 64;
+    private static final int AREA = 9, TOOLS = 32;
     public static final Type<KitQuote> TYPE = new Type<>(Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, CHANNEL));
     private static final StreamCodec<RegistryFriendlyByteBuf, Item> ITEM = ByteBufCodecs.registry(Registries.ITEM);
     private static final StreamCodec<RegistryFriendlyByteBuf, KitQuote> CODEC =
@@ -61,18 +62,18 @@ public record KitQuote(int menuId, KitDocketItem.Bill bill, List<Formula> formul
                 if (ingredient == null) continue;
                 var kinds = ingredient.items().limit(ALTERNATIVES + 1L).map(h -> h.value())
                         .distinct().sorted(Comparator.comparingInt(BuiltInRegistries.ITEM::getId)).toList();
-                if (kinds.isEmpty() || kinds.size() > ALTERNATIVES) return ABSENT;
+                if (kinds.isEmpty() || kinds.size() > ALTERNATIVES || kinds.contains(Items.AIR)) return ABSENT;
                 cells.add(new Choice(kinds));
             }
-            return new Formula(sheet.result(), cells);
+            return cells.isEmpty() ? ABSENT : new Formula(sheet.result(), cells);
         }
     }
 
-    /// One fixed cut per reachable blank. In an empty shop, prefer the same
+    /// One cut per reachable blank. In an empty shop, prefer the same
     /// drawing the overhead head tries first. Ignore variable/tagged inputs
     /// on the main sheet: replacing an entire tag by one part would turn a
     /// choice into an obligation. Counts on the docket never drive traversal.
-    public record Cut(Item product, int yield, List<Item> blanks) {
+    public record Cut(Item product, int yield, List<Choice> blanks) {
         public Cut { blanks = List.copyOf(blanks); }
     }
 
@@ -89,19 +90,20 @@ public record KitQuote(int menuId, KitDocketItem.Bill bill, List<Formula> formul
             var drawings = PreassemblyPlan.drawings(level, part);
             if (drawings.isEmpty()) continue;
             var die = drawings.getFirst();
-            var blanks = new ArrayList<Item>();
-            for (int i = 0; i < AREA; i++) if (!die.empty(i)) blanks.add(die.icon(i));
+            var blanks = new ArrayList<Choice>();
+            for (int i = 0; i < AREA; i++) if (!die.empty(i)) blanks.add(new Choice(die.choices(i)));
             if (blanks.isEmpty() || die.amount() > 64) continue;
             table.add(new Cut(part, die.amount(), blanks));
             if (table.size() > TOOLS) return List.of();
-            pending.addAll(blanks);
+            for (var cell : blanks)
+                if (cell.alternatives().size() == 1) pending.add(cell.alternatives().getFirst());
         }
         table.sort(Comparator.comparingInt((Cut cut) -> PreassemblyPlan.rank(cut.product())).reversed());
         return List.copyOf(table);
     }
 
     @SubscribeEvent public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("2")
+        event.registrar("3")
                 .playToServer(Ask.TYPE, StreamCodec.composite(ByteBufCodecs.VAR_INT,
                         Ask::menuId, KitDocketItem.Bill.STREAM, Ask::bill, Ask::new), (query, context) -> {
                     if (context.player() instanceof ServerPlayer worker
@@ -123,19 +125,37 @@ public record KitQuote(int menuId, KitDocketItem.Bill bill, List<Formula> formul
         for (var formula : formulas) {
             buffer.writeByte(formula.yield());
             if (formula.yield() == 0) continue;
-            buffer.writeByte(formula.input().size());
-            for (var cell : formula.input()) {
-                buffer.writeByte(cell.alternatives().size());
-                for (var part : cell.alternatives()) ITEM.encode(buffer, part);
-            }
+            writeCells(buffer, formula.input());
         }
         buffer.writeByte(tools.size());
         for (var cut : tools) {
             ITEM.encode(buffer, cut.product());
             buffer.writeByte(cut.yield());
-            buffer.writeByte(cut.blanks().size());
-            for (var blank : cut.blanks()) ITEM.encode(buffer, blank);
+            writeCells(buffer, cut.blanks());
         }
+    }
+
+    private static void writeCells(RegistryFriendlyByteBuf buffer, List<Choice> cells) {
+        buffer.writeByte(cells.size());
+        for (var cell : cells) {
+            buffer.writeByte(cell.alternatives().size());
+            for (var part : cell.alternatives()) ITEM.encode(buffer, part);
+        }
+    }
+
+    private static List<Choice> readCells(RegistryFriendlyByteBuf buffer, int tier) {
+        var cells = new ArrayList<Choice>();
+        for (int n = bounded(buffer, 1, AREA); n > 0; n--) {
+            var alternatives = new ArrayList<Item>();
+            for (int t = bounded(buffer, 1, ALTERNATIVES); t > 0; t--) {
+                var item = ITEM.decode(buffer);
+                if (item == Items.AIR || PreassemblyPlan.rank(item) >= tier)
+                    throw new DecoderException("Invalid workbench ingredient");
+                alternatives.add(item);
+            }
+            cells.add(new Choice(alternatives));
+        }
+        return cells;
     }
 
     private static int bounded(RegistryFriendlyByteBuf buffer, int min, int max) {
@@ -154,13 +174,7 @@ public record KitQuote(int menuId, KitDocketItem.Bill bill, List<Formula> formul
                 formulas.add(Formula.ABSENT);
                 continue;
             }
-            var cells = new ArrayList<Choice>();
-            for (int n = bounded(buffer, 1, AREA); n > 0; n--) {
-                var alternatives = new ArrayList<Item>();
-                for (int t = bounded(buffer, 1, ALTERNATIVES); t > 0; t--) alternatives.add(ITEM.decode(buffer));
-                cells.add(new Choice(alternatives));
-            }
-            formulas.add(new Formula(size, cells));
+            formulas.add(new Formula(size, readCells(buffer, Integer.MAX_VALUE)));
         }
         var tools = new ArrayList<Cut>();
         int previous = Integer.MAX_VALUE;
@@ -170,14 +184,7 @@ public record KitQuote(int menuId, KitDocketItem.Bill bill, List<Formula> formul
             if (tier <= 0 || tier >= previous) throw new DecoderException("Invalid overhead tool order");
             previous = tier;
             int output = bounded(buffer, 1, 64);
-            var blanks = new ArrayList<Item>();
-            for (int q = bounded(buffer, 1, AREA); q > 0; --q) {
-                var item = ITEM.decode(buffer);
-                if (item == Items.AIR || PreassemblyPlan.rank(item) >= tier)
-                    throw new DecoderException("Invalid overhead ingredient");
-                blanks.add(item);
-            }
-            tools.add(new Cut(part, output, blanks));
+            tools.add(new Cut(part, output, readCells(buffer, tier)));
         }
         return new KitQuote(id, bill, List.copyOf(formulas), List.copyOf(tools));
     }

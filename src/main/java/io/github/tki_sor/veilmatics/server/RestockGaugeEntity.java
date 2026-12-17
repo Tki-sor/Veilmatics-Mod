@@ -30,6 +30,7 @@ public final class RestockGaugeEntity extends BlockEntity {
     private int goal = 1;
     private int settled;
     private int inbound;
+    private int received, due;
     private boolean stopped;
     private boolean linked;
 
@@ -42,6 +43,8 @@ public final class RestockGaugeEntity extends BlockEntity {
     public int goal() { return goal; }
     public int signal() { return settled; }
     public int inbound() { return inbound; }
+    public int received() { return received; }
+    public int due() { return due; }
     public boolean stopped() { return stopped; }
     public boolean linked() { return linked; }
 
@@ -130,14 +133,21 @@ public final class RestockGaugeEntity extends BlockEntity {
         var crate = item == Items.AIR ? null : bin(level);
         boolean connected = crate != null;
         int have = connected ? count(crate, item) : 0;
-        int due = connected ? expected(level, have) : 0;
-        boolean brake = connected && (!active(level) || due < 0);
+        int onRoad = connected ? expected(level, have) : 0;
+        boolean brake = connected && (!active(level) || onRoad < 0);
         int actual = have == 0 ? 0 : Math.max(1, Math.min(have, goal) * 15 / goal);
-        int transit = Math.clamp(Math.ceilDiv(Math.max(0, due) * 15, goal), 0, 15 - actual);
+        int transit = Math.clamp(Math.ceilDiv(Math.max(0, onRoad) * 15, goal), 0, 15 - actual);
         var shell = getBlockState();
         if (item != Items.AIR)
             level.scheduleTick(worldPosition, shell.getBlock(), 12 + Math.floorMod(worldPosition.hashCode(), 5));
-        if (!force && linked == connected && stopped == brake && settled == actual && inbound == transit) return;
+        // Public order only, never expose the size of a surplus. Deliver a
+        // clipped count in the existing low-rate display update; one gauge
+        // step can contain several items on the larger settings.
+        int here = Math.min(have, goal), moving = Math.clamp(onRoad, 0, goal - here);
+        if (!force && linked == connected && stopped == brake && settled == actual && inbound == transit
+                && here == received && moving == due) return;
+        received = here;
+        due = moving;
         boolean notify = settled != actual;
         linked = connected;
         stopped = brake;
@@ -158,6 +168,7 @@ public final class RestockGaugeEntity extends BlockEntity {
         tag.putInt("goal", goal);
         tag.putInt("signal", settled);
         tag.putInt("road", inbound);
+        tag.putShort("load", (short) (received | due << 7));
         tag.putBoolean("paused", stopped);
         tag.putBoolean("linked", linked);
         return tag;
@@ -175,6 +186,9 @@ public final class RestockGaugeEntity extends BlockEntity {
         goal = Math.clamp(in.getIntOr("goal", 1), 1, LIMIT);
         settled = Math.clamp(in.getIntOr("signal", 0), 0, 15);
         inbound = Math.clamp(in.getIntOr("road", 0), 0, 15 - settled);
+        int load = in.getShortOr("load", (short) 0);
+        received = Math.min(load & 127, goal);
+        due = Math.clamp(load >> 7, 0, goal - received);
         stopped = in.getBooleanOr("paused", false);
         linked = in.getBooleanOr("linked", false);
     }

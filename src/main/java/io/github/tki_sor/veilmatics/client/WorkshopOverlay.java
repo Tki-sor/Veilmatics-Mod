@@ -146,6 +146,8 @@ public final class WorkshopOverlay {
                 EqualizerGuide.draft(first);
                 if (first.status() == WorkshopPlan.Status.READY && first.state().is(ContentRegistry.FREIGHT_DISPATCHER.get()))
                     DispatchSurvey.draw(level, first.pos(), first.state(), false);
+                if (first.status() == WorkshopPlan.Status.READY && first.state().is(ContentRegistry.RESTOCK_GAUGE.get()))
+                    StockSurvey.draw(level, first.pos(), first.state(), false);
             }
         }
     }

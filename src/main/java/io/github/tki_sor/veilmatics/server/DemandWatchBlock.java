@@ -117,13 +117,15 @@ public final class DemandWatchBlock extends Block implements EntityBlock, PowerP
         if (!(player instanceof ServerPlayer viewer) || !MachinePorts.permitted(viewer, server, pos)
                 || !level.isAreaLoaded(pos, 2)
                 || !(TransportBlockEntity.present(server, pos) instanceof DemandDial dial)) return InteractionResult.FAIL;
-        if (DemandDial.storage(PowerCableBlock.loaded(server, pos.below()))) {
-            viewer.sendOverlayMessage(Component.translatable(KEY + "cable_only"));
-            return InteractionResult.SUCCESS;
-        }
         var sheet = viewer.getItemInHand(hand);
         var traced = DemandSlipItem.read(sheet);
         if (traced != null) {
+            var support = PowerCableBlock.loaded(server, pos.below());
+            if (support == null || (traced.reserve() ? !DemandDial.storage(support)
+                    : !PowerCableBlock.isConductor(support))) {
+                viewer.sendOverlayMessage(Component.translatable(KEY + (traced.reserve() ? "storage_only" : "cable_only")));
+                return InteractionResult.SUCCESS;
+            }
             // Never import a synthetic output state or a foreign peak.
             dial.setNotch(server, traced.pin());
             viewer.sendOverlayMessage(readStatus(server, pos, state));

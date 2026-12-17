@@ -12,6 +12,7 @@ import com.mojang.authlib.GameProfile;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.simulation.Electrical;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -60,6 +61,7 @@ public final class DieTicketTest {
 
     private static final Identifier COPY = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_copy_stock");
 
+    private static final Identifier WOOD = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_timber_stock");
     private static final Identifier CART = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_carriage_works");
     private static final Identifier TRACK = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_track_shop");
 
@@ -79,11 +81,12 @@ public final class DieTicketTest {
             registry.register(COPY, DieTicketTest::copyStock);
             registry.register(TRACK, DieTicketTest::railway);
             registry.register(CART, DieTicketTest::carriage);
+            registry.register(WOOD, DieTicketTest::timber);
         });
     }
 
     @SubscribeEvent public static void tests(RegisterGameTestsEvent event) {
-        for (var id : List.of(ID, RACE, DIE, CALL, RAW, LATE, LOOP, TWIN, SAG, COPY, TRACK, CART)) {
+        for (var id : List.of(ID, RACE, DIE, CALL, RAW, LATE, LOOP, TWIN, SAG, COPY, TRACK, CART, WOOD)) {
             var data = new TestData<>(event.registerEnvironment(id),
                     Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test"), id == RAW ? 400 : 260, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
@@ -450,6 +453,47 @@ public final class DieTicketTest {
         var store = t.getBlockEntity(bed.west(), BarrelBlockEntity.class);
         var out = t.getBlockEntity(jig.east(), BarrelBlockEntity.class);
         return new Shop(bed, jig, head, power, store, out);
+    }
+
+    /// A supplier and the sawyer agree on the two sleepers: do not request
+    /// oak planks, a third board, or the four rails the shop can make itself.
+    private static void timber(GameTestHelper t) {
+        var level = t.getLevel();
+        var shop = shop(t);
+        var store = shop.store();
+        var bed = shop.bed();
+        var post = bed.west().above();
+        t.setBlock(post, KitTrussBlock.frame(level, t.absolutePos(post), PREASSEMBLY_HEAD.get().defaultBlockState()));
+        var drum = t.getBlockEntity(shop.head(), DieDrumEntity.class);
+        store.setItem(0, new ItemStack(STEEL_PLATE.get(), 4));
+        store.setItem(1, new ItemStack(Items.CRIMSON_PLANKS));
+        store.setItem(2, new ItemStack(COPPER_WIRE.get()));
+        store.setItem(3, new ItemStack(INDUCTION_SPECIMEN.get()));
+        store.setItem(4, new ItemStack(Items.REDSTONE));
+        var main = JigPattern.find(level, Items.POWERED_RAIL, null);
+        var ports = MachinePorts.resolve(level, t.absolutePos(bed), t.getBlockState(bed));
+        var stock = PickSheet.inspect(level, t.absolutePos(bed), null, ports, null, 1);
+        var offer = Map.of(Items.CHERRY_PLANKS, 5);
+        var price = AssemblyCosts.quote(level, main, stock, offer, true);
+        t.assertTrue(price != null && price.count() == 1 && price.shortfall() == 0
+                && price.parts().getOrDefault(Items.CHERRY_PLANKS, 0) == 1,
+                "Hold the crimson sleeper; call exactly one cherry plank");
+        var arrival = stock.expecting(Map.of(Items.CHERRY_PLANKS, 1));
+        t.assertTrue(AssemblyCosts.quote(level, main, arrival, offer, true) == AssemblyCosts.READY,
+                "A plank already on its way covers the entire job");
+        store.setItem(5, new ItemStack(Items.CHERRY_PLANKS));
+        shop.energize(t);
+        drum.mount(level, new KitDocketItem.Bill(List.of(new KitOrder(Items.POWERED_RAIL, 4))));
+        t.startSequence().thenWaitUntil(() -> t.assertTrue(drum.phase() == DieDrumEntity.Phase.DONE,
+                "Pre-cut sleepers and assemble powered rails")).thenExecute(() -> {
+            t.assertValueEqual(shop.out().countItem(Items.POWERED_RAIL), 4, "Powered rails dispatched");
+            t.assertValueEqual(store.countItem(Items.RAIL), 12, "Unneeded plain rails remain in the input bay");
+            t.assertTrue(store.countItem(Items.CHERRY_PLANKS) == 0 && store.countItem(Items.CRIMSON_PLANKS) == 0,
+                    "The quote is backed by two actual planks");
+            int left = EnergyBuffer.storedJ(level, t.absolutePos(shop.power()), t.getBlockState(shop.power()));
+            t.assertValueEqual(Electrical.STORAGE_STEP_J * PowerAccumulatorBlock.CAPACITY - left,
+                    2 * JigTableEntity.WORK_J, "Pay for one preparatory cut and one finishing cut");
+        }).thenSucceed();
     }
 
     private static void carriage(GameTestHelper t) {

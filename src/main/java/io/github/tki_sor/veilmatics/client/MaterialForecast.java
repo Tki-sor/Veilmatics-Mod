@@ -72,7 +72,7 @@ record MaterialForecast(List<Material> inputs, int batches, int spare, int unkno
             cuts = cuts.add(runs);
             jobs.add(new Job(die.product(), runs, made, made.subtract(order.amount()), order.where()));
             for (var blank : die.blanks())
-                needs.computeIfAbsent(new KitQuote.Choice(List.of(blank)), ignored -> new LinkedHashMap<>())
+                needs.computeIfAbsent(blank, ignored -> new LinkedHashMap<>())
                         .merge(die.product(), runs, BigInteger::add);
         }
         var list = new ArrayList<Material>();

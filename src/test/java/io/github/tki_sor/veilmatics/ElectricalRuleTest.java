@@ -230,6 +230,46 @@ public final class ElectricalRuleTest {
         check(!meter.reserve() && meter.peak() == 4200 && meter.threshold() == 6000);
     }
 
+    private static void reservePaper() {
+        var meter = new DemandWatch();
+        var paper = new DemandTape.Spool();
+        long time = 0;
+        // The gauge rounds 32001 / 64000 to 50%. A replay must still know
+        // the actual alarm threshold has not been reached.
+        for (int j : new int[]{32_001, 32_000, 32_000, 38_400, 38_400, 38_400, 38_400, 38_400, 38_400}) {
+            paper.take(time += DemandTape.PERIOD, meter, j, 64_000);
+            meter.sampleReserve(j, 64_000);
+            var now = paper.cut();
+            check(now.valid() && now.reserve() && now.replay().shed() == meter.shed());
+        }
+        var tape = paper.cut();
+        var trial = new DemandTrial(tape);
+        check(trial.goalJ() == 64_000 && trial.storedJ(0) == 32_001 && trial.demand(0) == 4000);
+        check(!trial.output(1) && trial.output(2) && trial.output(7) && !trial.output(8));
+        trial.mark(2);
+        check(trial.threshold() == 2000 && !trial.output(2) && trial.original(2));
+        trial.begin(0, 1000);
+        trial.draw(2, 1000);
+        check(trial.output(1) && !trial.original(1) && tape.loads().get(0) == 32_001);
+        trial.reset();
+        check(!trial.output(1) && trial.output(2) && tape.turn().goalJ() == 64_000);
+
+        // Retain the initial contact across the cut, even if the only edge
+        // lies outside the visible ten-second interval.
+        for (int i = 0; i < DemandTape.LIMIT + 3; i++) {
+            int j = i < 2 ? 20_000 : 36_000;
+            paper.take(time += DemandTape.PERIOD, meter, j, 64_000);
+            meter.sampleReserve(j, 64_000);
+        }
+        check(paper.cut().loads().size() == DemandTape.LIMIT && paper.cut().replay().shed());
+        paper.take(time += DemandTape.PERIOD, meter, 80_000, 32_000);
+        check(paper.cut().loads().size() == 1 && paper.cut().reading(0) == DemandWatch.MAX);
+        paper.take(time + DemandTape.PERIOD, meter, 1000);
+        check(!paper.cut().reserve() && paper.cut().entry() == 0);
+        check(!new DemandTape(2, 0, 1, java.util.List.of(1), 1201).valid());
+        check(!new DemandTape(2, 0, 1, java.util.List.of(DemandTape.MAX_J+1), 32_000).valid());
+    }
+
     private static void demandWatch() {
         var meter = new DemandWatch();
         var frame = new DemandWatch();
@@ -551,6 +591,7 @@ public final class ElectricalRuleTest {
         thermalSand();
         demandWatch();
         reserveRelay();
+        reservePaper();
         demandTape();
         demandBench();
         check(Electrical.CABLE_W == 8_000 && Electrical.VOLTAGE * Electrical.CABLE_A == Electrical.CABLE_W);

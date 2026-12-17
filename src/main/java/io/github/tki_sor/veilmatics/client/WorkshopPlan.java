@@ -72,6 +72,7 @@ public final class WorkshopPlan {
     private static PipeTrail pipeTrail;
     private static PipeTrail.Conflict pipeFault = PipeTrail.Conflict.NONE;
     private static int pipeCrossings;
+    private static PipeSketch.Quote pipeQuote;
     private static BlockPos lastTarget;
     private static final HashMap<Integer,BeltArch> arches = new HashMap<>();
     private static BeltArch proposal;
@@ -111,6 +112,7 @@ public final class WorkshopPlan {
     static boolean invalidPipe() { return pipeFault != PipeTrail.Conflict.NONE; }
     static PipeTrail.Conflict pipeFault() { return pipeFault; }
     static int pipeCrossings() { return pipeCrossings; }
+    static PipeReserve pipeReserve() { return pipeQuote == null ? PipeReserve.NONE : pipeQuote.reserve(); }
     static int pipeArms(BlockPos pos) { return pipeTrail == null ? 0 : pipeTrail.arms(pos); }
     public static boolean invalidBelt() { return beltShape.index() >= 0 || belt() && BeltDrawing.issue().index() >= 0; }
     public static int spacing() { return fixedSpacing() ? 1 : spacing; }
@@ -300,6 +302,7 @@ public final class WorkshopPlan {
         pipeTrail = null;
         pipeFault = PipeTrail.Conflict.NONE;
         pipeCrossings = 0;
+        pipeQuote = null;
         lastTarget = null;
         cursorState = pinnedState = null;
         cursorSeat = pinnedSeat = null;
@@ -792,6 +795,7 @@ public final class WorkshopPlan {
             beltShape = Issue.CLEAR;
             pipeFault = PipeTrail.Conflict.NONE;
             pipeCrossings = 0;
+            pipeQuote = null;
             overflow = false;
             // A suspended order owns its own frozen route. Never interpret
             // the single tile under a walking player as that order.
@@ -815,7 +819,8 @@ public final class WorkshopPlan {
         var previous = pipeTrail;
         var path = confirmed() ? locked : trace(endpoint());
         if (!java.util.Objects.equals(previous, pipeTrail)) shown = false;
-        var pipes = pipeTrail == null ? null : new PipeSketch(mc.level, pipeTrail, anchors, blueprint);
+        var pipes = pipeTrail == null ? null : new PipeSketch(mc.level, pipeTrail, anchors, blueprint, pipeQuote);
+        pipeQuote = pipes == null ? null : pipes.quote();
         pipeFault = pipes == null ? PipeTrail.Conflict.NONE : pipes.conflict();
         pipeCrossings = pipes == null ? 0 : pipes.crossings();
         if (invalidPipe()) running = false;

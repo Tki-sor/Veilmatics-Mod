@@ -178,10 +178,30 @@ final class JigPattern {
         return sheet.read(server, pos, null, ports, this, reach);
     }
 
-    /// Reserve exactly the same ingredients quoted by the automatic tooling.
-    /// The main die remains free to choose among legal tag alternatives.
-    JigPattern fixed() {
-        return exact ? this : new JigPattern(sheet, authority, models);
+    /// The work estimate and the picker must agree on which blanks are
+    /// interchangeable. An operator's explicit nine-cell imprint stays exact.
+    List<Item> choices(int slot) {
+        if (empty(slot)) return List.of();
+        if (exact) return List.of(models[slot]);
+        return sheet.plan()[slot].items().limit(KitQuote.ALTERNATIVES + 1L)
+                .map(holder -> holder.value()).distinct()
+                .sorted(java.util.Comparator.comparingInt(BuiltInRegistries.ITEM::getId)).toList();
+    }
+
+    /// Freeze just the ingredients booked for this cut. Do not imprint the
+    /// main die; the next batch may use an entirely different species.
+    JigPattern fixed() { return exact ? this : new JigPattern(sheet, authority, models); }
+
+    @Nullable JigPattern fixed(ServerLevel level, Item[] chosen) {
+        var cells = new ArrayList<ItemStack>(PickSheet.AREA);
+        for (int slot = 0; slot < PickSheet.AREA; ++slot) {
+            var blank = chosen[slot];
+            var stack = blank == Items.AIR ? ItemStack.EMPTY : new ItemStack(blank);
+            if (stack.isEmpty() ? !empty(slot) : !fits(slot, stack)) return null;
+            cells.add(stack);
+        }
+        return proof(level, CraftingInput.of(3, 3, cells)).isEmpty()
+                ? null : new JigPattern(sheet, authority, chosen);
     }
 
     boolean current(ServerLevel level) {

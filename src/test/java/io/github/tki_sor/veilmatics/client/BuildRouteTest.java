@@ -16,6 +16,7 @@ public final class BuildRouteTest {
 
     public static void main(String[] args) {
         crossings();
+        pipeBudget();
         flyovers();
         materialDirection();
         var held = new BeltTip(new BlockPos(11, 77, -5), 418.25, 248.5);
@@ -298,6 +299,46 @@ public final class BuildRouteTest {
         var received = BeltLayout.decode(run.getFirst().pos(), BeltLayout.encode(run));
         check(received.equals(run), "保留每格朝向、坡度、旧带与原带速");
         return received;
+    }
+
+    private static void pipeBudget() {
+        var p = BlockPos.ZERO;
+        var additions = new java.util.LinkedHashSet<BlockPos>();
+        int limit = PipeReserve.LIMIT;
+        for (int i = 0; i < limit; i++) additions.add(p.east(i));
+        var empty = PipeReserve.measure(additions, (q, side) -> 0);
+        check(empty.segments() == limit && empty.split() == null && !empty.partial(), "last legal glass segment");
+        additions.add(p.east(limit));
+        check(p.east(limit).equals(PipeReserve.measure(additions, (q, side) -> 0).split()), "first excess sleeve");
+
+        // Two independent supply trunks with space for the spur but not a link.
+        additions.clear();
+        additions.add(p);
+        additions.add(p.south());
+        int half = limit / 2;
+        var join = PipeReserve.measure(additions, (q, side) -> {
+            if (q.getY() != 0) return 0;
+            if (q.getZ() == 0 && q.getX() < 0 && q.getX() >= -half) return 63;
+            if (q.getZ() == 1 && q.getX() > 0 && q.getX() <= half) return 63;
+            return 0;
+        });
+        check(p.south().equals(join.split()), "one tee joins two districts");
+
+        int east = 1 << Direction.EAST.ordinal(), west = 1 << Direction.WEST.ordinal();
+        var crossing = p.east();
+        var turn = p.east().south();
+        var separate = PipeReserve.measure(java.util.Set.of(p), (q, side) -> {
+            if (q.equals(crossing)) return side.getAxis() == Direction.Axis.X ? east | west : 12;
+            if (q.equals(turn)) return 63;
+            if (q.equals(p.east(2))) return east; // closed toward the crossing
+            return q.equals(p.above()) ? -1 : 0;
+        });
+        check(separate.segments() == 2 && separate.partial(), "hidden continuation, isolated crossover, capped end");
+        var loop = PipeReserve.measure(additions, (q, side) -> {
+            if (q.equals(crossing)) return side.getAxis() == Direction.Axis.X ? east | west : 12;
+            return q.equals(turn) ? 63 : 0;
+        });
+        check(loop.segments() == 5 && !loop.partial(), "both bores supplied by a single loop");
     }
 
     private static void check(boolean condition, String message) {

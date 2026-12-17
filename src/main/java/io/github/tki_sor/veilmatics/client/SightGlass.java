@@ -47,6 +47,9 @@ public final class SightGlass {
     private static final LinkedHashMap<Object, Stroke> ACTIVE = new LinkedHashMap<>(128);
     private static @Nullable Level world;
     private static int lastVisible;
+    private static long plumbing;
+
+    static long plumbingRevision() { return plumbing; }
 
     static {
         GlassPulse.receiveOnClient(SightGlass::accept);
@@ -115,6 +118,9 @@ public final class SightGlass {
     /// Invalidate on the *change*, not the next visible frame: a hidden pipe can
     /// be removed and replaced between two visits to the same cutaway layer.
     public static void revise(ClientLevel level, BlockPos pos, BlockState before, BlockState after) {
+        // Opening a previously capped end into air may leave its model
+        // unchanged while allowing a new connection in the planner.
+        plumbing++;
         int old = bore(before);
         int next = bore(after);
         if (old == next && before.getBlock() == after.getBlock()) return; // collar only
@@ -163,6 +169,7 @@ public final class SightGlass {
         if (event.getLevel() instanceof ClientLevel level) {
             var chunk = event.getChunk().getPos();
             Minecraft.getInstance().execute(() -> {
+                plumbing++;
                 WaterLineOverlay.streamed(level, false);
                 if (world == level) StandingColumn.changed(chunk);
             });
@@ -173,6 +180,7 @@ public final class SightGlass {
         if (!(event.getLevel() instanceof ClientLevel level)) return;
         var chunk = event.getChunk().getPos();
         Minecraft.getInstance().execute(() -> {
+            plumbing++;
             WaterLineOverlay.streamed(level, true);
             if (world != level) return;
             StandingColumn.unloaded(chunk);

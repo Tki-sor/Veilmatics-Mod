@@ -34,11 +34,6 @@ final class FluidLine {
     private int room, capacity, available;
     private int mark = 4;
     private record Tube(BlockPos pos, Block block, int mask, int parent, @Nullable Direction from, int depth) {}
-    private static int mask(BlockState state, @Nullable Direction from) {
-        if (state.getBlock() instanceof SaddlePipeBlock) return SaddlePipeBlock.passage(from);
-        return state.getBlock() instanceof ShuttleValveBlock
-                ? ShuttleValveBlock.passage(state) : state.getValue(FluidPipeBlock.JOINT).mask();
-    }
     private record Sink(BlockPos pos, Direction face, int pipe, boolean core, boolean reserve,
                         int room, int available, int volume, int capacity) {}
 
@@ -112,7 +107,7 @@ final class FluidLine {
         line.waterRoot = waterSource;
         if (first.getBlock() instanceof FluidPipeBlock || from != null && (first.getBlock() instanceof ShuttleValveBlock
                 || first.getBlock() instanceof SaddlePipeBlock)) {
-            int passage = mask(first, from);
+            int passage = FluidPipeBlock.passage(first, from);
             if (from != null && (passage & (1 << from.ordinal())) == 0) return line;
             line.tubes.add(new Tube(root.immutable(), first.getBlock(), passage, -1, from, 0));
             line.scan();
@@ -162,7 +157,7 @@ final class FluidLine {
                     // coordinate: only pay for an axis lookup when the neighbour is a saddle.
                     boolean saddle = next.getBlock() instanceof SaddlePipeBlock;
                     if (saddle && seen != null && alreadySeen(cursor, back)) continue;
-                    int passage = mask(next, back);
+                    int passage = FluidPipeBlock.passage(next, back);
                     if ((passage & (1 << back.ordinal())) == 0) continue;
                     if (tubes.size() >= MAX_PIPES) {
                         exhausted = true;
@@ -426,7 +421,7 @@ final class FluidLine {
             cursor = cursor.relative(move);
             var state = EqualizingValveBlock.active(level, cursor);
             if (!EqualizingValveBlock.bore(state, move.getOpposite(), next)) return false;
-            line.tubes.add(new Tube(cursor, state.getBlock(), mask(state, move.getOpposite()), step - 2,
+            line.tubes.add(new Tube(cursor, state.getBlock(), FluidPipeBlock.passage(state, move.getOpposite()), step - 2,
                     move.getOpposite(), step - 1));
         }
         if (!cursor.equals(end.relative(to)) || !FluidPipeBlock.inlet(level, end, target.getBlockState(), to))

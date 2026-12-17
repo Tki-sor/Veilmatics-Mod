@@ -16,6 +16,7 @@ import net.minecraft.world.phys.Vec3;
 final class PipeGhost {
     private static final GizmoStyle INACTIVE = GizmoStyle.strokeAndFill(0x885a808c, 1, 0x20546e77);
     private static final Direction[] SIDES = Direction.values();
+    private static final GizmoStyle BREAK = GizmoStyle.strokeAndFill(0xffffae54, 2.2f, 0x61dd791f);
 
     private PipeGhost() {}
 
@@ -42,6 +43,12 @@ final class PipeGhost {
             if ((selected & high) != 0) centre = centre.add(0, ramp.section(2).centre().y / 16, 0);
         } else {
             int ports = ConnectedPipeModel.ports(state);
+            if (!module && pos.equals(WorkshopPlan.pipeReserve().split())) {
+                // Mark the first new connection that overloads the circuit.
+                // Keep the placement color underneath: the build itself is legal.
+                for (var side : SIDES) if ((ports & PipeProfile.bit(side)) != 0)
+                    HydroGhost.collar(centre, side, BREAK, 4.6, 6.1, 3.5);
+            }
             if (Integer.bitCount(ports) == 1 && near(centre)) {
                 var end = SIDES[Integer.numberOfTrailingZeros(ports)];
                 HydroGhost.collar(centre,end,ink,6.7,7.7,2.94);

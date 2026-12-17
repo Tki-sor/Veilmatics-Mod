@@ -20,7 +20,9 @@ public final class DemandWatch {
     public static int percent(int dial) { return dial * 100 / MAX; }
     public int peak() { return peak; }
     public int notch() { return notch; }
-    public int threshold() {
+    public int threshold() { return threshold(notch, reserve); }
+
+    public static int threshold(int notch, boolean reserve) {
         if (!reserve) return notch * STEP;
         return MAX / 100 * switch (notch) {
             case 1 -> 10;
@@ -46,8 +48,9 @@ public final class DemandWatch {
     // contact on a ten-second strip sitting inside the deadband.
     int ratchet() { return shed ? ON + run : run; }
 
-    void startStrip(int setting, int entry) {
-        restore(setting, 0, entry >= ON);
+    void startStrip(int setting, int entry, boolean storage) {
+        restore(setting, storage ? MAX : 0, entry >= ON, storage);
+        incomplete = false;
         run = shed ? entry - ON : entry;
     }
 

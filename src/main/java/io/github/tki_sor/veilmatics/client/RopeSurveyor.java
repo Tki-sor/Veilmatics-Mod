@@ -91,6 +91,11 @@ public final class RopeSurveyor {
             if (cursor == null || !WorkshopPicking.loaded(level, cursor)
                     || cursor.getY() > WorkshopCutaway.ceiling()) return;
             var state = level.getBlockState(cursor);
+            if (state.is(ContentRegistry.RESTOCK_GAUGE.get())
+                    && (measuring || CameraController.planning())) {
+                StockSurvey.draw(level, cursor, state, measuring);
+                return;
+            }
             if (state.is(ContentRegistry.FREIGHT_DISPATCHER.get())
                     && (measuring || CameraController.planning())) {
                 DispatchSurvey.draw(level, cursor, state, measuring);

@@ -28,6 +28,7 @@ public final class DemandDial extends BlockEntity {
     private final Object mount = new Object();
     private final DemandWatch watch = new DemandWatch();
     private DemandTape.Spool spool;
+    private boolean cabinet;
     private long movement = Long.MIN_VALUE;
     private int previous;
 
@@ -88,16 +89,25 @@ public final class DemandDial extends BlockEntity {
         int held = watch.peak();
         boolean reserve = watch.reserve();
         if (storage(core)) {
-            spool = null; // Never print stored charge as transferred power.
+            int heldJ, goalJ;
             if (core.getBlock() instanceof PowerAccumulatorBlock) {
                 var bank = PowerAccumulatorBlock.reserve(level, below, core);
-                watch.sampleReserve(bank.held(), bank.partial() ? 0 : bank.goal());
+                heldJ = bank.held();
+                goalJ = bank.partial() ? 0 : bank.goal();
             } else {
-                // The individual cassette is intentionally a local tap, even
-                // when two heads with different settings meet across it.
-                watch.sampleReserve(core.getValue(CapacitorBankBlock.CHARGE) * Electrical.STORAGE_STEP_J,
-                        Electrical.ACCUMULATOR_J);
+                // A single cabinet always reports its own capacity, even when
+                // its two neighbors have different refill targets.
+                heldJ = core.getValue(CapacitorBankBlock.CHARGE) * Electrical.STORAGE_STEP_J;
+                goalJ = Electrical.ACCUMULATOR_J;
             }
+            if (goalJ == 0) spool = null;
+            else {
+                if (spool == null || cabinet != (core.getBlock() instanceof CapacitorBankBlock))
+                    spool = new DemandTape.Spool();
+                cabinet = core.getBlock() instanceof CapacitorBankBlock;
+                spool.take(level.getGameTime(), watch, heldJ, goalJ);
+            }
+            watch.sampleReserve(heldJ, goalJ);
         } else {
             int watts = core != null && PowerCableBlock.isConductor(core) ? PowerCircuit.actualW(level, below) : -1;
             if (reserve) watch.restore(watch.notch(), 0, false);
@@ -141,8 +151,16 @@ public final class DemandDial extends BlockEntity {
 
     @org.jspecify.annotations.Nullable DemandTape print(ServerLevel level) {
         var core = PowerCableBlock.loaded(level, worldPosition.below());
-        return core != null && PowerCableBlock.isConductor(core)
-                && spool != null && spool.available(level.getGameTime()) ? spool.cut() : null;
+        if (core == null || spool == null || !spool.available(level.getGameTime())) return null;
+        if (!watch.reserve()) return PowerCableBlock.isConductor(core) ? spool.cut() : null;
+        if (!storage(core) || watch.incomplete() || cabinet != (core.getBlock() instanceof CapacitorBankBlock))
+            return null;
+        var tape = spool.cut();
+        if (!cabinet) {
+            var bank = PowerAccumulatorBlock.reserve(level, worldPosition.below(), core);
+            if (bank.partial() || bank.goal() != tape.goalJ()) return null;
+        }
+        return tape;
     }
 
     private void publish(ServerLevel level, boolean reset) {

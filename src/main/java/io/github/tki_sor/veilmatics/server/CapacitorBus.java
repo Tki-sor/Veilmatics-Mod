@@ -18,7 +18,7 @@ import static io.github.tki_sor.veilmatics.server.CapacitorBankBlock.CHARGE;
 /// moves a whole card between two real blocks; the grid never sees a second
 /// copy of that charge through another head on the same copper straps.
 final class CapacitorBus {
-    static final int LIMIT = 16;
+    static final int LIMIT = Electrical.CAPACITOR_LIMIT;
     private static final int STEP = Electrical.STORAGE_STEP_J;
     private static final Direction[] SIDES = Direction.values();
 

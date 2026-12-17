@@ -7,6 +7,7 @@ import static io.github.tki_sor.veilmatics.client.jei.MachineRecipes.stack;
 import static io.github.tki_sor.veilmatics.client.jei.ProcessIndicators.retained;
 import static io.github.tki_sor.veilmatics.client.process.ProcessArt.*;
 
+import io.github.tki_sor.veilmatics.client.StockSurvey;
 import io.github.tki_sor.veilmatics.client.jei.MachineRecipe.Machine;
 import io.github.tki_sor.veilmatics.client.jei.MachineRecipe.Port;
 import io.github.tki_sor.veilmatics.simulation.BeltTransfer;
@@ -66,7 +67,11 @@ final class RestockPlate extends ProcessPlate {
         return age < 0 ? 0 : Math.min(n, 1 + age / PITCH);
     }
 
+    @Override boolean stalled() { return preview().order != null; }
+
     @Override int keyAt(double x, double y) {
+        if (x >= 3 && x < 42 && y >= 41 && y < 57) return 6;
+        if (stalled()) return -1;
         if (y < 22 || y >= 38) return -1;
         if (x >= 40 && x < 100) {
             int at = (int) ((x - 40) / 20);
@@ -77,6 +82,10 @@ final class RestockPlate extends ProcessPlate {
     }
 
     @Override void pressKey(int key) {
+        if (key == 6) {
+            preview().order = stalled() ? null : StockSurvey.measured();
+            return;
+        }
         preview().settingAt(key >= 3 ? 1 : 0, key % 3);
         if (DRAW[draw()] > goal()) preview().settingAt(1, 1);
         long at = now();
@@ -95,7 +104,11 @@ final class RestockPlate extends ProcessPlate {
 
     @Override void describeProcess(ITooltipBuilder tip, double x, double y) {
         int key = keyAt(x, y);
-        if (key >= 3) tip.add(say("order", Math.min(goal(), DRAW[key - 3])));
+        if (key == 6) tip.add(say(stalled() ? "return" : !StockSurvey.available() ? "probe" : "inspect"));
+        else if (stalled()) {
+            tip.add(say("reading", preview().order.item().getDefaultInstance().getHoverName()));
+            tip.add(say("receipts"));
+        } else if (key >= 3) tip.add(say("order", Math.min(goal(), DRAW[key - 3])));
         else if (key >= 0) tip.add(say("select"));
         else if (y >= 85 && x >= 73) tip.add(say("receipts"));
         else if (y >= 40 && y <= 81) tip.add(say(x <= 40 ? "donor" : x < EXIT ? "lane" : "bin"));
@@ -126,6 +139,15 @@ final class RestockPlate extends ProcessPlate {
     }
 
     @Override void drawProcess(GuiGraphicsExtractor g, ProcessPreview.Frame frame) {
+        var order = preview().order;
+        boolean ready = order != null || StockSurvey.available();
+        g.fill(3, 41, 42, 57, ready ? overKey(6) ? PAPER : GOLD : RIM);
+        g.fill(4, 42, 41, 56, INK);
+        text(g, say(order == null ? "meter" : "model"), 22, 45, 35, ready ? PAPER : SILVER);
+        if (order != null) {
+            read(g, order);
+            return;
+        }
         int n = taken();
         float time = frame.phase() * length(n) - TAKE;
         int now = (int) Math.floor(time);
@@ -151,19 +173,53 @@ final class RestockPlate extends ProcessPlate {
             g.fill((int) x - 4, 61, (int) x + 5, 63, COPPER);
             icon(g, gear, x, 55, 14);
         }
-        // Cut-away of the warehouse reader: each recess is one requested
-        // gear. A hollow socket cannot operate the comparator.
-        int width = 112 / goal();
-        for (int i = 0; i < goal(); i++) {
-            int x = 82 + i * width;
-            int color = i < stock ? MINT : i < stock + onRoute ? GOLD : RIM;
-            g.fill(x, 103, x + width - 1, 115, color);
-            if (i >= stock) g.fill(x + 1, 104, x + width - 2, 114, INK);
+        tally(g, gear, goal(), stock, onRoute);
+        ProcessIndicators.rail(g, 7, 112, 61, frame.phase(), MINT);
+    }
+
+    /// A reading belongs to a single server sample. No invented cart positions,
+    /// source inventories, rates or dates on the demonstration's four decks.
+    private void read(GuiGraphicsExtractor g, StockSurvey.Count order) {
+        var sample = order.item().getDefaultInstance();
+        icon(g, sample, 13, 29, 16);
+        text(g, sample.getHoverName(), 78, 25, 109, PAPER);
+        g.fill(139, 22, 200, 38, FRAME);
+        text(g, say("quota", order.target()), 169, 25, 56, MINT);
+        int left = order.target() - order.received() - order.due();
+        String state = order.stopped() ? "stopped" : order.received() == order.target() ? "full"
+                : left > 0 ? "short" : "booked";
+        text(g, say(state), 106, 47, 118, order.stopped() ? GOLD : PAPER);
+        rollers(g, ENTRY, DECK, EXIT - ENTRY, 0, false, 0);
+        if (order.due() > 0) {
+            g.fill(ENTRY, DECK - 6, EXIT, DECK - 4, GOLD);
+            for (int i = 0; i < 4; i++) g.fill(EXIT + 2 + i, 64 + i, EXIT + 4 + i, 72 - i, GOLD);
         }
-        text(g, say("settled", stock, goal()), 110, 90, 69, MINT);
-        text(g, say("due", onRoute), 173, 90, 49, GOLD);
-        icon(g, gear, 14, 94, 15);
-        text(g, say("left", n - sent), 47, 90, 48, n > sent ? PAPER : SILVER);
-        text(g, say("source_name"), 22, 45, 39, SILVER);
+        tally(g, sample, order.target(), order.received(), order.due());
+        text(g, say("stamp"), 36, 108, 60, SILVER);
+    }
+
+    private static void tally(GuiGraphicsExtractor g, ItemStack sample, int target, int stock, int due) {
+        // Solid metal means received, a copper rim means reserved. Large
+        // orders keep a continuous gauge instead of illegible subpixel pips.
+        int rows = target <= 20 ? target : 1;
+        for (int i = 0; i < rows; i++) {
+            int x = 82 + i * 112 / rows, end = 81 + (i + 1) * 112 / rows;
+            int color = target > 20 ? RIM : i < stock ? MINT : i < stock + due ? GOLD : RIM;
+            g.fill(x, 103, end, 115, color);
+            if (color != MINT) g.fill(x + 1, 104, end - 1, 114, INK);
+        }
+        if (target > 20) {
+            int edge = 82 + 111 * stock / target, end = 82 + 111 * (stock + due) / target;
+            if (stock > 0) g.fill(82, 103, edge, 115, MINT);
+            if (due > 0) {
+                g.fill(edge, 103, end, 115, GOLD);
+                if (end - edge > 2) g.fill(edge + 1, 104, end - 1, 114, INK);
+            }
+        }
+        int need = target - stock - due;
+        text(g, say("settled", stock, target), 110, 90, 69, MINT);
+        text(g, say("due", due), 173, 90, 49, GOLD);
+        icon(g, sample, 14, 94, 15);
+        text(g, say("left", need), 47, 90, 48, need > 0 ? PAPER : SILVER);
     }
 }

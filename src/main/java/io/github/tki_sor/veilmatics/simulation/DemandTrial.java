@@ -2,7 +2,7 @@ package io.github.tki_sor.veilmatics.simulation;
 
 import java.util.List;
 
-/// Isolated bench. Unedited ordinates keep all measured watts. The punch
+/// Isolated bench. Keep exact field measurements on unedited beats. The punch
 /// rail below the trace is always the unedited contact, not the trial pin.
 public final class DemandTrial {
     private static final DemandTape MILL = new DemandTape(3, 0, 3,
@@ -11,6 +11,13 @@ public final class DemandTrial {
     private static final DemandTape STORE = new DemandTape(2, 0, 2,
             List.of(4000, 4000, 4000, 3700, 3500, 3100, 3500, 2900, 2900, 3400,
                     3100, 2900, 2900, 2500, 2500, 2200, 2000, 3500, 3000, 0));
+
+    // A single 32 kJ head falls under a 4 kW load. A low-reserve cut takes
+    // two beats; the returning boiler then pays 2 kJ each half-second.
+    private static final DemandTape OUTAGE = new DemandTape(3, 0, 3,
+            List.of(26000, 24000, 22000, 20000, 18000, 16000, 14000, 14000, 14000, 16000,
+                    18000, 20000, 22000, 24000, 26000, 28000, 30000, 30000, 28000, 26000),
+            Electrical.ACCUMULATOR_J);
 
     private final DemandTape field;
     private final int[] sketch = new int[DemandTape.LIMIT];
@@ -29,14 +36,14 @@ public final class DemandTrial {
 
     public void next() {
         if (strip == MILL) strip = STORE;
-        else if (strip == STORE && field != null) strip = field;
+        else if (strip == STORE) strip = field == null ? OUTAGE : field;
         else strip = MILL;
         reset();
     }
 
     public void reset() {
         changes = 0;
-        for (int i=0; i<size(); ++i) sketch[i] = strip.loads().get(i);
+        for (int i=0; i<size(); ++i) sketch[i] = strip.reading(i);
         pin = strip.pin();
         original = run(true);
         working = run(false);
@@ -66,7 +73,7 @@ public final class DemandTrial {
             int w = steps == 0 ? value : leftW + (value - leftW)*i/steps;
             if (sketch[j] == w) continue;
             sketch[j] = w;
-            if (w == strip.loads().get(j)) changes &= ~(1 << j);
+            if (w == strip.reading(j)) changes &= ~(1 << j);
             else changes |= 1 << j;
             dirty = true;
         }
@@ -79,7 +86,9 @@ public final class DemandTrial {
         var watch = strip.start(actual ? strip.source() : pin);
         int bits = watch.shed() ? 1 : 0;
         for (int i=0; i<size(); i++) {
-            watch.sample(actual ? strip.loads().get(i) : sketch[i]);
+            if (actual || !changed(i)) strip.sample(watch, strip.loads().get(i));
+            else if (reserve()) watch.sampleReserve(sketch[i], DemandWatch.MAX);
+            else watch.sample(sketch[i]);
             if (watch.shed()) bits |= 2 << i;
         }
         return bits;
@@ -88,15 +97,18 @@ public final class DemandTrial {
     public int size() { return strip.loads().size(); }
     public int period() { return strip.durationTicks(); }
     public int mark() { return pin; }
-    public int threshold() { return pin * DemandWatch.MAX / 4; }
-    public int originalThreshold() { return strip.source() * DemandWatch.MAX / 4; }
+    public int threshold() { return DemandWatch.threshold(pin, reserve()); }
+    public int originalThreshold() { return DemandWatch.threshold(strip.source(), reserve()); }
+    public boolean reserve() { return strip.reserve(); }
+    public int goalJ() { return strip.goalJ(); }
+    public int storedJ(int beat) { return strip.loads().get(beat); }
     public int demand(int beat) { return sketch[beat]; }
     public boolean changed(int beat) { return (changes & 1 << beat) != 0; }
     public boolean sketch() { return changes != 0; }
     public boolean onSite() { return strip == field; }
     public boolean charging() { return strip == STORE; }
     public boolean original(int beat) { return (original & (2 << beat)) != 0; }
-    public int previous(int beat) { return strip.loads().get(beat); }
+    public int previous(int beat) { return strip.reading(beat); }
     public boolean output(int beat) { return (working & (2 << beat)) != 0; }
     public int beat(double phase) { return Math.clamp((int)(phase*size()), 0, size()-1); }
     public boolean tripped(double phase) {

@@ -770,6 +770,13 @@ public final class WorkshopHud {
         var total = hud("total", WorkshopPlan.preview().size(), WorkshopPlan.count(Status.READY)).copy();
         int built = WorkshopPlan.count(Status.BUILT);
         if (built > 0) total.append("   ").append(hud("built", built));
+        var reserve = WorkshopPlan.pipeReserve();
+        if (reserve.segments() > 0) {
+            var gauge = reserve.split() != null ? hud("pipe_excess", PipeReserve.LIMIT)
+                    : hud(reserve.partial() ? "pipe_survey" : "pipe_span", reserve.segments(), PipeReserve.LIMIT);
+            int color = reserve.segments() >= PipeReserve.LIMIT ? AMBER : reserve.partial() ? LILAC : MINT;
+            total = gauge.copy().withColor(color & 0xffffff).append("   ").append(total.withColor(TEXT & 0xffffff));
+        }
         var warnings = Component.empty();
         for (var s : new Status[]{Status.BLOCKED, Status.MISSING, Status.FAR, Status.SUPPORT_NEEDED}) {
             int n = WorkshopPlan.count(s);
@@ -802,6 +809,8 @@ public final class WorkshopHud {
         else if (WorkshopPlan.timedOut()) detail = hud("timeout", key);
         else if (WorkshopPlan.turned()) detail = hud("turned", key);
         else if (WorkshopPlan.waiting() || WorkshopPlan.running()) detail = hud(WorkshopPlan.waiting() ? "waiting" : "running");
+        else if (warnings.getSiblings().isEmpty() && reserve.split() != null)
+            detail = hud("pipe_divide");
         else if (warnings.getSiblings().isEmpty() && WorkshopPlan.pipeCrossings() > 0)
             detail = hud("pipe_crossed", WorkshopPlan.pipeCrossings());
         else if (warnings.getSiblings().isEmpty() && EqualizerGuide.hint() != null) detail = EqualizerGuide.hint();

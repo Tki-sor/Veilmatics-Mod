@@ -62,13 +62,13 @@ record AssemblyCosts(Map<Item, Integer> parts, int shortfall, int count, int cut
             need.merge(item, 1, Integer::sum);
         }
         if (die.proof(level, CraftingInput.of(3, 3, proof)).isEmpty()) return null;
-        var price = expand(need, held, offer, plan, 0);
+        var price = expand(need, offer, plan, 0);
         int staged = 0;
         for (var part : held.stacks()) if (!part.isEmpty()) ++staged;
         return new AssemblyCosts(price.parts, price.shortfall, price.count, price.cuts, staged);
     }
 
-    private static AssemblyCosts expand(Map<Item, Integer> need, PickSheet.Ticket held,
+    private static AssemblyCosts expand(Map<Item, Integer> need,
                                         Map<Item, Integer> offer, @Nullable PreassemblyPlan plan, int cuts) {
         Item next = Items.AIR;
         int missing = 0, count = 0, rank = 0;
@@ -95,12 +95,8 @@ record AssemblyCosts(Map<Item, Integer> parts, int shortfall, int count, int cut
             var branch = new LinkedHashMap<>(need);
             if (available > 0) branch.put(next, available);
             else branch.remove(next);
-            for (int i = 0; i < PickSheet.AREA; ++i) {
-                Item blank = die.icon(i);
-                if (blank != Items.AIR) branch.put(blank, branch.computeIfAbsent(blank,
-                        item -> -held.spare(item)) + batches);
-            }
-            var candidate = expand(branch, held, offer, plan, cuts + batches);
+            if (plan.reserve(die, batches, branch, offer) == null) continue;
+            var candidate = expand(branch, offer, plan, cuts + batches);
             if (candidate.betterThan(best)) best = candidate;
         }
         return best;

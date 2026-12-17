@@ -39,6 +39,15 @@ import org.jspecify.annotations.Nullable;
 /// An empty pipe is just a static, six-ended glass model. Flow is announced by committed deliveries.
 public final class FluidPipeBlock extends PipeBlock implements PowerProbeItem.LocalReadout {
     static final Direction[] SIDES = Direction.values();
+
+    /// Hydraulic connectivity, distinct from the visible sockets. A closed
+    /// valve can still wear a collar; a crossover only counts the entered lane.
+    public static int passage(BlockState state, @Nullable Direction from) {
+        if (state.getBlock() instanceof SaddlePipeBlock) return SaddlePipeBlock.passage(from);
+        if (state.getBlock() instanceof ShuttleValveBlock) return ShuttleValveBlock.passage(state);
+        return state.getBlock() instanceof FluidPipeBlock ? state.getValue(JOINT).mask() : 0;
+    }
+
     public enum Joint implements StringRepresentable {
         AUTO(63), SEALED(0), ALONG_X(Direction.EAST, Direction.WEST), ALONG_Y(Direction.DOWN, Direction.UP),
         ALONG_Z(Direction.NORTH, Direction.SOUTH), SKIP_WEST(Direction.WEST), SKIP_EAST(Direction.EAST),

@@ -74,6 +74,20 @@ public final class CapacitorBankTest {
             test.assertTrue(tap != null && tap.watch().reserve() && tap.watch().shed(),
                     "The actual charge on the whole folded bank is below the red line");
             test.assertValueEqual(tap.watch().reading(), 3000, "60 of 160 kJ fills 37.5% of the dial");
+            var record = tap.print(level);
+            test.assertTrue(record != null && record.goalJ() == 160_000 && record.loads().getLast() == 60_000,
+                    "The storage trace reports joules, not an invented 3 kW load");
+            var savedTape = DemandSlipItem.read(DemandSlipItem.copy(record));
+            test.assertTrue(record.equals(savedTape) && savedTape.replay().shed(),
+                    "The pulled strip preserves the live low-reserve signal");
+            var bytes = io.netty.buffer.Unpooled.buffer();
+            try {
+                DemandSlipItem.STREAM.encode(bytes, record);
+                test.assertValueEqual(DemandSlipItem.STREAM.decode(bytes), record, "Storage trace wire round-trip");
+                test.assertTrue(!bytes.isReadable(), "No trailing words");
+            } finally {
+                bytes.release();
+            }
             test.assertTrue(level.hasNeighborSignal(root.above().east()) && !level.hasNeighborSignal(root),
                     "The reserve relay disconnects a lateral branch, never the monitored charging head");
             int left = EnergyBuffer.storedJ(level, source, level.getBlockState(source));

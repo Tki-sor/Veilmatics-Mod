@@ -7,6 +7,7 @@ import io.github.tki_sor.veilmatics.server.PipeStandBlock;
 import io.github.tki_sor.veilmatics.server.SaddlePipeBlock;
 import io.github.tki_sor.veilmatics.server.ShuttleValveBlock;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -24,12 +25,17 @@ final class PipeSketch {
     private final Conflict[] faults;
     private Conflict first = Conflict.NONE;
     private int crossings;
+    private Quote quote;
 
-    PipeSketch(ClientLevel level, PipeTrail route, List<BlockPos> pins, List<WorkshopPlan.Cell> frozen) {
+    record Quote(long revision, List<BlockPos> path, Set<BlockPos> additions, PipeReserve reserve) {}
+
+    PipeSketch(ClientLevel level, PipeTrail route, List<BlockPos> pins, List<WorkshopPlan.Cell> frozen,
+               Quote previous) {
         var cells = route.route().cells();
         states = new BlockState[cells.size()];
         faults = new Conflict[cells.size()];
-        var planned = new HashSet<BlockPos>();
+        var planned = new LinkedHashSet<BlockPos>();
+        boolean continuous = !pins.isEmpty() && !route.route().overflow();
         var pinned = new HashSet<>(pins);
         for (var pos : cells) {
             if (!WorkshopPicking.loaded(level, pos)) continue;
@@ -43,6 +49,7 @@ final class PipeSketch {
             boolean saddle = live != null && live.getBlock() instanceof SaddlePipeBlock;
             boolean glass = live != null && live.getBlock() instanceof FluidPipeBlock;
             if (saddle) ++crossings;
+            if (!saddle && !glass && !planned.contains(pos)) continuous = false;
             var state = glass || saddle ? live : ContentRegistry.FLUID_PIPE.get().defaultBlockState();
             int open = saddle ? 60 : state.getValue(FluidPipeBlock.JOINT).mask();
             var fault = route.check(pos, open, saddle, bridge);
@@ -59,6 +66,16 @@ final class PipeSketch {
             states[i] = state;
             faults[i] = fault;
             if (first == Conflict.NONE) first = fault;
+        }
+        if (continuous && first == Conflict.NONE && !planned.isEmpty()) {
+            long revision = SightGlass.plumbingRevision();
+            if (previous != null && previous.revision == revision && previous.path.equals(cells)
+                    && previous.additions.equals(planned)) quote = previous;
+            else quote = new Quote(revision, cells, planned, PipeReserve.measure(planned, (pos, side) -> {
+                if (!level.isInWorldBounds(pos) || !level.getWorldBorder().isWithinBounds(pos)) return 0;
+                if (!WorkshopPicking.loaded(level, pos)) return -1;
+                return FluidPipeBlock.passage(level.getBlockState(pos), side);
+            }));
         }
     }
 
@@ -97,6 +114,7 @@ final class PipeSketch {
 
     Conflict conflict() { return first; }
     int crossings() { return crossings; }
+    Quote quote() { return quote; }
     BlockState at(int index) { return states[index]; }
     boolean blocked(int index) { return faults[index] != Conflict.NONE; }
 }

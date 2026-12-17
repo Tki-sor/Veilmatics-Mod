@@ -36,6 +36,9 @@ final class PreassemblyPlan {
     /// another complete gantry or another preassembly head. Expand a grip
     /// before its arm; this pools the bearings and shafts across both jobs.
     static int rank(Item part) {
+        if (part == DEMAND_FEEDER_ITEM.get()) return 16;
+        if (part == BELT_ITEM.get()) return 15;
+        if (part == Items.RAIL) return 14;
         if (part == Items.HOPPER) return 13;
         if (part == STOCK_GRIP_ITEM.get()) return 12;
         if (part == PICKER_ARM_ITEM.get()) return 11;
@@ -131,15 +134,11 @@ final class PreassemblyPlan {
             int batches = Math.ceilDiv(demand.get(part), die.amount());
             var branch = new LinkedHashMap<>(demand);
             branch.remove(part);
-            for (int i = 0; i < PickSheet.AREA; ++i) {
-                Item blank = die.icon(i);
-                if (blank == Items.AIR) continue;
-                int prior = branch.computeIfAbsent(blank, item -> -parent.spare(item));
-                branch.put(blank, prior + batches);
-            }
-            var result = expand(branch, die, wave);
+            var cut = reserve(die, batches, branch, Map.of());
+            if (cut == null) continue;
+            var result = expand(branch, cut, wave);
             if (result != null) {
-                if (wave != null) wave.include(die, batches);
+                if (wave != null) wave.include(cut, batches);
                 return result;
             }
         }
@@ -148,6 +147,47 @@ final class PreassemblyPlan {
             missing = demand.get(part);
         }
         return null;
+    }
+
+    /// Reserve fixed squares first, then fill tagged squares from unclaimed
+    /// local stacks before asking a supplier for anything. Debit each choice
+    /// in bulk: a large work order never creates a search tree of wood species.
+    /// Only this wave's first cut needs an exact nine-cell imprint. Subsequent
+    /// waves read the real shelves again after delivery.
+    @Nullable JigPattern reserve(JigPattern die, int batches, Map<Item, Integer> branch,
+                                 Map<Item, Integer> offer) {
+        var chosen = die.imprinted() ? null : new Item[PickSheet.AREA];
+        for (int slot = 0; slot < PickSheet.AREA; ++slot) {
+            var blank = die.icon(slot);
+            if (chosen != null) chosen[slot] = blank;
+            if (blank == Items.AIR || die.interchangeable(slot)) continue;
+            book(branch, blank, batches);
+        }
+        if (chosen == null) return die;
+        for (int slot = 0; slot < PickSheet.AREA; ++slot) {
+            if (!die.interchangeable(slot)) continue;
+            var choices = die.choices(slot);
+            int left = batches;
+            for (int source = 0; source < 2 && left > 0; ++source) {
+                for (var item : choices) {
+                    int due = branch.computeIfAbsent(item, key -> -parent.spare(key));
+                    int supply = source == 0 ? 0 : offer.getOrDefault(item, 0);
+                    int take = Math.min(left, supply - due);
+                    if (take <= 0) continue;
+                    if (left == batches) chosen[slot] = item;
+                    branch.put(item, due + take);
+                    left -= take;
+                    if (left == 0) break;
+                }
+            }
+            if (left > 0) book(branch, die.icon(slot), left);
+        }
+        return die.fixed(level, chosen);
+    }
+
+    private void book(Map<Item, Integer> branch, Item blank, int count) {
+        int prior = branch.computeIfAbsent(blank, item -> -parent.spare(item));
+        branch.put(blank, prior + count);
     }
 
     List<JigPattern> tools(Item part) { return tools.computeIfAbsent(part, item -> drawings(level, item)); }
@@ -163,11 +203,19 @@ final class PreassemblyPlan {
     private static void add(ServerLevel level, List<JigPattern> options, @Nullable JigPattern die) {
         if (die == null) return;
         var cells = new ArrayList<ItemStack>(PickSheet.AREA);
+        boolean mixed = false;
+        int tier = rank(die.product());
         for (int i = 0; i < PickSheet.AREA; ++i) {
             Item item = die.icon(i);
-            if (rank(item) >= rank(die.product()) || item == Items.AIR && !die.empty(i)) return;
+            if (rank(item) >= tier || item == Items.AIR && !die.empty(i)) return;
+            if (die.interchangeable(i)) {
+                var choices = die.choices(i);
+                if (choices.isEmpty() || choices.size() > KitQuote.ALTERNATIVES) return;
+                for (var blank : choices) if (blank == Items.AIR || rank(blank) >= tier) return;
+                mixed = true;
+            }
             cells.add(item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item));
         }
-        if (!die.proof(level, CraftingInput.of(3, 3, cells)).isEmpty()) options.add(die.fixed());
+        if (!die.proof(level, CraftingInput.of(3, 3, cells)).isEmpty()) options.add(mixed ? die : die.fixed());
     }
 }
