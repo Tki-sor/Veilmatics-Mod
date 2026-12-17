@@ -59,7 +59,8 @@ public final class DieDrumRenderer implements BlockEntityRenderer<DieDrumEntity,
         s.eye = new SolidView(16 * (camera.x() - pos.getX() - .5), 16 * (camera.y() - pos.getY()),
                 16 * (camera.z() - pos.getZ() - .5));
         var face = head.getBlockState().getValue(DieDrumBlock.FACING);
-        s.throat = head.phase() == DieDrumEntity.Phase.SPARES ? face.getOpposite() : face;
+        s.throat = head.phase() == DieDrumEntity.Phase.SPARES || head.phase() == DieDrumEntity.Phase.RETURNING
+                ? face.getOpposite() : face;
         s.length = head.length();
         s.done = head.line();
         s.filled = head.restocking() ? head.shutters() : -1;
@@ -75,6 +76,7 @@ public final class DieDrumRenderer implements BlockEntityRenderer<DieDrumEntity,
             case SPARES, CLEAR, NO_ROOM, SHELF -> RunLight.BLOCKED;
             case NO_TABLE, UNSUPPORTED, BUSY, LOST, RESEARCH, NO_BIN -> RunLight.FULL;
             case EMPTY, DONE, WORK, READY, DRY -> RunLight.IDLE;
+            case RETURNING -> RunLight.WORK;
             case STOP -> RunLight.OFF;
         };
         s.lens = light.at(now, partial, pos);

@@ -148,6 +148,7 @@ final class TechnologyAtlas implements TechnologyGuide.Handbook {
             case "warehousing/swing_picker" -> "motors";
             case "power_grid/span", "power_grid/relay" -> "storage";
             case "warehousing/drop_gauge", "warehousing/rail_yard" -> "cranes";
+            case "gearwork/steel" -> "gear_hobbing";
             case "wirework/ingot", "wirework/strip", "wirework/coil" -> "wire_drawing";
             case "carbonization/heat", "carbonization/fuel" -> "thermal_recovery";
             case "mining/magnet" -> "magnetic_separation";

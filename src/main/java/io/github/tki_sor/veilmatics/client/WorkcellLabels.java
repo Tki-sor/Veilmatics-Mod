@@ -314,7 +314,7 @@ final class WorkcellLabels {
     private static Row changer(DieDrumEntity drum, boolean details) {
         String key = "status.veilmatics.die_drum.";
         int mode = switch (drum.phase()) {
-            case TURN, WORK -> ProcessBuffer.RUNNING;
+            case TURN, WORK, RETURNING -> ProcessBuffer.RUNNING;
             case EMPTY, BUSY, DONE, READY, DRY -> ProcessBuffer.IDLE;
             case STOP, RESEARCH -> ProcessBuffer.PAUSED;
             case NO_TABLE, CLEAR, SPARES, LOST, UNSUPPORTED, NO_ROOM, NO_BIN, SHELF -> ProcessBuffer.JAMMED;

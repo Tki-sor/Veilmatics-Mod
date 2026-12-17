@@ -28,6 +28,7 @@ final class SampleRoutePlate extends ProcessPlate {
     private static final int RECEIPT = APPROACH + ROLL, RUN = RECEIPT + TransportBlock.INTERVAL;
     private static final int Y = 77, HUB = 74, TEE = 114, EXIT = 134;
     private static final int STEEL = 0xff496676, DECK = 0xff1b3440, COPPER = 0xffb67248;
+    private static final int TABS = 0xffedb16e;
     private static final Component CHARGE = Component.literal(EngineeringUnits.energy(COST));
     private static final Component TIME = Component.literal(EngineeringUnits.duration(Electrical.seconds(ROLL)));
     private static final String[] PARTS = {"dock", "junction", "rollers", "issue", "approach"};
@@ -59,13 +60,17 @@ final class SampleRoutePlate extends ProcessPlate {
 
     SampleRoutePlate(MachineRecipe recipe) { super(recipe, null, new Track(8, 113, 88)); }
     private int route() { return preview().setting(0, LAB); }
+    // Only the analyzer lies one full conveyor beyond its gate. The two
+    // bins meet the gate directly: their contracts end at the lip.
+    private int duration() { return route() == LAB ? RUN : RECEIPT; }
     private boolean closed() { return preview().setting(1, 0) == 1; }
     @Override boolean stalled() { return waiting; }
     @Override Component displayTitle() { return waiting ? say("wait") : recipe.title(); }
 
     @Override Component stage(double p) {
-        if (p * RUN < APPROACH) return say(route() == LAB ? "tagged" : route() == KIT ? "kit" : "loose");
-        if (p * RUN < RECEIPT) return say("route");
+        double t = p * duration();
+        if (t < APPROACH) return say(route() == LAB ? "tagged" : route() == KIT ? "kit" : "loose");
+        if (t < RECEIPT - (route() == LAB ? 0 : FreightGateEntity.SLIDE)) return say("route");
         return say(route() == LAB ? "last" : route() == KIT ? "bay" : "store");
     }
 
@@ -90,6 +95,7 @@ final class SampleRoutePlate extends ProcessPlate {
             if (waiting && preview().paused()) preview().togglePause(at);
         } else {
             preview().settingAt(0, key);
+            preview().cycleTicks(duration(), at);
             preview().seek(0, at);
             preview().togglePause(at);
         }
@@ -119,10 +125,14 @@ final class SampleRoutePlate extends ProcessPlate {
     }
 
     private void tab(GuiGraphicsExtractor g, int n, int x, String key, boolean active) {
-        int edge = active ? MINT : STEEL;
+        int ink = n == KIT ? TABS : n == LAB ? MINT : SILVER;
+        int edge = active ? ink : STEEL;
         g.fill(x,23,x+39,39,overKey(n) ? PAPER : edge);
         g.fill(x+1,24,x+38,38,active ? DECK : INK);
-        if (active) g.fill(x+1,36,x+38,38,MINT);
+        if (active) {
+            g.fill(x+1,36,x+38,38,ink);
+            if (n == KIT) g.fill(x+17,36,x+22,38,DECK);
+        }
         text(g,say(key),x+19,26,36,active ? PAPER : SILVER);
     }
 
@@ -153,11 +163,13 @@ final class SampleRoutePlate extends ProcessPlate {
 
     @Override void drawProcess(GuiGraphicsExtractor g, ProcessPreview.Frame frame) {
         boolean lab = route() == LAB, kit = route() == KIT, demand = lab || kit;
-        float tick = frame.phase()*RUN;
+        int duration = duration();
+        float tick = frame.phase()*duration;
         waiting = demand && closed() && tick >= APPROACH;
         if (waiting) {
             tick = APPROACH;
-            if (!preview().paused() || frame.phase()*RUN > APPROACH+.01f) preview().seek((APPROACH+.001)/RUN, now());
+            if (!preview().paused() || frame.phase()*duration > APPROACH+.01f)
+                preview().seek((APPROACH+.001)/duration, now());
         }
         tab(g,LAB,4,"tagged",lab);
         tab(g,STOCK,44,"loose",!demand);
@@ -166,12 +178,13 @@ final class SampleRoutePlate extends ProcessPlate {
         int spin = (int) tick;
         FreightPlate.rollers(g,22,Y,52,0,tick < APPROACH,spin);
         FreightPlate.icon(g,demand ? feeder : crate,13,Y,18);
-        FreightPlate.rollers(g,HUB,Y,40,0,!waiting,spin);
+        boolean rolling = !waiting && tick >= APPROACH && tick < RECEIPT;
+        FreightPlate.rollers(g,HUB,Y,40,0,rolling,spin);
         FreightPlate.rollers(g,EXIT+8,100,28,0,lab && tick>=RECEIPT,spin);
-        FreightPlate.rollers(g,TEE,Y,40,0,kit && !waiting,spin);
-        path(g,-1,!demand,spin);
-        path(g,1,lab && !waiting,spin);
-        int order = closed() ? GOLD : kit ? MINT : STEEL;
+        FreightPlate.rollers(g,TEE,Y,40,0,kit && rolling,spin);
+        path(g,-1,!demand && rolling,spin);
+        path(g,1,lab && rolling,spin);
+        int order = closed() ? GOLD : kit ? TABS : STEEL;
         g.fill(146,68,163,86,overKey(KIT) ? PAPER : COPPER);
         g.fill(147,69,162,85,INK);
         g.fill(149,71,160,73,order);
@@ -184,7 +197,7 @@ final class SampleRoutePlate extends ProcessPlate {
             g.fill(x-4,Y-7,x+5,Y-5,waiting ? GOLD : MINT);
         }
         FreightPlate.icon(g,hub,HUB,Y+2,14);
-        int rail = waiting ? GOLD : MINT;
+        int rail = waiting ? GOLD : kit ? TABS : MINT;
         int dy = lab ? 1 : kit ? 0 : -1;
         g.fill(TEE-7,Y,TEE-2,Y+2,rail);
         for (int d=0; d<4; d++) g.fill(TEE-3+d,Y+d*dy,TEE-1+d,Y+2+d*dy,rail);
@@ -201,18 +214,46 @@ final class SampleRoutePlate extends ProcessPlate {
         float x = age < 0 ? 24+40*tick/APPROACH : age < LOAD_TICKS ? 64+10*age/LOAD_TICKS
                 : kit ? HUB+20*p : HUB+20*Math.min(p,2)+20*Math.max(0,p-3);
         float y = Y + 23*dy*Math.clamp(p-2,0,1);
-        if (tick>=RECEIPT) x += lab ? 40*(tick-RECEIPT)/TransportBlock.INTERVAL : 22*Math.min(1, (tick-RECEIPT)/3);
+        if (lab && tick >= RECEIPT) x += 40*(tick-RECEIPT)/TransportBlock.INTERVAL;
         if (waiting) x = 61;
         FreightPlate.icon(g,plate,x,y,14);
-        if (demand) g.fill((int)x-5,(int)y+6,(int)x+6,(int)y+8,waiting ? GOLD : MINT);
+        if (demand) clip(g,Math.round(x),Math.round(y),kit);
+        railMeter(g,tick,duration,rolling,rail);
+    }
 
-        g.fill(4,91,99,106,INK);
-        g.fill(4,91,6,106,COPPER);
-        text(g,CHARGE,28,94,40,SILVER);
-        text(g,TIME,74,94,40,PAPER);
-        int i = 8+Math.round(tick*88/RUN);
+    /// The same edge profile as DispatchPaper on the actual carrier.
+    private static void clip(GuiGraphicsExtractor g, int x, int y, boolean kit) {
+        g.fill(x-6,y+5,x+7,y+9,INK);
+        if (kit) {
+            g.fill(x-5,y+6,x-1,y+8,TABS);
+            g.fill(x+2,y+6,x+6,y+8,TABS);
+        } else {
+            g.fill(x-5,y+6,x+6,y+8,MINT);
+            g.fill(x-5,y+6,x-2,y+8,PAPER);
+        }
+    }
+
+    /// The bracket measures the powered section, not the two approach
+    /// conveyors or the last belt to the analyzer. Keep the scrubber live.
+    private static void railMeter(GuiGraphicsExtractor g, float t, int duration, boolean rolling, int rail) {
+        int a = 8+Math.round(88F*APPROACH/duration);
+        int b = 8+Math.round(88F*RECEIPT/duration);
+        int i = 8+Math.round(88*t/duration);
+        int brace = rolling ? TABS : COPPER;
+        g.fill(5,91,99,105,DECK);
+        for (int x=8; x<22; x+=4) {
+            g.fill(x,94,x+3,102,brace);
+            g.fill(x+1,94,x+2,102,rolling ? PAPER : TABS);
+        }
+        text(g,CHARGE,41,94,32,rolling ? TABS : SILVER);
+        text(g,TIME,78,94,39,PAPER);
+        g.fill(a,105,b+1,107,brace);
+        g.fill(a,107,a+1,111,brace);
+        g.fill(b,107,b+1,111,brace);
         g.fill(8,112,97,115,STEEL);
-        g.fill(8,112,i+1,115,waiting ? GOLD : MINT);
+        g.fill(8,112,i+1,115,rail);
+        g.fill(a,112,a+1,116,INK);
+        g.fill(b,112,b+1,116,INK);
         g.fill(i-1,109,i+2,118,GOLD);
     }
 }

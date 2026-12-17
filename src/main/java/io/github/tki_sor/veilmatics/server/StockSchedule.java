@@ -105,7 +105,7 @@ record StockSchedule(Direction side, Container bay) {
     /// A supplier of one component can still help the second workshop
     /// order when the first is waiting on a different mine or material.
     /// This does not authorize a swap: only the drum may select a die.
-    List<Item> requests(ServerLevel server, KitDocketItem.Bill bill, int cursor) {
+    List<Item> requests(ServerLevel server, KitDocketItem.Bill bill, int cursor, @Nullable ReturnLoop loop) {
         var rows = bill.rows();
         int mask = survey(rows, new int[rows.size()]);
         var open = new ArrayList<Item>(rows.size());
@@ -113,6 +113,7 @@ record StockSchedule(Direction side, Container bay) {
             int i = (cursor + k) % rows.size();
             if ((mask & 1 << i) != 0) continue;
             var part = rows.get(i).item();
+            if (loop != null && loop.returning(part)) continue;
             if (Manufacturing.missing(server, part) == null && FreightBay.capacity(bay, part.getDefaultInstance()) > 0)
                 open.add(part);
         }
@@ -121,7 +122,7 @@ record StockSchedule(Direction side, Container bay) {
 
     /// Prefer a row that can actually run, even when an earlier row is
     /// starved. No stock reservation, drum motion or energy use on a miss.
-    Turn next(ServerLevel server, JigTableEntity table, KitDocketItem.Bill bill, int cursor) {
+    Turn next(ServerLevel server, JigTableEntity table, KitDocketItem.Bill bill, int cursor, @Nullable ReturnLoop loop) {
         var rows = bill.rows();
         int[] stock = new int[rows.size()];
         int mask = survey(rows, stock);
@@ -138,6 +139,7 @@ record StockSchedule(Direction side, Container bay) {
             int room = FreightBay.capacity(bay, new ItemStack(item));
             Phase reason;
             if (room <= 0) reason = Phase.NO_ROOM;
+            else if (loop != null && loop.returning(item)) reason = Phase.RETURNING;
             else if (Manufacturing.missing(server, item) != null) reason = Phase.RESEARCH;
             else {
                 var pattern = table.drawing(server, item);

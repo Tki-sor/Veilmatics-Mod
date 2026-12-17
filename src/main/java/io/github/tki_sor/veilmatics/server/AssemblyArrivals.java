@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.server;
 
 import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.BELT;
+import static io.github.tki_sor.veilmatics.bootstrap.ContentRegistry.CHUTE;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -55,6 +56,10 @@ final class AssemblyArrivals {
         // a flat belt or the heel of a rise. Its path is still unique.
         if (!down && (receiver == null || ConveyorGeometry.admits(receiver, Direction.UP, false, true))
                 && !segment(level, pos.below(), Direction.UP, false, here, depth)) return false;
+        // A chute meets the bin or flat deck immediately below, never an
+        // empty ramp mouth. Count packages already there even if paused.
+        if (!down && (receiver == null || ConveyorGeometry.admits(receiver, Direction.DOWN, false, false))
+                && !segment(level, pos.above(), Direction.DOWN, false, here, depth)) return false;
         for (var side : Direction.Plane.HORIZONTAL) {
             var flow = side.getOpposite();
             if (receiver != null && !ConveyorGeometry.admits(receiver, flow, down, false)) continue;
@@ -68,14 +73,16 @@ final class AssemblyArrivals {
     private boolean segment(ServerLevel level, BlockPos pos, Direction flow, boolean up, boolean here, int depth) {
         var state = PowerCableBlock.loaded(level, pos);
         if (state == null) return true;
-        boolean shaft = flow == Direction.UP;
-        if (shaft) {
+        if (flow == Direction.UP) {
             if (!SupplyLine.straightLift(state)) return true;
+        } else if (flow == Direction.DOWN) {
+            if (!state.is(CHUTE.get())) return true;
         } else if (!state.is(BELT.get()) || TransportBlock.output(state) != flow
                 || (ConveyorGeometry.slope(state) == TransportBlock.Slope.UP) != up) return true;
         if (!(TransportBlockEntity.present(level, pos) instanceof TransportBlockEntity belt)
                 || !TransportBlockEntity.available(level, pos)) return true;
-        if (!shaft && ConveyorGeometry.slope(state) == TransportBlock.Slope.FLAT && BeltCrown.centered(level, pos, state))
+        if (flow.getAxis().isHorizontal() && ConveyorGeometry.slope(state) == TransportBlock.Slope.FLAT
+                && BeltCrown.centered(level, pos, state))
             return true;
         if (++visited > LIMIT) return false;
         var item = belt.plainCargo();
@@ -86,6 +93,10 @@ final class AssemblyArrivals {
     /// One remaining slot cannot be promised to two different materials.
     /// This is a forecast only; the real transfer checks again on arrival.
     boolean fits(Container bin, Item part) {
+        return fits(bin, part, docking);
+    }
+
+    static boolean fits(Container bin, Item part, Map<Item, Integer> docking) {
         var parcel = part.getDefaultInstance();
         if (!bin.canPlaceItem(0, parcel)) return false;
         if (docking.isEmpty()) return FreightBay.landing(bin, parcel) >= 0;

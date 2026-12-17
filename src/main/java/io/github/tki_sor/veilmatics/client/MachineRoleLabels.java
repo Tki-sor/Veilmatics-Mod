@@ -137,6 +137,10 @@ public final class MachineRoleLabels {
             if (role == Role.PRODUCT) return Component.translatable("item.minecraft.redstone");
             if (role == Role.BYPRODUCT) return Component.translatable("block.minecraft.calcite");
         }
+        if (machine == PortStencil.LATHE) {
+            if (role == Role.FEED) return Component.translatable("item.veilmatics.steel_plate");
+            if (role == Role.PRODUCT) return Component.translatable("item.veilmatics.steel_gear");
+        }
         if (machine == PortStencil.WIRE) {
             boolean winding = (program & 63) != 0;
             if (role == Role.FEED) return Component.translatable(winding

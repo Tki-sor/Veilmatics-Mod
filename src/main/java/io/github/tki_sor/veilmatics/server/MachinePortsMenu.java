@@ -402,7 +402,7 @@ public final class MachinePortsMenu extends AbstractContainerMenu {
             if (state.getBlock() instanceof MoonInfuserBlock) data.set(PROGRAM, MoonInfuserBlock.dial(state));
             if (state.getBlock() instanceof AlloyFurnaceBlock)
                 data.set(PROGRAM, AlloyFurnaceBlock.pipedQuench(level, site) ? 0x20 : 0);
-            if (state.getBlock() instanceof WireMillBlock)
+            if (state.getBlock() instanceof WireMillBlock || state.getBlock() instanceof GearLatheBlock)
                 data.set(PROGRAM, buffer == null ? 0 : buffer.recipe());
             // Leave the low recipe bits intact for the material labels.
             // Only the kiln renderer needs the intervening path bits.

@@ -21,6 +21,10 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 import io.github.tki_sor.veilmatics.server.CellDockEntity;
 import io.github.tki_sor.veilmatics.server.CellRackBlock.Shelf;
 import net.minecraft.core.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.item.Item;
+import org.jspecify.annotations.Nullable;
 import io.github.tki_sor.veilmatics.simulation.PhaseWheel;
 
 /// The four physical cells share a single opaque pass. The coloured glass
@@ -89,6 +93,27 @@ public final class CellRackRenderer implements BlockEntityRenderer<Shelf, CellRa
         s.tx = (16 * from.getStepX() - pinX(seat)) * left;
         s.tz = (16 * from.getStepZ() - pinZ(seat)) * left;
         s.ty = 2.53F * left + 15 * t * (1 - t);
+    }
+
+    /// On a direct dispatch the tray already owns the cell. Carry it
+    /// from the emptied socket through the shoes before the tray settles.
+    record Grip(float x, float y, float z) {}
+
+    static @Nullable Grip pickup(Level level, BlockPos receiver, Direction from, Item article, long received,
+                                  float t, float trayY) {
+        boolean full = article == ContentRegistry.CHARGED_MOON_CELL.get();
+        if (!full && article != ContentRegistry.MOON_CELL.get()) return null;
+        var at = receiver.relative(from);
+        if (!ChunkView.loaded(level, at) || !(level.getBlockEntity(at) instanceof CellDockEntity dock)
+                || !dock.phase().ships() || dock.exportFull() != full || dock.started() != received
+                || dock.gate() != from.getOpposite()) return null;
+        float head = 1 - ease(Math.clamp((t - .23F) / .77F, 0, 1));
+        float pin = dock.rack().getAxis().isHorizontal() ? 1 - ease(Math.min(1, t * 2.25F)) : 0;
+        float x = 16 * from.getStepX() * head + (16 * dock.rack().getStepX() + pinX(dock.seat())) * pin;
+        float z = 16 * from.getStepZ() * head + (16 * dock.rack().getStepZ() + pinZ(dock.seat())) * pin;
+        float y = trayY + (7.128F - trayY) * head - 2.528F * pin
+                + 13 * pin * (1 - pin) + 6 * head * (1 - head);
+        return new Grip(x, y, z);
     }
 
     /// The first belt owns the extracted part, even while the clamp takes

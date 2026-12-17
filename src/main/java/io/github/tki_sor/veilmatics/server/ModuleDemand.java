@@ -103,6 +103,11 @@ record ModuleDemand(int watts, int milliItemsPerMinute, int itemId) {
         if (block instanceof MagneticSeparatorBlock separator) {
             return batch(separator.ratedWatts(), net.minecraft.world.item.Items.REDSTONE, 1, MagneticSeparatorBlock.CYCLE);
         }
+        if (block instanceof GearLatheBlock lathe) {
+            int width = Math.clamp(note.number(0), 1, IndexingHeadBlock.MAX);
+            return batch(width * lathe.ratedWatts(), ContentRegistry.STEEL_GEAR.get(),
+                    width * GearLatheBlock.PAIR, GearLatheBlock.CYCLE);
+        }
         if (block instanceof MineralMillBlock mill) return power(mill.ratedWatts());
         if (block instanceof WireMillBlock) {
             int heads = note.number(0);

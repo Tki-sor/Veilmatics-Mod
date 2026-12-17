@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "G": "veilmatics:steel_gear",
+    "P": "veilmatics:iron_plate",
+    "S": "veilmatics:shaft"
+  },
+  "pattern": [
+    " S ",
+    " GP",
+    "SGP"
+  ],
+  "result": {
+    "id": "veilmatics:shaft_elbow",
+    "count": 2
+  }
+}

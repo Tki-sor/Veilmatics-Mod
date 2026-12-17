@@ -49,6 +49,7 @@ public final class RopeLoaderRenderer implements BlockEntityRenderer<RopeLoaderE
         int goal, count, lane;
         float turn, load, placing;
         float startZ, startWidth, startHeight;
+        float cellX, cellY, cellZ;
         RunLight.Lens needle = RunLight.IDLE.still(), outlet = RunLight.IDLE.still();
     }
 
@@ -56,7 +57,13 @@ public final class RopeLoaderRenderer implements BlockEntityRenderer<RopeLoaderE
 
     @Override public AABB getRenderBoundingBox(RopeLoaderEntity table) {
         var face = table.face();
-        return new AABB(table.getBlockPos()).expandTowards(face.getStepX(), .6, face.getStepZ());
+        var at = table.getBlockPos();
+        var level = table.getLevel();
+        if (level != null && !table.unloading() && table.placing(level.getGameTime(), 0) < 1
+                && (table.article() == ContentRegistry.MOON_CELL.get()
+                    || table.article() == ContentRegistry.CHARGED_MOON_CELL.get()))
+            return new AABB(at).inflate(1, 0, 1).expandTowards(face.getStepX(), .6, face.getStepZ());
+        return new AABB(at).expandTowards(face.getStepX(), .6, face.getStepZ());
     }
 
     @Override public void extractRenderState(RopeLoaderEntity table, State s, float partial,
@@ -95,7 +102,18 @@ public final class RopeLoaderRenderer implements BlockEntityRenderer<RopeLoaderE
         s.icon = deck.icon(table.article(), level);
         if (s.icon == null) return;
         s.upright = CarriedPart.upright(table.article(), s.icon.getModelBoundingBox());
-        if (!s.receiver && s.placing < 1) intake(s);
+        if (!s.receiver && s.placing < 1) {
+            intake(s);
+            var grip = CellRackRenderer.pickup(level, pos, face, table.article(), table.receivedAt(),
+                    s.placing, CableFeed.pan(s.load) + .01F);
+            s.cellY = 0;
+            if (grip != null) {
+                s.cellX = 8 + face.getStepX() * grip.z() - face.getStepZ() * grip.x();
+                s.cellY = grip.y();
+                s.cellZ = Mth.lerp(s.placing, 8, CableFeed.PAN_Z)
+                        - face.getStepX() * grip.x() - face.getStepZ() * grip.z();
+            }
+        }
     }
 
     /// Both straight and turning conveyors seat the parcel square to the pan.
@@ -181,7 +199,8 @@ public final class RopeLoaderRenderer implements BlockEntityRenderer<RopeLoaderE
                 // One new piece arrives. Only show a second silhouette if
                 // the physical tray really has at least one older piece.
                 float top = Mth.lerp(t, 16 * (ConveyorMotion.DECK + .008F), y+.01F) + 6*t*(1-t);
-                poses.translate(8, top, Mth.lerp(t, state.startZ, CableFeed.PAN_Z));
+                if (state.cellY > 0) poses.translate(state.cellX, state.cellY, state.cellZ);
+                else poses.translate(8, top, Mth.lerp(t, state.startZ, CableFeed.PAN_Z));
                 CarriedPart.bed(state.icon, poses, out, light, Mth.lerp(t, state.startWidth, CableFeed.TRAY),
                         Mth.lerp(t, state.startHeight, CableFeed.HEADROOM), state.upright);
             }

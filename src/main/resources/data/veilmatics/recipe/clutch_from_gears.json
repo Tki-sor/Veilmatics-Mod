@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "G": "veilmatics:steel_gear",
+    "P": "veilmatics:iron_plate",
+    "R": "minecraft:redstone",
+    "S": "veilmatics:shaft"
+  },
+  "pattern": [
+    " R ",
+    "SGS",
+    " P "
+  ],
+  "result": {
+    "id": "veilmatics:shaft_clutch",
+    "count": 1
+  }
+}

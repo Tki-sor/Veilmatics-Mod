@@ -57,8 +57,17 @@ public final class DrawLedge {
             if (strip > 11) {
                 g.fill(head + 11, y + 13, head + strip, y + 18, 0xff58989e);
                 g.fill(head + 11, y + 13, head + strip, y + 14, MINT);
+                for (int i = 1; i < GlassRun.PLATES; i++) {
+                    int line = head + strip - i * 4;
+                    if (line < head + 11) break;
+                    g.fill(line, y + 14, line + 1, y + 18, 0xff90cabe);
+                }
             }
         }
+        // The cooling spray hangs off the feed above the furnace, not in midair.
+        g.fill(head, y + 1, head + 30, y + 3, 0xff355666);
+        g.fill(head + 1, y + 1, head + 31, y + 2, 0xff7199a2);
+        g.fill(head + 25, y, head + 27, y + 4, 0xffb2794a);
         g.fill(head + 29, y + 1, right, y + 4, 0xff587e89);
         g.fill(head + 33, y + 4, head + 39, y + 6, WATER);
         if (moving && strip >= 31)

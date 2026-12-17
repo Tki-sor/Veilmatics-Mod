@@ -13,6 +13,10 @@ import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.AABB;
+import io.github.tki_sor.veilmatics.simulation.CableFeed;
+import io.github.tki_sor.veilmatics.server.FreightGateEntity;
+import io.github.tki_sor.veilmatics.server.RopeLoaderEntity;
 import net.minecraft.core.Direction;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -24,7 +28,7 @@ import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.world.item.Item;
 import org.jspecify.annotations.Nullable;
 
-/// The two cam shoes close only after a real belt handoff. At rest the
+/// The two cam shoes close only after a real cargo handoff. At rest the
 /// full frame, collar and polarity inlays stay in the static chunk mesh.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID, value = Dist.CLIENT)
 public final class CellDockRenderer implements BlockEntityRenderer<CellDockEntity, CellDockRenderer.State> {
@@ -43,6 +47,7 @@ public final class CellDockRenderer implements BlockEntityRenderer<CellDockEntit
         @Nullable ItemStackRenderState load;
         @Nullable Item kind;
         float close, approach, yaw, dx, dz;
+        float panY, panSize;
         boolean near;
         RunLight.Lens lamp;
     }
@@ -53,6 +58,13 @@ public final class CellDockRenderer implements BlockEntityRenderer<CellDockEntit
         return (dock.loaded() || dock.phase().working() || dock.phase().blocked())
                 && dock.getBlockPos().getY() <= WorkshopCutaway.ceiling()
                 && BlockEntityRenderer.super.shouldRender(dock, camera);
+    }
+
+    @Override public AABB getRenderBoundingBox(CellDockEntity dock) {
+        var at = dock.getBlockPos();
+        var from = dock.gate();
+        return dock.phase() == CellDockEntity.State.ACCEPTING
+                ? new AABB(at).expandTowards(from.getStepX(), 0, from.getStepZ()) : new AABB(at);
     }
 
     private static float ease(float x) {
@@ -77,6 +89,18 @@ public final class CellDockRenderer implements BlockEntityRenderer<CellDockEntit
                 ? ContentRegistry.CHARGED_MOON_CELL.get() : ContentRegistry.MOON_CELL.get();
         s.load = icons.icon(s.kind, level);
         pose(s, phase, dock.gate(), dock.loaded(), t);
+        s.panSize = 0;
+        if (s.approach <= 0) return;
+        var at = s.blockPos.relative(dock.gate());
+        if (!ChunkView.loaded(level, at)) return;
+        var source = level.getBlockEntity(at);
+        if (source instanceof RopeLoaderEntity tray && tray.face() == dock.gate().getOpposite()) {
+            s.panY = CableFeed.pan(tray.displayed() + 1) + .01F;
+            s.panSize = CableFeed.TRAY;
+        } else if (source instanceof FreightGateEntity bay && bay.face() == dock.gate().getOpposite()) {
+            s.panY = 9.01F;
+            s.panSize = FreightGateRenderer.WIDTH;
+        }
     }
 
     static void pose(State s, CellDockEntity.State phase, Direction gate, boolean loaded, float t) {
@@ -126,9 +150,16 @@ public final class CellDockRenderer implements BlockEntityRenderer<CellDockEntit
         float extent = Math.max(w, length);
         float scale = TransportRenderer.cargoScale(extent);
         float stop = 16 * (1.5F - ConveyorMotion.terminal(length * scale / 2));
-        poses.translate(s.dx * stop, 7.128F, s.dz * stop);
+        float width = extent * scale * 16, height = (flat ? h : d) * scale * 16, y = 7.128F;
+        if (s.panSize > 0) {
+            stop = 16;
+            float a = s.approach;
+            y += a * (s.panY - y) + 6 * a * (1 - a);
+            width += a * (s.panSize - width);
+            height += a * (CableFeed.HEADROOM - height);
+        }
+        poses.translate(s.dx * stop, y, s.dz * stop);
         if (s.yaw != 0) poses.rotateDegrees(Axis.YP, s.yaw);
-        CarriedPart.bed(s.load, poses, out, s.lightCoords,
-                extent * scale * 16, (flat ? h : d) * scale * 16, upright);
+        CarriedPart.bed(s.load, poses, out, s.lightCoords, width, height, upright);
     }
 }

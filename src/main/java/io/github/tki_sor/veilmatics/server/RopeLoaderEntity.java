@@ -19,6 +19,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -175,6 +176,13 @@ public final class RopeLoaderEntity extends RopePortEntity {
         wake(level);
     }
 
+    private boolean pass(ServerLevel level, BlockEntity receiver, ItemStack one, boolean commit) {
+        if (receiver instanceof CellDockEntity dock)
+            return dock.receive(level, one, face().getOpposite(), commit);
+        return receiver instanceof TransportBlockEntity belt
+                && belt.receivePick(level, worldPosition, face(), one, commit);
+    }
+
     void step(ServerLevel level) {
         if (empty() || isRemoved()) return;
         long now = level.getGameTime();
@@ -184,13 +192,14 @@ public final class RopeLoaderEntity extends RopePortEntity {
             return;
         }
         var out = worldPosition.relative(face());
+        var receiver = TransportBlockEntity.present(level, out);
         if (level.hasNeighborSignal(worldPosition) || !ComparatorOutput.canNotify(level, worldPosition)
-                || !(TransportBlockEntity.present(level, out) instanceof TransportBlockEntity belt)) {
+                || !(receiver instanceof TransportBlockEntity || receiver instanceof CellDockEntity)) {
             waitForBelt(level, false);
             return;
         }
         ItemStack one = stock.copyWithCount(1);
-        if (!belt.receivePick(level, worldPosition, face(), one, false)) {
+        if (!pass(level, receiver, one, false)) {
             waitForBelt(level, true);
             return;
         }
@@ -201,7 +210,7 @@ public final class RopeLoaderEntity extends RopePortEntity {
         stock = before.copyWithCount(pieces() - 1);
         unloading = !empty();
         landed = now;
-        if (!belt.receivePick(level, worldPosition, face(), one, true)) {
+        if (!pass(level, receiver, one, true)) {
             stock = before;
             unloading = true;
             landed = was;
@@ -213,6 +222,7 @@ public final class RopeLoaderEntity extends RopePortEntity {
         return previous + (displayed - previous) * CableFeed.slide(now - returned, partial);
     }
 
+    public long receivedAt() { return returned; }
     public int lane() { return lane; }
 
     public float placing(long now, float partial) {

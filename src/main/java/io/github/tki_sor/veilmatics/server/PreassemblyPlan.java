@@ -34,6 +34,7 @@ final class PreassemblyPlan {
     /// a cycle barrier if a datapack reverses a recipe. Shaft blanks are
     /// shared by bearings and trays, so expand their demands first.
     static int rank(Item part) {
+        if (part == SHAFT_CLUTCH_ITEM.get()) return 9;
         if (part == ELECTRIC_MOTOR_ITEM.get()) return 8;
         if (part == PRECISION_BEARING.get()) return 7;
         if (part == TRANSFER_TRAY_ITEM.get()) return 6;

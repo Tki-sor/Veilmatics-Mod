@@ -62,6 +62,7 @@ public final class ProcessBuffer extends EnergyBuffer {
 
     @Nullable WorkshopHatch hatch;
     @Nullable KilnCharge kiln;
+    int latheWidth; // Work already invoiced on this many spindles. Contents still belong to the intake.
     int blastCredit; // Casts still owed by a paid coal charge, not a second fuel inventory.
     SolarField.Map sun = SolarField.Map.CLEAR;
     // One small receiver update replaces individual network updates for all mirrors.
@@ -318,7 +319,7 @@ public final class ProcessBuffer extends EnergyBuffer {
             return buffer == null ? null : buffer.handler(side, false);
         }, ContentRegistry.ELECTROLYSIS_CELL.get(), ContentRegistry.STEAM_GENERATOR.get(), ContentRegistry.SUNWELL.get(),
                 ContentRegistry.BLAST_FOUNDRY.get(), ContentRegistry.RIFFLE_TABLE.get(), ContentRegistry.MAGNETIC_SEPARATOR.get(), ContentRegistry.ROCK_CONDENSER.get(), ContentRegistry.THERMOPILE.get(),
-                ContentRegistry.GLASS_KILN.get(), ContentRegistry.CRYSTAL_RETORT.get(), ContentRegistry.PLATING_BATH.get(), ContentRegistry.COPPICE_MILL.get(),
+                ContentRegistry.GEAR_LATHE.get(), ContentRegistry.GLASS_KILN.get(), ContentRegistry.CRYSTAL_RETORT.get(), ContentRegistry.PLATING_BATH.get(), ContentRegistry.COPPICE_MILL.get(),
                 ContentRegistry.HYDRO_HOIST.get(),
                 ContentRegistry.ALLOY_FURNACE.get(), ContentRegistry.SURGE_TANK.get());
         registry.registerBlock(Capabilities.Fluid.BLOCK, (world, pos, state, entity, side) ->
@@ -834,6 +835,8 @@ public final class ProcessBuffer extends EnergyBuffer {
         super.loadAdditional(input);
         hatch = WorkshopHatch.restore(this, input);
         kiln = getBlockState().getBlock() instanceof CharcoalKilnBlock ? KilnCharge.restore(input) : null;
+        latheWidth = getBlockState().getBlock() instanceof GearLatheBlock
+                ? Math.clamp(input.getIntOr("lathe_width", 0), 0, IndexingHeadBlock.MAX) : 0;
         blastCredit = getBlockState().getBlock() instanceof BlastFoundryBlock
                 ? Math.clamp(input.getIntOr("blast_credit", 0), 0, HotBlast.MAX_CREDIT) : 0;
         highSteam = input.getBooleanOr("steam_high", false);
@@ -870,6 +873,8 @@ public final class ProcessBuffer extends EnergyBuffer {
         super.saveAdditional(output);
         if (hatch != null) hatch.store(output);
         if (kiln != null) kiln.save(output);
+        if (latheWidth > 0 && getBlockState().getBlock() instanceof GearLatheBlock)
+            output.putInt("lathe_width", latheWidth);
         if (blastCredit > 0 && getBlockState().getBlock() instanceof BlastFoundryBlock)
             output.putInt("blast_credit", blastCredit);
         if (getBlockState().getBlock() instanceof SteamDrumBlock) {

@@ -46,7 +46,7 @@ final class HydraulicBench {
     private @Nullable List<Component> tip;
 
     static boolean supports(@Nullable PortStencil machine) {
-        return machine == PortStencil.MAGNET || machine == PortStencil.WIRE || machine == PortStencil.RETORT || machine == PortStencil.PLATING || machine == PortStencil.COPPICE
+        return machine == PortStencil.LATHE || machine == PortStencil.MAGNET || machine == PortStencil.WIRE || machine == PortStencil.RETORT || machine == PortStencil.PLATING || machine == PortStencil.COPPICE
                 || machine == PortStencil.KILN || machine == PortStencil.REFLUX || machine == PortStencil.GLASS
                 || machine == PortStencil.TANK || machine == PortStencil.PUMP || machine == PortStencil.RELAY
                 || machine == PortStencil.CONDENSER || machine == PortStencil.THERMO
@@ -90,7 +90,9 @@ final class HydraulicBench {
             } else {
                 double now = level.getGameTime() + (double)mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
                 boolean running = m.mode() == ProcessBuffer.RUNNING;
-                if (machine == PortStencil.MAGNET) {
+                if (machine == PortStencil.LATHE) {
+                    tip = LatheGauge.draw(g, m, mouseX, mouseY);
+                } else if (machine == PortStencil.MAGNET) {
                     tip = MagnetGauge.draw(g, m, mouseX, mouseY);
                 } else if (machine == PortStencil.WIRE) {
                     tip = WireGauge.draw(g, m, mouseX, mouseY, now);

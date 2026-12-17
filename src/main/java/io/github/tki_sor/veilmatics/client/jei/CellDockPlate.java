@@ -162,8 +162,8 @@ final class CellDockPlate extends ProcessPlate {
         lane(g, 84, offset, false, wrong() ? EDGE : GOLD);
         text(g, POWER, 26, 21, 45, SILVER);
         text(g, LOAD, 177, 21, 45, SILVER);
-        text(g, jam ? QUEUE : FULL, 102, 21, 98, jam ? JAM : MOON);
-        text(g, BACKHAUL, 102, 96, 101, GOLD);
+        text(g, FULL, 102, 21, 98, MOON);
+        text(g, jam ? say("correct") : BACKHAUL, 102, 96, 101, jam ? JAM : GOLD);
         int ink = wrong() ? JAM : MINT;
         g.fill(147, 61, 156, 64, COPPER);
         g.fill(85, 54, 150, 72, overKey(SWITCH) ? PAPER : EDGE);

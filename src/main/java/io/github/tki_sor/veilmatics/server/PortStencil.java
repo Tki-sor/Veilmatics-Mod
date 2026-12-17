@@ -71,7 +71,8 @@ public enum PortStencil {
     MAGNET("magnetic_separator", port(FEED,SOUTH), port(PRODUCT,NORTH), port(BYPRODUCT,EAST),
             port(WATER,WEST), port(POWER,DOWN)),
     GLASS("glass_kiln", port(FEED,SOUTH), port(REAGENT,EAST), port(PRODUCT,NORTH),
-            port(WATER,WEST), port(POWER,DOWN));
+            port(WATER,WEST), port(POWER,DOWN)),
+    LATHE("gear_lathe", port(FEED,SOUTH), port(PRODUCT,NORTH), port(POWER,DOWN));
 
     private record Port(Role role,Direction side) {}
     private static Port port(Role role, Direction side) { return new Port(role,side); }

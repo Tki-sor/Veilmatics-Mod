@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "B": "veilmatics:power_cable",
+    "C": "veilmatics:arcane_chip",
+    "G": "veilmatics:steel_gear",
+    "P": "veilmatics:iron_plate",
+    "S": "veilmatics:shaft",
+    "T": "veilmatics:transfer_tray"
+  },
+  "pattern": [
+    "TST",
+    "GCG",
+    "PBP"
+  ],
+  "result": {
+    "id": "veilmatics:picker_arm",
+    "count": 2
+  }
+}

@@ -67,6 +67,12 @@ public final class FreightHubRenderer implements BlockEntityRenderer<FreightHubE
             north = Math.min(north, z);
             south = Math.max(south, z+1);
         }
+        // The clamp may take a cartridge from a socket two bays away.
+        var level = hub.getLevel();
+        if (level != null && hub.intake() < 0 && hub.entry(level.getGameTime(), 0) < 1
+                && (hub.article() == ContentRegistry.MOON_CELL.get()
+                    || hub.article() == ContentRegistry.CHARGED_MOON_CELL.get()))
+            return new AABB(at).inflate(2, 0, 2);
         // Include the entry sweep even for the first partly visible frame.
         return new AABB(at.getX()+west-.5, at.getY(), at.getZ()+north-.5,
                 at.getX()+east+.5, at.getY()+1.6, at.getZ()+south+.5);
@@ -112,7 +118,14 @@ public final class FreightHubRenderer implements BlockEntityRenderer<FreightHubE
                 s.y += (16 + CableFeed.PLATFORM - s.y) * fall;
                 s.width = Mth.lerp(fall, s.width, CableFeed.width(1));
             } else {
-                belt(s, Direction.from3DDataValue(-hub.intake()), entry);
+                Direction from = Direction.from3DDataValue(-hub.intake());
+                var grip = CellRackRenderer.pickup(level, pos, from, hub.article(), hub.receivedAt(), entry, s.y);
+                belt(s, from, entry);
+                if (grip != null) {
+                    s.x = 8 + grip.x();
+                    s.z = 8 + grip.z();
+                    s.y = grip.y();
+                }
             }
         } else if (moving) {
             float travel = hub.travel(now, partial);

@@ -68,7 +68,7 @@ record SupplyLine(@Nullable BlockEntity endpoint, Direction flow, int length, Li
                 // A roof over a down-ramp occupies the exact cell where
                 // we would normally look for an air gap. Do not mistake
                 // that obstruction for the end of an unrestricted branch.
-                if (node == null && !descending && n > 0
+                if (node == null && !descending && flow.getAxis().isHorizontal() && n > 0
                         && TransportBlockEntity.present(level, pos.below()) instanceof TransportBlockEntity ramp
                         && ramp.getBlockState().is(ContentRegistry.BELT.get())
                         && ConveyorGeometry.admits(ramp.getBlockState(), flow, true, false)) return CLOSED;
@@ -76,11 +76,15 @@ record SupplyLine(@Nullable BlockEntity endpoint, Direction flow, int length, Li
             }
             var state = belt.getBlockState();
             boolean shaft = state.getBlock() instanceof TransportBlock.Lift;
-            if (shaft) {
+            boolean chute = state.is(ContentRegistry.CHUTE.get());
+            if (chute) {
+                if (n == 0 || rising || descending) return MISSING;
+                if (!belt.verticalIntake(level)) return CLOSED;
+            } else if (shaft) {
                 // A floor outlet can divert a particular item. Only quote a
                 // straight shaft, entered from a belt, never a branching one.
-                if (n == 0 || descending || !straightLift(state)) return MISSING;
-                if (rising ? TransportBlock.Lift.base(level, pos) == null : !belt.liftAvailable(level))
+                if (n == 0 || flow == Direction.DOWN || descending || !straightLift(state)) return MISSING;
+                if (rising ? TransportBlock.Lift.base(level, pos) == null : !belt.verticalIntake(level))
                     return CLOSED;
             } else if (!state.is(ContentRegistry.BELT.get())
                     || !ConveyorGeometry.admits(state, flow, descending, rising)) return MISSING;
@@ -89,14 +93,15 @@ record SupplyLine(@Nullable BlockEntity endpoint, Direction flow, int length, Li
                 traffic.add(belt);
             }
             var slope = ConveyorGeometry.slope(state);
-            flat = !shaft && slope == Slope.FLAT;
+            flat = !shaft && !chute && slope == Slope.FLAT;
             if (flat) processing |= BeltCrown.centered(level, pos, state);
-            else if (!shaft && (!TransportBlockEntity.available(level, pos.above()) || !level.isEmptyBlock(pos.above())))
+            else if (slope != Slope.FLAT && (!TransportBlockEntity.available(level, pos.above())
+                    || !level.isEmptyBlock(pos.above())))
                 return CLOSED;
             flow = TransportBlock.output(state);
             pos = ConveyorGeometry.outlet(pos, flow, slope);
             if (!TransportBlockEntity.available(level, pos)) return UNKNOWN;
-            descending = flow != Direction.UP && level.isEmptyBlock(pos);
+            descending = flow.getAxis().isHorizontal() && level.isEmptyBlock(pos);
             if (descending) pos = pos.below();
         }
         return MISSING;

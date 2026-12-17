@@ -104,6 +104,8 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
             return List.of(new HoistSnapshot(menu.programCode()));
         if (menu.machine() == PortStencil.MAGNET)
             return List.of(new MagnetSnapshot(menu.waterMb(), menu.faultPort()));
+        if (menu.machine() == PortStencil.LATHE)
+            return List.of(new LatheSnapshot(menu.programCode()));
         if (menu.machine() == PortStencil.WIRE)
             return List.of(new WireSnapshot(menu.programCode(), menu.accelerated()));
         if (menu.machine() == PortStencil.KILN)
@@ -226,6 +228,15 @@ final class MachineLookup implements IGuiContainerHandler<MachinePortsScreen> {
         @Override public void onClick(IFocusFactory ignored, IRecipesGui gui) {
             MachineBook.open(Machine.MINING.recipeId("magnet"), page -> {
                 if (page instanceof MagnetPlate drum) drum.inspect(water, fault);
+            });
+        }
+    }
+
+    private record LatheSnapshot(int setting) implements Heading {
+        @Override public void onClick(IFocusFactory ignored, IRecipesGui gui) {
+            MachineBook.open(Machine.GEARWORK.recipeId("steel"), page -> {
+                if (page instanceof LathePlate lathe)
+                    lathe.inspect(io.github.tki_sor.veilmatics.server.GearLatheBlock.seats(setting));
             });
         }
     }

@@ -54,6 +54,7 @@ record MachineRecipe(Identifier id, Component title, List<Stack> inputs, List<St
         ROLLING("rolling", ContentRegistry.ROLL_STAND_ITEM::get),
         BLAST("blast", ContentRegistry.BLAST_FOUNDRY_ITEM::get),
         CARBONIZATION("carbonization", ContentRegistry.CHARCOAL_KILN_ITEM::get),
+        GEARWORK("gearwork", ContentRegistry.GEAR_LATHE_ITEM::get),
         WIREWORK("wirework", ContentRegistry.WIRE_MILL_ITEM::get);
 
         private final String path;

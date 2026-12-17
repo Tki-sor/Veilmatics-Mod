@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "veilmatics:steel_plate",
+    "A": "veilmatics:shaft",
+    "B": "veilmatics:precision_bearing",
+    "M": "veilmatics:electric_motor",
+    "C": "veilmatics:copper_strip",
+    "W": "veilmatics:power_cable"
+  },
+  "pattern": [
+    "BAB",
+    "SMS",
+    "CWC"
+  ],
+  "result": {
+    "id": "veilmatics:gear_lathe",
+    "count": 1
+  }
+}

@@ -356,7 +356,11 @@ public final class PlanPlacement {
                     || base.is(ContentRegistry.COPPICE_BED.get()));
         if (held.is(ContentRegistry.PHASE_LENS_ITEM.get()))
             return face == Direction.UP && base.is(ContentRegistry.INDUSTRIAL_ANALYZER.get());
-        if (held.is(ContentRegistry.CELL_DOCK_ITEM.get())) return base.is(ContentRegistry.CELL_RACK.get());
+        if (held.is(ContentRegistry.CELL_DOCK_ITEM.get()))
+            return base.is(ContentRegistry.CELL_RACK.get()) || face.getAxis().isHorizontal()
+                    && (base.is(ContentRegistry.FREIGHT_HUB.get())
+                    || (base.is(ContentRegistry.FREIGHT_GATE.get()) || base.is(ContentRegistry.ROPE_LOADER.get()))
+                    && base.getValue(BlockStateProperties.HORIZONTAL_FACING) == face);
         if (held.is(ContentRegistry.CELL_RACK_ITEM.get()))
             return base.is(ContentRegistry.CELL_RACK.get()) || base.is(ContentRegistry.MOON_CAROUSEL.get())
                     || base.is(ContentRegistry.CELL_DOCK.get());

@@ -621,6 +621,25 @@
         "glass_kiln",
         "annealing_roll"
       ]
+    },
+    {
+      "id": "gear_hobbing",
+      "field": "mechanics",
+      "column": 3,
+      "needs": [
+        "bearings"
+      ],
+      "cost": {
+        "precision_bearing": 1,
+        "steel_plate": 1,
+        "shaft": 1
+      },
+      "cycles": 4,
+      "unlocks": [
+        "gear_lathe",
+        "indexing_head",
+        "steel_gear"
+      ]
     }
   ]
 }

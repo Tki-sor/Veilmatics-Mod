@@ -144,6 +144,7 @@ public final class FreightGateEntity extends BlockEntity {
         var target = TransportBlockEntity.present(level, pos);
         if (target instanceof TransportBlockEntity belt)
             return belt.receivePick(level, worldPosition, face(), one, commit);
+        if (target instanceof CellDockEntity dock) return dock.receive(level, one, face().getOpposite(), commit);
         if (target instanceof SampleIntake lab) return lab.receive(level, one, commit);
         if (target instanceof AssemblyBed jig)
             return jig.receive(level, face().getOpposite(), -1, one, commit) >= 0;

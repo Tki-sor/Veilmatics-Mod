@@ -47,6 +47,8 @@ public final class DieTicketTest {
 
     private static final Identifier LATE = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_skips_starved_order");
 
+    private static final Identifier LOOP = Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "die_surplus_loop");
+
     private DieTicketTest() {}
 
     @SubscribeEvent public static void functions(RegisterEvent event) {
@@ -57,11 +59,12 @@ public final class DieTicketTest {
             registry.register(CALL, t -> supply(t, CALL));
             registry.register(RAW, t -> supply(t, RAW));
             registry.register(LATE, t -> supply(t, LATE));
+            registry.register(LOOP, t -> supply(t, LOOP));
         });
     }
 
     @SubscribeEvent public static void tests(RegisterGameTestsEvent event) {
-        for (var id : List.of(ID, RACE, DIE, CALL, RAW, LATE)) {
+        for (var id : List.of(ID, RACE, DIE, CALL, RAW, LATE, LOOP)) {
             var data = new TestData<>(event.registerEnvironment(id),
                     Identifier.fromNamespaceAndPath(Veilmatics.MOD_ID, "workshop_test"), id == RAW ? 400 : 260, 0, true);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
@@ -164,7 +167,21 @@ public final class DieTicketTest {
             } else bin.setItem(1, new ItemStack(IRON_PLATE.get(), mixed ? 2 : 1));
         }
         var target = raw ? BELT_ITEM.get() : mixed ? MILL_FLOOR_ITEM.get() : POWER_CABLE_ITEM.get();
-        int amount = raw ? 6 : mixed ? 32 : 8;
+        boolean returning = task == LOOP;
+        if (returning) {
+            var back = jig.north(2);
+            t.setBlock(back, WORKS_CRATE.get());
+            var bin = t.getBlockEntity(back, BarrelBlockEntity.class);
+            bin.setItem(0, new ItemStack(Items.COBBLESTONE, 5));
+            bin.setItem(1, new ItemStack(target, 6));
+            t.setBlock(back.east(), DEMAND_FEEDER.get().defaultBlockState().setValue(DemandFeederBlock.FACING, EAST));
+            t.getBlockEntity(back.east(), DemandFeederEntity.class).installPitch(3);
+            var belt = BELT.get().defaultBlockState();
+            t.setBlock(back.east(2), belt.setValue(TransportBlock.FACING, SOUTH));
+            t.setBlock(back.east(2).south(), belt.setValue(TransportBlock.FACING, WEST));
+            t.setBlock(back.east().south(), belt.setValue(TransportBlock.FACING, SOUTH));
+        }
+        int amount = returning ? 3 : raw ? 6 : mixed ? 32 : 8;
         var actor = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "supply-user"));
         var order = new KitOrder(target, amount);
         // Nobody on either line has planks for the first drawing. Both
@@ -177,6 +194,17 @@ public final class DieTicketTest {
             t.assertValueEqual(out.countItem(target), amount, "One finished kit");
             var north = t.getBlockEntity(bay.north(4), BarrelBlockEntity.class);
             var south = t.getBlockEntity(bay.south(4), BarrelBlockEntity.class);
+            if (returning) {
+                var bin = t.getBlockEntity(jig.north(2), BarrelBlockEntity.class);
+                t.assertValueEqual(bin.countItem(target), 3, "Only three spare cables return");
+                t.assertValueEqual(bin.countItem(Items.COBBLESTONE), 5, "No other goods leave the return crate");
+                t.assertTrue(store.isEmpty(), "No ingredients staged for an order covered by the return belt");
+                t.assertValueEqual(north.countItem(Items.COPPER_INGOT) + south.countItem(Items.COPPER_INGOT), 4,
+                        "Raw copper stays upstream");
+                t.assertValueEqual(EnergyBuffer.storedJ(level, t.absolutePos(power), t.getBlockState(power)),
+                        Electrical.STORAGE_STEP_J * PowerAccumulatorBlock.CAPACITY, "No phantom machining");
+                return;
+            }
             var stock = mixed ? Items.STONE : Items.COPPER_INGOT;
             t.assertValueEqual(north.countItem(stock) + south.countItem(stock), mixed ? 6 : 2,
                     "One kit remains upstream");

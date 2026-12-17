@@ -47,9 +47,12 @@ final class KittingPlate extends ProcessPlate {
                 case "motor_from_windings" -> "windings";
                 case "motor_from_coil" -> "coils";
                 case "cable_from_wire" -> "wire";
+                case "picker_from_gears" -> "gears";
                 default -> "standard";
             }, name);
             else if (bill.product() == CELL_DOCK_ITEM.get()) name = label("coils", name);
+            else if (bill.product() == SHAFT_CLUTCH_ITEM.get() || bill.product() == SHAFT_ELBOW_ITEM.get())
+                name = label("gears", name);
             return new MachineRecipe(KITTING.recipeId(bill.page()), name,
                     bill.slots().stream().map(cell -> new Stack(LEFT, cell, cell.isEmpty() ? 0 : 1)).toList(),
                     stations, List.of(new Stack(FRONT, bill.product(), bill.units())),

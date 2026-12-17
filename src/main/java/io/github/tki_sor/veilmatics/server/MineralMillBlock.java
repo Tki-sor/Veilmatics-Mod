@@ -27,7 +27,7 @@ import static io.github.tki_sor.veilmatics.server.ProcessBuffer.*;
 /// Dry crushing, wet separation and copper plating share a feeder and drive.
 /// Charge can wait; ingredients never leave until every product fits.
 abstract sealed class MineralMillBlock extends Block implements PowerInlet, ProcessBuffer.Host, PowerProbeItem.LocalReadout
-        permits OreCrusherBlock, RiffleBlock, PlatingBathBlock, MagneticSeparatorBlock, GlassKilnBlock {
+        permits OreCrusherBlock, RiffleBlock, PlatingBathBlock, MagneticSeparatorBlock, GlassKilnBlock, GearLatheBlock {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     private final int work, cycle, wash;
 

@@ -211,8 +211,12 @@ final class ModuleLinks {
     }
 
     private static boolean exchange(BlockState dock, Direction side, BlockState other) {
-        return BeltSeam.dispenses(dock, side, other)
-                || side.getAxis().isHorizontal() && BeltSeam.levelTrack(other, side.getOpposite());
+        if (!side.getAxis().isHorizontal()) return false;
+        var back = side.getOpposite();
+        return BeltSeam.dispenses(dock, side, other) || BeltSeam.levelTrack(other, back)
+                || other.getBlock() instanceof FreightHubBlock
+                || other.getBlock() instanceof FreightGateBlock && other.getValue(FreightGateBlock.FACING) == back
+                || other.getBlock() instanceof RopeLoaderBlock && other.getValue(RopeLoaderBlock.FACING) == back;
     }
 
     static boolean goods(BlockState a, @Nullable MachinePorts aPorts, Direction side,

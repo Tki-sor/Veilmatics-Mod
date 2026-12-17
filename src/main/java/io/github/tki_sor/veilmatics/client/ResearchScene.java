@@ -86,6 +86,7 @@ final class ResearchScene {
         // Keep the part in context. A bed with no retort or a bare rail tells
         // very little about what the player actually connects it to.
         exhibit = switch (name) {
+            case "indexing_head" -> "gear_lathe";
             case "winding_head" -> "wire_mill";
             case "annealing_roll" -> "glass_kiln";
             case "coppice_bed", "canopy_optic" -> "coppice_mill";
@@ -137,6 +138,7 @@ final class ResearchScene {
             case "cell_dock" -> new Layout(-20, 42, 3, 1, 3, .08f);
             case "cell_rack" -> new Layout(36, 39, 3, 2.05f, 2, -.43f);
             case "moon_cell_generator" -> new Layout(18, 32, 3, 1, 1, .04f);
+            case "gear_lathe", "indexing_head" -> new Layout(-28, 48, 2, 1, 2, .04f);
             case "wire_mill", "winding_head" -> new Layout(-21, 38, 2, 1.65f, 1, -.05f);
             case "moon_resonator" -> new Layout(-16, 38, 3, 1, 1, .05f);
             case "roll_stand" -> new Layout(66, 27, 1, 1.69f, 3);
@@ -161,6 +163,7 @@ final class ResearchScene {
             default -> new Layout(-34, 30, 1, 1, 1);
         };
         stand = switch (exhibit) {
+            case "gear_lathe" -> new BenchStand(2, 2, -.5);
             case "wire_mill" -> new BenchStand(2, 1, -.92);
             case "river_pump" -> new BenchStand(4, 1.24, -.73);
             case "cistern" -> new BenchStand(2, 2, -1);
@@ -284,6 +287,14 @@ final class ResearchScene {
             case "electric_motor", "mechanical_press", "steam_engine" ->
                     DrivePreview.coupling(canvas, tick, icons, name.equals("steam_engine"));
             case "river_pump" -> DrivePreview.pumping(canvas, tick);
+            case "gear_lathe" -> {
+                var head = ContentRegistry.INDEXING_HEAD.get().defaultBlockState();
+                var side = head.setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.WEST);
+                canvas.block(head.setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH), .5, 0, .5, 1);
+                canvas.block(side, -.5, 0, -.5, 1);
+                canvas.block(side, -.5, 0, .5, 1);
+                machine(canvas, ContentRegistry.GEAR_LATHE.get().defaultBlockState(), -.5f, 0, .5f, tick);
+            }
             case "wire_mill" -> {
                 var bench = ContentRegistry.WIRE_MILL.get().defaultBlockState()
                         .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST);
@@ -529,6 +540,15 @@ final class ResearchScene {
                 s.time = turn % 10;
                 CoppiceWorks.submit(s, poses, out, camera);
             }
+            case "gear_lathe" -> {
+                int cycle = io.github.tki_sor.veilmatics.server.GearLatheBlock.CYCLE;
+                // North and east from the drive; one turn east from the northern saddle.
+                s.recipe = (0x621 << 4) | 4;
+                s.band = 15;
+                s.phase = tick % cycle / cycle;
+                s.ejecting = s.phase >= .875f;
+                LatheWorks.submit(s, poses, out, camera);
+            }
             case "magnetic_separator" -> {
                 int cycle = io.github.tki_sor.veilmatics.server.MagneticSeparatorBlock.CYCLE;
                 s.phase = tick % cycle / cycle;
@@ -541,7 +561,7 @@ final class ResearchScene {
                 for (int i = 0; i <= n; i++) bits |= GLASS_PATH.get(i).get2DDataValue() << (2 * i);
                 s.recipe = io.github.tki_sor.veilmatics.simulation.GlassRun.shape(n, bits);
                 int period = io.github.tki_sor.veilmatics.simulation.GlassRun.CYCLE;
-                s.phase = (tick / period + (line ? .616f : .83f)) % 1;
+                s.phase = (tick / period + (line ? .45f : .83f)) % 1;
                 GlassWorks.submit(s, poses, out, camera);
 
             }

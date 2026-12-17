@@ -274,7 +274,7 @@ public final class TransportBlockEntity extends BlockEntity {
                 || item == Items.COAL || item == Items.CHARCOAL || item == Items.LAVA_BUCKET
                 || item == Items.COPPER_INGOT || item == ContentRegistry.SHAFT_ITEM.get()
                 || item == ContentRegistry.COPPER_STRIP.get() || item == ContentRegistry.COPPER_WIRE.get()
-                || item == ContentRegistry.MOTOR_COIL.get()
+                || item == ContentRegistry.MOTOR_COIL.get() || item == ContentRegistry.STEEL_GEAR.get()
                 || item == Items.SAND || item == Items.REDSTONE || item == Items.CALCITE
                 || item == Items.AMETHYST_SHARD || item == ContentRegistry.IRON_PLATE.get()
                 || item == ContentRegistry.ETCHED_CRYSTAL.get() || item == ContentRegistry.ARCANE_CHIP.get()
@@ -384,10 +384,16 @@ public final class TransportBlockEntity extends BlockEntity {
         return server.hasNeighborSignal(worldPosition) ? ChuteHold.REDSTONE : null;
     }
 
-    /// Local shaft inspection only. Do not buy a motor stroke until the
-    /// destination actually accepts the piece in liftStep.
-    boolean liftAvailable(ServerLevel server) {
-        return loadStatus(server) == Handoff.ACCEPTED;
+    /// Local quote only. Never buy a motor stroke to inspect a shaft.
+    /// A chute pulling independently from an overhead bin isn't a
+    /// dedicated line: that other cargo could win the next opening.
+    boolean verticalIntake(ServerLevel server) {
+        if (loadStatus(server) != Handoff.ACCEPTED) return false;
+        if (!getBlockState().is(ContentRegistry.CHUTE.get())) return true;
+        if (filter != null) return false;
+        var above = present(server, worldPosition.above());
+        return !(above instanceof Container || above instanceof StockGateEntity
+                || above instanceof StackerEntity || above instanceof BandingEntity || above instanceof ProcessBuffer);
     }
 
     private Handoff loadStatus(ServerLevel server) {

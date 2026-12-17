@@ -58,6 +58,7 @@ enum ProcessLayout {
     ROCK("condensing", CondensingPlate::slots, CondensingPlate::new),
     ISOLATOR("primer", PrimerPlate::slots, PrimerPlate::new),
     QUARRY("mining", MiningPlate::slots, MiningPlate::new),
+    GEARWORK(LathePlate::paint, LathePlate::slots, LathePlate::new),
     WIREWORK(WirePlate::paint, WirePlate::slots, WirePlate::new),
     CARBONIZATION(KilnPlate::paint, KilnPlate::slots, KilnPlate::new),
     SHAFT_FURNACE("blast_console", BlastPlate::slots, BlastPlate::new),
@@ -153,6 +154,7 @@ enum ProcessLayout {
             case ASSEMBLY -> ASSEMBLER;
             case PRESS -> STAMP;
             case ALLOYING -> HEARTH;
+            case GEARWORK -> GEARWORK;
             case WIREWORK -> WIREWORK;
             case CARBONIZATION -> CARBONIZATION;
             case BLAST -> SHAFT_FURNACE;

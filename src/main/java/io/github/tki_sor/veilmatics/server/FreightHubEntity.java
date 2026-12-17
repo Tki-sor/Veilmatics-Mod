@@ -77,6 +77,7 @@ public final class FreightHubEntity extends RopePortEntity {
     private int[] legs = STILL;
     private Item article = Items.AIR;
     private int shown;
+    public long receivedAt() { return received; }
     public int intake() { return intake; }
     public float entry(long now, float partial) {
         return phase == Phase.LOAD && intake != 0 ? Math.clamp((now - received + partial) * .5f, 0, 1) : 1;

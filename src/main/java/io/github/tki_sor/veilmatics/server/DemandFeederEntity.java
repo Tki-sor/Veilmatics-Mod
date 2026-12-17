@@ -63,7 +63,7 @@ public final class DemandFeederEntity extends BlockEntity {
     private boolean busy;
     // The regulation dial means different things on the two kinds of line.
     // Reuse the routing pass; labels must not walk the conveyor every frame.
-    private boolean supplyingLab, supplyingBay;
+    private boolean supplyingLab, supplyingBay, returning;
 
     public DemandFeederEntity(BlockPos pos, BlockState state) {
         super(ContentRegistry.DEMAND_SHUTTLE.get(), pos, state);
@@ -118,11 +118,12 @@ public final class DemandFeederEntity extends BlockEntity {
         busy = true;
         try {
             int old = signal();
-            boolean wasSamples = supplyingLab, wasBay = supplyingBay;
+            boolean wasSamples = supplyingLab, wasBay = supplyingBay, wasReturning = returning;
             var request = server.hasNeighborSignal(worldPosition) ? Pull.stopped(Phase.HOLD) : inspect(server);
             if (isRemoved()) return;
             if (request.phase() == Phase.LINE) supplyingLab = supplyingBay = false;
-            if (wasSamples != supplyingLab || wasBay != supplyingBay || phase != request.phase()
+            if (wasSamples != supplyingLab || wasBay != supplyingBay || wasReturning != returning
+                    || phase != request.phase()
                     || pocket != request.pocket() || part != request.sample()
                     || request.phase() == Phase.SENT) {
                 phase = request.phase();
@@ -152,6 +153,15 @@ public final class DemandFeederEntity extends BlockEntity {
         if (first.hasCargo()) return Pull.stopped(Phase.BUSY);
 
         var line = SupplyLine.follow(server, worldPosition, nose);
+        returning = false;
+        if (line == SupplyLine.MISSING) {
+            var loop = ReturnLoop.find(server, worldPosition.relative(nose.getOpposite()));
+            if (loop != null && loop.sender().equals(worldPosition)) {
+                supplyingLab = false;
+                returning = supplyingBay = true;
+                return dispense(server, first, nose, loop::request, loop.line().traffic());
+            }
+        }
         var traffic = line.traffic();
         supplyingBay = AssemblyCall.sink(server, line.endpoint());
         if (supplyingBay) {
@@ -312,7 +322,9 @@ public final class DemandFeederEntity extends BlockEntity {
         String key = KEY + phase.name().toLowerCase(Locale.ROOT);
         if (supplyingLab && (phase == Phase.SENT || phase == Phase.SHORT || phase == Phase.READY
                 || phase == Phase.IDLE || phase == Phase.STRAY)) key += "_sample";
-        if (supplyingBay && (phase == Phase.SENT || phase == Phase.SHORT || phase == Phase.READY
+        if (returning && (phase == Phase.SENT || phase == Phase.READY || phase == Phase.IDLE || phase == Phase.CLOSED))
+            key += "_return";
+        else if (supplyingBay && (phase == Phase.SENT || phase == Phase.SHORT || phase == Phase.READY
                 || phase == Phase.IDLE || phase == Phase.CLOSED)) key += "_bay";
         return Component.translatable(key, target(), part.getDefaultInstance().getHoverName(), pocket + 1);
     }
@@ -341,6 +353,7 @@ public final class DemandFeederEntity extends BlockEntity {
         pocket = Math.clamp(in.getIntOr("pocket", -1), -1, 8);
         supplyingLab = in.getBooleanOr("samples", false);
         supplyingBay = in.getBooleanOr("call", false);
+        returning = in.getBooleanOr("returning", false);
         part = in.read("part", Identifier.CODEC).flatMap(BuiltInRegistries.ITEM::getOptional).orElse(Items.AIR);
     }
 
@@ -356,6 +369,7 @@ public final class DemandFeederEntity extends BlockEntity {
         tag.putInt("phase", phase.ordinal());
         if (supplyingLab) tag.putBoolean("samples", true);
         if (supplyingBay) tag.putBoolean("call", true);
+        if (returning) tag.putBoolean("returning", true);
         tag.putInt("pocket", pocket);
         if (part != Items.AIR) tag.putString("part", BuiltInRegistries.ITEM.getKey(part).toString());
         return tag;

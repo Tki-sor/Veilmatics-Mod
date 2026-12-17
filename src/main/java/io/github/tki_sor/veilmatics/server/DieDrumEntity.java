@@ -15,6 +15,7 @@ import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -30,7 +31,7 @@ import org.jspecify.annotations.Nullable;
 public final class DieDrumEntity extends BlockEntity {
     public enum Phase {
         EMPTY, TURN, WORK, STOP, NO_TABLE, BUSY, SPARES, CLEAR, UNSUPPORTED, LOST, DONE, RESEARCH,
-        READY, NO_BIN, NO_ROOM, DRY, SHELF
+        READY, NO_BIN, NO_ROOM, DRY, SHELF, RETURNING
     }
     public static final int TURN = 16;
     private static final String KEY = "status.veilmatics.die_drum.";
@@ -192,6 +193,19 @@ public final class DieDrumEntity extends BlockEntity {
         return unclip ? Component.translatable(KEY + "released") : read();
     }
 
+    @Nullable ReturnLoop loop(ServerLevel server, BlockPos bin, Container spare) {
+        if (warehouse == null || bill == null || row >= size || !active(server)
+                || server.hasNeighborSignal(worldPosition)
+                || !(TransportBlockEntity.present(server, worldPosition.relative(side())) instanceof JigTableEntity jig)
+                || !jig.active(server) || ticket != 0 && !jig.signed(ticket)) return null;
+        var stock = StockSchedule.at(server, jig, warehouse);
+        return stock == null ? null : ReturnLoop.connect(server, bin, spare, stock, jig, bill.rows());
+    }
+
+    private @Nullable ReturnLoop loop(ServerLevel server) {
+        return ReturnLoop.find(server, worldPosition.relative(side().getOpposite()));
+    }
+
     List<Item> requests(ServerLevel server, JigTableEntity table) {
         if (phase != Phase.DRY || busy || bill == null || row >= size || warehouse == null
                 || !worldPosition.relative(side()).equals(table.getBlockPos()) || !active(server)
@@ -199,7 +213,7 @@ public final class DieDrumEntity extends BlockEntity {
                 || table.booked() || !table.isEmpty()
                 || !table.canReturnOffcut(server, worldPosition.relative(side().getOpposite()))) return List.of();
         var at = StockSchedule.at(server, table, warehouse);
-        return at == null ? List.of() : at.requests(server, bill, row);
+        return at == null ? List.of() : at.requests(server, bill, row, loop(server));
     }
 
     private Phase inspect(ServerLevel server, KitOrder line) {
@@ -224,7 +238,7 @@ public final class DieDrumEntity extends BlockEntity {
             if (table.booked()) return Phase.BUSY;
             if (phase == Phase.TURN && server.getGameTime() - enteredAt < TURN) return Phase.TURN;
             int cursor = issued ? (row + 1) % size : row;
-            var next = stock.next(server, table, bill, cursor);
+            var next = stock.next(server, table, bill, cursor, loop(server));
             issued = false;
             shutters = next.filled();
             if (next.gap() != null) {

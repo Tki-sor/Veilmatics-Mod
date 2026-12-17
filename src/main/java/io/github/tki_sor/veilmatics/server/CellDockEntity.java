@@ -250,25 +250,41 @@ public final class CellDockEntity extends BlockEntity {
             int index = (nextExit + i) & 3;
             var face = EXITS[index];
             var pos = worldPosition.relative(face);
-            if (TransportBlockEntity.available(server, pos)
-                    && TransportBlockEntity.present(server, pos) instanceof TransportBlockEntity belt
-                    && belt.getBlockState().getBlock() instanceof TransportBlock.Belt
-                    && ConveyorGeometry.admits(belt.getBlockState(), face, false, false)
-                    && belt.receivePick(server, worldPosition, face, item, false)) return index;
+            if (TransportBlockEntity.available(server, pos) && deliver(server, face, item, false)) return index;
         }
         return -1;
     }
 
+    /// The dock feeds the receiving mouth one real cartridge at a time. Only
+    /// the rope loader owns a batch, and it still observes its weight and timeout.
+    private boolean deliver(ServerLevel server, Direction face, ItemStack item, boolean commit) {
+        var target = TransportBlockEntity.present(server, worldPosition.relative(face));
+        if (target instanceof TransportBlockEntity belt)
+            return belt.getBlockState().getBlock() instanceof TransportBlock.Belt
+                    && ConveyorGeometry.admits(belt.getBlockState(), face, false, false)
+                    && belt.receivePick(server, worldPosition, face, item, commit);
+        if (target instanceof RopeLoaderEntity loader) {
+            if (!loader.accepts(server, worldPosition, item)) return false;
+            if (commit) loader.collect(server, item);
+            return true;
+        }
+        if (target instanceof FreightHubEntity hub) {
+            var quote = hub.incoming(server, worldPosition, item, null, null);
+            if (quote.room() <= 0) return false;
+            if (commit) hub.collect(server, item, face.getOpposite(), quote, null);
+            return true;
+        }
+        return false;
+    }
+
     private boolean send(ServerLevel server, CellRackBlock.Shelf shelf, int after, int index, boolean swap) {
         var face = EXITS[index];
-        if (!(TransportBlockEntity.present(server, worldPosition.relative(face)) instanceof TransportBlockEntity belt))
-            return false;
         int before = shelf.seats(), saved = cargo;
         /// Debit both physical origins before the receiver publishes a
         /// comparator update. A failed offer never wakes the destination.
         if (swap) cargo = 0;
         shelf.move(server, after);
-        if (belt.receivePick(server, worldPosition, face, MoonCarouselBlock.cartridge(exportFull()), true)) return true;
+        if (deliver(server, face, MoonCarouselBlock.cartridge(exportFull()), true)) return true;
         shelf.move(server, before);
         cargo = saved;
         return false;
