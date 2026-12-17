@@ -247,7 +247,7 @@ final class ModuleAtlasScreen extends Screen implements WorkshopSurface {
                 if (planner.pivot(survey,selected)) Minecraft.getInstance().gui.setScreen(null);
             }
             case MARK -> {
-                planner.peg(survey,selected,sheet==survey);
+                planner.peg(survey,selected,sheet==survey,sheet.pin());
                 Minecraft.getInstance().gui.setScreen(null);
             }
             case BASE -> { bottom = floor; top = Math.max(top,bottom); failed = false; }

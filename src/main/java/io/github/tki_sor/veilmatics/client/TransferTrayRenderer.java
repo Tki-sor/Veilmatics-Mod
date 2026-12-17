@@ -6,6 +6,7 @@ import io.github.tki_sor.veilmatics.bootstrap.ContentRegistry;
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.JigTableEntity;
 import io.github.tki_sor.veilmatics.server.LocatorTableEntity;
+import io.github.tki_sor.veilmatics.server.PowerCableBlock;
 import io.github.tki_sor.veilmatics.server.TransferTrayBlock;
 import io.github.tki_sor.veilmatics.server.TransferTrayEntity;
 import io.github.tki_sor.veilmatics.server.WorksCrateBlock;
@@ -23,6 +24,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -50,7 +52,7 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
         int heights, hints, issue, punchSlot;
         RunLight.Lens drive, outlet;
         long trayStrokes;
-        float turn, carriage, quota;
+        float turn, carriage, quota, pickup;
         float dx, dy, dz, yaw;
         boolean near, jig, locating, docking;
         SolidView eye = SolidView.RELATIVE;
@@ -63,6 +65,11 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
 
     @Override public State createRenderState() { return new State(); }
 
+    @Override public AABB getRenderBoundingBox(TransferTrayEntity tray) {
+        var box = new AABB(tray.getBlockPos());
+        return tray instanceof LocatorTableEntity ? box.expandTowards(0, .55, 0) : box;
+    }
+
     @Override public void extractRenderState(TransferTrayEntity tray, State state, float partial,
                                              Vec3 camera, ModelFeatureRenderer.CrumblingOverlay overlay) {
         BlockEntityRenderer.super.extractRenderState(tray, state, partial, camera, overlay);
@@ -70,6 +77,7 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
         var pos = tray.getBlockPos();
         state.heights = state.hints = 0;
         state.trayStrokes = 0;
+        state.pickup = -1;
         state.jig = state.locating = state.docking = false;
         state.lip = null;
         state.finished = null;
@@ -93,6 +101,12 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
             state.locating = true;
             state.issue = station.issue();
             state.carriage = station.closure(now, partial);
+            long elapsed = now - station.pickedAt();
+            if (elapsed >= 0 && elapsed < JigTableEntity.STEP && pos.getY() < WorkshopCutaway.ceiling()) {
+                var bridge = PowerCableBlock.loaded(level, pos.above());
+                if (bridge != null && bridge.is(ContentRegistry.ASSEMBLY_GANTRY.get()))
+                    state.pickup = elapsed + partial;
+            }
             state.drive = switch (station.phase()) {
                 case CLAMP, HOLD -> station.receivedJ(now) > 0 ? RunLight.WORK.still() : RunLight.IDLE.still();
                 case SLIDE -> fresh(now - station.handedAt()) ? RunLight.WORK.still() : RunLight.IDLE.still();
@@ -215,11 +229,13 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
                     PressBridge.pockets(m, out, light, deckEye, heights, hints, issue, near));
         }
         float contact = PressBridge.seat(1);
+        float pickup = state.pickup;
         if (near) for (int i = 0; i < state.icons.length; i++) {
             int pile = (heights >> (2 * i)) & 3;
             if (pile == 0 || state.icons[i] == null) continue;
             poses.pushPose();
             float seat = tray ? TraySprings.seat(pile, state.trayStrokes, i) : PressBridge.seat(pile);
+            if (pickup >= 0) seat += PressBridge.stockLift(pickup);
             poses.translate((i % 3 - 1) * 4F, seat, (i / 3 - 1) * 4F);
             float height = CarriedPart.bed(state.icons[i], poses, collector, light,
                     tray ? 3.28F : 3.14F, tray ? 1.44F : 1.12F, false);
@@ -230,8 +246,11 @@ public final class TransferTrayRenderer implements BlockEntityRenderer<TransferT
         var drive = state.drive;
         if (state.locating) {
             float gap = 7.18F - .64F * state.carriage;
-            collector.submitCustomGeometry(poses, RenderTypes.entitySolid(PressBridge.ATLAS), (m, out) ->
-                    PressBridge.jaws(m, out, light, eye, gap, near, drive));
+            collector.submitCustomGeometry(poses, RenderTypes.entitySolid(PressBridge.ATLAS), (m, out) -> {
+                PressBridge.jaws(m, out, light, eye, gap, near, drive);
+                if (pickup >= 0 && heights != 0)
+                    PressBridge.comb(m, out, light, eye, pickup, heights, near);
+            });
         } else if (state.jig) {
             var head = state.head;
             var lip = state.lip;

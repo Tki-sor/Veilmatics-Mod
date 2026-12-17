@@ -70,6 +70,7 @@ public final class ImpulseTurbineBlock extends Block implements PowerPlant, Proc
     }
 
     @Override public int tankCapacity() { return 0; }
+    @Override public boolean steamDriven() { return true; }
 
     @Override protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean moved) {
         MachinePorts.removed(level, pos);

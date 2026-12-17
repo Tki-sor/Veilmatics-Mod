@@ -8,6 +8,7 @@ import io.github.tki_sor.veilmatics.server.MechanicalPressBlock;
 import io.github.tki_sor.veilmatics.server.ModuleForecast;
 import io.github.tki_sor.veilmatics.server.ModuleForecast.Bottleneck;
 import io.github.tki_sor.veilmatics.server.ModuleNet.Material;
+import io.github.tki_sor.veilmatics.server.ModuleNet.Ink;
 import io.github.tki_sor.veilmatics.server.ModuleNet.Report;
 import io.github.tki_sor.veilmatics.simulation.EngineeringUnits;
 import java.util.ArrayList;
@@ -35,6 +36,7 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
     private final Report survey;
     private final List<Group> feeds;
     private final Report report;
+    private final int copies;
     private List<Material> parts;
     private int packed, refresh;
     private record Group(int bound, int stations, boolean shared, List<Bottleneck> affected) {}
@@ -48,26 +50,58 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
     }
 
     private ModuleLedgerScreen(ModulePlanner m, Report r) {
-        super(text("ledger"));
+        super(m.copies == 1 ? text("ledger") : text("ledger").copy().append(" ×" + m.copies));
+        copies = m.copies;
         planner = m;
         report = r;
         // The survey has the original cell order; subsequent quotes only
         // carry rotated shells. Group only proven identical material sources.
         survey = m.source == null ? report : m.source;
         water = ModuleWaterScreen.supports(survey);
-        feeds = report.products().stream().map(product -> {
+        feeds = survey.products().stream().map(product -> {
             var affected = survey.limits().stream().filter(l -> l.itemId() == product.item()).toList();
             var cuts = ModuleForecast.group(affected, slot ->
                     survey.cells().get(slot).shape().getBlock() instanceof MechanicalPressBlock);
             int bound = product.milliPerMinute();
             for (var cut : cuts) bound -= cut.ratedMilli() - cut.ceilingMilli();
-            return new Group(bound, affected.size(), cuts.stream().anyMatch(Bottleneck::shared), cuts);
+            return new Group(bound * copies, affected.size() * copies, cuts.stream().anyMatch(Bottleneck::shared), cuts);
         }).toList();
+        // A player can open this ledger before the first site reply. In
+        // that case only the bill of materials needs expanding locally.
         var sorted = new ArrayList<>(report.parts());
+        if (report == survey && copies > 1)
+            sorted.replaceAll(p -> new Material(p.item(), p.count() * copies, p.held(), p.boxed()));
         if (!report.creative())
             sorted.sort(Comparator.comparingInt(p -> Math.min(0,p.held()-p.count())));
         parts = List.copyOf(sorted);
         supplies();
+    }
+
+    /// The atlas compares like-sized blueprints. Keep the individual
+    /// bay with the first collision, or the one under the cursor.
+    private Report site() {
+        int unit = survey.cells().size();
+        if (copies == 1 || unit == 0 || report.cells().size() != unit * copies) return report;
+        var stride = planner.stride();
+        int slot = report.pin().equals(planner.anchor()) ? 0 : copies - 1;
+        for (int i = 0; i < report.cells().size(); i++) {
+            var cell = report.cells().get(i);
+            if (cell.issue() == io.github.tki_sor.veilmatics.server.ModuleIssue.CLEAR) continue;
+            if (report.pin().offset(cell.offset(report.span(), planner.turn())).equals(report.problem())) {
+                slot = i / unit;
+                break;
+            }
+        }
+        var cells = new ArrayList<Ink>(unit);
+        for (int i = 0; i < unit; i++) {
+            var cell = report.cells().get(slot * unit + i);
+            cells.add(new Ink(survey.cells().get(i).key(), cell.shape(), cell.issue(), cell.pending(),
+                    cell.joined(), cell.conflict()));
+        }
+        return new Report(report.sequence(), report.action(), report.ticket(), report.turns(),
+                report.pin().offset(stride.multiply(slot)), report.problem(), report.issue(), survey.span(),
+                List.copyOf(cells), survey.parts(), survey.products(), List.of(), survey.watts(), survey.supply(),
+                report.creative());
     }
 
     private void supplies() {
@@ -140,8 +174,8 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
             }
             case TRIAL -> trial();
             case WATER -> ModuleWaterScreen.open(this,planner,survey);
-            case ATLAS -> Minecraft.getInstance().gui.setScreen(new ModuleAtlasScreen(this,planner,survey,report));
-            case KITS -> ModulePackScreen.open(this, survey);
+            case ATLAS -> Minecraft.getInstance().gui.setScreen(new ModuleAtlasScreen(this,planner,survey,site()));
+            case KITS -> ModulePackScreen.open(this, survey, copies);
             case CASES -> planner.toggleKits(survey);
             case PREV -> page--;
             case NEXT -> page++;
@@ -189,8 +223,8 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
             WorkshopHud.text(g,tool,x+102+Math.max(3,(75-font.width(tool))/2),y+9,70,BRASS);
             if (hover==SERVICE) g.setTooltipForNextFrame(text("service.tip"),g.mouseX(),g.mouseY());
         }
-        var span = report.span().turn(planner.turns);
-        if (!water) tail(g,Component.literal(Integer.toString(report.cells().size())),x+216,y+9,PALE);
+        var span = survey.span().turn(planner.turns);
+        if (!water) tail(g,Component.literal(Integer.toString(survey.cells().size() * copies)),x+216,y+9,PALE);
         if (!survey.cells().isEmpty()) {
             var tab = text("atlas.tab");
             g.fill(x+223,y+4,x+266,y+22,hover==ATLAS ? 0xff285260 : 0xff1d343f);
@@ -227,8 +261,8 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
             tail(g,text("available"),x+W-63,y+47,PALE);
             tail(g,text("deficit"),x+W-12,y+47,BRASS);
         } else {
-            var load = text("power", EngineeringUnits.power(report.watts()));
-            var generation = text("supply", EngineeringUnits.power(report.supply()));
+            var load = text("power", EngineeringUnits.power(survey.watts() * copies));
+            var generation = text("supply", EngineeringUnits.power(survey.supply() * copies));
             WorkshopHud.text(g,load,x+11,y+47,W/2-15,BRASS);
             tail(g,generation,x+W-12,y+47,MINT);
         }
@@ -242,8 +276,8 @@ final class ModuleLedgerScreen extends Screen implements WorkshopSurface {
             g.fill(x+7,t,x+W-7,t+21,lit ? BLUE : (i & 1) == 0 ? 0xff18272e : 0xff14212a);
             g.item(stack, x+11,t+2);
             if (rate) {
-                var value = report.products().get(row);
-                var throughput = Component.literal(EngineeringUnits.perMinute(value.milliPerMinute()/1000d));
+                var value = survey.products().get(row);
+                var throughput = Component.literal(EngineeringUnits.perMinute(value.milliPerMinute() * copies / 1000d));
                 var group = feeds.get(row);
                 if (group.affected().isEmpty()) {
                     WorkshopHud.text(g,stack.getHoverName(),x+33,t+6,W-50-font.width(throughput),TEXT);

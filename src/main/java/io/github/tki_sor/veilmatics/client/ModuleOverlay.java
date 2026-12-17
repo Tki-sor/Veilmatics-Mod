@@ -91,18 +91,25 @@ final class ModuleOverlay {
                     .levelRenderState.cameraRenderState.cullFrustum;
             Rotation turn = m.turn();
             if (settled) submitted = sheet;
-            for (int i = 0; i < sheet.cells().size(); i++) {
-                var ink = sheet.cells().get(i);
-                var q = p.offset(ink.offset(sheet.span(), turn));
+            var start = m.quotePin();
+            var step = m.stride();
+            int unit = m.source.cells().size();
+            int size = settled ? sheet.cells().size() : unit * m.copies;
+            var bay = start;
+            for (int i = 0; i < size; i++) {
+                int slot = i % unit;
+                if (slot == 0 && i > 0) bay = bay.offset(step);
+                var stamp = m.source.cells().get(slot);
+                var ink = settled ? sheet.cells().get(i) : stamp;
+                var q = (settled ? start : bay).offset(ink.offset(sheet.span(), turn));
                 if (frustum != null && !frustum.isVisible(new AABB(q).inflate(0.24))) continue;
                 visible = true;
-                // Site quotes deliberately omit the frozen port layout. Pair
-                // by survey order and key, never by a changing world lookup.
-                var stamp = i < m.source.cells().size() ? m.source.cells().get(i) : null;
-                boolean match = stamp != null && stamp.key() == ink.key()
-                        && stamp.shape().getBlock() == ink.shape().getBlock();
+                // Reuse the original port marks only at their exact site.
+                boolean match = !settled || stamp.shape().getBlock() == ink.shape().getBlock()
+                        && (m.copies == 1 ? stamp.key() == ink.key()
+                        : q.equals(bay.offset(stamp.offset(m.source.span(), turn))));
                 int outlets = match && stamp.layout() != 0 ? stamp.outlets(turn) : WorkshopOverlay.SHOW_CASING;
-                int in = match && i < m.beltIntakes.length ? m.beltIntakes[i] : 0;
+                int in = match && slot < m.beltIntakes.length ? m.beltIntakes[slot] : 0;
                 if (in != 0 && turn != Rotation.NONE) {
                     int rotated = 0;
                     for (var face : FACES) if ((in & (1 << face.ordinal())) != 0)
@@ -114,9 +121,11 @@ final class ModuleOverlay {
             }
             var tip = m.highlight();
             if (tip != null && settled && sheet.issue() == ModuleIssue.CLEAR) {
-                for (var line : tip.stations())
-                    mark(p.offset(sheet.cells().get(line.terminal()).offset(sheet.span(),turn)), MINT);
-                mark(p.offset(sheet.cells().get(tip.first().limiting()).offset(sheet.span(),turn)), OPEN);
+                for (int first = 0; first + unit <= size; first += unit) {
+                    for (var line : tip.stations())
+                        mark(start.offset(sheet.cells().get(first + line.terminal()).offset(sheet.span(),turn)), MINT);
+                    mark(start.offset(sheet.cells().get(first + tip.first().limiting()).offset(sheet.span(),turn)), OPEN);
+                }
             }
         }
     }

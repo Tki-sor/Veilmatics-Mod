@@ -33,6 +33,7 @@ final class ModulePlacement implements ModuleRule.Draft {
     private final ServerLevel level;
     private final Map<BlockPos, Member> members = new LinkedHashMap<>();
     final List<Mark> marks;
+    final ModuleDrawing drawing;
     final ModuleStock stock;
     final BlockPos pin;
     ModuleIssue issue = CLEAR;
@@ -44,6 +45,7 @@ final class ModulePlacement implements ModuleRule.Draft {
     }
 
     ModulePlacement(ServerPlayer worker, ModuleDrawing drawing, BlockPos pin, Rotation turn, boolean cases) {
+        this.drawing = drawing;
         this.worker = worker;
         this.level = worker.level();
         this.problem = this.pin = pin.immutable();

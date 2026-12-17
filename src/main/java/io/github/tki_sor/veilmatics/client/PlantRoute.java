@@ -103,7 +103,8 @@ final class PlantRoute extends Screen implements WorkshopSurface {
                 new Track("distribution", List.of(
                         job(TURBINE, turbine, IMPULSE_TURBINE_ITEM.get(), turbine, cable),
                         job(MERGE, mergeGate, belt, mergeGate, belt),
-                        job(FREIGHT, line, Items.BARREL, line, Items.CHEST))));
+                        job(FREIGHT, line, Items.BARREL, line, Items.CHEST),
+                        job(REPLICATED, BLUEPRINT_BENCH_ITEM.get(), SITE_CASE.get(), BLUEPRINT_BENCH_ITEM.get(), press))));
     }
 
     private final List<Track> lines = tracks();

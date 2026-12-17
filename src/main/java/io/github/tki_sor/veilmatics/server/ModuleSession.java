@@ -10,6 +10,7 @@ import io.github.tki_sor.veilmatics.server.ModuleNet.Ink;
 import io.github.tki_sor.veilmatics.server.ModuleNet.Report;
 import io.github.tki_sor.veilmatics.server.ModuleNet.Request;
 import io.github.tki_sor.veilmatics.simulation.ModulePlot;
+import io.github.tki_sor.veilmatics.simulation.ModuleRow;
 import io.github.tki_sor.veilmatics.simulation.ModuleSpan;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -41,10 +42,11 @@ final class ModuleSession {
     private static final Action[] ACTIONS = Action.values();
     private static final ModuleSpan BLANK = new ModuleSpan(0, 0, 0);
 
-    private record Price(int id, int tick, BlockPos pin, int turns, List<ModulePlacement.Mark> marks,
+    private record Price(int id, int tick, BlockPos pin, int turns, ModuleRow row, List<ModulePlacement.Mark> marks,
                          boolean creative, boolean cases, List<ModuleStock.CaseUse> draws) {
         boolean current(Request ask, int now) {
             return ask.quote() == id && ask.turns() == turns && ask.pin().equals(pin) && ask.cases() == cases
+                    && ask.row().equals(row)
                     && now - tick >= 0 && now - tick <= QUOTE;
         }
     }
@@ -274,6 +276,8 @@ final class ModuleSession {
         if (ask.action() < 0 || ask.action() >= ACTIONS.length || ask.sequence() <= 0
                 || ask.turns() < 0 || ask.turns() > 3) return null;
         var action = ACTIONS[ask.action()];
+        if ((action == Action.CAPTURE || action == Action.RELEASE) && !ask.row().equals(ModuleRow.SINGLE))
+            return null;
         permit = null;
         if (action == Action.RELEASE) {
             dial.close();
@@ -316,11 +320,12 @@ final class ModuleSession {
             price = null; // consume even a rejected placement; every retry needs a fresh survey
             if (action == Action.BUILD && (previous == null || !previous.current(ask, now)))
                 throw new Refused(CHANGED, ask.pin());
-            var site = new ModulePlacement(actor, plan.sheet, ask.pin(), TURNS[ask.turns()], ask.cases());
+            var drawing = plan.sheet.repeat(ask.row(), ask.pin());
+            var site = new ModulePlacement(actor, drawing, ask.pin(), TURNS[ask.turns()], ask.cases());
             touched = now;
             if (site.issue == CLEAR) {
                 if (action == Action.REVIEW) {
-                    price = new Price(ask.sequence(), now, ask.pin(), ask.turns(), site.marks,
+                    price = new Price(ask.sequence(), now, ask.pin(), ask.turns(), ask.row(), site.marks,
                             site.stock.infinite, ask.cases(), site.stock.cases);
                 } else {
                     // The displayed quote priced particular sealed kits. Moving one,
@@ -330,19 +335,20 @@ final class ModuleSession {
                         throw new Refused(CHANGED, ask.pin());
                     dial.close();
                     site.build();
+                    if (ask.row().count() > 1 && !site.stock.infinite) PlantMilestone.REPLICATED.earn(actor.level());
                     plan.trial.built(now, ask.pin(), TURNS[ask.turns()]);
                     latest = plan.trial;
                 }
             }
             return report(ask, action, plan, site, action == Action.BUILD && site.issue == CLEAR
-                    ? new ModuleStock(actor, plan.sheet.bill, ask.cases()) : site.stock);
+                    ? new ModuleStock(actor, drawing.bill, ask.cases()) : site.stock);
         } catch (Refused stop) {
             return failure(ask, action, stop);
         }
     }
 
     private static Report report(Request ask, Action action, Plan plan, @Nullable ModulePlacement site, ModuleStock stock) {
-        var sheet = plan.sheet;
+        var sheet = site == null ? plan.sheet : site.drawing;
         var cells = new ArrayList<Ink>(sheet.parts.size());
         Map<BlockPos, ModuleDrawing.Part> diagram = Map.of();
         for (int i = 0; i < sheet.parts.size(); i++) {

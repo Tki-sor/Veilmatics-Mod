@@ -10,6 +10,7 @@ import io.github.tki_sor.veilmatics.server.ModuleShelf;
 import io.github.tki_sor.veilmatics.server.ModuleTrial;
 import io.github.tki_sor.veilmatics.server.TransportBlock;
 import io.github.tki_sor.veilmatics.simulation.ModulePlot;
+import io.github.tki_sor.veilmatics.simulation.ModuleRow;
 import io.github.tki_sor.veilmatics.simulation.ModuleSpan;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -45,7 +46,7 @@ public final class ModulePlanner {
     @Nullable ModuleIssue notice;
     @Nullable BlockPos problem;
     @Nullable Direction faultFlow;
-    int turns, gap = 1, built;
+    int turns, gap = 1, copies = 1, built;
     Direction repeat = Direction.SOUTH;
 
     private ModulePlanner(ClientLevel level) {
@@ -140,8 +141,8 @@ public final class ModulePlanner {
             }
             m.waiting = null;
         }
-        var p = m.anchor();
-        if (m.source != null && p != null && m.waiting == null && m.age - m.sent >= 5
+        var p = m.quotePin();
+        if (m.source != null && p != null && m.validRow() && m.waiting == null && m.age - m.sent >= 5
                 && (!m.fresh() || m.age - m.reviewed >= 40))
             m.request(Action.REVIEW, p, p);
     }
@@ -185,6 +186,7 @@ public final class ModulePlanner {
         turns = layout.turns();
         gap = layout.gap();
         repeat = layout.repeat();
+        copies = 1;
         built = 0;
         invalidate();
         ModuleHud.firstPage();
@@ -215,15 +217,17 @@ public final class ModulePlanner {
 
     /// A peg in the old bay stays on that block. A peg in the preview
     /// follows the chosen part through later turns and repeat placements.
-    private int peg = -1;
+    private int peg = -1, pegBay;
     private boolean surveyPeg;
 
     int peg() { return peg; }
     boolean sourcePeg() { return peg >= 0 && surveyPeg; }
-    void peg(Report cut, int index, boolean original) {
+    void peg(Report cut, int index, boolean original, BlockPos site) {
         if (cut != source || index < 0 || index >= cut.cells().size()) return;
         surveyPeg = original && origin != null;
         peg = index;
+        var start = anchor();
+        pegBay = surveyPeg || start == null || copies == 1 ? 0 : start.distManhattan(site) / stride().distManhattan(BlockPos.ZERO);
         highlight = null;
         receipt = null;
     }
@@ -231,6 +235,8 @@ public final class ModulePlanner {
     @Nullable BlockPos pegged() {
         var at = surveyPeg ? origin : anchor();
         if (peg < 0 || at == null || source == null || peg >= source.cells().size()) return null;
+        if (!surveyPeg && pegBay > 0 && copies > 1)
+            at = at.relative(repeat, Math.min(pegBay, copies - 1) * stride().distManhattan(BlockPos.ZERO));
         var ink = source.cells().get(peg);
         return at.offset(ink.offset(source.span(),surveyPeg ? Rotation.NONE : turn()));
     }
@@ -323,8 +329,38 @@ public final class ModulePlanner {
         return waiting != null && waiting.action() != Action.REVIEW.ordinal();
     }
 
+    private boolean alongX() {
+        return (repeat.getStepX() != 0) == ((turns & 1) == 0);
+    }
+
+    ModuleRow row() {
+        return copies == 1 ? ModuleRow.SINGLE : new ModuleRow(copies, gap, alongX());
+    }
+
+    int limit() {
+        return source == null ? 1 : ModuleRow.limit(source.span(), source.cells().size(), Math.max(1, gap), alongX());
+    }
+
+    boolean validRow() { return copies == 1 || copies <= limit(); }
+
+    BlockPos stride() {
+        if (copies == 1) return BlockPos.ZERO;
+        var row = row();
+        return new BlockPos(row.stepX(source.span()), 0, row.stepZ(source.span())).rotate(turn());
+    }
+
+    /// Ink is packed away from one corner. When building back toward
+    /// that corner the first bay stays on the cursor, not the last one.
+    @Nullable BlockPos quotePin() {
+        var start = anchor();
+        if (start == null || copies == 1) return start;
+        var by = stride();
+        return (by.getX() * repeat.getStepX() + by.getZ() * repeat.getStepZ() < 0)
+                ? start.offset(by.multiply(1 - copies)) : start;
+    }
+
     private boolean fresh() {
-        return review != null && review.turns() == turns && review.pin().equals(anchor());
+        return review != null && review.turns() == turns && review.pin().equals(quotePin());
     }
 
     boolean canBuild() {
@@ -339,9 +375,10 @@ public final class ModulePlanner {
     }
 
     private void request(Action action, BlockPos p, BlockPos q) {
+        boolean placement = action == Action.REVIEW || action == Action.BUILD;
         var req = new Request(next(), action.ordinal(), source == null ? 0L : source.ticket(),
                 action == Action.BUILD ? review.sequence() : 0, action == Action.CAPTURE ? 0 : turns, p, q,
-                kits && (action == Action.REVIEW || action == Action.BUILD));
+                kits && placement, placement ? row() : ModuleRow.SINGLE);
         waiting = req;
         sent = age;
         ClientPacketDistributor.sendToServer(req);
@@ -364,6 +401,7 @@ public final class ModulePlanner {
                 beltIntakes = report.beltIntakes();
                 kits = false;
                 built = 0;
+                copies = 1;
                 invalidate();
                 if (req.ticket() == 0) turns = 0;
                 last = null;
@@ -381,11 +419,12 @@ public final class ModulePlanner {
             notice = ModuleIssue.EXPIRED;
             return;
         }
-        if (report.action() == Action.REVIEW && (turns != report.turns() || !report.pin().equals(anchor()))) return;
+        if (report.action() == Action.REVIEW && (turns != report.turns()
+                || !req.row().equals(row()) || !report.pin().equals(quotePin()))) return;
         if (report.action() == Action.BUILD && report.issue() == ModuleIssue.CLEAR) {
-            built++;
+            built += copies;
             placedTurns = turns;
-            last = report.pin();
+            last = pinned.relative(repeat, stride().distManhattan(BlockPos.ZERO) * (copies - 1));
             pinned = nextPin();
             peg = -1;
             highlight = null;
@@ -432,13 +471,19 @@ public final class ModulePlanner {
         return last.offset(step.x(),step.y(),step.z());
     }
 
+    void batch(int adjust) {
+        if (busy() || source == null) return;
+        if (adjust > 0 && copies < limit()) copies++;
+        else if (adjust < 0 && copies > 1) copies--;
+        else return;
+        pitch(0);
+    }
+
     void pitch(int adjust) {
         if (busy() || source == null) return;
-        gap = Math.clamp(gap + adjust, 0, 32);
-        if (last != null) {
-            pinned = nextPin();
-            invalidate();
-        }
+        gap = Math.clamp(gap + adjust, copies > 1 ? 1 : 0, 32);
+        if (last != null) pinned = nextPin();
+        invalidate();
     }
 
     void side() {
@@ -462,6 +507,7 @@ public final class ModulePlanner {
         origin = pinned = last = null;
         pivot = -1;
         turns = built = 0;
+        copies = 1;
         source = null;
         beltIntakes = new byte[0];
         peg = -1;
@@ -506,7 +552,8 @@ public final class ModulePlanner {
 
     void build() {
         if (!canBuild()) return;
-        request(Action.BUILD, pinned, pinned);
+        var pin = quotePin();
+        request(Action.BUILD, pin, pin);
         shown = null;
     }
 

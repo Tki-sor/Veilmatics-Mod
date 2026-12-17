@@ -57,6 +57,44 @@ final class PressBridge {
                 lens.top(), lens.side(), lens.shade());
     }
 
+    /// A paid pickup owns these pieces until the locator hands them off.
+    /// The plungers return empty; the parts stay on the bed if power fails.
+    static float stockLift(float age) {
+        float t = Math.clamp((age - 1F) / 3.5F, 0F, 1F);
+        return 4.4F * (1 - t * t * (3 - 2 * t));
+    }
+
+    static void comb(PoseStack.Pose m, VertexConsumer out, int light, SolidView eye,
+                     float age, int heights, boolean near) {
+        float lift = stockLift(age < 5 ? age : 9.5F - age);
+        float reach = Math.clamp(Math.min(age, 10 - age) / 1.4F, 0F, 1F);
+        float tip = -4 + 8 * reach;
+        float contact = 5.36F + lift;
+        float rail = contact + 1.52F;
+        for (int side = -1; side <= 1; side += 2) {
+            float edge = side * 5.62F;
+            box(m, out, light, eye, edge - .29F, rail, -4.48F, edge + .29F, rail + .49F, tip + .48F, STEEL, NAVY);
+            for (int end = -1; end <= 1; end += 2) {
+                float z = end < 0 ? -4 : tip;
+                box(m, out, light, eye, edge - .22F, rail + .45F, z - .35F,
+                        edge + .22F, 12.52F, z + .35F, BRASS, STEEL);
+            }
+        }
+        for (int row = 0; row < 3; ++row) {
+            int fingers = (heights >> (row * 6)) & 63;
+            if (fingers == 0) continue;
+            float z = -4 + row * 4 * reach;
+            box(m, out, light, eye, -5.46F, rail + .09F, z - .22F, 5.46F, rail + .42F, z + .22F, BRASS, NAVY);
+            if (near) for (int i = 0; i < 3; ++i) {
+                if ((fingers & (3 << (i * 2))) == 0) continue;
+                float x = (i - 1) * 4;
+                box(m, out, light, eye, x - .24F, contact + .25F, z - .24F, x + .24F, rail + .33F, z + .24F,
+                        PIN, STEEL);
+                box(m, out, light, eye, x - .7F, contact, z - .57F, x + .7F, contact + .38F, z + .57F, BRASS, NAVY);
+            }
+        }
+    }
+
     static void jaws(PoseStack.Pose m, VertexConsumer out, int light, SolidView eye,
                      float gap, boolean near, RunLight.Lens drive) {
         for (int side = -1; side <= 1; side += 2) {

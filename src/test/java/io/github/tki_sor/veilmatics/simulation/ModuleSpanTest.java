@@ -27,6 +27,7 @@ public final class ModuleSpanTest {
         }
         floors();
         snap();
+        rows();
         var full = new ModuleSpan(31, -3, -31);
         var distinct = new BitSet();
         for (int p = 0; p < 16384; p++) if (full.valid(p)) distinct.set(full.pack(full.dx(p), full.dy(p), full.dz(p)));
@@ -39,6 +40,28 @@ public final class ModuleSpanTest {
         check(!ModuleSpan.allowed(0, -16, 0));
         check(!ModuleSpan.allowed(-32, 0, 0));
         System.out.println("Module survey: " + observed + " offsets and all 4096 boundary cells retained.");
+    }
+
+    private static void rows() {
+        var unit = new ModuleSpan(-4, -1, 0);
+        check(ModuleRow.limit(unit, 6, 1, true) == 5);
+        check(ModuleRow.limit(unit, 6, 1, false) == 16);
+        check(ModuleRow.limit(unit, 120, 1, false) == 3);
+        check(ModuleRow.limit(new ModuleSpan(-15, 15, 3), 6, 1, false) == 3);
+        check(!new ModuleRow(6, 1, true).fits(unit, 6));
+        check(!new ModuleRow(2, 0, true).fits(unit, 6));
+        check(!new ModuleRow(Integer.MAX_VALUE, 1, false).fits(unit, 6));
+        check(!new ModuleRow(2, Integer.MAX_VALUE, false).fits(unit, 6));
+        check(!new ModuleRow(1, 1, true).fits(unit, 6));
+        for (var row : new ModuleRow[]{new ModuleRow(5, 1, true), new ModuleRow(16, 1, false)}) {
+            var span = row.span(unit);
+            var seen = new BitSet();
+            for (int i = 0; i < row.count(); i++) for (int x = -4; x <= 0; x++) {
+                int key = span.pack(x + i * row.stepX(unit), -1, i * row.stepZ(unit));
+                check(!seen.get(key));
+                seen.set(key);
+            }
+        }
     }
 
     private static void snap() {

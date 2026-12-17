@@ -57,11 +57,11 @@ final class ModulePackScreen extends Screen implements WorkshopSurface {
         if (c != null) Minecraft.getInstance().gui.pushScreenLayer(new ModulePackScreen(desk, c.list, c.copies, c.page));
     }
 
-    static void open(ModuleLedgerScreen bill, ModuleNet.Report cut) {
+    static void open(ModuleLedgerScreen bill, ModuleNet.Report cut, int copies) {
         var list = ModulePacking.from(cut);
         var c = clip(ProductionPlanner.equipment());
         var same = c != null && c.list.pages.equals(list.pages);
-        Minecraft.getInstance().gui.setScreen(new ModulePackScreen(bill, list, same ? c.copies : 1, same ? c.page : 0));
+        Minecraft.getInstance().gui.setScreen(new ModulePackScreen(bill, list, same && copies == 1 ? c.copies : copies, same ? c.page : 0));
     }
 
     private ModulePackScreen(Screen back, ModulePacking list, int copies, int page) {

@@ -73,6 +73,7 @@ public final class ExhaustTurbineBlock extends Block implements PowerPlant, Proc
     }
 
     @Override public int tankCapacity() { return 0; }
+    @Override public boolean steamDriven() { return true; }
     @Override public int ratedW() { return RATED_W; }
 
     @Override protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean moved) {

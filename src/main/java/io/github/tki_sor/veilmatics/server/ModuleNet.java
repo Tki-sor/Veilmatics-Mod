@@ -1,6 +1,7 @@
 package io.github.tki_sor.veilmatics.server;
 
 import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
+import io.github.tki_sor.veilmatics.simulation.ModuleRow;
 import io.github.tki_sor.veilmatics.simulation.ModuleSpan;
 import io.netty.buffer.ByteBuf;
 import java.util.ArrayList;
@@ -19,7 +20,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
-/// Client -> server includes only two locations, a quarter-turn, a case opt-in and the
+/// Client -> server includes only two locations, a quarter-turn, row size, case opt-in and the
 /// survey/quote numbers issued to that player. No material, NBT or state ID
 /// can enter the world through this protocol.
 @EventBusSubscriber(modid = Veilmatics.MOD_ID)
@@ -28,16 +29,23 @@ public final class ModuleNet {
     public enum Action { CAPTURE, REVIEW, BUILD, RELEASE }
 
     public record Request(int sequence, int action, long ticket, int quote, int turns,
-                          BlockPos pin, BlockPos corner, boolean cases) implements CustomPacketPayload {
+                          BlockPos pin, BlockPos corner, boolean cases, ModuleRow row) implements CustomPacketPayload {
+        public Request(int sequence, int action, long ticket, int quote, int turns, BlockPos pin, BlockPos corner,
+                       boolean cases) {
+            this(sequence, action, ticket, quote, turns, pin, corner, cases, ModuleRow.SINGLE);
+        }
         public Request(int sequence, int action, long ticket, int quote, int turns, BlockPos pin, BlockPos corner) {
             this(sequence, action, ticket, quote, turns, pin, corner, false);
         }
         static final Type<Request> TYPE = new Type<>(id("module_cut"));
+        private static final StreamCodec<ByteBuf, ModuleRow> ROW = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, ModuleRow::count, ByteBufCodecs.VAR_INT, ModuleRow::gap,
+                ByteBufCodecs.BOOL, ModuleRow::alongX, ModuleRow::new);
         static final StreamCodec<ByteBuf, Request> CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, Request::sequence, ByteBufCodecs.VAR_INT, Request::action,
                 ByteBufCodecs.VAR_LONG, Request::ticket, ByteBufCodecs.VAR_INT, Request::quote,
                 ByteBufCodecs.VAR_INT, Request::turns, BlockPos.STREAM_CODEC, Request::pin,
-                BlockPos.STREAM_CODEC, Request::corner, ByteBufCodecs.BOOL, Request::cases, Request::new);
+                BlockPos.STREAM_CODEC, Request::corner, ByteBufCodecs.BOOL, Request::cases, ROW, Request::row, Request::new);
 
         @Override public Type<Request> type() { return TYPE; }
     }
@@ -168,7 +176,7 @@ public final class ModuleNet {
     @SubscribeEvent public static void register(RegisterPayloadHandlersEvent event) {
         event.registrar("1").playToServer(ModuleRace.Ask.TYPE, ModuleRace.Ask.CODEC, ModuleSession::watch)
                 .playToClient(ModuleRace.Sheet.TYPE, ModuleRace.Sheet.CODEC);
-        event.registrar("8").playToServer(Request.TYPE, Request.CODEC, ModuleSession::receive)
+        event.registrar("9").playToServer(Request.TYPE, Request.CODEC, ModuleSession::receive)
                 .playToClient(Report.TYPE, Report.CODEC)
                 .playToServer(ModuleTrial.Ask.TYPE, ModuleTrial.Ask.CODEC, ModuleSession::compare)
                 .playToClient(ModuleTrial.Log.TYPE, ModuleTrial.Log.CODEC)

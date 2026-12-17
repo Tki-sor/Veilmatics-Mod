@@ -26,7 +26,7 @@ final class ModuleHud {
     static void firstPage() { WorkshopDock.interrupt(); }
 
     enum Tool {
-        MODULE, TURN, SIDE, LESS, MORE, BILL, BUILD, BACK, END, SHELF;
+        MODULE, TURN, SIDE, LESS, MORE, FEWER, EXTRA, BILL, BUILD, BACK, END, SHELF;
 
         boolean enabled(ModulePlanner m) {
             if (ModulePlanner.measuring()) return false;
@@ -39,7 +39,9 @@ final class ModuleHud {
             if (this == SHELF || this == BILL) return true;
             if (m.source == null) return false;
             return switch (this) {
-                case LESS -> m.gap > 0;
+                case LESS -> m.gap > (m.copies > 1 ? 1 : 0);
+                case FEWER -> m.copies > 1;
+                case EXTRA -> m.copies < m.limit();
                 case MORE -> m.gap < 32;
                 case BUILD -> m.canBuild();
                 default -> true;
@@ -49,9 +51,10 @@ final class ModuleHud {
         Button button(Layout l) {
             return switch (this) {
                 case MODULE -> l.panel(29,4,24,24);
-                case SHELF, BILL -> l.end(WorkshopDock.Tool.PANEL,1,this == BILL);
-                case TURN, SIDE -> l.end(WorkshopDock.Tool.PANEL,2,this == SIDE);
-                case LESS, MORE -> l.end(WorkshopDock.Tool.PANEL,3,this == MORE);
+                case SHELF, BILL -> bay(l, 1, this == BILL ? 1 : -1);
+                case TURN, SIDE -> bay(l, 2, this == SIDE ? 1 : -1);
+                case LESS, MORE -> bay(l, 3, this == MORE ? 1 : -1);
+                case FEWER, EXTRA -> bay(l, 4, this == EXTRA ? 1 : -1);
                 case BUILD -> l.commit(WorkshopDock.Tool.PANEL,0);
                 case BACK -> l.commit(WorkshopDock.Tool.PANEL,1);
                 case END -> l.commit(WorkshopDock.Tool.PANEL,2);
@@ -65,6 +68,7 @@ final class ModuleHud {
                 case TURN -> m.rotate();
                 case SIDE -> m.side();
                 case LESS, MORE -> m.pitch(this == LESS ? -1 : 1);
+                case FEWER, EXTRA -> m.batch(this == FEWER ? -1 : 1);
                 case BILL -> ModuleLedgerScreen.open(m);
                 case BUILD -> m.build();
                 case BACK -> m.back();
@@ -78,7 +82,7 @@ final class ModuleHud {
                 case TURN -> ClientEntry.AXIS;
                 case LESS -> ClientEntry.DECREASE;
                 case MORE -> ClientEntry.INCREASE;
-                case SIDE, BILL, SHELF -> null;
+                case SIDE, BILL, SHELF, FEWER, EXTRA -> null;
                 case BUILD -> ClientEntry.CONFIRM;
                 case BACK -> ClientEntry.UNDO;
                 case END -> ClientEntry.CLEAR;
@@ -90,11 +94,23 @@ final class ModuleHud {
                 title = text(m.repeating() ? "atlas.pivot.row" : "atlas.pivot.turn",
                         m.source.cells().get(m.pivot()).shape().getBlock().getName());
             if (this == SIDE) title = title.copy().append(" · ").append(direction(m));
+            if (this == BUILD && m.copies > 1) title = text("row.build", m.copies);
             return key != null && !key.isUnbound() ? title.copy().append("   [").append(key.getTranslatedKeyMessage()).append("]") : title;
         }
     }
 
     private static final Tool[] TOOLS = Tool.values();
+
+    /// Four compact rows between the work plane and the fixed confirm keys.
+    /// The pointer uses these same bounds, including at minimum GUI size.
+    static Button bay(Layout l, int row, int side) {
+        int y = l.row(1), room = l.row(4) - y;
+        int top = y + (row - 1) * room / 4;
+        int height = y + row * room / 4 - top - 1;
+        int edge = l.edge();
+        int x = side < 0 ? 4 : side == 0 ? 4 + edge : 4 + l.rail() - edge;
+        return l.panel(x, top, side == 0 ? l.rail() - 2 * edge : edge, height);
+    }
 
     /// A world drag can reach the old rail before it folds on the next frame.
     static boolean withdrawn(Layout l, Button b) {
@@ -127,11 +143,12 @@ final class ModuleHud {
         }
         if (m == null) return false;
         if (measuring) return true;
-        WorkshopHud.divider(g,l,l.row(4)-4);
+        WorkshopHud.divider(g,l,l.row(4)-1);
         if (m.source != null) {
-            WorkshopHud.value(g,l,1,WorkshopDock.label("groups"),Integer.toString(m.built),TEAL);
-            WorkshopHud.value(g,l,2,Component.empty(),m.turns*90+"°",GOLD);
-            WorkshopHud.value(g,l,3,WorkshopDock.label("gap"),Integer.toString(m.gap),WHITE);
+            WorkshopHud.value(g,bay(l,1,0),WorkshopDock.label("groups"),Integer.toString(m.built),TEAL);
+            WorkshopHud.value(g,bay(l,2,0),Component.empty(),m.turns*90+"°",GOLD);
+            WorkshopHud.value(g,bay(l,3,0),WorkshopDock.label("gap"),Integer.toString(m.gap),WHITE);
+            WorkshopHud.value(g,bay(l,4,0),Component.empty(),"× " + m.copies,m.validRow() ? TEAL : RED);
         }
         summary(g,l,m);
         return true;
@@ -144,6 +161,10 @@ final class ModuleHud {
     /// One replaceable receipt, independent of the next quote. The exact
     /// span and failing tile are drawn by the world caption, never repeated.
     private static void summary(GuiGraphicsExtractor g, Layout l, ModulePlanner m) {
+        if (!m.validRow()) {
+            WorkshopHud.notice(g, l, text("row.limit", m.limit()), RED, null, RED);
+            return;
+        }
         var receipt = m.signed();
         var r = m.review == null || m.review.cells().isEmpty() ? m.source : m.review;
         ModuleIssue issue = m.notice != null ? m.notice : m.review != null ? m.review.issue() : ModuleIssue.CLEAR;
@@ -200,7 +221,8 @@ final class ModuleHud {
                 String lane = bottleneck.shared() ? "feed.pool_overlay" : bottleneck.outlet() ? "feed.out_overlay" : "feed.overlay";
                 line = text(lane, EngineeringUnits.perMinute(bottleneck.ceilingMilli()/1000d));
             } else {
-                line = text("coupled",count(r,true),count(r,false));
+                line = m.copies > 1 ? text("row.ready", m.copies, direction(m), r.cells().size())
+                        : text("coupled",count(r,true),count(r,false));
                 if (r.watts() > 0 && l.width() >= 480)
                     line = line.copy().append(" · ").append(EngineeringUnits.power(r.watts()));
             }
@@ -259,9 +281,9 @@ final class ModuleHud {
                 ring(g,x+1,y+1,14,ink);
                 write(g,direction(m),x+5,y+4,10,ink);
             }
-            case LESS, MORE -> {
+            case LESS, MORE, FEWER, EXTRA -> {
                 g.fill(x+3,y+7,x+13,y+9,ink);
-                if (t == Tool.MORE) g.fill(x+7,y+3,x+9,y+13,ink);
+                if (t == Tool.MORE || t == Tool.EXTRA) g.fill(x+7,y+3,x+9,y+13,ink);
             }
             case BILL -> {
                 ring(g,x+1,y+2,13,ink); g.fill(x+5,y+1,x+10,y+4,GOLD);

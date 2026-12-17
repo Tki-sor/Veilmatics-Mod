@@ -242,7 +242,10 @@ public final class WorkshopHud {
     /// A live, non-clickable readout between its two adjustments. In a
     /// tiny viewport stack the caption and digits instead of losing digits.
     static void value(GuiGraphicsExtractor g, Layout l, int row, Component id, String current, int ink) {
-        var panel = l.readout(row);
+        value(g,l.readout(row),id,current,ink);
+    }
+
+    static void value(GuiGraphicsExtractor g, Button panel, Component id, String current, int ink) {
         int span = panel.w(), x = panel.x(), y = panel.y();
         protect(panel);
         g.fill(x,y+1,x+span,y+panel.h()-1,WorkshopTrim.PANEL);
@@ -253,7 +256,7 @@ public final class WorkshopHud {
             if (w > 0) g.text(font,id,left,middle-4,DIM,false);
             g.text(font,current,left+(w == 0 ? 0 : w+2),middle-4,ink,false);
         } else {
-            text(g,id,x+Math.max(1,(span-w)/2),middle-9,span-1,DIM);
+            text(g,id,x+Math.max(1,(span-w)/2),middle-8,span-1,DIM);
             g.text(font,current,x+(span-n)/2,middle,ink,false);
         }
     }
@@ -288,12 +291,14 @@ public final class WorkshopHud {
         }
         if (m != null) {
             if (m.source == null) return;
-            if (chip.equals(l.readout(1))) {
+            if (chip.equals(ModuleHud.bay(l,1,0))) {
                 hint(g,chip,label("group_count",m.built),label("tip.groups"),MINT);
-            } else if (chip.equals(l.readout(2))) {
+            } else if (chip.equals(ModuleHud.bay(l,2,0))) {
                 hint(g,chip,label("bearing",m.turns*90),neighbors(l,chip),AMBER);
-            } else if (chip.equals(l.readout(3))) {
+            } else if (chip.equals(ModuleHud.bay(l,3,0))) {
                 hint(g,chip,label("aisle",m.gap),neighbors(l,chip),MINT);
+            } else if (chip.equals(ModuleHud.bay(l,4,0))) {
+                hint(g,chip,ModulePlanner.text("row.count",m.copies,m.limit()),ModulePlanner.text("row.tip"),MINT);
             }
         } else if (WorkshopPlan.belt()) {
             var cells = WorkshopPlan.preview();
@@ -397,11 +402,12 @@ public final class WorkshopHud {
         var view = PlantProjection.current(g);
         if (view == null) return room.mark();
         var b = m.origin;
+        int mark = anchor(view,room,m.source == null ? a : a.offset(m.pivotOffset()));
         if (m.source != null) {
             var size = m.source.span().turn(m.turns);
-            b = a.offset(size.x(),size.y(),size.z());
+            a = m.quotePin();
+            b = a.offset(size.x(),size.y(),size.z()).offset(m.stride().multiply(m.copies - 1));
         }
-        int mark = anchor(view,room,m.source == null ? a : a.offset(m.pivotOffset()));
         footprint(view,room,a,b);
         return mark;
     }

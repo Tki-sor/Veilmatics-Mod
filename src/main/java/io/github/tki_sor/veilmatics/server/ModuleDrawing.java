@@ -4,6 +4,7 @@ import io.github.tki_sor.veilmatics.bootstrap.Veilmatics;
 import io.github.tki_sor.veilmatics.server.ModuleRule.Cost;
 import io.github.tki_sor.veilmatics.server.ModuleRule.Note;
 import io.github.tki_sor.veilmatics.server.ModuleRule.Source;
+import io.github.tki_sor.veilmatics.simulation.ModuleRow;
 import io.github.tki_sor.veilmatics.simulation.ModuleSpan;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -73,6 +74,20 @@ final class ModuleDrawing {
         drawWatts = draw;
         supplyWatts = generation;
         rated = java.util.Collections.unmodifiableMap(products);
+    }
+
+    /// Each copy retains the order of the source cells. Stock, clearance,
+    /// port checks and placement then run once for the entire row.
+    ModuleDrawing repeat(ModuleRow row, BlockPos pin) {
+        if (!row.fits(span, parts.size())) throw new Refused(ModuleIssue.SIZE, pin);
+        if (row.count() == 1) return this;
+        int dx = row.stepX(span), dz = row.stepZ(span);
+        var copies = new ArrayList<Part>(row.count() * parts.size());
+        for (int i = 0; i < row.count(); i++) {
+            for (var p : parts)
+                copies.add(new Part(p.offset.offset(i * dx, 0, i * dz), p.rule, p.shape, p.note, p.ports, p.open, p.links));
+        }
+        return new ModuleDrawing(row.span(span), copies);
     }
 
     /// Higher neighbors cannot see the ramp's block at their own Y.
